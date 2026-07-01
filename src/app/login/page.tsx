@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
-import { doc, updateDoc, getDoc } from "firebase/firestore";
+import { doc, updateDoc, getDoc, collection, query, where, getDocs, setDoc, deleteDoc } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -30,7 +30,44 @@ export default function LoginPage() {
           sessionId: sessionId
         });
 
-        const userDoc = await getDoc(doc(db, "Users", userCredential.user.uid));
+        let userDoc = await getDoc(doc(db, "Users", userCredential.user.uid));
+        
+        // --- ACCOUNT RECOVERY LOGIC ---
+        // If the Auth account was deleted but the Users document still exists with the same email,
+        // we can recover their permissions by migrating the old document to the new UID.
+        if (!userDoc.exists()) {
+          const q = query(collection(db, "Users"), where("email", "==", email));
+          const querySnapshot = await getDocs(q);
+          
+          if (!querySnapshot.empty) {
+            const oldDoc = querySnapshot.docs[0];
+            const oldData = oldDoc.data();
+            
+            // Migrate to new UID
+            await setDoc(doc(db, "Users", userCredential.user.uid), {
+              ...oldData,
+              uid: userCredential.user.uid,
+              sessionId: sessionId
+            });
+            
+            // If they are a master, update the Companies document to point to the new UID
+            if (oldData.role === 'master' || oldData.role === 'personal') {
+              if (oldData.company_code) {
+                await updateDoc(doc(db, "Companies", oldData.company_code), {
+                  master_uid: userCredential.user.uid
+                }).catch(console.error);
+              }
+            }
+            
+            // Delete the old document to prevent duplicates
+            await deleteDoc(oldDoc.ref).catch(console.error);
+            
+            toast.success("기존 계정 권한이 성공적으로 복구되었습니다!");
+            userDoc = await getDoc(doc(db, "Users", userCredential.user.uid));
+          }
+        }
+        // ------------------------------
+
         const userData = userDoc.data();
 
         if (userData?.role === 'admin') {
