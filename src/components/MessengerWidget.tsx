@@ -57,7 +57,7 @@ export default function MessengerWidget() {
     if (view !== 'chat' || !selectedChat || !db || !appUser?.company_code) return
     
     let chatId = "global"
-    if (selectedChat !== 'global') {
+    if (selectedChat !== 'global' && selectedChat !== 'faq') {
       chatId = [appUser.uid, selectedChat.uid].sort().join('_')
     }
 
@@ -122,7 +122,7 @@ export default function MessengerWidget() {
     
     let chatId = "global"
     let receiver_uid = null
-    if (selectedChat !== 'global') {
+    if (selectedChat !== 'global' && selectedChat !== 'faq') {
       chatId = [appUser?.uid || '', selectedChat.uid].sort().join('_')
       receiver_uid = selectedChat.uid
     }

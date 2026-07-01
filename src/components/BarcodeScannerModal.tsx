@@ -23,6 +23,7 @@ export default function BarcodeScannerModal({ onClose, listId }: BarcodeScannerM
   // New Registration State
   const [isRegistering, setIsRegistering] = useState(false)
   const [newItemName, setNewItemName] = useState("")
+  const [newItemQty, setNewItemQty] = useState<number | "">(1)
   // Existing Item State
   const [addingItem, setAddingItem] = useState<any | null>(null)
   const [addQty, setAddQty] = useState<number | "">(1)
@@ -37,17 +38,18 @@ export default function BarcodeScannerModal({ onClose, listId }: BarcodeScannerM
       // Small timeout to ensure DOM element exists before initializing
       const timer = setTimeout(() => {
         try {
-          const html5QrCode = new Html5Qrcode("reader", {
-            formatsToSupport: [
-              Html5QrcodeSupportedFormats.EAN_13,
-              Html5QrcodeSupportedFormats.EAN_8,
-              Html5QrcodeSupportedFormats.UPC_A,
-              Html5QrcodeSupportedFormats.UPC_E,
-              Html5QrcodeSupportedFormats.CODE_128,
-              Html5QrcodeSupportedFormats.CODE_39,
-              Html5QrcodeSupportedFormats.QR_CODE
-            ]
-          })
+            const html5QrCode = new Html5Qrcode("reader", {
+              formatsToSupport: [
+                Html5QrcodeSupportedFormats.EAN_13,
+                Html5QrcodeSupportedFormats.EAN_8,
+                Html5QrcodeSupportedFormats.UPC_A,
+                Html5QrcodeSupportedFormats.UPC_E,
+                Html5QrcodeSupportedFormats.CODE_128,
+                Html5QrcodeSupportedFormats.CODE_39,
+                Html5QrcodeSupportedFormats.QR_CODE
+              ],
+              verbose: false
+            } as any)
           
           html5QrCode.start(
             { facingMode: "environment" }, // Prefer rear camera

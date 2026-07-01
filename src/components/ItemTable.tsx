@@ -923,7 +923,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                       return found && !('expiration_date' in found);
                     });
 
-                    let dragType = folderType;
+                    let dragType: string = folderType;
                     if (hasConsumable && hasGeneral) dragType = "MIXED";
                     else if (hasConsumable) dragType = "CONSUMABLE";
                     else if (hasGeneral) dragType = "GENERAL";
