@@ -13,13 +13,18 @@ export function getAdminApp() {
     return initializeApp({ projectId: 'demo-project' });
   }
 
-  return initializeApp({
-    credential: cert({
-      projectId: process.env.FIREBASE_PROJECT_ID,
-      clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-      privateKey: privateKey.replace(/\\n/g, '\n'),
-    }),
-  });
+  try {
+    return initializeApp({
+      credential: cert({
+        projectId: process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+        clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+        privateKey: privateKey.replace(/\\n/g, '\n'),
+      }),
+    });
+  } catch (error) {
+    console.error('Firebase Admin initialization error (using dummy app instead):', error);
+    return initializeApp({ projectId: 'demo-project' });
+  }
 }
 
 export const adminDb = getFirestore(getAdminApp());
