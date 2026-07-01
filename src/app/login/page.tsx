@@ -31,44 +31,62 @@ export default function LoginPage() {
         });
 
         let userDoc = await getDoc(doc(db, "Users", userCredential.user.uid));
+        let userData = userDoc.data();
         
         // --- ACCOUNT RECOVERY LOGIC ---
         // If the Auth account was deleted but the Users document still exists with the same email,
         // we can recover their permissions by migrating the old document to the new UID.
-        if (!userDoc.exists()) {
+        // We do this if the document doesn't exist, OR if it exists but is an empty unassociated shell (e.g. from a fresh re-registration).
+        if (!userDoc.exists() || (userData?.role === 'user' && !userData?.company_code)) {
           const q = query(collection(db, "Users"), where("email", "==", email));
           const querySnapshot = await getDocs(q);
           
           if (!querySnapshot.empty) {
-            const oldDoc = querySnapshot.docs[0];
-            const oldData = oldDoc.data();
-            
-            // Migrate to new UID
-            await setDoc(doc(db, "Users", userCredential.user.uid), {
-              ...oldData,
-              uid: userCredential.user.uid,
-              sessionId: sessionId
-            });
-            
-            // If they are a master, update the Companies document to point to the new UID
-            if (oldData.role === 'master' || oldData.role === 'personal') {
-              if (oldData.company_code) {
-                await updateDoc(doc(db, "Companies", oldData.company_code), {
-                  master_uid: userCredential.user.uid
-                }).catch(console.error);
-              }
+            // Find the oldest or the one with a company_code/admin role
+            let oldDoc = null;
+            for (const d of querySnapshot.docs) {
+               if (d.id !== userCredential.user.uid) { // Don't pick the shell itself
+                 const data = d.data();
+                 if (data.role === 'admin' || data.role === 'master' || data.company_code) {
+                   oldDoc = d;
+                   break;
+                 }
+               }
+            }
+            if (!oldDoc) {
+               // Fallback: pick the first one that is different from current UID
+               oldDoc = querySnapshot.docs.find(d => d.id !== userCredential.user.uid);
             }
             
-            // Delete the old document to prevent duplicates
-            await deleteDoc(oldDoc.ref).catch(console.error);
-            
-            toast.success("기존 계정 권한이 성공적으로 복구되었습니다!");
-            userDoc = await getDoc(doc(db, "Users", userCredential.user.uid));
+            if (oldDoc) {
+              const oldData = oldDoc.data();
+              
+              // Migrate to new UID
+              await setDoc(doc(db, "Users", userCredential.user.uid), {
+                ...oldData,
+                uid: userCredential.user.uid,
+                sessionId: sessionId
+              });
+              
+              // If they are a master, update the Companies document to point to the new UID
+              if (oldData.role === 'master' || oldData.role === 'personal') {
+                if (oldData.company_code) {
+                  await updateDoc(doc(db, "Companies", oldData.company_code), {
+                    master_uid: userCredential.user.uid
+                  }).catch(console.error);
+                }
+              }
+              
+              // Delete the old document to prevent duplicates
+              await deleteDoc(oldDoc.ref).catch(console.error);
+              
+              toast.success("기존 계정 권한이 성공적으로 복구되었습니다!");
+              userDoc = await getDoc(doc(db, "Users", userCredential.user.uid));
+              userData = userDoc.data();
+            }
           }
         }
         // ------------------------------
-
-        const userData = userDoc.data();
 
         if (userData?.role === 'admin') {
           toast.success("관리자 계정 확인 중...");
