@@ -17,6 +17,24 @@ interface InventoryList {
   is_deleted: boolean
 }
 
+const NavItem = ({ href, icon: Icon, label, isActive, pathname, onClose }: { href: string, icon: any, label: string, isActive?: boolean, pathname: string, onClose: () => void }) => {
+  const active = isActive ?? pathname === href
+  return (
+    <Link 
+      href={href}
+      onClick={() => onClose()}
+      className={`flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-colors ${
+        active 
+          ? "bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400" 
+          : "text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+      }`}
+    >
+      <Icon className="w-5 h-5" />
+      {label}
+    </Link>
+  )
+}
+
 export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose: () => void }) {
   const { appUser } = useAuth()
   const pathname = usePathname()
@@ -92,23 +110,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
     await signOut(auth)
   }
 
-  const NavItem = ({ href, icon: Icon, label, isActive }: { href: string, icon: any, label: string, isActive?: boolean }) => {
-    const active = isActive ?? pathname === href
-    return (
-      <Link 
-        href={href}
-        onClick={() => onClose()}
-        className={`flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-colors ${
-          active 
-            ? "bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400" 
-            : "text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800"
-        }`}
-      >
-        <Icon className="w-5 h-5" />
-        {label}
-      </Link>
-    )
-  }
+
 
   return (
     <>
@@ -163,11 +165,11 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
         <nav className="flex-1 overflow-y-auto p-4 space-y-1">
           {appUser?.role === 'admin' && (
             <div className="mb-4">
-              <NavItem href="/admin-x9q2m4z8v7p1b5c0w3n" icon={Shield} label="최고 관리자 패널 이동" />
+              <NavItem href="/admin-x9q2m4z8v7p1b5c0w3n" icon={Shield} pathname={pathname} onClose={onClose} label="최고 관리자 패널 이동" />
             </div>
           )}
-          <NavItem href="/" icon={Home} label="대시보드" isActive={pathname === "/"} />
-          <NavItem href="/board/notice" icon={Megaphone} label="공지사항" />
+          <NavItem href="/" icon={Home} pathname={pathname} onClose={onClose} label="대시보드" isActive={pathname === "/"} />
+          <NavItem href="/board/notice" icon={Megaphone} pathname={pathname} onClose={onClose} label="공지사항" />
           
           {/* Inventory Lists Collapsible */}
           <div className="pt-2">
@@ -251,9 +253,9 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
             )}
           </div>
 
-          <NavItem href="/transactions" icon={ClipboardList} label="입출고 내역" />
+          <NavItem href="/transactions" icon={ClipboardList} pathname={pathname} onClose={onClose} label="입출고 내역" />
 
-          <NavItem href="/clients" icon={Building2} label="거래처 관리" />
+          <NavItem href="/clients" icon={Building2} pathname={pathname} onClose={onClose} label="거래처 관리" />
 
           {/* Orders Collapsible */}
           <div className="pt-2">
@@ -271,24 +273,24 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
             
             {isOrdersExpanded && (
               <div className="mt-1 ml-4 pl-4 border-l border-neutral-200 dark:border-neutral-800 space-y-1">
-                <NavItem href="/orders/request" icon={FileCheck} label="발주 신청함" />
-                <NavItem href="/orders/approvals" icon={FileCheck} label="발주 결재함" />
-                <NavItem href="/orders" icon={FileCheck} label="발주" />
+                <NavItem href="/orders/request" icon={FileCheck} pathname={pathname} onClose={onClose} label="발주 신청함" />
+                <NavItem href="/orders/approvals" icon={FileCheck} pathname={pathname} onClose={onClose} label="발주 결재함" />
+                <NavItem href="/orders" icon={FileCheck} pathname={pathname} onClose={onClose} label="발주" />
               </div>
             )}
           </div>
 
           {appUser && appUser.planType !== "PERSONAL" && (RankWeight[appUser.rank || "사원"] > 1 || appUser.role === "master") && (
-            <NavItem href="/staff" icon={Users} label="회사 및 직원 관리" />
+            <NavItem href="/staff" icon={Users} pathname={pathname} onClose={onClose} label="회사 및 직원 관리" />
           )}
           
           <div className="pt-4 mt-4 border-t border-neutral-200 dark:border-neutral-800">
             {appUser?.role === 'master' && (
-              <NavItem href="/billing" icon={CreditCard} label="구독 및 결제" />
+              <NavItem href="/billing" icon={CreditCard} pathname={pathname} onClose={onClose} label="구독 및 결제" />
             )}
-            <NavItem href="/support" icon={HeadphonesIcon} label="고객센터" />
-            <NavItem href="/system-notices" icon={Megaphone} label="시스템 공지" />
-            <NavItem href="/settings" icon={Settings} label="설정" />
+            <NavItem href="/support" icon={HeadphonesIcon} pathname={pathname} onClose={onClose} label="고객센터" />
+            <NavItem href="/system-notices" icon={Megaphone} pathname={pathname} onClose={onClose} label="시스템 공지" />
+            <NavItem href="/settings" icon={Settings} pathname={pathname} onClose={onClose} label="설정" />
           </div>
         </nav>
 
