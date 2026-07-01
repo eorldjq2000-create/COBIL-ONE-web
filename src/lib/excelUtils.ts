@@ -61,7 +61,7 @@ export const exportToExcel = async (listId: string, folderId: string, folderName
 
     const listItems: any[] = [];
     snapshot.forEach(docSnap => {
-      const data = docSnap.data();
+      const data = docSnap.data() as any;
       const rowData = [
         safeNum(data.item_name),
         safeNum(data.sku_code)

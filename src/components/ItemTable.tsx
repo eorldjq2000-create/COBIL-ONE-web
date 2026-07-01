@@ -113,7 +113,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
       q = query(itemsRef, where("folder_id", "==", folderId), orderBy("item_name"))
     }
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
+    const unsubscribe = onSnapshot(q, (snapshot: any) => {
       const data = snapshot.docs.map(doc => ({ item_id: doc.id, ...doc.data() })) as Item[]
       setItems(data)
       setIndexError(null)
