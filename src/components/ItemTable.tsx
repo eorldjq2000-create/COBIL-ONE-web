@@ -46,7 +46,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
   // New Item State
   const [isAdding, setIsAdding] = useState(false)
   const [isAddingItem, setIsAddingItem] = useState(false)
-  const [newItem, setNewItem] = useState({ item_name: "", sku_code: "", quantity: 0, unit: "개", safety_stock: 10, expiration_date: "", target_client: "" })
+  const [newItem, setNewItem] = useState({ item_name: "", sku_code: "", quantity: 0, unit: "개", safety_stock: 10, max_stock: 0, expiration_date: "", target_client: "" })
 
   // Loading states for actions
   const [isSubmittingTx, setIsSubmittingTx] = useState(false)

@@ -2,13 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase-admin';
 import { verifyAdmin } from '@/lib/api-auth';
 
-export async function PATCH(request: NextRequest, { params }: { params: { uid: string } }) {
+export async function PATCH(request: NextRequest, { params }: { params: Promise<{ uid: string }> }) {
   const authResult = await verifyAdmin(request);
   if (authResult.error) {
     return NextResponse.json({ error: authResult.error }, { status: authResult.status });
   }
 
-  const { uid } = params;
+  const { uid } = await params;
 
   try {
     const body = await request.json();

@@ -79,7 +79,7 @@ export default function LoginPage() {
         }
         // ------------------------------
         
-        const userData = userDoc.data();
+        userData = userDoc.data();
 
         if (userData?.role === 'admin') {
           toast.success("관리자 계정 확인 중...");
