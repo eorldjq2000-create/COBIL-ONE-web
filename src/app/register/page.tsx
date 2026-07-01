@@ -1,0 +1,257 @@
+"use client";
+
+import { useState } from "react";
+import { createUserWithEmailAndPassword, sendEmailVerification } from "firebase/auth";
+import { doc, getDoc, runTransaction, serverTimestamp } from "firebase/firestore";
+import { auth, db } from "@/lib/firebase";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { toast } from "sonner";
+import { Building2 } from "lucide-react";
+
+export default function RegisterMasterPage() {
+  const [name, setName] = useState("");
+  const [companyName, setCompanyName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [planType, setPlanType] = useState("COMPANY_5");
+  const [loading, setLoading] = useState(false);
+  const router = useRouter();
+
+  const generateCompanyCode = () => {
+    return Math.random().toString(36).substring(2, 10).toUpperCase();
+  };
+
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!db) {
+      toast.error("Firebase 환경변수가 설정되지 않았습니다.");
+      return;
+    }
+
+    setLoading(true);
+    sessionStorage.setItem("isLoggingIn", "true");
+    let authCreated = false;
+    
+    try {
+      // 1. Create Auth User
+      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      const user = userCredential.user;
+      authCreated = true;
+
+      // 2. Generate Unique Company Code
+      let company_code = "";
+      let isUnique = false;
+      let attempts = 0;
+      
+      while (!isUnique && attempts < 5) {
+        company_code = generateCompanyCode();
+        const snap = await getDoc(doc(db, "Companies", company_code));
+        if (!snap.exists()) isUnique = true;
+        attempts++;
+      }
+
+      if (!isUnique) {
+        throw new Error("고유 회사 코드를 생성하지 못했습니다. 다시 시도해주세요.");
+      }
+
+      // 3. Transaction to create Companies and Users records safely
+      await runTransaction(db, async (transaction) => {
+        const companyRef = doc(db, "Companies", company_code);
+        const companyDoc = await transaction.get(companyRef);
+        
+        if (companyDoc.exists()) {
+          throw new Error("Code Collision"); // 찰나의 순간 중복 발생 시
+        }
+
+        let maxStaff = 5;
+        if (planType === "COMPANY_10") maxStaff = 10;
+        if (planType === "COMPANY_15") maxStaff = 15;
+
+        transaction.set(companyRef, {
+          company_code,
+          company_name: companyName,
+          master_uid: user.uid,
+          planType,
+          subscriptionStatus: "ACTIVE",
+          maxStaff,
+          maxLists: 9999,
+          created_at: serverTimestamp()
+        });
+
+        const userRef = doc(db, "Users", user.uid);
+        
+        const sessionId = Math.random().toString(36).substring(2) + Date.now().toString(36);
+        localStorage.setItem("sessionId", sessionId);
+
+        transaction.set(userRef, {
+          uid: user.uid,
+          email: user.email,
+          company_code,
+          company_name: companyName,
+          role: "master",
+          user_name: name,
+          permission_level: 99,
+          planType,
+          subscriptionStatus: "ACTIVE",
+          maxStaff,
+          maxLists: 9999,
+          joined_at: serverTimestamp(),
+          sessionId: sessionId
+        });
+      });
+
+      await sendEmailVerification(user);
+
+      toast.success("회사(대표자) 계정 생성이 완료되었습니다! 인증 메일을 확인해주세요.");
+      router.push("/verify-email");
+      
+    } catch (error: any) {
+      console.error(error);
+      if (error.code === 'auth/email-already-in-use') {
+        toast.error("이미 가입된 이메일입니다.");
+      } else if (error.message === "Code Collision") {
+        toast.error("코드 생성 충돌이 발생했습니다. 다시 시도해주세요.");
+      } else {
+        toast.error(error.message || "회원가입 중 오류가 발생했습니다.");
+      }
+    } finally {
+      sessionStorage.removeItem("isLoggingIn");
+      setLoading(false);
+    }
+  };
+
+  return (
+    <main className="min-h-screen flex items-center justify-center p-4 bg-neutral-50 dark:bg-black">
+      <div className="w-full max-w-md bg-white dark:bg-neutral-900 rounded-3xl p-8 shadow-xl border border-neutral-200 dark:border-neutral-800">
+        <div className="flex flex-col items-center mb-8">
+          <div className="p-3 bg-blue-50 dark:bg-blue-900/30 rounded-2xl mb-4">
+            <Building2 className="w-8 h-8 text-blue-600 dark:text-blue-500" />
+          </div>
+          <h1 className="text-2xl font-bold text-neutral-900 dark:text-white">회사 등록 (대표자)</h1>
+          <p className="text-neutral-500 text-sm mt-2 text-center">
+            새로운 회사의 마스터 계정을 생성합니다.<br/>가입 후 직원을 초대할 수 있습니다.
+          </p>
+        </div>
+
+        <form onSubmit={handleRegister} className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
+              회사명 (또는 상호명)
+            </label>
+            <input
+              type="text"
+              required
+              value={companyName}
+              onChange={(e) => setCompanyName(e.target.value)}
+              className="w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow"
+              placeholder="안티그래비티 주식회사"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
+              대표자 이름
+            </label>
+            <input
+              type="text"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow"
+              placeholder="홍길동"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
+              로그인 이메일
+            </label>
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow"
+              placeholder="ceo@company.com"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
+              비밀번호 (6자리 이상)
+            </label>
+            <input
+              type="password"
+              required
+              minLength={6}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow"
+              placeholder="••••••••"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
+              요금제 선택 (정기 구독)
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { id: "COMPANY_5", label: "베이직 (5명 이하)", price: "₩10,000/월" },
+                { id: "COMPANY_10", label: "스탠다드 (10명 이하)", price: "₩18,000/월" },
+                { id: "COMPANY_15", label: "프리미엄 (15명 이하)", price: "₩25,000/월" }
+              ].map((plan) => (
+                <label
+                  key={plan.id}
+                  className={`flex flex-col p-3 border rounded-xl cursor-pointer transition-all ${
+                    planType === plan.id
+                      ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20 ring-1 ring-blue-500"
+                      : "border-neutral-200 dark:border-neutral-800 hover:border-blue-300"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="planType"
+                    value={plan.id}
+                    checked={planType === plan.id}
+                    onChange={(e) => setPlanType(e.target.value)}
+                    className="hidden"
+                  />
+                  <span className="font-semibold text-sm text-neutral-900 dark:text-white">{plan.label}</span>
+                  <span className="text-xs text-blue-600 dark:text-blue-400 mt-1">{plan.price}</span>
+                </label>
+              ))}
+            </div>
+            <div className="mt-3 p-3 bg-neutral-100 dark:bg-neutral-800/50 rounded-lg text-xs text-neutral-600 dark:text-neutral-400 text-center">
+              15명 이상의 <strong>무제한 플랜 도입</strong>은 고객센터로 개별 문의 바랍니다.
+            </div>
+            <p className="text-xs text-neutral-500 mt-2">
+              * 실제 결제 시스템은 추후 연동됩니다. (현재는 즉시 가입 완료)
+            </p>
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full py-3 mt-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition-colors disabled:opacity-50"
+          >
+            {loading ? "계정 생성 중..." : "회사 생성 및 가입"}
+          </button>
+        </form>
+
+        <div className="mt-6 pt-6 border-t border-neutral-100 dark:border-neutral-800 text-center flex flex-col gap-2">
+          <p className="text-sm text-neutral-500 dark:text-neutral-400">
+            혼자서 사용해보고 싶으신가요?{" "}
+            <Link href="/register-personal" className="text-green-600 dark:text-green-400 font-medium hover:underline">
+              개인용(체험판) 가입하기
+            </Link>
+          </p>
+          <p className="text-sm text-neutral-500 dark:text-neutral-400">
+            이미 계정이 있으신가요?{" "}
+            <Link href="/login" className="text-blue-600 dark:text-blue-400 font-medium hover:underline">
+              로그인하기
+            </Link>
+          </p>
+        </div>
+      </div>
+    </main>
+  );
+}

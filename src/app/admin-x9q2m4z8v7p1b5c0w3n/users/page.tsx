@@ -1,0 +1,365 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { db } from '@/lib/firebase';
+import { collection, getDocs, doc, getDoc, updateDoc, onSnapshot } from 'firebase/firestore';
+import { Search, ShieldAlert, Star, Ban, Shield, ShieldOff, ArrowUp, ArrowDown, Building2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { useAuth } from '@/contexts/AuthContext';
+
+export default function AdminUsers() {
+  const { appUser } = useAuth();
+  const [users, setUsers] = useState<any[]>([]);
+  const [filteredUsers, setFilteredUsers] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  
+  // Sorting
+  const [sortConfig, setSortConfig] = useState<{ key: string, direction: 'asc' | 'desc' } | null>({ key: 'joined_at', direction: 'desc' });
+  
+  // Filters
+  const [searchTerm, setSearchTerm] = useState('');
+  const [filterPremium, setFilterPremium] = useState(false);
+  const [filterBlocked, setFilterBlocked] = useState(false);
+
+  useEffect(() => {
+    setIsLoading(true);
+    const unsubscribe = onSnapshot(collection(db, 'Users'), (snapshot) => {
+      const fetchedUsers: any[] = [];
+      snapshot.forEach((docSnap) => {
+        const data = docSnap.data();
+        // 기업 코드가 없거나, 개인용 플랜인 회원만 표시
+        if (!data.company_code || data.planType === 'PERSONAL') {
+          fetchedUsers.push({ id: docSnap.id, ...data });
+        }
+      });
+      // Sort by joined_at descending if available
+      fetchedUsers.sort((a, b) => {
+        const aTime = a.joined_at?.seconds || a.created_at?.seconds || 0;
+        const bTime = b.joined_at?.seconds || b.created_at?.seconds || 0;
+        return bTime - aTime;
+      });
+      setUsers(fetchedUsers);
+      setIsLoading(false);
+    }, (error) => {
+      console.error('Failed to fetch users', error);
+      setIsLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    let result = users;
+    
+    if (searchTerm) {
+      result = result.filter(u => u.email?.toLowerCase().includes(searchTerm.toLowerCase()) || u.id.includes(searchTerm));
+    }
+    
+    if (filterPremium) {
+      result = result.filter(u => u.subscription_status === 'active' || u.subscriptionStatus === 'ACTIVE');
+    }
+    
+    if (filterBlocked) {
+      result = result.filter(u => u.is_blocked === true);
+    }
+    
+    if (sortConfig) {
+      result.sort((a, b) => {
+        let valA, valB;
+        if (sortConfig.key === 'joined_at') {
+          valA = a.joined_at?.seconds || a.created_at?.seconds || 0;
+          valB = b.joined_at?.seconds || b.created_at?.seconds || 0;
+        } else if (sortConfig.key === 'name') {
+          valA = (a.user_name || '').toLowerCase();
+          valB = (b.user_name || '').toLowerCase();
+        } else if (sortConfig.key === 'plan') {
+          valA = a.planType || 'FREE';
+          valB = b.planType || 'FREE';
+        } else if (sortConfig.key === 'role') {
+          valA = a.role || 'user';
+          valB = b.role || 'user';
+        }
+        
+        if (valA < valB) return sortConfig.direction === 'asc' ? -1 : 1;
+        if (valA > valB) return sortConfig.direction === 'asc' ? 1 : -1;
+        return 0;
+      });
+    }
+
+    setFilteredUsers([...result]);
+  }, [users, searchTerm, filterPremium, filterBlocked, sortConfig]);
+
+  const handleSort = (key: string) => {
+    let direction: 'asc' | 'desc' = 'asc';
+    if (sortConfig && sortConfig.key === key && sortConfig.direction === 'asc') {
+      direction = 'desc';
+    }
+    setSortConfig({ key, direction });
+  };
+
+  const handleUpdateUser = async (uid: string, updates: any) => {
+    try {
+      await updateDoc(doc(db, 'Users', uid), updates);
+      // onSnapshot이 자동 반영하므로 setUsers 수동 호출 제거
+      toast.success('회원 정보가 업데이트 되었습니다.');
+    } catch (error) {
+      console.error('Update failed', error);
+      toast.error('오류가 발생했습니다.');
+    }
+  };
+
+  const handleAssignCompany = async (user: any) => {
+    const code = window.prompt(`[${user.user_name || '이름 없음'}] 회원을 편입시킬 '회사 식별 코드'를 입력하세요:`);
+    if (!code) return;
+    
+    try {
+      const companyRef = doc(db, 'Companies', code);
+      const companySnap = await getDoc(companyRef);
+      
+      if (!companySnap.exists()) {
+        toast.error('존재하지 않는 회사 코드입니다.');
+        return;
+      }
+      
+      const companyData = companySnap.data();
+      
+      if (confirm(`정말로 이 회원을 [${companyData.company_name}] 기업의 소속 직원으로 편입시키시겠습니까?`)) {
+        await handleUpdateUser(user.id, {
+          company_code: companySnap.id,
+          company_name: companyData.company_name,
+          role: "staff",
+          planType: null,
+          permission_level: 1,
+          rank: "사원"
+        });
+      }
+    } catch (err) {
+      console.error('Failed to assign company', err);
+      toast.error('기업 소속 처리에 실패했습니다.');
+    }
+  };
+
+  const handlePlanChange = async (user: any, newPlan: string) => {
+    const isFree = newPlan === 'FREE';
+    const planNameMap: Record<string, string> = {
+      FREE: '무료 회원',
+      PERSONAL: '개인 플랜',
+      COMPANY_5: '기업 5인 플랜',
+      COMPANY_10: '기업 10인 플랜',
+      COMPANY_15: '기업 15인 플랜',
+      COMPANY_UNLIMITED: '기업 무제한 플랜'
+    };
+
+    if (!confirm(`이 유저의 등급을 [${planNameMap[newPlan]}]으로 변경하시겠습니까?`)) return;
+
+    let maxStaff = 5;
+    if (newPlan === 'COMPANY_10') maxStaff = 10;
+    if (newPlan === 'COMPANY_15') maxStaff = 15;
+    if (newPlan === 'COMPANY_UNLIMITED') maxStaff = 9999;
+    if (newPlan === 'PERSONAL' || newPlan === 'FREE') maxStaff = 1;
+
+    const updates = {
+      planType: isFree ? null : newPlan,
+      subscription_status: isFree ? 'expired' : 'active',
+      subscriptionStatus: isFree ? 'EXPIRED' : 'ACTIVE',
+      maxStaff
+    };
+    
+    await handleUpdateUser(user.id, updates);
+
+    if (user.company_code) {
+      try {
+        await updateDoc(doc(db, 'Companies', user.company_code), {
+          maxStaff,
+          planType: isFree ? null : newPlan,
+          subscriptionStatus: isFree ? 'EXPIRED' : 'ACTIVE',
+        });
+      } catch (err) {
+        console.error('Company update failed', err);
+      }
+    }
+  };
+
+  const formatDate = (timestamp: any) => {
+    if (!timestamp) return '-';
+    // Firestore Timestamp or JS Date string handling
+    const date = timestamp.seconds ? new Date(timestamp.seconds * 1000) : new Date(timestamp);
+    if (isNaN(date.getTime())) return '-';
+    return date.toLocaleDateString('ko-KR');
+  };
+
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold text-gray-900">회원 관리 (개인)</h1>
+
+      <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="relative flex-1 max-w-md">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
+          <input 
+            type="text" 
+            placeholder="이메일 또는 ID 검색..." 
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+          />
+        </div>
+        
+        <div className="flex gap-4">
+          <label className="flex items-center space-x-2 text-sm font-medium text-gray-700 cursor-pointer">
+            <input 
+              type="checkbox" 
+              checked={filterPremium}
+              onChange={(e) => setFilterPremium(e.target.checked)}
+              className="rounded text-indigo-600 focus:ring-indigo-500 h-4 w-4"
+            />
+            <span>유료 회원만</span>
+          </label>
+          <label className="flex items-center space-x-2 text-sm font-medium text-gray-700 cursor-pointer">
+            <input 
+              type="checkbox" 
+              checked={filterBlocked}
+              onChange={(e) => setFilterBlocked(e.target.checked)}
+              className="rounded text-red-600 focus:ring-red-500 h-4 w-4"
+            />
+            <span>정지 회원만</span>
+          </label>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-gray-200">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100" onClick={() => handleSort('name')}>
+                  <div className="flex items-center">
+                    유저 정보
+                    {sortConfig?.key === 'name' && (sortConfig.direction === 'asc' ? <ArrowUp className="w-3 h-3 ml-1" /> : <ArrowDown className="w-3 h-3 ml-1" />)}
+                  </div>
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100" onClick={() => handleSort('joined_at')}>
+                  <div className="flex items-center">
+                    가입일
+                    {sortConfig?.key === 'joined_at' && (sortConfig.direction === 'asc' ? <ArrowUp className="w-3 h-3 ml-1" /> : <ArrowDown className="w-3 h-3 ml-1" />)}
+                  </div>
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100" onClick={() => handleSort('plan')}>
+                  <div className="flex items-center">
+                    상태
+                    {sortConfig?.key === 'plan' && (sortConfig.direction === 'asc' ? <ArrowUp className="w-3 h-3 ml-1" /> : <ArrowDown className="w-3 h-3 ml-1" />)}
+                  </div>
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100" onClick={() => handleSort('role')}>
+                  <div className="flex items-center">
+                    권한
+                    {sortConfig?.key === 'role' && (sortConfig.direction === 'asc' ? <ArrowUp className="w-3 h-3 ml-1" /> : <ArrowDown className="w-3 h-3 ml-1" />)}
+                  </div>
+                </th>
+                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">제어</th>
+              </tr>
+            </thead>
+            <tbody className="bg-white divide-y divide-gray-200">
+              {isLoading ? (
+                <tr>
+                  <td colSpan={5} className="px-6 py-12 text-center text-gray-500">
+                    데이터를 불러오는 중입니다...
+                  </td>
+                </tr>
+              ) : filteredUsers.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-6 py-12 text-center text-gray-500">
+                    검색 결과가 없습니다.
+                  </td>
+                </tr>
+              ) : (
+                filteredUsers.map((user) => (
+                  <tr key={user.id} className="hover:bg-gray-50">
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="flex flex-col">
+                        <span className="text-sm font-medium text-gray-900">
+                          {user.user_name || '이름 없음'} <span className="text-gray-500 font-normal">({user.email || '이메일 없음'})</span>
+                        </span>
+                        <span className="text-xs text-gray-500">{user.id}</span>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {formatDate(user.joined_at || user.created_at)}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      {user.is_blocked ? (
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+                          정지됨
+                        </span>
+                      ) : (
+                        <select
+                          value={user.planType || (user.subscription_status === 'active' || user.subscriptionStatus === 'ACTIVE' ? 'PERSONAL' : 'FREE')}
+                          onChange={(e) => handlePlanChange(user, e.target.value)}
+                          className={`text-xs font-medium rounded-full px-2 py-1 outline-none cursor-pointer border focus:ring-2 focus:ring-indigo-500 ${
+                            user.subscription_status === 'active' || user.subscriptionStatus === 'ACTIVE'
+                              ? 'bg-green-50 text-green-700 border-green-200' 
+                              : 'bg-gray-50 text-gray-700 border-gray-200'
+                          }`}
+                        >
+                          <option value="FREE">무료 회원</option>
+                          <option value="PERSONAL">개인 플랜</option>
+                          <option value="COMPANY_5">기업 5인 플랜</option>
+                          <option value="COMPANY_10">기업 10인 플랜</option>
+                          <option value="COMPANY_15">기업 15인 플랜</option>
+                          <option value="COMPANY_UNLIMITED">기업 무제한 플랜</option>
+                        </select>
+                      )}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {user.role === 'admin' ? (
+                        <span className="inline-flex items-center text-indigo-600 font-semibold"><ShieldAlert className="w-4 h-4 mr-1"/> Admin</span>
+                      ) : 'User'}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                      <div className="flex justify-end space-x-2">
+                        {user.role !== 'master' && user.id !== appUser?.uid && (
+                          <button
+                            onClick={() => {
+                              const isAdmin = user.role === 'admin';
+                              const action = isAdmin ? '관리자 팀원에서 제외' : '관리자 팀원으로 임명';
+                              if(confirm(`이 계정을 ${action} 하시겠습니까?`)) {
+                                handleUpdateUser(user.id, { role: isAdmin ? null : 'admin' });
+                              }
+                            }}
+                            className={`${user.role === 'admin' ? 'text-indigo-600 bg-indigo-50' : 'text-gray-400 bg-gray-50'} hover:opacity-80 p-2 rounded-lg`}
+                            title={user.role === 'admin' ? "관리자 제외" : "관리자 임명"}
+                          >
+                            {user.role === 'admin' ? <ShieldOff className="w-4 h-4" /> : <Shield className="w-4 h-4" />}
+                          </button>
+                        )}
+                        <button 
+                          onClick={() => {
+                            const isBlocked = user.is_blocked;
+                            const action = isBlocked ? '정지 해제' : '정지';
+                            if(confirm(`이 계정을 ${action} 하시겠습니까?`)) {
+                              handleUpdateUser(user.id, { is_blocked: !isBlocked });
+                            }
+                          }}
+                          className={`${user.is_blocked ? 'text-green-600 bg-green-50' : 'text-red-600 bg-red-50'} hover:opacity-80 p-2 rounded-lg`}
+                          title={user.is_blocked ? "계정 정지 해제" : "계정 정지"}
+                        >
+                          <Ban className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => handleAssignCompany(user)}
+                          className="text-blue-600 bg-blue-50 hover:opacity-80 p-2 rounded-lg"
+                          title="기업에 소속시키기"
+                        >
+                          <Building2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}

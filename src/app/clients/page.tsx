@@ -1,0 +1,389 @@
+"use client"
+
+import { useState, useEffect } from "react"
+import { useAuth } from "@/contexts/AuthContext"
+import { db } from "@/lib/firebase"
+import { collection, query, where, onSnapshot, addDoc, serverTimestamp, deleteDoc, doc, updateDoc } from "firebase/firestore"
+import { toast } from "sonner"
+import { Building2, Plus, Search, Trash2, Edit2, X, Check, ArrowUp, ArrowDown } from "lucide-react"
+
+interface Client {
+  id: string
+  client_name: string
+  contact: string
+  email: string
+  company_code: string
+}
+
+export default function ClientsPage() {
+  const { appUser } = useAuth()
+  const [clients, setClients] = useState<Client[]>([])
+  const [searchTerm, setSearchTerm] = useState("")
+  const [isAdding, setIsAdding] = useState(false)
+  
+  const [sortColumn, setSortColumn] = useState<"client_name" | "contact" | "email">("client_name")
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc")
+  
+  // New Client State
+  const [newName, setNewName] = useState("")
+  const [newContact, setNewContact] = useState("")
+  const [newEmail, setNewEmail] = useState("")
+
+  // Edit State
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editName, setEditName] = useState("")
+  const [editContact, setEditContact] = useState("")
+  const [editEmail, setEditEmail] = useState("")
+
+  useEffect(() => {
+    if (!appUser?.company_code) return
+
+    const q = query(
+      collection(db, "Clients"),
+      where("company_code", "==", appUser.company_code)
+    )
+
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const data = snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      })) as Client[]
+      
+      // Sort alphabetically by name
+      data.sort((a, b) => a.client_name.localeCompare(b.client_name))
+      setClients(data)
+    })
+
+    return () => unsubscribe()
+  }, [appUser?.company_code])
+
+  const handleAddClient = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newName.trim() || !appUser?.company_code) return
+
+    try {
+      await addDoc(collection(db, "Clients"), {
+        client_name: newName.trim(),
+        contact: newContact.trim(),
+        email: newEmail.trim(),
+        company_code: appUser.company_code,
+        created_at: serverTimestamp()
+      })
+      toast.success("거래처가 추가되었습니다.")
+      setIsAdding(false)
+      setNewName("")
+      setNewContact("")
+      setNewEmail("")
+    } catch (error) {
+      console.error(error)
+      toast.error("거래처 추가에 실패했습니다.")
+    }
+  }
+
+  const handleDeleteClient = async (id: string, name: string) => {
+    if (!confirm(`${name} 거래처를 삭제하시겠습니까?`)) return
+    try {
+      await deleteDoc(doc(db, "Clients", id))
+      toast.success("삭제되었습니다.")
+    } catch (error) {
+      console.error(error)
+      toast.error("삭제에 실패했습니다.")
+    }
+  }
+
+  const startEdit = (client: Client) => {
+    setEditingId(client.id)
+    setEditName(client.client_name)
+    setEditContact(client.contact || "")
+    setEditEmail(client.email || "")
+  }
+
+  const saveEdit = async (id: string) => {
+    if (!editName.trim()) return
+    try {
+      await updateDoc(doc(db, "Clients", id), {
+        client_name: editName.trim(),
+        contact: editContact.trim(),
+        email: editEmail.trim()
+      })
+      toast.success("거래처 정보가 수정되었습니다.")
+      setEditingId(null)
+    } catch (error) {
+      console.error(error)
+      toast.error("수정에 실패했습니다.")
+    }
+  }
+
+  const filteredClients = clients.filter(c => 
+    c.client_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    c.contact?.includes(searchTerm) ||
+    c.email?.toLowerCase().includes(searchTerm.toLowerCase())
+  )
+
+  const sortedClients = [...filteredClients].sort((a, b) => {
+    const aVal = a[sortColumn] || ""
+    const bVal = b[sortColumn] || ""
+    if (sortDirection === "asc") return aVal.localeCompare(bVal)
+    return bVal.localeCompare(aVal)
+  })
+
+  const handleSort = (column: "client_name" | "contact" | "email") => {
+    if (sortColumn === column) {
+      setSortDirection(prev => prev === "asc" ? "desc" : "asc")
+    } else {
+      setSortColumn(column)
+      setSortDirection("asc")
+    }
+  }
+
+  const SortIcon = ({ column }: { column: "client_name" | "contact" | "email" }) => {
+    if (sortColumn !== column) return null
+    return sortDirection === "asc" ? <ArrowUp className="w-4 h-4 inline-block ml-1" /> : <ArrowDown className="w-4 h-4 inline-block ml-1" />
+  }
+
+  return (
+    <div className="w-full max-w-[95%] mx-auto p-4 md:p-8 space-y-6 pb-20">
+      <header className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-black tracking-tight text-neutral-900 dark:text-white flex items-center gap-3">
+            <Building2 className="w-8 h-8 text-blue-500" />
+            거래처 관리
+          </h1>
+          <p className="text-neutral-500 dark:text-neutral-400 mt-2 font-medium">
+            발주 및 입출고에 사용할 거래처(공급사, 고객사 등) 목록을 관리합니다.
+          </p>
+        </div>
+        <button
+          onClick={() => setIsAdding(!isAdding)}
+          className="flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold transition-all active:scale-95 shadow-sm shadow-blue-600/20"
+        >
+          {isAdding ? <X className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
+          {isAdding ? "취소" : "새 거래처 등록"}
+        </button>
+      </header>
+
+      {/* Add Client Form */}
+      {isAdding && (
+        <form onSubmit={handleAddClient} className="bg-white dark:bg-neutral-900 p-5 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm animate-in slide-in-from-top-4 duration-300">
+          <h3 className="font-bold text-neutral-900 dark:text-white mb-4">새 거래처 정보 입력</h3>
+          <div className="grid md:grid-cols-3 gap-4 mb-4">
+            <div>
+              <label className="block text-sm font-medium text-neutral-500 dark:text-neutral-400 mb-1">회사명 *</label>
+              <input
+                type="text"
+                required
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="예: 대한물류"
+                className="w-full p-2.5 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-neutral-500 dark:text-neutral-400 mb-1">연락처</label>
+              <input
+                type="text"
+                value={newContact}
+                onChange={(e) => setNewContact(e.target.value)}
+                placeholder="예: 02-1234-5678"
+                className="w-full p-2.5 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-neutral-500 dark:text-neutral-400 mb-1">이메일</label>
+              <input
+                type="email"
+                value={newEmail}
+                onChange={(e) => setNewEmail(e.target.value)}
+                placeholder="예: contact@company.com"
+                className="w-full p-2.5 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end">
+            <button type="submit" className="px-5 py-2.5 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-bold rounded-xl hover:bg-neutral-800 dark:hover:bg-neutral-100 transition-colors">
+              등록하기
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Search & List */}
+      <div className="bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm overflow-hidden">
+        <div className="p-4 border-b border-neutral-200 dark:border-neutral-800">
+          <div className="relative max-w-sm">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
+            <input
+              type="text"
+              placeholder="거래처 이름, 연락처 검색..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full pl-9 pr-4 py-2 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow text-sm"
+            />
+          </div>
+        </div>
+
+        {/* PC Table View */}
+        <div className="hidden md:block overflow-x-auto">
+          <table className="w-full text-left text-sm whitespace-nowrap">
+            <thead className="bg-neutral-50 dark:bg-neutral-950/50 text-neutral-500 dark:text-neutral-400">
+              <tr>
+                <th className="px-6 py-3 font-semibold cursor-pointer select-none hover:text-neutral-900 dark:hover:text-neutral-200 transition-colors" onClick={() => handleSort("client_name")}>
+                  회사명 <SortIcon column="client_name" />
+                </th>
+                <th className="px-6 py-3 font-semibold cursor-pointer select-none hover:text-neutral-900 dark:hover:text-neutral-200 transition-colors" onClick={() => handleSort("contact")}>
+                  연락처 <SortIcon column="contact" />
+                </th>
+                <th className="px-6 py-3 font-semibold cursor-pointer select-none hover:text-neutral-900 dark:hover:text-neutral-200 transition-colors" onClick={() => handleSort("email")}>
+                  이메일 <SortIcon column="email" />
+                </th>
+                <th className="px-6 py-3 font-semibold text-right">관리</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+              {sortedClients.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="px-6 py-8 text-center text-neutral-500">
+                    등록된 거래처가 없습니다.
+                  </td>
+                </tr>
+              ) : (
+                sortedClients.map(client => (
+                  <tr key={client.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-900/50 group transition-colors">
+                    <td className="px-6 py-3">
+                      {editingId === client.id ? (
+                        <input
+                          type="text"
+                          value={editName}
+                          onChange={(e) => setEditName(e.target.value)}
+                          className="w-full p-1.5 border border-neutral-300 dark:border-neutral-700 rounded bg-white dark:bg-neutral-950 focus:outline-none focus:border-blue-500"
+                        />
+                      ) : (
+                        <span className="font-bold text-neutral-900 dark:text-white">{client.client_name}</span>
+                      )}
+                    </td>
+                    <td className="px-6 py-3">
+                      {editingId === client.id ? (
+                        <input
+                          type="text"
+                          value={editContact}
+                          onChange={(e) => setEditContact(e.target.value)}
+                          className="w-full p-1.5 border border-neutral-300 dark:border-neutral-700 rounded bg-white dark:bg-neutral-950 focus:outline-none focus:border-blue-500"
+                        />
+                      ) : (
+                        <span className="text-neutral-600 dark:text-neutral-400">{client.contact || "-"}</span>
+                      )}
+                    </td>
+                    <td className="px-6 py-3">
+                      {editingId === client.id ? (
+                        <input
+                          type="email"
+                          value={editEmail}
+                          onChange={(e) => setEditEmail(e.target.value)}
+                          className="w-full p-1.5 border border-neutral-300 dark:border-neutral-700 rounded bg-white dark:bg-neutral-950 focus:outline-none focus:border-blue-500"
+                        />
+                      ) : (
+                        <span className="text-neutral-600 dark:text-neutral-400">{client.email || "-"}</span>
+                      )}
+                    </td>
+                    <td className="px-6 py-3 text-right">
+                      {editingId === client.id ? (
+                        <div className="flex items-center justify-end gap-2">
+                          <button onClick={() => saveEdit(client.id)} className="p-1.5 text-green-600 hover:bg-green-50 dark:hover:bg-green-900/20 rounded-lg">
+                            <Check className="w-4 h-4" />
+                          </button>
+                          <button onClick={() => setEditingId(null)} className="p-1.5 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-lg">
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <button onClick={() => startEdit(client)} className="p-1.5 text-neutral-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-neutral-800 rounded-lg">
+                            <Edit2 className="w-4 h-4" />
+                          </button>
+                          <button onClick={() => handleDeleteClient(client.id, client.client_name)} className="p-1.5 text-neutral-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-neutral-800 rounded-lg">
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Mobile Card View */}
+        <div className="block md:hidden p-4 space-y-3">
+          {sortedClients.length === 0 ? (
+            <div className="py-8 text-center text-neutral-500">
+              등록된 거래처가 없습니다.
+            </div>
+          ) : (
+            sortedClients.map(client => (
+              <div key={`mobile-${client.id}`} className="bg-white dark:bg-neutral-950 p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 shadow-sm flex flex-col gap-3">
+                {editingId === client.id ? (
+                  <div className="flex flex-col gap-2">
+                    <input
+                      type="text"
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                      placeholder="회사명"
+                      className="w-full p-2 border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-neutral-900 focus:outline-none focus:border-blue-500 text-sm"
+                    />
+                    <input
+                      type="text"
+                      value={editContact}
+                      onChange={(e) => setEditContact(e.target.value)}
+                      placeholder="연락처"
+                      className="w-full p-2 border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-neutral-900 focus:outline-none focus:border-blue-500 text-sm"
+                    />
+                    <input
+                      type="email"
+                      value={editEmail}
+                      onChange={(e) => setEditEmail(e.target.value)}
+                      placeholder="이메일"
+                      className="w-full p-2 border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-neutral-900 focus:outline-none focus:border-blue-500 text-sm"
+                    />
+                    <div className="flex justify-end gap-2 mt-2">
+                      <button onClick={() => setEditingId(null)} className="px-3 py-1.5 text-sm text-neutral-600 bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 dark:text-neutral-300 rounded-lg">
+                        취소
+                      </button>
+                      <button onClick={() => saveEdit(client.id)} className="px-3 py-1.5 text-sm text-white bg-blue-600 hover:bg-blue-700 rounded-lg font-medium">
+                        저장
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex justify-between items-start">
+                      <h3 className="font-bold text-lg text-neutral-900 dark:text-white">{client.client_name}</h3>
+                      <div className="flex gap-1">
+                        <button onClick={() => startEdit(client)} className="p-2 text-neutral-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-colors">
+                          <Edit2 className="w-4 h-4" />
+                        </button>
+                        <button onClick={() => handleDeleteClient(client.id, client.client_name)} className="p-2 text-neutral-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors">
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                    <div className="flex flex-col gap-1 text-sm bg-neutral-50 dark:bg-neutral-900/50 p-3 rounded-lg border border-neutral-100 dark:border-neutral-800">
+                      <div className="flex items-center gap-2">
+                        <span className="text-neutral-500 font-medium w-12">연락처</span>
+                        <span className="text-neutral-700 dark:text-neutral-300">{client.contact || "-"}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-neutral-500 font-medium w-12">이메일</span>
+                        <span className="text-neutral-700 dark:text-neutral-300 truncate">{client.email || "-"}</span>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

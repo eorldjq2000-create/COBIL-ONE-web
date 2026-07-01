@@ -1,0 +1,26 @@
+import { initializeApp, cert, getApps, getApp } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
+import { getAuth } from 'firebase-admin/auth';
+
+export function getAdminApp() {
+  if (getApps().length > 0) {
+    return getApp();
+  }
+
+  const privateKey = process.env.FIREBASE_PRIVATE_KEY;
+  if (!privateKey || privateKey.includes('YOUR-PRIVATE-KEY')) {
+    // 빌드 타임 에러 방지를 위한 더미 앱 초기화 (실행 시에는 API 로직에서 에러 발생)
+    return initializeApp({ projectId: 'demo-project' });
+  }
+
+  return initializeApp({
+    credential: cert({
+      projectId: process.env.FIREBASE_PROJECT_ID,
+      clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+      privateKey: privateKey.replace(/\\n/g, '\n'),
+    }),
+  });
+}
+
+export const adminDb = getFirestore(getAdminApp());
+export const adminAuth = getAuth(getAdminApp());

@@ -1,0 +1,245 @@
+"use client";
+
+import { createContext, useContext, useEffect, useState } from "react";
+import { auth, db } from "@/lib/firebase";
+import { onAuthStateChanged, User, signOut } from "firebase/auth";
+import { doc, onSnapshot } from "firebase/firestore";
+import { useRouter, usePathname } from "next/navigation";
+import { toast } from "sonner";
+import { Package, AlertTriangle } from "lucide-react";
+
+export type RankType = "사원" | "대리" | "과장" | "차장" | "부장" | "이사" | "대표";
+export const RankWeight: Record<RankType, number> = {
+  "사원": 1,
+  "대리": 3,
+  "과장": 4,
+  "차장": 5,
+  "부장": 6,
+  "이사": 7,
+  "대표": 99
+};
+
+export interface AppUser {
+  uid: string;
+  email: string;
+  company_code: string | null;
+  company_name: string | null;
+  role: "master" | "staff" | "personal" | null;
+  user_name: string;
+  rank?: RankType | null;
+  permission_level?: number;
+  planType?: 'PERSONAL' | 'COMPANY_5' | 'COMPANY_10' | 'COMPANY_15' | 'COMPANY_UNLIMITED' | null;
+  subscriptionStatus?: 'TRIAL' | 'ACTIVE' | 'EXPIRED' | null;
+  maxStaff?: number;
+  maxLists?: number;
+  is_blocked?: boolean;
+}
+
+interface AuthContextType {
+  currentUser: User | null;
+  appUser: AppUser | null;
+  loading: boolean;
+}
+
+const AuthContext = createContext<AuthContextType>({
+  currentUser: null,
+  appUser: null,
+  loading: true,
+});
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [appUser, setAppUser] = useState<AppUser | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [isMaintenance, setIsMaintenance] = useState(false);
+  const [maintenanceMsg, setMaintenanceMsg] = useState('');
+  const router = useRouter();
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (!auth) {
+      setLoading(false);
+      return;
+    }
+    
+    // 점검 모드 실시간 감지
+    const unsubscribeMaintenance = onSnapshot(doc(db, "system_config", "maintenance"), (docSnap) => {
+      if (docSnap.exists()) {
+        setIsMaintenance(docSnap.data().is_active || false);
+        setMaintenanceMsg(docSnap.data().message || '');
+      } else {
+        setIsMaintenance(false);
+        setMaintenanceMsg('');
+      }
+    });
+    
+    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+      setCurrentUser(user);
+      
+      if (user) {
+        // Listen to Users collection to get realtime role/company_code updates
+        // This instantly reflects "delete/revoke" actions by master
+        const unsubscribeAppUser = onSnapshot(doc(db, "Users", user.uid), (docSnap) => {
+          if (docSnap.exists()) {
+            const data = docSnap.data();
+            
+            // Concurrent Login Check
+            if (typeof window !== "undefined") {
+              const localSessionId = localStorage.getItem("sessionId");
+              const isLoggingIn = sessionStorage.getItem("isLoggingIn");
+              // If there's a sessionId in DB and it doesn't match our local one, and we aren't currently in the middle of logging in
+              if (!isLoggingIn && data.sessionId && data.sessionId !== localSessionId) {
+                signOut(auth).then(() => {
+                  toast.error("다른 기기에서 로그인하여 자동으로 로그아웃되었습니다.");
+                });
+                return;
+              }
+            }
+            
+            // If staff is revoked (company_code removed), we just let the appUser state update.
+            // The route protection useEffect will handle redirecting them to /join-company.
+
+            setAppUser({
+              uid: docSnap.id,
+              email: data.email,
+              company_code: data.company_code || null,
+              company_name: data.company_name || null,
+              role: data.role || null,
+              user_name: data.user_name || "Unknown",
+              rank: data.rank || (data.role === "master" ? "대표" : "사원"),
+              permission_level: data.permission_level || (data.role === "master" ? 99 : 1),
+              planType: data.planType || null,
+              subscriptionStatus: data.subscriptionStatus || null,
+              maxStaff: data.maxStaff || 0,
+              maxLists: data.maxLists || 0,
+              is_blocked: data.is_blocked || false,
+            });
+          } else {
+            setAppUser(null);
+          }
+          setLoading(false);
+        });
+
+        return () => unsubscribeAppUser();
+      } else {
+        setAppUser(null);
+        setLoading(false);
+      }
+    });
+
+    return () => {
+      unsubscribeAuth();
+      unsubscribeMaintenance();
+    };
+  }, []);
+
+  // Route protection
+  useEffect(() => {
+    if (!loading) {
+      const isAuthRoute = pathname === "/login" || pathname === "/register" || pathname === "/register-staff" || pathname === "/register-personal" || pathname === "/forgot-password";
+      const isJoinRoute = pathname === "/join-company";
+      const isVerifyRoute = pathname === "/verify-email";
+      const isAdminPage = pathname.startsWith("/admin-x9q2m4z8v7p1b5c0w3n");
+      
+      // Not logged in -> go to login
+      if (!currentUser && !isAuthRoute) {
+        router.push("/login");
+        return;
+      }
+      
+      // Logged in
+      if (currentUser && appUser) {
+        // Email Verification Check
+        if (!currentUser.emailVerified) {
+          if (!isVerifyRoute) {
+            router.push("/verify-email");
+          }
+          return;
+        }
+
+        // If email verified, but trying to access verify page -> redirect to dashboard
+        if (currentUser.emailVerified && isVerifyRoute) {
+          router.push("/");
+          return;
+        }
+
+        // Any user (except admin) without company_code -> must go to /join-company
+        if (appUser.role !== "admin" && !appUser.company_code) {
+          if (!isJoinRoute) {
+            router.push("/join-company");
+          }
+          return;
+        }
+
+        // Admin User -> must go to admin panel
+        if (appUser.role === "admin") {
+          if (!isAdminPage) {
+            router.push("/admin-x9q2m4z8v7p1b5c0w3n");
+          }
+          return;
+        }
+
+        // Has company_code -> cannot stay on auth routes or join route
+        if (isAuthRoute || isJoinRoute) {
+          router.push("/");
+          return;
+        }
+      } else if (currentUser && !appUser) {
+        // Logged in but appUser not loaded/exists
+        
+        // If we are actively registering, do NOT redirect. Let the registration page finish its flow.
+        if (typeof window !== "undefined" && sessionStorage.getItem("isLoggingIn") === "true") {
+           return;
+        }
+
+        // Email Verification Check FIRST
+        if (!currentUser.emailVerified) {
+          if (!isVerifyRoute) {
+            router.push("/verify-email");
+          }
+          return;
+        }
+
+        // If email is verified, but they still have no appUser doc,
+        // they need to join a company (or create personal workspace)
+        if (!isJoinRoute) {
+           router.push("/join-company");
+        }
+      }
+    }
+  }, [currentUser, appUser, loading, pathname, router]);
+
+  return (
+    <AuthContext.Provider value={{ currentUser, appUser, loading }}>
+      {loading ? (
+        <div className="min-h-screen flex flex-col items-center justify-center bg-neutral-50 dark:bg-black">
+          <Package className="w-12 h-12 text-blue-500 animate-bounce mb-4" />
+          <p className="text-neutral-500 font-medium animate-pulse">인증 정보를 확인 중입니다...</p>
+        </div>
+      ) : appUser?.is_blocked ? (
+        <div className="min-h-screen flex flex-col items-center justify-center bg-neutral-50 dark:bg-black p-4 text-center">
+          <AlertTriangle className="w-16 h-16 text-red-500 mb-4" />
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">계정이 정지되었습니다</h1>
+          <p className="text-gray-500 dark:text-gray-400 max-w-md whitespace-pre-wrap leading-relaxed">
+            관리자에 의해 계정 이용이 제한되었습니다. 관리자 또는 고객센터에 문의해 주세요.
+          </p>
+          <button onClick={() => auth.signOut()} className="mt-6 px-4 py-2 bg-neutral-200 hover:bg-neutral-300 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 rounded-lg transition-colors font-medium">
+            로그아웃
+          </button>
+        </div>
+      ) : isMaintenance && appUser?.role !== 'admin' && pathname !== '/login' ? (
+        <div className="min-h-screen flex flex-col items-center justify-center bg-neutral-50 dark:bg-black p-4 text-center">
+          <AlertTriangle className="w-16 h-16 text-red-500 mb-4" />
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">서버 점검 중입니다</h1>
+          <p className="text-gray-500 dark:text-gray-400 max-w-md whitespace-pre-wrap leading-relaxed">
+            {maintenanceMsg || "현재 시스템 안정화 및 업데이트를 위해 긴급 점검을 진행하고 있습니다.\n이용에 불편을 드려 죄송합니다. 잠시 후 다시 시도해 주세요."}
+          </p>
+        </div>
+      ) : (
+        children
+      )}
+    </AuthContext.Provider>
+  );
+}
+
+export const useAuth = () => useContext(AuthContext);

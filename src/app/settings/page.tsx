@@ -1,0 +1,297 @@
+"use client"
+import { useTheme } from "next-themes"
+import { Monitor, Moon, Sun, Trash2, AlertTriangle, Building2, Copy, Check, CreditCard } from "lucide-react"
+import { useAuth } from "@/contexts/AuthContext"
+import { useState, useEffect } from "react"
+import { auth, db } from "@/lib/firebase"
+import { deleteUser } from "firebase/auth"
+import { deleteDoc, doc, getDoc, updateDoc } from "firebase/firestore"
+import { useRouter } from "next/navigation"
+import { toast } from "sonner"
+
+export default function SettingsPage() {
+  const { theme, setTheme } = useTheme()
+  const { appUser } = useAuth()
+  const router = useRouter()
+  const [copied, setCopied] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
+  
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
+  const [deleteConfirmText, setDeleteConfirmText] = useState("")
+
+  // Alarm Settings
+  const [enableAbnormalQty, setEnableAbnormalQty] = useState(true)
+  const [abnormalQtyThreshold, setAbnormalQtyThreshold] = useState(100)
+  const [isSavingAlarms, setIsSavingAlarms] = useState(false)
+
+  // Fetch initial company settings
+  useEffect(() => {
+    const fetchCompanySettings = async () => {
+      if (!appUser?.company_code) return
+      const docRef = doc(db, "Companies", appUser.company_code)
+      const docSnap = await getDoc(docRef)
+      if (docSnap.exists() && docSnap.data().alarmSettings) {
+        const settings = docSnap.data().alarmSettings
+        setEnableAbnormalQty(settings.enableAbnormalQty ?? true)
+        setAbnormalQtyThreshold(settings.abnormalQtyThreshold ?? 100)
+      }
+    }
+    fetchCompanySettings()
+  }, [appUser?.company_code])
+
+  const handleSaveAlarmSettings = async () => {
+    if (!appUser?.company_code) return
+    setIsSavingAlarms(true)
+    try {
+      await updateDoc(doc(db, "Companies", appUser.company_code), {
+        alarmSettings: {
+          enableAbnormalQty,
+          abnormalQtyThreshold: Number(abnormalQtyThreshold) || 100
+        }
+      })
+      toast.success("알람 설정이 저장되었습니다.")
+    } catch (e) {
+      console.error(e)
+      toast.error("알람 설정 저장에 실패했습니다.")
+    } finally {
+      setIsSavingAlarms(false)
+    }
+  }
+
+  const handleCopyCode = () => {
+    if (appUser?.company_code) {
+      navigator.clipboard.writeText(appUser.company_code)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    }
+  }
+
+  const handleDeleteClick = () => {
+    if (!appUser || !auth.currentUser) return;
+    
+    if (appUser.role === "master") {
+      setIsDeleteModalOpen(true);
+      setDeleteConfirmText("");
+    } else {
+      const confirmed = window.confirm("정말로 계정을 삭제하시겠습니까?\\n삭제된 데이터는 절대 복구할 수 없습니다.");
+      if (confirmed) {
+        executeDeleteAccount();
+      }
+    }
+  }
+
+  const executeDeleteAccount = async () => {
+    if (!auth.currentUser) return;
+
+    setIsDeleting(true);
+    try {
+      const uid = auth.currentUser.uid;
+      // 대표자인 경우 회사 식별 코드 문서도 삭제
+      if (appUser?.role === "master" && appUser?.company_code) {
+        await deleteDoc(doc(db, "Companies", appUser.company_code));
+      }
+      // 1. Firestore에서 유저 정보 삭제
+      await deleteDoc(doc(db, "Users", uid));
+      // 2. Firebase Auth에서 유저 삭제
+      await deleteUser(auth.currentUser);
+      
+      toast.success("계정이 성공적으로 삭제되었습니다.");
+      // AuthContext will automatically redirect or we can push
+      router.push("/login");
+    } catch (error: any) {
+      console.error(error);
+      if (error.code === 'auth/requires-recent-login') {
+        toast.error("보안을 위해 로그아웃 후 다시 로그인한 뒤 탈퇴를 진행해주세요.");
+      } else {
+        toast.error("계정 삭제에 실패했습니다.");
+      }
+    } finally {
+      setIsDeleting(false);
+    }
+  }
+
+  return (
+    <div className="w-full max-w-[95%] mx-auto p-4 md:p-8 space-y-8 pb-20">
+      <header className="mb-8">
+        <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-br from-neutral-900 to-neutral-500 dark:from-white dark:to-neutral-400 bg-clip-text text-transparent">
+          설정
+        </h1>
+      </header>
+
+      {appUser?.role === "master" && appUser?.planType !== "PERSONAL" && (
+        <section className="bg-white dark:bg-neutral-900 p-6 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm">
+          <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-neutral-900 dark:text-white">
+            <Building2 className="w-5 h-5 text-blue-500" />
+            회사 정보 및 식별 코드
+          </h2>
+          <div className="bg-neutral-50 dark:bg-neutral-950 p-5 rounded-xl border border-neutral-200 dark:border-neutral-800 space-y-4">
+            <p className="text-neutral-600 dark:text-neutral-400 text-sm">
+              직원들이 회원가입 시 아래의 <strong>회사 식별 코드</strong>를 입력하면, 자동으로 같은 회사 작업 공간에 연결됩니다. 코드를 복사하여 직원들에게 공유해 주세요.
+            </p>
+            
+            <div className="flex flex-col md:flex-row gap-4 md:items-center">
+              <div className="flex-1">
+                <label className="text-xs font-bold text-neutral-500 dark:text-neutral-400 uppercase tracking-wider mb-1 block">회사명</label>
+                <div className="text-lg font-medium text-neutral-900 dark:text-white">
+                  {appUser?.company_name || "로딩 중..."}
+                </div>
+              </div>
+              
+              <div className="flex-2">
+                <label className="text-xs font-bold text-neutral-500 dark:text-neutral-400 uppercase tracking-wider mb-1 block">회사 식별 코드</label>
+                <div className="flex items-center gap-2">
+                  <code className="px-4 py-2 bg-white dark:bg-black border border-neutral-300 dark:border-neutral-700 rounded-lg text-blue-600 dark:text-blue-400 font-mono font-bold text-lg tracking-wider">
+                    {appUser?.company_code || "로딩 중..."}
+                  </code>
+                  <button 
+                    onClick={handleCopyCode}
+                    className="flex items-center gap-2 px-4 py-2 bg-neutral-200 hover:bg-neutral-300 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 rounded-lg transition-colors font-medium"
+                  >
+                    {copied ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4" />}
+                    {copied ? "복사됨!" : "복사"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      <section className="bg-white dark:bg-neutral-900 p-6 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm">
+        <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-neutral-900 dark:text-white">
+          테마 설정
+        </h2>
+        <div className="flex gap-4">
+          <button onClick={() => setTheme("light")} className={`flex-1 p-4 rounded-xl border flex flex-col items-center gap-2 transition-colors ${theme === "light" ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400" : "border-neutral-200 dark:border-neutral-800 text-neutral-500 hover:bg-neutral-50 dark:hover:bg-neutral-800/50"}`}>
+            <Sun className="w-6 h-6" />
+            <span className="font-medium">라이트 모드</span>
+          </button>
+          <button onClick={() => setTheme("dark")} className={`flex-1 p-4 rounded-xl border flex flex-col items-center gap-2 transition-colors ${theme === "dark" ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400" : "border-neutral-200 dark:border-neutral-800 text-neutral-500 hover:bg-neutral-50 dark:hover:bg-neutral-800/50"}`}>
+            <Moon className="w-6 h-6" />
+            <span className="font-medium">다크 모드</span>
+          </button>
+          <button onClick={() => setTheme("system")} className={`flex-1 p-4 rounded-xl border flex flex-col items-center gap-2 transition-colors ${theme === "system" ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400" : "border-neutral-200 dark:border-neutral-800 text-neutral-500 hover:bg-neutral-50 dark:hover:bg-neutral-800/50"}`}>
+            <Monitor className="w-6 h-6" />
+            <span className="font-medium">시스템 설정</span>
+          </button>
+        </div>
+      </section>
+
+      {appUser?.role === "master" && (
+        <section className="bg-white dark:bg-neutral-900 p-6 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm">
+          <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-neutral-900 dark:text-white">
+            <AlertTriangle className="w-5 h-5 text-purple-500" />
+            알람 센터 설정
+          </h2>
+          <div className="bg-neutral-50 dark:bg-neutral-950 p-5 rounded-xl border border-neutral-200 dark:border-neutral-800 space-y-6">
+            <div className="flex flex-col gap-1">
+              <label className="flex items-center gap-3 cursor-pointer">
+                <input 
+                  type="checkbox" 
+                  checked={enableAbnormalQty}
+                  onChange={(e) => setEnableAbnormalQty(e.target.checked)}
+                  className="w-5 h-5 rounded border-neutral-300 text-purple-600 focus:ring-purple-500 cursor-pointer"
+                />
+                <span className="font-bold text-neutral-900 dark:text-neutral-100">이상 수량 발생 알람 활성화</span>
+              </label>
+              <p className="text-sm text-neutral-500 pl-8">작업자가 특정 수량 이상을 한 번에 입/출고할 경우 관리자에게 알람을 보냅니다.</p>
+            </div>
+
+            {enableAbnormalQty && (
+              <div className="pl-8 flex items-center gap-3">
+                <label className="text-sm font-bold text-neutral-700 dark:text-neutral-300">기준 수량:</label>
+                <div className="relative">
+                  <input 
+                    type="number" 
+                    value={abnormalQtyThreshold}
+                    onChange={(e) => setAbnormalQtyThreshold(Number(e.target.value))}
+                    className="w-24 px-3 py-1.5 border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-black text-neutral-900 dark:text-white text-right pr-6 focus:outline-none focus:ring-2 focus:ring-purple-500 text-sm"
+                  />
+                  <span className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-500 text-xs font-bold">개</span>
+                </div>
+              </div>
+            )}
+
+            <div className="pt-2 border-t border-neutral-200 dark:border-neutral-800 flex justify-end">
+              <button 
+                onClick={handleSaveAlarmSettings}
+                disabled={isSavingAlarms}
+                className="px-5 py-2 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-lg transition-colors disabled:opacity-50 flex items-center gap-2 text-sm"
+              >
+                {isSavingAlarms ? "저장 중..." : "설정 저장"}
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      <section className="bg-white dark:bg-neutral-900 p-6 rounded-2xl border border-red-200 dark:border-red-900/50 shadow-sm">
+        <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-red-600">
+          위험 구역
+        </h2>
+        <div className="flex items-center justify-between p-4 bg-red-50 dark:bg-red-900/10 rounded-xl border border-red-100 dark:border-red-900/30">
+          <div>
+            <h3 className="font-bold text-red-800 dark:text-red-400">계정 삭제</h3>
+            <p className="text-sm text-red-600/80 dark:text-red-400/80 mt-1">이 작업은 취소할 수 없으며, 모든 데이터가 영구적으로 삭제됩니다.</p>
+          </div>
+          <button 
+            onClick={handleDeleteClick}
+            disabled={isDeleting}
+            className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg transition-colors disabled:opacity-50"
+          >
+            {isDeleting ? "삭제 중..." : "계정 삭제"}
+          </button>
+        </div>
+      </section>
+
+      {/* Delete Confirmation Modal for Master */}
+      {isDeleteModalOpen && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-neutral-900 w-full max-w-md rounded-2xl p-6 shadow-xl animate-in zoom-in-95 duration-200 border border-red-200 dark:border-red-900">
+            <div className="flex items-center gap-3 text-red-600 mb-4">
+              <AlertTriangle className="w-8 h-8" />
+              <h3 className="text-xl font-bold text-neutral-900 dark:text-white">대표자 계정 삭제 경고</h3>
+            </div>
+            
+            <p className="text-neutral-600 dark:text-neutral-400 mb-4">
+              대표자 계정을 삭제하시면 <strong>회사 데이터 및 모든 직원의 접근 권한이 상실</strong>되며, 절대 복구할 수 없습니다.
+            </p>
+            
+            <div className="mb-6 bg-red-50 dark:bg-red-900/20 p-4 rounded-xl border border-red-100 dark:border-red-900/30">
+              <label className="block text-sm font-bold text-red-800 dark:text-red-400 mb-2">
+                진행하시려면 아래 입력창에 <span className="bg-white dark:bg-black px-1 rounded select-all">삭제하겠습니다</span> 라고 정확히 입력해주세요.
+              </label>
+              <input 
+                type="text" 
+                value={deleteConfirmText}
+                onChange={(e) => setDeleteConfirmText(e.target.value)}
+                placeholder="삭제하겠습니다"
+                className="w-full p-3 border border-red-300 dark:border-red-800 rounded-lg bg-white dark:bg-black text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-red-500"
+              />
+            </div>
+            
+            <div className="flex justify-end gap-2">
+              <button 
+                onClick={() => {
+                  setIsDeleteModalOpen(false);
+                  setDeleteConfirmText("");
+                }}
+                disabled={isDeleting}
+                className="px-4 py-2 font-medium text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-lg transition-colors"
+              >
+                취소
+              </button>
+              <button 
+                onClick={executeDeleteAccount} 
+                disabled={deleteConfirmText !== "삭제하겠습니다" || isDeleting}
+                className="px-4 py-2 font-medium bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 transition-colors"
+              >
+                {isDeleting ? "삭제 중..." : "영구 삭제"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
