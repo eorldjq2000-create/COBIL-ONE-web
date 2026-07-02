@@ -43,8 +43,12 @@ export default function LoginPage() {
         
         for (const d of querySnapshot.docs) {
            const data = d.data();
-           const level = data.permission_level || 0;
-           if (level > highestLevel) {
+           let level = data.permission_level || 0;
+           if (data.role === 'admin') level = 999;
+           else if (data.role === 'master' || data.role === 'personal') level = Math.max(level, 99);
+           
+           // If levels are equal, prefer the one with a role, or if both have roles, prefer the one that is NOT the newly created shell doc
+           if (level > highestLevel || (level === highestLevel && d.id !== userCredential.user.uid)) {
               highestLevel = level;
               bestDoc = d;
            }
