@@ -135,11 +135,17 @@ service cloud.firestore {
                       request.resource.data.get('created_at', null) == resource.data.get('created_at', null) &&
                       request.resource.data.get('created_by', null) == resource.data.get('created_by', null) &&
                       (request.resource.data.get('item_name', '') == null || request.resource.data.get('item_name', '').size() <= 200) &&
-                      (request.resource.data.get('memo', '') == null || request.resource.data.get('memo', '').size() <= 2000);
+                      (request.resource.data.get('memo', '') == null || request.resource.data.get('memo', '').size() <= 2000) &&
+                      (request.resource.data.get('stock', 0) is number) &&
+                      (request.resource.data.get('stock', 0) >= -99999999) &&
+                      (request.resource.data.get('stock', 0) <= 99999999);
         allow delete: if isAuthenticated() && getUserCompanyCode() != null && resource.data.company_code == getUserCompanyCode() && getPermissionLevel() >= 3;
         allow create: if isAuthenticated() && getUserCompanyCode() != null && request.resource.data.company_code == getUserCompanyCode() &&
                       (request.resource.data.get('item_name', '') == null || request.resource.data.get('item_name', '').size() <= 200) &&
-                      (request.resource.data.get('memo', '') == null || request.resource.data.get('memo', '').size() <= 2000);
+                      (request.resource.data.get('memo', '') == null || request.resource.data.get('memo', '').size() <= 2000) &&
+                      (request.resource.data.get('stock', 0) is number) &&
+                      (request.resource.data.get('stock', 0) >= -99999999) &&
+                      (request.resource.data.get('stock', 0) <= 99999999);
       }
     }
     
@@ -154,9 +160,15 @@ service cloud.firestore {
       allow update: if isAuthenticated() && getUserCompanyCode() != null && resource.data.company_code == getUserCompanyCode() &&
                     request.resource.data.get('company_code', null) == resource.data.get('company_code', null) &&
                     request.resource.data.get('created_at', null) == resource.data.get('created_at', null) &&
-                    request.resource.data.get('created_by', null) == resource.data.get('created_by', null);
+                    request.resource.data.get('created_by', null) == resource.data.get('created_by', null) &&
+                    (request.resource.data.get('quantity', 0) is number) &&
+                    (request.resource.data.get('quantity', 0) >= -99999999) &&
+                    (request.resource.data.get('quantity', 0) <= 99999999);
       allow delete: if isAuthenticated() && getUserCompanyCode() != null && resource.data.company_code == getUserCompanyCode() && getPermissionLevel() >= 3;
-      allow create: if isAuthenticated() && getUserCompanyCode() != null && request.resource.data.company_code == getUserCompanyCode();
+      allow create: if isAuthenticated() && getUserCompanyCode() != null && request.resource.data.company_code == getUserCompanyCode() &&
+                    (request.resource.data.get('quantity', 0) is number) &&
+                    (request.resource.data.get('quantity', 0) >= -99999999) &&
+                    (request.resource.data.get('quantity', 0) <= 99999999);
     }
     match /Orders/{orderId} {
       allow read: if isAuthenticated() && getUserCompanyCode() != null && resource.data.company_code == getUserCompanyCode();
