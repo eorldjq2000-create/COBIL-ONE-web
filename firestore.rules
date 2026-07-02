@@ -86,6 +86,7 @@ service cloud.firestore {
       allow list: if isAuthenticated();
       allow create: if isAuthenticated() && !exists(/databases/$(database)/documents/Companies/$(companyCode));
       allow update: if isAuthenticated() && (isAdmin() || getUserCompanyCode() == companyCode);
+      allow delete: if isAuthenticated() && isAdmin();
     }
 
     // Inventory_Lists Collection
