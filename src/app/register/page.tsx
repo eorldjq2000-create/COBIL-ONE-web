@@ -187,13 +187,13 @@ export default function RegisterMasterPage() {
                   </button>
                   
                   {isDomainDropdownOpen && (
-                    <div className="absolute z-10 w-full mt-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-lg overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+                    <div translate="no" className="absolute z-10 w-full mt-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-lg overflow-hidden animate-in fade-in zoom-in-95 duration-200">
                       {[
                         { value: "@gmail.com", label: "@gmail.com" },
                         { value: "@naver.com", label: "@naver.com" },
                         { value: "@daum.net", label: "@daum.net" },
                         { value: "@kakao.com", label: "@kakao.com" },
-                        { value: "direct", label: "직접입력" }
+                        { value: "direct", label: "직접입력 (Custom)" }
                       ].map((option) => (
                         <button
                           key={option.value}
