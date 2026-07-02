@@ -184,9 +184,6 @@ export default function RegisterMasterPage() {
             />
           </div>
 
-            />
-          </div>
-
           <button
             type="submit"
             disabled={loading}

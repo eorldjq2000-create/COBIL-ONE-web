@@ -38,8 +38,8 @@ export function exportToCsv(filename: string, rows: any[], headers: string[]) {
   const blob = new Blob([BOM + csvContent], { type: 'text/csv;charset=utf-8;' });
   const link = document.createElement('a');
   
-  if (navigator.msSaveBlob) { // IE 10+
-    navigator.msSaveBlob(blob, filename);
+  if ((navigator as any).msSaveBlob) { // IE 10+
+    (navigator as any).msSaveBlob(blob, filename);
   } else {
     const url = URL.createObjectURL(blob);
     link.setAttribute('href', url);
