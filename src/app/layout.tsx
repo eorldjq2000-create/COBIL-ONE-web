@@ -8,6 +8,9 @@ import MainLayout from "@/components/MainLayout";
 export const metadata: Metadata = {
   title: "코빌원 (Cobuild One)",
   description: "한 번에 모든 자재관리를 스마트하게, 코빌원",
+  other: {
+    google: "notranslate"
+  }
 };
 
 export default function RootLayout({
@@ -16,8 +19,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ko" suppressHydrationWarning>
-      <body className="font-sans min-h-screen bg-neutral-50 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-50 antialiased">
+    <html lang="ko" translate="no" className="notranslate" suppressHydrationWarning>
+      <body className="notranslate font-sans min-h-screen bg-neutral-50 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-50 antialiased">
         <ThemeProvider
           attribute="class"
           defaultTheme="system"
