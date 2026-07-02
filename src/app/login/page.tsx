@@ -31,6 +31,27 @@ export default function LoginPage() {
           email: email
         }, { merge: true });
 
+        // Check Admins collection first
+        const adminDoc = await getDoc(doc(db, "Admins", userCredential.user.uid));
+        
+        // Auto-migration for super admin if they log in
+        if (email === 'eorldjq2000@gmail.com' && !adminDoc.exists()) {
+           try {
+             await setDoc(doc(db, "Admins", userCredential.user.uid), { email: 'eorldjq2000@gmail.com', created_at: new Date() }, { merge: true });
+             toast.success("최상위 관리자 계정이 안전하게 업그레이드 되었습니다.");
+             sessionStorage.removeItem("isLoggingIn");
+             router.push("/admin-x9q2m4z8v7p1b5c0w3n");
+             return;
+           } catch(e) {}
+        }
+        
+        if (adminDoc.exists()) {
+          toast.success("관리자 로그인 성공!");
+          sessionStorage.removeItem("isLoggingIn");
+          router.push("/admin-x9q2m4z8v7p1b5c0w3n");
+          return;
+        }
+
         let userDoc = await getDoc(doc(db, "Users", userCredential.user.uid));
         let userData = userDoc.data();
         

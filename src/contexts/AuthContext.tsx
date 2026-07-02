@@ -77,50 +77,85 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setCurrentUser(user);
       
       if (user) {
+        let isAdminFlag = false;
+        let baseUserData: any = null;
+
+        const updateAppUser = () => {
+          if (!baseUserData && !isAdminFlag) {
+             setAppUser(null);
+             return;
+          }
+          
+          if (baseUserData) {
+            setAppUser({
+              uid: user.uid,
+              email: baseUserData.email || user.email,
+              company_code: baseUserData.company_code || null,
+              company_name: baseUserData.company_name || null,
+              role: isAdminFlag ? "admin" : (baseUserData.role || null),
+              user_name: baseUserData.user_name || "Unknown",
+              rank: baseUserData.rank || (baseUserData.role === "master" ? "대표" : "사원"),
+              permission_level: baseUserData.permission_level || (baseUserData.role === "master" ? 99 : 1),
+              planType: baseUserData.planType || null,
+              subscriptionStatus: baseUserData.subscriptionStatus || null,
+              maxStaff: baseUserData.maxStaff || 0,
+              maxLists: baseUserData.maxLists || 0,
+              is_blocked: baseUserData.is_blocked || false,
+            });
+          } else if (isAdminFlag) {
+             // If they are an admin but have NO base user data
+             setAppUser({
+              uid: user.uid,
+              email: user.email || "",
+              company_code: null,
+              company_name: "최고 관리자",
+              role: "admin",
+              user_name: "관리자",
+              rank: "대표",
+              permission_level: 99,
+              planType: "COMPANY_UNLIMITED",
+              subscriptionStatus: "ACTIVE",
+              maxStaff: 9999,
+              maxLists: 9999,
+              is_blocked: false,
+            });
+          }
+        };
+
+        const unsubscribeAdmin = onSnapshot(doc(db, "Admins", user.uid), (docSnap) => {
+           isAdminFlag = docSnap.exists();
+           updateAppUser();
+        });
+
         // Listen to Users collection to get realtime role/company_code updates
         // This instantly reflects "delete/revoke" actions by master
         const unsubscribeAppUser = onSnapshot(doc(db, "Users", user.uid), (docSnap) => {
           if (docSnap.exists()) {
-            const data = docSnap.data();
+            baseUserData = docSnap.data();
             
             // Concurrent Login Check
             if (typeof window !== "undefined") {
               const localSessionId = localStorage.getItem("sessionId");
               const isLoggingIn = sessionStorage.getItem("isLoggingIn");
               // If there's a sessionId in DB and it doesn't match our local one, and we aren't currently in the middle of logging in
-              if (!isLoggingIn && data.sessionId && data.sessionId !== localSessionId) {
+              if (!isLoggingIn && baseUserData.sessionId && baseUserData.sessionId !== localSessionId) {
                 signOut(auth).then(() => {
                   toast.error("다른 기기에서 로그인하여 자동으로 로그아웃되었습니다.");
                 });
                 return;
               }
             }
-            
-            // If staff is revoked (company_code removed), we just let the appUser state update.
-            // The route protection useEffect will handle redirecting them to /join-company.
-
-            setAppUser({
-              uid: docSnap.id,
-              email: data.email,
-              company_code: data.company_code || null,
-              company_name: data.company_name || null,
-              role: data.role || null,
-              user_name: data.user_name || "Unknown",
-              rank: data.rank || (data.role === "master" ? "대표" : "사원"),
-              permission_level: data.permission_level || (data.role === "master" ? 99 : 1),
-              planType: data.planType || null,
-              subscriptionStatus: data.subscriptionStatus || null,
-              maxStaff: data.maxStaff || 0,
-              maxLists: data.maxLists || 0,
-              is_blocked: data.is_blocked || false,
-            });
           } else {
-            setAppUser(null);
+            baseUserData = null;
           }
+          updateAppUser();
           setLoading(false);
         });
 
-        return () => unsubscribeAppUser();
+        return () => {
+          unsubscribeAdmin();
+          unsubscribeAppUser();
+        };
       } else {
         setAppUser(null);
         setLoading(false);

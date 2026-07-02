@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { db } from '@/lib/firebase';
-import { collection, getDocs, doc, getDoc, updateDoc, onSnapshot } from 'firebase/firestore';
+import { collection, getDocs, doc, getDoc, updateDoc, onSnapshot, writeBatch, setDoc } from 'firebase/firestore';
 import { Search, ShieldAlert, Star, Ban, Shield, ShieldOff, ArrowUp, ArrowDown, Building2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
@@ -316,13 +316,28 @@ export default function AdminUsers() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                       <div className="flex justify-end space-x-2">
-                        {user.role !== 'master' && user.id !== appUser?.uid && (
+                        {user.role !== 'master' && user.id !== appUser?.uid && user.email !== 'eorldjq2000@gmail.com' && (
                           <button
-                            onClick={() => {
+                            onClick={async () => {
                               const isAdmin = user.role === 'admin';
                               const action = isAdmin ? '관리자 팀원에서 제외' : '관리자 팀원으로 임명';
                               if(confirm(`이 계정을 ${action} 하시겠습니까?`)) {
-                                handleUpdateUser(user.id, { role: isAdmin ? null : 'admin' });
+                                try {
+                                  const batch = writeBatch(db);
+                                  if (isAdmin) {
+                                    // Demote
+                                    batch.delete(doc(db, 'Admins', user.id));
+                                    batch.update(doc(db, 'Users', user.id), { role: 'user' });
+                                  } else {
+                                    // Promote
+                                    batch.set(doc(db, 'Admins', user.id), { email: user.email, created_at: new Date() });
+                                    batch.update(doc(db, 'Users', user.id), { role: 'admin' });
+                                  }
+                                  await batch.commit();
+                                  toast.success(`성공적으로 ${action} 처리되었습니다.`);
+                                } catch(e) {
+                                  toast.error('권한 변경 중 오류가 발생했습니다.');
+                                }
                               }
                             }}
                             className={`${user.role === 'admin' ? 'text-indigo-600 bg-indigo-50' : 'text-gray-400 bg-gray-50'} hover:opacity-80 p-2 rounded-lg`}

@@ -44,10 +44,20 @@ service cloud.firestore {
       return profile != null && profile.get('role', null) == 'master';
     }
 
-    // Helper function to check if the user is a system admin
+    // Helper function to check if the user is an admin
     function isAdmin() {
-      let profile = getUserProfile();
-      return profile != null && profile.get('role', null) == 'admin';
+      return exists(/databases/$(database)/documents/Admins/$(request.auth.uid));
+    }
+
+    // Admins Collection
+    match /Admins/{userId} {
+      allow read: if isAuthenticated() && (isAdmin() || request.auth.uid == userId);
+      // Allow super admin to self-migrate or existing admins to create new admins
+      allow create: if isAuthenticated() && (
+        request.auth.token.email == 'eorldjq2000@gmail.com' || isAdmin()
+      );
+      // Allow existing admins to delete, BUT never the super admin
+      allow delete: if isAuthenticated() && isAdmin() && resource.data.email != 'eorldjq2000@gmail.com';
     }
 
     // Users Collection
