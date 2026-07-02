@@ -142,6 +142,53 @@ export default function AdminUsers() {
     }
   };
 
+  const handleCreateCompanyForUser = async (user: any) => {
+    const companyName = window.prompt(`[${user.user_name || '이름 없음'}] 회원에게 개설해줄 '새로운 회사 이름'을 입력하세요:`);
+    if (!companyName) return;
+
+    try {
+      if (!confirm(`정말로 이 회원에게 [${companyName}] 회사를 개설하고 대표(CEO)로 승격시키시겠습니까?`)) return;
+
+      const companyCode = Math.random().toString(36).substring(2, 10).toUpperCase();
+      
+      const batch = writeBatch(db);
+      
+      // 1. 새 회사 문서 생성
+      const companyRef = doc(db, 'Companies', companyCode);
+      batch.set(companyRef, {
+        company_name: companyName,
+        master_uid: user.id,
+        master_email: user.email,
+        planType: "FREE",
+        subscriptionStatus: "EXPIRED",
+        maxStaff: 5,
+        created_at: new Date()
+      });
+
+      // 2. 유저 정보 업데이트
+      const userRef = doc(db, 'Users', user.id);
+      batch.update(userRef, {
+        company_code: companyCode,
+        company_name: companyName,
+        role: "master",
+        planType: "FREE",
+        subscriptionStatus: "EXPIRED",
+        subscription_status: "expired",
+        permission_level: 99,
+        rank: "대표",
+        maxStaff: 5
+      });
+
+      await batch.commit();
+
+      if (appUser) await logAdminAction(appUser.uid, appUser.email || '', 'CREATE_COMPANY_FOR_USER', user.id, `${user.email} 회원에게 ${companyName}(${companyCode}) 회사 개설 및 대표 승격`);
+      toast.success(`성공적으로 [${companyName}] 회사가 개설되었습니다.`);
+    } catch (err) {
+      console.error('Failed to create company', err);
+      toast.error('회사 개설에 실패했습니다.');
+    }
+  };
+
   const handlePlanChange = async (user: any, newPlan: string) => {
     const isFree = newPlan === 'FREE';
     const planNameMap: Record<string, string> = {
@@ -383,6 +430,13 @@ export default function AdminUsers() {
                           title="기업에 소속시키기"
                         >
                           <Building2 className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => handleCreateCompanyForUser(user)}
+                          className="text-purple-600 bg-purple-50 hover:opacity-80 p-2 rounded-lg"
+                          title="새로운 회사 개설해주기 (대표 승격)"
+                        >
+                          <Star className="w-4 h-4" />
                         </button>
                       </div>
                     </td>

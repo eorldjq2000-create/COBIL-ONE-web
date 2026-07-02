@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { db } from '@/lib/firebase';
 import { collection, doc, updateDoc, onSnapshot, writeBatch, deleteDoc } from 'firebase/firestore';
-import { Search, Building2, ChevronDown, ChevronUp, Users, Ban, UserMinus, Trash2, Download } from 'lucide-react';
+import { Search, Building2, ChevronDown, ChevronUp, Users, Ban, UserMinus, Trash2, Download, Edit2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { exportToCsv } from '@/lib/exportCsv';
 import { RankWeight, useAuth } from '@/contexts/AuthContext';
@@ -28,7 +28,7 @@ export default function AdminCompanies() {
       
       snapshot.forEach((docSnap) => {
         const data = docSnap.data();
-        if (data.planType !== 'PERSONAL') {
+        if (data.planType !== 'PERSONAL' && data.status !== 'DELETED') {
           fetchedCompanies.push({ id: docSnap.id, ...data });
         }
       });
@@ -141,6 +141,31 @@ export default function AdminCompanies() {
     }
   };
 
+  const handleEditCompanyName = async (e: React.MouseEvent, company: any) => {
+    e.stopPropagation();
+    const newName = window.prompt(`[${company.company_name}] 기업의 새로운 이름을 입력하세요:`, company.company_name);
+    if (!newName || newName.trim() === '' || newName === company.company_name) return;
+
+    try {
+      const batch = writeBatch(db);
+      // 1. Update Company
+      batch.update(doc(db, 'Companies', company.id), { company_name: newName.trim() });
+      
+      // 2. Update all users in this company
+      const companyUsers = allUsers.filter(u => u.company_code === company.id);
+      for (const user of companyUsers) {
+        batch.update(doc(db, 'Users', user.id), { company_name: newName.trim() });
+      }
+      
+      await batch.commit();
+      if (appUser) await logAdminAction(appUser.uid, appUser.email || '', 'UPDATE_COMPANY_NAME', company.id, `${company.company_name} -> ${newName.trim()} 이름 변경`);
+      toast.success('기업 이름이 성공적으로 변경되었습니다.');
+    } catch (error) {
+      console.error('Update company name failed', error);
+      toast.error('이름 변경에 실패했습니다.');
+    }
+  };
+
   const handleExportCsv = () => {
     const headers = ['id', 'company_name', 'master_email', 'planType', 'subscriptionStatus', 'maxStaff', 'created_at'];
     exportToCsv('companies_export.csv', filteredCompanies, headers);
@@ -243,6 +268,13 @@ export default function AdminCompanies() {
                             <div className="flex flex-col">
                               <span className="font-bold text-gray-900 flex items-center">
                                 {company.company_name || '이름 없음'}
+                                <button 
+                                  onClick={(e) => handleEditCompanyName(e, company)}
+                                  className="ml-2 text-gray-400 hover:text-indigo-600 transition-colors"
+                                  title="회사명 변경"
+                                >
+                                  <Edit2 className="w-3.5 h-3.5" />
+                                </button>
                                 {company.is_blocked && (
                                   <span className="ml-2 px-2 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-600">
                                     정지됨

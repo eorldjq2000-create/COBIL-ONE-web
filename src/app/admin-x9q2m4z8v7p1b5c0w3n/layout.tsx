@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { Shield, Users, CreditCard, LayoutDashboard, LogOut, Building2, Megaphone, HeadphonesIcon, Settings, MessageSquare, ShieldAlert } from 'lucide-react';
+import { Shield, Users, CreditCard, LayoutDashboard, LogOut, Building2, Megaphone, HeadphonesIcon, Settings, MessageSquare, ShieldAlert, Trash2 } from 'lucide-react';
 import { auth, db } from '@/lib/firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import { onAuthStateChanged } from 'firebase/auth';
@@ -60,6 +60,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     { name: '관리자 사내톡', href: '/admin-x9q2m4z8v7p1b5c0w3n/chat', icon: MessageSquare },
     { name: '회원 관리 (개인)', href: '/admin-x9q2m4z8v7p1b5c0w3n/users', icon: Users },
     { name: '기업 관리', href: '/admin-x9q2m4z8v7p1b5c0w3n/companies', icon: Building2 },
+    { name: '폐업 기업 관리', href: '/admin-x9q2m4z8v7p1b5c0w3n/deleted-companies', icon: Trash2 },
     { name: '결제 내역 관리', href: '/admin-x9q2m4z8v7p1b5c0w3n/payments', icon: CreditCard },
     { name: '공지사항 관리', href: '/admin-x9q2m4z8v7p1b5c0w3n/system-notices', icon: Megaphone },
     { name: '고객 문의 관리', href: '/admin-x9q2m4z8v7p1b5c0w3n/support', icon: HeadphonesIcon },

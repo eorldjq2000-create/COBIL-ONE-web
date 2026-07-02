@@ -4,8 +4,7 @@ import { Monitor, Moon, Sun, Trash2, AlertTriangle, Building2, Copy, Check, Cred
 import { useAuth } from "@/contexts/AuthContext"
 import { useState, useEffect } from "react"
 import { auth, db } from "@/lib/firebase"
-import { deleteUser } from "firebase/auth"
-import { deleteDoc, doc, getDoc, updateDoc } from "firebase/firestore"
+import { doc, updateDoc, getDocs, collection, query, where, writeBatch, serverTimestamp, getDoc } from "firebase/firestore"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 
@@ -73,38 +72,70 @@ export default function SettingsPage() {
       setIsDeleteModalOpen(true);
       setDeleteConfirmText("");
     } else {
-      const confirmed = window.confirm("정말로 계정을 삭제하시겠습니까?\\n삭제된 데이터는 절대 복구할 수 없습니다.");
+      const confirmed = window.confirm("정말로 회사를 나가시겠습니까?\n이후 개인 모드로 전환되며 회사 데이터에 접근할 수 없습니다.");
       if (confirmed) {
-        executeDeleteAccount();
+        executeLeaveCompany();
       }
     }
   }
 
-  const executeDeleteAccount = async () => {
-    if (!auth.currentUser) return;
-
+  const executeLeaveCompany = async () => {
+    if (!auth.currentUser || !appUser) return;
     setIsDeleting(true);
     try {
       const uid = auth.currentUser.uid;
-      // 대표자인 경우 회사 식별 코드 문서도 삭제
-      if (appUser?.role === "master" && appUser?.company_code) {
-        await deleteDoc(doc(db, "Companies", appUser.company_code));
-      }
-      // 1. Firestore에서 유저 정보 삭제
-      await deleteDoc(doc(db, "Users", uid));
-      // 2. Firebase Auth에서 유저 삭제
-      await deleteUser(auth.currentUser);
-      
-      toast.success("계정이 성공적으로 삭제되었습니다.");
-      // AuthContext will automatically redirect or we can push
-      router.push("/login");
+      await updateDoc(doc(db, "Users", uid), {
+        company_code: null,
+        company_name: null,
+        role: "personal",
+        planType: "PERSONAL",
+        permission_level: 0
+      });
+      toast.success("회사에서 정상적으로 퇴사 처리되었습니다.");
+      window.location.href = "/";
     } catch (error: any) {
       console.error(error);
-      if (error.code === 'auth/requires-recent-login') {
-        toast.error("보안을 위해 로그아웃 후 다시 로그인한 뒤 탈퇴를 진행해주세요.");
-      } else {
-        toast.error("계정 삭제에 실패했습니다.");
-      }
+      toast.error("퇴사 처리에 실패했습니다.");
+    } finally {
+      setIsDeleting(false);
+    }
+  }
+
+  const executeDeleteCompany = async () => {
+    if (!auth.currentUser || !appUser?.company_code) return;
+
+    setIsDeleting(true);
+    try {
+      const companyCode = appUser.company_code;
+      
+      // 1. 회사를 DELETED 상태로 변경
+      await updateDoc(doc(db, "Companies", companyCode), {
+        status: "DELETED",
+        deleted_at: serverTimestamp()
+      });
+
+      // 2. 소속된 모든 직원을 찾아 개인 모드로 강등
+      const usersQuery = query(collection(db, "Users"), where("company_code", "==", companyCode));
+      const usersSnap = await getDocs(usersQuery);
+      
+      const batch = writeBatch(db);
+      usersSnap.forEach((userDoc) => {
+        batch.update(userDoc.ref, {
+          company_code: null,
+          company_name: null,
+          role: "personal",
+          planType: "PERSONAL",
+          permission_level: 0
+        });
+      });
+      await batch.commit();
+
+      toast.success("회사가 폐업 처리되었습니다. 개인 모드로 전환됩니다.");
+      setIsDeleteModalOpen(false);
+      window.location.href = "/";
+    } catch (error: any) {
+      console.error(error);
+      toast.error("폐업 처리에 실패했습니다.");
     } finally {
       setIsDeleting(false);
     }
@@ -251,15 +282,21 @@ export default function SettingsPage() {
         </h2>
         <div className="flex items-center justify-between p-4 bg-red-50 dark:bg-red-900/10 rounded-xl border border-red-100 dark:border-red-900/30">
           <div>
-            <h3 className="font-bold text-red-800 dark:text-red-400">계정 삭제</h3>
-            <p className="text-sm text-red-600/80 dark:text-red-400/80 mt-1">이 작업은 취소할 수 없으며, 모든 데이터가 영구적으로 삭제됩니다.</p>
+            <h3 className="font-bold text-red-800 dark:text-red-400">
+              {appUser?.role === "master" ? "회사 폐업 (삭제)" : "회사 나가기 (퇴사)"}
+            </h3>
+            <p className="text-sm text-red-600/80 dark:text-red-400/80 mt-1">
+              {appUser?.role === "master" 
+                ? "회사를 폐업 처리하고 모든 소속 직원을 강제 퇴사시킵니다. 이후 개인 모드로 전환됩니다." 
+                : "소속된 회사에서 나가며 개인(무소속) 모드로 전환됩니다. 기존 데이터 접근이 불가능해집니다."}
+            </p>
           </div>
           <button 
             onClick={handleDeleteClick}
             disabled={isDeleting}
-            className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg transition-colors disabled:opacity-50"
+            className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg transition-colors disabled:opacity-50 whitespace-nowrap"
           >
-            {isDeleting ? "삭제 중..." : "계정 삭제"}
+            {isDeleting ? "처리 중..." : (appUser?.role === "master" ? "회사 폐업" : "회사 나가기")}
           </button>
         </div>
       </section>
@@ -302,11 +339,11 @@ export default function SettingsPage() {
                 취소
               </button>
               <button 
-                onClick={executeDeleteAccount} 
+                onClick={executeDeleteCompany} 
                 disabled={deleteConfirmText !== "삭제하겠습니다" || isDeleting}
                 className="px-4 py-2 font-medium bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 transition-colors"
               >
-                {isDeleting ? "삭제 중..." : "영구 삭제"}
+                {isDeleting ? "폐업 중..." : "폐업 처리"}
               </button>
             </div>
           </div>
