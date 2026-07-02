@@ -60,7 +60,8 @@ export default function RegisterStaffPage() {
       authCreated = true;
 
       // 3. Check Staff Limit
-      const maxStaff = companyData.maxStaff || 5;
+      let maxStaff = companyData.maxStaff || 1;
+      if (companyData.planType === 'FREE') maxStaff = 1;
       const usersQuery = query(collection(db, "Users"), where("company_code", "==", cleanCompanyCode));
       const usersSnap = await getDocs(usersQuery);
       

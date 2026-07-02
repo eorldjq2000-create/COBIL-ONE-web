@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { db } from '@/lib/firebase';
-import { collection, getDocs, doc, getDoc, updateDoc, onSnapshot, writeBatch, setDoc } from 'firebase/firestore';
+import { collection, getDocs, doc, getDoc, updateDoc, onSnapshot, writeBatch, setDoc, query, where } from 'firebase/firestore';
 import { logAdminAction } from '@/lib/auditLogger';
 import { exportToCsv } from '@/lib/exportCsv';
 import { Search, ShieldAlert, Star, Ban, Shield, ShieldOff, ArrowUp, ArrowDown, Building2, Download } from 'lucide-react';
@@ -124,6 +124,16 @@ export default function AdminUsers() {
       }
       
       const companyData = companySnap.data();
+
+      // 인원 제한 체크
+      const maxStaff = companyData.maxStaff || 1;
+      const usersQuery = query(collection(db, "Users"), where("company_code", "==", companySnap.id));
+      const usersSnap = await getDocs(usersQuery);
+      
+      if (usersSnap.size >= maxStaff) {
+        toast.error(`해당 기업은 직원 수 한도(${maxStaff}명)에 도달하여 더 이상 편입시킬 수 없습니다.`);
+        return;
+      }
       
       if (confirm(`정말로 이 회원을 [${companyData.company_name}] 기업의 소속 직원으로 편입시키시겠습니까?`)) {
         await handleUpdateUser(user.id, {

@@ -311,7 +311,7 @@ export default function AdminCompanies() {
                             <option value="COMPANY_UNLIMITED">기업 무제한 플랜</option>
                           </select>
                           <div className="text-xs text-gray-500 mt-1 ml-1">
-                            최대 {company.maxStaff === 9999 ? '무제한' : `${company.maxStaff || 1}명`} (현재 {companyUsers.length}명)
+                            최대 {company.maxStaff === 9999 ? '무제한' : `${currentPlanType === 'FREE' ? 1 : (company.maxStaff || 1)}명`} (현재 {companyUsers.length}명)
                           </div>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
