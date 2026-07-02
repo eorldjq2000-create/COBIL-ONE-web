@@ -7,11 +7,14 @@ import { auth, db } from "@/lib/firebase";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Users } from "lucide-react";
+import { Users, ChevronDown } from "lucide-react";
 
 export default function RegisterStaffPage() {
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [emailId, setEmailId] = useState("");
+  const [emailDomain, setEmailDomain] = useState("@gmail.com");
+  const [customDomain, setCustomDomain] = useState("");
+  const [isDomainDropdownOpen, setIsDomainDropdownOpen] = useState(false);
   const [password, setPassword] = useState("");
   const [companyCode, setCompanyCode] = useState("");
   const [loading, setLoading] = useState(false);
@@ -49,7 +52,10 @@ export default function RegisterStaffPage() {
       // Wait, we need to create Auth user to query Users? Actually, our rules now allow read if getUserCompanyCode() == null.
       // But they need to be authenticated. So yes, create Auth User first.
       
-      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      // 이메일 합치기
+      const finalEmail = emailDomain === 'direct' ? `${emailId}@${customDomain}` : `${emailId}${emailDomain}`;
+
+      const userCredential = await createUserWithEmailAndPassword(auth, finalEmail, password);
       const user = userCredential.user;
       authCreated = true;
 
@@ -150,14 +156,66 @@ export default function RegisterStaffPage() {
             <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
               로그인 이메일
             </label>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow"
-              placeholder="staff@company.com"
-            />
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  required
+                  value={emailId}
+                  onChange={(e) => setEmailId(e.target.value)}
+                  className="flex-1 p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow"
+                  placeholder="아이디"
+                />
+                <div className="relative flex-1">
+                  <button
+                    type="button"
+                    onClick={() => setIsDomainDropdownOpen(!isDomainDropdownOpen)}
+                    className="w-full flex items-center justify-between p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow text-neutral-700 dark:text-neutral-300"
+                  >
+                    <span>{emailDomain === 'direct' ? '직접입력' : emailDomain}</span>
+                    <ChevronDown className="w-4 h-4 text-neutral-400" />
+                  </button>
+                  
+                  {isDomainDropdownOpen && (
+                    <div translate="no" className="absolute z-10 w-full mt-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-lg overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+                      {[
+                        { value: "@gmail.com", label: "@gmail.com" },
+                        { value: "@naver.com", label: "@naver.com" },
+                        { value: "@daum.net", label: "@daum.net" },
+                        { value: "@kakao.com", label: "@kakao.com" },
+                        { value: "direct", label: "직접입력 (Custom)" }
+                      ].map((option) => (
+                        <button
+                          key={option.value}
+                          type="button"
+                          onClick={() => {
+                            setEmailDomain(option.value);
+                            if (option.value !== 'direct') setCustomDomain('');
+                            setIsDomainDropdownOpen(false);
+                          }}
+                          className={`w-full text-left px-4 py-3 text-sm hover:bg-neutral-50 dark:hover:bg-neutral-800 transition-colors ${emailDomain === option.value ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/20 dark:text-blue-400 font-semibold' : 'text-neutral-700 dark:text-neutral-300'}`}
+                        >
+                          {option.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+              {emailDomain === 'direct' && (
+                <div className="flex items-center gap-2">
+                  <span className="text-neutral-500 font-medium px-2">@</span>
+                  <input
+                    type="text"
+                    required
+                    value={customDomain}
+                    onChange={(e) => setCustomDomain(e.target.value)}
+                    className="flex-1 p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow"
+                    placeholder="company.com"
+                  />
+                </div>
+              )}
+            </div>
           </div>
           <div>
             <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
