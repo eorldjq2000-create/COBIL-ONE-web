@@ -214,12 +214,6 @@ export default function LoginPage() {
               >
                 초대 코드로 가입 (직원용)
               </Link>
-              <Link 
-                href="/register-personal" 
-                className="w-full py-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-900/50 hover:bg-green-100 dark:hover:bg-green-900/40 text-green-700 dark:text-green-400 font-medium rounded-xl transition-colors text-center"
-              >
-                혼자 사용하기 (개인용 가입)
-              </Link>
               <button 
                 onClick={() => setShowSignupOptions(false)}
                 className="mt-2 text-sm text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300 transition-colors"

@@ -1,6 +1,6 @@
 "use client"
 import { useTheme } from "next-themes"
-import { Monitor, Moon, Sun, Trash2, AlertTriangle, Building2, Copy, Check, CreditCard } from "lucide-react"
+import { Monitor, Moon, Sun, Trash2, AlertTriangle, Building2, Copy, Check, CreditCard, Lock, ChevronRight } from "lucide-react"
 import { useAuth } from "@/contexts/AuthContext"
 import { useState, useEffect } from "react"
 import { auth, db } from "@/lib/firebase"
@@ -139,18 +139,38 @@ export default function SettingsPage() {
               
               <div className="flex-2">
                 <label className="text-xs font-bold text-neutral-500 dark:text-neutral-400 uppercase tracking-wider mb-1 block">회사 식별 코드</label>
-                <div className="flex items-center gap-2">
-                  <code className="px-4 py-2 bg-white dark:bg-black border border-neutral-300 dark:border-neutral-700 rounded-lg text-blue-600 dark:text-blue-400 font-mono font-bold text-lg tracking-wider">
-                    {appUser?.company_code || "로딩 중..."}
-                  </code>
-                  <button 
-                    onClick={handleCopyCode}
-                    className="flex items-center gap-2 px-4 py-2 bg-neutral-200 hover:bg-neutral-300 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 rounded-lg transition-colors font-medium"
-                  >
-                    {copied ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4" />}
-                    {copied ? "복사됨!" : "복사"}
-                  </button>
-                </div>
+                {appUser?.subscriptionStatus === 'ACTIVE' ? (
+                  <div className="flex items-center gap-2">
+                    <code className="px-4 py-2 bg-white dark:bg-black border border-neutral-300 dark:border-neutral-700 rounded-lg text-blue-600 dark:text-blue-400 font-mono font-bold text-lg tracking-wider">
+                      {appUser?.company_code || "로딩 중..."}
+                    </code>
+                    <button 
+                      onClick={handleCopyCode}
+                      className="flex items-center gap-2 px-4 py-2 bg-neutral-200 hover:bg-neutral-300 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 rounded-lg transition-colors font-medium"
+                    >
+                      {copied ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4" />}
+                      {copied ? "복사됨!" : "복사"}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-neutral-100 to-neutral-50 dark:from-neutral-800/50 dark:to-neutral-900/50 border border-neutral-200 dark:border-neutral-800 p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg text-blue-600 dark:text-blue-400">
+                        <Lock className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <p className="font-semibold text-neutral-900 dark:text-white text-sm">직원 초대는 유료 플랜부터 가능합니다.</p>
+                        <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">요금제를 업그레이드하고 회사 식별 코드를 잠금 해제하세요.</p>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => router.push('/billing')}
+                      className="whitespace-nowrap flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg transition-colors w-full sm:w-auto justify-center"
+                    >
+                      결제하고 잠금 해제 <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           </div>

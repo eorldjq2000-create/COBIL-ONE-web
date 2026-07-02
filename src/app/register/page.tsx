@@ -14,7 +14,6 @@ export default function RegisterMasterPage() {
   const [companyName, setCompanyName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [planType, setPlanType] = useState("COMPANY_5");
   const [loading, setLoading] = useState(false);
   const router = useRouter();
 
@@ -64,17 +63,13 @@ export default function RegisterMasterPage() {
           throw new Error("Code Collision"); // 찰나의 순간 중복 발생 시
         }
 
-        let maxStaff = 5;
-        if (planType === "COMPANY_10") maxStaff = 10;
-        if (planType === "COMPANY_15") maxStaff = 15;
-
         transaction.set(companyRef, {
           company_code,
           company_name: companyName,
           master_uid: user.uid,
-          planType,
-          subscriptionStatus: "ACTIVE",
-          maxStaff,
+          planType: "FREE",
+          subscriptionStatus: "FREE",
+          maxStaff: 1,
           maxLists: 9999,
           created_at: serverTimestamp()
         });
@@ -92,9 +87,9 @@ export default function RegisterMasterPage() {
           role: "master",
           user_name: name,
           permission_level: 99,
-          planType,
-          subscriptionStatus: "ACTIVE",
-          maxStaff,
+          planType: "FREE",
+          subscriptionStatus: "FREE",
+          maxStaff: 1,
           maxLists: 9999,
           joined_at: serverTimestamp(),
           sessionId: sessionId
@@ -189,43 +184,7 @@ export default function RegisterMasterPage() {
             />
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
-              요금제 선택 (정기 구독)
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              {[
-                { id: "COMPANY_5", label: "베이직 (5명 이하)", price: "₩10,000/월" },
-                { id: "COMPANY_10", label: "스탠다드 (10명 이하)", price: "₩18,000/월" },
-                { id: "COMPANY_15", label: "프리미엄 (15명 이하)", price: "₩25,000/월" }
-              ].map((plan) => (
-                <label
-                  key={plan.id}
-                  className={`flex flex-col p-3 border rounded-xl cursor-pointer transition-all ${
-                    planType === plan.id
-                      ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20 ring-1 ring-blue-500"
-                      : "border-neutral-200 dark:border-neutral-800 hover:border-blue-300"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="planType"
-                    value={plan.id}
-                    checked={planType === plan.id}
-                    onChange={(e) => setPlanType(e.target.value)}
-                    className="hidden"
-                  />
-                  <span className="font-semibold text-sm text-neutral-900 dark:text-white">{plan.label}</span>
-                  <span className="text-xs text-blue-600 dark:text-blue-400 mt-1">{plan.price}</span>
-                </label>
-              ))}
-            </div>
-            <div className="mt-3 p-3 bg-neutral-100 dark:bg-neutral-800/50 rounded-lg text-xs text-neutral-600 dark:text-neutral-400 text-center">
-              15명 이상의 <strong>무제한 플랜 도입</strong>은 고객센터로 개별 문의 바랍니다.
-            </div>
-            <p className="text-xs text-neutral-500 mt-2">
-              * 실제 결제 시스템은 추후 연동됩니다. (현재는 즉시 가입 완료)
-            </p>
+            />
           </div>
 
           <button
@@ -238,12 +197,6 @@ export default function RegisterMasterPage() {
         </form>
 
         <div className="mt-6 pt-6 border-t border-neutral-100 dark:border-neutral-800 text-center flex flex-col gap-2">
-          <p className="text-sm text-neutral-500 dark:text-neutral-400">
-            혼자서 사용해보고 싶으신가요?{" "}
-            <Link href="/register-personal" className="text-green-600 dark:text-green-400 font-medium hover:underline">
-              개인용(체험판) 가입하기
-            </Link>
-          </p>
           <p className="text-sm text-neutral-500 dark:text-neutral-400">
             이미 계정이 있으신가요?{" "}
             <Link href="/login" className="text-blue-600 dark:text-blue-400 font-medium hover:underline">
