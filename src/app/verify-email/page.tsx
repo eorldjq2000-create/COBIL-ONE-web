@@ -22,6 +22,27 @@ export default function VerifyEmailPage() {
     return () => clearInterval(timer);
   }, [cooldown]);
 
+  // 페이지 진입 시 자동 발송 로직
+  useEffect(() => {
+    const unsubscribe = auth.onAuthStateChanged(async (user) => {
+      if (user && !user.emailVerified) {
+        // 이번 세션에서 자동 발송을 한 적이 없다면 발송
+        if (!sessionStorage.getItem("autoVerificationSent")) {
+          try {
+            await sendEmailVerification(user);
+            toast.success("인증 메일이 발송되었습니다. 이메일함을 확인해주세요!");
+            setCooldown(60);
+          } catch (error: any) {
+            console.log("자동 발송 스킵 (이미 발송되었거나 너무 많은 요청):", error.code);
+          } finally {
+            sessionStorage.setItem("autoVerificationSent", "true");
+          }
+        }
+      }
+    });
+    return () => unsubscribe();
+  }, []);
+
   const handleResendEmail = async () => {
     if (!auth.currentUser) {
       toast.error("로그인 정보가 없습니다. 다시 로그인해주세요.");
