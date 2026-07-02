@@ -115,7 +115,7 @@ export default function AdminCompanies() {
     if (newPlan === 'COMPANY_10') maxStaff = 10;
     if (newPlan === 'COMPANY_15') maxStaff = 15;
     if (newPlan === 'COMPANY_UNLIMITED') maxStaff = 9999;
-    if (newPlan === 'FREE') maxStaff = 5; // 체험판 기본
+    if (newPlan === 'FREE') maxStaff = 1; // 체험판 기본
 
     const companyUpdates = {
       planType: isFree ? null : newPlan,
@@ -304,14 +304,14 @@ export default function AdminCompanies() {
                                 : 'bg-gray-50 text-gray-700 border-gray-200'
                             }`}
                           >
-                            <option value="FREE">체험판 (5명)</option>
+                            <option value="FREE">체험판 (1명)</option>
                             <option value="COMPANY_5">기업 5인 플랜</option>
                             <option value="COMPANY_10">기업 10인 플랜</option>
                             <option value="COMPANY_15">기업 15인 플랜</option>
                             <option value="COMPANY_UNLIMITED">기업 무제한 플랜</option>
                           </select>
                           <div className="text-xs text-gray-500 mt-1 ml-1">
-                            최대 {company.maxStaff === 9999 ? '무제한' : `${company.maxStaff || 5}명`} (현재 {companyUsers.length}명)
+                            최대 {company.maxStaff === 9999 ? '무제한' : `${company.maxStaff || 1}명`} (현재 {companyUsers.length}명)
                           </div>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">

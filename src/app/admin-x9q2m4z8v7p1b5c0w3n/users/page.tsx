@@ -161,7 +161,7 @@ export default function AdminUsers() {
         master_email: user.email,
         planType: "FREE",
         subscriptionStatus: "EXPIRED",
-        maxStaff: 5,
+        maxStaff: 1,
         created_at: new Date()
       });
 
@@ -176,7 +176,7 @@ export default function AdminUsers() {
         subscription_status: "expired",
         permission_level: 99,
         rank: "대표",
-        maxStaff: 5
+        maxStaff: 1
       });
 
       await batch.commit();
