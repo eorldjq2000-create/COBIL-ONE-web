@@ -26,9 +26,9 @@ export default function LoginPage() {
       try {
         const sessionId = Math.random().toString(36).substring(2) + Date.now().toString(36);
         localStorage.setItem("sessionId", sessionId);
-        await updateDoc(doc(db, "Users", userCredential.user.uid), {
+        await setDoc(doc(db, "Users", userCredential.user.uid), {
           sessionId: sessionId
-        });
+        }, { merge: true });
 
         let userDoc = await getDoc(doc(db, "Users", userCredential.user.uid));
         let userData = userDoc.data();
