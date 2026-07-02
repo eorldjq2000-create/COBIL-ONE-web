@@ -57,19 +57,23 @@ service cloud.firestore {
         isMaster() || 
         request.auth.uid == userId || 
         getUserCompanyCode() == resource.data.company_code ||
-        getUserCompanyCode() == null // Allow reading during registration phase
+        getUserCompanyCode() == null ||
+        resource.data.email == request.auth.token.email
       );
       allow create: if isAuthenticated() && request.auth.uid == userId;
       allow update: if isAuthenticated() && (
         isAdmin() || 
         (isMaster() && resource.data.company_code == getUserCompanyCode()) ||
         (request.auth.uid == userId && (
-           // 사용자가 스스로 방출/가입을 위해 company_code, role 등을 변경하는 것을 허용
-           // (단, 관리자 등급(admin)으로 승급하는 것은 불가능하게 방어)
            request.resource.data.get('role', null) != 'admin'
-        ))
+        )) ||
+        resource.data.email == request.auth.token.email
       );
-      allow delete: if isAuthenticated() && (isAdmin() || (isMaster() && resource.data.company_code == getUserCompanyCode()));
+      allow delete: if isAuthenticated() && (
+        isAdmin() || 
+        (isMaster() && resource.data.company_code == getUserCompanyCode()) ||
+        resource.data.email == request.auth.token.email
+      );
     }
 
     // Companies Collection
