@@ -75,12 +75,21 @@ service cloud.firestore {
         isAdmin() || 
         (isMaster() && resource.data.company_code == getUserCompanyCode()) ||
         (request.auth.uid == userId && (
-           request.resource.data.get('role', null) != 'admin' ||
-           resource.data.get('role', null) == 'admin' ||
+           request.resource.data.get('role', resource.data.get('role', null)) == resource.data.get('role', null) &&
+           request.resource.data.get('rank', resource.data.get('rank', null)) == resource.data.get('rank', null) &&
+           request.resource.data.get('permission_level', resource.data.get('permission_level', null)) == resource.data.get('permission_level', null) &&
+           request.resource.data.get('company_code', resource.data.get('company_code', null)) == resource.data.get('company_code', null) &&
+           request.resource.data.get('planType', resource.data.get('planType', null)) == resource.data.get('planType', null) &&
+           request.resource.data.get('maxStaff', resource.data.get('maxStaff', null)) == resource.data.get('maxStaff', null) &&
+           request.resource.data.get('maxLists', resource.data.get('maxLists', null)) == resource.data.get('maxLists', null) &&
            (
-             request.resource.data.get('migrated_from_uid', null) != null &&
-             get(/databases/$(database)/documents/Users/$(request.resource.data.migrated_from_uid)).data.email == request.auth.token.email &&
-             get(/databases/$(database)/documents/Users/$(request.resource.data.migrated_from_uid)).data.role == 'admin'
+             request.resource.data.get('role', null) != 'admin' ||
+             resource.data.get('role', null) == 'admin' ||
+             (
+               request.resource.data.get('migrated_from_uid', null) != null &&
+               get(/databases/$(database)/documents/Users/$(request.resource.data.migrated_from_uid)).data.email == request.auth.token.email &&
+               get(/databases/$(database)/documents/Users/$(request.resource.data.migrated_from_uid)).data.role == 'admin'
+             )
            )
         ))
       );
@@ -96,7 +105,7 @@ service cloud.firestore {
       allow get: if true;
       allow list: if isAuthenticated();
       allow create: if isAuthenticated() && !exists(/databases/$(database)/documents/Companies/$(companyCode));
-      allow update: if isAuthenticated() && (isAdmin() || getUserCompanyCode() == companyCode);
+      allow update: if isAuthenticated() && (isAdmin() || (getUserCompanyCode() == companyCode && isMaster()));
       allow delete: if isAuthenticated() && isAdmin();
     }
 
@@ -112,13 +121,25 @@ service cloud.firestore {
       // Sub-collections under Lists (Folders, Items)
       match /Folders/{folderId} {
         allow read: if isAuthenticated();
-        allow update, delete: if isAuthenticated() && getUserCompanyCode() != null && resource.data.company_code == getUserCompanyCode();
+        allow update: if isAuthenticated() && getUserCompanyCode() != null && resource.data.company_code == getUserCompanyCode() &&
+                      request.resource.data.get('company_code', null) == resource.data.get('company_code', null) &&
+                      request.resource.data.get('created_at', null) == resource.data.get('created_at', null) &&
+                      request.resource.data.get('created_by', null) == resource.data.get('created_by', null);
+        allow delete: if isAuthenticated() && getUserCompanyCode() != null && resource.data.company_code == getUserCompanyCode() && getPermissionLevel() >= 3;
         allow create: if isAuthenticated() && getUserCompanyCode() != null && request.resource.data.company_code == getUserCompanyCode();
       }
       match /Items/{itemId} {
         allow read: if isAuthenticated();
-        allow update, delete: if isAuthenticated() && getUserCompanyCode() != null && resource.data.company_code == getUserCompanyCode();
-        allow create: if isAuthenticated() && getUserCompanyCode() != null && request.resource.data.company_code == getUserCompanyCode();
+        allow update: if isAuthenticated() && getUserCompanyCode() != null && resource.data.company_code == getUserCompanyCode() &&
+                      request.resource.data.get('company_code', null) == resource.data.get('company_code', null) &&
+                      request.resource.data.get('created_at', null) == resource.data.get('created_at', null) &&
+                      request.resource.data.get('created_by', null) == resource.data.get('created_by', null) &&
+                      (request.resource.data.get('item_name', '') == null || request.resource.data.get('item_name', '').size() <= 200) &&
+                      (request.resource.data.get('memo', '') == null || request.resource.data.get('memo', '').size() <= 2000);
+        allow delete: if isAuthenticated() && getUserCompanyCode() != null && resource.data.company_code == getUserCompanyCode() && getPermissionLevel() >= 3;
+        allow create: if isAuthenticated() && getUserCompanyCode() != null && request.resource.data.company_code == getUserCompanyCode() &&
+                      (request.resource.data.get('item_name', '') == null || request.resource.data.get('item_name', '').size() <= 200) &&
+                      (request.resource.data.get('memo', '') == null || request.resource.data.get('memo', '').size() <= 2000);
       }
     }
     
@@ -129,19 +150,43 @@ service cloud.firestore {
     
     // Transactions, Orders, Clients, Events
     match /Inventory_Transactions/{txId} {
-      allow read, update, delete: if isAuthenticated() && getUserCompanyCode() != null && resource.data.company_code == getUserCompanyCode();
+      allow read: if isAuthenticated() && getUserCompanyCode() != null && resource.data.company_code == getUserCompanyCode();
+      allow update: if isAuthenticated() && getUserCompanyCode() != null && resource.data.company_code == getUserCompanyCode() &&
+                    request.resource.data.get('company_code', null) == resource.data.get('company_code', null) &&
+                    request.resource.data.get('created_at', null) == resource.data.get('created_at', null) &&
+                    request.resource.data.get('created_by', null) == resource.data.get('created_by', null);
+      allow delete: if isAuthenticated() && getUserCompanyCode() != null && resource.data.company_code == getUserCompanyCode() && getPermissionLevel() >= 3;
       allow create: if isAuthenticated() && getUserCompanyCode() != null && request.resource.data.company_code == getUserCompanyCode();
     }
     match /Orders/{orderId} {
-      allow read, update, delete: if isAuthenticated() && getUserCompanyCode() != null && resource.data.company_code == getUserCompanyCode();
-      allow create: if isAuthenticated() && getUserCompanyCode() != null && request.resource.data.company_code == getUserCompanyCode();
+      allow read: if isAuthenticated() && getUserCompanyCode() != null && resource.data.company_code == getUserCompanyCode();
+      allow update: if isAuthenticated() && getUserCompanyCode() != null && resource.data.company_code == getUserCompanyCode() &&
+                    request.resource.data.get('company_code', null) == resource.data.get('company_code', null) &&
+                    request.resource.data.get('created_at', null) == resource.data.get('created_at', null) &&
+                    request.resource.data.get('created_by', null) == resource.data.get('created_by', null) &&
+                    (request.resource.data.get('memo', '') == null || request.resource.data.get('memo', '').size() <= 2000);
+      allow delete: if isAuthenticated() && getUserCompanyCode() != null && resource.data.company_code == getUserCompanyCode() && getPermissionLevel() >= 3;
+      allow create: if isAuthenticated() && getUserCompanyCode() != null && request.resource.data.company_code == getUserCompanyCode() &&
+                    (request.resource.data.get('memo', '') == null || request.resource.data.get('memo', '').size() <= 2000);
     }
     match /Clients/{clientId} {
-      allow read, update, delete: if isAuthenticated() && getUserCompanyCode() != null && resource.data.company_code == getUserCompanyCode();
-      allow create: if isAuthenticated() && getUserCompanyCode() != null && request.resource.data.company_code == getUserCompanyCode();
+      allow read: if isAuthenticated() && getUserCompanyCode() != null && resource.data.company_code == getUserCompanyCode();
+      allow update: if isAuthenticated() && getUserCompanyCode() != null && resource.data.company_code == getUserCompanyCode() &&
+                    request.resource.data.get('company_code', null) == resource.data.get('company_code', null) &&
+                    request.resource.data.get('created_at', null) == resource.data.get('created_at', null) &&
+                    request.resource.data.get('created_by', null) == resource.data.get('created_by', null) &&
+                    (request.resource.data.get('client_name', '') == null || request.resource.data.get('client_name', '').size() <= 100);
+      allow delete: if isAuthenticated() && getUserCompanyCode() != null && resource.data.company_code == getUserCompanyCode() && getPermissionLevel() >= 3;
+      allow create: if isAuthenticated() && getUserCompanyCode() != null && request.resource.data.company_code == getUserCompanyCode() &&
+                    (request.resource.data.get('client_name', '') == null || request.resource.data.get('client_name', '').size() <= 100);
     }
     match /Events/{eventId} {
-      allow read, update, delete: if isAuthenticated() && getUserCompanyCode() != null && resource.data.company_code == getUserCompanyCode();
+      allow read: if isAuthenticated() && getUserCompanyCode() != null && resource.data.company_code == getUserCompanyCode();
+      allow update: if isAuthenticated() && getUserCompanyCode() != null && resource.data.company_code == getUserCompanyCode() &&
+                    request.resource.data.get('company_code', null) == resource.data.get('company_code', null) &&
+                    request.resource.data.get('created_at', null) == resource.data.get('created_at', null) &&
+                    request.resource.data.get('created_by', null) == resource.data.get('created_by', null);
+      allow delete: if isAuthenticated() && getUserCompanyCode() != null && resource.data.company_code == getUserCompanyCode() && getPermissionLevel() >= 3;
       allow create: if isAuthenticated() && getUserCompanyCode() != null && request.resource.data.company_code == getUserCompanyCode();
     }
 
