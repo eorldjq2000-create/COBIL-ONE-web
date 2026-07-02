@@ -172,6 +172,10 @@ service cloud.firestore {
     }
 
     // Admin System Collections
+    match /AdminLogs/{logId} {
+      allow read, write: if isAuthenticated() && isAdmin();
+    }
+
     match /AdminChats/{chatId} {
       allow read, write: if isAuthenticated() && isAdmin();
     }

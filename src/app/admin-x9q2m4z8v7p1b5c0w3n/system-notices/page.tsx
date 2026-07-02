@@ -5,10 +5,13 @@ import { db } from '@/lib/firebase';
 import { collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, serverTimestamp } from 'firebase/firestore';
 import { Megaphone, Plus, Trash2, Edit2, AlertTriangle, CheckCircle, Ban } from 'lucide-react';
 import { toast } from 'sonner';
+import { useAuth } from '@/contexts/AuthContext';
+import { logAdminAction } from '@/lib/auditLogger';
 
 export default function AdminSystemNotices() {
   const [notices, setNotices] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const { appUser } = useAuth();
   
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -80,13 +83,15 @@ export default function AdminSystemNotices() {
           ...payload,
           updated_at: serverTimestamp()
         });
+        if (appUser) await logAdminAction(appUser.uid, appUser.email || '', 'UPDATE_NOTICE', editingId, `공지사항 수정: ${title}`);
         toast.success('공지사항이 수정되었습니다.');
       } else {
-        await addDoc(collection(db, 'SystemNotices'), {
+        const docRef = await addDoc(collection(db, 'SystemNotices'), {
           ...payload,
           created_at: serverTimestamp(),
           updated_at: serverTimestamp()
         });
+        if (appUser) await logAdminAction(appUser.uid, appUser.email || '', 'CREATE_NOTICE', docRef.id, `새 공지사항 작성: ${title}`);
         toast.success('새 공지사항이 등록되었습니다.');
       }
       closeModal();
@@ -100,6 +105,7 @@ export default function AdminSystemNotices() {
     if (!confirm('정말로 이 공지사항을 삭제하시겠습니까?')) return;
     try {
       await deleteDoc(doc(db, 'SystemNotices', id));
+      if (appUser) await logAdminAction(appUser.uid, appUser.email || '', 'DELETE_NOTICE', id, `공지사항 삭제됨`);
       toast.success('삭제되었습니다.');
     } catch (error) {
       console.error('Delete error', error);
@@ -113,6 +119,7 @@ export default function AdminSystemNotices() {
         is_active: !currentStatus,
         updated_at: serverTimestamp()
       });
+      if (appUser) await logAdminAction(appUser.uid, appUser.email || '', 'TOGGLE_NOTICE', id, `공지 노출 상태 변경 (${currentStatus ? '숨김' : '노출'})`);
       toast.success(currentStatus ? '공지가 숨김 처리되었습니다.' : '공지가 다시 활성화되었습니다.');
     } catch (error) {
       console.error('Toggle error', error);

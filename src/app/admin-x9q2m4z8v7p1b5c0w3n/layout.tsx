@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { Shield, Users, CreditCard, LayoutDashboard, LogOut, Building2, Megaphone, HeadphonesIcon, Settings, MessageSquare } from 'lucide-react';
+import { Shield, Users, CreditCard, LayoutDashboard, LogOut, Building2, Megaphone, HeadphonesIcon, Settings, MessageSquare, ShieldAlert } from 'lucide-react';
 import { auth, db } from '@/lib/firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import { onAuthStateChanged } from 'firebase/auth';
@@ -24,8 +24,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       }
 
       try {
-        const userDoc = await getDoc(doc(db, 'Users', user.uid));
-        if (userDoc.exists() && userDoc.data()?.role === 'admin') {
+        const adminDoc = await getDoc(doc(db, 'Admins', user.uid));
+        if (adminDoc.exists()) {
           setIsAdmin(true);
         } else {
           setIsAdmin(false);
@@ -63,6 +63,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     { name: '결제 내역 관리', href: '/admin-x9q2m4z8v7p1b5c0w3n/payments', icon: CreditCard },
     { name: '공지사항 관리', href: '/admin-x9q2m4z8v7p1b5c0w3n/system-notices', icon: Megaphone },
     { name: '고객 문의 관리', href: '/admin-x9q2m4z8v7p1b5c0w3n/support', icon: HeadphonesIcon },
+    { name: '보안 감사 로그', href: '/admin-x9q2m4z8v7p1b5c0w3n/audit-logs', icon: ShieldAlert },
     { name: '시스템 설정', href: '/admin-x9q2m4z8v7p1b5c0w3n/settings', icon: Settings },
   ];
 

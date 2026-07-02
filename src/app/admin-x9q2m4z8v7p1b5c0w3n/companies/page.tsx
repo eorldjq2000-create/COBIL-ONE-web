@@ -3,9 +3,11 @@
 import React, { useState, useEffect } from 'react';
 import { db } from '@/lib/firebase';
 import { collection, doc, updateDoc, onSnapshot, writeBatch, deleteDoc } from 'firebase/firestore';
-import { Search, Building2, ChevronDown, ChevronUp, Users, Ban, UserMinus, Trash2 } from 'lucide-react';
+import { Search, Building2, ChevronDown, ChevronUp, Users, Ban, UserMinus, Trash2, Download } from 'lucide-react';
 import { toast } from 'sonner';
-import { RankWeight } from '@/contexts/AuthContext';
+import { exportToCsv } from '@/lib/exportCsv';
+import { RankWeight, useAuth } from '@/contexts/AuthContext';
+import { logAdminAction } from '@/lib/auditLogger';
 
 export default function AdminCompanies() {
   const [companies, setCompanies] = useState<any[]>([]);
@@ -13,6 +15,7 @@ export default function AdminCompanies() {
   const [filteredCompanies, setFilteredCompanies] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const { appUser } = useAuth();
   
   // Filters
   const [searchTerm, setSearchTerm] = useState('');
@@ -138,6 +141,11 @@ export default function AdminCompanies() {
     }
   };
 
+  const handleExportCsv = () => {
+    const headers = ['id', 'company_name', 'master_email', 'planType', 'subscriptionStatus', 'maxStaff', 'created_at'];
+    exportToCsv('companies_export.csv', filteredCompanies, headers);
+  };
+
   const formatDate = (timestamp: any) => {
     if (!timestamp) return '-';
     const date = timestamp.seconds ? new Date(timestamp.seconds * 1000) : new Date(timestamp);
@@ -169,8 +177,15 @@ export default function AdminCompanies() {
               onChange={(e) => setFilterPremium(e.target.checked)}
               className="rounded text-indigo-600 focus:ring-indigo-500 h-4 w-4"
             />
-            <span>유료 구독 기업만</span>
+            <span>유료 기업만</span>
           </label>
+          <button
+            onClick={handleExportCsv}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors ml-2"
+          >
+            <Download className="w-4 h-4" />
+            CSV 추출
+          </button>
         </div>
       </div>
 
@@ -274,7 +289,7 @@ export default function AdminCompanies() {
                                 e.stopPropagation();
                                 const isBlocked = company.is_blocked;
                                 const action = isBlocked ? '정지 해제' : '정지';
-                                if (confirm(`이 회사와 소속된 모든 직원을 ${action} 하시겠습니까?`)) {
+                                if (confirm(`이 회사와 소속된 모든 직원을 ${isBlocked ? '정지 해제' : '정지'} 하시겠습니까?`)) {
                                   try {
                                     const batch = writeBatch(db);
                                     batch.update(doc(db, 'Companies', company.id), { is_blocked: !isBlocked });
@@ -282,7 +297,8 @@ export default function AdminCompanies() {
                                       batch.update(doc(db, 'Users', user.id), { is_blocked: !isBlocked });
                                     }
                                     await batch.commit();
-                                    toast.success(`회사와 소속 직원의 계정이 모두 ${action} 처리되었습니다.`);
+                                    if (appUser) await logAdminAction(appUser.uid, appUser.email || '', !isBlocked ? 'BAN_COMPANY' : 'UNBAN_COMPANY', company.id, `${company.company_name} 기업을 ${!isBlocked ? '정지' : '정지 해제'} 처리함`);
+                                    toast.success(`기업이 성공적으로 ${!isBlocked ? '정지' : '정지 해제'} 되었습니다.`);
                                   } catch (error) {
                                     console.error('Batch update failed', error);
                                     toast.error('오류가 발생했습니다.');
@@ -315,6 +331,7 @@ export default function AdminCompanies() {
                                     // 2. 기업 문서 삭제
                                     batch.delete(doc(db, 'Companies', company.id));
                                     await batch.commit();
+                                    if (appUser) await logAdminAction(appUser.uid, appUser.email || '', 'DELETE_COMPANY', company.id, `${company.company_name} 기업 영구 삭제 및 직원 방출 처리`);
                                     toast.success('기업이 성공적으로 삭제되었으며, 소속 직원들은 개인 회원으로 전환되었습니다.');
                                   } catch (error) {
                                     console.error('Delete company failed', error);

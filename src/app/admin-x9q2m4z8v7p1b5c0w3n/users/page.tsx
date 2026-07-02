@@ -3,7 +3,9 @@
 import { useState, useEffect } from 'react';
 import { db } from '@/lib/firebase';
 import { collection, getDocs, doc, getDoc, updateDoc, onSnapshot, writeBatch, setDoc } from 'firebase/firestore';
-import { Search, ShieldAlert, Star, Ban, Shield, ShieldOff, ArrowUp, ArrowDown, Building2 } from 'lucide-react';
+import { logAdminAction } from '@/lib/auditLogger';
+import { exportToCsv } from '@/lib/exportCsv';
+import { Search, ShieldAlert, Star, Ban, Shield, ShieldOff, ArrowUp, ArrowDown, Building2, Download } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -132,6 +134,7 @@ export default function AdminUsers() {
           permission_level: 1,
           rank: "사원"
         });
+        if (appUser) await logAdminAction(appUser.uid, appUser.email || '', 'ASSIGN_COMPANY', user.id, `${user.email} 회원을 ${companyData.company_name} 소속으로 편입`);
       }
     } catch (err) {
       console.error('Failed to assign company', err);
@@ -166,6 +169,7 @@ export default function AdminUsers() {
     };
     
     await handleUpdateUser(user.id, updates);
+    if (appUser) await logAdminAction(appUser.uid, appUser.email || '', 'UPDATE_PLAN', user.id, `${user.email} 회원의 등급을 ${newPlan}으로 변경`);
 
     if (user.company_code) {
       try {
@@ -186,6 +190,11 @@ export default function AdminUsers() {
     const date = timestamp.seconds ? new Date(timestamp.seconds * 1000) : new Date(timestamp);
     if (isNaN(date.getTime())) return '-';
     return date.toLocaleDateString('ko-KR');
+  };
+
+  const handleExportCsv = () => {
+    const headers = ['id', 'user_name', 'email', 'role', 'planType', 'subscription_status', 'company_name', 'joined_at'];
+    exportToCsv('users_export.csv', filteredUsers, headers);
   };
 
   return (
@@ -223,6 +232,13 @@ export default function AdminUsers() {
             />
             <span>정지 회원만</span>
           </label>
+          <button
+            onClick={handleExportCsv}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors ml-2"
+          >
+            <Download className="w-4 h-4" />
+            CSV 추출
+          </button>
         </div>
       </div>
 
@@ -334,6 +350,7 @@ export default function AdminUsers() {
                                     batch.update(doc(db, 'Users', user.id), { role: 'admin' });
                                   }
                                   await batch.commit();
+                                  if (appUser) await logAdminAction(appUser.uid, appUser.email || '', isAdmin ? 'DEMOTE_ADMIN' : 'PROMOTE_ADMIN', user.id, `${user.email} 계정을 ${action} 처리함`);
                                   toast.success(`성공적으로 ${action} 처리되었습니다.`);
                                 } catch(e) {
                                   toast.error('권한 변경 중 오류가 발생했습니다.');
@@ -347,11 +364,12 @@ export default function AdminUsers() {
                           </button>
                         )}
                         <button 
-                          onClick={() => {
+                          onClick={async () => {
                             const isBlocked = user.is_blocked;
                             const action = isBlocked ? '정지 해제' : '정지';
                             if(confirm(`이 계정을 ${action} 하시겠습니까?`)) {
-                              handleUpdateUser(user.id, { is_blocked: !isBlocked });
+                              await handleUpdateUser(user.id, { is_blocked: !isBlocked });
+                              if (appUser) await logAdminAction(appUser.uid, appUser.email || '', isBlocked ? 'UNBAN_USER' : 'BAN_USER', user.id, `${user.email} 계정을 ${action} 처리함`);
                             }
                           }}
                           className={`${user.is_blocked ? 'text-green-600 bg-green-50' : 'text-red-600 bg-red-50'} hover:opacity-80 p-2 rounded-lg`}

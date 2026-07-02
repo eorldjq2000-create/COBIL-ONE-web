@@ -3,13 +3,17 @@
 import { useState, useEffect } from 'react';
 import { db } from '@/lib/firebase';
 import { collection, getDocs, doc, updateDoc, query, where } from 'firebase/firestore';
-import { RefreshCcw, Search, CheckCircle, XCircle } from 'lucide-react';
+import { RefreshCcw, Search, CheckCircle, XCircle, Clock, Download } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+import { logAdminAction } from '@/lib/auditLogger';
+import { exportToCsv } from '@/lib/exportCsv';
 
 export default function AdminPayments() {
   const [payments, setPayments] = useState<any[]>([]);
   const [filteredPayments, setFilteredPayments] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const { appUser } = useAuth();
 
   useEffect(() => {
     fetchPayments();
@@ -66,10 +70,33 @@ export default function AdminPayments() {
       await updateDoc(doc(db, 'Users', userId), { subscription_status: 'expired' });
 
       setPayments(payments.map(p => p.id === paymentId ? { ...p, status: 'refunded' } : p));
+      if (appUser) await logAdminAction(appUser.uid, appUser.email || '', 'REFUND_PAYMENT', paymentId, `결제 환불 처리 및 ${userId} 유저 구독 만료`);
       alert('환불 처리가 완료되었으며 유저의 구독 상태가 강등되었습니다.');
     } catch (error) {
       console.error('Refund failed', error);
       alert('오류가 발생했습니다.');
+    }
+  };
+
+  const handleExtend = async (paymentId: string, userId: string, days: number) => {
+    if (!confirm(`이 결제 건을 기준으로 해당 유저의 유료 구독을 +${days}일 임의 연장하시겠습니까?`)) return;
+
+    try {
+      const newEndDate = new Date();
+      newEndDate.setDate(newEndDate.getDate() + days);
+
+      await updateDoc(doc(db, 'Users', userId), { 
+        subscription_status: 'active',
+        subscriptionStatus: 'ACTIVE',
+        subscription_end_date: newEndDate,
+        planType: 'PERSONAL'
+      });
+
+      if (appUser) await logAdminAction(appUser.uid, appUser.email || '', 'EXTEND_SUBSCRIPTION', paymentId, `${userId} 유저 구독 기간 ${days}일 연장`);
+      alert(`${days}일 연장 처리가 완료되었습니다.`);
+    } catch (error) {
+      console.error('Extension failed', error);
+      alert('연장 처리 중 오류가 발생했습니다.');
     }
   };
 
@@ -78,6 +105,11 @@ export default function AdminPayments() {
     const date = timestamp.seconds ? new Date(timestamp.seconds * 1000) : new Date(timestamp);
     if (isNaN(date.getTime())) return '-';
     return date.toLocaleString('ko-KR');
+  };
+
+  const handleExportCsv = () => {
+    const headers = ['id', 'payment_id', 'purchase_token', 'user_id', 'amount', 'status', 'created_at'];
+    exportToCsv('payments_export.csv', filteredPayments, headers);
   };
 
   return (
@@ -95,10 +127,19 @@ export default function AdminPayments() {
             className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
           />
         </div>
-        <button onClick={fetchPayments} className="flex items-center px-4 py-2 text-sm text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors">
-          <RefreshCcw className="w-4 h-4 mr-2" />
-          새로고침
-        </button>
+        <div className="flex gap-2">
+          <button onClick={fetchPayments} className="flex items-center px-4 py-2 text-sm text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors">
+            <RefreshCcw className="w-4 h-4 mr-2" />
+            새로고침
+          </button>
+          <button
+            onClick={handleExportCsv}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors"
+          >
+            <Download className="w-4 h-4" />
+            CSV 추출
+          </button>
+        </div>
       </div>
 
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
@@ -161,14 +202,32 @@ export default function AdminPayments() {
                       )}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                      {payment.status === 'success' && (
-                        <button 
-                          onClick={() => handleRefund(payment.payment_id, payment.user_id)}
-                          className="text-red-600 hover:text-red-900 hover:bg-red-50 px-3 py-1 rounded-md transition-colors border border-transparent hover:border-red-200"
+                      <div className="flex justify-end gap-2">
+                        <button
+                          onClick={() => handleExtend(payment.payment_id, payment.user_id, 7)}
+                          className="px-3 py-1.5 text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-md transition-colors flex items-center"
+                          title="7일 연장"
                         >
-                          환불 처리
+                          <Clock className="w-3.5 h-3.5 mr-1" />
+                          +7일
                         </button>
-                      )}
+                        <button
+                          onClick={() => handleExtend(payment.payment_id, payment.user_id, 30)}
+                          className="px-3 py-1.5 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-md transition-colors flex items-center"
+                          title="30일 연장"
+                        >
+                          <Clock className="w-3.5 h-3.5 mr-1" />
+                          +30일
+                        </button>
+                        {payment.status !== 'refunded' && (
+                          <button
+                            onClick={() => handleRefund(payment.payment_id, payment.user_id)}
+                            className="px-3 py-1.5 text-red-600 bg-red-50 hover:bg-red-100 rounded-md transition-colors"
+                          >
+                            환불/만료
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))
