@@ -2,8 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { db } from '@/lib/firebase';
-import { collection, doc, updateDoc, onSnapshot, writeBatch } from 'firebase/firestore';
-import { Search, Building2, ChevronDown, ChevronUp, Users, Ban, UserMinus } from 'lucide-react';
+import { collection, doc, updateDoc, onSnapshot, writeBatch, deleteDoc } from 'firebase/firestore';
+import { Search, Building2, ChevronDown, ChevronUp, Users, Ban, UserMinus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { RankWeight } from '@/contexts/AuthContext';
 
@@ -294,6 +294,39 @@ export default function AdminCompanies() {
                             >
                               <Ban className="w-4 h-4" />
                               {company.is_blocked ? '정지 해제' : '전체 정지'}
+                            </button>
+                            <button
+                              onClick={async (e) => {
+                                e.stopPropagation();
+                                if (confirm(`정말로 이 기업(${company.company_name || company.id})을 완전히 삭제하시겠습니까?\n\n소속된 모든 직원은 '개인 회원'으로 방출되며, 이 작업은 되돌릴 수 없습니다.`)) {
+                                  try {
+                                    const batch = writeBatch(db);
+                                    // 1. 소속 직원 모두 방출
+                                    for (const user of companyUsers) {
+                                      batch.update(doc(db, 'Users', user.id), {
+                                        company_code: null,
+                                        company_name: null,
+                                        role: "user",
+                                        planType: "PERSONAL",
+                                        permission_level: 0,
+                                        rank: "사원"
+                                      });
+                                    }
+                                    // 2. 기업 문서 삭제
+                                    batch.delete(doc(db, 'Companies', company.id));
+                                    await batch.commit();
+                                    toast.success('기업이 성공적으로 삭제되었으며, 소속 직원들은 개인 회원으로 전환되었습니다.');
+                                  } catch (error) {
+                                    console.error('Delete company failed', error);
+                                    toast.error('기업 삭제 중 오류가 발생했습니다.');
+                                  }
+                                }
+                              }}
+                              className="text-red-600 bg-red-50 hover:opacity-80 px-3 py-1.5 rounded-lg flex items-center gap-1"
+                              title="기업 영구 삭제"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                              삭제
                             </button>
                           </div>
                         </td>
