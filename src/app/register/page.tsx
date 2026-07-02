@@ -12,7 +12,9 @@ import { Building2 } from "lucide-react";
 export default function RegisterMasterPage() {
   const [name, setName] = useState("");
   const [companyName, setCompanyName] = useState("");
-  const [email, setEmail] = useState("");
+  const [emailId, setEmailId] = useState("");
+  const [emailDomain, setEmailDomain] = useState("@gmail.com");
+  const [customDomain, setCustomDomain] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const router = useRouter();
@@ -33,8 +35,11 @@ export default function RegisterMasterPage() {
     let authCreated = false;
     
     try {
+      // 이메일 합치기
+      const finalEmail = emailDomain === 'direct' ? `${emailId}@${customDomain}` : `${emailId}${emailDomain}`;
+
       // 1. Create Auth User
-      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      const userCredential = await createUserWithEmailAndPassword(auth, finalEmail, password);
       const user = userCredential.user;
       authCreated = true;
 
@@ -140,7 +145,7 @@ export default function RegisterMasterPage() {
               value={companyName}
               onChange={(e) => setCompanyName(e.target.value)}
               className="w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow"
-              placeholder="안티그래비티 주식회사"
+              placeholder="코빌 주식회사"
             />
           </div>
           <div>
@@ -160,14 +165,45 @@ export default function RegisterMasterPage() {
             <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
               로그인 이메일
             </label>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow"
-              placeholder="ceo@company.com"
-            />
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  required
+                  value={emailId}
+                  onChange={(e) => setEmailId(e.target.value)}
+                  className="flex-1 p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow"
+                  placeholder="아이디"
+                />
+                <select
+                  value={emailDomain}
+                  onChange={(e) => {
+                    setEmailDomain(e.target.value);
+                    if (e.target.value !== 'direct') setCustomDomain('');
+                  }}
+                  className="flex-1 p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow text-neutral-700 dark:text-neutral-300"
+                >
+                  <option value="@gmail.com">@gmail.com</option>
+                  <option value="@naver.com">@naver.com</option>
+                  <option value="@daum.net">@daum.net</option>
+                  <option value="@kakao.com">@kakao.com</option>
+                  <option value="direct">직접입력</option>
+                </select>
+              </div>
+              {emailDomain === 'direct' && (
+                <div className="flex items-center gap-2">
+                  <span className="text-neutral-500 font-medium px-2">@</span>
+                  <input
+                    type="text"
+                    required
+                    value={customDomain}
+                    onChange={(e) => setCustomDomain(e.target.value)}
+                    className="flex-1 p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow"
+                    placeholder="company.com"
+                  />
+                </div>
+              )}
+            </div>
           </div>
           <div>
             <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
