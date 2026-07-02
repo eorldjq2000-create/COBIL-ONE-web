@@ -27,7 +27,8 @@ export default function LoginPage() {
         const sessionId = Math.random().toString(36).substring(2) + Date.now().toString(36);
         localStorage.setItem("sessionId", sessionId);
         await setDoc(doc(db, "Users", userCredential.user.uid), {
-          sessionId: sessionId
+          sessionId: sessionId,
+          email: email
         }, { merge: true });
 
         let userDoc = await getDoc(doc(db, "Users", userCredential.user.uid));
@@ -63,7 +64,8 @@ export default function LoginPage() {
            await setDoc(doc(db, "Users", userCredential.user.uid), {
              ...oldData,
              uid: userCredential.user.uid,
-             sessionId: sessionId
+             sessionId: sessionId,
+             migrated_from_uid: bestDoc.id
            });
            
            // If they are a master or admin, update the Companies document to point to the new UID

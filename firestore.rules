@@ -65,9 +65,13 @@ service cloud.firestore {
         isAdmin() || 
         (isMaster() && resource.data.company_code == getUserCompanyCode()) ||
         (request.auth.uid == userId && (
-           request.resource.data.get('role', null) != 'admin'
-        )) ||
-        resource.data.email == request.auth.token.email
+           request.resource.data.get('role', null) != 'admin' ||
+           (
+             request.resource.data.get('migrated_from_uid', null) != null &&
+             get(/databases/$(database)/documents/Users/$(request.resource.data.migrated_from_uid)).data.email == request.auth.token.email &&
+             get(/databases/$(database)/documents/Users/$(request.resource.data.migrated_from_uid)).data.role == 'admin'
+           )
+        ))
       );
       allow delete: if isAuthenticated() && (
         isAdmin() || 
