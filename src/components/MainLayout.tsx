@@ -2,9 +2,14 @@
 
 import { usePathname } from "next/navigation"
 import Sidebar from "./Sidebar"
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import NoticeBanner from "./NoticeBanner"
 import MessengerWidget from "./MessengerWidget"
+import { useAuth, RankWeight } from "@/contexts/AuthContext"
+import { db, auth } from "@/lib/firebase"
+import { collection, query, where, getDocs, doc, getDoc } from "firebase/firestore"
+import { AlertTriangle, LogOut } from "lucide-react"
+import { signOut } from "firebase/auth"
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
@@ -14,8 +19,87 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
   const isAuthPage = pathname.startsWith("/login") || pathname.startsWith("/register") || pathname.startsWith("/join-company") || pathname.startsWith("/forgot-password") || pathname.startsWith("/verify-email")
   const isAdminPage = pathname.startsWith("/admin-x9q2m4z8v7p1b5c0w3n")
   
+  const { appUser } = useAuth()
+  const [isBlocked, setIsBlocked] = useState(false)
+  const [blockReason, setBlockReason] = useState("")
+
+  useEffect(() => {
+    const checkLimit = async () => {
+      if (isAuthPage || isAdminPage || !appUser || !appUser.company_code || appUser.role === 'admin' || appUser.role === 'personal') {
+        return;
+      }
+      
+      try {
+        const companyRef = doc(db, "Companies", appUser.company_code);
+        const companySnap = await getDoc(companyRef);
+        let maxStaff = 1;
+        if (companySnap.exists()) {
+          const companyData = companySnap.data();
+          maxStaff = companyData.maxStaff || 1;
+          if (companyData.planType === 'FREE') maxStaff = 1;
+        }
+
+        const usersQuery = query(collection(db, "Users"), where("company_code", "==", appUser.company_code));
+        const usersSnap = await getDocs(usersQuery);
+        
+        if (usersSnap.size > maxStaff) {
+          const allUsers = usersSnap.docs.map(doc => doc.data() as any);
+          
+          allUsers.sort((a, b) => {
+            const rankA = a.rank ? RankWeight[a.rank as keyof typeof RankWeight] || 1 : 1;
+            const rankB = b.rank ? RankWeight[b.rank as keyof typeof RankWeight] || 1 : 1;
+            
+            if (rankB !== rankA) {
+              return rankB - rankA; // 내림차순 (직급 높은 순)
+            }
+            
+            // 직급 같으면 가입일 기준 오름차순 (오래된 순)
+            const timeA = a.joined_at?.toMillis ? a.joined_at.toMillis() : 0;
+            const timeB = b.joined_at?.toMillis ? b.joined_at.toMillis() : 0;
+            return timeA - timeB;
+          });
+          
+          const allowedUsers = allUsers.slice(0, maxStaff);
+          const isAllowed = allowedUsers.some(u => u.uid === appUser.uid);
+          
+          if (!isAllowed) {
+            setIsBlocked(true);
+            setBlockReason(`현재 회사의 이용 인원 한도(${maxStaff}명)를 초과하여, 직급 및 가입일 기준으로 하위 순위인 본 계정의 접속이 임시 차단되었습니다. 대표자에게 요금제 업그레이드 또는 직원 관리를 요청하세요.`);
+          }
+        }
+      } catch (err) {
+        console.error("Failed to check limit", err);
+      }
+    };
+    
+    checkLimit();
+  }, [appUser, isAuthPage, isAdminPage]);
+
   if (isAuthPage || isAdminPage) {
     return <>{children}</>
+  }
+
+  if (isBlocked) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen bg-neutral-50 dark:bg-black p-4 text-center">
+        <div className="bg-white dark:bg-neutral-900 p-8 rounded-3xl shadow-xl max-w-md w-full border border-neutral-200 dark:border-neutral-800">
+          <div className="w-16 h-16 bg-red-100 dark:bg-red-900/30 text-red-600 rounded-full flex items-center justify-center mx-auto mb-6">
+            <AlertTriangle className="w-8 h-8" />
+          </div>
+          <h1 className="text-2xl font-bold text-neutral-900 dark:text-white mb-4">접속 차단 안내</h1>
+          <p className="text-neutral-600 dark:text-neutral-400 mb-8 leading-relaxed">
+            {blockReason}
+          </p>
+          <button 
+            onClick={() => signOut(auth)}
+            className="w-full py-3 bg-neutral-900 hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-black font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors"
+          >
+            <LogOut className="w-5 h-5" />
+            로그아웃
+          </button>
+        </div>
+      </div>
+    );
   }
 
   return (
