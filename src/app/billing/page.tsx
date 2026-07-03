@@ -216,7 +216,7 @@ export default function BillingPage() {
       originalPrice: "월 480,000원",
       buttonText: "프로 구매",
       features: [
-        "창고(폴더) 무제한 생성",
+        "창고(폴더) 최대 10개 생성",
         "자재 품목 최대 1,000개 등록",
         "사용자 최대 10명 초대 가능",
         "대표님 전용 캘린더",
@@ -240,7 +240,7 @@ export default function BillingPage() {
       originalPrice: "월 960,000원",
       buttonText: "프리미엄 구매",
       features: [
-        "창고(폴더) 무제한 생성",
+        "창고(폴더) 최대 25개 생성",
         "자재 품목 최대 3,000개 등록",
         "사용자 최대 15명 초대 가능",
         "대표님 전용 캘린더",

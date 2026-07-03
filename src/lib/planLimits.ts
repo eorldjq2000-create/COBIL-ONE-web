@@ -6,7 +6,7 @@ export const getPlanLimits = (planType?: PlanType | null) => {
 
   if (type === 'COMPANY_15' || type === 'COMPANY_UNLIMITED') {
     return {
-      maxLists: Infinity,
+      maxLists: 25,
       maxItemsPerList: 3000,
       canUseExcel: true,
       canUseScanner: true,
@@ -17,7 +17,7 @@ export const getPlanLimits = (planType?: PlanType | null) => {
 
   if (type === 'COMPANY_10') {
     return {
-      maxLists: Infinity,
+      maxLists: 10,
       maxItemsPerList: 1000,
       canUseExcel: true,
       canUseScanner: true,
