@@ -291,7 +291,7 @@ export default function BillingPage() {
             </div>
           </div>
 
-          <div className="flex flex-col lg:flex-row items-center justify-center gap-6 lg:gap-4 mt-8 px-4">
+          <div className="flex flex-col lg:flex-row items-center lg:items-stretch justify-center gap-6 lg:gap-4 mt-8 px-4 lg:pt-4">
             {plans.map((plan) => (
               <div 
                 key={plan.id}
