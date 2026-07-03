@@ -42,15 +42,12 @@ export default function DashboardCalendar() {
 
   useEffect(() => {
     if (!db || !appUser?.company_code) return
-
-    const startStr = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-01`
-    const endStr = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-31`
+    const companyCode = appUser.company_code
 
     // We fetch all events for the company to avoid complex date queries, 
     // or just fetch by company_code if data is not huge. We'll fetch all for simplicity.
     const q = query(
-      collection(db, "Events"),
-      where("company_code", "==", appUser.company_code)
+      collection(db, "Companies", companyCode, "Events")
     )
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
@@ -111,10 +108,11 @@ export default function DashboardCalendar() {
   }
 
   const handleSaveEvent = async () => {
-    if (!newEventTitle.trim() || !newEventStartDate) return
+    const companyCode = appUser?.company_code
+    if (!newEventTitle.trim() || !newEventStartDate || !companyCode) return
     try {
       if (editingEventId) {
-        await updateDoc(doc(db, "Events", editingEventId), {
+        await updateDoc(doc(db, "Companies", companyCode, "Events", editingEventId), {
           title: newEventTitle.trim(),
           description: newEventDesc.trim(),
           date: newEventStartDate,
@@ -124,8 +122,8 @@ export default function DashboardCalendar() {
         toast.success("일정이 수정되었습니다.")
         setEditingEventId(null)
       } else {
-        await addDoc(collection(db, "Events"), {
-          company_code: appUser?.company_code,
+        await addDoc(collection(db, "Companies", companyCode, "Events"), {
+          company_code: companyCode,
           title: newEventTitle.trim(),
           description: newEventDesc.trim(),
           date: newEventStartDate,
@@ -149,8 +147,10 @@ export default function DashboardCalendar() {
 
   const handleDeleteEvent = async (eventId: string) => {
     if (!confirm("이 일정을 삭제하시겠습니까?")) return
+    const companyCode = appUser?.company_code
+    if (!companyCode) return
     try {
-      await deleteDoc(doc(db, "Events", eventId))
+      await deleteDoc(doc(db, "Companies", companyCode, "Events", eventId))
       toast.success("일정이 삭제되었습니다.")
     } catch (error) {
       console.error(error)

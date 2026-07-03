@@ -48,10 +48,10 @@ export default function NoticeBoard() {
 
   useEffect(() => {
     if (!db || !appUser?.company_code) return
+    const companyCode = appUser.company_code
     
     const q = query(
-      collection(db, "Notices"),
-      where("company_code", "==", appUser.company_code)
+      collection(db, "Companies", companyCode, "Notices")
     )
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
@@ -78,7 +78,7 @@ export default function NoticeBoard() {
       setLoading(false)
     })
     
-    const usersQ = query(collection(db, "Users"), where("company_code", "==", appUser.company_code))
+    const usersQ = query(collection(db, "Users"), where("company_code", "==", companyCode))
     const unsubscribeUsers = onSnapshot(usersQ, (snapshot) => {
       const uMap: Record<string, any> = {}
       snapshot.forEach(doc => {
@@ -96,11 +96,13 @@ export default function NoticeBoard() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!title.trim() || !content.trim()) return
+    const companyCode = appUser?.company_code
+    if (!companyCode) return
 
     setIsSubmitting(true)
     try {
-      await addDoc(collection(db, "Notices"), {
-        company_code: appUser?.company_code,
+      await addDoc(collection(db, "Companies", companyCode, "Notices"), {
+        company_code: companyCode,
         title: title.trim(),
         content: content.trim(),
         is_global: canPostGlobal ? isGlobal : false,
@@ -125,8 +127,10 @@ export default function NoticeBoard() {
   const handleDelete = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation()
     if (!confirm("정말 삭제하시겠습니까?")) return
+    const companyCode = appUser?.company_code
+    if (!companyCode) return
     try {
-      await deleteDoc(doc(db, "Notices", id))
+      await deleteDoc(doc(db, "Companies", companyCode, "Notices", id))
       toast.success("삭제되었습니다.")
     } catch (e) {
       console.error(e)
@@ -136,8 +140,10 @@ export default function NoticeBoard() {
 
   const handleTogglePin = async (id: string, currentPin: boolean, e: React.MouseEvent) => {
     e.stopPropagation()
+    const companyCode = appUser?.company_code
+    if (!companyCode) return
     try {
-      await updateDoc(doc(db, "Notices", id), {
+      await updateDoc(doc(db, "Companies", companyCode, "Notices", id), {
         is_pinned: !currentPin
       })
       toast.success(!currentPin ? "상단에 고정되었습니다." : "상단 고정이 해제되었습니다.")

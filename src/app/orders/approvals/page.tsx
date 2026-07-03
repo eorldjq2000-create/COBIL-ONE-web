@@ -42,11 +42,11 @@ export default function OrdersPage() {
 
   useEffect(() => {
     if (!appUser?.company_code) return
+    const companyCode = appUser.company_code
+    setLoading(true)
 
     const q = query(
-      collection(db, "Orders"),
-      where("company_code", "==", appUser.company_code)
-      // orderBy("created_at", "desc") // Requires an index, so we do it client-side
+      collection(db, "Companies", companyCode, "Orders")
     )
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
@@ -77,9 +77,12 @@ export default function OrdersPage() {
       return
     }
 
+    const companyCode = appUser?.company_code
+    if (!companyCode) return
+
     try {
       const approverName = `${appUser?.rank || "대표"}-${appUser?.user_name}`
-      await updateDoc(doc(db, "Orders", orderId), {
+      await updateDoc(doc(db, "Companies", companyCode, "Orders", orderId), {
         status: action,
         approved_by: approverName,
         updated_at: serverTimestamp()

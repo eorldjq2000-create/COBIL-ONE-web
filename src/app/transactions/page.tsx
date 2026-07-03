@@ -50,7 +50,8 @@ function TransactionsContent() {
   // Fetch Lists
   useEffect(() => {
     if (!db || !appUser?.company_code) return
-    const listsQuery = query(collection(db, "Inventory_Lists"), where("company_code", "==", appUser.company_code))
+    const companyCode = appUser.company_code
+    const listsQuery = query(collection(db, "Companies", companyCode, "Inventory_Lists"))
     const unsubLists = onSnapshot(listsQuery, snap => {
       const fetchedLists = snap.docs.map(doc => ({ list_id: doc.id, list_name: doc.data().list_name }));
       fetchedLists.sort((a, b) => (a.list_name || "").localeCompare(b.list_name || ""));
@@ -62,11 +63,11 @@ function TransactionsContent() {
   // Fetch Transactions
   useEffect(() => {
     if (!db || !appUser?.company_code || !selectedMonth) return
+    const companyCode = appUser.company_code
     setLoading(true)
 
     const q = query(
-      collection(db, "Inventory_Transactions"),
-      where("company_code", "==", appUser.company_code),
+      collection(db, "Companies", companyCode, "Inventory_Transactions"),
       where("month", "==", selectedMonth)
       // orderBy 제거: 색인 에러 방지를 위해 클라이언트단에서 정렬합니다.
     )

@@ -51,8 +51,10 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
 
   const handleSaveListName = async (listId: string) => {
     if (!editingListName.trim()) return
+    const companyCode = appUser?.company_code
+    if (!companyCode) return
     try {
-      await updateDoc(doc(db, "Inventory_Lists", listId), {
+      await updateDoc(doc(db, "Companies", companyCode, "Inventory_Lists", listId), {
         list_name: editingListName.trim()
       })
       setEditingListId(null)
@@ -64,10 +66,10 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
 
   useEffect(() => {
     if (!db || !appUser?.company_code) return
+    const companyCode = appUser.company_code
 
     const listsQuery = query(
-      collection(db, "Inventory_Lists"), 
-      where("company_code", "==", appUser.company_code),
+      collection(db, "Companies", companyCode, "Inventory_Lists"), 
       where("is_deleted", "==", false)
     )
     
@@ -82,6 +84,8 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
 
   const handleCreateList = async () => {
     if (!newListName.trim()) return
+    const companyCode = appUser?.company_code
+    if (!companyCode) return
 
     const maxLists = appUser?.maxLists || 9999
     if (lists.length >= maxLists) {
@@ -90,8 +94,8 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
     }
 
     try {
-      await addDoc(collection(db, "Inventory_Lists"), {
-        company_code: appUser?.company_code,
+      await addDoc(collection(db, "Companies", companyCode, "Inventory_Lists"), {
+        company_code: companyCode,
         list_name: newListName.trim(),
         is_deleted: false,
         created_at: serverTimestamp()

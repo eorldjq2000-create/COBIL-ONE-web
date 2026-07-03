@@ -35,11 +35,11 @@ export default function AlarmCenter() {
 
   useEffect(() => {
     if (!db || !appUser?.company_code || !hasPermission) return
+    const companyCode = appUser.company_code
 
-    const alarmsRef = collection(db, "Inventory_Transactions")
+    const alarmsRef = collection(db, "Companies", companyCode, "Inventory_Transactions")
     const q = query(
       alarmsRef,
-      where("company_code", "==", appUser.company_code),
       where("is_alarm", "==", true)
     )
 
@@ -71,7 +71,8 @@ export default function AlarmCenter() {
   }, [appUser?.company_code])
 
   const handleReadAlarm = async (alarm: Alarm) => {
-    if (!appUser?.company_code) return
+    const companyCode = appUser?.company_code
+    if (!companyCode) return
     
     // Navigate first
     if (alarm.tx_id) {
@@ -84,7 +85,7 @@ export default function AlarmCenter() {
 
     if (!alarm.is_read) {
       try {
-        await updateDoc(doc(db, "Inventory_Transactions", alarm.id), {
+        await updateDoc(doc(db, "Companies", companyCode, "Inventory_Transactions", alarm.id), {
           is_read: true
         })
       } catch (e) {
@@ -96,10 +97,11 @@ export default function AlarmCenter() {
   const handleDismissAlarm = async (e: React.MouseEvent, alarm: Alarm) => {
     e.preventDefault()
     e.stopPropagation()
-    if (!appUser?.company_code) return
+    const companyCode = appUser?.company_code
+    if (!companyCode) return
 
     try {
-      await updateDoc(doc(db, "Inventory_Transactions", alarm.id), {
+      await updateDoc(doc(db, "Companies", companyCode, "Inventory_Transactions", alarm.id), {
         is_alarm: false
       })
     } catch (e) {
@@ -108,12 +110,13 @@ export default function AlarmCenter() {
   }
 
   const handleClearAll = async () => {
-    if (!appUser?.company_code || alarms.length === 0) return
+    const companyCode = appUser?.company_code
+    if (!companyCode || alarms.length === 0) return
     
     try {
       const batch = writeBatch(db)
       alarms.forEach(alarm => {
-        const ref = doc(db, "Inventory_Transactions", alarm.id)
+        const ref = doc(db, "Companies", companyCode, "Inventory_Transactions", alarm.id)
         batch.update(ref, { is_alarm: false })
       })
       await batch.commit()

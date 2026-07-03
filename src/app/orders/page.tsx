@@ -44,11 +44,11 @@ export default function ApprovedOrdersPage() {
 
   useEffect(() => {
     if (!appUser?.company_code || !selectedMonth) return
+    const companyCode = appUser.company_code
     setLoading(true)
 
     const q = query(
-      collection(db, "Orders"),
-      where("company_code", "==", appUser.company_code),
+      collection(db, "Companies", companyCode, "Orders"),
       where("status", "==", "APPROVED")
     )
 
@@ -74,7 +74,8 @@ export default function ApprovedOrdersPage() {
   // 거래처 이메일 목록 로드
   useEffect(() => {
     if (!appUser?.company_code) return
-    const q = query(collection(db, "Clients"), where("company_code", "==", appUser.company_code))
+    const companyCode = appUser.company_code
+    const q = query(collection(db, "Companies", companyCode, "Clients"))
     const unsubscribe = onSnapshot(q, (snapshot) => {
       setClients(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Client)))
     })

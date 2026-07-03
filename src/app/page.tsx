@@ -95,9 +95,10 @@ export default function Dashboard() {
       const workbook = new ExcelJS.Workbook();
       let hasData = false;
       
+      const companyCode = appUser.company_code;
       for (let i = 0; i < lists.length; i++) {
         const list = lists[i];
-        const q = query(collection(db, "Lists", list.list_id, "Items"));
+        const q = query(collection(db, "Companies", companyCode, "Lists", list.list_id, "Items"));
         const snapshot = await getDocs(q);
         const listItems: any[] = [];
         
@@ -228,7 +229,8 @@ export default function Dashboard() {
   // Fetch lists for mapping list_id to list_name
   useEffect(() => {
     if (!db || !appUser?.company_code) return
-    const listsQuery = query(collection(db, "Inventory_Lists"), where("company_code", "==", appUser.company_code))
+    const companyCode = appUser.company_code
+    const listsQuery = query(collection(db, "Companies", companyCode, "Inventory_Lists"))
     const unsubscribeLists = onSnapshot(listsQuery, (snapshot) => {
       setLists(snapshot.docs.map(doc => ({ list_id: doc.id, list_name: doc.data().list_name })))
     })
@@ -237,10 +239,11 @@ export default function Dashboard() {
 
   // Fetch all items count for CEO pie chart (Avoids collectionGroup index error by querying per list)
   useEffect(() => {
-    if (!db || !isCEO || lists.length === 0) return;
+    if (!db || !isCEO || lists.length === 0 || !appUser?.company_code) return;
+    const companyCode = appUser.company_code
     
     const unsubscribes = lists.map(list => {
-      const listItemsQuery = query(collection(db, "Lists", list.list_id, "Items"));
+      const listItemsQuery = query(collection(db, "Companies", companyCode, "Lists", list.list_id, "Items"));
       return onSnapshot(listItemsQuery, (snapshot) => {
         const items = snapshot.docs.map(doc => ({ item_id: doc.id, list_id: list.list_id, ...doc.data() })) as Item[];
         setListCounts(prev => ({
@@ -257,7 +260,7 @@ export default function Dashboard() {
     return () => {
       unsubscribes.forEach(unsub => unsub());
     };
-  }, [lists, isCEO]);
+  }, [lists, isCEO, appUser?.company_code]);
 
   const totalItems = Object.values(listCounts).reduce((a, b) => a + b, 0);
 

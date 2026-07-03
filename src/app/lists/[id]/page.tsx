@@ -24,6 +24,7 @@ export default function ListDetailPage({ params }: { params: Promise<{ id: strin
   const unwrappedParams = use(params)
   const list_id = unwrappedParams.id
   const { appUser } = useAuth()
+  const companyCode = appUser?.company_code
   
   const [listName, setListName] = useState("Loading...")
   const [folders, setFolders] = useState<Folder[]>([])
@@ -48,9 +49,11 @@ export default function ListDetailPage({ params }: { params: Promise<{ id: strin
       return
     }
 
+    if (!companyCode) return
+
     // Get List Name
     const fetchList = async () => {
-      const listRef = doc(db, "Inventory_Lists", list_id)
+      const listRef = doc(db, "Companies", companyCode, "Inventory_Lists", list_id)
       const listSnap = await getDoc(listRef)
       if (listSnap.exists()) {
         setListName(listSnap.data().list_name)
@@ -61,7 +64,7 @@ export default function ListDetailPage({ params }: { params: Promise<{ id: strin
     fetchList()
 
     // Listen to Folders
-    const foldersRef = collection(db, "Lists", list_id, "Folders")
+    const foldersRef = collection(db, "Companies", companyCode, "Lists", list_id, "Folders")
     const unsubscribeFolders = onSnapshot(query(foldersRef, orderBy("folder_name")), (snapshot) => {
       const data = snapshot.docs.map(doc => ({ folder_id: doc.id, ...doc.data() })) as Folder[]
       setFolders(data)
@@ -71,12 +74,12 @@ export default function ListDetailPage({ params }: { params: Promise<{ id: strin
     })
 
     return () => unsubscribeFolders()
-  }, [list_id])
+  }, [list_id, companyCode])
 
   const handleAddFolder = async () => {
-    if (!newFolderName.trim()) return
+    if (!newFolderName.trim() || !companyCode) return
     try {
-      await addDoc(collection(db, "Lists", list_id, "Folders"), {
+      await addDoc(collection(db, "Companies", companyCode, "Lists", list_id, "Folders"), {
         list_id: list_id,
         folder_name: newFolderName.trim(),
         folder_type: newFolderType
@@ -93,6 +96,7 @@ export default function ListDetailPage({ params }: { params: Promise<{ id: strin
   const handleDrop = async (e: React.DragEvent, targetFolderId: string) => {
     e.preventDefault()
     setDraggedOverFolderId(null)
+    if (!companyCode) return
     
     let dragData;
     try {
@@ -139,12 +143,12 @@ export default function ListDetailPage({ params }: { params: Promise<{ id: strin
     try {
       const itemIds = dragData.ids;
       if (itemIds.length === 1) {
-        const itemRef = doc(db, "Lists", list_id, "Items", itemIds[0])
+        const itemRef = doc(db, "Companies", companyCode, "Lists", list_id, "Items", itemIds[0])
         await updateDoc(itemRef, { folder_id: actualFolderId })
       } else {
         const batch = writeBatch(db)
         itemIds.forEach((id: string) => {
-          const itemRef = doc(db, "Lists", list_id, "Items", id)
+          const itemRef = doc(db, "Companies", companyCode, "Lists", list_id, "Items", id)
           batch.update(itemRef, { folder_id: actualFolderId })
         })
         await batch.commit()
@@ -157,9 +161,9 @@ export default function ListDetailPage({ params }: { params: Promise<{ id: strin
   }
 
   const handleSaveFolderName = async (folderId: string) => {
-    if (!editingFolderName.trim()) return
+    if (!editingFolderName.trim() || !companyCode) return
     try {
-      await updateDoc(doc(db, "Lists", list_id, "Folders", folderId), {
+      await updateDoc(doc(db, "Companies", companyCode, "Lists", list_id, "Folders", folderId), {
         folder_name: editingFolderName.trim()
       })
       setEditingFolderId(null)
@@ -170,9 +174,9 @@ export default function ListDetailPage({ params }: { params: Promise<{ id: strin
   }
 
   const handleDeleteFolder = async () => {
-    if (!deletingFolder) return
+    if (!deletingFolder || !companyCode) return
     try {
-      const itemsRef = collection(db, "Lists", list_id, "Items")
+      const itemsRef = collection(db, "Companies", companyCode, "Lists", list_id, "Items")
       const q = query(itemsRef, where("folder_id", "==", deletingFolder.folder_id))
       const snapshot = await getDocs(q)
       
@@ -189,7 +193,7 @@ export default function ListDetailPage({ params }: { params: Promise<{ id: strin
       }
       
       await batch.commit()
-      await deleteDoc(doc(db, "Lists", list_id, "Folders", deletingFolder.folder_id))
+      await deleteDoc(doc(db, "Companies", companyCode, "Lists", list_id, "Folders", deletingFolder.folder_id))
       
       if (selectedFolderId === deletingFolder.folder_id) {
         setSelectedFolderId("all")
@@ -321,7 +325,7 @@ export default function ListDetailPage({ params }: { params: Promise<{ id: strin
             onClick={() => {
               const fName = selectedFolderId === "all" ? "전체자재" : (folders.find(f => f.folder_id === selectedFolderId)?.folder_name || "자재");
               const fType = selectedFolderId === "all" ? "GENERAL" : (folders.find(f => f.folder_id === selectedFolderId)?.folder_type || "GENERAL");
-              exportToExcel(list_id, selectedFolderId, fName, fType);
+              exportToExcel(list_id, selectedFolderId, fName, fType, appUser?.company_code || null);
             }}
             className="flex items-center justify-center gap-2 px-3 py-2 md:px-4 md:py-2 bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 font-medium rounded-lg hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors border border-neutral-200 dark:border-neutral-700 text-sm md:text-base flex-1 md:flex-none"
             title="엑셀 다운로드"

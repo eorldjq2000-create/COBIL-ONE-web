@@ -3,10 +3,20 @@ import { collection, query, where, getDocs, orderBy, writeBatch, doc, serverTime
 import { db } from "@/lib/firebase"
 import { toast } from "sonner"
 
-export const exportToExcel = async (listId: string, folderId: string, folderName: string, folderType: "GENERAL" | "CONSUMABLE" = "GENERAL") => {
+export const exportToExcel = async (
+  listId: string, 
+  folderId: string, 
+  folderName: string, 
+  folderType: "GENERAL" | "CONSUMABLE" = "GENERAL",
+  companyCode: string | null = null
+) => {
   try {
+    if (!companyCode) {
+      toast.error("회사 코드가 필요합니다.")
+      return
+    }
     let q;
-    const itemsRef = collection(db, "Lists", listId, "Items")
+    const itemsRef = collection(db, "Companies", companyCode, "Lists", listId, "Items")
     if (folderId === "all") {
       q = query(itemsRef, orderBy("item_name"))
     } else {
@@ -190,7 +200,11 @@ export const importFromExcel = async (
       return
     }
 
-    const itemsRef = collection(db, "Lists", listId, "Items")
+    if (!companyCode) {
+      toast.error("회사 코드가 필요합니다.")
+      return
+    }
+    const itemsRef = collection(db, "Companies", companyCode, "Lists", listId, "Items")
     
     // 1. 기존 데이터 모두 불러오기 (중복 검사용)
     const existingSnapshot = await getDocs(itemsRef)

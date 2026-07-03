@@ -32,6 +32,7 @@ interface ItemTableProps {
 
 export default function ItemTable({ listId, folderId, folderType = "GENERAL", folders }: ItemTableProps) {
   const { appUser } = useAuth()
+  const companyCode = appUser?.company_code
   const [items, setItems] = useState<Item[]>([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState("")
@@ -95,18 +96,15 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
   const [orderClient, setOrderClient] = useState("")
 
   useEffect(() => {
-    if (!db) return
+    if (!db || !companyCode) return
 
     // Fetch Clients
-    if (appUser?.company_code) {
-      const unsubscribeClients = onSnapshot(query(collection(db, "Clients"), where("company_code", "==", appUser.company_code)), (snap) => {
-        setClients(snap.docs.map(doc => ({id: doc.id, name: doc.data().client_name})))
-      })
-      // cleanup would be tricky here without separate useEffect, so we just run it and let the component lifecycle handle it, or better use a separate useEffect.
-    }
+    const unsubscribeClients = onSnapshot(query(collection(db, "Companies", companyCode, "Clients")), (snap) => {
+      setClients(snap.docs.map(doc => ({id: doc.id, name: doc.data().client_name})))
+    })
 
     let q;
-    const itemsRef = collection(db, "Lists", listId, "Items")
+    const itemsRef = collection(db, "Companies", companyCode, "Lists", listId, "Items")
     if (folderId === "all") {
       q = query(itemsRef, orderBy("item_name"))
     } else {
@@ -132,9 +130,10 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
     })
 
     return () => {
+      unsubscribeClients()
       unsubscribe()
     }
-  }, [listId, folderId, appUser?.company_code])
+  }, [listId, folderId, companyCode])
 
   useEffect(() => {
     if (editingId && inputRef.current) {
@@ -194,7 +193,8 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
       updateData[editField] = editValue
     }
 
-    const itemRef = doc(db, "Lists", listId, "Items", item.item_id)
+    if (!companyCode) return
+    const itemRef = doc(db, "Companies", companyCode, "Lists", listId, "Items", item.item_id)
     
     // Optimistic UI Update (Locally)
     const originalItems = [...items]
@@ -297,8 +297,9 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
         : i
     ));
 
-    const itemRef = doc(db, "Lists", listId, "Items", transactionItem.item_id);
-    const txRef = doc(collection(db, "Inventory_Transactions"));
+    if (!companyCode) return;
+    const itemRef = doc(db, "Companies", companyCode, "Lists", listId, "Items", transactionItem.item_id);
+    const txRef = doc(collection(db, "Companies", companyCode, "Inventory_Transactions"));
 
     try {
       await runTransaction(db, async (t) => {
@@ -380,7 +381,8 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
       const currentMonth = nowStr.slice(0, 7)
       const currentDate = nowStr.slice(0, 10)
 
-      await addDoc(collection(db, "Orders"), {
+      if (!companyCode) return;
+      await addDoc(collection(db, "Companies", companyCode, "Orders"), {
         company_code: appUser?.company_code,
         list_id: listId,
         item_id: orderItem.item_id,
@@ -419,7 +421,8 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
     ));
 
     try {
-      const itemRef = doc(db, "Lists", listId, "Items", item.item_id);
+      if (!companyCode) return;
+      const itemRef = doc(db, "Companies", companyCode, "Lists", listId, "Items", item.item_id);
       await runTransaction(db, async (t) => {
         const docSnap = await t.get(itemRef);
         if (!docSnap.exists()) throw "Missing document";
@@ -443,7 +446,8 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
   const handleConfirmDelete = async () => {
     if (!itemToDelete) return;
     try {
-      await deleteDoc(doc(db, "Lists", listId, "Items", itemToDelete.item_id));
+      if (!companyCode) return;
+      await deleteDoc(doc(db, "Companies", companyCode, "Lists", listId, "Items", itemToDelete.item_id));
       toast.success(`${itemToDelete.item_name} 삭제 완료`);
     } catch (error) {
       console.error(error);
@@ -472,7 +476,8 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
         const newQty = existingMatch.quantity + newItem.quantity
         const newSafety = newItem.safety_stock // 최신 안전재고로 갱신
         
-        await updateDoc(doc(db, "Lists", listId, "Items", existingMatch.item_id), {
+        if (!companyCode) return;
+        await updateDoc(doc(db, "Companies", companyCode, "Lists", listId, "Items", existingMatch.item_id), {
           quantity: newQty,
           safety_stock: newSafety,
           status: calculateStatus(newQty, newSafety),
@@ -481,7 +486,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
 
         // 기존 자재에 수량 추가 시 기록 남기기
         if (newItem.quantity > 0) {
-          await addDoc(collection(db, "Inventory_Transactions"), {
+          await addDoc(collection(db, "Companies", companyCode, "Inventory_Transactions"), {
             company_code: appUser?.company_code || null,
             list_id: listId,
             folder_id: existingMatch.folder_id || folderId,
@@ -519,11 +524,12 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
           itemData.expiration_date = newItem.expiration_date
         }
 
-        const docRef = await addDoc(collection(db, "Lists", listId, "Items"), itemData)
+        if (!companyCode) return;
+        const docRef = await addDoc(collection(db, "Companies", companyCode, "Lists", listId, "Items"), itemData)
         
         // 새 자재인데 초기 수량이 있는 경우 입고 기록 추가
         if (newItem.quantity > 0) {
-          await addDoc(collection(db, "Inventory_Transactions"), {
+          await addDoc(collection(db, "Companies", companyCode, "Inventory_Transactions"), {
             company_code: appUser?.company_code || null,
             list_id: listId,
             folder_id: targetFolderId,
@@ -556,7 +562,8 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
   const handleMergeDuplicates = async () => {
     toast.info("중복 데이터를 검색하여 병합합니다...")
     try {
-      const itemsRef = collection(db, "Lists", listId, "Items")
+      if (!companyCode) return
+      const itemsRef = collection(db, "Companies", companyCode, "Lists", listId, "Items")
       // 폴더 상관없이 리스트 전체에서 중복을 찾아서 합칩니다.
       const snapshot = await getDocs(query(itemsRef)) 
       
@@ -584,14 +591,14 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
           })
 
           const newStatus = calculateStatus(totalQty, keepItem.safety_stock)
-          batch.update(doc(db, "Lists", listId, "Items", keepItem.id), {
+          batch.update(doc(db, "Companies", companyCode, "Lists", listId, "Items", keepItem.id), {
             quantity: totalQty,
             status: newStatus,
             updated_at: serverTimestamp()
           })
 
           for (let i = 1; i < duplicates.length; i++) {
-            batch.delete(doc(db, "Lists", listId, "Items", duplicates[i].id))
+            batch.delete(doc(db, "Companies", companyCode, "Lists", listId, "Items", duplicates[i].id))
           }
           mergeCount++
         }
@@ -692,9 +699,10 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
     if (selectedItemIds.size === 0) return;
     if (confirm(`선택한 ${selectedItemIds.size}개의 자재를 삭제하시겠습니까?\n이 작업은 되돌릴 수 없습니다.`)) {
       try {
+        if (!companyCode) return;
         const batch = writeBatch(db);
         selectedItemIds.forEach(id => {
-          batch.delete(doc(db, "Lists", listId, "Items", id));
+          batch.delete(doc(db, "Companies", companyCode, "Lists", listId, "Items", id));
         });
         await batch.commit();
         setSelectedItemIds(new Set());

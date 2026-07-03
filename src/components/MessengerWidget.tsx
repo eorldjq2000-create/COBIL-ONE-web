@@ -55,6 +55,7 @@ export default function MessengerWidget() {
   // Fetch messages for selected chat
   useEffect(() => {
     if (view !== 'chat' || !selectedChat || !db || !appUser?.company_code) return
+    const companyCode = appUser.company_code
     
     let chatId = "global"
     if (selectedChat !== 'global' && selectedChat !== 'faq') {
@@ -63,8 +64,7 @@ export default function MessengerWidget() {
 
     try {
       const q = query(
-        collection(db, "Messenger"),
-        where("company_code", "==", appUser.company_code)
+        collection(db, "Companies", companyCode, "Messenger")
       )
       
       const unsubscribe = onSnapshot(q, (snapshot) => {
@@ -87,7 +87,7 @@ export default function MessengerWidget() {
         });
 
         unreadDocs.forEach(docSnap => {
-          updateDoc(doc(db, "Messenger", docSnap.id), {
+          updateDoc(doc(db, "Companies", companyCode, "Messenger", docSnap.id), {
             readBy: arrayUnion(appUser.uid)
           }).catch(console.error);
         });
@@ -116,7 +116,8 @@ export default function MessengerWidget() {
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!text.trim() || !selectedChat) return
+    const companyCode = appUser?.company_code
+    if (!text.trim() || !selectedChat || !companyCode) return
     const content = text
     setText("")
     
@@ -128,8 +129,8 @@ export default function MessengerWidget() {
     }
 
     try {
-      await addDoc(collection(db, "Messenger"), {
-        company_code: appUser?.company_code,
+      await addDoc(collection(db, "Companies", companyCode, "Messenger"), {
+        company_code: companyCode,
         sender_uid: appUser?.uid,
         sender_name: appUser?.user_name,
         receiver_uid: receiver_uid,

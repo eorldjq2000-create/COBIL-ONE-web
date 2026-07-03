@@ -37,10 +37,10 @@ export default function ClientsPage() {
 
   useEffect(() => {
     if (!appUser?.company_code) return
+    const companyCode = appUser.company_code
 
     const q = query(
-      collection(db, "Clients"),
-      where("company_code", "==", appUser.company_code)
+      collection(db, "Companies", companyCode, "Clients")
     )
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
@@ -59,14 +59,15 @@ export default function ClientsPage() {
 
   const handleAddClient = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!newName.trim() || !appUser?.company_code) return
+    const companyCode = appUser?.company_code
+    if (!newName.trim() || !companyCode) return
 
     try {
-      await addDoc(collection(db, "Clients"), {
+      await addDoc(collection(db, "Companies", companyCode, "Clients"), {
         client_name: newName.trim(),
         contact: newContact.trim(),
         email: newEmail.trim(),
-        company_code: appUser.company_code,
+        company_code: companyCode,
         created_at: serverTimestamp()
       })
       toast.success("거래처가 추가되었습니다.")
@@ -82,8 +83,10 @@ export default function ClientsPage() {
 
   const handleDeleteClient = async (id: string, name: string) => {
     if (!confirm(`${name} 거래처를 삭제하시겠습니까?`)) return
+    const companyCode = appUser?.company_code
+    if (!companyCode) return
     try {
-      await deleteDoc(doc(db, "Clients", id))
+      await deleteDoc(doc(db, "Companies", companyCode, "Clients", id))
       toast.success("삭제되었습니다.")
     } catch (error) {
       console.error(error)
@@ -100,8 +103,10 @@ export default function ClientsPage() {
 
   const saveEdit = async (id: string) => {
     if (!editName.trim()) return
+    const companyCode = appUser?.company_code
+    if (!companyCode) return
     try {
-      await updateDoc(doc(db, "Clients", id), {
+      await updateDoc(doc(db, "Companies", companyCode, "Clients", id), {
         client_name: editName.trim(),
         contact: editContact.trim(),
         email: editEmail.trim()

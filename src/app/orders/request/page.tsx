@@ -56,10 +56,10 @@ export default function OrdersPage() {
   // 1. Fetch Orders
   useEffect(() => {
     if (!appUser?.company_code) return
+    const companyCode = appUser.company_code
 
     const q = query(
-      collection(db, "Orders"),
-      where("company_code", "==", appUser.company_code)
+      collection(db, "Companies", companyCode, "Orders")
     )
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
@@ -84,19 +84,20 @@ export default function OrdersPage() {
   // 2. Fetch Clients & Items for Form
   useEffect(() => {
     if (!appUser?.company_code) return
+    const companyCode = appUser.company_code
 
     // Clients
-    const unsubClients = onSnapshot(query(collection(db, "Clients"), where("company_code", "==", appUser.company_code)), (snap) => {
+    const unsubClients = onSnapshot(query(collection(db, "Companies", companyCode, "Clients")), (snap) => {
       setClients(snap.docs.map(doc => ({id: doc.id, name: doc.data().client_name})))
     })
 
     // Items
     const fetchItems = async () => {
       try {
-        const listsSnap = await getDocs(query(collection(db, "Inventory_Lists"), where("company_code", "==", appUser.company_code)))
+        const listsSnap = await getDocs(query(collection(db, "Companies", companyCode, "Inventory_Lists")))
         const itemsList: InventoryItem[] = []
         for (const listDoc of listsSnap.docs) {
-          const itemsSnap = await getDocs(collection(db, "Lists", listDoc.id, "Items"))
+          const itemsSnap = await getDocs(collection(db, "Companies", companyCode, "Lists", listDoc.id, "Items"))
           itemsSnap.forEach(itemDoc => {
             const data = itemDoc.data()
             itemsList.push({
@@ -147,7 +148,9 @@ export default function OrdersPage() {
       const currentMonth = nowStr.slice(0, 7)
       const currentDate = nowStr.slice(0, 10)
 
-      await addDoc(collection(db, "Orders"), {
+      const companyCode = appUser?.company_code
+      if (!companyCode) return
+      await addDoc(collection(db, "Companies", companyCode, "Orders"), {
         company_code: appUser?.company_code,
         list_id: targetItem.list_id,
         item_id: targetItem.item_id,
