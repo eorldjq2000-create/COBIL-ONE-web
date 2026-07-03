@@ -171,12 +171,12 @@ export default function BillingPage() {
       discount: "",
       buttonText: "무료 라이선스 받기",
       features: [
-        "초기 구축 비용 0원",
-        "재고 목록 1개 지원",
-        "자재 수 100개 제한",
-        "개인용 기본 캘린더",
+        "창고(폴더) 1개 생성 제한",
+        "자재 최대 100개 등록",
         "사용자 1명 (직원 추가 불가)",
-        "데이터 암호화 백업"
+        "개인용 기본 캘린더",
+        "데이터 암호화 백업",
+        "기본 이메일 기술 지원"
       ],
       isPopular: false,
       color: "border-gray-200",
@@ -193,14 +193,13 @@ export default function BillingPage() {
       originalPrice: "월 300,000원",
       buttonText: "베이직 구매",
       features: [
-        "합리적인 월 구독료",
-        "재고 목록 3개 지원",
-        "자재 수 1,000개 제한",
-        "기본 엑셀 업로드 지원",
-        "대표 전용 전사 캘린더",
+        "창고(폴더) 최대 3개 생성",
+        "자재 최대 1,000개 등록",
         "사용자 최대 5명 초대 가능",
+        "대표님 전용 캘린더",
+        "엑셀 일괄 업로드 지원",
         "데이터 암호화 백업",
-        "이메일 기술 지원"
+        "일반 기술 지원 (이메일)"
       ],
       isPopular: false,
       color: "border-gray-200",
@@ -217,15 +216,13 @@ export default function BillingPage() {
       originalPrice: "월 480,000원",
       buttonText: "프로 구매",
       features: [
-        "전문적인 재고 관리 환경",
-        "재고 목록/자재 수 무제한",
+        "창고(폴더) 무제한 생성",
+        "자재 무제한 등록",
+        "사용자 최대 10명 초대 가능",
+        "대표님 전용 캘린더",
         "스마트 바코드/QR 스캐너",
         "엑셀 완벽 지원 (업/다운로드)",
-        "입출고 이력 무제한 조회",
-        "대표 전용 전사 캘린더",
-        "사용자 최대 10명 초대 가능",
         "데이터 암호화 백업",
-        "이상 수량 감지 알림",
         "우선 기술 지원 (채팅/이메일)"
       ],
       isPopular: true,
@@ -243,16 +240,14 @@ export default function BillingPage() {
       originalPrice: "월 960,000원",
       buttonText: "프리미엄 구매",
       features: [
-        "엔터프라이즈급 통합 관리",
-        "Pro의 모든 기능 포함",
-        "발주(Order) 시스템 개방",
-        "결재 및 승인 라인 설정",
-        "관리자 고급 알림 시스템",
-        "거래처별 매출/매입 통계",
-        "대표 전용 전사 캘린더",
+        "창고(폴더) 무제한 생성",
+        "자재 무제한 등록",
         "사용자 최대 15명 초대 가능",
+        "대표님 전용 캘린더",
+        "스마트 바코드/QR 스캐너",
+        "엑셀 완벽 지원 (업/다운로드)",
+        "발주(Order) 시스템 개방",
         "데이터 암호화 백업",
-        "전담 매니저 1:1 배정",
         "최우선 VIP 기술 지원"
       ],
       isPopular: false,
@@ -315,9 +310,9 @@ export default function BillingPage() {
                   <p className="text-sm text-gray-500 dark:text-gray-400 min-h-[40px]">{plan.description}</p>
                 </div>
 
-                <div className="mb-6 border-b border-gray-100 dark:border-neutral-800 pb-6 min-h-[120px]">
+                <div className="mb-6 border-b border-gray-100 dark:border-neutral-800 pb-6 h-[140px] flex flex-col justify-end">
                   {plan.id !== "FREE" && isAnnual ? (
-                    <div className="flex flex-col items-start mb-1 animate-in fade-in">
+                    <div className="flex flex-col items-start mb-1 animate-in fade-in w-full">
                       <span className="text-sm text-gray-400 line-through">월 {(getAmount(plan.id, false) * 12).toLocaleString()}원</span>
                       <div className={`text-3xl font-extrabold ${plan.textColor} dark:text-white mt-1 mb-2`}>
                         {getAmount(plan.id, true).toLocaleString()}원
@@ -326,7 +321,7 @@ export default function BillingPage() {
                       <span className="text-sm font-bold text-red-500 bg-red-50 px-2 py-0.5 rounded-md">20% 특별 할인 적용</span>
                     </div>
                   ) : plan.id !== "FREE" && !isAnnual ? (
-                    <div className="flex flex-col items-start mb-1 animate-in fade-in">
+                    <div className="flex flex-col items-start mb-1 animate-in fade-in w-full">
                       <div className="h-[20px]"></div> {/* spacer to maintain height */}
                       <div className={`text-3xl font-extrabold ${plan.textColor} dark:text-white mt-1 mb-2`}>
                         {getAmount(plan.id, false).toLocaleString()}원
@@ -335,7 +330,7 @@ export default function BillingPage() {
                       <span className="text-sm text-gray-400">매월 정기 결제</span>
                     </div>
                   ) : (
-                    <div className="flex flex-col items-start mb-1">
+                    <div className="flex flex-col items-start mb-1 w-full">
                       <div className="h-[20px]"></div>
                       <div className={`text-3xl font-extrabold ${plan.textColor} dark:text-white mt-1 mb-2`}>
                         무료
