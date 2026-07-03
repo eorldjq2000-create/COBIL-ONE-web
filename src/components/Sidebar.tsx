@@ -5,6 +5,7 @@ import { collection, query, onSnapshot, where, addDoc, serverTimestamp, updateDo
 import { db, auth } from "@/lib/firebase"
 import { signOut } from "firebase/auth"
 import { useAuth, RankWeight } from "@/contexts/AuthContext"
+import { getPlanLimits } from "@/lib/planLimits"
 import { Home, Users, Settings, LogOut, X, Package, FolderTree, ChevronDown, ChevronRight, Plus, ClipboardList, Building2, FileCheck, Megaphone, Edit2, Save, Shield, HeadphonesIcon, CreditCard } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
@@ -87,9 +88,9 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
     const companyCode = appUser?.company_code
     if (!companyCode) return
 
-    const maxLists = appUser?.maxLists || 9999
+    const { maxLists } = getPlanLimits(appUser?.planType)
     if (lists.length >= maxLists) {
-      toast.error(`현재 요금제에서는 폴더(창고)를 최대 ${maxLists}개까지만 생성할 수 있습니다. 대표자 계정으로 업그레이드해주세요.`)
+      toast.error(`현재 요금제에서는 창고를 최대 ${maxLists}개까지만 생성할 수 있습니다. 요금제를 업그레이드해주세요.`)
       return
     }
 

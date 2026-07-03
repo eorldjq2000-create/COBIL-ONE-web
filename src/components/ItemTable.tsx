@@ -7,6 +7,7 @@ import { Search, Plus, Save, X, Edit2, Wrench, Trash2, Minus, FileCheck, ArrowUp
 import { toast } from "sonner"
 import { useAuth } from "@/contexts/AuthContext"
 import { printItems } from "@/lib/printUtils"
+import { getPlanLimits } from "@/lib/planLimits"
 
 interface Item {
   item_id: string
@@ -529,6 +530,13 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
       toast.error("자재명을 입력해주세요.")
       return
     }
+
+    const { maxItemsPerList } = getPlanLimits(appUser?.planType)
+    if (items.length >= maxItemsPerList) {
+      toast.error(`현재 요금제에서는 한 창고당 자재를 최대 ${maxItemsPerList}개까지만 등록할 수 있습니다. 요금제를 업그레이드해주세요.`)
+      return
+    }
+
     const targetFolderId = folderId === "all" ? "unassigned" : folderId
     
     setIsAddingItem(true)
@@ -1119,7 +1127,15 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                       </button>
 
                       <button 
-                        onClick={(e) => { e.stopPropagation(); setOrderItem(item); setOrderQty(""); setOrderClient(""); }}
+                        onClick={(e) => { 
+                          e.stopPropagation(); 
+                          const { canUseOrders } = getPlanLimits(appUser?.planType);
+                          if (!canUseOrders) {
+                            toast.error("발주 기능은 프리미엄 요금제 이상에서 제공됩니다. 요금제를 업그레이드해주세요.");
+                            return;
+                          }
+                          setOrderItem(item); setOrderQty(""); setOrderClient(""); 
+                        }}
                         className="ml-2 px-2 py-1 text-xs font-bold rounded-md bg-purple-50 text-purple-600 hover:bg-purple-100 dark:bg-purple-900/20 dark:text-purple-400 transition-colors"
                         title="발주 요청"
                       >

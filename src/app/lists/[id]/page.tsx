@@ -10,6 +10,7 @@ import ItemTable from "@/components/ItemTable"
 import dynamic from "next/dynamic"
 import { exportToExcel, importFromExcel, downloadExcelTemplate } from "@/lib/excelUtils"
 import { useAuth } from "@/contexts/AuthContext"
+import { getPlanLimits } from "@/lib/planLimits"
 
 const BarcodeScannerModal = dynamic(() => import("@/components/BarcodeScannerModal"), { ssr: false })
 
@@ -25,6 +26,7 @@ export default function ListDetailPage({ params }: { params: Promise<{ id: strin
   const list_id = unwrappedParams.id
   const { appUser } = useAuth()
   const companyCode = appUser?.company_code
+  const { canUseScanner, canUseExcel } = getPlanLimits(appUser?.planType)
   
   const [listName, setListName] = useState("Loading...")
   const [folders, setFolders] = useState<Folder[]>([])
@@ -293,17 +295,31 @@ export default function ListDetailPage({ params }: { params: Promise<{ id: strin
         
         <div className="flex flex-wrap items-center gap-2">
           <button 
-            onClick={() => setIsScannerOpen(true)}
+            onClick={() => {
+              if (!canUseScanner) {
+                toast.error("스마트 스캐너 기능은 프로 요금제 이상에서 제공됩니다. 요금제를 업그레이드해주세요.")
+                return
+              }
+              setIsScannerOpen(true)
+            }}
             className="flex items-center justify-center gap-2 px-3 py-2 md:px-4 md:py-2 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-medium rounded-lg hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors shadow-sm text-sm md:text-base flex-1 md:flex-none whitespace-nowrap"
           >
             <ScanBarcode className="w-4 h-4 md:w-5 md:h-5" />
             <span>바코드 스캔</span>
           </button>
           
-          <label className="flex items-center justify-center gap-2 px-3 py-2 md:px-4 md:py-2 bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 font-medium rounded-lg hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors cursor-pointer border border-neutral-200 dark:border-neutral-700 text-sm md:text-base flex-1 md:flex-none">
+          <label 
+            className="flex items-center justify-center gap-2 px-3 py-2 md:px-4 md:py-2 bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 font-medium rounded-lg hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors cursor-pointer border border-neutral-200 dark:border-neutral-700 text-sm md:text-base flex-1 md:flex-none"
+            onClick={(e) => {
+              if (!canUseExcel) {
+                e.preventDefault()
+                toast.error("엑셀 업로드 기능은 베이직 요금제 이상에서 제공됩니다.")
+              }
+            }}
+          >
             <Upload className="w-4 h-4 md:w-5 md:h-5 shrink-0" />
             <span className="hidden md:inline whitespace-nowrap">엑셀 업로드</span>
-            <input type="file" accept=".xlsx, .xls" className="hidden" onChange={(e) => {
+            <input type="file" accept=".xlsx, .xls" className="hidden" disabled={!canUseExcel} onChange={(e) => {
               const fType = selectedFolderId === "all" ? "GENERAL" : (folders.find(f => f.folder_id === selectedFolderId)?.folder_type || "GENERAL");
               importFromExcel(e, list_id, selectedFolderId, appUser?.company_code || null, fType);
             }} />
@@ -311,6 +327,10 @@ export default function ListDetailPage({ params }: { params: Promise<{ id: strin
 
           <button 
             onClick={() => {
+              if (!canUseExcel) {
+                toast.error("업로드 양식 다운로드는 베이직 요금제 이상에서 제공됩니다.")
+                return
+              }
               const fType = selectedFolderId === "all" ? "GENERAL" : (folders.find(f => f.folder_id === selectedFolderId)?.folder_type || "GENERAL");
               downloadExcelTemplate(fType);
             }}
@@ -323,6 +343,10 @@ export default function ListDetailPage({ params }: { params: Promise<{ id: strin
           
           <button 
             onClick={() => {
+              if (!canUseExcel) {
+                toast.error("엑셀 다운로드 기능은 베이직 요금제 이상에서 제공됩니다.")
+                return
+              }
               const fName = selectedFolderId === "all" ? "전체자재" : (folders.find(f => f.folder_id === selectedFolderId)?.folder_name || "자재");
               const fType = selectedFolderId === "all" ? "GENERAL" : (folders.find(f => f.folder_id === selectedFolderId)?.folder_type || "GENERAL");
               exportToExcel(list_id, selectedFolderId, fName, fType, appUser?.company_code || null);
