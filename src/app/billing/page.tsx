@@ -61,12 +61,14 @@ export default function BillingPage() {
     return () => unsubscribe()
   }, [appUser])
 
+  const currentPlan = 
+    appUser?.planType?.includes('15') || appUser?.planType === 'COMPANY_UNLIMITED' ? 'PREMIUM' :
+    appUser?.planType?.includes('10') ? 'PRO' :
+    appUser?.planType?.includes('5') ? 'BASIC' : 'FREE';
+
   useEffect(() => {
     if (appUser?.planType) {
-      if (appUser.planType.includes('5')) setSelectedPlan('BASIC')
-      else if (appUser.planType.includes('10')) setSelectedPlan('PRO')
-      else if (appUser.planType.includes('15') || appUser.planType === 'COMPANY_UNLIMITED') setSelectedPlan('PREMIUM')
-      else setSelectedPlan('FREE')
+      setSelectedPlan(currentPlan)
     }
   }, [appUser?.planType])
 
@@ -298,10 +300,17 @@ export default function BillingPage() {
                 className={`relative flex flex-col w-full max-w-sm lg:w-[300px] bg-white dark:bg-neutral-900 rounded-2xl border-2 p-6 transition-all duration-300 ${plan.color}`}
               >
                 {plan.isPopular && (
-                  <div className="absolute -top-4 left-1/2 -translate-x-1/2">
-                    <div className="bg-gradient-to-r from-purple-500 to-blue-500 text-white text-xs font-bold px-4 py-1.5 rounded-full flex items-center gap-1 shadow-lg">
+                  <div className="absolute -top-4 left-1/2 -translate-x-1/2 z-20">
+                    <div className="bg-gradient-to-r from-purple-500 to-blue-500 text-white text-xs font-bold px-4 py-1.5 rounded-full flex items-center gap-1 shadow-lg whitespace-nowrap">
                       <Flame className="w-4 h-4 text-orange-300" /> 가장 많이 선택
                     </div>
+                  </div>
+                )}
+                {plan.id === currentPlan && (
+                  <div className="absolute top-4 right-4">
+                    <span className="bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 text-xs font-bold px-2.5 py-1 rounded-full border border-green-200 dark:border-green-800">
+                      현재 사용 중
+                    </span>
                   </div>
                 )}
                 
@@ -342,9 +351,14 @@ export default function BillingPage() {
 
                 <button 
                   onClick={() => handleUpdatePlan(plan.id)}
-                  className={`w-full py-3 px-4 rounded-xl font-bold transition-all border-2 flex items-center justify-center ${plan.buttonColor}`}
+                  disabled={plan.id === currentPlan}
+                  className={`w-full py-3 px-4 rounded-xl font-bold transition-all border-2 flex items-center justify-center ${
+                    plan.id === currentPlan 
+                      ? "bg-gray-100 border-gray-200 text-gray-500 cursor-not-allowed dark:bg-neutral-800 dark:border-neutral-700 dark:text-gray-400" 
+                      : plan.buttonColor
+                  }`}
                 >
-                  {plan.buttonText}
+                  {plan.id === currentPlan ? "현재 사용 중" : plan.buttonText}
                 </button>
 
                 <div className="mt-8 space-y-4 flex-1">
