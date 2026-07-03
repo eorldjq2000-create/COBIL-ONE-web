@@ -281,7 +281,7 @@ export default function BillingPage() {
                   className={`relative z-10 px-6 py-2.5 rounded-full text-sm font-bold transition-all duration-300 flex items-center gap-2 ${isAnnual ? 'text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'}`}
                 >
                   연간 결제
-                  <span className="bg-red-500 text-white text-[10px] px-2 py-0.5 rounded-full font-black -mt-4 absolute right-2">20% 할인</span>
+                  <span className="bg-red-500 text-white text-[10px] px-2 py-0.5 rounded-full font-black absolute -top-3 -right-3 shadow-sm">20% 할인</span>
                 </button>
                 <div 
                   className="absolute top-1.5 bottom-1.5 w-[110px] bg-white dark:bg-neutral-700 rounded-full transition-transform duration-300 shadow-sm border border-gray-200 dark:border-neutral-600"
