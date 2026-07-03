@@ -18,16 +18,31 @@ export default function BillingPage() {
   const [staffCount, setStaffCount] = useState(0)
   const [selectedPlan, setSelectedPlan] = useState<string>("PRO")
   const [isUpdatingPlan, setIsUpdatingPlan] = useState(false)
+  const [isAnnual, setIsAnnual] = useState(true) // Toggle for Annual/Monthly
   
   // Toss Payments States
   const [isCheckoutMode, setIsCheckoutMode] = useState(false)
   const [paymentWidgets, setPaymentWidgets] = useState<any>(null)
   
-  const getAmount = (plan: string) => {
-    if (plan === "BASIC") return 300000 // Annual
-    if (plan === "PRO") return 480000 // Annual
-    if (plan === "PREMIUM") return 960000 // Annual
-    return 0
+  const getAmount = (plan: string, annual: boolean) => {
+    // Base monthly prices
+    const monthlyBasic = 25000;
+    const monthlyPro = 40000;
+    const monthlyPremium = 80000;
+
+    let baseMonthly = 0;
+    if (plan === "BASIC") baseMonthly = monthlyBasic;
+    if (plan === "PRO") baseMonthly = monthlyPro;
+    if (plan === "PREMIUM") baseMonthly = monthlyPremium;
+
+    if (baseMonthly === 0) return 0;
+
+    if (annual) {
+      // 20% discount for annual
+      return baseMonthly * 12 * 0.8;
+    } else {
+      return baseMonthly;
+    }
   }
 
   const getPlanNumber = (plan: string) => {
@@ -78,7 +93,7 @@ export default function BillingPage() {
           
           await widgets.setAmount({
             currency: "KRW",
-            value: getAmount(selectedPlan),
+            value: getAmount(selectedPlan, isAnnual),
           })
 
           await Promise.all([
@@ -100,7 +115,7 @@ export default function BillingPage() {
       }
       initializeWidgets()
     }
-  }, [isCheckoutMode, selectedPlan, appUser])
+  }, [isCheckoutMode, selectedPlan, isAnnual, appUser])
 
   const handlePaymentRequest = async () => {
     if (!paymentWidgets || !appUser) return
@@ -108,22 +123,24 @@ export default function BillingPage() {
       setIsUpdatingPlan(true)
       
       const planName = 
-        selectedPlan === 'PREMIUM' ? '프리미엄 (연간)' : 
-        selectedPlan === 'PRO' ? '프로 (연간)' : 
-        '베이직 (연간)'
+        selectedPlan === 'PREMIUM' ? '프리미엄' : 
+        selectedPlan === 'PRO' ? '프로' : '베이직'
+
+      const cycleName = isAnnual ? '(연간)' : '(월간)'
 
       const orderId = `order_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
       
       localStorage.setItem("pending_payment", JSON.stringify({
         orderId,
         selectedPlan: getPlanNumber(selectedPlan),
-        amount: getAmount(selectedPlan),
-        planType: selectedPlan // Store explicit plan type for confirm logic
+        amount: getAmount(selectedPlan, isAnnual),
+        planType: selectedPlan,
+        billingCycle: isAnnual ? 'YEARLY' : 'MONTHLY'
       }))
 
       await paymentWidgets.requestPayment({
         orderId,
-        orderName: `코빌원 ${planName} 구독`,
+        orderName: `코빌원 ${planName} ${cycleName} 구독`,
         successUrl: window.location.origin + "/billing/success",
         failUrl: window.location.origin + "/billing/fail",
         customerEmail: appUser.email || "customer@example.com",
@@ -172,10 +189,10 @@ export default function BillingPage() {
       name: "베이직",
       description: "월 2만원대로 시작하는 스마트한 관리",
       monthlyPrice: "월 25,000원",
-      annualPrice: "300,000원 / 1년 (VAT 포함)",
-      discount: "17% 할인",
-      originalPrice: "월 30,000원",
-      buttonText: "베이직 라이선스 구매",
+      annualPrice: "240,000원 / 1년 (20% 할인)",
+      discount: "20% 할인",
+      originalPrice: "월 300,000원",
+      buttonText: "베이직 구매",
       features: [
         "회원가입 없이 카드 결제 가능",
         "재고 목록 3개 지원",
@@ -196,10 +213,10 @@ export default function BillingPage() {
       name: "프로",
       description: "강력한 기능으로 효율적인 관리",
       monthlyPrice: "월 40,000원",
-      annualPrice: "480,000원 / 1년 (VAT 포함)",
-      discount: "33% 할인",
-      originalPrice: "월 60,000원",
-      buttonText: "프로 라이선스 구매",
+      annualPrice: "384,000원 / 1년 (20% 할인)",
+      discount: "20% 할인",
+      originalPrice: "월 480,000원",
+      buttonText: "프로 구매",
       features: [
         "회원가입 없이 카드 결제 가능",
         "재고 목록/자재 수 무제한",
@@ -220,10 +237,10 @@ export default function BillingPage() {
       name: "프리미엄",
       description: "제한 없는 활용과 최고의 지원",
       monthlyPrice: "월 80,000원",
-      annualPrice: "960,000원 / 1년 (VAT 포함)",
-      discount: "43% 할인",
-      originalPrice: "월 140,000원",
-      buttonText: "프리미엄 라이선스 구매",
+      annualPrice: "768,000원 / 1년 (20% 할인)",
+      discount: "20% 할인",
+      originalPrice: "월 960,000원",
+      buttonText: "프리미엄 구매",
       features: [
         "회원가입 없이 카드 결제 가능",
         "Pro의 모든 기능 포함",
@@ -247,9 +264,32 @@ export default function BillingPage() {
       
       {!isCheckoutMode ? (
         <>
-          <div className="text-center space-y-4 mb-12">
+          <div className="text-center space-y-6 mb-12">
             <h1 className="text-4xl font-bold text-gray-900 dark:text-white tracking-tight">요금제 안내</h1>
             <p className="text-xl text-gray-500 dark:text-gray-400">코빌원의 강력한 재고 관리 기능을 만나보세요.</p>
+            
+            {/* Monthly / Annual Toggle */}
+            <div className="flex justify-center items-center mt-6">
+              <div className="bg-gray-100 dark:bg-neutral-800 p-1.5 rounded-full inline-flex relative shadow-inner">
+                <button
+                  onClick={() => setIsAnnual(false)}
+                  className={`relative z-10 px-6 py-2.5 rounded-full text-sm font-bold transition-all duration-300 ${!isAnnual ? 'text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'}`}
+                >
+                  월간 결제
+                </button>
+                <button
+                  onClick={() => setIsAnnual(true)}
+                  className={`relative z-10 px-6 py-2.5 rounded-full text-sm font-bold transition-all duration-300 flex items-center gap-2 ${isAnnual ? 'text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'}`}
+                >
+                  연간 결제
+                  <span className="bg-red-500 text-white text-[10px] px-2 py-0.5 rounded-full font-black -mt-4 absolute right-2">20% 할인</span>
+                </button>
+                <div 
+                  className="absolute top-1.5 bottom-1.5 w-[110px] bg-white dark:bg-neutral-700 rounded-full transition-transform duration-300 shadow-sm border border-gray-200 dark:border-neutral-600"
+                  style={{ transform: isAnnual ? 'translateX(105px)' : 'translateX(0)', width: isAnnual ? '118px' : '98px' }}
+                />
+              </div>
+            </div>
           </div>
 
           <div className="flex flex-col lg:flex-row items-center justify-center gap-6 lg:gap-4 mt-8 px-4">
@@ -271,23 +311,34 @@ export default function BillingPage() {
                   <p className="text-sm text-gray-500 dark:text-gray-400 min-h-[40px]">{plan.description}</p>
                 </div>
 
-                <div className="mb-6 border-b border-gray-100 dark:border-neutral-800 pb-6">
-                  {plan.originalPrice && (
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="text-sm text-gray-400 line-through">{plan.originalPrice}</span>
-                      <span className="text-sm font-bold text-red-500">{plan.discount}</span>
+                <div className="mb-6 border-b border-gray-100 dark:border-neutral-800 pb-6 min-h-[120px]">
+                  {plan.id !== "FREE" && isAnnual ? (
+                    <div className="flex flex-col items-start mb-1 animate-in fade-in">
+                      <span className="text-sm text-gray-400 line-through">월 {(getAmount(plan.id, false) * 12).toLocaleString()}원</span>
+                      <div className={`text-3xl font-extrabold ${plan.textColor} dark:text-white mt-1 mb-2`}>
+                        {getAmount(plan.id, true).toLocaleString()}원
+                        <span className="text-sm text-gray-500 font-normal ml-1">/ 1년</span>
+                      </div>
+                      <span className="text-sm font-bold text-red-500 bg-red-50 px-2 py-0.5 rounded-md">20% 특별 할인 적용</span>
+                    </div>
+                  ) : plan.id !== "FREE" && !isAnnual ? (
+                    <div className="flex flex-col items-start mb-1 animate-in fade-in">
+                      <div className="h-[20px]"></div> {/* spacer to maintain height */}
+                      <div className={`text-3xl font-extrabold ${plan.textColor} dark:text-white mt-1 mb-2`}>
+                        {getAmount(plan.id, false).toLocaleString()}원
+                        <span className="text-sm text-gray-500 font-normal ml-1">/ 월</span>
+                      </div>
+                      <span className="text-sm text-gray-400">매월 정기 결제</span>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-start mb-1">
+                      <div className="h-[20px]"></div>
+                      <div className={`text-3xl font-extrabold ${plan.textColor} dark:text-white mt-1 mb-2`}>
+                        무료
+                      </div>
+                      <span className="text-sm text-gray-400">평생 0원</span>
                     </div>
                   )}
-                  {!plan.originalPrice && (
-                    <div className="flex items-center gap-2 mb-1 opacity-0">
-                      <span className="text-sm">placeholder</span>
-                    </div>
-                  )}
-                  
-                  <div className={`text-3xl font-extrabold ${plan.textColor} dark:text-white mb-2`}>
-                    {plan.monthlyPrice}
-                  </div>
-                  <div className="text-sm text-gray-400">{plan.annualPrice}</div>
                 </div>
 
                 <button 
@@ -315,11 +366,11 @@ export default function BillingPage() {
           </div>
 
           <div className="mt-12 text-center text-gray-500 dark:text-gray-400 text-sm">
-            <p>※ 요금은 1년 단위로 결제되며, 구독 기간 내 중도 해지 시 다음 결제일부터 해지 또는 하위 등급으로 반영됩니다.</p>
+            <p>※ 결제 주기에 따라 언제든 취소 및 변경이 가능하며, 구독 만료일까지는 서비스가 유지됩니다.</p>
           </div>
         </>
       ) : (
-        <div className="max-w-2xl mx-auto bg-white dark:bg-neutral-900 p-8 rounded-3xl border border-neutral-200 dark:border-neutral-800 shadow-xl mt-12">
+        <div className="max-w-2xl mx-auto bg-white dark:bg-neutral-900 p-8 rounded-3xl border border-neutral-200 dark:border-neutral-800 shadow-xl mt-12 animate-in slide-in-from-bottom-4">
           <div className="flex justify-between items-center mb-8">
             <h2 className="text-2xl font-bold flex items-center gap-3 dark:text-white">
               <CreditCard className="text-blue-500" />
@@ -341,14 +392,14 @@ export default function BillingPage() {
             <div className="flex justify-between items-end">
               <div>
                 <div className="text-xl font-black text-blue-700 dark:text-blue-400">
-                  {selectedPlan === 'PREMIUM' ? '프리미엄' : selectedPlan === 'PRO' ? '프로' : '베이직'} 연간 구독
+                  {selectedPlan === 'PREMIUM' ? '프리미엄' : selectedPlan === 'PRO' ? '프로' : '베이직'} {isAnnual ? '연간' : '월간'} 구독
                 </div>
-                <div className="text-sm text-blue-600/80 dark:text-blue-300/80 mt-1">
-                  12개월 선결제
+                <div className="text-sm text-blue-600/80 dark:text-blue-300/80 mt-1 font-medium">
+                  {isAnnual ? '12개월 20% 할인 적용됨' : '매월 1개월 단위 결제'}
                 </div>
               </div>
               <div className="text-2xl font-bold text-blue-900 dark:text-blue-100">
-                {getAmount(selectedPlan).toLocaleString()}원
+                {getAmount(selectedPlan, isAnnual).toLocaleString()}원
               </div>
             </div>
           </div>
@@ -365,7 +416,7 @@ export default function BillingPage() {
               {isUpdatingPlan ? (
                 <><Loader2 className="w-5 h-5 animate-spin" /> 결제 요청 중...</>
               ) : (
-                `${getAmount(selectedPlan).toLocaleString()}원 결제하기`
+                `${getAmount(selectedPlan, isAnnual).toLocaleString()}원 결제하기`
               )}
             </button>
           </div>
