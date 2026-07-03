@@ -172,7 +172,7 @@ export default function BillingPage() {
       buttonText: "무료 라이선스 받기",
       features: [
         "창고(폴더) 1개 생성 제한",
-        "자재 최대 100개 등록",
+        "자재 품목 최대 100개 등록",
         "사용자 1명 (직원 추가 불가)",
         "개인용 기본 캘린더",
         "데이터 암호화 백업",
@@ -194,7 +194,7 @@ export default function BillingPage() {
       buttonText: "베이직 구매",
       features: [
         "창고(폴더) 최대 3개 생성",
-        "자재 최대 1,000개 등록",
+        "자재 품목 최대 200개 등록",
         "사용자 최대 5명 초대 가능",
         "대표님 전용 캘린더",
         "엑셀 일괄 업로드 지원",
@@ -217,7 +217,7 @@ export default function BillingPage() {
       buttonText: "프로 구매",
       features: [
         "창고(폴더) 무제한 생성",
-        "자재 무제한 등록",
+        "자재 품목 최대 1,000개 등록",
         "사용자 최대 10명 초대 가능",
         "대표님 전용 캘린더",
         "스마트 바코드/QR 스캐너",
@@ -241,7 +241,7 @@ export default function BillingPage() {
       buttonText: "프리미엄 구매",
       features: [
         "창고(폴더) 무제한 생성",
-        "자재 무제한 등록",
+        "자재 품목 최대 3,000개 등록",
         "사용자 최대 15명 초대 가능",
         "대표님 전용 캘린더",
         "스마트 바코드/QR 스캐너",

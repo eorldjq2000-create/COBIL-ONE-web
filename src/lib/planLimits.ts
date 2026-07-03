@@ -7,7 +7,7 @@ export const getPlanLimits = (planType?: PlanType | null) => {
   if (type === 'COMPANY_15' || type === 'COMPANY_UNLIMITED') {
     return {
       maxLists: Infinity,
-      maxItemsPerList: Infinity,
+      maxItemsPerList: 3000,
       canUseExcel: true,
       canUseScanner: true,
       canUseOrders: true,
@@ -18,7 +18,7 @@ export const getPlanLimits = (planType?: PlanType | null) => {
   if (type === 'COMPANY_10') {
     return {
       maxLists: Infinity,
-      maxItemsPerList: Infinity,
+      maxItemsPerList: 1000,
       canUseExcel: true,
       canUseScanner: true,
       canUseOrders: false,
@@ -29,7 +29,7 @@ export const getPlanLimits = (planType?: PlanType | null) => {
   if (type === 'COMPANY_5') {
     return {
       maxLists: 3,
-      maxItemsPerList: 1000,
+      maxItemsPerList: 200,
       canUseExcel: true, // Basic allows Excel Upload based on recent PR, but not download maybe? Actually let's allow Excel for Basic as per our UI table.
       canUseScanner: false,
       canUseOrders: false,
