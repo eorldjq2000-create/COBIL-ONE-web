@@ -6,7 +6,7 @@ const TOSS_SECRET_KEY = process.env.TOSS_SECRET_KEY || "test_sk_zXLkKEypNArWmo50
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
-    const { paymentKey, orderId, amount, companyCode, userId, selectedPlan } = body
+    const { paymentKey, orderId, amount, companyCode, userId, selectedPlan, planType, billingCycle } = body
 
     if (!paymentKey || !orderId || !amount || !companyCode || !userId) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 })
@@ -39,10 +39,18 @@ export async function POST(request: NextRequest) {
     const tossData = await response.json()
 
     // 2. Firebase 업데이트
-    let newPlanType = 'COMPANY_5'
-    if (selectedPlan === 10) newPlanType = 'COMPANY_10'
-    if (selectedPlan === 15) newPlanType = 'COMPANY_15'
-    if (selectedPlan === 9999) newPlanType = 'COMPANY_UNLIMITED'
+    let newPlanType = planType || 'BASIC'
+    if (newPlanType === 'BASIC') newPlanType = 'COMPANY_5'
+    if (newPlanType === 'PRO') newPlanType = 'COMPANY_10'
+    if (newPlanType === 'PREMIUM') newPlanType = 'COMPANY_15'
+
+    const now = new Date()
+    const endDate = new Date()
+    if (billingCycle === 'YEARLY') {
+      endDate.setFullYear(endDate.getFullYear() + 1)
+    } else {
+      endDate.setMonth(endDate.getMonth() + 1)
+    }
 
     const batch = adminDb.batch()
     
@@ -52,7 +60,9 @@ export async function POST(request: NextRequest) {
       maxStaff: selectedPlan,
       planType: newPlanType,
       subscriptionStatus: "ACTIVE",
-      updatedAt: new Date()
+      subscription_end_date: endDate,
+      billingCycle: billingCycle || 'MONTHLY',
+      updatedAt: now
     })
 
     // Update User
@@ -62,7 +72,9 @@ export async function POST(request: NextRequest) {
       planType: newPlanType,
       subscriptionStatus: "ACTIVE",
       subscription_status: "active",
-      updatedAt: new Date()
+      subscription_end_date: endDate,
+      billingCycle: billingCycle || 'MONTHLY',
+      updatedAt: now
     })
 
     // Save Payment Record
@@ -74,10 +86,11 @@ export async function POST(request: NextRequest) {
       company_code: companyCode,
       amount: amount,
       plan_type: newPlanType,
+      billing_cycle: billingCycle || 'MONTHLY',
       status: "success",
       provider: "toss",
       toss_data: tossData,
-      created_at: new Date()
+      created_at: now
     })
 
     await batch.commit()

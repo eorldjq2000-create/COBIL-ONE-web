@@ -30,10 +30,14 @@ function SuccessContent() {
       // Retrieve pending payment info
       const pendingData = localStorage.getItem("pending_payment")
       let selectedPlan = 5
+      let planType = "BASIC"
+      let billingCycle = "MONTHLY"
       if (pendingData) {
         try {
           const parsed = JSON.parse(pendingData)
           selectedPlan = parsed.selectedPlan
+          if (parsed.planType) planType = parsed.planType
+          if (parsed.billingCycle) billingCycle = parsed.billingCycle
         } catch (e) {}
       }
 
@@ -47,7 +51,9 @@ function SuccessContent() {
             amount: Number(amount),
             companyCode: appUser?.company_code || "",
             userId: appUser?.uid || "",
-            selectedPlan
+            selectedPlan,
+            planType,
+            billingCycle
           })
         })
 
