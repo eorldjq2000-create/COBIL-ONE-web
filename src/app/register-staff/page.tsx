@@ -47,6 +47,7 @@ export default function RegisterStaffPage() {
 
     setLoading(true);
     sessionStorage.setItem("isLoggingIn", "true");
+    sessionStorage.setItem("loginTimestamp", Date.now().toString());
     let authCreated = false;
 
     try {

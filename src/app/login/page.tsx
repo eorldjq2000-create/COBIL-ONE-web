@@ -20,6 +20,7 @@ export default function LoginPage() {
     e.preventDefault();
     setLoading(true);
     sessionStorage.setItem("isLoggingIn", "true");
+    sessionStorage.setItem("loginTimestamp", Date.now().toString());
     try {
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
       

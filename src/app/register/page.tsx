@@ -50,6 +50,7 @@ export default function RegisterMasterPage() {
 
     setLoading(true);
     sessionStorage.setItem("isLoggingIn", "true");
+    sessionStorage.setItem("loginTimestamp", Date.now().toString());
     
     try {
       const finalEmail = emailDomain === 'direct' ? `${emailId}@${customDomain}` : `${emailId}${emailDomain}`;

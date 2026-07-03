@@ -137,8 +137,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             if (typeof window !== "undefined") {
               const localSessionId = localStorage.getItem("sessionId");
               const isLoggingIn = sessionStorage.getItem("isLoggingIn");
-              // If there's a sessionId in DB and it doesn't match our local one, and we aren't currently in the middle of logging in
-              if (!isLoggingIn && baseUserData.sessionId && baseUserData.sessionId !== localSessionId) {
+              const loginTimestampStr = sessionStorage.getItem("loginTimestamp");
+              const isRecentlyLoggedIn = loginTimestampStr && (Date.now() - parseInt(loginTimestampStr) < 5000);
+              
+              // If there's a sessionId in DB and it doesn't match our local one, and we aren't currently in the middle of logging in or just logged in
+              if (!isLoggingIn && !isRecentlyLoggedIn && baseUserData.sessionId && baseUserData.sessionId !== localSessionId) {
                 signOut(auth).then(() => {
                   toast.error("다른 기기에서 로그인하여 자동으로 로그아웃되었습니다.");
                 });
