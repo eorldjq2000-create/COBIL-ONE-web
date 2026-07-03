@@ -7,7 +7,8 @@ import { auth, db } from "@/lib/firebase";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Building2, ChevronDown } from "lucide-react";
+import { ChevronDown, ChevronUp, Building2 } from "lucide-react";
+import PolicyModal, { PolicyType } from "@/components/PolicyModal";
 
 export default function RegisterMasterPage() {
   const [name, setName] = useState("");
@@ -18,6 +19,17 @@ export default function RegisterMasterPage() {
   const [isDomainDropdownOpen, setIsDomainDropdownOpen] = useState(false);
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  
+  // 약관 동의 상태
+  const [isTermsExpanded, setIsTermsExpanded] = useState(false);
+  const [agreeTerms, setAgreeTerms] = useState(false);
+  const [agreePrivacy, setAgreePrivacy] = useState(false);
+  const [agreeMarketing, setAgreeMarketing] = useState(false);
+  
+  // 모달 상태
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [modalType, setModalType] = useState<PolicyType>('terms');
+
   const router = useRouter();
 
   const generateCompanyCode = () => {
@@ -31,20 +43,20 @@ export default function RegisterMasterPage() {
       return;
     }
 
+    if (!agreeTerms || !agreePrivacy) {
+      toast.error("필수 약관에 동의해 주세요.");
+      return;
+    }
+
     setLoading(true);
     sessionStorage.setItem("isLoggingIn", "true");
-    let authCreated = false;
     
     try {
-      // 이메일 합치기
       const finalEmail = emailDomain === 'direct' ? `${emailId}@${customDomain}` : `${emailId}${emailDomain}`;
 
-      // 1. Create Auth User
       const userCredential = await createUserWithEmailAndPassword(auth, finalEmail, password);
       const user = userCredential.user;
-      authCreated = true;
 
-      // 2. Generate Unique Company Code
       let company_code = "";
       let isUnique = false;
       let attempts = 0;
@@ -60,13 +72,12 @@ export default function RegisterMasterPage() {
         throw new Error("고유 회사 코드를 생성하지 못했습니다. 다시 시도해주세요.");
       }
 
-      // 3. Transaction to create Companies and Users records safely
       await runTransaction(db, async (transaction) => {
         const companyRef = doc(db, "Companies", company_code);
         const companyDoc = await transaction.get(companyRef);
         
         if (companyDoc.exists()) {
-          throw new Error("Code Collision"); // 찰나의 순간 중복 발생 시
+          throw new Error("Code Collision");
         }
 
         transaction.set(companyRef, {
@@ -81,7 +92,6 @@ export default function RegisterMasterPage() {
         });
 
         const userRef = doc(db, "Users", user.uid);
-        
         const sessionId = Math.random().toString(36).substring(2) + Date.now().toString(36);
         localStorage.setItem("sessionId", sessionId);
 
@@ -98,7 +108,9 @@ export default function RegisterMasterPage() {
           maxStaff: 1,
           maxLists: 9999,
           joined_at: serverTimestamp(),
-          sessionId: sessionId
+          sessionId: sessionId,
+          marketing_consent: agreeMarketing,
+          marketing_consent_date: agreeMarketing ? serverTimestamp() : null
         });
       });
 
@@ -187,7 +199,7 @@ export default function RegisterMasterPage() {
                   </button>
                   
                   {isDomainDropdownOpen && (
-                    <div translate="no" className="absolute z-10 w-full mt-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-lg overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+                    <div className="absolute z-10 w-full mt-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-lg overflow-hidden animate-in fade-in zoom-in-95 duration-200">
                       {[
                         { value: "@gmail.com", label: "@gmail.com" },
                         { value: "@naver.com", label: "@naver.com" },
@@ -242,6 +254,95 @@ export default function RegisterMasterPage() {
             />
           </div>
 
+          <div className="mt-6 border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden bg-white dark:bg-neutral-950">
+            <div 
+              className="flex items-center justify-between p-4 cursor-pointer hover:bg-neutral-50 dark:hover:bg-neutral-900 transition-colors"
+              onClick={() => setIsTermsExpanded(!isTermsExpanded)}
+            >
+              <label 
+                className="flex items-center gap-3 cursor-pointer flex-1"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <input 
+                  type="checkbox"
+                  checked={agreeTerms && agreePrivacy && agreeMarketing}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setAgreeTerms(checked);
+                    setAgreePrivacy(checked);
+                    setAgreeMarketing(checked);
+                  }}
+                  className="w-5 h-5 rounded border-neutral-300 text-blue-600 focus:ring-blue-500"
+                />
+                <span className="font-semibold text-neutral-800 dark:text-neutral-200">
+                  모두 동의합니다.
+                </span>
+              </label>
+              {isTermsExpanded ? <ChevronUp className="w-5 h-5 text-neutral-500" /> : <ChevronDown className="w-5 h-5 text-neutral-500" />}
+            </div>
+            
+            {isTermsExpanded && (
+              <div className="p-4 bg-neutral-50 dark:bg-neutral-900/50 border-t border-neutral-200 dark:border-neutral-800 space-y-3">
+                <div className="flex items-center justify-between">
+                  <label className="flex items-center gap-3 cursor-pointer flex-1">
+                    <input 
+                      type="checkbox"
+                      checked={agreeTerms}
+                      onChange={(e) => setAgreeTerms(e.target.checked)}
+                      className="w-4 h-4 rounded border-neutral-300 text-blue-600 focus:ring-blue-500"
+                    />
+                    <span className="text-sm text-neutral-600 dark:text-neutral-400">(필수) 서비스 이용약관 동의</span>
+                  </label>
+                  <button 
+                    type="button" 
+                    onClick={() => { setModalType('terms'); setIsModalOpen(true); }}
+                    className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-medium"
+                  >
+                    전문보기
+                  </button>
+                </div>
+                
+                <div className="flex items-center justify-between">
+                  <label className="flex items-center gap-3 cursor-pointer flex-1">
+                    <input 
+                      type="checkbox"
+                      checked={agreePrivacy}
+                      onChange={(e) => setAgreePrivacy(e.target.checked)}
+                      className="w-4 h-4 rounded border-neutral-300 text-blue-600 focus:ring-blue-500"
+                    />
+                    <span className="text-sm text-neutral-600 dark:text-neutral-400">(필수) 개인정보 수집 및 이용 동의</span>
+                  </label>
+                  <button 
+                    type="button" 
+                    onClick={() => { setModalType('privacy'); setIsModalOpen(true); }}
+                    className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-medium"
+                  >
+                    전문보기
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between">
+                  <label className="flex items-center gap-3 cursor-pointer flex-1">
+                    <input 
+                      type="checkbox"
+                      checked={agreeMarketing}
+                      onChange={(e) => setAgreeMarketing(e.target.checked)}
+                      className="w-4 h-4 rounded border-neutral-300 text-blue-600 focus:ring-blue-500"
+                    />
+                    <span className="text-sm text-neutral-600 dark:text-neutral-400">(선택) 광고성 정보 수신 동의</span>
+                  </label>
+                  <button 
+                    type="button" 
+                    onClick={() => { setModalType('marketing'); setIsModalOpen(true); }}
+                    className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-medium"
+                  >
+                    전문보기
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
           <button
             type="submit"
             disabled={loading}
@@ -260,6 +361,12 @@ export default function RegisterMasterPage() {
           </p>
         </div>
       </div>
+      
+      <PolicyModal 
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        type={modalType}
+      />
     </main>
   );
 }
