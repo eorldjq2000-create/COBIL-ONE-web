@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef } from "react"
 import { collection, query, onSnapshot, doc, runTransaction, where, addDoc, updateDoc, serverTimestamp, orderBy, getDocs, writeBatch, deleteDoc, getDoc, setDoc } from "firebase/firestore"
 import { db } from "@/lib/firebase"
-import { Search, Plus, Save, X, Edit2, Wrench, Trash2, Minus, FileCheck, ArrowUp, ArrowDown, Printer } from "lucide-react"
+import { Search, Plus, Save, X, Edit2, Wrench, Trash2, Minus, FileCheck, ArrowUp, ArrowDown, Printer, FolderClosed } from "lucide-react"
 import { toast } from "sonner"
 import { useAuth } from "@/contexts/AuthContext"
 import { printItems } from "@/lib/printUtils"
@@ -55,6 +55,10 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
 
   // Delete State
   const [itemToDelete, setItemToDelete] = useState<Item | null>(null)
+
+  // Move State
+  const [isMoveModalOpen, setIsMoveModalOpen] = useState(false)
+  const [targetMoveFolder, setTargetMoveFolder] = useState<string>("")
 
   // Multi-Select State
   const [selectedItemIds, setSelectedItemIds] = useState<Set<string>>(new Set())
@@ -443,6 +447,29 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
     }
   }
 
+  const handleConfirmMove = async () => {
+    if (selectedItemIds.size === 0 || !targetMoveFolder || !companyCode) return;
+    setIsSubmittingTx(true);
+    try {
+      const batch = writeBatch(db);
+      selectedItemIds.forEach(id => {
+        batch.update(doc(db, "Companies", companyCode, "Lists", listId, "Items", id), {
+          folder_id: targetMoveFolder === "all" ? "unassigned" : targetMoveFolder
+        });
+      });
+      await batch.commit();
+      setSelectedItemIds(new Set());
+      setIsMoveModalOpen(false);
+      setTargetMoveFolder("");
+      toast.success(`${selectedItemIds.size}개의 자재가 선택한 위치로 이동되었습니다.`);
+    } catch (e) {
+      console.error(e);
+      toast.error("폴더 이동에 실패했습니다.");
+    } finally {
+      setIsSubmittingTx(false);
+    }
+  }
+
   const handleConfirmDelete = async () => {
     if (!itemToDelete) return;
     try {
@@ -795,6 +822,12 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
               className="text-sm px-3 py-1.5 text-blue-600 hover:bg-blue-100 dark:text-blue-400 dark:hover:bg-blue-900/40 rounded-md transition-colors font-medium"
             >
               선택 해제
+            </button>
+            <button 
+              onClick={() => setIsMoveModalOpen(true)} 
+              className="flex items-center gap-1 text-sm px-3 py-1.5 text-indigo-600 hover:bg-indigo-100 dark:text-indigo-400 dark:hover:bg-indigo-900/40 rounded-md transition-colors font-medium"
+            >
+              <FolderClosed className="w-4 h-4" /> 폴더 이동
             </button>
             <button 
               onClick={handleBulkDelete} 
@@ -1399,6 +1432,53 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                 className="flex-1 py-3 font-bold rounded-xl transition-colors shadow-lg disabled:opacity-50 disabled:cursor-not-allowed bg-purple-600 hover:bg-purple-700 text-white shadow-purple-500/30"
               >
                 {isSubmittingOrder ? '처리중...' : '결재 올리기'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Move Folders Modal */}
+      {isMoveModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-white dark:bg-neutral-900 w-full max-w-md rounded-2xl shadow-xl overflow-hidden animate-in zoom-in-95">
+            <div className="p-5 border-b border-neutral-100 dark:border-neutral-800 bg-indigo-50/50 dark:bg-indigo-900/20">
+              <h3 className="text-lg font-bold flex items-center gap-2 text-indigo-700 dark:text-indigo-400">
+                <FolderClosed className="w-5 h-5" />
+                선택한 자재 폴더 이동 ({selectedItemIds.size}개)
+              </h3>
+            </div>
+            
+            <div className="p-6 space-y-4">
+              <div>
+                <label className="block text-sm font-bold text-neutral-700 dark:text-neutral-300 mb-2">이동할 위치(폴더) 선택</label>
+                <select 
+                  value={targetMoveFolder}
+                  onChange={(e) => setTargetMoveFolder(e.target.value)}
+                  className="w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:border-indigo-500 transition-colors"
+                >
+                  <option value="" disabled>폴더를 선택해주세요</option>
+                  <option value="all">최상위 위치 (지정 안함)</option>
+                  {folders?.map(f => (
+                    <option key={f.folder_id} value={f.folder_id}>{f.folder_name}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="p-4 bg-neutral-50 dark:bg-neutral-900/50 border-t border-neutral-200 dark:border-neutral-800 flex gap-3">
+              <button 
+                onClick={() => { setIsMoveModalOpen(false); setTargetMoveFolder(""); }}
+                className="flex-1 py-3 bg-white dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-50 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 font-bold rounded-xl transition-colors"
+              >
+                취소
+              </button>
+              <button 
+                onClick={handleConfirmMove}
+                disabled={!targetMoveFolder || isSubmittingTx}
+                className="flex-1 py-3 font-bold rounded-xl transition-colors shadow-lg disabled:opacity-50 disabled:cursor-not-allowed bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-500/30"
+              >
+                {isSubmittingTx ? '이동 중...' : '이동 완료'}
               </button>
             </div>
           </div>
