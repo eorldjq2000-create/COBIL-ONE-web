@@ -27,7 +27,7 @@ interface ItemTableProps {
   listId: string
   folderId: string
   folderType?: "GENERAL" | "CONSUMABLE"
-  folders?: { folder_id: string, folder_name: string }[]
+  folders?: { folder_id: string, folder_name: string, folder_type?: "GENERAL" | "CONSUMABLE" }[]
 }
 
 export default function ItemTable({ listId, folderId, folderType = "GENERAL", folders }: ItemTableProps) {
@@ -449,6 +449,46 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
 
   const handleConfirmMove = async () => {
     if (selectedItemIds.size === 0 || !targetMoveFolder || !companyCode) return;
+    
+    // Determine target folder type
+    let targetType = "GENERAL";
+    if (targetMoveFolder !== "all") {
+      const targetFolderObj = folders?.find(f => f.folder_id === targetMoveFolder);
+      if (targetFolderObj) {
+        targetType = targetFolderObj.folder_type || "GENERAL";
+      }
+    }
+
+    // Validate types
+    let hasInvalidMove = false;
+    let errorMessage = "";
+
+    for (const id of selectedItemIds) {
+      const item = items.find(i => i.item_id === id);
+      if (!item) continue;
+      
+      const isItemConsumable = !!item.expiration_date;
+      const isTargetConsumable = targetType === "CONSUMABLE";
+
+      if (targetMoveFolder !== "all") {
+        if (isItemConsumable && !isTargetConsumable) {
+          hasInvalidMove = true;
+          errorMessage = "유통기한이 있는 소모품은 일반 자재 폴더로 이동할 수 없습니다.";
+          break;
+        }
+        if (!isItemConsumable && isTargetConsumable) {
+          hasInvalidMove = true;
+          errorMessage = "일반 자재는 소모품 폴더로 이동할 수 없습니다.";
+          break;
+        }
+      }
+    }
+
+    if (hasInvalidMove) {
+      toast.error(errorMessage);
+      return;
+    }
+
     setIsSubmittingTx(true);
     try {
       const batch = writeBatch(db);
@@ -1455,13 +1495,22 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                 <select 
                   value={targetMoveFolder}
                   onChange={(e) => setTargetMoveFolder(e.target.value)}
-                  className="w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:border-indigo-500 transition-colors"
+                  className="w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:border-indigo-500 transition-colors font-medium"
                 >
                   <option value="" disabled>폴더를 선택해주세요</option>
                   <option value="all">최상위 위치 (지정 안함)</option>
-                  {folders?.map(f => (
-                    <option key={f.folder_id} value={f.folder_id}>{f.folder_name}</option>
-                  ))}
+                  
+                  <optgroup label="--- 일반 자재 ---">
+                    {folders?.filter(f => f.folder_type !== "CONSUMABLE").map(f => (
+                      <option key={f.folder_id} value={f.folder_id}>📁 {f.folder_name}</option>
+                    ))}
+                  </optgroup>
+                  
+                  <optgroup label="--- 소모품 (유통기한) ---">
+                    {folders?.filter(f => f.folder_type === "CONSUMABLE").map(f => (
+                      <option key={f.folder_id} value={f.folder_id}>📁 {f.folder_name}</option>
+                    ))}
+                  </optgroup>
                 </select>
               </div>
             </div>
