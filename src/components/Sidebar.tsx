@@ -6,7 +6,7 @@ import { db, auth } from "@/lib/firebase"
 import { signOut } from "firebase/auth"
 import { useAuth, RankWeight } from "@/contexts/AuthContext"
 import { getPlanLimits } from "@/lib/planLimits"
-import { Home, Users, Settings, LogOut, X, Package, FolderTree, ChevronDown, ChevronRight, Plus, ClipboardList, Building2, FileCheck, Megaphone, Edit2, Save, Shield, HeadphonesIcon, CreditCard } from "lucide-react"
+import { Home, Users, Settings, LogOut, X, Package, FolderTree, ChevronDown, ChevronRight, Plus, ClipboardList, Building2, FileCheck, Megaphone, Edit2, Save, Shield, HeadphonesIcon, CreditCard, Smartphone } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { toast } from "sonner"
@@ -42,6 +42,30 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
   const [lists, setLists] = useState<InventoryList[]>([])
   const [isListsExpanded, setIsListsExpanded] = useState(true)
   const [isOrdersExpanded, setIsOrdersExpanded] = useState(true)
+
+  // PWA Install State
+  const [deferredPrompt, setDeferredPrompt] = useState<any>(null)
+
+  useEffect(() => {
+    const handleBeforeInstallPrompt = (e: Event) => {
+      e.preventDefault()
+      setDeferredPrompt(e)
+    }
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
+    return () => window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
+  }, [])
+
+  const handleInstallClick = async () => {
+    if (deferredPrompt) {
+      deferredPrompt.prompt()
+      const { outcome } = await deferredPrompt.userChoice
+      if (outcome === 'accepted') {
+        setDeferredPrompt(null)
+      }
+    } else {
+      toast.info("이미 설치되어 있거나 현재 브라우저에서 지원하지 않습니다. (크롬/사파리 메뉴의 '앱 설치' 기능을 이용해주세요)")
+    }
+  }
   
   // Create List State
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)

@@ -1,6 +1,6 @@
 "use client"
 import { useTheme } from "next-themes"
-import { Monitor, Moon, Sun, Trash2, AlertTriangle, Building2, Copy, Check, CreditCard, Lock, ChevronRight } from "lucide-react"
+import { Monitor, Moon, Sun, Trash2, AlertTriangle, Building2, Copy, Check, CreditCard, Lock, ChevronRight, Smartphone } from "lucide-react"
 import { useAuth } from "@/contexts/AuthContext"
 import { useState, useEffect } from "react"
 import { auth, db } from "@/lib/firebase"
@@ -22,6 +22,30 @@ export default function SettingsPage() {
   const [enableAbnormalQty, setEnableAbnormalQty] = useState(true)
   const [abnormalQtyThreshold, setAbnormalQtyThreshold] = useState(100)
   const [isSavingAlarms, setIsSavingAlarms] = useState(false)
+
+  // PWA Install State
+  const [deferredPrompt, setDeferredPrompt] = useState<any>(null)
+
+  useEffect(() => {
+    const handleBeforeInstallPrompt = (e: Event) => {
+      e.preventDefault()
+      setDeferredPrompt(e)
+    }
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
+    return () => window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
+  }, [])
+
+  const handleInstallClick = async () => {
+    if (deferredPrompt) {
+      deferredPrompt.prompt()
+      const { outcome } = await deferredPrompt.userChoice
+      if (outcome === 'accepted') {
+        setDeferredPrompt(null)
+      }
+    } else {
+      toast.info("이미 앱이 설치되어 있거나 현재 기기/브라우저에서 지원하지 않습니다. (크롬/사파리 메뉴의 '홈 화면에 추가' 기능을 이용해주세요)")
+    }
+  }
 
   // Fetch initial company settings
   useEffect(() => {
@@ -224,6 +248,29 @@ export default function SettingsPage() {
           <button onClick={() => setTheme("system")} className={`flex-1 p-4 rounded-xl border flex flex-col items-center gap-2 transition-colors ${theme === "system" ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400" : "border-neutral-200 dark:border-neutral-800 text-neutral-500 hover:bg-neutral-50 dark:hover:bg-neutral-800/50"}`}>
             <Monitor className="w-6 h-6" />
             <span className="font-medium">시스템 설정</span>
+          </button>
+        </div>
+      </section>
+
+      <section className="bg-white dark:bg-neutral-900 p-6 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm">
+        <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-neutral-900 dark:text-white">
+          <Smartphone className="w-5 h-5 text-blue-500" />
+          앱 설치 (PWA)
+        </h2>
+        <div className="bg-neutral-50 dark:bg-neutral-950 p-5 rounded-xl border border-neutral-200 dark:border-neutral-800 flex flex-col md:flex-row gap-6 items-center justify-between">
+          <div>
+            <h3 className="font-bold text-neutral-900 dark:text-white mb-1">코빌원 바탕화면 앱 설치</h3>
+            <p className="text-neutral-500 dark:text-neutral-400 text-sm">
+              웹 브라우저 접속 없이 바탕화면 아이콘을 통해 빠르고 쾌적하게 코빌원을 실행하세요.<br/>
+              설치 버튼이 동작하지 않는다면 브라우저 설정 메뉴의 <strong>[앱 설치]</strong> 또는 <strong>[홈 화면에 추가]</strong>를 눌러주세요.
+            </p>
+          </div>
+          <button 
+            onClick={handleInstallClick}
+            className="w-full md:w-auto whitespace-nowrap px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition-colors flex items-center justify-center gap-2 shadow-sm"
+          >
+            <Smartphone className="w-5 h-5" />
+            앱 설치하기
           </button>
         </div>
       </section>
