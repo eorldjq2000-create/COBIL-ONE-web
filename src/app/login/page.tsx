@@ -141,9 +141,7 @@ export default function LoginPage() {
     <main className="min-h-screen flex items-center justify-center p-4 bg-neutral-50 dark:bg-black">
       <div className="w-full max-w-md bg-white dark:bg-neutral-900 rounded-3xl p-8 shadow-xl border border-neutral-200 dark:border-neutral-800">
         <div className="flex flex-col items-center mb-8">
-          <div className="p-3 bg-blue-50 dark:bg-blue-900/30 rounded-2xl mb-4">
-            <Package className="w-8 h-8 text-blue-600 dark:text-blue-500" />
-          </div>
+          <img src="/logo.png" alt="COBIL-ONE" className="h-16 mb-4 object-contain" />
           <h1 className="text-2xl font-bold text-neutral-900 dark:text-white">로그인</h1>
           <p className="text-neutral-500 text-sm mt-2 text-center">
             통합 재고 관리 시스템에 오신 것을 환영합니다.

@@ -133,16 +133,16 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
         flex flex-col z-50 transition-transform duration-300 ease-in-out
         ${isOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}
       `}>
-        {/* Header / Logo */}
-        <div className="p-6 flex items-center justify-between border-b border-neutral-100 dark:border-neutral-800">
-          <Link href="/" onClick={onClose} className="flex flex-col">
-            <span className="text-xl font-black tracking-tight bg-gradient-to-br from-blue-600 to-blue-400 bg-clip-text text-transparent">
-              코빌원
-            </span>
-            <span className="text-[10px] text-neutral-400 font-medium tracking-widest uppercase">Inventory System</span>
+        {/* Mobile Header */}
+        <div className="p-6 flex items-center justify-between border-b border-neutral-200 dark:border-neutral-800 shrink-0">
+          <Link href="/" className="flex items-center gap-2" onClick={onClose}>
+            <img src="/logo.png" alt="COBIL-ONE" className="h-8 object-contain" />
           </Link>
-          <button onClick={onClose} className="md:hidden p-2 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-lg">
-            <X className="w-5 h-5" />
+          <button 
+            onClick={onClose}
+            className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl transition-colors"
+          >
+            <X className="w-5 h-5 text-neutral-500" />
           </button>
         </div>
 
