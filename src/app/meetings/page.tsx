@@ -2,10 +2,10 @@
 
 import { useState, useEffect } from "react"
 import { db } from "@/lib/firebase"
-import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp } from "firebase/firestore"
+import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp, deleteDoc, doc } from "firebase/firestore"
 import { useAuth } from "@/contexts/AuthContext"
 import { useRouter } from "next/navigation"
-import { Users, Plus, MessageSquare, ChevronRight, Loader2, Calendar } from "lucide-react"
+import { Users, Plus, MessageSquare, ChevronRight, Loader2, Calendar, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import Link from "next/link"
 
@@ -76,6 +76,22 @@ export default function MeetingsPage() {
       toast.error("회의 생성에 실패했습니다.")
     } finally {
       setIsCreating(false)
+    }
+  }
+
+  const handleDeleteMeeting = async (e: React.MouseEvent, meetingId: string) => {
+    e.preventDefault() // prevent navigating
+    if (!appUser?.company_code) return
+    if (!window.confirm("이 회의 기록을 정말 삭제하시겠습니까? 삭제 후에는 복구할 수 없습니다.")) return
+
+    try {
+      await deleteDoc(doc(db, "Companies", appUser.company_code, "Meetings", meetingId))
+      toast.success("회의 기록이 삭제되었습니다.")
+    } catch (error: any) {
+      console.error("Delete meeting error:", error)
+      toast.error(error.message?.includes("permission") 
+        ? "자신이 생성한 회의만 삭제할 수 있습니다." 
+        : "삭제 중 오류가 발생했습니다.")
     }
   }
 
@@ -150,8 +166,17 @@ export default function MeetingsPage() {
                     </p>
                   )}
                 </div>
-                <div className="shrink-0 text-neutral-400 group-hover:text-blue-500 transition-colors pt-2">
-                  <ChevronRight className="w-6 h-6" />
+                <div className="flex items-center gap-2 shrink-0 pt-2">
+                  <button 
+                    onClick={(e) => handleDeleteMeeting(e, meeting.id)}
+                    className="p-2 text-neutral-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-full transition-colors"
+                    title="삭제"
+                  >
+                    <Trash2 className="w-5 h-5" />
+                  </button>
+                  <div className="text-neutral-400 group-hover:text-blue-500 transition-colors">
+                    <ChevronRight className="w-6 h-6" />
+                  </div>
                 </div>
               </div>
             </Link>
