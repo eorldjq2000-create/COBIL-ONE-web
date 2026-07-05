@@ -185,7 +185,7 @@ export default function MeetingsPage() {
           <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
         </div>
       ) : filteredMeetings.length === 0 ? (
-        <div className="text-center py-20 bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800">
+        <div className="text-center py-8 bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800">
           <MessageSquare className="w-12 h-12 text-neutral-300 dark:text-neutral-700 mx-auto mb-4" />
           <h3 className="text-lg font-bold text-neutral-900 dark:text-white mb-2">검색된 회의가 없습니다</h3>
           <p className="text-neutral-500">다른 날짜나 검색어를 입력해보세요.</p>
