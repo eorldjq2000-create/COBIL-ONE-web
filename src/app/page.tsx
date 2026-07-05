@@ -386,7 +386,9 @@ export default function Dashboard() {
     const getListName = (it: Item) => lists.find(l => l.list_id === it.list_id)?.list_name || "-";
     const getStatus = (it: Item) => {
       const today = new Date(); today.setHours(0,0,0,0);
-      return (it.expiration_date && new Date(it.expiration_date) < today) ? "만료됨" : (it.status || "정상");
+      const isExpired = it.expiration_date && new Date(it.expiration_date) < today;
+      const isExpiring = it.expiration_date && !isExpired && Math.ceil((new Date(it.expiration_date).getTime() - today.getTime()) / (1000 * 60 * 60 * 24)) <= 30;
+      return isExpired ? "만료됨" : (isExpiring ? "임박" : (it.status || "정상"));
     };
 
     let aVal: any = a.item_name;
@@ -597,12 +599,14 @@ export default function Dashboard() {
                     const listName = lists.find(l => l.list_id === item.list_id)?.list_name || "-";
                     const today = new Date(); today.setHours(0,0,0,0);
                     const isExpired = item.expiration_date && new Date(item.expiration_date) < today;
-                    const displayStatus = isExpired ? "만료됨" : (item.status || "정상");
+                    const isExpiring = item.expiration_date && !isExpired && Math.ceil((new Date(item.expiration_date).getTime() - today.getTime()) / (1000 * 60 * 60 * 24)) <= 30;
+                    const displayStatus = isExpired ? "만료됨" : (isExpiring ? "임박" : (item.status || "정상"));
                     const statusColor =
                       displayStatus === "정상" ? "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400" :
                       displayStatus === "부족" ? "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-400 animate-pulse" :
+                      displayStatus === "임박" ? "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400 animate-pulse" :
                       displayStatus === "만료됨" ? "bg-slate-100 text-slate-600 dark:bg-slate-800/40 dark:text-slate-400" :
-                      "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400";
+                      "bg-gray-100 text-gray-700 dark:bg-gray-900/40 dark:text-gray-400";
                     return (
                       <tr key={`${item.list_id}_${item.item_id}`} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors">
                         <td className="py-3 px-4 font-semibold text-neutral-900 dark:text-neutral-100">{item.item_name}</td>
@@ -634,12 +638,14 @@ export default function Dashboard() {
                   const listName = lists.find(l => l.list_id === item.list_id)?.list_name || "-";
                   const today = new Date(); today.setHours(0,0,0,0);
                   const isExpired = item.expiration_date && new Date(item.expiration_date) < today;
-                  const displayStatus = isExpired ? "만료됨" : (item.status || "정상");
+                  const isExpiring = item.expiration_date && !isExpired && Math.ceil((new Date(item.expiration_date).getTime() - today.getTime()) / (1000 * 60 * 60 * 24)) <= 30;
+                  const displayStatus = isExpired ? "만료됨" : (isExpiring ? "임박" : (item.status || "정상"));
                   const statusColor =
                     displayStatus === "정상" ? "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400" :
                     displayStatus === "부족" ? "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-400 animate-pulse" :
+                    displayStatus === "임박" ? "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400 animate-pulse" :
                     displayStatus === "만료됨" ? "bg-slate-100 text-slate-600 dark:bg-slate-800/40 dark:text-slate-400" :
-                    "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400";
+                    "bg-gray-100 text-gray-700 dark:bg-gray-900/40 dark:text-gray-400";
                   
                   return (
                     <div key={`mobile-${item.list_id}_${item.item_id}`} className="bg-white dark:bg-neutral-900 p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 shadow-sm flex flex-col gap-3">
