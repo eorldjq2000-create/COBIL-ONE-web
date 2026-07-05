@@ -1,6 +1,6 @@
 "use client"
 import { useTheme } from "next-themes"
-import { Monitor, Moon, Sun, Trash2, AlertTriangle, Building2, Copy, Check, CreditCard, Lock, ChevronRight, Smartphone } from "lucide-react"
+import { Monitor, Moon, Sun, Trash2, AlertTriangle, Building2, Copy, Check, CreditCard, Lock, ChevronRight, Smartphone, Share, X } from "lucide-react"
 import { useAuth } from "@/contexts/AuthContext"
 import { useState, useEffect } from "react"
 import { auth, db } from "@/lib/firebase"
@@ -23,6 +23,9 @@ export default function SettingsPage() {
   const [abnormalQtyThreshold, setAbnormalQtyThreshold] = useState(100)
   const [isSavingAlarms, setIsSavingAlarms] = useState(false)
 
+  // PWA Install State
+  const [isInstallModalOpen, setIsInstallModalOpen] = useState(false)
+
   const handleInstallClick = async () => {
     const promptEvent = (window as any).deferredPrompt
     if (promptEvent) {
@@ -32,19 +35,11 @@ export default function SettingsPage() {
         (window as any).deferredPrompt = null
       }
     } else {
-      // PWA 프롬프트를 지원하지 않는 경우 (iOS 등) 기기 감지
-      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-      const isKakao = /KAKAOTALK/i.test(navigator.userAgent)
-      
-      if (isKakao) {
-        toast.error("카카오톡 등 앱 내장 브라우저에서는 설치할 수 없습니다. 우측 하단 메뉴를 눌러 '다른 브라우저로 열기(크롬/사파리)'를 선택해주세요.", { duration: 5000 })
-      } else if (isIOS) {
-        toast.info("📱 아이폰(아이패드) 설치 방법:\n화면 하단의 [공유(↑)] 버튼을 누른 후, 메뉴에서 [홈 화면에 추가]를 선택해주세요!", { duration: 6000 })
-      } else {
-        toast.info("이미 앱이 설치되어 있거나 현재 브라우저에서 자동 설치를 지원하지 않습니다. 브라우저 우측 상단 메뉴(점 3개)에서 '홈 화면에 추가' 또는 '앱 설치'를 선택해주세요.", { duration: 6000 })
-      }
+      toast.info("자동 설치를 지원하지 않는 기기입니다. 모달창의 안내를 따라주세요.")
     }
   }
+
+
 
   // Fetch initial company settings
   useEffect(() => {
@@ -265,11 +260,11 @@ export default function SettingsPage() {
             </p>
           </div>
           <button 
-            onClick={handleInstallClick}
+            onClick={() => setIsInstallModalOpen(true)}
             className="w-full md:w-auto whitespace-nowrap px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition-colors flex items-center justify-center gap-2 shadow-sm"
           >
             <Smartphone className="w-5 h-5" />
-            앱 설치하기
+            앱 설치 안내 보기
           </button>
         </div>
       </section>
@@ -391,6 +386,76 @@ export default function SettingsPage() {
               >
                 {isDeleting ? "폐업 중..." : "폐업 처리"}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* App Install Guide Modal */}
+      {isInstallModalOpen && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-neutral-900 w-full max-w-lg rounded-2xl shadow-xl flex flex-col max-h-[90vh] overflow-hidden border border-neutral-200 dark:border-neutral-800">
+            <div className="flex items-center justify-between p-4 border-b border-neutral-200 dark:border-neutral-800 shrink-0">
+              <h3 className="text-xl font-bold text-neutral-900 dark:text-white flex items-center gap-2">
+                <Smartphone className="w-6 h-6 text-blue-500" />
+                앱 설치 방법 안내
+              </h3>
+              <button 
+                onClick={() => setIsInstallModalOpen(false)}
+                className="p-2 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200 rounded-full transition-colors bg-neutral-100 dark:bg-neutral-800"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            
+            <div className="p-6 overflow-y-auto space-y-6">
+              <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-xl border border-blue-100 dark:border-blue-900/30">
+                <p className="text-sm text-blue-800 dark:text-blue-300 font-medium">
+                  코빌원을 바탕화면에 설치하면 웹 브라우저를 열 필요 없이 진짜 앱처럼 빠르고 쾌적하게 사용하실 수 있습니다!
+                </p>
+                <button 
+                  onClick={handleInstallClick}
+                  className="mt-4 w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg transition-colors flex items-center justify-center gap-2"
+                >
+                  <Smartphone className="w-5 h-5" />
+                  스마트 설치 시도해보기
+                </button>
+                <p className="text-xs text-center text-blue-600/70 dark:text-blue-400/70 mt-2">
+                  (기기에 따라 자동 설치가 지원되지 않을 수 있습니다. 그럴 경우 아래 수동 안내를 따라주세요.)
+                </p>
+              </div>
+
+              <div className="space-y-4">
+                <h4 className="font-bold text-neutral-900 dark:text-white border-b border-neutral-200 dark:border-neutral-800 pb-2">
+                  🍎 아이폰 (Safari) 수동 설치
+                </h4>
+                <ol className="list-decimal pl-5 space-y-2 text-neutral-600 dark:text-neutral-400 text-sm">
+                  <li>아이폰 기본 브라우저인 <strong>Safari</strong>로 접속해주세요. (카카오톡 브라우저 불가)</li>
+                  <li>화면 하단 중앙의 <strong>[공유]</strong> 아이콘(네모 위로 화살표 <Share className="w-4 h-4 inline" />)을 누릅니다.</li>
+                  <li>메뉴를 살짝 위로 올려 <strong>[홈 화면에 추가]</strong> 버튼을 찾아 누릅니다.</li>
+                  <li>우측 상단의 <strong>[추가]</strong>를 누르면 바탕화면에 코빌원 아이콘이 생성됩니다!</li>
+                </ol>
+              </div>
+
+              <div className="space-y-4">
+                <h4 className="font-bold text-neutral-900 dark:text-white border-b border-neutral-200 dark:border-neutral-800 pb-2">
+                  🤖 안드로이드 (Chrome) 수동 설치
+                </h4>
+                <ol className="list-decimal pl-5 space-y-2 text-neutral-600 dark:text-neutral-400 text-sm">
+                  <li>스마트폰 기본 브라우저인 <strong>Chrome</strong>으로 접속해주세요.</li>
+                  <li>브라우저 우측 상단의 <strong>[점 3개 메뉴]</strong>를 누릅니다.</li>
+                  <li>메뉴에서 <strong>[앱 설치]</strong> 또는 <strong>[홈 화면에 추가]</strong>를 누릅니다.</li>
+                  <li>설치를 확인하면 바탕화면에 코빌원 아이콘이 생성됩니다!</li>
+                </ol>
+              </div>
+            </div>
+            <div className="p-4 border-t border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-950 shrink-0">
+               <button 
+                  onClick={() => setIsInstallModalOpen(false)}
+                  className="w-full py-3 bg-neutral-200 dark:bg-neutral-800 hover:bg-neutral-300 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 font-bold rounded-xl transition-colors"
+                >
+                  닫기
+                </button>
             </div>
           </div>
         </div>
