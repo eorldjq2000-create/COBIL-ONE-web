@@ -554,6 +554,7 @@ export default function Dashboard() {
               { name: '유통기한 만료', value: expiredItems.length, color: '#374151' },
             ];
 
+            // Recharts PieChart 애니메이션 깜빡임 현상을 방지하기 위해 useMemo 처리 없이 하위 컴포넌트에서 isAnimationActive=false 설정할 것이므로 그대로 전달
             return <DashboardPieChart data={chartData} total={totalItems} />;
           })()}
         </section>
@@ -583,7 +584,7 @@ export default function Dashboard() {
               />
             </div>
           </div>
-          <div className="hidden md:block overflow-x-auto h-[600px] overflow-y-auto">
+          <div className="hidden md:block overflow-x-auto max-h-[600px] overflow-y-auto">
             <table className="w-full text-left text-sm whitespace-nowrap">
               <thead className="bg-neutral-50 dark:bg-neutral-900/80 sticky top-0 z-10 border-b border-neutral-200 dark:border-neutral-800">
                 <tr>

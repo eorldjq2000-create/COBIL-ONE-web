@@ -60,6 +60,7 @@ export default function DashboardPieChart({ data, total }: Props) {
             startAngle={270}
             endAngle={-90}
             dataKey="value"
+            isAnimationActive={false}
             labelLine={{ stroke: '#888', strokeWidth: 1, strokeDasharray: '3 3' }}
             label={renderCustomizedLabel}
           >
