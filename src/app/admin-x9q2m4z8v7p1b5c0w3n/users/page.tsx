@@ -256,9 +256,9 @@ export default function AdminUsers() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-gray-900">회원 관리 (개인)</h1>
+      <h1 className="text-2xl font-bold text-gray-900 dark:text-white">회원 관리 (개인)</h1>
 
-      <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white dark:bg-neutral-900 p-4 rounded-xl shadow-sm border border-gray-100 dark:border-neutral-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="relative flex-1 max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
           <input 
@@ -271,7 +271,7 @@ export default function AdminUsers() {
         </div>
         
         <div className="flex gap-4">
-          <label className="flex items-center space-x-2 text-sm font-medium text-gray-700 cursor-pointer">
+          <label className="flex items-center space-x-2 text-sm font-medium text-gray-700 dark:text-gray-300 cursor-pointer">
             <input 
               type="checkbox" 
               checked={filterPremium}
@@ -280,7 +280,7 @@ export default function AdminUsers() {
             />
             <span>유료 회원만</span>
           </label>
-          <label className="flex items-center space-x-2 text-sm font-medium text-gray-700 cursor-pointer">
+          <label className="flex items-center space-x-2 text-sm font-medium text-gray-700 dark:text-gray-300 cursor-pointer">
             <input 
               type="checkbox" 
               checked={filterBlocked}
@@ -299,63 +299,63 @@ export default function AdminUsers() {
         </div>
       </div>
 
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+      <div className="bg-white dark:bg-neutral-900 rounded-xl shadow-sm border border-gray-100 dark:border-neutral-800 overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
+          <table className="min-w-full divide-y divide-gray-200 dark:divide-neutral-800">
+            <thead className="bg-gray-50 dark:bg-neutral-800">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100" onClick={() => handleSort('name')}>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-neutral-800" onClick={() => handleSort('name')}>
                   <div className="flex items-center">
                     유저 정보
                     {sortConfig?.key === 'name' && (sortConfig.direction === 'asc' ? <ArrowUp className="w-3 h-3 ml-1" /> : <ArrowDown className="w-3 h-3 ml-1" />)}
                   </div>
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100" onClick={() => handleSort('joined_at')}>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-neutral-800" onClick={() => handleSort('joined_at')}>
                   <div className="flex items-center">
                     가입일
                     {sortConfig?.key === 'joined_at' && (sortConfig.direction === 'asc' ? <ArrowUp className="w-3 h-3 ml-1" /> : <ArrowDown className="w-3 h-3 ml-1" />)}
                   </div>
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100" onClick={() => handleSort('plan')}>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-neutral-800" onClick={() => handleSort('plan')}>
                   <div className="flex items-center">
                     상태
                     {sortConfig?.key === 'plan' && (sortConfig.direction === 'asc' ? <ArrowUp className="w-3 h-3 ml-1" /> : <ArrowDown className="w-3 h-3 ml-1" />)}
                   </div>
                 </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100" onClick={() => handleSort('role')}>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider cursor-pointer hover:bg-gray-100 dark:hover:bg-neutral-800" onClick={() => handleSort('role')}>
                   <div className="flex items-center">
                     권한
                     {sortConfig?.key === 'role' && (sortConfig.direction === 'asc' ? <ArrowUp className="w-3 h-3 ml-1" /> : <ArrowDown className="w-3 h-3 ml-1" />)}
                   </div>
                 </th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">제어</th>
+                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">제어</th>
               </tr>
             </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
+            <tbody className="bg-white dark:bg-neutral-900 divide-y divide-gray-200 dark:divide-neutral-800">
               {isLoading ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-12 text-center text-gray-500">
+                  <td colSpan={5} className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
                     데이터를 불러오는 중입니다...
                   </td>
                 </tr>
               ) : filteredUsers.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-12 text-center text-gray-500">
+                  <td colSpan={5} className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
                     검색 결과가 없습니다.
                   </td>
                 </tr>
               ) : (
                 filteredUsers.map((user) => (
-                  <tr key={user.id} className="hover:bg-gray-50">
+                  <tr key={user.id} className="hover:bg-gray-50 dark:hover:bg-neutral-800/50">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex flex-col">
-                        <span className="text-sm font-medium text-gray-900">
-                          {user.user_name || '이름 없음'} <span className="text-gray-500 font-normal">({user.email || '이메일 없음'})</span>
+                        <span className="text-sm font-medium text-gray-900 dark:text-white">
+                          {user.user_name || '이름 없음'} <span className="text-gray-500 dark:text-gray-400 font-normal">({user.email || '이메일 없음'})</span>
                         </span>
-                        <span className="text-xs text-gray-500">{user.id}</span>
+                        <span className="text-xs text-gray-500 dark:text-gray-400">{user.id}</span>
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
                       {formatDate(user.joined_at || user.created_at)}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
@@ -370,7 +370,7 @@ export default function AdminUsers() {
                           className={`text-xs font-medium rounded-full px-2 py-1 outline-none cursor-pointer border focus:ring-2 focus:ring-indigo-500 ${
                             user.subscription_status === 'active' || user.subscriptionStatus === 'ACTIVE'
                               ? 'bg-green-50 text-green-700 border-green-200' 
-                              : 'bg-gray-50 text-gray-700 border-gray-200'
+                              : 'bg-gray-50 dark:bg-neutral-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-neutral-700'
                           }`}
                         >
                           <option value="FREE">무료 회원</option>
@@ -382,7 +382,7 @@ export default function AdminUsers() {
                         </select>
                       )}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
                       {user.role === 'admin' ? (
                         <span className="inline-flex items-center text-indigo-600 font-semibold"><ShieldAlert className="w-4 h-4 mr-1"/> Admin</span>
                       ) : 'User'}
@@ -414,7 +414,7 @@ export default function AdminUsers() {
                                 }
                               }
                             }}
-                            className={`${user.role === 'admin' ? 'text-indigo-600 bg-indigo-50' : 'text-gray-400 bg-gray-50'} hover:opacity-80 p-2 rounded-lg`}
+                            className={`${user.role === 'admin' ? 'text-indigo-600 bg-indigo-50' : 'text-gray-400 bg-gray-50 dark:bg-neutral-800'} hover:opacity-80 p-2 rounded-lg`}
                             title={user.role === 'admin' ? "관리자 제외" : "관리자 임명"}
                           >
                             {user.role === 'admin' ? <ShieldOff className="w-4 h-4" /> : <Shield className="w-4 h-4" />}

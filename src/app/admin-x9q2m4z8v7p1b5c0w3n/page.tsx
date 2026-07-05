@@ -165,12 +165,12 @@ export default function AdminDashboard() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Dashboard</h1>
         
         <button
           onClick={toggleMaintenance}
           className={`flex items-center px-4 py-2 rounded-lg font-medium text-white transition-colors ${
-            isMaintenance ? 'bg-red-600 hover:bg-red-700' : 'bg-gray-400 hover:bg-gray-500'
+            isMaintenance ? 'bg-red-600 hover:bg-red-700' : 'bg-gray-400 hover:bg-gray-50 dark:hover:bg-neutral-800/500'
           }`}
         >
           <AlertTriangle className="w-5 h-5 mr-2" />
@@ -180,11 +180,11 @@ export default function AdminDashboard() {
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+        <div className="bg-white dark:bg-neutral-900 rounded-xl shadow-sm border border-gray-100 dark:border-neutral-800 p-6">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-500">오늘 가입자</p>
-              <p className="text-3xl font-bold text-gray-900 mt-1">{stats.todayUsers}</p>
+              <p className="text-sm font-medium text-gray-500 dark:text-gray-400">오늘 가입자</p>
+              <p className="text-3xl font-bold text-gray-900 dark:text-white mt-1">{stats.todayUsers}</p>
             </div>
             <div className="bg-blue-50 p-3 rounded-lg">
               <Users className="w-6 h-6 text-blue-600" />
@@ -192,11 +192,11 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+        <div className="bg-white dark:bg-neutral-900 rounded-xl shadow-sm border border-gray-100 dark:border-neutral-800 p-6">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-500">오늘 결제 건수</p>
-              <p className="text-3xl font-bold text-gray-900 mt-1">{stats.todayPurchases}</p>
+              <p className="text-sm font-medium text-gray-500 dark:text-gray-400">오늘 결제 건수</p>
+              <p className="text-3xl font-bold text-gray-900 dark:text-white mt-1">{stats.todayPurchases}</p>
             </div>
             <div className="bg-green-50 p-3 rounded-lg">
               <Activity className="w-6 h-6 text-green-600" />
@@ -204,11 +204,11 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+        <div className="bg-white dark:bg-neutral-900 rounded-xl shadow-sm border border-gray-100 dark:border-neutral-800 p-6">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-500">오늘 총 매출</p>
-              <p className="text-3xl font-bold text-gray-900 mt-1">₩{stats.todayRevenue.toLocaleString()}</p>
+              <p className="text-sm font-medium text-gray-500 dark:text-gray-400">오늘 총 매출</p>
+              <p className="text-3xl font-bold text-gray-900 dark:text-white mt-1">₩{stats.todayRevenue.toLocaleString()}</p>
             </div>
             <div className="bg-indigo-50 p-3 rounded-lg">
               <DollarSign className="w-6 h-6 text-indigo-600" />
@@ -216,11 +216,11 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+        <div className="bg-white dark:bg-neutral-900 rounded-xl shadow-sm border border-gray-100 dark:border-neutral-800 p-6">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-medium text-gray-500">총 회원 수</p>
-              <p className="text-3xl font-bold text-gray-900 mt-1">{stats.totalUsers}</p>
+              <p className="text-sm font-medium text-gray-500 dark:text-gray-400">총 회원 수</p>
+              <p className="text-3xl font-bold text-gray-900 dark:text-white mt-1">{stats.totalUsers}</p>
             </div>
             <div className="bg-purple-50 p-3 rounded-lg">
               <Users className="w-6 h-6 text-purple-600" />
@@ -230,34 +230,34 @@ export default function AdminDashboard() {
       </div>
 
       {/* Charts */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+      <div className="bg-white dark:bg-neutral-900 rounded-xl shadow-sm border border-gray-100 dark:border-neutral-800 p-6">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between mb-4">
-          <h2 className="text-lg font-semibold text-gray-900 mt-1">
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white mt-1">
             {chartView === 'week' ? '주간' : chartView === 'month' ? '월간' : chartView === 'year' ? '연간' : '지정 기간'} 매출 추이
           </h2>
           <div className="flex flex-col items-end gap-2 mt-2 sm:mt-0">
-            <div className="flex bg-gray-100 p-1 rounded-lg">
+            <div className="flex bg-gray-100 dark:bg-neutral-800/50 p-1 rounded-lg">
               <button 
                 onClick={() => setChartView('week')}
-                className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${chartView === 'week' ? 'bg-white shadow-sm text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}
+                className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${chartView === 'week' ? 'bg-white dark:bg-neutral-900 shadow-sm text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:text-gray-300'}`}
               >
                 일주일
               </button>
               <button 
                 onClick={() => setChartView('month')}
-                className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${chartView === 'month' ? 'bg-white shadow-sm text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}
+                className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${chartView === 'month' ? 'bg-white dark:bg-neutral-900 shadow-sm text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:text-gray-300'}`}
               >
                 한 달
               </button>
               <button 
                 onClick={() => setChartView('year')}
-                className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${chartView === 'year' ? 'bg-white shadow-sm text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}
+                className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${chartView === 'year' ? 'bg-white dark:bg-neutral-900 shadow-sm text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:text-gray-300'}`}
               >
                 1년
               </button>
               <button 
                 onClick={() => setChartView('custom')}
-                className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${chartView === 'custom' ? 'bg-white shadow-sm text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}
+                className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${chartView === 'custom' ? 'bg-white dark:bg-neutral-900 shadow-sm text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:text-gray-300'}`}
               >
                 기간 지정
               </button>
@@ -271,7 +271,7 @@ export default function AdminDashboard() {
                   onChange={e => setCustomStartDate(e.target.value)} 
                   className="border border-gray-300 rounded px-2 py-1.5 outline-none focus:ring-2 focus:ring-indigo-500" 
                 />
-                <span className="text-gray-500">~</span>
+                <span className="text-gray-500 dark:text-gray-400">~</span>
                 <input 
                   type="date" 
                   value={customEndDate} 

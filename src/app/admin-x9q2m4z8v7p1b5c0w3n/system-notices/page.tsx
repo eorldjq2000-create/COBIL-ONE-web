@@ -137,7 +137,7 @@ export default function AdminSystemNotices() {
   return (
     <div className="space-y-6 animate-in fade-in">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
           <Megaphone className="w-6 h-6 text-indigo-600" />
           시스템 공지 관리
         </h1>
@@ -150,33 +150,33 @@ export default function AdminSystemNotices() {
         </button>
       </div>
 
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+      <div className="bg-white dark:bg-neutral-900 rounded-xl shadow-sm border border-gray-100 dark:border-neutral-800 overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
+          <table className="min-w-full divide-y divide-gray-200 dark:divide-neutral-800">
+            <thead className="bg-gray-50 dark:bg-neutral-800">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">상태</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">제목</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">작성일</th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">관리</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">상태</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">제목</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">작성일</th>
+                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">관리</th>
               </tr>
             </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
+            <tbody className="bg-white dark:bg-neutral-900 divide-y divide-gray-200 dark:divide-neutral-800">
               {isLoading ? (
                 <tr>
-                  <td colSpan={4} className="px-6 py-12 text-center text-gray-500">
+                  <td colSpan={4} className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
                     데이터를 불러오는 중입니다...
                   </td>
                 </tr>
               ) : notices.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="px-6 py-12 text-center text-gray-500">
+                  <td colSpan={4} className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
                     등록된 공지사항이 없습니다.
                   </td>
                 </tr>
               ) : (
                 notices.map((notice) => (
-                  <tr key={notice.id} className="hover:bg-gray-50">
+                  <tr key={notice.id} className="hover:bg-gray-50 dark:hover:bg-neutral-800/50">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex flex-col gap-1">
                         {notice.is_active ? (
@@ -184,7 +184,7 @@ export default function AdminSystemNotices() {
                             노출 중
                           </span>
                         ) : (
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-neutral-800/50 text-gray-800 dark:text-gray-100">
                             숨김
                           </span>
                         )}
@@ -196,31 +196,31 @@ export default function AdminSystemNotices() {
                       </div>
                     </td>
                     <td className="px-6 py-4">
-                      <div className="text-sm font-medium text-gray-900">{notice.title}</div>
-                      <div className="text-xs text-gray-500 mt-1 truncate max-w-md">{notice.content}</div>
+                      <div className="text-sm font-medium text-gray-900 dark:text-white">{notice.title}</div>
+                      <div className="text-xs text-gray-500 dark:text-gray-400 mt-1 truncate max-w-md">{notice.content}</div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
                       {formatDate(notice.created_at)}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                       <div className="flex justify-end space-x-2">
                         <button
                           onClick={() => handleToggleActive(notice.id, notice.is_active)}
-                          className="text-gray-500 hover:text-indigo-600 p-2 rounded-lg transition-colors"
+                          className="text-gray-500 dark:text-gray-400 hover:text-indigo-600 p-2 rounded-lg transition-colors"
                           title={notice.is_active ? '숨기기' : '노출하기'}
                         >
                           {notice.is_active ? <Ban className="w-4 h-4" /> : <CheckCircle className="w-4 h-4" />}
                         </button>
                         <button
                           onClick={() => openModal(notice)}
-                          className="text-gray-500 hover:text-blue-600 p-2 rounded-lg transition-colors"
+                          className="text-gray-500 dark:text-gray-400 hover:text-blue-600 p-2 rounded-lg transition-colors"
                           title="수정"
                         >
                           <Edit2 className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => handleDelete(notice.id)}
-                          className="text-gray-500 hover:text-red-600 p-2 rounded-lg transition-colors"
+                          className="text-gray-500 dark:text-gray-400 hover:text-red-600 p-2 rounded-lg transition-colors"
                           title="삭제"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -237,16 +237,16 @@ export default function AdminSystemNotices() {
 
       {isModalOpen && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-white w-full max-w-2xl rounded-2xl shadow-xl overflow-hidden animate-in zoom-in-95">
-            <div className="p-6 border-b border-gray-100">
-              <h2 className="text-xl font-bold text-gray-900">
+          <div className="bg-white dark:bg-neutral-900 w-full max-w-2xl rounded-2xl shadow-xl overflow-hidden animate-in zoom-in-95">
+            <div className="p-6 border-b border-gray-100 dark:border-neutral-800">
+              <h2 className="text-xl font-bold text-gray-900 dark:text-white">
                 {editingId ? '공지사항 수정' : '새 공지사항 작성'}
               </h2>
             </div>
             
             <div className="p-6 space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">제목</label>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">제목</label>
                 <input
                   type="text"
                   value={title}
@@ -257,7 +257,7 @@ export default function AdminSystemNotices() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">내용</label>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">내용</label>
                 <textarea
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
@@ -275,7 +275,7 @@ export default function AdminSystemNotices() {
                     onChange={(e) => setIsUrgent(e.target.checked)}
                     className="w-4 h-4 text-red-600 rounded focus:ring-red-500"
                   />
-                  <span className="text-sm font-medium text-gray-700 flex items-center gap-1">
+                  <span className="text-sm font-medium text-gray-700 dark:text-gray-300 flex items-center gap-1">
                     <AlertTriangle className="w-4 h-4 text-red-500" />
                     긴급 공지 (빨간색 라벨)
                   </span>
@@ -288,7 +288,7 @@ export default function AdminSystemNotices() {
                     onChange={(e) => setIsActive(e.target.checked)}
                     className="w-4 h-4 text-indigo-600 rounded focus:ring-indigo-500"
                   />
-                  <span className="text-sm font-medium text-gray-700 flex items-center gap-1">
+                  <span className="text-sm font-medium text-gray-700 dark:text-gray-300 flex items-center gap-1">
                     <CheckCircle className="w-4 h-4 text-indigo-500" />
                     즉시 노출
                   </span>
@@ -296,10 +296,10 @@ export default function AdminSystemNotices() {
               </div>
             </div>
 
-            <div className="p-6 bg-gray-50 border-t border-gray-100 flex justify-end gap-3">
+            <div className="p-6 bg-gray-50 dark:bg-neutral-800 border-t border-gray-100 dark:border-neutral-800 flex justify-end gap-3">
               <button
                 onClick={closeModal}
-                className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                className="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-neutral-900 border border-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-neutral-800/50 transition-colors"
               >
                 취소
               </button>

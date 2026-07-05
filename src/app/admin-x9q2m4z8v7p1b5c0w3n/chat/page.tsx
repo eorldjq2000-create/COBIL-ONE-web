@@ -182,44 +182,44 @@ export default function AdminChatPage() {
   );
 
   return (
-    <div className="flex flex-col h-[calc(100vh-2rem)] max-w-4xl mx-auto bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden m-4">
+    <div className="flex flex-col h-[calc(100vh-2rem)] max-w-4xl mx-auto bg-white dark:bg-neutral-900 rounded-2xl shadow-sm border border-gray-200 dark:border-neutral-700 overflow-hidden m-4">
       
       {/* Header & Toolbars */}
-      <div className="bg-white border-b border-gray-200 flex flex-col flex-shrink-0">
+      <div className="bg-white dark:bg-neutral-900 border-b border-gray-200 dark:border-neutral-700 flex flex-col flex-shrink-0">
         <div className="h-16 flex items-center justify-between px-6">
           <div className="flex items-center">
             <MessageSquare className="w-6 h-6 text-indigo-600 mr-3" />
             <div>
-              <h1 className="font-bold text-gray-800 text-lg">관리자 사내톡</h1>
-              <p className="text-xs text-gray-500">참여자: {totalAdmins}명</p>
+              <h1 className="font-bold text-gray-800 dark:text-gray-100 text-lg">관리자 사내톡</h1>
+              <p className="text-xs text-gray-500 dark:text-gray-400">참여자: {totalAdmins}명</p>
             </div>
           </div>
           
-          <div className="flex bg-gray-100 p-1 rounded-lg">
+          <div className="flex bg-gray-100 dark:bg-neutral-800/50 p-1 rounded-lg">
             <button
               onClick={() => { setSearchMode('daily'); setSearchQuery(""); }}
-              className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${searchMode === 'daily' ? 'bg-white shadow-sm text-indigo-700' : 'text-gray-500 hover:text-gray-700'}`}
+              className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${searchMode === 'daily' ? 'bg-white dark:bg-neutral-900 shadow-sm text-indigo-700' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:text-gray-300'}`}
             >
               당일 검색
             </button>
             <button
               onClick={() => { setSearchMode('global'); setSearchQuery(""); }}
-              className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${searchMode === 'global' ? 'bg-white shadow-sm text-indigo-700' : 'text-gray-500 hover:text-gray-700'}`}
+              className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${searchMode === 'global' ? 'bg-white dark:bg-neutral-900 shadow-sm text-indigo-700' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:text-gray-300'}`}
             >
               전체 검색
             </button>
           </div>
         </div>
 
-        <div className="h-14 bg-gray-50 flex items-center px-6 gap-4 border-t border-gray-100">
+        <div className="h-14 bg-gray-50 dark:bg-neutral-800 flex items-center px-6 gap-4 border-t border-gray-100 dark:border-neutral-800">
           {searchMode === 'daily' && (
-            <div className="flex items-center bg-white border border-gray-300 rounded-lg px-3 py-1.5 shadow-sm">
+            <div className="flex items-center bg-white dark:bg-neutral-900 border border-gray-300 rounded-lg px-3 py-1.5 shadow-sm">
               <Calendar className="w-4 h-4 text-gray-400 mr-2" />
               <input
                 type="date"
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
-                className="text-sm text-gray-700 focus:outline-none bg-transparent"
+                className="text-sm text-gray-700 dark:text-gray-300 focus:outline-none bg-transparent"
               />
               <button 
                 onClick={() => setSelectedDate(new Date().toISOString().split('T')[0])}
@@ -230,17 +230,17 @@ export default function AdminChatPage() {
             </div>
           )}
           
-          <div className="flex-1 flex items-center bg-white border border-gray-300 rounded-lg px-3 py-1.5 shadow-sm">
+          <div className="flex-1 flex items-center bg-white dark:bg-neutral-900 border border-gray-300 rounded-lg px-3 py-1.5 shadow-sm">
             <Search className="w-4 h-4 text-gray-400 mr-2" />
             <input
               type="text"
               placeholder={searchMode === 'daily' ? "이 날짜의 대화 내용 검색..." : "전체 대화 내용 검색..."}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="flex-1 text-sm text-gray-700 focus:outline-none bg-transparent"
+              className="flex-1 text-sm text-gray-700 dark:text-gray-300 focus:outline-none bg-transparent"
             />
             {searchQuery && (
-              <button onClick={() => setSearchQuery("")} className="text-gray-400 hover:text-gray-600">
+              <button onClick={() => setSearchQuery("")} className="text-gray-400 hover:text-gray-600 dark:text-gray-400">
                 <RefreshCcw className="w-3 h-3" />
               </button>
             )}
@@ -278,7 +278,7 @@ export default function AdminChatPage() {
               <div key={msg.id}>
                 {showDateDivider && (
                    <div className="flex justify-center my-4">
-                     <span className="bg-gray-200 text-gray-500 text-xs px-3 py-1 rounded-full">
+                     <span className="bg-gray-200 text-gray-500 dark:text-gray-400 text-xs px-3 py-1 rounded-full">
                        {msg.created_at ? formatTime(msg.created_at, true).split(' ')[0] : ''}
                      </span>
                    </div>
@@ -286,7 +286,7 @@ export default function AdminChatPage() {
                 
                 <div className={`flex flex-col ${isMe ? 'items-end' : 'items-start'} mb-4`}>
                   {!isMe && (
-                    <span className="text-xs text-gray-500 mb-1 ml-1">{msg.sender_name}</span>
+                    <span className="text-xs text-gray-500 dark:text-gray-400 mb-1 ml-1">{msg.sender_name}</span>
                   )}
                   
                   <div className={`flex items-end ${isMe ? 'flex-row-reverse' : 'flex-row'}`}>
@@ -295,11 +295,11 @@ export default function AdminChatPage() {
                     <div className={`max-w-[70%] rounded-2xl px-4 py-2 text-sm shadow-sm ${
                       isMe 
                         ? 'bg-indigo-600 text-white rounded-br-none' 
-                        : 'bg-white border border-gray-200 text-gray-800 rounded-bl-none'
+                        : 'bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-700 text-gray-800 dark:text-gray-100 rounded-bl-none'
                     }`}>
                       {/* 검색어 하이라이트 (매우 간단한 버전) */}
                       {searchQuery && msg.text.toLowerCase().includes(searchQuery.toLowerCase()) 
-                        ? <span className="bg-yellow-200 text-gray-900 rounded px-0.5">{msg.text}</span>
+                        ? <span className="bg-yellow-200 text-gray-900 dark:text-white rounded px-0.5">{msg.text}</span>
                         : msg.text}
                     </div>
                     
@@ -323,14 +323,14 @@ export default function AdminChatPage() {
       </div>
 
       {/* Input Area */}
-      <div className="p-4 bg-white border-t border-gray-200 flex-shrink-0">
+      <div className="p-4 bg-white dark:bg-neutral-900 border-t border-gray-200 dark:border-neutral-700 flex-shrink-0">
         <form onSubmit={handleSendMessage} className="flex items-center gap-2">
           <input
             type="text"
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
             placeholder="메시지를 입력하세요..."
-            className="flex-1 bg-gray-50 border border-gray-300 rounded-full px-5 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
+            className="flex-1 bg-gray-50 dark:bg-neutral-800 border border-gray-300 rounded-full px-5 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
           />
           <button
             type="submit"

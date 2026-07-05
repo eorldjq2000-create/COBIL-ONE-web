@@ -232,11 +232,11 @@ export default function AdminDeletedCompanies() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold text-gray-900">폐업 기업 관리 (휴지통)</h1>
-        <p className="text-sm text-gray-500">폐업 처리된 기업 목록입니다. 폐업 후 30일이 지나면 영구 삭제됩니다.</p>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">폐업 기업 관리 (휴지통)</h1>
+        <p className="text-sm text-gray-500 dark:text-gray-400">폐업 처리된 기업 목록입니다. 폐업 후 30일이 지나면 영구 삭제됩니다.</p>
       </div>
 
-      <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white dark:bg-neutral-900 p-4 rounded-xl shadow-sm border border-gray-100 dark:border-neutral-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="relative flex-1 max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
           <input 
@@ -249,7 +249,7 @@ export default function AdminDeletedCompanies() {
         </div>
         
         <div className="flex gap-4">
-          <label className="flex items-center space-x-2 text-sm font-medium text-gray-700 cursor-pointer">
+          <label className="flex items-center space-x-2 text-sm font-medium text-gray-700 dark:text-gray-300 cursor-pointer">
             <input 
               type="checkbox" 
               checked={filterPremium}
@@ -268,28 +268,28 @@ export default function AdminDeletedCompanies() {
         </div>
       </div>
 
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+      <div className="bg-white dark:bg-neutral-900 rounded-xl shadow-sm border border-gray-100 dark:border-neutral-800 overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
+          <table className="min-w-full divide-y divide-gray-200 dark:divide-neutral-800">
+            <thead className="bg-gray-50 dark:bg-neutral-800">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">기업 정보</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">대표자 계정</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">생성일</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">요금제 한도</th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">제어</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">기업 정보</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">대표자 계정</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">생성일</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">요금제 한도</th>
+                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">제어</th>
               </tr>
             </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
+            <tbody className="bg-white dark:bg-neutral-900 divide-y divide-gray-200 dark:divide-neutral-800">
               {isLoading ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-12 text-center text-gray-500">
+                  <td colSpan={5} className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
                     데이터를 불러오는 중입니다...
                   </td>
                 </tr>
               ) : filteredCompanies.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-12 text-center text-gray-500">
+                  <td colSpan={5} className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
                     등록된 기업이 없습니다.
                   </td>
                 </tr>
@@ -312,7 +312,7 @@ export default function AdminDeletedCompanies() {
 
                   return (
                     <React.Fragment key={company.id}>
-                      <tr className="hover:bg-gray-50 cursor-pointer" onClick={() => setExpandedId(isExpanded ? null : company.id)}>
+                      <tr className="hover:bg-gray-50 dark:hover:bg-neutral-800/50 cursor-pointer" onClick={() => setExpandedId(isExpanded ? null : company.id)}>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="flex items-center gap-3">
                             {isExpanded ? <ChevronUp className="w-4 h-4 text-gray-400" /> : <ChevronDown className="w-4 h-4 text-gray-400" />}
@@ -320,7 +320,7 @@ export default function AdminDeletedCompanies() {
                               <Building2 className="w-4 h-4" />
                             </div>
                             <div className="flex flex-col">
-                              <span className="font-bold text-gray-900 flex items-center">
+                              <span className="font-bold text-gray-900 dark:text-white flex items-center">
                                 {company.company_name || '이름 없음'}
                                 <button 
                                   onClick={(e) => handleEditCompanyName(e, company)}
@@ -335,17 +335,17 @@ export default function AdminDeletedCompanies() {
                                   </span>
                                 )}
                               </span>
-                              <span className="text-xs text-gray-500 mt-1">Code: {company.id}</span>
+                              <span className="text-xs text-gray-500 dark:text-gray-400 mt-1">Code: {company.id}</span>
                             </div>
                           </div>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="flex flex-col">
-                            <span className="text-sm text-gray-900">{emailToShow}</span>
-                            <span className="text-xs text-gray-500">UID: {company.master_uid?.substring(0, 8)}...</span>
+                            <span className="text-sm text-gray-900 dark:text-white">{emailToShow}</span>
+                            <span className="text-xs text-gray-500 dark:text-gray-400">UID: {company.master_uid?.substring(0, 8)}...</span>
                           </div>
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
                           {formatDate(company.created_at)}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap" onClick={e => e.stopPropagation()}>
@@ -355,7 +355,7 @@ export default function AdminDeletedCompanies() {
                             className={`text-xs font-medium rounded-full px-2 py-1 outline-none cursor-pointer border focus:ring-2 focus:ring-indigo-500 ${
                               currentSubStatus === 'ACTIVE'
                                 ? 'bg-green-50 text-green-700 border-green-200' 
-                                : 'bg-gray-50 text-gray-700 border-gray-200'
+                                : 'bg-gray-50 dark:bg-neutral-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-neutral-700'
                             }`}
                           >
                             <option value="FREE">체험판 (5명)</option>
@@ -364,7 +364,7 @@ export default function AdminDeletedCompanies() {
                             <option value="COMPANY_15">기업 15인 플랜</option>
                             <option value="COMPANY_UNLIMITED">기업 무제한 플랜</option>
                           </select>
-                          <div className="text-xs text-gray-500 mt-1 ml-1">
+                          <div className="text-xs text-gray-500 dark:text-gray-400 mt-1 ml-1">
                             최대 {company.maxStaff === 9999 ? '무제한' : `${company.maxStaff || 5}명`} (현재 {companyUsers.length}명)
                           </div>
                         </td>
@@ -402,19 +402,19 @@ export default function AdminDeletedCompanies() {
                       </tr>
                       {isExpanded && (
                         <tr>
-                          <td colSpan={5} className="bg-gray-50/50 p-4 border-b border-gray-200">
-                            <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm ml-6">
-                              <h4 className="text-sm font-bold text-gray-700 mb-3 flex items-center gap-2">
+                          <td colSpan={5} className="bg-gray-50 dark:bg-neutral-800/50 p-4 border-b border-gray-200 dark:border-neutral-700">
+                            <div className="bg-white dark:bg-neutral-900 p-4 rounded-xl border border-gray-200 dark:border-neutral-700 shadow-sm ml-6">
+                              <h4 className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-3 flex items-center gap-2">
                                 <Users className="w-4 h-4 text-indigo-500" />
                                 소속 직원 목록 ({companyUsers.length}명)
                               </h4>
                               {companyUsers.length > 0 ? (
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                                     {companyUsers.map(user => (
-                                      <div key={user.id} className="p-3 bg-gray-50 rounded-lg border border-gray-100 flex flex-col relative pr-10">
-                                        <span className="font-medium text-gray-900 text-sm flex items-center gap-2">
+                                      <div key={user.id} className="p-3 bg-gray-50 dark:bg-neutral-800 rounded-lg border border-gray-100 dark:border-neutral-800 flex flex-col relative pr-10">
+                                        <span className="font-medium text-gray-900 dark:text-white text-sm flex items-center gap-2">
                                           {user.user_name || '이름 없음'} 
-                                          <span className="text-[10px] text-gray-500 bg-gray-200 px-1.5 py-0.5 rounded font-bold">
+                                          <span className="text-[10px] text-gray-500 dark:text-gray-400 bg-gray-200 px-1.5 py-0.5 rounded font-bold">
                                             {user.rank || (user.role === 'master' ? '대표' : '사원')}
                                           </span>
                                           {user.is_blocked && (
@@ -423,7 +423,7 @@ export default function AdminDeletedCompanies() {
                                             </span>
                                           )}
                                         </span>
-                                        <span className="text-xs text-gray-500 mt-1">{user.email || '이메일 없음'}</span>
+                                        <span className="text-xs text-gray-500 dark:text-gray-400 mt-1">{user.email || '이메일 없음'}</span>
                                         
                                         <div className="absolute right-3 top-1/2 -translate-y-1/2 flex gap-1">
                                           <button 
@@ -464,7 +464,7 @@ export default function AdminDeletedCompanies() {
                                     ))}
                                 </div>
                               ) : (
-                                <p className="text-sm text-gray-500">등록된 직원이 없습니다.</p>
+                                <p className="text-sm text-gray-500 dark:text-gray-400">등록된 직원이 없습니다.</p>
                               )}
                             </div>
                           </td>
