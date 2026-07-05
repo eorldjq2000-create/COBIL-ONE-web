@@ -41,6 +41,14 @@ export default function MeetingsPage() {
       })) as Meeting[]
       setMeetings(data)
       setIsLoading(false)
+    }, (error) => {
+      console.error("Firestore Error in Meetings:", error)
+      if (error.message.includes("Missing or insufficient permissions")) {
+        toast.error("데이터베이스 접근 권한이 없습니다. 관리자가 규칙을 업데이트해야 합니다.")
+      } else {
+        toast.error("회의 목록을 불러오지 못했습니다: " + error.message)
+      }
+      setIsLoading(false)
     })
     
     return () => unsubscribe()
@@ -85,7 +93,7 @@ export default function MeetingsPage() {
         <div>
           <h1 className="text-2xl font-bold text-neutral-900 dark:text-white flex items-center gap-2">
             <Users className="w-6 h-6 text-blue-500" />
-            회의록 (AI 요약)
+            온라인 회의
           </h1>
           <p className="text-neutral-500 dark:text-neutral-400 mt-1">
             실시간 채팅 회의를 진행하고 AI가 자동으로 요약한 결과를 확인하세요.

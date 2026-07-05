@@ -173,9 +173,9 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
               <NavItem href="/admin-x9q2m4z8v7p1b5c0w3n" icon={Shield} pathname={pathname} onClose={onClose} label="최고 관리자 패널 이동" />
             </div>
           )}
-          <NavItem href="/meetings" icon={Users} pathname={pathname} onClose={onClose} label="회의록 (AI 요약)" isActive={pathname.startsWith("/meetings")} />
           <NavItem href="/" icon={Home} pathname={pathname} onClose={onClose} label="대시보드" isActive={pathname === "/"} />
           <NavItem href="/board/notice" icon={Megaphone} pathname={pathname} onClose={onClose} label="공지사항" />
+          <NavItem href="/meetings" icon={Users} pathname={pathname} onClose={onClose} label="온라인 회의" isActive={pathname.startsWith("/meetings")} />
           
           {/* Inventory Lists Collapsible */}
           <div className="pt-2">
