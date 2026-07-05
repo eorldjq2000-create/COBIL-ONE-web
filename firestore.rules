@@ -220,6 +220,15 @@ service cloud.firestore {
                       request.resource.data.text.size() <= 2000;
       }
       
+      // Meetings Collection
+      match /Meetings/{meetingId} {
+        allow read, create, update, delete: if isAuthenticated() && belongsToCompany(companyCode);
+        
+        match /Messages/{messageId} {
+          allow read, create, update, delete: if isAuthenticated() && belongsToCompany(companyCode);
+        }
+      }
+      
       // Notices Collection
       match /Notices/{noticeId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);

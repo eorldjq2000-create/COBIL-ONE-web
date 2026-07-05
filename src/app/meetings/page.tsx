@@ -1,0 +1,196 @@
+"use client"
+
+import { useState, useEffect } from "react"
+import { db } from "@/lib/firebase"
+import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp } from "firebase/firestore"
+import { useAuth } from "@/contexts/AuthContext"
+import { useRouter } from "next/navigation"
+import { Users, Plus, MessageSquare, ChevronRight, Loader2, Calendar } from "lucide-react"
+import { toast } from "sonner"
+import Link from "next/link"
+
+interface Meeting {
+  id: string
+  title: string
+  status: "ongoing" | "completed"
+  created_at: any
+  summary?: string
+}
+
+export default function MeetingsPage() {
+  const { appUser } = useAuth()
+  const router = useRouter()
+  const [meetings, setMeetings] = useState<Meeting[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [isCreating, setIsCreating] = useState(false)
+  const [newTitle, setNewTitle] = useState("")
+  const [isModalOpen, setIsModalOpen] = useState(false)
+
+  useEffect(() => {
+    if (!appUser?.company_code) return
+    
+    const q = query(
+      collection(db, "Companies", appUser.company_code, "Meetings"),
+      orderBy("created_at", "desc")
+    )
+    
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const data = snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      })) as Meeting[]
+      setMeetings(data)
+      setIsLoading(false)
+    })
+    
+    return () => unsubscribe()
+  }, [appUser?.company_code])
+
+  const handleCreateMeeting = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newTitle.trim() || !appUser?.company_code) return
+    
+    setIsCreating(true)
+    try {
+      const docRef = await addDoc(collection(db, "Companies", appUser.company_code, "Meetings"), {
+        title: newTitle.trim(),
+        status: "ongoing",
+        created_at: serverTimestamp(),
+        created_by: appUser.uid,
+        created_by_name: appUser.user_name
+      })
+      toast.success("회의방이 생성되었습니다.")
+      setIsModalOpen(false)
+      setNewTitle("")
+      router.push(`/meetings/${docRef.id}`)
+    } catch (error) {
+      console.error(error)
+      toast.error("회의 생성에 실패했습니다.")
+    } finally {
+      setIsCreating(false)
+    }
+  }
+
+  const formatDate = (timestamp: any) => {
+    if (!timestamp?.toDate) return ""
+    const date = timestamp.toDate()
+    return new Intl.DateTimeFormat('ko-KR', {
+      month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+    }).format(date)
+  }
+
+  return (
+    <div className="p-4 md:p-8 max-w-5xl mx-auto">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+        <div>
+          <h1 className="text-2xl font-bold text-neutral-900 dark:text-white flex items-center gap-2">
+            <Users className="w-6 h-6 text-blue-500" />
+            회의록 (AI 요약)
+          </h1>
+          <p className="text-neutral-500 dark:text-neutral-400 mt-1">
+            실시간 채팅 회의를 진행하고 AI가 자동으로 요약한 결과를 확인하세요.
+          </p>
+        </div>
+        <button
+          onClick={() => setIsModalOpen(true)}
+          className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl flex items-center gap-2 font-medium transition-colors shrink-0"
+        >
+          <Plus className="w-5 h-5" />
+          새 회의 시작
+        </button>
+      </div>
+
+      {isLoading ? (
+        <div className="flex justify-center items-center py-20">
+          <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
+        </div>
+      ) : meetings.length === 0 ? (
+        <div className="text-center py-20 bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800">
+          <MessageSquare className="w-12 h-12 text-neutral-300 dark:text-neutral-700 mx-auto mb-4" />
+          <h3 className="text-lg font-bold text-neutral-900 dark:text-white mb-2">진행된 회의가 없습니다</h3>
+          <p className="text-neutral-500">우측 상단의 버튼을 눌러 첫 회의를 시작해보세요.</p>
+        </div>
+      ) : (
+        <div className="grid gap-4">
+          {meetings.map((meeting) => (
+            <Link 
+              key={meeting.id} 
+              href={`/meetings/${meeting.id}`}
+              className="block bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 hover:border-blue-500 dark:hover:border-blue-500 transition-colors group relative overflow-hidden"
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-3 mb-2">
+                    <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+                      meeting.status === 'ongoing' 
+                        ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'
+                        : 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
+                    }`}>
+                      {meeting.status === 'ongoing' ? '진행중' : '종료됨'}
+                    </span>
+                    <span className="flex items-center gap-1 text-sm text-neutral-500">
+                      <Calendar className="w-4 h-4" />
+                      {formatDate(meeting.created_at)}
+                    </span>
+                  </div>
+                  <h3 className="text-lg font-bold text-neutral-900 dark:text-white truncate">
+                    {meeting.title}
+                  </h3>
+                  {meeting.status === 'completed' && meeting.summary && (
+                    <p className="mt-3 text-neutral-600 dark:text-neutral-400 text-sm line-clamp-2">
+                      {meeting.summary}
+                    </p>
+                  )}
+                </div>
+                <div className="shrink-0 text-neutral-400 group-hover:text-blue-500 transition-colors pt-2">
+                  <ChevronRight className="w-6 h-6" />
+                </div>
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
+
+      {/* 새 회의 생성 모달 */}
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="bg-white dark:bg-neutral-900 rounded-3xl p-6 w-full max-w-md border border-neutral-200 dark:border-neutral-800 shadow-xl">
+            <h2 className="text-xl font-bold text-neutral-900 dark:text-white mb-4">새 회의 시작</h2>
+            <form onSubmit={handleCreateMeeting}>
+              <div className="mb-6">
+                <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
+                  회의 주제 (제목)
+                </label>
+                <input
+                  type="text"
+                  required
+                  autoFocus
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  placeholder="예: 주간 업무 보고, 발주처 미팅 등"
+                  className="w-full px-4 py-3 rounded-xl bg-neutral-100 dark:bg-neutral-800 border-none focus:ring-2 focus:ring-blue-500 dark:text-white"
+                />
+              </div>
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="flex-1 py-3 text-neutral-600 dark:text-neutral-400 font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl transition-colors"
+                >
+                  취소
+                </button>
+                <button
+                  type="submit"
+                  disabled={isCreating || !newTitle.trim()}
+                  className="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl disabled:opacity-50 transition-colors flex justify-center items-center"
+                >
+                  {isCreating ? <Loader2 className="w-5 h-5 animate-spin" /> : "회의방 생성"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
