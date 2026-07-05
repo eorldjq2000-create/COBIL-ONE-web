@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useDeferredValue } from 'react';
 import { db } from '@/lib/firebase';
 import { collection, doc, updateDoc, onSnapshot, writeBatch, deleteDoc, serverTimestamp } from 'firebase/firestore';
 import { Search, Building2, ChevronDown, ChevronUp, Users, Ban, UserMinus, Trash2, Download, Edit2, Archive } from 'lucide-react';
@@ -61,14 +61,16 @@ export default function AdminCompanies() {
     };
   }, []);
 
+  const deferredSearchTerm = useDeferredValue(searchTerm);
+
   useEffect(() => {
     let result = companies;
     
-    if (searchTerm) {
+    if (deferredSearchTerm) {
       result = result.filter(c => 
-        c.company_name?.toLowerCase().includes(searchTerm.toLowerCase()) || 
-        c.id.includes(searchTerm) ||
-        c.master_email?.toLowerCase().includes(searchTerm.toLowerCase())
+        c.company_name?.toLowerCase().includes(deferredSearchTerm.toLowerCase()) || 
+        c.id.includes(deferredSearchTerm) ||
+        c.master_email?.toLowerCase().includes(deferredSearchTerm.toLowerCase())
       );
     }
     
@@ -77,7 +79,7 @@ export default function AdminCompanies() {
     }
     
     setFilteredCompanies(result);
-  }, [companies, searchTerm, filterPremium]);
+  }, [companies, deferredSearchTerm, filterPremium]);
 
   const handleUpdateCompany = async (companyId: string, updates: any) => {
     try {

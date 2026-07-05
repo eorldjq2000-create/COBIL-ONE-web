@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, useDeferredValue } from "react"
 import { collectionGroup, query, onSnapshot, where, collection, getDocs } from "firebase/firestore"
 import { db, auth } from "@/lib/firebase"
 import { AlertTriangle, Package, ShieldAlert, Download, Search, Printer, X, LogOut, ArrowUp, ArrowDown } from "lucide-react"
@@ -377,9 +377,11 @@ export default function Dashboard() {
     );
   }
 
+  const deferredAllItemsSearch = useDeferredValue(allItemsSearch);
+
   const filteredAllItems = allItems.filter(item =>
-    item.item_name.toLowerCase().includes(allItemsSearch.toLowerCase()) ||
-    (item.sku_code || "").toLowerCase().includes(allItemsSearch.toLowerCase())
+    item.item_name.toLowerCase().includes(deferredAllItemsSearch.toLowerCase()) ||
+    (item.sku_code || "").toLowerCase().includes(deferredAllItemsSearch.toLowerCase())
   );
 
   const sortedAllItems = [...filteredAllItems].sort((a, b) => {

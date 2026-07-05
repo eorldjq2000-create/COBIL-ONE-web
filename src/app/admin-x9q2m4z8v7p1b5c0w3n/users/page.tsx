@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useDeferredValue } from 'react';
 import { db } from '@/lib/firebase';
 import { collection, getDocs, doc, getDoc, updateDoc, onSnapshot, writeBatch, setDoc, query, where } from 'firebase/firestore';
 import { logAdminAction } from '@/lib/auditLogger';
@@ -50,11 +50,13 @@ export default function AdminUsers() {
     return () => unsubscribe();
   }, []);
 
+  const deferredSearchTerm = useDeferredValue(searchTerm);
+
   useEffect(() => {
     let result = users;
     
-    if (searchTerm) {
-      result = result.filter(u => u.email?.toLowerCase().includes(searchTerm.toLowerCase()) || u.id.includes(searchTerm));
+    if (deferredSearchTerm) {
+      result = result.filter(u => u.email?.toLowerCase().includes(deferredSearchTerm.toLowerCase()) || u.id.includes(deferredSearchTerm));
     }
     
     if (filterPremium) {
@@ -88,8 +90,8 @@ export default function AdminUsers() {
       });
     }
 
-    setFilteredUsers([...result]);
-  }, [users, searchTerm, filterPremium, filterBlocked, sortConfig]);
+    setFilteredUsers(result);
+  }, [users, deferredSearchTerm, filterPremium, filterBlocked, sortConfig]);
 
   const handleSort = (key: string) => {
     let direction: 'asc' | 'desc' = 'asc';

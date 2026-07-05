@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, useRef } from "react"
+import { useEffect, useState, useRef, useDeferredValue } from "react"
 import { collection, query, onSnapshot, doc, runTransaction, where, addDoc, updateDoc, serverTimestamp, orderBy, getDocs, writeBatch, deleteDoc, getDoc, setDoc } from "firebase/firestore"
 import { db } from "@/lib/firebase"
 import { Search, Plus, Save, X, Edit2, Wrench, Trash2, Minus, FileCheck, ArrowUp, ArrowDown, Printer, FolderClosed } from "lucide-react"
@@ -691,9 +691,11 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
     }
   }
 
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+
   const filteredItems = items.filter(item => 
-    item.item_name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-    item.sku_code?.toLowerCase().includes(searchQuery.toLowerCase())
+    item.item_name.toLowerCase().includes(deferredSearchQuery.toLowerCase()) || 
+    item.sku_code?.toLowerCase().includes(deferredSearchQuery.toLowerCase())
   )
 
   const sortedItems = [...filteredItems].sort((a, b) => {
