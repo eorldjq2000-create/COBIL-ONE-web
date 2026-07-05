@@ -337,7 +337,7 @@ export default function AdminCompanies() {
                                   }
                                 }
                               }}
-                              className={`${company.is_blocked ? 'text-green-600 bg-green-50' : 'text-red-600 bg-red-50'} hover:opacity-80 px-3 py-1.5 rounded-lg flex items-center gap-1`}
+                              className={`${company.is_blocked ? 'text-green-600 bg-green-50 dark:bg-green-900/40 dark:text-green-400' : 'text-red-600 bg-red-50 dark:bg-red-900/40 dark:text-red-400'} hover:opacity-80 px-3 py-1.5 rounded-lg flex items-center gap-1`}
                               title={company.is_blocked ? "회사 정지 해제" : "회사 전체 정지"}
                             >
                               <Ban className="w-4 h-4" />
@@ -371,7 +371,7 @@ export default function AdminCompanies() {
                                   }
                                 }
                               }}
-                              className="text-red-600 bg-red-50 hover:opacity-80 px-3 py-1.5 rounded-lg flex items-center gap-1"
+                              className="text-red-600 bg-red-50 dark:bg-red-900/40 dark:text-red-400 hover:opacity-80 px-3 py-1.5 rounded-lg flex items-center gap-1"
                               title="기업 영구 삭제"
                             >
                               <Trash2 className="w-4 h-4" />
@@ -415,7 +415,7 @@ export default function AdminCompanies() {
                                                 handleUpdateUser(user.id, { is_blocked: !isBlocked });
                                               }
                                             }}
-                                            className={`${user.is_blocked ? 'text-green-600 bg-green-50' : 'text-red-600 bg-red-50'} hover:opacity-80 p-2 rounded-lg`}
+                                            className={`${user.is_blocked ? 'text-green-600 bg-green-50 dark:bg-green-900/40 dark:text-green-400' : 'text-red-600 bg-red-50 dark:bg-red-900/40 dark:text-red-400'} hover:opacity-80 p-2 rounded-lg`}
                                             title={user.is_blocked ? "계정 정지 해제" : "계정 정지"}
                                           >
                                             <Ban className="w-4 h-4" />

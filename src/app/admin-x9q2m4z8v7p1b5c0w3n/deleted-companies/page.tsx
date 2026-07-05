@@ -354,7 +354,7 @@ export default function AdminDeletedCompanies() {
                             onChange={(e) => handlePlanChange(company, e.target.value)}
                             className={`text-xs font-medium rounded-full px-2 py-1 outline-none cursor-pointer border focus:ring-2 focus:ring-indigo-500 ${
                               currentSubStatus === 'ACTIVE'
-                                ? 'bg-green-50 text-green-700 border-green-200' 
+                                ? 'bg-green-50 dark:bg-green-900/40 text-green-700 dark:text-green-400 border-green-200 dark:border-green-800' 
                                 : 'bg-gray-50 dark:bg-neutral-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-neutral-700'
                             }`}
                           >
@@ -435,7 +435,7 @@ export default function AdminDeletedCompanies() {
                                                 handleUpdateUser(user.id, { is_blocked: !isBlocked });
                                               }
                                             }}
-                                            className={`${user.is_blocked ? 'text-green-600 bg-green-50' : 'text-red-600 bg-red-50'} hover:opacity-80 p-2 rounded-lg`}
+                                            className={`${user.is_blocked ? 'text-green-600 bg-green-50 dark:bg-green-900/40 dark:text-green-400' : 'text-red-600 bg-red-50 dark:bg-red-900/40 dark:text-red-400'} hover:opacity-80 p-2 rounded-lg`}
                                             title={user.is_blocked ? "계정 정지 해제" : "계정 정지"}
                                           >
                                             <Ban className="w-4 h-4" />
@@ -454,7 +454,7 @@ export default function AdminDeletedCompanies() {
                                                 });
                                               }
                                             }}
-                                            className="text-orange-600 bg-orange-50 hover:opacity-80 p-2 rounded-lg"
+                                            className="text-orange-600 bg-orange-50 dark:bg-orange-900/40 dark:text-orange-400 hover:opacity-80 p-2 rounded-lg"
                                             title="기업에서 방출 (개인회원 전환)"
                                           >
                                             <UserMinus className="w-4 h-4" />

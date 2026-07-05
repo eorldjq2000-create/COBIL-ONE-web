@@ -43,9 +43,9 @@ export default function AuditLogsPage() {
   };
 
   const getActionColor = (actionType: string) => {
-    if (actionType.includes('DELETE') || actionType.includes('BAN') || actionType.includes('REFUND')) return 'text-red-600 bg-red-50';
-    if (actionType.includes('CREATE') || actionType.includes('PROMOTE')) return 'text-green-600 bg-green-50';
-    if (actionType.includes('UPDATE') || actionType.includes('EXTEND')) return 'text-blue-600 bg-blue-50';
+    if (actionType.includes('DELETE') || actionType.includes('BAN') || actionType.includes('REFUND')) return 'text-red-600 bg-red-50 dark:bg-red-900/40 dark:text-red-400';
+    if (actionType.includes('CREATE') || actionType.includes('PROMOTE')) return 'text-green-600 bg-green-50 dark:bg-green-900/40 dark:text-green-400';
+    if (actionType.includes('UPDATE') || actionType.includes('EXTEND')) return 'text-blue-600 bg-blue-50 dark:bg-blue-900/40 dark:text-blue-400';
     return 'text-gray-600 dark:text-gray-400 bg-gray-50 dark:bg-neutral-800';
   };
 
