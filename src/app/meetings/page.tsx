@@ -2,10 +2,10 @@
 
 import { useState, useEffect } from "react"
 import { db } from "@/lib/firebase"
-import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp, deleteDoc, doc } from "firebase/firestore"
+import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp, deleteDoc, doc, where } from "firebase/firestore"
 import { useAuth } from "@/contexts/AuthContext"
 import { useRouter } from "next/navigation"
-import { Users, Plus, MessageSquare, ChevronRight, Loader2, Calendar, Trash2 } from "lucide-react"
+import { Users, Plus, MessageSquare, ChevronRight, Loader2, Calendar, Trash2, Search } from "lucide-react"
 import { toast } from "sonner"
 import Link from "next/link"
 
@@ -25,12 +25,31 @@ export default function MeetingsPage() {
   const [isCreating, setIsCreating] = useState(false)
   const [newTitle, setNewTitle] = useState("")
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const [searchDate, setSearchDate] = useState("") // YYYY-MM-DD
+  const [searchQuery, setSearchQuery] = useState("")
 
   useEffect(() => {
     if (!appUser?.company_code) return
     
+    let startDate = new Date()
+    let endDate = new Date()
+
+    if (searchDate) {
+      startDate = new Date(searchDate)
+      startDate.setHours(0, 0, 0, 0)
+      endDate = new Date(searchDate)
+      endDate.setHours(23, 59, 59, 999)
+    } else {
+      // Default: Last 7 days
+      startDate = new Date()
+      startDate.setDate(startDate.getDate() - 7)
+      startDate.setHours(0, 0, 0, 0)
+    }
+    
     const q = query(
       collection(db, "Companies", appUser.company_code, "Meetings"),
+      where("created_at", ">=", startDate),
+      where("created_at", "<=", endDate),
       orderBy("created_at", "desc")
     )
     
@@ -52,7 +71,7 @@ export default function MeetingsPage() {
     })
     
     return () => unsubscribe()
-  }, [appUser?.company_code])
+  }, [appUser?.company_code, searchDate])
 
   const handleCreateMeeting = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -103,6 +122,11 @@ export default function MeetingsPage() {
     }).format(date)
   }
 
+  const filteredMeetings = meetings.filter(m => 
+    m.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
+    (m.summary && m.summary.toLowerCase().includes(searchQuery.toLowerCase()))
+  )
+
   return (
     <div className="p-4 md:p-8 max-w-5xl mx-auto">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
@@ -124,19 +148,51 @@ export default function MeetingsPage() {
         </button>
       </div>
 
+      {/* 검색 바 */}
+      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 mb-6 flex flex-col sm:flex-row gap-4 items-center">
+        <div className="flex-1 w-full relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400" />
+          <input 
+            type="text" 
+            placeholder="회의 제목이나 요약 내용 검색..." 
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-neutral-100 dark:bg-neutral-800 border-transparent focus:bg-white dark:focus:bg-neutral-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 dark:text-white transition-all outline-none"
+          />
+        </div>
+        <div className="w-full sm:w-auto shrink-0 flex items-center gap-2">
+          <Calendar className="w-5 h-5 text-neutral-400" />
+          <input 
+            type="date" 
+            value={searchDate}
+            onChange={(e) => setSearchDate(e.target.value)}
+            className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-neutral-100 dark:bg-neutral-800 border-transparent focus:bg-white dark:focus:bg-neutral-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 dark:text-white transition-all outline-none"
+            title="특정 날짜 검색 (비워두면 최근 1주일)"
+          />
+          {searchDate && (
+            <button 
+              onClick={() => setSearchDate("")}
+              className="px-3 py-2 text-sm text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition-colors"
+            >
+              초기화
+            </button>
+          )}
+        </div>
+      </div>
+
       {isLoading ? (
         <div className="flex justify-center items-center py-20">
           <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
         </div>
-      ) : meetings.length === 0 ? (
+      ) : filteredMeetings.length === 0 ? (
         <div className="text-center py-20 bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800">
           <MessageSquare className="w-12 h-12 text-neutral-300 dark:text-neutral-700 mx-auto mb-4" />
-          <h3 className="text-lg font-bold text-neutral-900 dark:text-white mb-2">진행된 회의가 없습니다</h3>
-          <p className="text-neutral-500">우측 상단의 버튼을 눌러 첫 회의를 시작해보세요.</p>
+          <h3 className="text-lg font-bold text-neutral-900 dark:text-white mb-2">검색된 회의가 없습니다</h3>
+          <p className="text-neutral-500">다른 날짜나 검색어를 입력해보세요.</p>
         </div>
       ) : (
         <div className="grid gap-4">
-          {meetings.map((meeting) => (
+          {filteredMeetings.map((meeting) => (
             <Link 
               key={meeting.id} 
               href={`/meetings/${meeting.id}`}
