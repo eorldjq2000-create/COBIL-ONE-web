@@ -214,19 +214,19 @@ export default function AdminCompanies() {
         </div>
       </div>
 
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+      <div className="bg-white dark:bg-neutral-900 rounded-xl shadow-sm border border-gray-100 dark:border-neutral-800 overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
+          <table className="min-w-full divide-y divide-gray-200 dark:divide-neutral-800">
+            <thead className="bg-gray-50 dark:bg-neutral-800/50">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">기업 정보</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">대표자 계정</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">생성일</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">요금제 한도</th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">제어</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">기업 정보</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">대표자 계정</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">생성일</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">요금제 한도</th>
+                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">제어</th>
               </tr>
             </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
+            <tbody className="bg-white dark:bg-neutral-900 divide-y divide-gray-200 dark:divide-neutral-800">
               {isLoading ? (
                 <tr>
                   <td colSpan={5} className="px-6 py-12 text-center text-gray-500">
@@ -258,15 +258,15 @@ export default function AdminCompanies() {
 
                   return (
                     <React.Fragment key={company.id}>
-                      <tr className="hover:bg-gray-50 cursor-pointer" onClick={() => setExpandedId(isExpanded ? null : company.id)}>
+                      <tr className="hover:bg-gray-50 dark:hover:bg-neutral-800/50 cursor-pointer" onClick={() => setExpandedId(isExpanded ? null : company.id)}>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="flex items-center gap-3">
                             {isExpanded ? <ChevronUp className="w-4 h-4 text-gray-400" /> : <ChevronDown className="w-4 h-4 text-gray-400" />}
-                            <div className="w-8 h-8 rounded-lg bg-indigo-50 flex items-center justify-center text-indigo-600">
+                            <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
                               <Building2 className="w-4 h-4" />
                             </div>
                             <div className="flex flex-col">
-                              <span className="font-bold text-gray-900 flex items-center">
+                              <span className="font-bold text-gray-900 dark:text-white flex items-center">
                                 {company.company_name || '이름 없음'}
                                 <button 
                                   onClick={(e) => handleEditCompanyName(e, company)}
@@ -287,11 +287,11 @@ export default function AdminCompanies() {
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="flex flex-col">
-                            <span className="text-sm text-gray-900">{emailToShow}</span>
-                            <span className="text-xs text-gray-500">UID: {company.master_uid?.substring(0, 8)}...</span>
+                            <span className="text-sm text-gray-900 dark:text-gray-100">{emailToShow}</span>
+                            <span className="text-xs text-gray-500 dark:text-gray-400">UID: {company.master_uid?.substring(0, 8)}...</span>
                           </div>
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
                           {formatDate(company.created_at)}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap" onClick={e => e.stopPropagation()}>
@@ -300,8 +300,8 @@ export default function AdminCompanies() {
                             onChange={(e) => handlePlanChange(company, e.target.value)}
                             className={`text-xs font-medium rounded-full px-2 py-1 outline-none cursor-pointer border focus:ring-2 focus:ring-indigo-500 ${
                               currentSubStatus === 'ACTIVE'
-                                ? 'bg-green-50 text-green-700 border-green-200' 
-                                : 'bg-gray-50 text-gray-700 border-gray-200'
+                                ? 'bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-400 border-green-200 dark:border-green-800' 
+                                : 'bg-gray-50 dark:bg-neutral-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-neutral-700'
                             }`}
                           >
                             <option value="FREE">체험판 (1명)</option>
@@ -310,7 +310,7 @@ export default function AdminCompanies() {
                             <option value="COMPANY_15">기업 15인 플랜</option>
                             <option value="COMPANY_UNLIMITED">기업 무제한 플랜</option>
                           </select>
-                          <div className="text-xs text-gray-500 mt-1 ml-1">
+                          <div className="text-xs text-gray-500 dark:text-gray-400 mt-1 ml-1">
                             최대 {company.maxStaff === 9999 ? '무제한' : `${currentPlanType === 'FREE' ? 1 : (company.maxStaff || 1)}명`} (현재 {companyUsers.length}명)
                           </div>
                         </td>
