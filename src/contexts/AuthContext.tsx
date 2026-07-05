@@ -144,6 +144,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               if (!isLoggingIn && !isRecentlyLoggedIn && baseUserData.sessionId && baseUserData.sessionId !== localSessionId) {
                 signOut(auth).then(() => {
                   toast.error("다른 기기에서 로그인하여 자동으로 로그아웃되었습니다.");
+                  window.location.href = "/login";
                 });
                 return;
               }
