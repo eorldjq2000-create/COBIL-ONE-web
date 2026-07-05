@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { collectionGroup, query, onSnapshot, where, collection, getDocs } from "firebase/firestore"
 import { db, auth } from "@/lib/firebase"
-import { AlertTriangle, Package, ShieldAlert, Download, Search, Printer, X, LogOut } from "lucide-react"
+import { AlertTriangle, Package, ShieldAlert, Download, Search, Printer, X, LogOut, ArrowUp, ArrowDown } from "lucide-react"
 import { useAuth } from "@/contexts/AuthContext"
 import DashboardCalendar from "@/components/DashboardCalendar"
 import DashboardPieChart from "@/components/DashboardPieChart"
@@ -39,6 +39,26 @@ export default function Dashboard() {
   const [isDownloading, setIsDownloading] = useState(false)
   const [allItems, setAllItems] = useState<Item[]>([])
   const [allItemsSearch, setAllItemsSearch] = useState("")
+  
+  const [sortColumn, setSortColumn] = useState<"item_name" | "sku_code" | "status" | "quantity" | "safety_stock" | "list_name">("item_name")
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc")
+
+  const handleSort = (col: typeof sortColumn) => {
+    if (sortColumn === col) {
+      setSortDirection(prev => prev === "asc" ? "desc" : "asc")
+    } else {
+      setSortColumn(col)
+      setSortDirection("asc")
+    }
+  }
+
+  const SortIcon = ({ col }: { col: typeof sortColumn }) => {
+    if (sortColumn !== col) return <span className="ml-1 text-neutral-300 dark:text-neutral-600"><ArrowUp className="w-3 h-3 inline-block" /></span>
+    return sortDirection === "asc"
+      ? <ArrowUp className="w-3.5 h-3.5 inline-block ml-1 text-blue-500" />
+      : <ArrowDown className="w-3.5 h-3.5 inline-block ml-1 text-blue-500" />
+  }
+
   const { appUser } = useAuth()
   const [greetingMessage, setGreetingMessage] = useState("")
   
@@ -357,6 +377,36 @@ export default function Dashboard() {
     );
   }
 
+  const filteredAllItems = allItems.filter(item =>
+    item.item_name.toLowerCase().includes(allItemsSearch.toLowerCase()) ||
+    (item.sku_code || "").toLowerCase().includes(allItemsSearch.toLowerCase())
+  );
+
+  const sortedAllItems = [...filteredAllItems].sort((a, b) => {
+    const getListName = (it: Item) => lists.find(l => l.list_id === it.list_id)?.list_name || "-";
+    const getStatus = (it: Item) => {
+      const today = new Date(); today.setHours(0,0,0,0);
+      return (it.expiration_date && new Date(it.expiration_date) < today) ? "만료됨" : (it.status || "정상");
+    };
+
+    let aVal: any = a.item_name;
+    let bVal: any = b.item_name;
+    
+    if (sortColumn === "item_name") { aVal = a.item_name; bVal = b.item_name; }
+    else if (sortColumn === "sku_code") { aVal = a.sku_code || ""; bVal = b.sku_code || ""; }
+    else if (sortColumn === "quantity") { aVal = a.quantity; bVal = b.quantity; }
+    else if (sortColumn === "safety_stock") { aVal = a.safety_stock; bVal = b.safety_stock; }
+    else if (sortColumn === "list_name") { aVal = getListName(a); bVal = getListName(b); }
+    else if (sortColumn === "status") { aVal = getStatus(a); bVal = getStatus(b); }
+
+    if (typeof aVal === "number" && typeof bVal === "number") {
+      return sortDirection === "asc" ? aVal - bVal : bVal - aVal;
+    }
+    return sortDirection === "asc"
+      ? String(aVal).localeCompare(String(bVal))
+      : String(bVal).localeCompare(String(aVal));
+  });
+
   return (
     <main className="w-full max-w-[95%] mx-auto p-4 md:p-8 space-y-8 pb-20">
       {/* Header */}
@@ -533,20 +583,16 @@ export default function Dashboard() {
             <table className="w-full text-left text-sm whitespace-nowrap">
               <thead className="bg-neutral-50 dark:bg-neutral-900/80 sticky top-0 z-10 border-b border-neutral-200 dark:border-neutral-800">
                 <tr>
-                  <th className="font-semibold py-3 px-4 text-neutral-500">자재명</th>
-                  <th className="font-semibold py-3 px-4 text-neutral-500">바코드(SKU)</th>
-                  <th className="font-semibold py-3 px-4 text-neutral-500">상태</th>
-                  <th className="font-semibold py-3 px-4 text-neutral-500 text-right">수량</th>
-                  <th className="font-semibold py-3 px-4 text-neutral-500 text-right">안전재고</th>
-                  <th className="font-semibold py-3 px-4 text-neutral-500">창고</th>
+                  <th className="font-semibold py-3 px-4 text-neutral-500 cursor-pointer select-none hover:text-neutral-800 dark:hover:text-neutral-200" onClick={() => handleSort("item_name")}>자재명 <SortIcon col="item_name" /></th>
+                  <th className="font-semibold py-3 px-4 text-neutral-500 cursor-pointer select-none hover:text-neutral-800 dark:hover:text-neutral-200" onClick={() => handleSort("sku_code")}>바코드(SKU) <SortIcon col="sku_code" /></th>
+                  <th className="font-semibold py-3 px-4 text-neutral-500 cursor-pointer select-none hover:text-neutral-800 dark:hover:text-neutral-200" onClick={() => handleSort("status")}>상태 <SortIcon col="status" /></th>
+                  <th className="font-semibold py-3 px-4 text-neutral-500 text-right cursor-pointer select-none hover:text-neutral-800 dark:hover:text-neutral-200" onClick={() => handleSort("quantity")}>수량 <SortIcon col="quantity" /></th>
+                  <th className="font-semibold py-3 px-4 text-neutral-500 text-right cursor-pointer select-none hover:text-neutral-800 dark:hover:text-neutral-200" onClick={() => handleSort("safety_stock")}>안전재고 <SortIcon col="safety_stock" /></th>
+                  <th className="font-semibold py-3 px-4 text-neutral-500 cursor-pointer select-none hover:text-neutral-800 dark:hover:text-neutral-200" onClick={() => handleSort("list_name")}>창고 <SortIcon col="list_name" /></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
-                {allItems
-                  .filter(item =>
-                    item.item_name.toLowerCase().includes(allItemsSearch.toLowerCase()) ||
-                    (item.sku_code || "").toLowerCase().includes(allItemsSearch.toLowerCase())
-                  )
+                {sortedAllItems
                   .map(item => {
                     const listName = lists.find(l => l.list_id === item.list_id)?.list_name || "-";
                     const today = new Date(); today.setHours(0,0,0,0);
@@ -571,10 +617,7 @@ export default function Dashboard() {
                     );
                   })
                 }
-                {allItems.filter(item =>
-                  item.item_name.toLowerCase().includes(allItemsSearch.toLowerCase()) ||
-                  (item.sku_code || "").toLowerCase().includes(allItemsSearch.toLowerCase())
-                ).length === 0 && (
+                {sortedAllItems.length === 0 && (
                   <tr><td colSpan={6} className="py-10 text-center text-neutral-400">자재가 없습니다.</td></tr>
                 )}
               </tbody>
@@ -583,17 +626,10 @@ export default function Dashboard() {
 
           {/* Mobile Card View */}
           <div className="block md:hidden p-4 space-y-3 max-h-[500px] overflow-y-auto bg-neutral-50/50 dark:bg-neutral-950/50">
-            {allItems.filter(item =>
-              item.item_name.toLowerCase().includes(allItemsSearch.toLowerCase()) ||
-              (item.sku_code || "").toLowerCase().includes(allItemsSearch.toLowerCase())
-            ).length === 0 ? (
+            {sortedAllItems.length === 0 ? (
               <div className="py-10 text-center text-neutral-400">자재가 없습니다.</div>
             ) : (
-              allItems
-                .filter(item =>
-                  item.item_name.toLowerCase().includes(allItemsSearch.toLowerCase()) ||
-                  (item.sku_code || "").toLowerCase().includes(allItemsSearch.toLowerCase())
-                )
+              sortedAllItems
                 .map(item => {
                   const listName = lists.find(l => l.list_id === item.list_id)?.list_name || "-";
                   const today = new Date(); today.setHours(0,0,0,0);
