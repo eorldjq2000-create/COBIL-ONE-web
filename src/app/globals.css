@@ -35,7 +35,9 @@ body {
   background-color: rgba(75, 85, 99, 0.5); /* neutral-600 equivalent */
 }
 
-/* Fix text color for all inputs in dark mode */
-.dark input, .dark select, .dark textarea {
-  color: #ffffff;
+@layer base {
+  /* Fix text color for all inputs in dark mode */
+  .dark input, .dark select, .dark textarea {
+    color: #ffffff;
+  }
 }

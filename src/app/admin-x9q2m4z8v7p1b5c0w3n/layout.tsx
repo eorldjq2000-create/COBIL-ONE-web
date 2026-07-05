@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { Shield, Users, CreditCard, LayoutDashboard, LogOut, Building2, Megaphone, HeadphonesIcon, Settings, MessageSquare, ShieldAlert, Trash2 } from 'lucide-react';
+import { Shield, Users, CreditCard, LayoutDashboard, LogOut, Building2, Megaphone, HeadphonesIcon, Settings, MessageSquare, ShieldAlert, Trash2, Moon, Sun } from 'lucide-react';
+import { useTheme } from 'next-themes';
 import { auth, db } from '@/lib/firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import { onAuthStateChanged } from 'firebase/auth';
@@ -13,7 +14,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const pathname = usePathname();
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-
+  const { theme, setTheme } = useTheme();
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (!user) {
@@ -45,8 +46,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   if (isLoading) {
     return (
-      <div className="flex h-screen w-full items-center justify-center bg-gray-50">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
+      <div className="flex h-screen w-full items-center justify-center bg-gray-50 dark:bg-neutral-900">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 dark:border-indigo-400"></div>
       </div>
     );
   }
@@ -69,12 +70,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   ];
 
   return (
-    <div className="min-h-screen bg-gray-100 flex">
+    <div className="min-h-screen bg-gray-100 dark:bg-neutral-950 flex">
       {/* Sidebar */}
-      <div className="w-64 bg-white border-r border-gray-200 flex flex-col hidden md:flex">
-        <div className="h-16 flex items-center px-6 border-b border-gray-200">
-          <Shield className="w-6 h-6 text-indigo-600 mr-2" />
-          <span className="font-bold text-xl text-gray-800">Admin Panel</span>
+      <div className="w-64 bg-white dark:bg-neutral-900 border-r border-gray-200 dark:border-neutral-800 flex flex-col hidden md:flex">
+        <div className="h-16 flex items-center px-6 border-b border-gray-200 dark:border-neutral-800">
+          <Shield className="w-6 h-6 text-indigo-600 dark:text-indigo-400 mr-2" />
+          <span className="font-bold text-xl text-gray-800 dark:text-white">Admin Panel</span>
         </div>
         <nav className="flex-1 px-4 py-4 space-y-1">
           {navigation.map((item) => {
@@ -85,25 +86,36 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 href={item.href}
                 className={`flex items-center px-4 py-3 text-sm font-medium rounded-lg transition-colors ${
                   isActive
-                    ? 'bg-indigo-50 text-indigo-700'
-                    : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+                    ? 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400'
+                    : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-neutral-800 hover:text-gray-900 dark:hover:text-white'
                 }`}
               >
-                <item.icon className={`mr-3 h-5 w-5 ${isActive ? 'text-indigo-700' : 'text-gray-400'}`} />
+                <item.icon className={`mr-3 h-5 w-5 ${isActive ? 'text-indigo-700 dark:text-indigo-400' : 'text-gray-400 dark:text-gray-500'}`} />
                 {item.name}
               </Link>
             );
           })}
         </nav>
-        <div className="p-4 border-t border-gray-200">
+        <div className="p-4 border-t border-gray-200 dark:border-neutral-800 space-y-2">
+          <button
+            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+            className="flex items-center w-full px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-400 rounded-lg hover:bg-gray-50 dark:hover:bg-neutral-800 hover:text-gray-900 dark:hover:text-white transition-colors"
+          >
+            {theme === 'dark' ? (
+              <Sun className="mr-3 h-5 w-5 text-gray-400 dark:text-gray-500" />
+            ) : (
+              <Moon className="mr-3 h-5 w-5 text-gray-400 dark:text-gray-500" />
+            )}
+            {theme === 'dark' ? '라이트 모드' : '다크 모드'}
+          </button>
           <button
             onClick={() => {
               auth.signOut();
               router.push('/');
             }}
-            className="flex items-center w-full px-4 py-2 text-sm font-medium text-gray-600 rounded-lg hover:bg-gray-50 hover:text-gray-900"
+            className="flex items-center w-full px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-400 rounded-lg hover:bg-gray-50 dark:hover:bg-neutral-800 hover:text-gray-900 dark:hover:text-white transition-colors"
           >
-            <LogOut className="mr-3 h-5 w-5 text-gray-400" />
+            <LogOut className="mr-3 h-5 w-5 text-gray-400 dark:text-gray-500" />
             로그아웃
           </button>
         </div>
