@@ -542,7 +542,7 @@ export default function Dashboard() {
             let overlapCount = 0;
             let expiredCount = 0;
 
-            filteredAllItems.forEach(item => {
+            allItems.forEach(item => {
               const isExpired = item.expiration_date && new Date(item.expiration_date) < today;
               const isExpiring = item.expiration_date && !isExpired && Math.ceil((new Date(item.expiration_date).getTime() - today.getTime()) / (1000 * 60 * 60 * 24)) <= 30;
               const isLow = item.status === "부족" || item.status === "품절";
@@ -569,7 +569,7 @@ export default function Dashboard() {
             ];
 
             // Recharts PieChart 애니메이션 깜빡임 현상을 방지하기 위해 useMemo 처리 없이 하위 컴포넌트에서 isAnimationActive=false 설정할 것이므로 그대로 전달
-            return <DashboardPieChart data={chartData} total={filteredAllItems.length} />;
+            return <DashboardPieChart data={chartData} total={allItems.length} />;
           })()}
         </section>
       )}
