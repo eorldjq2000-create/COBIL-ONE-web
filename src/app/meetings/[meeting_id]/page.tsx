@@ -8,6 +8,8 @@ import { useRouter } from "next/navigation"
 import { Send, Image as ImageIcon, Loader2, Bot, CheckCircle2, User, ChevronLeft } from "lucide-react"
 import { toast } from "sonner"
 import Link from "next/link"
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 
 interface Message {
   id: string
@@ -278,9 +280,9 @@ export default function MeetingRoomPage({ params }: { params: Promise<{ meeting_
               <h2 className="text-lg font-bold text-blue-900 dark:text-blue-300">AI 회의 요약 리포트</h2>
             </div>
             <div className="prose prose-sm dark:prose-invert max-w-none prose-blue">
-              {meeting.summary.split('\n').map((line, i) => (
-                <p key={i} className="mb-2">{line}</p>
-              ))}
+              <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                {meeting.summary}
+              </ReactMarkdown>
             </div>
           </div>
         )}
