@@ -2,9 +2,6 @@ import { NextResponse } from "next/server"
 import { adminDb } from "@/lib/firebase-admin"
 import { GoogleGenerativeAI } from "@google/generative-ai"
 
-// Initialize Gemini with API Key from .env.local
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "")
-
 export async function POST(req: Request) {
   try {
     const { companyCode, meetingId } = await req.json()
@@ -12,9 +9,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Missing parameters" }, { status: 400 })
     }
 
-    if (!process.env.GEMINI_API_KEY) {
+    const apiKey = process.env.GEMINI_API_KEY
+    if (!apiKey) {
       return NextResponse.json({ error: "Gemini API Key is not configured." }, { status: 500 })
     }
+
+    const genAI = new GoogleGenerativeAI(apiKey)
 
     // 1. Fetch meeting
     const meetingRef = adminDb.collection("Companies").doc(companyCode).collection("Meetings").doc(meetingId)

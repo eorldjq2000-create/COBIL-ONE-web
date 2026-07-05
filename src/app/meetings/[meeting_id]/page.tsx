@@ -154,15 +154,17 @@ export default function MeetingRoomPage({ params }: { params: Promise<{ meeting_
         })
       })
 
+      const data = await response.json()
+
       if (!response.ok) {
-        throw new Error("API 요약 요청 실패")
+        throw new Error(data.error || "API 요약 요청 실패")
       }
 
       toast.success("회의가 종료되었으며 성공적으로 요약되었습니다!")
       
-    } catch (error) {
+    } catch (error: any) {
       console.error(error)
-      toast.error("AI 요약 중 오류가 발생했습니다. 나중에 다시 시도해주세요.")
+      toast.error(`AI 요약 실패: ${error.message}`)
       setIsSummarizing(false)
     }
   }
