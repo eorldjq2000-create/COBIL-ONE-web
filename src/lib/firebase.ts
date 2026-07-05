@@ -1,5 +1,5 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
-import { getFirestore } from "firebase/firestore";
+import { getFirestore, enableMultiTabIndexedDbPersistence } from "firebase/firestore";
 import { getAuth } from "firebase/auth";
 
 // Your web app's Firebase configuration
@@ -24,9 +24,17 @@ if (firebaseConfig.apiKey) {
   app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
   db = getFirestore(app);
   auth = getAuth(app);
+  
+  // 브라우저 환경인 경우에만 오프라인 영속성 활성화
+  if (typeof window !== "undefined") {
+    enableMultiTabIndexedDbPersistence(db).catch((err) => {
+      if (err.code == 'failed-precondition') {
+        console.warn("다중 탭 문제로 오프라인 모드를 활성화할 수 없습니다.");
+      } else if (err.code == 'unimplemented') {
+        console.warn("현재 브라우저는 오프라인 모드를 지원하지 않습니다.");
+      }
+    });
+  }
 }
-
-// DEBUG: Vercel 환경변수 주입 상태 확인용 로그 (나중에 삭제)
-console.log("Firebase API KEY IS:", `'${process.env.NEXT_PUBLIC_FIREBASE_API_KEY}'`);
 
 export { app, db, auth };

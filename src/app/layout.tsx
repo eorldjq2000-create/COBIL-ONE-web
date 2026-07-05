@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { Toaster } from "sonner";
@@ -6,9 +6,23 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import MainLayout from "@/components/MainLayout";
 import SecurityWrapper from "@/components/SecurityWrapper";
 
+export const viewport: Viewport = {
+  themeColor: "#3b82f6",
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+};
+
 export const metadata: Metadata = {
   title: "코빌원 (Cobuild One)",
   description: "한 번에 모든 자재관리를 스마트하게, 코빌원",
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "코빌원",
+  },
   other: {
     google: "notranslate"
   }

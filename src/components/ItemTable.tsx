@@ -65,6 +65,15 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
   const [selectedItemIds, setSelectedItemIds] = useState<Set<string>>(new Set())
   const [lastSelectedId, setLastSelectedId] = useState<string | null>(null)
 
+  // Pagination State
+  const [currentPage, setCurrentPage] = useState(1)
+  const itemsPerPage = 50
+
+  // 검색어 변경 시 1페이지로 리셋
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [searchQuery])
+
   // Sort State
   const [sortColumn, setSortColumn] = useState<"item_name" | "sku_code" | "quantity" | "safety_stock" | "status" | "expiration_date" | "target_client">("item_name")
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc")
@@ -709,6 +718,9 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
       : String(bVal).localeCompare(String(aVal))
   })
 
+  const totalPages = Math.max(1, Math.ceil(sortedItems.length / itemsPerPage))
+  const paginatedItems = sortedItems.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
+
   const handleRowClick = (e: React.MouseEvent, itemId: string) => {
     // 버튼, 인풋 클릭 시 행 선택 방지
     const target = e.target as HTMLElement;
@@ -755,10 +767,10 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
   }
 
   const toggleSelectAll = () => {
-    if (selectedItemIds.size === sortedItems.length && sortedItems.length > 0) {
+    if (selectedItemIds.size === paginatedItems.length && paginatedItems.length > 0) {
       setSelectedItemIds(new Set());
     } else {
-      setSelectedItemIds(new Set(sortedItems.map(i => i.item_id)));
+      setSelectedItemIds(new Set(paginatedItems.map(i => i.item_id)));
     }
   }
 
@@ -989,7 +1001,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                 </td>
               </tr>
             ) : (
-              sortedItems.map(item => (
+              paginatedItems.map(item => (
                 <tr 
                   key={item.item_id} 
                   onClick={(e) => handleRowClick(e, item.item_id)}
@@ -1189,6 +1201,34 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
         </table>
       </div>
 
+      {/* Pagination UI for Desktop */}
+      {totalPages > 1 && (
+        <div className="hidden md:flex border-t border-neutral-200 dark:border-neutral-800 p-4 items-center justify-between bg-neutral-50 dark:bg-neutral-900 rounded-b-2xl mt-auto">
+          <span className="text-sm text-neutral-500 dark:text-neutral-400">
+            총 {sortedItems.length}개 중 {(currentPage - 1) * itemsPerPage + 1}-{Math.min(currentPage * itemsPerPage, sortedItems.length)}
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+              disabled={currentPage === 1}
+              className="px-3 py-1.5 text-sm font-medium border border-neutral-200 dark:border-neutral-700 rounded-md bg-white dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-neutral-50 dark:hover:bg-neutral-700 transition-colors"
+            >
+              이전
+            </button>
+            <span className="text-sm font-medium text-neutral-900 dark:text-white px-2">
+              {currentPage} / {totalPages}
+            </span>
+            <button
+              onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+              disabled={currentPage === totalPages}
+              className="px-3 py-1.5 text-sm font-medium border border-neutral-200 dark:border-neutral-700 rounded-md bg-white dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-neutral-50 dark:hover:bg-neutral-700 transition-colors"
+            >
+              다음
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Mobile Card View (Mobile) */}
       <div className="block md:hidden p-4 space-y-4 overflow-y-auto pb-24">
         {isAdding && (
@@ -1227,7 +1267,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
             <p>표시할 자재가 없습니다.</p>
           </div>
         ) : (
-          sortedItems.map(item => (
+          paginatedItems.map(item => (
             <div 
               key={`mobile-${item.item_id}`}
               className={`p-4 rounded-2xl border transition-colors ${selectedItemIds.has(item.item_id) ? 'bg-blue-50 border-blue-300 dark:bg-blue-900/30 dark:border-blue-700' : 'bg-white border-neutral-200 dark:bg-neutral-900 dark:border-neutral-800'} flex flex-col gap-4 shadow-sm`}
@@ -1313,6 +1353,34 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
               </div>
             </div>
           ))
+        )}
+
+        {/* Pagination UI for Mobile */}
+        {totalPages > 1 && (
+          <div className="p-4 flex flex-col sm:flex-row items-center justify-between gap-4 mt-2">
+            <span className="text-sm text-neutral-500 dark:text-neutral-400 self-start sm:self-auto">
+              총 {sortedItems.length}개 중 {(currentPage - 1) * itemsPerPage + 1}-{Math.min(currentPage * itemsPerPage, sortedItems.length)}
+            </span>
+            <div className="flex items-center justify-end gap-2 w-full sm:w-auto">
+              <button
+                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+                className="px-3 py-1.5 text-sm font-medium border border-neutral-200 dark:border-neutral-700 rounded-md bg-white dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-neutral-50 dark:hover:bg-neutral-700 transition-colors"
+              >
+                이전
+              </button>
+              <span className="text-sm font-medium text-neutral-900 dark:text-white px-2">
+                {currentPage} / {totalPages}
+              </span>
+              <button
+                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                disabled={currentPage === totalPages}
+                className="px-3 py-1.5 text-sm font-medium border border-neutral-200 dark:border-neutral-700 rounded-md bg-white dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-neutral-50 dark:hover:bg-neutral-700 transition-colors"
+              >
+                다음
+              </button>
+            </div>
+          </div>
         )}
       </div>
 

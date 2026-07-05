@@ -43,6 +43,15 @@ export default function Dashboard() {
   const [sortColumn, setSortColumn] = useState<"item_name" | "sku_code" | "status" | "quantity" | "safety_stock" | "list_name">("item_name")
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc")
 
+  // 페이징 상태 추가
+  const [currentPage, setCurrentPage] = useState(1)
+  const itemsPerPage = 50
+
+  // 검색어 변경 시 페이지 1로 초기화
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [allItemsSearch])
+
   const handleSort = (col: typeof sortColumn) => {
     if (sortColumn === col) {
       setSortDirection(prev => prev === "asc" ? "desc" : "asc")
@@ -598,8 +607,47 @@ export default function Dashboard() {
               />
             </div>
           </div>
-          <div className="hidden md:block overflow-x-auto h-[600px] overflow-y-auto">
-            <table className="w-full text-left text-sm whitespace-nowrap">
+
+          {(() => {
+            const filteredAllItems = allItems.filter(item => 
+              item.item_name.toLowerCase().includes(allItemsSearch.toLowerCase()) || 
+              item.sku_code?.toLowerCase().includes(allItemsSearch.toLowerCase())
+            )
+
+            const sortedAllItems = [...filteredAllItems].sort((a, b) => {
+              // 정렬 로직
+              let aVal: any = a[sortColumn] ?? ""
+              let bVal: any = b[sortColumn] ?? ""
+              if (sortColumn === "status") {
+                const today = new Date(); today.setHours(0,0,0,0);
+                const getStatus = (item: Item) => {
+                  const isExp = item.expiration_date && new Date(item.expiration_date) < today;
+                  const isImb = item.expiration_date && !isExp && Math.ceil((new Date(item.expiration_date).getTime() - today.getTime()) / 86400000) <= 30;
+                  return isExp ? "만료됨" : (isImb ? "임박" : (item.status || "정상"));
+                }
+                aVal = getStatus(a);
+                bVal = getStatus(b);
+              }
+              if (sortColumn === "list_name") {
+                aVal = lists.find(l => l.list_id === a.list_id)?.list_name || ""
+                bVal = lists.find(l => l.list_id === b.list_id)?.list_name || ""
+              }
+              
+              if (typeof aVal === "number" && typeof bVal === "number") {
+                return sortDirection === "asc" ? aVal - bVal : bVal - aVal
+              }
+              return sortDirection === "asc" 
+                ? String(aVal).localeCompare(String(bVal)) 
+                : String(bVal).localeCompare(String(aVal))
+            })
+
+            const totalPages = Math.max(1, Math.ceil(sortedAllItems.length / itemsPerPage))
+            const paginatedItems = sortedAllItems.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
+
+            return (
+              <>
+                <div className="hidden md:block overflow-x-auto h-[600px] overflow-y-auto">
+                  <table className="w-full text-left text-sm whitespace-nowrap">
               <thead className="bg-neutral-50 dark:bg-neutral-900/80 sticky top-0 z-10 border-b border-neutral-200 dark:border-neutral-800">
                 <tr>
                   <th className="font-semibold py-3 px-4 text-neutral-500 cursor-pointer select-none hover:text-neutral-800 dark:hover:text-neutral-200" onClick={() => handleSort("item_name")}>자재명 <SortIcon col="item_name" /></th>
@@ -611,7 +659,7 @@ export default function Dashboard() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
-                {sortedAllItems
+                {paginatedItems
                   .map(item => {
                     const listName = lists.find(l => l.list_id === item.list_id)?.list_name || "-";
                     const today = new Date(); today.setHours(0,0,0,0);
@@ -638,7 +686,7 @@ export default function Dashboard() {
                     );
                   })
                 }
-                {sortedAllItems.length === 0 && (
+                {paginatedItems.length === 0 && (
                   <tr><td colSpan={6} className="py-10 text-center text-neutral-400">자재가 없습니다.</td></tr>
                 )}
               </tbody>
@@ -647,10 +695,10 @@ export default function Dashboard() {
 
           {/* Mobile Card View */}
           <div className="block md:hidden p-4 space-y-3 max-h-[500px] overflow-y-auto bg-neutral-50/50 dark:bg-neutral-950/50">
-            {sortedAllItems.length === 0 ? (
+            {paginatedItems.length === 0 ? (
               <div className="py-10 text-center text-neutral-400">자재가 없습니다.</div>
             ) : (
-              sortedAllItems
+              paginatedItems
                 .map(item => {
                   const listName = lists.find(l => l.list_id === item.list_id)?.list_name || "-";
                   const today = new Date(); today.setHours(0,0,0,0);
@@ -696,6 +744,37 @@ export default function Dashboard() {
                 })
             )}
           </div>
+
+          {/* Pagination Controls */}
+          {totalPages > 1 && (
+            <div className="border-t border-neutral-200 dark:border-neutral-800 p-4 flex items-center justify-between bg-neutral-50 dark:bg-neutral-900 rounded-b-2xl">
+              <span className="text-sm text-neutral-500 dark:text-neutral-400">
+                총 {sortedAllItems.length}개 중 {(currentPage - 1) * itemsPerPage + 1}-{Math.min(currentPage * itemsPerPage, sortedAllItems.length)}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                  disabled={currentPage === 1}
+                  className="px-3 py-1.5 text-sm font-medium border border-neutral-200 dark:border-neutral-700 rounded-md bg-white dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-neutral-50 dark:hover:bg-neutral-700 transition-colors"
+                >
+                  이전
+                </button>
+                <span className="text-sm font-medium text-neutral-900 dark:text-white px-2">
+                  {currentPage} / {totalPages}
+                </span>
+                <button
+                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                  disabled={currentPage === totalPages}
+                  className="px-3 py-1.5 text-sm font-medium border border-neutral-200 dark:border-neutral-700 rounded-md bg-white dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-neutral-50 dark:hover:bg-neutral-700 transition-colors"
+                >
+                  다음
+                </button>
+              </div>
+            </div>
+          )}
+        </>
+      )
+    })()}
         </section>
       )}
 
