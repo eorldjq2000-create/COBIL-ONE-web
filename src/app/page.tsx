@@ -536,26 +536,40 @@ export default function Dashboard() {
             const today = new Date()
             today.setHours(0, 0, 0, 0)
 
-            const expiredItems = allItems.filter(i => i.expiration_date && new Date(i.expiration_date) < today)
-            const expiredIds = new Set(expiredItems.map(i => i.item_id))
+            let normalCount = 0;
+            let lowOnlyCount = 0;
+            let expOnlyCount = 0;
+            let overlapCount = 0;
+            let expiredCount = 0;
 
-            const lowCount = lowStockItems.filter(i => !expiredIds.has(i.item_id)).length;
-            const expCount = expiringItems.filter(i => !expiredIds.has(i.item_id)).length;
-            const overlapCount = lowStockItems.filter(l => !expiredIds.has(l.item_id) && expiringItems.some(e => e.item_id === l.item_id)).length;
-            const lowOnlyCount = lowCount - overlapCount;
-            const expOnlyCount = expCount - overlapCount;
-            const normalCount = Math.max(0, totalItems - (lowOnlyCount + expOnlyCount + overlapCount + expiredItems.length));
+            filteredAllItems.forEach(item => {
+              const isExpired = item.expiration_date && new Date(item.expiration_date) < today;
+              const isExpiring = item.expiration_date && !isExpired && Math.ceil((new Date(item.expiration_date).getTime() - today.getTime()) / (1000 * 60 * 60 * 24)) <= 30;
+              const isLow = item.status === "부족" || item.status === "품절";
+
+              if (isExpired) {
+                expiredCount++;
+              } else if (isLow && isExpiring) {
+                overlapCount++;
+              } else if (isLow) {
+                lowOnlyCount++;
+              } else if (isExpiring) {
+                expOnlyCount++;
+              } else {
+                normalCount++;
+              }
+            });
 
             const chartData = [
               { name: '정상 재고', value: normalCount, color: '#3b82f6' },
               { name: '재고 부족 (정상 유통기한)', value: lowOnlyCount, color: '#f97316' },
               { name: '유통기한 임박 (정상 수량)', value: expOnlyCount, color: '#ef4444' },
               { name: '부족 및 임박', value: overlapCount, color: '#9333ea' },
-              { name: '유통기한 만료', value: expiredItems.length, color: '#374151' },
+              { name: '유통기한 만료', value: expiredCount, color: '#374151' },
             ];
 
             // Recharts PieChart 애니메이션 깜빡임 현상을 방지하기 위해 useMemo 처리 없이 하위 컴포넌트에서 isAnimationActive=false 설정할 것이므로 그대로 전달
-            return <DashboardPieChart data={chartData} total={totalItems} />;
+            return <DashboardPieChart data={chartData} total={filteredAllItems.length} />;
           })()}
         </section>
       )}
