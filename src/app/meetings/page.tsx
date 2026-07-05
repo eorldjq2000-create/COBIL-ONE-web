@@ -180,7 +180,8 @@ export default function MeetingsPage() {
         </div>
       </div>
 
-      {isLoading ? (
+      <div className="min-h-[400px]">
+        {isLoading ? (
         <div className="flex justify-center items-center py-20">
           <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
         </div>
@@ -239,6 +240,7 @@ export default function MeetingsPage() {
           ))}
         </div>
       )}
+      </div>
 
       {/* 새 회의 생성 모달 */}
       {isModalOpen && (
