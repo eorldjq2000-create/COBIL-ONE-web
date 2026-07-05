@@ -61,8 +61,6 @@ export default function DashboardPieChart({ data, total }: Props) {
             endAngle={-90}
             dataKey="value"
             isAnimationActive={false}
-            labelLine={{ stroke: '#888', strokeWidth: 1, strokeDasharray: '3 3' }}
-            label={renderCustomizedLabel}
           >
             {activeData.map((entry, index) => (
               <Cell key={`cell-${index}`} fill={entry.color} stroke="transparent" />
