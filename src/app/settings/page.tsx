@@ -32,7 +32,17 @@ export default function SettingsPage() {
         (window as any).deferredPrompt = null
       }
     } else {
-      toast.info("이미 앱이 설치되어 있거나 현재 기기/브라우저에서 지원하지 않습니다. (크롬/사파리 메뉴의 '홈 화면에 추가' 기능을 이용해주세요)")
+      // PWA 프롬프트를 지원하지 않는 경우 (iOS 등) 기기 감지
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+      const isKakao = /KAKAOTALK/i.test(navigator.userAgent)
+      
+      if (isKakao) {
+        toast.error("카카오톡 등 앱 내장 브라우저에서는 설치할 수 없습니다. 우측 하단 메뉴를 눌러 '다른 브라우저로 열기(크롬/사파리)'를 선택해주세요.", { duration: 5000 })
+      } else if (isIOS) {
+        toast.info("📱 아이폰(아이패드) 설치 방법:\n화면 하단의 [공유(↑)] 버튼을 누른 후, 메뉴에서 [홈 화면에 추가]를 선택해주세요!", { duration: 6000 })
+      } else {
+        toast.info("이미 앱이 설치되어 있거나 현재 브라우저에서 자동 설치를 지원하지 않습니다. 브라우저 우측 상단 메뉴(점 3개)에서 '홈 화면에 추가' 또는 '앱 설치'를 선택해주세요.", { duration: 6000 })
+      }
     }
   }
 
