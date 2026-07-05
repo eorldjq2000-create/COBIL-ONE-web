@@ -217,7 +217,7 @@ export default function AdminCompanies() {
       </div>
 
       <div className="bg-white dark:bg-neutral-900 rounded-xl shadow-sm border border-gray-100 dark:border-neutral-800 overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto min-h-[600px]">
           <table className="min-w-full divide-y divide-gray-200 dark:divide-neutral-800">
             <thead className="bg-gray-50 dark:bg-neutral-800/50">
               <tr>
