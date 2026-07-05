@@ -23,24 +23,13 @@ export default function SettingsPage() {
   const [abnormalQtyThreshold, setAbnormalQtyThreshold] = useState(100)
   const [isSavingAlarms, setIsSavingAlarms] = useState(false)
 
-  // PWA Install State
-  const [deferredPrompt, setDeferredPrompt] = useState<any>(null)
-
-  useEffect(() => {
-    const handleBeforeInstallPrompt = (e: Event) => {
-      e.preventDefault()
-      setDeferredPrompt(e)
-    }
-    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
-    return () => window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
-  }, [])
-
   const handleInstallClick = async () => {
-    if (deferredPrompt) {
-      deferredPrompt.prompt()
-      const { outcome } = await deferredPrompt.userChoice
+    const promptEvent = (window as any).deferredPrompt
+    if (promptEvent) {
+      promptEvent.prompt()
+      const { outcome } = await promptEvent.userChoice
       if (outcome === 'accepted') {
-        setDeferredPrompt(null)
+        (window as any).deferredPrompt = null
       }
     } else {
       toast.info("이미 앱이 설치되어 있거나 현재 기기/브라우저에서 지원하지 않습니다. (크롬/사파리 메뉴의 '홈 화면에 추가' 기능을 이용해주세요)")

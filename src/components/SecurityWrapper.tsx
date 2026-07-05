@@ -47,6 +47,13 @@ export default function SecurityWrapper({ children }: { children: React.ReactNod
       });
     }
 
+    // 5. 전역 PWA 설치 이벤트 캡처 (React 라우팅 이동 시 유실 방지)
+    const handleBeforeInstallPrompt = (e: Event) => {
+      e.preventDefault();
+      (window as any).deferredPrompt = e;
+    };
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+
     document.addEventListener('contextmenu', handleContextMenu);
     document.addEventListener('keydown', handleKeyDown);
     document.addEventListener('selectstart', handleSelectStart);
@@ -57,6 +64,7 @@ export default function SecurityWrapper({ children }: { children: React.ReactNod
       document.removeEventListener('keydown', handleKeyDown);
       document.removeEventListener('selectstart', handleSelectStart);
       document.removeEventListener('copy', handleCopy);
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
     };
   }, []);
 
