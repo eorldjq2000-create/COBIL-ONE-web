@@ -23,6 +23,11 @@ export const metadata: Metadata = {
     statusBarStyle: "default",
     title: "코빌원",
   },
+  icons: {
+    icon: '/favicon.ico',
+    shortcut: '/favicon.ico',
+    apple: '/icon-192x192.png',
+  },
   other: {
     google: "notranslate"
   }
