@@ -10,7 +10,6 @@ import { Home, Users, Settings, LogOut, X, Package, FolderTree, ChevronDown, Che
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { toast } from "sonner"
-import { Users } from "lucide-react"
 
 interface InventoryList {
   list_id: string
