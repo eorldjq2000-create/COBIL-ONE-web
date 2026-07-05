@@ -2,8 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { db } from '@/lib/firebase';
-import { collection, doc, updateDoc, onSnapshot, writeBatch, deleteDoc } from 'firebase/firestore';
-import { Search, Building2, ChevronDown, ChevronUp, Users, Ban, UserMinus, Trash2, Download, Edit2 } from 'lucide-react';
+import { collection, doc, updateDoc, onSnapshot, writeBatch, deleteDoc, serverTimestamp } from 'firebase/firestore';
+import { Search, Building2, ChevronDown, ChevronUp, Users, Ban, UserMinus, Trash2, Download, Edit2, Archive } from 'lucide-react';
 import { toast } from 'sonner';
 import { exportToCsv } from '@/lib/exportCsv';
 import { RankWeight, useAuth } from '@/contexts/AuthContext';
@@ -342,6 +342,43 @@ export default function AdminCompanies() {
                             >
                               <Ban className="w-4 h-4" />
                               {company.is_blocked ? '정지 해제' : '전체 정지'}
+                            </button>
+                            <button
+                              onClick={async (e) => {
+                                e.stopPropagation();
+                                if (confirm(`이 기업(${company.company_name || company.id})을 '폐업 처리'하시겠습니까?\n\n이 기업은 '폐업 기업 관리' 메뉴로 이동되며, 소속된 모든 직원은 '개인 회원'으로 방출됩니다. (30일 뒤 자동 영구 삭제)`)) {
+                                  try {
+                                    const batch = writeBatch(db);
+                                    // 1. 소속 직원 모두 방출
+                                    for (const user of companyUsers) {
+                                      batch.update(doc(db, 'Users', user.id), {
+                                        company_code: null,
+                                        company_name: null,
+                                        role: "personal",
+                                        planType: "PERSONAL",
+                                        permission_level: 0,
+                                        rank: "사원"
+                                      });
+                                    }
+                                    // 2. 기업 상태를 DELETED로 변경
+                                    batch.update(doc(db, 'Companies', company.id), {
+                                      status: "DELETED",
+                                      deleted_at: serverTimestamp()
+                                    });
+                                    await batch.commit();
+                                    if (appUser) await logAdminAction(appUser.uid, appUser.email || '', 'SOFT_DELETE_COMPANY', company.id, `${company.company_name} 기업 폐업 처리 (휴지통 이동) 및 직원 방출`);
+                                    toast.success('기업이 폐업 처리되어 폐업 보관함으로 이동되었습니다.');
+                                  } catch (error) {
+                                    console.error('Soft delete company failed', error);
+                                    toast.error('폐업 처리 중 오류가 발생했습니다.');
+                                  }
+                                }
+                              }}
+                              className="text-orange-600 bg-orange-50 dark:bg-orange-900/40 dark:text-orange-400 hover:opacity-80 px-3 py-1.5 rounded-lg flex items-center gap-1"
+                              title="폐업 처리 (휴지통으로 이동)"
+                            >
+                              <Archive className="w-4 h-4" />
+                              폐업
                             </button>
                             <button
                               onClick={async (e) => {
