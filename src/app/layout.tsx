@@ -4,6 +4,7 @@ import { ThemeProvider } from "@/components/ThemeProvider";
 import { Toaster } from "sonner";
 import { AuthProvider } from "@/contexts/AuthContext";
 import MainLayout from "@/components/MainLayout";
+import SecurityWrapper from "@/components/SecurityWrapper";
 
 export const metadata: Metadata = {
   title: "코빌원 (Cobuild One)",
@@ -31,9 +32,11 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <AuthProvider>
-            <MainLayout>
-              {children}
-            </MainLayout>
+            <SecurityWrapper>
+              <MainLayout>
+                {children}
+              </MainLayout>
+            </SecurityWrapper>
           </AuthProvider>
           <Toaster richColors position="bottom-right" />
         </ThemeProvider>
