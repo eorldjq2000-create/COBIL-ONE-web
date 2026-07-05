@@ -584,7 +584,7 @@ export default function Dashboard() {
               />
             </div>
           </div>
-          <div className="hidden md:block overflow-x-auto max-h-[600px] overflow-y-auto">
+          <div className="hidden md:block overflow-x-auto h-[600px] overflow-y-auto">
             <table className="w-full text-left text-sm whitespace-nowrap">
               <thead className="bg-neutral-50 dark:bg-neutral-900/80 sticky top-0 z-10 border-b border-neutral-200 dark:border-neutral-800">
                 <tr>
