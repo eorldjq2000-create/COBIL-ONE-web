@@ -136,7 +136,11 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
         {/* Mobile Header */}
         <div className="p-6 flex items-center justify-between border-b border-neutral-200 dark:border-neutral-800 shrink-0">
           <Link href="/" className="flex items-center gap-2" onClick={onClose}>
-            <img src="/logo-transparent.png" alt="COBIL-ONE" className="h-12 object-contain dark:drop-shadow-[0_0_8px_rgba(255,255,255,0.8)]" />
+            <img 
+              src="/logo.png" 
+              alt="COBIL-ONE" 
+              className="h-16 object-contain mix-blend-multiply dark:mix-blend-screen dark:invert dark:hue-rotate-180 transition-all" 
+            />
           </Link>
           <button 
             onClick={onClose}
