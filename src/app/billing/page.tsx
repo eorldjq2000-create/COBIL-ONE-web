@@ -192,7 +192,7 @@ export default function BillingPage() {
       monthlyPrice: "월 25,000원",
       annualPrice: "240,000원 / 1년 (20% 할인)",
       discount: "20% 할인",
-      originalPrice: "월 300,000원",
+      originalPrice: "연 300,000원",
       buttonText: "베이직 구매",
       features: [
         "창고(폴더) 최대 3개 생성",
@@ -215,7 +215,7 @@ export default function BillingPage() {
       monthlyPrice: "월 40,000원",
       annualPrice: "384,000원 / 1년 (20% 할인)",
       discount: "20% 할인",
-      originalPrice: "월 480,000원",
+      originalPrice: "연 480,000원",
       buttonText: "프로 구매",
       features: [
         "창고(폴더) 최대 10개 생성",
@@ -239,7 +239,7 @@ export default function BillingPage() {
       monthlyPrice: "월 80,000원",
       annualPrice: "768,000원 / 1년 (20% 할인)",
       discount: "20% 할인",
-      originalPrice: "월 960,000원",
+      originalPrice: "연 960,000원",
       buttonText: "프리미엄 구매",
       features: [
         "창고(폴더) 최대 25개 생성",
@@ -322,7 +322,7 @@ export default function BillingPage() {
                 <div className="mb-6 border-b border-gray-100 dark:border-neutral-800 pb-6 h-[140px] flex flex-col justify-end">
                   {plan.id !== "FREE" && isAnnual ? (
                     <div className="flex flex-col items-start mb-1 animate-in fade-in w-full">
-                      <span className="text-sm text-gray-400 line-through">월 {(getAmount(plan.id, false) * 12).toLocaleString()}원</span>
+                      <span className="text-sm text-gray-400 line-through">연 {(getAmount(plan.id, false) * 12).toLocaleString()}원</span>
                       <div className={`text-3xl font-extrabold ${plan.textColor} dark:text-white mt-1 mb-2`}>
                         {getAmount(plan.id, true).toLocaleString()}원
                         <span className="text-sm text-gray-500 font-normal ml-1">/ 1년</span>
