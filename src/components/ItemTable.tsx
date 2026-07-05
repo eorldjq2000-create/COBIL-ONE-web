@@ -697,8 +697,8 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
   )
 
   const sortedItems = [...filteredItems].sort((a, b) => {
-    let aVal: any = a[sortColumn] ?? ""
-    let bVal: any = b[sortColumn] ?? ""
+    let aVal: any = sortColumn === "status" ? getDisplayStatus(a) : (a[sortColumn] ?? "")
+    let bVal: any = sortColumn === "status" ? getDisplayStatus(b) : (b[sortColumn] ?? "")
     if (typeof aVal === "number" && typeof bVal === "number") {
       return sortDirection === "asc" ? aVal - bVal : bVal - aVal
     }
