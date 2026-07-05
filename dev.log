@@ -1,0 +1,73 @@
+
+> my-db@0.1.0 dev
+> next dev
+
+▲ Next.js 16.2.9 (Turbopack)
+- Local:         http://localhost:3000
+- Network:       http://192.168.50.4:3000
+- Environments: .env.local
+✓ Ready in 420ms
+
+(node:2928) MetadataLookupWarning: received unexpected error = All promises were rejected code = UNKNOWN
+(Use `node --trace-warnings ...` to show where the warning was created)
+Error: Could not load the default credentials. Browse to https://cloud.google.com/docs/authentication/getting-started for more information.
+    at ignore-listed frames
+⨯ unhandledRejection: Error: Could not load the default credentials. Browse to https://cloud.google.com/docs/authentication/getting-started for more information.
+    at ignore-listed frames
+⨯ unhandledRejection:  Error: Could not load the default credentials. Browse to https://cloud.google.com/docs/authentication/getting-started for more information.
+    at ignore-listed frames
+Error: Could not load the default credentials. Browse to https://cloud.google.com/docs/authentication/getting-started for more information.
+    at ignore-listed frames
+⨯ unhandledRejection: Error: Could not load the default credentials. Browse to https://cloud.google.com/docs/authentication/getting-started for more information.
+    at ignore-listed frames
+⨯ unhandledRejection:  Error: Could not load the default credentials. Browse to https://cloud.google.com/docs/authentication/getting-started for more information.
+    at ignore-listed frames
+Error: Could not load the default credentials. Browse to https://cloud.google.com/docs/authentication/getting-started for more information.
+    at ignore-listed frames
+⨯ unhandledRejection: Error: Could not load the default credentials. Browse to https://cloud.google.com/docs/authentication/getting-started for more information.
+    at ignore-listed frames
+⨯ unhandledRejection:  Error: Could not load the default credentials. Browse to https://cloud.google.com/docs/authentication/getting-started for more information.
+    at ignore-listed frames
+Error: Could not load the default credentials. Browse to https://cloud.google.com/docs/authentication/getting-started for more information.
+    at ignore-listed frames
+⨯ unhandledRejection: Error: Could not load the default credentials. Browse to https://cloud.google.com/docs/authentication/getting-started for more information.
+    at ignore-listed frames
+⨯ unhandledRejection:  Error: Could not load the default credentials. Browse to https://cloud.google.com/docs/authentication/getting-started for more information.
+    at ignore-listed frames
+Summarization error: Error: Could not load the default credentials. Browse to https://cloud.google.com/docs/authentication/getting-started for more information.
+    at POST (src\app\api\summarize\route.ts:23:42)
+  21 |     // 1. Fetch meeting
+  22 |     const meetingRef = adminDb.collection("Companies").doc(companyCode).collection("Meetin...
+> 23 |     const meetingSnap = await meetingRef.get()
+     |                                          ^
+  24 |     
+  25 |     if (!meetingSnap.exists) {
+  26 |       return NextResponse.json({ error: "Meeting not found" }, { status: 404 })
+ POST /api/summarize 500 in 13.5s (next.js: 785ms, application-code: 12.7s)
+Error: Could not load the default credentials. Browse to https://cloud.google.com/docs/authentication/getting-started for more information.
+    at POST (src\app\api\summarize\route.ts:23:42)
+  21 |     // 1. Fetch meeting
+  22 |     const meetingRef = adminDb.collection("Companies").doc(companyCode).collection("Meetin...
+> 23 |     const meetingSnap = await meetingRef.get()
+     |                                          ^
+  24 |     
+  25 |     if (!meetingSnap.exists) {
+  26 |       return NextResponse.json({ error: "Meeting not found" }, { status: 404 })
+⨯ unhandledRejection: Error: Could not load the default credentials. Browse to https://cloud.google.com/docs/authentication/getting-started for more information.
+    at POST (src\app\api\summarize\route.ts:23:42)
+  21 |     // 1. Fetch meeting
+  22 |     const meetingRef = adminDb.collection("Companies").doc(companyCode).collection("Meetin...
+> 23 |     const meetingSnap = await meetingRef.get()
+     |                                          ^
+  24 |     
+  25 |     if (!meetingSnap.exists) {
+  26 |       return NextResponse.json({ error: "Meeting not found" }, { status: 404 })
+⨯ unhandledRejection:  Error: Could not load the default credentials. Browse to https://cloud.google.com/docs/authentication/getting-started for more information.
+    at POST (src\app\api\summarize\route.ts:23:42)
+  21 |     // 1. Fetch meeting
+  22 |     const meetingRef = adminDb.collection("Companies").doc(companyCode).collection("Meetin...
+> 23 |     const meetingSnap = await meetingRef.get()
+     |                                          ^
+  24 |     
+  25 |     if (!meetingSnap.exists) {
+  26 |       return NextResponse.json({ error: "Meeting not found" }, { status: 404 })
