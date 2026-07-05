@@ -2,6 +2,8 @@ import { NextResponse } from "next/server"
 import { adminDb } from "@/lib/firebase-admin"
 import { GoogleGenerativeAI } from "@google/generative-ai"
 
+export const maxDuration = 60 // Prevent Vercel 504 Timeout for LLM tasks
+
 export async function POST(req: Request) {
   try {
     const { companyCode, meetingId } = await req.json()

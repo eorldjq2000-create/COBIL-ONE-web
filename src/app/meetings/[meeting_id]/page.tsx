@@ -154,10 +154,17 @@ export default function MeetingRoomPage({ params }: { params: Promise<{ meeting_
         })
       })
 
-      const data = await response.json()
+      let data;
+      const contentType = response.headers.get("content-type")
+      if (contentType && contentType.includes("application/json")) {
+        data = await response.json()
+      } else {
+        const text = await response.text()
+        throw new Error(`서버 응답 오류 (${response.status}): ${text.slice(0, 50)}...`)
+      }
 
       if (!response.ok) {
-        throw new Error(data.error || "API 요약 요청 실패")
+        throw new Error(data?.error || `API 요약 요청 실패 (${response.status})`)
       }
 
       toast.success("회의가 종료되었으며 성공적으로 요약되었습니다!")
