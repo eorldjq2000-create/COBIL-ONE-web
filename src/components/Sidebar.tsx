@@ -153,7 +153,12 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
         {/* User Info & Alarm Center */}
         <div className="px-6 py-4 border-b border-neutral-100 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-950/50 flex justify-between items-center">
           <div className="flex flex-col min-w-0 pr-2">
-            {appUser?.role === 'admin' ? (
+            {!appUser ? (
+              <>
+                <div className="text-sm font-bold text-neutral-900 dark:text-white truncate">게스트님</div>
+                <div className="text-xs text-neutral-500 truncate">COBIL-ONE 환영합니다!</div>
+              </>
+            ) : appUser?.role === 'admin' ? (
               <>
                 <div className="text-sm font-bold text-neutral-900 dark:text-white truncate">관리자님</div>
                 <div className="text-xs text-neutral-500 truncate">시스템 관리자 (admin)</div>
