@@ -167,7 +167,6 @@ export default function LandingPage() {
                 <p className="text-sm text-gray-500 mb-6">1개월 무료 체험</p>
                 <ul className="space-y-3 mb-8 flex-1 text-gray-600 dark:text-gray-400">
                   <li className="flex items-center gap-2">✓ 창고(폴더) 1개 생성 제한</li>
-                  <li className="flex items-center gap-2">✓ 자재 품목 100개 등록</li>
                   <li className="flex items-center gap-2">✓ 사용자 1명 (추가 불가)</li>
                   <li className="flex items-center gap-2">✓ 개인용 기본 캘린더</li>
                   <li className="flex items-center gap-2">✓ 데이터 암호화 백업</li>
@@ -188,7 +187,6 @@ export default function LandingPage() {
                 <p className="text-sm text-gray-500 mb-6">(VAT 포함, 20% 할인)</p>
                 <ul className="space-y-3 mb-8 flex-1 text-gray-600 dark:text-gray-400">
                   <li className="flex items-center gap-2">✓ 창고(폴더) 최대 3개 생성</li>
-                  <li className="flex items-center gap-2">✓ 자재 품목 200개 등록</li>
                   <li className="flex items-center gap-2">✓ 사용자 5명 초대 가능</li>
                   <li className="flex items-center gap-2">✓ 엑셀 일괄 업로드 지원</li>
                   <li className="flex items-center gap-2">✓ 대표님 전용 캘린더</li>
@@ -212,7 +210,6 @@ export default function LandingPage() {
                 <p className="text-sm text-blue-200 mb-6">(VAT 포함, 20% 할인)</p>
                 <ul className="space-y-3 mb-8 flex-1 text-blue-100">
                   <li className="flex items-center gap-2">✓ 창고(폴더) 최대 10개 생성</li>
-                  <li className="flex items-center gap-2">✓ 자재 품목 1,000개 등록</li>
                   <li className="flex items-center gap-2">✓ 사용자 10명 초대 가능</li>
                   <li className="flex items-center gap-2">✓ 스마트 바코드/QR 스캐너</li>
                   <li className="flex items-center gap-2">✓ 엑셀 완벽 지원 (업/다운로드)</li>
@@ -233,7 +230,6 @@ export default function LandingPage() {
                 <p className="text-sm text-gray-500 mb-6">(VAT 포함, 20% 할인)</p>
                 <ul className="space-y-3 mb-8 flex-1 text-gray-600 dark:text-gray-400">
                   <li className="flex items-center gap-2">✓ 창고(폴더) 최대 25개 생성</li>
-                  <li className="flex items-center gap-2">✓ 자재 품목 3,000개 등록</li>
                   <li className="flex items-center gap-2">✓ 사용자 15명 초대 가능</li>
                   <li className="flex items-center gap-2">✓ 스마트 바코드/QR 스캐너</li>
                   <li className="flex items-center gap-2">✓ 우선 기술 지원 (채팅/이메일)</li>

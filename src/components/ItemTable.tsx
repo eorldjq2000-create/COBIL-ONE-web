@@ -540,11 +540,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
       return
     }
 
-    const { maxItemsPerList } = getPlanLimits(appUser?.planType)
-    if (items.length >= maxItemsPerList) {
-      toast.error(`현재 요금제에서는 한 창고당 자재를 최대 ${maxItemsPerList}개까지만 등록할 수 있습니다. 요금제를 업그레이드해주세요.`)
-      return
-    }
+    // Item limit check removed
 
     const targetFolderId = folderId === "all" ? "unassigned" : folderId
     
