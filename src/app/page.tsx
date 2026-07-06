@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
-import { Package, ShieldCheck, Zap, BarChart, ChevronDown } from "lucide-react";
+import { Package, ShieldCheck, Zap, BarChart, ChevronDown, WifiOff } from "lucide-react";
 import { toast } from "sonner";
 
 declare global {
@@ -118,13 +118,20 @@ export default function LandingPage() {
 
         {/* Features */}
         <section className="py-20 container mx-auto px-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10">
             <div className="flex flex-col items-center text-center">
               <div className="w-16 h-16 bg-blue-100 dark:bg-blue-900/30 rounded-2xl flex items-center justify-center mb-6">
                 <Zap className="w-8 h-8 text-blue-600" />
               </div>
               <h3 className="text-xl font-bold mb-3">실시간 동기화</h3>
               <p className="text-gray-600 dark:text-gray-400">어떤 기기에서든 최신 재고 상태를 실시간으로 확인하고 수정할 수 있습니다.</p>
+            </div>
+            <div className="flex flex-col items-center text-center">
+              <div className="w-16 h-16 bg-orange-100 dark:bg-orange-900/30 rounded-2xl flex items-center justify-center mb-6">
+                <WifiOff className="w-8 h-8 text-orange-600" />
+              </div>
+              <h3 className="text-xl font-bold mb-3">오프라인 지원</h3>
+              <p className="text-gray-600 dark:text-gray-400">네트워크 연결이 끊겨도 안심하세요. 오프라인 작업 후 온라인 연결 시 자동 동기화됩니다.</p>
             </div>
             <div className="flex flex-col items-center text-center">
               <div className="w-16 h-16 bg-green-100 dark:bg-green-900/30 rounded-2xl flex items-center justify-center mb-6">
