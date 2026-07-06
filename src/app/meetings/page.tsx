@@ -128,7 +128,7 @@ export default function MeetingsPage() {
   )
 
   return (
-    <div className="p-4 md:p-8 max-w-5xl mx-auto">
+    <div className="w-full p-4 md:p-8 max-w-5xl mx-auto">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
         <div>
           <h1 className="text-2xl font-bold text-neutral-900 dark:text-white flex items-center gap-2">
