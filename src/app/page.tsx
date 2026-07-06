@@ -1,7 +1,8 @@
 "use client";
 
+import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
-import { Package, ShieldCheck, Zap, BarChart } from "lucide-react";
+import { Package, ShieldCheck, Zap, BarChart, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 
 declare global {
@@ -11,6 +12,19 @@ declare global {
 }
 
 export default function LandingPage() {
+  const [isSignupMenuOpen, setIsSignupMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setIsSignupMenuOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
   const handlePayment = (planName: string, amount: number) => {
     if (typeof window !== 'undefined' && window.IMP) {
       const { IMP } = window;
@@ -47,9 +61,34 @@ export default function LandingPage() {
             <Link href="/login" className="text-sm font-medium hover:text-blue-600 transition-colors">
               로그인
             </Link>
-            <Link href="/register" className="text-sm font-medium bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors">
-              회원가입
-            </Link>
+            <div className="relative" ref={menuRef}>
+              <button 
+                onClick={() => setIsSignupMenuOpen(!isSignupMenuOpen)} 
+                className="flex items-center gap-1 text-sm font-medium bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
+              >
+                회원가입
+                <ChevronDown className={`w-4 h-4 transition-transform ${isSignupMenuOpen ? 'rotate-180' : ''}`} />
+              </button>
+              
+              {isSignupMenuOpen && (
+                <div className="absolute right-0 mt-2 w-56 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-xl py-2 animate-in fade-in slide-in-from-top-2 duration-200 z-50">
+                  <Link 
+                    href="/register" 
+                    className="block px-4 py-3 text-sm font-medium text-neutral-700 dark:text-neutral-300 hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/30 transition-colors"
+                    onClick={() => setIsSignupMenuOpen(false)}
+                  >
+                    새로운 회사 등록 (대표자)
+                  </Link>
+                  <Link 
+                    href="/register-staff" 
+                    className="block px-4 py-3 text-sm font-medium text-neutral-700 dark:text-neutral-300 hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/30 transition-colors"
+                    onClick={() => setIsSignupMenuOpen(false)}
+                  >
+                    초대 코드로 가입 (직원용)
+                  </Link>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </header>
