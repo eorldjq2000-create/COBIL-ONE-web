@@ -1,21 +1,11 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { collection, query, onSnapshot, where, addDoc, serverTimestamp, updateDoc, doc } from "firebase/firestore"
-import { db, auth } from "@/lib/firebase"
+import { auth } from "@/lib/firebase"
 import { signOut } from "firebase/auth"
-import { useAuth, RankWeight } from "@/contexts/AuthContext"
-import { getPlanLimits } from "@/lib/planLimits"
-import { Home, Users, Settings, LogOut, X, Package, FolderTree, ChevronDown, ChevronRight, Plus, ClipboardList, Building2, FileCheck, Megaphone, Edit2, Save, Shield, HeadphonesIcon, CreditCard, Smartphone } from "lucide-react"
+import { useAuth } from "@/contexts/AuthContext"
+import { Home, Users, Settings, LogOut, X, Building2, CreditCard, BarChart3, Megaphone, Shield } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { toast } from "sonner"
-
-interface InventoryList {
-  list_id: string
-  list_name: string
-  is_deleted: boolean
-}
 
 const NavItem = ({ href, icon: Icon, label, isActive, pathname, onClose }: { href: string, icon: any, label: string, isActive?: boolean, pathname: string, onClose: () => void }) => {
   const active = isActive ?? pathname === href
@@ -38,83 +28,10 @@ const NavItem = ({ href, icon: Icon, label, isActive, pathname, onClose }: { hre
 export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose: () => void }) {
   const { appUser } = useAuth()
   const pathname = usePathname()
-  const [lists, setLists] = useState<InventoryList[]>([])
-  const [isListsExpanded, setIsListsExpanded] = useState(true)
-  const [isOrdersExpanded, setIsOrdersExpanded] = useState(true)
-
-  // Create List State
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
-  const [newListName, setNewListName] = useState("")
-
-  const [editingListId, setEditingListId] = useState<string | null>(null)
-  const [editingListName, setEditingListName] = useState("")
-
-  const handleSaveListName = async (listId: string) => {
-    if (!editingListName.trim()) return
-    const companyCode = appUser?.company_code
-    if (!companyCode) return
-    try {
-      await updateDoc(doc(db, "Companies", companyCode, "Inventory_Lists", listId), {
-        list_name: editingListName.trim()
-      })
-      setEditingListId(null)
-      toast.success("창고 이름이 변경되었습니다.")
-    } catch (e) {
-      toast.error("이름 변경 실패")
-    }
-  }
-
-  useEffect(() => {
-    if (!db || !appUser?.company_code) return
-    const companyCode = appUser.company_code
-
-    const listsQuery = query(
-      collection(db, "Companies", companyCode, "Inventory_Lists"), 
-      where("is_deleted", "==", false)
-    )
-    
-    const unsubscribe = onSnapshot(listsQuery, (snapshot) => {
-      const data = snapshot.docs.map(doc => ({ list_id: doc.id, ...doc.data() })) as InventoryList[]
-      data.sort((a, b) => a.list_name.localeCompare(b.list_name))
-      setLists(data)
-    })
-
-    return () => unsubscribe()
-  }, [appUser?.company_code])
-
-  const handleCreateList = async () => {
-    if (!newListName.trim()) return
-    const companyCode = appUser?.company_code
-    if (!companyCode) return
-
-    const { maxLists } = getPlanLimits(appUser?.planType)
-    if (lists.length >= maxLists) {
-      toast.error(`현재 요금제에서는 창고를 최대 ${maxLists}개까지만 생성할 수 있습니다. 요금제를 업그레이드해주세요.`)
-      return
-    }
-
-    try {
-      await addDoc(collection(db, "Companies", companyCode, "Inventory_Lists"), {
-        company_code: companyCode,
-        list_name: newListName.trim(),
-        is_deleted: false,
-        created_at: serverTimestamp()
-      })
-      toast.success("새 창고가 추가되었습니다.")
-      setNewListName("")
-      setIsCreateModalOpen(false)
-      setIsListsExpanded(true)
-    } catch (error) {
-      console.error(error)
-      toast.error("창고 생성에 실패했습니다.")
-    }
-  }
 
   const handleLogout = async () => {
     await signOut(auth)
   }
-
-
 
   return (
     <>
@@ -137,7 +54,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
           <Link href="/" className="flex items-center gap-2" onClick={onClose}>
             <img 
               src="/logo.png" 
-              alt="COBIL-ONE" 
+              alt="COBIL-ADMIN" 
               className="h-16 object-contain mix-blend-multiply dark:mix-blend-screen dark:invert dark:hue-rotate-180 transition-all" 
             />
           </Link>
@@ -152,149 +69,23 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
         {/* User Info & Alarm Center */}
         <div className="px-6 py-4 border-b border-neutral-100 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-950/50 flex justify-between items-center">
           <div className="flex flex-col min-w-0 pr-2">
-            {appUser?.role === 'admin' ? (
-              <>
-                <div className="text-sm font-bold text-neutral-900 dark:text-white truncate">관리자님</div>
-                <div className="text-xs text-neutral-500 truncate">시스템 관리자 (admin)</div>
-              </>
-            ) : (
-              <>
-                <div className="text-sm font-bold text-neutral-900 dark:text-white truncate">{appUser?.user_name || "사용자"} {appUser?.rank || (appUser?.role === 'master' ? '대표' : '사원')}님</div>
-                <div className="text-xs text-neutral-500 truncate">{appUser?.company_name || "회사"} ({appUser?.role})</div>
-              </>
-            )}
+            <div className="text-sm font-bold text-neutral-900 dark:text-white flex items-center gap-1 truncate">
+              <Shield className="w-4 h-4 text-blue-500" />
+              {appUser?.user_name || "관리자"} 님
+            </div>
+            <div className="text-xs text-neutral-500 truncate">시스템 관리자 (admin)</div>
           </div>
         </div>
 
         {/* Navigation Links */}
         <nav className="flex-1 overflow-y-auto p-4 space-y-1">
-          {appUser?.role === 'admin' && (
-            <div className="mb-4">
-              <NavItem href="/admin-x9q2m4z8v7p1b5c0w3n" icon={Shield} pathname={pathname} onClose={onClose} label="최고 관리자 패널 이동" />
-            </div>
-          )}
           <NavItem href="/" icon={Home} pathname={pathname} onClose={onClose} label="대시보드" isActive={pathname === "/"} />
-          <NavItem href="/board/notice" icon={Megaphone} pathname={pathname} onClose={onClose} label="공지사항" />
-          <NavItem href="/meetings" icon={Users} pathname={pathname} onClose={onClose} label="온라인 회의" isActive={pathname.startsWith("/meetings")} />
-          
-          {/* Inventory Lists Collapsible */}
-          <div className="pt-2">
-            <div className="flex items-center justify-between px-4 py-3 group">
-              <button 
-                onClick={() => setIsListsExpanded(!isListsExpanded)}
-                className="flex items-center gap-3 font-medium text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition-colors"
-              >
-                <Package className="w-5 h-5" />
-                창고 목록
-                {isListsExpanded ? <ChevronDown className="w-4 h-4 ml-1" /> : <ChevronRight className="w-4 h-4 ml-1" />}
-              </button>
-              {(appUser?.permission_level !== undefined && appUser.permission_level >= 3) && (
-                <button 
-                  onClick={() => setIsCreateModalOpen(true)}
-                  className="p-1 rounded bg-neutral-100 dark:bg-neutral-800 text-neutral-500 hover:text-blue-600 dark:hover:text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity"
-                  title="새 창고 추가"
-                >
-                  <Plus className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-            
-            {isListsExpanded && (
-              <div className="mt-1 ml-4 pl-4 border-l border-neutral-200 dark:border-neutral-800 space-y-1">
-                {lists.length === 0 ? (
-                  <div className="px-4 py-2 text-xs text-neutral-400">등록된 창고가 없습니다</div>
-                ) : (
-                  lists.map(list => (
-                    <div key={list.list_id} className="group relative flex items-center">
-                      {editingListId === list.list_id ? (
-                        <div className="flex items-center gap-1 w-full px-2 py-1">
-                          <input 
-                            autoFocus
-                            type="text" 
-                            value={editingListName}
-                            onChange={e => setEditingListName(e.target.value)}
-                            onKeyDown={e => e.key === 'Enter' && handleSaveListName(list.list_id)}
-                            className="flex-1 min-w-0 p-1 text-sm bg-white dark:bg-neutral-950 border border-blue-500 rounded focus:outline-none"
-                          />
-                          <button onClick={() => handleSaveListName(list.list_id)} className="p-1 text-blue-600 hover:bg-blue-100 rounded">
-                            <Save className="w-4 h-4" />
-                          </button>
-                          <button onClick={() => setEditingListId(null)} className="p-1 text-neutral-500 hover:bg-neutral-200 rounded">
-                            <X className="w-4 h-4" />
-                          </button>
-                        </div>
-                      ) : (
-                        <>
-                          <Link
-                            href={`/lists/${list.list_id}`}
-                            onClick={() => onClose()}
-                            className={`flex-1 flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                              pathname === `/lists/${list.list_id}`
-                                ? "bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400"
-                                : "text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800/50"
-                            }`}
-                          >
-                            <FolderTree className="w-4 h-4 shrink-0" />
-                            <span className="truncate pr-6">{list.list_name}</span>
-                          </Link>
-                          {(appUser?.permission_level !== undefined && appUser.permission_level >= 3) && (
-                            <button 
-                              onClick={(e) => {
-                                e.preventDefault()
-                                setEditingListId(list.list_id)
-                                setEditingListName(list.list_name)
-                              }}
-                              className="absolute right-2 p-1.5 text-neutral-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-md transition-colors opacity-0 group-hover:opacity-100"
-                              title="이름 변경"
-                            >
-                              <Edit2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  ))
-                )}
-              </div>
-            )}
-          </div>
-
-          <NavItem href="/transactions" icon={ClipboardList} pathname={pathname} onClose={onClose} label="입출고 내역" />
-
-          <NavItem href="/clients" icon={Building2} pathname={pathname} onClose={onClose} label="거래처 관리" />
-
-          {/* Orders Collapsible */}
-          <div className="pt-2">
-            <div className="flex items-center justify-between px-4 py-3 group">
-              <button 
-                onClick={() => setIsOrdersExpanded(!isOrdersExpanded)}
-                className="flex items-center gap-3 font-medium text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition-colors w-full"
-              >
-                <FileCheck className="w-5 h-5" />
-                발주 관리
-                <div className="flex-1" />
-                {isOrdersExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-              </button>
-            </div>
-            
-            {isOrdersExpanded && (
-              <div className="mt-1 ml-4 pl-4 border-l border-neutral-200 dark:border-neutral-800 space-y-1">
-                <NavItem href="/orders/request" icon={FileCheck} pathname={pathname} onClose={onClose} label="발주 신청함" />
-                <NavItem href="/orders/approvals" icon={FileCheck} pathname={pathname} onClose={onClose} label="발주 결재함" />
-                <NavItem href="/orders" icon={FileCheck} pathname={pathname} onClose={onClose} label="발주" />
-              </div>
-            )}
-          </div>
-
-          {appUser && appUser.planType !== "PERSONAL" && (RankWeight[appUser.rank || "사원"] > 1 || appUser.role === "master") && (
-            <NavItem href="/staff" icon={Users} pathname={pathname} onClose={onClose} label="회사 및 직원 관리" />
-          )}
+          <NavItem href="/subscriptions" icon={CreditCard} pathname={pathname} onClose={onClose} label="구독 및 결제 관리" />
+          <NavItem href="/sales" icon={BarChart3} pathname={pathname} onClose={onClose} label="매출 통계 차트" />
           
           <div className="pt-4 mt-4 border-t border-neutral-200 dark:border-neutral-800">
-            {appUser?.role === 'master' && (
-              <NavItem href="/billing" icon={CreditCard} pathname={pathname} onClose={onClose} label="구독 및 결제" />
-            )}
-            <NavItem href="/support" icon={HeadphonesIcon} pathname={pathname} onClose={onClose} label="고객센터" />
+            <NavItem href="/companies" icon={Building2} pathname={pathname} onClose={onClose} label="고객사 관리" />
+            <NavItem href="/users" icon={Users} pathname={pathname} onClose={onClose} label="사용자 관리" />
             <NavItem href="/system-notices" icon={Megaphone} pathname={pathname} onClose={onClose} label="시스템 공지" />
             <NavItem href="/settings" icon={Settings} pathname={pathname} onClose={onClose} label="설정" />
           </div>
@@ -311,39 +102,6 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
           </button>
         </div>
       </aside>
-
-      {/* Create List Modal */}
-      {isCreateModalOpen && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-neutral-900 w-full max-w-md rounded-2xl p-6 shadow-xl animate-in zoom-in-95 duration-200 border border-neutral-200 dark:border-neutral-800">
-            <h3 className="text-lg font-bold mb-4 text-neutral-900 dark:text-neutral-100">새 창고/목록 추가</h3>
-            <input 
-              autoFocus
-              type="text" 
-              placeholder="창고 이름을 입력하세요"
-              value={newListName}
-              onChange={(e) => setNewListName(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleCreateList()}
-              className="w-full p-3 border border-neutral-300 dark:border-neutral-700 rounded-lg mb-6 bg-transparent text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-            <div className="flex justify-end gap-2">
-              <button 
-                onClick={() => setIsCreateModalOpen(false)} 
-                className="px-4 py-2 font-medium text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-lg transition-colors"
-              >
-                취소
-              </button>
-              <button 
-                onClick={handleCreateList} 
-                disabled={!newListName.trim()} 
-                className="px-4 py-2 font-medium bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors"
-              >
-                추가
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </>
   )
 }

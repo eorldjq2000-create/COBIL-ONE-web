@@ -175,10 +175,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Route protection
   useEffect(() => {
     if (!loading) {
-      const isAuthRoute = pathname === "/login" || pathname === "/register" || pathname === "/register-staff" || pathname === "/register-personal" || pathname === "/forgot-password";
-      const isJoinRoute = pathname === "/join-company";
-      const isVerifyRoute = pathname === "/verify-email";
-      const isAdminPage = pathname.startsWith("/admin-x9q2m4z8v7p1b5c0w3n");
+      const isAuthRoute = pathname === "/login" || pathname === "/forgot-password";
       
       // Not logged in -> go to login
       if (!currentUser && !isAuthRoute) {
@@ -188,62 +185,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       
       // Logged in
       if (currentUser && appUser) {
-        // Email Verification Check
-        if (!currentUser.emailVerified) {
-          if (!isVerifyRoute) {
-            router.push("/verify-email");
-          }
+        // Non-admin user -> sign out and kick out
+        if (appUser.role !== "admin") {
+          signOut(auth).then(() => {
+            toast.error("관리자 계정만 접근할 수 있습니다.");
+            window.location.href = "/login";
+          });
           return;
         }
 
-        // If email verified, but trying to access verify page -> redirect to dashboard
-        if (currentUser.emailVerified && isVerifyRoute) {
-          router.push("/");
-          return;
-        }
-
-        // Any user (except admin) without company_code -> must go to /join-company
-        if (appUser.role !== "admin" && !appUser.company_code) {
-          if (!isJoinRoute) {
-            router.push("/join-company");
-          }
-          return;
-        }
-
-        // Admin User -> must go to admin panel
-        if (appUser.role === "admin") {
-          if (!isAdminPage) {
-            router.push("/admin-x9q2m4z8v7p1b5c0w3n");
-          }
-          return;
-        }
-
-        // Has company_code -> cannot stay on auth routes or join route
-        if (isAuthRoute || isJoinRoute) {
+        // Admin User -> cannot stay on auth routes
+        if (isAuthRoute) {
           router.push("/");
           return;
         }
       } else if (currentUser && !appUser) {
         // Logged in but appUser not loaded/exists
-        
-        // If we are actively registering, do NOT redirect. Let the registration page finish its flow.
         if (typeof window !== "undefined" && sessionStorage.getItem("isLoggingIn") === "true") {
            return;
         }
-
-        // Email Verification Check FIRST
-        if (!currentUser.emailVerified) {
-          if (!isVerifyRoute) {
-            router.push("/verify-email");
-          }
-          return;
-        }
-
-        // If email is verified, but they still have no appUser doc,
-        // they need to join a company (or create personal workspace)
-        if (!isJoinRoute) {
-           router.push("/join-company");
-        }
+        
+        // If they still have no appUser doc, or it's being evaluated...
+        // If they end up not being admin, the snapshot above will trigger and set appUser, 
+        // which will then be caught by the appUser.role !== "admin" check.
       }
     }
   }, [currentUser, appUser, loading, pathname, router]);
