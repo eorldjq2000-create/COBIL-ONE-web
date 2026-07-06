@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Package, ShieldCheck, Zap, BarChart, ChevronDown, WifiOff } from "lucide-react";
+import { Package, ShieldCheck, Zap, BarChart, ChevronDown, WifiOff, Users, MessageSquare } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -195,10 +195,17 @@ export default function LandingPage() {
                 },
                 {
                   id: "chat",
-                  title: "사내톡 (AI 요약)",
-                  description: "조직 내 실시간 채팅 및 소통 공간입니다. 긴 대화 내용을 AI가 자동으로 요약하여 업무 효율을 높여줍니다.",
-                  icon: <svg className="w-6 h-6 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8h2a2 2 0 012 2v6a2 2 0 01-2 2h-2v4l-4-4H9a1.994 1.994 0 01-1.414-.586m0 0L11 14h4a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2v4l.586-.586z" /></svg>,
+                  title: "사내톡",
+                  description: "조직 내 실시간 채팅 및 소통 공간입니다. 부서 및 팀원 간 빠르고 정확한 업무 지시와 소통을 지원합니다.",
+                  icon: <MessageSquare className="w-6 h-6 text-indigo-600" />,
                   bg: "bg-indigo-100 dark:bg-indigo-900/30"
+                },
+                {
+                  id: "meetings",
+                  title: "온라인 회의 (AI 요약)",
+                  description: "원격 화상 회의를 진행하고, 긴 대화 내용과 회의록을 AI가 자동으로 요약하여 업무 효율을 대폭 높여줍니다.",
+                  icon: <Users className="w-6 h-6 text-pink-600" />,
+                  bg: "bg-pink-100 dark:bg-pink-900/30"
                 },
                 {
                   id: "warehouse",
@@ -325,7 +332,7 @@ export default function LandingPage() {
                   <li className="flex items-center gap-2">✓ 창고(폴더) 최대 10개 생성</li>
                   <li className="flex items-center gap-2">✓ 사용자 10명 초대 가능</li>
                   <li className="flex items-center gap-2">✓ 발주 시스템 지원</li>
-                  <li className="flex items-center gap-2">✓ 사내톡 (AI 요약 월 4회)</li>
+                  <li className="flex items-center gap-2">✓ 사내톡 & 온라인 회의 (AI 요약 월 4회)</li>
                   <li className="flex items-center gap-2">✓ 거래처 무제한 & 직원 권한 제어</li>
                   <li className="flex items-center gap-2">✓ 스캐너 & 엑셀 완벽 지원</li>
                 </ul>
@@ -347,7 +354,7 @@ export default function LandingPage() {
                   <li className="flex items-center gap-2">✓ 창고(폴더) 최대 25개 생성</li>
                   <li className="flex items-center gap-2">✓ 사용자 15명 초대 가능</li>
                   <li className="flex items-center gap-2">✓ 발주 시스템 지원</li>
-                  <li className="flex items-center gap-2">✓ 사내톡 (AI 요약 무제한)</li>
+                  <li className="flex items-center gap-2">✓ 사내톡 & 온라인 회의 (AI 요약 무제한)</li>
                   <li className="flex items-center gap-2">✓ 대표 전용 고급 통계 대시보드</li>
                   <li className="flex items-center gap-2">✓ 직원 상세 권한 제어 및 우선 지원</li>
                 </ul>
