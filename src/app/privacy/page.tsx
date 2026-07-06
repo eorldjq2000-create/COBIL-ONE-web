@@ -16,44 +16,53 @@ export default function PrivacyPage() {
         
         <div className="prose dark:prose-invert max-w-none text-gray-600 dark:text-gray-400 space-y-6">
           <section>
-            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">1. 개인정보의 수집 및 이용 목적</h2>
-            <p>
-              코빌(COBIL) (이하 "회사")는 다음의 목적을 위하여 개인정보를 처리합니다. 처리하고 있는 개인정보는 다음의 목적 이외의 용도로는 이용되지 않으며, 이용 목적이 변경되는 경우에는 개인정보 보호법에 따라 별도의 동의를 받는 등 필요한 조치를 이행할 예정입니다.
-            </p>
-            <ul className="list-disc pl-5 mt-2 space-y-1">
-              <li>회원가입 및 관리</li>
-              <li>서비스 제공 및 계약의 이행</li>
-              <li>고충 처리 및 분쟁 해결</li>
-            </ul>
-          </section>
-
-          <section>
-            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">2. 수집하는 개인정보 항목</h2>
-            <p>회사는 서비스 제공을 위해 아래와 같은 개인정보를 수집하고 있습니다.</p>
-            <ul className="list-disc pl-5 mt-2 space-y-1">
-              <li>필수항목: 이메일 주소, 비밀번호, 이름, 연락처</li>
-              <li>선택항목: 직급, 소속 회사 정보 등</li>
-            </ul>
-          </section>
-
-          <section>
-            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">3. 개인정보의 보유 및 이용기간</h2>
-            <p>
-              회사는 법령에 따른 개인정보 보유·이용기간 또는 정보주체로부터 개인정보를 수집 시에 동의받은 개인정보 보유·이용기간 내에서 개인정보를 처리·보유합니다. 원칙적으로 개인정보 수집 및 이용목적이 달성된 후에는 해당 정보를 지체 없이 파기합니다.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">4. 개인정보 보호책임자</h2>
-            <p>
-              회사는 개인정보 처리에 관한 업무를 총괄해서 책임지고, 개인정보 처리와 관련한 정보주체의 불만처리 및 피해구제 등을 위하여 아래와 같이 개인정보 보호책임자를 지정하고 있습니다.
-            </p>
-            <div className="mt-2 p-4 bg-gray-50 dark:bg-neutral-800 rounded-lg">
-              <p>성명: 정지우</p>
-              <p>소속: 코빌(COBIL)</p>
-              <p>전화번호: 010-9275-9991 (평일 10시~17시)</p>
-              <p>이메일: eorldjq2000@gmail.com</p>
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">개인정보 수집 및 이용 동의 (필수)</h2>
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700 border border-gray-200 dark:border-gray-700">
+                <thead className="bg-gray-50 dark:bg-gray-800">
+                  <tr>
+                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">수집 목적</th>
+                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">수집 항목</th>
+                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">보유 및 이용 기간</th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white dark:bg-neutral-900 divide-y divide-gray-200 dark:divide-gray-700">
+                  <tr>
+                    <td className="px-6 py-4 text-sm font-medium text-gray-900 dark:text-white">회원 가입 및 관리</td>
+                    <td className="px-6 py-4 text-sm text-gray-500 dark:text-gray-400">이메일 주소, 비밀번호, 닉네임(이름), 프로필 사진, 소속(회사/부서명)</td>
+                    <td className="px-6 py-4 text-sm text-gray-500 dark:text-gray-400">회원 탈퇴 시 즉시 파기<br/>(단, 아래 법령 기준 항목 제외)</td>
+                  </tr>
+                  <tr>
+                    <td className="px-6 py-4 text-sm font-medium text-gray-900 dark:text-white">사내톡 기능 제공</td>
+                    <td className="px-6 py-4 text-sm text-gray-500 dark:text-gray-400">대화 상대방 정보, 메시지 내용, 첨부파일 데이터, 접속 로그 및 IP 정보</td>
+                    <td className="px-6 py-4 text-sm text-gray-500 dark:text-gray-400">회원 탈퇴 시 또는 서비스 종료 시까지</td>
+                  </tr>
+                  <tr>
+                    <td className="px-6 py-4 text-sm font-medium text-gray-900 dark:text-white">유료 서비스 결제 및 환불 처리</td>
+                    <td className="px-6 py-4 text-sm text-gray-500 dark:text-gray-400">포트원(PortOne) 결제 모듈 연동 및 결제 대행사(PG사)로부터 제공받는 결제 승인 번호, 결제 상태 정보, 계좌 정보 (주민등록번호나 카드번호 원본은 직접 수집하지 않음)</td>
+                    <td className="px-6 py-4 text-sm text-gray-500 dark:text-gray-400">전자상거래법에 따라 5년간 보관</td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
+          </section>
+
+          <section>
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">법령에 따른 개인정보 보유 항목 안내 (중요)</h2>
+            <p className="mb-4">회원탈퇴를 하더라도 아래의 법령 규정에 따라 결제 및 거래 기록은 일정 기간 보관됩니다.</p>
+            <ul className="list-disc pl-5 mt-2 space-y-2">
+              <li><strong>계약 또는 청약철회 등에 관한 기록:</strong> 5년 (전자상거래법)</li>
+              <li><strong>대금결제 및 재화 등의 공급에 관한 기록:</strong> 5년 (전자상거래법)</li>
+              <li><strong>소비자의 불만 또는 분쟁처리에 관한 기록:</strong> 3년 (전자상거래법)</li>
+              <li><strong>웹사이트 방문 기록(로그):</strong> 3개월 (통신비밀보호법)</li>
+            </ul>
+          </section>
+
+          <section>
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">동의 거부 권리 고지</h2>
+            <p>
+              귀하는 본 개인정보 수집 및 이용 동의를 거부할 권리가 있습니다. 다만, 필수 항목에 동의하지 않으실 경우 회원가입, 사내톡 이용 및 유료 서비스 결제가 불가능합니다.
+            </p>
           </section>
         </div>
       </div>
