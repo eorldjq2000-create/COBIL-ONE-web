@@ -19,7 +19,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
   const isAuthPage = pathname.startsWith("/login") || pathname.startsWith("/register") || pathname.startsWith("/join-company") || pathname.startsWith("/forgot-password") || pathname.startsWith("/verify-email")
   const isPublicRoute = pathname === "/" || pathname === "/terms" || pathname === "/privacy" || pathname === "/refund" || pathname === "/pricing"
   
-  const isNoSidebarPage = isAuthPage || isPublicRoute;
+  const isNoSidebarPage = isAuthPage;
   const { appUser } = useAuth()
   const [isBlocked, setIsBlocked] = useState(false)
   const [blockReason, setBlockReason] = useState("")
