@@ -40,7 +40,7 @@ export default function MeetingsPage() {
         </div>
         <h2 className="text-2xl font-bold mb-4">프로 플랜 기능입니다</h2>
         <p className="text-neutral-500 mb-8 max-w-md">
-          온라인 회의 및 AI 요약 기능은 프로 플랜 이상에서 사용할 수 있습니다.
+          사내톡 및 AI 요약 기능은 프로 플랜 이상에서 사용할 수 있습니다.
           더 많은 기능을 이용하시려면 요금제를 업그레이드 해주세요.
         </p>
         <Link 
@@ -157,7 +157,7 @@ export default function MeetingsPage() {
         <div>
           <h1 className="text-2xl font-bold text-neutral-900 dark:text-white flex items-center gap-2">
             <Users className="w-6 h-6 text-blue-500" />
-            온라인 회의
+            사내톡
           </h1>
           <p className="text-neutral-500 dark:text-neutral-400 mt-1">
             실시간 채팅 회의를 진행하고 AI가 자동으로 요약한 결과를 확인하세요.

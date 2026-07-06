@@ -97,20 +97,19 @@ export default function LoginPage() {
         // ------------------------------
         
         userData = userDoc.data();
-
         if (userData?.role === 'admin') {
           toast.error("관리자 전용 웹앱을 통해 로그인해주세요.");
           await auth.signOut();
           return;
         } else {
           toast.success("계정 확인 중...");
-          router.push("/");
+          router.push("/dashboard");
         }
       } catch (dbError) {
         console.error("Database operation failed during login:", dbError);
         // If DB fails, they are still authenticated. We can redirect to home or show a specific error.
         toast.success("로그인 성공 (일부 정보 불러오기 실패)");
-        router.push("/");
+        router.push("/dashboard");
       }
     } catch (error: any) {
       console.error("Login auth error:", error);

@@ -6,7 +6,7 @@ import { db, auth } from "@/lib/firebase"
 import { signOut } from "firebase/auth"
 import { useAuth, RankWeight } from "@/contexts/AuthContext"
 import { getPlanLimits } from "@/lib/planLimits"
-import { Home, Users, Settings, LogOut, X, Package, FolderTree, ChevronDown, ChevronRight, Plus, ClipboardList, Building2, FileCheck, Megaphone, Edit2, Save, Shield, HeadphonesIcon, CreditCard, Smartphone, Lock, Video } from "lucide-react"
+import { Home, Users, Settings, LogOut, X, Package, FolderTree, ChevronDown, ChevronRight, Plus, ClipboardList, Building2, FileCheck, Megaphone, Edit2, Save, Shield, HeadphonesIcon, CreditCard, Smartphone, Lock, MessageSquare } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { toast } from "sonner"
@@ -309,7 +309,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
             <NavItem href="/staff" icon={Users} pathname={pathname} onClose={onClose} label="회사 및 직원 관리" />
           )}
 
-          <NavItem href="/meetings" icon={Video} pathname={pathname} onClose={onClose} label="온라인 회의" isLocked={!getPlanLimits(appUser?.planType).canUseMeetings} />
+          <NavItem href="/meetings" icon={MessageSquare} pathname={pathname} onClose={onClose} label="사내톡" isLocked={!getPlanLimits(appUser?.planType).canUseMeetings} />
           
           <div className="pt-4 mt-4 border-t border-neutral-200 dark:border-neutral-800">
             {appUser?.role === 'master' && (
