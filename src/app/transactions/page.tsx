@@ -32,6 +32,29 @@ function TransactionsContent() {
   const highlightId = searchParams.get("highlight")
   const t = searchParams.get("t")
   const [activeHighlightId, setActiveHighlightId] = useState<string | null>(highlightId)
+
+  const hasCustomPermission = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewTransactions !== false;
+
+  if (!appUser) return null
+  if (!hasCustomPermission) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[60vh] p-4 text-center">
+        <div className="bg-neutral-100 dark:bg-neutral-800 rounded-full p-6 mb-6">
+          <ClipboardList className="w-12 h-12 text-neutral-400" />
+        </div>
+        <h2 className="text-2xl font-bold mb-4">접근 권한이 없습니다</h2>
+        <p className="text-neutral-500 mb-8 max-w-md">
+          이 메뉴에 접근할 수 있는 권한이 없습니다. 관리자에게 문의하세요.
+        </p>
+        <button 
+          onClick={() => router.push("/dashboard")}
+          className="bg-blue-600 hover:bg-blue-700 text-white font-medium px-6 py-3 rounded-xl transition-colors"
+        >
+          대시보드로 돌아가기
+        </button>
+      </div>
+    )
+  }
   
   useEffect(() => {
     setActiveHighlightId(highlightId)

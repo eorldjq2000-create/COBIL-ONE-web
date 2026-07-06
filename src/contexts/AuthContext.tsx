@@ -19,6 +19,12 @@ export const RankWeight: Record<RankType, number> = {
   "대표": 99
 };
 
+export interface UserPermissions {
+  canViewClients?: boolean;
+  canViewOrders?: boolean;
+  canViewTransactions?: boolean;
+}
+
 export interface AppUser {
   uid: string;
   email: string;
@@ -33,6 +39,7 @@ export interface AppUser {
   maxStaff?: number;
   maxLists?: number;
   is_blocked?: boolean;
+  custom_permissions?: UserPermissions;
 }
 
 interface AuthContextType {

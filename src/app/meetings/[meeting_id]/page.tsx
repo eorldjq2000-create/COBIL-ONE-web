@@ -140,8 +140,25 @@ export default function MeetingRoomPage({ params }: { params: Promise<{ meeting_
     reader.readAsDataURL(file)
   }
 
-  const handleEndAndSummarize = async () => {
-    if (!confirm("회의를 종료하고 AI 요약을 시작하시겠습니까?")) return
+  const handleEndMeeting = async () => {
+    if (!confirm("회의를 종료하시겠습니까? (종료 후에도 AI 요약을 진행할 수 있습니다)")) return
+    if (!appUser?.company_code) return
+
+    try {
+      const meetingRef = doc(db, "Companies", appUser.company_code, "Meetings", meeting_id as string)
+      await updateDoc(meetingRef, {
+        status: "completed",
+        ended_at: serverTimestamp()
+      })
+      toast.success("회의가 종료되었습니다.")
+    } catch (error) {
+      console.error(error)
+      toast.error("회의 종료 실패")
+    }
+  }
+
+  const handleSummarize = async () => {
+    if (!confirm("AI 요약을 시작하시겠습니까?")) return
     if (!appUser?.company_code) return
 
     const planLimits = getPlanLimits(appUser?.planType)
@@ -237,16 +254,15 @@ export default function MeetingRoomPage({ params }: { params: Promise<{ meeting_
 
       const meetingRef = doc(db, "Companies", appUser.company_code, "Meetings", meeting_id as string)
       await updateDoc(meetingRef, {
-        status: "completed",
         summary: summary,
-        ended_at: serverTimestamp()
       })
 
-      toast.success("회의가 종료되었으며 성공적으로 요약되었습니다!")
+      toast.success("성공적으로 요약되었습니다!")
       
     } catch (error: any) {
       console.error(error)
       toast.error(`AI 요약 실패: ${error.message}`)
+    } finally {
       setIsSummarizing(false)
     }
   }
@@ -260,7 +276,7 @@ export default function MeetingRoomPage({ params }: { params: Promise<{ meeting_
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] md:h-screen bg-neutral-50 dark:bg-black max-w-4xl mx-auto border-x border-neutral-200 dark:border-neutral-800">
+    <div className="flex flex-col h-[calc(100vh-4rem)] md:h-screen bg-neutral-50 dark:bg-black w-full">
       
       {/* Header */}
       <div className="bg-white dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800 p-4 flex items-center justify-between shrink-0">
@@ -281,21 +297,32 @@ export default function MeetingRoomPage({ params }: { params: Promise<{ meeting_
           </div>
         </div>
         
-        {meeting.status === 'ongoing' && (
-          <button
-            onClick={handleEndAndSummarize}
-            disabled={isSummarizing || messages.length === 0}
-            className="shrink-0 bg-neutral-900 hover:bg-black dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-black px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors disabled:opacity-50"
-          >
-            {isSummarizing ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <Bot className="w-4 h-4" />
-            )}
-            <span className="hidden sm:inline">AI 요약 및 종료</span>
-            <span className="sm:hidden">요약</span>
-          </button>
-        )}
+        <div className="flex gap-2">
+          {meeting.status === 'ongoing' && (
+            <button
+              onClick={handleEndMeeting}
+              className="shrink-0 bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors"
+            >
+              <span className="hidden sm:inline">회의 종료</span>
+              <span className="sm:hidden">종료</span>
+            </button>
+          )}
+          {meeting.status === 'completed' && !meeting.summary && (
+            <button
+              onClick={handleSummarize}
+              disabled={isSummarizing || messages.length === 0}
+              className="shrink-0 bg-neutral-900 hover:bg-black dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-black px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors disabled:opacity-50"
+            >
+              {isSummarizing ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Bot className="w-4 h-4" />
+              )}
+              <span className="hidden sm:inline">AI 요약 생성</span>
+              <span className="sm:hidden">요약</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Main Content Area */}

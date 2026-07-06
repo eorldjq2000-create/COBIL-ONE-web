@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { Package, ShieldCheck, Zap, BarChart, ChevronDown, WifiOff } from "lucide-react";
 import { toast } from "sonner";
+import { useAuth } from "@/contexts/AuthContext";
 
 declare global {
   interface Window {
@@ -12,6 +13,7 @@ declare global {
 }
 
 export default function LandingPage() {
+  const { appUser } = useAuth();
   const [isSignupMenuOpen, setIsSignupMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -58,37 +60,50 @@ export default function LandingPage() {
       <header className="sticky top-0 z-50 bg-white/80 dark:bg-black/80 backdrop-blur-md border-b border-gray-200 dark:border-gray-800">
         <div className="container mx-auto px-4 h-16 flex items-center justify-end">
           <div className="flex items-center gap-4">
-            <Link href="/login" className="text-sm font-medium hover:text-blue-600 transition-colors">
-              로그인
-            </Link>
-            <div className="relative" ref={menuRef}>
-              <button 
-                onClick={() => setIsSignupMenuOpen(!isSignupMenuOpen)} 
-                className="flex items-center gap-1 text-sm font-medium bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
-              >
-                회원가입
-                <ChevronDown className={`w-4 h-4 transition-transform ${isSignupMenuOpen ? 'rotate-180' : ''}`} />
-              </button>
-              
-              {isSignupMenuOpen && (
-                <div className="absolute right-0 mt-2 w-56 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-xl py-2 animate-in fade-in slide-in-from-top-2 duration-200 z-50">
-                  <Link 
-                    href="/register" 
-                    className="block px-4 py-3 text-sm font-medium text-neutral-700 dark:text-neutral-300 hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/30 transition-colors"
-                    onClick={() => setIsSignupMenuOpen(false)}
+            {appUser ? (
+              <>
+                <span className="text-sm font-medium text-neutral-600 dark:text-neutral-400">
+                  {appUser.user_name}님
+                </span>
+                <Link href="/dashboard" className="text-sm font-medium bg-blue-50 text-blue-600 px-3 py-1.5 rounded-lg hover:bg-blue-100 transition-colors">
+                  대시보드
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link href="/login" className="text-sm font-medium hover:text-blue-600 transition-colors">
+                  로그인
+                </Link>
+                <div className="relative" ref={menuRef}>
+                  <button 
+                    onClick={() => setIsSignupMenuOpen(!isSignupMenuOpen)} 
+                    className="flex items-center gap-1 text-sm font-medium bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
                   >
-                    새로운 회사 등록 (대표자)
-                  </Link>
-                  <Link 
-                    href="/register-staff" 
-                    className="block px-4 py-3 text-sm font-medium text-neutral-700 dark:text-neutral-300 hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/30 transition-colors"
-                    onClick={() => setIsSignupMenuOpen(false)}
-                  >
-                    초대 코드로 가입 (직원용)
-                  </Link>
+                    회원가입
+                    <ChevronDown className={`w-4 h-4 transition-transform ${isSignupMenuOpen ? 'rotate-180' : ''}`} />
+                  </button>
+                  
+                  {isSignupMenuOpen && (
+                    <div className="absolute right-0 mt-2 w-56 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-xl py-2 animate-in fade-in slide-in-from-top-2 duration-200 z-50">
+                      <Link 
+                        href="/register" 
+                        className="block px-4 py-3 text-sm font-medium text-neutral-700 dark:text-neutral-300 hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/30 transition-colors"
+                        onClick={() => setIsSignupMenuOpen(false)}
+                      >
+                        새로운 회사 등록 (대표자)
+                      </Link>
+                      <Link 
+                        href="/register-staff" 
+                        className="block px-4 py-3 text-sm font-medium text-neutral-700 dark:text-neutral-300 hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/30 transition-colors"
+                        onClick={() => setIsSignupMenuOpen(false)}
+                      >
+                        초대 코드로 가입 (직원용)
+                      </Link>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
+              </>
+            )}
           </div>
         </div>
       </header>
@@ -106,12 +121,20 @@ export default function LandingPage() {
               코빌원이 당신의 비즈니스 효율을 극대화합니다.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-              <Link href="/register" className="w-full sm:w-auto px-8 py-4 bg-blue-600 text-white text-lg font-bold rounded-xl hover:bg-blue-700 transition-colors shadow-lg hover:shadow-xl">
-                무료로 시작하기
-              </Link>
-              <Link href="/login" className="w-full sm:w-auto px-8 py-4 bg-white dark:bg-neutral-800 text-gray-900 dark:text-white text-lg font-bold rounded-xl border border-gray-200 dark:border-neutral-700 hover:bg-gray-50 dark:hover:bg-neutral-700 transition-colors">
-                대시보드로 이동
-              </Link>
+              {appUser ? (
+                <Link href="/dashboard" className="w-full sm:w-auto px-8 py-4 bg-blue-600 text-white text-lg font-bold rounded-xl hover:bg-blue-700 transition-colors shadow-lg hover:shadow-xl">
+                  대시보드로 이동
+                </Link>
+              ) : (
+                <>
+                  <Link href="/register" className="w-full sm:w-auto px-8 py-4 bg-blue-600 text-white text-lg font-bold rounded-xl hover:bg-blue-700 transition-colors shadow-lg hover:shadow-xl">
+                    무료로 시작하기
+                  </Link>
+                  <Link href="/login" className="w-full sm:w-auto px-8 py-4 bg-white dark:bg-neutral-800 text-gray-900 dark:text-white text-lg font-bold rounded-xl border border-gray-200 dark:border-neutral-700 hover:bg-gray-50 dark:hover:bg-neutral-700 transition-colors">
+                    로그인
+                  </Link>
+                </>
+              )}
             </div>
           </div>
         </section>
@@ -212,7 +235,7 @@ export default function LandingPage() {
                 <ul className="space-y-3 mb-8 flex-1 text-blue-100">
                   <li className="flex items-center gap-2">✓ 창고(폴더) 최대 10개 생성</li>
                   <li className="flex items-center gap-2">✓ 사용자 10명 초대 가능</li>
-                  <li className="flex items-center gap-2">✓ 발주/주문 시스템 지원</li>
+                  <li className="flex items-center gap-2">✓ 발주 시스템 지원</li>
                   <li className="flex items-center gap-2">✓ 온라인 회의 (AI 요약 월 4회)</li>
                   <li className="flex items-center gap-2">✓ 거래처 무제한 & 직원 권한 제어</li>
                   <li className="flex items-center gap-2">✓ 스캐너 & 엑셀 완벽 지원</li>
@@ -234,7 +257,7 @@ export default function LandingPage() {
                 <ul className="space-y-3 mb-8 flex-1 text-gray-600 dark:text-gray-400">
                   <li className="flex items-center gap-2">✓ 창고(폴더) 최대 25개 생성</li>
                   <li className="flex items-center gap-2">✓ 사용자 15명 초대 가능</li>
-                  <li className="flex items-center gap-2">✓ 발주/주문 시스템 지원</li>
+                  <li className="flex items-center gap-2">✓ 발주 시스템 지원</li>
                   <li className="flex items-center gap-2">✓ 온라인 회의 (AI 요약 무제한)</li>
                   <li className="flex items-center gap-2">✓ 대표 전용 고급 통계 대시보드</li>
                   <li className="flex items-center gap-2">✓ 직원 상세 권한 제어 및 우선 지원</li>

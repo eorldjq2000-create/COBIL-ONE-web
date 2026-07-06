@@ -272,32 +272,38 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
             )}
           </div>
 
-          <NavItem href="/transactions" icon={ClipboardList} pathname={pathname} onClose={onClose} label="입출고 내역" />
+          {appUser?.custom_permissions?.canViewTransactions !== false && (
+            <NavItem href="/transactions" icon={ClipboardList} pathname={pathname} onClose={onClose} label="입출고 내역" />
+          )}
 
-          <NavItem href="/clients" icon={Building2} pathname={pathname} onClose={onClose} label="거래처 관리" isLocked={!getPlanLimits(appUser?.planType).canUseClients} />
+          {appUser?.custom_permissions?.canViewClients !== false && (
+            <NavItem href="/clients" icon={Building2} pathname={pathname} onClose={onClose} label="거래처 관리" isLocked={!getPlanLimits(appUser?.planType).canUseClients} />
+          )}
 
           {/* Orders Collapsible */}
-          <div className="pt-2">
-            <div className="flex items-center justify-between px-4 py-3 group">
-              <button 
-                onClick={() => setIsOrdersExpanded(!isOrdersExpanded)}
-                className="flex items-center gap-3 font-medium text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition-colors w-full"
-              >
-                <FileCheck className="w-5 h-5" />
-                발주 관리
-                <div className="flex-1" />
-                {isOrdersExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-              </button>
-            </div>
-            
-            {isOrdersExpanded && (
-              <div className="mt-1 ml-4 pl-4 border-l border-neutral-200 dark:border-neutral-800 space-y-1">
-                <NavItem href="/orders/request" icon={FileCheck} pathname={pathname} onClose={onClose} label="발주 신청함" isLocked={!getPlanLimits(appUser?.planType).canUseOrders} />
-                <NavItem href="/orders/approvals" icon={FileCheck} pathname={pathname} onClose={onClose} label="발주 결재함" isLocked={!getPlanLimits(appUser?.planType).canUseOrders} />
-                <NavItem href="/orders" icon={FileCheck} pathname={pathname} onClose={onClose} label="발주" isLocked={!getPlanLimits(appUser?.planType).canUseOrders} />
+          {appUser?.custom_permissions?.canViewOrders !== false && (
+            <div className="pt-2">
+              <div className="flex items-center justify-between px-4 py-3 group">
+                <button 
+                  onClick={() => setIsOrdersExpanded(!isOrdersExpanded)}
+                  className="flex items-center gap-3 font-medium text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition-colors w-full"
+                >
+                  <FileCheck className="w-5 h-5" />
+                  발주 관리
+                  <div className="flex-1" />
+                  {isOrdersExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                </button>
               </div>
-            )}
-          </div>
+              
+              {isOrdersExpanded && (
+                <div className="mt-1 ml-4 pl-4 border-l border-neutral-200 dark:border-neutral-800 space-y-1">
+                  <NavItem href="/orders/request" icon={FileCheck} pathname={pathname} onClose={onClose} label="발주 신청함" isLocked={!getPlanLimits(appUser?.planType).canUseOrders} />
+                  <NavItem href="/orders/approvals" icon={FileCheck} pathname={pathname} onClose={onClose} label="발주 결재함" isLocked={!getPlanLimits(appUser?.planType).canUseOrders} />
+                  <NavItem href="/orders" icon={FileCheck} pathname={pathname} onClose={onClose} label="발주" isLocked={!getPlanLimits(appUser?.planType).canUseOrders} />
+                </div>
+              )}
+            </div>
+          )}
 
           {appUser && appUser.planType !== "PERSONAL" && (RankWeight[appUser.rank || "사원"] > 1 || appUser.role === "master") && (
             <NavItem href="/staff" icon={Users} pathname={pathname} onClose={onClose} label="회사 및 직원 관리" />

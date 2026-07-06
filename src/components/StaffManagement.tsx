@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react";
 import { collection, query, where, onSnapshot, doc, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { useAuth, RankType, RankWeight } from "@/contexts/AuthContext";
+import { useAuth, RankType, RankWeight, UserPermissions } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { Users, Copy, Trash2, ShieldCheck, UserCog, Lock, Settings2 } from "lucide-react";
+import { Users, Copy, Trash2, ShieldCheck, UserCog, Lock, Settings2, X } from "lucide-react";
 import { getPlanLimits } from "@/lib/planLimits";
 
 interface StaffUser {
@@ -15,11 +15,15 @@ interface StaffUser {
   role: string;
   rank?: RankType;
   joined_at: any;
+  custom_permissions?: UserPermissions;
 }
 
 export default function StaffManagement() {
   const { appUser } = useAuth();
   const [staff, setStaff] = useState<StaffUser[]>([]);
+  const [selectedPermissionsUser, setSelectedPermissionsUser] = useState<StaffUser | null>(null);
+  const [customPermissions, setCustomPermissions] = useState<UserPermissions>({});
+  const [isUpdatingPermissions, setIsUpdatingPermissions] = useState(false);
 
   useEffect(() => {
     if (!db || !appUser?.company_code) return;
@@ -93,15 +97,33 @@ export default function StaffManagement() {
     }
   };
 
+  const handleSavePermissions = async () => {
+    if (!selectedPermissionsUser) return;
+    setIsUpdatingPermissions(true);
+    try {
+      await updateDoc(doc(db, "Users", selectedPermissionsUser.uid), {
+        custom_permissions: customPermissions
+      });
+      toast.success(`${selectedPermissionsUser.user_name}님의 권한이 업데이트되었습니다.`);
+      setSelectedPermissionsUser(null);
+    } catch (error) {
+      console.error("Permission update error:", error);
+      toast.error("권한 업데이트에 실패했습니다.");
+    } finally {
+      setIsUpdatingPermissions(false);
+    }
+  };
+
   if (!appUser) return null;
 
   const myRankWeight = RankWeight[appUser.rank || "사원"];
   const isManagerOrAbove = myRankWeight >= RankWeight["부장"];
 
   return (
-    <section className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm mb-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="flex items-center gap-3 mb-6">
-        <div className="p-2 bg-blue-100 dark:bg-blue-900/50 rounded-lg">
+    <>
+      <section className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm mb-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+        <div className="flex items-center gap-3 mb-6">
+          <div className="p-2 bg-blue-100 dark:bg-blue-900/50 rounded-lg">
           <UserCog className="w-5 h-5 text-blue-600 dark:text-blue-400" />
         </div>
         <h2 className="text-xl font-bold text-neutral-900 dark:text-white">
@@ -193,7 +215,12 @@ export default function StaffManagement() {
                             toast.error("상세 권한 제어는 프로 플랜 이상에서 사용할 수 있습니다.");
                             return;
                           }
-                          toast.info("상세 권한 설정 기능은 준비 중입니다.");
+                          setSelectedPermissionsUser(user);
+                          setCustomPermissions(user.custom_permissions || {
+                            canViewClients: true,
+                            canViewOrders: true,
+                            canViewTransactions: true
+                          });
                         }}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-600 bg-neutral-100 hover:bg-neutral-200 dark:text-neutral-300 dark:bg-neutral-800 dark:hover:bg-neutral-700 rounded-lg transition-colors ml-2"
                       >
@@ -211,5 +238,71 @@ export default function StaffManagement() {
 
 
     </section>
+
+      {/* 상세 권한 모달 */}
+      {selectedPermissionsUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+          <div className="bg-white dark:bg-neutral-900 rounded-2xl p-6 w-full max-w-md shadow-xl">
+            <div className="flex items-center justify-between mb-6">
+              <h3 className="text-lg font-bold text-neutral-900 dark:text-white flex items-center gap-2">
+                <Settings2 className="w-5 h-5 text-blue-500" />
+                {selectedPermissionsUser.user_name} 권한 설정
+              </h3>
+              <button 
+                onClick={() => setSelectedPermissionsUser(null)}
+                className="p-1 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200 transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            
+            <div className="space-y-4 mb-8">
+              {[
+                { key: 'canViewClients', label: '거래처 관리 접근 권한' },
+                { key: 'canViewOrders', label: '발주 시스템 접근 권한' },
+                { key: 'canViewTransactions', label: '입출고 내역 접근 권한' },
+              ].map((item) => (
+                <div key={item.key} className="flex items-center justify-between p-3 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl">
+                  <span className="text-sm font-medium text-neutral-700 dark:text-neutral-300">
+                    {item.label}
+                  </span>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input 
+                      type="checkbox" 
+                      className="sr-only peer"
+                      checked={customPermissions[item.key as keyof UserPermissions] ?? true}
+                      onChange={(e) => setCustomPermissions({
+                        ...customPermissions,
+                        [item.key]: e.target.checked
+                      })}
+                    />
+                    <div className="w-11 h-6 bg-neutral-300 peer-focus:outline-none rounded-full peer dark:bg-neutral-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+                  </label>
+                </div>
+              ))}
+              <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-2 px-1">
+                * 비활성화 시 해당 직원은 지정된 메뉴에 접근할 수 없습니다. (단, 관리자 등급 이상은 권한 제한의 영향을 받지 않을 수 있습니다.)
+              </p>
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                onClick={() => setSelectedPermissionsUser(null)}
+                className="flex-1 px-4 py-2 text-sm font-medium text-neutral-700 bg-neutral-100 hover:bg-neutral-200 dark:text-neutral-300 dark:bg-neutral-800 dark:hover:bg-neutral-700 rounded-xl transition-colors"
+              >
+                취소
+              </button>
+              <button
+                onClick={handleSavePermissions}
+                disabled={isUpdatingPermissions}
+                className="flex-1 px-4 py-2 text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors disabled:opacity-50"
+              >
+                {isUpdatingPermissions ? "저장 중..." : "저장하기"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
