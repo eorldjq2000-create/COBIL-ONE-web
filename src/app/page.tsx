@@ -58,7 +58,10 @@ export default function LandingPage() {
     <div className="min-h-screen flex flex-col bg-white dark:bg-black text-gray-900 dark:text-gray-100">
       {/* Header */}
       <header className="sticky top-0 z-50 bg-white/80 dark:bg-black/80 backdrop-blur-md border-b border-gray-200 dark:border-gray-800">
-        <div className="container mx-auto px-4 h-16 flex items-center justify-end">
+        <div className="container mx-auto px-4 h-16 flex items-center justify-between">
+          <Link href="/">
+            <Image src="/logo.png" alt="COBIL-ONE" width={140} height={40} className="object-contain h-8 w-auto" />
+          </Link>
           <div className="flex items-center gap-4">
             {appUser ? (
               <>
@@ -169,6 +172,86 @@ export default function LandingPage() {
               </div>
               <h3 className="text-xl font-bold mb-3">자동화된 리포트</h3>
               <p className="text-gray-600 dark:text-gray-400">부족한 재고, 유통기한 임박 상품 등을 한눈에 파악할 수 있는 대시보드를 제공합니다.</p>
+            </div>
+          </div>
+        </section>
+
+        {/* Menu Explanations */}
+        <section className="py-20 bg-white dark:bg-black border-t border-gray-200 dark:border-neutral-800" id="menus">
+          <div className="container mx-auto px-4">
+            <h2 className="text-3xl font-bold text-center mb-4">제공되는 전체 기능 목록</h2>
+            <p className="text-center text-gray-600 dark:text-gray-400 mb-16">회원가입 후 사이드바에서 이용할 수 있는 코빌원의 강력한 메뉴들입니다.</p>
+            
+            <div className="max-w-4xl mx-auto space-y-6">
+              <div className="flex gap-4 p-6 rounded-2xl bg-gray-50 dark:bg-neutral-900 border border-gray-100 dark:border-neutral-800 hover:shadow-md transition-shadow">
+                <div className="w-12 h-12 shrink-0 bg-blue-100 dark:bg-blue-900/30 rounded-full flex items-center justify-center">
+                  <BarChart className="w-6 h-6 text-blue-600" />
+                </div>
+                <div>
+                  <h3 className="text-xl font-bold mb-2">대시보드</h3>
+                  <p className="text-gray-600 dark:text-gray-400">재고 현황, 입출고 요약, 유통기한 임박 상품 등을 한눈에 파악할 수 있는 종합 요약 화면입니다.</p>
+                </div>
+              </div>
+
+              <div className="flex gap-4 p-6 rounded-2xl bg-gray-50 dark:bg-neutral-900 border border-gray-100 dark:border-neutral-800 hover:shadow-md transition-shadow">
+                <div className="w-12 h-12 shrink-0 bg-indigo-100 dark:bg-indigo-900/30 rounded-full flex items-center justify-center">
+                  <svg className="w-6 h-6 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8h2a2 2 0 012 2v6a2 2 0 01-2 2h-2v4l-4-4H9a1.994 1.994 0 01-1.414-.586m0 0L11 14h4a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2v4l.586-.586z" /></svg>
+                </div>
+                <div>
+                  <h3 className="text-xl font-bold mb-2">사내톡 (AI 요약)</h3>
+                  <p className="text-gray-600 dark:text-gray-400">조직 내 실시간 채팅 및 소통 공간입니다. 긴 대화 내용을 AI가 자동으로 요약하여 업무 효율을 높여줍니다.</p>
+                </div>
+              </div>
+
+              <div className="flex gap-4 p-6 rounded-2xl bg-gray-50 dark:bg-neutral-900 border border-gray-100 dark:border-neutral-800 hover:shadow-md transition-shadow">
+                <div className="w-12 h-12 shrink-0 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center">
+                  <Package className="w-6 h-6 text-green-600" />
+                </div>
+                <div>
+                  <h3 className="text-xl font-bold mb-2">창고 목록 (재고 관리)</h3>
+                  <p className="text-gray-600 dark:text-gray-400">여러 개의 창고(폴더)를 생성하여 바코드/QR 스캐너로 쉽고 빠르게 재고 수량을 등록하고 관리합니다.</p>
+                </div>
+              </div>
+
+              <div className="flex gap-4 p-6 rounded-2xl bg-gray-50 dark:bg-neutral-900 border border-gray-100 dark:border-neutral-800 hover:shadow-md transition-shadow">
+                <div className="w-12 h-12 shrink-0 bg-purple-100 dark:bg-purple-900/30 rounded-full flex items-center justify-center">
+                  <svg className="w-6 h-6 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" /></svg>
+                </div>
+                <div>
+                  <h3 className="text-xl font-bold mb-2">입출고 내역</h3>
+                  <p className="text-gray-600 dark:text-gray-400">모든 물품의 입고 및 출고 기록이 시간순으로 상세히 저장되어 추적 및 관리가 용이합니다.</p>
+                </div>
+              </div>
+
+              <div className="flex gap-4 p-6 rounded-2xl bg-gray-50 dark:bg-neutral-900 border border-gray-100 dark:border-neutral-800 hover:shadow-md transition-shadow">
+                <div className="w-12 h-12 shrink-0 bg-orange-100 dark:bg-orange-900/30 rounded-full flex items-center justify-center">
+                  <svg className="w-6 h-6 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>
+                </div>
+                <div>
+                  <h3 className="text-xl font-bold mb-2">거래처 관리</h3>
+                  <p className="text-gray-600 dark:text-gray-400">자주 거래하는 거래처의 정보(주소, 연락처 등)를 등록하고 발주 시 편리하게 불러옵니다.</p>
+                </div>
+              </div>
+
+              <div className="flex gap-4 p-6 rounded-2xl bg-gray-50 dark:bg-neutral-900 border border-gray-100 dark:border-neutral-800 hover:shadow-md transition-shadow">
+                <div className="w-12 h-12 shrink-0 bg-red-100 dark:bg-red-900/30 rounded-full flex items-center justify-center">
+                  <svg className="w-6 h-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                </div>
+                <div>
+                  <h3 className="text-xl font-bold mb-2">발주 관리 시스템</h3>
+                  <p className="text-gray-600 dark:text-gray-400">부족한 재고에 대해 직원들이 발주를 신청하고, 관리자가 이를 승인 및 처리 내역을 관리합니다.</p>
+                </div>
+              </div>
+
+              <div className="flex gap-4 p-6 rounded-2xl bg-gray-50 dark:bg-neutral-900 border border-gray-100 dark:border-neutral-800 hover:shadow-md transition-shadow">
+                <div className="w-12 h-12 shrink-0 bg-teal-100 dark:bg-teal-900/30 rounded-full flex items-center justify-center">
+                  <ShieldCheck className="w-6 h-6 text-teal-600" />
+                </div>
+                <div>
+                  <h3 className="text-xl font-bold mb-2">직원 권한 설정</h3>
+                  <p className="text-gray-600 dark:text-gray-400">대표님이 직접 직원들을 초대하고 직급 부여 및 접근할 수 있는 메뉴 권한을 개별적으로 통제합니다.</p>
+                </div>
+              </div>
             </div>
           </div>
         </section>
