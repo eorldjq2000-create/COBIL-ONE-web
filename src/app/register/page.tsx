@@ -139,9 +139,13 @@ export default function RegisterMasterPage() {
     <main className="min-h-screen flex items-center justify-center p-4 bg-neutral-50 dark:bg-black">
       <div className="w-full max-w-md bg-white dark:bg-neutral-900 rounded-3xl p-8 shadow-xl border border-neutral-200 dark:border-neutral-800">
         <div className="flex flex-col items-center mb-8">
-          <div className="p-3 bg-blue-50 dark:bg-blue-900/30 rounded-2xl mb-4">
-            <Building2 className="w-8 h-8 text-blue-600 dark:text-blue-500" />
-          </div>
+          <Link href="/">
+            <img 
+              src="/logo.png" 
+              alt="COBIL-ONE" 
+              className="h-24 mb-4 object-contain mix-blend-multiply dark:mix-blend-screen dark:invert dark:hue-rotate-180 transition-all cursor-pointer hover:scale-105" 
+            />
+          </Link>
           <h1 className="text-2xl font-bold text-neutral-900 dark:text-white">회사 등록 (대표자)</h1>
           <p className="text-neutral-500 text-sm mt-2 text-center">
             새로운 회사의 마스터 계정을 생성합니다.<br/>가입 후 직원을 초대할 수 있습니다.

@@ -77,7 +77,7 @@ export default function LandingPage() {
               <Link href="/register" className="w-full sm:w-auto px-8 py-4 bg-blue-600 text-white text-lg font-bold rounded-xl hover:bg-blue-700 transition-colors shadow-lg hover:shadow-xl">
                 무료로 시작하기
               </Link>
-              <Link href="/dashboard" className="w-full sm:w-auto px-8 py-4 bg-white dark:bg-neutral-800 text-gray-900 dark:text-white text-lg font-bold rounded-xl border border-gray-200 dark:border-neutral-700 hover:bg-gray-50 dark:hover:bg-neutral-700 transition-colors">
+              <Link href="/login" className="w-full sm:w-auto px-8 py-4 bg-white dark:bg-neutral-800 text-gray-900 dark:text-white text-lg font-bold rounded-xl border border-gray-200 dark:border-neutral-700 hover:bg-gray-50 dark:hover:bg-neutral-700 transition-colors">
                 대시보드로 이동
               </Link>
             </div>
