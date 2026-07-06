@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { Toaster } from "sonner";
@@ -59,6 +60,8 @@ export default function RootLayout({
           </AuthProvider>
           <Toaster richColors position="bottom-right" />
         </ThemeProvider>
+        {/* PortOne V1 SDK for PG Test */}
+        <Script src="https://cdn.iamport.kr/v1/iamport.js" strategy="beforeInteractive" />
       </body>
     </html>
   );

@@ -183,9 +183,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const isAuthRoute = pathname === "/login" || pathname === "/register" || pathname === "/register-staff" || pathname === "/register-personal" || pathname === "/forgot-password";
       const isJoinRoute = pathname === "/join-company";
       const isVerifyRoute = pathname === "/verify-email";
+      const isPublicRoute = pathname === "/" || pathname === "/terms" || pathname === "/privacy" || pathname === "/refund" || pathname === "/pricing";
       
       // Not logged in -> go to login
-      if (!currentUser && !isAuthRoute) {
+      if (!currentUser && !isAuthRoute && !isPublicRoute) {
         router.push("/login");
         return;
       }
@@ -202,7 +203,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         // If email verified, but trying to access verify page -> redirect to dashboard
         if (currentUser.emailVerified && isVerifyRoute) {
-          router.push("/");
+          router.push("/dashboard");
           return;
         }
 
@@ -218,7 +219,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         // Has company_code -> cannot stay on auth routes or join route
         if (isAuthRoute || isJoinRoute) {
-          router.push("/");
+          router.push("/dashboard");
           return;
         }
       } else if (currentUser && !appUser) {
