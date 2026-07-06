@@ -156,63 +156,91 @@ export default function LandingPage() {
             <h2 className="text-3xl font-bold text-center mb-4">서비스 요금제</h2>
             <p className="text-center text-gray-600 dark:text-gray-400 mb-12">합리적인 가격으로 스마트한 재고관리를 경험하세요.</p>
             
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-5xl mx-auto">
-              {/* 베이직 */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 max-w-7xl mx-auto">
+              {/* 프리 */}
               <div className="bg-white dark:bg-black rounded-3xl p-8 border border-gray-200 dark:border-neutral-800 shadow-sm flex flex-col">
-                <h3 className="text-2xl font-bold mb-2">스타터 플랜</h3>
-                <p className="text-gray-500 mb-6">1인 기업 및 소상공인</p>
-                <div className="mb-6">
+                <h3 className="text-2xl font-bold mb-2">프리 플랜</h3>
+                <p className="text-gray-500 mb-6">코빌원의 기능을 무료로 체험</p>
+                <div className="mb-2">
                   <span className="text-4xl font-extrabold">무료</span>
                 </div>
+                <p className="text-sm text-gray-500 mb-6">1개월 무료 체험</p>
                 <ul className="space-y-3 mb-8 flex-1 text-gray-600 dark:text-gray-400">
-                  <li className="flex items-center gap-2">✓ 1인 사용자 전용</li>
-                  <li className="flex items-center gap-2">✓ 기본 재고 리스트 제공</li>
-                  <li className="flex items-center gap-2">✓ 엑셀 다운로드 제한</li>
+                  <li className="flex items-center gap-2">✓ 창고(폴더) 1개 생성 제한</li>
+                  <li className="flex items-center gap-2">✓ 자재 품목 100개 등록</li>
+                  <li className="flex items-center gap-2">✓ 사용자 1명 (추가 불가)</li>
+                  <li className="flex items-center gap-2">✓ 개인용 기본 캘린더</li>
+                  <li className="flex items-center gap-2">✓ 데이터 암호화 백업</li>
                 </ul>
                 <Link href="/register" className="w-full block text-center py-3 px-6 rounded-xl border-2 border-blue-600 text-blue-600 font-bold hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
                   무료로 시작하기
                 </Link>
               </div>
 
+              {/* 베이직 */}
+              <div className="bg-white dark:bg-black rounded-3xl p-8 border border-gray-200 dark:border-neutral-800 shadow-sm flex flex-col">
+                <h3 className="text-2xl font-bold mb-2">베이직 플랜</h3>
+                <p className="text-gray-500 mb-6">스마트한 재고관리 시작</p>
+                <div className="mb-2">
+                  <span className="text-4xl font-extrabold">₩25,000</span><span className="text-gray-500">/월</span>
+                </div>
+                <p className="text-sm text-blue-600 font-medium mb-1">연간 결제 시 ₩240,000</p>
+                <p className="text-sm text-gray-500 mb-6">(VAT 포함, 20% 할인)</p>
+                <ul className="space-y-3 mb-8 flex-1 text-gray-600 dark:text-gray-400">
+                  <li className="flex items-center gap-2">✓ 창고(폴더) 최대 3개 생성</li>
+                  <li className="flex items-center gap-2">✓ 자재 품목 200개 등록</li>
+                  <li className="flex items-center gap-2">✓ 사용자 5명 초대 가능</li>
+                  <li className="flex items-center gap-2">✓ 엑셀 일괄 업로드 지원</li>
+                  <li className="flex items-center gap-2">✓ 대표님 전용 캘린더</li>
+                </ul>
+                <Link href="/register" className="w-full block text-center py-3 px-6 rounded-xl border border-gray-200 dark:border-neutral-700 font-bold hover:bg-gray-50 dark:hover:bg-neutral-800 transition-colors">
+                  베이직 시작하기
+                </Link>
+              </div>
+
               {/* 프로 */}
-              <div className="bg-blue-600 rounded-3xl p-8 shadow-xl text-white flex flex-col relative transform md:-translate-y-4">
+              <div className="bg-blue-600 rounded-3xl p-8 shadow-xl text-white flex flex-col relative transform lg:-translate-y-4">
                 <div className="absolute top-0 right-8 transform -translate-y-1/2">
                   <span className="bg-gradient-to-r from-amber-400 to-amber-500 text-black text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wide">Most Popular</span>
                 </div>
-                <h3 className="text-2xl font-bold mb-2">비즈니스 플랜</h3>
-                <p className="text-blue-100 mb-6">중소규모 팀 및 매장</p>
+                <h3 className="text-2xl font-bold mb-2">프로 플랜</h3>
+                <p className="text-blue-100 mb-6">강력한 기능으로 효율적 관리</p>
                 <div className="mb-2">
-                  <span className="text-4xl font-extrabold">₩9,900</span><span className="text-blue-200">/월</span>
+                  <span className="text-4xl font-extrabold">₩40,000</span><span className="text-blue-200">/월</span>
                 </div>
-                <p className="text-sm text-blue-200 mb-6">(VAT 포함)</p>
+                <p className="text-sm text-amber-300 font-medium mb-1">연간 결제 시 ₩384,000</p>
+                <p className="text-sm text-blue-200 mb-6">(VAT 포함, 20% 할인)</p>
                 <ul className="space-y-3 mb-8 flex-1 text-blue-100">
-                  <li className="flex items-center gap-2">✓ 최대 5인 계정 지원</li>
-                  <li className="flex items-center gap-2">✓ 무제한 재고 리스트</li>
-                  <li className="flex items-center gap-2">✓ 엑셀 업로드/다운로드 지원</li>
-                  <li className="flex items-center gap-2">✓ 바코드/QR 스캐너 기능</li>
+                  <li className="flex items-center gap-2">✓ 창고(폴더) 최대 10개 생성</li>
+                  <li className="flex items-center gap-2">✓ 자재 품목 1,000개 등록</li>
+                  <li className="flex items-center gap-2">✓ 사용자 10명 초대 가능</li>
+                  <li className="flex items-center gap-2">✓ 스마트 바코드/QR 스캐너</li>
+                  <li className="flex items-center gap-2">✓ 엑셀 완벽 지원 (업/다운로드)</li>
                 </ul>
-                <button onClick={() => handlePayment('비즈니스 플랜', 9900)} className="w-full block text-center py-3 px-6 rounded-xl bg-white text-blue-600 font-bold hover:bg-gray-50 transition-colors">
-                  구독하기 (테스트 결제)
-                </button>
+                <Link href="/register" className="w-full block text-center py-3 px-6 rounded-xl bg-white text-blue-600 font-bold hover:bg-gray-50 transition-colors">
+                  프로 시작하기
+                </Link>
               </div>
 
-              {/* 엔터프라이즈 */}
+              {/* 프리미엄 */}
               <div className="bg-white dark:bg-black rounded-3xl p-8 border border-gray-200 dark:border-neutral-800 shadow-sm flex flex-col">
                 <h3 className="text-2xl font-bold mb-2">프리미엄 플랜</h3>
-                <p className="text-gray-500 mb-6">대규모 기업 및 프랜차이즈</p>
+                <p className="text-gray-500 mb-6">제한 없는 활용과 최고의 지원</p>
                 <div className="mb-2">
-                  <span className="text-4xl font-extrabold">₩29,900</span><span className="text-gray-500">/월</span>
+                  <span className="text-4xl font-extrabold">₩80,000</span><span className="text-gray-500">/월</span>
                 </div>
-                <p className="text-sm text-gray-500 mb-6">(VAT 포함)</p>
+                <p className="text-sm text-blue-600 font-medium mb-1">연간 결제 시 ₩768,000</p>
+                <p className="text-sm text-gray-500 mb-6">(VAT 포함, 20% 할인)</p>
                 <ul className="space-y-3 mb-8 flex-1 text-gray-600 dark:text-gray-400">
-                  <li className="flex items-center gap-2">✓ 무제한 사용자 지원</li>
-                  <li className="flex items-center gap-2">✓ 무제한 데이터 스토리지</li>
-                  <li className="flex items-center gap-2">✓ 전담 매니저 지원</li>
-                  <li className="flex items-center gap-2">✓ 커스텀 리포트 제공</li>
+                  <li className="flex items-center gap-2">✓ 창고(폴더) 최대 25개 생성</li>
+                  <li className="flex items-center gap-2">✓ 자재 품목 3,000개 등록</li>
+                  <li className="flex items-center gap-2">✓ 사용자 15명 초대 가능</li>
+                  <li className="flex items-center gap-2">✓ 스마트 바코드/QR 스캐너</li>
+                  <li className="flex items-center gap-2">✓ 우선 기술 지원 (채팅/이메일)</li>
                 </ul>
-                <button onClick={() => handlePayment('프리미엄 플랜', 29900)} className="w-full block text-center py-3 px-6 rounded-xl border border-gray-200 dark:border-neutral-700 font-bold hover:bg-gray-50 dark:hover:bg-neutral-800 transition-colors">
-                  문의하기 (테스트 결제)
-                </button>
+                <Link href="/register" className="w-full block text-center py-3 px-6 rounded-xl border border-gray-200 dark:border-neutral-700 font-bold hover:bg-gray-50 dark:hover:bg-neutral-800 transition-colors">
+                  프리미엄 시작하기
+                </Link>
               </div>
             </div>
           </div>
