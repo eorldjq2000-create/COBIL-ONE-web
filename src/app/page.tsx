@@ -43,10 +43,13 @@ export default function LandingPage() {
       {/* Header */}
       <header className="sticky top-0 z-50 bg-white/80 dark:bg-black/80 backdrop-blur-md border-b border-gray-200 dark:border-gray-800">
         <div className="container mx-auto px-4 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Package className="w-8 h-8 text-blue-600" />
-            <span className="text-xl font-bold tracking-tight">MY-DB</span>
-          </div>
+          <Link href="/" className="flex items-center gap-2 cursor-pointer">
+            <img 
+              src="/logo.png" 
+              alt="COBIL-ONE" 
+              className="h-10 object-contain mix-blend-multiply dark:mix-blend-screen dark:invert dark:hue-rotate-180 transition-all" 
+            />
+          </Link>
           <div className="flex items-center gap-4">
             <Link href="/login" className="text-sm font-medium hover:text-blue-600 transition-colors">
               로그인
@@ -68,7 +71,7 @@ export default function LandingPage() {
             </h1>
             <p className="text-lg md:text-xl text-gray-600 dark:text-gray-400 mb-10 max-w-2xl mx-auto">
               어디서나 실시간으로 재고를 파악하고, 팀원들과 손쉽게 협업하세요. 
-              MY-DB가 당신의 비즈니스 효율을 극대화합니다.
+              코빌원이 당신의 비즈니스 효율을 극대화합니다.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
               <Link href="/register" className="w-full sm:w-auto px-8 py-4 bg-blue-600 text-white text-lg font-bold rounded-xl hover:bg-blue-700 transition-colors shadow-lg hover:shadow-xl">
@@ -182,9 +185,8 @@ export default function LandingPage() {
         <div className="container mx-auto px-4">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8 border-b border-gray-800 pb-8">
             <div className="col-span-1 md:col-span-2">
-              <div className="flex items-center gap-2 text-white mb-4">
-                <Package className="w-6 h-6" />
-                <span className="text-lg font-bold">MY-DB</span>
+              <div className="flex items-center gap-2 text-white mb-4 bg-white/10 w-fit px-3 py-1.5 rounded-xl">
+                <img src="/logo.png" alt="COBIL-ONE" className="h-8 object-contain dark:invert dark:hue-rotate-180" />
               </div>
               <p className="mb-2">상호명: 코빌(COBIL)</p>
               <p className="mb-2">대표자명: 정지우 | 사업자등록번호: 143-29-02140</p>

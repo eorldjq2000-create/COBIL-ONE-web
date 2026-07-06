@@ -16,7 +16,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "코빌원 (Cobuild One)",
+  title: "코빌원 (COBIL-ONE)",
   description: "한 번에 모든 자재관리를 스마트하게, 코빌원",
   manifest: "/manifest.json",
   appleWebApp: {
