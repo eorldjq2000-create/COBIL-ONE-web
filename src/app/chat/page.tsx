@@ -38,16 +38,16 @@ export default function MeetingsPage() {
         <div className="bg-neutral-100 dark:bg-neutral-800 rounded-full p-6 mb-6">
           <Users className="w-12 h-12 text-neutral-400" />
         </div>
-        <h2 className="text-2xl font-bold mb-4">?�로 ?�랜 기능?�니??/h2>
+        <h2 className="text-2xl font-bold mb-4">프로 플랜 기능입니다</h2>
         <p className="text-neutral-500 mb-8 max-w-md">
-          ?�내??�?AI ?�약 기능?� ?�로 ?�랜 ?�상?�서 ?�용?????�습?�다.
-          ??많�? 기능???�용?�시?�면 ?�금?��? ?�그?�이???�주?�요.
+          사내톡 및 AI 요약 기능은 프로 플랜 이상에서 사용할 수 있습니다.
+          더 많은 기능을 이용하시려면 요금제를 업그레이드 해주세요.
         </p>
         <Link 
           href="/billing"
           className="bg-blue-600 hover:bg-blue-700 text-white font-medium px-6 py-3 rounded-xl transition-colors"
         >
-          ?�금???�그?�이??
+          요금제 업그레이드
         </Link>
       </div>
     )
@@ -87,9 +87,9 @@ export default function MeetingsPage() {
     }, (error) => {
       console.error("Firestore Error in Meetings:", error)
       if (error.message.includes("Missing or insufficient permissions")) {
-        toast.error("?�이?�베?�스 ?�근 권한???�습?�다. 관리자가 규칙???�데?�트?�야 ?�니??")
+        toast.error("데이터베이스 접근 권한이 없습니다. 관리자가 규칙을 업데이트해야 합니다.")
       } else {
-        toast.error("?�의 목록??불러?��? 못했?�니?? " + error.message)
+        toast.error("회의 목록을 불러오지 못했습니다: " + error.message)
       }
       setIsLoading(false)
     })
@@ -110,13 +110,13 @@ export default function MeetingsPage() {
         created_by: appUser.uid,
         created_by_name: appUser.user_name
       })
-      toast.success("?�의방이 ?�성?�었?�니??")
+      toast.success("회의방이 생성되었습니다.")
       setIsModalOpen(false)
       setNewTitle("")
       router.push(`/meetings/${docRef.id}`)
     } catch (error) {
       console.error(error)
-      toast.error("?�의 ?�성???�패?�습?�다.")
+      toast.error("회의 생성에 실패했습니다.")
     } finally {
       setIsCreating(false)
     }
@@ -125,16 +125,16 @@ export default function MeetingsPage() {
   const handleDeleteMeeting = async (e: React.MouseEvent, meetingId: string) => {
     e.preventDefault() // prevent navigating
     if (!appUser?.company_code) return
-    if (!window.confirm("???�의 기록???�말 ??��?�시겠습?�까? ??�� ?�에??복구?????�습?�다.")) return
+    if (!window.confirm("이 회의 기록을 정말 삭제하시겠습니까? 삭제 후에는 복구할 수 없습니다.")) return
 
     try {
       await deleteDoc(doc(db, "Companies", appUser.company_code, "Meetings", meetingId))
-      toast.success("?�의 기록????��?�었?�니??")
+      toast.success("회의 기록이 삭제되었습니다.")
     } catch (error: any) {
       console.error("Delete meeting error:", error)
       toast.error(error.message?.includes("permission") 
-        ? "?�신???�성???�의�???��?????�습?�다." 
-        : "??�� �??�류가 발생?�습?�다.")
+        ? "자신이 생성한 회의만 삭제할 수 있습니다." 
+        : "삭제 중 오류가 발생했습니다.")
     }
   }
 
@@ -157,10 +157,10 @@ export default function MeetingsPage() {
         <div>
           <h1 className="text-2xl font-bold text-neutral-900 dark:text-white flex items-center gap-2">
             <Users className="w-6 h-6 text-blue-500" />
-            ?�내??
+            사내톡
           </h1>
           <p className="text-neutral-500 dark:text-neutral-400 mt-1">
-            ?�시�?채팅 ?�의�?진행?�고 AI가 ?�동?�로 ?�약??결과�??�인?�세??
+            실시간 채팅 회의를 진행하고 AI가 자동으로 요약한 결과를 확인하세요.
           </p>
         </div>
         <button
@@ -168,17 +168,17 @@ export default function MeetingsPage() {
           className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl flex items-center gap-2 font-medium transition-colors shrink-0"
         >
           <Plus className="w-5 h-5" />
-          ???�의 ?�작
+          새 회의 시작
         </button>
       </div>
 
-      {/* 검??�?*/}
+      {/* 검색 바 */}
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 mb-6 flex flex-col sm:flex-row gap-4 items-center">
         <div className="flex-1 w-full relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400" />
           <input 
             type="text" 
-            placeholder="?�의 ?�목?�나 ?�약 ?�용 검??.." 
+            placeholder="회의 제목이나 요약 내용 검색..." 
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-neutral-100 dark:bg-neutral-800 border-transparent focus:bg-white dark:focus:bg-neutral-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 dark:text-white transition-all outline-none"
@@ -191,14 +191,14 @@ export default function MeetingsPage() {
             value={searchDate}
             onChange={(e) => setSearchDate(e.target.value)}
             className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-neutral-100 dark:bg-neutral-800 border-transparent focus:bg-white dark:focus:bg-neutral-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 dark:text-white transition-all outline-none"
-            title="?�정 ?�짜 검??(비워?�면 최근 1주일)"
+            title="특정 날짜 검색 (비워두면 최근 1주일)"
           />
           {searchDate && (
             <button 
               onClick={() => setSearchDate("")}
               className="px-3 py-2 text-sm text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition-colors"
             >
-              초기??
+              초기화
             </button>
           )}
         </div>
@@ -212,8 +212,8 @@ export default function MeetingsPage() {
       ) : filteredMeetings.length === 0 ? (
         <div className="flex flex-col items-center justify-center h-[160px] bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800">
           <MessageSquare className="w-8 h-8 text-neutral-300 dark:text-neutral-700 mb-3" />
-          <h3 className="text-base font-bold text-neutral-900 dark:text-white mb-1">검?�된 ?�의가 ?�습?�다</h3>
-          <p className="text-sm text-neutral-500">?�른 ?�짜??검?�어�??�력?�보?�요.</p>
+          <h3 className="text-base font-bold text-neutral-900 dark:text-white mb-1">검색된 회의가 없습니다</h3>
+          <p className="text-sm text-neutral-500">다른 날짜나 검색어를 입력해보세요.</p>
         </div>
       ) : (
         <div className="grid gap-4">
@@ -231,7 +231,7 @@ export default function MeetingsPage() {
                         ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'
                         : 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
                     }`}>
-                      {meeting.status === 'ongoing' ? '진행�? : '종료??}
+                      {meeting.status === 'ongoing' ? '진행중' : '종료됨'}
                     </span>
                     <span className="flex items-center gap-1 text-sm text-neutral-500">
                       <Calendar className="w-4 h-4" />
@@ -251,7 +251,7 @@ export default function MeetingsPage() {
                   <button 
                     onClick={(e) => handleDeleteMeeting(e, meeting.id)}
                     className="p-2 text-neutral-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-full transition-colors"
-                    title="??��"
+                    title="삭제"
                   >
                     <Trash2 className="w-5 h-5" />
                   </button>
@@ -266,15 +266,15 @@ export default function MeetingsPage() {
       )}
       </div>
 
-      {/* ???�의 ?�성 모달 */}
+      {/* 새 회의 생성 모달 */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
           <div className="bg-white dark:bg-neutral-900 rounded-3xl p-6 w-full max-w-md border border-neutral-200 dark:border-neutral-800 shadow-xl">
-            <h2 className="text-xl font-bold text-neutral-900 dark:text-white mb-4">???�의 ?�작</h2>
+            <h2 className="text-xl font-bold text-neutral-900 dark:text-white mb-4">새 회의 시작</h2>
             <form onSubmit={handleCreateMeeting}>
               <div className="mb-6">
                 <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
-                  ?�의 주제 (?�목)
+                  회의 주제 (제목)
                 </label>
                 <input
                   type="text"
@@ -282,7 +282,7 @@ export default function MeetingsPage() {
                   autoFocus
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="?? 주간 ?�무 보고, 발주�?미팅 ??
+                  placeholder="예: 주간 업무 보고, 발주처 미팅 등"
                   className="w-full px-4 py-3 rounded-xl bg-neutral-100 dark:bg-neutral-800 border-none focus:ring-2 focus:ring-blue-500 dark:text-white"
                 />
               </div>
@@ -299,7 +299,7 @@ export default function MeetingsPage() {
                   disabled={isCreating || !newTitle.trim()}
                   className="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl disabled:opacity-50 transition-colors flex justify-center items-center"
                 >
-                  {isCreating ? <Loader2 className="w-5 h-5 animate-spin" /> : "?�의�??�성"}
+                  {isCreating ? <Loader2 className="w-5 h-5 animate-spin" /> : "회의방 생성"}
                 </button>
               </div>
             </form>
