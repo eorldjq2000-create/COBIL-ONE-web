@@ -5,7 +5,8 @@ import { collection, query, where, onSnapshot, doc, updateDoc } from "firebase/f
 import { db } from "@/lib/firebase";
 import { useAuth, RankType, RankWeight } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { Users, Copy, Trash2, ShieldCheck, UserCog } from "lucide-react";
+import { Users, Copy, Trash2, ShieldCheck, UserCog, Lock, Settings2 } from "lucide-react";
+import { getPlanLimits } from "@/lib/planLimits";
 
 interface StaffUser {
   uid: string;
@@ -179,12 +180,26 @@ export default function StaffManagement() {
                       {canDelete && (
                         <button 
                           onClick={() => handleRevokeStaff(user.uid, user.user_name)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 dark:text-red-400 dark:bg-red-900/20 dark:hover:bg-red-900/40 rounded-lg transition-colors"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 dark:text-red-400 dark:bg-red-900/20 dark:hover:bg-red-900/40 rounded-lg transition-colors ml-2"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                           삭제
                         </button>
                       )}
+                      <button
+                        onClick={() => {
+                          const planLimits = getPlanLimits(appUser?.planType);
+                          if (!planLimits.hasDetailedAccessControl) {
+                            toast.error("상세 권한 제어는 프로 플랜 이상에서 사용할 수 있습니다.");
+                            return;
+                          }
+                          toast.info("상세 권한 설정 기능은 준비 중입니다.");
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-600 bg-neutral-100 hover:bg-neutral-200 dark:text-neutral-300 dark:bg-neutral-800 dark:hover:bg-neutral-700 rounded-lg transition-colors ml-2"
+                      >
+                        <Settings2 className="w-3.5 h-3.5" />
+                        상세 권한
+                      </button>
                     </td>
                   </tr>
                 )

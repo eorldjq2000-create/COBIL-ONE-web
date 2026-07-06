@@ -5,6 +5,8 @@ import { useAuth } from "@/contexts/AuthContext"
 import { db } from "@/lib/firebase"
 import { collection, query, where, onSnapshot } from "firebase/firestore"
 import { FileCheck, Search, Mail } from "lucide-react"
+import { getPlanLimits } from "@/lib/planLimits"
+import Link from "next/link"
 
 interface Order {
   id: string
@@ -35,6 +37,30 @@ export default function ApprovedOrdersPage() {
   const [clients, setClients] = useState<Client[]>([])
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState("")
+
+  const planLimits = getPlanLimits(appUser?.planType)
+
+  if (!appUser) return null
+  if (!planLimits.canUseOrders) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[60vh] p-4 text-center">
+        <div className="bg-neutral-100 dark:bg-neutral-800 rounded-full p-6 mb-6">
+          <FileCheck className="w-12 h-12 text-neutral-400" />
+        </div>
+        <h2 className="text-2xl font-bold mb-4">프로 플랜 기능입니다</h2>
+        <p className="text-neutral-500 mb-8 max-w-md">
+          발주/주문 시스템은 프로 플랜 이상에서 사용할 수 있습니다.
+          더 많은 기능을 이용하시려면 요금제를 업그레이드 해주세요.
+        </p>
+        <Link 
+          href="/billing"
+          className="bg-blue-600 hover:bg-blue-700 text-white font-medium px-6 py-3 rounded-xl transition-colors"
+        >
+          요금제 업그레이드
+        </Link>
+      </div>
+    )
+  }
 
   const todayStr = new Date().toISOString().slice(0, 10)
   const currentMonthStr = todayStr.slice(0, 7)

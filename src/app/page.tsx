@@ -168,7 +168,7 @@ export default function LandingPage() {
                 <ul className="space-y-3 mb-8 flex-1 text-gray-600 dark:text-gray-400">
                   <li className="flex items-center gap-2">✓ 창고(폴더) 1개 생성 제한</li>
                   <li className="flex items-center gap-2">✓ 사용자 1명 (추가 불가)</li>
-                  <li className="flex items-center gap-2">✓ 개인용 기본 캘린더</li>
+                  <li className="flex items-center gap-2">✓ 기본 입출고 내역 제공</li>
                   <li className="flex items-center gap-2">✓ 데이터 암호화 백업</li>
                 </ul>
                 <Link href="/register" className="w-full block text-center py-3 px-6 rounded-xl border-2 border-blue-600 text-blue-600 font-bold hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
@@ -189,6 +189,7 @@ export default function LandingPage() {
                   <li className="flex items-center gap-2">✓ 창고(폴더) 최대 3개 생성</li>
                   <li className="flex items-center gap-2">✓ 사용자 5명 초대 가능</li>
                   <li className="flex items-center gap-2">✓ 엑셀 일괄 업로드 지원</li>
+                  <li className="flex items-center gap-2">✓ 거래처 관리 (기본)</li>
                   <li className="flex items-center gap-2">✓ 대표님 전용 캘린더</li>
                 </ul>
                 <Link href="/register" className="w-full block text-center py-3 px-6 rounded-xl border border-gray-200 dark:border-neutral-700 font-bold hover:bg-gray-50 dark:hover:bg-neutral-800 transition-colors">
@@ -211,8 +212,10 @@ export default function LandingPage() {
                 <ul className="space-y-3 mb-8 flex-1 text-blue-100">
                   <li className="flex items-center gap-2">✓ 창고(폴더) 최대 10개 생성</li>
                   <li className="flex items-center gap-2">✓ 사용자 10명 초대 가능</li>
-                  <li className="flex items-center gap-2">✓ 스마트 바코드/QR 스캐너</li>
-                  <li className="flex items-center gap-2">✓ 엑셀 완벽 지원 (업/다운로드)</li>
+                  <li className="flex items-center gap-2">✓ 발주/주문 시스템 지원</li>
+                  <li className="flex items-center gap-2">✓ 온라인 회의 (AI 요약 월 4회)</li>
+                  <li className="flex items-center gap-2">✓ 거래처 무제한 & 직원 권한 제어</li>
+                  <li className="flex items-center gap-2">✓ 스캐너 & 엑셀 완벽 지원</li>
                 </ul>
                 <Link href="/register" className="w-full block text-center py-3 px-6 rounded-xl bg-white text-blue-600 font-bold hover:bg-gray-50 transition-colors">
                   프로 시작하기
@@ -231,8 +234,10 @@ export default function LandingPage() {
                 <ul className="space-y-3 mb-8 flex-1 text-gray-600 dark:text-gray-400">
                   <li className="flex items-center gap-2">✓ 창고(폴더) 최대 25개 생성</li>
                   <li className="flex items-center gap-2">✓ 사용자 15명 초대 가능</li>
-                  <li className="flex items-center gap-2">✓ 스마트 바코드/QR 스캐너</li>
-                  <li className="flex items-center gap-2">✓ 우선 기술 지원 (채팅/이메일)</li>
+                  <li className="flex items-center gap-2">✓ 발주/주문 시스템 지원</li>
+                  <li className="flex items-center gap-2">✓ 온라인 회의 (AI 요약 무제한)</li>
+                  <li className="flex items-center gap-2">✓ 대표 전용 고급 통계 대시보드</li>
+                  <li className="flex items-center gap-2">✓ 직원 상세 권한 제어 및 우선 지원</li>
                 </ul>
                 <Link href="/register" className="w-full block text-center py-3 px-6 rounded-xl border border-gray-200 dark:border-neutral-700 font-bold hover:bg-gray-50 dark:hover:bg-neutral-800 transition-colors">
                   프리미엄 시작하기

@@ -6,7 +6,7 @@ import { db, auth } from "@/lib/firebase"
 import { signOut } from "firebase/auth"
 import { useAuth, RankWeight } from "@/contexts/AuthContext"
 import { getPlanLimits } from "@/lib/planLimits"
-import { Home, Users, Settings, LogOut, X, Package, FolderTree, ChevronDown, ChevronRight, Plus, ClipboardList, Building2, FileCheck, Megaphone, Edit2, Save, Shield, HeadphonesIcon, CreditCard, Smartphone } from "lucide-react"
+import { Home, Users, Settings, LogOut, X, Package, FolderTree, ChevronDown, ChevronRight, Plus, ClipboardList, Building2, FileCheck, Megaphone, Edit2, Save, Shield, HeadphonesIcon, CreditCard, Smartphone, Lock, Video } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { toast } from "sonner"
@@ -17,20 +17,31 @@ interface InventoryList {
   is_deleted: boolean
 }
 
-const NavItem = ({ href, icon: Icon, label, isActive, pathname, onClose }: { href: string, icon: any, label: string, isActive?: boolean, pathname: string, onClose: () => void }) => {
+const NavItem = ({ href, icon: Icon, label, isActive, pathname, onClose, isLocked }: { href: string, icon: any, label: string, isActive?: boolean, pathname: string, onClose: () => void, isLocked?: boolean }) => {
   const active = isActive ?? pathname === href
+
+  const handleClick = (e: React.MouseEvent) => {
+    if (isLocked) {
+      e.preventDefault()
+      toast.error("해당 요금제에서는 지원하지 않는 기능입니다. 플랜을 업그레이드해주세요.")
+      return
+    }
+    onClose()
+  }
+
   return (
     <Link 
       href={href}
-      onClick={() => onClose()}
+      onClick={handleClick}
       className={`flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-colors ${
         active 
           ? "bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400" 
           : "text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800"
-      }`}
+      } ${isLocked ? "opacity-50" : ""}`}
     >
       <Icon className="w-5 h-5" />
-      {label}
+      <span className="flex-1">{label}</span>
+      {isLocked && <Lock className="w-4 h-4 text-neutral-400" />}
     </Link>
   )
 }
@@ -263,7 +274,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
 
           <NavItem href="/transactions" icon={ClipboardList} pathname={pathname} onClose={onClose} label="입출고 내역" />
 
-          <NavItem href="/clients" icon={Building2} pathname={pathname} onClose={onClose} label="거래처 관리" />
+          <NavItem href="/clients" icon={Building2} pathname={pathname} onClose={onClose} label="거래처 관리" isLocked={!getPlanLimits(appUser?.planType).canUseClients} />
 
           {/* Orders Collapsible */}
           <div className="pt-2">
@@ -281,9 +292,9 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
             
             {isOrdersExpanded && (
               <div className="mt-1 ml-4 pl-4 border-l border-neutral-200 dark:border-neutral-800 space-y-1">
-                <NavItem href="/orders/request" icon={FileCheck} pathname={pathname} onClose={onClose} label="발주 신청함" />
-                <NavItem href="/orders/approvals" icon={FileCheck} pathname={pathname} onClose={onClose} label="발주 결재함" />
-                <NavItem href="/orders" icon={FileCheck} pathname={pathname} onClose={onClose} label="발주" />
+                <NavItem href="/orders/request" icon={FileCheck} pathname={pathname} onClose={onClose} label="발주 신청함" isLocked={!getPlanLimits(appUser?.planType).canUseOrders} />
+                <NavItem href="/orders/approvals" icon={FileCheck} pathname={pathname} onClose={onClose} label="발주 결재함" isLocked={!getPlanLimits(appUser?.planType).canUseOrders} />
+                <NavItem href="/orders" icon={FileCheck} pathname={pathname} onClose={onClose} label="발주" isLocked={!getPlanLimits(appUser?.planType).canUseOrders} />
               </div>
             )}
           </div>
@@ -291,6 +302,8 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
           {appUser && appUser.planType !== "PERSONAL" && (RankWeight[appUser.rank || "사원"] > 1 || appUser.role === "master") && (
             <NavItem href="/staff" icon={Users} pathname={pathname} onClose={onClose} label="회사 및 직원 관리" />
           )}
+
+          <NavItem href="/meetings" icon={Video} pathname={pathname} onClose={onClose} label="온라인 회의" isLocked={!getPlanLimits(appUser?.planType).canUseMeetings} />
           
           <div className="pt-4 mt-4 border-t border-neutral-200 dark:border-neutral-800">
             {appUser?.role === 'master' && (

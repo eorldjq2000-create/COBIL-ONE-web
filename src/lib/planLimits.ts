@@ -10,6 +10,11 @@ export const getPlanLimits = (planType?: PlanType | null) => {
       canUseExcel: true,
       canUseScanner: true,
       canUseOrders: true,
+      canUseMeetings: true,
+      canUseClients: true,
+      maxAiSummariesPerMonth: Infinity,
+      hasDetailedAccessControl: true,
+      hasAdvancedAnalytics: true,
       planName: '프리미엄'
     };
   }
@@ -19,7 +24,12 @@ export const getPlanLimits = (planType?: PlanType | null) => {
       maxLists: 10,
       canUseExcel: true,
       canUseScanner: true,
-      canUseOrders: false,
+      canUseOrders: true,
+      canUseMeetings: true,
+      canUseClients: true,
+      maxAiSummariesPerMonth: 4,
+      hasDetailedAccessControl: true,
+      hasAdvancedAnalytics: false,
       planName: '프로'
     };
   }
@@ -27,9 +37,14 @@ export const getPlanLimits = (planType?: PlanType | null) => {
   if (type === 'COMPANY_5') {
     return {
       maxLists: 3,
-      canUseExcel: true, // Basic allows Excel Upload based on recent PR, but not download maybe? Actually let's allow Excel for Basic as per our UI table.
+      canUseExcel: true,
       canUseScanner: false,
       canUseOrders: false,
+      canUseMeetings: false,
+      canUseClients: true,
+      maxAiSummariesPerMonth: 0,
+      hasDetailedAccessControl: false,
+      hasAdvancedAnalytics: false,
       planName: '베이직'
     };
   }
@@ -40,6 +55,11 @@ export const getPlanLimits = (planType?: PlanType | null) => {
     canUseExcel: false,
     canUseScanner: false,
     canUseOrders: false,
+    canUseMeetings: false,
+    canUseClients: false,
+    maxAiSummariesPerMonth: 0,
+    hasDetailedAccessControl: false,
+    hasAdvancedAnalytics: false,
     planName: '프리(무료)'
   };
 };
