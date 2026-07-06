@@ -42,35 +42,38 @@ export default function DashboardPieChart({ data, total }: { data: any, total: n
 
   return (
     <div className="p-6 border border-neutral-200 dark:border-neutral-800 rounded-xl bg-white dark:bg-neutral-900 w-full">
-      <h3 className="text-base font-bold text-neutral-900 dark:text-white mb-6">전체 재고 상태 요약</h3>
+      <div className="flex items-center justify-between mb-6">
+        <h3 className="text-base font-bold text-neutral-900 dark:text-white">전체 재고 상태 요약</h3>
+        <span className="text-sm font-medium text-neutral-500 bg-neutral-100 dark:bg-neutral-800 px-3 py-1 rounded-full">
+          총 {total}개
+        </span>
+      </div>
       <div className="h-[300px] w-full relative">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie
-              data={data}
+              data={data.filter((entry: any) => entry.value > 0)}
               cx="50%"
               cy="50%"
               innerRadius={60}
               outerRadius={100}
               paddingAngle={5}
               dataKey="value"
-              isAnimationActive={false} // 깜빡임 방지
+              isAnimationActive={false}
+              labelLine={true}
+              label={({ name, value }) => `${name} (${value}개)`}
             >
-              {data.map((entry: any, index: number) => (
+              {data.filter((entry: any) => entry.value > 0).map((entry: any, index: number) => (
                 <Cell key={`cell-${index}`} fill={entry.color} />
               ))}
             </Pie>
             <Tooltip 
               formatter={(value: number) => [`${value}개`, '수량']}
-              contentStyle={{ borderRadius: '8px', border: '1px solid #e5e5e5', backgroundColor: '#fff', color: '#000' }}
+              contentStyle={{ borderRadius: '8px', border: '1px solid #e5e5e5', backgroundColor: '#fff', color: '#000', zIndex: 100 }}
             />
             <Legend verticalAlign="bottom" height={36} />
           </PieChart>
         </ResponsiveContainer>
-        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-          <span className="text-2xl font-black text-neutral-800 dark:text-white">{total}</span>
-          <span className="text-xs text-neutral-500 font-medium">Total Items</span>
-        </div>
       </div>
     </div>
   );
