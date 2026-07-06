@@ -112,6 +112,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
 
   const handleLogout = async () => {
     await signOut(auth)
+    window.location.href = "/"
   }
 
 
@@ -169,7 +170,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
         {/* Navigation Links */}
         <nav className="flex-1 overflow-y-auto p-4 space-y-1">
 
-          <NavItem href="/" icon={Home} pathname={pathname} onClose={onClose} label="대시보드" isActive={pathname === "/"} />
+          <NavItem href="/dashboard" icon={Home} pathname={pathname} onClose={onClose} label="대시보드" isActive={pathname === "/dashboard"} />
           <NavItem href="/board/notice" icon={Megaphone} pathname={pathname} onClose={onClose} label="공지사항" />
           <NavItem href="/meetings" icon={Users} pathname={pathname} onClose={onClose} label="온라인 회의" isActive={pathname.startsWith("/meetings")} />
           

@@ -51,7 +51,7 @@ export default function LandingPage() {
             <Link href="/login" className="text-sm font-medium hover:text-blue-600 transition-colors">
               로그인
             </Link>
-            <Link href="/signup" className="text-sm font-medium bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors">
+            <Link href="/register" className="text-sm font-medium bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors">
               회원가입
             </Link>
           </div>
@@ -71,7 +71,7 @@ export default function LandingPage() {
               MY-DB가 당신의 비즈니스 효율을 극대화합니다.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-              <Link href="/signup" className="w-full sm:w-auto px-8 py-4 bg-blue-600 text-white text-lg font-bold rounded-xl hover:bg-blue-700 transition-colors shadow-lg hover:shadow-xl">
+              <Link href="/register" className="w-full sm:w-auto px-8 py-4 bg-blue-600 text-white text-lg font-bold rounded-xl hover:bg-blue-700 transition-colors shadow-lg hover:shadow-xl">
                 무료로 시작하기
               </Link>
               <Link href="/login" className="w-full sm:w-auto px-8 py-4 bg-white dark:bg-neutral-800 text-gray-900 dark:text-white text-lg font-bold rounded-xl border border-gray-200 dark:border-neutral-700 hover:bg-gray-50 dark:hover:bg-neutral-700 transition-colors">
@@ -127,7 +127,7 @@ export default function LandingPage() {
                   <li className="flex items-center gap-2">✓ 기본 재고 리스트 제공</li>
                   <li className="flex items-center gap-2">✓ 엑셀 다운로드 제한</li>
                 </ul>
-                <Link href="/signup" className="w-full block text-center py-3 px-6 rounded-xl border-2 border-blue-600 text-blue-600 font-bold hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
+                <Link href="/register" className="w-full block text-center py-3 px-6 rounded-xl border-2 border-blue-600 text-blue-600 font-bold hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
                   무료로 시작하기
                 </Link>
               </div>

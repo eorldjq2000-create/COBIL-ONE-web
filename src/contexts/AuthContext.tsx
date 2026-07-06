@@ -180,7 +180,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Route protection
   useEffect(() => {
     if (!loading) {
-      const isAuthRoute = pathname === "/login" || pathname === "/register" || pathname === "/register-staff" || pathname === "/register-personal" || pathname === "/forgot-password";
+      const isAuthRoute = pathname === "/login" || pathname === "/register" || pathname === "/register-staff" || pathname === "/register-personal" || pathname === "/forgot-password" || pathname === "/signup";
       const isJoinRoute = pathname === "/join-company";
       const isVerifyRoute = pathname === "/verify-email";
       const isPublicRoute = pathname === "/" || pathname === "/terms" || pathname === "/privacy" || pathname === "/refund" || pathname === "/pricing";

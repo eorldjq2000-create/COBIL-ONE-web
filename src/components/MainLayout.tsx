@@ -15,9 +15,11 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
   const pathname = usePathname()
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
 
-  // Don't show sidebar on auth pages
+  // Don't show sidebar on auth pages or public pages
   const isAuthPage = pathname.startsWith("/login") || pathname.startsWith("/register") || pathname.startsWith("/join-company") || pathname.startsWith("/forgot-password") || pathname.startsWith("/verify-email")
+  const isPublicRoute = pathname === "/" || pathname === "/terms" || pathname === "/privacy" || pathname === "/refund" || pathname === "/pricing"
   
+  const isNoSidebarPage = isAuthPage || isPublicRoute;
   const { appUser } = useAuth()
   const [isBlocked, setIsBlocked] = useState(false)
   const [blockReason, setBlockReason] = useState("")
@@ -74,7 +76,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     checkLimit();
   }, [appUser, isAuthPage]);
 
-  if (isAuthPage) {
+  if (isNoSidebarPage) {
     return <>{children}</>
   }
 
@@ -90,7 +92,10 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
             {blockReason}
           </p>
           <button 
-            onClick={() => signOut(auth)}
+            onClick={() => {
+              signOut(auth);
+              window.location.href = "/";
+            }}
             className="w-full py-3 bg-neutral-900 hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-black font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors"
           >
             <LogOut className="w-5 h-5" />
