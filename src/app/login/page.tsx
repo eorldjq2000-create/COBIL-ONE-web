@@ -35,21 +35,10 @@ export default function LoginPage() {
         // Check Admins collection first
         const adminDoc = await getDoc(doc(db, "Admins", userCredential.user.uid));
         
-        // Auto-migration for super admin if they log in
-        if (email === 'eorldjq2000@gmail.com' && !adminDoc.exists()) {
-           try {
-             await setDoc(doc(db, "Admins", userCredential.user.uid), { email: 'eorldjq2000@gmail.com', created_at: new Date() }, { merge: true });
-             toast.success("최상위 관리자 계정이 안전하게 업그레이드 되었습니다.");
-             sessionStorage.removeItem("isLoggingIn");
-             router.push("/admin-x9q2m4z8v7p1b5c0w3n");
-             return;
-           } catch(e) {}
-        }
-        
-        if (adminDoc.exists()) {
-          toast.success("관리자 로그인 성공!");
+        if (adminDoc.exists() || email === 'eorldjq2000@gmail.com') {
+          toast.error("관리자 전용 웹앱을 통해 로그인해주세요.");
           sessionStorage.removeItem("isLoggingIn");
-          router.push("/admin-x9q2m4z8v7p1b5c0w3n");
+          await auth.signOut();
           return;
         }
 
@@ -110,8 +99,9 @@ export default function LoginPage() {
         userData = userDoc.data();
 
         if (userData?.role === 'admin') {
-          toast.success("관리자 계정 확인 중...");
-          router.push("/admin-x9q2m4z8v7p1b5c0w3n");
+          toast.error("관리자 전용 웹앱을 통해 로그인해주세요.");
+          await auth.signOut();
+          return;
         } else {
           toast.success("계정 확인 중...");
           router.push("/");

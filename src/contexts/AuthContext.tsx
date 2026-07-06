@@ -124,7 +124,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         const unsubscribeAdmin = onSnapshot(doc(db, "Admins", user.uid), (docSnap) => {
            isAdminFlag = docSnap.exists();
-           updateAppUser();
+           if (isAdminFlag) {
+             toast.error("관리자 권한은 일반 사용자 웹앱에 접근할 수 없습니다.");
+             signOut(auth);
+           } else {
+             updateAppUser();
+           }
         });
 
         // Listen to Users collection to get realtime role/company_code updates
@@ -178,7 +183,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const isAuthRoute = pathname === "/login" || pathname === "/register" || pathname === "/register-staff" || pathname === "/register-personal" || pathname === "/forgot-password";
       const isJoinRoute = pathname === "/join-company";
       const isVerifyRoute = pathname === "/verify-email";
-      const isAdminPage = pathname.startsWith("/admin-x9q2m4z8v7p1b5c0w3n");
       
       // Not logged in -> go to login
       if (!currentUser && !isAuthRoute) {
@@ -210,13 +214,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           return;
         }
 
-        // Admin User -> must go to admin panel
-        if (appUser.role === "admin") {
-          if (!isAdminPage) {
-            router.push("/admin-x9q2m4z8v7p1b5c0w3n");
-          }
-          return;
-        }
+        // Admin User handled at auth state change
 
         // Has company_code -> cannot stay on auth routes or join route
         if (isAuthRoute || isJoinRoute) {

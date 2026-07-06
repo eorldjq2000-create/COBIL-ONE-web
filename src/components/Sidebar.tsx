@@ -168,11 +168,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
 
         {/* Navigation Links */}
         <nav className="flex-1 overflow-y-auto p-4 space-y-1">
-          {appUser?.role === 'admin' && (
-            <div className="mb-4">
-              <NavItem href="/admin-x9q2m4z8v7p1b5c0w3n" icon={Shield} pathname={pathname} onClose={onClose} label="최고 관리자 패널 이동" />
-            </div>
-          )}
+
           <NavItem href="/" icon={Home} pathname={pathname} onClose={onClose} label="대시보드" isActive={pathname === "/"} />
           <NavItem href="/board/notice" icon={Megaphone} pathname={pathname} onClose={onClose} label="공지사항" />
           <NavItem href="/meetings" icon={Users} pathname={pathname} onClose={onClose} label="온라인 회의" isActive={pathname.startsWith("/meetings")} />
