@@ -15,9 +15,8 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
   const pathname = usePathname()
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
 
-  // Don't show sidebar on auth pages and admin pages
+  // Don't show sidebar on auth pages
   const isAuthPage = pathname.startsWith("/login") || pathname.startsWith("/register") || pathname.startsWith("/join-company") || pathname.startsWith("/forgot-password") || pathname.startsWith("/verify-email")
-  const isAdminPage = pathname.startsWith("/admin-x9q2m4z8v7p1b5c0w3n")
   
   const { appUser } = useAuth()
   const [isBlocked, setIsBlocked] = useState(false)
@@ -25,7 +24,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
 
   useEffect(() => {
     const checkLimit = async () => {
-      if (isAuthPage || isAdminPage || !appUser || !appUser.company_code || appUser.role === 'admin' || appUser.role === 'personal') {
+      if (isAuthPage || !appUser || !appUser.company_code || appUser.role === 'personal') {
         return;
       }
       
@@ -73,9 +72,9 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     };
     
     checkLimit();
-  }, [appUser, isAuthPage, isAdminPage]);
+  }, [appUser, isAuthPage]);
 
-  if (isAuthPage || isAdminPage) {
+  if (isAuthPage) {
     return <>{children}</>
   }
 
