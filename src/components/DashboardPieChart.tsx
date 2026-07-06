@@ -48,20 +48,34 @@ export default function DashboardPieChart({ data, total }: { data: any, total: n
           총 {total}개
         </span>
       </div>
-      <div className="h-[300px] w-full relative">
+      <div className="h-[350px] w-full relative">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie
               data={data.filter((entry: any) => entry.value > 0)}
               cx="50%"
               cy="50%"
-              innerRadius={60}
-              outerRadius={100}
+              innerRadius={70}
+              outerRadius={110}
               paddingAngle={5}
               dataKey="value"
               isAnimationActive={false}
-              labelLine={true}
-              label={({ name, value }) => `${name} (${value}개)`}
+              labelLine={{ stroke: '#9ca3af', strokeWidth: 1 }}
+              label={({ x, y, cx, name, value }) => {
+                return (
+                  <text 
+                    x={x} 
+                    y={y} 
+                    fill="#6b7280" 
+                    textAnchor={x > cx ? 'start' : 'end'} 
+                    dominantBaseline="central" 
+                    fontSize={11} 
+                    fontWeight={500}
+                  >
+                    {name} ({value}개)
+                  </text>
+                );
+              }}
             >
               {data.filter((entry: any) => entry.value > 0).map((entry: any, index: number) => (
                 <Cell key={`cell-${index}`} fill={entry.color} />
@@ -71,7 +85,7 @@ export default function DashboardPieChart({ data, total }: { data: any, total: n
               formatter={(value: number) => [`${value}개`, '수량']}
               contentStyle={{ borderRadius: '8px', border: '1px solid #e5e5e5', backgroundColor: '#fff', color: '#000', zIndex: 100 }}
             />
-            <Legend verticalAlign="bottom" height={36} />
+            <Legend verticalAlign="bottom" height={36} wrapperStyle={{ fontSize: '12px' }} />
           </PieChart>
         </ResponsiveContainer>
       </div>
