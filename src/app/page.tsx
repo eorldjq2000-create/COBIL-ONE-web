@@ -42,14 +42,7 @@ export default function LandingPage() {
     <div className="min-h-screen flex flex-col bg-white dark:bg-black text-gray-900 dark:text-gray-100">
       {/* Header */}
       <header className="sticky top-0 z-50 bg-white/80 dark:bg-black/80 backdrop-blur-md border-b border-gray-200 dark:border-gray-800">
-        <div className="container mx-auto px-4 h-16 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2 cursor-pointer">
-            <img 
-              src="/logo.png" 
-              alt="COBIL-ONE" 
-              className="h-10 object-contain mix-blend-multiply dark:mix-blend-screen dark:invert dark:hue-rotate-180 transition-all" 
-            />
-          </Link>
+        <div className="container mx-auto px-4 h-16 flex items-center justify-end">
           <div className="flex items-center gap-4">
             <Link href="/login" className="text-sm font-medium hover:text-blue-600 transition-colors">
               로그인
