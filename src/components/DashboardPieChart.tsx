@@ -55,29 +55,15 @@ export default function DashboardPieChart({ data, total }: { data: any, total: n
           <PieChart>
             <Pie
               data={data.filter((entry: any) => entry.value > 0)}
-              cx="50%"
+              cx="65%"
               cy="50%"
               innerRadius={70}
               outerRadius={110}
               paddingAngle={5}
               dataKey="value"
               isAnimationActive={false}
-              labelLine={{ stroke: '#9ca3af', strokeWidth: 1 }}
-              label={({ x, y, cx, name, value }) => {
-                return (
-                  <text 
-                    x={x} 
-                    y={y} 
-                    fill="#6b7280" 
-                    textAnchor={x > cx ? 'start' : 'end'} 
-                    dominantBaseline="central" 
-                    fontSize={11} 
-                    fontWeight={500}
-                  >
-                    {name} ({value}개)
-                  </text>
-                );
-              }}
+              labelLine={false}
+              label={false}
               onMouseEnter={() => setIsHovering(true)}
               onMouseLeave={() => setIsHovering(false)}
             >
@@ -86,13 +72,27 @@ export default function DashboardPieChart({ data, total }: { data: any, total: n
               ))}
             </Pie>
             <Tooltip 
-              position={{ x: 0, y: 0 }}
+              position={{ x: 20, y: 80 }}
               content={({ active, payload }) => {
                 if (active && payload && payload.length) {
+                  const item = payload[0];
                   return (
-                    <div style={{ borderRadius: '8px', border: '1px solid #e5e5e5', backgroundColor: '#fff', color: '#000', padding: '8px 12px', zIndex: 100, fontSize: '13px', boxShadow: '0 4px 6px rgba(0,0,0,0.1)' }}>
-                      <span style={{ color: payload[0].payload.color, marginRight: '6px' }}>●</span>
-                      <span>{payload[0].name} : {payload[0].value}개</span>
+                    <div className="relative bg-neutral-900 border border-blue-500 rounded-lg p-4 w-48 shadow-2xl">
+                      {/* Right pointing arrow */}
+                      <div className="absolute top-1/2 -right-[9px] -translate-y-1/2 w-0 h-0 border-y-[8px] border-y-transparent border-l-[8px] border-l-blue-500">
+                        <div className="absolute top-1/2 -right-[8px] -translate-y-1/2 w-0 h-0 border-y-[7px] border-y-transparent border-l-[7px] border-l-neutral-900" />
+                      </div>
+                      
+                      <p className="text-sm text-neutral-400 mb-1 font-medium">{item.name}</p>
+                      <p className="text-2xl font-bold text-white mb-3">
+                        {item.value}<span className="text-sm font-normal text-neutral-400 ml-1">개</span>
+                      </p>
+                      
+                      <div className="pt-3 border-t border-neutral-800">
+                        <p className="text-xs text-neutral-500 font-medium">
+                          전체 대비 비중: {total > 0 ? ((Number(item.value) / total) * 100).toFixed(1) : 0}%
+                        </p>
+                      </div>
                     </div>
                   );
                 }
