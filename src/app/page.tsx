@@ -373,8 +373,8 @@ export default function LandingPage() {
         <div className="container mx-auto px-4">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8 border-b border-gray-800 pb-8">
             <div className="col-span-1 md:col-span-2">
-              <div className="flex items-center gap-2 text-white mb-4 bg-white/10 w-fit px-3 py-1.5 rounded-xl">
-                <img src="/logo.png" alt="COBIL-ONE" className="h-8 object-contain dark:invert dark:hue-rotate-180" />
+              <div className="flex items-center gap-2 mb-4 w-fit">
+                <Image src="/logo_transparent_white.png" alt="COBIL-ONE" width={140} height={40} className="h-8 w-auto object-contain" />
               </div>
               <p className="mb-2">상호명: 코빌(COBIL)</p>
               <p className="mb-2">대표자명: 정지우 | 사업자등록번호: 143-29-02140</p>
