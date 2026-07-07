@@ -6,6 +6,7 @@ import { doc, getDoc, setDoc, serverTimestamp, collection, query, where, getDocs
 import { auth, db } from "@/lib/firebase";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 import { toast } from "sonner";
 import { Users, ChevronDown, ChevronUp } from "lucide-react";
 import PolicyModal, { PolicyType } from "@/components/PolicyModal";
@@ -122,7 +123,13 @@ export default function RegisterStaffPage() {
   };
 
   return (
-    <main className="min-h-screen flex items-center justify-center p-4 bg-neutral-50 dark:bg-black">
+    <main className="min-h-screen flex flex-col items-center justify-center p-4 bg-neutral-50 dark:bg-black">
+      <div className="mb-8">
+        <Link href="/">
+          <Image src="/logo_transparent.png" alt="COBIL-ONE" width={180} height={48} className="object-contain h-10 w-auto block dark:hidden hover:opacity-80 transition-opacity" />
+          <Image src="/logo_transparent_white.png" alt="COBIL-ONE" width={180} height={48} className="object-contain h-10 w-auto hidden dark:block hover:opacity-80 transition-opacity" />
+        </Link>
+      </div>
       <div className="w-full max-w-md bg-white dark:bg-neutral-900 rounded-3xl p-8 shadow-xl border border-neutral-200 dark:border-neutral-800">
         <div className="flex flex-col items-center mb-8">
           <div className="p-3 bg-blue-50 dark:bg-blue-900/30 rounded-2xl mb-4">
