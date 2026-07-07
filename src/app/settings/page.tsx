@@ -226,6 +226,61 @@ export default function SettingsPage() {
         </section>
       )}
 
+      {appUser?.role === "master" && appUser?.planType !== "PERSONAL" && (
+        <section className="bg-white dark:bg-neutral-900 p-6 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm">
+          <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-neutral-900 dark:text-white">
+            <CreditCard className="w-5 h-5 text-blue-500" />
+            결제 및 구독 관리
+          </h2>
+          <div className="bg-neutral-50 dark:bg-neutral-950 p-5 rounded-xl border border-neutral-200 dark:border-neutral-800 flex flex-col md:flex-row gap-6 items-center justify-between">
+            <div>
+              <h3 className="font-bold text-neutral-900 dark:text-white mb-1">
+                현재 요금제: {appUser?.planType === 'COMPANY_UNLIMITED' ? '프리미엄' : appUser?.planType === 'COMPANY_10' ? '프로' : appUser?.planType === 'COMPANY_5' ? '베이직' : '무료'}
+              </h3>
+              <p className="text-neutral-500 dark:text-neutral-400 text-sm">
+                상태: {appUser?.subscriptionStatus === 'ACTIVE' ? <span className="text-green-600 font-bold">정상 이용 중 (자동 결제 활성화)</span> : appUser?.subscriptionStatus === 'CANCELED' ? <span className="text-orange-500 font-bold">해지됨 (만료 후 무료 전환)</span> : '무료 플랜'}
+              </p>
+            </div>
+            
+            <div className="flex gap-3 w-full md:w-auto">
+              <button 
+                onClick={() => router.push('/billing')}
+                className="flex-1 md:flex-none whitespace-nowrap px-4 py-2 bg-neutral-200 hover:bg-neutral-300 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 font-bold rounded-lg transition-colors text-sm"
+              >
+                요금제 변경
+              </button>
+              
+              {appUser?.subscriptionStatus === 'ACTIVE' && (
+                <button 
+                  onClick={async () => {
+                    const confirmed = window.confirm("정말로 구독을 해지하시겠습니까?\n해지하더라도 다음 결제일 전까지는 현재 혜택이 유지되며, 이후 기본(무료) 플랜으로 전환됩니다.");
+                    if (!confirmed) return;
+                    try {
+                      const { writeBatch, doc } = await import("firebase/firestore");
+                      const batch = writeBatch(db);
+                      batch.update(doc(db, "Companies", appUser.company_code as string), {
+                        subscriptionStatus: "CANCELED"
+                      });
+                      batch.update(doc(db, "Users", appUser.uid), {
+                        subscriptionStatus: "CANCELED"
+                      });
+                      await batch.commit();
+                      toast.success("구독이 정상적으로 해지되었습니다.");
+                    } catch (error) {
+                      console.error(error);
+                      toast.error("구독 해지 중 오류가 발생했습니다.");
+                    }
+                  }}
+                  className="flex-1 md:flex-none whitespace-nowrap px-4 py-2 border border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900/50 dark:text-red-400 dark:hover:bg-red-900/20 font-bold rounded-lg transition-colors text-sm"
+                >
+                  구독 해지
+                </button>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
       <section className="bg-white dark:bg-neutral-900 p-6 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm">
         <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-neutral-900 dark:text-white">
           테마 설정
