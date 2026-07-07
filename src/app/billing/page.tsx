@@ -94,7 +94,6 @@ export default function BillingPage() {
     const targetPlanNum = getPlanNumber(planKey);
     const currentPlanNum = getPlanNumber(currentPlan);
 
-    // 1. 단계가 낮아지는 다운그레이드 예약
     if (targetPlanNum < currentPlanNum && currentPlan !== "FREE") {
       const planName = planKey === 'PREMIUM' ? '프리미엄' : planKey === 'PRO' ? '프로' : '베이직';
       const confirmed = window.confirm(`[다운그레이드 예약]\n다음 결제일부터 '${planName}' 요금제로 변경되도록 예약하시겠습니까?\n\n※ 다음 결제일 전까지는 현재 요금제의 혜택이 그대로 유지됩니다.`);
@@ -114,36 +113,8 @@ export default function BillingPage() {
       return;
     }
 
-    // 2. 연간 -> 월간 변경 (크레딧 환산)
     if (appUser.billingCycle === 'YEARLY' && !isAnnual) {
-      const confirmed = window.confirm(`[결제 주기 변경]\n연간 요금제에서 월간 요금제로 즉시 변경합니다.\n남은 연간 요금제 기간은 금액(크레딧)으로 환산되어 계정에 적립되며, 다음 달 결제부터 우선 차감됩니다.\n계속 진행하시겠습니까?`);
-      
-      if (confirmed) {
-        setIsUpdatingPlan(true);
-        try {
-          const res = await fetch('/api/billing/change-plan', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              company_code: appUser.company_code,
-              uid: appUser.uid,
-              newPlan: planKey,
-              newCycle: 'MONTHLY'
-            })
-          });
-          const data = await res.json();
-          if (res.ok) {
-            toast.success("결제 주기가 월간으로 변경되었으며 크레딧이 적립되었습니다.");
-            router.push("/billing/success");
-          } else {
-            toast.error(data.error || "주기 변경 중 오류가 발생했습니다.");
-          }
-        } catch (e) {
-          toast.error("서버 연결에 실패했습니다.");
-        } finally {
-          setIsUpdatingPlan(false);
-        }
-      }
+      alert("연간 결제에서 월간 결제로의 변경은 고객센터로 문의해주세요.");
       return;
     }
 
@@ -386,12 +357,6 @@ export default function BillingPage() {
                 />
               </div>
             </div>
-            {(appUser?.credits ?? 0) > 0 && (
-              <div className="mt-4 inline-flex items-center gap-2 bg-blue-50 dark:bg-blue-900/30 px-4 py-2 rounded-full text-blue-700 dark:text-blue-300">
-                <span className="font-medium text-sm">보유 크레딧:</span>
-                <span className="font-bold">{(appUser?.credits || 0).toLocaleString()}원</span>
-              </div>
-            )}
           </div>
 
           <div className="flex flex-col lg:flex-row items-center lg:items-stretch justify-center gap-6 lg:gap-4 mt-8 px-4 lg:pt-4">
@@ -458,9 +423,9 @@ export default function BillingPage() {
                       handleUpdatePlan(plan.id);
                     }
                   }}
-                  disabled={plan.id === currentPlan && (appUser?.billingCycle === 'YEARLY') === isAnnual}
+                  disabled={plan.id === currentPlan && (appUser?.billingCycle === 'YEARLY' ? true : false) === isAnnual}
                   className={`w-full py-3 px-4 rounded-xl font-bold transition-all border-2 flex items-center justify-center ${
-                    plan.id === currentPlan && (appUser?.billingCycle === 'YEARLY') === isAnnual
+                    plan.id === currentPlan && (appUser?.billingCycle === 'YEARLY' ? true : false) === isAnnual
                       ? "bg-gray-100 border-gray-200 text-gray-500 cursor-not-allowed dark:bg-neutral-800 dark:border-neutral-700 dark:text-gray-400" 
                       : plan.id === scheduledPlan
                       ? "bg-green-100 border-green-200 text-green-700 hover:bg-green-200 cursor-pointer dark:bg-green-900/30 dark:border-green-800 dark:text-green-400 dark:hover:bg-green-900/50"
@@ -471,8 +436,8 @@ export default function BillingPage() {
                       : plan.buttonColor
                   }`}
                 >
-                  {plan.id === currentPlan && (appUser?.billingCycle === 'YEARLY') === isAnnual ? "현재 사용 중" : 
-                   plan.id === currentPlan && !isAnnual ? "월간 결제로 변경 (크레딧 적립)" :
+                  {plan.id === currentPlan && (appUser?.billingCycle === 'YEARLY' ? true : false) === isAnnual ? "현재 사용 중" : 
+                   plan.id === currentPlan && !isAnnual ? "월간 결제로 변경 불가" :
                    plan.id === currentPlan && isAnnual ? "연간 결제로 변경" :
                    plan.id === scheduledPlan ? "예약됨 (클릭하여 취소)" :
                    (getPlanNumber(plan.id) < getPlanNumber(currentPlan) && currentPlan !== "FREE") ? "다운그레이드 예약" : 
@@ -543,12 +508,6 @@ export default function BillingPage() {
                 <span>부가세 (10%)</span>
                 <span>{(getAmount(selectedPlan, isAnnual) - Math.round(getAmount(selectedPlan, isAnnual) / 1.1)).toLocaleString()}원</span>
               </div>
-              {(appUser?.credits ?? 0) > 0 && (
-                <div className="flex justify-between text-sm font-bold text-red-600 dark:text-red-400 pt-2 border-t border-blue-200/50 dark:border-blue-800/30">
-                  <span>보유 크레딧 할인</span>
-                  <span>-{(appUser?.credits || 0).toLocaleString()}원</span>
-                </div>
-              )}
             </div>
           </div>
 

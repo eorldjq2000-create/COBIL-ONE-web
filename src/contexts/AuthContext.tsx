@@ -38,7 +38,6 @@ export interface AppUser {
   subscriptionStatus?: 'TRIAL' | 'ACTIVE' | 'EXPIRED' | 'CANCELED' | null;
   subscription_end_date?: any; // Firestore Timestamp
   billingCycle?: 'MONTHLY' | 'YEARLY' | null;
-  credits?: number;
   maxStaff?: number;
   maxLists?: number;
   is_blocked?: boolean;
@@ -106,13 +105,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               user_name: baseUserData.user_name || "Unknown",
               rank: baseUserData.rank || (baseUserData.role === "master" ? "대표" : "사원"),
               permission_level: baseUserData.permission_level || (baseUserData.role === "master" ? 99 : 1),
-              planType: baseUserData.planType || 'PERSONAL',
+              planType: baseUserData.planType || null,
               subscriptionStatus: baseUserData.subscriptionStatus || null,
               subscription_end_date: baseUserData.subscription_end_date || null,
               billingCycle: baseUserData.billingCycle || null,
-              credits: baseUserData.credits || 0,
-              maxStaff: baseUserData.maxStaff || 1,
-              maxLists: baseUserData.maxLists || 1,
+              maxStaff: baseUserData.maxStaff || 0,
+              maxLists: baseUserData.maxLists || 0,
               is_blocked: baseUserData.is_blocked || false,
             });
           } else if (isAdminFlag) {
