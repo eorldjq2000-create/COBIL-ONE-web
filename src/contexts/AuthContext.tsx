@@ -149,6 +149,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (docSnap.exists()) {
             baseUserData = docSnap.data();
             
+            // 실시간 만료 기한 체크 (크론 잡이 돌기 전 즉각적인 권한 차단을 위해)
+            if (baseUserData.expire_date) {
+              const now = new Date();
+              const expireDate = baseUserData.expire_date.toDate ? baseUserData.expire_date.toDate() : new Date(baseUserData.expire_date);
+              
+              if (now > expireDate && baseUserData.subscriptionStatus !== 'FREE') {
+                baseUserData.subscriptionStatus = 'EXPIRED';
+                baseUserData.planType = 'FREE';
+              }
+            }
+            
             // Concurrent Login Check
             if (typeof window !== "undefined") {
               const localSessionId = localStorage.getItem("sessionId");
