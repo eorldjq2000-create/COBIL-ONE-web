@@ -3,9 +3,10 @@
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Package, ShieldCheck, Zap, BarChart, ChevronDown, WifiOff, Users, MessageSquare } from "lucide-react";
+import { Package, ShieldCheck, Zap, BarChart, ChevronDown, WifiOff, Users, MessageSquare, Sun, Moon } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
+import { useTheme } from "next-themes";
 
 declare global {
   interface Window {
@@ -15,9 +16,15 @@ declare global {
 
 export default function LandingPage() {
   const { appUser } = useAuth();
+  const { theme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
   const [isSignupMenuOpen, setIsSignupMenuOpen] = useState(false);
   const [expandedFeature, setExpandedFeature] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -66,6 +73,16 @@ export default function LandingPage() {
             <Image src="/logo_transparent_white.png" alt="COBIL-ONE" width={180} height={48} className="object-contain h-12 w-auto hidden dark:block" />
           </Link>
           <div className="flex items-center gap-4">
+            {mounted && (
+              <button
+                onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+                className="p-2 text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800 rounded-full transition-colors"
+                aria-label="Toggle Dark Mode"
+              >
+                {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+              </button>
+            )}
+            
             {appUser ? (
               <>
                 <span className="text-sm font-medium text-neutral-600 dark:text-neutral-400">
