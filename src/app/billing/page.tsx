@@ -16,6 +16,9 @@ export default function BillingPage() {
   const [isAnnual, setIsAnnual] = useState(true) // Toggle for Annual/Monthly
   const [isAgreed, setIsAgreed] = useState(false)
   
+  // Scheduled Plan state
+  const [scheduledPlan, setScheduledPlan] = useState<string | null>(null)
+  
   const [isCheckoutMode, setIsCheckoutMode] = useState(false)
   const router = useRouter()
   
@@ -49,11 +52,23 @@ export default function BillingPage() {
 
   useEffect(() => {
     if (!db || !appUser?.company_code) return
+    const companyRef = doc(db, "Companies", appUser.company_code)
+    const unsubscribeCompany = onSnapshot(companyRef, (docSnap) => {
+      if (docSnap.exists() && docSnap.data().scheduledPlan) {
+        setScheduledPlan(docSnap.data().scheduledPlan)
+      } else {
+        setScheduledPlan(null)
+      }
+    })
+
     const staffQuery = query(collection(db, "Users"), where("company_code", "==", appUser.company_code))
-    const unsubscribe = onSnapshot(staffQuery, (snapshot) => {
+    const unsubscribeStaff = onSnapshot(staffQuery, (snapshot) => {
       setStaffCount(snapshot.docs.length)
     })
-    return () => unsubscribe()
+    return () => {
+      unsubscribeCompany()
+      unsubscribeStaff()
+    }
   }, [appUser])
 
   const planTypeStr = String(appUser?.planType || '');
@@ -371,16 +386,19 @@ export default function BillingPage() {
 
                 <button 
                   onClick={() => handleUpdatePlan(plan.id)}
-                  disabled={plan.id === currentPlan}
+                  disabled={plan.id === currentPlan || plan.id === scheduledPlan}
                   className={`w-full py-3 px-4 rounded-xl font-bold transition-all border-2 flex items-center justify-center ${
                     plan.id === currentPlan 
                       ? "bg-gray-100 border-gray-200 text-gray-500 cursor-not-allowed dark:bg-neutral-800 dark:border-neutral-700 dark:text-gray-400" 
+                      : plan.id === scheduledPlan
+                      ? "bg-green-100 border-green-200 text-green-700 cursor-not-allowed dark:bg-green-900/30 dark:border-green-800 dark:text-green-400"
                       : getPlanNumber(plan.id) < getPlanNumber(currentPlan) && currentPlan !== "FREE"
                       ? "bg-white border-neutral-300 text-neutral-600 hover:bg-neutral-50 dark:bg-neutral-900 dark:border-neutral-700 dark:text-neutral-400 dark:hover:bg-neutral-800"
                       : plan.buttonColor
                   }`}
                 >
                   {plan.id === currentPlan ? "현재 사용 중" : 
+                   plan.id === scheduledPlan ? "예약됨 (다음 결제일부터)" :
                    (getPlanNumber(plan.id) < getPlanNumber(currentPlan) && currentPlan !== "FREE") ? "다운그레이드 예약" : 
                    plan.buttonText}
                 </button>
