@@ -80,7 +80,21 @@ export default function BillingPage() {
     const currentPlanNum = getPlanNumber(currentPlan);
 
     if (targetPlanNum < currentPlanNum && currentPlan !== "FREE") {
-      toast.error("현재 요금제보다 낮은 단계로 곧바로 결제할 수 없습니다. 설정 메뉴에서 [구독 해지] 후 기간이 만료되면 다시 결제해주세요.");
+      const planName = planKey === 'PREMIUM' ? '프리미엄' : planKey === 'PRO' ? '프로' : '베이직';
+      const confirmed = window.confirm(`[다운그레이드 예약]\n다음 결제일부터 '${planName}' 요금제로 변경되도록 예약하시겠습니까?\n\n※ 다음 결제일 전까지는 현재 요금제의 혜택이 그대로 유지됩니다.`);
+      
+      if (confirmed) {
+        try {
+          const { updateDoc, doc } = await import("firebase/firestore");
+          await updateDoc(doc(db, "Companies", appUser.company_code), {
+            scheduledPlan: planKey
+          });
+          toast.success(`다음 결제일부터 ${planName} 요금제로 변경되도록 예약되었습니다.`);
+        } catch (error) {
+          console.error(error);
+          toast.error("다운그레이드 예약 중 오류가 발생했습니다.");
+        }
+      }
       return;
     }
 
@@ -367,7 +381,7 @@ export default function BillingPage() {
                   }`}
                 >
                   {plan.id === currentPlan ? "현재 사용 중" : 
-                   (getPlanNumber(plan.id) < getPlanNumber(currentPlan) && currentPlan !== "FREE") ? "다운그레이드 불가 (안내 보기)" : 
+                   (getPlanNumber(plan.id) < getPlanNumber(currentPlan) && currentPlan !== "FREE") ? "다운그레이드 예약" : 
                    plan.buttonText}
                 </button>
 

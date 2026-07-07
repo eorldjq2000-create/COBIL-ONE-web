@@ -23,6 +23,9 @@ export default function SettingsPage() {
   const [abnormalQtyThreshold, setAbnormalQtyThreshold] = useState(100)
   const [isSavingAlarms, setIsSavingAlarms] = useState(false)
 
+  // Scheduled Plan
+  const [scheduledPlan, setScheduledPlan] = useState<string | null>(null)
+
   // PWA Install State
   const [isInstallModalOpen, setIsInstallModalOpen] = useState(false)
 
@@ -47,10 +50,15 @@ export default function SettingsPage() {
       if (!appUser?.company_code) return
       const docRef = doc(db, "Companies", appUser.company_code)
       const docSnap = await getDoc(docRef)
-      if (docSnap.exists() && docSnap.data().alarmSettings) {
-        const settings = docSnap.data().alarmSettings
-        setEnableAbnormalQty(settings.enableAbnormalQty ?? true)
-        setAbnormalQtyThreshold(settings.abnormalQtyThreshold ?? 100)
+      if (docSnap.exists()) {
+        const data = docSnap.data()
+        if (data.alarmSettings) {
+          setEnableAbnormalQty(data.alarmSettings.enableAbnormalQty ?? true)
+          setAbnormalQtyThreshold(data.alarmSettings.abnormalQtyThreshold ?? 100)
+        }
+        if (data.scheduledPlan) {
+          setScheduledPlan(data.scheduledPlan)
+        }
       }
     }
     fetchCompanySettings()
@@ -239,6 +247,11 @@ export default function SettingsPage() {
               </h3>
               <p className="text-neutral-500 dark:text-neutral-400 text-sm flex flex-col gap-0.5">
                 <span>상태: {appUser?.subscriptionStatus === 'ACTIVE' ? <span className="text-green-600 font-bold">정상 이용 중 (자동 결제 활성화)</span> : appUser?.subscriptionStatus === 'CANCELED' ? <span className="text-orange-500 font-bold">해지됨 (만료 후 무료 전환)</span> : '무료 플랜'}</span>
+                {scheduledPlan && appUser?.subscriptionStatus === 'ACTIVE' && (
+                  <span>
+                    예약된 다운그레이드: <span className="font-bold text-blue-600 dark:text-blue-400">{scheduledPlan === 'PREMIUM' ? '프리미엄' : scheduledPlan === 'PRO' ? '프로' : scheduledPlan === 'BASIC' ? '베이직' : '무료'} (다음 결제일부터 적용)</span>
+                  </span>
+                )}
                 {appUser?.subscription_end_date && (
                   <span>
                     다음 결제일(만료일): <span className="font-bold text-neutral-900 dark:text-neutral-200">
