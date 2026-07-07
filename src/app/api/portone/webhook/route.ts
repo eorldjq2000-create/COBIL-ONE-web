@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/firebase-admin'; // Using admin SDK for backend
+import { adminDb as db } from '@/lib/firebase-admin'; // Using admin SDK for backend
 
 export async function POST(request: Request) {
   try {
