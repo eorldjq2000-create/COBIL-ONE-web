@@ -237,8 +237,15 @@ export default function SettingsPage() {
               <h3 className="font-bold text-neutral-900 dark:text-white mb-1">
                 현재 요금제: {appUser?.planType === 'COMPANY_UNLIMITED' ? '프리미엄' : appUser?.planType === 'COMPANY_10' ? '프로' : appUser?.planType === 'COMPANY_5' ? '베이직' : '무료'}
               </h3>
-              <p className="text-neutral-500 dark:text-neutral-400 text-sm">
-                상태: {appUser?.subscriptionStatus === 'ACTIVE' ? <span className="text-green-600 font-bold">정상 이용 중 (자동 결제 활성화)</span> : appUser?.subscriptionStatus === 'CANCELED' ? <span className="text-orange-500 font-bold">해지됨 (만료 후 무료 전환)</span> : '무료 플랜'}
+              <p className="text-neutral-500 dark:text-neutral-400 text-sm flex flex-col gap-0.5">
+                <span>상태: {appUser?.subscriptionStatus === 'ACTIVE' ? <span className="text-green-600 font-bold">정상 이용 중 (자동 결제 활성화)</span> : appUser?.subscriptionStatus === 'CANCELED' ? <span className="text-orange-500 font-bold">해지됨 (만료 후 무료 전환)</span> : '무료 플랜'}</span>
+                {appUser?.subscription_end_date && (
+                  <span>
+                    다음 결제일(만료일): <span className="font-bold text-neutral-900 dark:text-neutral-200">
+                      {new Date(appUser.subscription_end_date.seconds ? appUser.subscription_end_date.seconds * 1000 : appUser.subscription_end_date).toLocaleDateString()}
+                    </span>
+                  </span>
+                )}
               </p>
             </div>
             
