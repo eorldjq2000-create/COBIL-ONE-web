@@ -81,10 +81,6 @@ export default function DashboardPieChart({ data, total }: { data: any, total: n
                 <Cell key={`cell-${index}`} fill={entry.color} />
               ))}
             </Pie>
-            <Tooltip 
-              formatter={(value: number) => [`${value}개`, '수량']}
-              contentStyle={{ borderRadius: '8px', border: '1px solid #e5e5e5', backgroundColor: '#fff', color: '#000', zIndex: 100 }}
-            />
             <Legend verticalAlign="bottom" height={36} wrapperStyle={{ fontSize: '12px' }} />
           </PieChart>
         </ResponsiveContainer>
