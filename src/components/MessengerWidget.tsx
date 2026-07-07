@@ -68,7 +68,7 @@ export default function MessengerWidget() {
       )
       
       const unsubscribe = onSnapshot(q, (snapshot) => {
-        let data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Message[]
+        let data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data({ serverTimestamps: "estimate" }) })) as Message[]
         
         // Client-side filtering for chatId
         data = data.filter(msg => {
