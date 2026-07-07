@@ -63,12 +63,27 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Amount mismatch' }, { status: 400 });
     }
 
-    const { company_code, planType } = pendingData as any;
+    const { company_code, planType, uid, selectedPlan, billingCycle } = pendingData as any;
+
+    let newPlanType = planType || 'BASIC';
+    if (newPlanType === 'BASIC') newPlanType = 'COMPANY_5';
+    if (newPlanType === 'PRO') newPlanType = 'COMPANY_10';
+    if (newPlanType === 'PREMIUM') newPlanType = 'COMPANY_15';
+
+    const now = new Date();
+    const endDate = new Date();
+    if (billingCycle === 'YEARLY') {
+      endDate.setFullYear(endDate.getFullYear() + 1);
+    } else {
+      endDate.setMonth(endDate.getMonth() + 1);
+    }
 
     // 4. Firestore 상태 업데이트 (트랜잭션)
     await db.runTransaction(async (transaction) => {
       const pRef = db.collection('PendingPayments').doc(paymentId);
       const cRef = db.collection('Companies').doc(company_code);
+      const uRef = db.collection('Users').doc(uid);
+      const paymentRef = db.collection('payments').doc(paymentId);
       
       const pDoc = await transaction.get(pRef);
       if (pDoc.data()?.status === 'SUCCESS') {
@@ -76,10 +91,43 @@ export async function POST(request: Request) {
       }
 
       // PendingPayments 상태 변경
-      transaction.update(pRef, { status: 'SUCCESS', verifiedAt: new Date(), verifiedBy: 'webhook' });
+      transaction.update(pRef, { status: 'SUCCESS', verifiedAt: now, verifiedBy: 'webhook' });
 
       // Companies 요금제 업데이트
-      transaction.update(cRef, { planType: planType });
+      transaction.update(cRef, { 
+        maxStaff: selectedPlan,
+        planType: newPlanType,
+        subscriptionStatus: "ACTIVE",
+        subscription_end_date: endDate,
+        billingCycle: billingCycle || 'MONTHLY',
+        updatedAt: now
+      });
+
+      // Users 요금제 업데이트
+      transaction.update(uRef, {
+        maxStaff: selectedPlan,
+        planType: newPlanType,
+        subscriptionStatus: "ACTIVE",
+        subscription_status: "active",
+        subscription_end_date: endDate,
+        billingCycle: billingCycle || 'MONTHLY',
+        updatedAt: now
+      });
+
+      // 결제 기록 생성
+      transaction.set(paymentRef, {
+        payment_id: paymentId,
+        order_id: paymentId,
+        user_id: uid,
+        company_code: company_code,
+        amount: amountPaid,
+        plan_type: newPlanType,
+        billing_cycle: billingCycle || 'MONTHLY',
+        status: "success",
+        provider: "portone_v2",
+        portone_data: paymentData,
+        created_at: now
+      });
     });
 
     return NextResponse.json({ message: 'Webhook processed successfully' }, { status: 200 });
