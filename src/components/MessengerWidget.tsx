@@ -102,7 +102,10 @@ export default function MessengerWidget() {
         setMessages(data)
         setTimeout(() => {
           if (scrollRef.current) {
-            scrollRef.current.scrollTop = scrollRef.current.scrollHeight
+            scrollRef.current.scrollTo({
+              top: scrollRef.current.scrollHeight,
+              behavior: 'smooth'
+            })
           }
         }, 100)
       }, (err) => {
