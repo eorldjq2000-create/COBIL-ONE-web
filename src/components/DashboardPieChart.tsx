@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { useAuth } from "@/contexts/AuthContext";
 import { getPlanLimits } from "@/lib/planLimits";
@@ -7,6 +8,7 @@ import { Lock } from "lucide-react";
 import Link from "next/link";
 
 export default function DashboardPieChart({ data, total }: { data: any, total: number }) {
+  const [isHovering, setIsHovering] = useState(false);
   const { appUser } = useAuth();
   const planLimits = getPlanLimits(appUser?.planType);
 
@@ -76,15 +78,26 @@ export default function DashboardPieChart({ data, total }: { data: any, total: n
                   </text>
                 );
               }}
+              onMouseEnter={() => setIsHovering(true)}
+              onMouseLeave={() => setIsHovering(false)}
             >
               {data.filter((entry: any) => entry.value > 0).map((entry: any, index: number) => (
                 <Cell key={`cell-${index}`} fill={entry.color} />
               ))}
             </Pie>
             <Tooltip 
-              formatter={(value: number) => [`${value}개`, '수량']}
-              contentStyle={{ borderRadius: '8px', border: '1px solid #e5e5e5', backgroundColor: '#fff', color: '#000', zIndex: 100 }}
-              position={{ y: 0 }}
+              offset={30}
+              content={({ active, payload }) => {
+                if (active && payload && payload.length && isHovering) {
+                  return (
+                    <div style={{ borderRadius: '8px', border: '1px solid #e5e5e5', backgroundColor: '#fff', color: '#000', padding: '8px 12px', zIndex: 100, fontSize: '13px' }}>
+                      <span style={{ color: payload[0].payload.color, marginRight: '6px' }}>●</span>
+                      <span>{payload[0].name} : {payload[0].value}개</span>
+                    </div>
+                  );
+                }
+                return null;
+              }}
             />
             <Legend verticalAlign="bottom" height={36} wrapperStyle={{ fontSize: '12px' }} />
           </PieChart>
