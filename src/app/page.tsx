@@ -62,8 +62,8 @@ export default function LandingPage() {
       <header className="sticky top-0 z-50 bg-white/80 dark:bg-black/80 backdrop-blur-md border-b border-gray-200 dark:border-gray-800">
         <div className="container mx-auto px-4 h-16 flex items-center justify-between">
           <Link href="/">
-            <Image src="/logo_transparent.png" alt="COBIL-ONE" width={140} height={40} className="object-contain h-8 w-auto block dark:hidden" />
-            <Image src="/logo_transparent_white.png" alt="COBIL-ONE" width={140} height={40} className="object-contain h-8 w-auto hidden dark:block" />
+            <Image src="/logo_transparent.png" alt="COBIL-ONE" width={180} height={48} className="object-contain h-12 w-auto block dark:hidden" />
+            <Image src="/logo_transparent_white.png" alt="COBIL-ONE" width={180} height={48} className="object-contain h-12 w-auto hidden dark:block" />
           </Link>
           <div className="flex items-center gap-4">
             {appUser ? (
@@ -373,9 +373,9 @@ export default function LandingPage() {
         <div className="container mx-auto px-4">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8 border-b border-gray-800 pb-8">
             <div className="col-span-1 md:col-span-2">
-              <div className="flex items-center gap-2 mb-4 w-fit">
-                <Image src="/logo_transparent_white.png" alt="COBIL-ONE" width={140} height={40} className="h-8 w-auto object-contain" />
-              </div>
+              <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="flex items-center gap-2 mb-4 w-fit hover:opacity-80 transition-opacity">
+                <Image src="/logo_transparent_white.png" alt="COBIL-ONE" width={180} height={48} className="h-12 w-auto object-contain" />
+              </button>
               <p className="mb-2">상호명: 코빌(COBIL)</p>
               <p className="mb-2">대표자명: 정지우 | 사업자등록번호: 143-29-02140</p>
               <p className="mb-2">주소: 부산광역시 사상구 백양대로 880, 113동 501호(모라동, 우신아파트)</p>
