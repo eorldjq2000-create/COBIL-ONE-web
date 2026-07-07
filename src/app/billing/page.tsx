@@ -2,16 +2,12 @@
 import { useState, useEffect } from "react"
 import { useAuth } from "@/contexts/AuthContext"
 import { db } from "@/lib/firebase"
-import { doc, updateDoc, collection, query, where, onSnapshot } from "firebase/firestore"
+import { doc, updateDoc, collection, query, where, onSnapshot, setDoc, serverTimestamp } from "firebase/firestore"
 import { CreditCard, Check, Flame, Loader2, Info, X } from "lucide-react"
 import { toast } from "sonner"
-import Script from "next/script"
+import { useRouter } from "next/navigation"
 
-declare global {
-  interface Window {
-    TossPayments: any;
-  }
-}
+import * as PortOne from "@portone/browser-sdk/v2"
 
 export default function BillingPage() {
   const { appUser } = useAuth()
@@ -20,9 +16,8 @@ export default function BillingPage() {
   const [isUpdatingPlan, setIsUpdatingPlan] = useState(false)
   const [isAnnual, setIsAnnual] = useState(true) // Toggle for Annual/Monthly
   
-  // Toss Payments States
   const [isCheckoutMode, setIsCheckoutMode] = useState(false)
-  const [paymentWidgets, setPaymentWidgets] = useState<any>(null)
+  const router = useRouter()
   
   const getAmount = (plan: string, annual: boolean) => {
     // Base monthly prices
@@ -84,43 +79,8 @@ export default function BillingPage() {
     setIsCheckoutMode(true)
   }
 
-  useEffect(() => {
-    if (isCheckoutMode && window.TossPayments) {
-      const initializeWidgets = async () => {
-        try {
-          const clientKey = "test_gck_docs_Ovk5rk1EwkEbP0W43n07xlzm"
-          const tossPayments = window.TossPayments(clientKey)
-          const customerKey = appUser?.uid || "ANONYMOUS"
-          const widgets = tossPayments.widgets({ customerKey })
-          
-          await widgets.setAmount({
-            currency: "KRW",
-            value: getAmount(selectedPlan, isAnnual),
-          })
-
-          await Promise.all([
-            widgets.renderPaymentMethods({
-              selector: "#payment-method",
-              variantKey: "DEFAULT",
-            }),
-            widgets.renderAgreement({ 
-              selector: "#agreement", 
-              variantKey: "AGREEMENT" 
-            }),
-          ])
-
-          setPaymentWidgets(widgets)
-        } catch (error) {
-          console.error("Failed to initialize Toss Payments:", error)
-          toast.error("결제 위젯을 불러오는 데 실패했습니다.")
-        }
-      }
-      initializeWidgets()
-    }
-  }, [isCheckoutMode, selectedPlan, isAnnual, appUser])
-
   const handlePaymentRequest = async () => {
-    if (!paymentWidgets || !appUser) return
+    if (!appUser || !appUser.company_code) return
     try {
       setIsUpdatingPlan(true)
       
@@ -129,28 +89,70 @@ export default function BillingPage() {
         selectedPlan === 'PRO' ? '프로' : '베이직'
 
       const cycleName = isAnnual ? '(연간)' : '(월간)'
-
+      const amount = getAmount(selectedPlan, isAnnual)
       const orderId = `order_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
       
-      localStorage.setItem("pending_payment", JSON.stringify({
+      // 1. 선저장 로직: Firestore PendingPayments에 주문 정보 기록
+      await setDoc(doc(db, "PendingPayments", orderId), {
         orderId,
+        company_code: appUser.company_code,
+        uid: appUser.uid,
         selectedPlan: getPlanNumber(selectedPlan),
-        amount: getAmount(selectedPlan, isAnnual),
+        amount: amount,
         planType: selectedPlan,
-        billingCycle: isAnnual ? 'YEARLY' : 'MONTHLY'
-      }))
-
-      await paymentWidgets.requestPayment({
-        orderId,
-        orderName: `코빌원 ${planName} ${cycleName} 구독`,
-        successUrl: window.location.origin + "/billing/success",
-        failUrl: window.location.origin + "/billing/fail",
-        customerEmail: appUser.email || "customer@example.com",
-        customerName: appUser.user_name || "고객",
+        billingCycle: isAnnual ? 'YEARLY' : 'MONTHLY',
+        status: "PENDING",
+        createdAt: serverTimestamp()
       })
-    } catch (error) {
+
+      // 2. 포트원 결제창 호출
+      const storeId = process.env.NEXT_PUBLIC_PORTONE_STORE_ID || "";
+      const channelKey = process.env.NEXT_PUBLIC_PORTONE_CHANNEL_KEY || "";
+      
+      const response = await PortOne.requestPayment({
+        storeId,
+        channelKey,
+        paymentId: orderId,
+        orderName: `코빌원 ${planName} ${cycleName} 구독`,
+        totalAmount: amount,
+        currency: "CURRENCY_KRW",
+        payMethod: "CARD",
+        customer: {
+          fullName: appUser.user_name || "고객",
+          phoneNumber: "010-0000-0000",
+          email: appUser.email || "customer@example.com",
+        }
+      });
+
+      if (response?.code !== undefined) {
+        // 결제 실패 또는 취소
+        toast.error(`결제 실패: ${response.message}`)
+        setIsUpdatingPlan(false)
+        setIsCheckoutMode(false)
+        return
+      }
+
+      // 3. 결제 성공 시 백엔드 검증 API 호출
+      const verifyRes = await fetch('/api/portone/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ paymentId: response.paymentId })
+      });
+
+      const verifyData = await verifyRes.json();
+
+      if (verifyRes.ok) {
+        toast.success("결제 및 요금제 업그레이드가 완료되었습니다!");
+        router.push("/billing/success");
+      } else {
+        toast.error(`결제 검증 실패: ${verifyData.error || '알 수 없는 오류'}`);
+        setIsCheckoutMode(false)
+      }
+
+    } catch (error: any) {
       console.error(error)
-      toast.error("결제 요청 중 오류가 발생했습니다.")
+      toast.error(`결제 요청 중 오류가 발생했습니다: ${error.message || '알 수 없는 오류'}`)
+    } finally {
       setIsUpdatingPlan(false)
     }
   }
@@ -387,7 +389,6 @@ export default function BillingPage() {
             <button 
               onClick={() => {
                 setIsCheckoutMode(false);
-                setPaymentWidgets(null);
               }}
               className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-full transition-colors"
             >
@@ -413,16 +414,13 @@ export default function BillingPage() {
           </div>
 
           <div className="space-y-6">
-            <div id="payment-method" className="w-full min-h-[300px]"></div>
-            <div id="agreement" className="w-full"></div>
-            
             <button 
               onClick={handlePaymentRequest}
-              disabled={isUpdatingPlan || !paymentWidgets}
+              disabled={isUpdatingPlan}
               className="w-full py-4 bg-blue-600 hover:bg-blue-700 disabled:bg-neutral-300 disabled:cursor-not-allowed text-white font-bold rounded-2xl transition-colors shadow-lg shadow-blue-500/30 flex items-center justify-center gap-2 text-lg"
             >
               {isUpdatingPlan ? (
-                <><Loader2 className="w-5 h-5 animate-spin" /> 결제 요청 중...</>
+                <><Loader2 className="w-5 h-5 animate-spin" /> 결제창 호출 중...</>
               ) : (
                 `${getAmount(selectedPlan, isAnnual).toLocaleString()}원 결제하기`
               )}

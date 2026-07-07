@@ -60,8 +60,6 @@ export default function RootLayout({
           </AuthProvider>
           <Toaster richColors position="bottom-right" />
         </ThemeProvider>
-        {/* PortOne V1 SDK for PG Test */}
-        <Script src="https://cdn.iamport.kr/v1/iamport.js" strategy="beforeInteractive" />
       </body>
     </html>
   );
