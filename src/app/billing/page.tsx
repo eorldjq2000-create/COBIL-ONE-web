@@ -90,7 +90,7 @@ export default function BillingPage() {
 
       const cycleName = isAnnual ? '(연간)' : '(월간)'
       const amount = getAmount(selectedPlan, isAnnual)
-      const orderId = `order_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
+      const orderId = `order${Date.now()}${Math.random().toString(36).substring(2, 11)}`
       
       // 1. 선저장 로직: Firestore PendingPayments에 주문 정보 기록
       await setDoc(doc(db, "PendingPayments", orderId), {

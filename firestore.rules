@@ -266,6 +266,12 @@ service cloud.firestore {
       allow read, write: if isAuthenticated() && isAdmin();
     }
 
+    match /PendingPayments/{paymentId} {
+      allow create: if isAuthenticated() && request.resource.data.uid == request.auth.uid;
+      allow read: if isAuthenticated() && (isAdmin() || resource.data.uid == request.auth.uid);
+      allow update, delete: if isAuthenticated() && isAdmin();
+    }
+
     match /system_config/{configId} {
       // 누구나 읽을 수 있어야 점검 모드 팝업을 띄울 수 있음
       allow read: if true; 
