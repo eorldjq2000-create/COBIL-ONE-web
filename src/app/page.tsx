@@ -62,7 +62,7 @@ export default function LandingPage() {
       <header className="sticky top-0 z-50 bg-white/80 dark:bg-black/80 backdrop-blur-md border-b border-gray-200 dark:border-gray-800">
         <div className="container mx-auto px-4 h-16 flex items-center justify-between">
           <Link href="/">
-            <Image src="/logo.png" alt="COBIL-ONE" width={140} height={40} className="object-contain h-8 w-auto" />
+            <Image src="/logo.png" alt="COBIL-ONE" width={140} height={40} className="object-contain h-8 w-auto mix-blend-multiply dark:mix-blend-screen dark:invert dark:hue-rotate-180 transition-all" />
           </Link>
           <div className="flex items-center gap-4">
             {appUser ? (
