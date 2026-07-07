@@ -72,7 +72,15 @@ export default function BillingPage() {
     if (!appUser?.company_code || !appUser?.uid) return
     
     if (planKey === "FREE") {
-      toast.info("무료 요금제는 기본 제공됩니다. 다른 요금제를 선택해주세요.");
+      toast.info("무료 요금제는 기본 제공됩니다. 다운그레이드를 원하시면 설정에서 구독 해지를 진행해주세요.");
+      return;
+    }
+
+    const targetPlanNum = getPlanNumber(planKey);
+    const currentPlanNum = getPlanNumber(currentPlan);
+
+    if (targetPlanNum < currentPlanNum && currentPlan !== "FREE") {
+      toast.error("현재 요금제보다 낮은 단계로 곧바로 결제할 수 없습니다. 설정 메뉴에서 [구독 해지] 후 기간이 만료되면 다시 결제해주세요.");
       return;
     }
 
@@ -353,10 +361,14 @@ export default function BillingPage() {
                   className={`w-full py-3 px-4 rounded-xl font-bold transition-all border-2 flex items-center justify-center ${
                     plan.id === currentPlan 
                       ? "bg-gray-100 border-gray-200 text-gray-500 cursor-not-allowed dark:bg-neutral-800 dark:border-neutral-700 dark:text-gray-400" 
+                      : getPlanNumber(plan.id) < getPlanNumber(currentPlan) && currentPlan !== "FREE"
+                      ? "bg-white border-neutral-300 text-neutral-600 hover:bg-neutral-50 dark:bg-neutral-900 dark:border-neutral-700 dark:text-neutral-400 dark:hover:bg-neutral-800"
                       : plan.buttonColor
                   }`}
                 >
-                  {plan.id === currentPlan ? "현재 사용 중" : plan.buttonText}
+                  {plan.id === currentPlan ? "현재 사용 중" : 
+                   (getPlanNumber(plan.id) < getPlanNumber(currentPlan) && currentPlan !== "FREE") ? "다운그레이드 불가 (안내 보기)" : 
+                   plan.buttonText}
                 </button>
 
                 <div className="mt-8 space-y-4 flex-1">
