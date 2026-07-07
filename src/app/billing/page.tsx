@@ -179,6 +179,7 @@ export default function BillingPage() {
         currency: "CURRENCY_KRW",
         payMethod: "CARD",
         customer: {
+          customerId: appUser.uid,
           fullName: appUser.user_name || "고객",
           phoneNumber: "010-0000-0000",
           email: appUser.email || "customer@example.com",

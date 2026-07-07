@@ -114,6 +114,7 @@ export async function POST(request: Request) {
         payment_id: paymentId,
         order_id: paymentId,
         user_id: uid,
+        uid: uid,
         company_code: company_code,
         amount: amountPaid,
         plan_type: newPlanType,
