@@ -259,7 +259,6 @@ export default function BillingPage() {
 
   return (
     <main className="w-full max-w-7xl mx-auto p-4 md:p-8 space-y-8 pb-20">
-      <Script src="https://js.tosspayments.com/v1/payment-widget" strategy="beforeInteractive" />
       
       {!isCheckoutMode ? (
         <>
