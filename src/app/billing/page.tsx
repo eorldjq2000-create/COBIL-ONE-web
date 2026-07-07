@@ -195,14 +195,23 @@ export default function BillingPage() {
         body: JSON.stringify({ paymentId: response.paymentId })
       });
 
-      const verifyData = await verifyRes.json();
+      let verifyData;
+      try {
+        verifyData = await verifyRes.json();
+      } catch (e) {
+        console.error("Failed to parse verification response", e);
+        toast.error(`서버 응답 오류 (상태 코드: ${verifyRes.status})`);
+        setIsCheckoutMode(false);
+        setIsUpdatingPlan(false);
+        return;
+      }
 
       if (verifyRes.ok) {
         toast.success("결제 및 요금제 업그레이드가 완료되었습니다!");
         router.push("/billing/success");
       } else {
         toast.error(`결제 검증 실패: ${verifyData.error || '알 수 없는 오류'}`);
-        setIsCheckoutMode(false)
+        setIsCheckoutMode(false);
       }
 
     } catch (error: any) {
