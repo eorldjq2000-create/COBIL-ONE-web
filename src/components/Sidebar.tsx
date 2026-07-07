@@ -188,6 +188,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
 
           <NavItem href="/dashboard" icon={Home} pathname={pathname} onClose={onClose} label="대시보드" isActive={pathname === "/dashboard"} />
           <NavItem href="/board/notice" icon={Megaphone} pathname={pathname} onClose={onClose} label="공지사항" />
+          <NavItem href="/meetings" icon={Users} pathname={pathname} onClose={onClose} label="온라인 회의" isActive={pathname.startsWith("/meetings")} isLocked={!getPlanLimits(appUser?.planType).canUseMeetings} />
           
           {/* Inventory Lists Collapsible */}
           <div className="pt-2">
@@ -307,8 +308,6 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
           {appUser && appUser.planType !== "PERSONAL" && (RankWeight[appUser.rank || "사원"] > 1 || appUser.role === "master") && (
             <NavItem href="/staff" icon={Users} pathname={pathname} onClose={onClose} label="회사 및 직원 관리" />
           )}
-
-          <NavItem href="/meetings" icon={Users} pathname={pathname} onClose={onClose} label="온라인 회의" isActive={pathname.startsWith("/meetings")} isLocked={!getPlanLimits(appUser?.planType).canUseMeetings} />
           
           <div className="pt-4 mt-4 border-t border-neutral-200 dark:border-neutral-800">
             {appUser?.role === 'master' && (

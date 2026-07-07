@@ -83,12 +83,12 @@ export default function MessengerWidget() {
         const unreadDocs = snapshot.docs.filter(docSnap => {
           const d = docSnap.data();
           const isCurrentChat = (chatId === "global" && (!d.chatId || d.chatId === "global")) || (chatId !== "global" && d.chatId === chatId);
-          return isCurrentChat && (!d.readBy || !d.readBy.includes(appUser.uid));
+          return isCurrentChat && (!d.readBy || !d.readBy.includes(appUser?.uid || "unknown"));
         });
 
         unreadDocs.forEach(docSnap => {
           updateDoc(doc(db, "Companies", companyCode, "Messenger", docSnap.id), {
-            readBy: arrayUnion(appUser.uid)
+            readBy: arrayUnion(appUser?.uid || "unknown")
           }).catch(console.error);
         });
         
@@ -133,13 +133,11 @@ export default function MessengerWidget() {
         company_code: companyCode,
         sender_uid: appUser?.uid || "unknown",
         sender_name: appUser?.user_name || (appUser?.role === 'admin' ? "관리자" : "사용자"),
+        receiver_uid: receiver_uid || null,
         chatId: chatId,
         content: content.trim(),
         created_at: serverTimestamp(),
         readBy: [appUser?.uid || "unknown"]
-      }
-      if (receiver_uid) {
-        docData.receiver_uid = receiver_uid
       }
       
       await addDoc(collection(db, "Companies", companyCode, "Messenger"), docData)
