@@ -123,18 +123,16 @@ export default function RegisterStaffPage() {
   };
 
   return (
-    <main className="min-h-screen flex flex-col items-center justify-center p-4 bg-neutral-50 dark:bg-black">
-      <div className="mb-8">
-        <Link href="/">
-          <Image src="/logo_transparent.png" alt="COBIL-ONE" width={180} height={48} className="object-contain h-10 w-auto block dark:hidden hover:opacity-80 transition-opacity" />
-          <Image src="/logo_transparent_white.png" alt="COBIL-ONE" width={180} height={48} className="object-contain h-10 w-auto hidden dark:block hover:opacity-80 transition-opacity" />
-        </Link>
-      </div>
+    <main className="min-h-screen flex items-center justify-center p-4 bg-neutral-50 dark:bg-black">
       <div className="w-full max-w-md bg-white dark:bg-neutral-900 rounded-3xl p-8 shadow-xl border border-neutral-200 dark:border-neutral-800">
         <div className="flex flex-col items-center mb-8">
-          <div className="p-3 bg-blue-50 dark:bg-blue-900/30 rounded-2xl mb-4">
-            <Users className="w-8 h-8 text-blue-600 dark:text-blue-500" />
-          </div>
+          <Link href="/">
+            <img 
+              src="/logo.png" 
+              alt="COBIL-ONE" 
+              className="h-24 mb-4 object-contain mix-blend-multiply dark:mix-blend-screen dark:invert dark:hue-rotate-180 transition-all cursor-pointer hover:scale-105" 
+            />
+          </Link>
           <h1 className="text-2xl font-bold text-neutral-900 dark:text-white">직원 가입</h1>
           <p className="text-neutral-500 text-sm mt-2 text-center">
             대표자에게 전달받은 회사 코드를 입력하여<br/>소속 직원으로 가입합니다.

@@ -7,7 +7,6 @@ import { CreditCard, Check, Flame, Loader2, Info, X } from "lucide-react"
 import { toast } from "sonner"
 import { useRouter } from "next/navigation"
 
-import * as PortOne from "@portone/browser-sdk/v2"
 
 export default function BillingPage() {
   const { appUser } = useAuth()
@@ -109,6 +108,7 @@ export default function BillingPage() {
       const storeId = process.env.NEXT_PUBLIC_PORTONE_STORE_ID || "";
       const channelKey = process.env.NEXT_PUBLIC_PORTONE_CHANNEL_KEY || "";
       
+      const PortOne = await import("@portone/browser-sdk/v2");
       const response = await PortOne.requestPayment({
         storeId,
         channelKey,
