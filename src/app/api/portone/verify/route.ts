@@ -129,9 +129,13 @@ export async function POST(request: Request) {
 
   } catch (error: any) {
     console.error('Payment Verification Exception:', error);
-    if (error.message === 'Already processed') {
-       return NextResponse.json({ message: '이미 처리된 결제입니다.' });
+    try {
+      if (error?.message === 'Already processed') {
+         return NextResponse.json({ message: '이미 처리된 결제입니다.' });
+      }
+      return NextResponse.json({ error: `서버 내부 오류: ${error?.message || '알 수 없는 에러'}` }, { status: 500 });
+    } catch (fallbackError) {
+      return NextResponse.json({ error: '치명적인 서버 오류가 발생했습니다.' }, { status: 500 });
     }
-    return NextResponse.json({ error: '서버 에러가 발생했습니다.' }, { status: 500 });
   }
 }
