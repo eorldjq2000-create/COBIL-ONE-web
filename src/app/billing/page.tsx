@@ -55,10 +55,11 @@ export default function BillingPage() {
     return () => unsubscribe()
   }, [appUser])
 
+  const planTypeStr = String(appUser?.planType || '');
   const currentPlan = 
-    appUser?.planType?.includes('15') || appUser?.planType === 'COMPANY_UNLIMITED' ? 'PREMIUM' :
-    appUser?.planType?.includes('10') ? 'PRO' :
-    appUser?.planType?.includes('5') ? 'BASIC' : 'FREE';
+    planTypeStr.includes('15') || planTypeStr === 'COMPANY_UNLIMITED' ? 'PREMIUM' :
+    planTypeStr.includes('10') ? 'PRO' :
+    planTypeStr.includes('5') ? 'BASIC' : 'FREE';
 
   useEffect(() => {
     if (appUser?.planType) {
