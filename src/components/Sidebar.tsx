@@ -147,11 +147,8 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
         {/* Mobile Header */}
         <div className="px-6 py-4 flex items-center justify-between border-b border-neutral-200 dark:border-neutral-800 shrink-0">
           <Link href={appUser ? "/dashboard" : "/"} className="flex items-center gap-2" onClick={onClose}>
-            <img 
-              src="/logo.png" 
-              alt="COBIL-ONE" 
-              className="h-16 object-contain mix-blend-multiply dark:mix-blend-screen dark:invert dark:hue-rotate-180 transition-all" 
-            />
+            <img src="/logo_transparent.png" alt="COBIL-ONE" className="h-16 object-contain block dark:hidden transition-all" />
+            <img src="/logo_transparent_white.png" alt="COBIL-ONE" className="h-16 object-contain hidden dark:block transition-all" />
           </Link>
           <button 
             onClick={onClose}
