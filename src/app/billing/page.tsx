@@ -423,9 +423,9 @@ export default function BillingPage() {
                       handleUpdatePlan(plan.id);
                     }
                   }}
-                  disabled={plan.id === currentPlan && (appUser?.billingCycle === 'YEARLY' ? true : false) === isAnnual}
+                  disabled={plan.id === currentPlan && (plan.id === 'FREE' || (appUser?.billingCycle === 'YEARLY' ? true : false) === isAnnual)}
                   className={`w-full py-3 px-4 rounded-xl font-bold transition-all border-2 flex items-center justify-center ${
-                    plan.id === currentPlan && (appUser?.billingCycle === 'YEARLY' ? true : false) === isAnnual
+                    plan.id === currentPlan && (plan.id === 'FREE' || (appUser?.billingCycle === 'YEARLY' ? true : false) === isAnnual)
                       ? "bg-gray-100 border-gray-200 text-gray-500 cursor-not-allowed dark:bg-neutral-800 dark:border-neutral-700 dark:text-gray-400" 
                       : plan.id === scheduledPlan
                       ? "bg-green-100 border-green-200 text-green-700 hover:bg-green-200 cursor-pointer dark:bg-green-900/30 dark:border-green-800 dark:text-green-400 dark:hover:bg-green-900/50"
@@ -436,7 +436,7 @@ export default function BillingPage() {
                       : plan.buttonColor
                   }`}
                 >
-                  {plan.id === currentPlan && (appUser?.billingCycle === 'YEARLY' ? true : false) === isAnnual ? "현재 사용 중" : 
+                  {plan.id === currentPlan && (plan.id === 'FREE' || (appUser?.billingCycle === 'YEARLY' ? true : false) === isAnnual) ? "현재 사용 중" : 
                    plan.id === currentPlan && !isAnnual ? "월간 결제로 변경 불가" :
                    plan.id === currentPlan && isAnnual ? "연간 결제로 변경" :
                    plan.id === scheduledPlan ? "예약됨 (클릭하여 취소)" :
