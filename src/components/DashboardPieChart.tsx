@@ -8,7 +8,7 @@ import { Lock } from "lucide-react";
 import Link from "next/link";
 
 export default function DashboardPieChart({ data, total }: { data: any, total: number }) {
-  const [isHovering, setIsHovering] = useState(false);
+  const [activeItem, setActiveItem] = useState<any>(null);
   const { appUser } = useAuth();
   const planLimits = getPlanLimits(appUser?.planType);
 
@@ -50,58 +50,62 @@ export default function DashboardPieChart({ data, total }: { data: any, total: n
           총 {total}개
         </span>
       </div>
-      <div className="h-[350px] w-full relative">
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
-            <Pie
-              data={data.filter((entry: any) => entry.value > 0)}
-              cx="65%"
-              cy="50%"
-              innerRadius={70}
-              outerRadius={110}
-              paddingAngle={5}
-              dataKey="value"
-              isAnimationActive={false}
-              labelLine={false}
-              label={false}
-              onMouseEnter={() => setIsHovering(true)}
-              onMouseLeave={() => setIsHovering(false)}
-            >
-              {data.filter((entry: any) => entry.value > 0).map((entry: any, index: number) => (
-                <Cell key={`cell-${index}`} fill={entry.color} />
-              ))}
-            </Pie>
-            <Tooltip 
-              position={{ x: 20, y: 80 }}
-              content={({ active, payload }) => {
-                if (active && payload && payload.length) {
-                  const item = payload[0];
-                  return (
-                    <div className="relative bg-neutral-900 border border-blue-500 rounded-lg p-4 w-48 shadow-2xl">
-                      {/* Right pointing arrow */}
-                      <div className="absolute top-1/2 -right-[9px] -translate-y-1/2 w-0 h-0 border-y-[8px] border-y-transparent border-l-[8px] border-l-blue-500">
-                        <div className="absolute top-1/2 -right-[8px] -translate-y-1/2 w-0 h-0 border-y-[7px] border-y-transparent border-l-[7px] border-l-neutral-900" />
-                      </div>
-                      
-                      <p className="text-sm text-neutral-400 mb-1 font-medium">{item.name}</p>
-                      <p className="text-2xl font-bold text-white mb-3">
-                        {item.value}<span className="text-sm font-normal text-neutral-400 ml-1">개</span>
-                      </p>
-                      
-                      <div className="pt-3 border-t border-neutral-800">
-                        <p className="text-xs text-neutral-500 font-medium">
-                          전체 대비 비중: {total > 0 ? ((Number(item.value) / total) * 100).toFixed(1) : 0}%
-                        </p>
-                      </div>
-                    </div>
-                  );
-                }
-                return null;
-              }}
-            />
-            <Legend verticalAlign="bottom" height={36} wrapperStyle={{ fontSize: '12px' }} />
-          </PieChart>
-        </ResponsiveContainer>
+      <div className="flex flex-col md:flex-row items-center justify-center gap-8 md:gap-12 w-full h-auto md:h-[350px]">
+        
+        {/* Left: Info Box (Tooltip replacement) */}
+        <div className="w-48 h-[120px] shrink-0 relative flex items-center">
+          {activeItem ? (
+            <div className="w-full relative bg-neutral-900 border border-blue-500 rounded-lg p-4 shadow-2xl animate-in fade-in duration-200">
+              {/* Right pointing arrow (hidden on mobile) */}
+              <div className="hidden md:block absolute top-1/2 -right-[9px] -translate-y-1/2 w-0 h-0 border-y-[8px] border-y-transparent border-l-[8px] border-l-blue-500">
+                <div className="absolute top-1/2 -right-[8px] -translate-y-1/2 w-0 h-0 border-y-[7px] border-y-transparent border-l-[7px] border-l-neutral-900" />
+              </div>
+              
+              <p className="text-sm text-neutral-400 mb-1 font-medium">{activeItem.name}</p>
+              <p className="text-2xl font-bold text-white mb-3">
+                {activeItem.value}<span className="text-sm font-normal text-neutral-400 ml-1">개</span>
+              </p>
+              
+              <div className="pt-3 border-t border-neutral-800">
+                <p className="text-xs text-neutral-500 font-medium">
+                  전체 대비 비중: {total > 0 ? ((Number(activeItem.value) / total) * 100).toFixed(1) : 0}%
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="w-full h-full flex flex-col items-center justify-center border-2 border-dashed border-neutral-200 dark:border-neutral-800 rounded-lg text-neutral-400 text-sm">
+              <p>차트 조각에 마우스를</p>
+              <p>올려보세요</p>
+            </div>
+          )}
+        </div>
+
+        {/* Right: Pie Chart */}
+        <div className="h-[250px] w-[250px] md:h-[350px] md:w-[350px] shrink-0">
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie
+                data={data.filter((entry: any) => entry.value > 0)}
+                cx="50%"
+                cy="50%"
+                innerRadius={70}
+                outerRadius={110}
+                paddingAngle={5}
+                dataKey="value"
+                isAnimationActive={false}
+                labelLine={false}
+                label={false}
+                onMouseEnter={(data) => setActiveItem(data.payload || data)}
+                onMouseLeave={() => setActiveItem(null)}
+              >
+                {data.filter((entry: any) => entry.value > 0).map((entry: any, index: number) => (
+                  <Cell key={`cell-${index}`} fill={entry.color} />
+                ))}
+              </Pie>
+              <Legend verticalAlign="bottom" height={36} wrapperStyle={{ fontSize: '12px', paddingTop: '20px' }} />
+            </PieChart>
+          </ResponsiveContainer>
+        </div>
       </div>
     </div>
   );
