@@ -14,6 +14,7 @@ export default function BillingPage() {
   const [selectedPlan, setSelectedPlan] = useState<string>("PRO")
   const [isUpdatingPlan, setIsUpdatingPlan] = useState(false)
   const [isAnnual, setIsAnnual] = useState(true) // Toggle for Annual/Monthly
+  const [isAgreed, setIsAgreed] = useState(false)
   
   const [isCheckoutMode, setIsCheckoutMode] = useState(false)
   const router = useRouter()
@@ -396,31 +397,77 @@ export default function BillingPage() {
             </button>
           </div>
 
-          <div className="bg-blue-50 dark:bg-blue-900/20 p-6 rounded-2xl mb-8 border border-blue-100 dark:border-blue-800/50">
-            <h3 className="text-lg font-bold text-blue-900 dark:text-blue-100 mb-2">선택한 요금제</h3>
-            <div className="flex justify-between items-end">
+          <div className="bg-blue-50 dark:bg-blue-900/20 p-6 rounded-2xl mb-6 border border-blue-100 dark:border-blue-800/50">
+            <h3 className="text-lg font-bold text-blue-900 dark:text-blue-100 mb-4">선택한 요금제</h3>
+            
+            <div className="flex justify-between items-center mb-4">
               <div>
-                <div className="text-xl font-black text-blue-700 dark:text-blue-400">
+                <div className="text-lg font-bold text-blue-800 dark:text-blue-300">
                   {selectedPlan === 'PREMIUM' ? '프리미엄' : selectedPlan === 'PRO' ? '프로' : '베이직'} {isAnnual ? '연간' : '월간'} 구독
                 </div>
-                <div className="text-sm text-blue-600/80 dark:text-blue-300/80 mt-1 font-medium">
-                  {isAnnual ? '12개월 20% 할인 적용됨' : '매월 1개월 단위 결제'}
+                <div className="text-sm text-blue-600/80 dark:text-blue-400/80 mt-0.5">
+                  {isAnnual ? '매년 1년 단위 정기 결제 (20% 할인)' : '매월 1개월 단위 정기 결제'}
                 </div>
               </div>
-              <div className="text-2xl font-bold text-blue-900 dark:text-blue-100">
+              <div className="text-2xl font-black text-blue-900 dark:text-blue-100">
                 {getAmount(selectedPlan, isAnnual).toLocaleString()}원
               </div>
             </div>
+
+            <div className="border-t border-blue-200/50 dark:border-blue-800/30 pt-4 mt-2 space-y-2">
+              <div className="flex justify-between text-sm text-blue-700/80 dark:text-blue-300/80">
+                <span>공급가액</span>
+                <span>{Math.round(getAmount(selectedPlan, isAnnual) / 1.1).toLocaleString()}원</span>
+              </div>
+              <div className="flex justify-between text-sm text-blue-700/80 dark:text-blue-300/80">
+                <span>부가세 (10%)</span>
+                <span>{(getAmount(selectedPlan, isAnnual) - Math.round(getAmount(selectedPlan, isAnnual) / 1.1)).toLocaleString()}원</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-neutral-50 dark:bg-neutral-800/50 p-5 rounded-xl mb-8 space-y-3 border border-neutral-200 dark:border-neutral-700">
+            <div className="flex items-center gap-2 text-sm text-neutral-700 dark:text-neutral-300 font-medium">
+              <span className="w-2 h-2 rounded-full bg-blue-500"></span>
+              다음 결제일: {
+                (() => {
+                  const d = new Date();
+                  if (isAnnual) d.setFullYear(d.getFullYear() + 1);
+                  else d.setMonth(d.getMonth() + 1);
+                  return `${d.getFullYear()}년 ${String(d.getMonth() + 1).padStart(2, '0')}월 ${String(d.getDate()).padStart(2, '0')}일`;
+                })()
+              }
+            </div>
+            
+            <label className="flex items-start gap-3 cursor-pointer group mt-4 pt-4 border-t border-neutral-200 dark:border-neutral-700">
+              <div className="relative flex items-center justify-center mt-0.5">
+                <input 
+                  type="checkbox" 
+                  checked={isAgreed}
+                  onChange={(e) => setIsAgreed(e.target.checked)}
+                  className="w-5 h-5 rounded border-neutral-300 text-blue-600 focus:ring-blue-500 dark:border-neutral-600 dark:bg-neutral-700 transition-colors cursor-pointer"
+                />
+              </div>
+              <div className="flex-1 text-sm text-neutral-600 dark:text-neutral-400 group-hover:text-neutral-900 dark:group-hover:text-neutral-200 transition-colors">
+                서비스 이용 약관 및 정기결제 자동 갱신 규정에 동의합니다. (결제는 언제든 설정에서 해지할 수 있습니다.)
+              </div>
+            </label>
           </div>
 
           <div className="space-y-6">
             <button 
               onClick={handlePaymentRequest}
-              disabled={isUpdatingPlan}
-              className="w-full py-4 bg-blue-600 hover:bg-blue-700 disabled:bg-neutral-300 disabled:cursor-not-allowed text-white font-bold rounded-2xl transition-colors shadow-lg shadow-blue-500/30 flex items-center justify-center gap-2 text-lg"
+              disabled={isUpdatingPlan || !isAgreed}
+              className={`w-full py-4 font-bold rounded-2xl transition-all flex items-center justify-center gap-2 text-lg shadow-lg ${
+                !isAgreed 
+                  ? 'bg-neutral-200 text-neutral-400 cursor-not-allowed dark:bg-neutral-800 dark:text-neutral-500 shadow-none' 
+                  : isUpdatingPlan 
+                    ? 'bg-blue-500 text-white cursor-wait opacity-90' 
+                    : 'bg-blue-600 hover:bg-blue-700 text-white shadow-blue-500/30'
+              }`}
             >
               {isUpdatingPlan ? (
-                <><Loader2 className="w-5 h-5 animate-spin" /> 결제창 호출 중...</>
+                <><Loader2 className="w-6 h-6 animate-spin" /> 결제 진행 중...</>
               ) : (
                 `${getAmount(selectedPlan, isAnnual).toLocaleString()}원 결제하기`
               )}
