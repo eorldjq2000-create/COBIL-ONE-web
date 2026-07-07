@@ -217,7 +217,7 @@ service cloud.firestore {
       match /Messenger/{msgId} {
         allow read, update, delete: if isAuthenticated() && belongsToCompany(companyCode);
         allow create: if isAuthenticated() && belongsToCompany(companyCode) &&
-                      request.resource.data.text.size() <= 2000;
+                      request.resource.data.content.size() <= 2000;
       }
       
       // Meetings Collection
