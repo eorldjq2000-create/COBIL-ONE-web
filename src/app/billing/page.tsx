@@ -386,6 +386,12 @@ export default function BillingPage() {
                 />
               </div>
             </div>
+            {(appUser?.credits ?? 0) > 0 && (
+              <div className="mt-4 inline-flex items-center gap-2 bg-blue-50 dark:bg-blue-900/30 px-4 py-2 rounded-full text-blue-700 dark:text-blue-300">
+                <span className="font-medium text-sm">보유 크레딧:</span>
+                <span className="font-bold">{(appUser?.credits || 0).toLocaleString()}원</span>
+              </div>
+            )}
           </div>
 
           <div className="flex flex-col lg:flex-row items-center lg:items-stretch justify-center gap-6 lg:gap-4 mt-8 px-4 lg:pt-4">
@@ -537,6 +543,12 @@ export default function BillingPage() {
                 <span>부가세 (10%)</span>
                 <span>{(getAmount(selectedPlan, isAnnual) - Math.round(getAmount(selectedPlan, isAnnual) / 1.1)).toLocaleString()}원</span>
               </div>
+              {(appUser?.credits ?? 0) > 0 && (
+                <div className="flex justify-between text-sm font-bold text-red-600 dark:text-red-400 pt-2 border-t border-blue-200/50 dark:border-blue-800/30">
+                  <span>보유 크레딧 할인</span>
+                  <span>-{(appUser?.credits || 0).toLocaleString()}원</span>
+                </div>
+              )}
             </div>
           </div>
 
