@@ -248,8 +248,28 @@ export default function SettingsPage() {
               <p className="text-neutral-500 dark:text-neutral-400 text-sm flex flex-col gap-0.5">
                 <span>상태: {appUser?.subscriptionStatus === 'ACTIVE' ? <span className="text-green-600 font-bold">정상 이용 중 (자동 결제 활성화)</span> : appUser?.subscriptionStatus === 'CANCELED' ? <span className="text-orange-500 font-bold">해지됨 (만료 후 무료 전환)</span> : '무료 플랜'}</span>
                 {scheduledPlan && appUser?.subscriptionStatus === 'ACTIVE' && (
-                  <span>
+                  <span className="flex items-center gap-2">
                     예약된 다운그레이드: <span className="font-bold text-blue-600 dark:text-blue-400">{scheduledPlan === 'PREMIUM' ? '프리미엄' : scheduledPlan === 'PRO' ? '프로' : scheduledPlan === 'BASIC' ? '베이직' : '무료'} (다음 결제일부터 적용)</span>
+                    <button 
+                      onClick={async () => {
+                        const confirmed = window.confirm("다운그레이드 예약을 취소하시겠습니까?");
+                        if (confirmed) {
+                          try {
+                            const { updateDoc, doc, deleteField } = await import("firebase/firestore");
+                            await updateDoc(doc(db, "Companies", appUser.company_code as string), {
+                              scheduledPlan: deleteField()
+                            });
+                            toast.success("예약이 정상적으로 취소되었습니다.");
+                          } catch (error) {
+                            console.error(error);
+                            toast.error("예약 취소 중 오류가 발생했습니다.");
+                          }
+                        }
+                      }}
+                      className="px-2 py-0.5 text-xs bg-red-100 text-red-600 hover:bg-red-200 dark:bg-red-900/30 dark:text-red-400 dark:hover:bg-red-900/50 rounded transition-colors"
+                    >
+                      예약 취소
+                    </button>
                   </span>
                 )}
                 {appUser?.subscription_end_date && (
