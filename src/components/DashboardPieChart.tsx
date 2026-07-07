@@ -86,11 +86,11 @@ export default function DashboardPieChart({ data, total }: { data: any, total: n
               ))}
             </Pie>
             <Tooltip 
-              offset={30}
+              position={{ x: 0, y: 0 }}
               content={({ active, payload }) => {
-                if (active && payload && payload.length && isHovering) {
+                if (active && payload && payload.length) {
                   return (
-                    <div style={{ borderRadius: '8px', border: '1px solid #e5e5e5', backgroundColor: '#fff', color: '#000', padding: '8px 12px', zIndex: 100, fontSize: '13px' }}>
+                    <div style={{ borderRadius: '8px', border: '1px solid #e5e5e5', backgroundColor: '#fff', color: '#000', padding: '8px 12px', zIndex: 100, fontSize: '13px', boxShadow: '0 4px 6px rgba(0,0,0,0.1)' }}>
                       <span style={{ color: payload[0].payload.color, marginRight: '6px' }}>●</span>
                       <span>{payload[0].name} : {payload[0].value}개</span>
                     </div>
