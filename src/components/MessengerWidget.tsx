@@ -129,16 +129,20 @@ export default function MessengerWidget() {
     }
 
     try {
-      await addDoc(collection(db, "Companies", companyCode, "Messenger"), {
+      const docData: any = {
         company_code: companyCode,
-        sender_uid: appUser?.uid,
-        sender_name: appUser?.user_name,
-        receiver_uid: receiver_uid,
+        sender_uid: appUser?.uid || "unknown",
+        sender_name: appUser?.user_name || (appUser?.role === 'admin' ? "관리자" : "사용자"),
         chatId: chatId,
         content: content.trim(),
         created_at: serverTimestamp(),
-        readBy: [appUser?.uid]
-      })
+        readBy: [appUser?.uid || "unknown"]
+      }
+      if (receiver_uid) {
+        docData.receiver_uid = receiver_uid
+      }
+      
+      await addDoc(collection(db, "Companies", companyCode, "Messenger"), docData)
     } catch (e) {
       console.error(e)
     }

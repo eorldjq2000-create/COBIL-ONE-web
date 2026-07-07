@@ -146,7 +146,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
       `}>
         {/* Mobile Header */}
         <div className="px-6 py-4 flex items-center justify-between border-b border-neutral-200 dark:border-neutral-800 shrink-0">
-          <Link href="/" className="flex items-center gap-2" onClick={onClose}>
+          <Link href={appUser ? "/dashboard" : "/"} className="flex items-center gap-2" onClick={onClose}>
             <img 
               src="/logo.png" 
               alt="COBIL-ONE" 
@@ -308,7 +308,6 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
             <NavItem href="/staff" icon={Users} pathname={pathname} onClose={onClose} label="회사 및 직원 관리" />
           )}
 
-          <NavItem href="/chat" icon={MessageSquare} pathname={pathname} onClose={onClose} label="사내톡" isActive={pathname.startsWith("/chat")} isLocked={!getPlanLimits(appUser?.planType).canUseMeetings} />
           <NavItem href="/meetings" icon={Users} pathname={pathname} onClose={onClose} label="온라인 회의" isActive={pathname.startsWith("/meetings")} isLocked={!getPlanLimits(appUser?.planType).canUseMeetings} />
           
           <div className="pt-4 mt-4 border-t border-neutral-200 dark:border-neutral-800">
