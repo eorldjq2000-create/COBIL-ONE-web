@@ -6,6 +6,7 @@ import { useState, useEffect } from "react"
 import NoticeBanner from "./NoticeBanner"
 import LimitWarningBanner from "./LimitWarningBanner"
 import MessengerWidget from "./MessengerWidget"
+import Footer from "./Footer"
 import { useAuth, RankWeight } from "@/contexts/AuthContext"
 import { db, auth } from "@/lib/firebase"
 import { collection, query, where, getDocs, doc, getDoc } from "firebase/firestore"
@@ -78,7 +79,12 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
   }, [appUser, isAuthPage]);
 
   if (isNoSidebarPage) {
-    return <>{children}</>
+    return (
+      <div className="flex flex-col min-h-screen">
+        <main className="flex-grow">{children}</main>
+        <Footer />
+      </div>
+    )
   }
 
   if (isBlocked) {
@@ -126,7 +132,10 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
       <div className="flex-1 md:ml-64 w-full pt-14 md:pt-0 overflow-x-hidden min-h-screen flex flex-col">
         <NoticeBanner />
         <LimitWarningBanner />
-        {children}
+        <main className="flex-grow">
+          {children}
+        </main>
+        <Footer />
       </div>
       
       <MessengerWidget />
