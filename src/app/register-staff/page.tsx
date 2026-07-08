@@ -41,6 +41,13 @@ export default function RegisterStaffPage() {
       return;
     }
 
+    // 비밀번호 특수문자 검증
+    const specialCharRegex = /[!@#$%^&*(),.?":{}|<>]/;
+    if (!specialCharRegex.test(password)) {
+      toast.error("비밀번호에 특수문자가 최소 1개 이상 포함되어야 합니다.");
+      return;
+    }
+
     if (!db) {
       toast.error("Firebase 환경변수가 설정되지 않았습니다.");
       return;

@@ -43,6 +43,13 @@ export default function RegisterMasterPage() {
       return;
     }
 
+    // 비밀번호 특수문자 검증
+    const specialCharRegex = /[!@#$%^&*(),.?":{}|<>]/;
+    if (!specialCharRegex.test(password)) {
+      toast.error("비밀번호에 특수문자가 최소 1개 이상 포함되어야 합니다.");
+      return;
+    }
+
     if (!agreeTerms || !agreePrivacy) {
       toast.error("필수 약관에 동의해 주세요.");
       return;

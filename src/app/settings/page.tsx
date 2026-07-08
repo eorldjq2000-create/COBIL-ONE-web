@@ -4,6 +4,7 @@ import { Monitor, Moon, Sun, Trash2, AlertTriangle, Building2, Copy, Check, Cred
 import { useAuth } from "@/contexts/AuthContext"
 import { useState, useEffect } from "react"
 import { auth, db } from "@/lib/firebase"
+import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "firebase/auth"
 import { doc, updateDoc, getDocs, collection, query, where, writeBatch, serverTimestamp, getDoc } from "firebase/firestore"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
@@ -28,6 +29,12 @@ export default function SettingsPage() {
 
   // PWA Install State
   const [isInstallModalOpen, setIsInstallModalOpen] = useState(false)
+
+  // Password Change State
+  const [currentPassword, setCurrentPassword] = useState("")
+  const [newPassword, setNewPassword] = useState("")
+  const [confirmPassword, setConfirmPassword] = useState("")
+  const [isChangingPassword, setIsChangingPassword] = useState(false)
 
   const handleInstallClick = async () => {
     const promptEvent = (window as any).deferredPrompt
@@ -164,6 +171,43 @@ export default function SettingsPage() {
       toast.error("폐업 처리에 실패했습니다.");
     } finally {
       setIsDeleting(false);
+    }
+  }
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!auth.currentUser || !auth.currentUser.email) return;
+
+    if (newPassword !== confirmPassword) {
+      toast.error("새 비밀번호와 재확인 비밀번호가 일치하지 않습니다.");
+      return;
+    }
+
+    const specialCharRegex = /[!@#$%^&*(),.?":{}|<>]/;
+    if (!specialCharRegex.test(newPassword)) {
+      toast.error("새 비밀번호에 특수문자가 최소 1개 이상 포함되어야 합니다.");
+      return;
+    }
+
+    setIsChangingPassword(true);
+    try {
+      const credential = EmailAuthProvider.credential(auth.currentUser.email, currentPassword);
+      await reauthenticateWithCredential(auth.currentUser, credential);
+      await updatePassword(auth.currentUser, newPassword);
+      
+      toast.success("비밀번호가 성공적으로 변경되었습니다.");
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch (error: any) {
+      console.error(error);
+      if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password') {
+        toast.error("현재 비밀번호가 일치하지 않습니다.");
+      } else {
+        toast.error("비밀번호 변경 중 오류가 발생했습니다.");
+      }
+    } finally {
+      setIsChangingPassword(false);
     }
   }
 
@@ -411,6 +455,57 @@ export default function SettingsPage() {
           </div>
         </section>
       )}
+
+      <section className="bg-white dark:bg-neutral-900 p-6 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm">
+        <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-neutral-900 dark:text-white">
+          <Lock className="w-5 h-5 text-neutral-600 dark:text-neutral-400" />
+          보안 설정 (비밀번호 변경)
+        </h2>
+        <form onSubmit={handleChangePassword} className="bg-neutral-50 dark:bg-neutral-950 p-5 rounded-xl border border-neutral-200 dark:border-neutral-800 space-y-4">
+          <div className="space-y-4 max-w-sm">
+            <div>
+              <label className="text-sm font-bold text-neutral-700 dark:text-neutral-300 block mb-1">현재비번</label>
+              <input 
+                type="password" 
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                required
+                className="w-full px-4 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-black text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-bold text-neutral-700 dark:text-neutral-300 block mb-1">바꿀비번</label>
+              <input 
+                type="password" 
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                required
+                className="w-full px-4 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-black text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              <p className="text-xs text-neutral-500 mt-1">* 특수문자(!@#$ 등) 최소 1개 포함 필수</p>
+            </div>
+            <div>
+              <label className="text-sm font-bold text-neutral-700 dark:text-neutral-300 block mb-1">바꿀비번재확인</label>
+              <input 
+                type="password" 
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                required
+                className="w-full px-4 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-black text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+          </div>
+          <div className="pt-2 border-t border-neutral-200 dark:border-neutral-800 flex justify-end">
+            <button 
+              type="submit"
+              disabled={isChangingPassword}
+              className="px-5 py-2 bg-neutral-800 hover:bg-neutral-900 dark:bg-neutral-700 dark:hover:bg-neutral-600 text-white font-bold rounded-lg transition-colors disabled:opacity-50 text-sm"
+            >
+              {isChangingPassword ? "변경 중..." : "비밀번호 변경"}
+            </button>
+          </div>
+        </form>
+      </section>
 
       <section className="bg-white dark:bg-neutral-900 p-6 rounded-2xl border border-red-200 dark:border-red-900/50 shadow-sm">
         <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-red-600">
