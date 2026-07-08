@@ -15,7 +15,7 @@ interface Branch {
 interface Product {
   item_id: string
   item_name: string
-  barcode: string
+  sku_code: string
   price: number
   quantity: number
   list_id: string
@@ -83,7 +83,7 @@ export default function BranchTransferPage() {
       if (searchTerm) {
         fetched = fetched.filter(p => 
           p.item_name?.toLowerCase().includes(searchTerm.toLowerCase()) || 
-          p.barcode?.includes(searchTerm)
+          p.sku_code?.includes(searchTerm)
         )
       }
       setProducts(fetched)
@@ -125,7 +125,7 @@ export default function BranchTransferPage() {
 
         const destQuery = query(
           collection(db, "Companies", appUser!.company_code, "Lists", toBranch, "Items"),
-          where("barcode", "==", selectedProduct.barcode)
+          where("sku_code", "==", selectedProduct.sku_code)
         )
         const destDocs = await getDocs(destQuery) // transaction 밖에서 read (collection query limitation)
         
@@ -152,8 +152,8 @@ export default function BranchTransferPage() {
           const newItemRef = doc(collection(db, "Companies", appUser!.company_code, "Lists", toBranch, "Items"))
           transaction.set(newItemRef, {
             item_name: selectedProduct.item_name,
-            barcode: selectedProduct.barcode,
-            price: selectedProduct.price,
+            sku_code: selectedProduct.sku_code,
+            price: selectedProduct.price || 0,
             quantity: transferAmount,
             image_url: sourceDoc.data().image_url || "",
             created_at: serverTimestamp(),
@@ -168,7 +168,7 @@ export default function BranchTransferPage() {
         transaction.set(logRef, {
           from_list_id: fromBranch,
           to_list_id: toBranch,
-          barcode: selectedProduct.barcode,
+          barcode: selectedProduct.sku_code || "",
           product_name: selectedProduct.item_name,
           amount: transferAmount,
           status: "COMPLETED",
@@ -282,7 +282,7 @@ export default function BranchTransferPage() {
                     >
                       <div>
                         <p className="font-bold text-neutral-900 dark:text-white">{p.item_name}</p>
-                        <p className="text-sm text-neutral-500 font-mono mt-0.5">{p.barcode}</p>
+                        <p className="text-sm text-neutral-500 font-mono mt-0.5">{p.sku_code}</p>
                       </div>
                       <div className="text-right">
                         <span className={`font-bold ${p.quantity > 0 ? 'text-blue-600 dark:text-blue-400' : 'text-red-500'}`}>
@@ -300,7 +300,7 @@ export default function BranchTransferPage() {
               <div className="flex justify-between items-start mb-6">
                 <div>
                   <h3 className="font-bold text-lg text-neutral-900 dark:text-white">{selectedProduct.item_name}</h3>
-                  <p className="text-sm text-neutral-500 font-mono">{selectedProduct.barcode}</p>
+                  <p className="text-sm text-neutral-500 font-mono">{selectedProduct.sku_code}</p>
                 </div>
                 <button 
                   onClick={() => setSelectedProduct(null)}

@@ -41,11 +41,12 @@ export default function AnalyticsPage() {
       })
 
       // 2. Fetch all active items
-      const itemsQ = query(
-        collectionGroup(db, "Items"),
-        where("company_code", "==", appUser!.company_code)
-      )
-      const itemsSnap = await getDocs(itemsQ)
+      const itemsDocs: any[] = []
+      for (const branchId of Object.keys(branchMap)) {
+        const branchItemsQ = collection(db, "Companies", appUser!.company_code, "Lists", branchId, "Items")
+        const snap = await getDocs(branchItemsQ)
+        snap.forEach(doc => itemsDocs.push({ id: doc.id, data: doc.data() }))
+      }
       
       let totalAsset = 0
       const branchAssetMap: Record<string, number> = {}
@@ -57,8 +58,9 @@ export default function AnalyticsPage() {
       const sixtyDaysAgo = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000)
       const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
 
-      itemsSnap.docs.forEach(doc => {
-        const data = doc.data()
+      itemsDocs.forEach(itemDoc => {
+        const docId = itemDoc.id
+        const data = itemDoc.data
         if (data.is_deleted) return
         
         const qty = data.quantity || 0
@@ -72,16 +74,15 @@ export default function AnalyticsPage() {
           branchAssetMap[data.list_id] = (branchAssetMap[data.list_id] || 0) + assetValue
         }
 
-        // Low stock (qty <= 5)
         if (qty > 0 && qty <= 5) {
-          lowStock.push({ id: doc.id, ...data, branchName: branchMap[data.list_id] || '미지정' })
+          lowStock.push({ id: docId, ...data, branchName: branchMap[data.list_id] || '미지정' })
         }
 
         // Dead stock (qty > 0 but not updated in 60 days)
         const updatedTime = data.updated_at?.toDate() || new Date(0)
         if (qty > 0 && updatedTime < sixtyDaysAgo) {
           deadStock.push({ 
-            id: doc.id, 
+            id: docId, 
             ...data, 
             branchName: branchMap[data.list_id] || '미지정',
             daysInactive: Math.floor((now.getTime() - updatedTime.getTime()) / (1000 * 3600 * 24))

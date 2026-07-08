@@ -1139,16 +1139,22 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                     title="더블클릭하여 수정"
                   >
                     {editingId === item.item_id && editField === "target_client" ? (
-                      <input
-                        ref={inputRef}
-                        type="text"
-                        list="client_list"
+                      <select
+                        ref={inputRef as any}
                         value={editValue}
-                        onChange={(e) => setEditValue(e.target.value)}
+                        onChange={(e) => {
+                          setEditValue(e.target.value);
+                          // select는 선택 즉시 저장되도록 onBlur를 기다리지 않고 바로 저장 시도 가능하지만, 기존 로직 유지
+                        }}
                         onBlur={() => handleSaveEdit(item)}
                         onKeyDown={(e) => handleKeyDown(e, item)}
-                        className="w-24 p-1 border-2 border-blue-500 rounded bg-white dark:bg-neutral-950 dark:text-white focus:outline-none"
-                      />
+                        className="w-32 p-1 border-2 border-blue-500 rounded bg-white dark:bg-neutral-950 dark:text-white focus:outline-none"
+                      >
+                        <option value="">거래처 선택 (없음)</option>
+                        {clients.map(c => (
+                          <option key={c.id} value={c.name}>{c.name}</option>
+                        ))}
+                      </select>
                     ) : (
                       <div className="flex items-center gap-1 group-hover/client:text-blue-500 transition-colors">
                         <span className="text-xs text-neutral-400 dark:text-neutral-600 group-hover/client:opacity-100 opacity-0 transition-opacity"><Edit2 className="w-3 h-3" /></span>
