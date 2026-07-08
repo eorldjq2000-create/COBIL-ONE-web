@@ -173,7 +173,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
     return item.status || calculateStatus(item.quantity, item.safety_stock)
   }
 
-  const handleDoubleClick = (item: Item, field: "quantity" | "safety_stock" | "max_stock" | "expiration_date" | "price" | "target_client") => {
+  const handleDoubleClick = (item: Item, field: "quantity" | "safety_stock" | "max_stock" | "expiration_date" | "price" | "target_client" | "sku_code") => {
     setEditingId(item.item_id)
     setEditField(field)
     setEditValue(item[field] ? item[field]!.toString() : "")
@@ -205,7 +205,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
         return
       }
       updateData[editField] = editValue
-    } else if (editField === "target_client") {
+    } else if (editField === "target_client" || editField === "sku_code") {
       if (editValue.trim() === item[editField]) {
         setEditingId(null)
         setEditField(null)
@@ -254,7 +254,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
           if (editField !== "max_stock") {
             txUpdateData.status = calculateStatus(newQty, newSafety)
           }
-        } else if (editField === "expiration_date" || editField === "target_client") {
+        } else if (editField === "expiration_date" || editField === "target_client" || editField === "sku_code") {
           txUpdateData[editField] = updateData[editField]
         }
 
@@ -1103,7 +1103,32 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                       </div>
                     )}
                   </td>
-                  <td className="py-3 px-4 text-neutral-500 font-mono text-xs">{item.sku_code || "-"}</td>
+                  <td 
+                    className="py-3 px-4 text-neutral-500 font-mono text-xs cursor-pointer group/sku"
+                    onClick={(e) => e.stopPropagation()}
+                    onDoubleClick={(e) => {
+                      e.stopPropagation();
+                      handleDoubleClick(item, "sku_code");
+                    }}
+                    title="더블클릭하여 수정"
+                  >
+                    {editingId === item.item_id && editField === "sku_code" ? (
+                      <input
+                        ref={inputRef}
+                        type="text"
+                        value={editValue}
+                        onChange={(e) => setEditValue(e.target.value)}
+                        onBlur={() => handleSaveEdit(item)}
+                        onKeyDown={(e) => handleKeyDown(e, item)}
+                        className="w-24 p-1 border-2 border-blue-500 rounded bg-white dark:bg-neutral-950 dark:text-white focus:outline-none"
+                      />
+                    ) : (
+                      <div className="flex items-center gap-1 group-hover/sku:text-blue-500 transition-colors">
+                        <span className="text-[10px] text-neutral-400 dark:text-neutral-600 group-hover/sku:opacity-100 opacity-0 transition-opacity"><Edit2 className="w-3 h-3" /></span>
+                        {item.sku_code || "-"}
+                      </div>
+                    )}
+                  </td>
                   <td 
                     className="py-3 px-4 text-neutral-600 dark:text-neutral-400 text-sm cursor-pointer group/client"
                     onClick={(e) => e.stopPropagation()}
@@ -1117,6 +1142,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                       <input
                         ref={inputRef}
                         type="text"
+                        list="client_list"
                         value={editValue}
                         onChange={(e) => setEditValue(e.target.value)}
                         onBlur={() => handleSaveEdit(item)}
