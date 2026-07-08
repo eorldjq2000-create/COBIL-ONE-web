@@ -337,8 +337,32 @@ export default function LandingPage() {
                       </div>
                     </div>
                   </li>
-                  <li className="flex items-center gap-2">✓ 기본 입출고 내역 제공</li>
-                  <li className="flex items-center gap-2">✓ 데이터 암호화 백업</li>
+                  <li className="flex items-start gap-2 group relative">
+                    <span className="shrink-0">✓</span>
+                    <div className="flex-1 flex items-center gap-1.5">
+                      <span>기본 입출고 내역 제공</span>
+                      <div className="relative flex items-center justify-center">
+                        <Info className="w-4 h-4 text-gray-400 hover:text-blue-500 cursor-help transition-colors" />
+                        <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block w-[240px] p-3 bg-gray-900 dark:bg-neutral-800 text-white dark:text-gray-200 text-xs rounded-xl shadow-xl z-50 whitespace-normal text-left leading-relaxed">
+                          재고의 입고 및 출고 내역을 기본적으로 기록하고 조회할 수 있습니다.
+                          <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900 dark:border-t-neutral-800"></div>
+                        </div>
+                      </div>
+                    </div>
+                  </li>
+                  <li className="flex items-start gap-2 group relative">
+                    <span className="shrink-0">✓</span>
+                    <div className="flex-1 flex items-center gap-1.5">
+                      <span>데이터 암호화 백업</span>
+                      <div className="relative flex items-center justify-center">
+                        <Info className="w-4 h-4 text-gray-400 hover:text-blue-500 cursor-help transition-colors" />
+                        <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block w-[240px] p-3 bg-gray-900 dark:bg-neutral-800 text-white dark:text-gray-200 text-xs rounded-xl shadow-xl z-50 whitespace-normal text-left leading-relaxed">
+                          모든 재고 데이터는 안전하게 암호화되어 클라우드에 백업됩니다.
+                          <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900 dark:border-t-neutral-800"></div>
+                        </div>
+                      </div>
+                    </div>
+                  </li>
                 </ul>
                 <Link href="/register" className="w-full block text-center py-3 px-6 rounded-xl border-2 border-blue-600 text-blue-600 font-bold hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
                   무료로 시작하기
@@ -393,8 +417,32 @@ export default function LandingPage() {
                       </div>
                     </div>
                   </li>
-                  <li className="flex items-center gap-2">✓ 거래처 관리 (기본)</li>
-                  <li className="flex items-center gap-2">✓ 대표님 전용 캘린더</li>
+                  <li className="flex items-start gap-2 group relative">
+                    <span className="shrink-0">✓</span>
+                    <div className="flex-1 flex items-center gap-1.5">
+                      <span>거래처 관리 (기본)</span>
+                      <div className="relative flex items-center justify-center">
+                        <Info className="w-4 h-4 text-gray-400 hover:text-blue-500 cursor-help transition-colors" />
+                        <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block w-[240px] p-3 bg-gray-900 dark:bg-neutral-800 text-white dark:text-gray-200 text-xs rounded-xl shadow-xl z-50 whitespace-normal text-left leading-relaxed">
+                          상품을 공급하거나 납품받는 거래처 정보를 등록하고 관리할 수 있습니다.
+                          <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900 dark:border-t-neutral-800"></div>
+                        </div>
+                      </div>
+                    </div>
+                  </li>
+                  <li className="flex items-start gap-2 group relative">
+                    <span className="shrink-0">✓</span>
+                    <div className="flex-1 flex items-center gap-1.5">
+                      <span>대표님 전용 캘린더</span>
+                      <div className="relative flex items-center justify-center">
+                        <Info className="w-4 h-4 text-gray-400 hover:text-blue-500 cursor-help transition-colors" />
+                        <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block w-[240px] p-3 bg-gray-900 dark:bg-neutral-800 text-white dark:text-gray-200 text-xs rounded-xl shadow-xl z-50 whitespace-normal text-left leading-relaxed">
+                          주요 입출고 및 발주 일정을 한눈에 파악할 수 있는 전용 캘린더를 제공합니다.
+                          <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900 dark:border-t-neutral-800"></div>
+                        </div>
+                      </div>
+                    </div>
+                  </li>
                 </ul>
                 <Link href="/register" className="w-full block text-center py-3 px-6 rounded-xl border border-gray-200 dark:border-neutral-700 font-bold hover:bg-gray-50 dark:hover:bg-neutral-800 transition-colors">
                   베이직 시작하기
