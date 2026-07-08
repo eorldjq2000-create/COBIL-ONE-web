@@ -45,7 +45,7 @@ export default function AnalyticsPage() {
       for (const branchId of Object.keys(branchMap)) {
         const branchItemsQ = collection(db, "Companies", appUser!.company_code, "Lists", branchId, "Items")
         const snap = await getDocs(branchItemsQ)
-        snap.forEach(doc => itemsDocs.push({ id: doc.id, data: doc.data() }))
+        snap.forEach(doc => itemsDocs.push({ id: doc.id, data: doc.data(), list_id: branchId }))
       }
       
       let totalAsset = 0
@@ -70,12 +70,12 @@ export default function AnalyticsPage() {
         totalAsset += assetValue
         
         // Branch Share
-        if (data.list_id) {
-          branchAssetMap[data.list_id] = (branchAssetMap[data.list_id] || 0) + assetValue
+        if (itemDoc.list_id) {
+          branchAssetMap[itemDoc.list_id] = (branchAssetMap[itemDoc.list_id] || 0) + assetValue
         }
 
         if (qty > 0 && qty <= 5) {
-          lowStock.push({ id: docId, ...data, branchName: branchMap[data.list_id] || '미지정' })
+          lowStock.push({ id: docId, ...data, branchName: branchMap[itemDoc.list_id] || '미지정' })
         }
 
         // Dead stock (qty > 0 but not updated in 60 days)
@@ -84,7 +84,7 @@ export default function AnalyticsPage() {
           deadStock.push({ 
             id: docId, 
             ...data, 
-            branchName: branchMap[data.list_id] || '미지정',
+            branchName: branchMap[itemDoc.list_id] || '미지정',
             daysInactive: Math.floor((now.getTime() - updatedTime.getTime()) / (1000 * 3600 * 24))
           })
         }
@@ -112,12 +112,12 @@ export default function AnalyticsPage() {
       const activityMap: Record<string, {name: string, count: number}> = {}
       historySnap.docs.forEach(doc => {
         const data = doc.data()
-        const b = data.barcode
+        const b = data.sku_code || data.item_id
         if (!b) return
         if (!activityMap[b]) {
-          activityMap[b] = { name: data.product_name || b, count: 0 }
+          activityMap[b] = { name: data.item_name || b, count: 0 }
         }
-        activityMap[b].count += Math.abs(data.quantity_change || 0)
+        activityMap[b].count += Math.abs(data.quantity || 0)
       })
 
       const top5 = Object.values(activityMap)

@@ -129,12 +129,6 @@ export default function BranchTransferPage() {
         )
         const destDocs = await getDocs(destQuery) // transaction 밖에서 read (collection query limitation)
         
-        // 1. 소스 감소
-        transaction.update(sourceItemRef, {
-          quantity: currentQty - transferAmount,
-          updated_at: serverTimestamp()
-        })
-
         // 2. 목적지 증가 (있으면 update, 없으면 set)
         if (!destDocs.empty) {
           const destItemDoc = destDocs.docs[0]
@@ -162,6 +156,12 @@ export default function BranchTransferPage() {
             is_deleted: false
           })
         }
+
+        // 1. 소스 감소 (모든 read가 끝난 후 실행해야 하므로 위치를 뒤로 이동)
+        transaction.update(sourceItemRef, {
+          quantity: currentQty - transferAmount,
+          updated_at: serverTimestamp()
+        })
 
         // 3. 트랜잭션 로그 기록
         const logRef = doc(collection(db, "Companies", appUser!.company_code, "Transfer_Logs"))
