@@ -194,6 +194,7 @@ export default function OrdersPage() {
         item_name: targetItem.item_name,
         sku_code: targetItem.sku_code,
         unit: targetItem.unit,
+        price: targetItem.price || 0,
         quantity: qtyNum,
         target_client: selectedClient.trim(),
         requester_uid: appUser?.uid,

@@ -104,7 +104,7 @@ export default function AnalyticsPage() {
       // 3. Fetch Top 5 Active Items (Transaction volume in last 30 days)
       const historyQ = query(
         collection(db, "Companies", appUser!.company_code, "Inventory_Transactions"),
-        where("timestamp", ">=", Timestamp.fromDate(thirtyDaysAgo))
+        where("created_at", ">=", Timestamp.fromDate(thirtyDaysAgo))
       )
       const historySnap = await getDocs(historyQ)
       
@@ -236,7 +236,7 @@ export default function AnalyticsPage() {
             {lowStockItems.length > 0 ? lowStockItems.map(item => (
               <div key={item.id} className="flex items-center justify-between p-3 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl">
                 <div>
-                  <p className="font-bold text-neutral-900 dark:text-white">{item.name}</p>
+                  <p className="font-bold text-neutral-900 dark:text-white">{item.item_name}</p>
                   <p className="text-xs text-neutral-500">{item.branchName}</p>
                 </div>
                 <div className="text-right">
@@ -262,7 +262,7 @@ export default function AnalyticsPage() {
             {deadStockItems.length > 0 ? deadStockItems.map(item => (
               <div key={item.id} className="flex items-center justify-between p-3 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl">
                 <div>
-                  <p className="font-bold text-neutral-900 dark:text-white">{item.name}</p>
+                  <p className="font-bold text-neutral-900 dark:text-white">{item.item_name}</p>
                   <p className="text-xs text-neutral-500">{item.branchName} • <span className="text-orange-500">{item.daysInactive}일 방치됨</span></p>
                 </div>
                 <div className="text-right">

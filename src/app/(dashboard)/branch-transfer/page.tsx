@@ -14,7 +14,7 @@ interface Branch {
 
 interface Product {
   item_id: string
-  name: string
+  item_name: string
   barcode: string
   price: number
   quantity: number
@@ -82,7 +82,7 @@ export default function BranchTransferPage() {
 
       if (searchTerm) {
         fetched = fetched.filter(p => 
-          p.name?.toLowerCase().includes(searchTerm.toLowerCase()) || 
+          p.item_name?.toLowerCase().includes(searchTerm.toLowerCase()) || 
           p.barcode?.includes(searchTerm)
         )
       }
@@ -151,7 +151,7 @@ export default function BranchTransferPage() {
           // 목적지 창고에 아예 없는 상품이면 새로 생성
           const newItemRef = doc(collection(db, "Companies", appUser!.company_code, "Lists", toBranch, "Items"))
           transaction.set(newItemRef, {
-            name: selectedProduct.name,
+            item_name: selectedProduct.item_name,
             barcode: selectedProduct.barcode,
             price: selectedProduct.price,
             quantity: transferAmount,
@@ -169,7 +169,7 @@ export default function BranchTransferPage() {
           from_list_id: fromBranch,
           to_list_id: toBranch,
           barcode: selectedProduct.barcode,
-          product_name: selectedProduct.name,
+          product_name: selectedProduct.item_name,
           amount: transferAmount,
           status: "COMPLETED",
           created_at: serverTimestamp(),
@@ -281,7 +281,7 @@ export default function BranchTransferPage() {
                       }`}
                     >
                       <div>
-                        <p className="font-bold text-neutral-900 dark:text-white">{p.name}</p>
+                        <p className="font-bold text-neutral-900 dark:text-white">{p.item_name}</p>
                         <p className="text-sm text-neutral-500 font-mono mt-0.5">{p.barcode}</p>
                       </div>
                       <div className="text-right">
@@ -299,7 +299,7 @@ export default function BranchTransferPage() {
             <div className="p-6 bg-blue-50 dark:bg-blue-900/10 rounded-xl border border-blue-100 dark:border-blue-900">
               <div className="flex justify-between items-start mb-6">
                 <div>
-                  <h3 className="font-bold text-lg text-neutral-900 dark:text-white">{selectedProduct.name}</h3>
+                  <h3 className="font-bold text-lg text-neutral-900 dark:text-white">{selectedProduct.item_name}</h3>
                   <p className="text-sm text-neutral-500 font-mono">{selectedProduct.barcode}</p>
                 </div>
                 <button 

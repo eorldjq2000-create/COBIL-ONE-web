@@ -48,7 +48,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
   // New Item State
   const [isAdding, setIsAdding] = useState(false)
   const [isAddingItem, setIsAddingItem] = useState(false)
-  const [newItem, setNewItem] = useState({ item_name: "", sku_code: "", quantity: 0, unit: "개", safety_stock: 10, max_stock: 0, expiration_date: "", target_client: "" })
+  const [newItem, setNewItem] = useState({ item_name: "", sku_code: "", quantity: 0, price: 0, unit: "개", safety_stock: 10, max_stock: 0, expiration_date: "", target_client: "" })
 
   // Loading states for actions
   const [isSubmittingTx, setIsSubmittingTx] = useState(false)
@@ -592,6 +592,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
           item_name: newItem.item_name,
           sku_code: newItem.sku_code,
           quantity: newItem.quantity,
+          price: newItem.price,
           unit: newItem.unit,
           safety_stock: newItem.safety_stock,
           max_stock: newItem.max_stock,
@@ -930,6 +931,9 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
               <th className="font-semibold py-3 px-4 w-1/3 cursor-pointer select-none hover:text-neutral-800 dark:hover:text-neutral-200 transition-colors" onClick={() => handleSort("item_name")}>
                 자재명 <SortIcon col="item_name" />
               </th>
+              <th className="font-semibold py-3 px-4 cursor-pointer select-none hover:text-neutral-800 dark:hover:text-neutral-200 transition-colors" onClick={() => handleSort("price")}>
+                단가 <SortIcon col="price" />
+              </th>
               <th className="font-semibold py-3 px-4 cursor-pointer select-none hover:text-neutral-800 dark:hover:text-neutral-200 transition-colors" onClick={() => handleSort("sku_code")}>
                 바코드(SKU) <SortIcon col="sku_code" />
               </th>
@@ -961,6 +965,9 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                   <input type="text" placeholder="자재명" value={newItem.item_name} onChange={e => setNewItem({...newItem, item_name: e.target.value})} className="w-full p-1.5 border rounded dark:bg-neutral-900 dark:border-neutral-700 dark:text-white text-sm" />
                 </td>
                 <td className="py-2 px-2">
+                  <input type="number" placeholder="단가" value={newItem.price || ''} onChange={e => setNewItem({...newItem, price: Number(e.target.value)})} className="w-20 p-1.5 border rounded dark:bg-neutral-900 dark:border-neutral-700 dark:text-white text-sm text-right" />
+                </td>
+                <td className="py-2 px-2">
                   <input type="text" placeholder="코드" value={newItem.sku_code} onChange={e => setNewItem({...newItem, sku_code: e.target.value})} className="w-20 p-1.5 border rounded dark:bg-neutral-900 dark:border-neutral-700 dark:text-white text-sm" />
                 </td>
                 <td className="py-2 px-2">
@@ -986,10 +993,10 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
             )}
 
             {loading ? (
-              <tr><td colSpan={(folderType === "CONSUMABLE" || folderId === "all") ? 9 : 8} className="py-8 text-center text-neutral-400">Loading...</td></tr>
+              <tr><td colSpan={(folderType === "CONSUMABLE" || folderId === "all") ? 10 : 9} className="py-8 text-center text-neutral-400">Loading...</td></tr>
             ) : filteredItems.length === 0 && !isAdding ? (
               <tr>
-                <td colSpan={(folderType === "CONSUMABLE" || folderId === "all") ? 9 : 8} className="py-12 text-center text-neutral-500 dark:text-neutral-400">
+                <td colSpan={(folderType === "CONSUMABLE" || folderId === "all") ? 10 : 9} className="py-12 text-center text-neutral-500 dark:text-neutral-400">
                   <div className="flex flex-col items-center gap-2">
                     <Search className="w-8 h-8 text-neutral-300 dark:text-neutral-600" />
                     <p>표시할 자재가 없습니다.</p>
@@ -1051,12 +1058,37 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                     />
                   </td>
                   <td className="py-3 px-4">
-                    <div className="font-medium text-neutral-900 dark:text-neutral-100">{item.item_name}</div>
+                    <div className="font-medium text-neutral-900 dark:text-neutral-100">
+                      {item.item_name}
+                      {item.price ? <span className="ml-2 text-neutral-500 font-normal">₩{item.price.toLocaleString()}</span> : null}
+                    </div>
                     {folderId === "all" && folders && (
                       <div className="mt-1">
                         <span className="inline-block px-1.5 py-0.5 bg-neutral-100 dark:bg-neutral-800 text-neutral-500 text-[10px] rounded border border-neutral-200 dark:border-neutral-700">
                           📁 {folders.find(f => f.folder_id === item.folder_id)?.folder_name || '미지정'}
                         </span>
+                      </div>
+                    )}
+                  </td>
+                  <td 
+                    className="py-3 px-4 text-right cursor-pointer"
+                    onDoubleClick={() => handleDoubleClick(item, "price")}
+                    title="더블클릭하여 수정"
+                  >
+                    {editingId === item.item_id && editField === "price" ? (
+                      <input
+                        ref={inputRef}
+                        type="number"
+                        value={editValue}
+                        onChange={(e) => setEditValue(e.target.value)}
+                        onBlur={() => handleSaveEdit(item)}
+                        onKeyDown={(e) => handleKeyDown(e, item)}
+                        className="w-20 p-1 text-right border-2 border-blue-500 rounded bg-white dark:bg-neutral-950 dark:text-white focus:outline-none"
+                      />
+                    ) : (
+                      <div className="flex items-center justify-end gap-1 text-neutral-600 dark:text-neutral-400 group-hover:text-blue-500 transition-colors">
+                        <span className="text-xs text-neutral-400 dark:text-neutral-600 group-hover:opacity-100 opacity-0 transition-opacity"><Edit2 className="w-3 h-3" /></span>
+                        {item.price ? `₩${item.price.toLocaleString()}` : "-"}
                       </div>
                     )}
                   </td>
@@ -1286,7 +1318,10 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                     />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <h3 className="font-bold text-neutral-900 dark:text-white text-lg truncate pr-2">{item.item_name}</h3>
+                    <h3 className="font-bold text-neutral-900 dark:text-white text-lg truncate pr-2">
+                      {item.item_name}
+                      {item.price ? <span className="ml-2 text-sm font-normal text-neutral-500">₩{item.price.toLocaleString()}</span> : null}
+                    </h3>
                     <div className="flex items-center gap-2 mt-1">
                       {folderId === "all" && folders && (
                         <span className="inline-block shrink-0 px-1.5 py-0.5 bg-neutral-100 dark:bg-neutral-800 text-neutral-500 text-[10px] rounded border border-neutral-200 dark:border-neutral-700">

@@ -150,7 +150,7 @@ export default function Dashboard() {
             data.category || "",
             data.unit || "",
             Number(data.quantity) || 0,
-            Number(data.purchase_price) || 0,
+            Number(data.price) || 0,
             data.status || "정상",
             data.expiration_date || "",
             data.created_at?.toDate ? data.created_at.toDate().toLocaleString() : "",

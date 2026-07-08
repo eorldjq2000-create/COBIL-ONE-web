@@ -15,6 +15,7 @@ interface Order {
   item_name: string
   sku_code: string
   unit: string
+  price?: number
   quantity: number
   target_client: string
   requester_name: string
@@ -129,6 +130,7 @@ export default function ApprovedOrdersPage() {
     const toParam = clientEmail ? `&to=${encodeURIComponent(clientEmail)}` : ""
     const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1${toParam}&su=${subject}`
 
+    const totalPrice = clientOrders.reduce((sum, o) => sum + ((o.price || 0) * o.quantity), 0);
     const totalQuantity = clientOrders.reduce((sum, o) => sum + o.quantity, 0);
 
     const rowsHtml = clientOrders.map((order, idx) => `
@@ -136,8 +138,8 @@ export default function ApprovedOrdersPage() {
         <td style="border: 1px solid #ddd; padding: 10px;">${idx + 1}</td>
         <td style="border: 1px solid #ddd; padding: 10px; text-align: left;">${order.item_name} ${order.sku_code ? `(${order.sku_code})` : ''}</td>
         <td style="border: 1px solid #ddd; padding: 10px;">${order.quantity}</td>
-        <td style="border: 1px solid #ddd; padding: 10px;">-</td>
-        <td style="border: 1px solid #ddd; padding: 10px;">-</td>
+        <td style="border: 1px solid #ddd; padding: 10px;">${order.price ? order.price.toLocaleString() : '-'}</td>
+        <td style="border: 1px solid #ddd; padding: 10px;">${order.price ? (order.price * order.quantity).toLocaleString() : '-'}</td>
         <td style="border: 1px solid #ddd; padding: 10px;">${order.unit}</td>
       </tr>
     `).join('');
@@ -189,7 +191,7 @@ export default function ApprovedOrdersPage() {
         <th style="border: 1px solid #ddd; padding: 10px; background: #f8fafc;" colspan="2">합계</th>
         <th style="border: 1px solid #ddd; padding: 10px; background: #f8fafc;">${totalQuantity}</th>
         <th style="border: 1px solid #ddd; padding: 10px; background: #f8fafc;"></th>
-        <th style="border: 1px solid #ddd; padding: 10px; background: #f8fafc;">-</th>
+        <th style="border: 1px solid #ddd; padding: 10px; background: #f8fafc;">${totalPrice > 0 ? totalPrice.toLocaleString() : '-'}</th>
         <th style="border: 1px solid #ddd; padding: 10px; background: #f8fafc;"></th>
       </tr>
     </tfoot>
