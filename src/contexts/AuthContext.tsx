@@ -35,6 +35,7 @@ export interface AppUser {
   rank?: RankType | null;
   permission_level?: number;
   planType?: 'PERSONAL' | 'COMPANY_5' | 'COMPANY_10' | 'COMPANY_15' | 'COMPANY_UNLIMITED' | null;
+  isProOrAbove?: boolean;
   subscriptionStatus?: 'TRIAL' | 'ACTIVE' | 'EXPIRED' | 'CANCELED' | null;
   subscription_end_date?: any; // Firestore Timestamp
   billingCycle?: 'MONTHLY' | null;
@@ -106,6 +107,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               rank: baseUserData.rank || (baseUserData.role === "master" ? "대표" : "사원"),
               permission_level: baseUserData.permission_level || (baseUserData.role === "master" ? 99 : 1),
               planType: baseUserData.planType || null,
+              isProOrAbove: ['COMPANY_10', 'COMPANY_15', 'COMPANY_UNLIMITED'].includes(baseUserData.planType) || baseUserData.role === 'master',
               subscriptionStatus: baseUserData.subscriptionStatus || null,
               subscription_end_date: baseUserData.subscription_end_date || null,
               billingCycle: baseUserData.billingCycle || null,
@@ -125,6 +127,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               rank: "대표",
               permission_level: 99,
               planType: "COMPANY_UNLIMITED",
+              isProOrAbove: true,
               subscriptionStatus: "ACTIVE",
               maxStaff: 9999,
               maxLists: 9999,

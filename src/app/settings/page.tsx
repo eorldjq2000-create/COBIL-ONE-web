@@ -243,7 +243,7 @@ export default function SettingsPage() {
           <div className="bg-neutral-50 dark:bg-neutral-950 p-5 rounded-xl border border-neutral-200 dark:border-neutral-800 flex flex-col md:flex-row gap-6 items-center justify-between">
             <div>
               <h3 className="font-bold text-neutral-900 dark:text-white mb-1">
-                현재 요금제: {appUser?.planType === 'COMPANY_UNLIMITED' ? '프리미엄' : appUser?.planType === 'COMPANY_10' ? '프로' : appUser?.planType === 'COMPANY_5' ? '베이직' : '무료'}
+                현재 요금제: {appUser?.planType === 'COMPANY_15' || appUser?.planType === 'COMPANY_UNLIMITED' ? '프리미엄' : appUser?.planType === 'COMPANY_10' ? '프로' : appUser?.planType === 'COMPANY_5' ? '베이직' : '무료'}
               </h3>
               <p className="text-neutral-500 dark:text-neutral-400 text-sm flex flex-col gap-0.5">
                 <span>상태: {appUser?.subscriptionStatus === 'ACTIVE' ? <span className="text-green-600 font-bold">정상 이용 중 (자동 결제 활성화)</span> : appUser?.subscriptionStatus === 'CANCELED' ? <span className="text-orange-500 font-bold">해지됨 (만료 후 무료 전환)</span> : '무료 플랜'}</span>
