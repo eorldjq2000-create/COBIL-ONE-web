@@ -263,8 +263,8 @@ export default function BillingPage() {
         "기본 이메일 기술 지원"
       ],
       isPopular: false,
-      color: "border-gray-200",
-      buttonColor: "border-gray-300 text-gray-700 hover:bg-gray-50",
+      color: "border-gray-200 dark:border-neutral-800",
+      buttonColor: "border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800",
       textColor: "text-gray-900",
     },
     {
@@ -285,8 +285,8 @@ export default function BillingPage() {
         "일반 기술 지원 (이메일)"
       ],
       isPopular: false,
-      color: "border-gray-200",
-      buttonColor: "border-blue-500 text-blue-600 hover:bg-blue-50",
+      color: "border-gray-200 dark:border-neutral-800",
+      buttonColor: "border-blue-500 text-blue-600 hover:bg-blue-50 dark:border-blue-400 dark:text-blue-400 dark:hover:bg-blue-900/20",
       textColor: "text-gray-900",
     },
     {
@@ -329,8 +329,8 @@ export default function BillingPage() {
         "직원 상세 권한 제어 및 최우선 지원"
       ],
       isPopular: false,
-      color: "border-gray-200",
-      buttonColor: "border-blue-500 text-blue-600 hover:bg-blue-50",
+      color: "border-gray-200 dark:border-neutral-800",
+      buttonColor: "border-blue-500 text-blue-600 hover:bg-blue-50 dark:border-blue-400 dark:text-blue-400 dark:hover:bg-blue-900/20",
       textColor: "text-gray-900",
     }
   ];
@@ -426,7 +426,7 @@ export default function BillingPage() {
                       : getPlanNumber(plan.id) < getPlanNumber(currentPlan) && currentPlan !== "FREE"
                       ? "bg-white border-neutral-300 text-neutral-600 hover:bg-neutral-50 dark:bg-neutral-900 dark:border-neutral-700 dark:text-neutral-400 dark:hover:bg-neutral-800 cursor-pointer"
                       : plan.id === currentPlan
-                      ? "bg-blue-600 border-blue-600 text-white cursor-default shadow-lg"
+                      ? "bg-neutral-100 border-neutral-200 text-neutral-500 cursor-default dark:bg-neutral-800 dark:border-neutral-700 dark:text-neutral-400"
                       : plan.buttonColor + " cursor-pointer"
                   }`}
                 >
