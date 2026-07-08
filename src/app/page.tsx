@@ -356,6 +356,7 @@ export default function LandingPage() {
                   <li className="flex items-center gap-2">✓ 창고(폴더) 최대 10개 생성</li>
                   <li className="flex items-center gap-2">✓ 사용자 10명 초대 가능</li>
                   <li className="flex items-center gap-2">✓ 발주 시스템 지원</li>
+                  <li className="flex items-center gap-2">✓ 사내톡 & 온라인 회의 (AI 요약 월 4회)</li>
                   <li className="flex items-center gap-2">✓ 거래처 무제한 & 직원 권한 제어</li>
                   <li className="flex items-center gap-2">✓ 스캐너 & 엑셀 완벽 지원</li>
                 </ul>
@@ -376,6 +377,7 @@ export default function LandingPage() {
                   <li className="flex items-center gap-2">✓ 창고(폴더) 최대 25개 생성</li>
                   <li className="flex items-center gap-2">✓ 사용자 15명 초대 가능</li>
                   <li className="flex items-center gap-2">✓ 발주 시스템 지원</li>
+                  <li className="flex items-center gap-2">✓ 사내톡 & 온라인 회의 (AI 요약 무제한)</li>
                   <li className="flex items-center gap-2">✓ 대표 전용 고급 통계 대시보드</li>
                   <li className="flex items-center gap-2">✓ 직원 상세 권한 제어 및 우선 지원</li>
                 </ul>
