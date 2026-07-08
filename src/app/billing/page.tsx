@@ -410,6 +410,7 @@ export default function BillingPage() {
 
                 <button 
                   onClick={() => {
+                    if (plan.id === currentPlan) return; // 현재 사용 중인 플랜은 클릭 불가
                     if (plan.id === scheduledPlan) {
                       handleCancelReservation();
                     } else {
@@ -423,10 +424,10 @@ export default function BillingPage() {
                       : plan.id === scheduledPlan
                       ? "bg-green-100 border-green-200 text-green-700 hover:bg-green-200 cursor-pointer dark:bg-green-900/30 dark:border-green-800 dark:text-green-400 dark:hover:bg-green-900/50"
                       : getPlanNumber(plan.id) < getPlanNumber(currentPlan) && currentPlan !== "FREE"
-                      ? "bg-white border-neutral-300 text-neutral-600 hover:bg-neutral-50 dark:bg-neutral-900 dark:border-neutral-700 dark:text-neutral-400 dark:hover:bg-neutral-800"
+                      ? "bg-white border-neutral-300 text-neutral-600 hover:bg-neutral-50 dark:bg-neutral-900 dark:border-neutral-700 dark:text-neutral-400 dark:hover:bg-neutral-800 cursor-pointer"
                       : plan.id === currentPlan
-                      ? "bg-blue-600 border-blue-600 text-white hover:bg-blue-700 cursor-pointer shadow-lg"
-                      : plan.buttonColor
+                      ? "bg-blue-600 border-blue-600 text-white cursor-default shadow-lg"
+                      : plan.buttonColor + " cursor-pointer"
                   }`}
                 >
                   {plan.id === currentPlan ? "현재 사용 중" :
