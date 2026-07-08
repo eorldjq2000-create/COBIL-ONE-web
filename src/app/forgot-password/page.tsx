@@ -59,7 +59,11 @@ export default function ForgotPassword() {
     setLoading(true);
     
     try {
-      await sendPasswordResetEmail(auth, trimmedEmail);
+      const actionCodeSettings = {
+        url: `${window.location.origin}/auth/action`,
+        handleCodeInApp: false,
+      };
+      await sendPasswordResetEmail(auth, trimmedEmail, actionCodeSettings);
     } catch (error) {
       // 2. 안티 이뉴머레이션: 에러가 발생해도 콘솔에만 찍고 유저에게는 무조건 성공 메시지를 띄움
       console.error('Password reset email error (Anti-Enumeration active):', error);
