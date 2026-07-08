@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from 'react'
-import { BookOpen, Package, RefreshCcw, FolderTree, FileCheck, BarChart, ChevronDown, ChevronUp } from 'lucide-react'
+import { BookOpen, Package, RefreshCcw, FolderTree, FileCheck, BarChart, ChevronDown, ChevronUp, Megaphone, Users, Building2 } from 'lucide-react'
 
 const manuals = [
   {
@@ -9,12 +9,12 @@ const manuals = [
     title: '대시보드 활용하기',
     icon: BarChart,
     content: (
-      <div className="space-y-4 text-sm text-neutral-600 dark:text-neutral-400">
-        <p>대시보드는 COBIL-ONE 시스템에 로그인했을 때 가장 먼저 보이는 화면으로, 현재 재고 상황과 최근 변경 사항을 한눈에 파악할 수 있는 요약 공간입니다.</p>
+      <div className="space-y-4 text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed">
+        <p>대시보드는 로그인하면 제일 먼저 보이는 화면이에요. 지금 우리 창고에 물건이 얼마나 있는지, 최근에 무슨 일이 있었는지 한눈에 보여주는 요약 게시판 같은 곳이랍니다.</p>
         <ul className="list-disc pl-5 space-y-2">
-          <li><strong>총 재고 자산 규모:</strong> 등록된 모든 재고의 단가와 수량을 합산하여 대략적인 자산 규모를 시각화합니다.</li>
-          <li><strong>최근 입출고 현황:</strong> 최근 7일 내의 입고(파란색) 및 출고(빨간색) 트렌드를 그래프로 확인합니다.</li>
-          <li><strong>품절 임박 상품:</strong> 재고가 안전재고 수량 밑으로 떨어진 항목들을 경고창으로 보여주어 빠른 발주를 돕습니다.</li>
+          <li><strong>총 재고 자산 규모:</strong> 우리 창고에 있는 모든 물건의 가격을 합쳐서, 총 얼마어치의 물건이 있는지 알려줘요.</li>
+          <li><strong>최근 입출고 현황:</strong> 최근 7일 동안 물건이 얼마나 들어왔고(파란색), 얼마나 나갔는지(빨간색) 그림(그래프)으로 쉽게 보여줘요.</li>
+          <li><strong>품절 임박 상품:</strong> 다 떨어져 가는 물건들을 미리 알려줘서 빨리 새로 주문할 수 있게 도와줘요.</li>
         </ul>
       </div>
     )
@@ -24,25 +24,41 @@ const manuals = [
     title: '창고 및 재고 품목 관리',
     icon: Package,
     content: (
-      <div className="space-y-4 text-sm text-neutral-600 dark:text-neutral-400">
-        <p>창고(지점)를 무제한(프리미엄 요금제)으로 생성하고 각각의 공간에 상품 재고를 등록하여 관리하는 핵심 기능입니다.</p>
-        <h4 className="font-bold text-neutral-800 dark:text-neutral-200 mt-4">1. 창고(폴더) 생성 및 관리</h4>
-        <p>사이드바의 '창고 목록' 메뉴 옆에 있는 '+' 버튼을 눌러 새로운 지점이나 물리적 창고 공간을 추가할 수 있습니다.</p>
-        <h4 className="font-bold text-neutral-800 dark:text-neutral-200 mt-4">2. 품목 등록</h4>
-        <p>해당 창고에 들어간 후 '새 품목 추가' 버튼을 눌러 바코드, 제품명, 단가, 현재 수량 등을 입력합니다. 엑셀 일괄 업로드 기능(프리미엄 한정)을 통해 기존 데이터를 한 번에 가져올 수도 있습니다.</p>
+      <div className="space-y-4 text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed">
+        <p>물건을 보관할 창고를 여러 개 만들고, 그 안에 어떤 물건들이 있는지 적어두는 가장 중요한 기능이에요.</p>
+        <h4 className="font-bold text-neutral-800 dark:text-neutral-200 mt-4">1. 새로운 창고 만들기</h4>
+        <p>왼쪽 메뉴의 '창고 목록' 옆에 있는 <strong>'+' 버튼</strong>을 누르면, 물건을 보관할 새로운 방(창고)을 하나 더 만들 수 있어요.</p>
+        <h4 className="font-bold text-neutral-800 dark:text-neutral-200 mt-4">2. 새로운 물건 등록하기 (바코드 스캐너 활용)</h4>
+        <p>만들어진 창고에 들어가서 <strong>'새 품목 추가'</strong> 버튼을 눌러보세요. 물건의 이름, 가격, 개수를 적어 넣을 수 있어요.</p>
+        <p>⭐ <strong>꿀팁:</strong> 마트 계산대처럼 바코드 스캐너(삑! 하고 찍는 기계)를 연결해서 물건 바코드를 찍으면, 손으로 일일이 치지 않아도 훨씬 빠르고 쉽게 물건을 등록할 수 있답니다!</p>
+      </div>
+    )
+  },
+  {
+    id: 'transfer',
+    title: '창고 재고이동 (프리미엄 전용)',
+    icon: FolderTree,
+    content: (
+      <div className="space-y-4 text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed">
+        <p>A번 창고에 있는 물건을 B번 창고로 옮겨주는 편리한 이삿짐 기능이에요!</p>
+        <ul className="list-disc pl-5 space-y-2">
+          <li>물건을 빼낼 '출발 창고'와, 물건을 집어넣을 '도착 창고'를 고른 다음 몇 개를 옮길지 적기만 하면 돼요.</li>
+          <li>'재고 이동 실행'을 누르면 즉시 출발 창고에서는 물건이 줄어들고, 도착 창고에서는 물건이 늘어나게 됩니다.</li>
+          <li>실제로 가지고 있는 물건 갯수보다 더 많이 옮기려고 하면 시스템이 알아서 막아주니까 실수할 걱정이 없어요.</li>
+        </ul>
       </div>
     )
   },
   {
     id: 'transaction',
-    title: '입출고 내역 (바코드 스캐너 활용)',
+    title: '입출고 내역',
     icon: RefreshCcw,
     content: (
-      <div className="space-y-4 text-sm text-neutral-600 dark:text-neutral-400">
-        <p>제품의 입고 및 출고 트랜잭션을 기록하고 모든 이력을 추적하는 기능입니다.</p>
+      <div className="space-y-4 text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed">
+        <p>물건이 언제 들어오고(입고), 언제 나갔는지(출고) 일기장처럼 꼼꼼하게 다 적어두는 곳이에요.</p>
         <ul className="list-disc pl-5 space-y-2">
-          <li><strong>바코드 스캐너 연동:</strong> 스마트폰 카메라 또는 USB 바코드 스캐너를 통해 제품을 빠르게 인식하고 입출고 처리가 가능합니다.</li>
-          <li><strong>이력 추적:</strong> 누가, 언제, 어떤 사유로 몇 개의 재고를 움직였는지 '입출고 내역' 메뉴에서 영구적으로 조회 가능합니다. 실수가 발생했다면 즉시 롤백(취소) 처리도 가능합니다.</li>
+          <li><strong>기록 보기:</strong> 누가, 언제, 몇 개의 물건을 넣고 뺐는지 이 메뉴에서 모두 다 볼 수 있어요. 그래서 물건이 사라져도 여기서 찾아볼 수 있답니다.</li>
+          <li><strong>되돌리기:</strong> 혹시 물건 갯수를 잘못 입력했더라도 걱정 마세요. <strong>'취소'</strong> 버튼만 누르면 원래대로 마법처럼 뿅 하고 되돌아간답니다.</li>
         </ul>
       </div>
     )
@@ -52,27 +68,69 @@ const manuals = [
     title: '발주 및 결재 시스템',
     icon: FileCheck,
     content: (
-      <div className="space-y-4 text-sm text-neutral-600 dark:text-neutral-400">
-        <p>재고가 부족해진 상품을 거래처에 주문(발주)하기 위한 내부 결재 및 발주서 생성 기능입니다.</p>
+      <div className="space-y-4 text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed">
+        <p>물건이 다 떨어졌을 때, 사장님께 "이 물건 더 사주세요!"라고 허락을 받고 물건을 주문하는 기능이에요.</p>
         <ul className="list-disc pl-5 space-y-2">
-          <li><strong>발주 신청함:</strong> 사원/매니저가 특정 상품의 발주를 신청(기안)합니다.</li>
-          <li><strong>발주 결재함:</strong> 관리자(대표)가 신청된 발주 내역을 검토하고 '승인' 또는 '반려'합니다.</li>
-          <li>승인된 발주는 자동으로 PDF 발주서로 변환되며 거래처 이메일로 즉시 발송 가능합니다.</li>
+          <li><strong>발주 신청함:</strong> 직원이 사장님께 필요한 물건과 수량을 적어서 사달라고 신청(기안)하는 곳이에요.</li>
+          <li><strong>발주 결재함:</strong> 사장님이 직원들의 신청서를 보고 "좋아 사줄게!(승인)" 혹은 "안돼!(반려)"를 결정하는 곳이에요.</li>
+          <li>사장님이 허락해주면 시스템이 알아서 예쁜 주문서(PDF)를 만들어서 물건 파는 가게(거래처)로 보내준답니다.</li>
         </ul>
       </div>
     )
   },
   {
-    id: 'transfer',
-    title: '창고 재고이동 (프리미엄 전용)',
-    icon: FolderTree,
+    id: 'advanced_analytics',
+    title: '고급 통계 대시보드 (프리미엄 전용)',
+    icon: BarChart,
     content: (
-      <div className="space-y-4 text-sm text-neutral-600 dark:text-neutral-400">
-        <p>A지점(창고)의 재고를 B지점으로 이동시키는 사내 물류 이동 시스템입니다.</p>
+      <div className="space-y-4 text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed">
+        <p>기본 대시보드보다 훨씬 더 똑똑하게 우리 창고 상태를 분석해주는 마법 거울 같은 기능이에요!</p>
         <ul className="list-disc pl-5 space-y-2">
-          <li>출발 창고와 도착 창고를 선택한 후 이동시킬 상품과 수량을 지정합니다.</li>
-          <li>이동 실행 시 즉각적으로 출발 창고에서는 재고가 감소(출고)하고, 도착 창고에서는 재고가 증가(입고)합니다.</li>
-          <li>이 모든 과정은 엄격한 DB 트랜잭션을 거쳐 데이터 무결성을 보장하며, 재고 부족 시 이동이 원천 차단됩니다.</li>
+          <li><strong>창고별 점유율:</strong> 여러 창고 중에 어느 창고에 물건이 제일 많이 쌓여 있는지 예쁜 동그라미 모양 그래프로 보여줘요.</li>
+          <li><strong>인기 폭발 물건 Top 5:</strong> 최근 한 달 동안 사람들이 가장 많이 꺼내간(인기 있는) 물건 5개가 뭔지 알려줘요.</li>
+          <li><strong>먼지 쌓이는 물건 알림:</strong> 오랫동안 한 번도 안 쓰여서 먼지만 쌓이고 있는 물건들을 찾아내서 "이거 안 쓰면 팔거나 버리세요!" 라고 똑똑하게 조언해 준답니다.</li>
+        </ul>
+      </div>
+    )
+  },
+  {
+    id: 'notices',
+    title: '공지사항',
+    icon: Megaphone,
+    content: (
+      <div className="space-y-4 text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed">
+        <p>회사 사람들에게 중요한 소식을 확성기로 크게 알려주는 사내 게시판이에요.</p>
+        <ul className="list-disc pl-5 space-y-2">
+          <li>사장님이나 관리자가 "내일은 쉬는 날입니다!" 또는 "이번에 새로운 규칙이 생겼어요!" 같은 중요한 글을 쓸 수 있어요.</li>
+          <li>글을 쓰면 모든 직원들이 공지사항에 들어와서 그 글을 읽어볼 수 있어서, 중요한 소식을 절대 놓치지 않게 해줘요.</li>
+        </ul>
+      </div>
+    )
+  },
+  {
+    id: 'meetings',
+    title: '온라인 회의 (AI 요약)',
+    icon: Users,
+    content: (
+      <div className="space-y-4 text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed">
+        <p>얼굴을 보고 이야기할 수 있는 화상 통화 기능과, 똑똑한 인공지능(AI) 비서가 합쳐진 멋진 회의실이에요.</p>
+        <ul className="list-disc pl-5 space-y-2">
+          <li>줌(Zoom) 같은 다른 앱을 켜지 않고도 시스템 안에서 바로 카메라를 켜고 화상 회의를 할 수 있어요.</li>
+          <li><strong>AI 요약 (프리미엄 전용):</strong> 회의가 끝나면 똑똑한 인공지능이 사람들이 무슨 이야기를 나눴는지 제일 중요한 내용만 쏙쏙 뽑아서 짧게 글로 요약해 준답니다. 회의록을 직접 쓸 필요가 없어요!</li>
+        </ul>
+      </div>
+    )
+  },
+  {
+    id: 'clients',
+    title: '거래처 관리',
+    icon: Building2,
+    content: (
+      <div className="space-y-4 text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed">
+        <p>우리 회사랑 같이 일하는 다른 회사들(거래처)의 연락처를 모아두는 똑똑한 주소록이에요.</p>
+        <ul className="list-disc pl-5 space-y-2">
+          <li>거래처 이름, 담당자 전화번호, 이메일 주소 같은 중요한 정보를 한곳에 안전하게 저장해 둬요.</li>
+          <li>물건을 주문(발주)할 때, 이 주소록에 적힌 정보와 연동되어서 버튼 한 번만 누르면 그 거래처로 팩스나 이메일이 슝 하고 날아가는 편리한 마법을 부릴 수 있어요!</li>
         </ul>
       </div>
     )
