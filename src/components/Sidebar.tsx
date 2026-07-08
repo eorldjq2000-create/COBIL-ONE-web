@@ -324,8 +324,8 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
           )}
 
           {/* New Locked Items for Premium/Pro Upselling */}
-          <NavItem href="#" icon={BarChart} pathname={pathname} onClose={onClose} label="고급 통계 대시보드" isLocked={appUser?.planType !== 'PREMIUM'} onLockClick={setUpgradeFeature} />
-          <NavItem href="#" icon={FolderTree} pathname={pathname} onClose={onClose} label="다중 지점 간 재고 이동" isLocked={appUser?.planType === 'FREE' || appUser?.planType === 'BASIC'} onLockClick={setUpgradeFeature} />
+          <NavItem href="#" icon={BarChart} pathname={pathname} onClose={onClose} label="고급 통계 대시보드" isLocked={!getPlanLimits(appUser?.planType).hasAdvancedAnalytics} onLockClick={setUpgradeFeature} />
+          <NavItem href="#" icon={FolderTree} pathname={pathname} onClose={onClose} label="다중 지점 간 재고 이동" isLocked={!getPlanLimits(appUser?.planType).canUseMultiBranch} onLockClick={setUpgradeFeature} />
 
           {appUser && appUser.planType !== "PERSONAL" && (RankWeight[appUser.rank || "사원"] > 1 || appUser.role === "master") && (
             <NavItem href="/staff" icon={Users} pathname={pathname} onClose={onClose} label="회사 및 직원 관리" />

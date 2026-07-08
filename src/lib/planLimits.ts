@@ -15,6 +15,7 @@ export const getPlanLimits = (planType?: PlanType | null) => {
       maxAiSummariesPerMonth: Infinity,
       hasDetailedAccessControl: true,
       hasAdvancedAnalytics: true,
+      canUseMultiBranch: true,
       planName: '프리미엄'
     };
   }
@@ -29,7 +30,9 @@ export const getPlanLimits = (planType?: PlanType | null) => {
       canUseClients: true,
       maxAiSummariesPerMonth: 4,
       hasDetailedAccessControl: true,
+      hasDetailedAccessControl: true,
       hasAdvancedAnalytics: false,
+      canUseMultiBranch: true,
       planName: '프로'
     };
   }
@@ -44,7 +47,9 @@ export const getPlanLimits = (planType?: PlanType | null) => {
       canUseClients: true,
       maxAiSummariesPerMonth: 0,
       hasDetailedAccessControl: false,
+      hasDetailedAccessControl: false,
       hasAdvancedAnalytics: false,
+      canUseMultiBranch: false,
       planName: '베이직'
     };
   }
@@ -60,6 +65,7 @@ export const getPlanLimits = (planType?: PlanType | null) => {
     maxAiSummariesPerMonth: 0,
     hasDetailedAccessControl: false,
     hasAdvancedAnalytics: false,
+    canUseMultiBranch: false,
     planName: '프리(무료)'
   };
 };
