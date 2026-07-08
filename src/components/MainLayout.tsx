@@ -81,7 +81,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
   if (isNoSidebarPage) {
     return (
       <div className="flex flex-col min-h-screen">
-        <main className="flex-grow">{children}</main>
+        <main className="flex-grow min-h-screen">{children}</main>
         <Footer />
       </div>
     )
@@ -132,7 +132,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
       <div className="flex-1 md:ml-64 w-full pt-14 md:pt-0 overflow-x-hidden min-h-screen flex flex-col">
         <NoticeBanner />
         <LimitWarningBanner />
-        <main className="flex-grow">
+        <main className="flex-grow min-h-screen">
           {children}
         </main>
         <Footer />
