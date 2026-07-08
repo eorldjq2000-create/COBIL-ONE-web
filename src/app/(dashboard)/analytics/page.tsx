@@ -109,13 +109,19 @@ export default function AnalyticsPage() {
       )
       const historySnap = await getDocs(historyQ)
       
-      const activityMap: Record<string, {name: string, count: number}> = {}
+      const activityMap: Record<string, {name: string, count: number, branchName: string}> = {}
       historySnap.docs.forEach(doc => {
         const data = doc.data()
-        const b = data.sku_code || data.item_id
+        // Use item_id to separate items by branch, fallback to sku_code if missing
+        const b = data.item_id || data.sku_code
         if (!b) return
         if (!activityMap[b]) {
-          activityMap[b] = { name: data.item_name || b, count: 0 }
+          const branchName = data.list_id ? (branchMap[data.list_id] || "알 수 없는 창고") : "알 수 없는 창고"
+          activityMap[b] = { 
+            name: data.item_name || b, 
+            count: 0,
+            branchName
+          }
         }
         activityMap[b].count += Math.abs(data.quantity || 0)
       })
@@ -213,7 +219,22 @@ export default function AnalyticsPage() {
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e5e5" />
                 <XAxis dataKey="name" axisLine={false} tickLine={false} />
                 <YAxis axisLine={false} tickLine={false} />
-                <RechartsTooltip cursor={{fill: 'transparent'}} />
+                <RechartsTooltip 
+                  cursor={{fill: 'transparent'}}
+                  content={({ active, payload }) => {
+                    if (active && payload && payload.length) {
+                      const data = payload[0].payload;
+                      return (
+                        <div className="bg-white dark:bg-neutral-800 p-3 border border-neutral-200 dark:border-neutral-700 shadow-md rounded-lg">
+                          <p className="font-bold text-neutral-900 dark:text-white mb-1">{data.name}</p>
+                          <p className="text-sm text-neutral-500 dark:text-neutral-400 mb-2">창고: {data.branchName}</p>
+                          <p className="text-sm text-blue-600 dark:text-blue-400 font-semibold">총 변동 수량: {data.count.toLocaleString()}개</p>
+                        </div>
+                      );
+                    }
+                    return null;
+                  }}
+                />
                 <Bar dataKey="count" fill="#3b82f6" radius={[4, 4, 0, 0]} name="총 변동 수량" />
               </BarChart>
             </ResponsiveContainer>
