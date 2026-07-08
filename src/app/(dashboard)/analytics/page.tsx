@@ -98,6 +98,7 @@ export default function AnalyticsPage() {
           value
         }))
         .filter(b => b.value > 0)
+        .sort((a, b) => b.value - a.value)
       setBranchShareData(formattedBranchData)
       setLowStockItems(lowStock)
       setDeadStockItems(deadStock)
@@ -197,6 +198,7 @@ export default function AnalyticsPage() {
                       innerRadius={45}
                       outerRadius={90}
                       paddingAngle={2}
+                      minAngle={15}
                       dataKey="value"
                     >
                       {branchShareData.map((entry, index) => (
