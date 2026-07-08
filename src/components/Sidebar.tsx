@@ -6,7 +6,7 @@ import { db, auth } from "@/lib/firebase"
 import { signOut } from "firebase/auth"
 import { useAuth, RankWeight } from "@/contexts/AuthContext"
 import { getPlanLimits } from "@/lib/planLimits"
-import { Home, Users, Settings, LogOut, X, Package, FolderTree, ChevronDown, ChevronRight, Plus, ClipboardList, Building2, FileCheck, Megaphone, Edit2, Save, Shield, HeadphonesIcon, CreditCard, Smartphone, Lock, MessageSquare, BarChart } from "lucide-react"
+import { Home, Users, Settings, LogOut, X, Package, FolderTree, ChevronDown, ChevronRight, Plus, ClipboardList, Building2, FileCheck, Megaphone, Edit2, Save, Shield, HeadphonesIcon, CreditCard, Smartphone, Lock, MessageSquare, BarChart, HelpCircle } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { toast } from "sonner"
@@ -205,6 +205,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
         <nav className="flex-1 overflow-y-auto p-4 space-y-1">
 
           <NavItem href="/dashboard" icon={Home} pathname={pathname} onClose={onClose} label="대시보드" isActive={pathname === "/dashboard"} />
+          <NavItem href="/analytics" icon={BarChart} pathname={pathname} onClose={onClose} label="고급 통계 대시보드" isLocked={!getPlanLimits(appUser?.planType).hasAdvancedAnalytics} onLockClick={setUpgradeFeature} />
           <NavItem href="/board/notice" icon={Megaphone} pathname={pathname} onClose={onClose} label="공지사항" />
           <NavItem href="/meetings" icon={Users} pathname={pathname} onClose={onClose} label="온라인 회의 (AI 요약)" isActive={pathname.startsWith("/meetings")} isLocked={!getPlanLimits(appUser?.planType).canUseMeetings} onLockClick={setUpgradeFeature} />
           
@@ -324,14 +325,14 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
           )}
 
           {/* New Locked Items for Premium/Pro Upselling */}
-          <NavItem href="#" icon={BarChart} pathname={pathname} onClose={onClose} label="고급 통계 대시보드" isLocked={!getPlanLimits(appUser?.planType).hasAdvancedAnalytics} onLockClick={setUpgradeFeature} />
-          <NavItem href="#" icon={FolderTree} pathname={pathname} onClose={onClose} label="다중 지점 간 재고 이동" isLocked={!getPlanLimits(appUser?.planType).canUseMultiBranch} onLockClick={setUpgradeFeature} />
+          <NavItem href="/branch-transfer" icon={FolderTree} pathname={pathname} onClose={onClose} label="다중 지점 간 재고 이동" isLocked={!getPlanLimits(appUser?.planType).canUseMultiBranch} onLockClick={setUpgradeFeature} />
 
           {appUser && appUser.planType !== "PERSONAL" && (RankWeight[appUser.rank || "사원"] > 1 || appUser.role === "master") && (
             <NavItem href="/staff" icon={Users} pathname={pathname} onClose={onClose} label="회사 및 직원 관리" />
           )}
           
           <div className="pt-4 mt-4 border-t border-neutral-200 dark:border-neutral-800">
+            <NavItem href="/manual" icon={HelpCircle} pathname={pathname} onClose={onClose} label="시스템 도움말" />
             {appUser?.role === 'master' && (
               <NavItem href="/billing" icon={CreditCard} pathname={pathname} onClose={onClose} label="구독 및 결제" />
             )}

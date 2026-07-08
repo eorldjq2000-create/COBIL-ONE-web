@@ -302,5 +302,12 @@ service cloud.firestore {
       // 관리자만 작성/수정/삭제 가능
       allow write: if isAuthenticated() && isAdmin();
     }
+
+    // Transfer Logs Collection (다중 지점 간 재고 이동 로그)
+    match /transfer_logs/{logId} {
+      allow read: if isAuthenticated() && resource.data.company_code == getUserCompanyCode();
+      allow create: if isAuthenticated() && request.resource.data.company_code == getUserCompanyCode();
+      allow update, delete: if false; // 불변성 보장 (Audit Log)
+    }
   }
 }
