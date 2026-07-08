@@ -261,7 +261,9 @@ export default function Dashboard() {
     const companyCode = appUser.company_code
     const listsQuery = query(collection(db, "Companies", companyCode, "Inventory_Lists"))
     const unsubscribeLists = onSnapshot(listsQuery, (snapshot) => {
-      setLists(snapshot.docs.map(doc => ({ list_id: doc.id, list_name: doc.data().list_name })))
+      const fetchedLists = snapshot.docs.map(doc => ({ list_id: doc.id, list_name: doc.data().list_name }));
+      fetchedLists.sort((a, b) => a.list_name.localeCompare(b.list_name));
+      setLists(fetchedLists);
     })
     return () => unsubscribeLists()
   }, [appUser?.company_code])

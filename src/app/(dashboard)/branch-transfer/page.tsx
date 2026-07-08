@@ -1,11 +1,11 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { collection, query, where, getDocs, doc, runTransaction, serverTimestamp } from "firebase/firestore"
+import { collection, query, where, getDocs, doc, runTransaction, serverTimestamp, orderBy, onSnapshot } from "firebase/firestore"
 import { db } from "@/lib/firebase"
 import { useAuth } from "@/contexts/AuthContext"
 import { toast } from "sonner"
-import { FolderTree, ArrowRightLeft, Search, Package, AlertTriangle } from "lucide-react"
+import { FolderTree, ArrowRightLeft, Search, Package, AlertTriangle, Clock, ArrowUp, ArrowDown } from "lucide-react"
 
 interface Branch {
   list_id: string
@@ -21,6 +21,18 @@ interface Product {
   list_id: string
 }
 
+interface TransferLog {
+  id: string
+  from_list_id: string
+  to_list_id: string
+  barcode: string
+  product_name: string
+  amount: number
+  status: string
+  created_at: any
+  created_by_name: string
+}
+
 export default function BranchTransferPage() {
   const { appUser } = useAuth()
   const [branches, setBranches] = useState<Branch[]>([])
@@ -32,6 +44,12 @@ export default function BranchTransferPage() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
   const [transferAmount, setTransferAmount] = useState<number>(0)
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const [logs, setLogs] = useState<TransferLog[]>([])
+  const [logSearch, setLogSearch] = useState("")
+  const [logMonth, setLogMonth] = useState(() => new Date().toISOString().slice(0, 7))
+  const [logSortCol, setLogSortCol] = useState<"created_at" | "product_name" | "amount">("created_at")
+  const [logSortDir, setLogSortDir] = useState<"asc" | "desc">("desc")
 
   useEffect(() => {
     if (!appUser?.company_code) return
@@ -47,6 +65,7 @@ export default function BranchTransferPage() {
           list_id: doc.id,
           list_name: doc.data().list_name
         }))
+        fetched.sort((a, b) => a.list_name.localeCompare(b.list_name))
         setBranches(fetched)
       } catch (error) {
         console.error("Error fetching branches:", error)
@@ -55,6 +74,28 @@ export default function BranchTransferPage() {
     }
     fetchBranches()
   }, [appUser?.company_code])
+
+  // Fetch Transfer Logs
+  useEffect(() => {
+    if (!appUser?.company_code) return
+    const startDate = new Date(`${logMonth}-01T00:00:00`)
+    const endDate = new Date(startDate.getFullYear(), startDate.getMonth() + 1, 1)
+
+    const logsQuery = query(
+      collection(db, "Companies", appUser.company_code, "Transfer_Logs"),
+      where("created_at", ">=", startDate),
+      where("created_at", "<", endDate)
+    )
+
+    const unsubscribe = onSnapshot(logsQuery, (snapshot) => {
+      const fetchedLogs = snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      })) as TransferLog[]
+      setLogs(fetchedLogs)
+    })
+    return () => unsubscribe()
+  }, [appUser?.company_code, logMonth])
 
   // 출발 지점이 변경되면 해당 지점의 상품을 검색할 준비를 함 (자동 검색 또는 빈 배열)
   useEffect(() => {
@@ -354,6 +395,115 @@ export default function BranchTransferPage() {
           )}
         </div>
       )}
+
+      {/* Transfer History Log Table */}
+      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm">
+        <div className="flex flex-col md:flex-row md:items-center justify-between mb-6 gap-4">
+          <h3 className="font-bold text-lg text-neutral-900 dark:text-white flex items-center gap-2">
+            <Clock className="w-5 h-5 text-neutral-500" />
+            재고 이동 내역
+          </h3>
+          <div className="flex items-center gap-3">
+            <input 
+              type="month" 
+              value={logMonth}
+              onChange={(e) => setLogMonth(e.target.value)}
+              className="px-3 py-2 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg text-sm"
+            />
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
+              <input 
+                type="text"
+                placeholder="자재명 또는 바코드 검색"
+                value={logSearch}
+                onChange={(e) => setLogSearch(e.target.value)}
+                className="pl-9 pr-3 py-2 w-48 text-sm bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="border-b border-neutral-200 dark:border-neutral-800">
+                <th className="p-3 text-sm font-semibold text-neutral-500 cursor-pointer" onClick={() => {
+                  setLogSortCol("created_at")
+                  setLogSortDir(prev => logSortCol === "created_at" && prev === "desc" ? "asc" : "desc")
+                }}>
+                  일시 {logSortCol === "created_at" && (logSortDir === "asc" ? <ArrowUp className="w-3 h-3 inline" /> : <ArrowDown className="w-3 h-3 inline" />)}
+                </th>
+                <th className="p-3 text-sm font-semibold text-neutral-500 cursor-pointer" onClick={() => {
+                  setLogSortCol("product_name")
+                  setLogSortDir(prev => logSortCol === "product_name" && prev === "asc" ? "desc" : "asc")
+                }}>
+                  자재명 {logSortCol === "product_name" && (logSortDir === "asc" ? <ArrowUp className="w-3 h-3 inline" /> : <ArrowDown className="w-3 h-3 inline" />)}
+                </th>
+                <th className="p-3 text-sm font-semibold text-neutral-500">출발 지점</th>
+                <th className="p-3 text-sm font-semibold text-neutral-500">도착 지점</th>
+                <th className="p-3 text-sm font-semibold text-neutral-500 text-right cursor-pointer" onClick={() => {
+                  setLogSortCol("amount")
+                  setLogSortDir(prev => logSortCol === "amount" && prev === "asc" ? "desc" : "asc")
+                }}>
+                  이동 수량 {logSortCol === "amount" && (logSortDir === "asc" ? <ArrowUp className="w-3 h-3 inline" /> : <ArrowDown className="w-3 h-3 inline" />)}
+                </th>
+                <th className="p-3 text-sm font-semibold text-neutral-500 text-center">담당자</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
+              {logs
+                .filter(log => logSearch === "" || log.product_name.includes(logSearch) || log.barcode.includes(logSearch))
+                .sort((a, b) => {
+                  if (logSortCol === "created_at") {
+                    const timeA = a.created_at?.toMillis?.() || 0;
+                    const timeB = b.created_at?.toMillis?.() || 0;
+                    return logSortDir === "asc" ? timeA - timeB : timeB - timeA;
+                  }
+                  if (logSortCol === "product_name") {
+                    return logSortDir === "asc" ? a.product_name.localeCompare(b.product_name) : b.product_name.localeCompare(a.product_name);
+                  }
+                  if (logSortCol === "amount") {
+                    return logSortDir === "asc" ? a.amount - b.amount : b.amount - a.amount;
+                  }
+                  return 0;
+                })
+                .map(log => {
+                  const fromName = branches.find(b => b.list_id === log.from_list_id)?.list_name || "삭제된 지점"
+                  const toName = branches.find(b => b.list_id === log.to_list_id)?.list_name || "삭제된 지점"
+                  return (
+                    <tr key={log.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/50">
+                      <td className="p-3 text-sm text-neutral-600 dark:text-neutral-400">
+                        {log.created_at?.toDate?.()?.toLocaleString() || "-"}
+                      </td>
+                      <td className="p-3 text-sm font-bold text-neutral-900 dark:text-neutral-100">
+                        {log.product_name} <span className="font-mono text-xs text-neutral-500 font-normal ml-1">({log.barcode})</span>
+                      </td>
+                      <td className="p-3 text-sm text-neutral-600 dark:text-neutral-300">
+                        <span className="bg-red-50 text-red-600 dark:bg-red-900/20 dark:text-red-400 px-2 py-0.5 rounded text-xs">출발</span> {fromName}
+                      </td>
+                      <td className="p-3 text-sm text-neutral-600 dark:text-neutral-300">
+                        <span className="bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400 px-2 py-0.5 rounded text-xs">도착</span> {toName}
+                      </td>
+                      <td className="p-3 text-sm font-bold text-neutral-900 dark:text-neutral-100 text-right">
+                        {log.amount}개
+                      </td>
+                      <td className="p-3 text-sm text-neutral-600 dark:text-neutral-400 text-center">
+                        {log.created_by_name || "알 수 없음"}
+                      </td>
+                    </tr>
+                  )
+                })}
+              {logs.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="p-6 text-center text-neutral-500">
+                    해당 월에 재고 이동 내역이 없습니다.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
   )
 }

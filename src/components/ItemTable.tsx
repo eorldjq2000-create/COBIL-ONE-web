@@ -1067,7 +1067,6 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                   <td className="py-3 px-4">
                     <div className="font-medium text-neutral-900 dark:text-neutral-100">
                       {item.item_name}
-                      {item.price ? <span className="ml-2 text-neutral-500 font-normal">₩{item.price.toLocaleString()}</span> : null}
                     </div>
                     {folderId === "all" && folders && (
                       <div className="mt-1">
