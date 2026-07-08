@@ -64,7 +64,7 @@ const manuals = [
   },
   {
     id: 'transfer',
-    title: '다중 지점 간 재고 이동 (프리미엄 전용)',
+    title: '창고 재고이동 (프리미엄 전용)',
     icon: FolderTree,
     content: (
       <div className="space-y-4 text-sm text-neutral-600 dark:text-neutral-400">

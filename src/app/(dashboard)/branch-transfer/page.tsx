@@ -236,7 +236,7 @@ export default function BranchTransferPage() {
       <div>
         <h1 className="text-2xl md:text-3xl font-extrabold text-neutral-900 dark:text-white flex items-center gap-3">
           <FolderTree className="w-8 h-8 text-blue-500" />
-          다중 지점 간 재고 이동
+          창고 재고이동
         </h1>
         <p className="text-neutral-500 dark:text-neutral-400 mt-2">
           지점(창고) 간 재고를 안전하고 정확하게 이동시킵니다.

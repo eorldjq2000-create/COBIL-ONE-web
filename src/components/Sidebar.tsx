@@ -291,6 +291,8 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
             )}
           </div>
 
+          <NavItem href="/branch-transfer" icon={FolderTree} pathname={pathname} onClose={onClose} label="창고 재고이동" isLocked={!getPlanLimits(appUser?.planType).canUseMultiBranch} onLockClick={setUpgradeFeature} />
+
           {appUser?.custom_permissions?.canViewTransactions !== false && (
             <NavItem href="/transactions" icon={ClipboardList} pathname={pathname} onClose={onClose} label="입출고 내역" />
           )}
@@ -323,9 +325,6 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
               )}
             </div>
           )}
-
-          {/* New Locked Items for Premium/Pro Upselling */}
-          <NavItem href="/branch-transfer" icon={FolderTree} pathname={pathname} onClose={onClose} label="다중 지점 간 재고 이동" isLocked={!getPlanLimits(appUser?.planType).canUseMultiBranch} onLockClick={setUpgradeFeature} />
 
           {appUser && appUser.planType !== "PERSONAL" && (RankWeight[appUser.rank || "사원"] > 1 || appUser.role === "master") && (
             <NavItem href="/staff" icon={Users} pathname={pathname} onClose={onClose} label="회사 및 직원 관리" />
