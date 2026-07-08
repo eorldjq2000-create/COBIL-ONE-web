@@ -18,13 +18,17 @@ interface InventoryList {
   is_deleted: boolean
 }
 
-const NavItem = ({ href, icon: Icon, label, isActive, pathname, onClose, isLocked }: { href: string, icon: any, label: string, isActive?: boolean, pathname: string, onClose: () => void, isLocked?: boolean }) => {
+const NavItem = ({ href, icon: Icon, label, isActive, pathname, onClose, isLocked, onLockClick }: { href: string, icon: any, label: string, isActive?: boolean, pathname: string, onClose: () => void, isLocked?: boolean, onLockClick?: (featureName: string) => void }) => {
   const active = isActive ?? pathname === href
 
   const handleClick = (e: React.MouseEvent) => {
     if (isLocked) {
       e.preventDefault()
-      toast.error("해당 요금제에서는 지원하지 않는 기능입니다. 플랜을 업그레이드해주세요.")
+      if (onLockClick) {
+        onLockClick(label)
+      } else {
+        toast.error("해당 요금제에서는 지원하지 않는 기능입니다. 플랜을 업그레이드해주세요.")
+      }
       return
     }
     onClose()
@@ -60,6 +64,8 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
 
   const [editingListId, setEditingListId] = useState<string | null>(null)
   const [editingListName, setEditingListName] = useState("")
+
+  const [upgradeFeature, setUpgradeFeature] = useState<string | null>(null)
 
   const handleSaveListName = async (listId: string) => {
     if (!editingListName.trim()) return
@@ -101,7 +107,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
 
     const { maxLists } = getPlanLimits(appUser?.planType)
     if (lists.length >= maxLists) {
-      toast.error(`현재 요금제에서는 창고를 최대 ${maxLists}개까지만 생성할 수 있습니다. 요금제를 업그레이드해주세요.`)
+      setUpgradeFeature(`창고 ${maxLists}개 한도 도달`)
       return
     }
 
@@ -200,7 +206,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
 
           <NavItem href="/dashboard" icon={Home} pathname={pathname} onClose={onClose} label="대시보드" isActive={pathname === "/dashboard"} />
           <NavItem href="/board/notice" icon={Megaphone} pathname={pathname} onClose={onClose} label="공지사항" />
-          <NavItem href="/meetings" icon={Users} pathname={pathname} onClose={onClose} label="온라인 회의" isActive={pathname.startsWith("/meetings")} isLocked={!getPlanLimits(appUser?.planType).canUseMeetings} />
+          <NavItem href="/meetings" icon={Users} pathname={pathname} onClose={onClose} label="온라인 회의 (AI 요약)" isActive={pathname.startsWith("/meetings")} isLocked={!getPlanLimits(appUser?.planType).canUseMeetings} onLockClick={setUpgradeFeature} />
           
           {/* Inventory Lists Collapsible */}
           <div className="pt-2">
@@ -289,7 +295,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
           )}
 
           {appUser?.custom_permissions?.canViewClients !== false && (
-            <NavItem href="/clients" icon={Building2} pathname={pathname} onClose={onClose} label="거래처 관리" isLocked={!getPlanLimits(appUser?.planType).canUseClients} />
+            <NavItem href="/clients" icon={Building2} pathname={pathname} onClose={onClose} label="거래처 관리" isLocked={!getPlanLimits(appUser?.planType).canUseClients} onLockClick={setUpgradeFeature} />
           )}
 
           {/* Orders Collapsible */}
@@ -309,13 +315,17 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
               
               {isOrdersExpanded && (
                 <div className="mt-1 ml-4 pl-4 border-l border-neutral-200 dark:border-neutral-800 space-y-1">
-                  <NavItem href="/orders/request" icon={FileCheck} pathname={pathname} onClose={onClose} label="발주 신청함" isLocked={!getPlanLimits(appUser?.planType).canUseOrders} />
-                  <NavItem href="/orders/approvals" icon={FileCheck} pathname={pathname} onClose={onClose} label="발주 결재함" isLocked={!getPlanLimits(appUser?.planType).canUseOrders} />
-                  <NavItem href="/orders" icon={FileCheck} pathname={pathname} onClose={onClose} label="발주" isLocked={!getPlanLimits(appUser?.planType).canUseOrders} />
+                  <NavItem href="/orders/request" icon={FileCheck} pathname={pathname} onClose={onClose} label="발주 신청함" isLocked={!getPlanLimits(appUser?.planType).canUseOrders} onLockClick={setUpgradeFeature} />
+                  <NavItem href="/orders/approvals" icon={FileCheck} pathname={pathname} onClose={onClose} label="발주 결재함" isLocked={!getPlanLimits(appUser?.planType).canUseOrders} onLockClick={setUpgradeFeature} />
+                  <NavItem href="/orders" icon={FileCheck} pathname={pathname} onClose={onClose} label="발주 관리" isLocked={!getPlanLimits(appUser?.planType).canUseOrders} onLockClick={setUpgradeFeature} />
                 </div>
               )}
             </div>
           )}
+
+          {/* New Locked Items for Premium/Pro Upselling */}
+          <NavItem href="#" icon={BarChart} pathname={pathname} onClose={onClose} label="고급 통계 대시보드" isLocked={appUser?.planType !== 'PREMIUM'} onLockClick={setUpgradeFeature} />
+          <NavItem href="#" icon={FolderTree} pathname={pathname} onClose={onClose} label="다중 지점 간 재고 이동" isLocked={appUser?.planType === 'FREE' || appUser?.planType === 'BASIC'} onLockClick={setUpgradeFeature} />
 
           {appUser && appUser.planType !== "PERSONAL" && (RankWeight[appUser.rank || "사원"] > 1 || appUser.role === "master") && (
             <NavItem href="/staff" icon={Users} pathname={pathname} onClose={onClose} label="회사 및 직원 관리" />
@@ -372,6 +382,47 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
                 추가
               </button>
             </div>
+          </div>
+        </div>
+      )}
+      {/* Upgrade Modal */}
+      {upgradeFeature && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-neutral-900 w-full max-w-md rounded-2xl overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200 border border-neutral-200 dark:border-neutral-800 relative">
+            
+            <div className="bg-gradient-to-br from-blue-600 to-indigo-700 p-8 text-center relative overflow-hidden">
+              <div className="absolute inset-0 opacity-20 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] mix-blend-overlay"></div>
+              <Lock className="w-12 h-12 text-blue-200 mx-auto mb-4" />
+              <h3 className="text-xl font-extrabold text-white mb-2 relative z-10">
+                {upgradeFeature}
+              </h3>
+              <p className="text-blue-100 text-sm relative z-10">이 기능은 상위 요금제 전용 프리미엄 기능입니다.</p>
+            </div>
+            
+            <div className="p-6 text-center">
+              <p className="text-neutral-600 dark:text-neutral-400 mb-6 leading-relaxed text-sm">
+                코빌원(COBIL-ONE)을 업그레이드하고<br/>
+                제한 없이 모든 강력한 기능들을 마음껏 사용해 보세요!
+              </p>
+              
+              <div className="flex flex-col gap-3">
+                <Link 
+                  href="/billing"
+                  onClick={() => { setUpgradeFeature(null); onClose(); }}
+                  className="w-full py-3 px-4 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition-colors shadow-lg shadow-blue-600/30 flex items-center justify-center gap-2"
+                >
+                  <CreditCard className="w-5 h-5" />
+                  요금제 업그레이드 하기
+                </Link>
+                <button 
+                  onClick={() => setUpgradeFeature(null)} 
+                  className="w-full py-3 px-4 text-neutral-500 font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl transition-colors"
+                >
+                  나중에 하기
+                </button>
+              </div>
+            </div>
+            
           </div>
         </div>
       )}

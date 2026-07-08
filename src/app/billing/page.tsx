@@ -256,11 +256,11 @@ export default function BillingPage() {
       discount: "",
       buttonText: "무료 라이선스 받기",
       features: [
-        "창고(폴더) 1개 생성 제한",
-        "사용자 1명 (직원 추가 불가)",
-        "기본 입출고 내역 제공",
-        "데이터 암호화 백업",
-        "기본 이메일 기술 지원"
+        { text: "창고(폴더) 1개 생성 제한", help: "단일 공간에서만 재고 관리가 가능합니다." },
+        { text: "사용자 1명 (직원 추가 불가)", help: "추가 직원을 초대할 수 없는 1인 전용 요금제입니다." },
+        { text: "기본 입출고 내역 제공" },
+        { text: "데이터 암호화 백업" },
+        { text: "기본 이메일 기술 지원" }
       ],
       isPopular: false,
       color: "border-gray-200 dark:border-neutral-800",
@@ -277,12 +277,12 @@ export default function BillingPage() {
       originalPrice: "연 300,000원",
       buttonText: "베이직 구매",
       features: [
-        "창고(폴더) 최대 3개 생성",
-        "사용자 최대 5명 초대 가능",
-        "엑셀 일괄 업로드 지원",
-        "거래처 관리 (기본 지원)",
-        "대표님 전용 캘린더",
-        "일반 기술 지원 (이메일)"
+        { text: "창고(폴더) 최대 3개 생성", help: "재고를 3개의 독립된 공간(창고/폴더)으로 분리하여 관리할 수 있습니다." },
+        { text: "사용자 최대 5명 초대 가능", help: "직원을 5명까지 초대하여 함께 재고를 관리할 수 있습니다." },
+        { text: "엑셀 일괄 업로드 지원", help: "기존에 엑셀로 관리하던 재고 데이터를 클릭 한 번에 시스템으로 불러옵니다." },
+        { text: "거래처 관리 (기본 지원)" },
+        { text: "대표님 전용 캘린더" },
+        { text: "일반 기술 지원 (이메일)" }
       ],
       isPopular: false,
       color: "border-gray-200 dark:border-neutral-800",
@@ -299,13 +299,14 @@ export default function BillingPage() {
       originalPrice: "연 480,000원",
       buttonText: "프로 구매",
       features: [
-        "창고(폴더) 최대 10개 생성",
-        "사용자 최대 10명 초대 가능",
-        "발주 시스템 지원",
-        "사내톡 & 온라인 회의 (AI 요약 월 4회)",
-        "거래처 관리 무제한 & 직원 상세 권한",
-        "스마트 바코드/QR & 엑셀 완벽 지원",
-        "우선 기술 지원 (채팅/이메일)"
+        { text: "창고(폴더) 최대 10개 생성" },
+        { text: "사용자 최대 10명 초대 가능" },
+        { text: "발주 시스템 지원", help: "재고가 부족할 때 공급처(거래처)로 바로 보낼 수 있는 발주서를 시스템 내에서 생성 및 관리합니다." },
+        { text: "사내톡 & 온라인 회의 (AI 요약 월 4회)", help: "화상 회의 내용을 AI가 자동으로 요약하고 주요 결정 사항을 정리해 줍니다." },
+        { text: "거래처 관리 무제한 & 직원 상세 권한" },
+        { text: "스마트 바코드/QR & 엑셀 완벽 지원", help: "스마트폰 카메라로 바코드를 스캔하여 입출고를 손쉽게 처리할 수 있습니다." },
+        { text: "지점 간 다이렉트 재고 이동", help: "창고(지점) 간 재고 수량을 클릭 한 번으로 즉시 전송할 수 있습니다." },
+        { text: "우선 기술 지원 (채팅/이메일)" }
       ],
       isPopular: true,
       color: "border-blue-500 shadow-xl scale-105 z-10",
@@ -322,13 +323,14 @@ export default function BillingPage() {
       originalPrice: "연 960,000원",
       buttonText: "프리미엄 구매",
       features: [
-        "창고(폴더) 최대 25개 생성",
-        "사용자 최대 15명 초대 가능",
-        "발주 시스템 지원",
-        "사내톡 & 온라인 회의 (AI 요약 무제한)",
-        "대표 전용 고급 통계 대시보드",
-        "스마트 바코드/QR & 엑셀 완벽 지원",
-        "직원 상세 권한 제어 및 최우선 지원"
+        { text: "창고(폴더) 최대 25개 생성" },
+        { text: "사용자 최대 15명 초대 가능" },
+        { text: "AI 스마트 수요 예측 및 자동 발주", help: "과거 재고 소진 데이터를 분석하여 언제 품절될지 예측하고, 적정 수량의 발주 초안을 AI가 자동으로 추천해 줍니다." },
+        { text: "사내톡 & 온라인 회의 (AI 요약 무제한)", help: "무제한 회의 요약과 사내 메신저를 통해 강력한 협업 환경을 구축합니다." },
+        { text: "다중 지점 간 배송중(In-Transit) 추적", help: "본사에서 지점으로 재고 이동 시 '배송 중' 상태를 지원하여, 도착 지점에서 입고 승인 전까지 재고 분실을 완벽 방지합니다." },
+        { text: "대표 전용 고급 통계 대시보드" },
+        { text: "스마트 바코드/QR & 엑셀 완벽 지원" },
+        { text: "직원 상세 권한 제어 및 최우선 지원" }
       ],
       isPopular: false,
       color: "border-gray-200 dark:border-neutral-800",
@@ -440,13 +442,24 @@ export default function BillingPage() {
 
                 <div className="mt-8 space-y-4 flex-1">
                   {plan.features.map((feature, idx) => {
-                    const isMuted = feature.includes("없이") || feature.includes("불필요");
+                    const isMuted = feature.text.includes("없이") || feature.text.includes("불필요");
                     return (
                       <div key={idx} className={`flex items-start gap-3 text-sm ${isMuted ? 'text-gray-400 dark:text-gray-500' : 'text-gray-700 dark:text-gray-300'}`}>
                         <div className={`mt-0.5 rounded-full p-0.5 ${isMuted ? 'bg-gray-200 dark:bg-gray-700 text-white' : 'bg-blue-100 dark:bg-blue-900 text-blue-600 dark:text-blue-400'}`}>
                           <Check className="w-3 h-3" strokeWidth={3} />
                         </div>
-                        <span className="leading-tight">{feature}</span>
+                        <div className="flex-1 flex items-center gap-1.5 group relative">
+                          <span className="leading-tight">{feature.text}</span>
+                          {feature.help && (
+                            <div className="relative flex items-center justify-center">
+                              <Info className="w-4 h-4 text-gray-400 hover:text-blue-500 cursor-help transition-colors" />
+                              <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block w-[240px] p-3 bg-gray-900 dark:bg-neutral-800 text-white dark:text-gray-200 text-xs rounded-xl shadow-xl z-50 whitespace-normal text-left leading-relaxed">
+                                {feature.help}
+                                <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900 dark:border-t-neutral-800"></div>
+                              </div>
+                            </div>
+                          )}
+                        </div>
                       </div>
                     )
                   })}

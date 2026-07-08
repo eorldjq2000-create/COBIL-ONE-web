@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation"
 import Sidebar from "./Sidebar"
 import { useState, useEffect } from "react"
 import NoticeBanner from "./NoticeBanner"
+import LimitWarningBanner from "./LimitWarningBanner"
 import MessengerWidget from "./MessengerWidget"
 import { useAuth, RankWeight } from "@/contexts/AuthContext"
 import { db, auth } from "@/lib/firebase"
@@ -124,6 +125,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
       {/* Main Content Area */}
       <div className="flex-1 md:ml-64 w-full pt-14 md:pt-0 overflow-x-hidden min-h-screen flex flex-col">
         <NoticeBanner />
+        <LimitWarningBanner />
         {children}
       </div>
       
