@@ -127,10 +127,6 @@ export default function BillingPage() {
         }
       }
       return;
-    }
-
-    }
-
     setSelectedPlan(planKey)
     setIsCheckoutMode(true)
   }
@@ -304,7 +300,6 @@ export default function BillingPage() {
         "창고(폴더) 최대 10개 생성",
         "사용자 최대 10명 초대 가능",
         "발주 시스템 지원",
-        "사내톡 & 온라인 회의 (AI 요약 월 4회)",
         "거래처 관리 무제한 & 직원 상세 권한",
         "스마트 바코드/QR & 엑셀 완벽 지원",
         "우선 기술 지원 (채팅/이메일)"
@@ -327,7 +322,6 @@ export default function BillingPage() {
         "창고(폴더) 최대 25개 생성",
         "사용자 최대 15명 초대 가능",
         "발주 시스템 지원",
-        "사내톡 & 온라인 회의 (AI 요약 무제한)",
         "대표 전용 고급 통계 대시보드",
         "스마트 바코드/QR & 엑셀 완벽 지원",
         "직원 상세 권한 제어 및 최우선 지원"
@@ -556,4 +550,4 @@ export default function BillingPage() {
       )}
     </main>
   )
-}
+}}

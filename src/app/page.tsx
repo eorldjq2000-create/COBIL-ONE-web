@@ -328,8 +328,7 @@ export default function LandingPage() {
                 <div className="mb-2">
                   <span className="text-4xl font-extrabold">₩25,000</span><span className="text-gray-500">/월</span>
                 </div>
-                <p className="text-sm text-blue-600 font-medium mb-1">연간 결제 시 ₩240,000</p>
-                <p className="text-sm text-gray-500 mb-6">(VAT 포함, 20% 할인)</p>
+                <p className="text-sm text-gray-500 mb-6">매월 정기 결제 (VAT 포함)</p>
                 <ul className="space-y-3 mb-8 flex-1 text-gray-600 dark:text-gray-400">
                   <li className="flex items-center gap-2">✓ 창고(폴더) 최대 3개 생성</li>
                   <li className="flex items-center gap-2">✓ 사용자 5명 초대 가능</li>
@@ -352,13 +351,11 @@ export default function LandingPage() {
                 <div className="mb-2">
                   <span className="text-4xl font-extrabold">₩40,000</span><span className="text-blue-200">/월</span>
                 </div>
-                <p className="text-sm text-amber-300 font-medium mb-1">연간 결제 시 ₩384,000</p>
-                <p className="text-sm text-blue-200 mb-6">(VAT 포함, 20% 할인)</p>
+                <p className="text-sm text-blue-200 mb-6">매월 정기 결제 (VAT 포함)</p>
                 <ul className="space-y-3 mb-8 flex-1 text-blue-100">
                   <li className="flex items-center gap-2">✓ 창고(폴더) 최대 10개 생성</li>
                   <li className="flex items-center gap-2">✓ 사용자 10명 초대 가능</li>
                   <li className="flex items-center gap-2">✓ 발주 시스템 지원</li>
-                  <li className="flex items-center gap-2">✓ 사내톡 & 온라인 회의 (AI 요약 월 4회)</li>
                   <li className="flex items-center gap-2">✓ 거래처 무제한 & 직원 권한 제어</li>
                   <li className="flex items-center gap-2">✓ 스캐너 & 엑셀 완벽 지원</li>
                 </ul>
@@ -374,13 +371,11 @@ export default function LandingPage() {
                 <div className="mb-2">
                   <span className="text-4xl font-extrabold">₩80,000</span><span className="text-gray-500">/월</span>
                 </div>
-                <p className="text-sm text-blue-600 font-medium mb-1">연간 결제 시 ₩768,000</p>
-                <p className="text-sm text-gray-500 mb-6">(VAT 포함, 20% 할인)</p>
+                <p className="text-sm text-gray-500 mb-6">매월 정기 결제 (VAT 포함)</p>
                 <ul className="space-y-3 mb-8 flex-1 text-gray-600 dark:text-gray-400">
                   <li className="flex items-center gap-2">✓ 창고(폴더) 최대 25개 생성</li>
                   <li className="flex items-center gap-2">✓ 사용자 15명 초대 가능</li>
                   <li className="flex items-center gap-2">✓ 발주 시스템 지원</li>
-                  <li className="flex items-center gap-2">✓ 사내톡 & 온라인 회의 (AI 요약 무제한)</li>
                   <li className="flex items-center gap-2">✓ 대표 전용 고급 통계 대시보드</li>
                   <li className="flex items-center gap-2">✓ 직원 상세 권한 제어 및 우선 지원</li>
                 </ul>
