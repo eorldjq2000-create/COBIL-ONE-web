@@ -37,7 +37,7 @@ export interface AppUser {
   planType?: 'PERSONAL' | 'COMPANY_5' | 'COMPANY_10' | 'COMPANY_15' | 'COMPANY_UNLIMITED' | null;
   subscriptionStatus?: 'TRIAL' | 'ACTIVE' | 'EXPIRED' | 'CANCELED' | null;
   subscription_end_date?: any; // Firestore Timestamp
-  billingCycle?: 'MONTHLY' | 'YEARLY' | null;
+  billingCycle?: 'MONTHLY' | null;
   maxStaff?: number;
   maxLists?: number;
   is_blocked?: boolean;

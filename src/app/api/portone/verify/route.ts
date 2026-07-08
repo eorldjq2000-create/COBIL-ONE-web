@@ -67,11 +67,7 @@ export async function POST(request: Request) {
 
     const now = new Date();
     const endDate = new Date();
-    if (billingCycle === 'YEARLY') {
-      endDate.setFullYear(endDate.getFullYear() + 1);
-    } else {
-      endDate.setMonth(endDate.getMonth() + 1);
-    }
+    endDate.setMonth(endDate.getMonth() + 1);
 
     // 4. Firestore 상태 업데이트 (트랜잭션)
     await db.runTransaction(async (transaction) => {
@@ -94,7 +90,7 @@ export async function POST(request: Request) {
         planType: newPlanType,
         subscriptionStatus: "ACTIVE",
         subscription_end_date: endDate,
-        billingCycle: billingCycle || 'MONTHLY',
+        billingCycle: 'MONTHLY',
         updatedAt: now
       });
 
@@ -105,7 +101,7 @@ export async function POST(request: Request) {
         subscriptionStatus: "ACTIVE",
         subscription_status: "active",
         subscription_end_date: endDate,
-        billingCycle: billingCycle || 'MONTHLY',
+        billingCycle: 'MONTHLY',
         updatedAt: now
       });
 
@@ -118,7 +114,7 @@ export async function POST(request: Request) {
         company_code: company_code,
         amount: amountPaid,
         plan_type: newPlanType,
-        billing_cycle: billingCycle || 'MONTHLY',
+        billing_cycle: 'MONTHLY',
         status: "success",
         provider: "portone_v2",
         portone_data: paymentData,
