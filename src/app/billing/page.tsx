@@ -127,6 +127,8 @@ export default function BillingPage() {
         }
       }
       return;
+    }
+
     setSelectedPlan(planKey)
     setIsCheckoutMode(true)
   }
@@ -550,4 +552,4 @@ export default function BillingPage() {
       )}
     </main>
   )
-}}
+}
