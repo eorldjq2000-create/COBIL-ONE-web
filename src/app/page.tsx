@@ -406,8 +406,13 @@ export default function LandingPage() {
                 <p className="text-gray-500 mb-6">스마트한 재고관리 시작</p>
                 <div className="mb-2">
                   {pricing.salePercentage > 0 && (
-                    <div className="text-sm text-red-500 line-through mb-1">
-                      ₩{pricing.monthlyBasic.toLocaleString()}
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="text-sm text-red-500 line-through">
+                        ₩{pricing.monthlyBasic.toLocaleString()}
+                      </span>
+                      <span className="text-xs font-bold text-white bg-red-500 px-2 py-0.5 rounded-full">
+                        {pricing.salePercentage}% 할인
+                      </span>
                     </div>
                   )}
                   <span className="text-4xl font-extrabold">₩{getFinalPrice(pricing.monthlyBasic).toLocaleString()}</span><span className="text-gray-500">/월</span>
@@ -494,16 +499,45 @@ export default function LandingPage() {
                 <p className="text-blue-100 mb-6">강력한 기능으로 효율적 관리</p>
                 <div className="mb-2">
                   {pricing.salePercentage > 0 && (
-                    <div className="text-sm text-blue-300 line-through mb-1">
-                      ₩{pricing.monthlyPro.toLocaleString()}
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="text-sm text-blue-300 line-through">
+                        ₩{pricing.monthlyPro.toLocaleString()}
+                      </span>
+                      <span className="text-xs font-bold text-white bg-red-500 px-2 py-0.5 rounded-full shadow-sm">
+                        {pricing.salePercentage}% 할인
+                      </span>
                     </div>
                   )}
                   <span className="text-4xl font-extrabold">₩{getFinalPrice(pricing.monthlyPro).toLocaleString()}</span><span className="text-blue-200">/월</span>
                 </div>
                 <p className="text-sm text-blue-200 mb-6">매월 정기 결제 (VAT 포함)</p>
                 <ul className="space-y-3 mb-8 flex-1 text-blue-100">
-                  <li className="flex items-center gap-2">✓ 창고(폴더) 최대 10개 생성</li>
-                  <li className="flex items-center gap-2">✓ 사용자 10명 초대 가능</li>
+                  <li className="flex items-start gap-2 group relative">
+                    <span className="shrink-0">✓</span>
+                    <div className="flex-1 flex items-center gap-1.5">
+                      <span>창고(폴더) 최대 10개 생성</span>
+                      <div className="relative flex items-center justify-center">
+                        <Info className="w-4 h-4 text-blue-300 hover:text-white cursor-help transition-colors" />
+                        <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block w-[240px] p-3 bg-white text-blue-900 text-xs rounded-xl shadow-xl z-50 whitespace-normal text-left leading-relaxed">
+                          재고를 10개의 독립된 공간(창고/폴더)으로 분리하여 관리할 수 있습니다.
+                          <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-white"></div>
+                        </div>
+                      </div>
+                    </div>
+                  </li>
+                  <li className="flex items-start gap-2 group relative">
+                    <span className="shrink-0">✓</span>
+                    <div className="flex-1 flex items-center gap-1.5">
+                      <span>사용자 10명 초대 가능</span>
+                      <div className="relative flex items-center justify-center">
+                        <Info className="w-4 h-4 text-blue-300 hover:text-white cursor-help transition-colors" />
+                        <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block w-[240px] p-3 bg-white text-blue-900 text-xs rounded-xl shadow-xl z-50 whitespace-normal text-left leading-relaxed">
+                          직원을 10명까지 초대하여 함께 재고를 관리할 수 있습니다.
+                          <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-white"></div>
+                        </div>
+                      </div>
+                    </div>
+                  </li>
                   <li className="flex items-start gap-2 group relative">
                     <span className="shrink-0">✓</span>
                     <div className="flex-1 flex items-center gap-1.5">
@@ -530,7 +564,19 @@ export default function LandingPage() {
                       </div>
                     </div>
                   </li>
-                  <li className="flex items-center gap-2">✓ 거래처 무제한 & 직원 권한 제어</li>
+                  <li className="flex items-start gap-2 group relative">
+                    <span className="shrink-0">✓</span>
+                    <div className="flex-1 flex items-center gap-1.5">
+                      <span>거래처 무제한 & 직원 권한 제어</span>
+                      <div className="relative flex items-center justify-center">
+                        <Info className="w-4 h-4 text-blue-300 hover:text-white cursor-help transition-colors" />
+                        <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block w-[240px] p-3 bg-white text-blue-900 text-xs rounded-xl shadow-xl z-50 whitespace-normal text-left leading-relaxed">
+                          거래처를 무제한으로 등록하고, 직원마다 접근 가능한 메뉴와 권한을 상세하게 설정할 수 있습니다.
+                          <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-white"></div>
+                        </div>
+                      </div>
+                    </div>
+                  </li>
                   <li className="flex items-start gap-2 group relative">
                     <span className="shrink-0">✓</span>
                     <div className="flex-1 flex items-center gap-1.5">
@@ -569,16 +615,45 @@ export default function LandingPage() {
                 <p className="text-gray-500 mb-6">제한 없는 활용과 최고의 지원</p>
                 <div className="mb-2">
                   {pricing.salePercentage > 0 && (
-                    <div className="text-sm text-red-500 line-through mb-1">
-                      ₩{pricing.monthlyPremium.toLocaleString()}
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="text-sm text-red-500 line-through">
+                        ₩{pricing.monthlyPremium.toLocaleString()}
+                      </span>
+                      <span className="text-xs font-bold text-white bg-red-500 px-2 py-0.5 rounded-full">
+                        {pricing.salePercentage}% 할인
+                      </span>
                     </div>
                   )}
                   <span className="text-4xl font-extrabold">₩{getFinalPrice(pricing.monthlyPremium).toLocaleString()}</span><span className="text-gray-500">/월</span>
                 </div>
                 <p className="text-sm text-gray-500 mb-6">매월 정기 결제 (VAT 포함)</p>
                 <ul className="space-y-3 mb-8 flex-1 text-gray-600 dark:text-gray-400">
-                  <li className="flex items-center gap-2">✓ 창고(폴더) 최대 25개 생성</li>
-                  <li className="flex items-center gap-2">✓ 사용자 15명 초대 가능</li>
+                  <li className="flex items-start gap-2 group relative">
+                    <span className="shrink-0">✓</span>
+                    <div className="flex-1 flex items-center gap-1.5">
+                      <span>창고(폴더) 최대 25개 생성</span>
+                      <div className="relative flex items-center justify-center">
+                        <Info className="w-4 h-4 text-gray-400 hover:text-blue-500 cursor-help transition-colors" />
+                        <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block w-[240px] p-3 bg-gray-900 dark:bg-neutral-800 text-white dark:text-gray-200 text-xs rounded-xl shadow-xl z-50 whitespace-normal text-left leading-relaxed">
+                          대규모 사업장을 위해 최대 25개의 독립된 창고(폴더)를 생성할 수 있습니다.
+                          <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900 dark:border-t-neutral-800"></div>
+                        </div>
+                      </div>
+                    </div>
+                  </li>
+                  <li className="flex items-start gap-2 group relative">
+                    <span className="shrink-0">✓</span>
+                    <div className="flex-1 flex items-center gap-1.5">
+                      <span>사용자 15명 초대 가능</span>
+                      <div className="relative flex items-center justify-center">
+                        <Info className="w-4 h-4 text-gray-400 hover:text-blue-500 cursor-help transition-colors" />
+                        <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block w-[240px] p-3 bg-gray-900 dark:bg-neutral-800 text-white dark:text-gray-200 text-xs rounded-xl shadow-xl z-50 whitespace-normal text-left leading-relaxed">
+                          직원을 15명까지 초대하여 다수의 인원이 함께 재고를 관리할 수 있습니다.
+                          <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900 dark:border-t-neutral-800"></div>
+                        </div>
+                      </div>
+                    </div>
+                  </li>
                   <li className="flex items-start gap-2 group relative">
                     <span className="shrink-0">✓</span>
                     <div className="flex-1 flex items-center gap-1.5">
@@ -618,9 +693,45 @@ export default function LandingPage() {
                       </div>
                     </div>
                   </li>
-                  <li className="flex items-center gap-2">✓ 대표 전용 고급 통계 대시보드</li>
-                  <li className="flex items-center gap-2">✓ 스마트 바코드/QR & 엑셀 완벽 지원</li>
-                  <li className="flex items-center gap-2">✓ 직원 상세 권한 제어 및 우선 지원</li>
+                  <li className="flex items-start gap-2 group relative">
+                    <span className="shrink-0">✓</span>
+                    <div className="flex-1 flex items-center gap-1.5">
+                      <span>대표 전용 고급 통계 대시보드</span>
+                      <div className="relative flex items-center justify-center">
+                        <Info className="w-4 h-4 text-gray-400 hover:text-blue-500 cursor-help transition-colors" />
+                        <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block w-[240px] p-3 bg-gray-900 dark:bg-neutral-800 text-white dark:text-gray-200 text-xs rounded-xl shadow-xl z-50 whitespace-normal text-left leading-relaxed">
+                          회사의 총 자산 가치, 입출고 흐름 및 핵심 지표를 한눈에 볼 수 있는 CEO 전용 대시보드를 제공합니다.
+                          <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900 dark:border-t-neutral-800"></div>
+                        </div>
+                      </div>
+                    </div>
+                  </li>
+                  <li className="flex items-start gap-2 group relative">
+                    <span className="shrink-0">✓</span>
+                    <div className="flex-1 flex items-center gap-1.5">
+                      <span>스마트 바코드/QR & 엑셀 완벽 지원</span>
+                      <div className="relative flex items-center justify-center">
+                        <Info className="w-4 h-4 text-gray-400 hover:text-blue-500 cursor-help transition-colors" />
+                        <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block w-[240px] p-3 bg-gray-900 dark:bg-neutral-800 text-white dark:text-gray-200 text-xs rounded-xl shadow-xl z-50 whitespace-normal text-left leading-relaxed">
+                          고급 바코드 및 QR코드 스캔 입출고 기능을 지원하며, 엑셀 데이터 연동에 어떠한 제약도 없습니다.
+                          <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900 dark:border-t-neutral-800"></div>
+                        </div>
+                      </div>
+                    </div>
+                  </li>
+                  <li className="flex items-start gap-2 group relative">
+                    <span className="shrink-0">✓</span>
+                    <div className="flex-1 flex items-center gap-1.5">
+                      <span>직원 상세 권한 제어 및 우선 지원</span>
+                      <div className="relative flex items-center justify-center">
+                        <Info className="w-4 h-4 text-gray-400 hover:text-blue-500 cursor-help transition-colors" />
+                        <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block w-[240px] p-3 bg-gray-900 dark:bg-neutral-800 text-white dark:text-gray-200 text-xs rounded-xl shadow-xl z-50 whitespace-normal text-left leading-relaxed">
+                          지점별, 메뉴별 세밀한 권한 설정이 가능하며 고객센터 문의 시 최우선으로 지원해 드립니다.
+                          <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900 dark:border-t-neutral-800"></div>
+                        </div>
+                      </div>
+                    </div>
+                  </li>
                 </ul>
                 <Link href="/register" className="w-full block text-center py-3 px-6 rounded-xl border border-gray-200 dark:border-neutral-700 font-bold hover:bg-gray-50 dark:hover:bg-neutral-800 transition-colors">
                   프리미엄 시작하기
