@@ -173,7 +173,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
     return item.status || calculateStatus(item.quantity, item.safety_stock)
   }
 
-  const handleDoubleClick = (item: Item, field: "quantity" | "safety_stock" | "max_stock" | "expiration_date") => {
+  const handleDoubleClick = (item: Item, field: "quantity" | "safety_stock" | "max_stock" | "expiration_date" | "price" | "target_client") => {
     setEditingId(item.item_id)
     setEditField(field)
     setEditValue(item[field] ? item[field]!.toString() : "")
@@ -184,7 +184,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
     
     let updateData: any = {}
     
-    if (editField === "quantity" || editField === "safety_stock" || editField === "max_stock") {
+    if (editField === "quantity" || editField === "safety_stock" || editField === "max_stock" || editField === "price") {
       const numValue = parseInt(editValue, 10)
       if (isNaN(numValue) || numValue < 0) {
         toast.error("유효한 양수를 입력해주세요.")
@@ -205,6 +205,13 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
         return
       }
       updateData[editField] = editValue
+    } else if (editField === "target_client") {
+      if (editValue.trim() === item[editField]) {
+        setEditingId(null)
+        setEditField(null)
+        return
+      }
+      updateData[editField] = editValue.trim()
     }
 
     if (!companyCode) return
@@ -239,7 +246,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
         
         let txUpdateData: any = { updated_at: serverTimestamp() }
         
-        if (editField === "quantity" || editField === "safety_stock" || editField === "max_stock") {
+        if (editField === "quantity" || editField === "safety_stock" || editField === "max_stock" || editField === "price") {
           const numValue = updateData[editField]
           const newQty = editField === "quantity" ? numValue : currentData.quantity
           const newSafety = editField === "safety_stock" ? numValue : currentData.safety_stock
@@ -247,7 +254,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
           if (editField !== "max_stock") {
             txUpdateData.status = calculateStatus(newQty, newSafety)
           }
-        } else if (editField === "expiration_date") {
+        } else if (editField === "expiration_date" || editField === "target_client") {
           txUpdateData[editField] = updateData[editField]
         }
 
@@ -1072,7 +1079,11 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                   </td>
                   <td 
                     className="py-3 px-4 text-right cursor-pointer"
-                    onDoubleClick={() => handleDoubleClick(item, "price")}
+                    onClick={(e) => e.stopPropagation()}
+                    onDoubleClick={(e) => {
+                      e.stopPropagation();
+                      handleDoubleClick(item, "price");
+                    }}
                     title="더블클릭하여 수정"
                   >
                     {editingId === item.item_id && editField === "price" ? (
@@ -1093,7 +1104,32 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                     )}
                   </td>
                   <td className="py-3 px-4 text-neutral-500 font-mono text-xs">{item.sku_code || "-"}</td>
-                  <td className="py-3 px-4 text-neutral-600 dark:text-neutral-400 text-sm">{item.target_client || "-"}</td>
+                  <td 
+                    className="py-3 px-4 text-neutral-600 dark:text-neutral-400 text-sm cursor-pointer group/client"
+                    onClick={(e) => e.stopPropagation()}
+                    onDoubleClick={(e) => {
+                      e.stopPropagation();
+                      handleDoubleClick(item, "target_client");
+                    }}
+                    title="더블클릭하여 수정"
+                  >
+                    {editingId === item.item_id && editField === "target_client" ? (
+                      <input
+                        ref={inputRef}
+                        type="text"
+                        value={editValue}
+                        onChange={(e) => setEditValue(e.target.value)}
+                        onBlur={() => handleSaveEdit(item)}
+                        onKeyDown={(e) => handleKeyDown(e, item)}
+                        className="w-24 p-1 border-2 border-blue-500 rounded bg-white dark:bg-neutral-950 dark:text-white focus:outline-none"
+                      />
+                    ) : (
+                      <div className="flex items-center gap-1 group-hover/client:text-blue-500 transition-colors">
+                        <span className="text-xs text-neutral-400 dark:text-neutral-600 group-hover/client:opacity-100 opacity-0 transition-opacity"><Edit2 className="w-3 h-3" /></span>
+                        {item.target_client || "-"}
+                      </div>
+                    )}
+                  </td>
                   
                   {(folderType === "CONSUMABLE" || folderId === "all") && (
                     <td 
@@ -1139,7 +1175,11 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                       
                       <div 
                         className="min-w-[4rem] text-center cursor-pointer group/qty"
-                        onDoubleClick={() => handleDoubleClick(item, "quantity")}
+                        onClick={(e) => e.stopPropagation()}
+                        onDoubleClick={(e) => {
+                          e.stopPropagation();
+                          handleDoubleClick(item, "quantity");
+                        }}
                         title="더블클릭하여 수정"
                       >
                         {editingId === item.item_id && editField === "quantity" ? (
@@ -1189,7 +1229,11 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                   {/* Safety Stock Edit */}
                   <td 
                     className="py-3 px-4 text-right cursor-pointer"
-                    onDoubleClick={() => handleDoubleClick(item, "safety_stock")}
+                    onClick={(e) => e.stopPropagation()}
+                    onDoubleClick={(e) => {
+                      e.stopPropagation();
+                      handleDoubleClick(item, "safety_stock");
+                    }}
                     title="더블클릭하여 수정 (안전재고)"
                   >
                     {editingId === item.item_id && editField === "safety_stock" ? (
