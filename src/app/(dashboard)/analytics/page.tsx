@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { collection, query, where, getDocs, Timestamp } from "firebase/firestore"
+import { collection, query, where, getDocs, Timestamp, collectionGroup } from "firebase/firestore"
 import { db } from "@/lib/firebase"
 import { useAuth } from "@/contexts/AuthContext"
 import { toast } from "sonner"
@@ -31,8 +31,7 @@ export default function AnalyticsPage() {
     try {
       // 1. Fetch Branches for names
       const branchQ = query(
-        collection(db, "InventoryLists"),
-        where("company_code", "==", appUser!.company_code),
+        collection(db, "Companies", appUser!.company_code, "Inventory_Lists"),
         where("is_deleted", "==", false)
       )
       const branchSnap = await getDocs(branchQ)
@@ -43,7 +42,7 @@ export default function AnalyticsPage() {
 
       // 2. Fetch all active items
       const itemsQ = query(
-        collection(db, "InventoryItems"),
+        collectionGroup(db, "Items"),
         where("company_code", "==", appUser!.company_code)
       )
       const itemsSnap = await getDocs(itemsQ)
@@ -104,8 +103,7 @@ export default function AnalyticsPage() {
 
       // 3. Fetch Top 5 Active Items (Transaction volume in last 30 days)
       const historyQ = query(
-        collection(db, "inventory_history"),
-        where("company_code", "==", appUser!.company_code),
+        collection(db, "Companies", appUser!.company_code, "Inventory_Transactions"),
         where("timestamp", ">=", Timestamp.fromDate(thirtyDaysAgo))
       )
       const historySnap = await getDocs(historyQ)

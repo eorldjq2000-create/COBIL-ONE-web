@@ -39,8 +39,7 @@ export default function BranchTransferPage() {
     const fetchBranches = async () => {
       try {
         const q = query(
-          collection(db, "InventoryLists"),
-          where("company_code", "==", appUser.company_code),
+          collection(db, "Companies", appUser.company_code, "Inventory_Lists"),
           where("is_deleted", "==", false)
         )
         const snap = await getDocs(q)
@@ -73,9 +72,7 @@ export default function BranchTransferPage() {
     
     try {
       const q = query(
-        collection(db, "InventoryItems"),
-        where("company_code", "==", appUser.company_code),
-        where("list_id", "==", fromBranch)
+        collection(db, "Companies", appUser.company_code, "Lists", fromBranch, "Items")
       )
       const snap = await getDocs(q)
       let fetched = snap.docs.map(doc => ({
@@ -114,7 +111,7 @@ export default function BranchTransferPage() {
 
     try {
       await runTransaction(db, async (transaction) => {
-        const sourceItemRef = doc(db, "InventoryItems", selectedProduct.item_id)
+        const sourceItemRef = doc(db, "Companies", appUser!.company_code, "Lists", fromBranch, "Items", selectedProduct.item_id)
         const sourceDoc = await transaction.get(sourceItemRef)
         
         if (!sourceDoc.exists()) {
@@ -126,11 +123,8 @@ export default function BranchTransferPage() {
           throw new Error(`재고가 부족합니다. (현재 재고: ${currentQty})`)
         }
 
-        // 목적지 창고에 동일 바코드를 가진 상품이 있는지 확인
         const destQuery = query(
-          collection(db, "InventoryItems"),
-          where("company_code", "==", appUser!.company_code),
-          where("list_id", "==", toBranch),
+          collection(db, "Companies", appUser!.company_code, "Lists", toBranch, "Items"),
           where("barcode", "==", selectedProduct.barcode)
         )
         const destDocs = await getDocs(destQuery) // transaction 밖에서 read (collection query limitation)
@@ -144,7 +138,7 @@ export default function BranchTransferPage() {
         // 2. 목적지 증가 (있으면 update, 없으면 set)
         if (!destDocs.empty) {
           const destItemDoc = destDocs.docs[0]
-          const destItemRef = doc(db, "InventoryItems", destItemDoc.id)
+          const destItemRef = doc(db, "Companies", appUser!.company_code, "Lists", toBranch, "Items", destItemDoc.id)
           const destItemSnap = await transaction.get(destItemRef)
           
           if (destItemSnap.exists()) {
@@ -155,10 +149,8 @@ export default function BranchTransferPage() {
           }
         } else {
           // 목적지 창고에 아예 없는 상품이면 새로 생성
-          const newItemRef = doc(collection(db, "InventoryItems"))
+          const newItemRef = doc(collection(db, "Companies", appUser!.company_code, "Lists", toBranch, "Items"))
           transaction.set(newItemRef, {
-            company_code: appUser!.company_code,
-            list_id: toBranch,
             name: selectedProduct.name,
             barcode: selectedProduct.barcode,
             price: selectedProduct.price,
@@ -172,9 +164,8 @@ export default function BranchTransferPage() {
         }
 
         // 3. 트랜잭션 로그 기록
-        const logRef = doc(collection(db, "transfer_logs"))
+        const logRef = doc(collection(db, "Companies", appUser!.company_code, "Transfer_Logs"))
         transaction.set(logRef, {
-          company_code: appUser!.company_code,
           from_list_id: fromBranch,
           to_list_id: toBranch,
           barcode: selectedProduct.barcode,
