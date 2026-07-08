@@ -186,25 +186,41 @@ export default function AnalyticsPage() {
         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm col-span-1 lg:col-span-1 min-h-[300px]">
           <h3 className="font-bold text-lg text-neutral-900 dark:text-white mb-4">지점별 재고 자산 점유율</h3>
           {branchShareData.length > 0 ? (
-            <ResponsiveContainer width="100%" height={250}>
-              <PieChart>
-                <Pie
-                  data={branchShareData}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={60}
-                  outerRadius={80}
-                  paddingAngle={5}
-                  dataKey="value"
-                >
-                  {branchShareData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                  ))}
-                </Pie>
-                <RechartsTooltip formatter={(value: number) => `₩${value.toLocaleString()}`} />
-                <Legend />
-              </PieChart>
-            </ResponsiveContainer>
+            <div className="flex flex-col h-full">
+              <div className="flex-none">
+                <ResponsiveContainer width="100%" height={220}>
+                  <PieChart>
+                    <Pie
+                      data={branchShareData}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={45}
+                      outerRadius={90}
+                      paddingAngle={2}
+                      dataKey="value"
+                    >
+                      {branchShareData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <RechartsTooltip formatter={(value: number) => `₩${value.toLocaleString()}`} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="mt-4 max-h-[120px] overflow-y-auto pr-2 space-y-2">
+                {branchShareData.map((entry, index) => (
+                  <div key={index} className="flex items-center justify-between text-sm">
+                    <div className="flex items-center gap-2">
+                      <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: COLORS[index % COLORS.length] }}></div>
+                      <span className="text-neutral-700 dark:text-neutral-300 truncate max-w-[150px]" title={entry.name}>{entry.name}</span>
+                    </div>
+                    <span className="font-semibold text-neutral-900 dark:text-white">
+                      ₩{entry.value.toLocaleString()}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
           ) : (
             <div className="h-full flex items-center justify-center text-neutral-400">데이터 없음</div>
           )}
