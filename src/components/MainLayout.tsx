@@ -129,7 +129,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
         {children}
       </div>
       
-      {/* <MessengerWidget /> 사내톡 메뉴 숨김 처리 */}
+      <MessengerWidget />
     </div>
   )
 }
