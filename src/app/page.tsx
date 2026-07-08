@@ -7,6 +7,8 @@ import { Package, ShieldCheck, Zap, BarChart, ChevronDown, WifiOff, Users, Messa
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTheme } from "next-themes";
+import { db } from "@/lib/firebase";
+import { doc, onSnapshot } from "firebase/firestore";
 
 declare global {
   interface Window {
@@ -21,6 +23,35 @@ export default function LandingPage() {
   const [isSignupMenuOpen, setIsSignupMenuOpen] = useState(false);
   const [expandedFeature, setExpandedFeature] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  const [pricing, setPricing] = useState({
+    monthlyBasic: 25000,
+    monthlyPro: 40000,
+    monthlyPremium: 80000,
+    salePercentage: 0
+  });
+
+  useEffect(() => {
+    const unsub = onSnapshot(doc(db, 'SystemConfig', 'Pricing'), (docSnap) => {
+      if (docSnap.exists()) {
+        const data = docSnap.data();
+        setPricing({
+          monthlyBasic: data.monthlyBasic || 25000,
+          monthlyPro: data.monthlyPro || 40000,
+          monthlyPremium: data.monthlyPremium || 80000,
+          salePercentage: data.salePercentage || 0
+        });
+      }
+    });
+    return () => unsub();
+  }, []);
+
+  const getFinalPrice = (basePrice: number) => {
+    if (pricing.salePercentage > 0) {
+      return basePrice * (1 - pricing.salePercentage / 100);
+    }
+    return basePrice;
+  };
 
   useEffect(() => {
     setMounted(true);
@@ -374,7 +405,12 @@ export default function LandingPage() {
                 <h3 className="text-2xl font-bold mb-2">베이직 플랜</h3>
                 <p className="text-gray-500 mb-6">스마트한 재고관리 시작</p>
                 <div className="mb-2">
-                  <span className="text-4xl font-extrabold">₩25,000</span><span className="text-gray-500">/월</span>
+                  {pricing.salePercentage > 0 && (
+                    <div className="text-sm text-red-500 line-through mb-1">
+                      ₩{pricing.monthlyBasic.toLocaleString()}
+                    </div>
+                  )}
+                  <span className="text-4xl font-extrabold">₩{getFinalPrice(pricing.monthlyBasic).toLocaleString()}</span><span className="text-gray-500">/월</span>
                 </div>
                 <p className="text-sm text-gray-500 mb-6">매월 정기 결제 (VAT 포함)</p>
                 <ul className="space-y-3 mb-8 flex-1 text-gray-600 dark:text-gray-400">
@@ -457,7 +493,12 @@ export default function LandingPage() {
                 <h3 className="text-2xl font-bold mb-2">프로 플랜</h3>
                 <p className="text-blue-100 mb-6">강력한 기능으로 효율적 관리</p>
                 <div className="mb-2">
-                  <span className="text-4xl font-extrabold">₩40,000</span><span className="text-blue-200">/월</span>
+                  {pricing.salePercentage > 0 && (
+                    <div className="text-sm text-blue-300 line-through mb-1">
+                      ₩{pricing.monthlyPro.toLocaleString()}
+                    </div>
+                  )}
+                  <span className="text-4xl font-extrabold">₩{getFinalPrice(pricing.monthlyPro).toLocaleString()}</span><span className="text-blue-200">/월</span>
                 </div>
                 <p className="text-sm text-blue-200 mb-6">매월 정기 결제 (VAT 포함)</p>
                 <ul className="space-y-3 mb-8 flex-1 text-blue-100">
@@ -527,7 +568,12 @@ export default function LandingPage() {
                 <h3 className="text-2xl font-bold mb-2">프리미엄 플랜</h3>
                 <p className="text-gray-500 mb-6">제한 없는 활용과 최고의 지원</p>
                 <div className="mb-2">
-                  <span className="text-4xl font-extrabold">₩80,000</span><span className="text-gray-500">/월</span>
+                  {pricing.salePercentage > 0 && (
+                    <div className="text-sm text-red-500 line-through mb-1">
+                      ₩{pricing.monthlyPremium.toLocaleString()}
+                    </div>
+                  )}
+                  <span className="text-4xl font-extrabold">₩{getFinalPrice(pricing.monthlyPremium).toLocaleString()}</span><span className="text-gray-500">/월</span>
                 </div>
                 <p className="text-sm text-gray-500 mb-6">매월 정기 결제 (VAT 포함)</p>
                 <ul className="space-y-3 mb-8 flex-1 text-gray-600 dark:text-gray-400">
