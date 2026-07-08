@@ -45,7 +45,7 @@ const NavItem = ({ href, icon: Icon, label, isActive, pathname, onClose, isLocke
       } ${isLocked ? "opacity-50" : ""}`}
     >
       <Icon className="w-5 h-5" />
-      <span className="flex-1">{label}</span>
+      <span className="flex-1 truncate">{label}</span>
       {isLocked && <Lock className="w-4 h-4 text-neutral-400" />}
     </Link>
   )
