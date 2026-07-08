@@ -10,6 +10,7 @@ import { Home, Users, Settings, LogOut, X, Package, FolderTree, ChevronDown, Che
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { toast } from "sonner"
+import AlarmCenter from "./AlarmCenter"
 
 interface InventoryList {
   list_id: string
@@ -191,6 +192,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
               </>
             )}
           </div>
+          {appUser && <AlarmCenter />}
         </div>
 
         {/* Navigation Links */}
