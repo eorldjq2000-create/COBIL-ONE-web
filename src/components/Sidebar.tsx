@@ -55,8 +55,8 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
   const { appUser } = useAuth()
   const pathname = usePathname()
   const [lists, setLists] = useState<InventoryList[]>([])
-  const [isListsExpanded, setIsListsExpanded] = useState(true)
-  const [isOrdersExpanded, setIsOrdersExpanded] = useState(true)
+  const [isListsExpanded, setIsListsExpanded] = useState(false)
+  const [isOrdersExpanded, setIsOrdersExpanded] = useState(false)
 
   // Create List State
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
