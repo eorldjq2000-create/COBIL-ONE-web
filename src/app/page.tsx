@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Package, ShieldCheck, Zap, BarChart, ChevronDown, WifiOff, Users, MessageSquare, Sun, Moon, Info } from "lucide-react";
+import { Package, ShieldCheck, Zap, BarChart, ChevronDown, WifiOff, Users, MessageSquare, Sun, Moon, Info, Calendar } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTheme } from "next-themes";
@@ -249,6 +249,13 @@ export default function LandingPage() {
                   description: "재고 현황, 입출고 요약, 유통기한 임박 상품 등을 한눈에 파악할 수 있는 종합 요약 화면입니다.",
                   icon: <BarChart className="w-6 h-6 text-blue-600" />,
                   bg: "bg-blue-100 dark:bg-blue-900/30"
+                },
+                {
+                  id: "calendar",
+                  title: "회사 통합 캘린더",
+                  description: "개인 업무 일정을 관리하는 '내 캘린더'와 모든 직원이 주요 일정을 함께 공유할 수 있는 '통합 캘린더'를 제공합니다.",
+                  icon: <Calendar className="w-6 h-6 text-yellow-600" />,
+                  bg: "bg-yellow-100 dark:bg-yellow-900/30"
                 },
                 {
                   id: "chat",
