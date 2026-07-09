@@ -7,22 +7,20 @@ export function getAdminApp() {
     return getApp();
   }
 
+  const dummyCredential = {
+    getAccessToken: () => Promise.resolve({ access_token: 'fake-token', expires_in: 3600 })
+  };
+
   const pkString = process.env.FIREBASE_PRIVATE_KEY;
   if (!pkString || pkString.includes('YOUR-PRIVATE-KEY')) {
-    // Return a dummy app safely by providing a dummy credential
     console.warn('FIREBASE_PRIVATE_KEY is missing or invalid. Initializing dummy app.');
     return initializeApp({ 
       projectId: 'demo-project',
-      credential: cert({
-        projectId: 'demo-project',
-        clientEmail: 'demo@demo.com',
-        privateKey: '-----BEGIN PRIVATE KEY-----\\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC9...\\n-----END PRIVATE KEY-----'
-      })
+      credential: dummyCredential
     });
   }
 
   try {
-    // The user's Vercel env var is actually a full JSON string!
     let serviceAccount;
     if (pkString.startsWith('{')) {
       serviceAccount = JSON.parse(pkString);
@@ -39,14 +37,9 @@ export function getAdminApp() {
     });
   } catch (error) {
     console.error('Fatal Firebase Admin initialization error:', error);
-    // Safe dummy fallback to prevent module crash
     return initializeApp({ 
       projectId: 'demo-project',
-      credential: cert({
-        projectId: 'demo-project',
-        clientEmail: 'demo@demo.com',
-        privateKey: '-----BEGIN PRIVATE KEY-----\\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC9...\\n-----END PRIVATE KEY-----'
-      })
+      credential: dummyCredential
     });
   }
 }
