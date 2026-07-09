@@ -27,6 +27,14 @@ export default function BillingPage() {
   });
 
   const [isCheckoutMode, setIsCheckoutMode] = useState(false)
+  
+  // One-Click Upgrade states
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false)
+  const [upgradeTargetPlan, setUpgradeTargetPlan] = useState<string>("")
+  const [upgradeData, setUpgradeData] = useState<any>(null)
+  const [isCalculatingUpgrade, setIsCalculatingUpgrade] = useState(false)
+  const [isProcessingUpgrade, setIsProcessingUpgrade] = useState(false)
+  
   const router = useRouter()
   
   const getAmount = (plan: string, applyDiscount: boolean = true) => {
@@ -137,8 +145,69 @@ export default function BillingPage() {
       return;
     }
 
+    if (currentPlan !== "FREE" && autoRenew) {
+      // 구독 중인 고객의 업그레이드 로직 (일할 계산 적용된 원클릭 결제)
+      setIsCalculatingUpgrade(true);
+      setUpgradeTargetPlan(planKey);
+      
+      try {
+        const res = await fetch('/api/portone/upgrade/calculate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 
+            company_code: appUser.company_code,
+            uid: appUser.uid,
+            targetPlanType: planKey
+          })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          setUpgradeData(data);
+          setShowUpgradeModal(true);
+        } else {
+          toast.error(`업그레이드 정보 불러오기 실패: ${data.error}`);
+        }
+      } catch (error) {
+        console.error(error);
+        toast.error("계산 중 오류가 발생했습니다.");
+      } finally {
+        setIsCalculatingUpgrade(false);
+      }
+      return;
+    }
+
     setSelectedPlan(planKey)
     setIsCheckoutMode(true)
+  }
+
+  const handleConfirmUpgrade = async () => {
+    if (!appUser?.company_code || !upgradeData) return;
+    setIsProcessingUpgrade(true);
+    try {
+      const res = await fetch('/api/portone/upgrade', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          company_code: appUser.company_code,
+          uid: appUser.uid,
+          targetPlanType: upgradeTargetPlan,
+          finalAmount: upgradeData.finalAmount
+        })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        toast.success("요금제가 성공적으로 업그레이드되었습니다!");
+        setShowUpgradeModal(false);
+        router.push("/billing/success");
+      } else {
+        toast.error(`업그레이드 실패: ${data.error}`);
+      }
+    } catch (error) {
+      console.error(error);
+      toast.error("결제 처리 중 오류가 발생했습니다.");
+    } finally {
+      setIsProcessingUpgrade(false);
+    }
   }
 
   const handleCancelReservation = async () => {
@@ -484,7 +553,9 @@ export default function BillingPage() {
                     ? (plan.id === 'FREE' ? "현재 사용 중" : autoRenew ? "구독 해지" : "현재 사용 중 (해지됨)")
                     : plan.id === scheduledPlan ? "예약됨 (클릭하여 취소)" 
                     : (getPlanNumber(plan.id) < getPlanNumber(currentPlan) && currentPlan !== "FREE") ? "다운그레이드 예약" 
-                    : plan.buttonText}
+                    : (currentPlan !== "FREE" && autoRenew) 
+                      ? (isCalculatingUpgrade && upgradeTargetPlan === plan.id ? "계산 중..." : "즉시 업그레이드") 
+                      : plan.buttonText}
                 </button>
 
                 <div className="mt-8 space-y-4 flex-1">
@@ -610,6 +681,58 @@ export default function BillingPage() {
                 `${getAmount(selectedPlan).toLocaleString()}원 결제하기`
               )}
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Upgrade Modal */}
+      {showUpgradeModal && upgradeData && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-neutral-900 rounded-3xl p-6 md:p-8 max-w-md w-full shadow-2xl animate-in zoom-in-95">
+            <h3 className="text-2xl font-bold mb-4 dark:text-white">🚀 요금제 즉시 업그레이드</h3>
+            
+            <div className="space-y-4 mb-6">
+              <p className="text-gray-600 dark:text-gray-400">
+                고객님의 소중한 요금이 낭비되지 않도록, <br/>
+                기존 요금제의 <strong>남은 기간만큼을 일할 계산하여</strong> <br/>자동 할인해 드립니다!
+              </p>
+              
+              <div className="bg-blue-50 dark:bg-blue-900/20 rounded-2xl p-5 border border-blue-100 dark:border-blue-800/50">
+                <div className="flex justify-between items-center mb-3">
+                  <span className="text-gray-500 dark:text-gray-400">새 요금제 ({upgradeData.targetPlanType}) 월액</span>
+                  <span className="font-medium text-gray-900 dark:text-gray-200">{upgradeData.targetPrice.toLocaleString()}원</span>
+                </div>
+                <div className="flex justify-between items-center mb-3">
+                  <span className="text-blue-600 dark:text-blue-400">기존 요금제 잔여 가치 할인</span>
+                  <span className="font-bold text-blue-600 dark:text-blue-400">- {upgradeData.creditAmount.toLocaleString()}원</span>
+                </div>
+                <div className="border-t border-blue-200/50 dark:border-blue-800/30 pt-3 flex justify-between items-center">
+                  <span className="font-bold text-gray-900 dark:text-white text-lg">오늘 최종 결제 금액</span>
+                  <span className="font-black text-2xl text-blue-600 dark:text-blue-400">{upgradeData.finalAmount.toLocaleString()}원</span>
+                </div>
+              </div>
+              
+              <p className="text-sm text-gray-500 dark:text-gray-400 text-center">
+                ※ 결제가 완료되면 결제 주기가 <strong className="text-gray-700 dark:text-gray-300">오늘부터 1개월 뒤</strong>로 새로 리셋되며, 기존에 등록된 카드로 즉시 자동 결제됩니다.
+              </p>
+            </div>
+
+            <div className="flex gap-3">
+              <button 
+                onClick={() => setShowUpgradeModal(false)}
+                disabled={isProcessingUpgrade}
+                className="flex-1 py-3 rounded-xl bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-neutral-800 dark:text-gray-300 dark:hover:bg-neutral-700 font-bold transition-colors disabled:opacity-50"
+              >
+                취소
+              </button>
+              <button 
+                onClick={handleConfirmUpgrade}
+                disabled={isProcessingUpgrade}
+                className="flex-1 py-3 rounded-xl bg-blue-600 text-white hover:bg-blue-700 font-bold transition-colors disabled:opacity-50 flex justify-center items-center gap-2"
+              >
+                {isProcessingUpgrade ? <><Loader2 className="w-5 h-5 animate-spin" /> 진행 중...</> : '지금 즉시 결제하기'}
+              </button>
+            </div>
           </div>
         </div>
       )}
