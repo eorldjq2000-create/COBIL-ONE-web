@@ -30,7 +30,6 @@ export const getPlanLimits = (planType?: PlanType | null) => {
       canUseClients: true,
       maxAiSummariesPerMonth: 4,
       hasDetailedAccessControl: true,
-      hasDetailedAccessControl: true,
       hasAdvancedAnalytics: false,
       canUseMultiBranch: true,
       planName: '프로'
@@ -46,7 +45,6 @@ export const getPlanLimits = (planType?: PlanType | null) => {
       canUseMeetings: false,
       canUseClients: true,
       maxAiSummariesPerMonth: 0,
-      hasDetailedAccessControl: false,
       hasDetailedAccessControl: false,
       hasAdvancedAnalytics: false,
       canUseMultiBranch: false,
