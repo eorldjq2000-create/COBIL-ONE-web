@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { adminDb as db } from '@/lib/firebase-admin';
+import { getAdminDb } from '@/lib/firebase-admin';
 
 export async function GET() {
   try {

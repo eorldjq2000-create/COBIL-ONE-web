@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { adminDb } from '@/lib/firebase-admin';
+import { getAdminDb } from '@/lib/firebase-admin';
 import { google } from 'googleapis';
 
 const TEST_ACCOUNT_EMAIL = 'google_test@test.com';

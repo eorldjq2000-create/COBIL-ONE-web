@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { adminDb, adminAuth } from './firebase-admin';
+import { getAdminDb, getAdminAuth } from './firebase-admin';
 
 export async function verifyUser(request: NextRequest) {
   try {

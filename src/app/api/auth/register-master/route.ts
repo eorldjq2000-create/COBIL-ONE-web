@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { adminDb } from '@/lib/firebase-admin';
-import { adminAuth } from '@/lib/firebase-admin-auth';
+import { getAdminDb } from '@/lib/firebase-admin';
+import { getAdminAuth } from '@/lib/firebase-admin-auth';
 
 const generateCompanyCode = () => Math.random().toString(36).substring(2, 10).toUpperCase();
 
