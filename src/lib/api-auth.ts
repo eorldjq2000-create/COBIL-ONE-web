@@ -1,18 +1,12 @@
 import { NextRequest } from 'next/server';
-import { getAdminDb, getAdminAuth } from './firebase-admin';
+import { getAdminDb } from './firebase-admin';
+import { verifyFirebaseIdToken } from './verify-firebase-token';
 
 export async function verifyUser(request: NextRequest) {
   try {
-    const pk = process.env.FIREBASE_PRIVATE_KEY;
-    if (!pk || pk.includes('YOUR-PRIVATE-KEY')) {
-      return { error: 'Vercel 환경 변수에 FIREBASE_PRIVATE_KEY가 없거나 올바르지 않습니다.', status: 401 };
-    }
-    const pid = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
-    if (!pid) {
+    const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+    if (!projectId) {
       return { error: 'Vercel 환경 변수에 FIREBASE_PROJECT_ID가 없습니다.', status: 401 };
-    }
-    if (!process.env.FIREBASE_CLIENT_EMAIL) {
-      return { error: 'Vercel 환경 변수에 FIREBASE_CLIENT_EMAIL이 없습니다.', status: 401 };
     }
     
     const authHeader = request.headers.get('Authorization');
@@ -21,7 +15,7 @@ export async function verifyUser(request: NextRequest) {
     }
 
     const token = authHeader.split('Bearer ')[1];
-    const decodedToken = await getAdminAuth().verifyIdToken(token);
+    const decodedToken = await verifyFirebaseIdToken(token, projectId);
     const uid = decodedToken.uid;
 
     const userDoc = await getAdminDb().collection('Users').doc(uid).get();

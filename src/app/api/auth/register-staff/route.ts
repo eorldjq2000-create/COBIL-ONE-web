@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { getAdminAuth } from '@/lib/firebase-admin-auth';
+import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
 
 export async function POST(req: NextRequest) {
   try {
@@ -10,9 +10,10 @@ export async function POST(req: NextRequest) {
     }
 
     const token = authHeader.split('Bearer ')[1];
+    const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || '';
     let decodedToken;
     try {
-      decodedToken = await getAdminAuth().verifyIdToken(token);
+      decodedToken = await verifyFirebaseIdToken(token, projectId);
     } catch (e) {
       return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
     }
