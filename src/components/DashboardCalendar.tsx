@@ -467,6 +467,7 @@ export default function DashboardCalendar() {
               </div>
             </div>
           </div>
+        </div>
       )}
 
       {/* Upgrade Modal */}
