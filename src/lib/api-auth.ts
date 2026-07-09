@@ -21,10 +21,10 @@ export async function verifyUser(request: NextRequest) {
     }
 
     const token = authHeader.split('Bearer ')[1];
-    const decodedToken = await adminAuth.verifyIdToken(token);
+    const decodedToken = await getAdminAuth().verifyIdToken(token);
     const uid = decodedToken.uid;
 
-    const userDoc = await adminDb.collection('Users').doc(uid).get();
+    const userDoc = await getAdminDb().collection('Users').doc(uid).get();
     if (!userDoc.exists) {
       return { error: 'User not found', status: 404 };
     }
