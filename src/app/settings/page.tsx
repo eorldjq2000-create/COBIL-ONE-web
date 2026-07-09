@@ -290,7 +290,7 @@ export default function SettingsPage() {
                 현재 요금제: {appUser?.planType === 'COMPANY_15' || appUser?.planType === 'COMPANY_UNLIMITED' ? '프리미엄' : appUser?.planType === 'COMPANY_10' ? '프로' : appUser?.planType === 'COMPANY_5' ? '베이직' : '무료'}
               </h3>
               <p className="text-neutral-500 dark:text-neutral-400 text-sm flex flex-col gap-0.5">
-                <span>상태: {appUser?.subscriptionStatus === 'ACTIVE' ? <span className="text-green-600 font-bold">정상 이용 중 (자동 결제 활성화)</span> : appUser?.subscriptionStatus === 'CANCELED' ? <span className="text-orange-500 font-bold">해지됨 (만료 후 무료 전환)</span> : '무료 플랜'}</span>
+                <span>상태: {appUser?.subscriptionStatus === 'ACTIVE' ? <span className="text-green-600 font-bold">정상 이용 중 (자동 결제 활성화)</span> : appUser?.subscriptionStatus === 'CANCELED' ? (appUser?.subscription_end_date && new Date(appUser.subscription_end_date.seconds * 1000) > new Date() ? <span className="text-orange-500 font-bold">해지예약 (만료 후 무료 전환)</span> : <span className="text-red-500 font-bold">해지됨 (무료 전환 완료)</span>) : '무료 플랜'}</span>
                 {scheduledPlan && appUser?.subscriptionStatus === 'ACTIVE' && (
                   <span className="flex items-center gap-2">
                     예약된 다운그레이드: <span className="font-bold text-blue-600 dark:text-blue-400">{scheduledPlan === 'PREMIUM' ? '프리미엄' : scheduledPlan === 'PRO' ? '프로' : scheduledPlan === 'BASIC' ? '베이직' : '무료'} (다음 결제일부터 적용)</span>
