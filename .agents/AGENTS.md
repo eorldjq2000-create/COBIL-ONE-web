@@ -28,7 +28,8 @@
 - Vercel�� Production ȯ���� main �귣ġ�� �������� �����˴ϴ�.
 - ���� �۾� �귣ġ�� master�� ���, Production ������ Ʈ�����Ϸ��� �ݵ�� git push origin master:main ��ɾ ����Ͽ� ������ main �귣ġ�� Ǫ���ؾ� �մϴ�.
 
-## 서버리스 ESM/CJS 충돌 해결 규칙 (Serverless Module Interop Rule)
+## 핵심 문제 해결 철학 (Core Problem Solving Philosophy)
 1. 가짜 에러(Frontend)에 속지 않고, 진짜 에러(Backend)를 직시함
 2. 고칠 수 없는 패키지와 싸우지 않음 (ESM vs CommonJS 충돌)
 3. 과감한 도려내기와 직접 구현 (Surgical Bypass)
+
