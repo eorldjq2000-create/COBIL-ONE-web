@@ -402,9 +402,9 @@ export default function SettingsPage() {
                       } else {
                         toast.error(`재구독 실패: ${data.error}`);
                       }
-                    } catch (error) {
+                    } catch (error: any) {
                       console.error("Resume Subscription Error:", error);
-                      toast.error("재구독 처리 중 오류가 발생했습니다.");
+                      toast.error("재구독 처리 중 오류가 발생했습니다: " + (error.message || error));
                     }
                   }}
                   className="flex-1 md:flex-none whitespace-nowrap px-4 py-2 border border-green-500 text-green-600 hover:bg-green-50 dark:border-green-800 dark:text-green-400 dark:hover:bg-green-900/20 font-bold rounded-lg transition-colors text-sm shadow-sm"
