@@ -352,15 +352,26 @@ export default function SettingsPage() {
                           uid: appUser.uid
                         })
                       });
-                      const data = await res.json();
+                      
+                      const textData = await res.text();
+                      let data;
+                      try {
+                        data = JSON.parse(textData);
+                      } catch (e) {
+                        console.error("Non-JSON response:", textData);
+                        toast.error(`서버 오류 (JSON 파싱 실패): ${res.status}`);
+                        return;
+                      }
+
                       if (res.ok) {
                         toast.success("구독이 정상적으로 해지되었습니다.");
+                        // 필요시 상태 갱신 함수 호출
                       } else {
-                        toast.error(`해지 실패: ${data.error}`);
+                        toast.error(`해지 실패: ${data?.error || '알 수 없는 오류'}`);
                       }
-                    } catch (error) {
+                    } catch (error: any) {
                       console.error("Cancel Subscription Error:", error);
-                      toast.error("구독 해지 중 오류가 발생했습니다.");
+                      toast.error(`네트워크 오류: ${error?.message || '알 수 없는 네트워크 오류'}`);
                     }
                   }}
                   className="flex-1 md:flex-none whitespace-nowrap px-4 py-2 border border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900/50 dark:text-red-400 dark:hover:bg-red-900/20 font-bold rounded-lg transition-colors text-sm"

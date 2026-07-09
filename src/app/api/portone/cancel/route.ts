@@ -3,6 +3,7 @@ import { adminDb as db } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 
 export async function POST(request: NextRequest) {
+  console.log('--- CANCEL ROUTE ACCESSED ---');
   try {
     const authResult = await verifyUser(request);
     if (authResult.error) {
