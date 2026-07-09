@@ -28,5 +28,5 @@ export function getAdminApp() {
 }
 
 export const adminApp = getAdminApp();
-export const adminDb = getFirestore(adminApp);
-export const adminAuth = getAuth(adminApp);
+export const getAdminDb = () => getFirestore(adminApp);
+export const getAdminAuth = () => getAuth(adminApp);
