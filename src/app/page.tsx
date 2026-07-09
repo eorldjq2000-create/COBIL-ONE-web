@@ -394,6 +394,19 @@ export default function LandingPage() {
                       </div>
                     </div>
                   </li>
+                  <li className="flex items-start gap-2 group relative">
+                    <span className="shrink-0">✓</span>
+                    <div className="flex-1 flex items-center gap-1.5">
+                      <span>내 캘린더 전용 (통합 제외)</span>
+                      <div className="relative flex items-center justify-center">
+                        <Info className="w-4 h-4 text-gray-400 hover:text-blue-500 cursor-help transition-colors" />
+                        <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block w-[240px] p-3 bg-gray-900 dark:bg-neutral-800 text-white dark:text-gray-200 text-xs rounded-xl shadow-xl z-50 whitespace-normal text-left leading-relaxed">
+                          개인 일정만 볼 수 있습니다. 전사 통합 캘린더 탭은 베이직 플랜 이상부터 지원합니다.
+                          <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900 dark:border-t-neutral-800"></div>
+                        </div>
+                      </div>
+                    </div>
+                  </li>
                 </ul>
                 <Link href="/register" className="w-full block text-center py-3 px-6 rounded-xl border-2 border-blue-600 text-blue-600 font-bold hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
                   무료로 시작하기
@@ -474,11 +487,11 @@ export default function LandingPage() {
                   <li className="flex items-start gap-2 group relative">
                     <span className="shrink-0">✓</span>
                     <div className="flex-1 flex items-center gap-1.5">
-                      <span>대표님 전용 캘린더</span>
+                      <span>전사 통합 캘린더 지원</span>
                       <div className="relative flex items-center justify-center">
                         <Info className="w-4 h-4 text-gray-400 hover:text-blue-500 cursor-help transition-colors" />
                         <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block w-[240px] p-3 bg-gray-900 dark:bg-neutral-800 text-white dark:text-gray-200 text-xs rounded-xl shadow-xl z-50 whitespace-normal text-left leading-relaxed">
-                          주요 입출고 및 발주 일정을 한눈에 파악할 수 있는 전용 캘린더를 제공합니다.
+                          직원들이 등록한 모든 주요 입출고 및 발주 일정을 한눈에 파악할 수 있는 전사 통합 캘린더 탭을 제공합니다.
                           <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900 dark:border-t-neutral-800"></div>
                         </div>
                       </div>

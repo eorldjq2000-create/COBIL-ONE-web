@@ -1,9 +1,23 @@
 "use client"
 
 import { useState } from 'react'
-import { BookOpen, Package, RefreshCcw, FolderTree, FileCheck, BarChart, ChevronDown, ChevronUp, Megaphone, Users, Building2 } from 'lucide-react'
+import { BookOpen, Package, RefreshCcw, FolderTree, FileCheck, BarChart, ChevronDown, ChevronUp, Megaphone, Users, Building2, Calendar as CalendarIcon } from 'lucide-react'
 
 const manuals = [
+  {
+    id: 'calendar',
+    title: '전사 통합 캘린더',
+    icon: CalendarIcon,
+    content: (
+      <div className="space-y-4 text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed">
+        <p>우리 회사의 모든 주요 일정을 달력 하나로 관리할 수 있는 똑똑한 캘린더 기능이에요.</p>
+        <ul className="list-disc pl-5 space-y-2">
+          <li><strong>내 캘린더:</strong> 나만의 개인적인 업무 일정이나 메모를 등록하고 관리할 수 있습니다. (프리 플랜부터 사용 가능)</li>
+          <li><strong>통합 캘린더 (베이직 이상):</strong> 모든 직원이 등록한 주요 일정을 탭 하나로 한눈에 볼 수 있어서, 팀원 간의 일정 공유가 매우 편리해집니다.</li>
+        </ul>
+      </div>
+    )
+  },
   {
     id: 'dashboard',
     title: '대시보드 활용하기',
