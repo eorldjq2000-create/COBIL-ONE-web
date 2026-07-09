@@ -38,28 +38,9 @@ function getSheetsClient() {
 
   let credentials;
 
-  // 1. Try parsing credentialsString as a path to a JSON file (useful for local development)
-  if (credentialsString.endsWith('.json')) {
+  // 1. Check if we need to parse credentials string as JSON
+  if (credentialsString.startsWith('{') || credentialsString.startsWith("'")) {
     try {
-      const fs = require('fs');
-      const path = require('path');
-      const filePath = path.isAbsolute(credentialsString)
-        ? credentialsString
-        : path.join(process.cwd(), credentialsString);
-      
-      if (fs.existsSync(filePath)) {
-        const fileContent = fs.readFileSync(filePath, 'utf8');
-        credentials = JSON.parse(fileContent);
-      }
-    } catch (err) {
-      console.warn('Failed to read Google Service Account file, falling back to JSON parsing...', err);
-    }
-  }
-
-  // 2. Fallback to direct JSON string parsing (standard Vercel env mapping)
-  if (!credentials) {
-    try {
-      // Clean up string wrapping if quotes got passed weirdly in the env loader
       const cleanString = credentialsString.startsWith("'") && credentialsString.endsWith("'")
         ? credentialsString.slice(1, -1)
         : credentialsString;
@@ -67,6 +48,9 @@ function getSheetsClient() {
     } catch (err) {
       throw new Error(`Failed to parse GOOGLE_SERVICE_ACCOUNT_KEY JSON string: ${(err as Error).message}. Check credentials layout.`);
     }
+  } else {
+    // If it's not a JSON string, assume local file (skip fs for Vercel edge compatibility, let it fail gracefully)
+    throw new Error('Local .json file reading is disabled for Vercel compatibility. Please provide JSON string in env var.');
   }
 
   // Replace escaped newlines in private key if parsed directly from string
