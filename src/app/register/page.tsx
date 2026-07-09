@@ -65,62 +65,33 @@ export default function RegisterMasterPage() {
       const userCredential = await createUserWithEmailAndPassword(auth, finalEmail, password);
       const user = userCredential.user;
 
-      let company_code = "";
-      let isUnique = false;
-      let attempts = 0;
-      
-      while (!isUnique && attempts < 5) {
-        company_code = generateCompanyCode();
-        const snap = await getDoc(doc(db, "Companies", company_code));
-        if (!snap.exists()) isUnique = true;
-        attempts++;
-      }
+      const sessionId = Math.random().toString(36).substring(2) + Date.now().toString(36);
+      localStorage.setItem("sessionId", sessionId);
 
-      if (!isUnique) {
-        throw new Error("고유 회사 코드를 생성하지 못했습니다. 다시 시도해주세요.");
-      }
+      const token = await user.getIdToken();
 
-      await runTransaction(db, async (transaction) => {
-        const companyRef = doc(db, "Companies", company_code);
-        const companyDoc = await transaction.get(companyRef);
-        
-        if (companyDoc.exists()) {
-          throw new Error("Code Collision");
-        }
-
-        transaction.set(companyRef, {
-          company_code,
-          company_name: companyName,
-          master_uid: user.uid,
-          planType: "FREE",
-          subscriptionStatus: "FREE",
-          maxStaff: 1,
-          maxLists: 9999,
-          created_at: serverTimestamp()
-        });
-
-        const userRef = doc(db, "Users", user.uid);
-        const sessionId = Math.random().toString(36).substring(2) + Date.now().toString(36);
-        localStorage.setItem("sessionId", sessionId);
-
-        transaction.set(userRef, {
-          uid: user.uid,
-          email: user.email,
-          company_code,
-          company_name: companyName,
-          role: "master",
-          user_name: name,
-          permission_level: 99,
-          planType: "FREE",
-          subscriptionStatus: "FREE",
-          maxStaff: 1,
-          maxLists: 9999,
-          joined_at: serverTimestamp(),
-          sessionId: sessionId,
-          marketing_consent: agreeMarketing,
-          marketing_consent_date: agreeMarketing ? serverTimestamp() : null
-        });
+      const res = await fetch("/api/auth/register-master", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          companyName,
+          userName: name,
+          agreeMarketing,
+          sessionId
+        })
       });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        // If backend fails, we should ideally delete the auth user to prevent orphan, but for safety we let it be
+        // or we can delete it here. Let's delete it so they can try again.
+        await user.delete().catch(console.error);
+        throw new Error(data.error || "회사 생성에 실패했습니다.");
+      }
 
       await sendEmailVerification(user);
 
@@ -131,8 +102,6 @@ export default function RegisterMasterPage() {
       console.error(error);
       if (error.code === 'auth/email-already-in-use') {
         toast.error("이미 가입된 이메일입니다.");
-      } else if (error.message === "Code Collision") {
-        toast.error("코드 생성 충돌이 발생했습니다. 다시 시도해주세요.");
       } else {
         toast.error(error.message || "회원가입 중 오류가 발생했습니다.");
       }

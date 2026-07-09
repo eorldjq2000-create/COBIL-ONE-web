@@ -59,51 +59,36 @@ export default function RegisterStaffPage() {
     let authCreated = false;
 
     try {
-      const cleanCompanyCode = companyCode.trim().toUpperCase();
-      const companyRef = doc(db, "Companies", cleanCompanyCode);
-      const companySnap = await getDoc(companyRef);
-
-      if (!companySnap.exists()) {
-        throw new Error("유효하지 않은 회사 코드입니다.");
-      }
-
-      const companyData = companySnap.data();
-
-      if (companyData.planType === "PERSONAL") {
-        throw new Error("개인용 체험판 계정에는 직원을 가입시킬 수 없습니다.");
-      }
-
       const finalEmail = emailDomain === 'direct' ? `${emailId}@${customDomain}` : `${emailId}${emailDomain}`;
 
       const userCredential = await createUserWithEmailAndPassword(auth, finalEmail, password);
       const user = userCredential.user;
       authCreated = true;
 
-      let maxStaff = companyData.maxStaff || 1;
-      if (companyData.planType === 'FREE') maxStaff = 1;
-      const usersQuery = query(collection(db, "Users"), where("company_code", "==", cleanCompanyCode));
-      const usersSnap = await getDocs(usersQuery);
-      
-      if (usersSnap.size >= maxStaff) {
-        throw new Error(`회사의 직원 수 한도(${maxStaff}명)를 초과했습니다. 대표자에게 요금제 업그레이드를 요청하세요.`);
-      }
-
       const sessionId = Math.random().toString(36).substring(2) + Date.now().toString(36);
       localStorage.setItem("sessionId", sessionId);
 
-      await setDoc(doc(db, "Users", user.uid), {
-        uid: user.uid,
-        email: user.email,
-        company_code: cleanCompanyCode,
-        company_name: companyData.company_name || null,
-        role: "staff",
-        user_name: name,
-        permission_level: 1,
-        joined_at: serverTimestamp(),
-        sessionId: sessionId,
-        marketing_consent: agreeMarketing,
-        marketing_consent_date: agreeMarketing ? new Date().toISOString() : null
+      const token = await user.getIdToken();
+
+      const res = await fetch("/api/auth/register-staff", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          companyCode: companyCode.trim().toUpperCase(),
+          userName: name,
+          agreeMarketing,
+          sessionId
+        })
       });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.error || "직원 가입에 실패했습니다.");
+      }
 
       await sendEmailVerification(user);
 
@@ -114,10 +99,8 @@ export default function RegisterStaffPage() {
       console.error(error);
       if (error.code === 'auth/email-already-in-use') {
         toast.error("이미 가입된 계정입니다. 로그인 화면으로 이동하여 로그인 후 회사 코드를 입력해주세요.");
-      } else if (error.message.includes("유효하지 않은") || error.message.includes("한도")) {
-        toast.error(error.message);
       } else {
-        toast.error(`에러: ${error.message}`);
+        toast.error(error.message || "회원가입 중 오류가 발생했습니다.");
       }
 
       if (authCreated && auth.currentUser) {

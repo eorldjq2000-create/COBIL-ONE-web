@@ -57,21 +57,8 @@ service cloud.firestore {
         resource.data.email == request.auth.token.email
       );
       
-      // [FINAL PATCH] Perfect Create Validation
-      allow create: if isAuthenticated() && request.auth.uid == userId &&
-                    (request.resource.data.get('role', null) != 'master') &&
-                    (request.resource.data.get('role', null) != 'admin') &&
-                    (request.resource.data.get('company_code', null) == null || request.resource.data.get('company_code', '') == '') &&
-                    (request.resource.data.get('planType', 'free') == 'free') &&
-                    (request.resource.data.get('is_blocked', false) == false) &&
-                    (request.resource.data.get('permission_level', null) == null || request.resource.data.get('permission_level', 1) <= 1) &&
-                    (request.resource.data.get('rank', null) == null || request.resource.data.get('rank', '') == '') &&
-                    (request.resource.data.get('maxStaff', null) == null) &&
-                    (request.resource.data.get('maxLists', null) == null) &&
-                    (request.resource.data.get('subscriptionStatus', null) == null || request.resource.data.get('subscriptionStatus', 'trial') == 'trial') &&
-                    (request.resource.data.get('subscription_end_date', null) == null) &&
-                    (request.resource.data.get('billingCycle', null) == null) &&
-                    (request.resource.data.get('billingKey', null) == null);
+      // [FINAL PATCH] Perfect Create Validation -> ALL CREATIONS ARE NOW HANDLED BY ADMIN SDK API
+      allow create: if false;
                     
       allow update: if isAuthenticated() && (
         isAdmin() || 
@@ -112,15 +99,8 @@ service cloud.firestore {
       // [FINAL PATCH] Stop Data Leak
       allow read: if isAuthenticated() && (belongsToCompany(companyCode) || isAdmin());
       
-      // [FINAL PATCH] Companies create validation
-      allow create: if isAuthenticated() && !exists(/databases/$(database)/documents/Companies/$(companyCode)) &&
-                    (request.resource.data.get('planType', 'free') == 'free' || request.resource.data.get('planType', 'basic') == 'basic') &&
-                    (request.resource.data.get('subscriptionStatus', 'trial') != 'active') &&
-                    (request.resource.data.get('maxStaff', null) == null || request.resource.data.get('maxStaff', 0) <= 5) &&
-                    (request.resource.data.get('maxLists', null) == null || request.resource.data.get('maxLists', 0) <= 5) &&
-                    (request.resource.data.get('billingKey', null) == null) &&
-                    (request.resource.data.get('billingCycle', null) == null) &&
-                    (request.resource.data.get('subscription_end_date', null) == null);
+      // [FINAL PATCH] Companies create validation -> ALL CREATIONS ARE NOW HANDLED BY ADMIN SDK API
+      allow create: if false;
                     
       allow update: if isAuthenticated() && (isAdmin() || (getUserCompanyCode() == companyCode && isMaster()));
       allow delete: if isAuthenticated() && isAdmin();
