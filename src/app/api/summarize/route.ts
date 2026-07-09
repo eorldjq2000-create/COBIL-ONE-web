@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { GoogleGenerativeAI } from "@google/generative-ai"
 import { verifyUser } from '@/lib/api-auth';
 
-export const maxDuration = 60 // Prevent Vercel 504 Timeout for LLM tasks
+
 
 export async function POST(req: NextRequest) {
   try {
