@@ -65,10 +65,11 @@ export async function POST(request: Request) {
     }
 
     const paymentData = await paymentResponse.json();
+    const actualPayment = paymentData.payment || paymentData; // V2 API 응답이 { payment: { ... } } 형태일 수 있음
     
     // 결제 상태 확인
-    if (paymentData.status !== 'PAID') {
-      const failureReason = paymentData.failure?.message || paymentData.failure?.reason || '승인 거절';
+    if (actualPayment.status !== 'PAID') {
+      const failureReason = actualPayment.failure?.message || actualPayment.failure?.reason || '승인 거절';
       return NextResponse.json({ error: `정기결제 첫 승인 실패: ${failureReason}` }, { status: 400 });
     }
 
@@ -125,7 +126,7 @@ export async function POST(request: Request) {
         billing_cycle: 'MONTHLY',
         status: "success",
         provider: "portone_v2_billing",
-        portone_data: paymentData,
+        portone_data: actualPayment,
         created_at: now
       });
     });
