@@ -74,7 +74,10 @@ export default function ApprovedOrdersPage() {
     )
   }
 
-  const todayStr = new Date().toISOString().slice(0, 10)
+  const now = new Date()
+  const offset = now.getTimezoneOffset() * 60000
+  const localDate = new Date(now.getTime() - offset)
+  const todayStr = localDate.toISOString().slice(0, 10)
   const currentMonthStr = todayStr.slice(0, 7)
   const [selectedMonth, setSelectedMonth] = useState(currentMonthStr)
   const [selectedDate, setSelectedDate] = useState(todayStr)
