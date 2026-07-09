@@ -63,18 +63,21 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: '결제 스케줄 취소 중 오류가 발생했습니다.' }, { status: 500 });
     }
 
-    // 3. Firestore 상태 업데이트 (자동 연장 해제, 빌링키는 유지)
+    // 3. Firestore 상태 업데이트 (자동 연장 해제, 빌링키는 유지, 상태는 해지됨으로 변경)
     const now = new Date();
     await db.runTransaction(async (transaction) => {
       const uRef = db.collection('Users').doc(uid);
       
       transaction.update(companyRef, {
         auto_renew: false,
+        subscriptionStatus: "CANCELED",
         updatedAt: now
       });
 
       transaction.update(uRef, {
         auto_renew: false,
+        subscriptionStatus: "CANCELED",
+        subscription_status: "canceled",
         updatedAt: now
       });
     });
