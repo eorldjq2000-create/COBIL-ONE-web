@@ -27,3 +27,7 @@
 ## ���� �귣ġ ��Ģ (Vercel Deployment Rule)
 - Vercel�� Production ȯ���� main �귣ġ�� �������� �����˴ϴ�.
 - ���� �۾� �귣ġ�� master�� ���, Production ������ Ʈ�����Ϸ��� �ݵ�� git push origin master:main ���ɾ ����Ͽ� ������ main �귣ġ�� Ǫ���ؾ� �մϴ�.
+
+## 서버리스 ESM/CJS 충돌 해결 규칙 (Serverless Module Interop Rule)
+- Vercel 등 서버리스 환경에서 하위 의존성(jwks-rsa 등)의 CommonJS/ESM 충돌로 인한 500 에러(ERR_REQUIRE_ESM 등)가 발생할 경우, 설정(next.config 등) 변경에 시간을 허비하지 마세요.
+- 대신 문제가 되는 패키지를 완전히 제거하고, Node.js 내장 모듈(crypto 등)이나 직접 API 호출(fetch)을 사용하여 해당 기능을 직접 구현(Bypass)하는 방식을 최우선으로 고려하세요.
