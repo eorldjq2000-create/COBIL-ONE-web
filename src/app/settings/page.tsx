@@ -340,9 +340,13 @@ export default function SettingsPage() {
                     const confirmed = window.confirm("정말로 구독을 해지하시겠습니까?\n해지하더라도 다음 결제일 전까지는 현재 혜택이 유지되며, 이후 기본(무료) 플랜으로 전환됩니다.");
                     if (!confirmed) return;
                     try {
+                      const token = await auth.currentUser?.getIdToken();
                       const res = await fetch('/api/portone/cancel', {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
+                        headers: { 
+                          'Content-Type': 'application/json',
+                          'Authorization': `Bearer ${token}`
+                        },
                         body: JSON.stringify({ 
                           company_code: appUser.company_code,
                           uid: appUser.uid
@@ -369,9 +373,13 @@ export default function SettingsPage() {
                     const confirmed = window.confirm("해지했던 구독을 다시 살려내시겠습니까?\n기존에 등록된 카드로 만료일에 맞춰 결제가 다시 예약됩니다.");
                     if (!confirmed) return;
                     try {
+                      const token = await auth.currentUser?.getIdToken();
                       const res = await fetch('/api/portone/resume', {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
+                        headers: { 
+                          'Content-Type': 'application/json',
+                          'Authorization': `Bearer ${token}`
+                        },
                         body: JSON.stringify({ 
                           company_code: appUser.company_code,
                           uid: appUser.uid
