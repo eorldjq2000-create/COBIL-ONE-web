@@ -1,8 +1,15 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { adminDb as db } from '@/lib/firebase-admin';
+import { verifyUser } from '@/lib/api-auth';
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
+    const authResult = await verifyUser(request);
+    if (authResult.error) {
+      return NextResponse.json({ error: authResult.error }, { status: authResult.status });
+    }
+    
+    const { uid: authUid, userData } = authResult;
     const { billingKey, issueId, orderId, amount } = await request.json();
 
     if (!billingKey || !orderId) {
@@ -35,6 +42,10 @@ export async function POST(request: Request) {
     }
 
     const { company_code, planType, uid, selectedPlan } = pendingData as any;
+
+    if (authUid !== uid || userData?.company_code !== company_code || userData?.role !== 'master') {
+      return NextResponse.json({ error: '결제 권한이 일치하지 않습니다.' }, { status: 403 });
+    }
 
     let newPlanType = planType || 'BASIC';
     if (newPlanType === 'BASIC') newPlanType = 'COMPANY_5';

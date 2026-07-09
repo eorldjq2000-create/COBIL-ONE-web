@@ -1,7 +1,7 @@
 "use client"
 import { useState, useEffect } from "react"
 import { useAuth } from "@/contexts/AuthContext"
-import { db } from "@/lib/firebase"
+import { auth, db } from "@/lib/firebase"
 import { doc, updateDoc, collection, query, where, onSnapshot, setDoc, serverTimestamp } from "firebase/firestore"
 import { CreditCard, Check, Flame, Loader2, Info, X } from "lucide-react"
 import { toast } from "sonner"
@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation"
 
 
 export default function BillingPage() {
-  const { appUser } = useAuth()
+  const { currentUser, appUser } = useAuth()
   const [staffCount, setStaffCount] = useState(0)
   const [selectedPlan, setSelectedPlan] = useState<string>("PRO")
   const [isUpdatingPlan, setIsUpdatingPlan] = useState(false)
@@ -36,6 +36,17 @@ export default function BillingPage() {
   const [isProcessingUpgrade, setIsProcessingUpgrade] = useState(false)
   
   const router = useRouter()
+
+  useEffect(() => {
+    if (appUser && appUser.role !== 'master') {
+      toast.error("결제 권한이 없습니다.");
+      router.replace('/dashboard');
+    }
+  }, [appUser, router]);
+
+  if (appUser && appUser.role !== 'master') {
+    return null; // Prevent rendering while redirecting
+  }
   
   const getAmount = (plan: string, applyDiscount: boolean = true) => {
     let baseMonthly = 0;
@@ -151,9 +162,13 @@ export default function BillingPage() {
       setUpgradeTargetPlan(planKey);
       
       try {
+        const idToken = await currentUser?.getIdToken();
         const res = await fetch('/api/portone/upgrade/calculate', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${idToken}`
+          },
           body: JSON.stringify({ 
             company_code: appUser.company_code,
             uid: appUser.uid,
@@ -184,9 +199,13 @@ export default function BillingPage() {
     if (!appUser?.company_code || !upgradeData) return;
     setIsProcessingUpgrade(true);
     try {
+      const idToken = await currentUser?.getIdToken();
       const res = await fetch('/api/portone/upgrade', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${idToken}`
+        },
         body: JSON.stringify({ 
           company_code: appUser.company_code,
           uid: appUser.uid,
@@ -233,9 +252,13 @@ export default function BillingPage() {
     
     if (confirmed) {
       try {
+        const idToken = await currentUser?.getIdToken();
         const res = await fetch('/api/portone/cancel', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${idToken}`
+          },
           body: JSON.stringify({ 
             company_code: appUser.company_code,
             uid: appUser.uid
@@ -261,9 +284,13 @@ export default function BillingPage() {
     
     if (confirmed) {
       try {
+        const idToken = await currentUser?.getIdToken();
         const res = await fetch('/api/portone/resume', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${idToken}`
+          },
           body: JSON.stringify({ 
             company_code: appUser.company_code,
             uid: appUser.uid
@@ -336,9 +363,13 @@ export default function BillingPage() {
       }
 
       // 3. 빌링키 발급 성공 시 백엔드 구독 결제 API 호출
+      const idToken = await currentUser?.getIdToken();
       const verifyRes = await fetch('/api/portone/subscribe', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${idToken}`
+        },
         body: JSON.stringify({ 
           billingKey: response.billingKey,
           issueId: response.issueId,

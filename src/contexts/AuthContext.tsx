@@ -89,6 +89,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (user) {
         let isAdminFlag = false;
         let baseUserData: any = null;
+        let companyDataCache: any = null;
 
         const updateAppUser = () => {
           if (!baseUserData && !isAdminFlag) {
@@ -97,6 +98,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
           
           if (baseUserData) {
+            // Apply real-time company plan updates to local state
+            if (companyDataCache) {
+              baseUserData.planType = companyDataCache.planType;
+              baseUserData.subscriptionStatus = companyDataCache.subscriptionStatus;
+              baseUserData.subscription_end_date = companyDataCache.subscription_end_date;
+              baseUserData.maxStaff = companyDataCache.maxStaff;
+              baseUserData.maxLists = companyDataCache.maxLists;
+            }
+
+            // Expiration check logic
+            if (baseUserData.subscription_end_date) {
+              const now = new Date();
+              const expireDate = baseUserData.subscription_end_date.toDate ? baseUserData.subscription_end_date.toDate() : new Date(baseUserData.subscription_end_date.seconds ? baseUserData.subscription_end_date.seconds * 1000 : baseUserData.subscription_end_date);
+              
+              if (now > expireDate && baseUserData.subscriptionStatus !== 'FREE') {
+                baseUserData.subscriptionStatus = 'EXPIRED';
+                baseUserData.planType = 'FREE';
+              }
+            }
+
             setAppUser({
               uid: user.uid,
               email: baseUserData.email || user.email,
@@ -116,7 +137,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               is_blocked: baseUserData.is_blocked || false,
             });
           } else if (isAdminFlag) {
-             // If they are an admin but have NO base user data
              setAppUser({
               uid: user.uid,
               email: user.email || "",
@@ -146,22 +166,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
            }
         });
 
-        // Listen to Users collection to get realtime role/company_code updates
-        // This instantly reflects "delete/revoke" actions by master
+        let unsubscribeCompany: (() => void) | null = null;
+
         const unsubscribeAppUser = onSnapshot(doc(db, "Users", user.uid), (docSnap) => {
           if (docSnap.exists()) {
             baseUserData = docSnap.data();
-            
-            // 실시간 만료 기한 체크 (크론 잡이 돌기 전 즉각적인 권한 차단을 위해)
-            if (baseUserData.subscription_end_date) {
-              const now = new Date();
-              const expireDate = baseUserData.subscription_end_date.toDate ? baseUserData.subscription_end_date.toDate() : new Date(baseUserData.subscription_end_date.seconds ? baseUserData.subscription_end_date.seconds * 1000 : baseUserData.subscription_end_date);
-              
-              if (now > expireDate && baseUserData.subscriptionStatus !== 'FREE') {
-                baseUserData.subscriptionStatus = 'EXPIRED';
-                baseUserData.planType = 'FREE';
-              }
-            }
             
             // Concurrent Login Check
             if (typeof window !== "undefined") {
@@ -170,7 +179,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               const loginTimestampStr = sessionStorage.getItem("loginTimestamp");
               const isRecentlyLoggedIn = loginTimestampStr && (Date.now() - parseInt(loginTimestampStr) < 5000);
               
-              // If there's a sessionId in DB and it doesn't match our local one, and we aren't currently in the middle of logging in or just logged in
               if (!isLoggingIn && !isRecentlyLoggedIn && baseUserData.sessionId && baseUserData.sessionId !== localSessionId) {
                 signOut(auth).then(() => {
                   toast.error("다른 기기에서 로그인하여 자동으로 로그아웃되었습니다.");
@@ -179,16 +187,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 return;
               }
             }
+
+            // If user has a company code, subscribe to Companies doc
+            if (baseUserData.company_code) {
+               if (!unsubscribeCompany) {
+                 unsubscribeCompany = onSnapshot(doc(db, "Companies", baseUserData.company_code), (compSnap) => {
+                   if (compSnap.exists()) {
+                     companyDataCache = compSnap.data();
+                   } else {
+                     companyDataCache = null;
+                   }
+                   updateAppUser();
+                   setLoading(false);
+                 });
+               } else {
+                 // Trigger update if Users doc changed but Company subscription is already active
+                 updateAppUser();
+               }
+            } else {
+               updateAppUser();
+               setLoading(false);
+            }
           } else {
             baseUserData = null;
+            updateAppUser();
+            setLoading(false);
           }
-          updateAppUser();
-          setLoading(false);
         });
 
         return () => {
           unsubscribeAdmin();
           unsubscribeAppUser();
+          if (unsubscribeCompany) unsubscribeCompany();
         };
       } else {
         setAppUser(null);

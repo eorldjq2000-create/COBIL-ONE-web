@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect, useRef, use } from "react"
-import { db } from "@/lib/firebase"
+import { auth, db } from "@/lib/firebase"
 import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp, doc, getDoc, updateDoc } from "firebase/firestore"
 import { useAuth } from "@/contexts/AuthContext"
 import { useRouter } from "next/navigation"
@@ -231,9 +231,13 @@ export default function MeetingRoomPage({ params }: { params: Promise<{ meeting_
 
       contents.unshift({ text: promptText })
 
+      const idToken = await auth.currentUser?.getIdToken()
       const response = await fetch("/api/summarize", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { 
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${idToken}`
+        },
         body: JSON.stringify({ contents })
       })
 

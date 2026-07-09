@@ -1,12 +1,23 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { adminDb as db } from '@/lib/firebase-admin';
+import { verifyUser } from '@/lib/api-auth';
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
+    const authResult = await verifyUser(request);
+    if (authResult.error) {
+      return NextResponse.json({ error: authResult.error }, { status: authResult.status });
+    }
+    
+    const { uid: authUid, userData } = authResult;
     const { company_code, uid } = await request.json();
 
     if (!company_code || !uid) {
       return NextResponse.json({ error: '필수 파라미터가 누락되었습니다.' }, { status: 400 });
+    }
+
+    if (authUid !== uid || userData?.company_code !== company_code || userData?.role !== 'master') {
+      return NextResponse.json({ error: '결제 관리 권한이 없습니다.' }, { status: 403 });
     }
 
     const portoneSecret = process.env.PORTONE_API_SECRET;
