@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 1. Firestore에서 회사 정보 및 빌링키 조회
-    const companyRef = db.collection('Companies').doc(company_code);
+    const companyRef = getAdminDb().collection('Companies').doc(company_code);
     const companySnap = await companyRef.get();
 
     if (!companySnap.exists) {
@@ -77,8 +77,8 @@ export async function POST(request: NextRequest) {
 
     // 3. Firestore 상태 업데이트 (자동 연장 해제, 빌링키는 유지, 상태는 해지됨으로 변경)
     const now = new Date();
-    await db.runTransaction(async (transaction) => {
-      const uRef = db.collection('Users').doc(uid);
+    await getAdminDb().runTransaction(async (transaction) => {
+      const uRef = getAdminDb().collection('Users').doc(uid);
       
       transaction.update(companyRef, {
         auto_renew: false,
