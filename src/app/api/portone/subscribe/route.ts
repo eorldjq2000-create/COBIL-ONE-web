@@ -79,6 +79,33 @@ export async function POST(request: Request) {
     const endDate = new Date();
     endDate.setMonth(endDate.getMonth() + 1);
 
+    // 2.5. 다음 달 결제 예약 (Schedule) API 호출
+    const nextPaymentId = `pay_${Date.now()}_${Math.random().toString(36).substring(2, 9)}_renew`;
+    const scheduleResponse = await fetch(`https://api.portone.io/payments/${nextPaymentId}/schedule`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `PortOne ${portoneSecret}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        payment: {
+          billingKey: billingKey,
+          orderName: `코빌원 ${planType} 월간 정기구독 (자동연장)`,
+          amount: { total: amount },
+          currency: 'KRW',
+          customer: { id: uid }
+        },
+        timeToPay: endDate.toISOString() // 한 달 뒤 시간 지정
+      })
+    });
+
+    if (!scheduleResponse.ok) {
+      const scheduleError = await scheduleResponse.json();
+      console.error('PortOne Scheduling Error:', scheduleError);
+      // 예약이 실패하더라도 첫 결제는 성공했으므로 우선 진행하되, 관리자에게 알리거나 재시도 로직 필요
+      // 일단은 진행
+    }
+
     // 3. Firestore 상태 업데이트 (트랜잭션)
     await db.runTransaction(async (transaction) => {
       const pRef = db.collection('PendingPayments').doc(orderId);
@@ -102,6 +129,8 @@ export async function POST(request: Request) {
         subscription_end_date: endDate,
         billingCycle: 'MONTHLY',
         billingKey: billingKey, // 정기결제용 빌링키 저장
+        auto_renew: true, // 자동 갱신 활성화
+        next_payment_id: nextPaymentId, // 다음 결제 예약 ID
         updatedAt: now
       });
 
@@ -113,6 +142,7 @@ export async function POST(request: Request) {
         subscription_status: "active",
         subscription_end_date: endDate,
         billingCycle: 'MONTHLY',
+        auto_renew: true,
         updatedAt: now
       });
 

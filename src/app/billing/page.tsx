@@ -17,6 +17,7 @@ export default function BillingPage() {
   
   // Scheduled Plan state
   const [scheduledPlan, setScheduledPlan] = useState<string | null>(null)
+  const [autoRenew, setAutoRenew] = useState<boolean>(false)
   
   const [pricingConfig, setPricingConfig] = useState({
     monthlyBasic: 25000,
@@ -69,10 +70,17 @@ export default function BillingPage() {
 
     const companyRef = doc(db, "Companies", appUser.company_code)
     const unsubscribeCompany = onSnapshot(companyRef, (docSnap) => {
-      if (docSnap.exists() && docSnap.data().scheduledPlan) {
-        setScheduledPlan(docSnap.data().scheduledPlan)
+      if (docSnap.exists()) {
+        const data = docSnap.data();
+        if (data.scheduledPlan) {
+          setScheduledPlan(data.scheduledPlan)
+        } else {
+          setScheduledPlan(null)
+        }
+        setAutoRenew(data.auto_renew === true)
       } else {
         setScheduledPlan(null)
+        setAutoRenew(false)
       }
     })
 
@@ -146,6 +154,34 @@ export default function BillingPage() {
       } catch (error) {
         console.error(error);
         toast.error("예약 취소 중 오류가 발생했습니다.");
+      }
+    }
+  }
+
+  const handleCancelSubscription = async () => {
+    if (!appUser?.company_code) return;
+    const confirmed = window.confirm("정말 정기구독을 해지하시겠습니까?\n해지하더라도 이번 결제 주기(만료일)까지는 요금제가 유지되며, 다음 달부터 결제가 진행되지 않습니다.");
+    
+    if (confirmed) {
+      try {
+        const res = await fetch('/api/portone/cancel', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 
+            company_code: appUser.company_code,
+            uid: appUser.uid
+          })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          toast.success("구독 해지가 정상적으로 완료되었습니다.");
+          setAutoRenew(false);
+        } else {
+          toast.error(`해지 실패: ${data.error}`);
+        }
+      } catch (error) {
+        console.error("Cancel Subscription Error:", error);
+        toast.error("구독 해지 중 오류가 발생했습니다.");
       }
     }
   }
@@ -417,30 +453,38 @@ export default function BillingPage() {
 
                 <button 
                   onClick={() => {
-                    if (plan.id === currentPlan) return; // 현재 사용 중인 플랜은 클릭 불가
+                    if (plan.id === currentPlan) {
+                      if (plan.id !== 'FREE' && autoRenew) {
+                        handleCancelSubscription();
+                      }
+                      return; 
+                    }
                     if (plan.id === scheduledPlan) {
                       handleCancelReservation();
                     } else {
                       handleUpdatePlan(plan.id);
                     }
                   }}
-                  disabled={plan.id === currentPlan && (plan.id === 'FREE')}
+                  disabled={plan.id === currentPlan && (plan.id === 'FREE' || !autoRenew)}
                   className={`w-full py-3 px-4 rounded-xl font-bold transition-all border-2 flex items-center justify-center ${
                     plan.id === currentPlan && (plan.id === 'FREE')
                       ? "bg-gray-100 border-gray-200 text-gray-500 cursor-not-allowed dark:bg-neutral-800 dark:border-neutral-700 dark:text-gray-400" 
+                      : plan.id === currentPlan && autoRenew
+                      ? "bg-red-50 border-red-200 text-red-600 hover:bg-red-100 cursor-pointer dark:bg-red-900/30 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-900/50"
+                      : plan.id === currentPlan && !autoRenew
+                      ? "bg-neutral-100 border-neutral-200 text-neutral-500 cursor-default dark:bg-neutral-800 dark:border-neutral-700 dark:text-neutral-400"
                       : plan.id === scheduledPlan
                       ? "bg-green-100 border-green-200 text-green-700 hover:bg-green-200 cursor-pointer dark:bg-green-900/30 dark:border-green-800 dark:text-green-400 dark:hover:bg-green-900/50"
                       : getPlanNumber(plan.id) < getPlanNumber(currentPlan) && currentPlan !== "FREE"
                       ? "bg-white border-neutral-300 text-neutral-600 hover:bg-neutral-50 dark:bg-neutral-900 dark:border-neutral-700 dark:text-neutral-400 dark:hover:bg-neutral-800 cursor-pointer"
-                      : plan.id === currentPlan
-                      ? "bg-neutral-100 border-neutral-200 text-neutral-500 cursor-default dark:bg-neutral-800 dark:border-neutral-700 dark:text-neutral-400"
                       : plan.buttonColor + " cursor-pointer"
                   }`}
                 >
-                  {plan.id === currentPlan ? "현재 사용 중" :
-                   plan.id === scheduledPlan ? "예약됨 (클릭하여 취소)" :
-                   (getPlanNumber(plan.id) < getPlanNumber(currentPlan) && currentPlan !== "FREE") ? "다운그레이드 예약" : 
-                   plan.buttonText}
+                  {plan.id === currentPlan 
+                    ? (plan.id === 'FREE' ? "현재 사용 중" : autoRenew ? "구독 해지" : "현재 사용 중 (해지됨)")
+                    : plan.id === scheduledPlan ? "예약됨 (클릭하여 취소)" 
+                    : (getPlanNumber(plan.id) < getPlanNumber(currentPlan) && currentPlan !== "FREE") ? "다운그레이드 예약" 
+                    : plan.buttonText}
                 </button>
 
                 <div className="mt-8 space-y-4 flex-1">

@@ -16,10 +16,17 @@ export async function POST(request: Request) {
     }
 
     const portoneSecret = process.env.PORTONE_API_SECRET;
+    const webhookSecret = process.env.PORTONE_WEBHOOK_SECRET;
+
     if (!portoneSecret) {
       console.error('PORTONE_API_SECRET is not set in environment variables');
       return NextResponse.json({ error: '서버 설정 오류' }, { status: 500 });
     }
+
+    // 0. 웹훅 시크릿 검증 (선택적이지만 보안상 권장됨)
+    // 실제 서명 검증은 crypto 모듈을 통해 할 수 있으나, Node.js 환경에 따라 달라지므로 
+    // 여기서는 간단히 웹훅 요청이 올바른지 확인하기 위해 포트원 단건 조회 API를 필수적으로 수행합니다.
+    // 만약 시크릿 검증 로직이 필요한 경우 아래에 서명 확인을 구현해야 합니다.
 
     // 1. 포트원 결제 단건 조회 API 호출 (웹훅 데이터 위조 방지)
     const response = await fetch(`https://api.portone.io/payments/${paymentId}`, {
@@ -47,20 +54,65 @@ export async function POST(request: Request) {
     const pendingRef = db.collection('PendingPayments').doc(paymentId);
     const pendingSnap = await pendingRef.get();
 
+    let pendingData = null;
+
     if (!pendingSnap.exists) {
-      return NextResponse.json({ message: 'Pending payment not found. Ignore.' }, { status: 200 });
-    }
+      // PendingPayments에 없다면, 이는 '예약된 정기결제(자동결제)'일 가능성이 높음.
+      // paymentId로 결제 정보를 이미 포트원 API(paymentData)에서 가져왔으므로,
+      // paymentData.customer.id (uid) 또는 customData를 활용해 해당 유저/회사를 찾습니다.
+      const customerId = paymentData.customer?.id;
+      
+      if (!customerId) {
+        return NextResponse.json({ message: 'Pending payment not found and no customerId in payment. Ignore.' }, { status: 200 });
+      }
 
-    const pendingData = pendingSnap.data();
+      // UID로 유저를 찾고, 해당 유저의 회사 코드를 가져옵니다.
+      const userRef = db.collection('Users').doc(customerId);
+      const userSnap = await userRef.get();
+      if (!userSnap.exists) {
+        return NextResponse.json({ message: 'Customer not found. Ignore.' }, { status: 200 });
+      }
 
-    // 이미 처리된 결제는 Idempotency 보장으로 무시
-    if (pendingData?.status === 'SUCCESS') {
-      return NextResponse.json({ message: 'Already processed payment' }, { status: 200 });
-    }
+      const companyCode = userSnap.data()?.company_code;
+      if (!companyCode) {
+        return NextResponse.json({ message: 'Company code not found. Ignore.' }, { status: 200 });
+      }
 
-    if (pendingData?.amount !== amountPaid) {
-      console.error(`Amount mismatch in webhook: expected ${pendingData?.amount}, got ${amountPaid}`);
-      return NextResponse.json({ error: 'Amount mismatch' }, { status: 400 });
+      const companyRef = db.collection('Companies').doc(companyCode);
+      const companySnap = await companyRef.get();
+      if (!companySnap.exists) {
+        return NextResponse.json({ message: 'Company not found. Ignore.' }, { status: 200 });
+      }
+
+      const companyData = companySnap.data();
+
+      // 만약 정기구독 중이 아니거나 빌링키가 없다면 무시
+      if (!companyData?.auto_renew || !companyData?.billingKey) {
+        return NextResponse.json({ message: 'Company is not actively subscribed. Ignore.' }, { status: 200 });
+      }
+
+      pendingData = {
+        company_code: companyCode,
+        planType: companyData.planType,
+        uid: customerId,
+        selectedPlan: companyData.maxStaff,
+        billingCycle: 'MONTHLY',
+        isRenewal: true, // 자동 연장임을 표시
+        billingKey: companyData.billingKey
+      };
+
+    } else {
+      pendingData = pendingSnap.data();
+
+      // 이미 처리된 결제는 Idempotency 보장으로 무시
+      if (pendingData?.status === 'SUCCESS') {
+        return NextResponse.json({ message: 'Already processed payment' }, { status: 200 });
+      }
+
+      if (pendingData?.amount !== amountPaid) {
+        console.error(`Amount mismatch in webhook: expected ${pendingData?.amount}, got ${amountPaid}`);
+        return NextResponse.json({ error: 'Amount mismatch' }, { status: 400 });
+      }
     }
 
     const { company_code, planType, uid, selectedPlan, billingCycle } = pendingData as any;
@@ -74,30 +126,41 @@ export async function POST(request: Request) {
     const endDate = new Date();
     endDate.setMonth(endDate.getMonth() + 1);
 
+    const isRenewal = pendingData?.isRenewal;
+    const billingKey = pendingData?.billingKey;
+    const nextPaymentId = isRenewal ? `pay_${Date.now()}_${Math.random().toString(36).substring(2, 9)}_renew` : undefined;
+
     // 4. Firestore 상태 업데이트 (트랜잭션)
     await db.runTransaction(async (transaction) => {
-      const pRef = db.collection('PendingPayments').doc(paymentId);
       const cRef = db.collection('Companies').doc(company_code);
       const uRef = db.collection('Users').doc(uid);
       const paymentRef = db.collection('payments').doc(paymentId);
       
-      const pDoc = await transaction.get(pRef);
-      if (pDoc.data()?.status === 'SUCCESS') {
-        throw new Error('Already processed');
+      if (!isRenewal) {
+        const pRef = db.collection('PendingPayments').doc(paymentId);
+        const pDoc = await transaction.get(pRef);
+        if (pDoc.data()?.status === 'SUCCESS') {
+          throw new Error('Already processed');
+        }
+        transaction.update(pRef, { status: 'SUCCESS', verifiedAt: now, verifiedBy: 'webhook' });
       }
 
-      // PendingPayments 상태 변경
-      transaction.update(pRef, { status: 'SUCCESS', verifiedAt: now, verifiedBy: 'webhook' });
-
-      // Companies 요금제 업데이트
-      transaction.update(cRef, { 
+      const companyUpdateData: any = { 
         maxStaff: selectedPlan,
         planType: newPlanType,
         subscriptionStatus: "ACTIVE",
         subscription_end_date: endDate,
         billingCycle: 'MONTHLY',
+        auto_renew: true,
         updatedAt: now
-      });
+      };
+
+      if (nextPaymentId) {
+        companyUpdateData.next_payment_id = nextPaymentId;
+      }
+
+      // Companies 요금제 업데이트
+      transaction.update(cRef, companyUpdateData);
 
       // Users 요금제 업데이트
       transaction.update(uRef, {
@@ -107,6 +170,7 @@ export async function POST(request: Request) {
         subscription_status: "active",
         subscription_end_date: endDate,
         billingCycle: 'MONTHLY',
+        auto_renew: true,
         updatedAt: now
       });
 
@@ -120,11 +184,37 @@ export async function POST(request: Request) {
         plan_type: newPlanType,
         billing_cycle: 'MONTHLY',
         status: "success",
-        provider: "portone_v2",
+        provider: "portone_v2_webhook",
+        is_renewal: isRenewal || false,
         portone_data: paymentData,
         created_at: now
       });
     });
+
+    // 5. 다음 달 예약 결제 스케줄링 (자동 갱신일 경우)
+    if (isRenewal && billingKey && nextPaymentId) {
+      try {
+        await fetch(`https://api.portone.io/payments/${nextPaymentId}/schedule`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `PortOne ${portoneSecret}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            payment: {
+              billingKey: billingKey,
+              orderName: `코빌원 ${planType} 월간 정기구독 (자동연장)`,
+              amount: { total: amountPaid },
+              currency: 'KRW',
+              customer: { id: uid }
+            },
+            timeToPay: endDate.toISOString() // 다음 만료일로 예약
+          })
+        });
+      } catch (err) {
+        console.error('Failed to schedule next payment in webhook:', err);
+      }
+    }
 
     return NextResponse.json({ message: 'Webhook processed successfully' }, { status: 200 });
 
