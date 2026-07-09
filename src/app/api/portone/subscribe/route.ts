@@ -68,7 +68,8 @@ export async function POST(request: Request) {
     
     // 결제 상태 확인
     if (paymentData.status !== 'PAID') {
-      return NextResponse.json({ error: '정기결제 첫 결제가 승인되지 않았습니다.' }, { status: 400 });
+      const failureReason = paymentData.failure?.message || paymentData.failure?.reason || '승인 거절';
+      return NextResponse.json({ error: `정기결제 첫 승인 실패: ${failureReason}` }, { status: 400 });
     }
 
     const now = new Date();
