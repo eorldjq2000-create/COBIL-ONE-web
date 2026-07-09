@@ -1,4 +1,4 @@
-<!-- BEGIN:nextjs-agent-rules -->
+﻿<!-- BEGIN:nextjs-agent-rules -->
 # 주의: 일반적인 Next.js 버전이 아닙니다
 
 이 버전에는 API, 규칙, 파일 구조 등 기존 데이터와 다를 수 있는 주요 변경 사항(breaking changes)이 포함되어 있습니다. 코드를 작성하기 전에 반드시 `node_modules/next/dist/docs/` 경로에 있는 관련 가이드를 먼저 읽어보세요. 사용 중단(deprecation) 경고에 각별히 주의하시기 바랍니다.
@@ -24,10 +24,11 @@
 2. 제공받은 토큰 정보의 원본 문자열을 대화 응답, 파일 로그, 커밋 메시지, 혹은 아티팩트(Artifact)에 다시 노출하거나 출력해서는 절대 안 됩니다.
 3. 불가피하게 토큰을 언급해야 할 경우 sk-...**** 형태나 [REDACTED]로 철저하게 마스킹 처리해야 합니다.
 
-## ���� �귣ġ ��Ģ (Vercel Deployment Rule)
-- Vercel�� Production ȯ���� main �귣ġ�� �������� �����˴ϴ�.
-- ���� �۾� �귣ġ�� master�� ���, Production ������ Ʈ�����Ϸ��� �ݵ�� git push origin master:main ���ɾ ����Ͽ� ������ main �귣ġ�� Ǫ���ؾ� �մϴ�.
+## ���� �귣ġ ��Ģ (Vercel Deployment Rule)
+- Vercel�� Production ȯ���� main �귣ġ�� �������� �����˴ϴ�.
+- ���� �۾� �귣ġ�� master�� ���, Production ������ Ʈ�����Ϸ��� �ݵ�� git push origin master:main ��ɾ ����Ͽ� ������ main �귣ġ�� Ǫ���ؾ� �մϴ�.
 
 ## 서버리스 ESM/CJS 충돌 해결 규칙 (Serverless Module Interop Rule)
-- Vercel 등 서버리스 환경에서 하위 의존성(jwks-rsa 등)의 CommonJS/ESM 충돌로 인한 500 에러(ERR_REQUIRE_ESM 등)가 발생할 경우, 설정(next.config 등) 변경에 시간을 허비하지 마세요.
-- 대신 문제가 되는 패키지를 완전히 제거하고, Node.js 내장 모듈(crypto 등)이나 직접 API 호출(fetch)을 사용하여 해당 기능을 직접 구현(Bypass)하는 방식을 최우선으로 고려하세요.
+1. 가짜 에러(Frontend)에 속지 않고, 진짜 에러(Backend)를 직시함
+2. 고칠 수 없는 패키지와 싸우지 않음 (ESM vs CommonJS 충돌)
+3. 과감한 도려내기와 직접 구현 (Surgical Bypass)
