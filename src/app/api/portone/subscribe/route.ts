@@ -67,8 +67,10 @@ export async function POST(request: Request) {
     const paymentData = await paymentResponse.json();
     const actualPayment = paymentData.payment || paymentData; // V2 API 응답이 { payment: { ... } } 형태일 수 있음
     
-    // 결제 상태 확인
-    if (actualPayment.status !== 'PAID') {
+    // 결제 상태 확인 (PortOne V2 빌링키 API는 성공 시 status 필드 없이 paidAt, pgTxId 등만 반환할 수 있음)
+    const isSuccess = actualPayment.status === 'PAID' || !!actualPayment.paidAt || !!actualPayment.pgTxId;
+    
+    if (!isSuccess) {
       const failureReason = actualPayment.failure?.message || actualPayment.failure?.reason || '승인 거절';
       return NextResponse.json({ error: `정기결제 첫 승인 실패: ${failureReason} | 디버그: ${JSON.stringify(paymentData)}` }, { status: 400 });
     }
