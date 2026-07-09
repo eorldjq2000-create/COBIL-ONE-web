@@ -180,14 +180,12 @@ export default function BillingPage() {
       const channelKey = process.env.NEXT_PUBLIC_PORTONE_CHANNEL_KEY || "";
       
       const PortOne = await import("@portone/browser-sdk/v2");
-      const response = await PortOne.requestPayment({
+      const response = await PortOne.requestIssueBillingKey({
         storeId,
         channelKey,
-        paymentId: orderId,
-        orderName: `코빌원 ${planName} (월간) 구독`,
-        totalAmount: amount,
-        currency: "CURRENCY_KRW",
-        payMethod: "CARD",
+        billingKeyMethod: "CARD",
+        issueId: orderId,
+        issueName: `코빌원 ${planName} (월간) 정기결제 빌링키`,
         customer: {
           customerId: appUser.uid,
           fullName: appUser.user_name || "고객",
@@ -204,11 +202,16 @@ export default function BillingPage() {
         return
       }
 
-      // 3. 결제 성공 시 백엔드 검증 API 호출
-      const verifyRes = await fetch('/api/portone/verify', {
+      // 3. 빌링키 발급 성공 시 백엔드 구독 결제 API 호출
+      const verifyRes = await fetch('/api/portone/subscribe', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ paymentId: response.paymentId })
+        body: JSON.stringify({ 
+          billingKey: response.billingKey,
+          issueId: response.issueId,
+          orderId,
+          amount
+        })
       });
 
       let verifyData;
