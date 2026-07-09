@@ -401,7 +401,7 @@ export default function LandingPage() {
                       <div className="relative flex items-center justify-center">
                         <Info className="w-4 h-4 text-gray-400 hover:text-blue-500 cursor-help transition-colors" />
                         <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block w-[240px] p-3 bg-gray-900 dark:bg-neutral-800 text-white dark:text-gray-200 text-xs rounded-xl shadow-xl z-50 whitespace-normal text-left leading-relaxed">
-                          개인 일정만 볼 수 있습니다. 전사 통합 캘린더 탭은 베이직 플랜 이상부터 지원합니다.
+                          개인 일정만 볼 수 있습니다. 회사 통합 캘린더 탭은 베이직 플랜 이상부터 지원합니다.
                           <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900 dark:border-t-neutral-800"></div>
                         </div>
                       </div>
@@ -487,11 +487,11 @@ export default function LandingPage() {
                   <li className="flex items-start gap-2 group relative">
                     <span className="shrink-0">✓</span>
                     <div className="flex-1 flex items-center gap-1.5">
-                      <span>전사 통합 캘린더 지원</span>
+                      <span>회사 통합 캘린더 지원</span>
                       <div className="relative flex items-center justify-center">
                         <Info className="w-4 h-4 text-gray-400 hover:text-blue-500 cursor-help transition-colors" />
                         <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block w-[240px] p-3 bg-gray-900 dark:bg-neutral-800 text-white dark:text-gray-200 text-xs rounded-xl shadow-xl z-50 whitespace-normal text-left leading-relaxed">
-                          직원들이 등록한 모든 주요 입출고 및 발주 일정을 한눈에 파악할 수 있는 전사 통합 캘린더 탭을 제공합니다.
+                          직원들이 등록한 모든 주요 입출고 및 발주 일정을 한눈에 파악할 수 있는 회사 통합 캘린더 탭을 제공합니다.
                           <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900 dark:border-t-neutral-800"></div>
                         </div>
                       </div>
@@ -572,6 +572,19 @@ export default function LandingPage() {
                         <Info className="w-4 h-4 text-blue-300 hover:text-white cursor-help transition-colors" />
                         <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block w-[240px] p-3 bg-white text-blue-900 text-xs rounded-xl shadow-xl z-50 whitespace-normal text-left leading-relaxed">
                           화상 회의 내용을 AI가 자동으로 요약하고 주요 결정 사항을 정리해 줍니다.
+                          <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-white"></div>
+                        </div>
+                      </div>
+                    </div>
+                  </li>
+                  <li className="flex items-start gap-2 group relative">
+                    <span className="shrink-0">✓</span>
+                    <div className="flex-1 flex items-center gap-1.5">
+                      <span>회사 통합 캘린더 지원</span>
+                      <div className="relative flex items-center justify-center">
+                        <Info className="w-4 h-4 text-blue-300 hover:text-white cursor-help transition-colors" />
+                        <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block w-[240px] p-3 bg-white text-blue-900 text-xs rounded-xl shadow-xl z-50 whitespace-normal text-left leading-relaxed">
+                          직원들이 등록한 모든 주요 입출고 및 발주 일정을 한눈에 파악할 수 있는 회사 통합 캘린더 탭을 제공합니다.
                           <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-white"></div>
                         </div>
                       </div>
@@ -688,6 +701,19 @@ export default function LandingPage() {
                         <Info className="w-4 h-4 text-gray-400 hover:text-blue-500 cursor-help transition-colors" />
                         <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block w-[240px] p-3 bg-gray-900 dark:bg-neutral-800 text-white dark:text-gray-200 text-xs rounded-xl shadow-xl z-50 whitespace-normal text-left leading-relaxed">
                           무제한 회의 요약과 사내 메신저를 통해 강력한 협업 환경을 구축합니다.
+                          <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900 dark:border-t-neutral-800"></div>
+                        </div>
+                      </div>
+                    </div>
+                  </li>
+                  <li className="flex items-start gap-2 group relative">
+                    <span className="shrink-0">✓</span>
+                    <div className="flex-1 flex items-center gap-1.5">
+                      <span>회사 통합 캘린더 지원</span>
+                      <div className="relative flex items-center justify-center">
+                        <Info className="w-4 h-4 text-gray-400 hover:text-blue-500 cursor-help transition-colors" />
+                        <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover:block w-[240px] p-3 bg-gray-900 dark:bg-neutral-800 text-white dark:text-gray-200 text-xs rounded-xl shadow-xl z-50 whitespace-normal text-left leading-relaxed">
+                          직원들이 등록한 모든 주요 입출고 및 발주 일정을 한눈에 파악할 수 있는 회사 통합 캘린더 탭을 제공합니다.
                           <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900 dark:border-t-neutral-800"></div>
                         </div>
                       </div>

@@ -6,7 +6,7 @@ import { BookOpen, Package, RefreshCcw, FolderTree, FileCheck, BarChart, Chevron
 const manuals = [
   {
     id: 'calendar',
-    title: '전사 통합 캘린더',
+    title: '회사 통합 캘린더',
     icon: CalendarIcon,
     content: (
       <div className="space-y-4 text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed">

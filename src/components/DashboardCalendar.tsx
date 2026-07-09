@@ -479,7 +479,7 @@ export default function DashboardCalendar() {
               <div className="absolute inset-0 opacity-20 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] mix-blend-overlay"></div>
               <Lock className="w-12 h-12 text-blue-200 mx-auto mb-4" />
               <h3 className="text-xl font-extrabold text-white mb-2 relative z-10">
-                전사 통합 캘린더 기능
+                회사 통합 캘린더 기능
               </h3>
               <p className="text-blue-100 text-sm relative z-10">이 기능은 상위 요금제 전용 프리미엄 기능입니다.</p>
             </div>
