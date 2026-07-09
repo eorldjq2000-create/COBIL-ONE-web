@@ -120,7 +120,7 @@ service cloud.firestore {
     // Companies Collection
     match /Companies/{companyCode} {
       allow get: if true;
-      allow list: if isAuthenticated();
+      allow list: if isAuthenticated() && isAdmin();
       allow create: if isAuthenticated() && !exists(/databases/$(database)/documents/Companies/$(companyCode));
       allow update: if isAuthenticated() && (isAdmin() || (getUserCompanyCode() == companyCode && isMaster()));
       allow delete: if isAuthenticated() && isAdmin();
@@ -278,8 +278,7 @@ service cloud.firestore {
         isAdmin() || 
         isMaster() || 
         request.auth.uid == userId || 
-        getUserCompanyCode() == resource.data.company_code ||
-        getUserCompanyCode() == null ||
+        (getUserCompanyCode() != null && getUserCompanyCode() == resource.data.company_code) ||
         resource.data.email == request.auth.token.email
       );
       allow create: if isAuthenticated() && request.auth.uid == userId;
@@ -294,6 +293,11 @@ service cloud.firestore {
            request.resource.data.get('planType', resource.data.get('planType', null)) == resource.data.get('planType', null) &&
            request.resource.data.get('maxStaff', resource.data.get('maxStaff', null)) == resource.data.get('maxStaff', null) &&
            request.resource.data.get('maxLists', resource.data.get('maxLists', null)) == resource.data.get('maxLists', null) &&
+           request.resource.data.get('is_blocked', resource.data.get('is_blocked', null)) == resource.data.get('is_blocked', null) &&
+           request.resource.data.get('subscriptionStatus', resource.data.get('subscriptionStatus', null)) == resource.data.get('subscriptionStatus', null) &&
+           request.resource.data.get('subscription_end_date', resource.data.get('subscription_end_date', null)) == resource.data.get('subscription_end_date', null) &&
+           request.resource.data.get('billingCycle', resource.data.get('billingCycle', null)) == resource.data.get('billingCycle', null) &&
+           request.resource.data.get('billingKey', resource.data.get('billingKey', null)) == resource.data.get('billingKey', null) &&
            (
              request.resource.data.get('role', null) != 'admin' ||
              resource.data.get('role', null) == 'admin' ||
