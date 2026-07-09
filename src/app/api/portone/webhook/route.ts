@@ -51,7 +51,7 @@ export async function POST(request: Request) {
     const amountPaid = paymentData.amount.total;
 
     // 3. Firestore PendingPayments 조회 및 금액 비교
-    const pendingRef = db.collection('PendingPayments').doc(paymentId);
+    const pendingRef = getAdminDb().collection('PendingPayments').doc(paymentId);
     const pendingSnap = await pendingRef.get();
 
     let pendingData = null;
@@ -67,7 +67,7 @@ export async function POST(request: Request) {
       }
 
       // UID로 유저를 찾고, 해당 유저의 회사 코드를 가져옵니다.
-      const userRef = db.collection('Users').doc(customerId);
+      const userRef = getAdminDb().collection('Users').doc(customerId);
       const userSnap = await userRef.get();
       if (!userSnap.exists) {
         return NextResponse.json({ message: 'Customer not found. Ignore.' }, { status: 200 });
@@ -78,7 +78,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ message: 'Company code not found. Ignore.' }, { status: 200 });
       }
 
-      const companyRef = db.collection('Companies').doc(companyCode);
+      const companyRef = getAdminDb().collection('Companies').doc(companyCode);
       const companySnap = await companyRef.get();
       if (!companySnap.exists) {
         return NextResponse.json({ message: 'Company not found. Ignore.' }, { status: 200 });
@@ -131,13 +131,13 @@ export async function POST(request: Request) {
     const nextPaymentId = isRenewal ? `pay_${Date.now()}_${Math.random().toString(36).substring(2, 9)}_renew` : undefined;
 
     // 4. Firestore 상태 업데이트 (트랜잭션)
-    await db.runTransaction(async (transaction) => {
-      const cRef = db.collection('Companies').doc(company_code);
-      const uRef = db.collection('Users').doc(uid);
-      const paymentRef = db.collection('payments').doc(paymentId);
+    await getAdminDb().runTransaction(async (transaction) => {
+      const cRef = getAdminDb().collection('Companies').doc(company_code);
+      const uRef = getAdminDb().collection('Users').doc(uid);
+      const paymentRef = getAdminDb().collection('payments').doc(paymentId);
       
       if (!isRenewal) {
-        const pRef = db.collection('PendingPayments').doc(paymentId);
+        const pRef = getAdminDb().collection('PendingPayments').doc(paymentId);
         const pDoc = await transaction.get(pRef);
         if (pDoc.data()?.status === 'SUCCESS') {
           throw new Error('Already processed');

@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 1. 요금제 설정 정보 가져오기
-    const pricingRef = db.collection('SystemConfig').doc('Pricing');
+    const pricingRef = getAdminDb().collection('SystemConfig').doc('Pricing');
     const pricingSnap = await pricingRef.get();
     
     let pricingConfig = {
@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
     };
 
     // 2. 현재 사용자(회사) 정보 가져오기
-    const companyRef = db.collection('Companies').doc(company_code);
+    const companyRef = getAdminDb().collection('Companies').doc(company_code);
     const companySnap = await companyRef.get();
 
     if (!companySnap.exists) {

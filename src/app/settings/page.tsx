@@ -240,7 +240,7 @@ export default function SettingsPage() {
               
               <div className="flex-2">
                 <label className="text-xs font-bold text-neutral-500 dark:text-neutral-400 uppercase tracking-wider mb-1 block">회사 식별 코드</label>
-                {appUser?.planType !== 'FREE' ? (
+                {(appUser?.planType as any) !== 'FREE' ? (
                   <div className="flex items-center gap-2">
                     <code className="px-4 py-2 bg-white dark:bg-black border border-neutral-300 dark:border-neutral-700 rounded-lg text-blue-600 dark:text-blue-400 font-mono font-bold text-lg tracking-wider">
                       {appUser?.company_code || "로딩 중..."}

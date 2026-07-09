@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
     const token = authHeader.split('Bearer ')[1];
     let decodedToken;
     try {
-      decodedToken = await adminAuth.verifyIdToken(token);
+      decodedToken = await getAdminAuth().verifyIdToken(token);
     } catch (e) {
       return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
     }
@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
     const uid = decodedToken.uid;
     const now = new Date();
 
-    const companyRef = adminDb.collection('Companies').doc(uid);
+    const companyRef = getAdminDb().collection('Companies').doc(uid);
     const companySnap = await companyRef.get();
     
     if (!companySnap.exists) {
@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const userRef = adminDb.collection('Users').doc(uid);
+    const userRef = getAdminDb().collection('Users').doc(uid);
     const userSnap = await userRef.get();
 
     await userRef.set({

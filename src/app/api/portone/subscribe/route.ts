@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 1. PendingPayments 조회
-    const pendingRef = db.collection('PendingPayments').doc(orderId);
+    const pendingRef = getAdminDb().collection('PendingPayments').doc(orderId);
     const pendingSnap = await pendingRef.get();
 
     if (!pendingSnap.exists) {
@@ -118,11 +118,11 @@ export async function POST(request: NextRequest) {
     }
 
     // 3. Firestore 상태 업데이트 (트랜잭션)
-    await db.runTransaction(async (transaction) => {
-      const pRef = db.collection('PendingPayments').doc(orderId);
-      const cRef = db.collection('Companies').doc(company_code);
-      const uRef = db.collection('Users').doc(uid);
-      const paymentRef = db.collection('payments').doc(paymentId);
+    await getAdminDb().runTransaction(async (transaction) => {
+      const pRef = getAdminDb().collection('PendingPayments').doc(orderId);
+      const cRef = getAdminDb().collection('Companies').doc(company_code);
+      const uRef = getAdminDb().collection('Users').doc(uid);
+      const paymentRef = getAdminDb().collection('payments').doc(paymentId);
       
       const pDoc = await transaction.get(pRef);
       if (pDoc.data()?.status === 'SUCCESS') {

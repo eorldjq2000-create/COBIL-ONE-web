@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
     const token = authHeader.split('Bearer ')[1];
     let decodedToken;
     try {
-      decodedToken = await adminAuth.verifyIdToken(token);
+      decodedToken = await getAdminAuth().verifyIdToken(token);
     } catch (e) {
       return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
     }
@@ -28,8 +28,8 @@ export async function POST(req: NextRequest) {
     }
 
     // Run atomic transaction
-    const result = await adminDb.runTransaction(async (transaction) => {
-      const userRef = adminDb.collection('Users').doc(uid);
+    const result = await getAdminDb().runTransaction(async (transaction) => {
+      const userRef = getAdminDb().collection('Users').doc(uid);
       const userDoc = await transaction.get(userRef);
 
       // 1. 이중 가입 방지 (봇 어뷰징 방어겸용 - 1 Auth 계정당 1번만 가능)
@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
       let isUnique = false;
       for (let i = 0; i < 5; i++) {
         company_code = generateCompanyCode();
-        const companyRef = adminDb.collection('Companies').doc(company_code);
+        const companyRef = getAdminDb().collection('Companies').doc(company_code);
         const companySnap = await transaction.get(companyRef);
         if (!companySnap.exists) {
           isUnique = true;
@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
         throw new Error('CODE_COLLISION');
       }
 
-      const companyRef = adminDb.collection('Companies').doc(company_code);
+      const companyRef = getAdminDb().collection('Companies').doc(company_code);
 
       const now = new Date();
 

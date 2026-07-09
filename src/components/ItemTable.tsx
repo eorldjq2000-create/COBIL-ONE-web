@@ -22,6 +22,7 @@ interface Item {
   expiration_date?: string
   target_client?: string
   max_stock?: number
+  price?: number
 }
 
 interface ItemTableProps {
@@ -41,7 +42,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
 
   // Inline Edit State
   const [editingId, setEditingId] = useState<string | null>(null)
-  const [editField, setEditField] = useState<"quantity" | "safety_stock" | "max_stock" | "expiration_date" | null>(null)
+  const [editField, setEditField] = useState<"quantity" | "safety_stock" | "max_stock" | "expiration_date" | "price" | "target_client" | "sku_code" | null>(null)
   const [editValue, setEditValue] = useState<string>("")
   const inputRef = useRef<HTMLInputElement>(null)
 

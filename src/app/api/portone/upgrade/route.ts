@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 1. Firestore에서 회사 정보 조회 및 빌링키 확인
-    const companyRef = db.collection('Companies').doc(company_code);
+    const companyRef = getAdminDb().collection('Companies').doc(company_code);
     const companySnap = await companyRef.get();
 
     if (!companySnap.exists) {
@@ -121,7 +121,7 @@ export async function POST(request: NextRequest) {
     if (newPlanType === 'COMPANY_15') selectedPlan = 15;
 
     // 타겟 요금제의 정가 가져오기 (예약용)
-    const pricingRef = db.collection('SystemConfig').doc('Pricing');
+    const pricingRef = getAdminDb().collection('SystemConfig').doc('Pricing');
     const pricingSnap = await pricingRef.get();
     let monthlyPrice = 80000;
     if (pricingSnap.exists) {
@@ -158,10 +158,10 @@ export async function POST(request: NextRequest) {
     }
 
     // 5. DB 상태 업데이트 (트랜잭션)
-    await db.runTransaction(async (transaction) => {
-      const cRef = db.collection('Companies').doc(company_code);
-      const uRef = db.collection('Users').doc(uid);
-      const paymentRef = db.collection('payments').doc(newPaymentId);
+    await getAdminDb().runTransaction(async (transaction) => {
+      const cRef = getAdminDb().collection('Companies').doc(company_code);
+      const uRef = getAdminDb().collection('Users').doc(uid);
+      const paymentRef = getAdminDb().collection('payments').doc(newPaymentId);
       
       transaction.update(cRef, { 
         maxStaff: selectedPlan,

@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
     const token = authHeader.split('Bearer ')[1];
     let decodedToken;
     try {
-      decodedToken = await adminAuth.verifyIdToken(token);
+      decodedToken = await getAdminAuth().verifyIdToken(token);
     } catch (e) {
       return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
     }
@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
     const cleanCompanyCode = companyCode.trim().toUpperCase();
 
     // 1. Verify company exists
-    const companyRef = adminDb.collection('Companies').doc(cleanCompanyCode);
+    const companyRef = getAdminDb().collection('Companies').doc(cleanCompanyCode);
     const companySnap = await companyRef.get();
 
     if (!companySnap.exists) {
@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
     const companyData = companySnap.data();
 
     // 2. Update user document (Server-side bypasses firestore.rules)
-    const userRef = adminDb.collection('Users').doc(uid);
+    const userRef = getAdminDb().collection('Users').doc(uid);
     const userSnap = await userRef.get();
     
     const now = new Date();

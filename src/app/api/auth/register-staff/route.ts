@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
     const token = authHeader.split('Bearer ')[1];
     let decodedToken;
     try {
-      decodedToken = await adminAuth.verifyIdToken(token);
+      decodedToken = await getAdminAuth().verifyIdToken(token);
     } catch (e) {
       return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
     }
@@ -28,8 +28,8 @@ export async function POST(req: NextRequest) {
     const cleanCompanyCode = companyCode.trim().toUpperCase();
 
     // Run atomic transaction
-    await adminDb.runTransaction(async (transaction) => {
-      const userRef = adminDb.collection('Users').doc(uid);
+    await getAdminDb().runTransaction(async (transaction) => {
+      const userRef = getAdminDb().collection('Users').doc(uid);
       const userDoc = await transaction.get(userRef);
 
       // 1. 이중 가입 방지
@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
         throw new Error('ALREADY_REGISTERED');
       }
 
-      const companyRef = adminDb.collection('Companies').doc(cleanCompanyCode);
+      const companyRef = getAdminDb().collection('Companies').doc(cleanCompanyCode);
       const companySnap = await transaction.get(companyRef);
 
       if (!companySnap.exists) {
@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
       // 만약 currentStaffCount가 0이거나 없다면 (기존 데이터)
       if (currentStaffCount === 0) {
         // 백워드 호환성을 위해 Users를 센다. 단일 쿼리라 트랜잭션 내에서 조심스럽게 수행
-        const usersSnap = await transaction.get(adminDb.collection('Users').where('company_code', '==', cleanCompanyCode));
+        const usersSnap = await transaction.get(getAdminDb().collection('Users').where('company_code', '==', cleanCompanyCode));
         currentStaffCount = usersSnap.size;
       }
 
