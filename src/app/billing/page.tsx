@@ -255,6 +255,34 @@ export default function BillingPage() {
     }
   }
 
+  const handleResumeSubscription = async () => {
+    if (!appUser?.company_code) return;
+    const confirmed = window.confirm("해지했던 구독을 다시 살려내시겠습니까?\n기존에 등록된 카드로 만료일에 맞춰 결제가 다시 예약됩니다.");
+    
+    if (confirmed) {
+      try {
+        const res = await fetch('/api/portone/resume', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 
+            company_code: appUser.company_code,
+            uid: appUser.uid
+          })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          toast.success("구독 해지가 철회되고 정상적으로 재구독 처리되었습니다!");
+          setAutoRenew(true);
+        } else {
+          toast.error(`재구독 실패: ${data.error}`);
+        }
+      } catch (error) {
+        console.error("Resume Subscription Error:", error);
+        toast.error("재구독 처리 중 오류가 발생했습니다.");
+      }
+    }
+  }
+
   const handlePaymentRequest = async () => {
     if (!appUser || !appUser.company_code) return
     try {
@@ -523,8 +551,12 @@ export default function BillingPage() {
                 <button 
                   onClick={() => {
                     if (plan.id === currentPlan) {
-                      if (plan.id !== 'FREE' && autoRenew) {
-                        handleCancelSubscription();
+                      if (plan.id !== 'FREE') {
+                        if (autoRenew) {
+                          handleCancelSubscription();
+                        } else {
+                          handleResumeSubscription();
+                        }
                       }
                       return; 
                     }
@@ -534,14 +566,14 @@ export default function BillingPage() {
                       handleUpdatePlan(plan.id);
                     }
                   }}
-                  disabled={plan.id === currentPlan && (plan.id === 'FREE' || !autoRenew)}
+                  disabled={plan.id === currentPlan && (plan.id === 'FREE')}
                   className={`w-full py-3 px-4 rounded-xl font-bold transition-all border-2 flex items-center justify-center ${
                     plan.id === currentPlan && (plan.id === 'FREE')
                       ? "bg-gray-100 border-gray-200 text-gray-500 cursor-not-allowed dark:bg-neutral-800 dark:border-neutral-700 dark:text-gray-400" 
                       : plan.id === currentPlan && autoRenew
                       ? "bg-red-50 border-red-200 text-red-600 hover:bg-red-100 cursor-pointer dark:bg-red-900/30 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-900/50"
                       : plan.id === currentPlan && !autoRenew
-                      ? "bg-neutral-100 border-neutral-200 text-neutral-500 cursor-default dark:bg-neutral-800 dark:border-neutral-700 dark:text-neutral-400"
+                      ? "bg-green-50 border-green-500 text-green-700 hover:bg-green-100 cursor-pointer dark:bg-green-900/30 dark:border-green-400 dark:text-green-400 dark:hover:bg-green-900/50 shadow-md"
                       : plan.id === scheduledPlan
                       ? "bg-green-100 border-green-200 text-green-700 hover:bg-green-200 cursor-pointer dark:bg-green-900/30 dark:border-green-800 dark:text-green-400 dark:hover:bg-green-900/50"
                       : getPlanNumber(plan.id) < getPlanNumber(currentPlan) && currentPlan !== "FREE"
@@ -550,7 +582,7 @@ export default function BillingPage() {
                   }`}
                 >
                   {plan.id === currentPlan 
-                    ? (plan.id === 'FREE' ? "현재 사용 중" : autoRenew ? "구독 해지" : "현재 사용 중 (해지됨)")
+                    ? (plan.id === 'FREE' ? "현재 사용 중" : autoRenew ? "구독 해지" : "구독 해지 철회 (재구독)")
                     : plan.id === scheduledPlan ? "예약됨 (클릭하여 취소)" 
                     : (getPlanNumber(plan.id) < getPlanNumber(currentPlan) && currentPlan !== "FREE") ? "다운그레이드 예약" 
                     : (currentPlan !== "FREE" && autoRenew) 

@@ -334,24 +334,28 @@ export default function SettingsPage() {
                 요금제 변경
               </button>
               
-              {appUser?.subscriptionStatus === 'ACTIVE' && (
+              {appUser?.subscriptionStatus === 'ACTIVE' ? (
                 <button 
                   onClick={async () => {
                     const confirmed = window.confirm("정말로 구독을 해지하시겠습니까?\n해지하더라도 다음 결제일 전까지는 현재 혜택이 유지되며, 이후 기본(무료) 플랜으로 전환됩니다.");
                     if (!confirmed) return;
                     try {
-                      const { writeBatch, doc } = await import("firebase/firestore");
-                      const batch = writeBatch(db);
-                      batch.update(doc(db, "Companies", appUser.company_code as string), {
-                        subscriptionStatus: "CANCELED"
+                      const res = await fetch('/api/portone/cancel', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ 
+                          company_code: appUser.company_code,
+                          uid: appUser.uid
+                        })
                       });
-                      batch.update(doc(db, "Users", appUser.uid), {
-                        subscriptionStatus: "CANCELED"
-                      });
-                      await batch.commit();
-                      toast.success("구독이 정상적으로 해지되었습니다.");
+                      const data = await res.json();
+                      if (res.ok) {
+                        toast.success("구독이 정상적으로 해지되었습니다.");
+                      } else {
+                        toast.error(`해지 실패: ${data.error}`);
+                      }
                     } catch (error) {
-                      console.error(error);
+                      console.error("Cancel Subscription Error:", error);
                       toast.error("구독 해지 중 오류가 발생했습니다.");
                     }
                   }}
@@ -359,7 +363,36 @@ export default function SettingsPage() {
                 >
                   구독 해지
                 </button>
-              )}
+              ) : appUser?.subscriptionStatus === 'CANCELED' && appUser?.subscription_end_date && new Date(appUser.subscription_end_date.seconds * 1000) > new Date() ? (
+                <button 
+                  onClick={async () => {
+                    const confirmed = window.confirm("해지했던 구독을 다시 살려내시겠습니까?\n기존에 등록된 카드로 만료일에 맞춰 결제가 다시 예약됩니다.");
+                    if (!confirmed) return;
+                    try {
+                      const res = await fetch('/api/portone/resume', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ 
+                          company_code: appUser.company_code,
+                          uid: appUser.uid
+                        })
+                      });
+                      const data = await res.json();
+                      if (res.ok) {
+                        toast.success("구독 해지가 철회되고 정상적으로 재구독 처리되었습니다!");
+                      } else {
+                        toast.error(`재구독 실패: ${data.error}`);
+                      }
+                    } catch (error) {
+                      console.error("Resume Subscription Error:", error);
+                      toast.error("재구독 처리 중 오류가 발생했습니다.");
+                    }
+                  }}
+                  className="flex-1 md:flex-none whitespace-nowrap px-4 py-2 border border-green-500 text-green-600 hover:bg-green-50 dark:border-green-800 dark:text-green-400 dark:hover:bg-green-900/20 font-bold rounded-lg transition-colors text-sm shadow-sm"
+                >
+                  구독 해지 철회 (재구독)
+                </button>
+              ) : null}
             </div>
           </div>
         </section>
