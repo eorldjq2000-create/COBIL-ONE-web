@@ -30,29 +30,46 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: '구독 중인 정기결제가 없습니다.' }, { status: 400 });
     }
 
-    // 2. 포트원 빌링키 해지 API 호출 (해지 시 예약된 결제도 자동 취소됨)
-    const revokeResponse = await fetch(`https://api.portone.io/billing-keys/${billingKey}`, {
-      method: 'DELETE',
-      headers: {
-        'Authorization': `PortOne ${portoneSecret}`
+    // 2. 포트원 예약된 결제 스케줄 취소 (빌링키 자체는 유지하여 재구독 가능하게 함)
+    try {
+      const scheduleFetchRes = await fetch(`https://api.portone.io/payment-schedules?billingKey=${billingKey}`, {
+        headers: { 'Authorization': `PortOne ${portoneSecret}` }
+      });
+      if (scheduleFetchRes.ok) {
+        const scheduleData = await scheduleFetchRes.json();
+        const scheduleIds = (scheduleData.items || []).map((item: any) => item.scheduleId || item.id);
+        if (scheduleIds.length > 0) {
+          const deleteRes = await fetch(`https://api.portone.io/payment-schedules`, {
+            method: 'DELETE',
+            headers: {
+              'Authorization': `PortOne ${portoneSecret}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              billingKey: billingKey,
+              scheduleIds: scheduleIds
+            })
+          });
+          
+          if (!deleteRes.ok) {
+            const errorData = await deleteRes.json().catch(() => null);
+            console.error('PortOne Schedule Delete Error:', errorData);
+            return NextResponse.json({ error: '예약된 결제 취소에 실패했습니다. 고객센터에 문의해주세요.' }, { status: 400 });
+          }
+        }
       }
-    });
-
-    if (!revokeResponse.ok && revokeResponse.status !== 404) {
-      // 404는 이미 해지된 빌링키일 수 있으므로 무시하고 DB 업데이트를 진행함
-      const errorData = await revokeResponse.json().catch(() => null);
-      console.error('PortOne Billing Key Revoke Error:', errorData);
-      return NextResponse.json({ error: '결제 수단 해지에 실패했습니다. 고객센터에 문의해주세요.' }, { status: 400 });
+    } catch (err) {
+      console.error('Failed to revoke schedules:', err);
+      return NextResponse.json({ error: '결제 스케줄 취소 중 오류가 발생했습니다.' }, { status: 500 });
     }
 
-    // 3. Firestore 상태 업데이트 (자동 연장 해제)
+    // 3. Firestore 상태 업데이트 (자동 연장 해제, 빌링키는 유지)
     const now = new Date();
     await db.runTransaction(async (transaction) => {
       const uRef = db.collection('Users').doc(uid);
       
       transaction.update(companyRef, {
         auto_renew: false,
-        billingKey: null, // 해지된 빌링키는 삭제
         updatedAt: now
       });
 
