@@ -359,7 +359,7 @@ export default function SettingsPage() {
                         data = JSON.parse(textData);
                       } catch (e) {
                         console.error("Non-JSON response:", textData);
-                        toast.error(`서버 오류 (JSON 파싱 실패): ${res.status}`);
+                        toast.error(`서버오류: ${res.status} | ${textData.substring(0, 50)}`);
                         return;
                       }
 
