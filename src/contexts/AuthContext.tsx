@@ -98,6 +98,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setCurrentUser(user);
       
       if (user) {
+        setLoading(true);
         let isAdminFlag = false;
         let baseUserData: any = null;
         let companyDataCache: any = null;
