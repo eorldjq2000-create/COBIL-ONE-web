@@ -1,4 +1,4 @@
-const CACHE_NAME = 'cobil-one-cache-v1';
+const CACHE_NAME = 'cobil-one-cache-v1.1';
 const ASSETS_TO_CACHE = [
   '/',
   '/manifest.json',
@@ -43,10 +43,14 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(event.request.url);
 
-  // API 요청 및 Firebase 관련 네트워크, 핫 리로딩 등 특수 경로 제외
+  // API 요청, Next.js RSC 및 prefetch 요청, Firebase 관련 네트워크, 핫 리로딩 등 특수 경로 제외
   if (
     url.pathname.startsWith('/api') || 
     url.pathname.startsWith('/_next/webpack-hmr') ||
+    url.searchParams.has('_rsc') ||
+    event.request.headers.has('rsc') ||
+    event.request.headers.has('next-router-prefetch') ||
+    event.request.headers.has('next-router-state-tree') ||
     url.host.includes('googleapis.com') || 
     url.host.includes('firebase')
   ) {
