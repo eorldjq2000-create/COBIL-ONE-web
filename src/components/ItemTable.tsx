@@ -559,83 +559,100 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
         i => i.item_name === newItem.item_name && i.sku_code === newItem.sku_code
       )
 
-      if (existingMatch) {
-        // 기존 자재가 있으면 수량 합산 업데이트
-        const newQty = existingMatch.quantity + newItem.quantity
-        const newSafety = newItem.safety_stock // 최신 안전재고로 갱신
-        
-        if (!companyCode) return;
-        await updateDoc(doc(db, "Companies", companyCode, "Lists", listId, "Items", existingMatch.item_id), {
-          quantity: newQty,
-          safety_stock: newSafety,
-          status: calculateStatus(newQty, newSafety),
-          updated_at: serverTimestamp()
-        })
+      const savePromise = (async () => {
+        if (existingMatch) {
+          // 기존 자재가 있으면 수량 합산 업데이트
+          const newQty = existingMatch.quantity + newItem.quantity
+          const newSafety = newItem.safety_stock // 최신 안전재고로 갱신
+          
+          if (!companyCode) return;
+          await updateDoc(doc(db, "Companies", companyCode, "Lists", listId, "Items", existingMatch.item_id), {
+            quantity: newQty,
+            safety_stock: newSafety,
+            status: calculateStatus(newQty, newSafety),
+            updated_at: serverTimestamp()
+          })
 
-        // 기존 자재에 수량 추가 시 기록 남기기
-        if (newItem.quantity > 0) {
-          await addDoc(collection(db, "Companies", companyCode, "Inventory_Transactions"), {
+          // 기존 자재에 수량 추가 시 기록 남기기
+          if (newItem.quantity > 0) {
+            await addDoc(collection(db, "Companies", companyCode, "Inventory_Transactions"), {
+              company_code: appUser?.company_code || null,
+              list_id: listId,
+              folder_id: existingMatch.folder_id || folderId,
+              item_id: existingMatch.item_id,
+              item_name: existingMatch.item_name,
+              sku_code: existingMatch.sku_code || "",
+              type: "IN",
+              quantity: newItem.quantity,
+              target: newItem.target_client.trim() || "초기 재고 등록 (수량 합산)",
+              memo: "자재 추가에서 기존 항목과 합산됨",
+              user_name: appUser?.user_name || "Unknown",
+              month: new Date().toISOString().slice(0, 7),
+              created_at: serverTimestamp()
+            });
+          }
+        } else {
+          // 새 자재 추가
+          let itemData: any = {
             company_code: appUser?.company_code || null,
-            list_id: listId,
-            folder_id: existingMatch.folder_id || folderId,
-            item_id: existingMatch.item_id,
-            item_name: existingMatch.item_name,
-            sku_code: existingMatch.sku_code || "",
-            type: "IN",
-            quantity: newItem.quantity,
-            target: "초기 재고 등록 (수량 합산)",
-            memo: "자재 추가에서 기존 항목과 합산됨",
-            user_name: appUser?.user_name || "Unknown",
-            month: new Date().toISOString().slice(0, 7),
-            created_at: serverTimestamp()
-          });
-        }
-
-        toast.success("기존 자재에 수량이 성공적으로 합산되었습니다.")
-      } else {
-        // 새 자재 추가
-        let itemData: any = {
-          company_code: appUser?.company_code || null,
-          folder_id: targetFolderId,
-          item_name: newItem.item_name,
-          sku_code: newItem.sku_code,
-          quantity: newItem.quantity,
-          price: newItem.price,
-          unit: newItem.unit,
-          safety_stock: newItem.safety_stock,
-          max_stock: newItem.max_stock,
-          status: calculateStatus(newItem.quantity, newItem.safety_stock),
-          target_client: newItem.target_client.trim(),
-          updated_at: serverTimestamp()
-        }
-        
-        if (folderType === "CONSUMABLE" || (folderId === "all" && newItem.expiration_date)) {
-          itemData.expiration_date = newItem.expiration_date
-        }
-
-        if (!companyCode) return;
-        const docRef = await addDoc(collection(db, "Companies", companyCode, "Lists", listId, "Items"), itemData)
-        
-        // 새 자재인데 초기 수량이 있는 경우 입고 기록 추가
-        if (newItem.quantity > 0) {
-          await addDoc(collection(db, "Companies", companyCode, "Inventory_Transactions"), {
-            company_code: appUser?.company_code || null,
-            list_id: listId,
             folder_id: targetFolderId,
-            item_id: docRef.id,
             item_name: newItem.item_name,
-            sku_code: newItem.sku_code || "",
-            type: "IN",
+            sku_code: newItem.sku_code,
             quantity: newItem.quantity,
-            target: newItem.target_client.trim() || "초기 재고 등록",
-            memo: "새 자재 등록 시 입력한 수량",
-            user_name: appUser?.user_name || "Unknown",
-            month: new Date().toISOString().slice(0, 7),
-            created_at: serverTimestamp()
-          });
-        }
+            price: newItem.price,
+            unit: newItem.unit,
+            safety_stock: newItem.safety_stock,
+            max_stock: newItem.max_stock,
+            status: calculateStatus(newItem.quantity, newItem.safety_stock),
+            target_client: newItem.target_client.trim(),
+            updated_at: serverTimestamp()
+          }
+          
+          if (folderType === "CONSUMABLE" || (folderId === "all" && newItem.expiration_date)) {
+            itemData.expiration_date = newItem.expiration_date
+          }
 
-        toast.success("자재가 새롭게 추가되었습니다.")
+          if (!companyCode) return;
+          const docRef = await addDoc(collection(db, "Companies", companyCode, "Lists", listId, "Items"), itemData)
+          
+          // 새 자재인데 초기 수량이 있는 경우 입고 기록 추가
+          if (newItem.quantity > 0) {
+            await addDoc(collection(db, "Companies", companyCode, "Inventory_Transactions"), {
+              company_code: appUser?.company_code || null,
+              list_id: listId,
+              folder_id: targetFolderId,
+              item_id: docRef.id,
+              item_name: newItem.item_name,
+              sku_code: newItem.sku_code || "",
+              type: "IN",
+              quantity: newItem.quantity,
+              target: newItem.target_client.trim() || "초기 재고 등록",
+              memo: "새 자재 등록 시 입력한 수량",
+              user_name: appUser?.user_name || "Unknown",
+              month: new Date().toISOString().slice(0, 7),
+              created_at: serverTimestamp()
+            });
+          }
+        }
+      })();
+
+      if (typeof window !== "undefined" && !navigator.onLine) {
+        // 오프라인인 경우 지연 없이 로컬 저장 완료 처리
+        toast.info("오프라인 상태입니다. 변경사항은 기기에 임시 저장되며 인터넷 연결 시 동기화됩니다.");
+      } else {
+        // 온라인인 경우 최대 2초 대기 후 동기화 지연 시 오프라인 취급하여 UI를 먼저 닫음
+        await Promise.race([
+          savePromise,
+          new Promise((_, reject) => setTimeout(() => reject(new Error("TIMEOUT")), 2000))
+        ]).then(() => {
+          toast.success(existingMatch ? "기존 자재에 수량이 성공적으로 합산되었습니다." : "자재가 새롭게 추가되었습니다.");
+        }).catch((err) => {
+          if (err.message === "TIMEOUT") {
+            toast.info("네트워크가 불안정하여 로컬에 우선 임시 저장되었습니다. 연결 상태가 좋아지면 동기화됩니다.");
+          } else {
+            throw err;
+          }
+        });
       }
 
       setNewItem({ item_name: "", sku_code: "", quantity: 0, price: 0, unit: "개", safety_stock: 10, max_stock: 100, expiration_date: "", target_client: "" })
