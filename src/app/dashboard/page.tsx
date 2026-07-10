@@ -5,6 +5,7 @@ import { collectionGroup, query, onSnapshot, where, collection, getDocs } from "
 import { db, auth } from "@/lib/firebase"
 import { AlertTriangle, Package, ShieldAlert, Download, Search, Printer, X, LogOut, ArrowUp, ArrowDown } from "lucide-react"
 import { useAuth } from "@/contexts/AuthContext"
+import { useRouter } from "next/navigation"
 import DashboardCalendar from "@/components/DashboardCalendar"
 import DashboardPieChart from "@/components/DashboardPieChart"
 import { toast } from "sonner"
@@ -31,9 +32,31 @@ interface InventoryList {
 }
 
 export default function Dashboard() {
+  const router = useRouter()
   const [lowStockItems, setLowStockItems] = useState<Item[]>([])
   const [expiringItems, setExpiringItems] = useState<Item[]>([])
   const [lists, setLists] = useState<InventoryList[]>([])
+
+  // PWA 오프라인 사용성을 극대화하기 위해 백그라운드에서 주요 화면 코드들을 선제 다운로드(Prefetch)
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      router.prefetch("/transactions")
+      router.prefetch("/clients")
+      router.prefetch("/meetings")
+      router.prefetch("/settings")
+      router.prefetch("/board/notice")
+      router.prefetch("/support")
+      router.prefetch("/system-notices")
+    }
+  }, [router])
+
+  useEffect(() => {
+    if (lists.length > 0 && typeof window !== "undefined") {
+      lists.forEach(list => {
+        router.prefetch(`/lists/${list.list_id}`)
+      })
+    }
+  }, [lists, router])
   const [indexError, setIndexError] = useState<string | null>(null)
   const [listCounts, setListCounts] = useState<Record<string, number>>({})
   const [isDownloading, setIsDownloading] = useState(false)
