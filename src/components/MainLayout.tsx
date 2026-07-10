@@ -113,8 +113,59 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     );
   }
 
+  const [sensitivity, setSensitivity] = useState(80) // 기본값 80px (보통)
+  const [touchStart, setTouchStart] = useState<{ x: number; y: number } | null>(null)
+
+  // 설정 화면 감도 실시간 반영
+  useEffect(() => {
+    const loadSensitivity = () => {
+      if (typeof window !== "undefined") {
+        const saved = localStorage.getItem("swipe_sensitivity") || "medium"
+        if (saved === "high") setSensitivity(40)
+        else if (saved === "low") setSensitivity(120)
+        else setSensitivity(80)
+      }
+    }
+    loadSensitivity()
+    window.addEventListener("swipeSensitivityChanged", loadSensitivity)
+    return () => window.removeEventListener("swipeSensitivityChanged", loadSensitivity)
+  }, [])
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (isNoSidebarPage || isBlocked) return
+    const touch = e.touches[0]
+    setTouchStart({ x: touch.clientX, y: touch.clientY })
+  }
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (!touchStart || isNoSidebarPage || isBlocked) return
+    const touch = e.changedTouches[0]
+    const diffX = touch.clientX - touchStart.x
+    const diffY = touch.clientY - touchStart.y
+
+    // 가로 이동이 세로 이동보다 클 경우에만 제스처 작동
+    if (Math.abs(diffX) > Math.abs(diffY)) {
+      if (isMobileMenuOpen) {
+        // 닫기: 오른쪽 -> 왼쪽으로 스와이프
+        if (diffX < -sensitivity) {
+          setIsMobileMenuOpen(false)
+        }
+      } else {
+        // 열기: 왼쪽 가장자리(45px 이내)에서 오른쪽으로 스와이프
+        if (touchStart.x < 45 && diffX > sensitivity) {
+          setIsMobileMenuOpen(true)
+        }
+      }
+    }
+    setTouchStart(null)
+  }
+
   return (
-    <div className="flex min-h-screen bg-neutral-50 dark:bg-neutral-950">
+    <div 
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      className="flex min-h-screen bg-neutral-50 dark:bg-neutral-950"
+    >
       <Sidebar isOpen={isMobileMenuOpen} onClose={() => setIsMobileMenuOpen(false)} />
       
       {/* Mobile Header for Hamburger */}

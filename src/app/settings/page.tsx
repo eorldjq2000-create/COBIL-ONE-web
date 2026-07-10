@@ -36,6 +36,25 @@ export default function SettingsPage() {
   const [confirmPassword, setConfirmPassword] = useState("")
   const [isChangingPassword, setIsChangingPassword] = useState(false)
 
+  // Swipe Sensitivity
+  const [swipeSensitivity, setSwipeSensitivity] = useState("medium")
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const saved = localStorage.getItem("swipe_sensitivity") || "medium"
+      setSwipeSensitivity(saved)
+    }
+  }, [])
+
+  const handleSaveSwipeSensitivity = (value: string) => {
+    setSwipeSensitivity(value)
+    if (typeof window !== "undefined") {
+      localStorage.setItem("swipe_sensitivity", value)
+      window.dispatchEvent(new Event("swipeSensitivityChanged"))
+      toast.success(`스와이프 감도가 변경되었습니다.`)
+    }
+  }
+
   const handleInstallClick = async () => {
     const promptEvent = (window as any).deferredPrompt
     if (promptEvent) {
@@ -561,6 +580,42 @@ export default function SettingsPage() {
             </button>
           </div>
         </form>
+      </section>
+
+      <section className="bg-white dark:bg-neutral-900 p-6 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm">
+        <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-neutral-900 dark:text-white">
+          <Smartphone className="w-5 h-5 text-neutral-600 dark:text-neutral-400" />
+          화면 및 기능 설정 (모바일 제스처)
+        </h2>
+        <div className="bg-neutral-50 dark:bg-neutral-950 p-5 rounded-xl border border-neutral-200 dark:border-neutral-800 space-y-4">
+          <div>
+            <label className="text-sm font-bold text-neutral-700 dark:text-neutral-300 block mb-2">모바일 사이드바 스와이프 감도</label>
+            <div className="grid grid-cols-3 gap-3 max-w-md">
+              {[
+                { value: "high", label: "높음 (민감)", desc: "작은 쓸기동작에도 작동" },
+                { value: "medium", label: "보통 (기본)", desc: "일반적인 쓸기동작" },
+                { value: "low", label: "낮음 (둔함)", desc: "크고 확실한 쓸기동작" }
+              ].map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => handleSaveSwipeSensitivity(opt.value)}
+                  className={`p-3 rounded-xl border text-center transition-all ${
+                    swipeSensitivity === opt.value
+                      ? "border-blue-600 bg-blue-50/50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 font-bold"
+                      : "border-neutral-200 dark:border-neutral-800 bg-white dark:bg-black text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100"
+                  }`}
+                >
+                  <div className="text-sm">{opt.label}</div>
+                  <div className="text-[10px] opacity-75 mt-1 font-normal">{opt.desc}</div>
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-neutral-500 mt-3 leading-relaxed">
+              * 스마트폰 화면 왼쪽 가장자리를 터치해 오른쪽으로 쓸면 메뉴가 열리고, 왼쪽으로 쓸면 메뉴가 닫힙니다.
+            </p>
+          </div>
+        </div>
       </section>
 
       <section className="bg-white dark:bg-neutral-900 p-6 rounded-2xl border border-red-200 dark:border-red-900/50 shadow-sm">
