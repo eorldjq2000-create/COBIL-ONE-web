@@ -66,6 +66,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
 
+  // Save appUser to localStorage on change
+  useEffect(() => {
+    if (appUser) {
+      localStorage.setItem("cachedAppUser", JSON.stringify(appUser));
+    }
+  }, [appUser]);
+
   useEffect(() => {
     if (!auth) {
       setLoading(false);
@@ -81,8 +88,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setIsMaintenance(false);
         setMaintenanceMsg('');
       }
+    }, (error) => {
+      console.warn(" 점검 모드 실시간 감지 오류 (오프라인 상태일 수 있음):", error);
     });
     
+    let offlineTimeout: NodeJS.Timeout | null = null;
+
     const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
       setCurrentUser(user);
       
@@ -90,6 +101,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         let isAdminFlag = false;
         let baseUserData: any = null;
         let companyDataCache: any = null;
+
+        // 오프라인 대비 백업 타임아웃 세팅 (2초 내에 Firestore가 응답하지 않으면 로컬 캐시 사용)
+        offlineTimeout = setTimeout(() => {
+          if (typeof window !== "undefined") {
+            const cached = localStorage.getItem("cachedAppUser");
+            if (cached) {
+              try {
+                const parsed = JSON.parse(cached);
+                // 현재 접속 유저와 캐시된 유저의 uid가 같을 때만 적용
+                if (parsed && parsed.uid === user.uid) {
+                  setAppUser(parsed);
+                  setLoading(false);
+                  console.log("오프라인 상태: 로컬 캐시된 회원 정보로 앱을 실행합니다.");
+                }
+              } catch (e) {
+                console.error("로컬 회원정보 캐시 파싱 실패:", e);
+              }
+            }
+          }
+        }, 2000);
 
         const updateAppUser = () => {
           if (!baseUserData && !isAdminFlag) {
@@ -164,11 +195,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
            } else {
              updateAppUser();
            }
+        }, (error) => {
+           console.warn("Admins snapshot error (offline):", error);
         });
 
         let unsubscribeCompany: (() => void) | null = null;
 
         const unsubscribeAppUser = onSnapshot(doc(db, "Users", user.uid), (docSnap) => {
+          if (offlineTimeout) clearTimeout(offlineTimeout);
           if (docSnap.exists()) {
             baseUserData = docSnap.data();
             
@@ -199,6 +233,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                    }
                    updateAppUser();
                    setLoading(false);
+                 }, (compErr) => {
+                   console.warn("Company doc fetch error (offline):", compErr);
+                   updateAppUser();
+                   setLoading(false);
                  });
                } else {
                  // Trigger update if Users doc changed but Company subscription is already active
@@ -213,20 +251,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             updateAppUser();
             setLoading(false);
           }
+        }, (userErr) => {
+          console.warn("User doc fetch error (offline):", userErr);
+          if (offlineTimeout) clearTimeout(offlineTimeout);
+          
+          // 오프라인일 때 에러 콜백으로 떨어지면 로컬 스토리지에 있는 데이터를 복원 시도
+          if (typeof window !== "undefined") {
+            const cached = localStorage.getItem("cachedAppUser");
+            if (cached) {
+              try {
+                const parsed = JSON.parse(cached);
+                if (parsed && parsed.uid === user.uid) {
+                  setAppUser(parsed);
+                }
+              } catch (e) {}
+            }
+          }
+          setLoading(false);
         });
 
         return () => {
+          if (offlineTimeout) clearTimeout(offlineTimeout);
           unsubscribeAdmin();
           unsubscribeAppUser();
           if (unsubscribeCompany) unsubscribeCompany();
         };
       } else {
+        if (offlineTimeout) clearTimeout(offlineTimeout);
         setAppUser(null);
         setLoading(false);
       }
     });
 
     return () => {
+      if (offlineTimeout) clearTimeout(offlineTimeout);
       unsubscribeAuth();
       unsubscribeMaintenance();
     };
@@ -272,8 +330,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         // Admin User handled at auth state change
 
-        // Has company_code -> cannot stay on auth routes or join route
-        if (isAuthRoute || isJoinRoute) {
+        // Has company_code -> cannot stay on auth routes, join route, or landing page (/)
+        if (isAuthRoute || isJoinRoute || pathname === "/") {
           router.push("/dashboard");
           return;
         }

@@ -56,6 +56,10 @@ export default function MeetingRoomPage({ params }: { params: Promise<{ meeting_
         router.push("/meetings")
       }
       setIsLoading(false)
+    }, (error) => {
+      console.error("Meeting doc snapshot error:", error)
+      toast.error("회의실 정보를 불러오지 못했습니다. 오프라인이거나 권한이 없을 수 있습니다.")
+      setIsLoading(false)
     })
 
     // Fetch Messages
@@ -73,6 +77,9 @@ export default function MeetingRoomPage({ params }: { params: Promise<{ meeting_
       setTimeout(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
       }, 100)
+    }, (error) => {
+      console.error("Messages snapshot error:", error)
+      toast.error("메시지를 불러오지 못했습니다. 오프라인 상태일 수 있습니다.")
     })
     
     return () => {
