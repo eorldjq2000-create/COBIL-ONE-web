@@ -8,7 +8,7 @@ import { useAuth, RankWeight } from "@/contexts/AuthContext"
 import { getPlanLimits } from "@/lib/planLimits"
 import { Home, Users, Settings, LogOut, X, Package, FolderTree, ChevronDown, ChevronRight, Plus, ClipboardList, Building2, FileCheck, Megaphone, Edit2, Save, Shield, HeadphonesIcon, CreditCard, Smartphone, Lock, MessageSquare, BarChart, HelpCircle, Trash2 } from "lucide-react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { toast } from "sonner"
 import AlarmCenter from "./AlarmCenter"
 
@@ -54,7 +54,30 @@ const NavItem = ({ href, icon: Icon, label, isActive, pathname, onClose, isLocke
 export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose: () => void }) {
   const { appUser } = useAuth()
   const pathname = usePathname()
+  const router = useRouter()
   const [lists, setLists] = useState<InventoryList[]>([])
+
+  // PWA 오프라인 경험 극대화: 전역 사이드바 레벨에서 모든 주요 링크와 창고 목록을 선제 캐싱(Prefetch)
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      router.prefetch("/dashboard")
+      router.prefetch("/transactions")
+      router.prefetch("/clients")
+      router.prefetch("/meetings")
+      router.prefetch("/settings")
+      router.prefetch("/board/notice")
+      router.prefetch("/support")
+      router.prefetch("/system-notices")
+    }
+  }, [router])
+
+  useEffect(() => {
+    if (lists.length > 0 && typeof window !== "undefined") {
+      lists.forEach(list => {
+        router.prefetch(`/lists/${list.list_id}`)
+      })
+    }
+  }, [lists, router])
   const [isListsExpanded, setIsListsExpanded] = useState(false)
   const [isOrdersExpanded, setIsOrdersExpanded] = useState(false)
 
