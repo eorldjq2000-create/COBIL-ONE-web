@@ -27,6 +27,8 @@ export default function LimitWarningBanner() {
         setWarningMessage(`창고 생성 한도에 임박했습니다 (${listsCount}/${maxLists}). 추가 창고가 필요하신가요?`)
         setIsVisible(true)
       }
+    }, (error) => {
+      console.error("LimitWarningBanner lists load error:", error)
     })
 
     // Check Staff
@@ -37,6 +39,8 @@ export default function LimitWarningBanner() {
         setWarningMessage(`직원 초대 한도에 임박했습니다 (${staffCount}/${maxStaff}). 팀원이 더 필요하신가요?`)
         setIsVisible(true)
       }
+    }, (error) => {
+      console.error("LimitWarningBanner users load error:", error)
     })
 
     return () => {

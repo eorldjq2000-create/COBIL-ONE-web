@@ -132,6 +132,8 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
       const data = snapshot.docs.map(doc => ({ list_id: doc.id, ...doc.data() })) as InventoryList[]
       data.sort((a, b) => a.list_name.localeCompare(b.list_name))
       setLists(data)
+    }, (error) => {
+      console.error("Sidebar lists load error (auth sync delay):", error)
     })
 
     return () => unsubscribe()
