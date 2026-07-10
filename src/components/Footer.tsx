@@ -13,7 +13,7 @@ export default function Footer() {
             <p className="mb-2">상호명: 코빌(COBIL)</p>
             <p className="mb-2">대표자명: 정지우 | 사업자등록번호: 143-29-02140</p>
             <p className="mb-2">주소: 부산광역시 사상구 백양대로 880, 113동 501호(모라동, 우신아파트)</p>
-            <p>통신판매업신고번호: 신청중</p>
+            <p>통신판매업신고번호: 제 2026-부산사상구-0315 호</p>
           </div>
           
           <div>
