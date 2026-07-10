@@ -287,6 +287,8 @@ export default function Dashboard() {
       const fetchedLists = snapshot.docs.map(doc => ({ list_id: doc.id, list_name: doc.data().list_name }));
       fetchedLists.sort((a, b) => a.list_name.localeCompare(b.list_name));
       setLists(fetchedLists);
+    }, (error) => {
+      console.error("Lists load error (offline/auth transition):", error)
     })
     return () => unsubscribeLists()
   }, [appUser?.company_code])
@@ -308,6 +310,8 @@ export default function Dashboard() {
           const filtered = prev.filter(i => i.list_id !== list.list_id);
           return [...filtered, ...items].sort((a, b) => a.item_name.localeCompare(b.item_name));
         });
+      }, (error) => {
+        console.error(`Items load error for list ${list.list_id} (offline/auth transition):`, error)
       });
     });
     
