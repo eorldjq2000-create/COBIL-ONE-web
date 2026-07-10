@@ -55,12 +55,17 @@ export default function ListDetailPage({ params }: { params: Promise<{ id: strin
 
     // Get List Name
     const fetchList = async () => {
-      const listRef = doc(db, "Companies", companyCode, "Inventory_Lists", list_id)
-      const listSnap = await getDoc(listRef)
-      if (listSnap.exists()) {
-        setListName(listSnap.data().list_name)
-      } else {
-        setListName("알 수 없는 목록")
+      try {
+        const listRef = doc(db, "Companies", companyCode, "Inventory_Lists", list_id)
+        const listSnap = await getDoc(listRef)
+        if (listSnap.exists()) {
+          setListName(listSnap.data().list_name)
+        } else {
+          setListName("알 수 없는 목록")
+        }
+      } catch (err) {
+        console.warn("오프라인 창고 정보 로드 실패:", err)
+        setListName("임시 오프라인 창고")
       }
     }
     fetchList()
