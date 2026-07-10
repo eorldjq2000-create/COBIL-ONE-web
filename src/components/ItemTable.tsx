@@ -638,7 +638,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
         toast.success("자재가 새롭게 추가되었습니다.")
       }
 
-      setNewItem({ item_name: "", sku_code: "", quantity: 0, unit: "개", safety_stock: 10, max_stock: 100, expiration_date: "", target_client: "" })
+      setNewItem({ item_name: "", sku_code: "", quantity: 0, price: 0, unit: "개", safety_stock: 10, max_stock: 100, expiration_date: "", target_client: "" })
       setIsAdding(false)
     } catch (e) {
       console.error(e)
@@ -1339,9 +1339,10 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
           <div className="bg-blue-50/50 dark:bg-blue-900/10 p-4 rounded-xl border border-blue-200 dark:border-blue-800 space-y-3">
             <h4 className="font-bold text-sm text-blue-700 dark:text-blue-400 mb-2 flex items-center gap-2"><Plus className="w-4 h-4"/> 새 자재 추가</h4>
             <input type="text" placeholder="자재명" value={newItem.item_name} onChange={e => setNewItem({...newItem, item_name: e.target.value})} className="w-full p-2.5 border border-blue-200 dark:border-blue-800 rounded-lg bg-white dark:bg-neutral-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
-            <div className="flex gap-2">
-              <input type="text" placeholder="바코드" value={newItem.sku_code} onChange={e => setNewItem({...newItem, sku_code: e.target.value})} className="w-1/2 p-2.5 border border-blue-200 dark:border-blue-800 rounded-lg bg-white dark:bg-neutral-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
-              <input type="text" list="client_list" placeholder="거래처" value={newItem.target_client} onChange={e => setNewItem({...newItem, target_client: e.target.value})} className="w-1/2 p-2.5 border border-blue-200 dark:border-blue-800 rounded-lg bg-white dark:bg-neutral-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <div className="grid grid-cols-3 gap-2">
+              <input type="text" placeholder="바코드" value={newItem.sku_code} onChange={e => setNewItem({...newItem, sku_code: e.target.value})} className="p-2.5 border border-blue-200 dark:border-blue-800 rounded-lg bg-white dark:bg-neutral-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <input type="text" list="client_list" placeholder="거래처" value={newItem.target_client} onChange={e => setNewItem({...newItem, target_client: e.target.value})} className="p-2.5 border border-blue-200 dark:border-blue-800 rounded-lg bg-white dark:bg-neutral-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <input type="number" placeholder="단가" value={newItem.price || ''} onChange={e => setNewItem({...newItem, price: Number(e.target.value)})} className="p-2.5 border border-blue-200 dark:border-blue-800 rounded-lg bg-white dark:bg-neutral-900 dark:text-white text-sm text-right focus:outline-none focus:ring-2 focus:ring-blue-500" />
             </div>
             {(folderType === "CONSUMABLE" || folderId === "all") && (
               <input type="date" value={newItem.expiration_date} onChange={e => setNewItem({...newItem, expiration_date: e.target.value})} className="w-full p-2.5 border border-blue-200 dark:border-blue-800 rounded-lg bg-white dark:bg-neutral-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
