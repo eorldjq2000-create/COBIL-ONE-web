@@ -116,19 +116,23 @@ export default function SettingsPage() {
     if (!auth.currentUser || !appUser) return;
     setIsDeleting(true);
     try {
-      const uid = auth.currentUser.uid;
-      await updateDoc(doc(db, "Users", uid), {
-        company_code: null,
-        company_name: null,
-        role: "personal",
-        planType: "PERSONAL",
-        permission_level: 0
+      const token = await auth.currentUser.getIdToken();
+      const res = await fetch("/api/auth/leave-company", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
+        }
       });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "퇴사 처리에 실패했습니다.");
+      }
       toast.success("회사에서 정상적으로 퇴사 처리되었습니다.");
       window.location.href = "/";
     } catch (error: any) {
       console.error(error);
-      toast.error("퇴사 처리에 실패했습니다.");
+      toast.error(error.message || "퇴사 처리에 실패했습니다.");
     } finally {
       setIsDeleting(false);
     }
