@@ -43,6 +43,7 @@ export interface AppUser {
   maxLists?: number;
   is_blocked?: boolean;
   custom_permissions?: UserPermissions;
+  is_approved?: boolean;
 }
 
 interface AuthContextType {
@@ -167,6 +168,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               maxStaff: baseUserData.maxStaff || 0,
               maxLists: baseUserData.maxLists || 0,
               is_blocked: baseUserData.is_blocked || false,
+              is_approved: baseUserData.is_approved !== false,
             });
           } else if (isAdminFlag) {
              setAppUser({

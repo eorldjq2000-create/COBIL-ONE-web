@@ -88,8 +88,8 @@ export default function PendingApprovalPage() {
               </p>
             </div>
             <p className="text-sm text-neutral-500 dark:text-neutral-400 leading-relaxed">
-              회사의 관리자(대표 및 승인 권한자)가 승인한 후에 서비스 이용이 가능합니다.<br />
-              관리자에게 승인을 요청해 주세요.
+              대표자 또는 상급자(부장급 이상)가 [직원 관리] 메뉴에서 승인 처리를 해주어야 서비스 이용이 가능합니다.<br />
+              상급자에게 승인을 요청해 주세요.
             </p>
             
             <div className="pt-4 w-full">

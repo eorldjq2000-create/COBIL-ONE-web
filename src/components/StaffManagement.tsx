@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { collection, query, where, onSnapshot, doc, updateDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase";
 import { useAuth, RankType, RankWeight, UserPermissions } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { Users, Copy, Trash2, ShieldCheck, UserCog, Lock, Settings2, X } from "lucide-react";
@@ -87,13 +87,30 @@ export default function StaffManagement() {
 
   const handleApproveStaff = async (uid: string, name: string) => {
     try {
-      await updateDoc(doc(db, "Users", uid), {
-        is_approved: true
+      const token = await auth.currentUser?.getIdToken();
+      if (!token) {
+        toast.error("인증 토큰을 불러오지 못했습니다.");
+        return;
+      }
+
+      const res = await fetch("/api/companies/approve-staff", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ targetUid: uid })
       });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "승인 처리에 실패했습니다.");
+      }
+
       toast.success(`${name} 직원의 가입 승인이 완료되었습니다.`);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Approve error:", error);
-      toast.error("승인 처리에 실패했습니다.");
+      toast.error(error.message || "승인 처리에 실패했습니다.");
     }
   };
 
