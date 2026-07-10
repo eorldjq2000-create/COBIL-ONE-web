@@ -79,7 +79,7 @@ export async function POST(req: NextRequest) {
 
       const now = new Date();
 
-      // Users 문서 생성 (role: staff 지정)
+      // Users 문서 생성 (role: staff 지정, 승인 대기 상태로 시작)
       transaction.set(userRef, {
         uid: uid,
         email: decodedToken.email || '',
@@ -88,6 +88,7 @@ export async function POST(req: NextRequest) {
         role: 'staff',
         user_name: userName,
         permission_level: 1,
+        is_approved: false,
         joined_at: now,
         sessionId: sessionId || '',
         marketing_consent: !!agreeMarketing,

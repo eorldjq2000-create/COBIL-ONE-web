@@ -298,14 +298,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const isVerifyRoute = pathname === "/verify-email";
       const isPublicRoute = pathname === "/" || pathname === "/terms" || pathname === "/privacy" || pathname === "/refund" || pathname === "/pricing";
       
+      const isPendingRoute = pathname === "/pending-approval";
+      
       // Not logged in -> go to login
-      if (!currentUser && !isAuthRoute && !isPublicRoute) {
+      if (!currentUser && !isAuthRoute && !isPublicRoute && !isPendingRoute) {
         router.push("/login");
         return;
       }
       
       // Logged in
       if (currentUser && appUser) {
+        // Staff approval check
+        if (appUser.role === "staff" && appUser.is_approved === false) {
+          if (!isPendingRoute) {
+            router.push("/pending-approval");
+          }
+          return;
+        }
+
+        // If approved staff or other roles on pending route -> redirect to dashboard
+        if ((appUser.role !== "staff" || appUser.is_approved !== false) && isPendingRoute) {
+          router.push("/dashboard");
+          return;
+        }
+
         // Email Verification Check
         if (!currentUser.emailVerified) {
           if (!isVerifyRoute) {

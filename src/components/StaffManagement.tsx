@@ -16,6 +16,7 @@ interface StaffUser {
   rank?: RankType;
   joined_at: any;
   custom_permissions?: UserPermissions;
+  is_approved?: boolean;
 }
 
 export default function StaffManagement() {
@@ -81,6 +82,18 @@ export default function StaffManagement() {
     } catch (error) {
       console.error("Revoke error:", error);
       toast.error("권한 해제에 실패했습니다.");
+    }
+  };
+
+  const handleApproveStaff = async (uid: string, name: string) => {
+    try {
+      await updateDoc(doc(db, "Users", uid), {
+        is_approved: true
+      });
+      toast.success(`${name} 직원의 가입 승인이 완료되었습니다.`);
+    } catch (error) {
+      console.error("Approve error:", error);
+      toast.error("승인 처리에 실패했습니다.");
     }
   };
 
@@ -154,6 +167,7 @@ export default function StaffManagement() {
               <th className="px-4 py-3 font-semibold text-neutral-600 dark:text-neutral-400">직원 이름</th>
               <th className="px-4 py-3 font-semibold text-neutral-600 dark:text-neutral-400">직급</th>
               <th className="px-4 py-3 font-semibold text-neutral-600 dark:text-neutral-400">이메일</th>
+              <th className="px-4 py-3 font-semibold text-neutral-600 dark:text-neutral-400">상태</th>
               <th className="px-4 py-3 font-semibold text-neutral-600 dark:text-neutral-400">가입 일자</th>
               <th className="px-4 py-3 font-semibold text-neutral-600 dark:text-neutral-400 text-right">관리</th>
             </tr>
@@ -161,7 +175,7 @@ export default function StaffManagement() {
           <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
             {staff.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-neutral-500">등록된 직원이 없습니다.</td>
+                <td colSpan={6} className="px-4 py-8 text-center text-neutral-500">등록된 직원이 없습니다.</td>
               </tr>
             ) : (
               staff.map(user => {
@@ -169,6 +183,7 @@ export default function StaffManagement() {
                 const isMe = user.uid === appUser.uid;
                 const canEdit = !isMe && myRankWeight >= RankWeight["부장"] && myRankWeight > targetRankWeight;
                 const canDelete = !isMe && (appUser.role === "master" || myRankWeight === RankWeight["대표"]);
+                const canApprove = !isMe && myRankWeight >= RankWeight["부장"] && user.is_approved === false;
 
                 return (
                   <tr key={user.uid} className="hover:bg-neutral-50 dark:hover:bg-neutral-900/50">
@@ -197,8 +212,28 @@ export default function StaffManagement() {
                       </select>
                     </td>
                     <td className="px-4 py-3 text-neutral-500">{user.email}</td>
+                    <td className="px-4 py-3">
+                      {user.is_approved === false ? (
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400">
+                          승인 대기
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">
+                          승인 완료
+                        </span>
+                      )}
+                    </td>
                     <td className="px-4 py-3 text-neutral-500">{user.joined_at?.toDate ? user.joined_at.toDate().toLocaleDateString() : "-"}</td>
                     <td className="px-4 py-3 text-right">
+                      {canApprove && (
+                        <button 
+                          onClick={() => handleApproveStaff(user.uid, user.user_name)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors ml-2"
+                        >
+                          <ShieldCheck className="w-3.5 h-3.5" />
+                          승인
+                        </button>
+                      )}
                       {canDelete && (
                         <button 
                           onClick={() => handleRevokeStaff(user.uid, user.user_name)}
