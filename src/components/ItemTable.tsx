@@ -126,12 +126,26 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
       q = query(itemsRef, where("folder_id", "==", folderId), orderBy("item_name"))
     }
 
+    const offlineTimeout = setTimeout(() => {
+      setLoading(prev => {
+        if (prev) {
+          if (typeof window !== "undefined" && !navigator.onLine) {
+            toast.warning("오프라인 상태입니다. 이 창고는 이전에 방문한 적이 없어 캐시 데이터가 없습니다.");
+          }
+          return false;
+        }
+        return prev;
+      });
+    }, 2000);
+
     const unsubscribe = onSnapshot(q, (snapshot: any) => {
+      if (offlineTimeout) clearTimeout(offlineTimeout)
       const data = snapshot.docs.map(doc => ({ item_id: doc.id, ...doc.data() })) as Item[]
       setItems(data)
       setIndexError(null)
       setLoading(false)
     }, (error: any) => {
+      if (offlineTimeout) clearTimeout(offlineTimeout)
       console.error(error)
       if (error.message && (error.message.includes("FAILED_PRECONDITION") || error.message.includes("requires an index"))) {
         const urlMatch = error.message.match(/(https:\/\/console\.firebase\.google\.com[^\s]+)/)
@@ -145,6 +159,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
     })
 
     return () => {
+      if (offlineTimeout) clearTimeout(offlineTimeout)
       unsubscribeClients()
       unsubscribe()
     }
