@@ -6,7 +6,7 @@ import { db, auth } from "@/lib/firebase"
 import { signOut } from "firebase/auth"
 import { useAuth, RankWeight } from "@/contexts/AuthContext"
 import { getPlanLimits } from "@/lib/planLimits"
-import { Home, Users, Settings, LogOut, X, Package, FolderTree, ChevronDown, ChevronRight, Plus, ClipboardList, Building2, FileCheck, Megaphone, Edit2, Save, Shield, HeadphonesIcon, CreditCard, Smartphone, Lock, MessageSquare, BarChart, HelpCircle } from "lucide-react"
+import { Home, Users, Settings, LogOut, X, Package, FolderTree, ChevronDown, ChevronRight, Plus, ClipboardList, Building2, FileCheck, Megaphone, Edit2, Save, Shield, HeadphonesIcon, CreditCard, Smartphone, Lock, MessageSquare, BarChart, HelpCircle, Trash2 } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { toast } from "sonner"
@@ -79,6 +79,20 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
       toast.success("창고 이름이 변경되었습니다.")
     } catch (e) {
       toast.error("이름 변경 실패")
+    }
+  }
+
+  const handleDeleteList = async (listId: string, listName: string) => {
+    if (!confirm(`'${listName}' 창고를 정말 삭제하시겠습니까?\n삭제된 창고는 복구할 수 없습니다.`)) return
+    const companyCode = appUser?.company_code
+    if (!companyCode) return
+    try {
+      await updateDoc(doc(db, "Companies", companyCode, "Inventory_Lists", listId), {
+        is_deleted: true
+      })
+      toast.success("창고가 삭제되었습니다.")
+    } catch (e) {
+      toast.error("창고 삭제 실패")
     }
   }
 
@@ -270,17 +284,29 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
                             <span className="truncate pr-6">{list.list_name}</span>
                           </Link>
                           {(appUser?.permission_level !== undefined && appUser.permission_level >= 3) && (
-                            <button 
-                              onClick={(e) => {
-                                e.preventDefault()
-                                setEditingListId(list.list_id)
-                                setEditingListName(list.list_name)
-                              }}
-                              className="absolute right-2 p-1.5 text-neutral-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-md transition-colors opacity-0 group-hover:opacity-100"
-                              title="이름 변경"
-                            >
-                              <Edit2 className="w-3.5 h-3.5" />
-                            </button>
+                            <div className="absolute right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                              <button 
+                                onClick={(e) => {
+                                  e.preventDefault()
+                                  setEditingListId(list.list_id)
+                                  setEditingListName(list.list_name)
+                                }}
+                                className="p-1.5 text-neutral-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-md transition-colors"
+                                title="이름 변경"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                              </button>
+                              <button 
+                                onClick={(e) => {
+                                  e.preventDefault()
+                                  handleDeleteList(list.list_id, list.list_name)
+                                }}
+                                className="p-1.5 text-neutral-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-md transition-colors"
+                                title="창고 삭제"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
                           )}
                         </>
                       )}

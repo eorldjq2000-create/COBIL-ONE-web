@@ -156,7 +156,7 @@ export default function BillingPage() {
       return;
     }
 
-    if (currentPlan !== "FREE" && autoRenew) {
+    if (currentPlan !== "FREE") {
       // 구독 중인 고객의 업그레이드 로직 (일할 계산 적용된 원클릭 결제)
       setIsCalculatingUpgrade(true);
       setUpgradeTargetPlan(planKey);
@@ -619,7 +619,7 @@ export default function BillingPage() {
                     ? (plan.id === 'FREE' ? "현재 사용 중" : autoRenew ? "구독 해지" : "구독 해지 철회 (재구독)")
                     : plan.id === scheduledPlan ? "예약됨 (클릭하여 취소)" 
                     : (getPlanNumber(plan.id) < getPlanNumber(currentPlan) && currentPlan !== "FREE") ? "다운그레이드 예약" 
-                    : (currentPlan !== "FREE" && autoRenew) 
+                    : (currentPlan !== "FREE") 
                       ? (isCalculatingUpgrade && upgradeTargetPlan === plan.id ? "계산 중..." : "즉시 업그레이드") 
                       : plan.buttonText}
                 </button>

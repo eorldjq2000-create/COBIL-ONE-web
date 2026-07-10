@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
     
     const targetPrice = getPlanPrice(targetPlanType);
     
-    if (currentPlanType === 'FREE' || !endDateTimestamp || !companyData?.billingKey || !companyData?.auto_renew) {
+    if (currentPlanType === 'FREE' || !endDateTimestamp || !companyData?.billingKey) {
       // 무료 요금제거나 빌링키가 없으면 차감액 0, 전액 결제
       return NextResponse.json({ 
         currentPlanType,
