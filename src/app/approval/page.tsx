@@ -8,7 +8,7 @@ import { FileText, Plus, X, CheckCircle2, XCircle, Clock, ChevronRight, Send, Lo
 import { toast } from 'sonner';
 import { useSearchParams, useRouter } from 'next/navigation';
 
-const DOC_TYPES = ['지출결의서', '구매품의서', '업무보고서', '휴가신청서', '기안서', '계약승인요청'];
+const DOC_TYPES = ['업무보고서', '기안서', '휴가신청서', '계약승인요청', '기타'];
 
 function ApprovalContent() {
   const { appUser } = useAuth();
@@ -23,7 +23,7 @@ function ApprovalContent() {
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [selected, setSelected] = useState<any | null>(null);
-  const [form, setForm] = useState({ doc_type: '지출결의서', title: '', content: '', amount: '', approver_name: '' });
+  const [form, setForm] = useState({ doc_type: '기안서', title: '', content: '', amount: '', approver_name: '', leave_type: '연차', start_date: '', end_date: '', reason: '' });
   const [comment, setComment] = useState('');
 
   useEffect(() => { if (appUser?.company_code) loadAll(); }, [appUser]);
@@ -33,7 +33,28 @@ function ApprovalContent() {
     const cc = appUser!.company_code;
     try {
       const snap = await getDocs(collection(db, 'Companies', cc, 'Approvals'));
-      const all = snap.docs.map(d => ({ id: d.id, ...d.data() })) as any[];
+      const approvals = snap.docs.map(d => ({ id: d.id, _originalCollection: 'Approvals', ...d.data() })) as any[];
+      
+      const leaveSnap = await getDocs(collection(db, 'Companies', cc, 'LeaveRequests'));
+      const leaves = leaveSnap.docs.map(d => {
+        const data = d.data();
+        return {
+          id: d.id,
+          _originalCollection: 'LeaveRequests',
+          doc_type: '휴가신청서',
+          title: `${data.employee_name} 휴가 신청 (${data.type})`,
+          requester_uid: data.uid,
+          requester_name: data.employee_name,
+          approver_name: '관리자',
+          amount: null,
+          content: `기간: ${data.start_date} ~ ${data.end_date}\n사유: ${data.reason}`,
+          status: data.status,
+          created_at: data.created_at,
+          comments: data.comments || []
+        };
+      });
+
+      const all = [...approvals, ...leaves];
       all.sort((a, b) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0));
       setDocs(all.filter(d => d.requester_uid === appUser!.uid));
       setPendingDocs(all.filter(d => d.status === 'PENDING' && d.requester_uid !== appUser!.uid));
@@ -42,23 +63,40 @@ function ApprovalContent() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.title || !form.approver_name) { toast.error('제목과 결재자명을 입력해주세요.'); return; }
     const cc = appUser!.company_code;
-    await addDoc(collection(db, 'Companies', cc, 'Approvals'), {
-      doc_type: form.doc_type,
-      title: form.title,
-      content: form.content,
-      amount: form.amount ? Number(form.amount) : null,
-      approver_name: form.approver_name,
-      requester_uid: appUser!.uid,
-      requester_name: appUser!.name || (appUser as any).user_name || '기안자',
-      status: 'PENDING',
-      comments: [],
-      created_at: serverTimestamp(),
-    });
+
+    if (form.doc_type === '휴가신청서') {
+      if (!form.start_date || !form.end_date) { toast.error('휴가 시작일과 종료일을 입력해주세요.'); return; }
+      await addDoc(collection(db, 'Companies', cc, 'LeaveRequests'), {
+        employee_name: appUser!.name || (appUser as any).user_name || '기안자',
+        uid: appUser!.uid,
+        type: form.leave_type,
+        start_date: form.start_date,
+        end_date: form.end_date,
+        reason: form.reason || '',
+        status: 'PENDING',
+        comments: [],
+        created_at: serverTimestamp(),
+      });
+    } else {
+      if (!form.title || !form.approver_name) { toast.error('제목과 결재자명을 입력해주세요.'); return; }
+      await addDoc(collection(db, 'Companies', cc, 'Approvals'), {
+        doc_type: form.doc_type,
+        title: form.title,
+        content: form.content,
+        amount: form.amount ? Number(form.amount) : null,
+        approver_name: form.approver_name,
+        requester_uid: appUser!.uid,
+        requester_name: appUser!.name || (appUser as any).user_name || '기안자',
+        status: 'PENDING',
+        comments: [],
+        created_at: serverTimestamp(),
+      });
+    }
+
     toast.success('결재 요청이 제출되었습니다.');
     setShowForm(false);
-    setForm({ doc_type: '지출결의서', title: '', content: '', amount: '', approver_name: '' });
+    setForm({ doc_type: '기안서', title: '', content: '', amount: '', approver_name: '', leave_type: '연차', start_date: '', end_date: '', reason: '' });
     loadAll();
   };
 
@@ -66,9 +104,12 @@ function ApprovalContent() {
     const cc = appUser!.company_code;
     const newComment = { author: appUser!.name || (appUser as any).user_name || '결재자', text: comment || (action === 'APPROVED' ? '승인합니다.' : '반려합니다.'), action, time: new Date().toISOString() };
     const d = pendingDocs.find(d => d.id === id);
-    await updateDoc(doc(db, 'Companies', cc, 'Approvals', id), {
+    if (!d) return;
+    const collectionName = d._originalCollection || 'Approvals';
+
+    await updateDoc(doc(db, 'Companies', cc, collectionName, id), {
       status: action,
-      comments: [...(d?.comments || []), newComment],
+      comments: [...(d.comments || []), newComment],
       updated_at: serverTimestamp(),
     });
     toast.success(action === 'APPROVED' ? '✅ 승인 완료' : '❌ 반려 완료');
@@ -221,23 +262,54 @@ function ApprovalContent() {
                     {DOC_TYPES.map(t => <option key={t}>{t}</option>)}
                   </select>
                 </div>
-                <div>
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">제목 *</label>
-                  <input required value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent" placeholder="예: 2026년 7월 사무용품 구매 품의" />
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">결재자명 *</label>
-                  <input required value={form.approver_name} onChange={e => setForm(f => ({ ...f, approver_name: e.target.value }))} className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent" placeholder="예: 김대표" />
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">금액 (원, 선택)</label>
-                  <input type="number" value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent" placeholder="해당 시 입력" />
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">내용 / 사유</label>
-                  <textarea rows={4} value={form.content} onChange={e => setForm(f => ({ ...f, content: e.target.value }))} className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent resize-none" placeholder="기안 내용을 상세히 입력해 주세요." />
-                </div>
-                <div className="flex gap-3">
+                {form.doc_type === '휴가신청서' ? (
+                  <>
+                    <div>
+                      <label className="text-sm font-medium text-gray-700 dark:text-gray-300">휴가 종류</label>
+                      <select value={form.leave_type} onChange={e => setForm(f => ({ ...f, leave_type: e.target.value }))} className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-white dark:bg-neutral-900">
+                        <option>연차</option><option>오전반차</option><option>오후반차</option><option>병가</option><option>경조휴가</option><option>기타</option>
+                      </select>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="text-sm font-medium text-gray-700 dark:text-gray-300">시작일 *</label>
+                        <input type="date" required value={form.start_date} onChange={e => setForm(f => ({ ...f, start_date: e.target.value }))} className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent" />
+                      </div>
+                      <div>
+                        <label className="text-sm font-medium text-gray-700 dark:text-gray-300">종료일 *</label>
+                        <input type="date" required value={form.end_date} onChange={e => setForm(f => ({ ...f, end_date: e.target.value }))} className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent" />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium text-gray-700 dark:text-gray-300">결재자명 (관리자) *</label>
+                      <input required value={form.approver_name} onChange={e => setForm(f => ({ ...f, approver_name: e.target.value }))} className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent" placeholder="예: 김대표" />
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium text-gray-700 dark:text-gray-300">사유 (선택)</label>
+                      <textarea rows={3} value={form.reason} onChange={e => setForm(f => ({ ...f, reason: e.target.value }))} className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent resize-none" placeholder="휴가 사유를 간단히 적어주세요." />
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div>
+                      <label className="text-sm font-medium text-gray-700 dark:text-gray-300">제목 *</label>
+                      <input required value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent" placeholder="예: 2026년 7월 사무용품 구매 품의" />
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium text-gray-700 dark:text-gray-300">결재자명 *</label>
+                      <input required value={form.approver_name} onChange={e => setForm(f => ({ ...f, approver_name: e.target.value }))} className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent" placeholder="예: 김대표" />
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium text-gray-700 dark:text-gray-300">금액 (원, 선택)</label>
+                      <input type="number" value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent" placeholder="해당 시 입력" />
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium text-gray-700 dark:text-gray-300">내용 / 사유</label>
+                      <textarea rows={4} value={form.content} onChange={e => setForm(f => ({ ...f, content: e.target.value }))} className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent resize-none" placeholder="기안 내용을 상세히 입력해 주세요." />
+                    </div>
+                  </>
+                )}
+                <div className="flex gap-3 pt-2">
                   <button type="button" onClick={() => setShowForm(false)} className="flex-1 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm">취소</button>
                   <button type="submit" className="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium flex items-center justify-center gap-2"><Send className="w-4 h-4" />결재 요청</button>
                 </div>

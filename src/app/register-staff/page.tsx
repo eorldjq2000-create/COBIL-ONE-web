@@ -132,16 +132,16 @@ export default function RegisterStaffPage() {
         <form onSubmit={handleRegister} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
-              회사 코드 (8자리)
+              회사 또는 지점 식별 코드
             </label>
             <input
               type="text"
               required
-              maxLength={8}
+              maxLength={15}
               value={companyCode}
               onChange={(e) => setCompanyCode(e.target.value.toUpperCase())}
               className="w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-center tracking-widest uppercase transition-shadow"
-              placeholder="X7A9B2D4"
+              placeholder="X7A9B2D4 또는 BR-XXXXXX"
             />
           </div>
 

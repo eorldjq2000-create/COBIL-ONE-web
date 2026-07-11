@@ -5,8 +5,7 @@ import { Plus, ArrowLeft, Lock, Search, Filter, Calendar, ArrowDownUp } from "lu
 import Link from "next/link";
 import JournalEntryForm from "@/components/finance/JournalEntryForm";
 import { useAuth } from '@/contexts/AuthContext';
-import { db } from '@/lib/firebase';
-import { collection, getDocs } from 'firebase/firestore';
+import { auth } from '@/lib/firebase';
 
 export default function JournalEntriesPage() {
   const { appUser } = useAuth();
@@ -36,10 +35,13 @@ export default function JournalEntriesPage() {
     if (!appUser?.company_code) return;
     setIsLoading(true);
     try {
-      const cc = appUser.company_code;
-      const snap = await getDocs(collection(db, 'Companies', cc, 'JournalEntries'));
-      const data = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      setAllEntries(data);
+      const token = await auth.currentUser?.getIdToken();
+      const res = await fetch('/api/finance/journal-entries', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error('Failed to load journal entries');
+      const data = await res.json();
+      setAllEntries(data.entries || []);
     } catch (error) {
       console.error(error);
     } finally {

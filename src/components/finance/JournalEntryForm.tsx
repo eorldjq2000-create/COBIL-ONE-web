@@ -1,9 +1,8 @@
 "use client";
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { db } from '@/lib/firebase';
-import { collection, addDoc, getDocs, writeBatch, serverTimestamp, doc } from 'firebase/firestore';
-import { DEFAULT_ACCOUNTS, AccountModel } from '@/lib/defaultAccounts';
+import { auth } from '@/lib/firebase';
+import { AccountModel } from '@/lib/defaultAccounts';
 import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -50,35 +49,19 @@ export default function JournalEntryForm({ onSuccess, onCancel }: JournalEntryFo
 
   const loadInitialData = async () => {
     if (!appUser?.company_code) return;
-    const cc = appUser.company_code;
     try {
-      // 1. 계정과목
-      const snapshot = await getDocs(collection(db, 'Companies', cc, 'Accounts'));
-      if (snapshot.empty) {
-        toast.info('최초 접속 감지: 기본 계정과목을 세팅합니다.', { duration: 3000 });
-        const batch = writeBatch(db);
-        const newAccounts: AccountModel[] = [];
-        DEFAULT_ACCOUNTS.forEach(acc => {
-          const newDocRef = doc(collection(db, 'Companies', cc, 'Accounts'));
-          const accData = { ...acc, created_at: serverTimestamp(), is_default: true };
-          batch.set(newDocRef, accData);
-          newAccounts.push({ ...acc, id: newDocRef.id });
-        });
-        await batch.commit();
-        setAccounts(newAccounts);
-      } else {
-        const loadedAccounts = snapshot.docs.map(d => ({ id: d.id, ...d.data() })) as AccountModel[];
-        const uniqueAccounts = Array.from(new Map(loadedAccounts.map(item => [item.code, item])).values());
-        setAccounts(uniqueAccounts.sort((a, b) => a.code.localeCompare(b.code)));
-      }
-
-      // 2. 거래처 & 프로젝트
-      const [clientsSnap, projectsSnap] = await Promise.all([
-        getDocs(collection(db, 'Companies', cc, 'Clients')),
-        getDocs(collection(db, 'Companies', cc, 'Projects'))
-      ]);
-      setClients(clientsSnap.docs.map(d => ({ id: d.id, ...d.data() })) as ClientModel[]);
-      setProjects(projectsSnap.docs.map(d => ({ id: d.id, ...d.data() })) as ProjectModel[]);
+      const token = await auth.currentUser?.getIdToken();
+      const res = await fetch('/api/finance/initial-data', {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      if (!res.ok) throw new Error('Failed to load initial data');
+      
+      const data = await res.json();
+      setAccounts(data.accounts || []);
+      setClients(data.clients || []);
+      setProjects(data.projects || []);
 
     } catch (error) {
       console.error(error);
@@ -101,7 +84,6 @@ export default function JournalEntryForm({ onSuccess, onCancel }: JournalEntryFo
 
     setIsLoading(true);
     try {
-      const cc = appUser?.company_code!;
       const selectedAccount = accounts.find(a => a.code === accountCode);
       const paymentAccount = accounts.find(a => a.code === paymentMethod);
 
@@ -120,7 +102,7 @@ export default function JournalEntryForm({ onSuccess, onCancel }: JournalEntryFo
       const clientName = clients.find(c => c.id === clientId)?.client_name || '';
       const projectName = projects.find(p => p.id === projectId)?.project_name || '';
 
-      await addDoc(collection(db, 'Companies', cc, 'JournalEntries'), {
+      const payload = {
         date,
         description,
         type: 'MANUAL',
@@ -130,11 +112,20 @@ export default function JournalEntryForm({ onSuccess, onCancel }: JournalEntryFo
         client_id: clientId || null,
         client_name: clientName,
         project_id: projectId || null,
-        project_name: projectName,
-        created_at: serverTimestamp(),
-        created_by: appUser?.uid,
-        creator_name: appUser?.name || (appUser as any)?.user_name || '관리자'
+        project_name: projectName
+      };
+
+      const token = await auth.currentUser?.getIdToken();
+      const res = await fetch('/api/finance/journal-entries', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify(payload)
       });
+
+      if (!res.ok) throw new Error('Failed to save journal entry');
       
       toast.success('전표가 성공적으로 저장되었습니다.');
       onSuccess();

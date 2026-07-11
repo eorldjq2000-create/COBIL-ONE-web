@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '필수 정보가 누락되었습니다.' }, { status: 400 });
     }
 
-    const cleanCompanyCode = companyCode.trim().toUpperCase();
+    const cleanCode = companyCode.trim().toUpperCase();
 
     // Run atomic transaction
     await getAdminDb().runTransaction(async (transaction) => {
@@ -38,7 +38,23 @@ export async function POST(req: NextRequest) {
         throw new Error('ALREADY_REGISTERED');
       }
 
-      const companyRef = getAdminDb().collection('Companies').doc(cleanCompanyCode);
+      let actualCompanyCode = cleanCode;
+      let targetBranchName = null;
+
+      // 2. Check if the code is a branch code
+      if (cleanCode.startsWith('BR-')) {
+        const branchCodeRef = getAdminDb().collection('BranchCodes').doc(cleanCode);
+        const branchCodeSnap = await transaction.get(branchCodeRef);
+        if (branchCodeSnap.exists) {
+          const bd = branchCodeSnap.data();
+          actualCompanyCode = bd?.company_code;
+          targetBranchName = bd?.branch_name;
+        } else {
+          throw new Error('INVALID_BRANCH_CODE');
+        }
+      }
+
+      const companyRef = getAdminDb().collection('Companies').doc(actualCompanyCode);
       const companySnap = await transaction.get(companyRef);
 
       if (!companySnap.exists) {
@@ -61,7 +77,7 @@ export async function POST(req: NextRequest) {
       // 만약 currentStaffCount가 0이거나 없다면 (기존 데이터)
       if (currentStaffCount === 0) {
         // 백워드 호환성을 위해 Users를 센다. 단일 쿼리라 트랜잭션 내에서 조심스럽게 수행
-        const usersSnap = await transaction.get(getAdminDb().collection('Users').where('company_code', '==', cleanCompanyCode));
+        const usersSnap = await transaction.get(getAdminDb().collection('Users').where('company_code', '==', actualCompanyCode));
         currentStaffCount = usersSnap.size;
       }
 
@@ -83,8 +99,9 @@ export async function POST(req: NextRequest) {
       transaction.set(userRef, {
         uid: uid,
         email: decodedToken.email || '',
-        company_code: cleanCompanyCode,
+        company_code: actualCompanyCode,
         company_name: companyData?.company_name || null,
+        branch: targetBranchName || null,
         role: 'staff',
         user_name: userName,
         permission_level: 1,

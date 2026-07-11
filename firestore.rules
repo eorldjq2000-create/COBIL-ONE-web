@@ -111,6 +111,22 @@ service cloud.firestore {
         allow create: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
       }
       
+      match /Accounts/{accountId} {
+        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+      }
+      match /Clients/{clientId} {
+        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+      }
+      match /Projects/{projectId} {
+        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+      }
+      match /JournalEntries/{entryId} {
+        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+      }
+      match /Inventory_Transactions/{txId} {
+        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+      }
+      
       match /Meetings/{meetingId} {
         allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
         match /Messages/{messageId} {

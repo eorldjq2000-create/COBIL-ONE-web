@@ -8,14 +8,15 @@ import { useRouter, usePathname } from "next/navigation";
 import { toast } from "sonner";
 import { Package, AlertTriangle } from "lucide-react";
 
-export type RankType = "사원" | "대리" | "과장" | "차장" | "부장" | "이사" | "대표";
+export type RankType = "사원" | "대리" | "과장" | "차장" | "부장" | "지점장" | "이사" | "대표";
 export const RankWeight: Record<RankType, number> = {
   "사원": 1,
   "대리": 3,
   "과장": 4,
   "차장": 5,
   "부장": 6,
-  "이사": 7,
+  "지점장": 7,
+  "이사": 8,
   "대표": 99
 };
 
@@ -28,6 +29,7 @@ export interface UserPermissions {
   canViewProduction?: boolean;
   canViewHR?: boolean;
   canViewApproval?: boolean;
+  canViewAllPayroll?: boolean;
 }
 
 export interface AppUser {
@@ -38,6 +40,7 @@ export interface AppUser {
   role: "master" | "staff" | "personal" | "admin" | null;
   user_name: string;
   rank?: RankType | null;
+  branch?: string | null;
   permission_level?: number;
   planType?: 'PERSONAL' | 'COMPANY_5' | 'COMPANY_10' | 'COMPANY_15' | 'COMPANY_UNLIMITED' | null;
   isProOrAbove?: boolean;
