@@ -35,12 +35,12 @@ export default function BillingSettingsPage() {
         const data = docSnap.data();
         setModules(prev => prev.map(mod => {
           switch(mod.id) {
-            case 'core': return { ...mod, price: (data.priceCore ?? 10000) * (1 - (data.discountCore ?? 0) / 100) };
-            case 'finance': return { ...mod, price: (data.priceFinance ?? 30000) * (1 - (data.discountFinance ?? 0) / 100) };
-            case 'sales': return { ...mod, price: (data.priceSales ?? 20000) * (1 - (data.discountSales ?? 0) / 100) };
-            case 'production': return { ...mod, price: (data.priceProduction ?? 25000) * (1 - (data.discountProduction ?? 0) / 100) };
-            case 'hr': return { ...mod, price: (data.priceHr ?? 20000) * (1 - (data.discountHr ?? 0) / 100) };
-            case 'approval': return { ...mod, price: (data.priceApproval ?? 15000) * (1 - (data.discountApproval ?? 0) / 100) };
+            case 'core': return { ...mod, price: (data.priceCore ?? 10000) * (1 - (data.discountCore ?? 0) / 100), originalPrice: data.priceCore ?? 10000, discountRate: data.discountCore ?? 0 };
+            case 'finance': return { ...mod, price: (data.priceFinance ?? 30000) * (1 - (data.discountFinance ?? 0) / 100), originalPrice: data.priceFinance ?? 30000, discountRate: data.discountFinance ?? 0 };
+            case 'sales': return { ...mod, price: (data.priceSales ?? 20000) * (1 - (data.discountSales ?? 0) / 100), originalPrice: data.priceSales ?? 20000, discountRate: data.discountSales ?? 0 };
+            case 'production': return { ...mod, price: (data.priceProduction ?? 25000) * (1 - (data.discountProduction ?? 0) / 100), originalPrice: data.priceProduction ?? 25000, discountRate: data.discountProduction ?? 0 };
+            case 'hr': return { ...mod, price: (data.priceHr ?? 20000) * (1 - (data.discountHr ?? 0) / 100), originalPrice: data.priceHr ?? 20000, discountRate: data.discountHr ?? 0 };
+            case 'approval': return { ...mod, price: (data.priceApproval ?? 15000) * (1 - (data.discountApproval ?? 0) / 100), originalPrice: data.priceApproval ?? 15000, discountRate: data.discountApproval ?? 0 };
             default: return mod;
           }
         }));
@@ -161,7 +161,15 @@ export default function BillingSettingsPage() {
                       <div className="text-blue-600 dark:text-blue-400">{mod.icon}</div>
                       <h3 className="font-bold text-lg">{mod.name}</h3>
                     </div>
-                    <span className="font-bold text-lg whitespace-nowrap">₩{mod.price.toLocaleString()}<span className="text-sm text-neutral-500 font-normal">/월</span></span>
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                      {mod.discountRate > 0 && (
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-bold text-red-500 bg-red-50 dark:bg-red-900/20 px-2 py-0.5 rounded-full">{mod.discountRate}% 할인</span>
+                          <span className="text-sm text-neutral-400 line-through">₩{mod.originalPrice?.toLocaleString()}</span>
+                        </div>
+                      )}
+                      <span className="font-bold text-lg whitespace-nowrap">₩{mod.price.toLocaleString()}<span className="text-sm text-neutral-500 font-normal">/월</span></span>
+                    </div>
                   </div>
                   <p className="text-sm text-neutral-500 dark:text-neutral-400">{mod.desc}</p>
                 </div>
