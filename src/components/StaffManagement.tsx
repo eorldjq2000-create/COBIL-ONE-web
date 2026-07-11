@@ -597,18 +597,28 @@ export default function StaffManagement() {
         )}
       </div>
 
-      {/* 권한 직급별 안내 하단 패널 */}
-      <div className="mt-8 bg-blue-50 dark:bg-blue-900/10 border border-blue-100 dark:border-blue-900/30 rounded-2xl p-6">
-        <h3 className="text-lg font-bold text-blue-900 dark:text-blue-300 flex items-center gap-2 mb-4">
-          <Settings2 className="w-5 h-5" />
-          💡 직급별 권한 및 관리 범위 안내
-        </h3>
-        <ul className="space-y-3 text-sm text-neutral-700 dark:text-neutral-300">
-          <li className="flex items-start gap-2"><div className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-1.5 shrink-0" /><div><strong className="text-neutral-900 dark:text-neutral-100">대표 (Master) / 이사</strong>: 전사(모든 지점) 조회 및 관리 권한이 있습니다. 지점을 생성하거나 수정/삭제할 수 있으며, 전 직원의 지점 이동, 직급 변경, 권한 설정이 가능합니다.</div></li>
-          <li className="flex items-start gap-2"><div className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-1.5 shrink-0" /><div><strong className="text-neutral-900 dark:text-neutral-100">지점장</strong>: 본인이 속한 지점 내의 인원만 조회하고 관리할 수 있습니다. 타 지점 이동 요청 방식.</div></li>
-          <li className="flex items-start gap-2"><div className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-1.5 shrink-0" /><div><strong className="text-neutral-900 dark:text-neutral-100">사원 ~ 부장</strong>: 본인의 권한에 따라 각 모듈에 접근합니다. 조회 가능한 데이터는 항상 본인이 속한 지점으로 제한됩니다.</div></li>
-          <li className="flex items-start gap-2 mt-4 pt-4 border-t border-blue-200 dark:border-blue-800"><div className="w-1.5 h-1.5 rounded-full bg-indigo-500 mt-1.5 shrink-0" /><div><strong className="text-indigo-900 dark:text-indigo-300">인사이동 및 권한 리셋 안내:</strong><p className="mt-1">- <b>지점장</b>: [이동] 버튼 → 타 지점장 수락 후 이동 완료.<br />- <b>이사/대표</b>: 즉시 이동 가능 (프리패스).<br />- <b>권한 초기화</b>: 이동 즉시 상세 권한이 기본값으로 리셋됩니다.<br />- <b>과거 데이터 유지</b>: 근태·급여 등 기존 데이터는 삭제되지 않습니다.</p></div></li>
-        </ul>
+      {/* 권한 직급별 안내 하단 패널 - 접힘/펼침 */}
+      <div className="mt-8 border border-blue-100 dark:border-blue-900/30 rounded-2xl overflow-hidden">
+        <button
+          onClick={() => setExpandedHelpCat(expandedHelpCat === 'rankguide' ? null : 'rankguide')}
+          className="w-full flex items-center justify-between px-6 py-4 bg-blue-50 dark:bg-blue-900/10 hover:bg-blue-100 dark:hover:bg-blue-900/20 transition-colors text-left"
+        >
+          <h3 className="text-sm font-bold text-blue-900 dark:text-blue-300 flex items-center gap-2">
+            <Settings2 className="w-4 h-4" />
+            💡 직급별 권한 및 관리 범위 안내
+          </h3>
+          {expandedHelpCat === 'rankguide' ? <ChevronUp className="w-5 h-5 text-blue-400" /> : <ChevronDown className="w-5 h-5 text-blue-400" />}
+        </button>
+        {expandedHelpCat === 'rankguide' && (
+          <div className="px-6 py-5 bg-blue-50 dark:bg-blue-900/10">
+            <ul className="space-y-3 text-sm text-neutral-700 dark:text-neutral-300">
+              <li className="flex items-start gap-2"><div className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-1.5 shrink-0" /><div><strong className="text-neutral-900 dark:text-neutral-100">대표 (Master) / 이사</strong>: 전사(모든 지점) 조회 및 관리 권한이 있습니다. 지점을 생성하거나 수정/삭제할 수 있으며, 전 직원의 지점 이동, 직급 변경, 권한 설정이 가능합니다.</div></li>
+              <li className="flex items-start gap-2"><div className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-1.5 shrink-0" /><div><strong className="text-neutral-900 dark:text-neutral-100">지점장</strong>: 본인이 속한 지점 내의 인원만 조회하고 관리할 수 있습니다. 타 지점 이동 요청 방식.</div></li>
+              <li className="flex items-start gap-2"><div className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-1.5 shrink-0" /><div><strong className="text-neutral-900 dark:text-neutral-100">사원 ~ 부장</strong>: 본인의 권한에 따라 각 모듈에 접근합니다. 조회 가능한 데이터는 항상 본인이 속한 지점으로 제한됩니다.</div></li>
+              <li className="flex items-start gap-2 pt-4 border-t border-blue-200 dark:border-blue-800"><div className="w-1.5 h-1.5 rounded-full bg-indigo-500 mt-1.5 shrink-0" /><div><strong className="text-indigo-900 dark:text-indigo-300">인사이동 및 권한 리셋 안내:</strong><p className="mt-1">- <b>지점장</b>: [이동] 버튼 → 타 지점장 수락 후 이동 완료.<br />- <b>이사/대표</b>: 즉시 이동 가능 (프리패스).<br />- <b>권한 초기화</b>: 이동 즉시 상세 권한이 기본값으로 리셋됩니다.<br />- <b>과거 데이터 유지</b>: 근태·급여 등 기존 데이터는 삭제되지 않습니다.</p></div></li>
+            </ul>
+          </div>
+        )}
       </div>
 
       {/* ── 모달들 ── */}
