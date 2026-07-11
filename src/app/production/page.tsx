@@ -4,7 +4,7 @@ import SubscriptionGuard from "@/components/SubscriptionGuard";
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/lib/firebase';
 import { collection, query, where, orderBy, getDocs, addDoc, updateDoc, doc, serverTimestamp, runTransaction } from 'firebase/firestore';
-import { Box, Plus, X, ChevronRight, Package, Layers, Lock, ArrowRightLeft, FolderOpen, Play, CheckCircle } from "lucide-react";
+import { Box, Plus, X, ChevronRight, Package, Layers, Lock, ArrowRightLeft, FolderOpen, Play, CheckCircle, Search } from "lucide-react";
 import { toast } from 'sonner';
 import { useSearchParams, useRouter } from 'next/navigation';
 
@@ -29,6 +29,7 @@ function ProductionContent() {
   
   const [expandedBom, setExpandedBom] = useState<string | null>(null);
   const [activeBomWarehouseTab, setActiveBomWarehouseTab] = useState<string>('all');
+  const [bomSearchQuery, setBomSearchQuery] = useState('');
 
   // BOM 폼
   const [bomForm, setBomForm] = useState({ product_name: '', product_code: '', unit: '개', warehouse_id: '', materials: [{ name: '', qty: '', unit: 'kg' }] });
@@ -176,7 +177,7 @@ function ProductionContent() {
     
     const cc = appUser!.company_code;
 
-    // 생산 완료 처리 시 -> 재고 체크 & 차감 & 입고 & 트랜잭션 기록
+    // 생산 완료 처리 시 -> API 서버로 이관 (보안 및 무결성 강화)
     if (next === 'COMPLETED') {
       const whId = order.warehouse_id;
       if (!whId) {
@@ -184,126 +185,31 @@ function ProductionContent() {
          return;
       }
 
-      toast.loading("재고 검증 및 생산 처리 중...", { id: "production_process" });
+      toast.loading("서버에서 재고 검증 및 생산 처리 중...", { id: "production_process" });
 
       try {
-        // 1. 해당 창고의 인벤토리 문서 로드
-        const invSnap = await getDocs(query(collection(db, 'Companies', cc, 'Inventory'), where('warehouse_id', '==', whId)));
-        const inventoryDocs = invSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-
-        const requiredMats = order.required_materials || [];
-        let hasError = false;
-        let errorMessage = "";
-        const materialRefs: any[] = [];
-
-        // 2. 자재 검증
-        for (const rm of requiredMats) {
-          const invItem = inventoryDocs.find(inv => inv.name === rm.name);
-          if (!invItem) {
-             hasError = true;
-             errorMessage = `[${rm.name}] 자재가 ${order.warehouse_name} 창고에 존재하지 않습니다.`;
-             break;
-          }
-          if ((invItem.qty || 0) < rm.required_qty) {
-             hasError = true;
-             errorMessage = `[${rm.name}] 자재가 부족합니다. (현재: ${invItem.qty || 0}, 필요: ${rm.required_qty})`;
-             break;
-          }
-          materialRefs.push({ ref: doc(db, 'Companies', cc, 'Inventory', invItem.id), decreaseQty: rm.required_qty, invItem });
-        }
-
-        if (hasError) {
-           toast.error(errorMessage, { id: "production_process" });
-           return;
-        }
-
-        // 3. 제품(완성품) 인벤토리 로드
-        let productInvItem = inventoryDocs.find(inv => inv.name === order.product_name);
-        
-        // 4. 트랜잭션 실행 (원자성 보장)
-        await runTransaction(db, async (transaction) => {
-           // 자재 차감 및 기록
-           for(const mat of materialRefs) {
-              transaction.update(mat.ref, { 
-                qty: (mat.invItem.qty || 0) - mat.decreaseQty,
-                updated_at: serverTimestamp() 
-              });
-              
-              const txRef = doc(collection(db, 'Companies', cc, 'InventoryTransactions'));
-              transaction.set(txRef, {
-                type: 'OUT',
-                sub_type: '생산출고',
-                item_id: mat.invItem.id,
-                item_name: mat.invItem.name,
-                warehouse_id: whId,
-                warehouse_name: order.warehouse_name,
-                qty: mat.decreaseQty,
-                date: new Date().toISOString().split('T')[0],
-                created_at: serverTimestamp(),
-                created_by: appUser!.uid,
-                note: `[${order.product_name}] 생산 출고`
-              });
-           }
-
-           // 완성품 증가 및 기록
-           if (productInvItem) {
-              transaction.update(doc(db, 'Companies', cc, 'Inventory', productInvItem.id), {
-                 qty: (productInvItem.qty || 0) + order.planned_qty,
-                 updated_at: serverTimestamp()
-              });
-              const txRef = doc(collection(db, 'Companies', cc, 'InventoryTransactions'));
-              transaction.set(txRef, {
-                type: 'IN',
-                sub_type: '생산입고',
-                item_id: productInvItem.id,
-                item_name: productInvItem.name,
-                warehouse_id: whId,
-                warehouse_name: order.warehouse_name,
-                qty: order.planned_qty,
-                date: new Date().toISOString().split('T')[0],
-                created_at: serverTimestamp(),
-                created_by: appUser!.uid,
-                note: `생산 완료 입고`
-              });
-           } else {
-              // 제품이 창고에 없을 경우 새로 생성
-              const newInvRef = doc(collection(db, 'Companies', cc, 'Inventory'));
-              transaction.set(newInvRef, {
-                 name: order.product_name,
-                 warehouse_id: whId,
-                 warehouse_name: order.warehouse_name,
-                 qty: order.planned_qty,
-                 created_at: serverTimestamp(),
-                 updated_at: serverTimestamp(),
-              });
-              const txRef = doc(collection(db, 'Companies', cc, 'InventoryTransactions'));
-              transaction.set(txRef, {
-                type: 'IN',
-                sub_type: '생산입고',
-                item_id: newInvRef.id,
-                item_name: order.product_name,
-                warehouse_id: whId,
-                warehouse_name: order.warehouse_name,
-                qty: order.planned_qty,
-                date: new Date().toISOString().split('T')[0],
-                created_at: serverTimestamp(),
-                created_by: appUser!.uid,
-                note: `생산 완료 입고 (신규 생성)`
-              });
-           }
-
-           // 오더 상태 변경
-           transaction.update(doc(db, 'Companies', cc, 'ProductionOrders', order.id), {
-              status: next,
-              updated_at: serverTimestamp()
-           });
+        const response = await fetch('/api/production/complete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            orderId: order.id,
+            companyCode: cc,
+            uid: appUser!.uid,
+            userName: appUser!.name
+          })
         });
 
-        toast.success(`생산이 완료되었습니다! 자재 차감 및 입고가 완료되었습니다.`, { id: "production_process" });
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(result.error || '생산 처리 중 서버 오류가 발생했습니다.');
+        }
+
+        toast.success(`생산이 안전하게 완료되었습니다! 자재 차감 및 완제품 입고 완료.`, { id: "production_process" });
         loadOrders();
-      } catch (error) {
+      } catch (error: any) {
          console.error("생산 트랜잭션 오류:", error);
-         toast.error("생산 처리 중 오류가 발생했습니다.", { id: "production_process" });
+         toast.error(error.message || "생산 처리 중 오류가 발생했습니다.", { id: "production_process" });
       }
     } else {
        // IN_PROGRESS 로 변경 (트랜잭션 불필요)
@@ -318,9 +224,19 @@ function ProductionContent() {
 
   // 필터링된 BOM 리스트
   const filteredBoms = useMemo(() => {
-    if (activeBomWarehouseTab === 'all') return boms;
-    return boms.filter(b => b.warehouse_id === activeBomWarehouseTab);
-  }, [boms, activeBomWarehouseTab]);
+    let result = boms;
+    if (activeBomWarehouseTab !== 'all') {
+      result = result.filter(b => b.warehouse_id === activeBomWarehouseTab);
+    }
+    if (bomSearchQuery.trim() !== '') {
+      const q = bomSearchQuery.toLowerCase();
+      result = result.filter(b => 
+        (b.product_name || '').toLowerCase().includes(q) || 
+        (b.product_code || '').toLowerCase().includes(q)
+      );
+    }
+    return result;
+  }, [boms, activeBomWarehouseTab, bomSearchQuery]);
 
   if (appUser && !hasCustomPermission) {
     return (
@@ -366,11 +282,6 @@ function ProductionContent() {
         {tab === 'bom' && (
           <div className="space-y-4">
             
-            {/* BOM 창고 폴더 탭 */}
-            <div className="flex overflow-x-auto gap-2 pb-2 scrollbar-hide">
-              <button
-                onClick={() => setActiveBomWarehouseTab('all')}
-                className={`flex items-center gap-2 px-4 py-2 rounded-full border text-sm font-medium transition-colors whitespace-nowrap ${activeBomWarehouseTab === 'all' ? 'border-indigo-500 bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30' : 'border-gray-200 text-gray-600 hover:bg-gray-50 dark:border-neutral-700 dark:text-gray-300'}`}
               >
                 <FolderOpen className="w-4 h-4" /> 전체 보기
               </button>
