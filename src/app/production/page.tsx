@@ -281,7 +281,25 @@ function ProductionContent() {
         {/* BOM 목록 영역 */}
         {tab === 'bom' && (
           <div className="space-y-4">
-            
+            <div className="flex flex-col sm:flex-row justify-between gap-4">
+              <div className="relative w-full sm:w-64">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                  <Search className="h-4 w-4 text-gray-400" />
+                </div>
+                <input
+                  type="text"
+                  placeholder="제품명 / 코드 검색"
+                  value={bomSearchQuery}
+                  onChange={(e) => setBomSearchQuery(e.target.value)}
+                  className="pl-10 w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-xl text-sm bg-white dark:bg-neutral-900 focus:ring-2 focus:ring-indigo-500 outline-none transition-shadow"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                onClick={() => setActiveBomWarehouseTab('all')}
+                className={`flex items-center gap-2 px-4 py-2 rounded-full border text-sm font-medium transition-colors whitespace-nowrap ${activeBomWarehouseTab === 'all' ? 'border-indigo-500 bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30' : 'border-gray-200 text-gray-600 hover:bg-gray-50 dark:border-neutral-700 dark:text-gray-300'}`}
               >
                 <FolderOpen className="w-4 h-4" /> 전체 보기
               </button>
