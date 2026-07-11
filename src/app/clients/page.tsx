@@ -15,6 +15,7 @@ interface Client {
   contact: string
   email: string
   company_code: string
+  warehouse_ids?: string[]
 }
 
 export default function ClientsPage() {
@@ -65,12 +66,18 @@ export default function ClientsPage() {
   const [newName, setNewName] = useState("")
   const [newContact, setNewContact] = useState("")
   const [newEmail, setNewEmail] = useState("")
+  const [newWarehouseIds, setNewWarehouseIds] = useState<string[]>(['ALL'])
 
   // Edit State
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editName, setEditName] = useState("")
   const [editContact, setEditContact] = useState("")
   const [editEmail, setEditEmail] = useState("")
+  const [editWarehouseIds, setEditWarehouseIds] = useState<string[]>([])
+  
+  // Warehouses & Filtering
+  const [warehouses, setWarehouses] = useState<{id: string, name: string}[]>([])
+  const [selectedWarehouseFilter, setSelectedWarehouseFilter] = useState<string>("ALL")
 
   useEffect(() => {
     if (!appUser?.company_code) return
@@ -90,8 +97,17 @@ export default function ClientsPage() {
       data.sort((a, b) => a.client_name.localeCompare(b.client_name))
       setClients(data)
     })
+    
+    // Fetch Warehouses
+    const listsQuery = query(collection(db, "Companies", companyCode, "Inventory_Lists"), where("is_deleted", "==", false))
+    const unsubLists = onSnapshot(listsQuery, snap => {
+      setWarehouses(snap.docs.map(doc => ({ id: doc.id, name: doc.data().list_name })).sort((a,b) => a.name.localeCompare(b.name)))
+    })
 
-    return () => unsubscribe()
+    return () => {
+      unsubscribe()
+      unsubLists()
+    }
   }, [appUser?.company_code])
 
   const handleAddClient = async (e: React.FormEvent) => {
@@ -104,6 +120,7 @@ export default function ClientsPage() {
         client_name: newName.trim(),
         contact: newContact.trim(),
         email: newEmail.trim(),
+        warehouse_ids: newWarehouseIds,
         company_code: companyCode,
         created_at: serverTimestamp()
       })
@@ -112,6 +129,7 @@ export default function ClientsPage() {
       setNewName("")
       setNewContact("")
       setNewEmail("")
+      setNewWarehouseIds(['ALL'])
     } catch (error) {
       console.error(error)
       toast.error("거래처 추가에 실패했습니다.")
@@ -136,6 +154,7 @@ export default function ClientsPage() {
     setEditName(client.client_name)
     setEditContact(client.contact || "")
     setEditEmail(client.email || "")
+    setEditWarehouseIds(client.warehouse_ids || ['ALL'])
   }
 
   const saveEdit = async (id: string) => {
@@ -146,7 +165,8 @@ export default function ClientsPage() {
       await updateDoc(doc(db, "Companies", companyCode, "Clients", id), {
         client_name: editName.trim(),
         contact: editContact.trim(),
-        email: editEmail.trim()
+        email: editEmail.trim(),
+        warehouse_ids: editWarehouseIds
       })
       toast.success("거래처 정보가 수정되었습니다.")
       setEditingId(null)
@@ -156,11 +176,15 @@ export default function ClientsPage() {
     }
   }
 
-  const filteredClients = clients.filter(c => 
-    c.client_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    c.contact?.includes(searchTerm) ||
-    c.email?.toLowerCase().includes(searchTerm.toLowerCase())
-  )
+  const filteredClients = clients.filter(c => {
+    const matchesWarehouse = selectedWarehouseFilter === "ALL" || 
+                             (c.warehouse_ids || ['ALL']).includes('ALL') || 
+                             (c.warehouse_ids || []).includes(selectedWarehouseFilter);
+    const matchesSearch = c.client_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                          c.contact?.includes(searchTerm) ||
+                          c.email?.toLowerCase().includes(searchTerm.toLowerCase());
+    return matchesWarehouse && matchesSearch;
+  })
 
   const sortedClients = [...filteredClients].sort((a, b) => {
     const aVal = a[sortColumn] || ""
@@ -241,6 +265,38 @@ export default function ClientsPage() {
               />
             </div>
           </div>
+          <div className="mb-6">
+            <label className="block text-sm font-medium text-neutral-500 dark:text-neutral-400 mb-2">소속 창고 지정 (중복 선택 가능)</label>
+            <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto p-1">
+              <label className={`flex items-center gap-2 px-3 py-2 rounded-lg border cursor-pointer transition-colors ${newWarehouseIds.includes('ALL') ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/30' : 'border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-950'}`}>
+                <input type="checkbox" className="w-4 h-4 text-blue-600 rounded" 
+                  checked={newWarehouseIds.includes('ALL')}
+                  onChange={(e) => {
+                     if (e.target.checked) setNewWarehouseIds(['ALL']);
+                     else setNewWarehouseIds([]);
+                  }}
+                />
+                <span className="font-bold text-sm text-neutral-800 dark:text-white">전체 공용</span>
+              </label>
+              {warehouses.map(w => (
+                <label key={w.id} className={`flex items-center gap-2 px-3 py-2 rounded-lg border cursor-pointer transition-colors ${newWarehouseIds.includes(w.id) && !newWarehouseIds.includes('ALL') ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/30' : 'border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-950'} ${newWarehouseIds.includes('ALL') ? 'opacity-50 cursor-not-allowed' : ''}`}>
+                  <input type="checkbox" className="w-4 h-4 text-blue-600 rounded"
+                    checked={newWarehouseIds.includes(w.id) || newWarehouseIds.includes('ALL')}
+                    disabled={newWarehouseIds.includes('ALL')}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setNewWarehouseIds(prev => [...prev.filter(id => id !== 'ALL'), w.id]);
+                      } else {
+                        setNewWarehouseIds(prev => prev.filter(id => id !== w.id));
+                      }
+                    }}
+                  />
+                  <span className="text-sm text-neutral-700 dark:text-neutral-300">{w.name}</span>
+                </label>
+              ))}
+            </div>
+            {newWarehouseIds.length === 0 && <p className="text-xs text-red-500 mt-1">* 1개 이상의 창고를 선택하거나 전체 공용을 선택하세요.</p>}
+          </div>
           <div className="flex justify-end">
             <button type="submit" className="px-5 py-2.5 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-bold rounded-xl hover:bg-neutral-800 dark:hover:bg-neutral-100 transition-colors">
               등록하기
@@ -248,6 +304,25 @@ export default function ClientsPage() {
           </div>
         </form>
       )}
+
+      {/* Warehouse Filter Tabs */}
+      <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+        <button
+          onClick={() => setSelectedWarehouseFilter("ALL")}
+          className={`px-4 py-2 rounded-lg text-sm font-bold whitespace-nowrap transition-colors ${selectedWarehouseFilter === "ALL" ? "bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 shadow-sm" : "bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-400 border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800"}`}
+        >
+          전체 보기
+        </button>
+        {warehouses.map(w => (
+          <button
+            key={w.id}
+            onClick={() => setSelectedWarehouseFilter(w.id)}
+            className={`px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${selectedWarehouseFilter === w.id ? "bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 shadow-sm" : "bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-400 border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800"}`}
+          >
+            {w.name}
+          </button>
+        ))}
+      </div>
 
       {/* Search & List */}
       <div className="bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm overflow-hidden">
@@ -293,14 +368,52 @@ export default function ClientsPage() {
                   <tr key={client.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-900/50 group transition-colors">
                     <td className="px-6 py-3">
                       {editingId === client.id ? (
-                        <input
-                          type="text"
-                          value={editName}
-                          onChange={(e) => setEditName(e.target.value)}
-                          className="w-full p-1.5 border border-neutral-300 dark:border-neutral-700 rounded bg-white dark:bg-neutral-950 focus:outline-none focus:border-blue-500"
-                        />
+                        <div className="space-y-2">
+                          <input
+                            type="text"
+                            value={editName}
+                            onChange={(e) => setEditName(e.target.value)}
+                            className="w-full p-1.5 border border-neutral-300 dark:border-neutral-700 rounded bg-white dark:bg-neutral-950 focus:outline-none focus:border-blue-500"
+                          />
+                          <div className="flex flex-wrap gap-1 mt-1 p-1 max-h-32 overflow-y-auto bg-neutral-50 dark:bg-neutral-950 rounded border border-neutral-200 dark:border-neutral-800">
+                            <label className="flex items-center gap-1.5 px-2 py-1 rounded border cursor-pointer hover:bg-white dark:hover:bg-neutral-900">
+                              <input type="checkbox" className="w-3 h-3 text-blue-600 rounded" 
+                                checked={editWarehouseIds.includes('ALL')}
+                                onChange={(e) => {
+                                  if (e.target.checked) setEditWarehouseIds(['ALL']);
+                                  else setEditWarehouseIds([]);
+                                }}
+                              />
+                              <span className="font-bold text-[11px]">전체 공용</span>
+                            </label>
+                            {warehouses.map(w => (
+                              <label key={w.id} className={`flex items-center gap-1.5 px-2 py-1 rounded border cursor-pointer hover:bg-white dark:hover:bg-neutral-900 ${editWarehouseIds.includes('ALL') ? 'opacity-50 cursor-not-allowed' : ''}`}>
+                                <input type="checkbox" className="w-3 h-3 text-blue-600 rounded"
+                                  checked={editWarehouseIds.includes(w.id) || editWarehouseIds.includes('ALL')}
+                                  disabled={editWarehouseIds.includes('ALL')}
+                                  onChange={(e) => {
+                                    if (e.target.checked) {
+                                      setEditWarehouseIds(prev => [...prev.filter(id => id !== 'ALL'), w.id]);
+                                    } else {
+                                      setEditWarehouseIds(prev => prev.filter(id => id !== w.id));
+                                    }
+                                  }}
+                                />
+                                <span className="text-[11px] truncate max-w-[80px]" title={w.name}>{w.name}</span>
+                              </label>
+                            ))}
+                          </div>
+                        </div>
                       ) : (
-                        <span className="font-bold text-neutral-900 dark:text-white">{client.client_name}</span>
+                        <div className="flex flex-col gap-1">
+                          <span className="font-bold text-neutral-900 dark:text-white">{client.client_name}</span>
+                          <span className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30 px-1.5 py-0.5 rounded w-fit">
+                            {(!client.warehouse_ids || client.warehouse_ids.includes('ALL')) ? '전체 공용' : 
+                              (client.warehouse_ids.length > 0 ? 
+                                `${warehouses.find(w => w.id === client.warehouse_ids![0])?.name || '알 수 없음'}${client.warehouse_ids.length > 1 ? ` 외 ${client.warehouse_ids.length - 1}곳` : ''}` 
+                                : '소속 미지정')}
+                          </span>
+                        </div>
                       )}
                     </td>
                     <td className="px-6 py-3">
@@ -373,6 +486,32 @@ export default function ClientsPage() {
                       placeholder="회사명"
                       className="w-full p-2 border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-neutral-900 focus:outline-none focus:border-blue-500 text-sm"
                     />
+                    <div className="flex flex-wrap gap-1 p-2 bg-neutral-50 dark:bg-neutral-950 rounded-lg border border-neutral-200 dark:border-neutral-800">
+                      <span className="w-full text-xs font-medium text-neutral-500 mb-1">소속 창고 선택</span>
+                      <label className="flex items-center gap-1.5 px-2 py-1 rounded border cursor-pointer bg-white dark:bg-neutral-900">
+                        <input type="checkbox" className="w-3 h-3 text-blue-600 rounded" 
+                          checked={editWarehouseIds.includes('ALL')}
+                          onChange={(e) => {
+                            if (e.target.checked) setEditWarehouseIds(['ALL']);
+                            else setEditWarehouseIds([]);
+                          }}
+                        />
+                        <span className="font-bold text-xs">전체 공용</span>
+                      </label>
+                      {warehouses.map(w => (
+                        <label key={w.id} className={`flex items-center gap-1.5 px-2 py-1 rounded border cursor-pointer bg-white dark:bg-neutral-900 ${editWarehouseIds.includes('ALL') ? 'opacity-50' : ''}`}>
+                          <input type="checkbox" className="w-3 h-3 text-blue-600 rounded"
+                            checked={editWarehouseIds.includes(w.id) || editWarehouseIds.includes('ALL')}
+                            disabled={editWarehouseIds.includes('ALL')}
+                            onChange={(e) => {
+                              if (e.target.checked) setEditWarehouseIds(prev => [...prev.filter(id => id !== 'ALL'), w.id]);
+                              else setEditWarehouseIds(prev => prev.filter(id => id !== w.id));
+                            }}
+                          />
+                          <span className="text-xs truncate max-w-[80px]">{w.name}</span>
+                        </label>
+                      ))}
+                    </div>
                     <input
                       type="text"
                       value={editContact}
@@ -399,7 +538,15 @@ export default function ClientsPage() {
                 ) : (
                   <>
                     <div className="flex justify-between items-start">
-                      <h3 className="font-bold text-lg text-neutral-900 dark:text-white">{client.client_name}</h3>
+                      <div>
+                        <h3 className="font-bold text-lg text-neutral-900 dark:text-white">{client.client_name}</h3>
+                        <span className="inline-block mt-1 text-[10px] font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30 px-1.5 py-0.5 rounded">
+                          {(!client.warehouse_ids || client.warehouse_ids.includes('ALL')) ? '전체 공용' : 
+                            (client.warehouse_ids.length > 0 ? 
+                              `${warehouses.find(w => w.id === client.warehouse_ids![0])?.name || '알 수 없음'}${client.warehouse_ids.length > 1 ? ` 외 ${client.warehouse_ids.length - 1}곳` : ''}` 
+                              : '소속 미지정')}
+                        </span>
+                      </div>
                       <div className="flex gap-1">
                         <button onClick={() => startEdit(client)} className="p-2 text-neutral-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-colors">
                           <Edit2 className="w-4 h-4" />
