@@ -49,21 +49,32 @@ function HRContent() {
       const [attSnap, paySnap, leaveSnap, hrSettingsSnap, usersSnap] = await Promise.all([
         getDocs(query(collection(db, 'Companies', cc, 'Attendance'), where('date', '>=', firstDay))),
         getDocs(collection(db, 'Companies', cc, 'Payrolls')),
-        getDocs(collection(db, 'Companies', cc, 'LeaveRequests')),
-        getDoc(doc(db, 'Companies', cc, 'Settings', 'HR')),
-        getDocs(query(collection(db, 'Users'), where('company_code', '==', cc)))
+        getDocs(collection(db, 'Companies', cc, 'LeaveRequests'))
       ]);
+
+      let hrSettingsData: any = {};
+      let usersData: any[] = [];
+      try {
+        const token = await auth.currentUser?.getIdToken();
+        const res = await fetch("/api/companies/branches", { headers: { "Authorization": `Bearer ${token}` }});
+        if (res.ok) {
+          const data = await res.json();
+          hrSettingsData = { branches: data.branches, branch_codes: data.branch_codes };
+          usersData = data.staff || [];
+        }
+      } catch (err) {
+        console.error("API Fetch error:", err);
+      }
 
       const bMap: Record<string, string> = {};
       const rMap: Record<string, string> = {};
       const branches = new Set<string>();
       
-      if (hrSettingsSnap.exists() && hrSettingsSnap.data().branches) {
-        hrSettingsSnap.data().branches.forEach((b: string) => branches.add(b));
+      if (hrSettingsData.branches) {
+        hrSettingsData.branches.forEach((b: string) => branches.add(b));
       }
 
-      usersSnap.docs.forEach(d => {
-        const u = d.data();
+      usersData.forEach(u => {
         if (u.branch) {
           bMap[u.uid] = u.branch;
           bMap[u.user_name] = u.branch;
