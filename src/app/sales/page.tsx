@@ -28,6 +28,8 @@ function SalesContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const hasCustomPermission = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewSales !== false;
+  const canWrite = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canWriteSales !== false;
+  const canApproveOrders = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canApproveOrders === true;
   
   const tab = (searchParams.get('tab') as 'sales' | 'orders' | 'order-approvals' | 'approved-orders') || 'sales';
   const switchTab = (t: string) => router.push(`/sales?tab=${t}`, { scroll: false });
@@ -164,11 +166,11 @@ function SalesContent() {
   };
 
   const TABS = [
-    { key: 'sales',           label: '📊 영업/구매 주문' },
-    { key: 'orders',          label: '📋 발주 신청함' },
-    { key: 'order-approvals', label: '✅ 발주 결재함' },
-    { key: 'approved-orders', label: '📦 확정 발주 관리' },
-  ];
+    { key: 'sales',           label: '📊 영업/구매 주문', show: true },
+    { key: 'orders',          label: '📋 발주 신청함', show: true },
+    { key: 'order-approvals', label: '✅ 발주 결재함', show: canApproveOrders },
+    { key: 'approved-orders', label: '📦 확정 발주 관리', show: canApproveOrders },
+  ].filter(t => t.show);
 
   const totalSale = salesOrders.filter(o => o.type === 'SALE' && o.status !== 'CANCELED').reduce((s, o) => s + (o.amount || 0), 0);
   const pendingCount = inventoryOrders.filter(o => o.status === 'PENDING').length;
@@ -199,7 +201,7 @@ function SalesContent() {
           <h1 className="text-2xl font-bold flex items-center gap-2 text-gray-900 dark:text-white">
             <CreditCard className="text-indigo-500" /> 영업 & 구매 사이클
           </h1>
-          {tab === 'sales' && (
+          {tab === 'sales' && canWrite && (
             <button onClick={() => setShowForm(true)} className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium">
               <Plus className="w-4 h-4" /> 주문 등록
             </button>
