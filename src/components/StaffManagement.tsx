@@ -206,9 +206,13 @@ export default function StaffManagement() {
       return;
     }
     try {
+      const token = await auth.currentUser?.getIdToken();
       const res = await fetch("/api/companies/branches", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { 
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
+        },
         body: JSON.stringify({
           action: "create",
           companyCode: appUser!.company_code,
@@ -229,10 +233,14 @@ export default function StaffManagement() {
   const handleDeleteBranch = async (branch: string) => {
     if (!confirm(`'${branch}' 지점을 삭제하시겠습니까? (기존 직원들의 지점 정보는 유지됩니다)`)) return;
     try {
+      const token = await auth.currentUser?.getIdToken();
       const codeToDelete = branchCodes[branch];
       const res = await fetch("/api/companies/branches", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { 
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
+        },
         body: JSON.stringify({
           action: "delete",
           companyCode: appUser!.company_code,

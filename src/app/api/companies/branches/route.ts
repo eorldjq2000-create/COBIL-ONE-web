@@ -1,17 +1,26 @@
 import { NextResponse } from "next/server";
-import { adminDb } from "@/lib/firebaseAdmin";
-import { cookies } from "next/headers";
-import * as admin from "firebase-admin";
+import { getAdminDb } from "@/lib/firebase-admin";
+import { verifyFirebaseIdToken } from "@/lib/verify-firebase-token";
 
 export async function POST(request: Request) {
   try {
-    const sessionCookie = cookies().get("session")?.value;
-    if (!sessionCookie) {
+    const authHeader = request.headers.get("Authorization");
+    if (!authHeader?.startsWith("Bearer ")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const decodedClaims = await admin.auth().verifySessionCookie(sessionCookie, true);
-    const uid = decodedClaims.uid;
+    const token = authHeader.split("Bearer ")[1];
+    const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "";
+    
+    let decodedToken;
+    try {
+      decodedToken = await verifyFirebaseIdToken(token, projectId);
+    } catch (e) {
+      return NextResponse.json({ error: "Invalid token" }, { status: 401 });
+    }
+
+    const uid = decodedToken.uid;
+    const adminDb = getAdminDb();
 
     const userDoc = await adminDb.collection("Users").doc(uid).get();
     if (!userDoc.exists) {
