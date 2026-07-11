@@ -44,8 +44,8 @@ function ProductionContent() {
 
   const loadWarehouses = async () => {
     const cc = appUser!.company_code;
-    const snap = await getDocs(collection(db, 'Companies', cc, 'Warehouses'));
-    setWarehouses(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    const snap = await getDocs(collection(db, 'Companies', cc, 'Inventory_Lists'));
+    setWarehouses(snap.docs.map(d => ({ id: d.id, name: d.data().list_name || '이름 없음', ...d.data() })));
   };
 
   const loadBoms = async () => {
