@@ -132,8 +132,6 @@ export default function BillingSettingsPage() {
     }
   };
 
-  };
-
   return (
     <div className="max-w-5xl mx-auto p-4 md:p-8 pt-20">
       <h1 className="text-3xl font-bold mb-2">모듈형 요금제 구독 설정</h1>
