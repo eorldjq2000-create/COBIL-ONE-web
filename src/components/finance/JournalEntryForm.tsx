@@ -80,7 +80,10 @@ export default function JournalEntryForm({ onSuccess, onCancel }: JournalEntryFo
           id: doc.id,
           ...doc.data()
         })) as AccountModel[];
-        setAccounts(loadedAccounts.sort((a, b) => a.code.localeCompare(b.code)));
+        
+        // 중복 계정 제거 (code 기준)
+        const uniqueAccounts = Array.from(new Map(loadedAccounts.map(item => [item.code, item])).values());
+        setAccounts(uniqueAccounts.sort((a, b) => a.code.localeCompare(b.code)));
       }
     } catch (error) {
       console.error("Failed to load accounts", error);
