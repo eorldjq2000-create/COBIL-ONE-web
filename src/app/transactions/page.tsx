@@ -68,6 +68,7 @@ function TransactionsContent() {
   
   // Filters
   const [selectedMonth, setSelectedMonth] = useState(new Date().toISOString().slice(0, 7)) // YYYY-MM
+  const [showTodayOnly, setShowTodayOnly] = useState(false)
   const [selectedListId, setSelectedListId] = useState("all")
   const [filterType, setFilterType] = useState<"ALL" | "IN" | "OUT" | "PRODUCTION">("ALL")
 
@@ -77,21 +78,9 @@ function TransactionsContent() {
     const companyCode = appUser.company_code
     const listsQuery = query(collection(db, "Companies", companyCode, "Inventory_Lists"))
     const unsubLists = onSnapshot(listsQuery, snap => {
-      const fetchedLists = snap.docs.map(doc => ({ list_id: doc.id, list_name: doc.data().list_name }));
-      
-      // Warehouse 컬렉션도 추가로 가져와서 합칩니다 (생산 모듈과의 호환성을 위해)
-      getDocs(collection(db, "Companies", companyCode, "Warehouses")).then(whSnap => {
-         const whLists = whSnap.docs.map(doc => ({ list_id: doc.id, list_name: doc.data().name }));
-         
-         // 중복 제거 후 합치기
-         const combined = [...fetchedLists];
-         whLists.forEach(wh => {
-            if(!combined.find(c => c.list_id === wh.list_id)) combined.push(wh);
-         });
-         combined.sort((a, b) => (a.list_name || "").localeCompare(b.list_name || ""));
-         setLists(combined);
-      });
-      
+      const fetchedLists = snap.docs.map(doc => ({ list_id: doc.id, list_name: doc.data().list_name || "이름 없음" }));
+      fetchedLists.sort((a, b) => a.list_name.localeCompare(b.list_name));
+      setLists(fetchedLists);
     })
     return () => unsubLists()
   }, [appUser?.company_code])
@@ -103,7 +92,7 @@ function TransactionsContent() {
     setLoading(true)
 
     const q = query(
-      collection(db, "Companies", companyCode, "InventoryTransactions"),
+      collection(db, "Companies", companyCode, "Inventory_Transactions"),
       where("date", ">=", `${selectedMonth}-01`),
       where("date", "<=", `${selectedMonth}-31`)
     )
@@ -149,6 +138,12 @@ function TransactionsContent() {
   const filteredData = transactions.filter(tx => {
     if (selectedListId !== "all" && tx.list_id !== selectedListId && (tx as any).warehouse_id !== selectedListId) return false;
     
+    if (showTodayOnly) {
+      const todayDateStr = new Date().toISOString().split("T")[0];
+      const txDate = (tx as any).date || (tx.created_at ? tx.created_at.toDate().toISOString().split("T")[0] : null);
+      if (txDate !== todayDateStr) return false;
+    }
+    
     // Type Filter
     const isProduction = (tx as any).sub_type === '생산출고' || (tx as any).sub_type === '생산입고' || (tx as any).note?.includes('생산');
     if (filterType === 'IN' && (tx.type !== 'IN' || isProduction)) return false;
@@ -189,15 +184,24 @@ function TransactionsContent() {
       {/* Filters Toolbar */}
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-4 flex flex-col md:flex-row gap-4 items-center justify-between shadow-sm">
         <div className="flex flex-col sm:flex-row items-center gap-4 w-full md:w-auto">
-          {/* Month Picker */}
+          {/* Month Picker & Today Toggle */}
           <div className="flex items-center gap-2 w-full sm:w-auto">
-            <Calendar className="w-5 h-5 text-neutral-400" />
+            <Calendar className="w-5 h-5 text-neutral-400 shrink-0" />
             <input 
               type="month" 
               value={selectedMonth}
               onChange={e => setSelectedMonth(e.target.value)}
-              className="px-3 py-2 bg-neutral-50 dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-lg text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 w-full"
+              className="px-3 py-2 bg-neutral-50 dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-lg text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 w-full sm:w-auto"
             />
+            <label className="flex items-center gap-2 ml-1 cursor-pointer border border-neutral-300 dark:border-neutral-700 px-3 py-2 rounded-lg bg-neutral-50 dark:bg-neutral-950 transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-900 shrink-0">
+              <input 
+                type="checkbox" 
+                checked={showTodayOnly}
+                onChange={e => setShowTodayOnly(e.target.checked)}
+                className="w-4 h-4 text-blue-600 rounded border-gray-300"
+              />
+              <span className="text-sm font-medium text-neutral-700 dark:text-neutral-300 whitespace-nowrap">당일 보기</span>
+            </label>
           </div>
 
           {/* Warehouse Dropdown */}
