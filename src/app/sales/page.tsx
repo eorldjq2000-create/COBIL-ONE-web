@@ -390,7 +390,15 @@ function SalesContent() {
                           <p className="font-medium text-gray-900 dark:text-white">{o.item_name}</p>
                           <p className="text-xs text-gray-400">승인자: {o.approved_by || '시스템'}</p>
                         </div>
-                        <span className="font-bold text-indigo-600">{o.quantity} {o.unit}</span>
+                        <div className="flex items-center gap-4">
+                          <span className="font-bold text-indigo-600">{o.quantity} {o.unit}</span>
+                          <button 
+                            onClick={() => handleSendGroupEmail(clientName, [o])} 
+                            className="px-3 py-1.5 text-xs font-medium text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors"
+                          >
+                            개별 발송
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>
