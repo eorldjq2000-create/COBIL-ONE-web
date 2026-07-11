@@ -283,6 +283,18 @@ service cloud.firestore {
         allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
       }
 
+      // 재고 (Inventory - 생산 연동 신규)
+      match /Inventory/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow create, update, delete: if isAuthenticated() && belongsToCompany(companyCode);
+      }
+
+      // 입출고 내역 (InventoryTransactions - 신규 트랜잭션용)
+      match /InventoryTransactions/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow create, update, delete: if isAuthenticated() && belongsToCompany(companyCode);
+      }
+
       // 근태
       match /Attendance/{docId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
