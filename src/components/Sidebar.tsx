@@ -358,10 +358,8 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
           )}
 
           {/* ERP 프리미엄 모듈 - 아코디언 서브메뉴 */}
-          <div className="pt-4 mt-2 border-t border-neutral-200 dark:border-neutral-800">
-            <div className="px-4 py-2 text-xs font-bold text-neutral-400 uppercase tracking-wider">ERP 프리미엄 모듈</div>
-
-            {[
+          {(() => {
+            const availableErpModules = [
               {
                 key: 'finance', label: '스마트 회계 & 자금', icon: Calculator, href: '/finance',
                 permissionKey: 'canViewFinance' as keyof UserPermissions,
@@ -409,7 +407,15 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
             ].filter(module => {
               if (appUser?.role === 'master' || appUser?.role === 'admin') return true;
               return appUser?.custom_permissions?.[module.permissionKey] !== false;
-            }).map(module => {
+            });
+
+            if (availableErpModules.length === 0) return null;
+
+            return (
+              <div className="pt-4 mt-2 border-t border-neutral-200 dark:border-neutral-800">
+                <div className="px-4 py-2 text-xs font-bold text-neutral-400 uppercase tracking-wider">ERP 프리미엄 모듈</div>
+                {availableErpModules.map(module => {
+
               const isLocked = !hasModule(module.key)
               const isExpanded = expandedErpModule === module.key
               const isModuleActive = pathname.startsWith(module.href.split('?')[0])
@@ -460,6 +466,8 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
               )
             })}
           </div>
+          );
+        })()}
           
           <div className="pt-4 mt-4 border-t border-neutral-200 dark:border-neutral-800">
             <NavItem href="/manual" icon={HelpCircle} pathname={pathname} onClose={onClose} label="시스템 도움말" />
