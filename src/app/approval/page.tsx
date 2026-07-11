@@ -6,14 +6,16 @@ import { db } from '@/lib/firebase';
 import { collection, query, where, orderBy, getDocs, addDoc, updateDoc, doc, serverTimestamp } from 'firebase/firestore';
 import { FileText, Plus, X, CheckCircle2, XCircle, Clock, ChevronRight, Send } from "lucide-react";
 import { toast } from 'sonner';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation';
 
 const DOC_TYPES = ['지출결의서', '구매품의서', '업무보고서', '휴가신청서', '기안서', '계약승인요청'];
 
 function ApprovalContent() {
   const { appUser } = useAuth();
   const searchParams = useSearchParams();
-  const [tab, setTab] = useState<'mine' | 'pending'>((searchParams.get('tab') as any) || 'mine');
+  const router = useRouter();
+  const tab = (searchParams.get('tab') as 'mine' | 'pending') || 'mine';
+  const switchTab = (t: string) => router.push(`/approval?tab=${t}`, { scroll: false });
   const [docs, setDocs] = useState<any[]>([]);
   const [pendingDocs, setPendingDocs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -130,8 +132,8 @@ function ApprovalContent() {
 
         {/* 탭 */}
         <div className="flex gap-1 bg-gray-100 dark:bg-neutral-800 p-1 rounded-lg w-fit">
-          <button onClick={() => setTab('mine')} className={`px-4 py-2 rounded-md text-sm font-medium transition ${tab === 'mine' ? 'bg-white dark:bg-neutral-900 shadow text-indigo-600' : 'text-gray-500'}`}>📄 내 결재 문서</button>
-          <button onClick={() => setTab('pending')} className={`px-4 py-2 rounded-md text-sm font-medium transition flex items-center gap-1 ${tab === 'pending' ? 'bg-white dark:bg-neutral-900 shadow text-indigo-600' : 'text-gray-500'}`}>
+          <button onClick={() => switchTab('mine')} className={`px-4 py-2 rounded-md text-sm font-medium transition ${tab === 'mine' ? 'bg-white dark:bg-neutral-900 shadow text-indigo-600' : 'text-gray-500'}`}>📄 내 결재 문서</button>
+          <button onClick={() => switchTab('pending')} className={`px-4 py-2 rounded-md text-sm font-medium transition flex items-center gap-1 ${tab === 'pending' ? 'bg-white dark:bg-neutral-900 shadow text-indigo-600' : 'text-gray-500'}`}>
             ✍️ 결재 대기함 {pendingDocs.length > 0 && <span className="ml-1 px-1.5 py-0.5 bg-red-500 text-white rounded-full text-xs">{pendingDocs.length}</span>}
           </button>
         </div>

@@ -27,9 +27,8 @@ function SalesContent() {
   const { appUser } = useAuth();
   const searchParams = useSearchParams();
   const router = useRouter();
-  const initialTab = (searchParams.get('tab') as string) || 'sales';
-
-  const [tab, setTab] = useState<'sales' | 'orders' | 'order-approvals' | 'approved-orders'>(initialTab as any);
+  const tab = (searchParams.get('tab') as 'sales' | 'orders' | 'order-approvals' | 'approved-orders') || 'sales';
+  const switchTab = (t: string) => router.push(`/sales?tab=${t}`, { scroll: false });
   const [salesOrders, setSalesOrders] = useState<any[]>([]);
   const [inventoryOrders, setInventoryOrders] = useState<any[]>([]);
   const [allItems, setAllItems] = useState<any[]>([]);
@@ -195,7 +194,7 @@ function SalesContent() {
         {/* 탭 */}
         <div className="flex gap-1 bg-gray-100 dark:bg-neutral-800 p-1 rounded-lg flex-wrap">
           {TABS.map(t => (
-            <button key={t.key} onClick={() => setTab(t.key as any)}
+            <button key={t.key} onClick={() => switchTab(t.key as any)}
               className={`px-4 py-2 rounded-md text-sm font-medium transition flex items-center gap-1 ${tab === t.key ? 'bg-white dark:bg-neutral-900 shadow text-indigo-600' : 'text-gray-500 hover:text-gray-700'}`}>
               {t.label}
               {t.key === 'order-approvals' && pendingCount > 0 && (

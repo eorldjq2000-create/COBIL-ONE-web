@@ -13,9 +13,9 @@ function HRContent() {
   const { appUser } = useAuth();
   const searchParams = useSearchParams();
   const router = useRouter();
-  const [tab, setTab] = useState<'attendance' | 'payroll' | 'leave' | 'staff'>(
-    (searchParams.get('tab') as any) || 'attendance'
-  );
+  // URL 쿼리에서 직접 읽어야 사이드바 클릭 시 탭이 반응함
+  const tab = (searchParams.get('tab') as 'attendance' | 'payroll' | 'leave' | 'staff') || 'attendance';
+  const switchTab = (t: string) => router.push(`/hr?tab=${t}`, { scroll: false });
   const [attendances, setAttendances] = useState<any[]>([]);
   const [payrolls, setPayrolls] = useState<any[]>([]);
   const [leaves, setLeaves] = useState<any[]>([]);
@@ -148,7 +148,7 @@ function HRContent() {
         {/* 탭 */}
         <div className="flex gap-1 bg-gray-100 dark:bg-neutral-800 p-1 rounded-lg w-fit flex-wrap">
           {[{ key: 'attendance', label: '⏱ 근태 기록' }, { key: 'payroll', label: '💰 급여 명세' }, { key: 'leave', label: '🏖 휴가 관리' }, { key: 'staff', label: '👥 직원 관리' }].map(t => (
-            <button key={t.key} onClick={() => setTab(t.key as any)}
+            <button key={t.key} onClick={() => switchTab(t.key as any)}
               className={`px-4 py-2 rounded-md text-sm font-medium transition ${tab === t.key ? 'bg-white dark:bg-neutral-900 shadow text-indigo-600' : 'text-gray-500'}`}>
               {t.label}
             </button>

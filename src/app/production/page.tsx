@@ -1,15 +1,19 @@
 "use client";
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/lib/firebase';
 import { collection, query, where, orderBy, getDocs, addDoc, updateDoc, doc, serverTimestamp } from 'firebase/firestore';
 import { Box, Plus, X, ChevronRight, Package, Layers, AlertCircle, CheckCircle2 } from "lucide-react";
 import { toast } from 'sonner';
+import { useSearchParams, useRouter } from 'next/navigation';
 
-export default function ProductionModule() {
+function ProductionContent() {
   const { appUser } = useAuth();
-  const [tab, setTab] = useState<'bom' | 'orders'>('bom');
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const tab = (searchParams.get('tab') as 'bom' | 'orders') || 'bom';
+  const switchTab = (t: string) => router.push(`/production?tab=${t}`, { scroll: false });
   const [boms, setBoms] = useState<any[]>([]);
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -123,7 +127,7 @@ export default function ProductionModule() {
         {/* 탭 */}
         <div className="flex gap-1 bg-gray-100 dark:bg-neutral-800 p-1 rounded-lg w-fit">
           {(['bom', 'orders'] as const).map(t => (
-            <button key={t} onClick={() => setTab(t)}
+            <button key={t} onClick={() => switchTab(t)}
               className={`px-5 py-2 rounded-md text-sm font-medium transition ${tab === t ? 'bg-white dark:bg-neutral-900 shadow text-indigo-600' : 'text-gray-500 hover:text-gray-700'}`}>
               {t === 'bom' ? '📋 BOM 목록' : '🏭 생산지시 현황'}
             </button>
@@ -310,5 +314,13 @@ export default function ProductionModule() {
         )}
       </div>
     </SubscriptionGuard>
+  );
+}
+
+export default function ProductionModule() {
+  return (
+    <Suspense fallback={<div className="p-8 text-center text-gray-400">로딩 중...</div>}>
+      <ProductionContent />
+    </Suspense>
   );
 }
