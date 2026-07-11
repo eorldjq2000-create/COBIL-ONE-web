@@ -218,8 +218,8 @@ export default function BillingSettingsPage() {
             {/* 환불 규정 추가 */}
             <div className="mt-6 p-4 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed border border-neutral-100 dark:border-neutral-800">
               <h4 className="font-bold text-neutral-700 dark:text-neutral-300 mb-2">환불 및 해지 정책 안내</h4>
-              결제일로부터 7일 이내에는 즉시 전액 환불 및 해지가 가능합니다. 단, 상품의 사용 이력이 없는 경우에 한하여 전액 환불을 받을 수 있으며, 이미 서비스를 이용한 상태라면 경과된 기간에 상응하는 이용료 및 위약금을 공제한 후 남은 금액을 환불받게 됩니다.<br/><br/>
-              결제 후 7일이 지난 경우에는 당월 사용분을 유지한 후 다음 달부터 정기결제가 해지(청구 중단) 처리됩니다.
+              결제 후 7일간은 시스템 점검 및 테스트 기간으로 간주하여 위약금을 부과하지 않습니다. 7일 이내 해지 시 즉시 전액 환불됩니다.<br/><br/>
+              단, 7일 경과 후 시스템 내 최초 데이터 생성 시 실질적 이용으로 간주하며, 이후 중도 해지 시 (사용일수 일할 계산 + 잔여 금액의 10% 위약금)이 차감 후 환불됩니다.
             </div>
           </div>
         </div>

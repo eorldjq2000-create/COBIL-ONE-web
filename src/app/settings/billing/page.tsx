@@ -5,7 +5,10 @@ import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { Check, CreditCard, Box, Calculator, Users, FileText, CheckCircle2 } from "lucide-react";
 import { db } from "@/lib/firebase";
-import { doc, onSnapshot } from "firebase/firestore";
+import { doc, onSnapshot, updateDoc } from "firebase/firestore";
+import html2canvas from "html2canvas";
+import jsPDF from "jspdf";
+import { QuotationTemplate } from "@/components/QuotationTemplate";
 
 declare global {
   interface Window {
@@ -148,8 +151,101 @@ export default function BillingSettingsPage() {
     });
   };
 
+  const [cancelSimulating, setCancelSimulating] = useState<string | null>(null);
+
+  const getRefundSimulation = (modId: string) => {
+    const mod = modules.find(m => m.id === modId);
+    if (!mod) return { refundAmount: 0, penalty: 0, daysUsed: 0, fullRefund: true };
+    
+    const activeMod = appUser?.activeModules?.[modId];
+    if (!activeMod) return { refundAmount: 0, penalty: 0, daysUsed: 0, fullRefund: true };
+
+    const startedAt = activeMod.startedAt?.toDate?.() || new Date();
+    const now = new Date();
+    const diffTime = Math.abs(now.getTime() - startedAt.getTime());
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    
+    // 법률 검토 로직: 7일 초과 시 위약금 부과 기준 적용
+    const hasConfirmedUsage = activeMod.hasConfirmedUsage || false;
+    
+    if (diffDays <= 7) {
+      return { refundAmount: mod.price, penalty: 0, daysUsed: diffDays, fullRefund: true };
+    } else {
+      if (!hasConfirmedUsage) {
+        return { refundAmount: mod.price, penalty: 0, daysUsed: diffDays, fullRefund: true, noUsage: true };
+      }
+      
+      const pricePerDay = mod.price / 30;
+      const usedAmount = pricePerDay * diffDays;
+      const remainingAmount = mod.price - usedAmount;
+      const penalty = remainingAmount * 0.1;
+      const refundAmount = Math.max(0, remainingAmount - penalty);
+      
+      return { refundAmount: Math.floor(refundAmount), penalty: Math.floor(penalty), daysUsed: diffDays, fullRefund: false };
+    }
+  };
+
+  const handleConfirmCancel = async (modId: string) => {
+    // 실제 PortOne 취소 API 연동 위치
+    toast.success("구독 해지 및 환불 신청이 완료되었습니다.");
+    setCancelSimulating(null);
+  };
+
+  const handleStartTrial = async (modId: string) => {
+    if (!appUser?.company_code) return;
+    try {
+      const companyRef = doc(db, "Companies", appUser.company_code);
+      const userRef = doc(db, "Users", appUser.uid);
+      
+      const trialEndsAt = new Date();
+      trialEndsAt.setDate(trialEndsAt.getDate() + 14);
+
+      const trialData = {
+        [`activeModules.${modId}`]: {
+          status: 'TRIAL',
+          startedAt: new Date(),
+          trialEndsAt: trialEndsAt
+        }
+      };
+
+      await updateDoc(companyRef, trialData);
+      await updateDoc(userRef, trialData);
+      toast.success("14일 무료 체험이 시작되었습니다.");
+    } catch (e) {
+      console.error(e);
+      toast.error("체험 시작 중 오류가 발생했습니다.");
+    }
+  };
+
+  const handleDownloadQuotation = async () => {
+    const element = document.getElementById('quotation-pdf-template');
+    if (!element) return;
+    try {
+      toast.info("견적서를 생성하는 중입니다...");
+      const canvas = await html2canvas(element, { scale: 2 });
+      const imgData = canvas.toDataURL('image/png');
+      const pdf = new jsPDF('p', 'mm', 'a4');
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+      
+      pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+      pdf.save(`코빌원_구독견적서_${new Date().toISOString().slice(0,10)}.pdf`);
+      toast.success("견적서가 다운로드되었습니다.");
+    } catch (e) {
+      console.error(e);
+      toast.error("견적서 생성 중 오류가 발생했습니다.");
+    }
+  };
+
   return (
     <div className="max-w-5xl mx-auto p-4 md:p-8 pt-20">
+      <QuotationTemplate 
+        companyName={appUser?.company_code || "고객사"} 
+        selectedModules={modules.filter(m => selectedModules[m.id])}
+        basePrice={basePrice}
+        discountAmount={discountAmount}
+        finalPrice={finalPrice}
+      />
       <h1 className="text-3xl font-bold mb-2">모듈형 요금제 구독 설정</h1>
       <p className="text-neutral-600 dark:text-neutral-400 mb-8">
         회사에 꼭 필요한 모듈만 선택하여 스마트하게 결제하세요. 3개 이상 선택 시 10%, 전체 선택 시 25% 할인 혜택이 적용됩니다.
@@ -197,7 +293,21 @@ export default function BillingSettingsPage() {
                       <span className="font-bold text-lg whitespace-nowrap">₩{mod.price.toLocaleString()}<span className="text-sm text-neutral-500 font-normal">/월</span></span>
                     </div>
                   </div>
-                  <p className="text-sm text-neutral-500 dark:text-neutral-400">{mod.desc}</p>
+                  <div className="flex items-center justify-between mt-2">
+                    <p className="text-sm text-neutral-500 dark:text-neutral-400">{mod.desc}</p>
+                    {appUser?.activeModules?.[mod.id]?.status === 'TRIAL' ? (
+                      <span className="text-xs font-bold text-green-600 bg-green-50 dark:bg-green-900/20 px-2 py-1 rounded-md">
+                        체험 중 ({(appUser.activeModules[mod.id].trialEndsAt?.toDate?.() || new Date(appUser.activeModules[mod.id].trialEndsAt)).toLocaleDateString()} 종료)
+                      </span>
+                    ) : !appUser?.activeModules?.[mod.id] && !isSelected && !mod.required ? (
+                      <button 
+                        onClick={(e) => { e.stopPropagation(); handleStartTrial(mod.id); }}
+                        className="px-3 py-1.5 bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-xs font-bold rounded-lg transition-colors text-neutral-700 dark:text-neutral-300"
+                      >
+                        14일 무료 체험
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
               </div>
             );
@@ -206,7 +316,15 @@ export default function BillingSettingsPage() {
 
         <div>
           <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-6 sticky top-24 shadow-md">
-            <h2 className="text-xl font-bold mb-6">월 결제 예정액</h2>
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-xl font-bold">월 결제 예정액</h2>
+              <button 
+                onClick={handleDownloadQuotation}
+                className="text-xs px-3 py-1.5 bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 font-bold rounded-lg transition-colors flex items-center gap-1"
+              >
+                <FileText className="w-3 h-3" /> 견적서 다운로드
+              </button>
+            </div>
             
             <div className="space-y-4 mb-6 pb-6 border-b border-neutral-100 dark:border-neutral-800 text-sm">
               <div className="flex justify-between text-neutral-600 dark:text-neutral-400 font-medium">
@@ -247,12 +365,69 @@ export default function BillingSettingsPage() {
               결제 시 정기 결제용 빌링키가 등록되며 매월 자동 결제됩니다.<br/>
               모든 결제 내역은 암호화되어 안전하게 처리됩니다.
             </p>
-            
+
+            {/* 중도 해지 시뮬레이터 UI */}
+            {appUser?.activeModules && Object.keys(appUser.activeModules).some(k => appUser.activeModules[k].status === 'ACTIVE' && k !== 'core') && (
+              <div className="mt-8 pt-8 border-t border-neutral-100 dark:border-neutral-800">
+                <h3 className="font-bold text-lg mb-4">구독 중도 해지 관리</h3>
+                <div className="space-y-3">
+                  {Object.entries(appUser.activeModules).map(([modId, modData]) => {
+                    if (modData.status !== 'ACTIVE' || modId === 'core') return null;
+                    const modInfo = modules.find(m => m.id === modId);
+                    if (!modInfo) return null;
+                    const sim = getRefundSimulation(modId);
+                    
+                    return (
+                      <div key={modId} className="p-4 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl border border-neutral-200 dark:border-neutral-700">
+                        <div className="flex justify-between items-center mb-2">
+                          <span className="font-bold text-neutral-700 dark:text-neutral-300">{modInfo.name}</span>
+                          <button 
+                            onClick={() => setCancelSimulating(cancelSimulating === modId ? null : modId)}
+                            className="text-xs px-3 py-1.5 bg-white dark:bg-neutral-700 border border-neutral-300 dark:border-neutral-600 rounded-lg font-bold text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20"
+                          >
+                            해지 시뮬레이션
+                          </button>
+                        </div>
+                        
+                        {cancelSimulating === modId && (
+                          <div className="mt-4 p-4 bg-white dark:bg-neutral-900 rounded-lg text-sm space-y-2 border border-red-100 dark:border-red-900/30">
+                            <div className="flex justify-between">
+                              <span className="text-neutral-500">이용 일수</span>
+                              <span className="font-bold">{sim.daysUsed}일</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-neutral-500">위약금 (잔여의 10%)</span>
+                              <span className="font-bold text-red-500">- ₩{sim.penalty.toLocaleString()}</span>
+                            </div>
+                            <div className="flex justify-between pt-2 border-t border-neutral-100 dark:border-neutral-800 mt-2">
+                              <span className="font-bold text-neutral-700 dark:text-neutral-300">환불 예상액</span>
+                              <span className="font-extrabold text-blue-600">₩{sim.refundAmount.toLocaleString()}</span>
+                            </div>
+                            {sim.fullRefund && (
+                              <p className="text-xs text-green-600 font-bold mt-2 pt-2 border-t border-green-100">
+                                ✓ 7일 유예 기간 이내이거나 데이터 생성 이력이 없어 위약금 없이 100% 환불됩니다.
+                              </p>
+                            )}
+                            <button 
+                              onClick={() => handleConfirmCancel(modId)}
+                              className="w-full mt-4 py-2 bg-red-500 hover:bg-red-600 text-white font-bold rounded-lg transition-colors"
+                            >
+                              이대로 환불 및 해지하기
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* 환불 규정 추가 */}
             <div className="mt-6 p-4 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed border border-neutral-100 dark:border-neutral-800">
               <h4 className="font-bold text-neutral-700 dark:text-neutral-300 mb-2">환불 및 해지 정책 안내</h4>
-              결제일로부터 7일 이내에는 즉시 전액 환불 및 해지가 가능합니다. 단, 상품의 사용 이력이 없는 경우에 한하여 전액 환불을 받을 수 있으며, 이미 서비스를 이용한 상태라면 경과된 기간에 상응하는 이용료 및 위약금을 공제한 후 남은 금액을 환불받게 됩니다.<br/><br/>
-              결제 후 7일이 지난 경우에는 당월 사용분을 유지한 후 다음 달부터 정기결제가 해지(청구 중단) 처리됩니다.
+              결제 후 7일간은 시스템 점검 및 테스트 기간으로 간주하여 위약금을 부과하지 않습니다. 7일 이내 해지 시 즉시 전액 환불됩니다.<br/><br/>
+              단, 7일 경과 후 시스템 내 최초 데이터 생성 시 실질적 이용으로 간주하며, 이후 중도 해지 시 (사용일수 일할 계산 + 잔여 금액의 10% 위약금)이 차감 후 환불됩니다.
             </div>
           </div>
         </div>

@@ -83,6 +83,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
       })
     }
   }, [lists, router])
+  const [isWarehouseExpanded, setIsWarehouseExpanded] = useState(false)
   const [isListsExpanded, setIsListsExpanded] = useState(false)
   const [isOrdersExpanded, setIsOrdersExpanded] = useState(false)
   const [expandedErpModule, setExpandedErpModule] = useState<string | null>(null)
@@ -257,105 +258,121 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
           <NavItem href="/board/notice" icon={Megaphone} pathname={pathname} onClose={onClose} label="공지사항" />
           <NavItem href="/meetings" icon={Users} pathname={pathname} onClose={onClose} label="온라인 회의 (AI 요약)" isActive={pathname.startsWith("/meetings")} isLocked={!getPlanLimits(appUser?.planType).canUseMeetings} onLockClick={setUpgradeFeature} />
           
-          {/* Inventory Lists Collapsible */}
+          {/* 창고 관리 통합 메뉴 */}
           <div className="pt-2">
             <div className="flex items-center justify-between px-4 py-3 group">
               <button 
-                onClick={() => setIsListsExpanded(!isListsExpanded)}
-                className="flex items-center gap-3 font-medium text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition-colors"
+                onClick={() => setIsWarehouseExpanded(!isWarehouseExpanded)}
+                className="flex items-center gap-3 font-medium text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition-colors w-full"
               >
-                <Package className="w-5 h-5" />
-                창고 목록
-                {isListsExpanded ? <ChevronDown className="w-4 h-4 ml-1" /> : <ChevronRight className="w-4 h-4 ml-1" />}
+                <Package className="w-5 h-5 shrink-0" />
+                <span className="flex-1 text-left">창고 관리</span>
+                {isWarehouseExpanded ? <ChevronDown className="w-4 h-4 ml-1" /> : <ChevronRight className="w-4 h-4 ml-1" />}
               </button>
-              {(appUser?.permission_level !== undefined && appUser.permission_level >= 3) && (
-                <button 
-                  onClick={() => setIsCreateModalOpen(true)}
-                  className="p-1 rounded bg-neutral-100 dark:bg-neutral-800 text-neutral-500 hover:text-blue-600 dark:hover:text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity"
-                  title="새 창고 추가"
-                >
-                  <Plus className="w-4 h-4" />
-                </button>
-              )}
             </div>
             
-            {isListsExpanded && (
+            {isWarehouseExpanded && (
               <div className="mt-1 ml-4 pl-4 border-l border-neutral-200 dark:border-neutral-800 space-y-1">
-                {lists.length === 0 ? (
-                  <div className="px-4 py-2 text-xs text-neutral-400">등록된 창고가 없습니다</div>
-                ) : (
-                  lists.map(list => (
-                    <div key={list.list_id} className="group relative flex items-center">
-                      {editingListId === list.list_id ? (
-                        <div className="flex items-center gap-1 w-full px-2 py-1">
-                          <input 
-                            autoFocus
-                            type="text" 
-                            value={editingListName}
-                            onChange={e => setEditingListName(e.target.value)}
-                            onKeyDown={e => e.key === 'Enter' && handleSaveListName(list.list_id)}
-                            className="flex-1 min-w-0 p-1 text-sm bg-white dark:bg-neutral-950 border border-blue-500 rounded focus:outline-none"
-                          />
-                          <button onClick={() => handleSaveListName(list.list_id)} className="p-1 text-blue-600 hover:bg-blue-100 rounded">
-                            <Save className="w-4 h-4" />
-                          </button>
-                          <button onClick={() => setEditingListId(null)} className="p-1 text-neutral-500 hover:bg-neutral-200 rounded">
-                            <X className="w-4 h-4" />
-                          </button>
-                        </div>
+                
+                {/* 창고 목록 (서브 아코디언) */}
+                <div className="relative flex items-center group">
+                  <button 
+                    onClick={() => setIsListsExpanded(!isListsExpanded)}
+                    className="flex-1 flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-colors text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                  >
+                    <FolderTree className="w-5 h-5" />
+                    <span className="flex-1 text-left whitespace-nowrap tracking-tight text-[15px]">창고 목록</span>
+                    {isListsExpanded ? <ChevronDown className="w-4 h-4 ml-1" /> : <ChevronRight className="w-4 h-4 ml-1" />}
+                  </button>
+                  {(appUser?.permission_level !== undefined && appUser.permission_level >= 3) && (
+                    <button 
+                      onClick={() => setIsCreateModalOpen(true)}
+                      className="absolute right-3 p-1.5 rounded-lg bg-white dark:bg-neutral-800 shadow-sm border border-neutral-200 dark:border-neutral-700 text-neutral-500 hover:text-blue-600 dark:hover:text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                      title="새 창고 추가"
+                    >
+                      <Plus className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+                  
+                {isListsExpanded && (
+                  <div className="mt-1 ml-6 pl-4 border-l border-neutral-200 dark:border-neutral-800 space-y-1">
+                    {lists.length === 0 ? (
+                        <div className="px-3 py-2 text-xs text-neutral-400">등록된 창고가 없습니다</div>
                       ) : (
-                        <>
-                          <Link
-                            href={`/lists/${list.list_id}`}
-                            onClick={() => onClose()}
-                            className={`flex-1 flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                              pathname === `/lists/${list.list_id}`
-                                ? "bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400"
-                                : "text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800/50"
-                            }`}
-                          >
-                            <FolderTree className="w-4 h-4 shrink-0" />
-                            <span className="truncate pr-6">{list.list_name}</span>
-                          </Link>
-                          {(appUser?.permission_level !== undefined && appUser.permission_level >= 3) && (
-                            <div className="absolute right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                              <button 
-                                onClick={(e) => {
-                                  e.preventDefault()
-                                  setEditingListId(list.list_id)
-                                  setEditingListName(list.list_name)
-                                }}
-                                className="p-1.5 text-neutral-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-md transition-colors"
-                                title="이름 변경"
-                              >
-                                <Edit2 className="w-3.5 h-3.5" />
-                              </button>
-                              <button 
-                                onClick={(e) => {
-                                  e.preventDefault()
-                                  handleDeleteList(list.list_id, list.list_name)
-                                }}
-                                className="p-1.5 text-neutral-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-md transition-colors"
-                                title="창고 삭제"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          )}
-                        </>
+                        lists.map(list => (
+                          <div key={list.list_id} className="group relative flex items-center">
+                            {editingListId === list.list_id ? (
+                              <div className="flex items-center gap-1 w-full px-2 py-1">
+                                <input 
+                                  autoFocus
+                                  type="text" 
+                                  value={editingListName}
+                                  onChange={e => setEditingListName(e.target.value)}
+                                  onKeyDown={e => e.key === 'Enter' && handleSaveListName(list.list_id)}
+                                  className="flex-1 min-w-0 p-1 text-sm bg-white dark:bg-neutral-950 border border-blue-500 rounded focus:outline-none"
+                                />
+                                <button onClick={() => handleSaveListName(list.list_id)} className="p-1 text-blue-600 hover:bg-blue-100 rounded">
+                                  <Save className="w-4 h-4" />
+                                </button>
+                                <button onClick={() => setEditingListId(null)} className="p-1 text-neutral-500 hover:bg-neutral-200 rounded">
+                                  <X className="w-4 h-4" />
+                                </button>
+                              </div>
+                            ) : (
+                              <>
+                                <Link
+                                  href={`/lists/${list.list_id}`}
+                                  onClick={() => onClose()}
+                                  className={`flex-1 flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                                    pathname === `/lists/${list.list_id}`
+                                      ? "bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400"
+                                      : "text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800/50"
+                                  }`}
+                                >
+                                  <FolderTree className="w-4 h-4 shrink-0" />
+                                  <span className="truncate pr-6">{list.list_name}</span>
+                                </Link>
+                                {(appUser?.permission_level !== undefined && appUser.permission_level >= 3) && (
+                                  <div className="absolute right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <button 
+                                      onClick={(e) => {
+                                        e.preventDefault()
+                                        setEditingListId(list.list_id)
+                                        setEditingListName(list.list_name)
+                                      }}
+                                      className="p-1.5 text-neutral-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-md transition-colors"
+                                      title="이름 변경"
+                                    >
+                                      <Edit2 className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button 
+                                      onClick={(e) => {
+                                        e.preventDefault()
+                                        handleDeleteList(list.list_id, list.list_name)
+                                      }}
+                                      className="p-1.5 text-neutral-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-md transition-colors"
+                                      title="창고 삭제"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        ))
                       )}
                     </div>
-                  ))
-                )}
+                  )}
+
+                  <NavItem href="/branch-transfer" icon={FolderTree} pathname={pathname} onClose={onClose} label="창고 재고이동" isLocked={!getPlanLimits(appUser?.planType).canUseMultiBranch} onLockClick={setUpgradeFeature} />
+                  {appUser?.custom_permissions?.canViewTransactions !== false && (
+                    <NavItem href="/transactions" icon={ClipboardList} pathname={pathname} onClose={onClose} label="입출고 내역" />
+                  )}
               </div>
             )}
           </div>
-
-          <NavItem href="/branch-transfer" icon={FolderTree} pathname={pathname} onClose={onClose} label="창고 재고이동" isLocked={!getPlanLimits(appUser?.planType).canUseMultiBranch} onLockClick={setUpgradeFeature} />
-
-          {appUser?.custom_permissions?.canViewTransactions !== false && (
-            <NavItem href="/transactions" icon={ClipboardList} pathname={pathname} onClose={onClose} label="입출고 내역" />
-          )}
 
           {/* ERP 프리미엄 모듈 - 아코디언 서브메뉴 */}
           {(() => {

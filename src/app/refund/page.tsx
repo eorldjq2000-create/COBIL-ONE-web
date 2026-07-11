@@ -23,10 +23,10 @@ export default function RefundPage() {
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">2. 월간 결제 환불</h2>
-            <ul className="list-disc pl-5 mt-2 space-y-2">
-              <li><strong>결제일로부터 7일 이내:</strong> 서비스를 이용하지 않은 경우 전액 환불이 가능합니다. (단, 결제 후 서비스를 이용한 이력이 있는 경우에는 전액 환불이 제한될 수 있으며, 일할 계산되어 환불됩니다.)</li>
-              <li><strong>결제일로부터 7일 경과 후:</strong> 해당 월의 결제 취소는 불가하며, 다음 달 결제부터 해지가 적용됩니다. 잔여 기간에 대한 부분 환불은 제공되지 않습니다.</li>
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">2. 월간 결제 환불 및 중도 해지 위약금</h2>
+            <ul className="list-disc pl-5 space-y-2">
+              <li><strong>결제일로부터 7일 이내:</strong> 시스템 점검 및 테스트 기간으로 간주하여 데이터 생성이 발생하더라도 위약금을 부과하지 않으며, 전액 환불이 가능합니다.</li>
+              <li><strong>결제일로부터 7일 경과 후:</strong> 7일 경과 후 시스템 내 최초 데이터 생성 시 실질적 이용으로 간주합니다. 이후 중도 해지 시 (사용일수 일할 계산 + 잔여 금액의 10% 위약금)이 차감된 후 부분 환불됩니다.</li>
             </ul>
           </section>
 

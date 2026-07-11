@@ -191,13 +191,24 @@ service cloud.firestore {
 
       match /Messenger/{msgId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
-        // [FINAL PATCH] Sender Immutability Check
-        allow update, delete: if isAuthenticated() && belongsToCompany(companyCode) && 
-                              (resource.data.sender_uid == request.auth.uid || resource.data.uid == request.auth.uid) &&
-                              request.resource.data.get('sender_uid', resource.data.get('sender_uid', null)) == resource.data.get('sender_uid', null);
+        // [FINAL PATCH] Sender Immutability Check & ReadBy Update
+        allow update: if isAuthenticated() && belongsToCompany(companyCode) && 
+                      (
+                        // Sender updating their own message
+                        (
+                          (resource.data.get('sender_uid', null) == request.auth.uid || resource.data.get('uid', null) == request.auth.uid) &&
+                          request.resource.data.get('sender_uid', resource.data.get('sender_uid', null)) == resource.data.get('sender_uid', null)
+                        ) ||
+                        // Any company member can update 'readBy'
+                        (
+                          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy'])
+                        )
+                      );
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && 
+                      (resource.data.get('sender_uid', null) == request.auth.uid || resource.data.get('uid', null) == request.auth.uid);
         allow create: if isAuthenticated() && belongsToCompany(companyCode) &&
-                      (request.resource.data.sender_uid == request.auth.uid || request.resource.data.uid == request.auth.uid) &&
-                      request.resource.data.text.size() <= 2000;
+                      (request.resource.data.sender_uid == request.auth.uid || request.resource.data.get('uid', null) == request.auth.uid) &&
+                      (request.resource.data.get('content', '') == null || request.resource.data.get('content', '').size() <= 2000);
       }
       
       match /Meetings/{meetingId} {
