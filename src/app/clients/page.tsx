@@ -279,10 +279,9 @@ export default function ClientsPage() {
                 <span className="font-bold text-sm text-neutral-800 dark:text-white">전체 공용</span>
               </label>
               {warehouses.map(w => (
-                <label key={w.id} className={`flex items-center gap-2 px-3 py-2 rounded-lg border cursor-pointer transition-colors ${newWarehouseIds.includes(w.id) && !newWarehouseIds.includes('ALL') ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/30' : 'border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-950'} ${newWarehouseIds.includes('ALL') ? 'opacity-50 cursor-not-allowed' : ''}`}>
+                <label key={w.id} className={`flex items-center gap-2 px-3 py-2 rounded-lg border cursor-pointer transition-colors ${newWarehouseIds.includes(w.id) ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/30' : 'border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-950'}`}>
                   <input type="checkbox" className="w-4 h-4 text-blue-600 rounded"
-                    checked={newWarehouseIds.includes(w.id) || newWarehouseIds.includes('ALL')}
-                    disabled={newWarehouseIds.includes('ALL')}
+                    checked={newWarehouseIds.includes(w.id)}
                     onChange={(e) => {
                       if (e.target.checked) {
                         setNewWarehouseIds(prev => [...prev.filter(id => id !== 'ALL'), w.id]);
@@ -387,10 +386,9 @@ export default function ClientsPage() {
                               <span className="font-bold text-[11px]">전체 공용</span>
                             </label>
                             {warehouses.map(w => (
-                              <label key={w.id} className={`flex items-center gap-1.5 px-2 py-1 rounded border cursor-pointer hover:bg-white dark:hover:bg-neutral-900 ${editWarehouseIds.includes('ALL') ? 'opacity-50 cursor-not-allowed' : ''}`}>
+                              <label key={w.id} className="flex items-center gap-1.5 px-2 py-1 rounded border cursor-pointer hover:bg-white dark:hover:bg-neutral-900">
                                 <input type="checkbox" className="w-3 h-3 text-blue-600 rounded"
-                                  checked={editWarehouseIds.includes(w.id) || editWarehouseIds.includes('ALL')}
-                                  disabled={editWarehouseIds.includes('ALL')}
+                                  checked={editWarehouseIds.includes(w.id)}
                                   onChange={(e) => {
                                     if (e.target.checked) {
                                       setEditWarehouseIds(prev => [...prev.filter(id => id !== 'ALL'), w.id]);
@@ -499,10 +497,9 @@ export default function ClientsPage() {
                         <span className="font-bold text-xs">전체 공용</span>
                       </label>
                       {warehouses.map(w => (
-                        <label key={w.id} className={`flex items-center gap-1.5 px-2 py-1 rounded border cursor-pointer bg-white dark:bg-neutral-900 ${editWarehouseIds.includes('ALL') ? 'opacity-50' : ''}`}>
+                        <label key={w.id} className="flex items-center gap-1.5 px-2 py-1 rounded border cursor-pointer bg-white dark:bg-neutral-900">
                           <input type="checkbox" className="w-3 h-3 text-blue-600 rounded"
-                            checked={editWarehouseIds.includes(w.id) || editWarehouseIds.includes('ALL')}
-                            disabled={editWarehouseIds.includes('ALL')}
+                            checked={editWarehouseIds.includes(w.id)}
                             onChange={(e) => {
                               if (e.target.checked) setEditWarehouseIds(prev => [...prev.filter(id => id !== 'ALL'), w.id]);
                               else setEditWarehouseIds(prev => prev.filter(id => id !== w.id));

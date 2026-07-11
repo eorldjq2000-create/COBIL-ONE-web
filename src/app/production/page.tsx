@@ -364,7 +364,13 @@ function ProductionContent() {
 
                     {expandedBom === bom.id && (
                       <div className="border-t border-gray-100 dark:border-neutral-800 p-4 bg-gray-50/50 dark:bg-neutral-800/30">
-                        <p className="text-xs font-semibold text-gray-500 uppercase mb-3 flex items-center gap-1"><Layers className="w-3 h-3"/> 투입 자재 목록 (1{bom.unit} 기준)</p>
+                        <div className="flex justify-between items-start sm:items-center flex-col sm:flex-row gap-2 mb-3">
+                          <p className="text-xs font-semibold text-gray-500 uppercase flex items-center gap-1"><Layers className="w-3 h-3"/> 투입 자재 목록 (1{bom.unit} 기준)</p>
+                          <div className="text-xs text-indigo-500/80 dark:text-indigo-400/80 flex items-center gap-1 flex-wrap text-right">
+                            <FolderOpen className="w-3 h-3" />
+                            {bom.warehouse_ids?.includes('ALL') ? '전체 공용' : (bom.warehouse_ids?.length > 0 ? warehouses.filter(w => bom.warehouse_ids.includes(w.id)).map(w => w.name).join(', ') : '소속 창고 미지정')}
+                          </div>
+                        </div>
                         <div className="space-y-2">
                           {bom.materials?.map((m: any, i: number) => (
                             <div key={i} className="flex justify-between items-center text-sm p-2 bg-white dark:bg-neutral-800 rounded border border-gray-100 dark:border-neutral-700">
@@ -485,10 +491,9 @@ function ProductionContent() {
                     <span className="font-bold text-gray-800 dark:text-white flex items-center gap-2">전체 공용 (모든 창고)</span>
                   </label>
                   {warehouses.map(w => (
-                    <label key={w.id} className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${moveModalSelectedIds.includes(w.id) && !moveModalSelectedIds.includes('ALL') ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30' : 'border-gray-200 dark:border-neutral-700 hover:bg-gray-50 dark:hover:bg-neutral-800'} ${moveModalSelectedIds.includes('ALL') ? 'opacity-50 cursor-not-allowed' : ''}`}>
+                    <label key={w.id} className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${moveModalSelectedIds.includes(w.id) ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30' : 'border-gray-200 dark:border-neutral-700 hover:bg-gray-50 dark:hover:bg-neutral-800'}`}>
                       <input type="checkbox" className="w-5 h-5 text-indigo-600 rounded"
-                        checked={moveModalSelectedIds.includes(w.id) || moveModalSelectedIds.includes('ALL')}
-                        disabled={moveModalSelectedIds.includes('ALL')}
+                        checked={moveModalSelectedIds.includes(w.id)}
                         onChange={(e) => {
                           if (e.target.checked) {
                             setMoveModalSelectedIds(prev => [...prev.filter(id => id !== 'ALL'), w.id]);
@@ -565,10 +570,9 @@ function ProductionContent() {
                       <span className="font-bold text-xs text-gray-800 dark:text-white">전체 공용</span>
                     </label>
                     {warehouses.map(w => (
-                      <label key={w.id} className={`flex items-center gap-2 p-2.5 rounded-lg border cursor-pointer transition-colors ${bomForm.warehouse_ids.includes(w.id) && !bomForm.warehouse_ids.includes('ALL') ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30' : 'border-gray-200 dark:border-neutral-700 hover:bg-gray-50 dark:hover:bg-neutral-800'} ${bomForm.warehouse_ids.includes('ALL') ? 'opacity-50 cursor-not-allowed' : ''}`}>
+                      <label key={w.id} className={`flex items-center gap-2 p-2.5 rounded-lg border cursor-pointer transition-colors ${bomForm.warehouse_ids.includes(w.id) ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30' : 'border-gray-200 dark:border-neutral-700 hover:bg-gray-50 dark:hover:bg-neutral-800'}`}>
                         <input type="checkbox" className="w-4 h-4 text-indigo-600 rounded"
-                          checked={bomForm.warehouse_ids.includes(w.id) || bomForm.warehouse_ids.includes('ALL')}
-                          disabled={bomForm.warehouse_ids.includes('ALL')}
+                          checked={bomForm.warehouse_ids.includes(w.id)}
                           onChange={(e) => {
                             if (e.target.checked) {
                               setBomForm(f => ({ ...f, warehouse_ids: [...f.warehouse_ids.filter(id => id !== 'ALL'), w.id] }));
