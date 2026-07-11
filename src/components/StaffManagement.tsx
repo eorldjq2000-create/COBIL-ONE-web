@@ -45,6 +45,10 @@ export default function StaffManagement() {
   const [showTransferModal, setShowTransferModal] = useState<StaffUser | null>(null);
   const [transferTargetBranch, setTransferTargetBranch] = useState("");
 
+  // 도움말 아코디언 상태
+  const [expandedHelpCat, setExpandedHelpCat] = useState<string | null>(null);
+  const [expandedHelpSubCat, setExpandedHelpSubCat] = useState<string | null>(null);
+
   useEffect(() => {
     if (!db || !appUser?.company_code) return;
 
@@ -202,61 +206,47 @@ export default function StaffManagement() {
       return;
     }
     try {
-      const { setDoc, writeBatch } = await import("firebase/firestore");
-      const hrDocRef = doc(db, "Companies", appUser!.company_code, "Settings", "HR");
-      
-      const generateCode = () => 'BR-' + Math.random().toString(36).substring(2, 8).toUpperCase();
-      const newCode = generateCode();
-
-      const batch = writeBatch(db);
-      
-      batch.set(hrDocRef, { 
-        branches: [...companyBranches, newBranchName],
-        branch_codes: { ...branchCodes, [newBranchName]: newCode }
-      }, { merge: true });
-
-      batch.set(doc(db, "BranchCodes", newCode), {
-        company_code: appUser!.company_code,
-        branch_name: newBranchName,
-        created_at: new Date()
+      const res = await fetch("/api/companies/branches", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "create",
+          companyCode: appUser!.company_code,
+          branchName: newBranchName
+        })
       });
-
-      await batch.commit();
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
 
       setNewBranchName("");
       toast.success("지점이 추가되었습니다. (지점 식별 코드가 발급되었습니다)");
-    } catch (error) {
+    } catch (error: any) {
       console.error(error);
-      toast.error("지점 추가에 실패했습니다.");
+      toast.error(error.message || "지점 추가에 실패했습니다.");
     }
   };
 
   const handleDeleteBranch = async (branch: string) => {
     if (!confirm(`'${branch}' 지점을 삭제하시겠습니까? (기존 직원들의 지점 정보는 유지됩니다)`)) return;
     try {
-      const { writeBatch } = await import("firebase/firestore");
-      const hrDocRef = doc(db, "Companies", appUser!.company_code, "Settings", "HR");
-      
-      const newBranches = companyBranches.filter(b => b !== branch);
-      const newBranchCodes = { ...branchCodes };
-      const codeToDelete = newBranchCodes[branch];
-      delete newBranchCodes[branch];
-
-      const batch = writeBatch(db);
-      batch.update(hrDocRef, { 
-        branches: newBranches,
-        branch_codes: newBranchCodes
+      const codeToDelete = branchCodes[branch];
+      const res = await fetch("/api/companies/branches", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "delete",
+          companyCode: appUser!.company_code,
+          branchName: branch,
+          branchCodeToDelete: codeToDelete
+        })
       });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
 
-      if (codeToDelete) {
-        batch.delete(doc(db, "BranchCodes", codeToDelete));
-      }
-
-      await batch.commit();
-      toast.success("지점이 삭제되었습니다.");
-    } catch (error) {
+      toast.success(`'${branch}' 지점이 삭제되었습니다.`);
+    } catch (error: any) {
       console.error(error);
-      toast.error("지점 삭제에 실패했습니다.");
+      toast.error(error.message || "지점 삭제에 실패했습니다.");
     }
   };
 
@@ -557,37 +547,131 @@ export default function StaffManagement() {
 
     </section>
 
-      {/* 권한별 상세 도움말 */}
+      {/* 권한 및 도움말 아코디언 영역 */}
       <div className="mt-8 bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800 p-6">
-        <h3 className="text-sm font-bold text-neutral-900 dark:text-white mb-4 flex items-center gap-2">
-          <Settings2 className="w-4 h-4 text-indigo-500" /> 시스템 권한별 상세 도움말
-        </h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm text-neutral-600 dark:text-neutral-400">
-          <div className="space-y-4">
-            <div>
-              <h4 className="font-semibold text-neutral-800 dark:text-neutral-200 mb-1">기본 권한 (Basic)</h4>
-              <ul className="list-disc pl-5 space-y-1">
-                <li><strong className="text-neutral-700 dark:text-neutral-300">거래처 / 발주 / 입출고 내역:</strong> 시스템의 기본이 되는 데이터 접근 권한입니다. 끄면 메뉴에 진입할 수 없습니다.</li>
-              </ul>
+        <button 
+          onClick={() => setExpandedHelpCat(expandedHelpCat === 'help' ? null : 'help')}
+          className="w-full flex items-center justify-between text-left focus:outline-none"
+        >
+          <h3 className="text-sm font-bold text-neutral-900 dark:text-white flex items-center gap-2">
+            <Settings2 className="w-4 h-4 text-indigo-500" /> [시스템 권한 및 직급별 상세 도움말]
+          </h3>
+          {expandedHelpCat === 'help' ? <ChevronUp className="w-5 h-5 text-neutral-400" /> : <ChevronDown className="w-5 h-5 text-neutral-400" />}
+        </button>
+
+        {expandedHelpCat === 'help' && (
+          <div className="mt-6 space-y-3">
+            {/* 시스템 권한 */}
+            <div className="border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden">
+              <button 
+                onClick={() => setExpandedHelpSubCat(expandedHelpSubCat === 'sys1' ? null : 'sys1')}
+                className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-950 flex items-center justify-between text-left focus:outline-none"
+              >
+                <h4 className="font-semibold text-neutral-800 dark:text-neutral-200">(기본 권한)</h4>
+                {expandedHelpSubCat === 'sys1' ? <ChevronUp className="w-4 h-4 text-neutral-400" /> : <ChevronDown className="w-4 h-4 text-neutral-400" />}
+              </button>
+              {expandedHelpSubCat === 'sys1' && (
+                <div className="p-4 bg-white dark:bg-neutral-900 text-sm text-neutral-600 dark:text-neutral-400">
+                  <ul className="list-disc pl-5 space-y-1">
+                    <li><strong className="text-neutral-700 dark:text-neutral-300">거래처 / 발주 / 입출고 내역:</strong> 시스템의 기본이 되는 데이터 접근 권한입니다. 끄면 메뉴에 진입할 수 없습니다.</li>
+                  </ul>
+                </div>
+              )}
             </div>
-            <div>
-              <h4 className="font-semibold text-neutral-800 dark:text-neutral-200 mb-1">ERP 프리미엄 권한</h4>
-              <ul className="list-disc pl-5 space-y-1">
-                <li><strong className="text-neutral-700 dark:text-neutral-300">스마트 회계 / 영업 / 생산:</strong> 회사의 주요 비즈니스 모듈 접근 권한입니다.</li>
-                <li><strong className="text-neutral-700 dark:text-neutral-300">다목적 전자결재:</strong> 모든 직원이 결재를 올리고 승인할 수 있도록 돕는 메뉴입니다.</li>
-              </ul>
+
+            <div className="border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden">
+              <button 
+                onClick={() => setExpandedHelpSubCat(expandedHelpSubCat === 'sys2' ? null : 'sys2')}
+                className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-950 flex items-center justify-between text-left focus:outline-none"
+              >
+                <h4 className="font-semibold text-neutral-800 dark:text-neutral-200">(ERP 프리미엄 권한)</h4>
+                {expandedHelpSubCat === 'sys2' ? <ChevronUp className="w-4 h-4 text-neutral-400" /> : <ChevronDown className="w-4 h-4 text-neutral-400" />}
+              </button>
+              {expandedHelpSubCat === 'sys2' && (
+                <div className="p-4 bg-white dark:bg-neutral-900 text-sm text-neutral-600 dark:text-neutral-400">
+                  <ul className="list-disc pl-5 space-y-1">
+                    <li><strong className="text-neutral-700 dark:text-neutral-300">스마트 회계 / 영업 / 생산:</strong> 회사의 주요 비즈니스 모듈 접근 권한입니다.</li>
+                    <li><strong className="text-neutral-700 dark:text-neutral-300">다목적 전자결재:</strong> 모든 직원이 결재를 올리고 승인할 수 있도록 돕는 메뉴입니다.</li>
+                  </ul>
+                </div>
+              )}
             </div>
+
+            <div className="border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden">
+              <button 
+                onClick={() => setExpandedHelpSubCat(expandedHelpSubCat === 'sys3' ? null : 'sys3')}
+                className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-950 flex items-center justify-between text-left focus:outline-none"
+              >
+                <h4 className="font-semibold text-neutral-800 dark:text-neutral-200">(인사 & 급여 특별 권한)</h4>
+                {expandedHelpSubCat === 'sys3' ? <ChevronUp className="w-4 h-4 text-neutral-400" /> : <ChevronDown className="w-4 h-4 text-neutral-400" />}
+              </button>
+              {expandedHelpSubCat === 'sys3' && (
+                <div className="p-4 bg-white dark:bg-neutral-900 text-sm text-neutral-600 dark:text-neutral-400">
+                  <ul className="list-disc pl-5 space-y-1">
+                    <li><strong className="text-neutral-700 dark:text-neutral-300">인사 & 급여 관리:</strong> 직원의 근태, 본인의 급여명세, 휴가 관리를 이용할 수 있는 권한입니다.</li>
+                    <li><strong className="text-indigo-600 dark:text-indigo-400">전체 직원 급여 명세 열람 권한:</strong> (대표 전용) 해당 직원이 회사의 **모든 직원 급여 명세 및 알람**을 관리할 수 있도록 승인하는 최고 관리 권한입니다. 오직 최고 관리자(master/대표)만 부여 및 회수할 수 있습니다.</li>
+                  </ul>
+                </div>
+              )}
+            </div>
+
+            {/* 직급별 권한 및 인사이동 */}
+            <div className="border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden">
+              <button 
+                onClick={() => setExpandedHelpSubCat(expandedHelpSubCat === 'rank1' ? null : 'rank1')}
+                className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-950 flex items-center justify-between text-left focus:outline-none"
+              >
+                <h4 className="font-semibold text-neutral-800 dark:text-neutral-200">(직급별 권한 안내)</h4>
+                {expandedHelpSubCat === 'rank1' ? <ChevronUp className="w-4 h-4 text-neutral-400" /> : <ChevronDown className="w-4 h-4 text-neutral-400" />}
+              </button>
+              {expandedHelpSubCat === 'rank1' && (
+                <div className="p-4 bg-white dark:bg-neutral-900 text-sm text-neutral-600 dark:text-neutral-400">
+                  <ul className="space-y-3">
+                    <li className="flex items-start gap-2">
+                      <div className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-1.5 shrink-0" />
+                      <div>
+                        <strong className="text-neutral-900 dark:text-neutral-100">대표 (Master) / 이사</strong>: 전사(모든 지점) 조회 및 관리 권한이 있습니다. 지점을 생성하거나 수정/삭제할 수 있으며, 전 직원의 지점 이동, 직급 변경, 권한 설정이 가능합니다. [인사/급여 관리] 메뉴에서도 '전지점' 및 '특정 지점별' 필터링이 가능합니다.
+                      </div>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <div className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-1.5 shrink-0" />
+                      <div>
+                        <strong className="text-neutral-900 dark:text-neutral-100">지점장</strong>: 본인이 속한 지점 내의 인원만 조회하고 관리할 수 있습니다. 지점 내 하위 직급자의 가입 승인, 직급 변경(본인 미만), 권한 부여가 가능하며 타 지점으로 인원을 이동시킬 수 없습니다.
+                      </div>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <div className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-1.5 shrink-0" />
+                      <div>
+                        <strong className="text-neutral-900 dark:text-neutral-100">사원 ~ 부장</strong>: 본인의 권한에 따라 각 모듈(인사, 회계 등)에 접근합니다. 단, 조회 가능한 데이터는 항상 본인이 속한 지점으로 제한됩니다. (예: 급여 관리 권한이 부여된 일반 직원도 본인 지점의 급여만 조회 가능)
+                      </div>
+                    </li>
+                  </ul>
+                </div>
+              )}
+            </div>
+
+            <div className="border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden">
+              <button 
+                onClick={() => setExpandedHelpSubCat(expandedHelpSubCat === 'rank2' ? null : 'rank2')}
+                className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-950 flex items-center justify-between text-left focus:outline-none"
+              >
+                <h4 className="font-semibold text-indigo-700 dark:text-indigo-400">(인사이동 및 권한 리셋 안내)</h4>
+                {expandedHelpSubCat === 'rank2' ? <ChevronUp className="w-4 h-4 text-neutral-400" /> : <ChevronDown className="w-4 h-4 text-neutral-400" />}
+              </button>
+              {expandedHelpSubCat === 'rank2' && (
+                <div className="p-4 bg-white dark:bg-neutral-900 text-sm text-neutral-600 dark:text-neutral-400">
+                  <p className="mt-1 leading-relaxed">
+                    - <b>지점장</b>은 직원 목록에서 [이동] 버튼을 눌러 타 지점으로 직원을 보낼 수 있습니다. 이 때, 타 지점장이 해당 요청을 [수락]해야 이동이 완료됩니다.<br/>
+                    - <b>이사/대표</b>는 타 지점장 수락 대기 없이 즉각적으로 인원 이동(프리패스)이 가능합니다.<br/>
+                    - <b>권한 초기화</b>: 직원이 타 지점으로 이동(수락)되는 즉시, 기존에 보유했던 모든 상세 권한(급여 열람권 등)은 빈 값(기본 권한)으로 안전하게 리셋됩니다. 도착한 지점의 지점장이 새로 룰에 맞게 권한을 다시 부여해야 합니다.<br/>
+                    - <b>과거 데이터 유지</b>: 직원의 소속 지점이 바뀌더라도 과거의 근태 기록, 급여 명세 등은 절대 삭제되지 않으며 새로운 지점 데이터로 자동 이관되어 정상적으로 유지됩니다.
+                  </p>
+                </div>
+              )}
+            </div>
+
           </div>
-          <div className="space-y-4">
-            <div>
-              <h4 className="font-semibold text-neutral-800 dark:text-neutral-200 mb-1">인사 & 급여 특별 권한</h4>
-              <ul className="list-disc pl-5 space-y-1">
-                <li><strong className="text-neutral-700 dark:text-neutral-300">인사 & 급여 관리:</strong> 직원의 근태, 본인의 급여명세, 휴가 관리를 이용할 수 있는 권한입니다.</li>
-                <li><strong className="text-indigo-600 dark:text-indigo-400">전체 직원 급여 명세 열람 권한:</strong> (대표 전용) 해당 직원이 회사의 **모든 직원 급여 명세 및 알람**을 관리할 수 있도록 승인하는 최고 관리 권한입니다. 오직 최고 관리자(master/대표)만 부여 및 회수할 수 있습니다.</li>
-              </ul>
-            </div>
-          </div>
-        </div>
+        )}
       </div>
 
       {/* 상세 권한 모달 */}

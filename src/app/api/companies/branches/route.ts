@@ -1,0 +1,94 @@
+import { NextResponse } from "next/server";
+import { adminDb } from "@/lib/firebaseAdmin";
+import { cookies } from "next/headers";
+import * as admin from "firebase-admin";
+
+export async function POST(request: Request) {
+  try {
+    const sessionCookie = cookies().get("session")?.value;
+    if (!sessionCookie) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const decodedClaims = await admin.auth().verifySessionCookie(sessionCookie, true);
+    const uid = decodedClaims.uid;
+
+    const userDoc = await adminDb.collection("Users").doc(uid).get();
+    if (!userDoc.exists) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+    const userData = userDoc.data()!;
+    
+    // Check permission: Is Master or Director
+    const permissionLevel = userData.permission_level || 1;
+    const isMaster = userData.role === "master";
+    if (!isMaster && permissionLevel < 7) {
+      return NextResponse.json({ error: "지점 관리 권한이 없습니다." }, { status: 403 });
+    }
+
+    const { branchName, companyCode, action, branchCodeToDelete } = await request.json();
+
+    if (!companyCode || !branchName || companyCode !== userData.company_code) {
+      return NextResponse.json({ error: "Invalid request parameters" }, { status: 400 });
+    }
+
+    const hrRef = adminDb.collection("Companies").doc(companyCode).collection("Settings").doc("HR");
+    
+    if (action === "create") {
+      const generateCode = () => 'BR-' + Math.random().toString(36).substring(2, 8).toUpperCase();
+      const newCode = generateCode();
+
+      await adminDb.runTransaction(async (t) => {
+        const hrDoc = await t.get(hrRef);
+        let branches = [];
+        let branchCodes = {};
+        
+        if (hrDoc.exists) {
+          const data = hrDoc.data();
+          branches = data?.branches || [];
+          branchCodes = data?.branch_codes || {};
+        }
+
+        if (branches.includes(branchName)) {
+          throw new Error("이미 존재하는 지점입니다.");
+        }
+
+        branches.push(branchName);
+        branchCodes[branchName] = newCode;
+
+        t.set(hrRef, { branches, branch_codes: branchCodes }, { merge: true });
+        t.set(adminDb.collection("BranchCodes").doc(newCode), {
+          company_code: companyCode,
+          branch_name: branchName,
+          created_at: admin.firestore.FieldValue.serverTimestamp()
+        });
+      });
+
+      return NextResponse.json({ success: true, newCode });
+    } else if (action === "delete") {
+      await adminDb.runTransaction(async (t) => {
+        const hrDoc = await t.get(hrRef);
+        if (!hrDoc.exists) throw new Error("HR settings not found");
+        
+        const data = hrDoc.data();
+        let branches = data?.branches || [];
+        let branchCodes = data?.branch_codes || {};
+        
+        branches = branches.filter((b: string) => b !== branchName);
+        const codeToDelete = branchCodes[branchName];
+        delete branchCodes[branchName];
+
+        t.update(hrRef, { branches, branch_codes: branchCodes });
+        if (codeToDelete || branchCodeToDelete) {
+          t.delete(adminDb.collection("BranchCodes").doc(codeToDelete || branchCodeToDelete));
+        }
+      });
+      return NextResponse.json({ success: true });
+    } else {
+      return NextResponse.json({ error: "Invalid action" }, { status: 400 });
+    }
+  } catch (error: any) {
+    console.error("Branch management error:", error);
+    return NextResponse.json({ error: error.message || "서버 오류가 발생했습니다." }, { status: 500 });
+  }
+}

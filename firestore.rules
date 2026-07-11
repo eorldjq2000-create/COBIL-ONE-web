@@ -47,6 +47,13 @@ service cloud.firestore {
       allow delete: if isAuthenticated() && isAdmin() && resource.data.email != 'eorldjq2000@gmail.com';
     }
 
+    // BranchCodes Collection
+    match /BranchCodes/{code} {
+      allow read: if true;
+      allow create: if isAuthenticated() && (isAdmin() || (getUserCompanyCode() == request.resource.data.company_code && getPermissionLevel() >= 7));
+      allow update, delete: if isAuthenticated() && (isAdmin() || (getUserCompanyCode() == resource.data.company_code && getPermissionLevel() >= 7));
+    }
+
     // Users Collection
     match /Users/{userId} {
       allow read: if isAuthenticated() && (
@@ -104,6 +111,11 @@ service cloud.firestore {
                     
       allow update: if isAuthenticated() && (isAdmin() || (getUserCompanyCode() == companyCode && isMaster()));
       allow delete: if isAuthenticated() && isAdmin();
+
+      match /BranchTransfers/{transferId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow create, update, delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 7;
+      }
 
       match /Inventory_Lists/{listId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
