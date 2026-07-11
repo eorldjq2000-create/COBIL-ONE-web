@@ -326,14 +326,14 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
                                 <Link
                                   href={`/lists/${list.list_id}`}
                                   onClick={() => onClose()}
-                                  className={`flex-1 flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                                  className={`flex-1 min-w-0 flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                                     pathname === `/lists/${list.list_id}`
                                       ? "bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400"
                                       : "text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800/50"
                                   }`}
                                 >
                                   <FolderTree className="w-4 h-4 shrink-0" />
-                                  <span className="truncate pr-6">{list.list_name}</span>
+                                  <span className="truncate pr-16 block w-full">{list.list_name}</span>
                                 </Link>
                                 {hasListPermission && (
                                   <div className="absolute right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
