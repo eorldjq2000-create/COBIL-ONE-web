@@ -68,30 +68,56 @@ export default function BillingSettingsPage() {
   };
 
   const calculateTotal = () => {
-    let basePrice = 0;
-    let optionalCount = 0;
+    let newBasePrice = 0;
+    let newOptionalCount = 0;
+    let oldBasePrice = 0;
+    let oldOptionalCount = 0;
 
     modules.forEach(mod => {
       if (selectedModules[mod.id]) {
-        basePrice += mod.price;
-        if (!mod.required) optionalCount++;
+        newBasePrice += mod.price;
+        if (!mod.required) newOptionalCount++;
+      }
+      const isOwned = appUser?.activeModules?.[mod.id]?.status === 'ACTIVE';
+      if (isOwned) {
+        oldBasePrice += mod.price;
+        if (!mod.required) oldOptionalCount++;
       }
     });
 
-    let discountRate = 0;
-    if (optionalCount === 5) {
-      discountRate = 0.25; // 25% discount for full suite
-    } else if (optionalCount >= 3) {
-      discountRate = 0.10; // 10% discount for 3+ modules
+    let newDiscountRate = 0;
+    if (newOptionalCount === 5) {
+      newDiscountRate = 0.25; // 25% discount for full suite
+    } else if (newOptionalCount >= 3) {
+      newDiscountRate = 0.10; // 10% discount for 3+ modules
     }
 
-    const discountAmount = Math.floor(basePrice * discountRate);
-    const finalPrice = basePrice - discountAmount;
+    let oldDiscountRate = 0;
+    if (oldOptionalCount === 5) {
+      oldDiscountRate = 0.25;
+    } else if (oldOptionalCount >= 3) {
+      oldDiscountRate = 0.10;
+    }
 
-    return { basePrice, discountAmount, finalPrice, discountRate };
+    const newDiscountAmount = Math.floor(newBasePrice * newDiscountRate);
+    const newFinalPrice = newBasePrice - newDiscountAmount;
+
+    const oldDiscountAmount = Math.floor(oldBasePrice * oldDiscountRate);
+    const oldFinalPrice = oldBasePrice - oldDiscountAmount;
+
+    const amountToPay = Math.max(0, newFinalPrice - oldFinalPrice);
+
+    return { 
+      basePrice: newBasePrice, 
+      discountAmount: newDiscountAmount, 
+      finalPrice: newFinalPrice, 
+      discountRate: newDiscountRate,
+      amountToPay,
+      oldFinalPrice
+    };
   };
 
-  const { basePrice, discountAmount, finalPrice, discountRate } = calculateTotal();
+  const { basePrice, discountAmount, finalPrice, discountRate, amountToPay, oldFinalPrice } = calculateTotal();
 
   const handleSubscribe = () => {
     if (!window.IMP) {
@@ -107,7 +133,7 @@ export default function BillingSettingsPage() {
       pay_method: 'card',
       merchant_uid: `subscription_${new Date().getTime()}`,
       name: '코빌원 모듈 구독 결제',
-      amount: finalPrice,
+      amount: amountToPay,
       buyer_email: appUser?.email || '',
       buyer_name: appUser?.user_name || '',
       buyer_tel: '010-0000-0000',
@@ -176,7 +202,7 @@ export default function BillingSettingsPage() {
             
             <div className="space-y-4 mb-6 pb-6 border-b border-neutral-100 dark:border-neutral-800 text-sm">
               <div className="flex justify-between text-neutral-600 dark:text-neutral-400 font-medium">
-                <span>선택된 모듈 금액</span>
+                <span>선택된 모듈 총 금액</span>
                 <span>₩{basePrice.toLocaleString()}</span>
               </div>
               {discountAmount > 0 && (
@@ -185,27 +211,41 @@ export default function BillingSettingsPage() {
                   <span>- ₩{discountAmount.toLocaleString()}</span>
                 </div>
               )}
+              {oldFinalPrice > 0 && (
+                <div className="flex justify-between text-neutral-500 font-medium">
+                  <span>기존 사용 중인 모듈 금액 차감</span>
+                  <span>- ₩{oldFinalPrice.toLocaleString()}</span>
+                </div>
+              )}
             </div>
 
             <div className="flex justify-between items-end mb-8">
-              <span className="text-lg font-bold">최종 결제 금액</span>
+              <span className="text-lg font-bold">오늘 추가 결제 금액</span>
               <div className="text-right">
-                <span className="text-3xl font-extrabold text-blue-600 tracking-tight">₩{finalPrice.toLocaleString()}</span>
-                <span className="text-sm text-neutral-500 block mt-1">/ 월 (VAT 포함)</span>
+                <span className="text-3xl font-extrabold text-blue-600 tracking-tight">₩{amountToPay.toLocaleString()}</span>
+                <span className="text-sm text-neutral-500 block mt-1">/ 일시불 (이후 ₩{finalPrice.toLocaleString()}/월)</span>
               </div>
             </div>
 
             <button 
               onClick={handleSubscribe}
-              className="w-full py-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl flex items-center justify-center gap-2 transition-all shadow-md hover:shadow-lg active:scale-[0.98]"
+              disabled={amountToPay === 0}
+              className="w-full py-4 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold rounded-xl flex items-center justify-center gap-2 transition-all shadow-md hover:shadow-lg active:scale-[0.98]"
             >
               <CheckCircle2 className="w-5 h-5" />
-              결제 및 구독 활성화
+              {amountToPay === 0 ? '추가 결제 금액 없음' : '결제 및 구독 활성화'}
             </button>
             <p className="text-xs text-center text-neutral-400 mt-4 leading-relaxed">
               결제 시 정기 결제용 빌링키가 등록되며 매월 자동 결제됩니다.<br/>
               모든 결제 내역은 암호화되어 안전하게 처리됩니다.
             </p>
+            
+            {/* 환불 규정 추가 */}
+            <div className="mt-6 p-4 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed border border-neutral-100 dark:border-neutral-800">
+              <h4 className="font-bold text-neutral-700 dark:text-neutral-300 mb-2">환불 및 해지 정책 안내</h4>
+              결제일로부터 7일 이내에는 즉시 전액 환불 및 해지가 가능합니다. 단, 상품의 사용 이력이 없는 경우에 한하여 전액 환불을 받을 수 있으며, 이미 서비스를 이용한 상태라면 경과된 기간에 상응하는 이용료 및 위약금을 공제한 후 남은 금액을 환불받게 됩니다.<br/><br/>
+              결제 후 7일이 지난 경우에는 당월 사용분을 유지한 후 다음 달부터 정기결제가 해지(청구 중단) 처리됩니다.
+            </div>
           </div>
         </div>
       </div>

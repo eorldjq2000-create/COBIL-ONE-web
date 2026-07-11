@@ -206,6 +206,13 @@ export default function BillingSettingsPage() {
               결제 시 정기 결제용 빌링키가 등록되며 매월 자동 결제됩니다.<br/>
               모든 결제 내역은 암호화되어 안전하게 처리됩니다.
             </p>
+
+            {/* 환불 규정 추가 */}
+            <div className="mt-6 p-4 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed border border-neutral-100 dark:border-neutral-800">
+              <h4 className="font-bold text-neutral-700 dark:text-neutral-300 mb-2">환불 및 해지 정책 안내</h4>
+              결제일로부터 7일 이내에는 즉시 전액 환불 및 해지가 가능합니다. 단, 상품의 사용 이력이 없는 경우에 한하여 전액 환불을 받을 수 있으며, 이미 서비스를 이용한 상태라면 경과된 기간에 상응하는 이용료 및 위약금을 공제한 후 남은 금액을 환불받게 됩니다.<br/><br/>
+              결제 후 7일이 지난 경우에는 당월 사용분을 유지한 후 다음 달부터 정기결제가 해지(청구 중단) 처리됩니다.
+            </div>
           </div>
         </div>
       </div>
