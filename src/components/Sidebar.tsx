@@ -368,7 +368,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
                     </div>
                   )}
 
-                  <NavItem href="/branch-transfer" icon={FolderTree} pathname={pathname} onClose={onClose} label="창고 재고이동" isLocked={!getPlanLimits(appUser?.planType).canUseMultiBranch} onLockClick={setUpgradeFeature} />
+                  <NavItem href="/branch-transfer" icon={FolderTree} pathname={pathname} onClose={onClose} label="창고 재고이동" />
                   {appUser?.custom_permissions?.canViewTransactions !== false && (
                     <NavItem href="/transactions" icon={ClipboardList} pathname={pathname} onClose={onClose} label="입출고 내역" />
                   )}
@@ -376,7 +376,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
             )}
           </div>
 
-          {/* ERP 프리미엄 모듈 - 아코디언 서브메뉴 */}
+          {/* ERP 확장 모듈 - 아코디언 서브메뉴 */}
           {(() => {
             const availableErpModules = [
               {
@@ -432,7 +432,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
 
             return (
               <div className="pt-4 mt-2 border-t border-neutral-200 dark:border-neutral-800">
-                <div className="px-4 py-2 text-xs font-bold text-neutral-400 uppercase tracking-wider">ERP 프리미엄 모듈</div>
+                <div className="px-4 py-2 text-xs font-bold text-neutral-400 uppercase tracking-wider">ERP 확장 모듈</div>
                 {availableErpModules.map(module => {
 
               const isLocked = !hasModule(module.key)
@@ -554,13 +554,13 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
               <h3 className="text-xl font-extrabold text-white mb-2 relative z-10">
                 {upgradeFeature}
               </h3>
-              <p className="text-blue-100 text-sm relative z-10">이 기능은 상위 요금제 전용 프리미엄 기능입니다.</p>
+              <p className="text-blue-100 text-sm relative z-10">이 기능은 선택하신 모듈 요금제 전용 기능입니다.</p>
             </div>
             
             <div className="p-6 text-center">
               <p className="text-neutral-600 dark:text-neutral-400 mb-6 leading-relaxed text-sm">
-                코빌원(COBIL-ONE)을 업그레이드하고<br/>
-                제한 없이 모든 강력한 기능들을 마음껏 사용해 보세요!
+                회사에 필요한 모듈을 결제하시고<br/>
+                모든 강력한 기능들을 마음껏 사용해 보세요!
               </p>
               
               <div className="flex flex-col gap-3">
@@ -570,7 +570,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
                   className="w-full py-3 px-4 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition-colors shadow-lg shadow-blue-600/30 flex items-center justify-center gap-2"
                 >
                   <CreditCard className="w-5 h-5" />
-                  요금제 업그레이드 하기
+                  모듈 결제하기
                 </Link>
                 <button 
                   onClick={() => setUpgradeFeature(null)} 

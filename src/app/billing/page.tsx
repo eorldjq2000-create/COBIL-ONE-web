@@ -103,7 +103,7 @@ export default function BillingSettingsPage() {
     IMP.init('imp00000000'); // PortOne Test ID
 
     IMP.request_pay({
-      pg: 'kcp.T0000',
+      pg: 'html5_inicis.INIpayTest',
       pay_method: 'card',
       merchant_uid: `subscription_${new Date().getTime()}`,
       name: '코빌원 모듈 구독 결제',
