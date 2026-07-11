@@ -122,7 +122,7 @@ export async function POST(request: Request) {
         t.set(adminDb.collection("BranchCodes").doc(newCode), {
           company_code: companyCode,
           branch_name: branchName,
-          created_at: admin.firestore.FieldValue.serverTimestamp()
+          created_at: new Date()
         });
       });
 
