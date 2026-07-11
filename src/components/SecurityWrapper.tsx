@@ -54,10 +54,10 @@ export default function SecurityWrapper({ children }: { children: React.ReactNod
     };
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
 
-    document.addEventListener('contextmenu', handleContextMenu);
-    document.addEventListener('keydown', handleKeyDown);
-    document.addEventListener('selectstart', handleSelectStart);
-    document.addEventListener('copy', handleCopy);
+    // document.addEventListener('contextmenu', handleContextMenu);
+    // document.addEventListener('keydown', handleKeyDown);
+    // document.addEventListener('selectstart', handleSelectStart);
+    // document.addEventListener('copy', handleCopy);
 
     return () => {
       document.removeEventListener('contextmenu', handleContextMenu);
