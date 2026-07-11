@@ -333,7 +333,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
                                   }`}
                                 >
                                   <FolderTree className="w-4 h-4 shrink-0" />
-                                  <span className="truncate pr-12 block w-full">{list.list_name}</span>
+                                  <span className="truncate pr-8 block w-full" title={list.list_name}>{list.list_name}</span>
                                 </Link>
                                 {hasListPermission && (
                                   <div className="absolute right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
