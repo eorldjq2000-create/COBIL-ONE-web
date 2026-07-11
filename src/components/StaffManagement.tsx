@@ -48,6 +48,9 @@ export default function StaffManagement() {
   const [transfers, setTransfers] = useState<BranchTransfer[]>([]);
   const [showTransferModal, setShowTransferModal] = useState<StaffUser | null>(null);
   const [transferTargetBranch, setTransferTargetBranch] = useState("");
+  // 지점 이름 수정 상태
+  const [editingBranch, setEditingBranch] = useState<string | null>(null);
+  const [editingBranchName, setEditingBranchName] = useState("");
 
   // 도움말 아코디언 상태
   const [expandedHelpCat, setExpandedHelpCat] = useState<string | null>(null);
@@ -200,7 +203,7 @@ export default function StaffManagement() {
   const handleDeleteBranch = async (branch: string) => {
     if (!confirm(`'${branch}' 지점을 삭제하시겠습니까?`)) return;
     try {
-      const token = await auth.currentUser?.getIdToken();
+      const token = await auth.currentUser?.getIdToken(false);
       const codeToDelete = branchCodes[branch];
       const res = await fetch("/api/companies/branches", {
         method: "POST",
@@ -210,9 +213,29 @@ export default function StaffManagement() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       toast.success(`'${branch}' 지점이 삭제되었습니다.`);
-      await fetchAll(); // ← 상태 즉시 갱신
+      await fetchAll();
     } catch (error: any) {
       toast.error(error.message || "지점 삭제에 실패했습니다.");
+    }
+  };
+
+  const handleRenameBranch = async (oldName: string) => {
+    const trimmed = editingBranchName.trim();
+    if (!trimmed || trimmed === oldName) { setEditingBranch(null); return; }
+    try {
+      const token = await auth.currentUser?.getIdToken(false);
+      const res = await fetch("/api/companies/branches", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+        body: JSON.stringify({ action: "rename", companyCode: appUser!.company_code, oldBranchName: oldName, newBranchName: trimmed })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      toast.success(`'${oldName}' → '${trimmed}' 이름이 변경되었습니다. (소속 직원 ${data.updatedStaff}명 자동 업데이트)`);
+      setEditingBranch(null);
+      await fetchAll();
+    } catch (error: any) {
+      toast.error(error.message || "이름 변경에 실패했습니다.");
     }
   };
 
@@ -818,9 +841,24 @@ export default function StaffManagement() {
                 <li className="text-center text-neutral-500 py-4">등록된 지점이 없습니다.</li>
               ) : (
                 companyBranches.map(branch => (
-                  <li key={branch} className="flex items-center justify-between p-3 bg-neutral-50 dark:bg-neutral-800 rounded-lg">
-                    <div className="flex flex-col">
-                      <span className="font-medium dark:text-white">{branch}</span>
+                  <li key={branch} className="flex items-center justify-between p-3 bg-neutral-50 dark:bg-neutral-800 rounded-lg gap-2">
+                    <div className="flex flex-col flex-1 min-w-0">
+                      {editingBranch === branch ? (
+                        <div className="flex items-center gap-2">
+                          <input
+                            autoFocus
+                            type="text"
+                            value={editingBranchName}
+                            onChange={e => setEditingBranchName(e.target.value)}
+                            onKeyDown={e => { if (e.key === 'Enter') handleRenameBranch(branch); if (e.key === 'Escape') setEditingBranch(null); }}
+                            className="flex-1 px-2 py-1 border border-blue-400 dark:border-blue-500 rounded-md bg-white dark:bg-neutral-900 text-sm font-medium focus:outline-none"
+                          />
+                          <button onClick={() => handleRenameBranch(branch)} className="px-2 py-1 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-md">저장</button>
+                          <button onClick={() => setEditingBranch(null)} className="px-2 py-1 text-xs font-medium text-neutral-600 bg-neutral-200 hover:bg-neutral-300 dark:bg-neutral-700 dark:text-neutral-300 rounded-md">취소</button>
+                        </div>
+                      ) : (
+                        <span className="font-medium dark:text-white truncate">{branch}</span>
+                      )}
                       {branchCodes[branch] && (
                         <div className="flex items-center gap-2 mt-1">
                           <span className="text-xs font-mono bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300 px-1.5 py-0.5 rounded">코드: {branchCodes[branch]}</span>
@@ -830,9 +868,20 @@ export default function StaffManagement() {
                         </div>
                       )}
                     </div>
-                    <button onClick={() => handleDeleteBranch(branch)} className="p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-md">
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    {editingBranch !== branch && (
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          onClick={() => { setEditingBranch(branch); setEditingBranchName(branch); }}
+                          className="p-1.5 text-neutral-400 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-md transition-colors"
+                          title="이름 수정"
+                        >
+                          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536M9 13l6.586-6.586a2 2 0 012.828 2.828L11.828 15.828a2 2 0 01-1.415.586H9v-2a2 2 0 01.586-1.414z" /></svg>
+                        </button>
+                        <button onClick={() => handleDeleteBranch(branch)} className="p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-md">
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
                   </li>
                 ))
               )}
