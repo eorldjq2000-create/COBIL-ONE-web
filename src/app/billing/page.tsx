@@ -109,7 +109,7 @@ export default function BillingSettingsPage() {
         orderName: '코빌원 모듈 구독 결제',
         totalAmount: finalPrice,
         currency: "CURRENCY_KRW",
-        payMethod: "EASY_PAY", // NHN/KakaoPay via channelKey
+        payMethod: "CARD", // "EASY_PAY" requires explicit easyPay provider
         customer: {
           customerId: appUser?.uid || "guest",
           fullName: appUser?.user_name || '고객',
