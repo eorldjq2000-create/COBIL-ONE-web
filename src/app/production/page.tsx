@@ -24,7 +24,8 @@ function ProductionContent() {
   
   const [showBomForm, setShowBomForm] = useState(false);
   const [showOrderForm, setShowOrderForm] = useState(false);
-  const [showMoveModal, setShowMoveModal] = useState<{ id: string, current_warehouse: string } | null>(null);
+  const [showMoveModal, setShowMoveModal] = useState<{ id: string, warehouse_ids: string[] } | null>(null);
+  const [moveModalSelectedIds, setMoveModalSelectedIds] = useState<string[]>([]);
   const [showOrderMoveModal, setShowOrderMoveModal] = useState<{ id: string, current_warehouse: string } | null>(null);
   
   const [expandedBom, setExpandedBom] = useState<string | null>(null);
@@ -32,7 +33,7 @@ function ProductionContent() {
   const [bomSearchQuery, setBomSearchQuery] = useState('');
 
   // BOM 폼
-  const [bomForm, setBomForm] = useState({ product_name: '', product_code: '', unit: '개', warehouse_id: '', materials: [{ name: '', qty: '', unit: 'kg' }] });
+  const [bomForm, setBomForm] = useState({ product_name: '', product_code: '', unit: '개', warehouse_ids: [] as string[], materials: [{ name: '', qty: '', unit: 'kg' }] });
   // 생산지시 폼
   const [orderForm, setOrderForm] = useState({ bom_id: '', bom_name: '', qty: '', planned_date: '', warehouse_id: '', memo: '' });
 
@@ -73,24 +74,26 @@ function ProductionContent() {
     e.preventDefault();
     const validMaterials = bomForm.materials.filter(m => m.name && m.qty);
     if (!bomForm.product_name || validMaterials.length === 0) { toast.error('제품명과 최소 1개 자재를 입력해주세요.'); return; }
+    if (bomForm.warehouse_ids.length === 0) { toast.error('창고를 1개 이상 선택해주세요.'); return; }
     
     try {
       const cc = appUser!.company_code;
-      const whName = warehouses.find(w => w.id === bomForm.warehouse_id)?.name || '';
+      const isAll = bomForm.warehouse_ids.includes('ALL');
+      const whNames = isAll ? '전체 공용' : warehouses.filter(w => bomForm.warehouse_ids.includes(w.id)).map(w => w.name).join(', ');
       
       await addDoc(collection(db, 'Companies', cc, 'BOM'), {
         product_name: bomForm.product_name,
         product_code: bomForm.product_code,
         unit: bomForm.unit,
-        warehouse_id: bomForm.warehouse_id,
-        warehouse_name: whName,
+        warehouse_ids: bomForm.warehouse_ids,
+        warehouse_name: whNames,
         materials: validMaterials.map(m => ({ name: m.name, qty: Number(m.qty), unit: m.unit })),
         created_at: serverTimestamp(),
         created_by: appUser!.uid,
       });
       toast.success('BOM이 등록되었습니다.');
       setShowBomForm(false);
-      setBomForm({ product_name: '', product_code: '', unit: '개', warehouse_id: '', materials: [{ name: '', qty: '', unit: 'kg' }] });
+      setBomForm({ product_name: '', product_code: '', unit: '개', warehouse_ids: [], materials: [{ name: '', qty: '', unit: 'kg' }] });
       loadBoms();
     } catch (e) { console.error(e); toast.error('등록 실패'); }
   };
@@ -133,17 +136,22 @@ function ProductionContent() {
     } catch (e) { console.error(e); toast.error('등록 실패'); }
   };
 
-  const handleBomMove = async (bomId: string, targetWarehouseId: string) => {
-    if (!targetWarehouseId) return;
+  const handleBomMove = async (bomId: string, targetWarehouseIds: string[]) => {
+    if (!targetWarehouseIds || targetWarehouseIds.length === 0) {
+      toast.error('창고를 1개 이상 선택하거나 전체 공용을 선택해주세요.');
+      return;
+    }
     try {
       const cc = appUser!.company_code;
-      const whName = warehouses.find(w => w.id === targetWarehouseId)?.name || '';
+      const isAll = targetWarehouseIds.includes('ALL');
+      const whNames = isAll ? '전체 공용' : warehouses.filter(w => targetWarehouseIds.includes(w.id)).map(w => w.name).join(', ');
+      
       await updateDoc(doc(db, 'Companies', cc, 'BOM', bomId), {
-        warehouse_id: targetWarehouseId,
-        warehouse_name: whName,
+        warehouse_ids: targetWarehouseIds,
+        warehouse_name: whNames,
         updated_at: serverTimestamp()
       });
-      toast.success('BOM이 해당 창고로 이동되었습니다.');
+      toast.success('BOM 창고 설정이 변경되었습니다.');
       setShowMoveModal(null);
       loadBoms();
     } catch (e) {
@@ -226,7 +234,7 @@ function ProductionContent() {
   const filteredBoms = useMemo(() => {
     let result = boms;
     if (activeBomWarehouseTab !== 'all') {
-      result = result.filter(b => b.warehouse_id === activeBomWarehouseTab);
+      result = result.filter(b => b.warehouse_ids?.includes('ALL') || b.warehouse_ids?.includes(activeBomWarehouseTab));
     }
     if (bomSearchQuery.trim() !== '') {
       const q = bomSearchQuery.toLowerCase();
@@ -330,8 +338,8 @@ function ProductionContent() {
                         <div>
                           <p className="font-bold text-gray-900 dark:text-white text-lg">{bom.product_name}</p>
                           <div className="flex items-center gap-2 mt-1 text-xs text-gray-500">
-                            <span className="bg-gray-100 dark:bg-neutral-800 px-2 py-0.5 rounded text-gray-600 font-medium">
-                              {bom.warehouse_name || '공용/미지정'}
+                            <span className="bg-gray-100 dark:bg-neutral-800 px-2 py-0.5 rounded text-gray-600 font-medium max-w-[200px] truncate" title={bom.warehouse_name}>
+                              {bom.warehouse_ids?.includes('ALL') ? '전체 공용' : (bom.warehouse_ids?.length > 1 ? `${warehouses.find(w => w.id === bom.warehouse_ids[0])?.name || '창고'} 외 ${bom.warehouse_ids.length - 1}곳` : (bom.warehouse_name || '미지정'))}
                             </span>
                             <span>{bom.product_code}</span>
                             <span>· 자재 {bom.materials?.length || 0}종</span>
@@ -341,7 +349,12 @@ function ProductionContent() {
                       
                       {/* 폴더 이동 버튼 */}
                       <button 
-                        onClick={(e) => { e.stopPropagation(); setShowMoveModal({ id: bom.id, current_warehouse: bom.warehouse_id || '' }); }}
+                        onClick={(e) => { 
+                          e.stopPropagation(); 
+                          const ids = bom.warehouse_ids || [];
+                          setShowMoveModal({ id: bom.id, warehouse_ids: ids }); 
+                          setMoveModalSelectedIds(ids); 
+                        }}
                         className="p-2 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors tooltip-trigger relative group/btn"
                         title="다른 창고로 이동"
                       >
@@ -455,27 +468,43 @@ function ProductionContent() {
             <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-sm border border-gray-200 dark:border-neutral-800 overflow-hidden">
               <div className="p-5 border-b border-gray-100 dark:border-neutral-800 bg-gray-50/50 dark:bg-neutral-800/30">
                 <h2 className="font-bold text-lg text-gray-900 dark:text-white flex items-center gap-2">
-                  <ArrowRightLeft className="w-5 h-5 text-indigo-500" /> BOM 창고(폴더) 이동
+                  <ArrowRightLeft className="w-5 h-5 text-indigo-500" /> BOM 소속 창고 변경
                 </h2>
               </div>
               <div className="p-5">
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">이동할 창고를 선택하세요</label>
-                <div className="space-y-2">
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">창고를 중복 선택할 수 있습니다.</label>
+                <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                  <label className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${moveModalSelectedIds.includes('ALL') ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30' : 'border-gray-200 dark:border-neutral-700 hover:bg-gray-50 dark:hover:bg-neutral-800'}`}>
+                    <input type="checkbox" className="w-5 h-5 text-indigo-600 rounded" 
+                      checked={moveModalSelectedIds.includes('ALL')}
+                      onChange={(e) => {
+                         if (e.target.checked) setMoveModalSelectedIds(['ALL']);
+                         else setMoveModalSelectedIds([]);
+                      }}
+                    />
+                    <span className="font-bold text-gray-800 dark:text-white flex items-center gap-2">전체 공용 (모든 창고)</span>
+                  </label>
                   {warehouses.map(w => (
-                    <button
-                      key={w.id}
-                      onClick={() => handleBomMove(showMoveModal.id, w.id)}
-                      disabled={w.id === showMoveModal.current_warehouse}
-                      className={`w-full text-left px-4 py-3 rounded-xl border flex items-center justify-between transition-colors ${w.id === showMoveModal.current_warehouse ? 'bg-gray-100 border-gray-200 text-gray-400 cursor-not-allowed' : 'bg-white border-gray-200 hover:border-indigo-500 hover:bg-indigo-50 text-gray-700'}`}
-                    >
-                      <span className="flex items-center gap-2"><FolderOpen className="w-4 h-4"/> {w.name}</span>
-                      {w.id === showMoveModal.current_warehouse && <span className="text-xs font-semibold">현재 위치</span>}
-                    </button>
+                    <label key={w.id} className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${moveModalSelectedIds.includes(w.id) && !moveModalSelectedIds.includes('ALL') ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30' : 'border-gray-200 dark:border-neutral-700 hover:bg-gray-50 dark:hover:bg-neutral-800'} ${moveModalSelectedIds.includes('ALL') ? 'opacity-50 cursor-not-allowed' : ''}`}>
+                      <input type="checkbox" className="w-5 h-5 text-indigo-600 rounded"
+                        checked={moveModalSelectedIds.includes(w.id) || moveModalSelectedIds.includes('ALL')}
+                        disabled={moveModalSelectedIds.includes('ALL')}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setMoveModalSelectedIds(prev => [...prev.filter(id => id !== 'ALL'), w.id]);
+                          } else {
+                            setMoveModalSelectedIds(prev => prev.filter(id => id !== w.id));
+                          }
+                        }}
+                      />
+                      <span className="text-gray-700 dark:text-gray-300 flex items-center gap-2"><FolderOpen className="w-4 h-4"/> {w.name}</span>
+                    </label>
                   ))}
                 </div>
               </div>
-              <div className="p-4 border-t border-gray-100 dark:border-neutral-800 flex justify-end">
+              <div className="p-4 border-t border-gray-100 dark:border-neutral-800 flex justify-end gap-2">
                 <button onClick={() => setShowMoveModal(null)} className="px-4 py-2 text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors">취소</button>
+                <button onClick={() => handleBomMove(showMoveModal.id, moveModalSelectedIds)} className="px-4 py-2 text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-colors">저장</button>
               </div>
             </div>
           </div>
@@ -523,12 +552,36 @@ function ProductionContent() {
               </div>
               <form onSubmit={handleBomAdd} className="p-5 space-y-5">
                 <div>
-                  <label className="text-sm font-bold text-gray-700 dark:text-gray-300">소속 창고 (폴더) 지정 *</label>
-                  <select required value={bomForm.warehouse_id} onChange={e => setBomForm(f => ({ ...f, warehouse_id: e.target.value }))}
-                    className="w-full mt-1.5 px-3 py-2.5 border border-gray-300 dark:border-neutral-700 rounded-xl text-sm bg-gray-50 dark:bg-neutral-800 focus:ring-2 focus:ring-indigo-500 outline-none">
-                    <option value="">-- 창고를 선택하세요 --</option>
-                    {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
-                  </select>
+                  <label className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-2 block">소속 창고 지정 (중복 선택 가능) *</label>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-40 overflow-y-auto p-1">
+                    <label className={`flex items-center gap-2 p-2.5 rounded-lg border cursor-pointer transition-colors ${bomForm.warehouse_ids.includes('ALL') ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30' : 'border-gray-200 dark:border-neutral-700 hover:bg-gray-50 dark:hover:bg-neutral-800'}`}>
+                      <input type="checkbox" className="w-4 h-4 text-indigo-600 rounded" 
+                        checked={bomForm.warehouse_ids.includes('ALL')}
+                        onChange={(e) => {
+                           if (e.target.checked) setBomForm(f => ({ ...f, warehouse_ids: ['ALL'] }));
+                           else setBomForm(f => ({ ...f, warehouse_ids: [] }));
+                        }}
+                      />
+                      <span className="font-bold text-xs text-gray-800 dark:text-white">전체 공용</span>
+                    </label>
+                    {warehouses.map(w => (
+                      <label key={w.id} className={`flex items-center gap-2 p-2.5 rounded-lg border cursor-pointer transition-colors ${bomForm.warehouse_ids.includes(w.id) && !bomForm.warehouse_ids.includes('ALL') ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30' : 'border-gray-200 dark:border-neutral-700 hover:bg-gray-50 dark:hover:bg-neutral-800'} ${bomForm.warehouse_ids.includes('ALL') ? 'opacity-50 cursor-not-allowed' : ''}`}>
+                        <input type="checkbox" className="w-4 h-4 text-indigo-600 rounded"
+                          checked={bomForm.warehouse_ids.includes(w.id) || bomForm.warehouse_ids.includes('ALL')}
+                          disabled={bomForm.warehouse_ids.includes('ALL')}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setBomForm(f => ({ ...f, warehouse_ids: [...f.warehouse_ids.filter(id => id !== 'ALL'), w.id] }));
+                            } else {
+                              setBomForm(f => ({ ...f, warehouse_ids: f.warehouse_ids.filter(id => id !== w.id) }));
+                            }
+                          }}
+                        />
+                        <span className="text-xs text-gray-700 dark:text-gray-300 truncate">{w.name}</span>
+                      </label>
+                    ))}
+                  </div>
+                  {bomForm.warehouse_ids.length === 0 && <p className="text-xs text-red-500 mt-1">* 1개 이상의 창고를 선택하거나 전체 공용을 선택하세요.</p>}
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
