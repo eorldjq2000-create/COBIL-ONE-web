@@ -52,8 +52,8 @@ export async function POST(request: Request) {
           errorMessage = `[${rm.name}] 자재가 ${orderData.warehouse_name} 창고에 존재하지 않습니다.`;
           break;
         }
-        if ((invItem.stock || 0) < rm.required_qty) {
-          errorMessage = `[${rm.name}] 자재가 부족합니다. (현재: ${invItem.stock || 0}, 필요: ${rm.required_qty})`;
+        if ((invItem.quantity || 0) < rm.required_qty) {
+          errorMessage = `[${rm.name}] 자재가 부족합니다. (현재: ${invItem.quantity || 0}, 필요: ${rm.required_qty})`;
           break;
         }
         materialRefs.push({ 
@@ -75,7 +75,7 @@ export async function POST(request: Request) {
       for (const mat of materialRefs) {
         // 자재 차감
         transaction.update(mat.ref, { 
-          stock: (mat.invItem.stock || 0) - mat.decreaseQty,
+          quantity: (mat.invItem.quantity || 0) - mat.decreaseQty,
           updated_at: FieldValue.serverTimestamp() 
         });
         
@@ -101,7 +101,7 @@ export async function POST(request: Request) {
       if (productInvItem) {
         const pRef = db.collection('Companies').doc(companyCode).collection('Lists').doc(whId).collection('Items').doc(productInvItem.id);
         transaction.update(pRef, {
-          stock: (productInvItem.stock || 0) + orderData.planned_qty,
+          quantity: (productInvItem.quantity || 0) + orderData.planned_qty,
           updated_at: FieldValue.serverTimestamp()
         });
         
@@ -128,7 +128,7 @@ export async function POST(request: Request) {
           item_name: orderData.product_name,
           warehouse_id: whId,
           warehouse_name: orderData.warehouse_name,
-          stock: orderData.planned_qty,
+          quantity: orderData.planned_qty,
           created_at: FieldValue.serverTimestamp(),
           created_by: uid,
           updated_at: FieldValue.serverTimestamp(),
