@@ -391,6 +391,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
                 key: 'sales', label: '영업 & 구매 사이클', icon: Briefcase, href: '/sales',
                 permissionKey: 'canViewSales' as keyof UserPermissions,
                 children: [
+                  { label: '거래처 관리', href: '/clients' },
                   { label: '수주/발주 등록', href: '/sales?tab=sales' },
                   { label: '주문서 현황', href: '/sales?tab=orders' },
                   { label: '발주 결재함', href: '/sales?tab=order-approvals' },
