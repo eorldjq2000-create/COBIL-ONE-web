@@ -157,6 +157,19 @@ export default function MeetingsPage() {
           </h1>
           <p className="text-neutral-500 dark:text-neutral-400 mt-1">
             실시간 채팅 회의를 진행하고 AI가 자동으로 요약한 결과를 확인하세요.
+          </p>
+          {planLimits.maxAiSummariesPerMonth > 0 && (
+            <div className="flex items-center gap-2 mt-3 text-sm bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 px-3 py-1.5 rounded-full w-fit border border-purple-100 dark:border-purple-800">
+              <Sparkles className="w-4 h-4" />
+              <span className="font-medium">
+                {planLimits.maxAiSummariesPerMonth === Infinity ? (
+                  'AI 요약 잔여 횟수: 무제한'
+                ) : (
+                  `AI 요약 잔여 횟수: ${Math.max(0, planLimits.maxAiSummariesPerMonth - (usageMonth === new Date().toISOString().slice(0, 7) ? usageCount : 0))}회 / ${planLimits.maxAiSummariesPerMonth}회 (매월 갱신)`
+                )}
+              </span>
+            </div>
+          )}
         </div>
         <button
           onClick={() => setIsModalOpen(true)}
