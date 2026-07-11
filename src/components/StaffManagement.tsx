@@ -5,7 +5,7 @@ import { collection, query, where, onSnapshot, doc, updateDoc } from "firebase/f
 import { auth, db } from "@/lib/firebase";
 import { useAuth, RankType, RankWeight, UserPermissions } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { Users, Copy, Trash2, ShieldCheck, UserCog, Lock, Settings2, X } from "lucide-react";
+import { Users, Copy, Trash2, ShieldCheck, UserCog, Lock, Settings2, X, ChevronDown, ChevronUp } from "lucide-react";
 import { getPlanLimits } from "@/lib/planLimits";
 
 interface StaffUser {
@@ -80,25 +80,29 @@ export default function StaffManagement() {
   }, [appUser]);
 
   useEffect(() => {
-    if (!db || !appUser?.company_code) return;
-    const unsubscribeBranches = onSnapshot(doc(db, "Companies", appUser.company_code, "Settings", "HR"), (docSnap) => {
-      if (docSnap.exists()) {
-        setCompanyBranches(docSnap.data().branches || []);
-        setBranchCodes(docSnap.data().branch_codes || {});
+    if (!appUser?.company_code) return;
+    
+    const fetchBranchesAndTransfers = async () => {
+      try {
+        const token = await auth.currentUser?.getIdToken();
+        const res = await fetch("/api/companies/branches", {
+          headers: { "Authorization": `Bearer ${token}` }
+        });
+        if (!res.ok) throw new Error("Failed to fetch branches");
+        
+        const data = await res.json();
+        setCompanyBranches(data.branches || []);
+        setBranchCodes(data.branch_codes || {});
+        
+        const transfersData = data.transfers || [];
+        transfersData.sort((a: any, b: any) => (b.requested_at?._seconds || 0) - (a.requested_at?._seconds || 0));
+        setTransfers(transfersData);
+      } catch (error) {
+        console.error("Error fetching branches:", error);
       }
-    });
-    return () => unsubscribeBranches();
-  }, [appUser]);
+    };
 
-  useEffect(() => {
-    if (!db || !appUser?.company_code) return;
-    const transfersQuery = query(collection(db, "Companies", appUser.company_code, "BranchTransfers"));
-    const unsubscribeTransfers = onSnapshot(transfersQuery, (snapshot) => {
-      const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as BranchTransfer[];
-      data.sort((a, b) => (b.requested_at?.toMillis?.() || 0) - (a.requested_at?.toMillis?.() || 0));
-      setTransfers(data);
-    });
-    return () => unsubscribeTransfers();
+    fetchBranchesAndTransfers();
   }, [appUser]);
 
   const copyCompanyCode = () => {
