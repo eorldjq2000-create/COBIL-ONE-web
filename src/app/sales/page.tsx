@@ -1,0 +1,437 @@
+"use client";
+import React, { useState, useEffect, Suspense } from 'react';
+import SubscriptionGuard from "@/components/SubscriptionGuard";
+import { useAuth } from '@/contexts/AuthContext';
+import { db } from '@/lib/firebase';
+import {
+  collection, query, where, orderBy, getDocs, addDoc, updateDoc,
+  doc, serverTimestamp, onSnapshot
+} from 'firebase/firestore';
+import { CreditCard, Plus, Search, ArrowRight, Package, ClipboardList, TrendingUp, X, FileCheck, Mail, CheckCircle2, XCircle, Clock } from "lucide-react";
+import { toast } from 'sonner';
+import { useSearchParams, useRouter } from 'next/navigation';
+
+type OrderStatus = 'QUOTE' | 'ORDER' | 'SHIPPING' | 'DELIVERED' | 'CANCELED';
+const STATUS_LABELS: Record<OrderStatus, { label: string; color: string }> = {
+  QUOTE:     { label: '견적',    color: 'bg-gray-100 text-gray-600' },
+  ORDER:     { label: '주문확정', color: 'bg-blue-100 text-blue-700' },
+  SHIPPING:  { label: '출하중',  color: 'bg-yellow-100 text-yellow-700' },
+  DELIVERED: { label: '납품완료', color: 'bg-green-100 text-green-700' },
+  CANCELED:  { label: '취소',    color: 'bg-red-100 text-red-700' },
+};
+const NEXT_STATUS: Partial<Record<OrderStatus, OrderStatus>> = {
+  QUOTE: 'ORDER', ORDER: 'SHIPPING', SHIPPING: 'DELIVERED',
+};
+
+function SalesContent() {
+  const { appUser } = useAuth();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const initialTab = (searchParams.get('tab') as string) || 'sales';
+
+  const [tab, setTab] = useState<'sales' | 'orders' | 'order-approvals' | 'approved-orders'>(initialTab as any);
+  const [salesOrders, setSalesOrders] = useState<any[]>([]);
+  const [inventoryOrders, setInventoryOrders] = useState<any[]>([]);
+  const [allItems, setAllItems] = useState<any[]>([]);
+  const [clients, setClients] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showForm, setShowForm] = useState(false);
+  const [search, setSearch] = useState('');
+  const [filterStatus, setFilterStatus] = useState<string>('ALL');
+  const [form, setForm] = useState({ client: '', title: '', amount: '', memo: '', type: 'SALE' as 'SALE' | 'PURCHASE' });
+  // 발주 신청 폼
+  const [selectedItemKey, setSelectedItemKey] = useState('');
+  const [orderQty, setOrderQty] = useState<number | ''>('');
+  const [selectedClient, setSelectedClient] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (appUser?.company_code) {
+      loadSalesOrders();
+      loadInventoryOrders();
+      loadClientsAndItems();
+    }
+  }, [appUser]);
+
+  const loadSalesOrders = async () => {
+    setLoading(true);
+    try {
+      const cc = appUser!.company_code;
+      const snap = await getDocs(collection(db, 'Companies', cc, 'SalesOrders'));
+      const data = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      data.sort((a: any, b: any) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0));
+      setSalesOrders(data);
+    } catch (e) { console.error(e); } finally { setLoading(false); }
+  };
+
+  const loadInventoryOrders = () => {
+    const cc = appUser!.company_code;
+    const q = query(collection(db, 'Companies', cc, 'Orders'));
+    onSnapshot(q, snap => {
+      const data = snap.docs.map(d => ({ id: d.id, ...d.data() })) as any[];
+      data.sort((a, b) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0));
+      setInventoryOrders(data);
+    });
+  };
+
+  const loadClientsAndItems = async () => {
+    const cc = appUser!.company_code;
+    // 거래처
+    onSnapshot(query(collection(db, 'Companies', cc, 'Clients')), snap => {
+      setClients(snap.docs.map(d => ({ id: d.id, name: d.data().client_name, email: d.data().email })));
+    });
+    // 재고 품목
+    try {
+      const listsSnap = await getDocs(query(collection(db, 'Companies', cc, 'Inventory_Lists')));
+      const items: any[] = [];
+      for (const ld of listsSnap.docs) {
+        const itemsSnap = await getDocs(collection(db, 'Companies', cc, 'Lists', ld.id, 'Items'));
+        itemsSnap.forEach(id => items.push({ list_id: ld.id, item_id: id.id, ...id.data() }));
+      }
+      setAllItems(items.sort((a, b) => (a.item_name || '').localeCompare(b.item_name || '')));
+    } catch { }
+  };
+
+  const handleCreateSalesOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.client || !form.title || !form.amount) { toast.error('필수 항목을 입력해주세요.'); return; }
+    try {
+      const cc = appUser!.company_code;
+      await addDoc(collection(db, 'Companies', cc, 'SalesOrders'), {
+        type: form.type,
+        client: form.client, title: form.title, amount: Number(form.amount), memo: form.memo,
+        status: 'QUOTE', created_at: serverTimestamp(),
+        created_by: appUser!.uid, creator_name: appUser!.name || (appUser as any).user_name || '관리자',
+      });
+      toast.success('주문이 등록되었습니다.');
+      setShowForm(false);
+      setForm({ client: '', title: '', amount: '', memo: '', type: 'SALE' });
+      loadSalesOrders();
+    } catch (e) { console.error(e); toast.error('등록 실패'); }
+  };
+
+  const handleSalesStatusChange = async (id: string, currentStatus: OrderStatus) => {
+    const next = NEXT_STATUS[currentStatus];
+    if (!next) return;
+    const cc = appUser!.company_code;
+    await updateDoc(doc(db, 'Companies', cc, 'SalesOrders', id), { status: next, updated_at: serverTimestamp() });
+    toast.success(`"${STATUS_LABELS[next].label}"(으)로 변경되었습니다.`);
+    loadSalesOrders();
+  };
+
+  const handleSubmitInventoryOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedItemKey || !orderQty || !selectedClient.trim()) return;
+    const [listId, itemId] = selectedItemKey.split('|');
+    const item = allItems.find(i => i.list_id === listId && i.item_id === itemId);
+    if (!item) { toast.error('자재 정보를 찾을 수 없습니다.'); return; }
+    setIsSubmitting(true);
+    try {
+      const now = new Date().toISOString();
+      await addDoc(collection(db, 'Companies', appUser!.company_code, 'Orders'), {
+        company_code: appUser!.company_code, list_id: listId, item_id: itemId,
+        item_name: item.item_name, sku_code: item.sku_code || '', unit: item.unit || '개',
+        quantity: Number(orderQty), target_client: selectedClient.trim(),
+        requester_uid: appUser!.uid, requester_name: appUser!.user_name,
+        requester_rank: appUser!.rank || '사원', status: 'PENDING',
+        created_at: serverTimestamp(), month: now.slice(0, 7), date: now.slice(0, 10),
+      });
+      toast.success('발주 기안이 상신되었습니다.');
+      setSelectedItemKey(''); setOrderQty(''); setSelectedClient('');
+    } catch { toast.error('발주 기안 상신에 실패했습니다.'); } finally { setIsSubmitting(false); }
+  };
+
+  const handleApproveOrder = async (id: string, action: 'APPROVED' | 'REJECTED') => {
+    await updateDoc(doc(db, 'Companies', appUser!.company_code, 'Orders', id), {
+      status: action, approved_by: appUser!.user_name || appUser!.name, updated_at: serverTimestamp()
+    });
+    toast.success(action === 'APPROVED' ? '발주가 승인되었습니다.' : '발주가 반려되었습니다.');
+  };
+
+  const handleSendGroupEmail = async (clientName: string, clientOrders: any[]) => {
+    const clientEmail = clients.find(c => c.name === clientName)?.email || '';
+    const subject = encodeURIComponent(`[발주서] ${clientName} 발주 요청 건`);
+    const toParam = clientEmail ? `&to=${encodeURIComponent(clientEmail)}` : '';
+    const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1${toParam}&su=${subject}`;
+    try {
+      const rows = clientOrders.map((o, i) => `<tr><td style="border:1px solid #ddd;padding:8px">${i+1}</td><td style="border:1px solid #ddd;padding:8px">${o.item_name}</td><td style="border:1px solid #ddd;padding:8px">${o.quantity}</td><td style="border:1px solid #ddd;padding:8px">${o.unit}</td></tr>`).join('');
+      const html = `<div><h2>발주서</h2><table style="border-collapse:collapse;width:100%"><thead><tr><th style="border:1px solid #ddd;padding:8px;background:#1e3a5f;color:white">No</th><th style="border:1px solid #ddd;padding:8px;background:#1e3a5f;color:white">품명</th><th style="border:1px solid #ddd;padding:8px;background:#1e3a5f;color:white">수량</th><th style="border:1px solid #ddd;padding:8px;background:#1e3a5f;color:white">단위</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+      await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([clientName], { type: 'text/plain' }) })]);
+      toast.success('발주서가 클립보드에 복사되었습니다. Gmail 창에 붙여넣기 하세요.');
+    } catch { }
+    window.open(gmailUrl, '_blank');
+  };
+
+  const TABS = [
+    { key: 'sales',           label: '📊 영업/구매 주문' },
+    { key: 'orders',          label: '📋 발주 신청함' },
+    { key: 'order-approvals', label: '✅ 발주 결재함' },
+    { key: 'approved-orders', label: '📦 확정 발주 관리' },
+  ];
+
+  const totalSale = salesOrders.filter(o => o.type === 'SALE' && o.status !== 'CANCELED').reduce((s, o) => s + (o.amount || 0), 0);
+  const pendingCount = inventoryOrders.filter(o => o.status === 'PENDING').length;
+  const filtered = salesOrders.filter(o => {
+    const ms = o.client?.includes(search) || o.title?.includes(search);
+    const mf = filterStatus === 'ALL' || o.status === filterStatus;
+    return ms && mf;
+  });
+
+  return (
+    <SubscriptionGuard moduleId="sales">
+      <div className="p-6 max-w-7xl mx-auto space-y-6">
+        {/* Header */}
+        <div className="flex items-center justify-between">
+          <h1 className="text-2xl font-bold flex items-center gap-2 text-gray-900 dark:text-white">
+            <CreditCard className="text-indigo-500" /> 영업 & 구매 사이클
+          </h1>
+          {tab === 'sales' && (
+            <button onClick={() => setShowForm(true)} className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium">
+              <Plus className="w-4 h-4" /> 주문 등록
+            </button>
+          )}
+        </div>
+
+        {/* 탭 */}
+        <div className="flex gap-1 bg-gray-100 dark:bg-neutral-800 p-1 rounded-lg flex-wrap">
+          {TABS.map(t => (
+            <button key={t.key} onClick={() => setTab(t.key as any)}
+              className={`px-4 py-2 rounded-md text-sm font-medium transition flex items-center gap-1 ${tab === t.key ? 'bg-white dark:bg-neutral-900 shadow text-indigo-600' : 'text-gray-500 hover:text-gray-700'}`}>
+              {t.label}
+              {t.key === 'order-approvals' && pendingCount > 0 && (
+                <span className="ml-1 px-1.5 py-0.5 bg-red-500 text-white rounded-full text-xs">{pendingCount}</span>
+              )}
+            </button>
+          ))}
+        </div>
+
+        {/* ===== TAB: 영업/구매 주문 ===== */}
+        {tab === 'sales' && (
+          <>
+            <div className="grid grid-cols-3 gap-4">
+              {[
+                { label: '전체 건수', value: `${salesOrders.length}건`, icon: ClipboardList },
+                { label: '총 매출액', value: `${totalSale.toLocaleString()}원`, icon: TrendingUp },
+                { label: '총 매입액', value: `${salesOrders.filter(o=>o.type==='PURCHASE'&&o.status!=='CANCELED').reduce((s,o)=>s+(o.amount||0),0).toLocaleString()}원`, icon: Package },
+              ].map(c => (
+                <div key={c.label} className="bg-white dark:bg-neutral-900 rounded-xl p-4 border border-gray-200 dark:border-neutral-800 flex items-center gap-4">
+                  <div className="p-3 rounded-lg bg-gray-50 dark:bg-neutral-800"><c.icon className="w-5 h-5 text-gray-500" /></div>
+                  <div><p className="text-xs text-gray-500">{c.label}</p><p className="text-lg font-bold">{c.value}</p></div>
+                </div>
+              ))}
+            </div>
+            <div className="flex gap-3">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <input value={search} onChange={e => setSearch(e.target.value)} placeholder="거래처명, 품목명 검색..." className="w-full pl-9 pr-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent" />
+              </div>
+              <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)} className="px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-white dark:bg-neutral-900">
+                <option value="ALL">전체 상태</option>
+                {Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+              </select>
+            </div>
+            <div className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 overflow-hidden">
+              <table className="w-full text-sm">
+                <thead className="bg-gray-50 dark:bg-neutral-800 text-xs uppercase text-gray-500">
+                  <tr><th className="px-4 py-3 text-left">구분</th><th className="px-4 py-3 text-left">거래처</th><th className="px-4 py-3 text-left">건명</th><th className="px-4 py-3 text-right">금액</th><th className="px-4 py-3 text-center">상태</th><th className="px-4 py-3 text-center">다음 단계</th></tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-neutral-800">
+                  {loading ? <tr><td colSpan={6} className="py-8 text-center text-gray-400">로딩 중...</td></tr> :
+                    filtered.length === 0 ? <tr><td colSpan={6} className="py-8 text-center text-gray-400">등록된 주문이 없습니다.</td></tr> :
+                    filtered.map(order => {
+                      const st = STATUS_LABELS[order.status as OrderStatus] || STATUS_LABELS.QUOTE;
+                      const next = NEXT_STATUS[order.status as OrderStatus];
+                      return (
+                        <tr key={order.id} className="hover:bg-gray-50 dark:hover:bg-neutral-800/50">
+                          <td className="px-4 py-3"><span className={`px-2 py-0.5 rounded text-xs font-medium ${order.type === 'SALE' ? 'bg-blue-50 text-blue-700' : 'bg-orange-50 text-orange-700'}`}>{order.type === 'SALE' ? '매출' : '매입'}</span></td>
+                          <td className="px-4 py-3 font-medium">{order.client}</td>
+                          <td className="px-4 py-3 text-gray-600 dark:text-gray-400">{order.title}</td>
+                          <td className="px-4 py-3 text-right font-semibold">{(order.amount || 0).toLocaleString()}원</td>
+                          <td className="px-4 py-3 text-center"><span className={`px-2.5 py-1 rounded-full text-xs font-medium ${st.color}`}>{st.label}</span></td>
+                          <td className="px-4 py-3 text-center">
+                            {next ? <button onClick={() => handleSalesStatusChange(order.id, order.status)} className="flex items-center gap-1 mx-auto text-xs text-indigo-600 hover:text-indigo-800 font-medium">{STATUS_LABELS[next].label} <ArrowRight className="w-3 h-3" /></button> : <span className="text-xs text-gray-300">-</span>}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  }
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+
+        {/* ===== TAB: 발주 신청함 ===== */}
+        {tab === 'orders' && (
+          <div className="space-y-6">
+            <div className="bg-white dark:bg-neutral-900 p-6 rounded-2xl border border-gray-200 dark:border-neutral-800">
+              <h2 className="font-bold mb-4 flex items-center gap-2"><Plus className="w-4 h-4 text-indigo-500" />새 발주 기안</h2>
+              <form onSubmit={handleSubmitInventoryOrder} className="flex flex-col md:flex-row gap-3 items-end">
+                <div className="flex-1">
+                  <label className="text-xs font-bold text-gray-500 mb-1 block">자재 선택 *</label>
+                  <select required value={selectedItemKey} onChange={e => setSelectedItemKey(e.target.value)}
+                    className="w-full p-2.5 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-white dark:bg-neutral-900">
+                    <option value="">발주할 자재를 선택하세요</option>
+                    {allItems.map(item => <option key={`${item.list_id}|${item.item_id}`} value={`${item.list_id}|${item.item_id}`}>{item.item_name} {item.sku_code ? `(${item.sku_code})` : ''}</option>)}
+                  </select>
+                </div>
+                <div className="w-28">
+                  <label className="text-xs font-bold text-gray-500 mb-1 block">수량 *</label>
+                  <input type="number" min="1" required value={orderQty} onChange={e => setOrderQty(e.target.value === '' ? '' : Number(e.target.value))}
+                    className="w-full p-2.5 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm text-right bg-transparent" placeholder="0" />
+                </div>
+                <div className="flex-1">
+                  <label className="text-xs font-bold text-gray-500 mb-1 block">요청 거래처 *</label>
+                  <input type="text" list="client_list" required value={selectedClient} onChange={e => setSelectedClient(e.target.value)} placeholder="거래처 검색 또는 입력"
+                    className="w-full p-2.5 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent" />
+                  <datalist id="client_list">{clients.map(c => <option key={c.id} value={c.name} />)}</datalist>
+                </div>
+                <button type="submit" disabled={isSubmitting || !selectedItemKey || !orderQty || !selectedClient}
+                  className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium disabled:opacity-50">
+                  {isSubmitting ? '처리중...' : '결재 올리기'}
+                </button>
+              </form>
+            </div>
+            {/* 내 발주 내역 */}
+            <div className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 overflow-hidden">
+              <table className="w-full text-sm">
+                <thead className="bg-gray-50 dark:bg-neutral-800 text-xs uppercase text-gray-500">
+                  <tr><th className="px-4 py-3 text-left">자재명</th><th className="px-4 py-3 text-center">수량</th><th className="px-4 py-3 text-left">거래처</th><th className="px-4 py-3 text-center">상태</th><th className="px-4 py-3 text-left">신청자</th></tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-neutral-800">
+                  {inventoryOrders.filter(o => o.requester_uid === appUser?.uid).length === 0
+                    ? <tr><td colSpan={5} className="py-6 text-center text-gray-400">내 발주 기안이 없습니다.</td></tr>
+                    : inventoryOrders.filter(o => o.requester_uid === appUser?.uid).map(o => (
+                    <tr key={o.id} className="hover:bg-gray-50 dark:hover:bg-neutral-800/50">
+                      <td className="px-4 py-3 font-medium">{o.item_name}</td>
+                      <td className="px-4 py-3 text-center">{o.quantity} {o.unit}</td>
+                      <td className="px-4 py-3 text-gray-500">{o.target_client}</td>
+                      <td className="px-4 py-3 text-center">
+                        <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${o.status === 'APPROVED' ? 'bg-green-100 text-green-700' : o.status === 'REJECTED' ? 'bg-red-100 text-red-600' : 'bg-yellow-100 text-yellow-700'}`}>
+                          {o.status === 'APPROVED' ? '승인' : o.status === 'REJECTED' ? '반려' : '검토중'}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-gray-500 text-xs">{o.requester_name}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* ===== TAB: 발주 결재함 ===== */}
+        {tab === 'order-approvals' && (
+          <div className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 overflow-hidden">
+            <table className="w-full text-sm">
+              <thead className="bg-gray-50 dark:bg-neutral-800 text-xs uppercase text-gray-500">
+                <tr><th className="px-4 py-3 text-left">자재명</th><th className="px-4 py-3 text-center">수량</th><th className="px-4 py-3 text-left">거래처</th><th className="px-4 py-3 text-left">신청자</th><th className="px-4 py-3 text-center">상태</th><th className="px-4 py-3 text-center">결재 처리</th></tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100 dark:divide-neutral-800">
+                {inventoryOrders.filter(o => o.requester_uid !== appUser?.uid).length === 0
+                  ? <tr><td colSpan={6} className="py-6 text-center text-gray-400">결재할 발주가 없습니다.</td></tr>
+                  : inventoryOrders.filter(o => o.requester_uid !== appUser?.uid).map(o => (
+                  <tr key={o.id} className="hover:bg-gray-50 dark:hover:bg-neutral-800/50">
+                    <td className="px-4 py-3 font-medium">{o.item_name}</td>
+                    <td className="px-4 py-3 text-center">{o.quantity} {o.unit}</td>
+                    <td className="px-4 py-3 text-gray-500">{o.target_client}</td>
+                    <td className="px-4 py-3 text-gray-500">{o.requester_name} ({o.requester_rank})</td>
+                    <td className="px-4 py-3 text-center">
+                      <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${o.status === 'APPROVED' ? 'bg-green-100 text-green-700' : o.status === 'REJECTED' ? 'bg-red-100 text-red-600' : 'bg-yellow-100 text-yellow-700'}`}>
+                        {o.status === 'APPROVED' ? '승인' : o.status === 'REJECTED' ? '반려' : '검토중'}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      {o.status === 'PENDING' && (
+                        <div className="flex gap-1 justify-center">
+                          <button onClick={() => handleApproveOrder(o.id, 'APPROVED')} className="px-2 py-1 text-xs bg-green-500 hover:bg-green-600 text-white rounded flex items-center gap-1"><CheckCircle2 className="w-3 h-3" />승인</button>
+                          <button onClick={() => handleApproveOrder(o.id, 'REJECTED')} className="px-2 py-1 text-xs bg-red-500 hover:bg-red-600 text-white rounded flex items-center gap-1"><XCircle className="w-3 h-3" />반려</button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* ===== TAB: 확정 발주 관리 (이메일 발송) ===== */}
+        {tab === 'approved-orders' && (
+          <div className="space-y-4">
+            {(() => {
+              const approved = inventoryOrders.filter(o => o.status === 'APPROVED');
+              if (approved.length === 0) return <div className="py-8 text-center text-gray-400 bg-white dark:bg-neutral-900 rounded-xl border">승인된 발주 내역이 없습니다.</div>;
+              const grouped = approved.reduce((acc, o) => { if (!acc[o.target_client]) acc[o.target_client] = []; acc[o.target_client].push(o); return acc; }, {} as Record<string, any[]>);
+              return Object.entries(grouped).map(([clientName, orders]) => (
+                <div key={clientName} className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 overflow-hidden">
+                  <div className="flex items-center justify-between p-4 bg-gray-50 dark:bg-neutral-800 border-b border-gray-200 dark:border-neutral-700">
+                    <h3 className="font-bold text-gray-900 dark:text-white flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-indigo-500 inline-block" />{clientName} <span className="text-sm font-normal text-gray-500">({(orders as any[]).length}건)</span></h3>
+                    <button onClick={() => handleSendGroupEmail(clientName, orders as any[])} className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm rounded-lg font-medium"><Mail className="w-4 h-4" />이메일 일괄 발송</button>
+                  </div>
+                  <div className="divide-y divide-gray-100 dark:divide-neutral-800">
+                    {(orders as any[]).map(o => (
+                      <div key={o.id} className="p-4 flex items-center justify-between">
+                        <div>
+                          <p className="font-medium text-gray-900 dark:text-white">{o.item_name}</p>
+                          <p className="text-xs text-gray-400">승인자: {o.approved_by || '시스템'}</p>
+                        </div>
+                        <span className="font-bold text-indigo-600">{o.quantity} {o.unit}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ));
+            })()}
+          </div>
+        )}
+
+        {/* 영업/구매 주문 등록 모달 */}
+        {showForm && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+            <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-lg border border-gray-200 dark:border-neutral-800">
+              <div className="flex items-center justify-between p-5 border-b border-gray-100 dark:border-neutral-800">
+                <h2 className="text-lg font-bold">주문 / 견적 등록</h2>
+                <button onClick={() => setShowForm(false)}><X className="w-5 h-5 text-gray-400" /></button>
+              </div>
+              <form onSubmit={handleCreateSalesOrder} className="p-5 space-y-4">
+                <div className="flex gap-2">
+                  {(['SALE', 'PURCHASE'] as const).map(t => (
+                    <button type="button" key={t} onClick={() => setForm(f => ({ ...f, type: t }))}
+                      className={`flex-1 py-2 rounded-lg text-sm font-medium border ${form.type === t ? 'bg-indigo-600 text-white border-indigo-600' : 'border-gray-300 dark:border-neutral-700 text-gray-600'}`}>
+                      {t === 'SALE' ? '📤 매출 (판매)' : '📥 매입 (구매)'}
+                    </button>
+                  ))}
+                </div>
+                {[{ label: '거래처명 *', key: 'client', placeholder: '예: (주)코빌테크', type: 'text' },
+                  { label: '품목 / 건명 *', key: 'title', placeholder: '예: 에어컨 설치 용역', type: 'text' },
+                  { label: '금액 (원) *', key: 'amount', placeholder: '예: 1500000', type: 'number' },
+                  { label: '메모', key: 'memo', placeholder: '기타 참고사항', type: 'text' },
+                ].map(f => (
+                  <div key={f.key}>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{f.label}</label>
+                    <input type={f.type} placeholder={f.placeholder} value={(form as any)[f.key]}
+                      onChange={e => setForm(prev => ({ ...prev, [f.key]: e.target.value }))}
+                      className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent" />
+                  </div>
+                ))}
+                <div className="flex gap-3 pt-2">
+                  <button type="button" onClick={() => setShowForm(false)} className="flex-1 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm">취소</button>
+                  <button type="submit" className="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium">등록하기</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+      </div>
+    </SubscriptionGuard>
+  );
+}
+
+export default function SalesModule() {
+  return (
+    <Suspense fallback={<div className="p-8 text-center text-gray-400">로딩 중...</div>}>
+      <SalesContent />
+    </Suspense>
+  );
+}

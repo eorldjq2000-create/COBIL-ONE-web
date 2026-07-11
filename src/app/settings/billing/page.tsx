@@ -1,8 +1,187 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { useAuth } from "@/contexts/AuthContext";
+import { toast } from "sonner";
+import { Check, CreditCard, Box, Calculator, Users, FileText, CheckCircle2 } from "lucide-react";
+
+declare global {
+  interface Window {
+    IMP?: any;
+  }
+}
+
+const MODULES = [
+  { id: 'core', name: '기본 플랫폼 (필수)', price: 10000, required: true, icon: <Box className="w-5 h-5" />, desc: '창고, 재고 입출고, 사내 캘린더, 사내톡' },
+  { id: 'finance', name: '스마트 회계 & 세무', price: 30000, required: false, icon: <Calculator className="w-5 h-5" />, desc: '자동 전표, 통장 스크래핑, 세금계산서' },
+  { id: 'sales', name: '영업 & 구매 사이클', price: 20000, required: false, icon: <CreditCard className="w-5 h-5" />, desc: '견적-주문-출하 연계, 단가표, 포털' },
+  { id: 'production', name: '생산 & 다단계 BOM', price: 25000, required: false, icon: <Box className="w-5 h-5" />, desc: 'BOM 등록, 백플러시 자동 역산' },
+  { id: 'hr', name: '인사 & 급여', price: 20000, required: false, icon: <Users className="w-5 h-5" />, desc: '스마트 근태, 각종 수당 계산, 급여 명세서' },
+  { id: 'approval', name: '전자결재 & 통제', price: 15000, required: false, icon: <FileText className="w-5 h-5" />, desc: '결재 문서 빌더, 전표 자동 반영' },
+];
+
 export default function BillingSettingsPage() {
+  const { appUser } = useAuth();
+  const [selectedModules, setSelectedModules] = useState<Record<string, boolean>>({
+    core: true,
+  });
+
+  useEffect(() => {
+    if (appUser?.activeModules) {
+      const currentSelection: Record<string, boolean> = { core: true };
+      Object.entries(appUser.activeModules).forEach(([key, val]) => {
+        if (val.status === 'ACTIVE') currentSelection[key] = true;
+      });
+      setSelectedModules(currentSelection);
+    }
+  }, [appUser]);
+
+  const toggleModule = (id: string) => {
+    if (id === 'core') return; // core is always required
+    setSelectedModules(prev => ({
+      ...prev,
+      [id]: !prev[id]
+    }));
+  };
+
+  const calculateTotal = () => {
+    let basePrice = 0;
+    let optionalCount = 0;
+
+    MODULES.forEach(mod => {
+      if (selectedModules[mod.id]) {
+        basePrice += mod.price;
+        if (!mod.required) optionalCount++;
+      }
+    });
+
+    let discountRate = 0;
+    if (optionalCount === 5) {
+      discountRate = 0.25; // 25% discount for full suite
+    } else if (optionalCount >= 3) {
+      discountRate = 0.10; // 10% discount for 3+ modules
+    }
+
+    const discountAmount = Math.floor(basePrice * discountRate);
+    const finalPrice = basePrice - discountAmount;
+
+    return { basePrice, discountAmount, finalPrice, discountRate };
+  };
+
+  const { basePrice, discountAmount, finalPrice, discountRate } = calculateTotal();
+
+  const handleSubscribe = () => {
+    if (!window.IMP) {
+      toast.error("결제 모듈을 불러올 수 없습니다. 화면을 새로고침해 주세요.");
+      return;
+    }
+
+    const { IMP } = window;
+    IMP.init('imp00000000'); // PortOne Test ID
+
+    IMP.request_pay({
+      pg: 'html5_inicis.INIpayTest',
+      pay_method: 'card',
+      merchant_uid: `subscription_${new Date().getTime()}`,
+      name: '코빌원 모듈 구독 결제',
+      amount: finalPrice,
+      buyer_email: appUser?.email || '',
+      buyer_name: appUser?.user_name || '',
+      buyer_tel: '010-0000-0000',
+      m_redirect_url: window.location.origin + '/settings/billing?success=true'
+    }, (rsp: any) => {
+      if (rsp.success) {
+        toast.success('결제가 성공적으로 완료되었습니다! 선택하신 모듈이 활성화됩니다.');
+        // Note: Realistically, the server webhook processes this and updates Firestore.
+      } else {
+        toast.error(`결제 실패: ${rsp.error_msg}`);
+      }
+    });
+  };
+
   return (
-    <div className="max-w-4xl mx-auto p-8 pt-20">
-      <h1 className="text-3xl font-bold mb-6">결제 수단 및 구독 관리</h1>
-      <p className="text-neutral-600 dark:text-neutral-400">결제 수단(카드)을 관리하고 구독 내역을 확인하는 페이지입니다.</p>
+    <div className="max-w-5xl mx-auto p-4 md:p-8 pt-20">
+      <h1 className="text-3xl font-bold mb-2">모듈형 요금제 구독 설정</h1>
+      <p className="text-neutral-600 dark:text-neutral-400 mb-8">
+        회사에 꼭 필요한 모듈만 선택하여 스마트하게 결제하세요. 3개 이상 선택 시 10%, 전체 선택 시 25% 할인 혜택이 적용됩니다.
+      </p>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="lg:col-span-2 space-y-4">
+          <h2 className="text-xl font-bold mb-4">선택 가능한 ERP 모듈</h2>
+          {MODULES.map(mod => {
+            const isSelected = selectedModules[mod.id];
+            return (
+              <div 
+                key={mod.id}
+                onClick={() => toggleModule(mod.id)}
+                className={`p-5 border-2 rounded-2xl transition-all flex items-start gap-4 ${
+                  mod.required ? 'opacity-80 bg-neutral-50 dark:bg-neutral-900/50 cursor-default' : 'cursor-pointer'
+                } ${
+                  isSelected 
+                    ? 'border-blue-600 bg-blue-50/50 dark:bg-blue-900/10 shadow-sm' 
+                    : 'border-neutral-200 dark:border-neutral-800 hover:border-blue-300'
+                }`}
+              >
+                <div className={`mt-1 flex-shrink-0 w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors ${
+                  isSelected ? 'border-blue-600 bg-blue-600' : 'border-neutral-300 dark:border-neutral-700'
+                }`}>
+                  {isSelected && <Check className="w-4 h-4 text-white" />}
+                </div>
+                <div className="flex-1">
+                  <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center mb-1 gap-2">
+                    <div className="flex items-center gap-2">
+                      <div className="text-blue-600 dark:text-blue-400">{mod.icon}</div>
+                      <h3 className="font-bold text-lg">{mod.name}</h3>
+                    </div>
+                    <span className="font-bold text-lg whitespace-nowrap">₩{mod.price.toLocaleString()}<span className="text-sm text-neutral-500 font-normal">/월</span></span>
+                  </div>
+                  <p className="text-sm text-neutral-500 dark:text-neutral-400">{mod.desc}</p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div>
+          <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-6 sticky top-24 shadow-md">
+            <h2 className="text-xl font-bold mb-6">월 결제 예정액</h2>
+            
+            <div className="space-y-4 mb-6 pb-6 border-b border-neutral-100 dark:border-neutral-800 text-sm">
+              <div className="flex justify-between text-neutral-600 dark:text-neutral-400 font-medium">
+                <span>선택된 모듈 금액</span>
+                <span>₩{basePrice.toLocaleString()}</span>
+              </div>
+              {discountAmount > 0 && (
+                <div className="flex justify-between text-blue-600 font-bold bg-blue-50 dark:bg-blue-900/20 p-3 rounded-xl">
+                  <span>다중 모듈 할인 ({discountRate * 100}%)</span>
+                  <span>- ₩{discountAmount.toLocaleString()}</span>
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-between items-end mb-8">
+              <span className="text-lg font-bold">최종 결제 금액</span>
+              <div className="text-right">
+                <span className="text-3xl font-extrabold text-blue-600 tracking-tight">₩{finalPrice.toLocaleString()}</span>
+                <span className="text-sm text-neutral-500 block mt-1">/ 월 (VAT 포함)</span>
+              </div>
+            </div>
+
+            <button 
+              onClick={handleSubscribe}
+              className="w-full py-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl flex items-center justify-center gap-2 transition-all shadow-md hover:shadow-lg active:scale-[0.98]"
+            >
+              <CheckCircle2 className="w-5 h-5" />
+              결제 및 구독 활성화
+            </button>
+            <p className="text-xs text-center text-neutral-400 mt-4 leading-relaxed">
+              결제 시 정기 결제용 빌링키가 등록되며 매월 자동 결제됩니다.<br/>
+              모든 결제 내역은 암호화되어 안전하게 처리됩니다.
+            </p>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

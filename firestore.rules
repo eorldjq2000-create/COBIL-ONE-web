@@ -238,7 +238,82 @@ service cloud.firestore {
         allow create: if isAuthenticated() && belongsToCompany(companyCode);
         allow update, delete: if false; // 불변성 보장 (Audit Log)
       }
+
+      // ── ERP 모듈 서브컬렉션 ──────────────────────────────────────
+
+      // 영업 & 구매 주문
+      match /SalesOrders/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow create: if isAuthenticated() && belongsToCompany(companyCode);
+        allow update: if isAuthenticated() && belongsToCompany(companyCode);
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
+      }
+
+      // 생산 BOM
+      match /BOM/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow create: if isAuthenticated() && belongsToCompany(companyCode);
+        allow update: if isAuthenticated() && belongsToCompany(companyCode);
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
+      }
+
+      // 생산지시
+      match /ProductionOrders/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow create: if isAuthenticated() && belongsToCompany(companyCode);
+        allow update: if isAuthenticated() && belongsToCompany(companyCode);
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
+      }
+
+      // 근태
+      match /Attendance/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow create: if isAuthenticated() && belongsToCompany(companyCode);
+        allow update: if isAuthenticated() && belongsToCompany(companyCode);
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6;
+      }
+
+      // 급여
+      match /Payrolls/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
+        allow create: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
+        allow update: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6;
+      }
+
+      // 휴가 신청
+      match /LeaveRequests/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow create: if isAuthenticated() && belongsToCompany(companyCode);
+        allow update: if isAuthenticated() && belongsToCompany(companyCode);
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6;
+      }
+
+      // 전자결재
+      match /Approvals/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow create: if isAuthenticated() && belongsToCompany(companyCode);
+        allow update: if isAuthenticated() && belongsToCompany(companyCode);
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6;
+      }
+
+      // 회계 계정과목
+      match /Accounts/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow create: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
+        allow update: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6;
+      }
+
+      // 일반전표
+      match /JournalEntries/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow create: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
+        allow update: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6;
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6;
+      }
     }
+
 
     match /{path=**}/Items/{itemId} {
         allow read: if isAuthenticated() && getUserCompanyCode() != null && resource.data.company_code == getUserCompanyCode();

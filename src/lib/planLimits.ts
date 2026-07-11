@@ -4,7 +4,7 @@ export const getPlanLimits = (planType?: PlanType | null) => {
   // Default to FREE if undefined
   const type = planType || 'FREE';
 
-  if (type === 'COMPANY_15' || type === 'COMPANY_UNLIMITED') {
+  if (type === 'COMPANY_15' || type === 'COMPANY_UNLIMITED' || type === 'CUSTOM_MODULES') {
     return {
       maxLists: 25,
       canUseExcel: true,
@@ -16,7 +16,7 @@ export const getPlanLimits = (planType?: PlanType | null) => {
       hasDetailedAccessControl: true,
       hasAdvancedAnalytics: true,
       canUseMultiBranch: true,
-      planName: '프리미엄'
+      planName: type === 'CUSTOM_MODULES' ? '맞춤형 모듈 플랜' : '프리미엄'
     };
   }
 

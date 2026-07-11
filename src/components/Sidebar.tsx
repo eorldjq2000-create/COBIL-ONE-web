@@ -6,7 +6,7 @@ import { db, auth } from "@/lib/firebase"
 import { signOut } from "firebase/auth"
 import { useAuth, RankWeight } from "@/contexts/AuthContext"
 import { getPlanLimits } from "@/lib/planLimits"
-import { Home, Users, Settings, LogOut, X, Package, FolderTree, ChevronDown, ChevronRight, Plus, ClipboardList, Building2, FileCheck, Megaphone, Edit2, Save, Shield, HeadphonesIcon, CreditCard, Smartphone, Lock, MessageSquare, BarChart, HelpCircle, Trash2 } from "lucide-react"
+import { Home, Users, Settings, LogOut, X, Package, FolderTree, ChevronDown, ChevronRight, Plus, ClipboardList, Building2, FileCheck, Megaphone, Edit2, Save, Shield, HeadphonesIcon, CreditCard, Smartphone, Lock, MessageSquare, BarChart, HelpCircle, Trash2, Calculator, Box, FileText } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { toast } from "sonner"
@@ -57,6 +57,11 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
   const router = useRouter()
   const [lists, setLists] = useState<InventoryList[]>([])
 
+  const hasModule = (id: string) => {
+    if (appUser?.role === 'admin') return true;
+    return appUser?.activeModules?.[id]?.status === 'ACTIVE';
+  };
+
   // PWA 오프라인 경험 극대화: 전역 사이드바 레벨에서 모든 주요 링크와 창고 목록을 선제 캐싱(Prefetch)
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -80,6 +85,10 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
   }, [lists, router])
   const [isListsExpanded, setIsListsExpanded] = useState(false)
   const [isOrdersExpanded, setIsOrdersExpanded] = useState(false)
+  const [expandedErpModule, setExpandedErpModule] = useState<string | null>(null)
+
+  const toggleErpModule = (key: string) =>
+    setExpandedErpModule(prev => (prev === key ? null : key))
 
   // Create List State
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
@@ -348,38 +357,103 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
             <NavItem href="/transactions" icon={ClipboardList} pathname={pathname} onClose={onClose} label="입출고 내역" />
           )}
 
-          {appUser?.custom_permissions?.canViewClients !== false && (
-            <NavItem href="/clients" icon={Building2} pathname={pathname} onClose={onClose} label="거래처 관리" isLocked={!getPlanLimits(appUser?.planType).canUseClients} onLockClick={setUpgradeFeature} />
-          )}
+          {/* ERP 프리미엄 모듈 - 아코디언 서브메뉴 */}
+          <div className="pt-4 mt-2 border-t border-neutral-200 dark:border-neutral-800">
+            <div className="px-4 py-2 text-xs font-bold text-neutral-400 uppercase tracking-wider">ERP 프리미엄 모듈</div>
 
-          {/* Orders Collapsible */}
-          {appUser?.custom_permissions?.canViewOrders !== false && (
-            <div className="pt-2">
-              <div className="flex items-center justify-between px-4 py-3 group">
-                <button 
-                  onClick={() => setIsOrdersExpanded(!isOrdersExpanded)}
-                  className="flex items-center gap-3 font-medium text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition-colors w-full"
-                >
-                  <FileCheck className="w-5 h-5" />
-                  발주 관리
-                  <div className="flex-1" />
-                  {isOrdersExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-                </button>
-              </div>
-              
-              {isOrdersExpanded && (
-                <div className="mt-1 ml-4 pl-4 border-l border-neutral-200 dark:border-neutral-800 space-y-1">
-                  <NavItem href="/orders/request" icon={FileCheck} pathname={pathname} onClose={onClose} label="발주 신청함" isLocked={!getPlanLimits(appUser?.planType).canUseOrders} onLockClick={setUpgradeFeature} />
-                  <NavItem href="/orders/approvals" icon={FileCheck} pathname={pathname} onClose={onClose} label="발주 결재함" isLocked={!getPlanLimits(appUser?.planType).canUseOrders} onLockClick={setUpgradeFeature} />
-                  <NavItem href="/orders" icon={FileCheck} pathname={pathname} onClose={onClose} label="발주 관리" isLocked={!getPlanLimits(appUser?.planType).canUseOrders} onLockClick={setUpgradeFeature} />
+            {/* 회계 */}
+            {[
+              {
+                key: 'finance', label: '스마트 회계 & 자금', icon: Calculator, href: '/finance',
+                children: [
+                  { label: '회계 대시보드', href: '/finance' },
+                  { label: '일반전표 관리', href: '/finance/journal-entries' },
+                ]
+              },
+              {
+                key: 'sales', label: '영업 & 구매 사이클', icon: CreditCard, href: '/sales',
+                children: [
+                  { label: '영업/구매 주문', href: '/sales?tab=sales' },
+                  { label: '거래처 관리', href: '/clients' },
+                  { label: '발주 신청함', href: '/sales?tab=orders' },
+                  { label: '발주 결재함', href: '/sales?tab=order-approvals' },
+                  { label: '확정 발주 관리', href: '/sales?tab=approved-orders' },
+                ]
+              },
+              {
+                key: 'production', label: '생산 & 다단계 BOM', icon: Box, href: '/production',
+                children: [
+                  { label: 'BOM 목록', href: '/production?tab=bom' },
+                  { label: '생산지시 현황', href: '/production?tab=orders' },
+                ]
+              },
+              {
+                key: 'hr', label: '인사 & 급여 관리', icon: Users, href: '/hr',
+                children: [
+                  { label: '근태 기록', href: '/hr?tab=attendance' },
+                  { label: '급여 명세', href: '/hr?tab=payroll' },
+                  { label: '휴가 관리', href: '/hr?tab=leave' },
+                  { label: '직원 관리', href: '/hr?tab=staff' },
+                ]
+              },
+              {
+                key: 'approval', label: '다목적 전자결재', icon: FileText, href: '/approval',
+                children: [
+                  { label: '내 결재 문서', href: '/approval?tab=mine' },
+                  { label: '결재 대기함', href: '/approval?tab=pending' },
+                ]
+              },
+            ].map(module => {
+              const isLocked = !hasModule(module.key)
+              const isExpanded = expandedErpModule === module.key
+              const isModuleActive = pathname.startsWith(module.href.split('?')[0])
+
+              return (
+                <div key={module.key}>
+                  <button
+                    onClick={() => {
+                      if (isLocked) { setUpgradeFeature(module.label); return; }
+                      toggleErpModule(module.key)
+                    }}
+                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-colors ${
+                      isModuleActive
+                        ? 'bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400'
+                        : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800'
+                    } ${isLocked ? 'opacity-50' : ''}`}
+                  >
+                    <module.icon className="w-5 h-5 shrink-0" />
+                    <span className="flex-1 text-left whitespace-nowrap tracking-tight text-sm">{module.label}</span>
+                    {isLocked
+                      ? <Lock className="w-4 h-4 text-neutral-400 shrink-0" />
+                      : isExpanded
+                        ? <ChevronDown className="w-4 h-4 shrink-0" />
+                        : <ChevronRight className="w-4 h-4 shrink-0" />}
+                  </button>
+
+                  {!isLocked && isExpanded && (
+                    <div className="ml-4 pl-4 border-l border-neutral-200 dark:border-neutral-800 space-y-0.5 mb-1">
+                      {module.children.map(child => (
+                        <Link
+                          key={child.href}
+                          href={child.href}
+                          onClick={onClose}
+                          className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                            pathname + '' === child.href.split('?')[0] && !child.href.includes('?')
+                              || pathname === child.href
+                              ? 'bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400'
+                              : 'text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800/50'
+                          }`}
+                        >
+                          <span className="w-1.5 h-1.5 rounded-full bg-current opacity-50 shrink-0" />
+                          {child.label}
+                        </Link>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-          )}
-
-          {appUser && appUser.planType !== "PERSONAL" && (RankWeight[appUser.rank || "사원"] > 1 || appUser.role === "master") && (
-            <NavItem href="/staff" icon={Users} pathname={pathname} onClose={onClose} label="회사 및 직원 관리" />
-          )}
+              )
+            })}
+          </div>
           
           <div className="pt-4 mt-4 border-t border-neutral-200 dark:border-neutral-800">
             <NavItem href="/manual" icon={HelpCircle} pathname={pathname} onClose={onClose} label="시스템 도움말" />

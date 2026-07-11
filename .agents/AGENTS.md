@@ -33,3 +33,8 @@
 2. 고칠 수 없는 패키지와 싸우지 않음 (ESM vs CommonJS 충돌)
 3. 과감한 도려내기와 직접 구현 (Surgical Bypass)
 
+
+## 프로젝트 구조 규칙 (Project Architecture)
+- **고객용 앱 (현재 작업 공간)**: MY-DB
+- **관리자용 앱 (어드민)**: COBIL-admin-main
+이 규칙은 항상 기억하고 작업을 진행해야 합니다.

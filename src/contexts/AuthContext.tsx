@@ -44,6 +44,7 @@ export interface AppUser {
   is_blocked?: boolean;
   custom_permissions?: UserPermissions;
   is_approved?: boolean;
+  activeModules?: Record<string, { status: 'ACTIVE' | 'EXPIRED' | 'INACTIVE', expiresAt?: any }>;
 }
 
 interface AuthContextType {
@@ -138,6 +139,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               baseUserData.subscription_end_date = companyDataCache.subscription_end_date;
               baseUserData.maxStaff = companyDataCache.maxStaff;
               baseUserData.maxLists = companyDataCache.maxLists;
+              baseUserData.activeModules = companyDataCache.activeModules;
             }
 
             // Expiration check logic
@@ -164,6 +166,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               isProOrAbove: ['COMPANY_10', 'COMPANY_15', 'COMPANY_UNLIMITED'].includes(baseUserData.planType) || baseUserData.role === 'master',
               subscriptionStatus: baseUserData.subscriptionStatus || null,
               subscription_end_date: baseUserData.subscription_end_date || null,
+              activeModules: baseUserData.activeModules || null,
               billingCycle: baseUserData.billingCycle || null,
               maxStaff: baseUserData.maxStaff || 0,
               maxLists: baseUserData.maxLists || 0,
@@ -183,6 +186,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               planType: "COMPANY_UNLIMITED",
               isProOrAbove: true,
               subscriptionStatus: "ACTIVE",
+              activeModules: {
+                'core': { status: 'ACTIVE' },
+                'finance': { status: 'ACTIVE' },
+                'sales': { status: 'ACTIVE' },
+                'production': { status: 'ACTIVE' },
+                'hr': { status: 'ACTIVE' },
+                'approval': { status: 'ACTIVE' }
+              },
               maxStaff: 9999,
               maxLists: 9999,
               is_blocked: false,
