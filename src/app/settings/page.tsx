@@ -162,36 +162,20 @@ export default function SettingsPage() {
 
     setIsDeleting(true);
     try {
-      const companyCode = appUser.company_code;
-      
-      // 1. 회사를 DELETED 상태로 변경
-      await updateDoc(doc(db, "Companies", companyCode), {
-        status: "DELETED",
-        deleted_at: serverTimestamp()
+      const token = await auth.currentUser.getIdToken();
+      const res = await fetch("/api/companies/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` }
       });
-
-      // 2. 소속된 모든 직원을 찾아 개인 모드로 강등
-      const usersQuery = query(collection(db, "Users"), where("company_code", "==", companyCode));
-      const usersSnap = await getDocs(usersQuery);
-      
-      const batch = writeBatch(db);
-      usersSnap.forEach((userDoc) => {
-        batch.update(userDoc.ref, {
-          company_code: null,
-          company_name: null,
-          role: "personal",
-          planType: "PERSONAL",
-          permission_level: 0
-        });
-      });
-      await batch.commit();
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "폐업 처리에 실패했습니다.");
 
       toast.success("회사가 폐업 처리되었습니다. 개인 모드로 전환됩니다.");
       setIsDeleteModalOpen(false);
       window.location.href = "/";
     } catch (error: any) {
       console.error(error);
-      toast.error("폐업 처리에 실패했습니다.");
+      toast.error(error.message || "폐업 처리에 실패했습니다.");
     } finally {
       setIsDeleting(false);
     }

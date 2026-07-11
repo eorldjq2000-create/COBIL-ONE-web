@@ -21,15 +21,24 @@ export const RankWeight: Record<RankType, number> = {
 };
 
 export interface UserPermissions {
+  // 기본 권한
   canViewClients?: boolean;
-  canViewOrders?: boolean;
+  canViewOrders?: boolean;       // 발주 신청함 접근
+  canApproveOrders?: boolean;    // 발주 결재함 접근 (신규)
   canViewTransactions?: boolean;
+  // ERP 권한 (읽기)
   canViewFinance?: boolean;
   canViewSales?: boolean;
   canViewProduction?: boolean;
   canViewHR?: boolean;
   canViewApproval?: boolean;
-  canViewAllPayroll?: boolean;
+  // ERP 권한 (쓰기/수정) - 신규
+  canWriteFinance?: boolean;
+  canWriteSales?: boolean;
+  canWriteProduction?: boolean;
+  // 특별 권한
+  canViewAllPayroll?: boolean;   // 전체 급여 열람 (대표 전용)
+  payrollAlertEnabled?: boolean; // 급여명세 알림 수신 (신규)
 }
 
 export interface AppUser {

@@ -7,6 +7,7 @@ export const getPlanLimits = (planType?: PlanType | null) => {
   if (type === 'COMPANY_15' || type === 'COMPANY_UNLIMITED' || type === 'CUSTOM_MODULES') {
     return {
       maxLists: 25,
+      maxStaff: type === 'COMPANY_UNLIMITED' ? 9999 : 15,
       canUseExcel: true,
       canUseScanner: true,
       canUseOrders: true,
@@ -23,6 +24,7 @@ export const getPlanLimits = (planType?: PlanType | null) => {
   if (type === 'COMPANY_10') {
     return {
       maxLists: 10,
+      maxStaff: 10,
       canUseExcel: true,
       canUseScanner: true,
       canUseOrders: true,
@@ -39,6 +41,7 @@ export const getPlanLimits = (planType?: PlanType | null) => {
   if (type === 'COMPANY_5') {
     return {
       maxLists: 3,
+      maxStaff: 5,
       canUseExcel: true,
       canUseScanner: false,
       canUseOrders: false,
@@ -55,6 +58,7 @@ export const getPlanLimits = (planType?: PlanType | null) => {
   // FREE
   return {
     maxLists: 1,
+    maxStaff: 1,
     canUseExcel: false,
     canUseScanner: false,
     canUseOrders: false,

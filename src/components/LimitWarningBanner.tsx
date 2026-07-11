@@ -16,8 +16,7 @@ export default function LimitWarningBanner() {
   useEffect(() => {
     if (!appUser || !appUser.company_code || appUser.planType === 'COMPANY_UNLIMITED') return
 
-    const { maxLists } = getPlanLimits(appUser.planType)
-    const maxStaff = 9999;
+    const { maxLists, maxStaff } = getPlanLimits(appUser.planType)
     
     // Check Lists
     const qLists = query(collection(db, "Companies", appUser.company_code, "Inventory_Lists"), where("is_deleted", "==", false))
@@ -31,17 +30,20 @@ export default function LimitWarningBanner() {
       console.error("LimitWarningBanner lists load error:", error)
     })
 
-    // Check Staff
-    const qUsers = query(collection(db, "Users"), where("company_code", "==", appUser.company_code))
-    const unSubUsers = onSnapshot(qUsers, (snap) => {
-      const staffCount = snap.size
-      if (maxStaff < 999 && staffCount >= maxStaff * 0.8 && staffCount <= maxStaff) {
-        setWarningMessage(`직원 초대 한도에 임박했습니다 (${staffCount}/${maxStaff}). 팀원이 더 필요하신가요?`)
-        setIsVisible(true)
-      }
-    }, (error) => {
-      console.error("LimitWarningBanner users load error:", error)
-    })
+    // Check Staff - API로 호출하여 권한 오류 방지
+    let unSubUsers = () => {};
+    if (maxStaff < 9999) {
+      const qUsers = query(collection(db, "Users"), where("company_code", "==", appUser.company_code))
+      unSubUsers = onSnapshot(qUsers, (snap) => {
+        const staffCount = snap.size
+        if (staffCount >= maxStaff * 0.8 && staffCount <= maxStaff) {
+          setWarningMessage(`직원 초대 한도에 임박했습니다 (${staffCount}/${maxStaff}). 팀원이 더 필요하신가요?`)
+          setIsVisible(true)
+        }
+      }, (error) => {
+        console.error("LimitWarningBanner users load error:", error)
+      })
+    }
 
     return () => {
       unSubLists()
