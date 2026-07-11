@@ -62,6 +62,8 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
     return appUser?.activeModules?.[id]?.status === 'ACTIVE';
   };
 
+  const hasListPermission = appUser?.role === 'master' || appUser?.role === 'admin' || (appUser?.permission_level !== undefined && appUser.permission_level >= 3);
+
   // PWA 오프라인 경험 극대화: 전역 사이드바 레벨에서 모든 주요 링크와 창고 목록을 선제 캐싱(Prefetch)
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -254,9 +256,9 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
         <nav className="flex-1 overflow-y-auto p-4 space-y-1">
 
           <NavItem href="/dashboard" icon={Home} pathname={pathname} onClose={onClose} label="대시보드" isActive={pathname === "/dashboard"} />
-          <NavItem href="/analytics" icon={BarChart} pathname={pathname} onClose={onClose} label="고급 통계 대시보드" isLocked={!getPlanLimits(appUser?.planType).hasAdvancedAnalytics} onLockClick={setUpgradeFeature} />
+          <NavItem href="/analytics" icon={BarChart} pathname={pathname} onClose={onClose} label="고급 통계 대시보드" />
           <NavItem href="/board/notice" icon={Megaphone} pathname={pathname} onClose={onClose} label="공지사항" />
-          <NavItem href="/meetings" icon={Users} pathname={pathname} onClose={onClose} label="온라인 회의 (AI 요약)" isActive={pathname.startsWith("/meetings")} isLocked={!getPlanLimits(appUser?.planType).canUseMeetings} onLockClick={setUpgradeFeature} />
+          <NavItem href="/meetings" icon={Users} pathname={pathname} onClose={onClose} label="온라인 회의 (AI 요약)" isActive={pathname.startsWith("/meetings")} />
           
           {/* 창고 관리 통합 메뉴 */}
           <div className="pt-2">
@@ -284,7 +286,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
                     <span className="flex-1 text-left whitespace-nowrap tracking-tight text-[15px]">창고 목록</span>
                     {isListsExpanded ? <ChevronDown className="w-4 h-4 ml-1" /> : <ChevronRight className="w-4 h-4 ml-1" />}
                   </button>
-                  {(appUser?.permission_level !== undefined && appUser.permission_level >= 3) && (
+                  {hasListPermission && (
                     <button 
                       onClick={() => setIsCreateModalOpen(true)}
                       className="absolute right-3 p-1.5 rounded-lg bg-white dark:bg-neutral-800 shadow-sm border border-neutral-200 dark:border-neutral-700 text-neutral-500 hover:text-blue-600 dark:hover:text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity z-10"
@@ -333,7 +335,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
                                   <FolderTree className="w-4 h-4 shrink-0" />
                                   <span className="truncate pr-6">{list.list_name}</span>
                                 </Link>
-                                {(appUser?.permission_level !== undefined && appUser.permission_level >= 3) && (
+                                {hasListPermission && (
                                   <div className="absolute right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                                     <button 
                                       onClick={(e) => {
