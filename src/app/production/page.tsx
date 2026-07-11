@@ -25,6 +25,7 @@ function ProductionContent() {
   const [showBomForm, setShowBomForm] = useState(false);
   const [showOrderForm, setShowOrderForm] = useState(false);
   const [showMoveModal, setShowMoveModal] = useState<{ id: string, current_warehouse: string } | null>(null);
+  const [showOrderMoveModal, setShowOrderMoveModal] = useState<{ id: string, current_warehouse: string } | null>(null);
   
   const [expandedBom, setExpandedBom] = useState<string | null>(null);
   const [activeBomWarehouseTab, setActiveBomWarehouseTab] = useState<string>('all');
@@ -145,6 +146,25 @@ function ProductionContent() {
     } catch (e) {
       console.error(e);
       toast.error('이동 실패');
+    }
+  };
+
+  const handleOrderMove = async (orderId: string, targetWarehouseId: string) => {
+    if (!targetWarehouseId) return;
+    try {
+      const cc = appUser!.company_code;
+      const whName = warehouses.find(w => w.id === targetWarehouseId)?.name || '';
+      await updateDoc(doc(db, 'Companies', cc, 'ProductionOrders', orderId), {
+        warehouse_id: targetWarehouseId,
+        warehouse_name: whName,
+        updated_at: serverTimestamp()
+      });
+      toast.success('생산지시의 작업 창고가 변경되었습니다.');
+      setShowOrderMoveModal(null);
+      loadOrders();
+    } catch (e) {
+      console.error(e);
+      toast.error('창고 변경 실패');
     }
   };
 
@@ -440,7 +460,18 @@ function ProductionContent() {
                     <tr key={o.id} className="hover:bg-gray-50 dark:hover:bg-neutral-800/50 transition-colors">
                       <td className="px-5 py-4">
                         <p className="font-bold text-gray-900 dark:text-white text-base">{o.product_name}</p>
-                        <p className="text-xs text-indigo-600 mt-1 flex items-center gap-1"><FolderOpen className="w-3 h-3"/> {o.warehouse_name || '미지정'}</p>
+                        <p className="text-xs text-indigo-600 mt-1 flex items-center gap-1">
+                          <FolderOpen className="w-3 h-3"/> {o.warehouse_name || '미지정'}
+                          {o.status !== 'COMPLETED' && (
+                            <button 
+                              onClick={(e) => { e.stopPropagation(); setShowOrderMoveModal({ id: o.id, current_warehouse: o.warehouse_id || '' }); }}
+                              className="ml-1 p-0.5 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 rounded text-indigo-400 hover:text-indigo-700 transition-colors" 
+                              title="작업 창고 변경"
+                            >
+                              <ArrowRightLeft className="w-3 h-3" />
+                            </button>
+                          )}
+                        </p>
                       </td>
                       <td className="px-5 py-4 text-center font-bold text-lg">{o.planned_qty}</td>
                       <td className="px-5 py-4 text-gray-500">{o.planned_date}</td>
@@ -514,6 +545,38 @@ function ProductionContent() {
               </div>
               <div className="p-4 border-t border-gray-100 dark:border-neutral-800 flex justify-end">
                 <button onClick={() => setShowMoveModal(null)} className="px-4 py-2 text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors">취소</button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 생산지시 창고 수정 모달 */}
+        {showOrderMoveModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+            <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-sm border border-gray-200 dark:border-neutral-800 overflow-hidden">
+              <div className="p-5 border-b border-gray-100 dark:border-neutral-800 bg-gray-50/50 dark:bg-neutral-800/30">
+                <h2 className="font-bold text-lg text-gray-900 dark:text-white flex items-center gap-2">
+                  <ArrowRightLeft className="w-5 h-5 text-indigo-500" /> 생산지시 창고 변경
+                </h2>
+              </div>
+              <div className="p-5">
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">변경할 대상 창고를 선택하세요</label>
+                <div className="space-y-2">
+                  {warehouses.map(w => (
+                    <button
+                      key={w.id}
+                      onClick={() => handleOrderMove(showOrderMoveModal.id, w.id)}
+                      disabled={w.id === showOrderMoveModal.current_warehouse}
+                      className={`w-full text-left px-4 py-3 rounded-xl border flex items-center justify-between transition-colors ${w.id === showOrderMoveModal.current_warehouse ? 'bg-gray-100 border-gray-200 text-gray-400 cursor-not-allowed' : 'bg-white border-gray-200 hover:border-indigo-500 hover:bg-indigo-50 text-gray-700'}`}
+                    >
+                      <span className="flex items-center gap-2"><FolderOpen className="w-4 h-4"/> {w.name}</span>
+                      {w.id === showOrderMoveModal.current_warehouse && <span className="text-xs font-semibold">현재 지정됨</span>}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="p-4 border-t border-gray-100 dark:border-neutral-800 flex justify-end">
+                <button onClick={() => setShowOrderMoveModal(null)} className="px-4 py-2 text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors">취소</button>
               </div>
             </div>
           </div>
