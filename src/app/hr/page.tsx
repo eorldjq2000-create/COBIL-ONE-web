@@ -1,13 +1,16 @@
 "use client";
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/lib/firebase';
-import { collection, query, where, getDocs, addDoc, updateDoc, doc, serverTimestamp, getDoc, setDoc } from 'firebase/firestore';
-import { Users, Plus, X, Clock, Calendar, DollarSign, CheckCircle2, FileText, Lock } from "lucide-react";
+import { collection, query, where, getDocs, addDoc, updateDoc, doc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { auth } from '@/lib/firebase';
+import { Users, Plus, X, Clock, Building2, ChevronDown, ChevronUp, Lock } from "lucide-react";
 import { toast } from 'sonner';
 import StaffManagement from '@/components/StaffManagement';
 import { useSearchParams, useRouter } from 'next/navigation';
+
+const DEFAULT_BRANCH = '본사';
 
 function HRContent() {
   const { appUser } = useAuth();
@@ -16,9 +19,9 @@ function HRContent() {
 
   const hasCustomPermission = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewHR !== false;
 
-  // URL 쿼리에서 직접 읽어야 사이드바 클릭 시 탭이 반응함
   const tab = (searchParams.get('tab') as 'attendance' | 'payroll' | 'leave' | 'staff') || 'attendance';
   const switchTab = (t: string) => router.push(`/hr?tab=${t}`, { scroll: false });
+
   const [attendances, setAttendances] = useState<any[]>([]);
   const [payrolls, setPayrolls] = useState<any[]>([]);
   const [leaves, setLeaves] = useState<any[]>([]);
@@ -29,22 +32,24 @@ function HRContent() {
   const [payrollForm, setPayrollForm] = useState({ employee_name: '', base_salary: '', bonus: '', deduction: '', month: new Date().toISOString().slice(0, 7), memo: '' });
   const [leaveMonth, setLeaveMonth] = useState(new Date().toISOString().slice(0, 7));
   const [leaveForm, setLeaveForm] = useState({ employee_name: '', type: '연차', start_date: '', end_date: '', reason: '' });
-
   const [payrollFilterMonth, setPayrollFilterMonth] = useState(new Date().toISOString().slice(0, 7));
   const [payday, setPayday] = useState('');
   const [branchFilter, setBranchFilter] = useState('');
   const [uniqueBranches, setUniqueBranches] = useState<string[]>([]);
-  
+  // 지점별 섹션 펼침/접힘
+  const [expandedBranches, setExpandedBranches] = useState<Record<string, boolean>>({});
+
   const canViewAllPayroll = appUser?.role === 'master' || appUser?.rank === '대표' || appUser?.custom_permissions?.canViewAllPayroll;
   const isDirectorOrAbove = appUser?.role === 'master' || appUser?.rank === '대표' || appUser?.rank === '이사';
-  const effectiveBranchFilter = isDirectorOrAbove ? branchFilter : (appUser as any)?.branch || '';
+  const myBranch = (appUser as any)?.branch || DEFAULT_BRANCH;
+  // 이사/대표는 선택한 지점 or 전체, 그 외는 본인 지점만
+  const effectiveBranchFilter = isDirectorOrAbove ? branchFilter : myBranch;
 
-  useEffect(() => { if (appUser?.company_code) { loadAll(); } }, [appUser]);
-
-  const loadAll = async () => {
+  const loadAll = useCallback(async () => {
+    if (!appUser?.company_code) return;
     setLoading(true);
     try {
-      const cc = appUser!.company_code;
+      const cc = appUser.company_code;
       const firstDay = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0];
       const [attSnap, paySnap, leaveSnap] = await Promise.all([
         getDocs(query(collection(db, 'Companies', cc, 'Attendance'), where('date', '>=', firstDay))),
@@ -56,7 +61,7 @@ function HRContent() {
       let usersData: any[] = [];
       try {
         const token = await auth.currentUser?.getIdToken();
-        const res = await fetch("/api/companies/branches", { headers: { "Authorization": `Bearer ${token}` }});
+        const res = await fetch("/api/companies/branches", { headers: { "Authorization": `Bearer ${token}` } });
         if (res.ok) {
           const data = await res.json();
           hrSettingsData = { branches: data.branches, branch_codes: data.branch_codes, payday: data.payday || '' };
@@ -69,47 +74,64 @@ function HRContent() {
       const bMap: Record<string, string> = {};
       const rMap: Record<string, string> = {};
       const branches = new Set<string>();
-      
+      branches.add(DEFAULT_BRANCH); // 본사는 항상 포함
+
       if (hrSettingsData.branches) {
         hrSettingsData.branches.forEach((b: string) => branches.add(b));
       }
 
       usersData.forEach(u => {
-        if (u.branch) {
-          bMap[u.uid] = u.branch;
-          bMap[u.user_name] = u.branch;
-          branches.add(u.branch);
-        }
+        const uBranch = u.branch || DEFAULT_BRANCH;
+        bMap[u.uid] = uBranch;
+        bMap[u.user_name] = uBranch;
+        branches.add(uBranch);
         const rank = u.rank || (u.role === 'master' ? '대표' : '사원');
         rMap[u.uid] = rank;
         rMap[u.user_name] = rank;
       });
-      setUniqueBranches(Array.from(branches));
 
-      const attachBranch = (d: any) => ({ 
-        ...d, 
-        branch: bMap[d.uid] || bMap[d.employee_name] || bMap[d.user_name] || '본점',
+      const allBranches = Array.from(branches);
+      setUniqueBranches(allBranches);
+      // 모든 지점 기본 펼침 상태로 초기화
+      setExpandedBranches(prev => {
+        const next = { ...prev };
+        allBranches.forEach(b => { if (next[b] === undefined) next[b] = true; });
+        return next;
+      });
+
+      const attachBranch = (d: any) => ({
+        ...d,
+        branch: bMap[d.uid] || bMap[d.employee_name] || bMap[d.user_name] || DEFAULT_BRANCH,
         rank: rMap[d.uid] || rMap[d.employee_name] || rMap[d.user_name] || '사원'
       });
       const sortDesc = (arr: any[]) => arr.sort((a, b) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0));
+
       setAttendances(sortDesc(attSnap.docs.map(d => attachBranch({ id: d.id, ...d.data() }))));
-      
+
       const allPayrolls = paySnap.docs.map(d => attachBranch({ id: d.id, ...d.data() }));
-      setPayrolls(sortDesc(canViewAllPayroll ? allPayrolls : allPayrolls.filter(p => p.employee_name === appUser!.name || p.employee_name === (appUser as any).user_name)));
-      
+      setPayrolls(sortDesc(canViewAllPayroll ? allPayrolls : allPayrolls.filter(p => p.employee_name === appUser.name || p.employee_name === (appUser as any).user_name)));
+
       setLeaves(sortDesc(leaveSnap.docs.map(d => attachBranch({ id: d.id, ...d.data() }))));
+
       if (hrSettingsData.payday) setPayday(hrSettingsData.payday);
-    } catch(e) { console.error(e); toast.error('데이터 로드 실패'); } finally { setLoading(false); }
-  };
+    } catch (e) {
+      console.error(e);
+      toast.error('데이터 로드 실패');
+    } finally {
+      setLoading(false);
+    }
+  }, [appUser, canViewAllPayroll]);
+
+  useEffect(() => { loadAll(); }, [loadAll]);
+
+  const toggleBranch = (branch: string) => setExpandedBranches(prev => ({ ...prev, [branch]: !prev[branch] }));
 
   const handleCheckIn = async () => {
     const cc = appUser!.company_code;
     const now = new Date();
-    const utc = now.getTime() + (now.getTimezoneOffset() * 60000);
-    const kst = new Date(utc + (9 * 60 * 60 * 1000));
+    const kst = new Date(now.getTime() + (9 * 60 * 60 * 1000));
     const today = kst.toISOString().split('T')[0];
     const currentTime = kst.toTimeString().slice(0, 5);
-
     const existing = attendances.find(a => a.date === today && a.uid === appUser!.uid);
     if (existing?.check_in && !existing?.check_out) {
       if (!window.confirm('퇴근 처리하시겠습니까?')) return;
@@ -120,14 +142,11 @@ function HRContent() {
       await addDoc(collection(db, 'Companies', cc, 'Attendance'), {
         uid: appUser!.uid,
         employee_name: appUser!.name || (appUser as any).user_name || '직원',
-        date: today,
-        check_in: currentTime, check_out: null,
+        date: today, check_in: currentTime, check_out: null,
         created_at: serverTimestamp(),
       });
       toast.success('출근 처리 완료');
-    } else {
-      toast.info('오늘 출퇴근 기록이 이미 완료되었습니다.');
-    }
+    } else { toast.info('오늘 출퇴근 기록이 이미 완료되었습니다.'); }
     loadAll();
   };
 
@@ -137,16 +156,10 @@ function HRContent() {
     const cc = appUser!.company_code;
     const net = Number(payrollForm.base_salary) + Number(payrollForm.bonus || 0) - Number(payrollForm.deduction || 0);
     await addDoc(collection(db, 'Companies', cc, 'Payrolls'), {
-      employee_name: payrollForm.employee_name,
-      month: payrollForm.month,
-      base_salary: Number(payrollForm.base_salary),
-      bonus: Number(payrollForm.bonus || 0),
-      deduction: Number(payrollForm.deduction || 0),
-      net_pay: net,
-      memo: payrollForm.memo || '',
-      status: 'PENDING',
-      created_at: serverTimestamp(),
-      created_by: appUser!.uid,
+      employee_name: payrollForm.employee_name, month: payrollForm.month,
+      base_salary: Number(payrollForm.base_salary), bonus: Number(payrollForm.bonus || 0),
+      deduction: Number(payrollForm.deduction || 0), net_pay: net,
+      memo: payrollForm.memo || '', status: 'PENDING', created_at: serverTimestamp(), created_by: appUser!.uid,
     });
     toast.success('급여 명세서가 생성되었습니다.');
     setShowPayrollForm(false);
@@ -175,14 +188,10 @@ function HRContent() {
     if (!leaveForm.employee_name || !leaveForm.start_date) { toast.error('신청자명과 시작일을 입력해주세요.'); return; }
     const cc = appUser!.company_code;
     await addDoc(collection(db, 'Companies', cc, 'LeaveRequests'), {
-      employee_name: leaveForm.employee_name,
-      uid: appUser!.uid,
-      type: leaveForm.type,
-      start_date: leaveForm.start_date,
+      employee_name: leaveForm.employee_name, uid: appUser!.uid,
+      type: leaveForm.type, start_date: leaveForm.start_date,
       end_date: leaveForm.end_date || leaveForm.start_date,
-      reason: leaveForm.reason,
-      status: 'PENDING',
-      created_at: serverTimestamp(),
+      reason: leaveForm.reason, status: 'PENDING', created_at: serverTimestamp(),
     });
     toast.success('휴가 신청이 완료되었습니다.');
     setShowLeaveForm(false);
@@ -190,14 +199,11 @@ function HRContent() {
     loadAll();
   };
 
-  const handleLeaveApprove = async (id: string, status: 'APPROVED' | 'REJECTED') => {
-    const cc = appUser!.company_code;
-    await updateDoc(doc(db, 'Companies', cc, 'LeaveRequests', id), { status, updated_at: serverTimestamp() });
-    toast.success(status === 'APPROVED' ? '승인 완료' : '반려 완료');
-    loadAll();
-  };
-
-  const todayAttendance = attendances.find(a => a.date === new Date().toISOString().split('T')[0] && a.uid === appUser!.uid);
+  const todayAttendance = attendances.find(a => {
+    const now = new Date();
+    const kst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+    return a.date === kst.toISOString().split('T')[0] && a.uid === appUser?.uid;
+  });
   const isCheckedIn = todayAttendance?.check_in && !todayAttendance?.check_out;
 
   if (appUser && !hasCustomPermission) {
@@ -206,14 +212,177 @@ function HRContent() {
         <Lock className="w-16 h-16 text-neutral-300 dark:text-neutral-700 mb-4" />
         <h2 className="text-xl font-bold text-neutral-800 dark:text-white mb-2">접근 권한이 없습니다</h2>
         <p className="text-neutral-500 dark:text-neutral-400">
-          이 메뉴를 열람할 권한이 부여되지 않았습니다.<br/>
-          최고관리자 또는 부서장에게 권한 설정을 요청하세요.
+          이 메뉴를 열람할 권한이 부여되지 않았습니다.<br />최고관리자 또는 부서장에게 권한 설정을 요청하세요.
         </p>
       </div>
     );
   }
 
-  const renderLeaveCalendar = () => {
+  // 표시할 지점 목록 결정
+  const visibleBranches = effectiveBranchFilter
+    ? [effectiveBranchFilter]
+    : uniqueBranches;
+
+  // 지점별 섹션 헤더 공통 컴포넌트
+  const BranchSection = ({ branch, count, children }: { branch: string, count: number, children: React.ReactNode }) => {
+    const isExpanded = expandedBranches[branch] !== false;
+    return (
+      <div className="border border-gray-200 dark:border-neutral-800 rounded-xl overflow-hidden">
+        <button
+          onClick={() => toggleBranch(branch)}
+          className="w-full flex items-center justify-between p-4 bg-gray-50 dark:bg-neutral-950 hover:bg-gray-100 dark:hover:bg-neutral-900 transition-colors"
+        >
+          <div className="flex items-center gap-3">
+            <Building2 className="w-4 h-4 text-indigo-500" />
+            <span className="font-bold text-gray-800 dark:text-gray-100">{branch}</span>
+            <span className="px-2 py-0.5 bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 text-xs font-semibold rounded-full">{count}건</span>
+          </div>
+          {isExpanded ? <ChevronUp className="w-4 h-4 text-gray-400" /> : <ChevronDown className="w-4 h-4 text-gray-400" />}
+        </button>
+        {isExpanded && <div>{children}</div>}
+      </div>
+    );
+  };
+
+  // ── 근태 탭 렌더 ──
+  const renderAttendance = () => {
+    const filtered = attendances.filter(a => !attendanceFilterDate || a.date === attendanceFilterDate);
+    return (
+      <div className="space-y-4">
+        <div className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 p-4 flex flex-wrap items-center gap-3">
+          {isDirectorOrAbove && uniqueBranches.length > 1 && (
+            <select value={branchFilter} onChange={e => setBranchFilter(e.target.value)} className="px-3 py-1.5 border border-gray-300 dark:border-neutral-700 rounded-md text-sm bg-transparent">
+              <option value="">전 지점 (섹션 분리)</option>
+              {uniqueBranches.map(b => <option key={b} value={b}>{b}</option>)}
+            </select>
+          )}
+          <div className="flex items-center gap-2 ml-auto">
+            <label className="text-sm text-gray-500">일별 필터:</label>
+            <input type="date" value={attendanceFilterDate} onChange={e => setAttendanceFilterDate(e.target.value)} className="px-3 py-1.5 border border-gray-300 dark:border-neutral-700 rounded-md text-sm bg-transparent" />
+            {attendanceFilterDate && <button onClick={() => setAttendanceFilterDate('')} className="text-xs text-indigo-500 hover:text-indigo-600">초기화</button>}
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="py-12 text-center text-gray-400">로딩 중...</div>
+        ) : (
+          visibleBranches.map(branch => {
+            const rows = filtered.filter(a => a.branch === branch);
+            return (
+              <BranchSection key={branch} branch={branch} count={rows.length}>
+                <table className="w-full text-sm">
+                  <thead className="bg-gray-50 dark:bg-neutral-800 text-xs uppercase text-gray-500">
+                    <tr><th className="px-4 py-3 text-left">이름</th><th className="px-4 py-3 text-center">날짜</th><th className="px-4 py-3 text-center">출근</th><th className="px-4 py-3 text-center">퇴근</th><th className="px-4 py-3 text-center">상태</th></tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100 dark:divide-neutral-800">
+                    {rows.length === 0
+                      ? <tr><td colSpan={5} className="py-6 text-center text-gray-400">이 지점의 출퇴근 기록이 없습니다.</td></tr>
+                      : rows.map(a => (
+                        <tr key={a.id} className="hover:bg-gray-50 dark:hover:bg-neutral-800/50">
+                          <td className="px-4 py-3 font-medium">{a.employee_name} <span className="text-xs text-gray-400">{a.rank}</span></td>
+                          <td className="px-4 py-3 text-center text-gray-500">{a.date}</td>
+                          <td className="px-4 py-3 text-center text-green-600 font-medium">{a.check_in || '-'}</td>
+                          <td className="px-4 py-3 text-center text-orange-500 font-medium">{a.check_out || '-'}</td>
+                          <td className="px-4 py-3 text-center">
+                            <span className={`px-2 py-0.5 rounded-full text-xs ${a.check_out ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>{a.check_out ? '퇴근' : '출근중'}</span>
+                          </td>
+                        </tr>
+                      ))
+                    }
+                  </tbody>
+                </table>
+              </BranchSection>
+            );
+          })
+        )}
+      </div>
+    );
+  };
+
+  // ── 급여 탭 렌더 ──
+  const renderPayroll = () => {
+    const filtered = payrolls.filter(p => !payrollFilterMonth || p.month === payrollFilterMonth);
+    return (
+      <div className="space-y-4">
+        {payday && new Date().getDate() === Number(payday) && (
+          <div className="bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400 p-4 rounded-xl border border-blue-100 dark:border-blue-900 flex items-center gap-3">
+            <span className="text-xl">🔔</span>
+            <span className="font-bold">오늘은 우리 회사 급여일({payday}일)입니다! 미지급 급여 명세를 확인하세요.</span>
+          </div>
+        )}
+
+        <div className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 p-4 flex flex-wrap items-center gap-3">
+          {isDirectorOrAbove && uniqueBranches.length > 1 && (
+            <select value={branchFilter} onChange={e => setBranchFilter(e.target.value)} className="px-3 py-1.5 border border-gray-300 dark:border-neutral-700 rounded-md text-sm bg-transparent">
+              <option value="">전 지점 (섹션 분리)</option>
+              {uniqueBranches.map(b => <option key={b} value={b}>{b}</option>)}
+            </select>
+          )}
+          <div className="flex items-center gap-2 ml-auto">
+            <label className="text-sm text-gray-500">귀속월:</label>
+            <input type="month" value={payrollFilterMonth} onChange={e => setPayrollFilterMonth(e.target.value)} className="px-3 py-1.5 border border-gray-300 dark:border-neutral-700 rounded-md text-sm bg-transparent" />
+            {payrollFilterMonth && <button onClick={() => setPayrollFilterMonth('')} className="text-xs text-indigo-500">초기화</button>}
+          </div>
+          {canViewAllPayroll && (
+            <div className="flex items-center gap-2 text-sm text-gray-500 border-l dark:border-neutral-700 pl-3">
+              <span>급여일: 매월</span>
+              <input type="number" min="1" max="31" value={payday} onChange={e => setPayday(e.target.value)} onBlur={handleSavePayday} placeholder="일" className="w-14 px-2 py-1 border border-gray-300 dark:border-neutral-700 rounded bg-transparent text-center" />
+              <span>일</span>
+            </div>
+          )}
+        </div>
+
+        {loading ? (
+          <div className="py-12 text-center text-gray-400">로딩 중...</div>
+        ) : (
+          visibleBranches.map(branch => {
+            const rows = filtered.filter(p => p.branch === branch);
+            const totalNet = rows.filter(p => p.status === 'PAID').reduce((s: number, p: any) => s + (p.net_pay || 0), 0);
+            return (
+              <BranchSection key={branch} branch={branch} count={rows.length}>
+                {rows.length > 0 && totalNet > 0 && (
+                  <div className="px-4 py-2 bg-indigo-50 dark:bg-indigo-900/10 border-b dark:border-neutral-800 text-sm text-indigo-700 dark:text-indigo-300 font-medium">
+                    이 지점 지급완료 합계: {totalNet.toLocaleString()}원
+                  </div>
+                )}
+                <table className="w-full text-sm">
+                  <thead className="bg-gray-50 dark:bg-neutral-800 text-xs uppercase text-gray-500">
+                    <tr><th className="px-4 py-3 text-left">이름</th><th className="px-4 py-3 text-center">귀속월</th><th className="px-4 py-3 text-right">기본급</th><th className="px-4 py-3 text-right">상여/공제</th><th className="px-4 py-3 text-right">실수령액</th><th className="px-4 py-3 text-center">메모</th><th className="px-4 py-3 text-center">상태</th></tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100 dark:divide-neutral-800">
+                    {rows.length === 0
+                      ? <tr><td colSpan={7} className="py-6 text-center text-gray-400">이 지점의 급여 기록이 없습니다.</td></tr>
+                      : rows.map(p => (
+                        <tr key={p.id} className="hover:bg-gray-50 dark:hover:bg-neutral-800/50">
+                          <td className="px-4 py-3 font-medium">{p.employee_name} <span className="text-xs text-gray-400">{p.rank}</span></td>
+                          <td className="px-4 py-3 text-center text-gray-500">{p.month}</td>
+                          <td className="px-4 py-3 text-right">{p.base_salary?.toLocaleString()}원</td>
+                          <td className="px-4 py-3 text-right text-xs">
+                            <span className="text-blue-600">+{p.bonus?.toLocaleString()}</span> / <span className="text-red-500">-{p.deduction?.toLocaleString()}</span>
+                          </td>
+                          <td className="px-4 py-3 text-right font-bold text-indigo-600">{p.net_pay?.toLocaleString()}원</td>
+                          <td className="px-4 py-3 text-center text-xs text-gray-500 truncate max-w-[80px]" title={p.memo}>{p.memo || '-'}</td>
+                          <td className="px-4 py-3 text-center">
+                            {canViewAllPayroll
+                              ? <button onClick={() => handleTogglePaid(p.id, p.status)} className={`px-2 py-0.5 rounded-full text-xs font-semibold hover:opacity-80 transition ${p.status === 'PAID' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500 border border-gray-200'}`}>{p.status === 'PAID' ? '지급완료' : '미지급'}</button>
+                              : <span className={`px-2 py-0.5 rounded-full text-xs ${p.status === 'PAID' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>{p.status === 'PAID' ? '지급완료' : '미지급'}</span>
+                            }
+                          </td>
+                        </tr>
+                      ))
+                    }
+                  </tbody>
+                </table>
+              </BranchSection>
+            );
+          })
+        )}
+      </div>
+    );
+  };
+
+  // ── 휴가 탭 렌더 ──
+  const renderLeave = () => {
     const [year, month] = leaveMonth.split('-').map(Number);
     const daysInMonth = new Date(year, month, 0).getDate();
     const firstDay = new Date(year, month - 1, 1).getDay();
@@ -221,56 +390,70 @@ function HRContent() {
     const blanks = Array.from({ length: firstDay }, (_, i) => i);
 
     return (
-      <div className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 overflow-hidden p-4">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-4">
-            <h2 className="font-semibold text-gray-800 dark:text-gray-200">휴가 일정 달력</h2>
-            {isDirectorOrAbove && uniqueBranches.length > 0 && (
-              <select value={branchFilter} onChange={e => setBranchFilter(e.target.value)} className="px-3 py-1 border border-gray-300 dark:border-neutral-700 rounded-md text-sm bg-transparent">
-                <option value="">전지점</option>
-                {uniqueBranches.map(b => <option key={b} value={b}>{b}</option>)}
-              </select>
-            )}
-            {!isDirectorOrAbove && (appUser as any)?.branch && (
-              <span className="px-3 py-1 bg-gray-100 dark:bg-neutral-800 text-gray-600 dark:text-gray-400 rounded-md text-sm font-medium">
-                {(appUser as any).branch}
-              </span>
-            )}
-          </div>
-          <input type="month" value={leaveMonth} onChange={e => setLeaveMonth(e.target.value)} className="px-3 py-1 border border-gray-300 dark:border-neutral-700 rounded-md text-sm bg-transparent" />
+      <div className="space-y-4">
+        <div className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 p-4 flex flex-wrap items-center gap-3">
+          {isDirectorOrAbove && uniqueBranches.length > 1 && (
+            <select value={branchFilter} onChange={e => setBranchFilter(e.target.value)} className="px-3 py-1.5 border border-gray-300 dark:border-neutral-700 rounded-md text-sm bg-transparent">
+              <option value="">전 지점 (달력 합산)</option>
+              {uniqueBranches.map(b => <option key={b} value={b}>{b}</option>)}
+            </select>
+          )}
+          <input type="month" value={leaveMonth} onChange={e => setLeaveMonth(e.target.value)} className="px-3 py-1.5 border border-gray-300 dark:border-neutral-700 rounded-md text-sm bg-transparent ml-auto" />
         </div>
-        <div className="grid grid-cols-7 gap-px bg-gray-200 dark:bg-neutral-700 rounded-lg overflow-hidden">
-          {['일', '월', '화', '수', '목', '금', '토'].map(day => (
-            <div key={day} className="bg-white dark:bg-neutral-900 text-center py-2 text-xs font-medium text-gray-500">{day}</div>
-          ))}
-          {blanks.map(b => <div key={`blank-${b}`} className="bg-white dark:bg-neutral-900 min-h-[100px] p-1" />)}
-          {days.map(d => {
-            const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-            const dayLeaves = leaves.filter(l => l.start_date <= dateStr && l.end_date >= dateStr && l.status === 'APPROVED' && (!effectiveBranchFilter || l.branch === effectiveBranchFilter));
+
+        {/* 달력 */}
+        <div className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 p-4">
+          <h3 className="font-semibold text-gray-800 dark:text-gray-200 mb-3">휴가 일정 달력</h3>
+          <div className="grid grid-cols-7 gap-px bg-gray-200 dark:bg-neutral-700 rounded-lg overflow-hidden">
+            {['일', '월', '화', '수', '목', '금', '토'].map(d => (
+              <div key={d} className="bg-white dark:bg-neutral-900 text-center py-2 text-xs font-medium text-gray-500">{d}</div>
+            ))}
+            {blanks.map(b => <div key={`b-${b}`} className="bg-white dark:bg-neutral-900 min-h-[80px] p-1" />)}
+            {days.map(d => {
+              const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+              const dayLeaves = leaves.filter(l =>
+                l.start_date <= dateStr && l.end_date >= dateStr &&
+                l.status === 'APPROVED' &&
+                (!effectiveBranchFilter || l.branch === effectiveBranchFilter)
+              );
+              const isToday = dateStr === new Date().toISOString().split('T')[0];
+              return (
+                <div key={d} className={`bg-white dark:bg-neutral-900 min-h-[80px] p-1.5 flex flex-col gap-0.5 ${isToday ? 'ring-2 ring-indigo-400 ring-inset' : ''}`}>
+                  <span className={`text-xs font-medium ${new Date(`${dateStr}T00:00:00`).getDay() === 0 ? 'text-red-500' : 'text-gray-700 dark:text-gray-300'}`}>{d}</span>
+                  {dayLeaves.map(l => (
+                    <div key={l.id} className="px-1 py-0.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded text-[10px] truncate" title={`${l.employee_name} (${l.type}) - ${l.branch}`}>
+                      {l.employee_name} <span className="text-[9px] opacity-70">({l.branch})</span>
+                    </div>
+                  ))}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* 지점별 신청 내역 섹션 */}
+        <div className="space-y-3">
+          <h3 className="font-semibold text-gray-800 dark:text-gray-200">이번 달 휴가 신청 내역 (지점별)</h3>
+          {visibleBranches.map(branch => {
+            const rows = leaves.filter(l => l.start_date.startsWith(leaveMonth) && l.branch === branch);
             return (
-              <div key={d} className="bg-white dark:bg-neutral-900 min-h-[100px] p-2 border-t border-gray-100 dark:border-neutral-800 flex flex-col gap-1">
-                <span className={`text-xs font-medium ${new Date(`${dateStr}T00:00:00`).getDay() === 0 ? 'text-red-500' : 'text-gray-700 dark:text-gray-300'}`}>{d}</span>
-                {dayLeaves.map(l => (
-                  <div key={l.id} className="px-1.5 py-0.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded text-[10px] truncate" title={`${l.employee_name} (${l.type})`}>
-                    {l.employee_name} ({l.type})
-                  </div>
-                ))}
-              </div>
+              <BranchSection key={branch} branch={branch} count={rows.length}>
+                <ul className="divide-y divide-gray-100 dark:divide-neutral-800">
+                  {rows.length === 0
+                    ? <li className="py-4 text-center text-sm text-gray-400">이 지점의 신청 내역이 없습니다.</li>
+                    : rows.map(l => (
+                      <li key={l.id} className="flex items-center justify-between px-4 py-3 text-sm hover:bg-gray-50 dark:hover:bg-neutral-800/50">
+                        <span><span className="font-medium">{l.employee_name}</span> <span className="text-xs text-gray-400">{l.rank}</span> · {l.type} ({l.start_date} ~ {l.end_date}) {l.reason && <span className="text-gray-400">- {l.reason}</span>}</span>
+                        <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${l.status === 'APPROVED' ? 'bg-green-100 text-green-700' : l.status === 'REJECTED' ? 'bg-red-100 text-red-600' : 'bg-yellow-100 text-yellow-700'}`}>
+                          {l.status === 'APPROVED' ? '승인' : l.status === 'REJECTED' ? '반려' : '검토중'}
+                        </span>
+                      </li>
+                    ))
+                  }
+                </ul>
+              </BranchSection>
             );
           })}
-        </div>
-        <div className="mt-4 pt-4 border-t dark:border-neutral-800">
-          <h3 className="text-sm font-semibold mb-2">휴가 신청 내역 (결재는 전자결재 메뉴에서 진행하세요)</h3>
-          <ul className="space-y-2 max-h-40 overflow-y-auto">
-            {leaves.filter(l => l.start_date.startsWith(leaveMonth) && (!effectiveBranchFilter || l.branch === effectiveBranchFilter)).length === 0 ? <li className="text-sm text-gray-400">이번 달 신청 내역이 없습니다.</li> :
-              leaves.filter(l => l.start_date.startsWith(leaveMonth) && (!effectiveBranchFilter || l.branch === effectiveBranchFilter)).map(l => (
-                <li key={l.id} className="text-sm flex items-center justify-between p-2 bg-gray-50 dark:bg-neutral-800 rounded">
-                  <span><span className="font-medium">{l.employee_name} {l.rank}</span> <span className="text-xs text-gray-400">({l.branch})</span> · {l.type} ({l.start_date} ~ {l.end_date})</span>
-                  <span className={`px-2 py-0.5 rounded-full text-xs ${l.status === 'APPROVED' ? 'bg-green-100 text-green-700' : l.status === 'REJECTED' ? 'bg-red-100 text-red-600' : 'bg-yellow-100 text-yellow-700'}`}>{l.status === 'APPROVED' ? '승인' : l.status === 'REJECTED' ? '반려' : '검토중'}</span>
-                </li>
-              ))
-            }
-          </ul>
         </div>
       </div>
     );
@@ -281,16 +464,15 @@ function HRContent() {
       <div className="p-6 max-w-7xl mx-auto space-y-6">
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-bold flex items-center gap-2 text-gray-900 dark:text-white">
-            <Users className="text-indigo-500" /> 인사 & 급여 관리
+            <Users className="text-indigo-500" /> 인사 &amp; 급여 관리
           </h1>
           <div className="flex gap-2">
             {tab === 'attendance' && (
-              <button onClick={handleCheckIn}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium ${isCheckedIn ? 'bg-orange-500 hover:bg-orange-600 text-white' : 'bg-green-500 hover:bg-green-600 text-white'}`}>
+              <button onClick={handleCheckIn} className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium ${isCheckedIn ? 'bg-orange-500 hover:bg-orange-600 text-white' : 'bg-green-500 hover:bg-green-600 text-white'}`}>
                 <Clock className="w-4 h-4" /> {isCheckedIn ? '퇴근 처리' : '출근 처리'}
               </button>
             )}
-            {tab === 'payroll' && <button onClick={() => setShowPayrollForm(true)} className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium"><Plus className="w-4 h-4" />급여 등록</button>}
+            {tab === 'payroll' && canViewAllPayroll && <button onClick={() => setShowPayrollForm(true)} className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium"><Plus className="w-4 h-4" />급여 등록</button>}
             {tab === 'leave' && <button onClick={() => setShowLeaveForm(true)} className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium"><Plus className="w-4 h-4" />휴가 신청</button>}
           </div>
         </div>
@@ -300,162 +482,38 @@ function HRContent() {
           <Clock className="w-5 h-5" />
           <span className="text-sm font-medium">
             {todayAttendance?.check_out ? `오늘 ${todayAttendance.check_in} 출근 · ${todayAttendance.check_out} 퇴근 완료` :
-             isCheckedIn ? `오늘 ${todayAttendance.check_in} 출근 · 퇴근 전` : '오늘 아직 출근 기록이 없습니다.'}
+              isCheckedIn ? `오늘 ${todayAttendance.check_in} 출근 · 퇴근 전` : '오늘 아직 출근 기록이 없습니다.'}
           </span>
         </div>
 
         {/* 탭 */}
         <div className="flex gap-1 bg-gray-100 dark:bg-neutral-800 p-1 rounded-lg w-fit flex-wrap">
           {[{ key: 'attendance', label: '⏱ 근태 기록' }, { key: 'payroll', label: '💰 급여 명세' }, { key: 'leave', label: '🏖 휴가 관리' }, { key: 'staff', label: '👥 직원 관리' }].map(t => (
-            <button key={t.key} onClick={() => switchTab(t.key as any)}
+            <button key={t.key} onClick={() => switchTab(t.key)}
               className={`px-4 py-2 rounded-md text-sm font-medium transition ${tab === t.key ? 'bg-white dark:bg-neutral-900 shadow text-indigo-600' : 'text-gray-500'}`}>
               {t.label}
             </button>
           ))}
         </div>
 
-        {/* 근태 */}
-        {tab === 'attendance' && (
-          <div className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 overflow-hidden">
-            <div className="p-4 border-b dark:border-neutral-800 flex items-center justify-between">
-              <div className="flex items-center gap-4">
-                <h2 className="font-semibold text-gray-800 dark:text-gray-200">출퇴근 기록</h2>
-                {isDirectorOrAbove && uniqueBranches.length > 0 && (
-                  <select value={branchFilter} onChange={e => setBranchFilter(e.target.value)} className="px-3 py-1 border border-gray-300 dark:border-neutral-700 rounded-md text-sm bg-transparent">
-                    <option value="">전지점</option>
-                    {uniqueBranches.map(b => <option key={b} value={b}>{b}</option>)}
-                  </select>
-                )}
-                {!isDirectorOrAbove && (appUser as any)?.branch && (
-                  <span className="px-3 py-1 bg-gray-100 dark:bg-neutral-800 text-gray-600 dark:text-gray-400 rounded-md text-sm font-medium">
-                    {(appUser as any).branch}
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-2">
-                <label className="text-sm text-gray-500">일별 필터:</label>
-                <input 
-                  type="date" 
-                  value={attendanceFilterDate} 
-                  onChange={e => setAttendanceFilterDate(e.target.value)} 
-                  className="px-3 py-1 border border-gray-300 dark:border-neutral-700 rounded-md text-sm bg-transparent"
-                />
-                {attendanceFilterDate && (
-                  <button onClick={() => setAttendanceFilterDate('')} className="text-xs text-indigo-500 hover:text-indigo-600">초기화</button>
-                )}
-              </div>
-            </div>
-            <table className="w-full text-sm">
-              <thead className="bg-gray-50 dark:bg-neutral-800 text-xs uppercase text-gray-500">
-                <tr><th className="px-4 py-3 text-left">이름</th><th className="px-4 py-3 text-center">지점</th><th className="px-4 py-3 text-center">날짜</th><th className="px-4 py-3 text-center">출근</th><th className="px-4 py-3 text-center">퇴근</th><th className="px-4 py-3 text-center">상태</th></tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-neutral-800">
-                {loading ? <tr><td colSpan={6} className="py-6 text-center text-gray-400">로딩 중...</td></tr> :
-                  attendances.filter(a => (!attendanceFilterDate || a.date === attendanceFilterDate) && (!effectiveBranchFilter || a.branch === effectiveBranchFilter)).length === 0 ? <tr><td colSpan={6} className="py-6 text-center text-gray-400">출퇴근 기록이 없습니다.</td></tr> :
-                  attendances.filter(a => (!attendanceFilterDate || a.date === attendanceFilterDate) && (!effectiveBranchFilter || a.branch === effectiveBranchFilter)).map(a => (
-                    <tr key={a.id} className="hover:bg-gray-50 dark:hover:bg-neutral-800/50">
-                      <td className="px-4 py-3 font-medium">{a.employee_name} {a.rank}</td>
-                      <td className="px-4 py-3 text-center text-xs text-gray-500">{a.branch}</td>
-                      <td className="px-4 py-3 text-center text-gray-500">{a.date}</td>
-                      <td className="px-4 py-3 text-center text-green-600 font-medium">{a.check_in || '-'}</td>
-                      <td className="px-4 py-3 text-center text-orange-500 font-medium">{a.check_out || '-'}</td>
-                      <td className="px-4 py-3 text-center">
-                        <span className={`px-2 py-0.5 rounded-full text-xs ${a.check_out ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>{a.check_out ? '퇴근' : '출근중'}</span>
-                      </td>
-                    </tr>
-                  ))
-                }
-              </tbody>
-            </table>
+        {/* 탭 콘텐츠 */}
+        {tab === 'attendance' && renderAttendance()}
+        {tab === 'payroll' && renderPayroll()}
+        {tab === 'leave' && renderLeave()}
+        {tab === 'staff' && (
+          <div className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 p-2">
+            <StaffManagement />
           </div>
         )}
-
-        {/* 급여 */}
-        {tab === 'payroll' && (
-          <div className="space-y-4">
-            {payday && new Date().getDate() === Number(payday) && (
-              <div className="bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400 p-4 rounded-xl border border-blue-100 dark:border-blue-900 flex items-center gap-3">
-                <span className="text-xl">🔔</span>
-                <span className="font-bold">오늘은 우리 회사 급여일({payday}일)입니다! 미지급 급여 명세를 확인하세요.</span>
-              </div>
-            )}
-            
-            <div className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 overflow-hidden">
-              <div className="p-4 border-b dark:border-neutral-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-2">
-                  <div className="flex items-center gap-4">
-                    <h2 className="font-semibold text-gray-800 dark:text-gray-200">급여 명세 대장</h2>
-                    {isDirectorOrAbove && uniqueBranches.length > 0 && (
-                      <select value={branchFilter} onChange={e => setBranchFilter(e.target.value)} className="px-3 py-1 border border-gray-300 dark:border-neutral-700 rounded-md text-sm bg-transparent">
-                        <option value="">전지점</option>
-                        {uniqueBranches.map(b => <option key={b} value={b}>{b}</option>)}
-                      </select>
-                    )}
-                    {!isDirectorOrAbove && (appUser as any)?.branch && (
-                      <span className="px-3 py-1 bg-gray-100 dark:bg-neutral-800 text-gray-600 dark:text-gray-400 rounded-md text-sm font-medium">
-                        {(appUser as any).branch}
-                      </span>
-                    )}
-                  </div>
-                  {canViewAllPayroll && (
-                    <div className="ml-4 flex items-center gap-2 text-sm text-gray-500">
-                      <span>알람(급여일): 매월</span>
-                      <input type="number" min="1" max="31" value={payday} onChange={e => setPayday(e.target.value)} onBlur={handleSavePayday} placeholder="일" className="w-14 px-2 py-1 border border-gray-300 dark:border-neutral-700 rounded bg-transparent text-center" />
-                      <span>일</span>
-                    </div>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
-                  <label className="text-sm text-gray-500">귀속월 필터:</label>
-                  <input type="month" value={payrollFilterMonth} onChange={e => setPayrollFilterMonth(e.target.value)} className="px-3 py-1 border border-gray-300 dark:border-neutral-700 rounded-md text-sm bg-transparent" />
-                  {payrollFilterMonth && <button onClick={() => setPayrollFilterMonth('')} className="text-xs text-indigo-500">초기화</button>}
-                </div>
-              </div>
-              <table className="w-full text-sm">
-                <thead className="bg-gray-50 dark:bg-neutral-800 text-xs uppercase text-gray-500">
-                  <tr><th className="px-4 py-3 text-left">이름</th><th className="px-4 py-3 text-center">지점</th><th className="px-4 py-3 text-center">귀속월</th><th className="px-4 py-3 text-right">기본급</th><th className="px-4 py-3 text-right">상여/공제</th><th className="px-4 py-3 text-right">실수령액</th><th className="px-4 py-3 text-center">메모</th><th className="px-4 py-3 text-center">상태</th></tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-neutral-800">
-                  {payrolls.filter(p => (!payrollFilterMonth || p.month === payrollFilterMonth) && (!effectiveBranchFilter || p.branch === effectiveBranchFilter)).length === 0 ? <tr><td colSpan={8} className="py-6 text-center text-gray-400">급여 기록이 없습니다.</td></tr> :
-                    payrolls.filter(p => (!payrollFilterMonth || p.month === payrollFilterMonth) && (!effectiveBranchFilter || p.branch === effectiveBranchFilter)).map(p => (
-                      <tr key={p.id} className="hover:bg-gray-50 dark:hover:bg-neutral-800/50">
-                        <td className="px-4 py-3 font-medium">{p.employee_name} {p.rank}</td>
-                        <td className="px-4 py-3 text-center text-xs text-gray-500">{p.branch}</td>
-                        <td className="px-4 py-3 text-center text-gray-500">{p.month}</td>
-                        <td className="px-4 py-3 text-right">{p.base_salary?.toLocaleString()}원</td>
-                        <td className="px-4 py-3 text-right text-xs">
-                          <span className="text-blue-600">+{p.bonus?.toLocaleString()}</span> / <span className="text-red-500">-{p.deduction?.toLocaleString()}</span>
-                        </td>
-                        <td className="px-4 py-3 text-right font-bold text-indigo-600">{p.net_pay?.toLocaleString()}원</td>
-                        <td className="px-4 py-3 text-center text-xs text-gray-500 truncate max-w-[100px]" title={p.memo}>{p.memo || '-'}</td>
-                        <td className="px-4 py-3 text-center">
-                          {canViewAllPayroll ? (
-                            <button onClick={() => handleTogglePaid(p.id, p.status)} className={`px-2 py-0.5 rounded-full text-xs font-semibold cursor-pointer hover:opacity-80 transition ${p.status === 'PAID' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500 border border-gray-200'}`}>
-                              {p.status === 'PAID' ? '지급완료' : '미지급'}
-                            </button>
-                          ) : (
-                            <span className={`px-2 py-0.5 rounded-full text-xs ${p.status === 'PAID' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>{p.status === 'PAID' ? '지급완료' : '미지급'}</span>
-                          )}
-                        </td>
-                      </tr>
-                    ))
-                  }
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {/* 휴가 */}
-        {tab === 'leave' && renderLeaveCalendar()}
 
         {/* 급여 등록 모달 */}
         {showPayrollForm && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
             <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-md border border-gray-200 dark:border-neutral-800">
-              <div className="flex items-center justify-between p-5 border-b"><h2 className="font-bold">급여 명세 등록</h2><button onClick={() => setShowPayrollForm(false)}><X className="w-5 h-5 text-gray-400" /></button></div>
+              <div className="flex items-center justify-between p-5 border-b dark:border-neutral-800"><h2 className="font-bold dark:text-white">급여 명세 등록</h2><button onClick={() => setShowPayrollForm(false)}><X className="w-5 h-5 text-gray-400" /></button></div>
               <form onSubmit={handlePayroll} className="p-5 space-y-4">
-                {[{ label: '직원명 *', key: 'employee_name', placeholder: '예: 홍길동', type: 'text' },
+                {[
+                  { label: '직원명 *', key: 'employee_name', placeholder: '예: 홍길동', type: 'text' },
                   { label: '귀속 연월', key: 'month', placeholder: '', type: 'month' },
                   { label: '기본급 (원) *', key: 'base_salary', placeholder: '예: 3000000', type: 'number' },
                   { label: '상여금 (원)', key: 'bonus', placeholder: '예: 300000', type: 'number' },
@@ -477,7 +535,7 @@ function HRContent() {
                     예상 실수령액: <b>{(Number(payrollForm.base_salary) + Number(payrollForm.bonus || 0) - Number(payrollForm.deduction || 0)).toLocaleString()}원</b>
                   </div>
                 )}
-                <div className="flex gap-3 pt-4">
+                <div className="flex gap-3 pt-2">
                   <button type="button" onClick={() => setShowPayrollForm(false)} className="flex-1 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm">취소</button>
                   <button type="submit" className="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium">등록</button>
                 </div>
@@ -490,14 +548,10 @@ function HRContent() {
         {showLeaveForm && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
             <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-md border border-gray-200 dark:border-neutral-800">
-              <div className="flex items-center justify-between p-5 border-b"><h2 className="font-bold">휴가 신청</h2><button onClick={() => setShowLeaveForm(false)}><X className="w-5 h-5 text-gray-400" /></button></div>
+              <div className="flex items-center justify-between p-5 border-b dark:border-neutral-800"><h2 className="font-bold dark:text-white">휴가 신청</h2><button onClick={() => setShowLeaveForm(false)}><X className="w-5 h-5 text-gray-400" /></button></div>
               <form onSubmit={handleLeave} className="p-5 space-y-4">
-                <div>
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">신청자명 *</label>
-                  <input required value={leaveForm.employee_name} onChange={e => setLeaveForm(f => ({ ...f, employee_name: e.target.value }))} className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent" placeholder="본인 이름 입력" />
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">휴가 구분</label>
+                <div><label className="text-sm font-medium text-gray-700 dark:text-gray-300">신청자명 *</label><input required value={leaveForm.employee_name} onChange={e => setLeaveForm(f => ({ ...f, employee_name: e.target.value }))} className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent" placeholder="본인 이름 입력" /></div>
+                <div><label className="text-sm font-medium text-gray-700 dark:text-gray-300">휴가 구분</label>
                   <select value={leaveForm.type} onChange={e => setLeaveForm(f => ({ ...f, type: e.target.value }))} className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-white dark:bg-neutral-900">
                     {['연차', '반차(오전)', '반차(오후)', '병가', '경조사', '공가'].map(t => <option key={t}>{t}</option>)}
                   </select>
@@ -513,12 +567,6 @@ function HRContent() {
                 </div>
               </form>
             </div>
-          </div>
-        )}
-        {/* 직원 관리 */}
-        {tab === 'staff' && (
-          <div className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 p-2">
-            <StaffManagement />
           </div>
         )}
       </div>

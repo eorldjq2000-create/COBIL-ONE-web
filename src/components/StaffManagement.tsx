@@ -439,7 +439,7 @@ export default function StaffManagement() {
                             onChange={(e) => handleChangeBranch(user.uid, user.user_name, e.target.value)}
                             className="bg-transparent dark:bg-neutral-900 dark:text-white border border-neutral-300 dark:border-neutral-700 rounded px-2 py-1 text-sm focus:outline-none focus:border-blue-500"
                           >
-                            <option value="">(미지정)</option>
+                            <option value="">(본사)</option>
                             {companyBranches.map(b => <option key={b} value={b}>{b}</option>)}
                           </select>
                         ) : (
