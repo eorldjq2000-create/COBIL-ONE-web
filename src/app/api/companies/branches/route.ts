@@ -45,6 +45,7 @@ export async function GET(request: Request) {
     return NextResponse.json({
       branches: hrData.branches || [],
       branch_codes: hrData.branch_codes || {},
+      payday: hrData.payday || '',
       transfers: transfers,
       staff: staff
     });

@@ -46,7 +46,7 @@ function HRContent() {
     try {
       const cc = appUser!.company_code;
       const firstDay = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0];
-      const [attSnap, paySnap, leaveSnap, hrSettingsSnap, usersSnap] = await Promise.all([
+      const [attSnap, paySnap, leaveSnap] = await Promise.all([
         getDocs(query(collection(db, 'Companies', cc, 'Attendance'), where('date', '>=', firstDay))),
         getDocs(collection(db, 'Companies', cc, 'Payrolls')),
         getDocs(collection(db, 'Companies', cc, 'LeaveRequests'))
@@ -59,7 +59,7 @@ function HRContent() {
         const res = await fetch("/api/companies/branches", { headers: { "Authorization": `Bearer ${token}` }});
         if (res.ok) {
           const data = await res.json();
-          hrSettingsData = { branches: data.branches, branch_codes: data.branch_codes };
+          hrSettingsData = { branches: data.branches, branch_codes: data.branch_codes, payday: data.payday || '' };
           usersData = data.staff || [];
         }
       } catch (err) {
@@ -98,7 +98,7 @@ function HRContent() {
       setPayrolls(sortDesc(canViewAllPayroll ? allPayrolls : allPayrolls.filter(p => p.employee_name === appUser!.name || p.employee_name === (appUser as any).user_name)));
       
       setLeaves(sortDesc(leaveSnap.docs.map(d => attachBranch({ id: d.id, ...d.data() }))));
-      if (hrSettingsSnap.exists()) setPayday(hrSettingsSnap.data().payday || '');
+      if (hrSettingsData.payday) setPayday(hrSettingsData.payday);
     } catch(e) { console.error(e); toast.error('데이터 로드 실패'); } finally { setLoading(false); }
   };
 
