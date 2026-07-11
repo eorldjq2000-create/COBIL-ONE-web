@@ -39,10 +39,14 @@ export async function GET(request: Request) {
     const transfersSnap = await adminDb.collection("Companies").doc(companyCode).collection("BranchTransfers").get();
     const transfers = transfersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
 
+    const usersSnap = await adminDb.collection("Users").where("company_code", "==", companyCode).get();
+    const staff = usersSnap.docs.map(doc => ({ uid: doc.id, ...doc.data() }));
+
     return NextResponse.json({
       branches: hrData.branches || [],
       branch_codes: hrData.branch_codes || {},
-      transfers: transfers
+      transfers: transfers,
+      staff: staff
     });
 
   } catch (error: any) {

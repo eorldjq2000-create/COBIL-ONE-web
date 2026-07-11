@@ -50,36 +50,6 @@ export default function StaffManagement() {
   const [expandedHelpSubCat, setExpandedHelpSubCat] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!db || !appUser?.company_code) return;
-
-    // Fetch ALL staff in the company
-    const staffQuery = query(
-      collection(db, "Users"),
-      where("company_code", "==", appUser.company_code)
-    );
-
-    const unsubscribeStaff = onSnapshot(staffQuery, (snapshot) => {
-      const data = snapshot.docs.map(doc => {
-        const d = doc.data();
-        return { 
-          uid: doc.id, 
-          ...d,
-          rank: d.rank || (d.role === "master" ? "대표" : "사원")
-        };
-      }) as StaffUser[];
-      
-      // Sort by rank weight descending
-      data.sort((a, b) => (RankWeight[b.rank || "사원"] || 1) - (RankWeight[a.rank || "사원"] || 1));
-      
-      setStaff(data);
-    });
-
-    return () => {
-      unsubscribeStaff();
-    };
-  }, [appUser]);
-
-  useEffect(() => {
     if (!appUser?.company_code) return;
     
     const fetchBranchesAndTransfers = async () => {
@@ -97,8 +67,16 @@ export default function StaffManagement() {
         const transfersData = data.transfers || [];
         transfersData.sort((a: any, b: any) => (b.requested_at?._seconds || 0) - (a.requested_at?._seconds || 0));
         setTransfers(transfersData);
+
+        const staffData = (data.staff || []).map((d: any) => ({
+          ...d,
+          rank: d.rank || (d.role === "master" ? "대표" : "사원")
+        })) as StaffUser[];
+        staffData.sort((a: StaffUser, b: StaffUser) => (RankWeight[b.rank || "사원"] || 1) - (RankWeight[a.rank || "사원"] || 1));
+        setStaff(staffData);
+
       } catch (error) {
-        console.error("Error fetching branches:", error);
+        console.error("Error fetching data:", error);
       }
     };
 
