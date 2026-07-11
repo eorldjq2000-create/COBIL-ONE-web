@@ -182,7 +182,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
       </div>
 
       {/* Main Content Area */}
-      <div className="flex-1 md:ml-64 w-full pt-14 md:pt-0 overflow-x-hidden min-h-screen flex flex-col relative z-0">
+      <div className="flex-1 md:ml-72 w-full pt-14 md:pt-0 overflow-x-hidden min-h-screen flex flex-col relative z-0">
         <div className="flex-grow flex flex-col bg-neutral-50 dark:bg-neutral-950 z-10 shadow-[0_20px_50px_rgba(0,0,0,0.3)]">
           <NoticeBanner />
           <LimitWarningBanner />

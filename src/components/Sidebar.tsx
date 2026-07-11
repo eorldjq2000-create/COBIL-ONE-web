@@ -198,7 +198,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
 
       {/* Sidebar Container */}
       <aside className={`
-        fixed top-0 left-0 h-screen w-64 bg-white dark:bg-neutral-900 border-r border-neutral-200 dark:border-neutral-800 
+        fixed top-0 left-0 h-screen w-72 bg-white dark:bg-neutral-900 border-r border-neutral-200 dark:border-neutral-800 
         flex flex-col z-50 transition-transform duration-300 ease-in-out
         ${isOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}
       `}>
@@ -333,7 +333,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
                                   }`}
                                 >
                                   <FolderTree className="w-4 h-4 shrink-0" />
-                                  <span className="truncate pr-16 block w-full">{list.list_name}</span>
+                                  <span className="truncate pr-12 block w-full">{list.list_name}</span>
                                 </Link>
                                 {hasListPermission && (
                                   <div className="absolute right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
