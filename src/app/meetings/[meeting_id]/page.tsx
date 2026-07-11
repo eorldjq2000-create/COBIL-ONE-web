@@ -188,7 +188,13 @@ export default function MeetingRoomPage({ params }: { params: Promise<{ meeting_
       }
 
       if (currentCount >= limit) {
-        toast.error(`이번 달 AI 요약 한도(${limit}회)를 모두 소진했습니다. 무제한으로 이용하시려면 프리미엄으로 업그레이드하세요.`)
+        if (limit === 2) {
+          toast.error("이번 달 AI 요약 무료 한도(2회)를 모두 소진했습니다. 모듈 결제 시 월 10회, 프리미엄 가입 시 무제한 이용이 가능합니다.")
+        } else if (limit === 10) {
+          toast.error("이번 달 AI 요약 한도(10회)를 모두 소진했습니다. 무제한으로 이용하시려면 프리미엄 요금제로 업그레이드해 주세요.")
+        } else {
+          toast.error(`이번 달 AI 요약 한도(${limit}회)를 모두 소진했습니다. 무제한으로 이용하시려면 프리미엄으로 업그레이드하세요.`)
+        }
         setIsSummarizing(false)
         return
       }
