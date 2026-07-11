@@ -4,6 +4,8 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { Check, CreditCard, Box, Calculator, Users, FileText, CheckCircle2 } from "lucide-react";
+import { db } from "@/lib/firebase";
+import { doc, onSnapshot } from "firebase/firestore";
 
 declare global {
   interface Window {
@@ -22,9 +24,30 @@ const MODULES = [
 
 export default function BillingSettingsPage() {
   const { appUser } = useAuth();
+  const [modules, setModules] = useState(MODULES);
   const [selectedModules, setSelectedModules] = useState<Record<string, boolean>>({
     core: true,
   });
+
+  useEffect(() => {
+    const unsubscribe = onSnapshot(doc(db, "SystemConfig", "Pricing"), (docSnap) => {
+      if (docSnap.exists()) {
+        const data = docSnap.data();
+        setModules(prev => prev.map(mod => {
+          switch(mod.id) {
+            case 'core': return { ...mod, price: data.priceCore ?? 10000 };
+            case 'finance': return { ...mod, price: data.priceFinance ?? 30000 };
+            case 'sales': return { ...mod, price: data.priceSales ?? 20000 };
+            case 'production': return { ...mod, price: data.priceProduction ?? 25000 };
+            case 'hr': return { ...mod, price: data.priceHr ?? 20000 };
+            case 'approval': return { ...mod, price: data.priceApproval ?? 15000 };
+            default: return mod;
+          }
+        }));
+      }
+    });
+    return () => unsubscribe();
+  }, []);
 
   useEffect(() => {
     if (appUser?.activeModules) {
@@ -48,7 +71,7 @@ export default function BillingSettingsPage() {
     let basePrice = 0;
     let optionalCount = 0;
 
-    MODULES.forEach(mod => {
+    modules.forEach(mod => {
       if (selectedModules[mod.id]) {
         basePrice += mod.price;
         if (!mod.required) optionalCount++;
@@ -109,7 +132,11 @@ export default function BillingSettingsPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2 space-y-4">
           <h2 className="text-xl font-bold mb-4">선택 가능한 ERP 모듈</h2>
-          {MODULES.map(mod => {
+          {[...modules].sort((a, b) => {
+            if (a.id === 'core') return -1;
+            if (b.id === 'core') return 1;
+            return b.price - a.price; // Descending order
+          }).map(mod => {
             const isSelected = selectedModules[mod.id];
             return (
               <div 
