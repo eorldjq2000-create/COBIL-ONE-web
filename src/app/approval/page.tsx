@@ -4,7 +4,7 @@ import SubscriptionGuard from "@/components/SubscriptionGuard";
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/lib/firebase';
 import { collection, query, where, orderBy, getDocs, addDoc, updateDoc, doc, serverTimestamp } from 'firebase/firestore';
-import { FileText, Plus, X, CheckCircle2, XCircle, Clock, ChevronRight, Send } from "lucide-react";
+import { FileText, Plus, X, CheckCircle2, XCircle, Clock, ChevronRight, Send, Lock } from "lucide-react";
 import { toast } from 'sonner';
 import { useSearchParams, useRouter } from 'next/navigation';
 
@@ -14,6 +14,8 @@ function ApprovalContent() {
   const { appUser } = useAuth();
   const searchParams = useSearchParams();
   const router = useRouter();
+  const hasCustomPermission = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewApproval !== false;
+  
   const tab = (searchParams.get('tab') as 'mine' | 'pending') || 'mine';
   const switchTab = (t: string) => router.push(`/approval?tab=${t}`, { scroll: false });
   const [docs, setDocs] = useState<any[]>([]);
@@ -117,6 +119,19 @@ function ApprovalContent() {
       </table>
     </div>
   );
+
+  if (appUser && !hasCustomPermission) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[50vh] p-8 text-center bg-gray-50 dark:bg-neutral-900 rounded-xl m-4">
+        <Lock className="w-16 h-16 text-neutral-300 dark:text-neutral-700 mb-4" />
+        <h2 className="text-xl font-bold text-neutral-800 dark:text-white mb-2">접근 권한이 없습니다</h2>
+        <p className="text-neutral-500 dark:text-neutral-400">
+          이 메뉴를 열람할 권한이 부여되지 않았습니다.<br/>
+          최고관리자 또는 부서장에게 권한 설정을 요청하세요.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <SubscriptionGuard moduleId="approval">

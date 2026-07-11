@@ -7,7 +7,7 @@ import {
   collection, query, where, orderBy, getDocs, addDoc, updateDoc,
   doc, serverTimestamp, onSnapshot
 } from 'firebase/firestore';
-import { CreditCard, Plus, Search, ArrowRight, Package, ClipboardList, TrendingUp, X, FileCheck, Mail, CheckCircle2, XCircle, Clock } from "lucide-react";
+import { CreditCard, Plus, Search, ArrowRight, Package, ClipboardList, TrendingUp, X, FileCheck, Mail, CheckCircle2, XCircle, Clock, Lock } from "lucide-react";
 import { toast } from 'sonner';
 import { useSearchParams, useRouter } from 'next/navigation';
 
@@ -27,6 +27,8 @@ function SalesContent() {
   const { appUser } = useAuth();
   const searchParams = useSearchParams();
   const router = useRouter();
+  const hasCustomPermission = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewSales !== false;
+  
   const tab = (searchParams.get('tab') as 'sales' | 'orders' | 'order-approvals' | 'approved-orders') || 'sales';
   const switchTab = (t: string) => router.push(`/sales?tab=${t}`, { scroll: false });
   const [salesOrders, setSalesOrders] = useState<any[]>([]);
@@ -175,6 +177,19 @@ function SalesContent() {
     const mf = filterStatus === 'ALL' || o.status === filterStatus;
     return ms && mf;
   });
+
+  if (appUser && !hasCustomPermission) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[50vh] p-8 text-center bg-gray-50 dark:bg-neutral-900 rounded-xl m-4">
+        <Lock className="w-16 h-16 text-neutral-300 dark:text-neutral-700 mb-4" />
+        <h2 className="text-xl font-bold text-neutral-800 dark:text-white mb-2">접근 권한이 없습니다</h2>
+        <p className="text-neutral-500 dark:text-neutral-400">
+          이 메뉴를 열람할 권한이 부여되지 않았습니다.<br/>
+          최고관리자 또는 부서장에게 권한 설정을 요청하세요.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <SubscriptionGuard moduleId="sales">

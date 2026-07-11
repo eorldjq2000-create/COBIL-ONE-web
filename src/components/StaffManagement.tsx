@@ -308,12 +308,46 @@ export default function StaffManagement() {
               </button>
             </div>
             
-            <div className="space-y-4 mb-8">
-              {[
-                { key: 'canViewClients', label: '거래처 관리 접근 권한' },
-                { key: 'canViewOrders', label: '발주 시스템 접근 권한' },
-                { key: 'canViewTransactions', label: '입출고 내역 접근 권한' },
-              ].map((item) => (
+              <div className="space-y-6">
+                <div>
+                  <h4 className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-3">기본 권한 (Basic)</h4>
+                  <div className="space-y-3">
+                    {[
+                      { key: 'canViewClients', label: '거래처 관리 접근 권한' },
+                      { key: 'canViewOrders', label: '발주 시스템 접근 권한' },
+                      { key: 'canViewTransactions', label: '입출고 내역 접근 권한' },
+                    ].map((item) => (
+                      <div key={item.key} className="flex items-center justify-between p-3 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl">
+                        <span className="text-sm font-medium text-neutral-700 dark:text-neutral-300">
+                          {item.label}
+                        </span>
+                        <label className="relative inline-flex items-center cursor-pointer">
+                          <input 
+                            type="checkbox" 
+                            className="sr-only peer"
+                            checked={customPermissions[item.key as keyof UserPermissions] ?? true}
+                            onChange={(e) => setCustomPermissions({
+                              ...customPermissions,
+                              [item.key]: e.target.checked
+                            })}
+                          />
+                          <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+                        </label>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <h4 className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-3">ERP 권한 (Premium)</h4>
+                  <div className="space-y-3">
+                    {[
+                      { key: 'canViewFinance', label: '스마트 회계 & 자금 접근 권한' },
+                      { key: 'canViewSales', label: '영업 & 구매 사이클 접근 권한' },
+                      { key: 'canViewProduction', label: '생산 & 다단계 BOM 접근 권한' },
+                      { key: 'canViewHR', label: '인사 & 급여 관리 접근 권한' },
+                      { key: 'canViewApproval', label: '다목적 전자결재 접근 권한' },
+                    ].map((item) => (
                 <div key={item.key} className="flex items-center justify-between p-3 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl">
                   <span className="text-sm font-medium text-neutral-700 dark:text-neutral-300">
                     {item.label}
@@ -332,11 +366,12 @@ export default function StaffManagement() {
                   </label>
                 </div>
               ))}
-              <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-2 px-1">
+                  </div>
+                </div>
+              </div>
+              <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-4 px-1 mb-8">
                 * 비활성화 시 해당 직원은 지정된 메뉴에 접근할 수 없습니다. (단, 관리자 등급 이상은 권한 제한의 영향을 받지 않을 수 있습니다.)
               </p>
-            </div>
-
             <div className="flex gap-3">
               <button
                 onClick={() => setSelectedPermissionsUser(null)}

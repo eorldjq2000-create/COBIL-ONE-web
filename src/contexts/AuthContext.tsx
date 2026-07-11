@@ -23,6 +23,11 @@ export interface UserPermissions {
   canViewClients?: boolean;
   canViewOrders?: boolean;
   canViewTransactions?: boolean;
+  canViewFinance?: boolean;
+  canViewSales?: boolean;
+  canViewProduction?: boolean;
+  canViewHR?: boolean;
+  canViewApproval?: boolean;
 }
 
 export interface AppUser {

@@ -361,27 +361,28 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
           <div className="pt-4 mt-2 border-t border-neutral-200 dark:border-neutral-800">
             <div className="px-4 py-2 text-xs font-bold text-neutral-400 uppercase tracking-wider">ERP 프리미엄 모듈</div>
 
-            {/* 회계 */}
             {[
               {
                 key: 'finance', label: '스마트 회계 & 자금', icon: Calculator, href: '/finance',
+                permissionKey: 'canViewFinance' as keyof UserPermissions,
                 children: [
-                  { label: '회계 대시보드', href: '/finance' },
-                  { label: '일반전표 관리', href: '/finance/journal-entries' },
+                  { label: '전표 입력 및 조회', href: '/finance/journal-entries' },
+                  { label: '계정과목 관리', href: '/finance?tab=accounts' },
                 ]
               },
               {
-                key: 'sales', label: '영업 & 구매 사이클', icon: CreditCard, href: '/sales',
+                key: 'sales', label: '영업 & 구매 사이클', icon: Briefcase, href: '/sales',
+                permissionKey: 'canViewSales' as keyof UserPermissions,
                 children: [
-                  { label: '영업/구매 주문', href: '/sales?tab=sales' },
-                  { label: '거래처 관리', href: '/clients' },
-                  { label: '발주 신청함', href: '/sales?tab=orders' },
+                  { label: '수주/발주 등록', href: '/sales?tab=sales' },
+                  { label: '주문서 현황', href: '/sales?tab=orders' },
                   { label: '발주 결재함', href: '/sales?tab=order-approvals' },
                   { label: '확정 발주 관리', href: '/sales?tab=approved-orders' },
                 ]
               },
               {
                 key: 'production', label: '생산 & 다단계 BOM', icon: Box, href: '/production',
+                permissionKey: 'canViewProduction' as keyof UserPermissions,
                 children: [
                   { label: 'BOM 목록', href: '/production?tab=bom' },
                   { label: '생산지시 현황', href: '/production?tab=orders' },
@@ -389,6 +390,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
               },
               {
                 key: 'hr', label: '인사 & 급여 관리', icon: Users, href: '/hr',
+                permissionKey: 'canViewHR' as keyof UserPermissions,
                 children: [
                   { label: '근태 기록', href: '/hr?tab=attendance' },
                   { label: '급여 명세', href: '/hr?tab=payroll' },
@@ -398,12 +400,16 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
               },
               {
                 key: 'approval', label: '다목적 전자결재', icon: FileText, href: '/approval',
+                permissionKey: 'canViewApproval' as keyof UserPermissions,
                 children: [
                   { label: '내 결재 문서', href: '/approval?tab=mine' },
                   { label: '결재 대기함', href: '/approval?tab=pending' },
                 ]
               },
-            ].map(module => {
+            ].filter(module => {
+              if (appUser?.role === 'master' || appUser?.role === 'admin') return true;
+              return appUser?.custom_permissions?.[module.permissionKey] !== false;
+            }).map(module => {
               const isLocked = !hasModule(module.key)
               const isExpanded = expandedErpModule === module.key
               const isModuleActive = pathname.startsWith(module.href.split('?')[0])

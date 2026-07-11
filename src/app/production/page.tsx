@@ -4,7 +4,7 @@ import SubscriptionGuard from "@/components/SubscriptionGuard";
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/lib/firebase';
 import { collection, query, where, orderBy, getDocs, addDoc, updateDoc, doc, serverTimestamp } from 'firebase/firestore';
-import { Box, Plus, X, ChevronRight, Package, Layers, AlertCircle, CheckCircle2 } from "lucide-react";
+import { Box, Plus, X, ChevronRight, Package, Layers, AlertCircle, CheckCircle2, Lock } from "lucide-react";
 import { toast } from 'sonner';
 import { useSearchParams, useRouter } from 'next/navigation';
 
@@ -12,6 +12,8 @@ function ProductionContent() {
   const { appUser } = useAuth();
   const searchParams = useSearchParams();
   const router = useRouter();
+  const hasCustomPermission = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewProduction !== false;
+  
   const tab = (searchParams.get('tab') as 'bom' | 'orders') || 'bom';
   const switchTab = (t: string) => router.push(`/production?tab=${t}`, { scroll: false });
   const [boms, setBoms] = useState<any[]>([]);
@@ -106,6 +108,19 @@ function ProductionContent() {
 
   const STATUS_MAP: Record<string, string> = { PLANNED: '계획', IN_PROGRESS: '생산중', COMPLETED: '완료' };
   const STATUS_COLOR: Record<string, string> = { PLANNED: 'bg-gray-100 text-gray-600', IN_PROGRESS: 'bg-yellow-100 text-yellow-700', COMPLETED: 'bg-green-100 text-green-700' };
+
+  if (appUser && !hasCustomPermission) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[50vh] p-8 text-center bg-gray-50 dark:bg-neutral-900 rounded-xl m-4">
+        <Lock className="w-16 h-16 text-neutral-300 dark:text-neutral-700 mb-4" />
+        <h2 className="text-xl font-bold text-neutral-800 dark:text-white mb-2">접근 권한이 없습니다</h2>
+        <p className="text-neutral-500 dark:text-neutral-400">
+          이 메뉴를 열람할 권한이 부여되지 않았습니다.<br/>
+          최고관리자 또는 부서장에게 권한 설정을 요청하세요.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <SubscriptionGuard moduleId="production">
