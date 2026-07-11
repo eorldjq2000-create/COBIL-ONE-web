@@ -122,33 +122,42 @@ export default function BillingSettingsPage() {
 
   const { basePrice, discountAmount, finalPrice, discountRate, amountToPay, oldFinalPrice } = calculateTotal();
 
-  const handleSubscribe = () => {
-    if (!window.IMP) {
+  const handleSubscribe = async () => {
+    if (!window.PortOne) {
       toast.error("결제 모듈을 불러올 수 없습니다. 화면을 새로고침해 주세요.");
       return;
     }
 
-    const { IMP } = window;
-    IMP.init('imp00000000'); // PortOne Test ID
+    const paymentId = `subscription_${new Date().getTime()}`;
 
-    IMP.request_pay({
-      pg: 'html5_inicis.INIpayTest',
-      pay_method: 'card',
-      merchant_uid: `subscription_${new Date().getTime()}`,
-      name: '코빌원 모듈 구독 결제',
-      amount: amountToPay,
-      buyer_email: appUser?.email || '',
-      buyer_name: appUser?.user_name || '',
-      buyer_tel: '010-0000-0000',
-      m_redirect_url: window.location.origin + '/settings/billing?success=true'
-    }, (rsp: any) => {
-      if (rsp.success) {
-        toast.success('결제가 성공적으로 완료되었습니다! 선택하신 모듈이 활성화됩니다.');
-        // Note: Realistically, the server webhook processes this and updates Firestore.
-      } else {
-        toast.error(`결제 실패: ${rsp.error_msg}`);
+    try {
+      const response = await window.PortOne.requestPayment({
+        storeId: process.env.NEXT_PUBLIC_PORTONE_STORE_ID,
+        channelKey: process.env.NEXT_PUBLIC_PORTONE_CHANNEL_KEY,
+        paymentId: paymentId,
+        orderName: '코빌원 모듈 구독 결제',
+        totalAmount: amountToPay,
+        currency: "CURRENCY_KRW",
+        payMethod: "EASY_PAY", // NHN/KakaoPay via channelKey
+        customer: {
+          customerId: appUser?.uid || "guest",
+          fullName: appUser?.user_name || '고객',
+          phoneNumber: '010-0000-0000',
+          email: appUser?.email || ''
+        },
+        redirectUrl: window.location.origin + '/settings/billing?success=true'
+      });
+
+      if (response?.code != null) {
+        toast.error(`결제 실패: ${response.message}`);
+        return;
       }
-    });
+
+      toast.success('결제가 성공적으로 완료되었습니다! 선택하신 모듈이 활성화됩니다.');
+    } catch (err) {
+      toast.error('결제 중 오류가 발생했습니다.');
+      console.error(err);
+    }
   };
 
   const [cancelSimulating, setCancelSimulating] = useState<string | null>(null);
