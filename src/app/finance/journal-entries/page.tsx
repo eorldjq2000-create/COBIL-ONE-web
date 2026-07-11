@@ -1,7 +1,7 @@
 "use client";
 import React, { useState, useEffect } from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
-import { Plus, ArrowLeft, Lock } from "lucide-react";
+import { Plus, ArrowLeft, Lock, Search, Filter, Calendar, ArrowDownUp } from "lucide-react";
 import Link from "next/link";
 import JournalEntryForm from "@/components/finance/JournalEntryForm";
 import { useAuth } from '@/contexts/AuthContext';
@@ -13,8 +13,18 @@ export default function JournalEntriesPage() {
   const hasCustomPermission = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewFinance !== false;
   
   const [showForm, setShowForm] = useState(false);
-  const [entries, setEntries] = useState<any[]>([]);
+  const [allEntries, setAllEntries] = useState<any[]>([]);
+  const [filteredEntries, setFilteredEntries] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+
+  // 필터 상태
+  const today = new Date().toISOString().split('T')[0];
+  const [startDate, setStartDate] = useState(today); // 당일이 기본
+  const [endDate, setEndDate] = useState(today);
+  const [isRecentWeek, setIsRecentWeek] = useState(false);
+  const [keyword, setKeyword] = useState('');
+  const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
+  const [monthInput, setMonthInput] = useState('');
 
   useEffect(() => {
     if (appUser?.company_code) {
@@ -29,13 +39,112 @@ export default function JournalEntriesPage() {
       const cc = appUser.company_code;
       const snap = await getDocs(collection(db, 'Companies', cc, 'JournalEntries'));
       const data = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      data.sort((a: any, b: any) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0));
-      setEntries(data);
+      setAllEntries(data);
     } catch (error) {
       console.error(error);
     } finally {
       setIsLoading(false);
     }
+  };
+
+  useEffect(() => {
+    let result = [...allEntries];
+    
+    // 키워드 검색
+    if (keyword) {
+      const lowerKw = keyword.toLowerCase();
+      result = result.filter(e => 
+        (e.description && e.description.toLowerCase().includes(lowerKw)) ||
+        (e.client_name && e.client_name.toLowerCase().includes(lowerKw)) ||
+        (e.project_name && e.project_name.toLowerCase().includes(lowerKw)) ||
+        (e.creator_name && e.creator_name.toLowerCase().includes(lowerKw))
+      );
+    }
+    
+    // 날짜 필터 로직
+    let filterStart = startDate;
+    let filterEnd = endDate;
+    
+    if (isRecentWeek) {
+      const weekAgo = new Date();
+      weekAgo.setDate(weekAgo.getDate() - 7);
+      filterStart = weekAgo.toISOString().split('T')[0];
+      filterEnd = today;
+    }
+    
+    if (filterStart) {
+      result = result.filter(e => e.date >= filterStart);
+    }
+    if (filterEnd) {
+      result = result.filter(e => e.date <= filterEnd);
+    }
+    
+    // 정렬 (날짜 기준, 날짜가 같으면 created_at 기준)
+    result.sort((a: any, b: any) => {
+      const dateA = new Date(a.date).getTime();
+      const dateB = new Date(b.date).getTime();
+      
+      if (dateA !== dateB) {
+         return sortOrder === 'desc' ? dateB - dateA : dateA - dateB;
+      }
+      
+      // 날짜가 같을 경우 생성 시간 기준
+      const timeA = a.created_at?.toMillis?.() || 0;
+      const timeB = b.created_at?.toMillis?.() || 0;
+      return sortOrder === 'desc' ? timeB - timeA : timeA - timeB;
+    });
+    
+    setFilteredEntries(result);
+  }, [allEntries, startDate, endDate, isRecentWeek, keyword, sortOrder]);
+
+  const handleMonthChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const monthVal = e.target.value;
+    setMonthInput(monthVal);
+    setIsRecentWeek(false);
+    
+    if (monthVal) {
+      const [year, month] = monthVal.split('-');
+      const firstDay = new Date(Number(year), Number(month) - 1, 1);
+      const lastDay = new Date(Number(year), Number(month), 0);
+      
+      // timezone offset 문제 방지를 위해 로컬 날짜 문자열 만들기
+      const toLocalISOString = (d: Date) => {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      };
+      
+      setStartDate(toLocalISOString(firstDay));
+      setEndDate(toLocalISOString(lastDay));
+    } else {
+      // 월 선택 해제 시 당일로 복귀
+      setStartDate(today);
+      setEndDate(today);
+    }
+  };
+
+  const handleRecentWeekToggle = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const checked = e.target.checked;
+    setIsRecentWeek(checked);
+    if (checked) {
+      setMonthInput(''); // 체크 시 월별 검색 초기화
+    } else {
+      // 체크 해제 시 당일로 복귀
+      setStartDate(today);
+      setEndDate(today);
+    }
+  };
+
+  const handleSetToday = () => {
+    setIsRecentWeek(false);
+    setMonthInput('');
+    setStartDate(today);
+    setEndDate(today);
+  };
+
+  const toggleSortOrder = () => {
+    setSortOrder(prev => prev === 'desc' ? 'asc' : 'desc');
   };
 
   if (appUser && !hasCustomPermission) {
@@ -62,7 +171,7 @@ export default function JournalEntriesPage() {
           {!showForm && (
             <button
               onClick={() => setShowForm(true)}
-              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg flex items-center gap-2"
+              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg flex items-center gap-2 shadow-sm"
             >
               <Plus className="w-4 h-4" />
               전표 등록
@@ -81,48 +190,141 @@ export default function JournalEntriesPage() {
             />
           </div>
         ) : (
-          <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-sm border border-gray-200 dark:border-neutral-800 overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-neutral-800 dark:text-gray-300">
-                  <tr>
-                    <th className="px-6 py-4">일자</th>
-                    <th className="px-6 py-4">적요 (거래내용)</th>
-                    <th className="px-6 py-4 text-right">차변 합계</th>
-                    <th className="px-6 py-4 text-right">대변 합계</th>
-                    <th className="px-6 py-4 text-center">상태</th>
-                    <th className="px-6 py-4 text-center">작성자</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-200 dark:divide-neutral-800">
-                  {isLoading ? (
-                    <tr>
-                      <td colSpan={6} className="px-6 py-8 text-center text-gray-500">데이터를 불러오는 중입니다...</td>
-                    </tr>
-                  ) : entries.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="px-6 py-8 text-center text-gray-500">등록된 전표가 없습니다. 첫 전표를 등록해보세요!</td>
-                    </tr>
-                  ) : entries.map(entry => (
-                    <tr key={entry.id} className="hover:bg-gray-50 dark:hover:bg-neutral-800/50">
-                      <td className="px-6 py-4 whitespace-nowrap">{entry.date}</td>
-                      <td className="px-6 py-4 font-medium text-gray-900 dark:text-white">{entry.description}</td>
-                      <td className="px-6 py-4 text-right text-indigo-600 dark:text-indigo-400">{(entry.total_amount || 0).toLocaleString()}</td>
-                      <td className="px-6 py-4 text-right text-indigo-600 dark:text-indigo-400">{(entry.total_amount || 0).toLocaleString()}</td>
-                      <td className="px-6 py-4 text-center">
-                        <span className="px-2.5 py-1 bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400 text-xs font-medium rounded-full">
-                          {entry.status === 'POSTED' ? '확정' : entry.status}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 text-center text-gray-500">
-                        {entry.creator_name || '시스템'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          <>
+            {/* 상단 검색 및 필터 바 */}
+            <div className="bg-white dark:bg-neutral-900 rounded-2xl p-4 mb-6 border border-gray-200 dark:border-neutral-800 shadow-sm flex flex-col lg:flex-row lg:items-center gap-4 justify-between">
+              
+              <div className="flex flex-wrap items-center gap-4">
+                {/* 월별 검색 */}
+                <div className="flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-gray-500" />
+                  <input 
+                    type="month"
+                    value={monthInput}
+                    onChange={handleMonthChange}
+                    className="px-3 py-1.5 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent focus:ring-2 focus:ring-indigo-500 outline-none"
+                  />
+                </div>
+                
+                {/* 퀵 필터 (당일, 최근 1주일) */}
+                <div className="flex items-center gap-3 border-l border-gray-200 dark:border-neutral-700 pl-4">
+                  <button 
+                    onClick={handleSetToday}
+                    className={`px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${(!isRecentWeek && !monthInput && startDate === today && endDate === today) ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-400' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-neutral-800'}`}
+                  >
+                    당일
+                  </button>
+                  <label className="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300 cursor-pointer">
+                    <input 
+                      type="checkbox"
+                      checked={isRecentWeek}
+                      onChange={handleRecentWeekToggle}
+                      className="w-4 h-4 text-indigo-600 rounded border-gray-300 focus:ring-indigo-500 cursor-pointer"
+                    />
+                    최근 1주일
+                  </label>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
+                {/* 검색 바 */}
+                <div className="relative">
+                  <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input 
+                    type="text"
+                    placeholder="적요, 거래처, 작성자 검색..."
+                    value={keyword}
+                    onChange={(e) => setKeyword(e.target.value)}
+                    className="pl-9 pr-4 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent focus:ring-2 focus:ring-indigo-500 outline-none w-64"
+                  />
+                </div>
+                
+                {/* 정렬 버튼 */}
+                <button
+                  onClick={toggleSortOrder}
+                  className="p-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-neutral-800 flex items-center gap-2"
+                  title="정렬 변경 (최신순/과거순)"
+                >
+                  <ArrowDownUp className="w-4 h-4" />
+                  <span className="text-sm font-medium">{sortOrder === 'desc' ? '최신순' : '과거순'}</span>
+                </button>
+              </div>
+
             </div>
-          </div>
+
+            <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-sm border border-gray-200 dark:border-neutral-800 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm text-left">
+                  <thead className="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-neutral-800 dark:text-gray-300 border-b border-gray-200 dark:border-neutral-800">
+                    <tr>
+                      <th className="px-6 py-4 font-semibold">일자</th>
+                      <th className="px-6 py-4 font-semibold">유형</th>
+                      <th className="px-6 py-4 font-semibold">적요 (거래내용)</th>
+                      <th className="px-6 py-4 font-semibold text-right">금액</th>
+                      <th className="px-6 py-4 font-semibold">거래처/프로젝트</th>
+                      <th className="px-6 py-4 font-semibold text-center">작성자</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-200 dark:divide-neutral-800">
+                    {isLoading ? (
+                      <tr>
+                        <td colSpan={6} className="px-6 py-8 text-center text-gray-500">데이터를 불러오는 중입니다...</td>
+                      </tr>
+                    ) : filteredEntries.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="px-6 py-12 text-center">
+                          <Filter className="w-8 h-8 text-gray-300 mx-auto mb-3" />
+                          <p className="text-gray-500">해당 조건에 맞는 전표가 없습니다.</p>
+                        </td>
+                      </tr>
+                    ) : filteredEntries.map(entry => {
+                      // 유형 추정 (단식부기 포맷 적용)
+                      const isSimpleFormat = entry.type === 'MANUAL' && entry.lines?.length === 2 && entry.lines.some((l:any)=> l.account_code?.startsWith('10'));
+                      let displayType = '대체';
+                      let typeColor = 'bg-gray-100 text-gray-800 dark:bg-neutral-800 dark:text-gray-300';
+                      
+                      if (isSimpleFormat) {
+                        const payLine = entry.lines.find((l:any) => l.account_code?.startsWith('10'));
+                        if (payLine) {
+                          if (payLine.credit > 0) {
+                            displayType = '출금';
+                            typeColor = 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400';
+                          } else if (payLine.debit > 0) {
+                            displayType = '입금';
+                            typeColor = 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400';
+                          }
+                        }
+                      }
+
+                      return (
+                        <tr key={entry.id} className="hover:bg-gray-50 dark:hover:bg-neutral-800/50 transition-colors">
+                          <td className="px-6 py-4 whitespace-nowrap text-gray-600 dark:text-gray-400">{entry.date}</td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <span className={`px-2.5 py-1 text-xs font-medium rounded-full ${typeColor}`}>
+                              {displayType}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 font-medium text-gray-900 dark:text-white max-w-[200px] truncate" title={entry.description}>
+                            {entry.description}
+                          </td>
+                          <td className="px-6 py-4 text-right font-bold text-gray-900 dark:text-white">
+                            {(entry.total_amount || 0).toLocaleString()}
+                          </td>
+                          <td className="px-6 py-4 text-gray-600 dark:text-gray-400 text-xs">
+                            {entry.client_name && <div>{entry.client_name}</div>}
+                            {entry.project_name && <div className="text-gray-400">[{entry.project_name}]</div>}
+                          </td>
+                          <td className="px-6 py-4 text-center text-gray-500 text-xs">
+                            {entry.creator_name || '시스템'}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </>
         )}
       </div>
     </SubscriptionGuard>

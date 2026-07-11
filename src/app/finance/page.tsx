@@ -46,18 +46,21 @@ export default function FinanceModule() {
             </div>
           </Link>
 
-          {/* 총계정원장 (준비 중) */}
-          <div className="bg-gray-50 dark:bg-neutral-800/50 rounded-2xl p-6 border border-gray-200 dark:border-neutral-800 opacity-70">
-            <div className="flex justify-between items-start">
-              <div className="p-3 bg-gray-200 dark:bg-neutral-700 text-gray-500 rounded-xl">
-                <PieChart className="w-8 h-8" />
+          {/* 총계정원장 */}
+          <Link href="/finance/general-ledger">
+            <div className="bg-white dark:bg-neutral-900 rounded-2xl p-6 border border-gray-200 dark:border-neutral-800 shadow-sm hover:shadow-md transition cursor-pointer group">
+              <div className="flex justify-between items-start">
+                <div className="p-3 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-xl">
+                  <PieChart className="w-8 h-8" />
+                </div>
+                <ArrowRight className="text-gray-300 group-hover:text-blue-500 group-hover:translate-x-1 transition-all" />
               </div>
+              <h2 className="text-xl font-bold mt-4 mb-2 text-gray-900 dark:text-white">총계정원장</h2>
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                계정과목별 원장 및 거래 내역(입출금 및 잔액)을 집계하여 조회합니다.
+              </p>
             </div>
-            <h2 className="text-xl font-bold mt-4 mb-2 text-gray-900 dark:text-white">총계정원장 (예정)</h2>
-            <p className="text-sm text-gray-500 dark:text-gray-400">
-              계정과목별 원장 및 거래 내역을 집계합니다. (전표 입력 연동 후 활성화)
-            </p>
-          </div>
+          </Link>
         </div>
       </div>
     </SubscriptionGuard>
