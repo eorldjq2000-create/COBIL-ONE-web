@@ -46,7 +46,9 @@ function ProductionContent() {
   const loadWarehouses = async () => {
     const cc = appUser!.company_code;
     const snap = await getDocs(collection(db, 'Companies', cc, 'Inventory_Lists'));
-    setWarehouses(snap.docs.map(d => ({ id: d.id, name: d.data().list_name || '이름 없음', ...d.data() })));
+    const fetched = snap.docs.map(d => ({ id: d.id, name: d.data().list_name || '이름 없음', ...d.data() }));
+    fetched.sort((a, b) => a.name.localeCompare(b.name));
+    setWarehouses(fetched);
   };
 
   const loadBoms = async () => {
