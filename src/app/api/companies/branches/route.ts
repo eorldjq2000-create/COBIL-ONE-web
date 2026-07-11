@@ -33,14 +33,30 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "No company associated" }, { status: 400 });
     }
 
-    const hrDoc = await adminDb.collection("Companies").doc(companyCode).collection("Settings").doc("HR").get();
+    // 3개 쿼리 동시 실행 (순차 → 병렬로 개선)
+    const [hrDoc, transfersSnap, usersSnap] = await Promise.all([
+      adminDb.collection("Companies").doc(companyCode).collection("Settings").doc("HR").get(),
+      adminDb.collection("Companies").doc(companyCode).collection("BranchTransfers").get(),
+      adminDb.collection("Users").where("company_code", "==", companyCode).get()
+    ]);
+
     const hrData = hrDoc.data() || {};
-
-    const transfersSnap = await adminDb.collection("Companies").doc(companyCode).collection("BranchTransfers").get();
     const transfers = transfersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-
-    const usersSnap = await adminDb.collection("Users").where("company_code", "==", companyCode).get();
-    const staff = usersSnap.docs.map(doc => ({ uid: doc.id, ...doc.data() }));
+    // staff: 꼭 필요한 필드만 추출해서 payload 크기 최소화
+    const staff = usersSnap.docs.map(doc => {
+      const d = doc.data();
+      return {
+        uid: doc.id,
+        user_name: d.user_name,
+        email: d.email,
+        role: d.role,
+        rank: d.rank,
+        branch: d.branch,
+        is_approved: d.is_approved,
+        joined_at: d.joined_at,
+        custom_permissions: d.custom_permissions
+      };
+    });
 
     return NextResponse.json({
       branches: hrData.branches || [],
