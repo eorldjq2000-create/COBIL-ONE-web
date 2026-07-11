@@ -111,6 +111,13 @@ service cloud.firestore {
         allow create: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
       }
       
+      match /Meetings/{meetingId} {
+        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+        match /Messages/{messageId} {
+          allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+        }
+      }
+      
       match /Lists/{listId} {
         match /Folders/{folderId} {
           allow read: if isAuthenticated() && belongsToCompany(companyCode);
