@@ -69,6 +69,7 @@ function TransactionsContent() {
   // Filters
   const [selectedMonth, setSelectedMonth] = useState(new Date().toISOString().slice(0, 7)) // YYYY-MM
   const [selectedListId, setSelectedListId] = useState("all")
+  const [filterType, setFilterType] = useState<"ALL" | "IN" | "OUT" | "PRODUCTION">("ALL")
 
   // Fetch Lists
   useEffect(() => {
@@ -77,8 +78,20 @@ function TransactionsContent() {
     const listsQuery = query(collection(db, "Companies", companyCode, "Inventory_Lists"))
     const unsubLists = onSnapshot(listsQuery, snap => {
       const fetchedLists = snap.docs.map(doc => ({ list_id: doc.id, list_name: doc.data().list_name }));
-      fetchedLists.sort((a, b) => (a.list_name || "").localeCompare(b.list_name || ""));
-      setLists(fetchedLists);
+      
+      // Warehouse 컬렉션도 추가로 가져와서 합칩니다 (생산 모듈과의 호환성을 위해)
+      getDocs(collection(db, "Companies", companyCode, "Warehouses")).then(whSnap => {
+         const whLists = whSnap.docs.map(doc => ({ list_id: doc.id, list_name: doc.data().name }));
+         
+         // 중복 제거 후 합치기
+         const combined = [...fetchedLists];
+         whLists.forEach(wh => {
+            if(!combined.find(c => c.list_id === wh.list_id)) combined.push(wh);
+         });
+         combined.sort((a, b) => (a.list_name || "").localeCompare(b.list_name || ""));
+         setLists(combined);
+      });
+      
     })
     return () => unsubLists()
   }, [appUser?.company_code])
@@ -90,21 +103,35 @@ function TransactionsContent() {
     setLoading(true)
 
     const q = query(
+      collection(db, "Companies", companyCode, "InventoryTransactions"),
+      where("date", ">=", `${selectedMonth}-01`),
+      where("date", "<=", `${selectedMonth}-31`)
+    )
+    
+    // 호환성을 위해 구버전 Inventory_Transactions 도 같이 가져옴
+    const oldQ = query(
       collection(db, "Companies", companyCode, "Inventory_Transactions"),
       where("month", "==", selectedMonth)
-      // orderBy 제거: 색인 에러 방지를 위해 클라이언트단에서 정렬합니다.
     )
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Transaction[]
-      setTransactions(data)
-      setLoading(false)
+    const unsubscribeNew = onSnapshot(q, (snapshot) => {
+      const newData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as any[];
+      
+      getDocs(oldQ).then(oldSnap => {
+         const oldData = oldSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })) as any[];
+         const combined = [...newData, ...oldData];
+         
+         // 중복 제거 (id 기준)
+         const unique = Array.from(new Map(combined.map(item => [item.id, item])).values());
+         setTransactions(unique as Transaction[]);
+         setLoading(false);
+      });
     }, (error) => {
       console.error("Transactions load error:", error)
       setLoading(false)
     })
 
-    return () => unsubscribe()
+    return () => unsubscribeNew()
   }, [appUser?.company_code, selectedMonth])
 
   // Scroll to highlight
@@ -120,11 +147,19 @@ function TransactionsContent() {
   }, [activeHighlightId, loading, transactions])
 
   const filteredData = transactions.filter(tx => {
-    if (selectedListId !== "all" && tx.list_id !== selectedListId) return false;
+    if (selectedListId !== "all" && tx.list_id !== selectedListId && (tx as any).warehouse_id !== selectedListId) return false;
+    
+    // Type Filter
+    const isProduction = (tx as any).sub_type === '생산출고' || (tx as any).sub_type === '생산입고' || (tx as any).note?.includes('생산');
+    if (filterType === 'IN' && (tx.type !== 'IN' || isProduction)) return false;
+    if (filterType === 'OUT' && (tx.type !== 'OUT' || isProduction)) return false;
+    if (filterType === 'PRODUCTION' && !isProduction) return false;
+
     const search = searchQuery.toLowerCase();
     return tx.item_name.toLowerCase().includes(search) || 
            (tx.target || "").toLowerCase().includes(search) ||
-           (tx.user_name || "").toLowerCase().includes(search)
+           (tx.user_name || "").toLowerCase().includes(search) ||
+           ((tx as any).warehouse_name || "").toLowerCase().includes(search)
   }).sort((a, b) => {
     const timeA = a.created_at?.toMillis?.() || 0
     const timeB = b.created_at?.toMillis?.() || 0
@@ -192,6 +227,24 @@ function TransactionsContent() {
             className="w-full pl-9 pr-4 py-2 bg-neutral-50 dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-shadow"
           />
         </div>
+      </div>
+
+      {/* Type Filter Tabs */}
+      <div className="flex gap-1 bg-neutral-100 dark:bg-neutral-800 p-1 rounded-lg w-fit mb-4">
+        {[
+          { id: 'ALL', label: '전체 내역' },
+          { id: 'IN', label: '입고 내역' },
+          { id: 'OUT', label: '출고 내역' },
+          { id: 'PRODUCTION', label: '생산 (자동차감)' }
+        ].map(tab => (
+          <button
+            key={tab.id}
+            onClick={() => setFilterType(tab.id as any)}
+            className={`px-5 py-2 rounded-md text-sm font-medium transition-all ${filterType === tab.id ? 'bg-white dark:bg-neutral-900 shadow text-blue-600 scale-100' : 'text-neutral-500 hover:text-neutral-700 scale-95'}`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
       {/* Data Table */}
