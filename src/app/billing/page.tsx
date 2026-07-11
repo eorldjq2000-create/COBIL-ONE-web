@@ -35,12 +35,12 @@ export default function BillingSettingsPage() {
         const data = docSnap.data();
         setModules(prev => prev.map(mod => {
           switch(mod.id) {
-            case 'core': return { ...mod, price: data.priceCore ?? 10000 };
-            case 'finance': return { ...mod, price: data.priceFinance ?? 30000 };
-            case 'sales': return { ...mod, price: data.priceSales ?? 20000 };
-            case 'production': return { ...mod, price: data.priceProduction ?? 25000 };
-            case 'hr': return { ...mod, price: data.priceHr ?? 20000 };
-            case 'approval': return { ...mod, price: data.priceApproval ?? 15000 };
+            case 'core': return { ...mod, price: (data.priceCore ?? 10000) * (1 - (data.discountCore ?? 0) / 100) };
+            case 'finance': return { ...mod, price: (data.priceFinance ?? 30000) * (1 - (data.discountFinance ?? 0) / 100) };
+            case 'sales': return { ...mod, price: (data.priceSales ?? 20000) * (1 - (data.discountSales ?? 0) / 100) };
+            case 'production': return { ...mod, price: (data.priceProduction ?? 25000) * (1 - (data.discountProduction ?? 0) / 100) };
+            case 'hr': return { ...mod, price: (data.priceHr ?? 20000) * (1 - (data.discountHr ?? 0) / 100) };
+            case 'approval': return { ...mod, price: (data.priceApproval ?? 15000) * (1 - (data.discountApproval ?? 0) / 100) };
             default: return mod;
           }
         }));
