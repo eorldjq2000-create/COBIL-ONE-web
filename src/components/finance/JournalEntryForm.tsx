@@ -2,9 +2,9 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/lib/firebase';
-import { collection, addDoc, getDocs, writeBatch, serverTimestamp, query, where, doc } from 'firebase/firestore';
+import { collection, addDoc, getDocs, writeBatch, serverTimestamp, doc } from 'firebase/firestore';
 import { DEFAULT_ACCOUNTS, AccountModel } from '@/lib/defaultAccounts';
-import { Plus, Trash2, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface JournalEntryFormProps {
@@ -12,154 +12,125 @@ interface JournalEntryFormProps {
   onCancel: () => void;
 }
 
-interface LineItem {
+interface ClientModel {
   id: string;
-  accountCode: string;
-  accountName: string;
-  debit: number; // 차변
-  credit: number; // 대변
-  memo: string;
+  client_name: string;
+}
+
+interface ProjectModel {
+  id: string;
+  project_name: string;
 }
 
 export default function JournalEntryForm({ onSuccess, onCancel }: JournalEntryFormProps) {
   const { appUser } = useAuth();
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
-  const [description, setDescription] = useState('');
-  const [lines, setLines] = useState<LineItem[]>([
-    { id: '1', accountCode: '', accountName: '', debit: 0, credit: 0, memo: '' },
-    { id: '2', accountCode: '', accountName: '', debit: 0, credit: 0, memo: '' }
-  ]);
-  const [accounts, setAccounts] = useState<AccountModel[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  
   const [isInitializing, setIsInitializing] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
+  
+  const [accounts, setAccounts] = useState<AccountModel[]>([]);
+  const [clients, setClients] = useState<ClientModel[]>([]);
+  const [projects, setProjects] = useState<ProjectModel[]>([]);
 
-  // 차변/대변 합계 계산
-  const totalDebit = lines.reduce((sum, line) => sum + (line.debit || 0), 0);
-  const totalCredit = lines.reduce((sum, line) => sum + (line.credit || 0), 0);
-  const isBalanced = totalDebit === totalCredit && totalDebit > 0;
+  // 폼 상태 (단식부기)
+  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [type, setType] = useState<'IN' | 'OUT'>('OUT');
+  const [amount, setAmount] = useState<number | ''>('');
+  const [paymentMethod, setPaymentMethod] = useState('101'); // 101: 현금, 102: 보통예금
+  const [accountCode, setAccountCode] = useState('');
+  const [clientId, setClientId] = useState('');
+  const [projectId, setProjectId] = useState('');
+  const [description, setDescription] = useState('');
 
   useEffect(() => {
     if (appUser?.company_code) {
-      fetchOrInitializeAccounts();
+      loadInitialData();
     }
   }, [appUser]);
 
-  const fetchOrInitializeAccounts = async () => {
+  const loadInitialData = async () => {
     if (!appUser?.company_code) return;
     const cc = appUser.company_code;
     try {
+      // 1. 계정과목
       const snapshot = await getDocs(collection(db, 'Companies', cc, 'Accounts'));
-      
       if (snapshot.empty) {
         toast.info('최초 접속 감지: 기본 계정과목을 세팅합니다.', { duration: 3000 });
-        
         const batch = writeBatch(db);
         const newAccounts: AccountModel[] = [];
-        
         DEFAULT_ACCOUNTS.forEach(acc => {
           const newDocRef = doc(collection(db, 'Companies', cc, 'Accounts'));
-          const accData = {
-            ...acc,
-            created_at: serverTimestamp(),
-            is_default: true
-          };
+          const accData = { ...acc, created_at: serverTimestamp(), is_default: true };
           batch.set(newDocRef, accData);
           newAccounts.push({ ...acc, id: newDocRef.id });
         });
-        
         await batch.commit();
         setAccounts(newAccounts);
-        
-        toast.message('기본 세팅 완료', {
-          description: '이것은 기본 계정과목 세팅값입니다. 회사 실정에 맞게 수정 및 추가하여 사용해주십시오.',
-          duration: 6000,
-          icon: <AlertCircle className="text-blue-500" />
-        });
       } else {
-        const loadedAccounts = snapshot.docs.map(doc => ({
-          id: doc.id,
-          ...doc.data()
-        })) as AccountModel[];
-        
-        // 중복 계정 제거 (code 기준)
+        const loadedAccounts = snapshot.docs.map(d => ({ id: d.id, ...d.data() })) as AccountModel[];
         const uniqueAccounts = Array.from(new Map(loadedAccounts.map(item => [item.code, item])).values());
         setAccounts(uniqueAccounts.sort((a, b) => a.code.localeCompare(b.code)));
       }
+
+      // 2. 거래처 & 프로젝트
+      const [clientsSnap, projectsSnap] = await Promise.all([
+        getDocs(collection(db, 'Companies', cc, 'Clients')),
+        getDocs(collection(db, 'Companies', cc, 'Projects'))
+      ]);
+      setClients(clientsSnap.docs.map(d => ({ id: d.id, ...d.data() })) as ClientModel[]);
+      setProjects(projectsSnap.docs.map(d => ({ id: d.id, ...d.data() })) as ProjectModel[]);
+
     } catch (error) {
-      console.error("Failed to load accounts", error);
-      toast.error('계정과목을 불러오는 중 오류가 발생했습니다.');
+      console.error(error);
+      toast.error('기초 데이터를 불러오는 중 오류가 발생했습니다.');
     } finally {
       setIsInitializing(false);
     }
   };
 
-  const handleAddLine = () => {
-    setLines([...lines, { id: Date.now().toString(), accountCode: '', accountName: '', debit: 0, credit: 0, memo: '' }]);
-  };
-
-  const handleRemoveLine = (id: string) => {
-    if (lines.length <= 2) {
-      toast.error('최소 2개(차변, 대변)의 라인이 필요합니다.');
-      return;
-    }
-    setLines(lines.filter(l => l.id !== id));
-  };
-
-  const updateLine = (id: string, field: keyof LineItem, value: any) => {
-    setLines(lines.map(line => {
-      if (line.id !== id) return line;
-      
-      const newLine = { ...line, [field]: value };
-      
-      // 계정 코드 선택 시 계정명 자동 채우기
-      if (field === 'accountCode') {
-        const found = accounts.find(a => a.code === value);
-        if (found) newLine.accountName = found.name;
-      }
-      
-      // 차변 입력 시 대변 0으로 (반대도 동일)
-      if (field === 'debit' && value > 0) newLine.credit = 0;
-      if (field === 'credit' && value > 0) newLine.debit = 0;
-      
-      return newLine;
-    }));
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isBalanced) {
-      toast.error('차변과 대변의 합계가 일치해야 저장할 수 있습니다.');
+    if (!amount || amount <= 0) {
+      toast.error('금액을 입력해주세요.');
       return;
     }
-    
-    // 유효성 검사
-    for (let i = 0; i < lines.length; i++) {
-      if (!lines[i].accountCode) {
-        toast.error(`${i + 1}번째 라인의 계정과목을 선택해주세요.`);
-        return;
-      }
-      if (lines[i].debit === 0 && lines[i].credit === 0) {
-        toast.error(`${i + 1}번째 라인의 금액(차변 또는 대변)을 입력해주세요.`);
-        return;
-      }
+    if (!accountCode) {
+      toast.error('분류(계정과목)를 선택해주세요.');
+      return;
     }
 
     setIsLoading(true);
     try {
       const cc = appUser?.company_code!;
+      const selectedAccount = accounts.find(a => a.code === accountCode);
+      const paymentAccount = accounts.find(a => a.code === paymentMethod);
+
+      // 복식부기로 변환
+      let lines = [];
+      const numericAmount = Number(amount);
+      
+      if (type === 'OUT') { // 지출
+        lines.push({ account_code: accountCode, account_name: selectedAccount?.name, debit: numericAmount, credit: 0, memo: description });
+        lines.push({ account_code: paymentMethod, account_name: paymentAccount?.name, debit: 0, credit: numericAmount, memo: description });
+      } else { // 수입
+        lines.push({ account_code: paymentMethod, account_name: paymentAccount?.name, debit: numericAmount, credit: 0, memo: description });
+        lines.push({ account_code: accountCode, account_name: selectedAccount?.name, debit: 0, credit: numericAmount, memo: description });
+      }
+
+      const clientName = clients.find(c => c.id === clientId)?.client_name || '';
+      const projectName = projects.find(p => p.id === projectId)?.project_name || '';
+
       await addDoc(collection(db, 'Companies', cc, 'JournalEntries'), {
         date,
         description,
         type: 'MANUAL',
         status: 'POSTED',
-        lines: lines.map(l => ({
-          account_code: l.accountCode,
-          account_name: l.accountName,
-          debit: l.debit,
-          credit: l.credit,
-          memo: l.memo
-        })),
-        total_amount: totalDebit,
+        lines,
+        total_amount: numericAmount,
+        client_id: clientId || null,
+        client_name: clientName,
+        project_id: projectId || null,
+        project_name: projectName,
         created_at: serverTimestamp(),
         created_by: appUser?.uid,
         creator_name: appUser?.name || (appUser as any)?.user_name || '관리자'
@@ -176,152 +147,125 @@ export default function JournalEntryForm({ onSuccess, onCancel }: JournalEntryFo
   };
 
   if (isInitializing) {
-    return <div className="p-8 text-center text-gray-500">계정과목 및 회계 기초 정보를 불러오는 중입니다...</div>;
+    return <div className="p-8 text-center text-gray-500">회계 기초 정보를 불러오는 중입니다...</div>;
   }
 
   return (
-    <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-xl border border-gray-200 dark:border-neutral-800 p-6">
-      <div className="flex justify-between items-center mb-6">
-        <h2 className="text-xl font-bold text-gray-900 dark:text-white">일반전표 입력</h2>
-        <div className={`px-4 py-2 rounded-full text-sm font-medium flex items-center gap-2 ${isBalanced ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'}`}>
-          {isBalanced ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
-          대차 차액: {(Math.abs(totalDebit - totalCredit)).toLocaleString()} 원
-        </div>
+    <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-xl border border-gray-200 dark:border-neutral-800 p-6 max-w-4xl mx-auto">
+      <div className="flex justify-between items-center mb-6 border-b border-gray-100 dark:border-neutral-800 pb-4">
+        <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
+          간편 전표 입력
+          <span className="text-xs font-normal px-2 py-1 bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 rounded-full">단식부기 지원</span>
+        </h2>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">발생일자 (Date)</label>
-            <input 
-              type="date" 
-              required
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg focus:ring-2 focus:ring-indigo-500 bg-transparent"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">적요 / 거래 내용 (Description)</label>
-            <input 
-              type="text" 
-              required
-              placeholder="예: 사무용품 구매 대금 지급"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg focus:ring-2 focus:ring-indigo-500 bg-transparent"
-            />
-          </div>
-        </div>
-
-        <div className="border border-gray-200 dark:border-neutral-800 rounded-xl overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead className="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-neutral-800 dark:text-gray-300">
-                <tr>
-                  <th className="px-4 py-3 min-w-[200px]">계정과목</th>
-                  <th className="px-4 py-3 min-w-[150px]">차변 (Debit)</th>
-                  <th className="px-4 py-3 min-w-[150px]">대변 (Credit)</th>
-                  <th className="px-4 py-3 min-w-[200px]">메모</th>
-                  <th className="px-4 py-3 w-16 text-center">삭제</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200 dark:divide-neutral-800">
-                {lines.map((line, index) => (
-                  <tr key={line.id} className="bg-white dark:bg-neutral-900">
-                    <td className="px-4 py-2">
-                      <select
-                        required
-                        value={line.accountCode}
-                        onChange={(e) => updateLine(line.id, 'accountCode', e.target.value)}
-                        className="w-full px-2 py-1.5 border border-gray-300 dark:border-neutral-700 rounded text-sm bg-transparent"
-                      >
-                        <option value="">계정 선택...</option>
-                        {accounts.map(acc => (
-                          <option key={acc.id} value={acc.code}>[{acc.code}] {acc.name}</option>
-                        ))}
-                      </select>
-                    </td>
-                    <td className="px-4 py-2">
-                      <input 
-                        type="number" 
-                        min="0"
-                        value={line.debit || ''}
-                        onChange={(e) => updateLine(line.id, 'debit', Number(e.target.value))}
-                        disabled={line.credit > 0}
-                        className="w-full px-2 py-1.5 border border-gray-300 dark:border-neutral-700 rounded text-sm text-right bg-transparent disabled:bg-gray-100 disabled:opacity-50"
-                        placeholder="0"
-                      />
-                    </td>
-                    <td className="px-4 py-2">
-                      <input 
-                        type="number" 
-                        min="0"
-                        value={line.credit || ''}
-                        onChange={(e) => updateLine(line.id, 'credit', Number(e.target.value))}
-                        disabled={line.debit > 0}
-                        className="w-full px-2 py-1.5 border border-gray-300 dark:border-neutral-700 rounded text-sm text-right bg-transparent disabled:bg-gray-100 disabled:opacity-50"
-                        placeholder="0"
-                      />
-                    </td>
-                    <td className="px-4 py-2">
-                      <input 
-                        type="text" 
-                        value={line.memo}
-                        onChange={(e) => updateLine(line.id, 'memo', e.target.value)}
-                        className="w-full px-2 py-1.5 border border-gray-300 dark:border-neutral-700 rounded text-sm bg-transparent"
-                        placeholder="세부 적요"
-                      />
-                    </td>
-                    <td className="px-4 py-2 text-center">
-                      <button 
-                        type="button" 
-                        onClick={() => handleRemoveLine(line.id)}
-                        className="p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot className="bg-gray-50 dark:bg-neutral-800 font-bold">
-                <tr>
-                  <td className="px-4 py-3 text-right">합계:</td>
-                  <td className="px-4 py-3 text-right text-indigo-600 dark:text-indigo-400">{totalDebit.toLocaleString()}</td>
-                  <td className="px-4 py-3 text-right text-indigo-600 dark:text-indigo-400">{totalCredit.toLocaleString()}</td>
-                  <td colSpan={2}></td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           
-          <div className="p-3 bg-white dark:bg-neutral-900 border-t border-gray-200 dark:border-neutral-800">
-            <button
-              type="button"
-              onClick={handleAddLine}
-              className="flex items-center gap-2 text-sm text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300 font-medium"
+          <div className="col-span-1">
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">발생일자</label>
+            <input 
+              type="date" required value={date} onChange={(e) => setDate(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg focus:ring-2 focus:ring-indigo-500 bg-transparent"
+            />
+          </div>
+
+          <div className="col-span-1">
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">거래유형</label>
+            <div className="flex p-1 bg-gray-100 dark:bg-neutral-800 rounded-lg">
+              <button
+                type="button"
+                onClick={() => setType('IN')}
+                className={`flex-1 py-1 text-sm font-medium rounded-md transition-colors ${type === 'IN' ? 'bg-white dark:bg-neutral-700 text-blue-600 dark:text-blue-400 shadow-sm' : 'text-gray-500'}`}
+              >입금(+)</button>
+              <button
+                type="button"
+                onClick={() => setType('OUT')}
+                className={`flex-1 py-1 text-sm font-medium rounded-md transition-colors ${type === 'OUT' ? 'bg-white dark:bg-neutral-700 text-red-600 dark:text-red-400 shadow-sm' : 'text-gray-500'}`}
+              >출금(-)</button>
+            </div>
+          </div>
+
+          <div className="col-span-2">
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">결제수단 (계좌/카드 등)</label>
+            <select
+              value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg focus:ring-2 focus:ring-indigo-500 bg-transparent"
             >
-              <Plus className="w-4 h-4" />
-              라인 추가
-            </button>
+              {accounts.filter(a => a.code.startsWith('10')).map(acc => (
+                <option key={`pay_${acc.id}`} value={acc.code}>{acc.name}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="col-span-1 lg:col-span-2">
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">분류 (계정과목)</label>
+            <select
+              required value={accountCode} onChange={(e) => setAccountCode(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg focus:ring-2 focus:ring-indigo-500 bg-transparent"
+            >
+              <option value="">분류 선택...</option>
+              {accounts.filter(a => type === 'IN' ? (a.code.startsWith('4') || a.code.startsWith('2')) : (a.code.startsWith('5') || a.code.startsWith('8') || a.code.startsWith('2'))).map(acc => (
+                <option key={acc.id} value={acc.code}>[{acc.code}] {acc.name}</option>
+              ))}
+              <option disabled>──────────</option>
+              {accounts.map(acc => (
+                <option key={`all_${acc.id}`} value={acc.code}>[{acc.code}] {acc.name}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="col-span-1 lg:col-span-2">
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">금액 (원)</label>
+            <input 
+              type="number" required min="1" placeholder="0"
+              value={amount} onChange={(e) => setAmount(Number(e.target.value))}
+              className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg focus:ring-2 focus:ring-indigo-500 bg-transparent font-bold text-right text-lg text-indigo-600 dark:text-indigo-400"
+            />
+          </div>
+
+          <div className="col-span-1 lg:col-span-2">
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">거래처 (Client)</label>
+            <select
+              value={clientId} onChange={(e) => setClientId(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg focus:ring-2 focus:ring-indigo-500 bg-transparent"
+            >
+              <option value="">거래처 없음</option>
+              {clients.map(c => (
+                <option key={c.id} value={c.id}>{c.client_name}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="col-span-1 lg:col-span-2">
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">프로젝트 (Project)</label>
+            <select
+              value={projectId} onChange={(e) => setProjectId(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg focus:ring-2 focus:ring-indigo-500 bg-transparent"
+            >
+              <option value="">프로젝트 없음</option>
+              {projects.map(p => (
+                <option key={p.id} value={p.id}>{p.project_name}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="col-span-1 md:col-span-2 lg:col-span-4">
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">적요 / 상세 내용</label>
+            <input 
+              type="text" required placeholder="무엇에 대한 입출금인가요?"
+              value={description} onChange={(e) => setDescription(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg focus:ring-2 focus:ring-indigo-500 bg-transparent"
+            />
           </div>
         </div>
 
-        <div className="flex gap-3 justify-end pt-4">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="px-6 py-2 border border-gray-300 dark:border-neutral-700 text-gray-700 dark:text-gray-300 font-medium rounded-lg hover:bg-gray-50 dark:hover:bg-neutral-800"
-          >
+        <div className="flex gap-3 justify-end pt-6 border-t border-gray-100 dark:border-neutral-800">
+          <button type="button" onClick={onCancel} className="px-6 py-2 border border-gray-300 dark:border-neutral-700 text-gray-700 dark:text-gray-300 font-medium rounded-lg hover:bg-gray-50 dark:hover:bg-neutral-800">
             취소
           </button>
-          <button
-            type="submit"
-            disabled={isLoading || !isBalanced}
-            className="px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
-          >
-            {isLoading ? '저장 중...' : '전표 발행'}
+          <button type="submit" disabled={isLoading} className="px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2">
+            {isLoading ? '저장 중...' : '전표 발행하기'}
           </button>
         </div>
       </form>
