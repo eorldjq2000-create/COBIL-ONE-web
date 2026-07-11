@@ -35,8 +35,8 @@ export async function POST(request: Request) {
 
     // 트랜잭션 실행
     await db.runTransaction(async (transaction) => {
-      // 2. 창고 인벤토리 로드
-      const invQuery = db.collection('Companies').doc(companyCode).collection('Inventory').where('warehouse_id', '==', whId);
+      // 2. 창고 인벤토리(기존 ERP 구조: Lists/{whId}/Items) 로드
+      const invQuery = db.collection('Companies').doc(companyCode).collection('Lists').doc(whId).collection('Items');
       const invSnap = await transaction.get(invQuery);
       
       const inventoryDocs = invSnap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -47,17 +47,17 @@ export async function POST(request: Request) {
 
       // 3. 자재 검증
       for (const rm of requiredMats) {
-        const invItem = inventoryDocs.find(inv => inv.name === rm.name);
+        const invItem = inventoryDocs.find(inv => inv.item_name === rm.name);
         if (!invItem) {
           errorMessage = `[${rm.name}] 자재가 ${orderData.warehouse_name} 창고에 존재하지 않습니다.`;
           break;
         }
-        if ((invItem.qty || 0) < rm.required_qty) {
-          errorMessage = `[${rm.name}] 자재가 부족합니다. (현재: ${invItem.qty || 0}, 필요: ${rm.required_qty})`;
+        if ((invItem.stock || 0) < rm.required_qty) {
+          errorMessage = `[${rm.name}] 자재가 부족합니다. (현재: ${invItem.stock || 0}, 필요: ${rm.required_qty})`;
           break;
         }
         materialRefs.push({ 
-          ref: db.collection('Companies').doc(companyCode).collection('Inventory').doc(invItem.id), 
+          ref: db.collection('Companies').doc(companyCode).collection('Lists').doc(whId).collection('Items').doc(invItem.id), 
           decreaseQty: rm.required_qty, 
           invItem 
         });
@@ -68,27 +68,28 @@ export async function POST(request: Request) {
       }
 
       // 4. 제품 인벤토리 확인
-      let productInvItem = inventoryDocs.find(inv => inv.name === orderData.product_name);
+      let productInvItem = inventoryDocs.find(inv => inv.item_name === orderData.product_name);
       const dateStr = new Date().toISOString().split('T')[0];
 
       // 5. 쓰기 작업 예약
       for (const mat of materialRefs) {
         // 자재 차감
         transaction.update(mat.ref, { 
-          qty: (mat.invItem.qty || 0) - mat.decreaseQty,
+          stock: (mat.invItem.stock || 0) - mat.decreaseQty,
           updated_at: FieldValue.serverTimestamp() 
         });
         
-        // 자재 출고 기록
-        const txRef = db.collection('Companies').doc(companyCode).collection('InventoryTransactions').doc();
+        // 자재 출고 기록 (기존 ERP 구조: Inventory_Transactions)
+        const txRef = db.collection('Companies').doc(companyCode).collection('Inventory_Transactions').doc();
         transaction.set(txRef, {
+          company_code: companyCode,
           type: 'OUT',
           sub_type: '생산출고',
           item_id: mat.invItem.id,
-          item_name: mat.invItem.name,
+          item_name: mat.invItem.item_name,
           warehouse_id: whId,
           warehouse_name: orderData.warehouse_name,
-          qty: mat.decreaseQty,
+          quantity: mat.decreaseQty,
           date: dateStr,
           created_at: FieldValue.serverTimestamp(),
           created_by: uid,
@@ -98,21 +99,22 @@ export async function POST(request: Request) {
 
       // 완성품 입고
       if (productInvItem) {
-        const pRef = db.collection('Companies').doc(companyCode).collection('Inventory').doc(productInvItem.id);
+        const pRef = db.collection('Companies').doc(companyCode).collection('Lists').doc(whId).collection('Items').doc(productInvItem.id);
         transaction.update(pRef, {
-          qty: (productInvItem.qty || 0) + orderData.planned_qty,
+          stock: (productInvItem.stock || 0) + orderData.planned_qty,
           updated_at: FieldValue.serverTimestamp()
         });
         
-        const txRef = db.collection('Companies').doc(companyCode).collection('InventoryTransactions').doc();
+        const txRef = db.collection('Companies').doc(companyCode).collection('Inventory_Transactions').doc();
         transaction.set(txRef, {
+          company_code: companyCode,
           type: 'IN',
           sub_type: '생산입고',
           item_id: productInvItem.id,
-          item_name: productInvItem.name,
+          item_name: productInvItem.item_name,
           warehouse_id: whId,
           warehouse_name: orderData.warehouse_name,
-          qty: orderData.planned_qty,
+          quantity: orderData.planned_qty,
           date: dateStr,
           created_at: FieldValue.serverTimestamp(),
           created_by: uid,
@@ -120,25 +122,28 @@ export async function POST(request: Request) {
         });
       } else {
         // 제품 새로 생성
-        const newInvRef = db.collection('Companies').doc(companyCode).collection('Inventory').doc();
+        const newInvRef = db.collection('Companies').doc(companyCode).collection('Lists').doc(whId).collection('Items').doc();
         transaction.set(newInvRef, {
-          name: orderData.product_name,
+          company_code: companyCode,
+          item_name: orderData.product_name,
           warehouse_id: whId,
           warehouse_name: orderData.warehouse_name,
-          qty: orderData.planned_qty,
+          stock: orderData.planned_qty,
           created_at: FieldValue.serverTimestamp(),
+          created_by: uid,
           updated_at: FieldValue.serverTimestamp(),
         });
         
-        const txRef = db.collection('Companies').doc(companyCode).collection('InventoryTransactions').doc();
+        const txRef = db.collection('Companies').doc(companyCode).collection('Inventory_Transactions').doc();
         transaction.set(txRef, {
+          company_code: companyCode,
           type: 'IN',
           sub_type: '생산입고',
           item_id: newInvRef.id,
           item_name: orderData.product_name,
           warehouse_id: whId,
           warehouse_name: orderData.warehouse_name,
-          qty: orderData.planned_qty,
+          quantity: orderData.planned_qty,
           date: dateStr,
           created_at: FieldValue.serverTimestamp(),
           created_by: uid,
