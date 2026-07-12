@@ -7,7 +7,7 @@ import {
   collection, query, where, orderBy, getDocs, addDoc, updateDoc,
   doc, serverTimestamp, onSnapshot
 } from 'firebase/firestore';
-import { CreditCard, Plus, Search, ArrowRight, Package, ClipboardList, TrendingUp, X, FileCheck, Mail, CheckCircle2, XCircle, Clock, Lock, AlertCircle } from "lucide-react";
+import { CreditCard, Plus, Search, ArrowRight, Package, ClipboardList, TrendingUp, X, FileCheck, Mail, CheckCircle2, XCircle, Clock, Lock, AlertCircle, Building2, ChevronUp, ChevronDown } from "lucide-react";
 import { toast } from 'sonner';
 import { useSearchParams, useRouter } from 'next/navigation';
 
@@ -55,6 +55,29 @@ function SalesContent() {
       return (currentViewBranchId === 'ALL' || currentViewBranchId === 'HQ' || !currentViewBranchId) ? null : currentViewBranchId;
     }
     return appUser?.branch || '본사';
+  };
+
+  const [expandedBranches, setExpandedBranches] = useState<Record<string, boolean>>({});
+  const toggleBranch = (branch: string) => setExpandedBranches(prev => ({ ...prev, [branch]: !prev[branch] }));
+
+  const BranchSection = ({ branch, count, children }: { branch: string, count: number, children: React.ReactNode }) => {
+    const isExpanded = expandedBranches[branch] !== false;
+    return (
+      <div className="border border-gray-200 dark:border-neutral-800 rounded-xl overflow-hidden mb-4 bg-white dark:bg-neutral-900">
+        <button
+          onClick={() => toggleBranch(branch)}
+          className="w-full flex items-center justify-between p-4 bg-gray-50 dark:bg-neutral-950 hover:bg-gray-100 dark:hover:bg-neutral-900 transition-colors"
+        >
+          <div className="flex items-center gap-3">
+            <Building2 className="w-4 h-4 text-indigo-500" />
+            <span className="font-bold text-gray-800 dark:text-gray-100">{branch}</span>
+            <span className="px-2 py-0.5 bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 text-xs font-semibold rounded-full">{count}건</span>
+          </div>
+          {isExpanded ? <ChevronUp className="w-4 h-4 text-gray-400" /> : <ChevronDown className="w-4 h-4 text-gray-400" />}
+        </button>
+        {isExpanded && <div>{children}</div>}
+      </div>
+    );
   };
 
   useEffect(() => {
@@ -256,6 +279,52 @@ function SalesContent() {
           ))}
         </div>
 
+        {/* 공통 스마트 알림 패널 (모든 탭에서 노출) */}
+        {inventoryAlarms.length > 0 && (
+          <div className="bg-red-50 dark:bg-red-900/10 p-4 rounded-xl border border-red-200 dark:border-red-900/30">
+            <h3 className="text-red-700 dark:text-red-400 font-bold flex items-center gap-2 mb-3">
+              <AlertCircle className="w-5 h-5" /> 스마트 알림 (부족 재고 / 유통기한 임박)
+            </h3>
+            <div className="space-y-2 max-h-60 overflow-y-auto custom-scrollbar pr-2">
+              {inventoryAlarms.map(alarm => {
+                const item = allItems.find(i => i.item_id === alarm.item_id);
+                return (
+                  <div key={alarm.id} className="flex items-center justify-between bg-white dark:bg-neutral-900 p-3 rounded-lg border border-red-100 dark:border-red-900/30">
+                    <div>
+                      <p className="font-medium text-neutral-900 dark:text-white">
+                        {item?.item_name || alarm.item_name || alarm.item_id}
+                        <span className="ml-2 text-xs font-semibold px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400">
+                          {alarm.branch_id || '본사'}
+                        </span>
+                      </p>
+                      <p className="text-xs text-red-600 dark:text-red-400 mt-1">{alarm.alarm_message || '이상 상태 감지'}</p>
+                    </div>
+                    <button 
+                      onClick={() => {
+                        if (item) setSelectedItemKey(`${item.list_id}|${item.item_id}`);
+                        if (tab !== 'orders') switchTab('orders');
+                        toast.success('발주 폼에 자재가 세팅되었습니다. 수량과 거래처를 입력하세요.');
+                      }}
+                      className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-lg transition-colors shrink-0"
+                    >
+                      발주하기
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        {(() => {
+          const uniqueBranches = Array.from(new Set([
+            ...salesOrders.map(o => o.branch_id || '본사'),
+            ...inventoryOrders.map(o => o.branch_id || '본사')
+          ]));
+          const visibleBranches = getFilterBranch() ? [getFilterBranch()!] : uniqueBranches;
+          return (
+            <>
+
         {/* ===== TAB: 영업/구매 주문 ===== */}
         {tab === 'sales' && (
           <>
@@ -281,75 +350,47 @@ function SalesContent() {
                 {Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
               </select>
             </div>
-            <div className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 overflow-hidden">
-              <table className="w-full text-sm">
-                <thead className="bg-gray-50 dark:bg-neutral-800 text-xs uppercase text-gray-500">
-                  <tr><th className="px-4 py-3 text-left">구분</th><th className="px-4 py-3 text-left">거래처</th><th className="px-4 py-3 text-left">건명</th><th className="px-4 py-3 text-right">금액</th><th className="px-4 py-3 text-center">상태</th><th className="px-4 py-3 text-center">다음 단계</th></tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-neutral-800">
-                  {loading ? <tr><td colSpan={6} className="py-8 text-center text-gray-400">로딩 중...</td></tr> :
-                    filtered.length === 0 ? <tr><td colSpan={6} className="py-8 text-center text-gray-400">등록된 주문이 없습니다.</td></tr> :
-                    filtered.map(order => {
-                      const st = STATUS_LABELS[order.status as OrderStatus] || STATUS_LABELS.QUOTE;
-                      const next = NEXT_STATUS[order.status as OrderStatus];
-                      return (
-                        <tr key={order.id} className="hover:bg-gray-50 dark:hover:bg-neutral-800/50">
-                          <td className="px-4 py-3"><span className={`px-2 py-0.5 rounded text-xs font-medium ${order.type === 'SALE' ? 'bg-blue-50 text-blue-700' : 'bg-orange-50 text-orange-700'}`}>{order.type === 'SALE' ? '매출' : '매입'}</span></td>
-                          <td className="px-4 py-3 font-medium">{order.client}</td>
-                          <td className="px-4 py-3 text-gray-600 dark:text-gray-400">{order.title}</td>
-                          <td className="px-4 py-3 text-right font-semibold">{(order.amount || 0).toLocaleString()}원</td>
-                          <td className="px-4 py-3 text-center"><span className={`px-2.5 py-1 rounded-full text-xs font-medium ${st.color}`}>{st.label}</span></td>
-                          <td className="px-4 py-3 text-center">
-                            {next ? <button onClick={() => handleSalesStatusChange(order.id, order.status)} className="flex items-center gap-1 mx-auto text-xs text-indigo-600 hover:text-indigo-800 font-medium">{STATUS_LABELS[next].label} <ArrowRight className="w-3 h-3" /></button> : <span className="text-xs text-gray-300">-</span>}
-                          </td>
-                        </tr>
-                      );
-                    })
-                  }
-                </tbody>
-              </table>
+            <div className="space-y-4">
+              {visibleBranches.map(branch => {
+                const branchOrders = filtered.filter(o => (o.branch_id || '본사') === branch);
+                return (
+                  <BranchSection key={branch} branch={branch} count={branchOrders.length}>
+                    <table className="w-full text-sm">
+                      <thead className="bg-gray-50 dark:bg-neutral-800 text-xs uppercase text-gray-500">
+                        <tr><th className="px-4 py-3 text-left">구분</th><th className="px-4 py-3 text-left">거래처</th><th className="px-4 py-3 text-left">건명</th><th className="px-4 py-3 text-right">금액</th><th className="px-4 py-3 text-center">상태</th><th className="px-4 py-3 text-center">다음 단계</th></tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100 dark:divide-neutral-800">
+                        {loading ? <tr><td colSpan={6} className="py-8 text-center text-gray-400">로딩 중...</td></tr> :
+                          branchOrders.length === 0 ? <tr><td colSpan={6} className="py-8 text-center text-gray-400">등록된 주문이 없습니다.</td></tr> :
+                          branchOrders.map(order => {
+                            const st = STATUS_LABELS[order.status as OrderStatus] || STATUS_LABELS.QUOTE;
+                            const next = NEXT_STATUS[order.status as OrderStatus];
+                            return (
+                              <tr key={order.id} className="hover:bg-gray-50 dark:hover:bg-neutral-800/50">
+                                <td className="px-4 py-3"><span className={`px-2 py-0.5 rounded text-xs font-medium ${order.type === 'SALE' ? 'bg-blue-50 text-blue-700' : 'bg-orange-50 text-orange-700'}`}>{order.type === 'SALE' ? '매출' : '매입'}</span></td>
+                                <td className="px-4 py-3 font-medium">{order.client}</td>
+                                <td className="px-4 py-3 text-gray-600 dark:text-gray-400">{order.title}</td>
+                                <td className="px-4 py-3 text-right font-semibold">{(order.amount || 0).toLocaleString()}원</td>
+                                <td className="px-4 py-3 text-center"><span className={`px-2.5 py-1 rounded-full text-xs font-medium ${st.color}`}>{st.label}</span></td>
+                                <td className="px-4 py-3 text-center">
+                                  {next ? <button onClick={() => handleSalesStatusChange(order.id, order.status)} className="flex items-center gap-1 mx-auto text-xs text-indigo-600 hover:text-indigo-800 font-medium">{STATUS_LABELS[next].label} <ArrowRight className="w-3 h-3" /></button> : <span className="text-xs text-gray-300">-</span>}
+                                </td>
+                              </tr>
+                            );
+                          })
+                        }
+                      </tbody>
+                    </table>
+                  </BranchSection>
+                );
+              })}
             </div>
           </>
         )}
 
         {/* ===== TAB: 발주 신청함 ===== */}
         {tab === 'orders' && (
-          <div className="space-y-6">
-            {/* 스마트 알림 패널 */}
-            {inventoryAlarms.length > 0 && (
-              <div className="bg-red-50 dark:bg-red-900/10 p-4 rounded-xl border border-red-200 dark:border-red-900/30">
-                <h3 className="text-red-700 dark:text-red-400 font-bold flex items-center gap-2 mb-3">
-                  <AlertCircle className="w-5 h-5" /> 스마트 알림 (부족 재고 / 유통기한 임박)
-                </h3>
-                <div className="space-y-2 max-h-60 overflow-y-auto custom-scrollbar pr-2">
-                  {inventoryAlarms.map(alarm => {
-                    const item = allItems.find(i => i.item_id === alarm.item_id);
-                    return (
-                      <div key={alarm.id} className="flex items-center justify-between bg-white dark:bg-neutral-900 p-3 rounded-lg border border-red-100 dark:border-red-900/30">
-                        <div>
-                          <p className="font-medium text-neutral-900 dark:text-white">
-                            {item?.item_name || alarm.item_name || alarm.item_id}
-                            <span className="ml-2 text-xs font-semibold px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400">
-                              {alarm.branch_id || '본사'}
-                            </span>
-                          </p>
-                          <p className="text-xs text-red-600 dark:text-red-400 mt-1">{alarm.alarm_message || '이상 상태 감지'}</p>
-                        </div>
-                        <button 
-                          onClick={() => {
-                            if (item) setSelectedItemKey(`${item.list_id}|${item.item_id}`);
-                            toast.success('발주 폼에 자재가 세팅되었습니다. 수량과 거래처를 입력하세요.');
-                          }}
-                          className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-lg transition-colors shrink-0"
-                        >
-                          발주하기
-                        </button>
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-            )}
+            {/* 발주 폼 영역 */}
             <div className="bg-white dark:bg-neutral-900 p-6 rounded-2xl border border-gray-200 dark:border-neutral-800">
               <h2 className="font-bold mb-4 flex items-center gap-2"><Plus className="w-4 h-4 text-indigo-500" />새 발주 기안</h2>
               <form onSubmit={handleSubmitInventoryOrder} className="flex flex-col md:flex-row gap-3 items-end">
@@ -378,106 +419,141 @@ function SalesContent() {
                 </button>
               </form>
             </div>
-            {/* 내 발주 내역 */}
-            <div className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 overflow-hidden">
-              <table className="w-full text-sm">
-                <thead className="bg-gray-50 dark:bg-neutral-800 text-xs uppercase text-gray-500">
-                  <tr><th className="px-4 py-3 text-left">자재명</th><th className="px-4 py-3 text-center">수량</th><th className="px-4 py-3 text-left">거래처</th><th className="px-4 py-3 text-center">상태</th><th className="px-4 py-3 text-left">신청자</th></tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-neutral-800">
-                  {inventoryOrders.filter(o => o.requester_uid === appUser?.uid).length === 0
-                    ? <tr><td colSpan={5} className="py-6 text-center text-gray-400">내 발주 기안이 없습니다.</td></tr>
-                    : inventoryOrders.filter(o => o.requester_uid === appUser?.uid).map(o => (
-                    <tr key={o.id} className="hover:bg-gray-50 dark:hover:bg-neutral-800/50">
-                      <td className="px-4 py-3 font-medium">{o.item_name}</td>
-                      <td className="px-4 py-3 text-center">{o.quantity} {o.unit}</td>
-                      <td className="px-4 py-3 text-gray-500">{o.target_client}</td>
-                      <td className="px-4 py-3 text-center">
-                        <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${o.status === 'APPROVED' ? 'bg-green-100 text-green-700' : o.status === 'REJECTED' ? 'bg-red-100 text-red-600' : 'bg-yellow-100 text-yellow-700'}`}>
-                          {o.status === 'APPROVED' ? '승인' : o.status === 'REJECTED' ? '반려' : '검토중'}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-gray-500 text-xs">{o.requester_name}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            {/* 내 발주 내역 (지점별 분리 적용) */}
+            <div className="space-y-4">
+              {visibleBranches.map(branch => {
+                const myBranchOrders = inventoryOrders.filter(o => o.requester_uid === appUser?.uid && (o.branch_id || '본사') === branch);
+                if (myBranchOrders.length === 0) return null; // 빈 섹션은 숨김 처리
+                return (
+                  <BranchSection key={branch} branch={branch} count={myBranchOrders.length}>
+                    <table className="w-full text-sm">
+                      <thead className="bg-gray-50 dark:bg-neutral-800 text-xs uppercase text-gray-500">
+                        <tr><th className="px-4 py-3 text-left">자재명</th><th className="px-4 py-3 text-center">수량</th><th className="px-4 py-3 text-left">거래처</th><th className="px-4 py-3 text-center">상태</th><th className="px-4 py-3 text-left">신청자</th></tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100 dark:divide-neutral-800">
+                        {myBranchOrders.map(o => (
+                          <tr key={o.id} className="hover:bg-gray-50 dark:hover:bg-neutral-800/50">
+                            <td className="px-4 py-3 font-medium">{o.item_name}</td>
+                            <td className="px-4 py-3 text-center">{o.quantity} {o.unit}</td>
+                            <td className="px-4 py-3 text-gray-500">{o.target_client}</td>
+                            <td className="px-4 py-3 text-center">
+                              <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${o.status === 'APPROVED' ? 'bg-green-100 text-green-700' : o.status === 'REJECTED' ? 'bg-red-100 text-red-600' : 'bg-yellow-100 text-yellow-700'}`}>
+                                {o.status === 'APPROVED' ? '승인' : o.status === 'REJECTED' ? '반려' : '검토중'}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-gray-500 text-xs">{o.requester_name}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </BranchSection>
+                );
+              })}
+              {inventoryOrders.filter(o => o.requester_uid === appUser?.uid).length === 0 && (
+                <div className="py-6 text-center text-gray-400 bg-white dark:bg-neutral-900 border rounded-xl">내 발주 기안이 없습니다.</div>
+              )}
             </div>
           </div>
         )}
 
         {/* ===== TAB: 발주 결재함 ===== */}
         {tab === 'order-approvals' && (
-          <div className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 overflow-hidden">
-            <table className="w-full text-sm">
-              <thead className="bg-gray-50 dark:bg-neutral-800 text-xs uppercase text-gray-500">
-                <tr><th className="px-4 py-3 text-left">자재명</th><th className="px-4 py-3 text-center">수량</th><th className="px-4 py-3 text-left">거래처</th><th className="px-4 py-3 text-left">신청자</th><th className="px-4 py-3 text-center">상태</th><th className="px-4 py-3 text-center">결재 처리</th></tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-neutral-800">
-                {inventoryOrders.filter(o => o.requester_uid !== appUser?.uid).length === 0
-                  ? <tr><td colSpan={6} className="py-6 text-center text-gray-400">결재할 발주가 없습니다.</td></tr>
-                  : inventoryOrders.filter(o => o.requester_uid !== appUser?.uid).map(o => (
-                  <tr key={o.id} className="hover:bg-gray-50 dark:hover:bg-neutral-800/50">
-                    <td className="px-4 py-3 font-medium">{o.item_name}</td>
-                    <td className="px-4 py-3 text-center">{o.quantity} {o.unit}</td>
-                    <td className="px-4 py-3 text-gray-500">{o.target_client}</td>
-                    <td className="px-4 py-3 text-gray-500">{o.requester_name} ({o.requester_rank})</td>
-                    <td className="px-4 py-3 text-center">
-                      <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${o.status === 'APPROVED' ? 'bg-green-100 text-green-700' : o.status === 'REJECTED' ? 'bg-red-100 text-red-600' : 'bg-yellow-100 text-yellow-700'}`}>
-                        {o.status === 'APPROVED' ? '승인' : o.status === 'REJECTED' ? '반려' : '검토중'}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-center">
-                      {o.status === 'PENDING' && (
-                        <div className="flex gap-1 justify-center">
-                          <button onClick={() => handleApproveOrder(o.id, 'APPROVED')} className="px-2 py-1 text-xs bg-green-500 hover:bg-green-600 text-white rounded flex items-center gap-1"><CheckCircle2 className="w-3 h-3" />승인</button>
-                          <button onClick={() => handleApproveOrder(o.id, 'REJECTED')} className="px-2 py-1 text-xs bg-red-500 hover:bg-red-600 text-white rounded flex items-center gap-1"><XCircle className="w-3 h-3" />반려</button>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="space-y-4">
+            {visibleBranches.map(branch => {
+              const approvalOrders = inventoryOrders.filter(o => o.requester_uid !== appUser?.uid && (o.branch_id || '본사') === branch);
+              if (approvalOrders.length === 0) return null;
+              return (
+                <BranchSection key={branch} branch={branch} count={approvalOrders.length}>
+                  <table className="w-full text-sm">
+                    <thead className="bg-gray-50 dark:bg-neutral-800 text-xs uppercase text-gray-500">
+                      <tr><th className="px-4 py-3 text-left">자재명</th><th className="px-4 py-3 text-center">수량</th><th className="px-4 py-3 text-left">거래처</th><th className="px-4 py-3 text-left">신청자</th><th className="px-4 py-3 text-center">상태</th><th className="px-4 py-3 text-center">결재 처리</th></tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100 dark:divide-neutral-800">
+                      {approvalOrders.map(o => (
+                        <tr key={o.id} className="hover:bg-gray-50 dark:hover:bg-neutral-800/50">
+                          <td className="px-4 py-3 font-medium">{o.item_name}</td>
+                          <td className="px-4 py-3 text-center">{o.quantity} {o.unit}</td>
+                          <td className="px-4 py-3 text-gray-500">{o.target_client}</td>
+                          <td className="px-4 py-3 text-gray-500">{o.requester_name} ({o.requester_rank})</td>
+                          <td className="px-4 py-3 text-center">
+                            <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${o.status === 'APPROVED' ? 'bg-green-100 text-green-700' : o.status === 'REJECTED' ? 'bg-red-100 text-red-600' : 'bg-yellow-100 text-yellow-700'}`}>
+                              {o.status === 'APPROVED' ? '승인' : o.status === 'REJECTED' ? '반려' : '검토중'}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-center">
+                            {o.status === 'PENDING' && (
+                              <div className="flex gap-1 justify-center">
+                                <button onClick={() => handleApproveOrder(o.id, 'APPROVED')} className="px-2 py-1 text-xs bg-green-500 hover:bg-green-600 text-white rounded flex items-center gap-1"><CheckCircle2 className="w-3 h-3" />승인</button>
+                                <button onClick={() => handleApproveOrder(o.id, 'REJECTED')} className="px-2 py-1 text-xs bg-red-500 hover:bg-red-600 text-white rounded flex items-center gap-1"><XCircle className="w-3 h-3" />반려</button>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </BranchSection>
+              );
+            })}
+            {inventoryOrders.filter(o => o.requester_uid !== appUser?.uid).length === 0 && (
+              <div className="py-6 text-center text-gray-400 bg-white dark:bg-neutral-900 border rounded-xl">결재할 발주가 없습니다.</div>
+            )}
           </div>
         )}
 
         {/* ===== TAB: 확정 발주 관리 (이메일 발송) ===== */}
         {tab === 'approved-orders' && (
           <div className="space-y-4">
-            {(() => {
-              const approved = inventoryOrders.filter(o => o.status === 'APPROVED');
-              if (approved.length === 0) return <div className="py-8 text-center text-gray-400 bg-white dark:bg-neutral-900 rounded-xl border">승인된 발주 내역이 없습니다.</div>;
+            {visibleBranches.map(branch => {
+              const approved = inventoryOrders.filter(o => o.status === 'APPROVED' && (o.branch_id || '본사') === branch);
+              if (approved.length === 0) return null;
+              
               const grouped = approved.reduce((acc, o) => { if (!acc[o.target_client]) acc[o.target_client] = []; acc[o.target_client].push(o); return acc; }, {} as Record<string, any[]>);
-              return Object.entries(grouped).map(([clientName, orders]) => (
-                <div key={clientName} className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 overflow-hidden">
-                  <div className="flex items-center justify-between p-4 bg-gray-50 dark:bg-neutral-800 border-b border-gray-200 dark:border-neutral-700">
-                    <h3 className="font-bold text-gray-900 dark:text-white flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-indigo-500 inline-block" />{clientName} <span className="text-sm font-normal text-gray-500">({(orders as any[]).length}건)</span></h3>
-                    <button onClick={() => handleSendGroupEmail(clientName, orders as any[])} className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm rounded-lg font-medium"><Mail className="w-4 h-4" />이메일 일괄 발송</button>
-                  </div>
-                  <div className="divide-y divide-gray-100 dark:divide-neutral-800">
-                    {(orders as any[]).map(o => (
-                      <div key={o.id} className="p-4 flex items-center justify-between">
-                        <div>
-                          <p className="font-medium text-gray-900 dark:text-white">{o.item_name}</p>
-                          <p className="text-xs text-gray-400">승인자: {o.approved_by || '시스템'}</p>
+              
+              return (
+                <BranchSection key={branch} branch={branch} count={approved.length}>
+                  <div className="space-y-4 p-4">
+                    {Object.entries(grouped).map(([clientName, orders]) => (
+                      <div key={clientName} className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 overflow-hidden">
+                        <div className="flex items-center justify-between p-4 bg-gray-50 dark:bg-neutral-800 border-b border-gray-200 dark:border-neutral-700">
+                          <h3 className="font-bold text-gray-900 dark:text-white flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-indigo-500 inline-block" />{clientName} <span className="text-sm font-normal text-gray-500">({(orders as any[]).length}건)</span></h3>
+                          <button onClick={() => handleSendGroupEmail(clientName, orders as any[])} className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm rounded-lg font-medium"><Mail className="w-4 h-4" />이메일 일괄 발송</button>
                         </div>
-                        <div className="flex items-center gap-4">
-                          <span className="font-bold text-indigo-600">{o.quantity} {o.unit}</span>
-                          <button 
-                            onClick={() => handleSendGroupEmail(clientName, [o])} 
-                            className="px-3 py-1.5 text-xs font-medium text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors"
-                          >
-                            개별 발송
-                          </button>
+                        <div className="divide-y divide-gray-100 dark:divide-neutral-800">
+                          {(orders as any[]).map(o => (
+                            <div key={o.id} className="p-4 flex items-center justify-between">
+                              <div>
+                                <p className="font-medium text-gray-900 dark:text-white">{o.item_name}</p>
+                                <p className="text-xs text-gray-400">승인자: {o.approved_by || '시스템'}</p>
+                              </div>
+                              <div className="flex items-center gap-4">
+                                <span className="font-bold text-indigo-600">{o.quantity} {o.unit}</span>
+                                <button 
+                                  onClick={() => handleSendGroupEmail(clientName, [o])} 
+                                  className="px-3 py-1.5 text-xs font-medium text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors"
+                                >
+                                  개별 발송
+                                </button>
+                              </div>
+                            </div>
+                          ))}
                         </div>
                       </div>
                     ))}
                   </div>
-                </div>
-              ));
-            })()}
+                </BranchSection>
+              );
+            })}
+            {inventoryOrders.filter(o => o.status === 'APPROVED').length === 0 && (
+              <div className="py-8 text-center text-gray-400 bg-white dark:bg-neutral-900 rounded-xl border">승인된 발주 내역이 없습니다.</div>
+            )}
           </div>
+        )}
+        
+        {(() => {
+          return null;
+        })()}
+        </>
         )}
 
         {/* 영업/구매 주문 등록 모달 */}

@@ -659,6 +659,8 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
       )
 
       const savePromise = (async () => {
+        let isPriceUpdatedGlobally = false;
+        
         if (existingMatch) {
           // 기존 자재가 있으면 수량 합산 업데이트
           const newQty = existingMatch.quantity + newItem.quantity
@@ -668,6 +670,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
           await updateDoc(doc(db, "Companies", companyCode, "Lists", listId, "Items", existingMatch.item_id), {
             quantity: newQty,
             safety_stock: newSafety,
+            price: newItem.price, // 입력한 단가로 기존 항목 단가 업데이트
             status: calculateStatus(newQty, newSafety),
             updated_at: serverTimestamp()
           })
@@ -731,6 +734,31 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
               month: new Date().toISOString().slice(0, 7),
               created_at: serverTimestamp()
             });
+          }
+        }
+
+        // --- 전 창고 단가 일괄 업데이트 ---
+        // 사용자가 금액을 입력(수정)한 경우, 동일한 item_name을 가진 전체 창고의 물품 가격 동기화
+        if (companyCode && newItem.price > 0) {
+          const batch = writeBatch(db);
+          let updateCount = 0;
+          const listsSnap = await getDocs(collection(db, "Companies", companyCode, "Lists"));
+          for (const ld of listsSnap.docs) {
+            const itemsSnap = await getDocs(query(
+              collection(db, "Companies", companyCode, "Lists", ld.id, "Items"),
+              where("item_name", "==", newItem.item_name)
+            ));
+            itemsSnap.forEach(idoc => {
+              // 현재 항목은 이미 위에서 업데이트되었으므로 제외할 수도 있지만 덮어써도 무방함
+              batch.update(doc(db, "Companies", companyCode, "Lists", ld.id, "Items", idoc.id), {
+                price: newItem.price,
+                updated_at: serverTimestamp()
+              });
+              updateCount++;
+            });
+          }
+          if (updateCount > 0) {
+            await batch.commit();
           }
         }
       })();

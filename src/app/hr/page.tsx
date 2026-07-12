@@ -73,6 +73,7 @@ function HRContent() {
 
       const bMap: Record<string, string> = {};
       const rMap: Record<string, string> = {};
+      const wMap: Record<string, string> = {}; // 근무형태 매핑
       const branches = new Set<string>();
       branches.add(DEFAULT_BRANCH); // 본사는 항상 포함
 
@@ -88,6 +89,9 @@ function HRContent() {
         const rank = u.rank || (u.role === 'master' ? '대표' : '사원');
         rMap[u.uid] = rank;
         rMap[u.user_name] = rank;
+        const workType = u.work_type || '근무자';
+        wMap[u.uid] = workType;
+        wMap[u.user_name] = workType;
       });
 
       const allBranches = Array.from(branches);
@@ -102,7 +106,8 @@ function HRContent() {
       const attachBranch = (d: any) => ({
         ...d,
         branch: bMap[d.uid] || bMap[d.employee_name] || bMap[d.user_name] || DEFAULT_BRANCH,
-        rank: rMap[d.uid] || rMap[d.employee_name] || rMap[d.user_name] || '사원'
+        rank: rMap[d.uid] || rMap[d.employee_name] || rMap[d.user_name] || '사원',
+        work_type: wMap[d.uid] || wMap[d.employee_name] || wMap[d.user_name] || '근무자'
       });
       const sortDesc = (arr: any[]) => arr.sort((a, b) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0));
 
@@ -268,29 +273,48 @@ function HRContent() {
         ) : (
           visibleBranches.map(branch => {
             const rows = filtered.filter(a => a.branch === branch);
+            const workTypes = ['근무자', '알바', '프리랜서', '퇴직자'];
+            
             return (
               <BranchSection key={branch} branch={branch} count={rows.length}>
-                <table className="w-full text-sm">
-                  <thead className="bg-gray-50 dark:bg-neutral-800 text-xs uppercase text-gray-500">
-                    <tr><th className="px-4 py-3 text-left">이름</th><th className="px-4 py-3 text-center">날짜</th><th className="px-4 py-3 text-center">출근</th><th className="px-4 py-3 text-center">퇴근</th><th className="px-4 py-3 text-center">상태</th></tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100 dark:divide-neutral-800">
-                    {rows.length === 0
-                      ? <tr><td colSpan={5} className="py-6 text-center text-gray-400">이 지점의 출퇴근 기록이 없습니다.</td></tr>
-                      : rows.map(a => (
-                        <tr key={a.id} className="hover:bg-gray-50 dark:hover:bg-neutral-800/50">
-                          <td className="px-4 py-3 font-medium">{a.employee_name} <span className="text-xs text-gray-400">{a.rank}</span></td>
-                          <td className="px-4 py-3 text-center text-gray-500">{a.date}</td>
-                          <td className="px-4 py-3 text-center text-green-600 font-medium">{a.check_in || '-'}</td>
-                          <td className="px-4 py-3 text-center text-orange-500 font-medium">{a.check_out || '-'}</td>
-                          <td className="px-4 py-3 text-center">
-                            <span className={`px-2 py-0.5 rounded-full text-xs ${a.check_out ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>{a.check_out ? '퇴근' : '출근중'}</span>
-                          </td>
-                        </tr>
-                      ))
-                    }
-                  </tbody>
-                </table>
+                <div className="p-4 space-y-6">
+                  {rows.length === 0 ? (
+                    <div className="py-6 text-center text-gray-400">이 지점의 출퇴근 기록이 없습니다.</div>
+                  ) : (
+                    workTypes.map(wt => {
+                      const typeRows = rows.filter(r => r.work_type === wt);
+                      if (typeRows.length === 0) return null;
+                      return (
+                        <div key={wt} className="space-y-2">
+                          <h4 className="font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-2">
+                            <span className="w-1.5 h-4 bg-indigo-500 rounded-full"></span>
+                            {wt} <span className="text-xs text-gray-400 font-normal">({typeRows.length})</span>
+                          </h4>
+                          <div className="border border-gray-100 dark:border-neutral-800 rounded-lg overflow-hidden">
+                            <table className="w-full text-sm">
+                              <thead className="bg-gray-50 dark:bg-neutral-800 text-xs uppercase text-gray-500">
+                                <tr><th className="px-4 py-2 text-left">이름</th><th className="px-4 py-2 text-center">날짜</th><th className="px-4 py-2 text-center">출근</th><th className="px-4 py-2 text-center">퇴근</th><th className="px-4 py-2 text-center">상태</th></tr>
+                              </thead>
+                              <tbody className="divide-y divide-gray-100 dark:divide-neutral-800">
+                                {typeRows.map(a => (
+                                  <tr key={a.id} className="hover:bg-gray-50 dark:hover:bg-neutral-800/50">
+                                    <td className="px-4 py-2 font-medium">{a.employee_name} <span className="text-xs text-gray-400">{a.rank}</span></td>
+                                    <td className="px-4 py-2 text-center text-gray-500">{a.date}</td>
+                                    <td className="px-4 py-2 text-center text-green-600 font-medium">{a.check_in || '-'}</td>
+                                    <td className="px-4 py-2 text-center text-orange-500 font-medium">{a.check_out || '-'}</td>
+                                    <td className="px-4 py-2 text-center">
+                                      <span className={`px-2 py-0.5 rounded-full text-[11px] ${a.check_out ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>{a.check_out ? '퇴근' : '출근중'}</span>
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
               </BranchSection>
             );
           })
@@ -338,6 +362,8 @@ function HRContent() {
           visibleBranches.map(branch => {
             const rows = filtered.filter(p => p.branch === branch);
             const totalNet = rows.filter(p => p.status === 'PAID').reduce((s: number, p: any) => s + (p.net_pay || 0), 0);
+            const workTypes = ['근무자', '알바', '프리랜서', '퇴직자'];
+            
             return (
               <BranchSection key={branch} branch={branch} count={rows.length}>
                 {rows.length > 0 && totalNet > 0 && (
@@ -345,34 +371,51 @@ function HRContent() {
                     이 지점 지급완료 합계: {totalNet.toLocaleString()}원
                   </div>
                 )}
-                <table className="w-full text-sm">
-                  <thead className="bg-gray-50 dark:bg-neutral-800 text-xs uppercase text-gray-500">
-                    <tr><th className="px-4 py-3 text-left">이름</th><th className="px-4 py-3 text-center">귀속월</th><th className="px-4 py-3 text-right">기본급</th><th className="px-4 py-3 text-right">상여/공제</th><th className="px-4 py-3 text-right">실수령액</th><th className="px-4 py-3 text-center">메모</th><th className="px-4 py-3 text-center">상태</th></tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100 dark:divide-neutral-800">
-                    {rows.length === 0
-                      ? <tr><td colSpan={7} className="py-6 text-center text-gray-400">이 지점의 급여 기록이 없습니다.</td></tr>
-                      : rows.map(p => (
-                        <tr key={p.id} className="hover:bg-gray-50 dark:hover:bg-neutral-800/50">
-                          <td className="px-4 py-3 font-medium">{p.employee_name} <span className="text-xs text-gray-400">{p.rank}</span></td>
-                          <td className="px-4 py-3 text-center text-gray-500">{p.month}</td>
-                          <td className="px-4 py-3 text-right">{p.base_salary?.toLocaleString()}원</td>
-                          <td className="px-4 py-3 text-right text-xs">
-                            <span className="text-blue-600">+{p.bonus?.toLocaleString()}</span> / <span className="text-red-500">-{p.deduction?.toLocaleString()}</span>
-                          </td>
-                          <td className="px-4 py-3 text-right font-bold text-indigo-600">{p.net_pay?.toLocaleString()}원</td>
-                          <td className="px-4 py-3 text-center text-xs text-gray-500 truncate max-w-[80px]" title={p.memo}>{p.memo || '-'}</td>
-                          <td className="px-4 py-3 text-center">
-                            {canViewAllPayroll
-                              ? <button onClick={() => handleTogglePaid(p.id, p.status)} className={`px-2 py-0.5 rounded-full text-xs font-semibold hover:opacity-80 transition ${p.status === 'PAID' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500 border border-gray-200'}`}>{p.status === 'PAID' ? '지급완료' : '미지급'}</button>
-                              : <span className={`px-2 py-0.5 rounded-full text-xs ${p.status === 'PAID' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>{p.status === 'PAID' ? '지급완료' : '미지급'}</span>
-                            }
-                          </td>
-                        </tr>
-                      ))
-                    }
-                  </tbody>
-                </table>
+                <div className="p-4 space-y-6">
+                  {rows.length === 0 ? (
+                    <div className="py-6 text-center text-gray-400">이 지점의 급여 기록이 없습니다.</div>
+                  ) : (
+                    workTypes.map(wt => {
+                      const typeRows = rows.filter(r => r.work_type === wt);
+                      if (typeRows.length === 0) return null;
+                      return (
+                        <div key={wt} className="space-y-2">
+                          <h4 className="font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-2">
+                            <span className="w-1.5 h-4 bg-indigo-500 rounded-full"></span>
+                            {wt} <span className="text-xs text-gray-400 font-normal">({typeRows.length})</span>
+                          </h4>
+                          <div className="border border-gray-100 dark:border-neutral-800 rounded-lg overflow-hidden">
+                            <table className="w-full text-sm">
+                              <thead className="bg-gray-50 dark:bg-neutral-800 text-xs uppercase text-gray-500">
+                                <tr><th className="px-4 py-2 text-left">이름</th><th className="px-4 py-2 text-center">귀속월</th><th className="px-4 py-2 text-right">기본급</th><th className="px-4 py-2 text-right">상여/공제</th><th className="px-4 py-2 text-right">실수령액</th><th className="px-4 py-2 text-center">메모</th><th className="px-4 py-2 text-center">상태</th></tr>
+                              </thead>
+                              <tbody className="divide-y divide-gray-100 dark:divide-neutral-800">
+                                {typeRows.map(p => (
+                                  <tr key={p.id} className="hover:bg-gray-50 dark:hover:bg-neutral-800/50">
+                                    <td className="px-4 py-2 font-medium">{p.employee_name} <span className="text-xs text-gray-400">{p.rank}</span></td>
+                                    <td className="px-4 py-2 text-center text-gray-500">{p.month}</td>
+                                    <td className="px-4 py-2 text-right">{p.base_salary?.toLocaleString()}원</td>
+                                    <td className="px-4 py-2 text-right text-[11px]">
+                                      <span className="text-blue-600">+{p.bonus?.toLocaleString()}</span> / <span className="text-red-500">-{p.deduction?.toLocaleString()}</span>
+                                    </td>
+                                    <td className="px-4 py-2 text-right font-bold text-indigo-600">{p.net_pay?.toLocaleString()}원</td>
+                                    <td className="px-4 py-2 text-center text-[11px] text-gray-500 truncate max-w-[80px]" title={p.memo}>{p.memo || '-'}</td>
+                                    <td className="px-4 py-2 text-center">
+                                      {canViewAllPayroll
+                                        ? <button onClick={() => handleTogglePaid(p.id, p.status)} className={`px-2 py-0.5 rounded-full text-[11px] font-semibold hover:opacity-80 transition ${p.status === 'PAID' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500 border border-gray-200'}`}>{p.status === 'PAID' ? '지급완료' : '미지급'}</button>
+                                        : <span className={`px-2 py-0.5 rounded-full text-[11px] ${p.status === 'PAID' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>{p.status === 'PAID' ? '지급완료' : '미지급'}</span>
+                                      }
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
               </BranchSection>
             );
           })

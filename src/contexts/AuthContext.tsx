@@ -39,6 +39,7 @@ export interface UserPermissions {
   // 특별 권한
   canViewAllPayroll?: boolean;   // 전체 급여 열람 (대표 전용)
   payrollAlertEnabled?: boolean; // 급여명세 알림 수신 (신규)
+  canViewAllBranches?: boolean;  // 전 지점 데이터 조회 (본사 전용)
 }
 
 export interface AppUser {

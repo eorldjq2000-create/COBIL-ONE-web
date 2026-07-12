@@ -268,7 +268,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
         </div>
 
         {/* 본사 권한(전지점 접근) 드롭다운 UI */}
-        {appUser && (appUser.role === 'master' || appUser.branch === 'HQ') && (
+        {appUser && (appUser.role === 'master' || appUser.custom_permissions?.canViewAllBranches) && (
           <div className="px-6 py-3 border-b border-neutral-100 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-950/50">
             <label className="block text-xs font-bold text-neutral-500 mb-1">
               데이터 조회 지점 선택
