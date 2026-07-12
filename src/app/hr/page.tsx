@@ -16,7 +16,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 const DEFAULT_BRANCH = '본사';
 
 function HRContent() {
-  const { appUser } = useAuth();
+  const { appUser, currentViewBranchId, setCurrentViewBranchId } = useAuth();
   const searchParams = useSearchParams();
   const router = useRouter();
 
@@ -43,7 +43,8 @@ function HRContent() {
   const [leaveForm, setLeaveForm] = useState({ employee_name: '', type: '연차', start_date: '', end_date: '', reason: '' });
   const [payrollFilterMonth, setPayrollFilterMonth] = useState(new Date().toISOString().slice(0, 7));
   const [payday, setPayday] = useState('');
-  const [branchFilter, setBranchFilter] = useState('');
+  const branchFilter = currentViewBranchId || '';
+  const setBranchFilter = (val: string) => setCurrentViewBranchId(val || null);
   const [uniqueBranches, setUniqueBranches] = useState<string[]>([]);
   // 지점별 섹션 펼침/접힘
   const [expandedBranches, setExpandedBranches] = useState<Record<string, boolean>>({});
