@@ -5,7 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/lib/firebase';
 import {
   collection, query, where, orderBy, getDocs, addDoc, updateDoc,
-  doc, serverTimestamp, onSnapshot
+  doc, serverTimestamp, onSnapshot, writeBatch
 } from 'firebase/firestore';
 import { CreditCard, Plus, Search, ArrowRight, Package, ClipboardList, TrendingUp, X, FileCheck, Mail, CheckCircle2, XCircle, Clock, Lock, AlertCircle, Building2, ChevronUp, ChevronDown, Camera, Download, FileText, Upload } from "lucide-react";
 import { toast } from 'sonner';
