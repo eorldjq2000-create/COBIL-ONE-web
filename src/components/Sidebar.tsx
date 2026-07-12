@@ -98,23 +98,25 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   const [newListName, setNewListName] = useState("")
 
-  const [editingListId, setEditingListId] = useState<string | null>(null)
-  const [editingListName, setEditingListName] = useState("")
+  const [editingList, setEditingList] = useState<InventoryList | null>(null)
+  const [editingListForm, setEditingListForm] = useState({ name: "", branch_id: "" })
 
   const [upgradeFeature, setUpgradeFeature] = useState<string | null>(null)
 
-  const handleSaveListName = async (listId: string) => {
-    if (!editingListName.trim()) return
+  const handleUpdateWarehouse = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editingList || !editingListForm.name.trim()) return
     const companyCode = appUser?.company_code
     if (!companyCode) return
     try {
-      await updateDoc(doc(db, "Companies", companyCode, "Inventory_Lists", listId), {
-        list_name: editingListName.trim()
+      await updateDoc(doc(db, "Companies", companyCode, "Inventory_Lists", editingList.list_id), {
+        list_name: editingListForm.name.trim(),
+        branch_id: editingListForm.branch_id || null
       })
-      setEditingListId(null)
-      toast.success("창고 이름이 변경되었습니다.")
-    } catch (e) {
-      toast.error("이름 변경 실패")
+      setEditingList(null)
+      toast.success("창고 상세 정보가 변경되었습니다.")
+    } catch (err) {
+      toast.error("창고 상세 변경 실패")
     }
   }
 
@@ -280,7 +282,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
             >
               <option value="">전 지점 통합 보기</option>
               <option value="HQ">본사 (HQ)</option>
-              {branches.map(b => (
+              {branches.filter(b => b.id !== '' && b.name !== '전 지점 통합 보기' && b.id !== 'HQ').map(b => (
                 <option key={b.id} value={b.id}>{b.name}</option>
               ))}
             </select>
@@ -375,8 +377,8 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
                                     <button 
                                       onClick={(e) => {
                                         e.preventDefault()
-                                        setEditingListId(list.list_id)
-                                        setEditingListName(list.list_name)
+                                        setEditingList(list)
+                                        setEditingListForm({ name: list.list_name, branch_id: list.branch_id || "" })
                                       }}
                                       className="p-1.5 text-neutral-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-md transition-colors"
                                       title="이름 변경"
@@ -549,9 +551,9 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
         </div>
       </aside>
 
-      {/* Create List Modal */}
+      {/* 창고 추가 모달 */}
       {isCreateModalOpen && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="bg-white dark:bg-neutral-900 w-full max-w-md rounded-2xl p-6 shadow-xl animate-in zoom-in-95 duration-200 border border-neutral-200 dark:border-neutral-800">
             <h3 className="text-lg font-bold mb-4 text-neutral-900 dark:text-neutral-100">새 창고/목록 추가</h3>
             <input 
@@ -581,6 +583,41 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
           </div>
         </div>
       )}
+
+      {/* 창고 상세 수정 모달 */}
+      {editingList && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-sm border border-neutral-200 dark:border-neutral-800">
+            <div className="flex items-center justify-between p-5 border-b border-neutral-100 dark:border-neutral-800">
+              <h2 className="text-lg font-bold text-gray-900 dark:text-white">창고 상세 수정</h2>
+              <button onClick={() => setEditingList(null)}><X className="w-5 h-5 text-neutral-400" /></button>
+            </div>
+            <form onSubmit={handleUpdateWarehouse} className="p-5 space-y-4">
+              <div>
+                <label className="block text-sm font-bold text-neutral-700 dark:text-neutral-300 mb-1">창고 이름 *</label>
+                <input required type="text" value={editingListForm.name} onChange={e => setEditingListForm({ ...editingListForm, name: e.target.value })}
+                  className="w-full px-4 py-3 border border-neutral-200 dark:border-neutral-800 rounded-xl bg-neutral-50 dark:bg-neutral-950 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" placeholder="창고명 입력" />
+              </div>
+              <div>
+                <label className="block text-sm font-bold text-neutral-700 dark:text-neutral-300 mb-1">소속 지점 지정</label>
+                <select value={editingListForm.branch_id} onChange={e => setEditingListForm({ ...editingListForm, branch_id: e.target.value })}
+                  className="w-full px-4 py-3 border border-neutral-200 dark:border-neutral-800 rounded-xl bg-neutral-50 dark:bg-neutral-950 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm">
+                  <option value="">본사 (지정 안함)</option>
+                  {branches.filter(b => b.id !== '' && b.name !== '전 지점 통합 보기' && b.id !== 'HQ').map(b => (
+                    <option key={b.id} value={b.id}>{b.name}</option>
+                  ))}
+                </select>
+                <p className="mt-1 text-xs text-neutral-500">이 창고를 관리할 지점을 할당합니다.</p>
+              </div>
+              <div className="flex gap-2 pt-3 border-t border-neutral-100 dark:border-neutral-800">
+                <button type="button" onClick={() => setEditingList(null)} className="flex-1 py-2.5 border border-neutral-200 dark:border-neutral-800 rounded-xl text-sm font-medium">취소</button>
+                <button type="submit" className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-medium shadow-sm">저장하기</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Upgrade Modal */}
       {upgradeFeature && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
