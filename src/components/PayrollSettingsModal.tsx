@@ -9,8 +9,9 @@ export interface PayrollSettings {
   healthInsurance: number; // 건강보험 (기본 3.545)
   longTermCare: number;    // 장기요양 (건강보험의 12.95%)
   employmentInsurance: number; // 고용보험 (기본 0.9)
-  incomeTaxRate: number;       // 소득세 (예: 3%)
+  incomeTaxRate: number;       // 소득세율 (약 3%)
   localTaxRate: number;        // 지방소득세 (소득세의 10%)
+  isFiveOrMore: boolean;       // 상시근로자 5인 이상 여부 (가산수당 적용 여부)
 }
 
 export const defaultPayrollSettings: PayrollSettings = {
@@ -20,6 +21,7 @@ export const defaultPayrollSettings: PayrollSettings = {
   employmentInsurance: 0.9,
   incomeTaxRate: 3.0,
   localTaxRate: 10.0,
+  isFiveOrMore: true,
 };
 
 export default function PayrollSettingsModal({ companyCode, isOpen, onClose, onSaved }: {
@@ -101,8 +103,24 @@ export default function PayrollSettingsModal({ companyCode, isOpen, onClose, onS
                 <input type="number" step="0.001" value={settings.localTaxRate} onChange={e => setSettings(s => ({ ...s, localTaxRate: Number(e.target.value) }))} className="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-transparent" />
               </div>
             </div>
+            
+            <div className="mt-4 p-3 bg-indigo-50 dark:bg-indigo-900/20 rounded-lg border border-indigo-100 dark:border-indigo-800">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input 
+                  type="checkbox" 
+                  checked={settings.isFiveOrMore} 
+                  onChange={e => setSettings(s => ({ ...s, isFiveOrMore: e.target.checked }))} 
+                  className="w-4 h-4 text-indigo-600 rounded border-gray-300 focus:ring-indigo-500"
+                />
+                <span className="text-sm font-semibold text-indigo-900 dark:text-indigo-100">상시근로자 5인 이상 사업장입니다.</span>
+              </label>
+              <p className="mt-1 ml-6 text-xs text-indigo-700/80 dark:text-indigo-300">
+                체크 해제 시 5인 미만 사업장으로 간주되어, 연장/야간/휴일근로 시 1.5배 가산수당 대신 1.0배(통상임금)로만 계산됩니다.
+              </p>
+            </div>
+
             <div className="text-xs text-gray-500 bg-gray-50 dark:bg-neutral-800 p-3 rounded-lg mt-2">
-              설정된 요율은 신규 급여 등록 시 자동 계산에 사용되며, 명세서 인쇄/엑셀 다운로드 시 과세 합계를 기준으로 세부 금액을 역산하여 표기하는 데 사용됩니다.
+              설정된 요율은 신규 급여 등록 시 자동 계산에 사용되며, 명세서 인쇄/엑셀 다운로드 시 과세 합계를 기준으로 분배 금액을 역산하여 표기하는 데 사용됩니다.
             </div>
             
             <div className="flex gap-3 pt-2">

@@ -874,6 +874,7 @@ function HRContent() {
         onSaved={setPayrollSettings}
       />
       <PayStubViewer
+        companyCode={appUser?.company_code || ''}
         payroll={selectedPayroll}
         settings={payrollSettings}
         isOpen={showPayStubViewer}
