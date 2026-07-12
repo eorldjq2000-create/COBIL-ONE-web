@@ -89,6 +89,8 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
     }
   }, [lists, router])
   const [isWarehouseExpanded, setIsWarehouseExpanded] = useState(false)
+  const [editingListId, setEditingListId] = useState<string | null>(null)
+  const [editingListName, setEditingListName] = useState('')
   const [isListsExpanded, setIsListsExpanded] = useState(false)
   const [isOrdersExpanded, setIsOrdersExpanded] = useState(false)
   const [expandedErpModule, setExpandedErpModule] = useState<string | null>(null)
@@ -209,6 +211,22 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
     } catch (error) {
       console.error(error)
       toast.error("창고 생성에 실패했습니다.")
+    }
+  }
+
+  const handleSaveListName = async (listId: string) => {
+    if (!editingListName.trim()) return;
+    try {
+      const companyCode = appUser?.company_code;
+      if (!companyCode) return;
+      await updateDoc(doc(db, "Companies", companyCode, "Inventory_Lists", listId), {
+        list_name: editingListName.trim()
+      });
+      setEditingListId(null);
+      toast.success("창고 이름이 변경되었습니다.");
+    } catch (err) {
+      console.error(err);
+      toast.error("창고 이름 변경 실패");
     }
   }
 
