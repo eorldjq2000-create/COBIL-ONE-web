@@ -42,6 +42,8 @@ function HRContent() {
   const [expandedBranches, setExpandedBranches] = useState<Record<string, boolean>>({});
   // 타임라인 스와이프 상태
   const [touchStartX, setTouchStartX] = useState<number | null>(null);
+  const [swipeOffset, setSwipeOffset] = useState<number>(0);
+  const [isSwiping, setIsSwiping] = useState<boolean>(false);
 
   const canViewAllPayroll = appUser?.role === 'master' || appUser?.rank === '대표' || appUser?.custom_permissions?.canViewAllPayroll;
   const isDirectorOrAbove = appUser?.role === 'master' || appUser?.rank === '대표' || appUser?.rank === '이사';
@@ -286,6 +288,7 @@ function HRContent() {
     };
 
     const handleSwipeStart = (e: React.TouchEvent | React.MouseEvent) => {
+      setIsSwiping(true);
       if ('touches' in e) {
         setTouchStartX(e.touches[0].clientX);
       } else {
@@ -293,21 +296,36 @@ function HRContent() {
       }
     };
 
-    const handleSwipeEnd = (e: React.TouchEvent | React.MouseEvent) => {
-      if (touchStartX === null) return;
-      let touchEndX;
-      if ('changedTouches' in e) {
-        touchEndX = e.changedTouches[0].clientX;
+    const handleSwipeMove = (e: React.TouchEvent | React.MouseEvent) => {
+      if (!isSwiping || touchStartX === null) return;
+      let currentX;
+      if ('touches' in e) {
+        currentX = e.touches[0].clientX;
       } else {
-        touchEndX = (e as React.MouseEvent).clientX;
+        currentX = (e as React.MouseEvent).clientX;
       }
-      const diff = touchStartX - touchEndX;
+      setSwipeOffset(currentX - touchStartX);
+    };
+
+    const handleSwipeEnd = () => {
+      if (touchStartX === null) return;
+      setIsSwiping(false);
       
       // 80px 이상 드래그 시 이동
-      if (diff > 80) {
-        changeDateByDays(1); // 왼쪽으로 밀면 다음날
-      } else if (diff < -80) {
-        changeDateByDays(-1); // 오른쪽으로 당기면 이전날
+      if (swipeOffset < -80) {
+        setSwipeOffset(-800); // 화면 왼쪽 밖으로 날림
+        setTimeout(() => {
+          changeDateByDays(1);
+          setSwipeOffset(0);
+        }, 200);
+      } else if (swipeOffset > 80) {
+        setSwipeOffset(800); // 화면 오른쪽 밖으로 날림
+        setTimeout(() => {
+          changeDateByDays(-1);
+          setSwipeOffset(0);
+        }, 200);
+      } else {
+        setSwipeOffset(0); // 제자리 복구
       }
       setTouchStartX(null);
     };
@@ -373,15 +391,22 @@ function HRContent() {
         {loading ? (
           <div className="py-12 text-center text-gray-400">로딩 중...</div>
         ) : (
-          <div 
-            className="overflow-x-auto pb-4 cursor-grab active:cursor-grabbing select-none"
-            onTouchStart={handleSwipeStart}
-            onTouchEnd={handleSwipeEnd}
-            onMouseDown={handleSwipeStart}
-            onMouseUp={handleSwipeEnd}
-            onMouseLeave={() => setTouchStartX(null)}
-          >
-            <div className="min-w-[800px]">
+          <div className="overflow-hidden">
+            <div 
+              className="overflow-x-auto pb-4 cursor-grab active:cursor-grabbing select-none"
+              style={{
+                transform: `translateX(${swipeOffset}px)`,
+                transition: isSwiping ? 'none' : 'transform 0.2s ease-out'
+              }}
+              onTouchStart={handleSwipeStart}
+              onTouchMove={handleSwipeMove}
+              onTouchEnd={handleSwipeEnd}
+              onMouseDown={handleSwipeStart}
+              onMouseMove={handleSwipeMove}
+              onMouseUp={handleSwipeEnd}
+              onMouseLeave={handleSwipeEnd}
+            >
+              <div className="min-w-[800px]">
               {visibleBranches.map(branch => {
                 const branchStaff = allStaff.filter(s => s.branch === branch);
                 const workTypes = ['근무자', '알바', '프리랜서', '퇴직자'];
@@ -556,6 +581,7 @@ function HRContent() {
                 );
               })}
             </div>
+          </div>
           </div>
         )}
       </div>
