@@ -156,19 +156,33 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
     return () => unsubscribe()
   }, [appUser?.company_code])
 
-  // 지점 목록 구독 (본사 권한자용)
+  // 지점 목록 구독 (본사 권한자용) - API First Rule 적용 (보안 규칙 바이패스)
   useEffect(() => {
-    if (!db || !appUser?.company_code) return
+    if (!appUser?.company_code) return;
     const isHQAuth = appUser.role === 'master' || appUser.custom_permissions?.canViewAllBranches;
-    if (!isHQAuth) return
+    if (!isHQAuth) return;
 
-    const branchesQuery = query(collection(db, "Companies", appUser.company_code, "Branches"))
-    const unsubscribe = onSnapshot(branchesQuery, (snapshot) => {
-      const data = snapshot.docs.map(doc => ({ id: doc.id, name: doc.data().name || doc.id }))
-      setBranches(data)
-    })
-    return () => unsubscribe()
-  }, [appUser?.company_code, appUser?.role, appUser?.branch])
+    const fetchBranches = async () => {
+      try {
+        const idToken = await auth.currentUser?.getIdToken();
+        if (!idToken) return;
+
+        const res = await fetch('/api/companies/branches-collection', {
+          headers: { Authorization: `Bearer ${idToken}` }
+        });
+        if (!res.ok) throw new Error('Failed to fetch branches');
+        
+        const data = await res.json();
+        if (data.branches) {
+          setBranches(data.branches);
+        }
+      } catch (error) {
+        console.error("Sidebar branches load error:", error);
+      }
+    };
+
+    fetchBranches();
+  }, [appUser?.company_code, appUser?.role, appUser?.branch, appUser?.custom_permissions]);
 
   const handleCreateList = async () => {
     if (!newListName.trim()) return

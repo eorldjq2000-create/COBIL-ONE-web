@@ -127,6 +127,11 @@ service cloud.firestore {
         allow create, update, delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 7;
       }
 
+      match /Branches/{branchId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow write: if isAuthenticated() && belongsToCompany(companyCode) && (isAdmin() || isMaster() || getPermissionLevel() >= 7);
+      }
+
       match /Settings/{settingId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
         allow create, update, delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 7;
