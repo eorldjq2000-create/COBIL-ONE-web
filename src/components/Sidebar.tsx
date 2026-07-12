@@ -6,7 +6,7 @@ import { db, auth } from "@/lib/firebase"
 import { signOut } from "firebase/auth"
 import { useAuth, RankWeight } from "@/contexts/AuthContext"
 import { getPlanLimits } from "@/lib/planLimits"
-import { Home, Users, Settings, LogOut, X, Package, FolderTree, ChevronDown, ChevronRight, Plus, ClipboardList, Building2, FileCheck, Megaphone, Edit2, Save, Shield, HeadphonesIcon, CreditCard, Smartphone, Lock, MessageSquare, BarChart, HelpCircle, Trash2, Calculator, Box, FileText, Briefcase } from "lucide-react"
+import { Home, Users, Settings, LogOut, X, Package, FolderTree, FolderPlus, ChevronDown, ChevronRight, Plus, ClipboardList, Building2, FileCheck, Megaphone, Edit2, Save, Shield, HeadphonesIcon, CreditCard, Smartphone, Lock, MessageSquare, BarChart, HelpCircle, Trash2, Calculator, Box, FileText, Briefcase } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { toast } from "sonner"
@@ -55,7 +55,8 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
   const { appUser, currentViewBranchId, setCurrentViewBranchId } = useAuth()
   const pathname = usePathname()
   const router = useRouter()
-  const [lists, setLists] = useState<InventoryList[]>([])
+  const [lists, setLists] = useState<any[]>([])
+  const [folders, setFolders] = useState<any[]>([])
   const [branches, setBranches] = useState<{id: string, name: string}[]>([])
 
   const hasModule = (id: string) => {
@@ -164,27 +165,43 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
     const isHQAuth = appUser.role === 'master' || appUser.custom_permissions?.canViewAllBranches;
     if (!isHQAuth) return;
 
-    const fetchBranches = async () => {
-      try {
-        const idToken = await auth.currentUser?.getIdToken();
-        if (!idToken) return;
+    if (!companyCode) return;
+    
+    const branchesRef = collection(db, "Companies", companyCode, "Branches");
+    const unsubscribe = onSnapshot(branchesRef, (snapshot) => {
+      const branchesData = snapshot.docs.map(doc => ({
+        id: doc.id,
+        name: doc.data().name || doc.id
+      }));
+      setBranches(branchesData);
+    });
 
-        const res = await fetch('/api/companies/branches-collection', {
-          headers: { Authorization: `Bearer ${idToken}` }
-        });
-        if (!res.ok) throw new Error('Failed to fetch branches');
-        
-        const data = await res.json();
-        if (data.branches) {
-          setBranches(data.branches);
-        }
-      } catch (error) {
-        console.error("Sidebar branches load error:", error);
-      }
-    };
-
-    fetchBranches();
+    return () => unsubscribe();
   }, [appUser?.company_code, appUser?.role, appUser?.branch, appUser?.custom_permissions]);
+
+  
+  const [isCreateFolderModalOpen, setIsCreateFolderModalOpen] = useState(false)
+  const [newFolderName, setNewFolderName] = useState('')
+
+  const handleCreateFolder = async () => {
+    if (!newFolderName.trim()) return
+    const companyCode = appUser?.company_code
+    if (!companyCode) return
+    try {
+      await addDoc(collection(db, "Companies", companyCode, "Inventory_Folders"), {
+        folder_name: newFolderName.trim(),
+        order: folders.length,
+        created_at: serverTimestamp()
+      })
+      toast.success("새 폴더가 추가되었습니다.")
+      setNewFolderName("")
+      setIsCreateFolderModalOpen(false)
+      setIsListsExpanded(true)
+    } catch (error) {
+      console.error(error)
+      toast.error("폴더 생성 실패")
+    }
+  }
 
   const handleCreateList = async () => {
     if (!newListName.trim()) return
@@ -229,6 +246,40 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
       toast.error("창고 이름 변경 실패");
     }
   }
+
+  
+  const onDragEnd = async (result: DropResult) => {
+    if (!result.destination) return;
+    const { source, destination, draggableId } = result;
+    
+    // 권한 확인: 마스터이거나 창고 관리 권한이 있어야 가능
+    const canManage = appUser?.role === 'master' || appUser?.custom_permissions?.canManageWarehouse;
+    if (!canManage) {
+      toast.error("창고 순서를 변경할 권한이 없습니다.");
+      return;
+    }
+
+    const companyCode = appUser?.company_code;
+    if (!companyCode) return;
+
+    if (source.droppableId === destination.droppableId && source.index === destination.index) {
+      return; // 변경 없음
+    }
+
+    try {
+      const listRef = doc(db, "Companies", companyCode, "Inventory_Lists", draggableId);
+      const newFolderId = destination.droppableId === "unassigned" ? null : destination.droppableId;
+      
+      await updateDoc(listRef, {
+        parent_folder_id: newFolderId,
+        order: destination.index
+      });
+      // 낙관적 업데이트 생략, onSnapshot으로 자동 갱신됨
+    } catch (error) {
+      console.error(error);
+      toast.error("순서 변경 실패");
+    }
+  };
 
   const handleLogout = async () => {
     await signOut(auth)
@@ -316,7 +367,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
             >
               <option value="">전 지점 통합 보기</option>
               <option value="HQ">본사 (HQ)</option>
-              {branches.filter(b => b.id !== '' && !b.name?.includes('통합 보기') && b.id !== 'HQ').map(b => (
+              {branches.filter(b => b.id !== '' && !b.name?.includes('통합 보기') && !b.name?.includes('지정 안함') && b.id !== 'HQ').map(b => (
                 <option key={b.id} value={b.id}>{b.name}</option>
               ))}
             </select>
@@ -652,7 +703,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
                 <select value={editingListForm.branch_id} onChange={e => setEditingListForm({ ...editingListForm, branch_id: e.target.value })}
                   className="w-full px-4 py-3 border border-neutral-200 dark:border-neutral-800 rounded-xl bg-neutral-50 dark:bg-neutral-950 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm">
                   <option value="">본사 (지정 안함)</option>
-                  {branches.filter(b => b.id !== '' && b.name !== '전 지점 통합 보기' && b.id !== 'HQ').map(b => (
+                  {branches.filter(b => b.id !== '' && !b.name?.includes('통합 보기') && !b.name?.includes('지정 안함') && b.id !== 'HQ').map(b => (
                     <option key={b.id} value={b.id}>{b.name}</option>
                   ))}
                 </select>
