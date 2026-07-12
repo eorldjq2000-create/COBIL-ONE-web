@@ -8,6 +8,9 @@ import { auth } from '@/lib/firebase';
 import { Users, Plus, X, Clock, Building2, ChevronDown, ChevronUp, Lock, ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from 'sonner';
 import StaffManagement from '@/components/StaffManagement';
+import PayrollSettingsModal, { PayrollSettings, defaultPayrollSettings } from '@/components/PayrollSettingsModal';
+import PayStubViewer from '@/components/PayStubViewer';
+import { getDoc } from 'firebase/firestore';
 import { useSearchParams, useRouter } from 'next/navigation';
 
 const DEFAULT_BRANCH = '본사';
@@ -31,6 +34,10 @@ function HRContent() {
   const [attendanceFilterDate, setAttendanceFilterDate] = useState(todayKST);
   const [showPayrollForm, setShowPayrollForm] = useState(false);
   const [showLeaveForm, setShowLeaveForm] = useState(false);
+  const [showPayrollSettings, setShowPayrollSettings] = useState(false);
+  const [showPayStubViewer, setShowPayStubViewer] = useState(false);
+  const [selectedPayroll, setSelectedPayroll] = useState<any>(null);
+  const [payrollSettings, setPayrollSettings] = useState<PayrollSettings>(defaultPayrollSettings);
   const [payrollForm, setPayrollForm] = useState({ employee_name: '', base_salary: '', bonus: '', deduction: '', month: new Date().toISOString().slice(0, 7), memo: '' });
   const [leaveMonth, setLeaveMonth] = useState(new Date().toISOString().slice(0, 7));
   const [leaveForm, setLeaveForm] = useState({ employee_name: '', type: '연차', start_date: '', end_date: '', reason: '' });
@@ -47,6 +54,20 @@ function HRContent() {
   const myBranch = (appUser as any)?.branch || DEFAULT_BRANCH;
   // 이사/대표는 선택한 지점 or 전체, 그 외는 본인 지점만
   const effectiveBranchFilter = isDirectorOrAbove ? branchFilter : myBranch;
+
+  // Load Settings
+  useEffect(() => {
+    if (!appUser?.company_code) return;
+    const loadSettings = async () => {
+      try {
+        const d = await getDoc(doc(db, 'Companies', appUser.company_code, 'Settings', 'Payroll'));
+        if (d.exists()) {
+          setPayrollSettings({ ...defaultPayrollSettings, ...d.data() });
+        }
+      } catch (e) {}
+    };
+    loadSettings();
+  }, [appUser?.company_code]);
 
   const loadAll = useCallback(async () => {
     if (!appUser?.company_code) return;
@@ -163,6 +184,17 @@ function HRContent() {
       toast.success('출근 처리 완료');
     }
     loadAll();
+  };
+
+  const calculateDeduction = (base: number, bonus: number) => {
+    const total = base + bonus;
+    const pension = Math.floor(total * (payrollSettings.nationalPension / 100) / 10) * 10;
+    const health = Math.floor(total * (payrollSettings.healthInsurance / 100) / 10) * 10;
+    const longTermCare = Math.floor(health * (payrollSettings.longTermCare / 100) / 10) * 10;
+    const employment = Math.floor(total * (payrollSettings.employmentInsurance / 100) / 10) * 10;
+    const incomeTax = Math.floor(total * (payrollSettings.incomeTaxRate / 100) / 10) * 10;
+    const localTax = Math.floor(incomeTax * (payrollSettings.localTaxRate / 100) / 10) * 10;
+    return pension + health + longTermCare + employment + incomeTax + localTax;
   };
 
   const handlePayroll = async (e: React.FormEvent) => {
@@ -727,7 +759,14 @@ function HRContent() {
                 <Clock className="w-4 h-4" /> {isCheckedIn ? '퇴근 처리' : '출근 처리'}
               </button>
             )}
-            {tab === 'payroll' && canViewAllPayroll && <button onClick={() => setShowPayrollForm(true)} className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium"><Plus className="w-4 h-4" />급여 등록</button>}
+            {tab === 'payroll' && canViewAllPayroll && (
+                <>
+                  <button onClick={() => setShowPayrollSettings(true)} className="flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 dark:bg-neutral-800 dark:text-gray-300 rounded-lg text-sm font-medium">
+                    ⚙️ 급여 설정
+                  </button>
+                  <button onClick={() => setShowPayrollForm(true)} className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium"><Plus className="w-4 h-4" />급여 등록</button>
+                </>
+              )}
             {tab === 'leave' && <button onClick={() => setShowLeaveForm(true)} className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium"><Plus className="w-4 h-4" />휴가 신청</button>}
           </div>
         </div>
