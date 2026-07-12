@@ -40,10 +40,11 @@ function HRContent() {
   const [uniqueBranches, setUniqueBranches] = useState<string[]>([]);
   // 지점별 섹션 펼침/접힘
   const [expandedBranches, setExpandedBranches] = useState<Record<string, boolean>>({});
-  // 타임라인 스와이프 상태
-  const [touchStartX, setTouchStartX] = useState<number | null>(null);
-  const [swipeOffset, setSwipeOffset] = useState<number>(0);
-  const [isSwiping, setIsSwiping] = useState<boolean>(false);
+  // 타임라인 가로 스크롤 상태
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [startX, setStartX] = useState(0);
+  const [scrollLeftPos, setScrollLeftPos] = useState(0);
 
   const canViewAllPayroll = appUser?.role === 'master' || appUser?.rank === '대표' || appUser?.custom_permissions?.canViewAllPayroll;
   const isDirectorOrAbove = appUser?.role === 'master' || appUser?.rank === '대표' || appUser?.rank === '이사';
@@ -287,47 +288,20 @@ function HRContent() {
       setAttendanceFilterDate(nowKST.toISOString().split('T')[0]);
     };
 
-    const handleSwipeStart = (e: React.TouchEvent | React.MouseEvent) => {
-      setIsSwiping(true);
-      if ('touches' in e) {
-        setTouchStartX(e.touches[0].clientX);
-      } else {
-        setTouchStartX((e as React.MouseEvent).clientX);
-      }
+    // 마우스 드래그 가로 스크롤
+    const handleMouseDown = (e: React.MouseEvent) => {
+      setIsDragging(true);
+      setStartX(e.pageX - (scrollContainerRef.current?.offsetLeft || 0));
+      setScrollLeftPos(scrollContainerRef.current?.scrollLeft || 0);
     };
-
-    const handleSwipeMove = (e: React.TouchEvent | React.MouseEvent) => {
-      if (!isSwiping || touchStartX === null) return;
-      let currentX;
-      if ('touches' in e) {
-        currentX = e.touches[0].clientX;
-      } else {
-        currentX = (e as React.MouseEvent).clientX;
-      }
-      setSwipeOffset(currentX - touchStartX);
-    };
-
-    const handleSwipeEnd = () => {
-      if (touchStartX === null) return;
-      setIsSwiping(false);
-      
-      // 80px 이상 드래그 시 이동
-      if (swipeOffset < -80) {
-        setSwipeOffset(-800); // 화면 왼쪽 밖으로 날림
-        setTimeout(() => {
-          changeDateByDays(1);
-          setSwipeOffset(0);
-        }, 200);
-      } else if (swipeOffset > 80) {
-        setSwipeOffset(800); // 화면 오른쪽 밖으로 날림
-        setTimeout(() => {
-          changeDateByDays(-1);
-          setSwipeOffset(0);
-        }, 200);
-      } else {
-        setSwipeOffset(0); // 제자리 복구
-      }
-      setTouchStartX(null);
+    const handleMouseLeave = () => setIsDragging(false);
+    const handleMouseUp = () => setIsDragging(false);
+    const handleMouseMove = (e: React.MouseEvent) => {
+      if (!isDragging || !scrollContainerRef.current) return;
+      e.preventDefault();
+      const x = e.pageX - (scrollContainerRef.current.offsetLeft || 0);
+      const walk = (x - startX) * 1.5;
+      scrollContainerRef.current.scrollLeft = scrollLeftPos - walk;
     };
 
     return (
@@ -391,22 +365,15 @@ function HRContent() {
         {loading ? (
           <div className="py-12 text-center text-gray-400">로딩 중...</div>
         ) : (
-          <div className="overflow-hidden">
-            <div 
-              className="overflow-x-auto pb-4 cursor-grab active:cursor-grabbing select-none"
-              style={{
-                transform: `translateX(${swipeOffset}px)`,
-                transition: isSwiping ? 'none' : 'transform 0.2s ease-out'
-              }}
-              onTouchStart={handleSwipeStart}
-              onTouchMove={handleSwipeMove}
-              onTouchEnd={handleSwipeEnd}
-              onMouseDown={handleSwipeStart}
-              onMouseMove={handleSwipeMove}
-              onMouseUp={handleSwipeEnd}
-              onMouseLeave={handleSwipeEnd}
-            >
-              <div className="min-w-[800px]">
+          <div 
+            ref={scrollContainerRef}
+            className={`overflow-x-auto pb-4 select-none ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+            onMouseDown={handleMouseDown}
+            onMouseLeave={handleMouseLeave}
+            onMouseUp={handleMouseUp}
+            onMouseMove={handleMouseMove}
+          >
+            <div className="min-w-[800px]">
               {visibleBranches.map(branch => {
                 const branchStaff = allStaff.filter(s => s.branch === branch);
                 const workTypes = ['근무자', '알바', '프리랜서', '퇴직자'];
@@ -581,7 +548,6 @@ function HRContent() {
                 );
               })}
             </div>
-          </div>
           </div>
         )}
       </div>
