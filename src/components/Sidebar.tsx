@@ -159,7 +159,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
   // 지점 목록 구독 (본사 권한자용)
   useEffect(() => {
     if (!db || !appUser?.company_code) return
-    const isHQAuth = appUser.role === 'master' || appUser.branch === 'HQ'
+    const isHQAuth = appUser.role === 'master' || appUser.custom_permissions?.canViewAllBranches;
     if (!isHQAuth) return
 
     const branchesQuery = query(collection(db, "Companies", appUser.company_code, "Branches"))
@@ -284,7 +284,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
             >
               <option value="">전 지점 통합 보기</option>
               <option value="HQ">본사 (HQ)</option>
-              {branches.filter(b => b.id !== '' && b.name !== '전 지점 통합 보기' && b.id !== 'HQ').map(b => (
+              {branches.filter(b => b.id !== '' && !b.name?.includes('통합 보기') && b.id !== 'HQ').map(b => (
                 <option key={b.id} value={b.id}>{b.name}</option>
               ))}
             </select>
