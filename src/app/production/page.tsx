@@ -31,6 +31,10 @@ function ProductionContent() {
   const [expandedBom, setExpandedBom] = useState<string | null>(null);
   const [activeBomWarehouseTab, setActiveBomWarehouseTab] = useState<string>('all');
   const [bomSearchQuery, setBomSearchQuery] = useState('');
+  // 생산지시 현황 필터
+  const [orderStatusFilter, setOrderStatusFilter] = useState<string>('all');
+  const [orderWarehouseFilter, setOrderWarehouseFilter] = useState<string>('all');
+  const [expandedOrderSections, setExpandedOrderSections] = useState<Record<string, boolean>>({});
 
   // BOM 폼
   const [bomForm, setBomForm] = useState({ product_name: '', product_code: '', unit: '개', warehouse_ids: [] as string[], materials: [{ name: '', qty: '', unit: 'kg' }] });
@@ -389,84 +393,158 @@ function ProductionContent() {
         )}
 
         {/* 생산지시 목록 */}
-        {tab === 'orders' && (
-          <div className="bg-white dark:bg-neutral-900 rounded-xl shadow-sm border border-gray-200 dark:border-neutral-800 overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="bg-gray-50 dark:bg-neutral-800 text-xs uppercase text-gray-500 border-b border-gray-200 dark:border-neutral-700">
-                  <tr>
-                    <th className="px-5 py-4 font-semibold">제품명 / 지정 창고</th>
-                    <th className="px-5 py-4 font-semibold text-center">계획수량</th>
-                    <th className="px-5 py-4 font-semibold">계획일</th>
-                    <th className="px-5 py-4 font-semibold text-center">현재 상태</th>
-                    <th className="px-5 py-4 font-semibold">소요량 역산 요약</th>
-                    <th className="px-5 py-4 font-semibold text-center">상태 진행</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-neutral-800">
-                  {orders.length === 0 ? (
-                    <tr><td colSpan={6} className="py-12 text-center text-gray-400">생산지시 내역이 없습니다.</td></tr>
-                  ) : orders.map(o => (
-                    <tr key={o.id} className="hover:bg-gray-50 dark:hover:bg-neutral-800/50 transition-colors">
-                      <td className="px-5 py-4">
-                        <p className="font-bold text-gray-900 dark:text-white text-base">{o.product_name}</p>
-                        <p className="text-xs text-indigo-600 mt-1 flex items-center gap-1">
-                          <FolderOpen className="w-3 h-3"/> {o.warehouse_name || '미지정'}
-                          {o.status !== 'COMPLETED' && (
-                            <button 
-                              onClick={(e) => { e.stopPropagation(); setShowOrderMoveModal({ id: o.id, current_warehouse: o.warehouse_id || '' }); }}
-                              className="ml-1 p-0.5 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 rounded text-indigo-400 hover:text-indigo-700 transition-colors" 
-                              title="작업 창고 변경"
-                            >
-                              <ArrowRightLeft className="w-3 h-3" />
-                            </button>
-                          )}
-                        </p>
-                      </td>
-                      <td className="px-5 py-4 text-center font-bold text-lg">{o.planned_qty}</td>
-                      <td className="px-5 py-4 text-gray-500">{o.planned_date}</td>
-                      <td className="px-5 py-4 text-center">
-                        <span className={`px-3 py-1 rounded-full text-xs border ${STATUS_COLOR[o.status] || ''}`}>
-                          {STATUS_MAP[o.status] || o.status}
-                        </span>
-                      </td>
-                      <td className="px-5 py-4">
-                        <div className="flex flex-wrap gap-1">
-                          {o.required_materials?.map((m: any, i: number) => (
-                            <span key={i} className="text-[11px] bg-gray-100 dark:bg-neutral-800 px-2 py-1 rounded text-gray-600 dark:text-gray-300">
-                              {m.name}: <strong className="text-gray-900 dark:text-white">{m.required_qty}{m.unit}</strong>
-                            </span>
-                          ))}
-                        </div>
-                      </td>
-                      <td className="px-5 py-4 text-center">
-                        {o.status === 'PLANNED' && (
-                          <button 
-                            onClick={() => handleStatusChange(o, o.status)} 
-                            className="inline-flex items-center gap-1 px-3 py-1.5 bg-blue-500 hover:bg-blue-600 text-white rounded-lg text-xs font-bold transition-transform active:scale-95 shadow-sm"
-                          >
-                            <Play className="w-3 h-3 fill-current" /> 생산 시작
-                          </button>
-                        )}
-                        {o.status === 'IN_PROGRESS' && (
-                          <button 
-                            onClick={() => handleStatusChange(o, o.status)} 
-                            className="inline-flex items-center gap-1 px-3 py-1.5 bg-green-500 hover:bg-green-600 text-white rounded-lg text-xs font-bold transition-transform active:scale-95 shadow-sm"
-                          >
-                            <CheckCircle className="w-4 h-4" /> 생산 완료
-                          </button>
-                        )}
-                        {o.status === 'COMPLETED' && (
-                          <span className="text-xs font-semibold text-gray-400">처리됨</span>
-                        )}
-                      </td>
-                    </tr>
+        {tab === 'orders' && (() => {
+          // 필터링
+          const filteredOrders = orders.filter(o => {
+            if (orderStatusFilter !== 'all' && o.status !== orderStatusFilter) return false;
+            if (orderWarehouseFilter !== 'all' && o.warehouse_id !== orderWarehouseFilter) return false;
+            return true;
+          });
+
+          // 생산지시에 등장하는 창고들
+          const orderWarehouses = Array.from(new Set(orders.map(o => o.warehouse_id).filter(Boolean)));
+          const getWarehouseName = (id: string) => warehouses.find(w => w.id === id)?.name || id || '미지정';
+
+          // 생산지시를 창고별로 그룹핑
+          const grouped: Record<string, typeof orders> = {};
+          if (orderWarehouseFilter !== 'all') {
+            grouped[orderWarehouseFilter] = filteredOrders;
+          } else {
+            filteredOrders.forEach(o => {
+              const key = o.warehouse_id || '__none__';
+              if (!grouped[key]) grouped[key] = [];
+              grouped[key].push(o);
+            });
+          }
+
+          return (
+            <div className="space-y-4">
+              {/* 필터 컨트롤 */}
+              <div className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 p-4 flex flex-wrap items-center gap-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold text-gray-500">\uc0c1\ud0dc:</span>
+                  {[{v:'all',l:'\uc804\uccb4'},{v:'PLANNED',l:'\uacc4\ud68d'},{v:'IN_PROGRESS',l:'\uc0dd\uc0b0\uc911'},{v:'COMPLETED',l:'\uc644\ub8cc'}].map(({v,l}) => (
+                    <button key={v} onClick={() => setOrderStatusFilter(v)}
+                      className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
+                        orderStatusFilter === v ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-neutral-800 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-neutral-700 hover:border-indigo-400'
+                      }`}>{l}</button>
                   ))}
-                </tbody>
-              </table>
+                </div>
+                <div className="flex items-center gap-2 ml-4">
+                  <span className="text-xs font-semibold text-gray-500">\uc0dd\uc0b0\ub77c\uc778:</span>
+                  <select value={orderWarehouseFilter} onChange={e => setOrderWarehouseFilter(e.target.value)}
+                    className="px-3 py-1 border border-gray-300 dark:border-neutral-700 rounded-md text-sm bg-transparent">
+                    <option value="all">\uc804\uccb4 \uadf8\ub8f9\ubcc4</option>
+                    {orderWarehouses.map(id => (
+                      <option key={id} value={id}>{getWarehouseName(id)}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="ml-auto text-xs text-gray-400">{filteredOrders.length}\uac74</div>
+              </div>
+
+              {/* 창고\uc0dd\uc0b0\ub77c\uc778\ubcc4 \uc139\uc158 */}
+              {filteredOrders.length === 0 ? (
+                <div className="py-12 text-center text-gray-400">\uc870\uac74\uc5d0 \ub9de\ub294 \uc0dd\uc0b0\uc9c0\uc2dc \ub0b4\uc5ed\uc774 \uc5c6\uc2b5\ub2c8\ub2e4.</div>
+              ) : (
+                Object.entries(grouped).map(([warehouseId, groupOrders]) => {
+                  const warehouseName = warehouseId === '__none__' ? '\ubbf8\uc9c0\uc815' : getWarehouseName(warehouseId);
+                  const isExpanded = expandedOrderSections[warehouseId] !== false;
+                  const inProgress = groupOrders.filter(o => o.status === 'IN_PROGRESS').length;
+                  const planned = groupOrders.filter(o => o.status === 'PLANNED').length;
+                  const completed = groupOrders.filter(o => o.status === 'COMPLETED').length;
+                  return (
+                    <div key={warehouseId} className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 overflow-hidden">
+                      {/* \uc139\uc158 \ud5e4\ub354 */}
+                      <button
+                        className="w-full flex items-center justify-between p-4 bg-gray-50 dark:bg-neutral-950 hover:bg-gray-100 dark:hover:bg-neutral-900 transition-colors"
+                        onClick={() => setExpandedOrderSections(prev => ({...prev, [warehouseId]: prev[warehouseId] === false}))}
+                      >
+                        <div className="flex items-center gap-3">
+                          <FolderOpen className="w-4 h-4 text-indigo-500" />
+                          <span className="font-bold text-gray-800 dark:text-gray-100">{warehouseName}</span>
+                          <span className="px-2 py-0.5 bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 text-xs font-semibold rounded-full">{groupOrders.length}\uac74</span>
+                          {inProgress > 0 && <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs font-semibold rounded-full">\uc0dd\uc0b0\uc911 {inProgress}</span>}
+                          {planned > 0 && <span className="px-2 py-0.5 bg-gray-100 text-gray-600 text-xs font-semibold rounded-full">\ub300\uae30 {planned}</span>}
+                          {completed > 0 && <span className="px-2 py-0.5 bg-green-100 text-green-700 text-xs font-semibold rounded-full">\uc644\ub8cc {completed}</span>}
+                        </div>
+                        <ChevronRight className={`w-4 h-4 text-gray-400 transition-transform ${!isExpanded ? '' : 'rotate-90'}`} />
+                      </button>
+
+                      {/* \ud14c\uc774\ube14 */}
+                      {isExpanded && (
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-sm text-left">
+                            <thead className="bg-gray-50/50 dark:bg-neutral-800/50 text-xs text-gray-500 border-b border-gray-200 dark:border-neutral-700">
+                              <tr>
+                                <th className="px-5 py-3 font-semibold">\uc81c\ud488\uba85</th>
+                                <th className="px-5 py-3 font-semibold text-center">\uacc4\ud68d\uc218\ub7c9</th>
+                                <th className="px-5 py-3 font-semibold">\uacc4\ud68d\uc77c</th>
+                                <th className="px-5 py-3 font-semibold text-center">\ud604\uc7ac \uc0c1\ud0dc</th>
+                                <th className="px-5 py-3 font-semibold">\uc18c\uc694\ub7c9 \uc694\uc57d</th>
+                                <th className="px-5 py-3 font-semibold text-center">\uc0c1\ud0dc \uc9c4\ud589</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100 dark:divide-neutral-800">
+                              {groupOrders.map(o => (
+                                <tr key={o.id} className="hover:bg-gray-50 dark:hover:bg-neutral-800/50 transition-colors">
+                                  <td className="px-5 py-4">
+                                    <p className="font-bold text-gray-900 dark:text-white">{o.product_name}</p>
+                                    {o.status !== 'COMPLETED' && (
+                                      <button
+                                        onClick={() => setShowOrderMoveModal({ id: o.id, current_warehouse: o.warehouse_id || '' })}
+                                        className="text-xs text-indigo-500 hover:text-indigo-700 flex items-center gap-1 mt-0.5"
+                                      >
+                                        <ArrowRightLeft className="w-3 h-3" /> \uc791\uc5c5 \ucc3d\uace0 \ubcc0\uacbd
+                                      </button>
+                                    )}
+                                  </td>
+                                  <td className="px-5 py-4 text-center font-bold text-lg">{o.planned_qty}</td>
+                                  <td className="px-5 py-4 text-gray-500">{o.planned_date}</td>
+                                  <td className="px-5 py-4 text-center">
+                                    <span className={`px-3 py-1 rounded-full text-xs border ${STATUS_COLOR[o.status] || ''}`}>
+                                      {STATUS_MAP[o.status] || o.status}
+                                    </span>
+                                  </td>
+                                  <td className="px-5 py-4">
+                                    <div className="flex flex-wrap gap-1">
+                                      {o.required_materials?.map((m: any, i: number) => (
+                                        <span key={i} className="text-[11px] bg-gray-100 dark:bg-neutral-800 px-2 py-1 rounded text-gray-600 dark:text-gray-300">
+                                          {m.name}: <strong className="text-gray-900 dark:text-white">{m.required_qty}{m.unit}</strong>
+                                        </span>
+                                      ))}
+                                    </div>
+                                  </td>
+                                  <td className="px-5 py-4 text-center">
+                                    {o.status === 'PLANNED' && (
+                                      <button onClick={() => handleStatusChange(o, o.status)}
+                                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-blue-500 hover:bg-blue-600 text-white rounded-lg text-xs font-bold shadow-sm">
+                                        <Play className="w-3 h-3 fill-current" /> \uc0dd\uc0b0 \uc2dc\uc791
+                                      </button>
+                                    )}
+                                    {o.status === 'IN_PROGRESS' && (
+                                      <button onClick={() => handleStatusChange(o, o.status)}
+                                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-green-500 hover:bg-green-600 text-white rounded-lg text-xs font-bold shadow-sm">
+                                        <CheckCircle className="w-4 h-4" /> \uc0dd\uc0b0 \uc644\ub8cc
+                                      </button>
+                                    )}
+                                    {o.status === 'COMPLETED' && (
+                                      <span className="text-xs font-semibold text-gray-400">\ucc98\ub9ac\ub428</span>
+                                    )}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* 창고 이동 모달 */}
         {showMoveModal && (
