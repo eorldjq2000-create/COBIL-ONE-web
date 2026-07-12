@@ -45,7 +45,7 @@ const NavItem = ({ href, icon: Icon, label, isActive, pathname, onClose, isLocke
       } ${isLocked ? "opacity-50" : ""}`}
     >
       <Icon className="w-5 h-5" />
-      <span className="flex-1 whitespace-nowrap tracking-tight">{label}</span>
+      <span className="flex-1 whitespace-normal break-keep leading-tight tracking-tight">{label}</span>
       {isLocked && <Lock className="w-4 h-4 text-neutral-400" />}
     </Link>
   )
@@ -521,7 +521,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
                     } ${isLocked ? 'opacity-50' : ''}`}
                   >
                     <module.icon className="w-5 h-5 shrink-0" />
-                    <span className="flex-1 text-left whitespace-nowrap tracking-tight text-sm">{module.label}</span>
+                    <span className="flex-1 text-left whitespace-normal break-keep leading-tight tracking-tight text-sm">{module.label}</span>
                     {isLocked
                       ? <Lock className="w-4 h-4 text-neutral-400 shrink-0" />
                       : module.children.length > 0 
