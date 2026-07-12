@@ -340,7 +340,7 @@ service cloud.firestore {
       }
 
       // 입출고 내역 (InventoryTransactions - 신규 트랜잭션용)
-      match /InventoryTransactions/{docId} {
+      match /Inventory_Transactions/{docId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
         allow create: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(request.resource.data.get('branch_id', null));
         allow update: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
