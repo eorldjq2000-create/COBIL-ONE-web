@@ -414,7 +414,7 @@ function SalesContent() {
         </div>
 
                 {/* 공통 스마트 알림 패널 (주문 탭에서만 노출) */}
-        {activeTab === 'order' && inventoryAlarms.length > 0 && (
+        {tab === 'sales' && inventoryAlarms.length > 0 && (
           <div className="bg-red-50 dark:bg-red-900/10 p-4 rounded-xl border border-red-200 dark:border-red-900/30">
             <h3 className="text-red-700 dark:text-red-400 font-bold flex items-center gap-2 mb-3">
               <AlertCircle className="w-5 h-5" /> 스마트 알림 (부족 재고 / 유통기한 임박)
