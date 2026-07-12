@@ -864,6 +864,21 @@ function HRContent() {
           </div>
         )}
       </div>
+
+      {/* Modals for Settings and Stub Viewer */}
+      <PayrollSettingsModal 
+        companyCode={appUser?.company_code || ''}
+        isOpen={showPayrollSettings}
+        onClose={() => setShowPayrollSettings(false)}
+        onSaved={setPayrollSettings}
+      />
+      <PayStubViewer
+        payroll={selectedPayroll}
+        settings={payrollSettings}
+        isOpen={showPayStubViewer}
+        onClose={() => setShowPayStubViewer(false)}
+        companyName={appUser?.company_name || '우리회사'}
+      />
     </SubscriptionGuard>
   );
 }
