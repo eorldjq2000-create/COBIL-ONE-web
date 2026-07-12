@@ -68,18 +68,23 @@ interface AuthContextType {
   currentUser: User | null;
   appUser: AppUser | null;
   loading: boolean;
+  currentViewBranchId: string | null;
+  setCurrentViewBranchId: (branchId: string | null) => void;
 }
 
 const AuthContext = createContext<AuthContextType>({
   currentUser: null,
   appUser: null,
   loading: true,
+  currentViewBranchId: null,
+  setCurrentViewBranchId: () => {},
 });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [appUser, setAppUser] = useState<AppUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [currentViewBranchId, setCurrentViewBranchId] = useState<string | null>(null);
   const [isMaintenance, setIsMaintenance] = useState(false);
   const [maintenanceMsg, setMaintenanceMsg] = useState('');
   const router = useRouter();
@@ -409,7 +414,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [currentUser, appUser, loading, pathname, router]);
 
   return (
-    <AuthContext.Provider value={{ currentUser, appUser, loading }}>
+    <AuthContext.Provider value={{ currentUser, appUser, loading, currentViewBranchId, setCurrentViewBranchId }}>
       {loading ? (
         <div className="min-h-screen flex flex-col items-center justify-center bg-neutral-50 dark:bg-black">
           <Package className="w-12 h-12 text-blue-500 animate-bounce mb-4" />

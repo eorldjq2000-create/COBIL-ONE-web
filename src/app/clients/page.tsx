@@ -177,9 +177,15 @@ export default function ClientsPage() {
   }
 
   const filteredClients = clients.filter(c => {
-    const matchesWarehouse = selectedWarehouseFilter === "ALL" || 
-                             (c.warehouse_ids || ['ALL']).includes('ALL') || 
-                             (c.warehouse_ids || []).includes(selectedWarehouseFilter);
+    let matchesWarehouse = false;
+    if (selectedWarehouseFilter === "ALL") {
+      matchesWarehouse = true;
+    } else if (selectedWarehouseFilter === "SHARED") {
+      matchesWarehouse = (c.warehouse_ids || ['ALL']).includes('ALL');
+    } else {
+      matchesWarehouse = (c.warehouse_ids || ['ALL']).includes('ALL') || (c.warehouse_ids || []).includes(selectedWarehouseFilter);
+    }
+
     const matchesSearch = c.client_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
                           c.contact?.includes(searchTerm) ||
                           c.email?.toLowerCase().includes(searchTerm.toLowerCase());
@@ -311,6 +317,12 @@ export default function ClientsPage() {
           className={`px-4 py-2 rounded-lg text-sm font-bold whitespace-nowrap transition-colors ${selectedWarehouseFilter === "ALL" ? "bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 shadow-sm" : "bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-400 border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800"}`}
         >
           전체 보기
+        </button>
+        <button
+          onClick={() => setSelectedWarehouseFilter("SHARED")}
+          className={`px-4 py-2 rounded-lg text-sm font-bold whitespace-nowrap transition-colors ${selectedWarehouseFilter === "SHARED" ? "bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 shadow-sm" : "bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-400 border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800"}`}
+        >
+          공용 거래처
         </button>
         {warehouses.map(w => (
           <button

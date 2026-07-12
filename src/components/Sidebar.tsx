@@ -52,10 +52,11 @@ const NavItem = ({ href, icon: Icon, label, isActive, pathname, onClose, isLocke
 }
 
 export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose: () => void }) {
-  const { appUser } = useAuth()
+  const { appUser, currentViewBranchId, setCurrentViewBranchId } = useAuth()
   const pathname = usePathname()
   const router = useRouter()
   const [lists, setLists] = useState<InventoryList[]>([])
+  const [branches, setBranches] = useState<{id: string, name: string}[]>([])
 
   const hasModule = (id: string) => {
     if (appUser?.role === 'admin') return true;
@@ -150,6 +151,20 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
 
     return () => unsubscribe()
   }, [appUser?.company_code])
+
+  // 지점 목록 구독 (본사 권한자용)
+  useEffect(() => {
+    if (!db || !appUser?.company_code) return
+    const isHQAuth = appUser.role === 'master' || appUser.branch === 'HQ'
+    if (!isHQAuth) return
+
+    const branchesQuery = query(collection(db, "Companies", appUser.company_code, "Branches"))
+    const unsubscribe = onSnapshot(branchesQuery, (snapshot) => {
+      const data = snapshot.docs.map(doc => ({ id: doc.id, name: doc.data().name || doc.id }))
+      setBranches(data)
+    })
+    return () => unsubscribe()
+  }, [appUser?.company_code, appUser?.role, appUser?.branch])
 
   const handleCreateList = async () => {
     if (!newListName.trim()) return
@@ -251,6 +266,26 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
           </div>
           {appUser && <AlarmCenter />}
         </div>
+
+        {/* 본사 권한(전지점 접근) 드롭다운 UI */}
+        {appUser && (appUser.role === 'master' || appUser.branch === 'HQ') && (
+          <div className="px-6 py-3 border-b border-neutral-100 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-950/50">
+            <label className="block text-xs font-bold text-neutral-500 mb-1">
+              데이터 조회 지점 선택
+            </label>
+            <select
+              value={currentViewBranchId || ''}
+              onChange={(e) => setCurrentViewBranchId(e.target.value || null)}
+              className="w-full text-sm p-1.5 border border-neutral-200 dark:border-neutral-700 rounded-md bg-white dark:bg-neutral-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="">전 지점 통합 보기</option>
+              <option value="HQ">본사 (HQ)</option>
+              {branches.map(b => (
+                <option key={b.id} value={b.id}>{b.name}</option>
+              ))}
+            </select>
+          </div>
+        )}
 
         {/* Navigation Links */}
         <nav className="flex-1 overflow-y-auto p-4 space-y-1">
@@ -380,12 +415,9 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
           {(() => {
             const availableErpModules = [
               {
-                key: 'finance', label: '스마트 회계 & 자금', icon: Calculator, href: '/finance',
+                key: 'finance', label: '스마트 회계 & 자금 (총계정원장)', icon: Calculator, href: '/finance',
                 permissionKey: 'canViewFinance' as keyof UserPermissions,
-                children: [
-                  { label: '전표 입력 및 조회', href: '/finance/journal-entries' },
-                  { label: '계정과목 관리', href: '/finance?tab=accounts' },
-                ]
+                children: [] // 메뉴 축소 (바로 진입)
               },
               {
                 key: 'sales', label: '영업 & 구매 사이클', icon: Briefcase, href: '/sales',
@@ -445,7 +477,12 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
                   <button
                     onClick={() => {
                       if (isLocked) { setUpgradeFeature(module.label); return; }
-                      toggleErpModule(module.key)
+                      if (module.children.length === 0) {
+                        router.push(module.href);
+                        onClose();
+                      } else {
+                        toggleErpModule(module.key);
+                      }
                     }}
                     className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-colors ${
                       isModuleActive
@@ -457,9 +494,9 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
                     <span className="flex-1 text-left whitespace-nowrap tracking-tight text-sm">{module.label}</span>
                     {isLocked
                       ? <Lock className="w-4 h-4 text-neutral-400 shrink-0" />
-                      : isExpanded
-                        ? <ChevronDown className="w-4 h-4 shrink-0" />
-                        : <ChevronRight className="w-4 h-4 shrink-0" />}
+                      : module.children.length > 0 
+                        ? (isExpanded ? <ChevronDown className="w-4 h-4 shrink-0" /> : <ChevronRight className="w-4 h-4 shrink-0" />)
+                        : null}
                   </button>
 
                   {!isLocked && isExpanded && (

@@ -8,6 +8,8 @@ import { toast } from "sonner";
 import { Copy, Trash2, ShieldCheck, UserCog, Settings2, X, ChevronDown, ChevronUp, Building2, Bell, Package, FileCheck } from "lucide-react";
 import { getPlanLimits } from "@/lib/planLimits";
 
+export type WorkType = '근무자' | '퇴직자' | '프리랜서' | '알바';
+
 interface StaffUser {
   uid: string;
   user_name: string;
@@ -18,6 +20,7 @@ interface StaffUser {
   is_approved?: boolean;
   joined_at?: any;
   custom_permissions?: UserPermissions;
+  work_type?: WorkType;
 }
 
 interface BranchTransfer {
@@ -57,6 +60,8 @@ export default function StaffManagement() {
   const [expandedHelpSubCat, setExpandedHelpSubCat] = useState<string | null>(null);
   // 지점별 섹션 펼침 상태 (기본값: 펼침)
   const [expandedBranchSections, setExpandedBranchSections] = useState<Record<string, boolean>>({});
+  // 4분류 근무형태 섹션 펼침 상태
+  const [expandedWorkTypeSections, setExpandedWorkTypeSections] = useState<Record<string, boolean>>({});
 
   // API helper
   const callApi = useCallback(async (url: string, body: object) => {
@@ -91,7 +96,8 @@ export default function StaffManagement() {
 
       const staffData = (data.staff || []).map((d: any) => ({
         ...d,
-        rank: d.rank || (d.role === "master" ? "대표" : "사원")
+        rank: d.rank || (d.role === "master" ? "대표" : "사원"),
+        work_type: d.work_type || "근무자"
       })) as StaffUser[];
       staffData.sort((a, b) => (RankWeight[b.rank || "사원"] || 1) - (RankWeight[a.rank || "사원"] || 1));
       setStaff(staffData);
@@ -155,6 +161,16 @@ export default function StaffManagement() {
       fetchAll();
     } catch (error: any) {
       toast.error(error.message || "지점 설정에 실패했습니다.");
+    }
+  };
+
+  const handleChangeWorkType = async (uid: string, name: string, workType: WorkType) => {
+    try {
+      await callApi("/api/companies/staff-update", { action: "changeWorkType", targetUid: uid, payload: { work_type: workType } });
+      toast.success(`${name}님의 근무 형태가 '${workType}'(으)로 변경되었습니다.`);
+      fetchAll();
+    } catch (error: any) {
+      toast.error(error.message || "근무 형태 변경에 실패했습니다.");
     }
   };
 
@@ -431,6 +447,7 @@ export default function StaffManagement() {
                 <th className="px-4 py-3 font-semibold text-neutral-600 dark:text-neutral-400">직원 이름</th>
                 <th className="px-4 py-3 font-semibold text-neutral-600 dark:text-neutral-400">직급</th>
                 <th className="px-4 py-3 font-semibold text-neutral-600 dark:text-neutral-400">지점</th>
+                <th className="px-4 py-3 font-semibold text-neutral-600 dark:text-neutral-400">근무 형태</th>
                 <th className="px-4 py-3 font-semibold text-neutral-600 dark:text-neutral-400">이메일</th>
                 <th className="px-4 py-3 font-semibold text-neutral-600 dark:text-neutral-400">상태</th>
                 <th className="px-4 py-3 font-semibold text-neutral-600 dark:text-neutral-400">가입 일자</th>
@@ -468,6 +485,14 @@ export default function StaffManagement() {
                   ) : (
                     <span className="text-neutral-700 dark:text-neutral-300">{user.branch || DEFAULT_BRANCH}</span>
                   )}
+                </td>
+                <td className="px-4 py-3">
+                  <select value={user.work_type || "근무자"} onChange={(e) => handleChangeWorkType(user.uid, user.user_name, e.target.value as WorkType)} disabled={!canEdit}
+                    className="bg-transparent dark:bg-neutral-900 dark:text-white border border-neutral-300 dark:border-neutral-700 rounded px-2 py-1 text-sm focus:outline-none focus:border-blue-500 disabled:opacity-50 disabled:cursor-not-allowed">
+                    {['근무자', '알바', '프리랜서', '퇴직자'].map(wt => (
+                      <option key={wt} value={wt} className="bg-white text-neutral-900 dark:bg-neutral-800 dark:text-white">{wt}</option>
+                    ))}
+                  </select>
                 </td>
                 <td className="px-4 py-3 text-neutral-500">{user.email}</td>
                 <td className="px-4 py-3">
@@ -518,6 +543,8 @@ export default function StaffManagement() {
               {allBranchesInStaff.map(branch => {
                 const branchStaff = staff.filter(u => (u.branch || DEFAULT_BRANCH) === branch);
                 const isExpanded = expandedBranchSections[branch] !== false;
+                const workTypes: WorkType[] = ['근무자', '알바', '프리랜서', '퇴직자'];
+
                 return (
                   <div key={branch} className="border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden">
                     <button
@@ -532,16 +559,43 @@ export default function StaffManagement() {
                       {isExpanded ? <ChevronUp className="w-4 h-4 text-neutral-400" /> : <ChevronDown className="w-4 h-4 text-neutral-400" />}
                     </button>
                     {isExpanded && (
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left text-sm whitespace-nowrap">
-                          {tableHeader}
-                          <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
-                            {branchStaff.length === 0
-                              ? <tr><td colSpan={7} className="px-4 py-6 text-center text-neutral-400">이 지점에 소속된 직원이 없습니다.</td></tr>
-                              : branchStaff.map(user => renderRow(user))
-                            }
-                          </tbody>
-                        </table>
+                      <div className="p-3 bg-white dark:bg-neutral-900 border-t border-neutral-200 dark:border-neutral-800 space-y-3">
+                        {workTypes.map(wt => {
+                          const wtStaff = branchStaff.filter(u => u.work_type === wt);
+                          if (wtStaff.length === 0 && wt !== '근무자') return null; // 직원이 없으면 굳이 아코디언을 안보여주거나, 근무자는 기본으로 보여줌
+                          
+                          const sectionKey = `${branch}-${wt}`;
+                          const isWtExpanded = expandedWorkTypeSections[sectionKey] !== false; // 기본 펼침
+
+                          return (
+                            <div key={wt} className="border border-neutral-100 dark:border-neutral-800 rounded-lg overflow-hidden">
+                              <button
+                                onClick={() => setExpandedWorkTypeSections(prev => ({ ...prev, [sectionKey]: !prev[sectionKey] }))}
+                                className="w-full flex items-center justify-between p-3 bg-neutral-50/50 dark:bg-neutral-900/50 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+                              >
+                                <div className="flex items-center gap-2">
+                                  <span className="text-sm font-bold text-neutral-700 dark:text-neutral-200">{wt}</span>
+                                  <span className="px-2 py-0.5 bg-neutral-200 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 text-xs font-semibold rounded-full">{wtStaff.length}명</span>
+                                </div>
+                                {isWtExpanded ? <ChevronUp className="w-4 h-4 text-neutral-400" /> : <ChevronDown className="w-4 h-4 text-neutral-400" />}
+                              </button>
+                              
+                              {isWtExpanded && (
+                                <div className="overflow-x-auto border-t border-neutral-100 dark:border-neutral-800">
+                                  <table className="w-full text-left text-sm whitespace-nowrap">
+                                    {tableHeader}
+                                    <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                                      {wtStaff.length === 0
+                                        ? <tr><td colSpan={7} className="px-4 py-6 text-center text-neutral-400">{wt} 직원이 없습니다.</td></tr>
+                                        : wtStaff.map(user => renderRow(user))
+                                      }
+                                    </tbody>
+                                  </table>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
                   </div>

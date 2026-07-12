@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef, useDeferredValue } from "react"
 import { collection, query, onSnapshot, doc, runTransaction, where, addDoc, updateDoc, serverTimestamp, orderBy, getDocs, writeBatch, deleteDoc, getDoc, setDoc } from "firebase/firestore"
 import { db } from "@/lib/firebase"
-import { Search, Plus, Save, X, Edit2, Wrench, Trash2, Minus, FileCheck, ArrowUp, ArrowDown, Printer, FolderClosed } from "lucide-react"
+import { Search, Plus, Save, X, Edit2, Wrench, Trash2, Minus, FileCheck, ArrowUp, ArrowDown, Printer, FolderClosed, CreditCard } from "lucide-react"
 import { toast } from "sonner"
 import { useAuth } from "@/contexts/AuthContext"
 import { printItems } from "@/lib/printUtils"
@@ -76,7 +76,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
   }, [searchQuery])
 
   // Sort State
-  const [sortColumn, setSortColumn] = useState<"item_name" | "sku_code" | "quantity" | "safety_stock" | "status" | "expiration_date" | "target_client">("item_name")
+  const [sortColumn, setSortColumn] = useState<"item_name" | "sku_code" | "quantity" | "safety_stock" | "status" | "expiration_date" | "target_client" | "price">("item_name")
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc")
 
   const handleSort = (col: typeof sortColumn) => {
@@ -110,12 +110,34 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
   const [orderQty, setOrderQty] = useState<number | "">("")
   const [orderClient, setOrderClient] = useState("")
 
+  // Price Change State
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [priceChangeModal, setPriceChangeModal] = useState<{
+    isOpen: boolean;
+    item: Item | null;
+    newPrice: number;
+    targetScope: 'CURRENT' | 'ALL' | 'BRANCH';
+    targetBranchId: string;
+  }>({ isOpen: false, item: null, newPrice: 0, targetScope: 'CURRENT', targetBranchId: '' });
+
+  // Add branches and warehouses
+  const [allWarehouses, setAllWarehouses] = useState<{id: string, name: string, branch_id?: string}[]>([])
+  const [allBranches, setAllBranches] = useState<string[]>([])
+
   useEffect(() => {
     if (!db || !companyCode) return
 
     // Fetch Clients
     const unsubscribeClients = onSnapshot(query(collection(db, "Companies", companyCode, "Clients")), (snap) => {
       setClients(snap.docs.map(doc => ({id: doc.id, name: doc.data().client_name})))
+    })
+
+    // Fetch All Warehouses for price update
+    const unsubscribeWarehouses = onSnapshot(query(collection(db, "Companies", companyCode, "Inventory_Lists")), (snap) => {
+      const whData = snap.docs.map(doc => ({id: doc.id, name: doc.data().list_name, branch_id: doc.data().branch_id || '본사'}));
+      setAllWarehouses(whData);
+      const branches = Array.from(new Set(whData.map(w => w.branch_id)));
+      setAllBranches(branches);
     })
 
     let q;
@@ -213,6 +235,18 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
         setEditField(null)
         return
       }
+      
+      if (editField === "price") {
+        setPriceChangeModal({
+          isOpen: true,
+          item,
+          newPrice: numValue,
+          targetScope: 'CURRENT',
+          targetBranchId: allBranches[0] || '본사'
+        });
+        return; // 가격 변경 모달 띄우고 중단
+      }
+
       updateData[editField] = numValue
     } else if (editField === "expiration_date") {
       if (editValue === item[editField]) {
@@ -262,7 +296,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
         
         let txUpdateData: any = { updated_at: serverTimestamp() }
         
-        if (editField === "quantity" || editField === "safety_stock" || editField === "max_stock" || editField === "price") {
+        if (editField === "quantity" || editField === "safety_stock" || editField === "max_stock") {
           const numValue = updateData[editField]
           const newQty = editField === "quantity" ? numValue : currentData.quantity
           const newSafety = editField === "safety_stock" ? numValue : currentData.safety_stock
@@ -283,6 +317,56 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
       setItems(originalItems) // Rollback
     }
   }
+
+  const handleConfirmPriceChange = async () => {
+    const { item, newPrice, targetScope, targetBranchId } = priceChangeModal;
+    if (!item || !companyCode) return;
+    
+    setIsUpdating(true);
+    try {
+      let targetWarehouses: string[] = [];
+      if (targetScope === 'CURRENT') {
+        targetWarehouses = [listId];
+      } else if (targetScope === 'ALL') {
+        targetWarehouses = allWarehouses.map(w => w.id);
+      } else if (targetScope === 'BRANCH') {
+        targetWarehouses = allWarehouses.filter(w => (w.branch_id || '본사') === targetBranchId).map(w => w.id);
+      }
+
+      const batch = writeBatch(db);
+      let count = 0;
+      
+      for (const wId of targetWarehouses) {
+        const q = query(
+          collection(db, "Companies", companyCode, "Lists", wId, "Items"),
+          where("item_name", "==", item.item_name)
+        );
+        const snap = await getDocs(q);
+        snap.forEach(docSnap => {
+          batch.update(docSnap.ref, { price: newPrice });
+          count++;
+          
+          if (wId === listId && docSnap.id === item.item_id) {
+             setItems(prev => prev.map(i => i.item_id === item.item_id ? { ...i, price: newPrice } : i));
+          }
+        });
+      }
+      
+      if (count > 0) {
+        await batch.commit();
+        toast.success(`총 ${count}개의 물품 가격이 변경되었습니다.`);
+      }
+      
+    } catch (e) {
+      console.error(e);
+      toast.error('단가 변경에 실패했습니다.');
+    } finally {
+      setIsUpdating(false);
+      setEditingId(null);
+      setEditField(null);
+      setPriceChangeModal({ isOpen: false, item: null, newPrice: 0, targetScope: 'CURRENT', targetBranchId: '' });
+    }
+  };
 
   const handleKeyDown = (e: React.KeyboardEvent, item: Item) => {
     if (e.key === "Enter") {
@@ -1754,6 +1838,74 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                 className="flex-1 py-3 font-bold rounded-xl transition-colors shadow-lg disabled:opacity-50 disabled:cursor-not-allowed bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-500/30"
               >
                 {isSubmittingTx ? '이동 중...' : '이동 완료'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Price Change Modal */}
+      {priceChangeModal.isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-white dark:bg-neutral-900 w-full max-w-md rounded-2xl shadow-xl overflow-hidden animate-in zoom-in-95">
+            <div className="p-5 border-b border-neutral-100 dark:border-neutral-800 bg-blue-50/50 dark:bg-blue-900/20">
+              <h3 className="text-lg font-bold flex items-center gap-2 text-blue-700 dark:text-blue-400">
+                <CreditCard className="w-5 h-5" />
+                단가(금액) 변경 적용
+              </h3>
+            </div>
+            
+            <div className="p-6 space-y-4">
+              <div>
+                <p className="text-sm text-neutral-600 dark:text-neutral-400 mb-4">
+                  <strong className="text-neutral-900 dark:text-white">{priceChangeModal.item?.item_name}</strong>의 가격을 <strong className="text-blue-600">{priceChangeModal.newPrice.toLocaleString()}원</strong>으로 변경합니다.
+                  어디까지 적용하시겠습니까?
+                </p>
+                <label className="block text-sm font-bold text-neutral-700 dark:text-neutral-300 mb-2">적용 범위 선택</label>
+                <select 
+                  value={priceChangeModal.targetScope}
+                  onChange={(e) => setPriceChangeModal(prev => ({...prev, targetScope: e.target.value as any}))}
+                  className="w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:border-blue-500 transition-colors font-medium mb-3"
+                >
+                  <option value="CURRENT">현재 창고만 변경</option>
+                  <option value="BRANCH">특정 지점 전체 창고 변경</option>
+                  <option value="ALL">전 지점 / 전체 창고 변경</option>
+                </select>
+
+                {priceChangeModal.targetScope === 'BRANCH' && (
+                  <div>
+                    <label className="block text-sm font-bold text-neutral-700 dark:text-neutral-300 mb-2">지점 선택</label>
+                    <select 
+                      value={priceChangeModal.targetBranchId}
+                      onChange={(e) => setPriceChangeModal(prev => ({...prev, targetBranchId: e.target.value}))}
+                      className="w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:border-blue-500 transition-colors"
+                    >
+                      {allBranches.map(b => (
+                        <option key={b} value={b}>{b}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="p-4 bg-neutral-50 dark:bg-neutral-900/50 border-t border-neutral-200 dark:border-neutral-800 flex gap-3">
+              <button 
+                onClick={() => {
+                  setPriceChangeModal({ isOpen: false, item: null, newPrice: 0, targetScope: 'CURRENT', targetBranchId: '' });
+                  setEditingId(null);
+                  setEditField(null);
+                }}
+                className="flex-1 py-3 bg-white dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-50 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 font-bold rounded-xl transition-colors"
+              >
+                취소
+              </button>
+              <button 
+                onClick={handleConfirmPriceChange}
+                disabled={isUpdating}
+                className="flex-1 py-3 font-bold rounded-xl transition-colors shadow-lg disabled:opacity-50 disabled:cursor-not-allowed bg-blue-600 hover:bg-blue-700 text-white shadow-blue-500/30"
+              >
+                {isUpdating ? '변경 중...' : '변경 완료'}
               </button>
             </div>
           </div>

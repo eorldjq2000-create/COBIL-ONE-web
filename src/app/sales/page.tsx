@@ -7,7 +7,7 @@ import {
   collection, query, where, orderBy, getDocs, addDoc, updateDoc,
   doc, serverTimestamp, onSnapshot
 } from 'firebase/firestore';
-import { CreditCard, Plus, Search, ArrowRight, Package, ClipboardList, TrendingUp, X, FileCheck, Mail, CheckCircle2, XCircle, Clock, Lock } from "lucide-react";
+import { CreditCard, Plus, Search, ArrowRight, Package, ClipboardList, TrendingUp, X, FileCheck, Mail, CheckCircle2, XCircle, Clock, Lock, AlertCircle } from "lucide-react";
 import { toast } from 'sonner';
 import { useSearchParams, useRouter } from 'next/navigation';
 
@@ -24,7 +24,7 @@ const NEXT_STATUS: Partial<Record<OrderStatus, OrderStatus>> = {
 };
 
 function SalesContent() {
-  const { appUser } = useAuth();
+  const { appUser, currentViewBranchId } = useAuth();
   const searchParams = useSearchParams();
   const router = useRouter();
   const hasCustomPermission = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewSales !== false;
@@ -35,6 +35,7 @@ function SalesContent() {
   const switchTab = (t: string) => router.push(`/sales?tab=${t}`, { scroll: false });
   const [salesOrders, setSalesOrders] = useState<any[]>([]);
   const [inventoryOrders, setInventoryOrders] = useState<any[]>([]);
+  const [inventoryAlarms, setInventoryAlarms] = useState<any[]>([]);
   const [allItems, setAllItems] = useState<any[]>([]);
   const [clients, setClients] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -48,20 +49,33 @@ function SalesContent() {
   const [selectedClient, setSelectedClient] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // 현재 필터링할 지점 ID 구하기 (HQ/ALL 이면 undefined)
+  const getFilterBranch = () => {
+    if (appUser?.role === 'master' || appUser?.branch === 'HQ' || appUser?.branch === '본사' || appUser?.rank === '대표' || appUser?.rank === '이사' || appUser?.rank === '부장') {
+      return (currentViewBranchId === 'ALL' || currentViewBranchId === 'HQ' || !currentViewBranchId) ? null : currentViewBranchId;
+    }
+    return appUser?.branch || '본사';
+  };
+
   useEffect(() => {
     if (appUser?.company_code) {
       loadSalesOrders();
       loadInventoryOrders();
       loadClientsAndItems();
+      loadInventoryAlarms();
     }
-  }, [appUser]);
+  }, [appUser, currentViewBranchId]);
 
   const loadSalesOrders = async () => {
     setLoading(true);
     try {
       const cc = appUser!.company_code;
-      const snap = await getDocs(collection(db, 'Companies', cc, 'SalesOrders'));
-      const data = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      const bFilter = getFilterBranch();
+      let q = collection(db, 'Companies', cc, 'SalesOrders') as any;
+      if (bFilter) q = query(q, where('branch_id', '==', bFilter));
+      
+      const snap = await getDocs(q);
+      const data = snap.docs.map(d => ({ id: d.id, ...(d.data() as any) }));
       data.sort((a: any, b: any) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0));
       setSalesOrders(data);
     } catch (e) { console.error(e); } finally { setLoading(false); }
@@ -69,11 +83,28 @@ function SalesContent() {
 
   const loadInventoryOrders = () => {
     const cc = appUser!.company_code;
-    const q = query(collection(db, 'Companies', cc, 'Orders'));
+    const bFilter = getFilterBranch();
+    let q = collection(db, 'Companies', cc, 'Orders') as any;
+    if (bFilter) q = query(q, where('branch_id', '==', bFilter));
+
     onSnapshot(q, snap => {
       const data = snap.docs.map(d => ({ id: d.id, ...d.data() })) as any[];
       data.sort((a, b) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0));
       setInventoryOrders(data);
+    });
+  };
+
+  const loadInventoryAlarms = () => {
+    const cc = appUser!.company_code;
+    const bFilter = getFilterBranch();
+    let q = query(collection(db, 'Companies', cc, 'Inventory_Transactions'), where('is_alarm', '==', true));
+    if (bFilter) {
+      q = query(collection(db, 'Companies', cc, 'Inventory_Transactions'), where('is_alarm', '==', true), where('branch_id', '==', bFilter));
+    }
+    onSnapshot(q, snap => {
+      const data = snap.docs.map(d => ({ id: d.id, ...(d.data() as any) }));
+      data.sort((a: any, b: any) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0));
+      setInventoryAlarms(data);
     });
   };
 
@@ -101,10 +132,9 @@ function SalesContent() {
     try {
       const cc = appUser!.company_code;
       await addDoc(collection(db, 'Companies', cc, 'SalesOrders'), {
-        type: form.type,
-        client: form.client, title: form.title, amount: Number(form.amount), memo: form.memo,
-        status: 'QUOTE', created_at: serverTimestamp(),
-        created_by: appUser!.uid, creator_name: appUser!.name || (appUser as any).user_name || '관리자',
+        ...form, amount: Number(form.amount), status: 'PENDING', branch_id: appUser!.branch || '본사',
+        created_by: appUser!.uid, creator_name: appUser!.user_name || '관리자',
+        created_at: serverTimestamp()
       });
       toast.success('주문이 등록되었습니다.');
       setShowForm(false);
@@ -144,11 +174,16 @@ function SalesContent() {
     } catch { toast.error('발주 기안 상신에 실패했습니다.'); } finally { setIsSubmitting(false); }
   };
 
-  const handleApproveOrder = async (id: string, action: 'APPROVED' | 'REJECTED') => {
-    await updateDoc(doc(db, 'Companies', appUser!.company_code, 'Orders', id), {
-      status: action, approved_by: appUser!.user_name || appUser!.name, updated_at: serverTimestamp()
-    });
-    toast.success(action === 'APPROVED' ? '발주가 승인되었습니다.' : '발주가 반려되었습니다.');
+  const handleApproveOrder = async (orderId: string, action: 'APPROVED' | 'REJECTED') => {
+    try {
+      await updateDoc(doc(db, 'Companies', appUser!.company_code, 'Orders', orderId), {
+        status: action, approved_by: appUser!.user_name || '관리자', updated_at: serverTimestamp()
+      });
+      toast.success(action === 'APPROVED' ? '발주가 승인되었습니다.' : '발주가 반려되었습니다.');
+    } catch (e) {
+      console.error(e);
+      toast.error('승인 처리 실패');
+    }
   };
 
   const handleSendGroupEmail = async (clientName: string, clientOrders: any[]) => {
@@ -280,6 +315,41 @@ function SalesContent() {
         {/* ===== TAB: 발주 신청함 ===== */}
         {tab === 'orders' && (
           <div className="space-y-6">
+            {/* 스마트 알림 패널 */}
+            {inventoryAlarms.length > 0 && (
+              <div className="bg-red-50 dark:bg-red-900/10 p-4 rounded-xl border border-red-200 dark:border-red-900/30">
+                <h3 className="text-red-700 dark:text-red-400 font-bold flex items-center gap-2 mb-3">
+                  <AlertCircle className="w-5 h-5" /> 스마트 알림 (부족 재고 / 유통기한 임박)
+                </h3>
+                <div className="space-y-2 max-h-60 overflow-y-auto custom-scrollbar pr-2">
+                  {inventoryAlarms.map(alarm => {
+                    const item = allItems.find(i => i.item_id === alarm.item_id);
+                    return (
+                      <div key={alarm.id} className="flex items-center justify-between bg-white dark:bg-neutral-900 p-3 rounded-lg border border-red-100 dark:border-red-900/30">
+                        <div>
+                          <p className="font-medium text-neutral-900 dark:text-white">
+                            {item?.item_name || alarm.item_name || alarm.item_id}
+                            <span className="ml-2 text-xs font-semibold px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400">
+                              {alarm.branch_id || '본사'}
+                            </span>
+                          </p>
+                          <p className="text-xs text-red-600 dark:text-red-400 mt-1">{alarm.alarm_message || '이상 상태 감지'}</p>
+                        </div>
+                        <button 
+                          onClick={() => {
+                            if (item) setSelectedItemKey(`${item.list_id}|${item.item_id}`);
+                            toast.success('발주 폼에 자재가 세팅되었습니다. 수량과 거래처를 입력하세요.');
+                          }}
+                          className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-lg transition-colors shrink-0"
+                        >
+                          발주하기
+                        </button>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
             <div className="bg-white dark:bg-neutral-900 p-6 rounded-2xl border border-gray-200 dark:border-neutral-800">
               <h2 className="font-bold mb-4 flex items-center gap-2"><Plus className="w-4 h-4 text-indigo-500" />새 발주 기안</h2>
               <form onSubmit={handleSubmitInventoryOrder} className="flex flex-col md:flex-row gap-3 items-end">
