@@ -282,18 +282,19 @@ function HRContent() {
       setAttendanceFilterDate(nowKST.toISOString().split('T')[0]);
     };
 
-    // 마우스 드래그 가로 스크롤
-    const handleMouseDown = (e: React.MouseEvent) => {
+    // 마우스 및 터치 드래그 가로 스크롤
+    const handleDragStart = (e: React.MouseEvent | React.TouchEvent) => {
       setIsDragging(true);
-      setStartX(e.pageX - (scrollContainerRef.current?.offsetLeft || 0));
+      const pageX = 'touches' in e ? e.touches[0].pageX : e.pageX;
+      setStartX(pageX - (scrollContainerRef.current?.offsetLeft || 0));
       setScrollLeftPos(scrollContainerRef.current?.scrollLeft || 0);
     };
-    const handleMouseLeave = () => setIsDragging(false);
-    const handleMouseUp = () => setIsDragging(false);
-    const handleMouseMove = (e: React.MouseEvent) => {
+    const handleDragEnd = () => setIsDragging(false);
+    const handleDragMove = (e: React.MouseEvent | React.TouchEvent) => {
       if (!isDragging || !scrollContainerRef.current) return;
-      e.preventDefault();
-      const x = e.pageX - (scrollContainerRef.current.offsetLeft || 0);
+      
+      const pageX = 'touches' in e ? e.touches[0].pageX : (e as React.MouseEvent).pageX;
+      const x = pageX - (scrollContainerRef.current.offsetLeft || 0);
       const walk = (x - startX) * 1.5;
       scrollContainerRef.current.scrollLeft = scrollLeftPos - walk;
     };
@@ -362,10 +363,14 @@ function HRContent() {
           <div 
             ref={scrollContainerRef}
             className={`overflow-x-auto pb-4 select-none ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
-            onMouseDown={handleMouseDown}
-            onMouseLeave={handleMouseLeave}
-            onMouseUp={handleMouseUp}
-            onMouseMove={handleMouseMove}
+            onMouseDown={handleDragStart}
+            onMouseLeave={handleDragEnd}
+            onMouseUp={handleDragEnd}
+            onMouseMove={handleDragMove}
+            onTouchStart={handleDragStart}
+            onTouchEnd={handleDragEnd}
+            onTouchCancel={handleDragEnd}
+            onTouchMove={handleDragMove}
           >
             <div className="min-w-[800px]">
               {visibleBranches.map(branch => {
@@ -487,7 +492,7 @@ function HRContent() {
                                     return (
                                       <div key={staff.uid} className="flex items-center h-14 relative group">
                                         {/* 좌측 프로필 (고정 너비) */}
-                                        <div className="w-48 flex items-center pr-2 shrink-0">
+                                        <div className="w-48 flex items-center pr-2 shrink-0 sticky left-0 bg-white dark:bg-neutral-900 z-30 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)]">
                                           <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm mr-3 shrink-0 shadow-sm z-20 ${record?.check_in ? 'bg-indigo-500 text-white' : 'bg-gray-200 dark:bg-neutral-700 text-gray-500 dark:text-gray-400'}`}>
                                             {avatarInitial}
                                           </div>
