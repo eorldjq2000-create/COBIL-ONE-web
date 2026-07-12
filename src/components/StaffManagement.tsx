@@ -38,7 +38,7 @@ interface BranchTransfer {
 type PermTab = 'basic' | 'orders' | 'erp' | 'alerts';
 
 export default function StaffManagement() {
-  const { appUser } = useAuth();
+  const { appUser, currentViewBranchId } = useAuth();
   const [staff, setStaff] = useState<StaffUser[]>([]);
   const [selectedPermissionsUser, setSelectedPermissionsUser] = useState<StaffUser | null>(null);
   const [customPermissions, setCustomPermissions] = useState<UserPermissions>({});
