@@ -279,84 +279,171 @@ function HRContent() {
         {loading ? (
           <div className="py-12 text-center text-gray-400">로딩 중...</div>
         ) : (
-          visibleBranches.map(branch => {
-            const branchStaff = allStaff.filter(s => s.branch === branch);
-            const workTypes = ['근무자', '알바', '프리랜서', '퇴직자'];
-            
-            return (
-              <BranchSection key={branch} branch={branch} count={branchStaff.length}>
-                <div className="p-4 space-y-6">
-                  {branchStaff.length === 0 ? (
-                    <div className="py-6 text-center text-gray-400">이 지점에 등록된 직원이 없습니다.</div>
-                  ) : (
-                    workTypes.map(wt => {
-                      const typeStaff = branchStaff.filter(s => s.work_type === wt);
-                      if (typeStaff.length === 0) return null;
-                      
-                      return (
-                        <div key={wt} className="space-y-4">
-                          <h4 className="font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-2">
-                            <span className="w-1.5 h-4 bg-indigo-500 rounded-full"></span>
-                            {wt} <span className="text-xs text-gray-400 font-normal">({typeStaff.length})</span>
-                          </h4>
-                          <div className="space-y-3">
-                            {typeStaff.map(staff => {
-                              const record = dateAttendances.find(a => a.uid === staff.uid || a.employee_name === staff.user_name || a.employee_name === staff.name);
-                              
-                              let workDuration = '';
-                              if (record && record.check_in && record.check_out) {
-                                const [h1, m1] = record.check_in.split(':').map(Number);
-                                const [h2, m2] = record.check_out.split(':').map(Number);
-                                let mins = (h2 * 60 + m2) - (h1 * 60 + m1);
-                                if (mins < 0) mins += 24 * 60;
-                                const dh = Math.floor(mins / 60);
-                                const dm = mins % 60;
-                                workDuration = `${dh}시간 ${dm}분 근무`;
-                              } else if (record && record.check_in) {
-                                workDuration = '근무 중';
-                              } else {
-                                workDuration = '미출근';
-                              }
+          <div className="overflow-x-auto pb-4">
+            <div className="min-w-[800px]">
+              {visibleBranches.map(branch => {
+                const branchStaff = allStaff.filter(s => s.branch === branch);
+                const workTypes = ['근무자', '알바', '프리랜서', '퇴직자'];
+                
+                // 타임라인 기준 설정
+                const START_HOUR = 8; // 오전 8시
+                const END_HOUR = 23; // 오후 11시
+                const TOTAL_MINUTES = (END_HOUR - START_HOUR) * 60;
 
-                              const empName = staff.user_name || staff.name || '?';
-                              const avatarInitial = empName.charAt(0);
+                const timeToPercent = (timeStr: string) => {
+                  if (!timeStr) return 0;
+                  const [h, m] = timeStr.split(':').map(Number);
+                  const mins = (h * 60 + m) - (START_HOUR * 60);
+                  const clamped = Math.max(0, Math.min(mins, TOTAL_MINUTES));
+                  return (clamped / TOTAL_MINUTES) * 100;
+                };
+
+                return (
+                  <BranchSection key={branch} branch={branch} count={branchStaff.length}>
+                    <div className="p-4 space-y-8">
+                      {branchStaff.length === 0 ? (
+                        <div className="py-6 text-center text-gray-400">이 지점에 등록된 직원이 없습니다.</div>
+                      ) : (
+                        workTypes.map(wt => {
+                          const typeStaff = branchStaff.filter(s => s.work_type === wt);
+                          if (typeStaff.length === 0) return null;
+                          
+                          return (
+                            <div key={wt} className="space-y-2">
+                              <h4 className="font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-2 mb-4">
+                                <span className="w-1.5 h-4 bg-indigo-500 rounded-full"></span>
+                                {wt} <span className="text-xs text-gray-400 font-normal">({typeStaff.length})</span>
+                              </h4>
                               
-                              return (
-                                <div key={staff.uid} className="flex items-center border border-gray-100 dark:border-neutral-800 rounded-xl p-2 pl-3 hover:bg-gray-50 dark:hover:bg-neutral-800/30 transition-colors">
-                                  <div className={`w-12 h-12 rounded-full flex items-center justify-center font-bold text-lg mr-4 shrink-0 shadow-sm ${record?.check_in ? 'bg-blue-500 text-white' : 'bg-gray-200 dark:bg-neutral-700 text-gray-500 dark:text-gray-400'}`}>
-                                    {avatarInitial}
-                                  </div>
-                                  
-                                  <div className="flex-1 flex flex-col justify-center">
-                                    <div className="flex items-center gap-2 mb-1">
-                                      <span className="font-semibold text-gray-800 dark:text-gray-200">{empName}</span>
-                                      <span className="text-xs text-gray-500 dark:text-gray-400">{staff.rank}</span>
-                                    </div>
-                                    <div className={`relative h-9 rounded-r-full rounded-l-full overflow-hidden flex items-center px-4 ${record?.check_in ? 'bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-900/50' : 'bg-gray-50 dark:bg-neutral-800 border border-gray-100 dark:border-neutral-800'}`}>
-                                      <div className="z-10 flex items-center gap-3 w-full">
-                                        <span className={`text-sm font-bold ${record?.check_in ? 'text-blue-700 dark:text-blue-300' : 'text-gray-400'}`}>
-                                          {record ? `${record.check_in || ''} - ${record.check_out || ''}` : '기록 없음'}
-                                        </span>
-                                        {workDuration && (
-                                          <span className={`text-sm ${record?.check_in ? 'text-blue-600/80 dark:text-blue-400/80' : 'text-gray-400'}`}>
-                                            {workDuration}
-                                          </span>
-                                        )}
+                              <div className="relative">
+                                {/* 시간축 눈금 (헤더) */}
+                                <div className="flex relative h-6 border-b border-gray-100 dark:border-neutral-800 mb-2 ml-48">
+                                  {Array.from({ length: END_HOUR - START_HOUR + 1 }).map((_, i) => {
+                                    const hour = START_HOUR + i;
+                                    const label = hour < 12 ? `오전 ${hour}시` : hour === 12 ? '오후 12시' : `오후 ${hour - 12}시`;
+                                    return (
+                                      <div key={i} className="absolute text-[11px] text-gray-400 whitespace-nowrap" style={{ left: `${(i * 60 / TOTAL_MINUTES) * 100}%`, transform: 'translateX(-50%)' }}>
+                                        {label}
                                       </div>
-                                    </div>
-                                  </div>
+                                    );
+                                  })}
                                 </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              </BranchSection>
-            );
-          })
+
+                                {/* 배경 세로선 그리드 */}
+                                <div className="absolute top-8 bottom-0 left-48 right-0 pointer-events-none flex z-0">
+                                  {Array.from({ length: END_HOUR - START_HOUR + 1 }).map((_, i) => (
+                                    <div key={i} className="absolute top-0 bottom-0 border-l border-gray-100 dark:border-neutral-800" style={{ left: `${(i * 60 / TOTAL_MINUTES) * 100}%` }}></div>
+                                  ))}
+                                </div>
+
+                                {/* 직원 목록 */}
+                                <div className="space-y-4 relative z-10 pt-2">
+                                  {typeStaff.map(staff => {
+                                    const record = dateAttendances.find(a => a.uid === staff.uid || a.employee_name === staff.user_name || a.employee_name === staff.name);
+                                    
+                                    let workDuration = '';
+                                    let startPct = 0;
+                                    let endPct = 0;
+                                    let isWorking = false;
+
+                                    if (record && record.check_in) {
+                                      startPct = timeToPercent(record.check_in);
+                                      if (record.check_out) {
+                                        endPct = timeToPercent(record.check_out);
+                                        const [h1, m1] = record.check_in.split(':').map(Number);
+                                        const [h2, m2] = record.check_out.split(':').map(Number);
+                                        let mins = (h2 * 60 + m2) - (h1 * 60 + m1);
+                                        if (mins < 0) mins += 24 * 60;
+                                        workDuration = `${Math.floor(mins / 60)}시간 ${mins % 60}분 근무`;
+                                      } else {
+                                        // 퇴근 안했으면 현재 한국 시간 기준으로 게이지를 채움
+                                        isWorking = true;
+                                        // Date 기준이 아니라 filterDate 기준이므로 오늘인 경우만 실시간 반영
+                                        const now = new Date();
+                                        const nowKST = new Date(now.getTime() + (9 * 60 * 60 * 1000));
+                                        const isToday = attendanceFilterDate === nowKST.toISOString().split('T')[0];
+                                        
+                                        if (isToday) {
+                                          const currentH = nowKST.getUTCHours();
+                                          const currentM = nowKST.getUTCMinutes();
+                                          endPct = timeToPercent(`${currentH}:${currentM}`);
+                                          
+                                          const [h1, m1] = record.check_in.split(':').map(Number);
+                                          let mins = (currentH * 60 + currentM) - (h1 * 60 + m1);
+                                          if (mins < 0) mins += 24 * 60;
+                                          workDuration = `${Math.floor(mins / 60)}시간 ${mins % 60}분 근무 (진행중)`;
+                                        } else {
+                                          endPct = 100; // 과거 날짜인데 퇴근을 안찍었다면 꽉 채움
+                                          workDuration = '퇴근 미체크';
+                                        }
+                                      }
+                                      
+                                      // 최소 너비 보장
+                                      if (endPct - startPct < 2) endPct = startPct + 2;
+                                    }
+
+                                    const empName = staff.user_name || staff.name || '?';
+                                    const avatarInitial = empName.charAt(0);
+                                    
+                                    return (
+                                      <div key={staff.uid} className="flex items-center h-14 relative group">
+                                        {/* 좌측 프로필 (고정 너비) */}
+                                        <div className="w-48 flex items-center pr-2 shrink-0">
+                                          <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm mr-3 shrink-0 shadow-sm z-20 ${record?.check_in ? 'bg-indigo-500 text-white' : 'bg-gray-200 dark:bg-neutral-700 text-gray-500 dark:text-gray-400'}`}>
+                                            {avatarInitial}
+                                          </div>
+                                          <div className="flex flex-col min-w-0">
+                                            <span className="font-semibold text-gray-800 dark:text-gray-200 text-sm truncate">{empName}</span>
+                                            <span className="text-[11px] text-gray-500 dark:text-gray-400 truncate">{staff.rank}</span>
+                                          </div>
+                                        </div>
+                                        
+                                        {/* 우측 타임라인 막대 */}
+                                        <div className="flex-1 relative h-full flex items-center">
+                                          {record?.check_in ? (
+                                            <div 
+                                              className="absolute h-11 rounded-r-full rounded-l-full overflow-hidden flex flex-col justify-center px-4 bg-blue-100 dark:bg-blue-900/40 border border-blue-200 dark:border-blue-800 shadow-sm transition-all duration-500" 
+                                              style={{ left: `${startPct}%`, width: `${endPct - startPct}%`, minWidth: '180px' }}
+                                            >
+                                              {/* 빗금(스트라이프) 배경 애니메이션 */}
+                                              <div 
+                                                className="absolute inset-0 opacity-20 pointer-events-none" 
+                                                style={{ 
+                                                  backgroundImage: 'repeating-linear-gradient(45deg, transparent, transparent 10px, #2563eb 10px, #2563eb 20px)' 
+                                                }}
+                                              ></div>
+                                              
+                                              {/* 막대 내부 텍스트 */}
+                                              <div className="relative z-10 flex flex-col">
+                                                <span className="text-sm font-bold text-blue-900 dark:text-blue-100 truncate">
+                                                  {record.check_in} - {record.check_out || ''}
+                                                </span>
+                                                <span className="text-[11px] text-blue-700 dark:text-blue-300 truncate font-medium">
+                                                  {workDuration}
+                                                </span>
+                                              </div>
+                                            </div>
+                                          ) : (
+                                            <div className="absolute h-10 flex items-center px-4 rounded-full bg-gray-50 dark:bg-neutral-800/50 border border-gray-100 dark:border-neutral-800" style={{ left: '0%', width: '120px' }}>
+                                              <span className="text-xs text-gray-400">미출근</span>
+                                            </div>
+                                          )}
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  </BranchSection>
+                );
+              })}
+            </div>
+          </div>
         )}
       </div>
     );
