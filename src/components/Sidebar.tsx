@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 import { collection, query, onSnapshot, where, addDoc, serverTimestamp, updateDoc, doc } from "firebase/firestore"
 import { db, auth } from "@/lib/firebase"
 import { signOut } from "firebase/auth"
-import { useAuth, RankWeight } from "@/contexts/AuthContext"
+import { useAuth, RankWeight, UserPermissions } from "@/contexts/AuthContext"
 import { getPlanLimits } from "@/lib/planLimits"
 import { Home, Users, Settings, LogOut, X, Package, FolderTree, FolderPlus, ChevronDown, ChevronRight, Plus, ClipboardList, Building2, FileCheck, Megaphone, Edit2, Save, Shield, HeadphonesIcon, CreditCard, Smartphone, Lock, MessageSquare, BarChart, HelpCircle, Trash2, Calculator, Box, FileText, Briefcase } from "lucide-react"
 import Link from "next/link"
@@ -165,6 +165,7 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
     const isHQAuth = appUser.role === 'master' || appUser.custom_permissions?.canViewAllBranches;
     if (!isHQAuth) return;
 
+    const companyCode = appUser?.company_code;
     if (!companyCode) return;
     
     const branchesRef = collection(db, "Companies", companyCode, "Branches");
