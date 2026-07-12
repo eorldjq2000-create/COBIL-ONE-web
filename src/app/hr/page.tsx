@@ -40,6 +40,8 @@ function HRContent() {
   const [uniqueBranches, setUniqueBranches] = useState<string[]>([]);
   // 지점별 섹션 펼침/접힘
   const [expandedBranches, setExpandedBranches] = useState<Record<string, boolean>>({});
+  // 타임라인 스와이프 상태
+  const [touchStartX, setTouchStartX] = useState<number | null>(null);
 
   const canViewAllPayroll = appUser?.role === 'master' || appUser?.rank === '대표' || appUser?.custom_permissions?.canViewAllPayroll;
   const isDirectorOrAbove = appUser?.role === 'master' || appUser?.rank === '대표' || appUser?.rank === '이사';
@@ -139,15 +141,25 @@ function HRContent() {
   const handleCheckIn = async () => {
     const cc = appUser!.company_code;
     const now = new Date();
+    // UTC 시간에 9시간을 더하여 KST 기준의 객체 생성
     const kst = new Date(now.getTime() + (9 * 60 * 60 * 1000));
     const today = kst.toISOString().split('T')[0];
-    const currentTime = kst.toTimeString().slice(0, 5);
-    const existing = attendances.find(a => a.date === today && a.uid === appUser!.uid);
-    if (existing?.check_in && !existing?.check_out) {
+    const currentTime = kst.toISOString().split('T')[1].slice(0, 5); // KST HH:mm
+
+    // 미퇴근 기록(check_out이 null) 중 내 것 찾기 (날짜 무관하게 찾아서 전일 야간근무 퇴근 가능하게 함)
+    const existing = attendances.find(a => a.uid === appUser!.uid && !a.check_out);
+    
+    if (existing) {
       if (!window.confirm('퇴근 처리하시겠습니까?')) return;
       await updateDoc(doc(db, 'Companies', cc, 'Attendance', existing.id), { check_out: currentTime, updated_at: serverTimestamp() });
       toast.success('퇴근 처리 완료');
-    } else if (!existing) {
+    } else {
+      // 이미 오늘 출근/퇴근이 모두 완료된 기록이 있는지 확인
+      const alreadyDoneToday = attendances.find(a => a.date === today && a.uid === appUser!.uid && a.check_in && a.check_out);
+      if (alreadyDoneToday) {
+        toast.info('오늘 출퇴근 기록이 이미 완료되었습니다.');
+        return;
+      }
       if (!window.confirm('출근 처리하시겠습니까?')) return;
       await addDoc(collection(db, 'Companies', cc, 'Attendance'), {
         uid: appUser!.uid,
@@ -156,7 +168,7 @@ function HRContent() {
         created_at: serverTimestamp(),
       });
       toast.success('출근 처리 완료');
-    } else { toast.info('오늘 출퇴근 기록이 이미 완료되었습니다.'); }
+    }
     loadAll();
   };
 
@@ -273,6 +285,33 @@ function HRContent() {
       setAttendanceFilterDate(nowKST.toISOString().split('T')[0]);
     };
 
+    const handleSwipeStart = (e: React.TouchEvent | React.MouseEvent) => {
+      if ('touches' in e) {
+        setTouchStartX(e.touches[0].clientX);
+      } else {
+        setTouchStartX((e as React.MouseEvent).clientX);
+      }
+    };
+
+    const handleSwipeEnd = (e: React.TouchEvent | React.MouseEvent) => {
+      if (touchStartX === null) return;
+      let touchEndX;
+      if ('changedTouches' in e) {
+        touchEndX = e.changedTouches[0].clientX;
+      } else {
+        touchEndX = (e as React.MouseEvent).clientX;
+      }
+      const diff = touchStartX - touchEndX;
+      
+      // 80px 이상 드래그 시 이동
+      if (diff > 80) {
+        changeDateByDays(1); // 왼쪽으로 밀면 다음날
+      } else if (diff < -80) {
+        changeDateByDays(-1); // 오른쪽으로 당기면 이전날
+      }
+      setTouchStartX(null);
+    };
+
     return (
       <div className="space-y-4">
         <div className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 p-4 flex flex-wrap items-center shadow-sm">
@@ -334,7 +373,14 @@ function HRContent() {
         {loading ? (
           <div className="py-12 text-center text-gray-400">로딩 중...</div>
         ) : (
-          <div className="overflow-x-auto pb-4">
+          <div 
+            className="overflow-x-auto pb-4 cursor-grab active:cursor-grabbing select-none"
+            onTouchStart={handleSwipeStart}
+            onTouchEnd={handleSwipeEnd}
+            onMouseDown={handleSwipeStart}
+            onMouseUp={handleSwipeEnd}
+            onMouseLeave={() => setTouchStartX(null)}
+          >
             <div className="min-w-[800px]">
               {visibleBranches.map(branch => {
                 const branchStaff = allStaff.filter(s => s.branch === branch);
@@ -400,41 +446,53 @@ function HRContent() {
                                     let startPct = 0;
                                     let endPct = 0;
                                     let isWorking = false;
+                                    let inTimeStr = '';
+                                    let outTimeStr = '';
 
                                     if (record && record.check_in) {
+                                      inTimeStr = record.check_in;
                                       startPct = timeToPercent(record.check_in);
                                       if (record.check_out) {
+                                        outTimeStr = record.check_out;
                                         endPct = timeToPercent(record.check_out);
                                         const [h1, m1] = record.check_in.split(':').map(Number);
                                         const [h2, m2] = record.check_out.split(':').map(Number);
+                                        
+                                        // 자정을 넘긴 퇴근 (h2 < h1 인 경우)
                                         let mins = (h2 * 60 + m2) - (h1 * 60 + m1);
-                                        if (mins < 0) mins += 24 * 60;
+                                        if (mins < 0) {
+                                          mins += 24 * 60;
+                                          endPct = 100; // 다음날이므로 타임라인 오른쪽 끝까지 채움
+                                        }
+                                        
                                         workDuration = `${Math.floor(mins / 60)}시간 ${mins % 60}분 근무`;
                                       } else {
                                         // 퇴근 안했으면 현재 한국 시간 기준으로 게이지를 채움
                                         isWorking = true;
-                                        // Date 기준이 아니라 filterDate 기준이므로 오늘인 경우만 실시간 반영
                                         const now = new Date();
-                                        const nowKST = new Date(now.getTime() + (9 * 60 * 60 * 1000));
-                                        const isToday = attendanceFilterDate === nowKST.toISOString().split('T')[0];
+                                        const kst = new Date(now.getTime() + (9 * 60 * 60 * 1000));
+                                        const isToday = attendanceFilterDate === kst.toISOString().split('T')[0];
                                         
                                         if (isToday) {
-                                          const currentH = nowKST.getUTCHours();
-                                          const currentM = nowKST.getUTCMinutes();
+                                          const currentH = Number(kst.toISOString().split('T')[1].slice(0, 2));
+                                          const currentM = Number(kst.toISOString().split('T')[1].slice(3, 5));
                                           endPct = timeToPercent(`${currentH}:${currentM}`);
                                           
                                           const [h1, m1] = record.check_in.split(':').map(Number);
                                           let mins = (currentH * 60 + currentM) - (h1 * 60 + m1);
-                                          if (mins < 0) mins += 24 * 60;
+                                          if (mins < 0) {
+                                            mins += 24 * 60;
+                                            endPct = 100;
+                                          }
                                           workDuration = `${Math.floor(mins / 60)}시간 ${mins % 60}분 근무 (진행중)`;
                                         } else {
-                                          endPct = 100; // 과거 날짜인데 퇴근을 안찍었다면 꽉 채움
-                                          workDuration = '퇴근 미체크';
+                                          endPct = 100; // 과거 날짜인데 퇴근을 안찍었다면 끝까지 채움
+                                          workDuration = '퇴근 미체크 (진행중)';
                                         }
                                       }
                                       
-                                      // 최소 너비 보장
-                                      if (endPct - startPct < 2) endPct = startPct + 2;
+                                      // 최소 너비 보장 및 좌우 역전 방지
+                                      if (endPct <= startPct) endPct = startPct + 2;
                                     }
 
                                     const empName = staff.user_name || staff.name || '?';
