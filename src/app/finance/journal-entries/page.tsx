@@ -1,11 +1,12 @@
 "use client";
 import React, { useState, useEffect } from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
-import { Plus, ArrowLeft, Lock, Search, Filter, Calendar, ArrowDownUp } from "lucide-react";
+import { Plus, ArrowLeft, Lock, Search, Filter, Calendar, ArrowDownUp, Download, Printer } from "lucide-react";
 import Link from "next/link";
 import JournalEntryForm from "@/components/finance/JournalEntryForm";
 import { useAuth } from '@/contexts/AuthContext';
 import { auth } from '@/lib/firebase';
+import * as XLSX from 'xlsx';
 
 export default function JournalEntriesPage() {
   const { appUser } = useAuth();
@@ -149,6 +150,24 @@ export default function JournalEntriesPage() {
     setSortOrder(prev => prev === 'desc' ? 'asc' : 'desc');
   };
 
+  // 엑셀 다운로드
+  const downloadExcel = () => {
+    const rows = filteredEntries.map(e => ({
+      날짜: e.date,
+      계정과목: e.lines?.map((l: any) => l.account_name).filter(Boolean).join(' / ') || '',
+      차변합계: e.lines?.filter((l: any) => l.debit > 0).reduce((s: number, l: any) => s + (l.debit || 0), 0) || '',
+      대변합계: e.lines?.filter((l: any) => l.credit > 0).reduce((s: number, l: any) => s + (l.credit || 0), 0) || '',
+      적요: e.description || '',
+      거래처: e.client_name || '',
+      프로젝트: e.project_name || '',
+      작성자: e.creator_name || '',
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, '일반전표');
+    XLSX.writeFile(wb, `일반전표_${new Date().toISOString().slice(0,10)}.xlsx`);
+  };
+
   if (appUser && !hasCustomPermission) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[50vh] p-8 text-center bg-gray-50 dark:bg-neutral-900 rounded-xl m-4">
@@ -170,15 +189,25 @@ export default function JournalEntriesPage() {
             <ArrowLeft className="w-6 h-6 text-gray-500" />
           </Link>
           <h1 className="text-3xl font-bold flex-1 text-gray-900 dark:text-white">일반전표 관리</h1>
-          {!showForm && (
-            <button
-              onClick={() => setShowForm(true)}
-              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg flex items-center gap-2 shadow-sm"
-            >
-              <Plus className="w-4 h-4" />
-              전표 등록
+          <div className="flex items-center gap-2 no-print">
+            <button onClick={downloadExcel}
+              className="px-3 py-2 border border-green-600 text-green-600 hover:bg-green-50 font-medium rounded-lg flex items-center gap-2">
+              <Download className="w-4 h-4" /> 엑셀
             </button>
-          )}
+            <button onClick={() => window.print()}
+              className="px-3 py-2 border border-gray-400 text-gray-600 hover:bg-gray-50 font-medium rounded-lg flex items-center gap-2">
+              프린트
+            </button>
+            {!showForm && (
+              <button
+                onClick={() => setShowForm(true)}
+                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg flex items-center gap-2 shadow-sm"
+              >
+                <Plus className="w-4 h-4" />
+                전표 등록
+              </button>
+            )}
+          </div>
         </div>
 
         {showForm ? (

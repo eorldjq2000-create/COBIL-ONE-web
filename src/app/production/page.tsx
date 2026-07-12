@@ -4,15 +4,23 @@ import SubscriptionGuard from "@/components/SubscriptionGuard";
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/lib/firebase';
 import { collection, query, where, orderBy, getDocs, addDoc, updateDoc, doc, serverTimestamp, runTransaction } from 'firebase/firestore';
-import { Box, Plus, X, ChevronRight, Package, Layers, Lock, ArrowRightLeft, FolderOpen, Play, CheckCircle, Search } from "lucide-react";
+import { Box, Plus, X, ChevronRight, Package, Layers, Lock, ArrowRightLeft, FolderOpen, Play, CheckCircle, Search, Download, Building2 } from "lucide-react";
 import { toast } from 'sonner';
 import { useSearchParams, useRouter } from 'next/navigation';
+import * as XLSX from 'xlsx';
 
 function ProductionContent() {
   const { appUser } = useAuth();
   const searchParams = useSearchParams();
   const router = useRouter();
   const hasCustomPermission = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewProduction !== false;
+  const isDirectorOrAbove = appUser?.role === 'master' || appUser?.rank === '대표' || appUser?.rank === '이사';
+  const myBranch = (appUser as any)?.branch || '본사';
+  // 내 지점에 속한 창고만 필터링 (대표/이사는 전체)
+  const getMyWarehouseIds = () => {
+    if (isDirectorOrAbove) return null; // null이면 전체
+    return warehouses.filter(w => !w.branch_id || w.branch_id === myBranch || w.branch_id === 'ALL').map((w: any) => w.id);
+  };
   
   const tab = (searchParams.get('tab') as 'bom' | 'orders') || 'bom';
   const switchTab = (t: string) => router.push(`/production?tab=${t}`, { scroll: false });
@@ -69,8 +77,13 @@ function ProductionContent() {
   const loadOrders = async () => {
     const cc = appUser!.company_code;
     const snap = await getDocs(collection(db, 'Companies', cc, 'ProductionOrders'));
-    const data = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    let data = snap.docs.map(d => ({ id: d.id, ...d.data() })) as any[];
     data.sort((a: any, b: any) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0));
+    // 지점별 권한 필터링 (대표/이사가 아니면 본인 지점 창고의 생산지시만)
+    if (!isDirectorOrAbove) {
+      const myWIds = warehouses.filter(w => !w.branch_id || w.branch_id === myBranch || w.branch_id === 'ALL').map((w: any) => w.id);
+      if (myWIds.length > 0) data = data.filter(o => myWIds.includes(o.warehouse_id));
+    }
     setOrders(data);
   };
 
@@ -234,6 +247,23 @@ function ProductionContent() {
   const STATUS_MAP: Record<string, string> = { PLANNED: '계획(대기)', IN_PROGRESS: '생산 중', COMPLETED: '완료' };
   const STATUS_COLOR: Record<string, string> = { PLANNED: 'bg-gray-100 text-gray-600', IN_PROGRESS: 'bg-blue-100 text-blue-700 font-bold', COMPLETED: 'bg-green-100 text-green-700 font-bold' };
 
+  // 엑셀 다운로드 함수
+  const downloadOrdersExcel = () => {
+    const rows = orders.map(o => ({
+      제품명: o.product_name,
+      '생산라인/창고': o.warehouse_name || '미지정',
+      계획수량: o.planned_qty,
+      계획일: o.planned_date,
+      상태: STATUS_MAP[o.status] || o.status,
+      메모: o.memo || '',
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, '생산지시');
+    XLSX.writeFile(wb, `생산지시_${new Date().toISOString().slice(0,10)}.xlsx`);
+    toast.success('엑셀 파일이 다운로드되었습니다.');
+  };
+
   // 필터링된 BOM 리스트
   const filteredBoms = useMemo(() => {
     let result = boms;
@@ -271,6 +301,11 @@ function ProductionContent() {
             <Box className="text-indigo-500" /> 생산 & 다단계 BOM
           </h1>
           <div className="flex gap-2">
+            {tab === 'orders' && (
+              <button onClick={downloadOrdersExcel} className="flex items-center gap-2 px-4 py-2 border border-green-600 text-green-600 hover:bg-green-50 rounded-lg text-sm font-medium transition-colors">
+                <Download className="w-4 h-4" /> 엑셀 다운로드
+              </button>
+            )}
             <button onClick={() => setShowBomForm(true)} className="flex items-center gap-2 px-4 py-2 border border-indigo-600 text-indigo-600 hover:bg-indigo-50 rounded-lg text-sm font-medium transition-colors">
               <Layers className="w-4 h-4" /> BOM 등록
             </button>

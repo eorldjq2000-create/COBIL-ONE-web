@@ -42,3 +42,107 @@ body {
     color: #ffffff;
   }
 }
+
+/* ============================================
+   프린트 최적화 (Print Optimization)
+   window.print() 호출 시 테이블만 깔끔하게 출력
+   ============================================ */
+@media print {
+  /* 사이드바, 헤더, 버튼, 모달, 네비게이션 숨기기 */
+  nav,
+  aside,
+  header,
+  .no-print,
+  button,
+  [data-sidebar],
+  [role="navigation"],
+  .fixed {
+    display: none !important;
+  }
+
+  /* 본문 여백 제거 */
+  body {
+    margin: 0;
+    padding: 0;
+    background: white !important;
+    color: black !important;
+    font-size: 11px;
+    font-family: 'Malgun Gothic', '맑은 고딕', Arial, sans-serif;
+  }
+
+  /* A4 페이지 설정 */
+  @page {
+    size: A4;
+    margin: 15mm 12mm;
+  }
+
+  /* 메인 콘텐츠 영역 전체 너비 사용 */
+  main,
+  .p-6,
+  .max-w-7xl {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+  }
+
+  /* 테이블 스타일 */
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    font-size: 10px;
+    page-break-inside: auto;
+  }
+
+  thead {
+    display: table-header-group;
+    background: #1e3a5f !important;
+    color: white !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  th {
+    background: #1e3a5f !important;
+    color: white !important;
+    padding: 6px 8px !important;
+    border: 1px solid #ccc !important;
+    font-weight: 600;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  td {
+    padding: 5px 8px !important;
+    border: 1px solid #ddd !important;
+    color: black !important;
+    vertical-align: top;
+  }
+
+  tr {
+    page-break-inside: avoid;
+  }
+
+  /* 배지/태그 단색 처리 */
+  span[class*="bg-"] {
+    background: #f0f0f0 !important;
+    color: black !important;
+    border: 1px solid #ccc !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* 다크모드 무효화 */
+  .dark {
+    background: white !important;
+    color: black !important;
+  }
+
+  /* 인쇄 제목 표시 */
+  h1 {
+    font-size: 16px !important;
+    margin-bottom: 12px !important;
+    color: black !important;
+  }
+}
+

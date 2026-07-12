@@ -7,9 +7,10 @@ import {
   collection, query, where, orderBy, getDocs, addDoc, updateDoc,
   doc, serverTimestamp, onSnapshot
 } from 'firebase/firestore';
-import { CreditCard, Plus, Search, ArrowRight, Package, ClipboardList, TrendingUp, X, FileCheck, Mail, CheckCircle2, XCircle, Clock, Lock, AlertCircle, Building2, ChevronUp, ChevronDown } from "lucide-react";
+import { CreditCard, Plus, Search, ArrowRight, Package, ClipboardList, TrendingUp, X, FileCheck, Mail, CheckCircle2, XCircle, Clock, Lock, AlertCircle, Building2, ChevronUp, ChevronDown, Camera, Download, FileText } from "lucide-react";
 import { toast } from 'sonner';
 import { useSearchParams, useRouter } from 'next/navigation';
+import * as XLSX from 'xlsx';
 
 type OrderStatus = 'QUOTE' | 'ORDER' | 'SHIPPING' | 'DELIVERED' | 'CANCELED';
 const STATUS_LABELS: Record<OrderStatus, { label: string; color: string }> = {
@@ -48,6 +49,12 @@ function SalesContent() {
   const [orderQty, setOrderQty] = useState<number | ''>('');
   const [selectedClient, setSelectedClient] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // OCR 상태
+  const [showOcrModal, setShowOcrModal] = useState(false);
+  const [ocrImage, setOcrImage] = useState<string | null>(null);
+  const [ocrText, setOcrText] = useState('');
+  const [ocrLoading, setOcrLoading] = useState(false);
+  const [ocrParsed, setOcrParsed] = useState({ client: '', title: '', amount: '', memo: '' });
 
   // 현재 필터링할 지점 ID 구하기 (HQ/ALL 이면 undefined)
   const getFilterBranch = () => {
@@ -197,6 +204,67 @@ function SalesContent() {
     } catch { toast.error('발주 기안 상신에 실패했습니다.'); } finally { setIsSubmitting(false); }
   };
 
+  // OCR 실행
+  const handleOcr = async () => {
+    if (!ocrImage) return;
+    setOcrLoading(true);
+    try {
+      const { createWorker } = await import('tesseract.js');
+      const worker = await createWorker('kor+eng');
+      const { data: { text } } = await worker.recognize(ocrImage);
+      await worker.terminate();
+      setOcrText(text);
+      // 간단한 파싱: 숫자 패턴으로 금액 추출
+      const amountMatch = text.match(/([\d,]+)\s*원/);
+      const amount = amountMatch ? amountMatch[1].replace(/,/g, '') : '';
+      setOcrParsed(prev => ({ ...prev, amount, memo: text.slice(0, 100) }));
+      toast.success('OCR 인식이 완료되었습니다. 내용을 확인하고 수정해주세요.');
+    } catch (e) {
+      console.error(e);
+      toast.error('OCR 처리 중 오류가 발생했습니다.');
+    } finally {
+      setOcrLoading(false);
+    }
+  };
+
+  // OCR 결과로 주문 등록
+  const handleOcrRegister = async () => {
+    if (!ocrParsed.client || !ocrParsed.title || !ocrParsed.amount) {
+      toast.error('필수 항목(거래처, 제목, 금액)을 입력해주세요.'); return;
+    }
+    try {
+      const cc = appUser!.company_code;
+      await addDoc(collection(db, 'Companies', cc, 'SalesOrders'), {
+        ...ocrParsed, amount: Number(ocrParsed.amount), status: 'PENDING',
+        type: 'PURCHASE', branch_id: appUser!.branch || '본사',
+        created_by: appUser!.uid, creator_name: appUser!.user_name || '관리자',
+        created_at: serverTimestamp(), source: 'OCR',
+      });
+      toast.success('영수증 데이터가 구매 내역으로 등록되었습니다.');
+      setShowOcrModal(false);
+      setOcrImage(null); setOcrText(''); setOcrParsed({ client: '', title: '', amount: '', memo: '' });
+      loadSalesOrders();
+    } catch (e) { toast.error('등록 실패'); }
+  };
+
+  // 엑셀 다운로드
+  const downloadSalesExcel = () => {
+    const rows = filtered.map(o => ({
+      거래처: o.client,
+      제목: o.title,
+      유형: o.type === 'SALE' ? '영업' : '구매',
+      금액: o.amount,
+      상태: o.status,
+      메모: o.memo || '',
+      등록일: o.created_at?.toDate?.()?.toLocaleDateString('ko-KR') || '',
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, '영업구매주문');
+    XLSX.writeFile(wb, `영업구매_${new Date().toISOString().slice(0,10)}.xlsx`);
+    toast.success('엑셀 파일이 다운로드되었습니다.');
+  };
+
   const handleApproveOrder = async (orderId: string, action: 'APPROVED' | 'REJECTED') => {
     try {
       await updateDoc(doc(db, 'Companies', appUser!.company_code, 'Orders', orderId), {
@@ -255,15 +323,27 @@ function SalesContent() {
     <SubscriptionGuard moduleId="sales">
       <div className="p-6 max-w-7xl mx-auto space-y-6">
         {/* Header */}
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between flex-wrap gap-3">
           <h1 className="text-2xl font-bold flex items-center gap-2 text-gray-900 dark:text-white">
             <CreditCard className="text-indigo-500" /> 영업 & 구매 사이클
           </h1>
-          {tab === 'sales' && canWrite && (
-            <button onClick={() => setShowForm(true)} className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium">
-              <Plus className="w-4 h-4" /> 주문 등록
-            </button>
-          )}
+          <div className="flex items-center gap-2">
+            {tab === 'sales' && (
+              <>
+                <button onClick={downloadSalesExcel} className="flex items-center gap-2 px-3 py-2 border border-green-600 text-green-600 hover:bg-green-50 rounded-lg text-sm font-medium transition-colors">
+                  <Download className="w-4 h-4" /> 엑셀
+                </button>
+                <button onClick={() => setShowOcrModal(true)} className="flex items-center gap-2 px-3 py-2 border border-orange-500 text-orange-500 hover:bg-orange-50 rounded-lg text-sm font-medium transition-colors">
+                  <Camera className="w-4 h-4" /> 영수증 OCR
+                </button>
+              </>
+            )}
+            {tab === 'sales' && canWrite && (
+              <button onClick={() => setShowForm(true)} className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium">
+                <Plus className="w-4 h-4" /> 주문 등록
+              </button>
+            )}
+          </div>
         </div>
 
         {/* 탭 */}
@@ -592,6 +672,68 @@ function SalesContent() {
                   <button type="submit" className="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium">등록하기</button>
                 </div>
               </form>
+            </div>
+          </div>
+        )}
+        {/* OCR 모달 */}
+        {showOcrModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+            <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-lg border border-gray-200 dark:border-neutral-800 overflow-hidden">
+              <div className="p-5 border-b border-gray-100 dark:border-neutral-800 bg-gray-50/50 dark:bg-neutral-800/30 flex items-center justify-between">
+                <h2 className="font-bold text-lg text-gray-900 dark:text-white flex items-center gap-2">
+                  <Camera className="w-5 h-5 text-orange-500" /> 종이영수증 OCR 판독
+                </h2>
+                <button onClick={() => setShowOcrModal(false)} className="p-1 hover:bg-gray-200 dark:hover:bg-neutral-700 rounded-full">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <div className="p-5 space-y-4">
+                {/* 이미지 업로드 */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">영수증 이미지 업로드</label>
+                  <input type="file" accept="image/*" onChange={e => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = ev => setOcrImage(ev.target?.result as string);
+                    reader.readAsDataURL(file);
+                  }} className="w-full text-sm text-gray-600" />
+                  {ocrImage && <img src={ocrImage} alt="영수증" className="mt-2 max-h-40 rounded-lg object-contain border border-gray-200" />}
+                </div>
+                <button onClick={handleOcr} disabled={!ocrImage || ocrLoading}
+                  className="w-full py-2.5 bg-orange-500 hover:bg-orange-600 text-white rounded-lg text-sm font-bold disabled:opacity-50 flex items-center justify-center gap-2">
+                  {ocrLoading ? <><span className="animate-spin w-4 h-4 border-2 border-white border-t-transparent rounded-full"></span> 인식 중...</> : <><FileText className="w-4 h-4" /> OCR 텍스트 인식</>}
+                </button>
+                {ocrText && (
+                  <div className="bg-gray-50 dark:bg-neutral-800 rounded-lg p-3 text-xs text-gray-600 dark:text-gray-300 max-h-28 overflow-y-auto border border-gray-200 dark:border-neutral-700">
+                    <p className="font-semibold mb-1 text-gray-700 dark:text-gray-200">인식된 원문:</p>
+                    <pre className="whitespace-pre-wrap">{ocrText}</pre>
+                  </div>
+                )}
+                {/* 파싱 결과 폼 */}
+                {ocrText && (
+                  <div className="space-y-2">
+                    <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">거래 정보 확인 및 수정</p>
+                    {[
+                      { label: '거래처 *', key: 'client', placeholder: '거래처명' },
+                      { label: '제목 *', key: 'title', placeholder: '거래 내용' },
+                      { label: '금액 (원) *', key: 'amount', placeholder: '숫자만 입력', type: 'number' },
+                      { label: '메모', key: 'memo', placeholder: '기타' },
+                    ].map(f => (
+                      <div key={f.key}>
+                        <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-0.5">{f.label}</label>
+                        <input type={f.type || 'text'} value={(ocrParsed as any)[f.key]} placeholder={f.placeholder}
+                          onChange={e => setOcrParsed(prev => ({ ...prev, [f.key]: e.target.value }))}
+                          className="w-full px-3 py-1.5 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent" />
+                      </div>
+                    ))}
+                    <button onClick={handleOcrRegister}
+                      className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-bold mt-2">
+                      구매 내역으로 등록
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         )}
