@@ -41,10 +41,6 @@ function HRContent() {
   // 지점별 섹션 펼침/접힘
   const [expandedBranches, setExpandedBranches] = useState<Record<string, boolean>>({});
   // 타임라인 가로 드래그 상태 (ref 방식, 클로저 스테일 방지)
-  const isDraggingRef = useRef(false);
-  const startXRef = useRef(0);
-  const scrollLeftRef = useRef(0);
-  const timelineScrollRef = useRef<HTMLDivElement>(null);
 
   const canViewAllPayroll = appUser?.role === 'master' || appUser?.rank === '대표' || appUser?.custom_permissions?.canViewAllPayroll;
   const isDirectorOrAbove = appUser?.role === 'master' || appUser?.rank === '대표' || appUser?.rank === '이사';
@@ -284,17 +280,24 @@ function HRContent() {
 
     // 타임라인 오른쪽 영역 드래그 스크롤 핸들러 (ref 방식 - 클로저 stale 없음)
     const handleTimelineDragStart = (e: React.MouseEvent | React.TouchEvent) => {
-      isDraggingRef.current = true;
-      const pageX = 'touches' in e ? e.touches[0].pageX : e.pageX;
-      startXRef.current = pageX;
-      scrollLeftRef.current = timelineScrollRef.current?.scrollLeft || 0;
-    };
-    const handleTimelineDragEnd = () => { isDraggingRef.current = false; };
-    const handleTimelineDragMove = (e: React.MouseEvent | React.TouchEvent) => {
-      if (!isDraggingRef.current || !timelineScrollRef.current) return;
+      const target = e.currentTarget as HTMLDivElement;
+      target.dataset.isDragging = 'true';
       const pageX = 'touches' in e ? e.touches[0].pageX : (e as React.MouseEvent).pageX;
-      const walk = (startXRef.current - pageX) * 1.2;
-      timelineScrollRef.current.scrollLeft = scrollLeftRef.current + walk;
+      target.dataset.startX = pageX.toString();
+      target.dataset.scrollLeft = target.scrollLeft.toString();
+    };
+    const handleTimelineDragEnd = (e: React.MouseEvent | React.TouchEvent) => { 
+      const target = e.currentTarget as HTMLDivElement;
+      target.dataset.isDragging = 'false'; 
+    };
+    const handleTimelineDragMove = (e: React.MouseEvent | React.TouchEvent) => {
+      const target = e.currentTarget as HTMLDivElement;
+      if (target.dataset.isDragging !== 'true') return;
+      const pageX = 'touches' in e ? e.touches[0].pageX : (e as React.MouseEvent).pageX;
+      const startX = parseFloat(target.dataset.startX || '0');
+      const scrollLeft = parseFloat(target.dataset.scrollLeft || '0');
+      const walk = (startX - pageX) * 1.2;
+      target.scrollLeft = scrollLeft + walk;
     };
 
     return (
@@ -420,7 +423,7 @@ function HRContent() {
 
                                   {/* 우측 타임라인 스크롤 영역 */}
                                   <div
-                                    ref={timelineScrollRef}
+                                    
                                     className="flex-1 overflow-x-auto select-none cursor-grab active:cursor-grabbing"
                                     onMouseDown={handleTimelineDragStart}
                                     onMouseLeave={handleTimelineDragEnd}
