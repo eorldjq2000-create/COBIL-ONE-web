@@ -160,7 +160,7 @@ function HRContent() {
       if (!window.confirm('출근 처리하시겠습니까?')) return;
       await addDoc(collection(db, 'Companies', cc, 'Attendance'), {
         uid: appUser!.uid,
-        employee_name: appUser!.name || (appUser as any).user_name || '직원',
+        employee_name: appUser!.user_name || (appUser as any).user_name || '직원',
         date: today, check_in: currentTime, check_out: null,
         created_at: serverTimestamp(),
       });

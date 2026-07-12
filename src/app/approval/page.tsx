@@ -68,7 +68,7 @@ function ApprovalContent() {
     if (form.doc_type === '휴가신청서') {
       if (!form.start_date || !form.end_date) { toast.error('휴가 시작일과 종료일을 입력해주세요.'); return; }
       await addDoc(collection(db, 'Companies', cc, 'LeaveRequests'), {
-        employee_name: appUser!.name || (appUser as any).user_name || '기안자',
+        employee_name: appUser!.user_name || (appUser as any).user_name || '기안자',
         uid: appUser!.uid,
         type: form.leave_type,
         start_date: form.start_date,
@@ -87,7 +87,7 @@ function ApprovalContent() {
         amount: form.amount ? Number(form.amount) : null,
         approver_name: form.approver_name,
         requester_uid: appUser!.uid,
-        requester_name: appUser!.name || (appUser as any).user_name || '기안자',
+        requester_name: appUser!.user_name || (appUser as any).user_name || '기안자',
         status: 'PENDING',
         comments: [],
         created_at: serverTimestamp(),
@@ -102,7 +102,7 @@ function ApprovalContent() {
 
   const handleApprove = async (id: string, action: 'APPROVED' | 'REJECTED') => {
     const cc = appUser!.company_code;
-    const newComment = { author: appUser!.name || (appUser as any).user_name || '결재자', text: comment || (action === 'APPROVED' ? '승인합니다.' : '반려합니다.'), action, time: new Date().toISOString() };
+    const newComment = { author: appUser!.user_name || (appUser as any).user_name || '결재자', text: comment || (action === 'APPROVED' ? '승인합니다.' : '반려합니다.'), action, time: new Date().toISOString() };
     const d = pendingDocs.find(d => d.id === id);
     if (!d) return;
     const collectionName = d._originalCollection || 'Approvals';

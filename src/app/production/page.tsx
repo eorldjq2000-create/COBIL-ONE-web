@@ -145,7 +145,7 @@ function ProductionContent() {
         status: 'PLANNED',
         created_at: serverTimestamp(),
         created_by: appUser!.uid,
-        creator_name: appUser!.name || '관리자',
+        creator_name: appUser!.user_name || '관리자',
       });
       toast.success('생산지시가 창고와 함께 등록되었습니다.');
       setShowOrderForm(false);
@@ -221,7 +221,7 @@ function ProductionContent() {
             orderId: order.id,
             companyCode: cc,
             uid: appUser!.uid,
-            userName: appUser!.name
+            userName: appUser!.user_name
           })
         });
 
