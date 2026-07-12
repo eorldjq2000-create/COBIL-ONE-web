@@ -38,7 +38,7 @@ function HRContent() {
   const [showPayStubViewer, setShowPayStubViewer] = useState(false);
   const [selectedPayroll, setSelectedPayroll] = useState<any>(null);
   const [payrollSettings, setPayrollSettings] = useState<PayrollSettings>(defaultPayrollSettings);
-  const [payrollForm, setPayrollForm] = useState({ employee_name: '', base_salary: '', bonus: '', deduction: '', month: new Date().toISOString().slice(0, 7), memo: '' });
+  const [payrollForm, setPayrollForm] = useState({ employee_uid: '', employee_name: '', base_salary: '', bonus: '', deduction: '', month: new Date().toISOString().slice(0, 7), memo: '' });
   const [leaveMonth, setLeaveMonth] = useState(new Date().toISOString().slice(0, 7));
   const [leaveForm, setLeaveForm] = useState({ employee_name: '', type: '연차', start_date: '', end_date: '', reason: '' });
   const [payrollFilterMonth, setPayrollFilterMonth] = useState(new Date().toISOString().slice(0, 7));
@@ -203,14 +203,14 @@ function HRContent() {
     const cc = appUser!.company_code;
     const net = Number(payrollForm.base_salary) + Number(payrollForm.bonus || 0) - Number(payrollForm.deduction || 0);
     await addDoc(collection(db, 'Companies', cc, 'Payrolls'), {
-      employee_name: payrollForm.employee_name, month: payrollForm.month,
+      employee_uid: payrollForm.employee_uid, employee_name: payrollForm.employee_name, month: payrollForm.month,
       base_salary: Number(payrollForm.base_salary), bonus: Number(payrollForm.bonus || 0),
       deduction: Number(payrollForm.deduction || 0), net_pay: net,
       memo: payrollForm.memo || '', status: 'PENDING', created_at: serverTimestamp(), created_by: appUser!.uid,
     });
     toast.success('급여 명세서가 생성되었습니다.');
     setShowPayrollForm(false);
-    setPayrollForm({ employee_name: '', base_salary: '', bonus: '', deduction: '', month: new Date().toISOString().slice(0, 7), memo: '' });
+    setPayrollForm({ employee_uid: '', employee_name: '', base_salary: '', bonus: '', deduction: '', month: new Date().toISOString().slice(0, 7), memo: '' });
     loadAll();
   };
 

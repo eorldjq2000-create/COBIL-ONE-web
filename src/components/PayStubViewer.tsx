@@ -46,9 +46,13 @@ export default function PayStubViewer({ companyCode, payroll, settings, isOpen, 
         const snap = await getDocs(q);
         const records = snap.docs.map(d => d.data());
         
-        // Filter by employee name locally, trimming spaces just in case
+        // Filter by employee uid if available, otherwise fallback to name matching
+        const targetUid = payroll.employee_uid;
         const targetName = (payroll.employee_name || '').trim();
         const monthRecords = records.filter(r => {
+          if (targetUid && r.uid) {
+            return r.uid === targetUid;
+          }
           const empName = (r.employee_name || r.user_name || r.name || '').trim();
           return empName === targetName;
         });
