@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect } from 'react';
-import { X, Printer, Download } from 'lucide-react';
+import { X, Printer, Download, AlertCircle } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { PayrollSettings, defaultPayrollSettings } from './PayrollSettingsModal';
 import { collection, getDocs, query, where } from 'firebase/firestore';
@@ -18,6 +18,7 @@ export default function PayStubViewer({ companyCode, payroll, settings, isOpen, 
   const printRef = useRef<HTMLDivElement>(null);
   
   const [loadingAtt, setLoadingAtt] = useState(false);
+  const [attError, setAttError] = useState<string | null>(null);
   const [attStats, setAttStats] = useState({
     workingDays: 0,
     totalWorkingHours: 0,
@@ -32,16 +33,29 @@ export default function PayStubViewer({ companyCode, payroll, settings, isOpen, 
     
     const fetchAttendance = async () => {
       setLoadingAtt(true);
+      setAttError(null);
       try {
+        // Query all attendances for the month to avoid index/permission issues with multiple where clauses
+        const firstDay = `${payroll.month}-01`;
+        const lastDay = `${payroll.month}-31`;
         const q = query(
           collection(db, 'Companies', companyCode, 'Attendance'),
-          where('employee_name', '==', payroll.employee_name)
+          where('date', '>=', firstDay),
+          where('date', '<=', lastDay)
         );
         const snap = await getDocs(q);
         const records = snap.docs.map(d => d.data());
         
-        // Filter by month
-        const monthRecords = records.filter(r => r.date && r.date.startsWith(payroll.month));
+        // Filter by employee name locally, trimming spaces just in case
+        const targetName = (payroll.employee_name || '').trim();
+        const monthRecords = records.filter(r => {
+          const empName = (r.employee_name || r.user_name || r.name || '').trim();
+          return empName === targetName;
+        });
+
+        if (monthRecords.length === 0) {
+          setAttError('해당 직원의 이번 달 근태 기록이 없습니다. (이름을 확인해 주세요)');
+        }
         
         let workingDays = 0;
         let totalWorkingHours = 0;
@@ -131,8 +145,9 @@ export default function PayStubViewer({ companyCode, payroll, settings, isOpen, 
           holidayHours: Number(holidayHours.toFixed(1))
         });
         
-      } catch (e) {
+      } catch (e: any) {
         console.error("Failed to fetch attendance for pay stub", e);
+        setAttError(`근태 데이터를 불러오는 중 오류가 발생했습니다: ${e.message}`);
       } finally {
         setLoadingAtt(false);
       }
@@ -166,10 +181,6 @@ export default function PayStubViewer({ companyCode, payroll, settings, isOpen, 
   const isFive = settings.isFiveOrMore !== false;
   const mult = isFive ? 1.5 : 1.0;
   const nightMult = isFive ? 0.5 : 0; // 5인미만은 야간가산(0.5배) 없음
-  
-  const overtimeAllowance = Math.floor(attStats.overtimeHours * hourlyWage * mult);
-  const nightAllowance = Math.floor(attStats.nightHours * hourlyWage * nightMult);
-  const holidayAllowance = Math.floor(attStats.holidayHours * hourlyWage * mult);
   
   const handlePrint = () => {
     const content = printRef.current;
@@ -268,7 +279,15 @@ export default function PayStubViewer({ companyCode, payroll, settings, isOpen, 
         </div>
 
         <div className="p-6 overflow-y-auto bg-gray-50">
-          <div ref={printRef} className="bg-white p-8 border shadow-sm max-w-[800px] mx-auto text-black">
+          <div ref={printRef} className="bg-white p-8 border shadow-sm max-w-[800px] mx-auto text-black relative">
+            
+            {attError && (
+              <div className="absolute top-4 left-1/2 -translate-x-1/2 bg-red-50 text-red-600 px-4 py-2 rounded shadow border border-red-200 flex items-center gap-2 text-sm z-10 w-max max-w-[90%]">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{attError}</span>
+              </div>
+            )}
+
             <h1 className="text-3xl font-bold text-center mb-2">급여명세서</h1>
             <p className="text-center text-gray-500 mb-8">{payroll.month.split('-')[0]}년 {payroll.month.split('-')[1]}월 귀속</p>
             
