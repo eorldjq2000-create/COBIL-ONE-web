@@ -23,10 +23,12 @@ function HRContent() {
   const switchTab = (t: string) => router.push(`/hr?tab=${t}`, { scroll: false });
 
   const [attendances, setAttendances] = useState<any[]>([]);
+  const [allStaff, setAllStaff] = useState<any[]>([]);
   const [payrolls, setPayrolls] = useState<any[]>([]);
   const [leaves, setLeaves] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [attendanceFilterDate, setAttendanceFilterDate] = useState('');
+  const todayKST = new Date(new Date().getTime() + 9 * 60 * 60 * 1000).toISOString().split('T')[0];
+  const [attendanceFilterDate, setAttendanceFilterDate] = useState(todayKST);
   const [showPayrollForm, setShowPayrollForm] = useState(false);
   const [showLeaveForm, setShowLeaveForm] = useState(false);
   const [payrollForm, setPayrollForm] = useState({ employee_name: '', base_salary: '', bonus: '', deduction: '', month: new Date().toISOString().slice(0, 7), memo: '' });
@@ -112,6 +114,9 @@ function HRContent() {
       const sortDesc = (arr: any[]) => arr.sort((a, b) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0));
 
       setAttendances(sortDesc(attSnap.docs.map(d => attachBranch({ id: d.id, ...d.data() }))));
+      
+      const mappedStaff = usersData.map(attachBranch);
+      setAllStaff(mappedStaff);
 
       const allPayrolls = paySnap.docs.map(d => attachBranch({ id: d.id, ...d.data() }));
       setPayrolls(sortDesc(canViewAllPayroll ? allPayrolls : allPayrolls.filter(p => p.employee_name === appUser.name || p.employee_name === (appUser as any).user_name)));
@@ -251,7 +256,10 @@ function HRContent() {
 
   // ── 근태 탭 렌더 ──
   const renderAttendance = () => {
-    const filtered = attendances.filter(a => !attendanceFilterDate || a.date === attendanceFilterDate);
+    const dateAttendances = attendanceFilterDate 
+      ? attendances.filter(a => a.date === attendanceFilterDate)
+      : attendances;
+
     return (
       <div className="space-y-4">
         <div className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 p-4 flex flex-wrap items-center gap-3">
@@ -272,43 +280,74 @@ function HRContent() {
           <div className="py-12 text-center text-gray-400">로딩 중...</div>
         ) : (
           visibleBranches.map(branch => {
-            const rows = filtered.filter(a => a.branch === branch);
+            const branchStaff = allStaff.filter(s => s.branch === branch);
             const workTypes = ['근무자', '알바', '프리랜서', '퇴직자'];
             
             return (
-              <BranchSection key={branch} branch={branch} count={rows.length}>
+              <BranchSection key={branch} branch={branch} count={branchStaff.length}>
                 <div className="p-4 space-y-6">
-                  {rows.length === 0 ? (
-                    <div className="py-6 text-center text-gray-400">이 지점의 출퇴근 기록이 없습니다.</div>
+                  {branchStaff.length === 0 ? (
+                    <div className="py-6 text-center text-gray-400">이 지점에 등록된 직원이 없습니다.</div>
                   ) : (
                     workTypes.map(wt => {
-                      const typeRows = rows.filter(r => r.work_type === wt);
-                      if (typeRows.length === 0) return null;
+                      const typeStaff = branchStaff.filter(s => s.work_type === wt);
+                      if (typeStaff.length === 0) return null;
+                      
                       return (
-                        <div key={wt} className="space-y-2">
+                        <div key={wt} className="space-y-4">
                           <h4 className="font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-2">
                             <span className="w-1.5 h-4 bg-indigo-500 rounded-full"></span>
-                            {wt} <span className="text-xs text-gray-400 font-normal">({typeRows.length})</span>
+                            {wt} <span className="text-xs text-gray-400 font-normal">({typeStaff.length})</span>
                           </h4>
-                          <div className="border border-gray-100 dark:border-neutral-800 rounded-lg overflow-hidden">
-                            <table className="w-full text-sm">
-                              <thead className="bg-gray-50 dark:bg-neutral-800 text-xs uppercase text-gray-500">
-                                <tr><th className="px-4 py-2 text-left">이름</th><th className="px-4 py-2 text-center">날짜</th><th className="px-4 py-2 text-center">출근</th><th className="px-4 py-2 text-center">퇴근</th><th className="px-4 py-2 text-center">상태</th></tr>
-                              </thead>
-                              <tbody className="divide-y divide-gray-100 dark:divide-neutral-800">
-                                {typeRows.map(a => (
-                                  <tr key={a.id} className="hover:bg-gray-50 dark:hover:bg-neutral-800/50">
-                                    <td className="px-4 py-2 font-medium">{a.employee_name} <span className="text-xs text-gray-400">{a.rank}</span></td>
-                                    <td className="px-4 py-2 text-center text-gray-500">{a.date}</td>
-                                    <td className="px-4 py-2 text-center text-green-600 font-medium">{a.check_in || '-'}</td>
-                                    <td className="px-4 py-2 text-center text-orange-500 font-medium">{a.check_out || '-'}</td>
-                                    <td className="px-4 py-2 text-center">
-                                      <span className={`px-2 py-0.5 rounded-full text-[11px] ${a.check_out ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>{a.check_out ? '퇴근' : '출근중'}</span>
-                                    </td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
+                          <div className="space-y-3">
+                            {typeStaff.map(staff => {
+                              const record = dateAttendances.find(a => a.uid === staff.uid || a.employee_name === staff.user_name || a.employee_name === staff.name);
+                              
+                              let workDuration = '';
+                              if (record && record.check_in && record.check_out) {
+                                const [h1, m1] = record.check_in.split(':').map(Number);
+                                const [h2, m2] = record.check_out.split(':').map(Number);
+                                let mins = (h2 * 60 + m2) - (h1 * 60 + m1);
+                                if (mins < 0) mins += 24 * 60;
+                                const dh = Math.floor(mins / 60);
+                                const dm = mins % 60;
+                                workDuration = `${dh}시간 ${dm}분 근무`;
+                              } else if (record && record.check_in) {
+                                workDuration = '근무 중';
+                              } else {
+                                workDuration = '미출근';
+                              }
+
+                              const empName = staff.user_name || staff.name || '?';
+                              const avatarInitial = empName.charAt(0);
+                              
+                              return (
+                                <div key={staff.uid} className="flex items-center border border-gray-100 dark:border-neutral-800 rounded-xl p-2 pl-3 hover:bg-gray-50 dark:hover:bg-neutral-800/30 transition-colors">
+                                  <div className={`w-12 h-12 rounded-full flex items-center justify-center font-bold text-lg mr-4 shrink-0 shadow-sm ${record?.check_in ? 'bg-blue-500 text-white' : 'bg-gray-200 dark:bg-neutral-700 text-gray-500 dark:text-gray-400'}`}>
+                                    {avatarInitial}
+                                  </div>
+                                  
+                                  <div className="flex-1 flex flex-col justify-center">
+                                    <div className="flex items-center gap-2 mb-1">
+                                      <span className="font-semibold text-gray-800 dark:text-gray-200">{empName}</span>
+                                      <span className="text-xs text-gray-500 dark:text-gray-400">{staff.rank}</span>
+                                    </div>
+                                    <div className={`relative h-9 rounded-r-full rounded-l-full overflow-hidden flex items-center px-4 ${record?.check_in ? 'bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-900/50' : 'bg-gray-50 dark:bg-neutral-800 border border-gray-100 dark:border-neutral-800'}`}>
+                                      <div className="z-10 flex items-center gap-3 w-full">
+                                        <span className={`text-sm font-bold ${record?.check_in ? 'text-blue-700 dark:text-blue-300' : 'text-gray-400'}`}>
+                                          {record ? `${record.check_in || ''} - ${record.check_out || ''}` : '기록 없음'}
+                                        </span>
+                                        {workDuration && (
+                                          <span className={`text-sm ${record?.check_in ? 'text-blue-600/80 dark:text-blue-400/80' : 'text-gray-400'}`}>
+                                            {workDuration}
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })}
                           </div>
                         </div>
                       );

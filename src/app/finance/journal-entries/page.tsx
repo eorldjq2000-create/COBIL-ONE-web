@@ -91,8 +91,8 @@ export default function JournalEntriesPage() {
       }
       
       // 날짜가 같을 경우 생성 시간 기준
-      const timeA = a.created_at?.toMillis?.() || 0;
-      const timeB = b.created_at?.toMillis?.() || 0;
+      const timeA = new Date(a.created_at || 0).getTime() || 0;
+      const timeB = new Date(b.created_at || 0).getTime() || 0;
       return sortOrder === 'desc' ? timeB - timeA : timeA - timeB;
     });
     

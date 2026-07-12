@@ -122,7 +122,7 @@ export default function GeneralLedgerPage() {
       targetLines.forEach((tLine:any) => {
         allLines.push({
           date: entry.date,
-          created_at: entry.created_at?.toMillis?.() || 0,
+          created_at: new Date(entry.created_at || 0).getTime() || 0,
           description: entry.description,
           client_name: entry.client_name,
           debit: tLine.debit || 0,
