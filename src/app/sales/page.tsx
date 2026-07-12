@@ -7,10 +7,11 @@ import {
   collection, query, where, orderBy, getDocs, addDoc, updateDoc,
   doc, serverTimestamp, onSnapshot
 } from 'firebase/firestore';
-import { CreditCard, Plus, Search, ArrowRight, Package, ClipboardList, TrendingUp, X, FileCheck, Mail, CheckCircle2, XCircle, Clock, Lock, AlertCircle, Building2, ChevronUp, ChevronDown, Camera, Download, FileText } from "lucide-react";
+import { CreditCard, Plus, Search, ArrowRight, Package, ClipboardList, TrendingUp, X, FileCheck, Mail, CheckCircle2, XCircle, Clock, Lock, AlertCircle, Building2, ChevronUp, ChevronDown, Camera, Download, FileText, Upload } from "lucide-react";
 import { toast } from 'sonner';
 import { useSearchParams, useRouter } from 'next/navigation';
 import * as XLSX from 'xlsx';
+import { parseExcelFile, downloadModuleExcelTemplate } from '@/lib/excelUtils';
 
 type OrderStatus = 'QUOTE' | 'ORDER' | 'SHIPPING' | 'DELIVERED' | 'CANCELED';
 const STATUS_LABELS: Record<OrderStatus, { label: string; color: string }> = {
@@ -171,6 +172,59 @@ function SalesContent() {
       setForm({ client: '', title: '', amount: '', memo: '', type: 'SALE' });
       loadSalesOrders();
     } catch (e) { console.error(e); toast.error('등록 실패'); }
+  };
+
+
+  const handleSalesExcelUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    try {
+      const data = await parseExcelFile(e);
+      if (!data || data.length === 0) {
+        toast.error("업로드할 데이터가 없습니다.");
+        return;
+      }
+      
+      let successCount = 0;
+      const cc = appUser!.company_code;
+      const batch = writeBatch(db);
+      
+      data.forEach((row) => {
+        const type = String(row['구분'] || row['type'] || 'SALE').trim();
+        const client = String(row['거래처명'] || row['client'] || '').trim();
+        const title = String(row['주문명'] || row['title'] || '').trim();
+        const amount = Number(row['금액'] || row['amount']) || 0;
+        const status = String(row['상태'] || row['status'] || 'PENDING').trim();
+        const memo = String(row['메모'] || row['memo'] || '').trim();
+
+        if (client && title && amount > 0) {
+          const docRef = doc(collection(db, 'Companies', cc, 'SalesOrders'));
+          batch.set(docRef, {
+            type,
+            client,
+            title,
+            amount,
+            status,
+            memo,
+            branch_id: appUser!.branch || '본사',
+            created_by: appUser!.uid,
+            creator_name: appUser!.user_name || '관리자',
+            created_at: serverTimestamp(),
+            source: 'EXCEL'
+          });
+          successCount++;
+        }
+      });
+      
+      if (successCount > 0) {
+        await batch.commit();
+        toast.success(`총 ${successCount}건의 데이터가 성공적으로 업로드되었습니다.`);
+        loadSalesOrders();
+      } else {
+        toast.error("유효한 데이터(거래처명, 주문명, 금액)를 찾을 수 없습니다.");
+      }
+    } catch (err) {
+      console.error(err);
+      toast.error("엑셀 파일 파싱 중 오류가 발생했습니다.");
+    }
   };
 
   const handleSalesStatusChange = async (id: string, currentStatus: OrderStatus) => {

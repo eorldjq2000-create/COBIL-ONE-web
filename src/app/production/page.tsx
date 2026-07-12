@@ -3,11 +3,12 @@ import React, { useState, useEffect, Suspense, useMemo } from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/lib/firebase';
-import { collection, query, where, orderBy, getDocs, addDoc, updateDoc, doc, serverTimestamp, runTransaction } from 'firebase/firestore';
-import { Box, Plus, X, ChevronRight, Package, Layers, Lock, ArrowRightLeft, FolderOpen, Play, CheckCircle, Search, Download, Building2 } from "lucide-react";
+import { collection, query, where, orderBy, getDocs, addDoc, updateDoc, doc, serverTimestamp, runTransaction, writeBatch } from 'firebase/firestore';
+import { Box, Plus, X, ChevronRight, Package, Layers, Lock, ArrowRightLeft, FolderOpen, Play, CheckCircle, Search, Download, Building2, Upload } from "lucide-react";
 import { toast } from 'sonner';
 import { useSearchParams, useRouter } from 'next/navigation';
 import * as XLSX from 'xlsx';
+import { parseExcelFile, downloadModuleExcelTemplate } from '@/lib/excelUtils';
 
 function ProductionContent() {
   const { appUser } = useAuth();
@@ -247,6 +248,57 @@ function ProductionContent() {
   const STATUS_MAP: Record<string, string> = { PLANNED: '계획(대기)', IN_PROGRESS: '생산 중', COMPLETED: '완료' };
   const STATUS_COLOR: Record<string, string> = { PLANNED: 'bg-gray-100 text-gray-600', IN_PROGRESS: 'bg-blue-100 text-blue-700 font-bold', COMPLETED: 'bg-green-100 text-green-700 font-bold' };
 
+
+  const handleProductionExcelUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    try {
+      const data = await parseExcelFile(e);
+      if (!data || data.length === 0) {
+        toast.error("업로드할 데이터가 없습니다.");
+        return;
+      }
+      
+      let successCount = 0;
+      const cc = appUser!.company_code;
+      const batch = writeBatch(db);
+      
+      data.forEach((row) => {
+        const product_name = String(row['제품명'] || row['product_name'] || '').trim();
+        const quantity = Number(row['계획수량'] || row['quantity']) || 0;
+        const warehouse_id = String(row['창고아이디'] || row['warehouse_id'] || '').trim();
+        const status = String(row['상태'] || row['status'] || 'PLANNED').trim();
+
+        if (product_name && quantity > 0) {
+          const docRef = doc(collection(db, 'Companies', cc, 'ProductionOrders'));
+          batch.set(docRef, {
+            product_name,
+            product_code: '', // 기본값
+            warehouse_id,
+            warehouse_name: warehouse_id === 'ALL' ? '전체 공용' : '',
+            unit: '개',
+            quantity,
+            status,
+            materials: [],
+            created_by: appUser!.uid,
+            creator_name: appUser!.user_name || '관리자',
+            created_at: serverTimestamp()
+          });
+          successCount++;
+        }
+      });
+      
+      if (successCount > 0) {
+        await batch.commit();
+        toast.success(`총 ${successCount}건의 데이터가 업로드되었습니다.`);
+        loadOrders();
+      } else {
+        toast.error("유효한 데이터(제품명, 계획수량)를 찾을 수 없습니다.");
+      }
+    } catch (err) {
+      console.error(err);
+      toast.error("엑셀 파일 파싱 중 오류가 발생했습니다.");
+    }
+  };
+
   // 엑셀 다운로드 함수
   const downloadOrdersExcel = () => {
     const rows = orders.map(o => ({
@@ -302,9 +354,7 @@ function ProductionContent() {
           </h1>
           <div className="flex gap-2">
             {tab === 'orders' && (
-              <button onClick={downloadOrdersExcel} className="flex items-center gap-2 px-4 py-2 border border-green-600 text-green-600 hover:bg-green-50 rounded-lg text-sm font-medium transition-colors">
-                <Download className="w-4 h-4" /> 엑셀 다운로드
-              </button>
+              <><button onClick={() => downloadModuleExcelTemplate('PRODUCTION')} className="flex items-center gap-2 px-4 py-2 border border-gray-300 text-gray-700 hover:bg-gray-50 rounded-lg text-sm font-medium transition-colors">               <Download className="w-4 h-4" /> 양식             </button>             <label className="flex items-center gap-2 px-4 py-2 border border-indigo-300 text-indigo-700 bg-indigo-50 hover:bg-indigo-100 cursor-pointer rounded-lg text-sm font-medium transition-colors">               <Upload className="w-4 h-4" /> 업로드               <input type="file" accept=".xlsx, .xls" className="hidden" onChange={handleProductionExcelUpload} />             </label></>
             )}
             <button onClick={() => setShowBomForm(true)} className="flex items-center gap-2 px-4 py-2 border border-indigo-600 text-indigo-600 hover:bg-indigo-50 rounded-lg text-sm font-medium transition-colors">
               <Layers className="w-4 h-4" /> BOM 등록

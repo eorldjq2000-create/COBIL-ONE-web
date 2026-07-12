@@ -46,16 +46,35 @@ export async function POST(req: NextRequest) {
     
     const body = await req.json();
 
-    const newEntryRef = db.collection('Companies').doc(cc).collection('JournalEntries').doc();
-    
-    await newEntryRef.set({
-      ...body,
-      created_at: FieldValue.serverTimestamp(),
-      created_by: uid,
-      creator_name: userData.name || (userData as any).user_name || '관리자'
-    });
+    if (Array.isArray(body)) {
+      // Bulk insert
+      const batch = db.batch();
+      const newIds: string[] = [];
+      body.forEach((entry) => {
+        const newEntryRef = db.collection('Companies').doc(cc).collection('JournalEntries').doc();
+        batch.set(newEntryRef, {
+          ...entry,
+          created_at: FieldValue.serverTimestamp(),
+          created_by: uid,
+          creator_name: userData.name || (userData as any).user_name || '관리자'
+        });
+        newIds.push(newEntryRef.id);
+      });
+      await batch.commit();
+      return NextResponse.json({ success: true, count: newIds.length, ids: newIds });
+    } else {
+      // Single insert
+      const newEntryRef = db.collection('Companies').doc(cc).collection('JournalEntries').doc();
+      
+      await newEntryRef.set({
+        ...body,
+        created_at: FieldValue.serverTimestamp(),
+        created_by: uid,
+        creator_name: userData.name || (userData as any).user_name || '관리자'
+      });
 
-    return NextResponse.json({ success: true, id: newEntryRef.id });
+      return NextResponse.json({ success: true, id: newEntryRef.id });
+    }
   } catch (error: any) {
     console.error('POST journal-entries API error:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });

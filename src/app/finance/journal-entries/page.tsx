@@ -1,12 +1,13 @@
 "use client";
 import React, { useState, useEffect } from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
-import { Plus, ArrowLeft, Lock, Search, Filter, Calendar, ArrowDownUp, Download, Printer } from "lucide-react";
+import { Plus, ArrowLeft, Lock, Search, Filter, Calendar, ArrowDownUp, Download, Printer, Upload } from "lucide-react";
 import Link from "next/link";
 import JournalEntryForm from "@/components/finance/JournalEntryForm";
 import { useAuth } from '@/contexts/AuthContext';
 import { auth } from '@/lib/firebase';
 import * as XLSX from 'xlsx';
+import { parseExcelFile, downloadModuleExcelTemplate } from '@/lib/excelUtils';
 
 export default function JournalEntriesPage() {
   const { appUser } = useAuth();
@@ -150,6 +151,80 @@ export default function JournalEntriesPage() {
     setSortOrder(prev => prev === 'desc' ? 'asc' : 'desc');
   };
 
+
+  const handleFinanceExcelUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    try {
+      const data = await parseExcelFile(e);
+      if (!data || data.length === 0) {
+        toast.error("업로드할 데이터가 없습니다.");
+        return;
+      }
+      
+      // 날짜 + 적요 단위로 그룹핑 (동일 전표로 인식)
+      const entryGroups: Record<string, { date: string, description: string, lines: any[], client_name: string }> = {};
+      
+      data.forEach((row) => {
+        const date = String(row['날짜'] || row['date'] || '').trim();
+        const description = String(row['적요'] || row['description'] || '').trim();
+        const account_name = String(row['계정과목'] || row['account_name'] || '').trim();
+        const debit = Number(row['차변금액'] || row['debit']) || 0;
+        const credit = Number(row['대변금액'] || row['credit']) || 0;
+        const client_name = String(row['거래처'] || row['client_name'] || '').trim();
+
+        if (date && description && account_name && (debit > 0 || credit > 0)) {
+          const key = `${date}_${description}`;
+          if (!entryGroups[key]) {
+            entryGroups[key] = { date, description, lines: [], client_name };
+          }
+          entryGroups[key].lines.push({ account_name, debit, credit });
+          // 만약 거래처 정보가 추가로 발견되면 병합
+          if (client_name && !entryGroups[key].client_name) {
+            entryGroups[key].client_name = client_name;
+          }
+        }
+      });
+      
+      const validEntries: any[] = [];
+      let errorCount = 0;
+
+      Object.values(entryGroups).forEach(group => {
+        const totalDebit = group.lines.reduce((s, l) => s + l.debit, 0);
+        const totalCredit = group.lines.reduce((s, l) => s + l.credit, 0);
+        if (totalDebit === totalCredit && totalDebit > 0) {
+          validEntries.push(group);
+        } else {
+          errorCount++;
+        }
+      });
+
+      if (errorCount > 0) {
+        toast.warning(`${errorCount}건의 전표는 차대변 합계 불일치 또는 금액 누락으로 제외되었습니다.`);
+      }
+
+      if (validEntries.length > 0) {
+        toast.loading("데이터를 업로드하는 중입니다...", { id: "finance-upload" });
+        const res = await fetch('/api/finance/journal-entries', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(validEntries)
+        });
+        const result = await res.json();
+        toast.dismiss("finance-upload");
+        if (result.success) {
+          toast.success(`총 ${validEntries.length}건의 전표가 업로드되었습니다.`);
+          fetchEntries();
+        } else {
+          toast.error(result.error || "업로드 실패");
+        }
+      } else {
+        toast.error("유효한 전표 데이터(차대변 일치)를 찾을 수 없습니다.");
+      }
+    } catch (err) {
+      console.error(err);
+      toast.error("엑셀 파일 파싱 중 오류가 발생했습니다.");
+    }
+  };
+
   // 엑셀 다운로드
   const downloadExcel = () => {
     const rows = filteredEntries.map(e => ({
@@ -190,10 +265,7 @@ export default function JournalEntriesPage() {
           </Link>
           <h1 className="text-3xl font-bold flex-1 text-gray-900 dark:text-white">일반전표 관리</h1>
           <div className="flex items-center gap-2 no-print">
-            <button onClick={downloadExcel}
-              className="px-3 py-2 border border-green-600 text-green-600 hover:bg-green-50 font-medium rounded-lg flex items-center gap-2">
-              <Download className="w-4 h-4" /> 엑셀
-            </button>
+            <button onClick={() => downloadModuleExcelTemplate('FINANCE')} className="px-3 py-2 border border-gray-300 text-gray-700 hover:bg-gray-50 font-medium rounded-lg flex items-center gap-2">               <Download className="w-4 h-4" /> 양식             </button>             <label className="px-3 py-2 border border-indigo-300 text-indigo-700 bg-indigo-50 hover:bg-indigo-100 cursor-pointer font-medium rounded-lg flex items-center gap-2 transition-colors">               <Upload className="w-4 h-4" /> 업로드               <input type="file" accept=".xlsx, .xls" className="hidden" onChange={handleFinanceExcelUpload} />             </label>
             <button onClick={() => window.print()}
               className="px-3 py-2 border border-gray-400 text-gray-600 hover:bg-gray-50 font-medium rounded-lg flex items-center gap-2">
               프린트
