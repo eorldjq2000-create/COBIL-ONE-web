@@ -445,9 +445,12 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
           {(() => {
             const availableErpModules = [
               {
-                key: 'finance', label: '스마트 회계 & 자금 (총계정원장)', icon: Calculator, href: '/finance',
+                key: 'finance', label: '스마트 회계 & 자금', icon: Calculator, href: '/finance',
                 permissionKey: 'canViewFinance' as keyof UserPermissions,
-                children: [] // 메뉴 축소 (바로 진입)
+                children: [
+                  { label: '일반전표 관리', href: '/finance/journal-entries' },
+                  { label: '총계정원장', href: '/finance/general-ledger' }
+                ]
               },
               {
                 key: 'sales', label: '영업 & 구매 사이클', icon: Briefcase, href: '/sales',
