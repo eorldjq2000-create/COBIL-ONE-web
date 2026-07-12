@@ -63,7 +63,9 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
     return appUser?.activeModules?.[id]?.status === 'ACTIVE';
   };
 
-  const hasListPermission = appUser?.role === 'master' || appUser?.role === 'admin' || (appUser?.permission_level !== undefined && appUser.permission_level >= 3);
+  const hasListPermission = appUser?.role === 'master' || appUser?.role === 'admin' || 
+    appUser?.rank === '대표' || appUser?.rank === '이사' || appUser?.rank === '지점장' || appUser?.rank === '부장' || 
+    appUser?.custom_permissions?.canManageWarehouse === true;
 
   // PWA 오프라인 경험 극대화: 전역 사이드바 레벨에서 모든 주요 링크와 창고 목록을 선제 캐싱(Prefetch)
   useEffect(() => {
@@ -336,10 +338,21 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
                   
                 {isListsExpanded && (
                   <div className="mt-1 ml-6 pl-4 border-l border-neutral-200 dark:border-neutral-800 space-y-1">
-                    {lists.length === 0 ? (
+                    {(() => {
+                      const canViewAllBranches = appUser?.role === 'master' || appUser?.custom_permissions?.canViewAllBranches === true;
+                      const userBranch = appUser?.branch || '본사';
+                      const filteredLists = lists.filter(list => {
+                        if (canViewAllBranches) return true;
+                        if (list.branch_id === userBranch) return true;
+                        // 본사 소속인데 지점 ID가 없는 공용 창고면 표시
+                        if (userBranch === '본사' && !list.branch_id) return true;
+                        return false;
+                      });
+                      
+                      return filteredLists.length === 0 ? (
                         <div className="px-3 py-2 text-xs text-neutral-400">등록된 창고가 없습니다</div>
                       ) : (
-                        lists.map(list => (
+                        filteredLists.map(list => (
                           <div key={list.list_id} className="group relative flex items-center">
                             {editingListId === list.list_id ? (
                               <div className="flex items-center gap-1 w-full px-2 py-1">
@@ -401,9 +414,10 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
                             )}
                           </div>
                         ))
-                      )}
-                    </div>
-                  )}
+                      );
+                    })()}
+                  </div>
+                )}
 
                   <NavItem href="/branch-transfer" icon={FolderTree} pathname={pathname} onClose={onClose} label="창고 재고이동" />
                   {appUser?.custom_permissions?.canViewTransactions !== false && (

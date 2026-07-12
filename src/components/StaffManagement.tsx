@@ -524,6 +524,7 @@ export default function StaffManagement() {
                       canWriteSales: true, canViewProduction: true, canWriteProduction: true,
                       canWriteFinance: true, canViewHR: true, canViewApproval: true,
                       canViewAllPayroll: false, payrollAlertEnabled: true,
+                      canManageWarehouse: false, canViewAllBranches: false,
                     });
                   }} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-600 bg-neutral-100 hover:bg-neutral-200 dark:text-neutral-300 dark:bg-neutral-800 dark:hover:bg-neutral-700 rounded-lg transition-colors ml-2">
                     <Settings2 className="w-3.5 h-3.5" /> 상세 권한
@@ -711,6 +712,7 @@ export default function StaffManagement() {
               <li className="flex items-start gap-2"><div className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-1.5 shrink-0" /><div><strong className="text-neutral-900 dark:text-neutral-100">대표 (Master) / 이사</strong>: 전사(모든 지점) 조회 및 관리 권한이 있습니다. 지점을 생성하거나 수정/삭제할 수 있으며, 전 직원의 지점 이동, 직급 변경, 권한 설정이 가능합니다.</div></li>
               <li className="flex items-start gap-2"><div className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-1.5 shrink-0" /><div><strong className="text-neutral-900 dark:text-neutral-100">지점장</strong>: 본인이 속한 지점 내의 인원만 조회하고 관리할 수 있습니다. 타 지점 이동 요청 방식.</div></li>
               <li className="flex items-start gap-2"><div className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-1.5 shrink-0" /><div><strong className="text-neutral-900 dark:text-neutral-100">사원 ~ 부장</strong>: 본인의 권한에 따라 각 모듈에 접근합니다. 조회 가능한 데이터는 항상 본인이 속한 지점으로 제한됩니다.</div></li>
+              <li className="flex items-start gap-2 pt-4 border-t border-blue-200 dark:border-blue-800"><div className="w-1.5 h-1.5 rounded-full bg-indigo-500 mt-1.5 shrink-0" /><div><strong className="text-indigo-900 dark:text-indigo-300">창고(물류) 및 특수 권한 안내:</strong><p className="mt-1">- <b>본사 직원(전 지점 조회)</b>: 대표/이사가 아니더라도 '전 지점 데이터 조회 권한'을 주면 모든 지점을 볼 수 있습니다.<br />- <b>창고 관리</b>: 지점장, 부장(해당 지점 한정) 및 대표, 이사는 기본적으로 창고 개설/수정이 가능하며, 그 외 직원은 권한 부여 시 가능합니다.</p></div></li>
               <li className="flex items-start gap-2 pt-4 border-t border-blue-200 dark:border-blue-800"><div className="w-1.5 h-1.5 rounded-full bg-indigo-500 mt-1.5 shrink-0" /><div><strong className="text-indigo-900 dark:text-indigo-300">인사이동 및 권한 리셋 안내:</strong><p className="mt-1">- <b>지점장</b>: [이동] 버튼 → 타 지점장 수락 후 이동 완료.<br />- <b>이사/대표</b>: 즉시 이동 가능 (프리패스).<br />- <b>권한 초기화</b>: 이동 즉시 상세 권한이 기본값으로 리셋됩니다.<br />- <b>과거 데이터 유지</b>: 근태·급여 등 기존 데이터는 삭제되지 않습니다.</p></div></li>
             </ul>
           </div>
@@ -761,6 +763,15 @@ export default function StaffManagement() {
                   <p className="text-xs text-neutral-500 mb-4">시스템 기본 기능에 대한 접근 권한을 설정합니다.</p>
                   <PermToggle permKey="canViewClients" label="거래처 관리 접근 권한" />
                   <PermToggle permKey="canViewTransactions" label="입출고 내역 접근 권한" />
+                  
+                  <div className="mt-4 pt-4 border-t border-neutral-100 dark:border-neutral-800">
+                    <p className="text-xs font-bold text-neutral-500 uppercase tracking-wider mb-2">본사 특수 권한</p>
+                    <PermToggle 
+                      permKey="canViewAllBranches" 
+                      label="전 지점 데이터 통합 조회 (본사 직원용)" 
+                      disabled={appUser?.role !== 'master' && appUser?.rank !== '대표' && appUser?.rank !== '이사' && appUser?.rank !== '지점장' && selectedPermissionsUser?.branch !== '본사'}
+                    />
+                  </div>
                 </div>
               )}
 
@@ -795,6 +806,12 @@ export default function StaffManagement() {
                     <div className="space-y-2 pl-2">
                       <PermToggle permKey="canViewProduction" label="조회 권한" />
                       <PermToggle permKey="canWriteProduction" label="수정 권한" />
+                    </div>
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-neutral-500 uppercase tracking-wider mb-2">창고 / 물류</p>
+                    <div className="space-y-2 pl-2">
+                      <PermToggle permKey="canManageWarehouse" label="창고 개설/수정/삭제 권한" />
                     </div>
                   </div>
                   <div>
