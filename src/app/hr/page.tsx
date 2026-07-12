@@ -291,8 +291,9 @@ function HRContent() {
           <div className="flex-1 flex justify-center">
             <div className="flex items-center bg-gray-50 dark:bg-neutral-800/50 rounded-lg p-1 border border-gray-200 dark:border-neutral-700 shadow-inner">
               <button 
+                type="button"
                 onClick={() => changeDateByDays(-1)}
-                className="p-1.5 rounded hover:bg-white dark:hover:bg-neutral-700 hover:shadow-sm text-gray-600 dark:text-gray-300 transition-all"
+                className="p-1.5 rounded hover:bg-white dark:hover:bg-neutral-700 hover:shadow-sm text-gray-600 dark:text-gray-300 transition-all cursor-pointer"
                 title="이전 날짜"
               >
                 <ChevronLeft className="w-5 h-5" />
@@ -308,8 +309,9 @@ function HRContent() {
               </div>
 
               <button 
+                type="button"
                 onClick={() => changeDateByDays(1)}
-                className="p-1.5 rounded hover:bg-white dark:hover:bg-neutral-700 hover:shadow-sm text-gray-600 dark:text-gray-300 transition-all"
+                className="p-1.5 rounded hover:bg-white dark:hover:bg-neutral-700 hover:shadow-sm text-gray-600 dark:text-gray-300 transition-all cursor-pointer"
                 title="다음 날짜"
               >
                 <ChevronRight className="w-5 h-5" />
@@ -320,6 +322,7 @@ function HRContent() {
           {/* 우측: 오늘 버튼 */}
           <div className="flex-1 flex justify-end">
             <button 
+              type="button"
               onClick={goToToday} 
               className="px-4 py-1.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 font-semibold text-sm rounded-md border border-indigo-100 dark:border-indigo-800/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors shadow-sm"
             >
