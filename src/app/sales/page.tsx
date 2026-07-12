@@ -390,6 +390,7 @@ function SalesContent() {
 
         {/* ===== TAB: 발주 신청함 ===== */}
         {tab === 'orders' && (
+          <div className="space-y-6">
             {/* 발주 폼 영역 */}
             <div className="bg-white dark:bg-neutral-900 p-6 rounded-2xl border border-gray-200 dark:border-neutral-800">
               <h2 className="font-bold mb-4 flex items-center gap-2"><Plus className="w-4 h-4 text-indigo-500" />새 발주 기안</h2>
