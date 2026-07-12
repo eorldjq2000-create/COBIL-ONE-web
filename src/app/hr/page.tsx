@@ -5,7 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/lib/firebase';
 import { collection, query, where, getDocs, addDoc, updateDoc, doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { auth } from '@/lib/firebase';
-import { Users, Plus, X, Clock, Building2, ChevronDown, ChevronUp, Lock } from "lucide-react";
+import { Users, Plus, X, Clock, Building2, ChevronDown, ChevronUp, Lock, ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from 'sonner';
 import StaffManagement from '@/components/StaffManagement';
 import { useSearchParams, useRouter } from 'next/navigation';
