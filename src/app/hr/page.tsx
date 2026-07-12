@@ -157,12 +157,6 @@ function HRContent() {
       await updateDoc(doc(db, 'Companies', cc, 'Attendance', existing.id), { check_out: currentTime, updated_at: serverTimestamp() });
       toast.success('퇴근 처리 완료');
     } else {
-      // 이미 오늘 출근/퇴근이 모두 완료된 기록이 있는지 확인
-      const alreadyDoneToday = attendances.find(a => a.date === today && a.uid === appUser!.uid && a.check_in && a.check_out);
-      if (alreadyDoneToday) {
-        toast.info('오늘 출퇴근 기록이 이미 완료되었습니다.');
-        return;
-      }
       if (!window.confirm('출근 처리하시겠습니까?')) return;
       await addDoc(collection(db, 'Companies', cc, 'Attendance'), {
         uid: appUser!.uid,
