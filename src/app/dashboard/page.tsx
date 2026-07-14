@@ -391,9 +391,11 @@ export default function Dashboard() {
         @keyframes rainFall { 0% { transform: translateY(-100px); } 100% { transform: translateY(600px); } }
         @keyframes snowFall { 0% { transform: translateY(-20px) rotate(0deg); } 100% { transform: translateY(600px) rotate(360deg); } }
         @keyframes mistDrift { 0% { transform: translateX(-150px) translateY(50px); } 50% { transform: translateX(350px) translateY(20px); } 100% { transform: translateX(-150px) translateY(50px); } }
+        @keyframes sparkleFloat { 0% { transform: translateY(80px) scale(0.6); opacity: 0; } 25% { opacity: 0.75; } 75% { opacity: 0.75; } 100% { transform: translateY(-80px) scale(1.1); opacity: 0; } }
         .rain-line { position: absolute; width: 1.5px; height: 35px; background: linear-gradient(transparent, rgba(59, 130, 246, 0.22)); animation: rainFall 0.8s linear infinite; mix-blend-mode: overlay; pointer-events: none; }
         .snow-dot { position: absolute; width: 6px; height: 6px; background: rgba(255, 255, 255, 0.45); border-radius: 50%; animation: snowFall 3s linear infinite; mix-blend-mode: overlay; pointer-events: none; }
         .mist-cloud-layer { position: absolute; background: radial-gradient(circle, rgba(220, 225, 235, 0.12) 0%, transparent 70%); filter: blur(15px); border-radius: 50%; animation: mistDrift 15s ease-in-out infinite; pointer-events: none; }
+        .sun-sparkle { position: absolute; width: 8px; height: 8px; background: radial-gradient(circle, rgba(253, 224, 71, 0.85) 0%, rgba(251, 191, 36, 0.45) 50%, rgba(251, 191, 36, 0) 100%); border-radius: 50%; animation: sparkleFloat 4.5s ease-in-out infinite; mix-blend-mode: screen; pointer-events: none; filter: drop-shadow(0 0 3.5px rgba(251, 191, 36, 0.55)); }
       `}} />
 
       {/* Header controls and Tab Switcher */}
@@ -454,7 +456,22 @@ export default function Dashboard() {
               <div key={`mist-${i}`} className="mist-cloud-layer" style={{ left: `${Math.random() * 80}%`, top: `${Math.random() * 80}%`, width: `${180 + Math.random() * 220}px`, height: `${120 + Math.random() * 120}px`, animationDelay: `${i * 2.5}s` }} />
             ))}
             {weather?.status === '맑음' && (
-              <div className="absolute top-10 right-10 w-64 h-64 bg-orange-200/10 dark:bg-orange-500/5 rounded-full filter blur-3xl animate-pulse" />
+              <>
+                <div className="absolute top-10 right-10 w-64 h-64 bg-orange-200/15 dark:bg-orange-500/5 rounded-full filter blur-3xl animate-pulse" />
+                {Array.from({ length: 25 }).map((_, i) => (
+                  <div 
+                    key={`sparkle-${i}`} 
+                    className="sun-sparkle" 
+                    style={{ 
+                      left: `${Math.random() * 100}%`, 
+                      top: `${20 + Math.random() * 65}%`, 
+                      animationDelay: `${Math.random() * 4.5}s`, 
+                      animationDuration: `${3.5 + Math.random() * 2.0}s`, 
+                      transform: `scale(${0.4 + Math.random() * 0.8})` 
+                    }} 
+                  />
+                ))}
+              </>
             )}
           </div>
 
