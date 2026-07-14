@@ -1,0 +1,113 @@
+"use client"
+
+import React from 'react'
+import Link from 'next/link'
+import { ArrowLeft, ScanBarcode, Upload, Download } from 'lucide-react'
+import { toast } from 'sonner'
+import { exportToExcel, importFromExcel, downloadExcelTemplate } from '@/lib/excelUtils'
+
+interface WarehouseHeaderProps {
+  listName: string
+  listId: string
+  selectedFolderId: string
+  folders: any[]
+  appUser: any
+  canUseScanner: boolean
+  canUseExcel: boolean
+  setIsScannerOpen: (v: boolean) => void
+}
+
+export default function WarehouseHeader({
+  listName,
+  listId,
+  selectedFolderId,
+  folders,
+  appUser,
+  canUseScanner,
+  canUseExcel,
+  setIsScannerOpen
+}: WarehouseHeaderProps) {
+  return (
+    <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-neutral-200 dark:border-neutral-800 shrink-0">
+      <div className="flex items-center gap-4">
+        <Link href="/">
+          <button className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-full transition-colors shrink-0">
+            <ArrowLeft className="w-5 h-5 text-neutral-600 dark:text-neutral-400" />
+          </button>
+        </Link>
+        <div className="min-w-0">
+          <h1 className="text-xl md:text-2xl font-bold text-neutral-900 dark:text-white truncate">
+            {listName}
+          </h1>
+          <p className="text-xs md:text-sm text-neutral-500 dark:text-neutral-400">재고 관리 상세</p>
+        </div>
+      </div>
+      
+      <div className="flex flex-wrap items-center gap-2">
+        <button 
+          onClick={() => {
+            if (!canUseScanner) {
+              toast.error("스마트 스캐너 기능은 프로 요금제 이상에서 제공됩니다. 요금제를 업그레이드해주세요.")
+              return
+            }
+            setIsScannerOpen(true)
+          }}
+          className="flex items-center justify-center gap-2 px-3 py-2 md:px-4 md:py-2 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-medium rounded-lg hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors shadow-sm text-sm md:text-base flex-1 md:flex-none whitespace-nowrap"
+        >
+          <ScanBarcode className="w-4 h-4 md:w-5 md:h-5" />
+          <span>바코드 스캔</span>
+        </button>
+        
+        <label 
+          className="flex items-center justify-center gap-2 px-3 py-2 md:px-4 md:py-2 bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 font-medium rounded-lg hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors cursor-pointer border border-neutral-200 dark:border-neutral-700 text-sm md:text-base flex-1 md:flex-none"
+          onClick={(e) => {
+            if (!canUseExcel) {
+              e.preventDefault()
+              toast.error("엑셀 업로드 기능은 베이직 요금제 이상에서 제공됩니다.")
+            }
+          }}
+        >
+          <Upload className="w-4 h-4 md:w-5 md:h-5 shrink-0" />
+          <span className="hidden md:inline whitespace-nowrap">엑셀 업로드</span>
+          <input type="file" accept=".xlsx, .xls" className="hidden" disabled={!canUseExcel} onChange={(e) => {
+            const fType = selectedFolderId === "all" ? "GENERAL" : (folders.find(f => f.folder_id === selectedFolderId)?.folder_type || "GENERAL")
+            importFromExcel(e, listId, selectedFolderId, appUser?.company_code || null, fType)
+          }} />
+        </label>
+
+        <button 
+          onClick={() => {
+            if (!canUseExcel) {
+              toast.error("업로드 양식 다운로드는 베이직 요금제 이상에서 제공됩니다.")
+              return
+            }
+            const fType = selectedFolderId === "all" ? "GENERAL" : (folders.find(f => f.folder_id === selectedFolderId)?.folder_type || "GENERAL")
+            downloadExcelTemplate(fType)
+          }}
+          className="flex items-center justify-center gap-2 px-3 py-2 md:px-4 md:py-2 bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 font-medium rounded-lg hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors border border-neutral-200 dark:border-neutral-700 text-sm md:text-base flex-1 md:flex-none"
+          title="업로드 양식 다운로드"
+        >
+          <Download className="w-4 h-4 md:w-5 md:h-5 shrink-0" />
+          <span className="hidden md:inline whitespace-nowrap">업로드 양식</span>
+        </button>
+        
+        <button 
+          onClick={() => {
+            if (!canUseExcel) {
+              toast.error("엑셀 다운로드 기능은 베이직 요금제 이상에서 제공됩니다.")
+              return
+            }
+            const fName = selectedFolderId === "all" ? "전체자재" : (folders.find(f => f.folder_id === selectedFolderId)?.folder_name || "자재")
+            const fType = selectedFolderId === "all" ? "GENERAL" : (folders.find(f => f.folder_id === selectedFolderId)?.folder_type || "GENERAL")
+            exportToExcel(listId, selectedFolderId, fName, fType, appUser?.company_code || null)
+          }}
+          className="flex items-center justify-center gap-2 px-3 py-2 md:px-4 md:py-2 bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 font-medium rounded-lg hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors border border-neutral-200 dark:border-neutral-700 text-sm md:text-base flex-1 md:flex-none"
+          title="엑셀 다운로드"
+        >
+          <Download className="w-4 h-4 md:w-5 md:h-5 shrink-0" />
+          <span className="hidden md:inline whitespace-nowrap">엑셀 다운로드</span>
+        </button>
+      </div>
+    </header>
+  )
+}
