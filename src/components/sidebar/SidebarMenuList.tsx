@@ -1,0 +1,382 @@
+"use client"
+
+import React from 'react'
+import { 
+  Home, ClipboardList, Package, FolderTree, Settings, 
+  HelpCircle, MessageSquare, HeadphonesIcon, LogOut, ChevronDown, 
+  ChevronRight, Plus, Edit2, Trash2, Lock, Building2, Briefcase, 
+  BarChart, Calculator, FileText, FileCheck 
+} from 'lucide-react'
+import Link from 'next/link'
+import { toast } from 'sonner'
+
+interface NavItemProps {
+  href: string
+  icon: any
+  label: string
+  isActive?: boolean
+  pathname: string
+  onClose: () => void
+  isLocked?: boolean
+  onLockClick?: (featureName: string) => void
+}
+
+const NavItem = ({ 
+  href, 
+  icon: Icon, 
+  label, 
+  isActive, 
+  pathname, 
+  onClose, 
+  isLocked, 
+  onLockClick 
+}: NavItemProps) => {
+  const active = isActive ?? pathname === href
+
+  const handleClick = (e: React.MouseEvent) => {
+    if (isLocked) {
+      e.preventDefault()
+      if (onLockClick) {
+        onLockClick(label)
+      } else {
+        toast.error("해당 요금제에서는 지원하지 않는 기능입니다. 플랜을 업그레이드해주세요.")
+      }
+      return
+    }
+    onClose()
+  }
+
+  return (
+    <Link 
+      href={href}
+      onClick={handleClick}
+      className={`flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-colors ${
+        active 
+          ? "bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400" 
+          : "text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+      } ${isLocked ? "opacity-50" : ""}`}
+    >
+      <Icon className="w-5 h-5" />
+      <span className="flex-1 whitespace-normal break-keep leading-tight tracking-tight">{label}</span>
+      {isLocked && <Lock className="w-4 h-4 text-neutral-400" />}
+    </Link>
+  )
+}
+
+interface SidebarMenuListProps {
+  appUser: any
+  pathname: string
+  onClose: () => void
+  lists: any[]
+  hasListPermission: boolean
+  isListsExpanded: boolean
+  setIsListsExpanded: (v: boolean) => void
+  editingListId: string | null
+  setEditingListId: (v: string | null) => void
+  editingListName: string
+  setEditingListName: (v: string) => void
+  handleSaveListName: (id: string) => void
+  setEditingList: (v: any) => void
+  setEditingListForm: (v: any) => void
+  handleDeleteList: (id: string, name: string) => void
+  setIsCreateModalOpen: (v: boolean) => void
+  hasModule: (id: string) => boolean
+  expandedErpModule: string | null
+  toggleErpModule: (key: string) => void
+  globalMenus: Record<string, boolean>
+  setUpgradeFeature: (v: string | null) => void
+  handleLogout: () => void
+}
+
+export default function SidebarMenuList({
+  appUser,
+  pathname,
+  onClose,
+  lists,
+  hasListPermission,
+  isListsExpanded,
+  setIsListsExpanded,
+  editingListId,
+  setEditingListId,
+  editingListName,
+  setEditingListName,
+  handleSaveListName,
+  setEditingList,
+  setEditingListForm,
+  handleDeleteList,
+  setIsCreateModalOpen,
+  hasModule,
+  expandedErpModule,
+  toggleErpModule,
+  globalMenus,
+  setUpgradeFeature,
+  handleLogout
+}: SidebarMenuListProps) {
+
+  const onLockClick = (featureName: string) => {
+    setUpgradeFeature(featureName)
+  }
+
+  // ERP 모듈별 메뉴 구성
+  const erpModules = [
+    {
+      key: "sales",
+      label: "스마트 영업 & 수주",
+      icon: Briefcase,
+      enabled: hasModule("sales"),
+      subItems: [
+        { href: "/sales", label: "주문서(오더) 접수" }
+      ]
+    },
+    {
+      key: "finance",
+      label: "스마트 회계 & 세무",
+      icon: Calculator,
+      enabled: hasModule("finance"),
+      subItems: [
+        { href: "/finance", label: "매출/매입 전표 입력" },
+        { href: "/finance/journal-entries", label: "분개장 조회" },
+        { href: "/finance/general-ledger", label: "총계정원장 조회" },
+        { href: "/finance/tax-finance", label: "부가세 신고(자가 검증)" }
+      ]
+    },
+    {
+      key: "production",
+      label: "생산 & 다단계 BOM",
+      icon: FolderTree,
+      enabled: hasModule("production"),
+      subItems: [
+        { href: "/production", label: "생산 및 BOM 관리" }
+      ]
+    },
+    {
+      key: "hr",
+      label: "인사 마스터 & 급여대장",
+      icon: Users,
+      enabled: hasModule("hr"),
+      subItems: [
+        { href: "/hr", label: "인사 관리 & 급여 계산" }
+      ]
+    },
+    {
+      key: "approval",
+      label: "스마트 결재 라인",
+      icon: FileCheck,
+      enabled: hasModule("approval"),
+      subItems: [
+        { href: "/approval", label: "전자결재 양식 관리" },
+        { href: "/orders/approvals", label: "전자결재 상신 대기함" }
+      ]
+    }
+  ]
+
+  return (
+    <nav className="flex-1 overflow-y-auto px-4 py-4 space-y-1.5 no-scrollbar">
+      {/* 1. 홈 / 대시보드 */}
+      <NavItem 
+        href="/dashboard" 
+        icon={Home} 
+        label="통합 대시보드" 
+        pathname={pathname} 
+        onClose={onClose} 
+      />
+
+      {/* 2. 입출고 거래 */}
+      <NavItem 
+        href="/transactions" 
+        icon={ClipboardList} 
+        label="수불 거래 대장" 
+        pathname={pathname} 
+        onClose={onClose} 
+      />
+
+      {/* 3. 거래처 관리 */}
+      <NavItem 
+        href="/clients" 
+        icon={Building2} 
+        label="등록 거래처 목록" 
+        pathname={pathname} 
+        onClose={onClose} 
+      />
+
+      {/* 4. 창고별 자재 목록 */}
+      <div className="space-y-1">
+        <button 
+          onClick={() => setIsListsExpanded(!isListsExpanded)}
+          className="flex items-center justify-between w-full px-4 py-3 rounded-xl hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 font-medium transition-colors"
+        >
+          <div className="flex items-center gap-3">
+            <Package className="w-5 h-5" />
+            <span>나의 창고 목록</span>
+          </div>
+          {isListsExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+        </button>
+
+        {isListsExpanded && (
+          <div className="pl-4 pr-1 space-y-1 py-1 border-l border-neutral-200 dark:border-neutral-800 ml-6">
+            {lists.map(list => (
+              <div key={list.list_id} className="group flex items-center justify-between gap-1.5">
+                {editingListId === list.list_id ? (
+                  <div className="flex-1 flex gap-1 p-1 bg-neutral-50 rounded-lg">
+                    <input 
+                      autoFocus
+                      type="text" 
+                      value={editingListName}
+                      onChange={e => setEditingListName(e.target.value)}
+                      onKeyDown={e => e.key === 'Enter' && handleSaveListName(list.list_id)}
+                      className="flex-1 px-2 py-1 text-xs border rounded focus:outline-none text-neutral-850 dark:text-white"
+                    />
+                    <button onClick={() => handleSaveListName(list.list_id)} className="p-1 text-blue-600 hover:bg-blue-100 rounded text-xs font-bold">변경</button>
+                  </div>
+                ) : (
+                  <>
+                    <Link 
+                      href={`/lists/${list.list_id}`}
+                      onClick={onClose}
+                      className={`flex-1 text-xs py-2 px-3 rounded-lg truncate transition-colors ${
+                        pathname === `/lists/${list.list_id}` 
+                          ? "bg-blue-50/70 text-blue-600 dark:bg-blue-900/10 font-bold" 
+                          : "text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200"
+                      }`}
+                    >
+                      {list.list_name}
+                    </Link>
+                    {hasListPermission && (
+                      <div className="flex gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button 
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setEditingListId(list.list_id)
+                            setEditingListName(list.list_name)
+                          }}
+                          className="p-1 text-neutral-400 hover:text-blue-600 hover:bg-neutral-100 rounded-md transition-colors"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </button>
+                        <button 
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            handleDeleteList(list.list_id, list.list_name)
+                          }}
+                          className="p-1 text-neutral-400 hover:text-red-500 hover:bg-neutral-100 rounded-md transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            ))}
+            
+            {lists.length === 0 && (
+              <p className="text-xs text-neutral-400 italic py-2 pl-3">생성된 창고가 없습니다.</p>
+            )}
+
+            {hasListPermission && (
+              <button 
+                onClick={() => setIsCreateModalOpen(true)}
+                className="flex items-center gap-1.5 w-full pl-3 py-2 text-xs font-bold text-blue-600 hover:text-blue-700 transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>새 창고 추가</span>
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* 5. 지점 간 재고이동 */}
+      <NavItem 
+        href="/branch-transfer" 
+        icon={FolderTree} 
+        label="지점 간 재고이동" 
+        pathname={pathname} 
+        onClose={onClose} 
+      />
+
+      {/* ERP 확장 모듈 영역 (대분류 아코디언) */}
+      <div className="pt-4 pb-2 border-t border-neutral-200 dark:border-neutral-800">
+        <span className="text-[10px] font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider pl-4 mb-2 block">ERP 확장 모듈</span>
+        {erpModules.map((mod) => {
+          const isModuleActive = mod.enabled
+          const isExpanded = expandedErpModule === mod.key
+          const Icon = mod.icon
+
+          return (
+            <div key={mod.key} className="space-y-1">
+              <button 
+                onClick={() => {
+                  if (!isModuleActive) {
+                    onLockClick(mod.label)
+                    return
+                  }
+                  toggleErpModule(mod.key)
+                }}
+                className={`flex items-center justify-between w-full px-4 py-3 rounded-xl hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 font-medium transition-colors ${!isModuleActive ? 'opacity-50' : ''}`}
+              >
+                <div className="flex items-center gap-3">
+                  <Icon className="w-5 h-5" />
+                  <span className="flex-1 text-left">{mod.label}</span>
+                </div>
+                {!isModuleActive ? (
+                  <Lock className="w-4 h-4 text-neutral-400" />
+                ) : isExpanded ? (
+                  <ChevronDown className="w-4 h-4" />
+                ) : (
+                  <ChevronRight className="w-4 h-4" />
+                )}
+              </button>
+
+              {isModuleActive && isExpanded && (
+                <div className="pl-4 pr-1 space-y-1 py-1 border-l border-neutral-200 dark:border-neutral-800 ml-6">
+                  {mod.subItems.map((sub, sIdx) => (
+                    <Link 
+                      key={sIdx}
+                      href={sub.href}
+                      onClick={onClose}
+                      className={`block text-xs py-2 px-3 rounded-lg truncate transition-colors ${
+                        pathname === sub.href 
+                          ? "bg-blue-50/70 text-blue-600 dark:bg-blue-900/10 font-bold" 
+                          : "text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200"
+                      }`}
+                    >
+                      {sub.label}
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </div>
+
+      {/* 6. 공지사항 */}
+      <NavItem 
+        href="/board/notice" 
+        icon={MessageSquare} 
+        label="공지사항 게시판" 
+        pathname={pathname} 
+        onClose={onClose} 
+      />
+
+      {/* 7. 시스템 설정 */}
+      <NavItem 
+        href="/settings" 
+        icon={Settings} 
+        label="시스템 설정" 
+        pathname={pathname} 
+        onClose={onClose} 
+      />
+
+      {/* 8. 로그아웃 */}
+      <button 
+        onClick={handleLogout}
+        className="w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors mt-8"
+      >
+        <LogOut className="w-5 h-5" />
+        <span>안전하게 로그아웃</span>
+      </button>
+    </nav>
+  )
+}
