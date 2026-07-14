@@ -770,25 +770,43 @@ function HRContent() {
                                     onTouchCancel={handleTimelineDragEnd}
                                     onTouchMove={handleTimelineDragMove}
                                   >
-                                    <div className="min-w-[800px] relative">
-                                      {/* 시간축 눈금 헤더 */}
+                                    <div className="min-w-[1800px] relative">
+                                      {/* 시간축 눈금 헤더 (30분 단위) */}
                                       <div className="flex relative h-8 border-b border-gray-100 dark:border-neutral-800 mb-0">
-                                        {Array.from({ length: END_HOUR - START_HOUR + 1 }).map((_, i) => {
-                                          const hour = START_HOUR + i;
-                                          const label = hour < 12 ? `오전 ${hour}시` : hour === 12 ? '오후 12시' : `오후 ${hour - 12}시`;
-                                          return (
-                                            <div key={i} className="absolute text-[11px] text-gray-400 whitespace-nowrap" style={{ left: `${(i * 60 / TOTAL_MINUTES) * 100}%`, transform: 'translateX(-50%)', top: '4px' }}>
-                                              {label}
-                                            </div>
-                                          );
+                                        {Array.from({ length: (END_HOUR - START_HOUR) * 2 + 1 }).map((_, i) => {
+                                          const isHour = i % 2 === 0;
+                                          const hour = START_HOUR + Math.floor(i / 2);
+                                          if (!isHour && hour === END_HOUR) return null; // 마지막 시간의 30분은 생략
+                                          
+                                          if (isHour) {
+                                            const label = hour === 0 ? '0시(자정)' : hour < 12 ? `오전 ${hour}시` : hour === 12 ? '12시(정오)' : `오후 ${hour - 12}시`;
+                                            return (
+                                              <div key={i} className="absolute text-[11px] font-medium text-gray-500 dark:text-gray-400 whitespace-nowrap" style={{ left: `${(i * 30 / TOTAL_MINUTES) * 100}%`, transform: 'translateX(-50%)', top: '4px' }}>
+                                                {label}
+                                              </div>
+                                            );
+                                          } else {
+                                            return (
+                                              <div key={i} className="absolute text-[10px] text-gray-400/70 dark:text-gray-500/70 whitespace-nowrap" style={{ left: `${(i * 30 / TOTAL_MINUTES) * 100}%`, transform: 'translateX(-50%)', top: '6px' }}>
+                                                30분
+                                              </div>
+                                            );
+                                          }
                                         })}
                                       </div>
 
-                                      {/* 배경 세로선 그리드 */}
+                                      {/* 배경 세로선 그리드 (30분 단위) */}
                                       <div className="absolute top-8 bottom-0 left-0 right-0 pointer-events-none flex z-0">
-                                        {Array.from({ length: END_HOUR - START_HOUR + 1 }).map((_, i) => (
-                                          <div key={i} className="absolute top-0 bottom-0 border-l border-gray-100 dark:border-neutral-800" style={{ left: `${(i * 60 / TOTAL_MINUTES) * 100}%` }}></div>
-                                        ))}
+                                        {Array.from({ length: (END_HOUR - START_HOUR) * 2 + 1 }).map((_, i) => {
+                                          const isHour = i % 2 === 0;
+                                          return (
+                                            <div 
+                                              key={i} 
+                                              className={`absolute top-0 bottom-0 border-l ${isHour ? 'border-gray-200 dark:border-neutral-700' : 'border-gray-100 dark:border-neutral-800/40 border-dashed'}`} 
+                                              style={{ left: `${(i * 30 / TOTAL_MINUTES) * 100}%` }}
+                                            ></div>
+                                          );
+                                        })}
                                       </div>
 
                                       {/* 직원별 타임라인 막대 */}
