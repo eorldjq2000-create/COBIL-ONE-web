@@ -5,7 +5,7 @@ import {
   Home, ClipboardList, Package, FolderTree, Settings, 
   HelpCircle, MessageSquare, HeadphonesIcon, LogOut, ChevronDown, 
   ChevronRight, Plus, Edit2, Trash2, Lock, Building2, Briefcase, 
-  BarChart, Calculator, FileText, FileCheck 
+  BarChart, Calculator, FileText, FileCheck, Users 
 } from 'lucide-react'
 import Link from 'next/link'
 import { toast } from 'sonner'
