@@ -246,6 +246,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (docSnap.exists()) {
             baseUserData = docSnap.data();
             
+            // 회원 탈퇴 여부 검증 가드
+            if (baseUserData && baseUserData.is_withdrawn === true) {
+              signOut(auth).then(() => {
+                toast.error("탈퇴 처리된 계정입니다. 고객센터로 문의해 주세요.");
+                window.location.href = "/login";
+              });
+              return;
+            }
+            
             // Concurrent Login Check
             if (typeof window !== "undefined") {
               const localSessionId = localStorage.getItem("sessionId");

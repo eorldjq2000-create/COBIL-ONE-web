@@ -12,6 +12,14 @@ interface DangerZoneSectionProps {
   setDeleteConfirmText: (v: string) => void
   handleDeleteClick: () => void
   executeDeleteCompany: () => void
+
+  // 회원 탈퇴 신규 프롭스
+  isWithdrawModalOpen: boolean
+  setIsWithdrawModalOpen: (v: boolean) => void
+  withdrawPassword: string
+  setWithdrawPassword: (v: string) => void
+  isWithdrawing: boolean
+  executeWithdraw: (e: React.FormEvent) => void
 }
 
 export default function DangerZoneSection({
@@ -22,19 +30,27 @@ export default function DangerZoneSection({
   deleteConfirmText,
   setDeleteConfirmText,
   handleDeleteClick,
-  executeDeleteCompany
+  executeDeleteCompany,
+  isWithdrawModalOpen,
+  setIsWithdrawModalOpen,
+  withdrawPassword,
+  setWithdrawPassword,
+  isWithdrawing,
+  executeWithdraw
 }: DangerZoneSectionProps) {
   return (
-    <section className="bg-white dark:bg-neutral-900 p-6 rounded-2xl border border-red-200 dark:border-red-900/50 shadow-sm">
-      <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-red-600">
+    <section className="bg-white dark:bg-neutral-900 p-6 rounded-2xl border border-red-200 dark:border-red-900/50 shadow-sm space-y-6">
+      <h2 className="text-xl font-bold mb-2 flex items-center gap-2 text-red-600">
         위험 구역
       </h2>
-      <div className="flex items-center justify-between p-4 bg-red-50 dark:bg-red-900/10 rounded-xl border border-red-100 dark:border-red-900/30">
+
+      {/* 회사 폐업 / 퇴사 섹션 */}
+      <div className="flex items-center justify-between p-4 bg-red-50/50 dark:bg-red-900/5 rounded-xl border border-red-100 dark:border-red-900/20">
         <div>
-          <h3 className="font-bold text-red-800 dark:text-red-400">
+          <h3 className="font-bold text-red-800 dark:text-red-400 text-sm">
             {appUser?.role === "master" ? "회사 폐업 (삭제)" : "회사 나가기 (퇴사)"}
           </h3>
-          <p className="text-sm text-red-600/80 dark:text-red-400/80 mt-1">
+          <p className="text-xs text-red-650/80 dark:text-red-400/80 mt-1">
             {appUser?.role === "master" 
               ? "회사를 폐업 처리하고 모든 소속 직원을 강제 퇴사시킵니다. 이후 개인 모드로 전환됩니다." 
               : "소속된 회사에서 나가며 개인(무소속) 모드로 전환됩니다. 기존 데이터 접근이 불가능해집니다."}
@@ -43,9 +59,28 @@ export default function DangerZoneSection({
         <button 
           onClick={handleDeleteClick}
           disabled={isDeleting}
-          className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg transition-colors disabled:opacity-50 whitespace-nowrap"
+          className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg transition-colors disabled:opacity-50 text-xs whitespace-nowrap"
         >
           {isDeleting ? "처리 중..." : (appUser?.role === "master" ? "회사 폐업" : "회사 나가기")}
+        </button>
+      </div>
+
+      {/* 4. 회원 탈퇴 섹션 추가 */}
+      <div className="flex items-center justify-between p-4 bg-neutral-50 dark:bg-neutral-950 rounded-xl border border-neutral-200 dark:border-neutral-800">
+        <div>
+          <h3 className="font-bold text-neutral-800 dark:text-neutral-200 text-sm">
+            계정 탈퇴 (서비스 해지)
+          </h3>
+          <p className="text-xs text-neutral-500 mt-1">
+            코빌원 회원 계정을 탈퇴합니다. 모든 개인 식별 정보는 익명화 처리되며 로그인할 수 없게 됩니다.
+          </p>
+        </div>
+        <button 
+          onClick={() => setIsWithdrawModalOpen(true)}
+          disabled={isWithdrawing}
+          className="px-4 py-2 border border-red-200 dark:border-red-900/50 hover:bg-red-50 dark:hover:bg-red-950 text-red-600 font-bold rounded-lg transition-colors disabled:opacity-50 text-xs whitespace-nowrap"
+        >
+          {isWithdrawing ? "탈퇴 중..." : "계정 탈퇴"}
         </button>
       </div>
 
@@ -94,6 +129,59 @@ export default function DangerZoneSection({
                 {isDeleting ? "폐업 중..." : "폐업 처리"}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Withdraw Modal for User */}
+      {isWithdrawModalOpen && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-neutral-900 w-full max-w-md rounded-2xl p-6 shadow-xl animate-in zoom-in-95 duration-200 border border-neutral-200 dark:border-neutral-800">
+            <div className="flex items-center gap-3 text-red-600 mb-4">
+              <AlertTriangle className="w-8 h-8" />
+              <h3 className="text-xl font-bold text-neutral-900 dark:text-white">계정 탈퇴</h3>
+            </div>
+            
+            <p className="text-xs text-neutral-600 dark:text-neutral-400 mb-4 leading-relaxed">
+              탈퇴 시 계정 정보는 절대 복구할 수 없으며, 모든 개인 식별 정보는 관련 법령 기준에 따라 안전하게 **익명화(논리 삭제)** 처리되어 이메일을 통한 로그인이 영구 불가능해집니다.
+            </p>
+
+            <form onSubmit={executeWithdraw} className="space-y-4">
+              <div className="bg-red-50 dark:bg-red-900/10 p-4 rounded-xl border border-red-100 dark:border-red-900/20">
+                <label className="block text-xs font-bold text-red-800 dark:text-red-400 mb-2">
+                  본인 확인 및 탈퇴 동의를 위해 비밀번호를 입력해 주세요.
+                </label>
+                <input 
+                  type="password" 
+                  value={withdrawPassword}
+                  onChange={(e) => setWithdrawPassword(e.target.value)}
+                  placeholder="현재 비밀번호를 입력해주세요"
+                  required
+                  className="w-full p-2.5 text-xs border border-red-300 dark:border-red-950 rounded-lg bg-white dark:bg-black text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-red-500"
+                />
+              </div>
+              
+              <div className="flex justify-end gap-2">
+                <button 
+                  type="button"
+                  onClick={() => {
+                    setIsWithdrawModalOpen(false)
+                    setWithdrawPassword("")
+                  }}
+                  disabled={isWithdrawing}
+                  className="px-4 py-2 text-xs font-medium text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-850 rounded-lg transition-colors"
+                >
+                  취소
+                </button>
+                <button 
+                  type="submit" 
+                  disabled={isWithdrawing || !withdrawPassword}
+                  className="px-4 py-2 text-xs font-medium bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 transition-colors"
+                >
+                  {isWithdrawing ? "탈퇴 처리 중..." : "확인 및 탈퇴"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

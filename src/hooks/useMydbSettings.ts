@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import { useTheme } from "next-themes"
 import { auth, db } from "@/lib/firebase"
-import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "firebase/auth"
+import { EmailAuthProvider, reauthenticateWithCredential, updatePassword, updateEmail } from "firebase/auth"
 import { doc, updateDoc, serverTimestamp, getDoc } from "firebase/firestore"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
@@ -35,6 +35,19 @@ export function useMydbSettings() {
   const [newPassword, setNewPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
   const [isChangingPassword, setIsChangingPassword] = useState(false)
+
+  // Email and Withdraw Change State
+  const [newEmail, setNewEmail] = useState("")
+  const [isChangingEmail, setIsChangingEmail] = useState(false)
+  const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState(false)
+  const [withdrawPassword, setWithdrawPassword] = useState("")
+  const [isWithdrawing, setIsWithdrawing] = useState(false)
+
+  useEffect(() => {
+    if (appUser?.email) {
+      setNewEmail(appUser.email)
+    }
+  }, [appUser?.email])
 
   // Swipe Sensitivity
   const [swipeSensitivity, setSwipeSensitivity] = useState("medium")
@@ -216,6 +229,95 @@ export function useMydbSettings() {
     }
   }
 
+  const handleChangeEmail = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!auth.currentUser || !auth.currentUser.email) return
+
+    const emailVal = newEmail.trim()
+    if (!emailVal || emailVal === auth.currentUser.email) {
+      toast.error("변경할 새로운 이메일을 입력해 주세요.")
+      return
+    }
+
+    if (!currentPassword) {
+      toast.error("이메일 변경을 위해 현재 비밀번호를 입력해 주세요.")
+      return
+    }
+
+    setIsChangingEmail(true)
+    try {
+      const credential = EmailAuthProvider.credential(auth.currentUser.email, currentPassword)
+      await reauthenticateWithCredential(auth.currentUser, credential)
+      await updateEmail(auth.currentUser, emailVal)
+
+      const userRef = doc(db, "Users", auth.currentUser.uid)
+      await updateDoc(userRef, {
+        email: emailVal,
+        updated_at: serverTimestamp()
+      })
+
+      toast.success("이메일이 성공적으로 변경되었습니다.")
+      setCurrentPassword("")
+    } catch (error: any) {
+      console.error(error)
+      if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password') {
+        toast.error("현재 비밀번호가 일치하지 않습니다.")
+      } else if (error.code === 'auth/email-already-in-use') {
+        toast.error("이미 사용 중인 이메일 주소입니다.")
+      } else {
+        toast.error(error.message || "이메일 변경 중 오류가 발생했습니다.")
+      }
+    } finally {
+      setIsChangingEmail(false)
+    }
+  }
+
+  const executeWithdraw = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!auth.currentUser || !auth.currentUser.email) return
+
+    if (!withdrawPassword) {
+      toast.error("본인 인증을 위해 비밀번호를 입력해 주세요.")
+      return
+    }
+
+    setIsWithdrawing(true)
+    try {
+      const credential = EmailAuthProvider.credential(auth.currentUser.email, withdrawPassword)
+      await reauthenticateWithCredential(auth.currentUser, credential)
+
+      const uid = auth.currentUser.uid
+      const withdrawnEmail = `withdrawn_${Date.now()}_${uid.substring(0, 5)}@anonymous.com`
+
+      const userRef = doc(db, "Users", uid)
+      await updateDoc(userRef, {
+        email: withdrawnEmail,
+        user_name: "탈퇴 회원",
+        is_withdrawn: true,
+        withdrawn_at: serverTimestamp(),
+        updated_at: serverTimestamp()
+      })
+
+      await updateEmail(auth.currentUser, withdrawnEmail)
+
+      toast.success("회원 탈퇴가 완료되었습니다. 이용해 주셔서 감사합니다.")
+      
+      await auth.signOut()
+      setIsWithdrawModalOpen(false)
+      setWithdrawPassword("")
+      window.location.href = "/"
+    } catch (error: any) {
+      console.error(error)
+      if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password') {
+        toast.error("비밀번호가 일치하지 않습니다.")
+      } else {
+        toast.error(error.message || "탈퇴 처리 중 오류가 발생했습니다.")
+      }
+    } finally {
+      setIsWithdrawing(false)
+    }
+  }
+
   return {
     theme,
     setTheme,
@@ -251,6 +353,17 @@ export function useMydbSettings() {
     handleDeleteClick,
     executeLeaveCompany,
     executeDeleteCompany,
-    handleChangePassword
+    handleChangePassword,
+    // 신규 추가 목록
+    newEmail,
+    setNewEmail,
+    isChangingEmail,
+    handleChangeEmail,
+    isWithdrawModalOpen,
+    setIsWithdrawModalOpen,
+    withdrawPassword,
+    setWithdrawPassword,
+    isWithdrawing,
+    executeWithdraw
   }
 }

@@ -46,7 +46,18 @@ export default function SettingsPage() {
     handleCopyCode,
     handleDeleteClick,
     executeDeleteCompany,
-    handleChangePassword
+    handleChangePassword,
+    // 신규 추가 목록
+    newEmail,
+    setNewEmail,
+    isChangingEmail,
+    handleChangeEmail,
+    isWithdrawModalOpen,
+    setIsWithdrawModalOpen,
+    withdrawPassword,
+    setWithdrawPassword,
+    isWithdrawing,
+    executeWithdraw
   } = useMydbSettings()
 
   return (
@@ -96,7 +107,7 @@ export default function SettingsPage() {
         handleSaveAlarmSettings={handleSaveAlarmSettings}
       />
 
-      {/* 비밀번호 변경 보안 섹션 */}
+      {/* 비밀번호 및 이메일 변경 보안 섹션 */}
       <SecuritySettingsSection
         currentPassword={currentPassword}
         setCurrentPassword={setCurrentPassword}
@@ -106,6 +117,10 @@ export default function SettingsPage() {
         setConfirmPassword={setConfirmPassword}
         isChangingPassword={isChangingPassword}
         handleChangePassword={handleChangePassword}
+        newEmail={newEmail}
+        setNewEmail={setNewEmail}
+        isChangingEmail={isChangingEmail}
+        handleChangeEmail={handleChangeEmail}
       />
 
       {/* 모바일 사이드바 제스처 감도 설정 섹션 */}
@@ -124,6 +139,12 @@ export default function SettingsPage() {
         setDeleteConfirmText={setDeleteConfirmText}
         handleDeleteClick={handleDeleteClick}
         executeDeleteCompany={executeDeleteCompany}
+        isWithdrawModalOpen={isWithdrawModalOpen}
+        setIsWithdrawModalOpen={setIsWithdrawModalOpen}
+        withdrawPassword={withdrawPassword}
+        setWithdrawPassword={setWithdrawPassword}
+        isWithdrawing={isWithdrawing}
+        executeWithdraw={executeWithdraw}
       />
     </div>
   )

@@ -43,7 +43,11 @@ export default function RegisterMasterPage() {
       return;
     }
 
-    // 비밀번호 특수문자 검증
+    // 비밀번호 최소 8자 및 특수문자 검증
+    if (password.length < 8) {
+      toast.error("비밀번호는 최소 8자 이상이어야 합니다.");
+      return;
+    }
     const specialCharRegex = /[!@#$%^&*(),.?":{}|<>]/;
     if (!specialCharRegex.test(password)) {
       toast.error("비밀번호에 특수문자가 최소 1개 이상 포함되어야 합니다.");
