@@ -432,6 +432,9 @@ export default function Dashboard() {
         @keyframes snowFall { 0% { transform: translateY(-20px) rotate(0deg); } 100% { transform: translateY(600px) rotate(360deg); } }
         @keyframes mistDrift { 0% { transform: translateX(-150px) translateY(50px); } 50% { transform: translateX(350px) translateY(20px); } 100% { transform: translateX(-150px) translateY(50px); } }
         @keyframes sparkleFloat { 0% { transform: translateY(80px) scale(0.6); opacity: 0; } 25% { opacity: 0.75; } 75% { opacity: 0.75; } 100% { transform: translateY(-80px) scale(1.1); opacity: 0; } }
+        @keyframes textFadeIn { 0% { opacity: 0.4; transform: translateY(2px); } 100% { opacity: 1; transform: translateY(0); } }
+        
+        .weather-text-fade { animation: textFadeIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; display: inline-flex; align-items: center; gap: 4px; }
         
         /* Light Mode Default Weather Particles */
         .rain-line { position: absolute; width: 1.5px; height: 35px; background: linear-gradient(transparent, rgba(37, 99, 235, 0.28)); animation: rainFall 0.8s linear infinite; mix-blend-mode: multiply; pointer-events: none; }
@@ -455,8 +458,10 @@ export default function Dashboard() {
           </h1>
           {weather && (
             <span className="ml-2 px-3 py-1 bg-blue-50/70 dark:bg-neutral-800 text-blue-600 dark:text-blue-400 font-bold rounded-full text-xs flex items-center gap-1 shadow-sm border border-blue-100/50 dark:border-neutral-700">
-              <Navigation className="w-3 h-3 text-blue-500 rotate-45" />
-              현지 {weather.temp}°C ({weather.status})
+              <Navigation className="w-3 h-3 text-blue-500 rotate-45 shrink-0" />
+              <span key={`${weather.location}_${weather.temp}_${weather.status}`} className="weather-text-fade">
+                현지 {weather.temp}°C ({weather.status})
+              </span>
             </span>
           )}
         </div>
@@ -526,11 +531,13 @@ export default function Dashboard() {
           <div className="w-full max-w-4xl flex flex-col items-center justify-center space-y-3 z-10">
             {weather && (
               <div className="z-10 flex items-center gap-2 bg-white/60 dark:bg-neutral-900/60 backdrop-blur-md px-4 py-2 rounded-full border border-neutral-200/50 dark:border-neutral-800 text-xs font-bold text-neutral-800 dark:text-neutral-200 shadow-sm">
-                {weather.status === '비' && <CloudRain className="w-4 h-4 text-blue-500 animate-bounce" />}
-                {weather.status === '눈' && <CloudSnow className="w-4 h-4 text-sky-400 animate-spin" style={{ animationDuration: '6s' }} />}
-                {weather.status === '흐림' && <Cloud className="w-4 h-4 text-neutral-400 animate-pulse" />}
-                {weather.status === '맑음' && <Sun className="w-4 h-4 text-orange-500 animate-spin" style={{ animationDuration: '10s' }} />}
-                <span>{weather.location || "서울시 중구"} • {weather.status} {weather.temp}°C</span>
+                <span key={`${weather.location}_${weather.temp}_${weather.status}`} className="weather-text-fade">
+                  {weather.status === '비' && <CloudRain className="w-4 h-4 text-blue-500 animate-bounce" />}
+                  {weather.status === '눈' && <CloudSnow className="w-4 h-4 text-sky-400 animate-spin" style={{ animationDuration: '6s' }} />}
+                  {weather.status === '흐림' && <Cloud className="w-4 h-4 text-neutral-400 animate-pulse" />}
+                  {weather.status === '맑음' && <Sun className="w-4 h-4 text-orange-500 animate-spin" style={{ animationDuration: '10s' }} />}
+                  <span className="ml-1">{weather.location || "서울시 중구"} • {weather.status} {weather.temp}°C</span>
+                </span>
               </div>
             )}
 

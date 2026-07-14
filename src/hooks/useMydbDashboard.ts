@@ -40,10 +40,22 @@ export function useMydbDashboard() {
   const [dashboardTab, setDashboardTab] = useState<DashboardTabType>('ai');
 
   // Weather States
-  const [weather, setWeather] = useState<{ temp: number; status: string; location: string } | null>({
-    temp: 22,
-    status: "맑음",
-    location: "서울시 중구"
+  const [weather, setWeather] = useState<{ temp: number; status: string; location: string } | null>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('cobil_last_weather');
+      if (saved) {
+        try {
+          return JSON.parse(saved);
+        } catch (e) {
+          console.warn("Saved weather parse error", e);
+        }
+      }
+    }
+    return {
+      temp: 22,
+      status: "맑음",
+      location: "서울시 중구"
+    };
   });
   const [weatherLoading, setWeatherLoading] = useState(false);
 
@@ -132,7 +144,11 @@ export function useMydbDashboard() {
         const res = await fetch(`/api/finance/weather?lat=${lat}&lon=${lon}`);
         if (res.ok) {
           const data = await res.json();
-          setWeather({ temp: data.temp, status: data.status, location: finalLocation });
+          const nextWeather = { temp: data.temp, status: data.status, location: finalLocation };
+          setWeather(nextWeather);
+          if (typeof window !== 'undefined') {
+            localStorage.setItem('cobil_last_weather', JSON.stringify(nextWeather));
+          }
           
           if (data.status === '비') {
             setMascotBubble(`${finalLocation}에 비가 내리고 있어요! 자재창고 침수 유입을 철저하게 대비해 주세요! ☔`);
@@ -146,14 +162,22 @@ export function useMydbDashboard() {
         } else {
           const hour = new Date().getHours();
           const temp = hour >= 9 && hour < 18 ? 24 : 18;
-          setWeather({ temp, status: '맑음', location: finalLocation });
+          const nextWeather = { temp, status: '맑음', location: finalLocation };
+          setWeather(nextWeather);
+          if (typeof window !== 'undefined') {
+            localStorage.setItem('cobil_last_weather', JSON.stringify(nextWeather));
+          }
           setMascotBubble(`${finalLocation} 날씨가 참 맑습니다! 오늘도 안전하고 활기찬 하루 되세요! ☀️`);
         }
       } catch (err) {
         console.error("Failed to load KMA weather data", err);
         const hour = new Date().getHours();
         const temp = hour >= 9 && hour < 18 ? 24 : 18;
-        setWeather({ temp, status: '맑음', location: "서울시 중구" });
+        const nextWeather = { temp, status: '맑음', location: "서울시 중구" };
+        setWeather(nextWeather);
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('cobil_last_weather', JSON.stringify(nextWeather));
+        }
         setMascotBubble("날씨가 참 맑습니다! 오늘도 안전하고 활기찬 하루 되세요! ☀️");
       } finally {
         setWeatherLoading(false);
