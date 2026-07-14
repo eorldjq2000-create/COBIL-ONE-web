@@ -2,21 +2,28 @@
 
 import { useEffect, useState, useRef, useMemo } from "react"
 import { useMydbDashboard } from "@/hooks/useMydbDashboard"
-import Mascot3D, { MascotMood } from "@/components/dashboard/Mascot3D"
-import LowStockAlerts from "@/components/dashboard/LowStockAlerts"
-import ExpiringItemsAlerts from "@/components/dashboard/ExpiringItemsAlerts"
-import DashboardCalendar from "@/components/DashboardCalendar"
-import DashboardPieChart from "@/components/DashboardPieChart"
-import { 
-  Package, ShieldAlert, Download, Search, Printer, X, LogOut, 
-  ArrowUp, ArrowDown, Sparkles, Calendar as CalendarIcon, LayoutDashboard, 
-  Lock, Sun, CloudRain, CloudSnow, Cloud, Navigation, Paperclip
-} from "lucide-react"
+import { useAuth } from "@/contexts/AuthContext"
+import { useRouter } from "next/navigation"
 import { printItems } from "@/lib/printUtils"
 import { toast } from "sonner"
 import { auth } from "@/lib/firebase"
-import { useAuth } from "@/contexts/AuthContext"
-import { useRouter } from "next/navigation"
+
+import { 
+  Sparkles, Calendar as CalendarIcon, LayoutDashboard, LogOut, ShieldAlert
+} from "lucide-react"
+
+// Standalone Granular Components
+import DashboardHeader from "@/components/dashboard/DashboardHeader"
+import AiSearchTab from "@/components/dashboard/AiSearchTab"
+import InventoryTab from "@/components/dashboard/InventoryTab"
+import InventoryItemsTable from "@/components/dashboard/InventoryItemsTable"
+import LockedModuleModal from "@/components/dashboard/LockedModuleModal"
+import PrintOptionModal from "@/components/dashboard/PrintOptionModal"
+import DashboardCalendar from "@/components/DashboardCalendar"
+import LowStockAlerts from "@/components/dashboard/LowStockAlerts"
+import ExpiringItemsAlerts from "@/components/dashboard/ExpiringItemsAlerts"
+
+import { MascotMood } from "@/components/dashboard/Mascot3D"
 
 export default function Dashboard() {
   const router = useRouter()
@@ -37,7 +44,6 @@ export default function Dashboard() {
     mascotBubble,
     setMascotBubble,
     isCEO,
-    indexError,
     listCounts,
     isDownloading,
     allItems,
@@ -61,7 +67,7 @@ export default function Dashboard() {
   const [isDraggingMascot, setIsDraggingMascot] = useState(false)
   const [mascotMood, setMascotMood] = useState<MascotMood>('idle')
   const [lockedModule, setLockedModule] = useState<{ id: string; name: string } | null>(null)
-   const [greetingMessage, setGreetingMessage] = useState("")
+  const [greetingMessage, setGreetingMessage] = useState("")
   const [mounted, setMounted] = useState(false)
 
   useEffect(() => {
@@ -71,7 +77,6 @@ export default function Dashboard() {
   const dragStartRef = useRef({ x: 0, y: 0 })
   const dragContainerRef = useRef<HTMLDivElement>(null)
   const animFrameIdRef = useRef<number | null>(null)
-  const fileInputRef = useRef<HTMLInputElement>(null)
 
   // 1. CEO Greeting Message
   useEffect(() => {
@@ -98,46 +103,6 @@ export default function Dashboard() {
       setGreetingMessage(messages[Math.floor(Math.random() * messages.length)])
     }
   }, [isCEO])
-
-  // Cache weather particle attributes to prevent stuttering/rerendering due to Math.random() on state changes
-  const rainParticles = useMemo(() => {
-    return Array.from({ length: 30 }).map((_, i) => ({
-      left: Math.random() * 100,
-      top: -50 + Math.random() * 20,
-      delay: Math.random() * 1.5,
-      duration: 0.6 + Math.random() * 0.4
-    }))
-  }, [])
-
-  const snowParticles = useMemo(() => {
-    return Array.from({ length: 30 }).map((_, i) => ({
-      left: Math.random() * 100,
-      top: -30 + Math.random() * 20,
-      delay: Math.random() * 3,
-      duration: 2.5 + Math.random() * 1.5,
-      scale: 0.5 + Math.random() * 0.7
-    }))
-  }, [])
-
-  const mistLayers = useMemo(() => {
-    return Array.from({ length: 4 }).map((_, i) => ({
-      left: Math.random() * 80,
-      top: Math.random() * 80,
-      width: 180 + Math.random() * 220,
-      height: 120 + Math.random() * 120,
-      delay: i * 2.5
-    }))
-  }, [])
-
-  const sunSparkles = useMemo(() => {
-    return Array.from({ length: 25 }).map((_, i) => ({
-      left: Math.random() * 100,
-      top: 20 + Math.random() * 65,
-      delay: Math.random() * 4.5,
-      duration: 3.5 + Math.random() * 2.0,
-      scale: 0.4 + Math.random() * 0.8
-    }))
-  }, [])
 
   // 2. Shortcuts list & fuzzy matching (Local fallback)
   const allShortcuts = useMemo(() => {
@@ -386,17 +351,9 @@ export default function Dashboard() {
       toast.error("인쇄할 재고 데이터가 없습니다.")
       return
     }
-    
-    toast.info("인쇄 준비 중입니다...")
-    printItems(title, itemsToPrint, true)
-    setIsPrintModalOpen(false)
-  }
 
-  const SortIcon = ({ col }: { col: typeof sortColumn }) => {
-    if (sortColumn !== col) return <span className="ml-1 text-neutral-300 dark:text-neutral-600"><ArrowUp className="w-3 h-3 inline-block" /></span>
-    return sortDirection === "asc"
-      ? <ArrowUp className="w-3.5 h-3.5 inline-block ml-1 text-blue-500" />
-      : <ArrowDown className="w-3.5 h-3.5 inline-block ml-1 text-blue-500" />
+    printItems(itemsToPrint, title, lists)
+    setIsPrintModalOpen(false)
   }
 
   if (appUser?.role === "personal" || !appUser?.company_code) {
@@ -457,42 +414,34 @@ export default function Dashboard() {
       `}} />
 
       {/* Header controls and Tab Switcher */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white dark:bg-neutral-900 p-4 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm">
-        <div className="flex items-center gap-2">
-          <Sparkles className="w-6 h-6 text-blue-500 animate-pulse" />
-          <h1 className="text-xl font-bold text-neutral-900 dark:text-white">
-            {appUser?.company_name || "COBIL"} 대시보드
-          </h1>
-          {weather && (
-            <span className="ml-2 px-3 py-1 bg-blue-50/70 dark:bg-neutral-800 text-blue-600 dark:text-blue-400 font-bold rounded-full text-xs flex items-center gap-1 shadow-sm border border-blue-100/50 dark:border-neutral-700">
-              <Navigation className="w-3 h-3 text-blue-500 rotate-45 shrink-0" />
-              <span key={`${weather.location}_${weather.temp}_${weather.status}`} className="weather-text-fade">
-                현지 {weather.temp}°C ({weather.status})
-              </span>
-            </span>
-          )}
-        </div>
-        
-        {/* Modern Tabs */}
+      <DashboardHeader companyName={appUser?.company_name || ""} weather={weather} />
+      
+      {/* Modern Tabs */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div className="flex gap-1.5 bg-neutral-100 dark:bg-neutral-950 p-1.5 rounded-xl border border-neutral-200 dark:border-neutral-800">
           {[
             { id: 'ai', label: '🔍 AI 검색 홈', icon: Sparkles },
             { id: 'calendar', label: '📅 일정/캘린더', icon: CalendarIcon },
             { id: 'inventory', label: '📦 재고 대시보드', icon: LayoutDashboard },
           ].map(tabItem => {
-            const ActiveIcon = tabItem.icon
-            const isTabActive = dashboardTab === tabItem.id
+            const Icon = tabItem.icon
+            const active = dashboardTab === tabItem.id
             return (
               <button
                 key={tabItem.id}
-                onClick={() => setDashboardTab(tabItem.id as any)}
+                onClick={() => {
+                  setDashboardTab(tabItem.id as any)
+                  if (typeof window !== 'undefined') {
+                    window.history.pushState(null, '', `/dashboard?tab=${tabItem.id}`)
+                  }
+                }}
                 className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-bold transition-all ${
-                  isTabActive 
-                    ? "bg-white dark:bg-neutral-900 text-blue-600 dark:text-blue-400 shadow-md scale-105" 
-                    : "text-neutral-500 hover:text-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-300"
+                  active
+                    ? "bg-white dark:bg-neutral-900 text-blue-600 dark:text-blue-400 shadow-sm border border-neutral-200/50 dark:border-neutral-800"
+                    : "text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-350"
                 }`}
               >
-                <ActiveIcon className="w-3.5 h-3.5" />
+                <Icon className={`w-4 h-4 ${active ? "text-blue-500" : ""}`} />
                 {tabItem.label}
               </button>
             )
@@ -500,556 +449,83 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* 1. TAB: AI 검색 홈 */}
+      {/* Alert Notices */}
+      {lowStockItems.length > 0 && <LowStockAlerts items={lowStockItems} />}
+      {isCEO && expiringItems.length > 0 && <ExpiringItemsAlerts items={expiringItems} />}
+
+      {/* Main Tabs Container */}
       {dashboardTab === 'ai' && (
-        <div className="relative w-full flex-1 flex flex-col items-center justify-start p-8 pt-16 transition-all duration-300">
-          
-          {/* Weather Animated Backgrounds */}
-          <div className="absolute inset-0 pointer-events-none overflow-hidden z-0">
-            {weather?.status === '비' && rainParticles.map((p, i) => (
-              <div key={`rain-${i}`} className="rain-line" style={{ left: `${p.left}%`, top: `${p.top}px`, animationDelay: `${p.delay}s`, animationDuration: `${p.duration}s` }} />
-            ))}
-            {weather?.status === '눈' && snowParticles.map((p, i) => (
-              <div key={`snow-${i}`} className="snow-dot" style={{ left: `${p.left}%`, top: `${p.top}px`, animationDelay: `${p.delay}s`, animationDuration: `${p.duration}s`, transform: `scale(${p.scale})` }} />
-            ))}
-            {weather?.status === '흐림' && mistLayers.map((p, i) => (
-              <div key={`mist-${i}`} className="mist-cloud-layer" style={{ left: `${p.left}%`, top: `${p.top}%`, width: `${p.width}px`, height: `${p.height}px`, animationDelay: `${p.delay}s` }} />
-            ))}
-            {weather?.status === '맑음' && (
-              <>
-                <div className="absolute top-10 right-10 w-64 h-64 bg-orange-200/15 dark:bg-orange-500/5 rounded-full filter blur-3xl animate-pulse" />
-                {sunSparkles.map((p, i) => (
-                  <div 
-                    key={`sparkle-${i}`} 
-                    className="sun-sparkle" 
-                    style={{ 
-                      left: `${p.left}%`, 
-                      top: `${p.top}%`, 
-                      animationDelay: `${p.delay}s`, 
-                      animationDuration: `${p.duration}s`, 
-                      transform: `scale(${p.scale})` 
-                    }} 
-                  />
-                ))}
-              </>
-            )}
-          </div>
-
-          <div className="w-full max-w-4xl flex flex-col items-center justify-center space-y-3 z-10">
-            {weather && (
-              <div className="z-10 flex items-center gap-2 bg-white/60 dark:bg-neutral-900/60 backdrop-blur-md px-4 py-2 rounded-full border border-neutral-200/50 dark:border-neutral-800 text-xs font-bold text-neutral-800 dark:text-neutral-200 shadow-sm">
-                <span key={`${weather.location}_${weather.temp}_${weather.status}`} className="weather-text-fade">
-                  {weather.status === '비' && <CloudRain className="w-4 h-4 text-blue-500 animate-bounce" />}
-                  {weather.status === '눈' && <CloudSnow className="w-4 h-4 text-sky-400 animate-spin" style={{ animationDuration: '6s' }} />}
-                  {weather.status === '흐림' && <Cloud className="w-4 h-4 text-neutral-400 animate-pulse" />}
-                  {weather.status === '맑음' && <Sun className="w-4 h-4 text-orange-500 animate-spin" style={{ animationDuration: '10s' }} />}
-                  <span className="ml-1">{weather.location || "서울시 중구"} • {weather.status} {weather.temp}°C</span>
-                </span>
-              </div>
-            )}
-
-            <div className="text-center space-y-2">
-              <h2 className="text-2xl font-black text-neutral-800 dark:text-white flex items-center justify-center gap-2">
-                무엇이든 검색해 보세요
-              </h2>
-              <p className="text-xs text-neutral-400 dark:text-neutral-500">
-                창고 지점, 자재 목록, 인사/회계 사이드바 메뉴 등 코빌원의 모든 위치로 이동할 수 있습니다.
-              </p>
-            </div>
-
-            <div className={`relative flex flex-col items-center justify-center w-full max-w-md mt-1 -mb-[72px] transition-all duration-[1300ms] ease-in-out z-20 ${
-              isSearching ? "translate-y-[390px] translate-x-0 scale-90" : "translate-x-0 translate-y-0"
-            }`}>
-              
-              <svg className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-40 h-40 pointer-events-none overflow-visible">
-                {(mascotDrag.x !== 0 || mascotDrag.y !== 0) && (
-                  <path
-                    d={`M 80 80 Q ${80 + mascotDrag.x / 2} ${80 + mascotDrag.y / 2} ${80 + mascotDrag.x} ${80 + mascotDrag.y}`}
-                    stroke="#3b82f6"
-                    strokeWidth="3.5"
-                    strokeDasharray="4 4"
-                    fill="transparent"
-                    className="opacity-70"
-                  />
-                )}
-              </svg>
-
-              <div 
-                ref={dragContainerRef}
-                onPointerDown={handlePointerDown}
-                onPointerMove={handlePointerMove}
-                onPointerUp={handlePointerUp}
-                style={{
-                  transform: `translate(${mascotDrag.x}px, ${mascotDrag.y}px) scale(${1 + Math.min(0.2, Math.hypot(mascotDrag.x, mascotDrag.y) / 450)})`,
-                  touchAction: 'none'
-                }}
-                className="relative cursor-grab active:cursor-grabbing select-none flex flex-col items-center justify-center"
-              >
-                <div className="relative -mb-4 bg-white dark:bg-neutral-800 px-4 py-2.5 rounded-2xl shadow-lg text-xs font-bold text-neutral-800 dark:text-neutral-100 border border-neutral-100 dark:border-neutral-700 text-center leading-snug max-w-[340px] select-none pointer-events-none whitespace-normal break-keep">
-                  {mascotBubble}
-                  <div className="absolute -bottom-[7px] left-1/2 -translate-x-1/2 w-3 h-3 bg-white dark:bg-neutral-800 border-r border-b border-neutral-100 dark:border-neutral-700 rotate-45" />
-                </div>
-
-                <Mascot3D 
-                  mascotMood={mascotMood} 
-                  isDraggingMascot={isDraggingMascot} 
-                  isSearching={isSearching} 
-                />
-              </div>
-            </div>
-
-            {/* AI Search Bar */}
-            <div className="w-full max-w-4xl space-y-2.5">
-              <div className="relative bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-lg p-2.5 flex items-center gap-3 focus-within:ring-2 focus-within:ring-blue-500/50 transition-all">
-                <input 
-                  type="file" 
-                  ref={fileInputRef} 
-                  className="hidden" 
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) toast.success(`파일 "${file.name}"이 선택되었습니다.`);
-                  }}
-                />
-                <button 
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl transition-colors shrink-0 text-neutral-500 hover:text-neutral-700"
-                  title="파일 첨부"
-                >
-                  <Paperclip className="w-5.5 h-5.5" />
-                </button>
-
-                <input 
-                  type="text" 
-                  placeholder="지점명, 자재 창고명, 메뉴이름(회계/BOM/급여 등)을 입력하세요..." 
-                  value={searchQuery}
-                  onChange={e => setSearchQuery(e.target.value)}
-                  className="flex-1 bg-transparent p-2 text-sm text-neutral-800 dark:text-neutral-100 focus:outline-none"
-                />
-
-                {searchQuery.trim() !== "" && (
-                  <button 
-                    onClick={() => setSearchQuery("")}
-                    className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl transition-colors shrink-0 text-neutral-400 hover:text-neutral-600"
-                    title="지우기"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                )}
-
-                <button 
-                  onClick={() => {
-                    if (matchedShortcuts.length > 0) {
-                      handleShortcutClick(matchedShortcuts[0]);
-                    }
-                  }}
-                  className="p-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl transition-colors shrink-0 shadow-md shadow-blue-500/20"
-                  title="검색"
-                >
-                  <Search className="w-4 h-4" />
-                </button>
-              </div>
-
-              {/* Suggestions */}
-              <div className="space-y-2 w-full">
-                <span className="text-[11px] font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider block text-center sm:text-left">
-                  {searchQuery.trim() ? "검색 결과" : "추천 빠른 가기"}
-                </span>
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 w-full">
-                  {matchedShortcuts.slice(0, 6).map((shortcut) => {
-                    const isLocked = shortcut.moduleId !== "core" && !(appUser?.activeModules?.[shortcut.moduleId]?.status === "ACTIVE")
-                    return (
-                      <button
-                        key={shortcut.name}
-                        onClick={() => handleShortcutClick(shortcut)}
-                        className="bg-white/80 dark:bg-neutral-900/60 hover:bg-white dark:hover:bg-neutral-900 border border-neutral-200/60 dark:border-neutral-800 p-3 rounded-xl text-left transition-all hover:scale-[1.02] flex items-center justify-between gap-2 shadow-sm"
-                      >
-                        <div className="min-w-0">
-                          <span className="text-xs font-bold text-neutral-850 dark:text-neutral-200 truncate block">
-                            {shortcut.name}
-                          </span>
-                          <span className="text-[10px] text-neutral-400 dark:text-neutral-500 truncate block mt-0.5">
-                            {shortcut.desc}
-                          </span>
-                        </div>
-                        {isLocked ? (
-                          <Lock className="w-3.5 h-3.5 text-orange-500 shrink-0 bg-orange-100 dark:bg-orange-950/50 p-0.5 rounded" />
-                        ) : (
-                          <ArrowDown className="w-3 h-3 text-blue-500 -rotate-90 shrink-0" />
-                        )}
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <AiSearchTab
+          weather={weather}
+          isSearching={isSearching}
+          mascotDrag={mascotDrag}
+          dragContainerRef={dragContainerRef}
+          handlePointerDown={handlePointerDown}
+          handlePointerMove={handlePointerMove}
+          handlePointerUp={handlePointerUp}
+          mascotBubble={mascotBubble}
+          mascotMood={mascotMood}
+          isDraggingMascot={isDraggingMascot}
+          fileInputRef={fileInputRef}
+          searchQuery={searchQuery}
+          setSearchQuery={setSearchQuery}
+          matchedShortcuts={matchedShortcuts}
+          handleShortcutClick={handleShortcutClick}
+          appUser={appUser}
+        />
       )}
 
-      {/* 2. TAB: 일정 및 캘린더 */}
       {dashboardTab === 'calendar' && (
         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-6 shadow-sm animate-in fade-in duration-300">
           <DashboardCalendar />
         </div>
       )}
 
-      {/* 3. TAB: 재고 대시보드 */}
       {dashboardTab === 'inventory' && (
         <div className="space-y-6 animate-in fade-in duration-300">
-          {/* Greeting Box */}
-          {isCEO && greetingMessage && (
-            <div className="bg-gradient-to-r from-blue-500 to-indigo-600 rounded-2xl p-6 text-white shadow-md relative overflow-hidden flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div className="z-10 space-y-2">
-                <h2 className="text-xl font-bold flex items-center gap-2">
-                  <Sparkles className="w-5 h-5 text-yellow-300" />
-                  {greetingMessage}
-                </h2>
-                <p className="text-xs text-blue-100">
-                  실시간 회사 재고 상태 분석을 시작합니다. 전체 {lists.length}개 창고 정보가 연동되었습니다.
-                </p>
-              </div>
-              <div className="z-10 flex gap-2 shrink-0">
-                <button
-                  onClick={() => setIsPrintModalOpen(true)}
-                  className="flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white border border-white/20 px-4 py-2.5 rounded-xl text-xs font-bold transition-all"
-                >
-                  <Printer className="w-4 h-4" />
-                  창고 인쇄하기
-                </button>
-                <button
-                  onClick={handleDownloadBackup}
-                  disabled={isDownloading}
-                  className="flex items-center gap-2 bg-white text-blue-600 hover:bg-blue-50 px-4 py-2.5 rounded-xl text-xs font-black transition-all shadow-md disabled:opacity-50"
-                >
-                  <Download className="w-4 h-4" />
-                  {isDownloading ? "다운로드 중..." : "전체 창고 백업"}
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* CEO Statistics */}
-          {isCEO && (
-            <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm flex flex-col justify-between space-y-6">
-                <div>
-                  <h2 className="text-lg font-bold text-neutral-900 dark:text-white">실시간 창고 데이터 종합</h2>
-                  <p className="text-xs text-neutral-400">지점별 인벤토리 및 모니터링 현황</p>
-                </div>
-                
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="bg-neutral-50 dark:bg-neutral-950 p-4 rounded-xl border border-neutral-200/50 dark:border-neutral-850">
-                    <span className="text-xs text-neutral-400 block mb-1">총 창고 수</span>
-                    <span className="text-2xl font-black text-neutral-800 dark:text-white">{lists.length}개</span>
-                  </div>
-                  <div className="bg-neutral-50 dark:bg-neutral-950 p-4 rounded-xl border border-neutral-200/50 dark:border-neutral-850">
-                    <span className="text-xs text-neutral-400 block mb-1">총 자재 종류</span>
-                    <span className="text-2xl font-black text-neutral-800 dark:text-white">{allItems.length}종</span>
-                  </div>
-                </div>
-
-                <div className="space-y-3">
-                  <label className="text-xs font-bold text-neutral-400 block uppercase">보유 자재 수량 분포</label>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    {lists.map(list => {
-                      const count = listCounts[list.list_id] || 0
-                      return (
-                        <div key={list.list_id} className="p-3 bg-neutral-50 dark:bg-neutral-950/50 rounded-lg border border-neutral-100 dark:border-neutral-850 flex items-center justify-between text-xs">
-                          <span className="font-semibold text-neutral-600 dark:text-neutral-400 truncate max-w-[80px]">{list.list_name}</span>
-                          <span className="font-mono text-neutral-800 dark:text-white font-bold">{count}종</span>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
-              </div>
-
-              <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm flex flex-col justify-between">
-                <div>
-                  <h2 className="text-lg font-bold text-neutral-900 dark:text-white">자재 재고 상태 비율</h2>
-                  <p className="text-xs text-neutral-400">품절/부족/유통기한 상태 분석</p>
-                </div>
-                {(() => {
-                  const today = new Date(); today.setHours(0,0,0,0)
-                  let normalCount = 0
-                  let lowOnlyCount = 0
-                  let expOnlyCount = 0
-                  let overlapCount = 0
-                  let expiredCount = 0
-                  
-                  allItems.forEach(item => {
-                    const isLow = item.status === "부족" || item.status === "품절"
-                    const isExpired = item.expiration_date && new Date(item.expiration_date) < today
-                    const isExpiring = item.expiration_date && !isExpired && Math.ceil((new Date(item.expiration_date).getTime() - today.getTime()) / 86400000) <= 30
-                    
-                    if (isExpired) expiredCount++
-                    else if (isLow && isExpiring) overlapCount++
-                    else if (isLow) lowOnlyCount++
-                    else if (isExpiring) expOnlyCount++
-                    else normalCount++
-                  })
-
-                  const chartData = [
-                    { name: '정상 재고', value: normalCount, color: '#3b82f6' },
-                    { name: '재고 부족', value: lowOnlyCount, color: '#f97316' },
-                    { name: '유통기한 임박', value: expOnlyCount, color: '#ef4444' },
-                    { name: '부족 및 임박', value: overlapCount, color: '#9333ea' },
-                    { name: '유통기한 만료', value: expiredCount, color: '#374151' },
-                  ]
-
-                  return <DashboardPieChart data={chartData} total={allItems.length} />
-                })()}
-              </div>
-            </section>
-          )}
-
-          {/* CEO All Items Table */}
-          {isCEO && (
-            <section className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-sm overflow-hidden">
-              <div className="p-5 border-b border-neutral-200 dark:border-neutral-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 bg-blue-100 dark:bg-blue-900/50 rounded-full">
-                    <Package className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-                  </div>
-                  <div>
-                    <h2 className="text-lg font-bold text-neutral-900 dark:text-white">전체 자재 실시간 목록</h2>
-                    <p className="text-xs text-neutral-500">전체 {allItems.length}종 자재</p>
-                  </div>
-                </div>
-                <div className="relative w-full sm:max-w-xs">
-                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
-                  <input
-                    type="text"
-                    placeholder="자재명, 바코드 검색..."
-                    value={allItemsSearch}
-                    onChange={e => setAllItemsSearch(e.target.value)}
-                    className="w-full pl-9 pr-4 py-2 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 text-neutral-800 dark:text-white"
-                  />
-                </div>
-              </div>
-
-              <div className="hidden md:block overflow-x-auto h-[600px] overflow-y-auto">
-                <table className="w-full text-left text-sm whitespace-nowrap">
-                  <thead className="bg-neutral-50 dark:bg-neutral-900/80 sticky top-0 z-10 border-b border-neutral-200 dark:border-neutral-800 font-bold text-neutral-500">
-                    <tr>
-                      <th className="py-3 px-4 cursor-pointer select-none hover:text-neutral-800 dark:hover:text-neutral-200" onClick={() => handleSort("item_name")}>자재명 <SortIcon col="item_name" /></th>
-                      <th className="py-3 px-4 cursor-pointer select-none hover:text-neutral-800 dark:hover:text-neutral-200" onClick={() => handleSort("sku_code")}>바코드(SKU) <SortIcon col="sku_code" /></th>
-                      <th className="py-3 px-4 cursor-pointer select-none hover:text-neutral-800 dark:hover:text-neutral-200" onClick={() => handleSort("status")}>상태 <SortIcon col="status" /></th>
-                      <th className="py-3 px-4 text-right cursor-pointer select-none hover:text-neutral-800 dark:hover:text-neutral-200" onClick={() => handleSort("quantity")}>수량 <SortIcon col="quantity" /></th>
-                      <th className="py-3 px-4 text-right cursor-pointer select-none hover:text-neutral-800 dark:hover:text-neutral-200" onClick={() => handleSort("safety_stock")}>안전재고 <SortIcon col="safety_stock" /></th>
-                      <th className="py-3 px-4 cursor-pointer select-none hover:text-neutral-800 dark:hover:text-neutral-200" onClick={() => handleSort("list_name")}>창고 <SortIcon col="list_name" /></th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800 font-medium">
-                    {paginatedItems.map(item => {
-                      const listName = lists.find(l => l.list_id === item.list_id)?.list_name || "-"
-                      const today = new Date(); today.setHours(0,0,0,0)
-                      const isExpired = item.expiration_date && new Date(item.expiration_date) < today
-                      const isExpiring = item.expiration_date && !isExpired && Math.ceil((new Date(item.expiration_date).getTime() - today.getTime()) / (1000 * 60 * 60 * 24)) <= 30
-                      const displayStatus = isExpired ? "만료됨" : (isExpiring ? "임박" : (item.status || "정상"))
-                      const statusColor =
-                        displayStatus === "정상" ? "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400" :
-                        displayStatus === "부족" ? "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-400 animate-pulse" :
-                        displayStatus === "임박" ? "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400 animate-pulse" :
-                        displayStatus === "만료됨" ? "bg-slate-100 text-slate-600 dark:bg-slate-800/40 dark:text-slate-400" :
-                        "bg-gray-100 text-gray-700 dark:bg-gray-900/40 dark:text-gray-400"
-                      return (
-                        <tr key={`${item.list_id}_${item.item_id}`} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors">
-                          <td className="py-3 px-4 font-semibold text-neutral-900 dark:text-neutral-100">{item.item_name}</td>
-                          <td className="py-3 px-4 text-neutral-500 text-xs font-mono">{item.sku_code || "-"}</td>
-                          <td className="py-3 px-4">
-                            <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${statusColor}`}>{displayStatus}</span>
-                          </td>
-                          <td className="py-3 px-4 text-right font-bold text-neutral-900 dark:text-neutral-100">{item.quantity} <span className="text-xs font-normal text-neutral-400">{item.unit}</span></td>
-                          <td className="py-3 px-4 text-right text-neutral-500">{item.safety_stock}</td>
-                          <td className="py-3 px-4 text-xs text-neutral-500 dark:text-neutral-400 font-semibold">{listName}</td>
-                        </tr>
-                      )
-                    })}
-                    {paginatedItems.length === 0 && (
-                      <tr><td colSpan={6} className="py-10 text-center text-neutral-400">자재가 없습니다.</td></tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Mobile Card View */}
-              <div className="block md:hidden p-4 space-y-3 max-h-[500px] overflow-y-auto bg-neutral-50/50 dark:bg-neutral-950/50">
-                {paginatedItems.length === 0 ? (
-                  <div className="py-10 text-center text-neutral-400">자재가 없습니다.</div>
-                ) : (
-                  paginatedItems.map(item => {
-                    const listName = lists.find(l => l.list_id === item.list_id)?.list_name || "-"
-                    const today = new Date(); today.setHours(0,0,0,0)
-                    const isExpired = item.expiration_date && new Date(item.expiration_date) < today
-                    const isExpiring = item.expiration_date && !isExpired && Math.ceil((new Date(item.expiration_date).getTime() - today.getTime()) / (1000 * 60 * 60 * 24)) <= 30
-                    const displayStatus = isExpired ? "만료됨" : (isExpiring ? "임박" : (item.status || "정상"))
-                    const statusColor =
-                      displayStatus === "정상" ? "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400" :
-                      displayStatus === "부족" ? "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-400 animate-pulse" :
-                      displayStatus === "임박" ? "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400 animate-pulse" :
-                      displayStatus === "만료됨" ? "bg-slate-100 text-slate-600 dark:bg-slate-800/40 dark:text-slate-400" :
-                      "bg-gray-100 text-gray-700 dark:bg-gray-900/40 dark:text-gray-400"
-                    
-                    return (
-                      <div key={`mobile-${item.list_id}_${item.item_id}`} className="bg-white dark:bg-neutral-900 p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 shadow-sm flex flex-col gap-3">
-                        <div className="flex justify-between items-start gap-2">
-                          <div className="flex-1 min-w-0">
-                            <h3 className="font-bold text-neutral-900 dark:text-white text-base truncate">{item.item_name}</h3>
-                            <div className="text-xs text-neutral-500 font-mono mt-0.5 truncate">{item.sku_code || "바코드 없음"}</div>
-                          </div>
-                          <span className={`shrink-0 px-2.5 py-1 rounded-full text-[10px] font-bold ${statusColor}`}>
-                            {displayStatus}
-                          </span>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-2 text-sm bg-neutral-50 dark:bg-neutral-950/50 p-2.5 rounded-lg border border-neutral-100 dark:border-neutral-800">
-                          <div className="flex flex-col">
-                            <span className="text-[10px] font-bold text-neutral-400 mb-0.5">안전재고</span>
-                            <span className="font-semibold text-neutral-700 dark:text-neutral-300">{item.safety_stock} {item.unit}</span>
-                          </div>
-                          <div className="flex flex-col">
-                            <span className="text-[10px] font-bold text-neutral-400 mb-0.5">창고</span>
-                            <span className="font-semibold text-neutral-700 dark:text-neutral-300 truncate">{listName}</span>
-                          </div>
-                        </div>
-
-                        <div className="flex items-baseline justify-end gap-1 mt-1">
-                          <span className="text-2xl font-black text-neutral-900 dark:text-white">{item.quantity}</span>
-                          <span className="text-sm font-bold text-neutral-500">{item.unit}</span>
-                        </div>
-                      </div>
-                    )
-                  })
-                )}
-              </div>
-
-              {/* Pagination */}
-              {totalPages > 1 && (
-                <div className="border-t border-neutral-200 dark:border-neutral-800 p-4 flex items-center justify-between bg-neutral-50 dark:bg-neutral-900">
-                  <span className="text-sm text-neutral-500 dark:text-neutral-400">
-                    총 {sortedAllItems.length}개 중 {(currentPage - 1) * itemsPerPage + 1}-{Math.min(currentPage * itemsPerPage, sortedAllItems.length)}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                      disabled={currentPage === 1}
-                      className="px-3 py-1.5 text-xs font-bold border border-neutral-200 dark:border-neutral-700 rounded-md bg-white dark:bg-neutral-850 text-neutral-700 dark:text-neutral-350 disabled:opacity-50 hover:bg-neutral-50"
-                    >
-                      이전
-                    </button>
-                    <span className="text-xs font-bold text-neutral-900 dark:text-white px-2">
-                      {currentPage} / {totalPages}
-                    </span>
-                    <button
-                      onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                      disabled={currentPage === totalPages}
-                      className="px-3 py-1.5 text-xs font-bold border border-neutral-200 dark:border-neutral-700 rounded-md bg-white dark:bg-neutral-850 text-neutral-700 dark:text-neutral-350 disabled:opacity-50 hover:bg-neutral-50"
-                    >
-                      다음
-                    </button>
-                  </div>
-                </div>
-              )}
-            </section>
-          )}
-
-          {/* Alert Widgets */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <LowStockAlerts lowStockItems={lowStockItems} lists={lists} />
-            <ExpiringItemsAlerts expiringItems={expiringItems} lists={lists} />
-          </div>
+          <InventoryTab
+            isCEO={isCEO}
+            greetingMessage={greetingMessage}
+            lists={lists}
+            listCounts={listCounts}
+            allItems={allItems}
+            isDownloading={isDownloading}
+            setIsPrintModalOpen={setIsPrintModalOpen}
+            handleDownloadBackup={handleDownloadBackup}
+          />
+          <InventoryItemsTable
+            allItemsSearch={allItemsSearch}
+            setAllItemsSearch={setAllItemsSearch}
+            paginatedItems={paginatedItems}
+            lists={lists}
+            handleSort={handleSort}
+            sortColumn={sortColumn}
+            sortDirection={sortDirection}
+            totalPages={totalPages}
+            currentPage={currentPage}
+            setCurrentPage={setCurrentPage}
+            totalCount={allItems.length}
+            itemsPerPage={50}
+          />
         </div>
       )}
 
-      {/* Locked Module Popup */}
-      {lockedModule && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-white dark:bg-neutral-900 w-full max-w-sm rounded-2xl shadow-2xl border border-neutral-100 dark:border-neutral-800 overflow-hidden transform scale-95 animate-in zoom-in-95 duration-200">
-            <div className="p-6 text-center space-y-4">
-              <div className="w-16 h-16 bg-orange-100 dark:bg-orange-950/40 rounded-full flex items-center justify-center mx-auto text-orange-500">
-                <Lock className="w-8 h-8" />
-              </div>
-              <div className="space-y-1">
-                <h3 className="text-lg font-black text-neutral-950 dark:text-white">잠겨있는 모듈입니다</h3>
-                <p className="text-xs text-neutral-500">"{lockedModule.name}" 모듈은 현재 구독되지 않았습니다.</p>
-              </div>
-              <div className="bg-neutral-50 dark:bg-neutral-950 p-4 rounded-xl text-left border border-neutral-100 dark:border-neutral-850">
-                <p className="text-xs text-neutral-600 dark:text-neutral-400 leading-relaxed font-semibold">
-                  {lockedModule.id === "finance" && "스마트 회계 & 자금: 실시간 전표 등록, 대부/차입금 상환 분개 통제, 세무 통계 자동 추출 시스템"}
-                  {lockedModule.id === "sales" && "영업 & 구매 사이클: 거래처 수금 관리, 외상매출금/미수금 자동 정산, 확정 발주 이메일 일괄 전송"}
-                  {lockedModule.id === "production" && "생산 & 다단계 BOM: 자재 명세서(BOM) 설계 및 1-2단계 가공 공정 제어, 공정 완료 실시간 보고"}
-                  {lockedModule.id === "hr" && "인사 & 급여 관리: 소속 직원 인사 대장, 급여 대장 명세표 자동 생성 및 4대보험 원천징수 계산기"}
-                  {lockedModule.id === "approval" && "다목적 전자결재: 기안 상신서 등록, 다자간 승인/반려 제어, 전 지점별 결재 이력 모니터링"}
-                </p>
-              </div>
-            </div>
-            <div className="p-4 bg-neutral-50 dark:bg-neutral-950 border-t border-neutral-100 dark:border-neutral-800 flex gap-3">
-              <button
-                onClick={() => setLockedModule(null)}
-                className="flex-1 py-2.5 bg-white dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-50 dark:hover:bg-neutral-750 text-neutral-700 dark:text-neutral-300 font-bold rounded-xl text-xs transition-colors"
-              >
-                닫기
-              </button>
-              <button
-                onClick={() => {
-                  setLockedModule(null)
-                  router.push("/settings/billing")
-                }}
-                className="flex-1 py-2.5 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-xl text-xs transition-colors shadow-lg shadow-orange-500/20"
-              >
-                구독 해제하러 가기
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Subscription Lock Warning Modal */}
+      <LockedModuleModal
+        lockedModule={lockedModule}
+        onClose={() => setLockedModule(null)}
+        routerPush={router.push}
+      />
 
-      {/* Print Option Modal */}
-      {isPrintModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-white dark:bg-neutral-900 w-full max-w-md rounded-2xl shadow-xl overflow-hidden animate-in zoom-in-95">
-            <div className="p-5 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800/30">
-              <h3 className="text-lg font-bold text-neutral-900 dark:text-white flex items-center gap-2">
-                <Printer className="w-5 h-5 text-blue-500" />
-                창고 자재대장 인쇄 선택
-              </h3>
-            </div>
-            
-            <div className="p-6 space-y-4">
-              <div>
-                <label className="block text-sm font-bold text-neutral-750 dark:text-neutral-300 mb-2">인쇄할 창고 대상</label>
-                <select 
-                  value={printSelectedList} 
-                  onChange={e => setPrintSelectedList(e.target.value)}
-                  className="w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:border-blue-500 transition-colors font-bold text-neutral-850 dark:text-neutral-100"
-                >
-                  <option value="all">전체 창고 자재대장 통합 인쇄</option>
-                  {lists.map(list => (
-                    <option key={list.list_id} value={list.list_id}>{list.list_name}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="p-4 bg-neutral-50 dark:bg-neutral-900/50 border-t border-neutral-200 dark:border-neutral-800 flex gap-3">
-              <button 
-                onClick={() => setIsPrintModalOpen(false)}
-                className="flex-1 py-3 bg-white dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-50 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 font-bold rounded-xl transition-colors text-xs"
-              >
-                취소
-              </button>
-              <button 
-                onClick={handlePrint}
-                className="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition-colors shadow-lg shadow-blue-500/20 text-xs"
-              >
-                인쇄 실행
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Print Configuration Dialog */}
+      <PrintOptionModal
+        isOpen={isPrintModalOpen}
+        onClose={() => setIsPrintModalOpen(false)}
+        printSelectedList={printSelectedList}
+        setPrintSelectedList={setPrintSelectedList}
+        lists={lists}
+        handlePrint={handlePrint}
+      />
     </main>
   )
 }
