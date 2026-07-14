@@ -41,6 +41,7 @@ export interface UserPermissions {
   payrollAlertEnabled?: boolean; // 급여명세 알림 수신 (신규)
   canViewAllBranches?: boolean;  // 전 지점 데이터 조회 (본사 전용)
   canManageWarehouse?: boolean;  // 창고 개설 및 수정 (본사/지점장 등은 기본, 외엔 권한 부여)
+  receiveStockAlerts?: boolean;  // 재고 부족 알림 메일 수신
 }
 
 export interface AppUser {

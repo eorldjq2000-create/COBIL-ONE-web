@@ -214,7 +214,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
 
           <button
             onClick={() => {
-              const { maxItems } = getPlanLimits(appUser?.planType)
+              const { maxItems } = getPlanLimits(appUser?.planType) as any
               if (items.length >= maxItems) {
                 toast.error(`현재 요금제 자재 개수 한도(${maxItems}개)에 도달하였습니다. 요금제를 업그레이드해주세요.`)
                 return

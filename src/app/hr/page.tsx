@@ -10,8 +10,10 @@ import StaffManagement from '@/components/StaffManagement';
 import PayrollSettingsModal from '@/components/PayrollSettingsModal';
 import PayStubViewer from '@/components/PayStubViewer';
 import { Users, Plus, Clock, Lock } from "lucide-react";
+import { useAuth } from '@/contexts/AuthContext';
 
 function HRContent() {
+  const { appUser } = useAuth();
   const {
     tab,
     switchTab,
@@ -226,10 +228,10 @@ function HRContent() {
       {/* Modals */}
       {showPayrollSettings && (
         <PayrollSettingsModal
+          companyCode={appUser?.company_code || ''}
           isOpen={showPayrollSettings}
           onClose={() => setShowPayrollSettings(false)}
-          settings={payrollSettings}
-          onSave={(updated) => {
+          onSaved={(updated) => {
             setPayrollSettings(updated);
             setShowPayrollSettings(false);
             loadAll();
@@ -239,13 +241,15 @@ function HRContent() {
 
       {showPayStubViewer && selectedPayroll && (
         <PayStubViewer
+          companyCode={appUser?.company_code || ''}
+          settings={payrollSettings}
           isOpen={showPayStubViewer}
           onClose={() => {
             setShowPayStubViewer(false);
             setSelectedPayroll(null);
           }}
           payroll={selectedPayroll}
-          initialEdit={payStubInitialEdit}
+          initialEditMode={payStubInitialEdit}
           onSaved={loadAll}
         />
       )}
@@ -255,7 +259,7 @@ function HRContent() {
 
 export default function HRPage() {
   return (
-    <SubscriptionGuard requiredModule="hr">
+    <SubscriptionGuard moduleId="hr">
       <Suspense fallback={<div className="p-8 text-center text-gray-500">로딩 중...</div>}>
         <HRContent />
       </Suspense>

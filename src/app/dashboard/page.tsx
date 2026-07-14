@@ -353,7 +353,7 @@ export default function Dashboard() {
       return
     }
 
-    printItems(itemsToPrint, title, lists)
+    printItems(title, itemsToPrint)
     setIsPrintModalOpen(false)
   }
 
@@ -451,8 +451,8 @@ export default function Dashboard() {
       </div>
 
       {/* Alert Notices */}
-      {lowStockItems.length > 0 && <LowStockAlerts items={lowStockItems} />}
-      {isCEO && expiringItems.length > 0 && <ExpiringItemsAlerts items={expiringItems} />}
+      {lowStockItems.length > 0 && <LowStockAlerts lowStockItems={lowStockItems} lists={lists} />}
+      {isCEO && expiringItems.length > 0 && <ExpiringItemsAlerts expiringItems={expiringItems} lists={lists} />}
 
       {/* Main Tabs Container */}
       {dashboardTab === 'ai' && (

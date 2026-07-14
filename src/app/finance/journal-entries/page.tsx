@@ -214,7 +214,7 @@ export default function JournalEntriesPage() {
         toast.dismiss("finance-upload");
         if (result.success) {
           toast.success(`총 ${validEntries.length}건의 전표가 업로드되었습니다.`);
-          fetchEntries();
+          loadEntries();
         } else {
           toast.error(result.error || "업로드 실패");
         }

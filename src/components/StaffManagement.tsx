@@ -7,10 +7,12 @@ import { Building2, ChevronUp, ChevronDown, UserCog, Settings2, Trash2 } from "l
 import { toast } from "sonner";
 import { doc, updateDoc, deleteDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { useAuth } from "@/contexts/AuthContext";
 
 export type WorkType = '근무자' | '퇴직자' | '프리랜서' | '알바';
 
 export default function StaffManagement() {
+  const { appUser } = useAuth();
   const {
     staff,
     selectedPermissionsUser,
@@ -26,9 +28,10 @@ export default function StaffManagement() {
     setExpandedBranchSections,
     expandedWorkTypeSections,
     setExpandedWorkTypeSections,
-    callApi,
-    companyCode
+    callApi
   } = useStaffManagement();
+
+  const companyCode = appUser?.company_code || '';
 
   const handleOpenPermissions = (user: StaffUser) => {
     setSelectedPermissionsUser(user);

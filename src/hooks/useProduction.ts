@@ -103,7 +103,7 @@ export function useProduction() {
         getDocs(collection(db, 'Companies', cc, 'ProductionOrders'))
       ])
 
-      const fetchedWarehouses = whSnap.docs.map(d => ({ id: d.id, name: d.data().list_name || '이름 없음', ...d.data() }))
+      const fetchedWarehouses: any[] = whSnap.docs.map(d => ({ id: d.id, name: d.data().list_name || '이름 없음', ...d.data() }))
       fetchedWarehouses.sort((a, b) => a.name.localeCompare(b.name))
       setWarehouses(fetchedWarehouses)
 

@@ -20,7 +20,7 @@ interface Meeting {
 import { getPlanLimits } from "@/lib/planLimits"
 
 export default function MeetingsPage() {
-  const { appUser, isLoading: isAuthLoading } = useAuth()
+  const { appUser, loading: isAuthLoading } = useAuth()
   const router = useRouter()
   const [meetings, setMeetings] = useState<Meeting[]>([])
   const [isLoading, setIsLoading] = useState(true)

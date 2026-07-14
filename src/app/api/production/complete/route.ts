@@ -39,7 +39,7 @@ export async function POST(request: Request) {
       const invQuery = db.collection('Companies').doc(companyCode).collection('Lists').doc(whId).collection('Items');
       const invSnap = await transaction.get(invQuery);
       
-      const inventoryDocs = invSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+      const inventoryDocs: any[] = invSnap.docs.map(d => ({ id: d.id, ...d.data() }));
       const requiredMats = orderData.required_materials || [];
       
       const materialRefs: any[] = [];

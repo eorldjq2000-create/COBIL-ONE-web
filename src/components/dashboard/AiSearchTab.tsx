@@ -12,7 +12,7 @@ interface AiSearchTabProps {
   dragContainerRef: React.RefObject<HTMLDivElement | null>
   handlePointerDown: (e: React.PointerEvent<HTMLDivElement>) => void
   handlePointerMove: (e: React.PointerEvent<HTMLDivElement>) => void
-  handlePointerUp: () => void
+  handlePointerUp: (e: React.PointerEvent<HTMLDivElement>) => void
   mascotBubble: string
   mascotMood: MascotMood
   isDraggingMascot: boolean

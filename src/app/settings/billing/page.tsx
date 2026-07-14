@@ -27,7 +27,7 @@ const MODULES = [
 
 export default function BillingSettingsPage() {
   const { appUser } = useAuth();
-  const [modules, setModules] = useState(MODULES);
+  const [modules, setModules] = useState<any[]>(MODULES);
   const [selectedModules, setSelectedModules] = useState<Record<string, boolean>>({
     core: true,
   });
@@ -123,7 +123,7 @@ export default function BillingSettingsPage() {
   const { basePrice, discountAmount, finalPrice, discountRate, amountToPay, oldFinalPrice } = calculateTotal();
 
   const handleSubscribe = async () => {
-    if (!window.PortOne) {
+    if (!(window as any).PortOne) {
       toast.error("결제 모듈을 불러올 수 없습니다. 화면을 새로고침해 주세요.");
       return;
     }
@@ -131,7 +131,7 @@ export default function BillingSettingsPage() {
     const paymentId = `subscription_${new Date().getTime()}`;
 
     try {
-      const response = await window.PortOne.requestPayment({
+      const response = await (window as any).PortOne.requestPayment({
         storeId: process.env.NEXT_PUBLIC_PORTONE_STORE_ID,
         channelKey: process.env.NEXT_PUBLIC_PORTONE_CHANNEL_KEY,
         paymentId: paymentId,
@@ -169,13 +169,13 @@ export default function BillingSettingsPage() {
     const activeMod = appUser?.activeModules?.[modId];
     if (!activeMod) return { refundAmount: 0, penalty: 0, daysUsed: 0, fullRefund: true };
 
-    const startedAt = activeMod.startedAt?.toDate?.() || new Date();
+    const startedAt = (activeMod as any).startedAt?.toDate?.() || new Date();
     const now = new Date();
     const diffTime = Math.abs(now.getTime() - startedAt.getTime());
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
     
     // 법률 검토 로직: 7일 초과 시 위약금 부과 기준 적용
-    const hasConfirmedUsage = activeMod.hasConfirmedUsage || false;
+    const hasConfirmedUsage = (activeMod as any).hasConfirmedUsage || false;
     
     if (diffDays <= 7) {
       return { refundAmount: mod.price, penalty: 0, daysUsed: diffDays, fullRefund: true };
@@ -304,9 +304,9 @@ export default function BillingSettingsPage() {
                   </div>
                   <div className="flex items-center justify-between mt-2">
                     <p className="text-sm text-neutral-500 dark:text-neutral-400">{mod.desc}</p>
-                    {appUser?.activeModules?.[mod.id]?.status === 'TRIAL' ? (
+                    {(appUser?.activeModules?.[mod.id]?.status as string) === 'TRIAL' ? (
                       <span className="text-xs font-bold text-green-600 bg-green-50 dark:bg-green-900/20 px-2 py-1 rounded-md">
-                        체험 중 ({(appUser.activeModules[mod.id].trialEndsAt?.toDate?.() || new Date(appUser.activeModules[mod.id].trialEndsAt)).toLocaleDateString()} 종료)
+                        체험 중 ({((appUser.activeModules[mod.id] as any).trialEndsAt?.toDate?.() || new Date((appUser.activeModules[mod.id] as any).trialEndsAt)).toLocaleDateString()} 종료)
                       </span>
                     ) : !appUser?.activeModules?.[mod.id] && !isSelected && !mod.required ? (
                       <button 

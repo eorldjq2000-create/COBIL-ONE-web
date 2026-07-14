@@ -20,13 +20,13 @@ export function useModuleGuard(modId: string) {
       return;
     }
 
-    const startedAt = modData.startedAt?.toDate?.() || new Date();
+    const startedAt = (modData as any).startedAt?.toDate?.() || new Date();
     const now = new Date();
     const diffTime = Math.abs(now.getTime() - startedAt.getTime());
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
     // 7일 초과 & 아직 동의 기록 없음
-    if (diffDays > 7 && !modData.hasConfirmedUsage) {
+    if (diffDays > 7 && !(modData as any).hasConfirmedUsage) {
       setPendingAction(() => action);
       setShowWarning(true);
     } else {

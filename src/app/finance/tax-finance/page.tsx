@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { 
   Building2, Calculator, CreditCard, Landmark, Sun, Cloud, CloudRain, 
   CloudLightning, AlertTriangle, HelpCircle, FileCheck, CheckCircle2, 
-  ArrowLeft, Search, Plus, Calendar, RefreshCw, Layers, Send
+  ArrowLeft, Search, Plus, Calendar, RefreshCw, Layers, Send, Check
 } from "lucide-react";
 import Link from "next/link";
 import { fetchRealTimeWeather, WeatherData } from "@/lib/weather";

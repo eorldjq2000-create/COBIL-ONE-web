@@ -7,8 +7,10 @@ import SalesTab from '@/components/sales/SalesTab';
 import CollectionsTab from '@/components/sales/CollectionsTab';
 import OrderApprovalsTab from '@/components/sales/OrderApprovalsTab';
 import { CreditCard, Plus, X, Lock, FileText, Camera } from "lucide-react";
+import { useAuth } from '@/contexts/AuthContext';
 
 function SalesContent() {
+  const { appUser } = useAuth();
   const {
     tab,
     switchTab,
@@ -57,9 +59,10 @@ function SalesContent() {
     handleCreateCollection,
     handleDeleteCollection,
     handleCreateSalesOrder,
-    handleDeleteSalesOrder,
-    companyCode
+    handleDeleteSalesOrder
   } = useSalesDashboard();
+  
+  const companyCode = appUser?.company_code || '';
 
   if (!hasCustomPermission) {
     return (
@@ -320,7 +323,7 @@ function SalesContent() {
 
 export default function SalesPage() {
   return (
-    <SubscriptionGuard requiredModule="sales">
+    <SubscriptionGuard moduleId="sales">
       <Suspense fallback={<div className="p-8 text-center text-gray-500">로딩 중...</div>}>
         <SalesContent />
       </Suspense>

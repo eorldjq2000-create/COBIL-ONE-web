@@ -261,7 +261,7 @@ export function useHrDashboard() {
       setEmployeeAttStats(statsMap);
 
       const allPayrolls = paySnap.docs.map(d => attachBranch({ id: d.id, ...d.data() }));
-      setPayrolls(sortDesc(canViewAllPayroll ? allPayrolls : allPayrolls.filter(p => p.employee_name === appUser.name || p.employee_name === appUser.user_name)));
+      setPayrolls(sortDesc(canViewAllPayroll ? allPayrolls : allPayrolls.filter(p => p.employee_name === (appUser as any).name || p.employee_name === appUser.user_name)));
 
       setLeaves(sortDesc(leaveSnap.docs.map(d => attachBranch({ id: d.id, ...d.data() }))));
 
@@ -272,7 +272,7 @@ export function useHrDashboard() {
     } finally {
       setLoading(false);
     }
-  }, [appUser?.company_code, appUser?.uid, appUser?.user_name, appUser?.name, canViewAllPayroll, payrollFilterMonth]);
+  }, [appUser?.company_code, appUser?.uid, appUser?.user_name, (appUser as any)?.name, canViewAllPayroll, payrollFilterMonth]);
 
   useEffect(() => { loadAll(); }, [loadAll]);
 
