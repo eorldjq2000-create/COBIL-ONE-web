@@ -94,6 +94,46 @@ export default function Dashboard() {
     }
   }, [isCEO])
 
+  // Cache weather particle attributes to prevent stuttering/rerendering due to Math.random() on state changes
+  const rainParticles = useMemo(() => {
+    return Array.from({ length: 30 }).map((_, i) => ({
+      left: Math.random() * 100,
+      top: -50 + Math.random() * 20,
+      delay: Math.random() * 1.5,
+      duration: 0.6 + Math.random() * 0.4
+    }))
+  }, [])
+
+  const snowParticles = useMemo(() => {
+    return Array.from({ length: 30 }).map((_, i) => ({
+      left: Math.random() * 100,
+      top: -30 + Math.random() * 20,
+      delay: Math.random() * 3,
+      duration: 2.5 + Math.random() * 1.5,
+      scale: 0.5 + Math.random() * 0.7
+    }))
+  }, [])
+
+  const mistLayers = useMemo(() => {
+    return Array.from({ length: 4 }).map((_, i) => ({
+      left: Math.random() * 80,
+      top: Math.random() * 80,
+      width: 180 + Math.random() * 220,
+      height: 120 + Math.random() * 120,
+      delay: i * 2.5
+    }))
+  }, [])
+
+  const sunSparkles = useMemo(() => {
+    return Array.from({ length: 25 }).map((_, i) => ({
+      left: Math.random() * 100,
+      top: 20 + Math.random() * 65,
+      delay: Math.random() * 4.5,
+      duration: 3.5 + Math.random() * 2.0,
+      scale: 0.4 + Math.random() * 0.8
+    }))
+  }, [])
+
   // 2. Shortcuts list & fuzzy matching (Local fallback)
   const allShortcuts = useMemo(() => {
     const defaultShortcuts = [
@@ -454,28 +494,28 @@ export default function Dashboard() {
           
           {/* Weather Animated Backgrounds */}
           <div className="absolute inset-0 pointer-events-none overflow-hidden z-0">
-            {weather?.status === '비' && Array.from({ length: 30 }).map((_, i) => (
-              <div key={`rain-${i}`} className="rain-line" style={{ left: `${Math.random() * 100}%`, top: `${Math.random() * -50}px`, animationDelay: `${Math.random() * 1.5}s`, animationDuration: `${0.6 + Math.random() * 0.4}s` }} />
+            {weather?.status === '비' && rainParticles.map((p, i) => (
+              <div key={`rain-${i}`} className="rain-line" style={{ left: `${p.left}%`, top: `${p.top}px`, animationDelay: `${p.delay}s`, animationDuration: `${p.duration}s` }} />
             ))}
-            {weather?.status === '눈' && Array.from({ length: 30 }).map((_, i) => (
-              <div key={`snow-${i}`} className="snow-dot" style={{ left: `${Math.random() * 100}%`, top: `${Math.random() * -30}px`, animationDelay: `${Math.random() * 3}s`, animationDuration: `${2.5 + Math.random() * 1.5}s`, transform: `scale(${0.5 + Math.random()})` }} />
+            {weather?.status === '눈' && snowParticles.map((p, i) => (
+              <div key={`snow-${i}`} className="snow-dot" style={{ left: `${p.left}%`, top: `${p.top}px`, animationDelay: `${p.delay}s`, animationDuration: `${p.duration}s`, transform: `scale(${p.scale})` }} />
             ))}
-            {weather?.status === '흐림' && Array.from({ length: 4 }).map((_, i) => (
-              <div key={`mist-${i}`} className="mist-cloud-layer" style={{ left: `${Math.random() * 80}%`, top: `${Math.random() * 80}%`, width: `${180 + Math.random() * 220}px`, height: `${120 + Math.random() * 120}px`, animationDelay: `${i * 2.5}s` }} />
+            {weather?.status === '흐림' && mistLayers.map((p, i) => (
+              <div key={`mist-${i}`} className="mist-cloud-layer" style={{ left: `${p.left}%`, top: `${p.top}%`, width: `${p.width}px`, height: `${p.height}px`, animationDelay: `${p.delay}s` }} />
             ))}
             {weather?.status === '맑음' && (
               <>
                 <div className="absolute top-10 right-10 w-64 h-64 bg-orange-200/15 dark:bg-orange-500/5 rounded-full filter blur-3xl animate-pulse" />
-                {Array.from({ length: 25 }).map((_, i) => (
+                {sunSparkles.map((p, i) => (
                   <div 
                     key={`sparkle-${i}`} 
                     className="sun-sparkle" 
                     style={{ 
-                      left: `${Math.random() * 100}%`, 
-                      top: `${20 + Math.random() * 65}%`, 
-                      animationDelay: `${Math.random() * 4.5}s`, 
-                      animationDuration: `${3.5 + Math.random() * 2.0}s`, 
-                      transform: `scale(${0.4 + Math.random() * 0.8})` 
+                      left: `${p.left}%`, 
+                      top: `${p.top}%`, 
+                      animationDelay: `${p.delay}s`, 
+                      animationDuration: `${p.duration}s`, 
+                      transform: `scale(${p.scale})` 
                     }} 
                   />
                 ))}
