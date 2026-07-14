@@ -1,0 +1,437 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    function isAuthenticated() { return request.auth != null; }
+    function hasUserProfile() { return exists(/databases/$(database)/documents/Users/$(request.auth.uid)); }
+    function getUserProfile() { return hasUserProfile() ? get(/databases/$(database)/documents/Users/$(request.auth.uid)).data : null; }
+    function getUserCompanyCode() {
+      let profile = getUserProfile();
+      return profile == null ? null : profile.get('company_code', null);
+    }
+    function getUserBranchId() {
+      let profile = getUserProfile();
+      return profile == null ? null : profile.get('branch_id', 'HQ'); // 기본값 HQ (본사)
+    }
+    function hasBranchAccess(docBranchId) {
+      let myBranch = getUserBranchId();
+      // 본사 소속(HQ)이거나, 문서의 branch_id와 내 branch_id가 같으면 접근 허용
+      // (과거 데이터처럼 branch_id가 아예 없는 경우도 일단 통과시키고 마이그레이션으로 처리)
+      return myBranch == 'HQ' || myBranch == docBranchId || docBranchId == null;
+    }
+    function getPermissionLevel() {
+      let profile = getUserProfile();
+      return profile == null ? 1 : (
+             (profile.get('role', null) == 'master') ? 99 : 
+             (profile.get('permission_level', null) != null ? profile.get('permission_level', null) : 
+                (profile.get('rank', null) == '대표' ? 99 :
+                 profile.get('rank', null) == '이사' ? 7 :
+                 profile.get('rank', null) == '부장' ? 6 :
+                 profile.get('rank', null) == '차장' ? 5 :
+                 profile.get('rank', null) == '과장' ? 4 :
+                 profile.get('rank', null) == '대리' ? 3 :
+                 1)
+             ));
+    }
+    function isMaster() {
+      let profile = getUserProfile();
+      return profile != null && profile.get('role', null) == 'master';
+    }
+    function isAdmin() { return exists(/databases/$(database)/documents/Admins/$(request.auth.uid)); }
+    function belongsToCompany(companyCode) { return companyCode == getUserCompanyCode(); }
+    function canWriteNotice() {
+      let profile = getUserProfile();
+      return profile != null && (
+        getPermissionLevel() >= 6 ||
+        profile.get('role', null) == 'master' ||
+        profile.get('role', null) == 'manager' ||
+        profile.get('role', null) == 'director' ||
+        profile.get('role', null) == 'ceo'
+      );
+    }
+
+    // Admins Collection
+    match /Admins/{userId} {
+      allow read: if isAuthenticated() && (isAdmin() || request.auth.uid == userId);
+      allow create: if isAuthenticated() && request.auth.token.email == 'eorldjq2000@gmail.com';
+      allow delete: if isAuthenticated() && isAdmin() && resource.data.email != 'eorldjq2000@gmail.com';
+    }
+
+    // BranchCodes Collection
+    match /BranchCodes/{code} {
+      allow read: if true;
+      allow create: if isAuthenticated() && (isAdmin() || (getUserCompanyCode() == request.resource.data.company_code && getPermissionLevel() >= 7));
+      allow update, delete: if isAuthenticated() && (isAdmin() || (getUserCompanyCode() == resource.data.company_code && getPermissionLevel() >= 7));
+    }
+
+    // Users Collection
+    match /Users/{userId} {
+      allow read: if isAuthenticated() && (
+        isAdmin() || 
+        isMaster() || 
+        request.auth.uid == userId || 
+        (getUserCompanyCode() != null && getUserCompanyCode() == resource.data.company_code) ||
+        resource.data.email == request.auth.token.email
+      );
+      
+      // [FINAL PATCH] Perfect Create Validation -> ALL CREATIONS ARE NOW HANDLED BY ADMIN SDK API
+      allow create: if false;
+                    
+      allow update: if isAuthenticated() && (
+        isAdmin() || 
+        (isMaster() && resource.data.company_code == getUserCompanyCode()) ||
+        (request.auth.uid == userId && (
+           request.resource.data.get('role', resource.data.get('role', null)) == resource.data.get('role', null) &&
+           request.resource.data.get('rank', resource.data.get('rank', null)) == resource.data.get('rank', null) &&
+           request.resource.data.get('permission_level', resource.data.get('permission_level', null)) == resource.data.get('permission_level', null) &&
+           request.resource.data.get('company_code', resource.data.get('company_code', null)) == resource.data.get('company_code', null) &&
+           request.resource.data.get('planType', resource.data.get('planType', null)) == resource.data.get('planType', null) &&
+           request.resource.data.get('maxStaff', resource.data.get('maxStaff', null)) == resource.data.get('maxStaff', null) &&
+           request.resource.data.get('maxLists', resource.data.get('maxLists', null)) == resource.data.get('maxLists', null) &&
+           request.resource.data.get('is_blocked', resource.data.get('is_blocked', null)) == resource.data.get('is_blocked', null) &&
+           request.resource.data.get('subscriptionStatus', resource.data.get('subscriptionStatus', null)) == resource.data.get('subscriptionStatus', null) &&
+           request.resource.data.get('subscription_end_date', resource.data.get('subscription_end_date', null)) == resource.data.get('subscription_end_date', null) &&
+           request.resource.data.get('billingCycle', resource.data.get('billingCycle', null)) == resource.data.get('billingCycle', null) &&
+           request.resource.data.get('billingKey', resource.data.get('billingKey', null)) == resource.data.get('billingKey', null) &&
+           (
+             request.resource.data.get('role', null) != 'admin' ||
+             resource.data.get('role', null) == 'admin' ||
+             (
+               request.resource.data.get('migrated_from_uid', null) != null &&
+               get(/databases/$(database)/documents/Users/$(request.resource.data.migrated_from_uid)).data.email == request.auth.token.email &&
+               get(/databases/$(database)/documents/Users/$(request.resource.data.migrated_from_uid)).data.role == 'admin'
+             )
+           )
+        ))
+      );
+      allow delete: if isAuthenticated() && (
+        isAdmin() || 
+        (isMaster() && resource.data.company_code == getUserCompanyCode()) ||
+        resource.data.email == request.auth.token.email
+      );
+    }
+
+    // Companies Collection
+    match /Companies/{companyCode} {
+      // [FINAL PATCH] Stop Data Leak
+      allow read: if isAuthenticated() && (belongsToCompany(companyCode) || isAdmin());
+      
+      // [FINAL PATCH] Companies create validation -> ALL CREATIONS ARE NOW HANDLED BY ADMIN SDK API
+      allow create: if false;
+                    
+      allow update: if isAuthenticated() && (isAdmin() || (getUserCompanyCode() == companyCode && isMaster()));
+      allow delete: if isAuthenticated() && isAdmin();
+
+      match /BranchTransfers/{transferId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow create, update, delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 7;
+      }
+
+      match /Branches/{branchId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow write: if isAuthenticated() && belongsToCompany(companyCode) && (isAdmin() || isMaster() || getPermissionLevel() >= 7);
+      }
+
+      match /Settings/{settingId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow create, update, delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 7;
+      }
+
+      match /Inventory_Lists/{listId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow update, delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
+        allow create: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
+      }
+      
+      match /Accounts/{accountId} {
+        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+      }
+      match /Clients/{clientId} {
+        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+      }
+      match /Projects/{projectId} {
+        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+      }
+      match /JournalEntries/{entryId} {
+        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+      }
+      match /Inventory_Transactions/{txId} {
+        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+      }
+      
+      match /Meetings/{meetingId} {
+        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+        match /Messages/{messageId} {
+          allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+        }
+      }
+      
+      match /Lists/{listId} {
+        match /Folders/{folderId} {
+          allow read: if isAuthenticated() && belongsToCompany(companyCode);
+          allow update: if isAuthenticated() && belongsToCompany(companyCode) &&
+                        request.resource.data.get('company_code', null) == resource.data.get('company_code', null) &&
+                        request.resource.data.get('created_at', null) == resource.data.get('created_at', null) &&
+                        request.resource.data.get('created_by', null) == resource.data.get('created_by', null);
+          allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
+          allow create: if isAuthenticated() && belongsToCompany(companyCode);
+        }
+        match /Items/{itemId} {
+          allow read: if isAuthenticated() && belongsToCompany(companyCode);
+          allow update: if isAuthenticated() && belongsToCompany(companyCode) &&
+                        request.resource.data.get('company_code', null) == resource.data.get('company_code', null) &&
+                        request.resource.data.get('created_at', null) == resource.data.get('created_at', null) &&
+                        request.resource.data.get('created_by', null) == resource.data.get('created_by', null) &&
+                        (request.resource.data.get('item_name', '') == null || request.resource.data.get('item_name', '').size() <= 200) &&
+                        (request.resource.data.get('memo', '') == null || request.resource.data.get('memo', '').size() <= 2000) &&
+                        (request.resource.data.get('stock', 0) is number) &&
+                        (request.resource.data.get('stock', 0) >= -99999999) &&
+                        (request.resource.data.get('stock', 0) <= 99999999);
+          allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
+          allow create: if isAuthenticated() && belongsToCompany(companyCode) &&
+                        (request.resource.data.get('item_name', '') == null || request.resource.data.get('item_name', '').size() <= 200) &&
+                        (request.resource.data.get('memo', '') == null || request.resource.data.get('memo', '').size() <= 2000) &&
+                        (request.resource.data.get('stock', 0) is number) &&
+                        (request.resource.data.get('stock', 0) >= -99999999) &&
+                        (request.resource.data.get('stock', 0) <= 99999999);
+        }
+      }
+
+      match /Inventory_Transactions/{txId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow update: if isAuthenticated() && belongsToCompany(companyCode) &&
+                      request.resource.data.get('company_code', null) == resource.data.get('company_code', null) &&
+                      request.resource.data.get('created_at', null) == resource.data.get('created_at', null) &&
+                      request.resource.data.get('created_by', null) == resource.data.get('created_by', null) &&
+                      (request.resource.data.get('quantity', 0) is number) &&
+                      (request.resource.data.get('quantity', 0) >= -99999999) &&
+                      (request.resource.data.get('quantity', 0) <= 99999999);
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
+        allow create: if isAuthenticated() && belongsToCompany(companyCode) &&
+                      (request.resource.data.get('quantity', 0) is number) &&
+                      (request.resource.data.get('quantity', 0) >= -99999999) &&
+                      (request.resource.data.get('quantity', 0) <= 99999999);
+      }
+      match /Orders/{orderId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow update: if isAuthenticated() && belongsToCompany(companyCode) &&
+                      request.resource.data.get('company_code', null) == resource.data.get('company_code', null) &&
+                      request.resource.data.get('created_at', null) == resource.data.get('created_at', null) &&
+                      request.resource.data.get('created_by', null) == resource.data.get('created_by', null) &&
+                      (request.resource.data.get('memo', '') == null || request.resource.data.get('memo', '').size() <= 2000);
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
+        allow create: if isAuthenticated() && belongsToCompany(companyCode) &&
+                      (request.resource.data.get('memo', '') == null || request.resource.data.get('memo', '').size() <= 2000);
+      }
+      match /Clients/{clientId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow update: if isAuthenticated() && belongsToCompany(companyCode) &&
+                      request.resource.data.get('company_code', null) == resource.data.get('company_code', null) &&
+                      request.resource.data.get('created_at', null) == resource.data.get('created_at', null) &&
+                      request.resource.data.get('created_by', null) == resource.data.get('created_by', null) &&
+                      (request.resource.data.get('client_name', '') == null || request.resource.data.get('client_name', '').size() <= 100);
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
+        allow create: if isAuthenticated() && belongsToCompany(companyCode) &&
+                      (request.resource.data.get('client_name', '') == null || request.resource.data.get('client_name', '').size() <= 100);
+      }
+      match /Events/{eventId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow update: if isAuthenticated() && belongsToCompany(companyCode) &&
+                      request.resource.data.get('company_code', null) == resource.data.get('company_code', null) &&
+                      request.resource.data.get('created_at', null) == resource.data.get('created_at', null) &&
+                      request.resource.data.get('created_by', null) == resource.data.get('created_by', null);
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
+        allow create: if isAuthenticated() && belongsToCompany(companyCode);
+      }
+
+      match /Messenger/{msgId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        // [FINAL PATCH] Sender Immutability Check & ReadBy Update
+        allow update: if isAuthenticated() && belongsToCompany(companyCode) && 
+                      (
+                        // Sender updating their own message
+                        (
+                          (resource.data.get('sender_uid', null) == request.auth.uid || resource.data.get('uid', null) == request.auth.uid) &&
+                          request.resource.data.get('sender_uid', resource.data.get('sender_uid', null)) == resource.data.get('sender_uid', null)
+                        ) ||
+                        // Any company member can update 'readBy'
+                        (
+                          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy'])
+                        )
+                      );
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && 
+                      (resource.data.get('sender_uid', null) == request.auth.uid || resource.data.get('uid', null) == request.auth.uid);
+        allow create: if isAuthenticated() && belongsToCompany(companyCode) &&
+                      (request.resource.data.sender_uid == request.auth.uid || request.resource.data.get('uid', null) == request.auth.uid) &&
+                      (request.resource.data.get('content', '') == null || request.resource.data.get('content', '').size() <= 2000);
+      }
+      
+      match /Meetings/{meetingId} {
+        allow read, create: if isAuthenticated() && belongsToCompany(companyCode);
+        allow update, delete: if isAuthenticated() && belongsToCompany(companyCode) && 
+                              (resource.data.host_uid == request.auth.uid || resource.data.uid == request.auth.uid || getPermissionLevel() >= 6);
+        
+        match /Messages/{messageId} {
+          allow read: if isAuthenticated() && belongsToCompany(companyCode);
+          allow create: if isAuthenticated() && belongsToCompany(companyCode) &&
+                        (request.resource.data.sender_uid == request.auth.uid || request.resource.data.uid == request.auth.uid);
+          // [FINAL PATCH] Sender Immutability Check
+          allow update, delete: if isAuthenticated() && belongsToCompany(companyCode) && 
+                                (resource.data.sender_uid == request.auth.uid || resource.data.uid == request.auth.uid) &&
+                                request.resource.data.get('sender_uid', resource.data.get('sender_uid', null)) == resource.data.get('sender_uid', null);
+        }
+      }
+      
+      match /Notices/{noticeId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow create: if isAuthenticated() && belongsToCompany(companyCode) &&
+                      canWriteNotice() &&
+                      request.resource.data.title.size() <= 100 &&
+                      request.resource.data.content.size() <= 5000 &&
+                      (request.resource.data.is_global == false || getPermissionLevel() >= 6);
+        
+        allow update: if isAuthenticated() && belongsToCompany(companyCode) &&
+                      canWriteNotice() &&
+                      request.resource.data.title.size() <= 100 &&
+                      request.resource.data.content.size() <= 5000 &&
+                      (request.resource.data.is_global == false || resource.data.is_global == true || getPermissionLevel() >= 6);
+                      
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && canWriteNotice();
+      }
+
+      match /Transfer_Logs/{logId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow create: if isAuthenticated() && belongsToCompany(companyCode);
+        allow update, delete: if false; // 불변성 보장 (Audit Log)
+      }
+
+      // ── ERP 모듈 서브컬렉션 ──────────────────────────────────────
+
+      // 영업 & 구매 주문
+      match /SalesOrders/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
+        allow create: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(request.resource.data.get('branch_id', null));
+        allow update: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3 && hasBranchAccess(resource.data.get('branch_id', null));
+      }
+
+      // 생산 BOM
+      match /BOM/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
+        allow create: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(request.resource.data.get('branch_id', null));
+        allow update: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3 && hasBranchAccess(resource.data.get('branch_id', null));
+      }
+
+      // 생산지시
+      match /ProductionOrders/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
+        allow create: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(request.resource.data.get('branch_id', null));
+        allow update: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3 && hasBranchAccess(resource.data.get('branch_id', null));
+      }
+
+      // 재고 (Inventory - 생산 연동 신규)
+      match /Inventory/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
+        allow create: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(request.resource.data.get('branch_id', null));
+        allow update: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
+      }
+
+      // 입출고 내역 (InventoryTransactions - 신규 트랜잭션용)
+      match /Inventory_Transactions/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
+        allow create: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(request.resource.data.get('branch_id', null));
+        allow update: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
+      }
+
+      // 근태
+      match /Attendance/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
+        allow create: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(request.resource.data.get('branch_id', null));
+        allow update: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6 && hasBranchAccess(resource.data.get('branch_id', null));
+      }
+
+      // 급여
+      match /Payrolls/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3 && hasBranchAccess(resource.data.get('branch_id', null));
+        allow create: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3 && hasBranchAccess(request.resource.data.get('branch_id', null));
+        allow update: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3 && hasBranchAccess(resource.data.get('branch_id', null));
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6 && hasBranchAccess(resource.data.get('branch_id', null));
+      }
+
+      // 휴가 신청
+      match /LeaveRequests/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
+        allow create: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(request.resource.data.get('branch_id', null));
+        allow update: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6 && hasBranchAccess(resource.data.get('branch_id', null));
+      }
+
+      // 전자결재
+      match /Approvals/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
+        allow create: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(request.resource.data.get('branch_id', null));
+        allow update: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6 && hasBranchAccess(resource.data.get('branch_id', null));
+      }
+
+      // 회계 계정과목
+      match /Accounts/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
+        allow create: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3 && hasBranchAccess(request.resource.data.get('branch_id', null));
+        allow update: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3 && hasBranchAccess(resource.data.get('branch_id', null));
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6 && hasBranchAccess(resource.data.get('branch_id', null));
+      }
+
+      // 일반전표
+      match /JournalEntries/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
+        allow create: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3 && hasBranchAccess(request.resource.data.get('branch_id', null));
+        allow update: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6 && hasBranchAccess(resource.data.get('branch_id', null));
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6 && hasBranchAccess(resource.data.get('branch_id', null));
+      }
+    }
+
+
+    match /{path=**}/Items/{itemId} {
+        allow read: if isAuthenticated() && getUserCompanyCode() != null && resource.data.company_code == getUserCompanyCode();
+    }
+
+    match /AdminLogs/{logId} {
+      allow read, write: if isAuthenticated() && (isAdmin() || request.auth.token.email == 'eorldjq2000@gmail.com');
+    }
+    match /AdminChats/{chatId} {
+      allow read, write: if isAuthenticated() && isAdmin();
+    }
+    match /payments/{paymentId} {
+      allow read, write: if isAuthenticated() && isAdmin();
+    }
+    match /PendingPayments/{paymentId} {
+      allow create: if isAuthenticated() && request.resource.data.uid == request.auth.uid;
+      allow read: if isAuthenticated() && (isAdmin() || resource.data.uid == request.auth.uid);
+      allow update, delete: if isAuthenticated() && isAdmin();
+    }
+    match /system_config/{configId} {
+      allow read: if true; 
+      allow write: if isAuthenticated() && isAdmin();
+    }
+    match /SystemConfig/{configId} {
+      allow read: if true; 
+      allow write: if isAuthenticated() && (isAdmin() || request.auth.token.email == 'eorldjq2000@gmail.com');
+    }
+    match /SupportTickets/{ticketId} {
+      allow read: if isAuthenticated() && (isAdmin() || resource.data.uid == request.auth.uid);
+      allow create: if isAuthenticated() && request.resource.data.uid == request.auth.uid;
+      allow update: if isAuthenticated() && isAdmin();
+      allow delete: if isAuthenticated() && (isAdmin() || resource.data.uid == request.auth.uid);
+    }
+    match /SystemNotices/{noticeId} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && isAdmin();
+    }
+  }
+}
