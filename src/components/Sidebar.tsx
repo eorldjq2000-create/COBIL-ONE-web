@@ -6,7 +6,7 @@ import { db, auth } from "@/lib/firebase"
 import { signOut } from "firebase/auth"
 import { useAuth, RankWeight, UserPermissions } from "@/contexts/AuthContext"
 import { getPlanLimits } from "@/lib/planLimits"
-import { Home, Users, Settings, LogOut, X, Package, FolderTree, FolderPlus, ChevronDown, ChevronRight, Plus, ClipboardList, Building2, FileCheck, Megaphone, Edit2, Save, Shield, HeadphonesIcon, CreditCard, Smartphone, Lock, MessageSquare, BarChart, HelpCircle, Trash2, Calculator, Box, FileText, Briefcase } from "lucide-react"
+import { Home, Users, Settings, LogOut, X, Package, FolderTree, FolderPlus, ChevronDown, ChevronRight, Plus, ClipboardList, Building2, FileCheck, Megaphone, Edit2, Save, Shield, HeadphonesIcon, CreditCard, Smartphone, Lock, MessageSquare, BarChart, HelpCircle, Trash2, Calculator, Box, FileText, Briefcase, Search } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { toast } from "sonner"
@@ -415,6 +415,23 @@ export default function Sidebar({ isOpen, onClose }: { isOpen: boolean, onClose:
 
         {/* Navigation Links */}
         <nav className="flex-1 overflow-y-auto p-4 space-y-1">
+          {/* Smart Search Global Input Button */}
+          <div className="px-2 mb-3">
+            <button
+              onClick={() => {
+                const event = new CustomEvent("open-command-palette");
+                window.dispatchEvent(event);
+                onClose();
+              }}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50 hover:bg-neutral-100 dark:bg-neutral-950/50 dark:hover:bg-neutral-850 text-neutral-500 hover:text-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-300 transition-all text-xs font-bold shadow-sm"
+            >
+              <Search className="w-4 h-4 text-neutral-400 shrink-0" />
+              <span className="flex-1 text-left">메뉴 및 스마트 AI 검색</span>
+              <kbd className="hidden sm:inline-block px-1.5 py-0.5 border rounded bg-white dark:bg-neutral-900 border-neutral-250 dark:border-neutral-750 text-[9px] font-medium tracking-widest shrink-0 shadow-sm">
+                Ctrl+K
+              </kbd>
+            </button>
+          </div>
 
           <NavItem href="/dashboard" icon={Home} pathname={pathname} onClose={onClose} label="대시보드" isActive={pathname === "/dashboard"} />
           <NavItem href="/analytics" icon={BarChart} pathname={pathname} onClose={onClose} label="고급 통계 대시보드" />
