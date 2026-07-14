@@ -20,6 +20,18 @@ export default function Mascot3D({ mascotMood, isDraggingMascot, isSearching }: 
   const mascotCanvasRef = useRef<HTMLCanvasElement>(null)
   const mousePosRef = useRef({ x: 0, y: 0 })
 
+  // Props를 Ref에 즉시 바인딩하여 3D 렌더 루프 재생성이 일어나지 않도록 함 (부드러운 애니메이션 핵심)
+  const moodRef = useRef<MascotMood>(mascotMood)
+  const isDraggingRef = useRef<boolean>(isDraggingMascot)
+
+  useEffect(() => {
+    moodRef.current = mascotMood
+  }, [mascotMood])
+
+  useEffect(() => {
+    isDraggingRef.current = isDraggingMascot
+  }, [isDraggingMascot])
+
   // 3D Mascot Calibration State (Synced from Firestore)
   const [debugRotX, setDebugRotXState] = useState(1.57)
   const [debugRotY, setDebugRotYState] = useState(0.0)
@@ -72,7 +84,7 @@ export default function Mascot3D({ mascotMood, isDraggingMascot, isSearching }: 
     return () => window.removeEventListener('mousemove', handleMove)
   }, [])
 
-  // 3. WebGL Rendering Loop
+  // 3. WebGL Rendering Loop (초기 1회만 세팅)
   useEffect(() => {
     const canvas = mascotCanvasRef.current
     if (!canvas) return
@@ -284,7 +296,10 @@ export default function Mascot3D({ mascotMood, isDraggingMascot, isSearching }: 
       const elapsedTime = clock.getElapsedTime()
       const delta = Math.min(clock.getDelta(), 0.1)
 
-      if (!isDraggingMascot) {
+      const isDragging = isDraggingRef.current
+      const currentMood = moodRef.current
+
+      if (!isDragging) {
         const targetVirtualYaw = mousePosRef.current.x * Math.PI * 0.85
         const targetVirtualPitch = -mousePosRef.current.y * Math.PI * 0.4
         
@@ -327,7 +342,7 @@ export default function Mascot3D({ mascotMood, isDraggingMascot, isSearching }: 
         targetScaleX = 1
         targetScaleY = 1
 
-        switch (mascotMood) {
+        switch (currentMood) {
           case 'idle':
             mascotGroup.position.y = Math.sin(elapsedTime * 1.6) * 0.12 + 0.1
             targetScaleY = 1 + Math.sin(elapsedTime * 1.6) * 0.02
@@ -443,14 +458,14 @@ export default function Mascot3D({ mascotMood, isDraggingMascot, isSearching }: 
       geom.dispose()
       scene.clear()
     }
-  }, [mascotMood, isDraggingMascot])
+  }, []) // 빈 배열을 두어 마운트 시 최초 1회만 초기화하도록 함 (성능 대폭 향상)
 
   return (
     <canvas 
       ref={mascotCanvasRef}
       data-mood={mascotMood}
       data-dragging={isDraggingMascot ? 'true' : 'false'}
-      className="w-[150px] h-[150px] cursor-grab active:cursor-grabbing outline-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.12)]"
+      className="w-[150px] h-[150px] cursor-grab active:cursor-grabbing outline-none"
     />
   )
 }
