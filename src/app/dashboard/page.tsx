@@ -840,13 +840,13 @@ export default function Dashboard() {
 
     const tryIpLocation = async () => {
       try {
-        // Fetch location details using free IP-API (fallback for desktop browser limitation)
-        const ipRes = await fetch('http://ip-api.com/json/?fields=status,city,regionName,lat,lon')
+        // Fetch location details using free HTTPS IP-API (fallback for desktop browser limitation)
+        const ipRes = await fetch('https://get.geojs.io/v1/ip/geo.json')
         if (ipRes.ok) {
           const ipData = await ipRes.json()
-          if (ipData.status === 'success') {
-            const locName = `${ipData.regionName || ''} ${ipData.city || ''}`.trim() || '현 위치'
-            fetchWeather(ipData.lat, ipData.lon, locName)
+          if (ipData.latitude && ipData.longitude) {
+            // Do not pass English name so Nominatim can reverse-geocode into Korean
+            fetchWeather(parseFloat(ipData.latitude), parseFloat(ipData.longitude))
             return
           }
         }
@@ -1507,7 +1507,7 @@ export default function Dashboard() {
           <div className="w-full max-w-4xl flex flex-col items-center justify-center space-y-3 z-10">
             {/* Weather status line */}
             {weather && (
-              <div className="absolute top-6 left-1/2 -translate-x-1/2 z-10 flex items-center gap-2 bg-white/60 dark:bg-neutral-900/60 backdrop-blur-md px-4 py-2 rounded-full border border-neutral-200/50 dark:border-neutral-800 text-xs font-bold text-neutral-800 dark:text-neutral-200 shadow-sm animate-in fade-in">
+              <div className="z-10 flex items-center gap-2 bg-white/60 dark:bg-neutral-900/60 backdrop-blur-md px-4 py-2 rounded-full border border-neutral-200/50 dark:border-neutral-800 text-xs font-bold text-neutral-800 dark:text-neutral-200 shadow-sm animate-in fade-in">
                 {weather.status === '비' && <CloudRain className="w-4 h-4 text-blue-500 animate-bounce" />}
                 {weather.status === '눈' && <CloudSnow className="w-4 h-4 text-sky-400 animate-spin" style={{ animationDuration: '6s' }} />}
                 {weather.status === '흐림' && <Cloud className="w-4 h-4 text-neutral-400 animate-pulse" />}
