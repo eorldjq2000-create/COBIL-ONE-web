@@ -77,6 +77,7 @@ export default function Dashboard() {
   const dragStartRef = useRef({ x: 0, y: 0 })
   const dragContainerRef = useRef<HTMLDivElement>(null)
   const animFrameIdRef = useRef<number | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   // 1. CEO Greeting Message
   useEffect(() => {
