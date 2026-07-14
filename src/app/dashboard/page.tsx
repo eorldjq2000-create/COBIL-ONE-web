@@ -387,6 +387,15 @@ export default function Dashboard() {
 
   return (
     <main className="p-4 md:p-6 w-full max-w-none min-h-[calc(100vh-32px)] flex flex-col space-y-6 select-none">
+      <style dangerouslySetInnerHTML={{__html: `
+        @keyframes rainFall { 0% { transform: translateY(-100px); } 100% { transform: translateY(600px); } }
+        @keyframes snowFall { 0% { transform: translateY(-20px) rotate(0deg); } 100% { transform: translateY(600px) rotate(360deg); } }
+        @keyframes mistDrift { 0% { transform: translateX(-150px) translateY(50px); } 50% { transform: translateX(350px) translateY(20px); } 100% { transform: translateX(-150px) translateY(50px); } }
+        .rain-line { position: absolute; width: 1.5px; height: 35px; background: linear-gradient(transparent, rgba(59, 130, 246, 0.22)); animation: rainFall 0.8s linear infinite; mix-blend-mode: overlay; pointer-events: none; }
+        .snow-dot { position: absolute; width: 6px; height: 6px; background: rgba(255, 255, 255, 0.45); border-radius: 50%; animation: snowFall 3s linear infinite; mix-blend-mode: overlay; pointer-events: none; }
+        .mist-cloud-layer { position: absolute; background: radial-gradient(circle, rgba(220, 225, 235, 0.12) 0%, transparent 70%); filter: blur(15px); border-radius: 50%; animation: mistDrift 15s ease-in-out infinite; pointer-events: none; }
+      `}} />
+
       {/* Header controls and Tab Switcher */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white dark:bg-neutral-900 p-4 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm">
         <div className="flex items-center gap-2">
@@ -394,6 +403,12 @@ export default function Dashboard() {
           <h1 className="text-xl font-bold text-neutral-900 dark:text-white">
             {appUser?.company_name || "COBIL"} 대시보드
           </h1>
+          {weather && (
+            <span className="ml-2 px-3 py-1 bg-blue-50/70 dark:bg-neutral-800 text-blue-600 dark:text-blue-400 font-bold rounded-full text-xs flex items-center gap-1 shadow-sm border border-blue-100/50 dark:border-neutral-700">
+              <Navigation className="w-3 h-3 text-blue-500 rotate-45" />
+              현지 {weather.temp}°C ({weather.status})
+            </span>
+          )}
         </div>
         
         {/* Modern Tabs */}
@@ -426,8 +441,33 @@ export default function Dashboard() {
       {/* 1. TAB: AI 검색 홈 */}
       {dashboardTab === 'ai' && (
         <div className="relative w-full flex-1 flex flex-col items-center justify-start p-8 pt-16 transition-all duration-300">
+          
+          {/* Weather Animated Backgrounds */}
+          <div className="absolute inset-0 pointer-events-none overflow-hidden z-0">
+            {weather?.status === '비' && Array.from({ length: 30 }).map((_, i) => (
+              <div key={`rain-${i}`} className="rain-line" style={{ left: `${Math.random() * 100}%`, top: `${Math.random() * -50}px`, animationDelay: `${Math.random() * 1.5}s`, animationDuration: `${0.6 + Math.random() * 0.4}s` }} />
+            ))}
+            {weather?.status === '눈' && Array.from({ length: 30 }).map((_, i) => (
+              <div key={`snow-${i}`} className="snow-dot" style={{ left: `${Math.random() * 100}%`, top: `${Math.random() * -30}px`, animationDelay: `${Math.random() * 3}s`, animationDuration: `${2.5 + Math.random() * 1.5}s`, transform: `scale(${0.5 + Math.random()})` }} />
+            ))}
+            {weather?.status === '흐림' && Array.from({ length: 4 }).map((_, i) => (
+              <div key={`mist-${i}`} className="mist-cloud-layer" style={{ left: `${Math.random() * 80}%`, top: `${Math.random() * 80}%`, width: `${180 + Math.random() * 220}px`, height: `${120 + Math.random() * 120}px`, animationDelay: `${i * 2.5}s` }} />
+            ))}
+            {weather?.status === '맑음' && (
+              <div className="absolute top-10 right-10 w-64 h-64 bg-orange-200/10 dark:bg-orange-500/5 rounded-full filter blur-3xl animate-pulse" />
+            )}
+          </div>
 
           <div className="w-full max-w-4xl flex flex-col items-center justify-center space-y-3 z-10">
+            {weather && (
+              <div className="z-10 flex items-center gap-2 bg-white/60 dark:bg-neutral-900/60 backdrop-blur-md px-4 py-2 rounded-full border border-neutral-200/50 dark:border-neutral-800 text-xs font-bold text-neutral-800 dark:text-neutral-200 shadow-sm">
+                {weather.status === '비' && <CloudRain className="w-4 h-4 text-blue-500 animate-bounce" />}
+                {weather.status === '눈' && <CloudSnow className="w-4 h-4 text-sky-400 animate-spin" style={{ animationDuration: '6s' }} />}
+                {weather.status === '흐림' && <Cloud className="w-4 h-4 text-neutral-400 animate-pulse" />}
+                {weather.status === '맑음' && <Sun className="w-4 h-4 text-orange-500 animate-spin" style={{ animationDuration: '10s' }} />}
+                <span>{weather.location || "서울시 중구"} • {weather.status} {weather.temp}°C</span>
+              </div>
+            )}
 
             <div className="text-center space-y-2">
               <h2 className="text-2xl font-black text-neutral-800 dark:text-white flex items-center justify-center gap-2">

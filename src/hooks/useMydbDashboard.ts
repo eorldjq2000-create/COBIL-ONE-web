@@ -40,7 +40,11 @@ export function useMydbDashboard() {
   const [dashboardTab, setDashboardTab] = useState<DashboardTabType>('ai');
 
   // Weather States
-  const [weather, setWeather] = useState<{ temp: number; status: string; location: string } | null>(null);
+  const [weather, setWeather] = useState<{ temp: number; status: string; location: string } | null>({
+    temp: 22,
+    status: "맑음",
+    location: "서울시 중구"
+  });
   const [weatherLoading, setWeatherLoading] = useState(false);
 
   // Mascot Bubble Message (Triggered by weather & status changes)
