@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation"
 import { printItems } from "@/lib/printUtils"
 import { toast } from "sonner"
 import { auth } from "@/lib/firebase"
+import { useLocalAi } from "@/hooks/useLocalAi"
 
 import { 
   Sparkles, Calendar as CalendarIcon, LayoutDashboard, LogOut, ShieldAlert
@@ -28,6 +29,7 @@ import { MascotMood } from "@/components/dashboard/Mascot3D"
 export default function Dashboard() {
   const router = useRouter()
   const { appUser } = useAuth()
+  const localAi = useLocalAi()
   
   const {
     lowStockItems,
@@ -450,10 +452,6 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Alert Notices */}
-      {lowStockItems.length > 0 && <LowStockAlerts lowStockItems={lowStockItems} lists={lists} />}
-      {isCEO && expiringItems.length > 0 && <ExpiringItemsAlerts expiringItems={expiringItems} lists={lists} />}
-
       {/* Main Tabs Container */}
       {dashboardTab === 'ai' && (
         <AiSearchTab
@@ -473,6 +471,7 @@ export default function Dashboard() {
           matchedShortcuts={matchedShortcuts}
           handleShortcutClick={handleShortcutClick}
           appUser={appUser}
+          localAi={localAi}
         />
       )}
 
@@ -508,6 +507,13 @@ export default function Dashboard() {
             totalCount={allItems.length}
             itemsPerPage={50}
           />
+          {/* 재고 알림 위젯 - 인벤토리 탭 하단 2열 그리드 */}
+          {(lowStockItems.length > 0 || expiringItems.length > 0) && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {lowStockItems.length > 0 && <LowStockAlerts lowStockItems={lowStockItems} lists={lists} />}
+              {isCEO && expiringItems.length > 0 && <ExpiringItemsAlerts expiringItems={expiringItems} lists={lists} />}
+            </div>
+          )}
         </div>
       )}
 

@@ -125,7 +125,12 @@ export default function SidebarMenuList({
       icon: Briefcase,
       enabled: hasModule("sales"),
       subItems: [
-        { href: "/sales", label: "주문서(오더) 접수" }
+        { href: "/sales", label: "주문서(오더) 접수" },
+        { href: "/sales?tab=sales", label: "수주/발주 등록" },
+        { href: "/sales?tab=orders", label: "주문서 현황" },
+        { href: "/sales?tab=order-approvals", label: "발주 결재함" },
+        { href: "/sales?tab=approved-orders", label: "확정 발주 관리" },
+        { href: "/sales?tab=collections", label: "수금 관리" }
       ]
     },
     {
@@ -134,10 +139,10 @@ export default function SidebarMenuList({
       icon: Calculator,
       enabled: hasModule("finance"),
       subItems: [
-        { href: "/finance", label: "매출/매입 전표 입력" },
-        { href: "/finance/journal-entries", label: "분개장 조회" },
-        { href: "/finance/general-ledger", label: "총계정원장 조회" },
-        { href: "/finance/tax-finance", label: "부가세 신고(자가 검증)" }
+        { href: "/finance", label: "회계 대시보드" },
+        { href: "/finance/journal-entries", label: "일반전표 관리" },
+        { href: "/finance/general-ledger", label: "총계정원장" },
+        { href: "/finance/tax-finance", label: "금융/세무 통합관리" }
       ]
     },
     {
@@ -146,7 +151,9 @@ export default function SidebarMenuList({
       icon: FolderTree,
       enabled: hasModule("production"),
       subItems: [
-        { href: "/production", label: "생산 및 BOM 관리" }
+        { href: "/production", label: "생산 현황" },
+        { href: "/production?tab=bom", label: "BOM 목록" },
+        { href: "/production?tab=orders", label: "생산지시 현황" }
       ]
     },
     {
@@ -155,7 +162,11 @@ export default function SidebarMenuList({
       icon: Users,
       enabled: hasModule("hr"),
       subItems: [
-        { href: "/hr", label: "인사 관리 & 급여 계산" }
+        { href: "/hr", label: "인사 대시보드" },
+        { href: "/hr?tab=attendance", label: "근태 기록" },
+        { href: "/hr?tab=payroll", label: "급여 명세" },
+        { href: "/hr?tab=leave", label: "휴가 관리" },
+        { href: "/hr?tab=staff", label: "직원 관리" }
       ]
     },
     {
@@ -164,8 +175,9 @@ export default function SidebarMenuList({
       icon: FileCheck,
       enabled: hasModule("approval"),
       subItems: [
-        { href: "/approval", label: "전자결재 양식 관리" },
-        { href: "/orders/approvals", label: "전자결재 상신 대기함" }
+        { href: "/approval", label: "전자결재 홈" },
+        { href: "/approval?tab=mine", label: "내 결재 문서" },
+        { href: "/approval?tab=pending", label: "결재 대기함" }
       ]
     }
   ]
@@ -181,11 +193,11 @@ export default function SidebarMenuList({
         onClose={onClose} 
       />
 
-      {/* 2. 입출고 거래 */}
+      {/* 2. 입출고 내역 */}
       <NavItem 
         href="/transactions" 
         icon={ClipboardList} 
-        label="수불 거래 대장" 
+        label="입출고 내역" 
         pathname={pathname} 
         onClose={onClose} 
       />
@@ -194,7 +206,7 @@ export default function SidebarMenuList({
       <NavItem 
         href="/clients" 
         icon={Building2} 
-        label="등록 거래처 목록" 
+        label="거래소 관리" 
         pathname={pathname} 
         onClose={onClose} 
       />
@@ -207,7 +219,7 @@ export default function SidebarMenuList({
         >
           <div className="flex items-center gap-3">
             <Package className="w-5 h-5" />
-            <span>나의 창고 목록</span>
+            <span>창고 목록</span>
           </div>
           {isListsExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
         </button>

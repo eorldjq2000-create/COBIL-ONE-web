@@ -108,20 +108,38 @@ export default function TaxFinancePage() {
     }
   }, [activeTab, apiSettings]);
 
-  const loadWeather = async () => {
+  const loadWeather = () => {
     setWeatherLoading(true);
-    // Standard coordinates (Seoul) or branch coordinates could be used
-    const lat = 37.5665;
-    const lon = 126.9780;
-    try {
-      const data = await fetchRealTimeWeather(lat, lon, apiSettings?.weather_api?.api_key);
-      setWeather(data);
-    } catch (e) {
-      toast.error("날씨 정보 조회 실패");
-    } finally {
-      setWeatherLoading(false);
+    // Geolocation API로 현재 위치 기반 날씨 조회 (사용자 요청 반영)
+    if (!navigator.geolocation) {
+      toast.error("이 브라우저는 위치 정보를 지원하지 않습니다.")
+      setWeatherLoading(false)
+      return
     }
-  };
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = pos.coords.latitude
+        const lon = pos.coords.longitude
+        try {
+          const data = await fetchRealTimeWeather(lat, lon, apiSettings?.weather_api?.api_key)
+          setWeather(data)
+        } catch {
+          toast.error("날씨 정보 조회 실패")
+        } finally {
+          setWeatherLoading(false)
+        }
+      },
+      (err) => {
+        // 위치 거부 시 서울 기본값 fallback
+        console.warn("위치 정보 거부, 서울 기본값 사용:", err.message)
+        fetchRealTimeWeather(37.5665, 126.9780, apiSettings?.weather_api?.api_key)
+          .then(d => setWeather(d))
+          .catch(() => toast.error("날씨 정보 조회 실패"))
+          .finally(() => setWeatherLoading(false))
+      },
+      { timeout: 8000 }
+    )
+  }
 
   const hasAnyEnabledApi = apiSettings && (
     apiSettings.weather_api?.enabled || 
@@ -150,30 +168,8 @@ export default function TaxFinancePage() {
     );
   }
 
-  // Feature Toggle Guard (If all OFF)
-  if (!hasAnyEnabledApi) {
-    return (
-      <div className="max-w-2xl mx-auto mt-16 p-8 bg-white dark:bg-neutral-900 border rounded-3xl shadow-lg text-center space-y-6">
-        <div className="bg-red-50 dark:bg-red-950/20 w-16 h-16 rounded-full flex items-center justify-center mx-auto text-red-500">
-          <AlertTriangle className="w-8 h-8" />
-        </div>
-        <h2 className="text-2xl font-black text-neutral-900 dark:text-white">금융 및 세무 API 비활성화 상태</h2>
-        <p className="text-neutral-500 dark:text-neutral-400 leading-relaxed">
-          국세청, 기상청, 카드사 및 뱅킹 API 연동 기능이 현재 비활성화되어 있습니다. <br />
-          본 기능을 사용하시려면 **설정 &gt; API 연동 및 기능 온오프 관리** 메뉴에서 <br />
-          해당 서비스를 활성화하고 자격 증명(API Key)을 등록해주세요.
-        </p>
-        <div className="pt-4 border-t flex justify-center gap-4">
-          <Link href="/dashboard" className="px-5 py-2.5 border rounded-xl hover:bg-neutral-50 dark:hover:bg-neutral-800 text-sm font-bold text-neutral-600 dark:text-neutral-300">
-            대시보드로 가기
-          </Link>
-          <Link href="/settings" className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold shadow-sm shadow-blue-600/10">
-            API 연동 설정하러 가기
-          </Link>
-        </div>
-      </div>
-    );
-  }
+  // Feature Toggle Guard - API 미등록 시 데모 모드 배너 표시 (탭 차단 해제)
+  const isDemoMode = !hasAnyEnabledApi
 
   // 3. Tax Invoice Submission (Popbill Simulation)
   const handleIssueInvoice = (e: React.FormEvent) => {
@@ -335,24 +331,36 @@ export default function TaxFinancePage() {
         </Link>
       </header>
 
-      {/* Dynamic Tab Switchers (Only show enabled ones) */}
+      {/* 데모 모드 배너: API 미등록 시 */}
+      {isDemoMode && (
+        <div className="flex items-center gap-3 p-4 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/40 rounded-2xl">
+          <AlertTriangle className="w-5 h-5 text-amber-500 shrink-0" />
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-bold text-amber-800 dark:text-amber-300">데모 모드 동작 중 &mdash; API 미연동 상태</p>
+            <p className="text-xs text-amber-600 dark:text-amber-400 mt-0.5">실제 데이터는 불러오지 않습니다. 설정 &gt; API 연동 관리에서 API Key를 등록하면 실제 데이터가 연동됩니다.</p>
+          </div>
+          <Link href="/settings" className="shrink-0 text-xs font-bold text-amber-700 hover:text-amber-900 underline">API 설정</Link>
+        </div>
+      )}
+
+      {/* 탭 스위치단 - 데모 모드이면 전체 탭 표시 */}
       <div className="flex gap-2 border-b overflow-x-auto pb-1 shrink-0">
-        {apiSettings?.weather_api?.enabled && (
+        {(isDemoMode || apiSettings?.weather_api?.enabled) && (
           <button onClick={() => setActiveTab("weather")} className={`px-5 py-3 rounded-t-xl font-bold text-sm transition-all whitespace-nowrap ${activeTab === "weather" ? "border-b-2 border-blue-600 text-blue-600" : "text-neutral-500 hover:text-neutral-800"}`}>
             ☀️ 실시간 지점 날씨
           </button>
         )}
-        {apiSettings?.tax_invoice_api?.enabled && (
+        {(isDemoMode || apiSettings?.tax_invoice_api?.enabled) && (
           <button onClick={() => setActiveTab("invoice")} className={`px-5 py-3 rounded-t-xl font-bold text-sm transition-all whitespace-nowrap ${activeTab === "invoice" ? "border-b-2 border-blue-600 text-blue-600" : "text-neutral-500 hover:text-neutral-800"}`}>
             📄 세금계산서/현금영수증
           </button>
         )}
-        {apiSettings?.card_api?.enabled && (
+        {(isDemoMode || apiSettings?.card_api?.enabled) && (
           <button onClick={() => setActiveTab("card")} className={`px-5 py-3 rounded-t-xl font-bold text-sm transition-all whitespace-nowrap ${activeTab === "card" ? "border-b-2 border-blue-600 text-blue-600" : "text-neutral-500 hover:text-neutral-800"}`}>
             💳 카드전표 자동분류
           </button>
         )}
-        {apiSettings?.bank_api?.enabled && (
+        {(isDemoMode || apiSettings?.bank_api?.enabled) && (
           <button onClick={() => setActiveTab("bank")} className={`px-5 py-3 rounded-t-xl font-bold text-sm transition-all whitespace-nowrap ${activeTab === "bank" ? "border-b-2 border-blue-600 text-blue-600" : "text-neutral-500 hover:text-neutral-800"}`}>
             🏦 계좌 잔액/거래 조회
           </button>
@@ -361,7 +369,7 @@ export default function TaxFinancePage() {
 
       <div className="mt-4">
         {/* --- Tab 1: Weather --- */}
-        {activeTab === "weather" && apiSettings?.weather_api?.enabled && (
+        {activeTab === "weather" && (isDemoMode || apiSettings?.weather_api?.enabled) && (
           <div className="grid md:grid-cols-3 gap-6">
             <div className="md:col-span-1 bg-gradient-to-br from-blue-500 to-indigo-600 p-6 rounded-3xl text-white shadow-lg relative overflow-hidden flex flex-col justify-between min-h-[220px]">
               <div className="absolute right-0 top-0 opacity-15">

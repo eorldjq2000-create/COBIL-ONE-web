@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { AlertTriangle, ShieldAlert } from 'lucide-react';
 import { Item, InventoryList } from '@/hooks/useMydbDashboard';
 
@@ -39,7 +40,11 @@ export default function ExpiringItemsAlerts({ expiringItems, lists }: ExpiringIt
             const riskPercent = isExpired ? 100 : Math.max(0, Math.min(100, ((30 - diffDays) / 30) * 100))
             
             return (
-              <div key={item.item_id} className="bg-white dark:bg-neutral-900 p-4 rounded-xl border border-red-100 dark:border-red-900/20 flex justify-between items-center shrink-0">
+              <Link
+                key={item.item_id}
+                href={`/lists/${item.list_id}?item=${item.item_id}`}
+                className="block bg-white dark:bg-neutral-900 p-4 rounded-xl border border-red-100 dark:border-red-900/20 hover:border-red-300 dark:hover:border-red-700 hover:shadow-md flex justify-between items-center shrink-0 transition-all cursor-pointer"
+              >
                 <div className="min-w-0 flex-1">
                   <h3 className="font-bold text-neutral-850 dark:text-neutral-200 truncate text-base">{item.item_name}</h3>
                   <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1.5 flex items-center gap-2 truncate">
@@ -63,10 +68,14 @@ export default function ExpiringItemsAlerts({ expiringItems, lists }: ExpiringIt
                     <circle className={`${isExpired ? 'text-red-500 dark:text-red-400' : 'text-yellow-500 dark:text-yellow-455'} transition-all duration-1000`} strokeWidth="4.5" strokeDasharray={2 * Math.PI * 24} strokeDashoffset={2 * Math.PI * 24 - (riskPercent / 100) * (2 * Math.PI * 24)} strokeLinecap="round" stroke="currentColor" fill="transparent" r="24" cx="28" cy="28" />
                   </svg>
                   <div className="absolute inset-0 flex items-center justify-center">
-                    <span className={`text-[10px] font-black ${isExpired ? 'text-red-600 dark:text-red-400' : 'text-yellow-600 dark:text-yellow-400'}`}>{Math.round(riskPercent)}%</span>
+                    {isExpired ? (
+                      <span className="text-[10px] font-black text-red-600 dark:text-red-400">만료</span>
+                    ) : (
+                      <span className="text-[10px] font-black text-yellow-600 dark:text-yellow-400">{Math.round(riskPercent)}%</span>
+                    )}
                   </div>
                 </div>
-              </div>
+              </Link>
             )
           })}
         </div>

@@ -1,9 +1,32 @@
 "use client"
 
+// 단일 책임: AI 검색 홈 탭 화면 조립 (Presenter)
+// 비즈니스 로직은 useLocalAi 훅, AI UI는 LocalAiToggle/LocalAiResultView로 분리
 import { useMemo } from "react"
-import { Cloud, CloudRain, CloudSnow, Sun, Paperclip, X, Search, Lock, ArrowDown } from "lucide-react"
+import { Cloud, CloudRain, CloudSnow, Sun, Paperclip, X, Search, Lock, ArrowDown, Sparkles, CornerDownLeft } from "lucide-react"
 import Mascot3D, { MascotMood } from "@/components/dashboard/Mascot3D"
+import LocalAiToggle from "@/components/dashboard/LocalAiToggle"
+import LocalAiResultView from "@/components/dashboard/LocalAiResultView"
 import { toast } from "sonner"
+
+// 코빌원 ERP 기능 안내 전용 시스템 프롬프트 (why: 로컬 AI를 ERP 도우미로 역할 한정)
+const ERP_SYSTEM_PROMPT = `너는 코빌원(COBILONE) ERP 시스템의 기능 안내 도우미야.
+사용자가 물어보는 코빌원의 세부 기능(창고관리, 입출고 내역, 재고이동, 영업 및 구매, 수주/발주, 회계 전표, 총계정원장, 금융/세무 통합관리, 생산 및 BOM, 인사 및 급여, 전자결재, 거래처 관리 등)을 올바르게 사용하는 방법을 친절하고 간결하게 한국어로 안내해줘.
+기능 이름, 위치(메뉴 경로), 사용 방법을 핵심만 3~5문장 이내로 설명해줘.
+코빌원과 관련 없는 질문에는 "코빌원 ERP 기능 사용에 관한 질문만 답변할 수 있습니다 😊"라고 답해줘.`
+
+interface LocalAiState {
+  isAiActive: boolean
+  isDownloading: boolean
+  progress: number
+  statusText: string
+  isSupported: boolean
+  isGenerating: boolean
+  response: string
+  setResponse: (val: string) => void
+  toggleAi: () => void
+  askLocalAi: (prompt: string, systemPrompt?: string) => Promise<void>
+}
 
 interface AiSearchTabProps {
   weather: { temp: number; status: string; location: string } | null
@@ -22,6 +45,7 @@ interface AiSearchTabProps {
   matchedShortcuts: any[]
   handleShortcutClick: (shortcut: any) => void
   appUser: any
+  localAi: LocalAiState
 }
 
 export default function AiSearchTab({
@@ -40,53 +64,46 @@ export default function AiSearchTab({
   setSearchQuery,
   matchedShortcuts,
   handleShortcutClick,
-  appUser
+  appUser,
+  localAi,
 }: AiSearchTabProps) {
 
-  // Cache weather particle attributes locally within this component to prevent Math.random rerendering stutter
-  const rainParticles = useMemo(() => {
-    return Array.from({ length: 30 }).map((_, i) => ({
-      left: Math.random() * 100,
-      top: -50 + Math.random() * 20,
-      delay: Math.random() * 1.5,
-      duration: 0.6 + Math.random() * 0.4
-    }))
-  }, [])
+  // 날씨 파티클 캐싱 (Math.random rerendering stutter 방지)
+  const rainParticles = useMemo(() => Array.from({ length: 30 }).map(() => ({
+    left: Math.random() * 100, top: -50 + Math.random() * 20,
+    delay: Math.random() * 1.5, duration: 0.6 + Math.random() * 0.4
+  })), [])
+  const snowParticles = useMemo(() => Array.from({ length: 30 }).map(() => ({
+    left: Math.random() * 100, top: -30 + Math.random() * 20,
+    delay: Math.random() * 3, duration: 2.5 + Math.random() * 1.5, scale: 0.5 + Math.random() * 0.7
+  })), [])
+  const mistLayers = useMemo(() => Array.from({ length: 4 }).map((_, i) => ({
+    left: Math.random() * 80, top: Math.random() * 80,
+    width: 180 + Math.random() * 220, height: 120 + Math.random() * 120, delay: i * 2.5
+  })), [])
+  const sunSparkles = useMemo(() => Array.from({ length: 25 }).map(() => ({
+    left: Math.random() * 100, top: 20 + Math.random() * 65,
+    delay: Math.random() * 4.5, duration: 3.5 + Math.random() * 2.0, scale: 0.4 + Math.random() * 0.8
+  })), [])
 
-  const snowParticles = useMemo(() => {
-    return Array.from({ length: 30 }).map((_, i) => ({
-      left: Math.random() * 100,
-      top: -30 + Math.random() * 20,
-      delay: Math.random() * 3,
-      duration: 2.5 + Math.random() * 1.5,
-      scale: 0.5 + Math.random() * 0.7
-    }))
-  }, [])
+  // AI ON: ERP 질문 전송 / AI OFF: 메뉴 바로가기
+  const handleSearchSubmit = () => {
+    if (!searchQuery.trim()) return
+    if (localAi.isAiActive) {
+      localAi.askLocalAi(searchQuery, ERP_SYSTEM_PROMPT)
+    } else {
+      if (matchedShortcuts.length > 0) handleShortcutClick(matchedShortcuts[0])
+    }
+  }
 
-  const mistLayers = useMemo(() => {
-    return Array.from({ length: 4 }).map((_, i) => ({
-      left: Math.random() * 80,
-      top: Math.random() * 80,
-      width: 180 + Math.random() * 220,
-      height: 120 + Math.random() * 120,
-      delay: i * 2.5
-    }))
-  }, [])
-
-  const sunSparkles = useMemo(() => {
-    return Array.from({ length: 25 }).map((_, i) => ({
-      left: Math.random() * 100,
-      top: 20 + Math.random() * 65,
-      delay: Math.random() * 4.5,
-      duration: 3.5 + Math.random() * 2.0,
-      scale: 0.4 + Math.random() * 0.8
-    }))
-  }, [])
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") { e.preventDefault(); handleSearchSubmit() }
+  }
 
   return (
     <div className="relative w-full flex-1 flex flex-col items-center justify-start p-8 pt-16 transition-all duration-300">
-      
-      {/* Weather Animated Backgrounds */}
+
+      {/* 날씨 배경 파티클 */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden z-0">
         {weather?.status === '비' && rainParticles.map((p, i) => (
           <div key={`rain-${i}`} className="rain-line" style={{ left: `${p.left}%`, top: `${p.top}px`, animationDelay: `${p.delay}s`, animationDuration: `${p.duration}s` }} />
@@ -101,138 +118,107 @@ export default function AiSearchTab({
           <>
             <div className="absolute top-10 right-10 w-64 h-64 bg-orange-200/15 dark:bg-orange-500/5 rounded-full filter blur-3xl animate-pulse" />
             {sunSparkles.map((p, i) => (
-              <div 
-                key={`sparkle-${i}`} 
-                className="sun-sparkle" 
-                style={{ 
-                  left: `${p.left}%`, 
-                  top: `${p.top}%`, 
-                  animationDelay: `${p.delay}s`, 
-                  animationDuration: `${p.duration}s`, 
-                  transform: `scale(${p.scale})` 
-                }} 
-              />
+              <div key={`sparkle-${i}`} className="sun-sparkle" style={{ left: `${p.left}%`, top: `${p.top}%`, animationDelay: `${p.delay}s`, animationDuration: `${p.duration}s`, transform: `scale(${p.scale})` }} />
             ))}
           </>
         )}
       </div>
 
       <div className="w-full max-w-4xl flex flex-col items-center justify-center space-y-3 z-10">
+        {/* 날씨 배지 */}
         {weather && (
-          <div className="z-10 flex items-center gap-2 bg-white/60 dark:bg-neutral-900/60 backdrop-blur-md px-4 py-2 rounded-full border border-neutral-200/50 dark:border-neutral-800 text-xs font-bold text-neutral-800 dark:text-neutral-200 shadow-sm">
-            <span key={`${weather.location}_${weather.temp}_${weather.status}`} className="weather-text-fade">
+          <div className="z-10 flex items-center gap-2 bg-white/60 dark:bg-neutral-900/60 backdrop-blur-md px-4 py-2 rounded-full border border-neutral-200/50 dark:border-neutral-800 text-xs font-bold shadow-sm">
+            <span key={`${weather.location}_${weather.temp}`} className="weather-text-fade flex items-center gap-1.5 text-neutral-800 dark:text-neutral-200">
               {weather.status === '비' && <CloudRain className="w-4 h-4 text-blue-500 animate-bounce" />}
               {weather.status === '눈' && <CloudSnow className="w-4 h-4 text-sky-400 animate-spin" style={{ animationDuration: '6s' }} />}
               {weather.status === '흐림' && <Cloud className="w-4 h-4 text-neutral-400 animate-pulse" />}
               {weather.status === '맑음' && <Sun className="w-4 h-4 text-orange-500 animate-spin" style={{ animationDuration: '10s' }} />}
-              <span className="ml-1">{weather.location || "서울시 중구"} • {weather.status} {weather.temp}°C</span>
+              <span>{weather.location || "현재위치"} • {weather.status} {weather.temp}°C</span>
             </span>
           </div>
         )}
 
+        {/* 타이틀 */}
         <div className="text-center space-y-2">
           <h2 className="text-2xl font-black text-neutral-800 dark:text-white flex items-center justify-center gap-2">
-            무엇이든 검색해 보세요
+            {localAi.isAiActive
+              ? <><Sparkles className="w-6 h-6 text-blue-500 animate-pulse" /> 코빌원 기능 도우미</>
+              : "무엇이든 검색해 보세요"
+            }
           </h2>
           <p className="text-xs text-neutral-400 dark:text-neutral-500">
-            창고 지점, 자재 목록, 인사/회계 사이드바 메뉴 등 코빌원의 모든 위치로 이동할 수 있습니다.
+            {localAi.isAiActive
+              ? "창고관리, 영업, 회계, 생산, 인사, 결재 등 코빌원 ERP 기능 사용 방법을 질문해보세요."
+              : "창고 지점, 자재 목록, 인사/회계 사이드바 메뉴 등 코빌원의 모든 위치로 이동할 수 있습니다."}
           </p>
         </div>
 
-        <div className={`relative flex flex-col items-center justify-center w-full max-w-md mt-1 -mb-[72px] transition-all duration-[1300ms] ease-in-out z-20 ${
-          isSearching ? "translate-y-[390px] translate-x-0 scale-90" : "translate-x-0 translate-y-0"
-        }`}>
-          
+        {/* 마스코트 */}
+        <div className={`relative flex flex-col items-center justify-center w-full max-w-md mt-1 -mb-[72px] transition-all duration-[1300ms] ease-in-out z-20 ${isSearching ? "translate-y-[390px] scale-90" : ""}`}>
           <svg className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-40 h-40 pointer-events-none overflow-visible">
             {(mascotDrag.x !== 0 || mascotDrag.y !== 0) && (
-              <path
-                d={`M 80 80 Q ${80 + mascotDrag.x / 2} ${80 + mascotDrag.y / 2} ${80 + mascotDrag.x} ${80 + mascotDrag.y}`}
-                stroke="#3b82f6"
-                strokeWidth="3.5"
-                strokeDasharray="4 4"
-                fill="transparent"
-                className="opacity-70"
-              />
+              <path d={`M 80 80 Q ${80 + mascotDrag.x / 2} ${80 + mascotDrag.y / 2} ${80 + mascotDrag.x} ${80 + mascotDrag.y}`} stroke="#3b82f6" strokeWidth="3.5" strokeDasharray="4 4" fill="transparent" className="opacity-70" />
             )}
           </svg>
-
-          <div 
-            ref={dragContainerRef}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            style={{
-              transform: `translate(${mascotDrag.x}px, ${mascotDrag.y}px) scale(${1 + Math.min(0.2, Math.hypot(mascotDrag.x, mascotDrag.y) / 450)})`,
-              touchAction: 'none'
-            }}
-            className="relative cursor-grab active:cursor-grabbing select-none flex flex-col items-center justify-center"
-          >
+          <div ref={dragContainerRef} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp}
+            style={{ transform: `translate(${mascotDrag.x}px, ${mascotDrag.y}px) scale(${1 + Math.min(0.2, Math.hypot(mascotDrag.x, mascotDrag.y) / 450)})`, touchAction: 'none' }}
+            className="relative cursor-grab active:cursor-grabbing select-none flex flex-col items-center justify-center">
             <div className="relative -mb-4 bg-white dark:bg-neutral-800 px-4 py-2.5 rounded-2xl shadow-lg text-xs font-bold text-neutral-800 dark:text-neutral-100 border border-neutral-100 dark:border-neutral-700 text-center leading-snug max-w-[340px] select-none pointer-events-none whitespace-normal break-keep">
               {mascotBubble}
               <div className="absolute -bottom-[7px] left-1/2 -translate-x-1/2 w-3 h-3 bg-white dark:bg-neutral-800 border-r border-b border-neutral-100 dark:border-neutral-700 rotate-45" />
             </div>
-
-            <Mascot3D 
-              mascotMood={mascotMood} 
-              isDraggingMascot={isDraggingMascot} 
-              isSearching={isSearching} 
-            />
+            <Mascot3D mascotMood={mascotMood} isDraggingMascot={isDraggingMascot} isSearching={isSearching} />
           </div>
         </div>
 
-        {/* AI Search Bar */}
-        <div className="w-full max-w-4xl space-y-2.5">
+        {/* 검색 영역 */}
+        <div className="w-full max-w-4xl space-y-2.5 pt-16">
+          {/* 검색바 */}
           <div className="relative bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-lg p-2.5 flex items-center gap-3 focus-within:ring-2 focus-within:ring-blue-500/50 transition-all">
-            <input 
-              type="file" 
-              ref={fileInputRef} 
-              className="hidden" 
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) toast.success(`파일 "${file.name}"이 선택되었습니다.`);
-              }}
-            />
-            <button 
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl transition-colors shrink-0 text-neutral-500 hover:text-neutral-700"
-              title="파일 첨부"
-            >
-              <Paperclip className="w-5.5 h-5.5" />
+            <input type="file" ref={fileInputRef} className="hidden"
+              onChange={(e) => { const f = e.target.files?.[0]; if (f) toast.success(`"${f.name}" 첨부됨`) }} />
+
+            <button type="button" onClick={() => fileInputRef.current?.click()}
+              className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl transition-colors shrink-0 text-neutral-500 hover:text-neutral-700" title="파일 첨부">
+              <Paperclip className="w-5 h-5" />
             </button>
 
-            <input 
-              type="text" 
-              placeholder="지점명, 자재 창고명, 메뉴이름(회계/BOM/급여 등)을 입력하세요..." 
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              className="flex-1 bg-transparent p-2 text-sm text-neutral-800 dark:text-neutral-100 focus:outline-none"
-            />
+            <input type="text"
+              placeholder={localAi.isAiActive ? "입출고 방법, BOM 등록, 전자결재 사용법을 질문하세요..." : "지점명, 자재명, 메뉴이름(회계/BOM/급여 등)을 입력하세요..."}
+              value={searchQuery} onChange={e => setSearchQuery(e.target.value)} onKeyDown={handleKeyDown}
+              className="flex-1 bg-transparent p-2 text-sm text-neutral-800 dark:text-neutral-100 focus:outline-none" />
 
             {searchQuery.trim() !== "" && (
-              <button 
-                onClick={() => setSearchQuery("")}
-                className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl transition-colors shrink-0 text-neutral-400 hover:text-neutral-600"
-                title="지우기"
-              >
+              <button type="button" onClick={() => { setSearchQuery(""); localAi.setResponse("") }}
+                className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl transition-colors shrink-0 text-neutral-400 hover:text-neutral-600" title="지우기">
                 <X className="w-4 h-4" />
               </button>
             )}
 
-            <button 
-              onClick={() => {
-                if (matchedShortcuts.length > 0) {
-                  handleShortcutClick(matchedShortcuts[0]);
-                }
-              }}
-              className="p-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl transition-colors shrink-0 shadow-md shadow-blue-500/20"
-              title="검색"
-            >
-              <Search className="w-4 h-4" />
-            </button>
+            {/* 돋보기 위 AI 토글 + 검색 버튼 묶음 */}
+            <div className="relative flex flex-col items-center shrink-0 gap-1">
+              {/* LocalAiToggle: 돋보기 바로 위에 배치 */}
+              <LocalAiToggle
+                isAiActive={localAi.isAiActive}
+                isDownloading={localAi.isDownloading}
+                isSupported={localAi.isSupported}
+                progress={localAi.progress}
+                statusText={localAi.statusText}
+                toggleAi={localAi.toggleAi}
+              />
+              <button type="button" onClick={handleSearchSubmit}
+                disabled={localAi.isAiActive && localAi.isGenerating}
+                className="p-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl transition-colors shadow-md shadow-blue-500/20 disabled:opacity-60"
+                title={localAi.isAiActive ? "AI에게 질문하기" : "검색"}>
+                {localAi.isAiActive ? <CornerDownLeft className="w-4 h-4" /> : <Search className="w-4 h-4" />}
+              </button>
+            </div>
           </div>
 
-          {/* Suggestions */}
+          {/* LocalAiResultView: AI 답변 출력 (null 안전 처리는 컴포넌트 내부) */}
+          <LocalAiResultView isGenerating={localAi.isGenerating} response={localAi.response} />
+
+          {/* 추천 메뉴 / 바로가기 */}
           <div className="space-y-2 w-full">
             <span className="text-[11px] font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider block text-center sm:text-left">
               {searchQuery.trim() ? "검색 결과" : "추천 빠른 가기"}
@@ -241,24 +227,15 @@ export default function AiSearchTab({
               {matchedShortcuts.slice(0, 6).map((shortcut) => {
                 const isLocked = shortcut.moduleId !== "core" && !(appUser?.activeModules?.[shortcut.moduleId]?.status === "ACTIVE")
                 return (
-                  <button
-                    key={shortcut.name}
-                    onClick={() => handleShortcutClick(shortcut)}
-                    className="bg-white/80 dark:bg-neutral-900/60 hover:bg-white dark:hover:bg-neutral-900 border border-neutral-200/60 dark:border-neutral-800 p-3 rounded-xl text-left transition-all hover:scale-[1.02] flex items-center justify-between gap-2 shadow-sm"
-                  >
+                  <button key={shortcut.name} onClick={() => handleShortcutClick(shortcut)}
+                    className="bg-white/80 dark:bg-neutral-900/60 hover:bg-white dark:hover:bg-neutral-900 border border-neutral-200/60 dark:border-neutral-800 p-3 rounded-xl text-left transition-all hover:scale-[1.02] flex items-center justify-between gap-2 shadow-sm">
                     <div className="min-w-0">
-                      <span className="text-xs font-bold text-neutral-850 dark:text-neutral-200 truncate block">
-                        {shortcut.name}
-                      </span>
-                      <span className="text-[10px] text-neutral-400 dark:text-neutral-500 truncate block mt-0.5">
-                        {shortcut.desc}
-                      </span>
+                      <span className="text-xs font-bold text-neutral-800 dark:text-neutral-200 truncate block">{shortcut.name}</span>
+                      <span className="text-[10px] text-neutral-400 dark:text-neutral-500 truncate block mt-0.5">{shortcut.desc}</span>
                     </div>
-                    {isLocked ? (
-                      <Lock className="w-3.5 h-3.5 text-orange-500 shrink-0 bg-orange-100 dark:bg-orange-950/50 p-0.5 rounded" />
-                    ) : (
-                      <ArrowDown className="w-3 h-3 text-blue-500 -rotate-90 shrink-0" />
-                    )}
+                    {isLocked
+                      ? <Lock className="w-3.5 h-3.5 text-orange-500 shrink-0 bg-orange-100 dark:bg-orange-950/50 p-0.5 rounded" />
+                      : <ArrowDown className="w-3 h-3 text-blue-500 -rotate-90 shrink-0" />}
                   </button>
                 )
               })}

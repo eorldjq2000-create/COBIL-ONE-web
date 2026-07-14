@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { AlertTriangle, Package } from 'lucide-react';
 import { Item, InventoryList } from '@/hooks/useMydbDashboard';
 
@@ -35,11 +36,15 @@ export default function LowStockAlerts({ lowStockItems, lists }: LowStockAlertsP
         <div className="flex flex-col gap-3 max-h-[380px] overflow-y-auto pr-2 custom-scrollbar">
           {lowStockItems.map((item) => {
             const locationName = lists.find(l => l.list_id === item.list_id)?.list_name || "알 수 없는 창고"
-            const maxStock = item.max_stock || Math.max(item.safety_stock * 2, item.quantity + 10)
-            const percent = Math.min(100, Math.max(0, (item.quantity / maxStock) * 100))
+            // 안전재고 대비 현재 보유 비율 (분모: safety_stock)
+            const percent = Math.min(100, Math.max(0, (item.quantity / (item.safety_stock || 1)) * 100))
             
             return (
-              <div key={item.item_id} className="bg-white dark:bg-neutral-900 p-4 rounded-xl border border-orange-100 dark:border-orange-900/20 flex justify-between items-center shrink-0">
+              <Link
+                key={item.item_id}
+                href={`/lists/${item.list_id}?item=${item.item_id}`}
+                className="block bg-white dark:bg-neutral-900 p-4 rounded-xl border border-orange-100 dark:border-orange-900/20 hover:border-orange-300 dark:hover:border-orange-700 hover:shadow-md flex justify-between items-center shrink-0 transition-all cursor-pointer"
+              >
                 <div className="min-w-0 flex-1">
                   <h3 className="font-bold text-neutral-850 dark:text-neutral-200 truncate text-base">{item.item_name}</h3>
                   <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1.5 flex items-center gap-2 truncate">
@@ -66,7 +71,7 @@ export default function LowStockAlerts({ lowStockItems, lists }: LowStockAlertsP
                     <span className="text-[10px] font-black text-orange-600 dark:text-orange-400">{Math.round(percent)}%</span>
                   </div>
                 </div>
-              </div>
+              </Link>
             )
           })}
         </div>
