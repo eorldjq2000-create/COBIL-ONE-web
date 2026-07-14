@@ -534,10 +534,12 @@ export default function StaffManagement() {
                 </td>
                 <td className="px-4 py-3">
                   {canEditBranch ? (
-                    <select value={user.branch || ""} onChange={(e) => handleChangeBranch(user.uid, user.user_name, e.target.value)}
+                    <select value={user.branch || ""} onChange={(e) => handleChangeBranch(user.uid, user.user_name || "", e.target.value)}
                       className="bg-transparent dark:bg-neutral-900 dark:text-white border border-neutral-300 dark:border-neutral-700 rounded px-2 py-1 text-sm focus:outline-none focus:border-blue-500">
                       <option value="">(본사)</option>
-                      {companyBranches.map(b => <option key={b} value={b}>{b}</option>)}
+                      {Array.from(new Set([...companyBranches, user.branch])).filter(Boolean).map(b => (
+                        <option key={b as string} value={b as string}>{b}</option>
+                      ))}
                     </select>
                   ) : (
                     <span className="text-neutral-700 dark:text-neutral-300">{user.branch || DEFAULT_BRANCH}</span>
