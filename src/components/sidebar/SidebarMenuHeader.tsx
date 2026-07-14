@@ -1,8 +1,9 @@
 "use client"
 
 import React from 'react'
-import { X, Box } from 'lucide-react'
+import { X } from 'lucide-react'
 import Link from 'next/link'
+import Image from 'next/image'
 
 interface SidebarMenuHeaderProps {
   appUser: any
@@ -20,10 +21,14 @@ export default function SidebarMenuHeader({
         className="flex items-center gap-2" 
         onClick={onClose}
       >
-        <div className="p-1.5 bg-blue-600 rounded-lg text-white">
-          <Box className="w-6 h-6" />
-        </div>
-        <span className="font-extrabold text-xl text-neutral-900 dark:text-white tracking-tight">COBIL</span>
+        <Image
+          src="/logo_transparent.png"
+          alt="COBIL 로고"
+          width={120}
+          height={32}
+          className="h-8 w-auto object-contain"
+          priority
+        />
       </Link>
       <button 
         onClick={onClose}
