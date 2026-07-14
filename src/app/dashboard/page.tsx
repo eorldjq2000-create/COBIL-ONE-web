@@ -61,7 +61,12 @@ export default function Dashboard() {
   const [isDraggingMascot, setIsDraggingMascot] = useState(false)
   const [mascotMood, setMascotMood] = useState<MascotMood>('idle')
   const [lockedModule, setLockedModule] = useState<{ id: string; name: string } | null>(null)
-  const [greetingMessage, setGreetingMessage] = useState("")
+   const [greetingMessage, setGreetingMessage] = useState("")
+  const [mounted, setMounted] = useState(false)
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
 
   const dragStartRef = useRef({ x: 0, y: 0 })
   const dragContainerRef = useRef<HTMLDivElement>(null)
@@ -426,7 +431,9 @@ export default function Dashboard() {
   }
 
   return (
-    <main className="p-4 md:p-6 w-full max-w-none min-h-[calc(100vh-32px)] flex flex-col space-y-6 select-none">
+    <main className={`p-4 md:p-6 w-full max-w-none min-h-[calc(100vh-32px)] flex flex-col space-y-6 select-none transition-all duration-[650ms] ease-out ${
+      mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3"
+    }`}>
       <style dangerouslySetInnerHTML={{__html: `
         @keyframes rainFall { 0% { transform: translateY(-100px); } 100% { transform: translateY(600px); } }
         @keyframes snowFall { 0% { transform: translateY(-20px) rotate(0deg); } 100% { transform: translateY(600px) rotate(360deg); } }
