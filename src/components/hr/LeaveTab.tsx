@@ -1,0 +1,117 @@
+import React from 'react';
+import { Building2, ChevronUp, ChevronDown } from 'lucide-react';
+
+interface LeaveTabProps {
+  leaves: any[];
+  leaveMonth: string;
+  setLeaveMonth: (month: string) => void;
+  uniqueBranches: string[];
+  visibleBranches: string[];
+  expandedBranches: Record<string, boolean>;
+  toggleBranch: (branch: string) => void;
+  branchFilter: string;
+  setBranchFilter: (branch: string) => void;
+  isDirectorOrAbove: boolean;
+  effectiveBranchFilter: string;
+}
+
+export default function LeaveTab({
+  leaves,
+  leaveMonth,
+  setLeaveMonth,
+  uniqueBranches,
+  visibleBranches,
+  expandedBranches,
+  toggleBranch,
+  branchFilter,
+  setBranchFilter,
+  isDirectorOrAbove,
+  effectiveBranchFilter,
+}: LeaveTabProps) {
+  const [year, month] = leaveMonth.split('-').map(Number);
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const firstDay = new Date(year, month - 1, 1).getDay();
+  const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
+  const blanks = Array.from({ length: firstDay }, (_, i) => i);
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 p-4 flex flex-wrap items-center gap-3">
+        {isDirectorOrAbove && uniqueBranches.length > 1 && (
+          <select value={branchFilter} onChange={e => setBranchFilter(e.target.value)} className="px-3 py-1.5 border border-gray-300 dark:border-neutral-700 rounded-md text-sm bg-transparent">
+            <option value="">전 지점 (달력 합산)</option>
+            {uniqueBranches.map(b => <option key={b} value={b}>{b}</option>)}
+          </select>
+        )}
+        <input type="month" value={leaveMonth} onChange={e => setLeaveMonth(e.target.value)} className="px-3 py-1.5 border border-gray-300 dark:border-neutral-700 rounded-md text-sm bg-transparent ml-auto" />
+      </div>
+
+      <div className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 p-4">
+        <h3 className="font-semibold text-gray-800 dark:text-gray-200 mb-3">휴가 일정 달력</h3>
+        <div className="grid grid-cols-7 gap-px bg-gray-200 dark:bg-neutral-700 rounded-lg overflow-hidden font-medium">
+          {['일', '월', '화', '수', '목', '금', '토'].map(d => (
+            <div key={d} className="bg-white dark:bg-neutral-900 text-center py-2 text-xs font-medium text-gray-500">{d}</div>
+          ))}
+          {blanks.map(b => <div key={`b-${b}`} className="bg-white dark:bg-neutral-900 min-h-[80px] p-1" />)}
+          {days.map(d => {
+            const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+            const dayLeaves = leaves.filter(l =>
+              l.start_date <= dateStr && l.end_date >= dateStr &&
+              l.status === 'APPROVED' &&
+              (!effectiveBranchFilter || l.branch === effectiveBranchFilter)
+            );
+            const isToday = dateStr === new Date().toISOString().split('T')[0];
+            return (
+              <div key={d} className={`bg-white dark:bg-neutral-900 min-h-[80px] p-1.5 flex flex-col gap-0.5 ${isToday ? 'ring-2 ring-indigo-400 ring-inset' : ''}`}>
+                <span className={`text-xs font-medium ${new Date(`${dateStr}T00:00:00`).getDay() === 0 ? 'text-red-500' : 'text-gray-700 dark:text-gray-300'}`}>{d}</span>
+                {dayLeaves.map(l => (
+                  <div key={l.id} className="px-1 py-0.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded text-[10px] truncate" title={`${l.employee_name} (${l.type}) - ${l.branch}`}>
+                    {l.employee_name} <span className="text-[9px] opacity-70">({l.branch})</span>
+                  </div>
+                ))}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        <h3 className="font-semibold text-gray-800 dark:text-gray-200">이번 달 휴가 신청 내역 (지점별)</h3>
+        {visibleBranches.map(branch => {
+          const rows = leaves.filter(l => l.start_date.startsWith(leaveMonth) && l.branch === branch);
+          return (
+            <div key={branch} className="border border-gray-200 dark:border-neutral-800 rounded-xl overflow-hidden">
+              <button
+                onClick={() => toggleBranch(branch)}
+                className="w-full flex items-center justify-between p-4 bg-gray-50 dark:bg-neutral-950 hover:bg-gray-100 dark:hover:bg-neutral-900 transition-colors"
+              >
+                <div className="flex items-center gap-3">
+                  <Building2 className="w-4 h-4 text-indigo-500" />
+                  <span className="font-bold text-gray-800 dark:text-gray-100">{branch}</span>
+                  <span className="px-2 py-0.5 bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 text-xs font-semibold rounded-full">{rows.length}건</span>
+                </div>
+                {expandedBranches[branch] !== false ? <ChevronUp className="w-4 h-4 text-gray-400" /> : <ChevronDown className="w-4 h-4 text-gray-400" />}
+              </button>
+
+              {expandedBranches[branch] !== false && (
+                <ul className="divide-y divide-gray-100 dark:divide-neutral-800 bg-white dark:bg-neutral-900">
+                  {rows.length === 0
+                    ? <li className="py-4 text-center text-sm text-gray-400">이 지점의 신청 내역이 없습니다.</li>
+                    : rows.map(l => (
+                      <li key={l.id} className="flex items-center justify-between px-4 py-3 text-sm hover:bg-gray-50 dark:hover:bg-neutral-800/50">
+                        <span><span className="font-medium">{l.employee_name}</span> <span className="text-xs text-gray-400">{l.rank}</span> · {l.type} ({l.start_date} ~ {l.end_date}) {l.reason && <span className="text-gray-400">- {l.reason}</span>}</span>
+                        <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${l.status === 'APPROVED' ? 'bg-green-100 text-green-700' : l.status === 'REJECTED' ? 'bg-red-100 text-red-600' : 'bg-yellow-100 text-yellow-700'}`}>
+                          {l.status === 'APPROVED' ? '승인' : l.status === 'REJECTED' ? '반려' : '검토중'}
+                        </span>
+                      </li>
+                    ))
+                  }
+                </ul>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

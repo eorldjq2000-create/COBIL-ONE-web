@@ -1,0 +1,350 @@
+import { useState, useEffect, useCallback, useMemo } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { collection, query, where, getDocs, addDoc, updateDoc, doc, deleteDoc, serverTimestamp, onSnapshot } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import { useAuth } from "@/contexts/AuthContext";
+import { toast } from "sonner";
+
+export function useSalesDashboard() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { appUser, currentViewBranchId } = useAuth();
+
+  const hasCustomPermission = appUser?.role === "master" || appUser?.role === "admin" || appUser?.custom_permissions?.canViewSales !== false;
+  const canWrite = appUser?.role === "master" || appUser?.role === "admin" || appUser?.custom_permissions?.canWriteSales !== false;
+  const canApproveOrders = appUser?.role === "master" || appUser?.role === "admin" || appUser?.custom_permissions?.canApproveOrders === true;
+
+  const tab = (searchParams.get("tab") as "sales" | "orders" | "order-approvals" | "approved-orders" | "collections") || "sales";
+  const switchTab = (t: string) => router.push(`/sales?tab=${t}`, { scroll: false });
+
+  const [salesOrders, setSalesOrders] = useState<any[]>([]);
+  const [inventoryOrders, setInventoryOrders] = useState<any[]>([]);
+  const [inventoryAlarms, setInventoryAlarms] = useState<any[]>([]);
+  const [allItems, setAllItems] = useState<any[]>([]);
+  const [clients, setClients] = useState<any[]>([]);
+  const [collections, setCollections] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Forms
+  const [showForm, setShowForm] = useState(false);
+  const [showCollectionForm, setShowCollectionForm] = useState(false);
+  const [colForm, setColForm] = useState({ client: "", amount: "", date: new Date().toISOString().slice(0, 10), memo: "", method: "통장입금" });
+  const [isSubmittingCollection, setIsSubmittingCollection] = useState(false);
+  
+  const [search, setSearch] = useState("");
+  const [filterStatus, setFilterStatus] = useState<string>("ALL");
+  const [form, setForm] = useState({ client: "", title: "", amount: "", memo: "", type: "SALE" as "SALE" | "PURCHASE" });
+
+  const [selectedItemKey, setSelectedItemKey] = useState("");
+  const [orderQty, setOrderQty] = useState<number | "">("");
+  const [selectedClient, setSelectedClient] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // OCR
+  const [showOcrModal, setShowOcrModal] = useState(false);
+  const [ocrImage, setOcrImage] = useState<string | null>(null);
+  const [ocrText, setOcrText] = useState("");
+  const [ocrLoading, setOcrLoading] = useState(false);
+  const [ocrParsed, setOcrParsed] = useState({ client: "", title: "", amount: "", memo: "" });
+
+  const getFilterBranch = useCallback(() => {
+    if (appUser?.role === "master" || appUser?.branch === "HQ" || appUser?.branch === "본사" || appUser?.rank === "대표" || appUser?.rank === "이사" || appUser?.rank === "부장") {
+      return (currentViewBranchId === "ALL" || currentViewBranchId === "HQ" || !currentViewBranchId) ? null : currentViewBranchId;
+    }
+    return appUser?.branch || "본사";
+  }, [appUser, currentViewBranchId]);
+
+  const [expandedBranches, setExpandedBranches] = useState<Record<string, boolean>>({});
+  const toggleBranch = (branch: string) => setExpandedBranches(prev => ({ ...prev, [branch]: !prev[branch] }));
+
+  const loadCollections = useCallback(async () => {
+    if (!appUser?.company_code) return;
+    try {
+      const cc = appUser.company_code;
+      const snap = await getDocs(collection(db, "Companies", cc, "Collections"));
+      const data = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      data.sort((a: any, b: any) => {
+        const da = a.date || "";
+        const db = b.date || "";
+        return db.localeCompare(da);
+      });
+      setCollections(data);
+    } catch (e) {
+      console.error("Failed to load collections", e);
+    }
+  }, [appUser?.company_code]);
+
+  const loadSalesOrders = useCallback(async () => {
+    if (!appUser?.company_code) return;
+    setLoading(true);
+    try {
+      const cc = appUser.company_code;
+      const bFilter = getFilterBranch();
+      let q = collection(db, "Companies", cc, "SalesOrders") as any;
+      if (bFilter) q = query(q, where("branch_id", "==", bFilter));
+      
+      const snap = await getDocs(q);
+      const data = snap.docs.map(d => ({ id: d.id, ...(d.data() as any) }));
+      data.sort((a: any, b: any) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0));
+      setSalesOrders(data);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoading(false);
+    }
+  }, [appUser?.company_code, getFilterBranch]);
+
+  const loadInventoryOrders = useCallback(() => {
+    if (!appUser?.company_code) return;
+    const cc = appUser.company_code;
+    const bFilter = getFilterBranch();
+    let q = collection(db, "Companies", cc, "Orders") as any;
+    if (bFilter) q = query(q, where("branch_id", "==", bFilter));
+
+    return onSnapshot(q, snap => {
+      const data = snap.docs.map(d => ({ id: d.id, ...d.data() })) as any[];
+      data.sort((a, b) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0));
+      setInventoryOrders(data);
+    });
+  }, [appUser?.company_code, getFilterBranch]);
+
+  const loadInventoryAlarms = useCallback(() => {
+    if (!appUser?.company_code) return;
+    const cc = appUser.company_code;
+    const bFilter = getFilterBranch();
+    let q = query(collection(db, "Companies", cc, "Inventory_Transactions"), where("is_alarm", "==", true));
+    if (bFilter) {
+      q = query(collection(db, "Companies", cc, "Inventory_Transactions"), where("is_alarm", "==", true), where("branch_id", "==", bFilter));
+    }
+    return onSnapshot(q, snap => {
+      const data = snap.docs.map(d => ({ id: d.id, ...(d.data() as any) }));
+      data.sort((a: any, b: any) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0));
+      setInventoryAlarms(data);
+    });
+  }, [appUser?.company_code, getFilterBranch]);
+
+  const loadClientsAndItems = useCallback(async () => {
+    if (!appUser?.company_code) return;
+    const cc = appUser.company_code;
+    
+    const unsubscribeClients = onSnapshot(query(collection(db, "Companies", cc, "Clients")), snap => {
+      setClients(snap.docs.map(d => ({ id: d.id, name: d.data().client_name, email: d.data().email })));
+    });
+
+    try {
+      const listsSnap = await getDocs(query(collection(db, "Companies", cc, "Inventory_Lists")));
+      const listsDocs = listsSnap.docs;
+
+      const itemSnaps = await Promise.all(
+        listsDocs.map(ld => getDocs(collection(db, "Companies", cc, "Lists", ld.id, "Items")))
+      );
+
+      const items: any[] = [];
+      listsDocs.forEach((ld, idx) => {
+        const snap = itemSnaps[idx];
+        snap.forEach(d => {
+          items.push({
+            id: d.id,
+            list_id: ld.id,
+            list_name: ld.data().list_name,
+            ...d.data()
+          });
+        });
+      });
+      setAllItems(items);
+    } catch (e) {
+      console.error(e);
+    }
+
+    return () => {
+      unsubscribeClients();
+    };
+  }, [appUser?.company_code]);
+
+  useEffect(() => {
+    if (appUser?.company_code) {
+      loadSalesOrders();
+      loadCollections();
+      const unsubInvOrders = loadInventoryOrders();
+      const unsubAlarms = loadInventoryAlarms();
+      loadClientsAndItems();
+
+      return () => {
+        unsubInvOrders?.();
+        unsubAlarms?.();
+      };
+    }
+  }, [appUser?.company_code, loadSalesOrders, loadCollections, loadInventoryOrders, loadInventoryAlarms, loadClientsAndItems]);
+
+  const handleCreateCollection = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!appUser?.company_code) return;
+    if (!colForm.client || !colForm.amount || !colForm.date) {
+      toast.error("필수 항목을 입력해주세요.");
+      return;
+    }
+    setIsSubmittingCollection(true);
+    try {
+      const cc = appUser.company_code;
+      await addDoc(collection(db, "Companies", cc, "Collections"), {
+        client: colForm.client,
+        amount: Number(colForm.amount),
+        date: colForm.date,
+        method: colForm.method,
+        memo: colForm.memo,
+        created_by: appUser.uid,
+        creator_name: appUser.user_name || "관리자",
+        created_at: serverTimestamp()
+      });
+      toast.success("수금 기록이 성공적으로 등록되었습니다.");
+      setShowCollectionForm(false);
+      setColForm({ client: "", amount: "", date: new Date().toISOString().slice(0, 10), memo: "", method: "통장입금" });
+      await loadCollections();
+    } catch (e) {
+      console.error(e);
+      toast.error("등록 실패");
+    } finally {
+      setIsSubmittingCollection(false);
+    }
+  };
+
+  const handleDeleteCollection = async (id: string) => {
+    if (!appUser?.company_code) return;
+    if (!confirm("이 수금 기록을 삭제하시겠습니까?")) return;
+    try {
+      const cc = appUser.company_code;
+      await deleteDoc(doc(db, "Companies", cc, "Collections", id));
+      toast.success("수금 기록이 삭제되었습니다.");
+      await loadCollections();
+    } catch (e) {
+      console.error(e);
+      toast.error("삭제 실패");
+    }
+  };
+
+  const clientReceivables = useMemo(() => {
+    const map: Record<string, { totalSales: number; totalCollected: number }> = {};
+    clients.forEach(c => {
+      map[c.name] = { totalSales: 0, totalCollected: 0 };
+    });
+    salesOrders.forEach(o => {
+      if (o.type === "SALE" && o.status !== "CANCELED") {
+        const clientName = o.client || "기타";
+        if (!map[clientName]) map[clientName] = { totalSales: 0, totalCollected: 0 };
+        map[clientName].totalSales += o.amount || 0;
+      }
+    });
+    collections.forEach(c => {
+      const clientName = c.client || "기타";
+      if (!map[clientName]) map[clientName] = { totalSales: 0, totalCollected: 0 };
+      map[clientName].totalCollected += c.amount || 0;
+    });
+    return Object.entries(map).map(([name, data]) => ({
+      name,
+      totalSales: data.totalSales,
+      totalCollected: data.totalCollected,
+      receivable: data.totalSales - data.totalCollected
+    })).sort((a, b) => b.receivable - a.receivable);
+  }, [clients, salesOrders, collections]);
+
+  const handleCreateSalesOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!appUser?.company_code || !form.client || !form.title || !form.amount) {
+      toast.error("필수 항목을 모두 기입해주세요.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const cc = appUser.company_code;
+      await addDoc(collection(db, "Companies", cc, "SalesOrders"), {
+        client: form.client,
+        title: form.title,
+        amount: Number(form.amount),
+        memo: form.memo,
+        type: form.type,
+        branch_id: appUser.branch || "본사",
+        status: "ORDER",
+        created_at: serverTimestamp(),
+        created_by: appUser.uid,
+        creator_name: appUser.user_name || "직원"
+      });
+      toast.success("거래 내역이 등록되었습니다.");
+      setShowForm(false);
+      setForm({ client: "", title: "", amount: "", memo: "", type: "SALE" });
+      await loadSalesOrders();
+    } catch (err) {
+      console.error(err);
+      toast.error("등록에 실패했습니다.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleDeleteSalesOrder = async (id: string) => {
+    if (!appUser?.company_code) return;
+    if (!confirm("정말로 이 기록을 삭제하시겠습니까?")) return;
+    try {
+      const cc = appUser.company_code;
+      await deleteDoc(doc(db, "Companies", cc, "SalesOrders", id));
+      toast.success("삭제되었습니다.");
+      await loadSalesOrders();
+    } catch (e) {
+      console.error(e);
+      toast.error("삭제 실패");
+    }
+  };
+
+  return {
+    tab,
+    switchTab,
+    salesOrders,
+    inventoryOrders,
+    inventoryAlarms,
+    allItems,
+    clients,
+    collections,
+    loading,
+    showForm,
+    setShowForm,
+    showCollectionForm,
+    setShowCollectionForm,
+    colForm,
+    setColForm,
+    isSubmittingCollection,
+    search,
+    setSearch,
+    filterStatus,
+    setFilterStatus,
+    form,
+    setForm,
+    selectedItemKey,
+    setSelectedItemKey,
+    orderQty,
+    setOrderQty,
+    selectedClient,
+    setSelectedClient,
+    isSubmitting,
+    showOcrModal,
+    setShowOcrModal,
+    ocrImage,
+    setOcrImage,
+    ocrText,
+    setOcrText,
+    ocrLoading,
+    setOcrLoading,
+    ocrParsed,
+    setOcrParsed,
+    expandedBranches,
+    toggleBranch,
+    hasCustomPermission,
+    canWrite,
+    canApproveOrders,
+    clientReceivables,
+    loadSalesOrders,
+    handleCreateCollection,
+    handleDeleteCollection,
+    handleCreateSalesOrder,
+    handleDeleteSalesOrder,
+  };
+}
