@@ -1507,7 +1507,7 @@ export default function Dashboard() {
           <div className="w-full max-w-4xl flex flex-col items-center justify-center space-y-3 z-10">
             {/* Weather status line */}
             {weather && (
-              <div className="z-10 flex items-center gap-2 bg-white/60 dark:bg-neutral-900/60 backdrop-blur-md px-4 py-2 rounded-full border border-neutral-200/50 dark:border-neutral-800 text-xs font-bold text-neutral-800 dark:text-neutral-200 shadow-sm animate-in fade-in">
+              <div className="absolute top-6 left-1/2 -translate-x-1/2 z-10 flex items-center gap-2 bg-white/60 dark:bg-neutral-900/60 backdrop-blur-md px-4 py-2 rounded-full border border-neutral-200/50 dark:border-neutral-800 text-xs font-bold text-neutral-800 dark:text-neutral-200 shadow-sm animate-in fade-in">
                 {weather.status === '비' && <CloudRain className="w-4 h-4 text-blue-500 animate-bounce" />}
                 {weather.status === '눈' && <CloudSnow className="w-4 h-4 text-sky-400 animate-spin" style={{ animationDuration: '6s' }} />}
                 {weather.status === '흐림' && <Cloud className="w-4 h-4 text-neutral-400 animate-pulse" />}
@@ -1651,7 +1651,7 @@ export default function Dashboard() {
                         className="bg-white/80 dark:bg-neutral-900/60 hover:bg-white dark:hover:bg-neutral-900 border border-neutral-200/60 dark:border-neutral-800 p-3 rounded-xl text-left transition-all hover:scale-[1.02] flex items-center justify-between gap-2 shadow-sm"
                       >
                         <div className="min-w-0">
-                          <span className="text-xs font-bold text-neutral-800 dark:text-neutral-150 truncate block">
+                          <span className="text-xs font-bold text-neutral-800 dark:text-neutral-200 truncate block">
                             {shortcut.name}
                           </span>
                           <span className="text-[10px] text-neutral-400 dark:text-neutral-500 truncate block mt-0.5">
