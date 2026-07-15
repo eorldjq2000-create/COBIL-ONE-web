@@ -84,11 +84,35 @@ export default function AiSearchTab({
     loadBranches();
   }, [appUser?.company_code]);
 
+  // 마스코트 3D 강아지 공통 렌더 헬퍼
+  const renderMascot = (isInBottom: boolean) => {
+    return (
+      <div className={`relative flex flex-col items-center justify-center w-full max-w-md transition-all duration-[800ms] ease-in-out z-20 ${
+        isInBottom ? "mt-6 mb-2 scale-[0.75] origin-center" : "mt-1 -mb-[72px]"
+      }`}>
+        <svg className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-40 h-40 pointer-events-none overflow-visible">
+          {(mascotDrag.x !== 0 || mascotDrag.y !== 0) && (
+            <path d={`M 80 80 Q ${80 + mascotDrag.x / 2} ${80 + mascotDrag.y / 2} ${80 + mascotDrag.x} ${80 + mascotDrag.y}`} stroke="#3b82f6" strokeWidth="3.5" strokeDasharray="4 4" fill="transparent" className="opacity-70" />
+          )}
+        </svg>
+        <div ref={dragContainerRef} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp}
+          style={{ transform: `translate(${mascotDrag.x}px, ${mascotDrag.y}px) scale(${1 + Math.min(0.2, Math.hypot(mascotDrag.x, mascotDrag.y) / 450)})`, touchAction: 'none' }}
+          className="relative cursor-grab active:cursor-grabbing select-none flex flex-col items-center justify-center">
+          <div className="relative -mb-4 bg-white dark:bg-neutral-800 px-4 py-2.5 rounded-2xl shadow-lg text-xs font-bold text-neutral-800 dark:text-neutral-100 border border-neutral-100 dark:border-neutral-700 text-center leading-snug max-w-[340px] select-none pointer-events-none whitespace-normal break-keep z-30">
+            {mascotBubble}
+            <div className="absolute -bottom-[7px] left-1/2 -translate-x-1/2 w-3 h-3 bg-white dark:bg-neutral-800 border-r border-b border-neutral-100 dark:border-neutral-700 rotate-45 z-20" />
+          </div>
+          <Mascot3D mascotMood={mascotMood} isDraggingMascot={isDraggingMascot} isSearching={isSearching} />
+        </div>
+      </div>
+    );
+  };
+
   // 동적 시스템 프롬프트 조립 (프로필, 지점목록, ERP 메뉴 컨텍스트 주입)
   const dynamicSystemPrompt = useMemo(() => {
     const weatherInfo = weather 
-      ? `현재 날씨 정보: [위치: ${weather.location}], [상태: ${weather.status}], [온도: ${weather.temp}°C] 입니다.` 
-      : "현재 날씨 정보: 실시간 날씨 데이터가 수집되지 않았습니다.";
+      ? `현재 본사 날씨 정보: [위치: ${weather.location}], [상태: ${weather.status}], [온도: ${weather.temp}°C] 입니다.` 
+      : "현재 본사 날씨 정보: 실시간 날씨 데이터가 수집되지 않았습니다.";
 
     const userInfo = appUser 
       ? `로그인 프로필: 이름은 [${appUser.user_name || '사원'}], 직급은 [${appUser.rank || '사원'}], 역할은 [${appUser.role || '사원'}] 입니다. 본사 코드는 [${appUser.company_code || '무소속'}] 입니다.`
@@ -250,23 +274,8 @@ export default function AiSearchTab({
           </p>
         </div>
 
-        {/* 마스코트 */}
-        <div className={`relative flex flex-col items-center justify-center w-full max-w-md mt-1 -mb-[72px] transition-all duration-[1300ms] ease-in-out z-20 ${isSearching ? "translate-y-[390px] scale-90" : ""}`}>
-          <svg className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-40 h-40 pointer-events-none overflow-visible">
-            {(mascotDrag.x !== 0 || mascotDrag.y !== 0) && (
-              <path d={`M 80 80 Q ${80 + mascotDrag.x / 2} ${80 + mascotDrag.y / 2} ${80 + mascotDrag.x} ${80 + mascotDrag.y}`} stroke="#3b82f6" strokeWidth="3.5" strokeDasharray="4 4" fill="transparent" className="opacity-70" />
-            )}
-          </svg>
-          <div ref={dragContainerRef} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp}
-            style={{ transform: `translate(${mascotDrag.x}px, ${mascotDrag.y}px) scale(${1 + Math.min(0.2, Math.hypot(mascotDrag.x, mascotDrag.y) / 450)})`, touchAction: 'none' }}
-            className="relative cursor-grab active:cursor-grabbing select-none flex flex-col items-center justify-center">
-            <div className="relative -mb-4 bg-white dark:bg-neutral-800 px-4 py-2.5 rounded-2xl shadow-lg text-xs font-bold text-neutral-800 dark:text-neutral-100 border border-neutral-100 dark:border-neutral-700 text-center leading-snug max-w-[340px] select-none pointer-events-none whitespace-normal break-keep">
-              {mascotBubble}
-              <div className="absolute -bottom-[7px] left-1/2 -translate-x-1/2 w-3 h-3 bg-white dark:bg-neutral-800 border-r border-b border-neutral-100 dark:border-neutral-700 rotate-45" />
-            </div>
-            <Mascot3D mascotMood={mascotMood} isDraggingMascot={isDraggingMascot} isSearching={isSearching} />
-          </div>
-        </div>
+        {/* 마스코트 (검색 중이 아닐 때는 원래 중앙 상단에 노출) */}
+        {!isSearching && renderMascot(false)}
 
         {/* 검색 영역 */}
         <div className="w-full max-w-4xl space-y-2.5 pt-16">
@@ -361,6 +370,13 @@ export default function AiSearchTab({
               })}
             </div>
           </div>
+
+          {/* 마스코트 (검색 결과가 표출된 상태일 때는 추천 리스트 하단에 안착시켜 결과를 가리지 않게 함) */}
+          {isSearching && (
+            <div className="pt-4 flex justify-center w-full animate-in fade-in-50 slide-in-from-bottom-2">
+              {renderMascot(true)}
+            </div>
+          )}
         </div>
       </div>
     </div>
