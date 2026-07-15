@@ -294,7 +294,8 @@ export default function Mascot3D({ mascotMood, isDraggingMascot, isSearching }: 
     const animate = () => {
       animId = requestAnimationFrame(animate)
       const elapsedTime = clock.getElapsedTime()
-      const delta = Math.min(clock.getDelta(), 0.1)
+      // 오일러 적분 폭발을 막기 위해 delta 타임 상한을 극단적으로 0.02초(50fps)로 한계 설정함
+      const delta = Math.min(clock.getDelta(), 0.02)
 
       const isDragging = isDraggingRef.current
       const currentMood = moodRef.current
@@ -395,6 +396,10 @@ export default function Mascot3D({ mascotMood, isDraggingMascot, isSearching }: 
           scaleX += velX * subDelta
           scaleY += velY * subDelta
         }
+
+        // NaN 예외 보호 장치
+        if (isNaN(scaleX) || !isFinite(scaleX)) scaleX = 1
+        if (isNaN(scaleY) || !isFinite(scaleY)) scaleY = 1
 
         scaleX = Math.max(0.5, Math.min(1.8, scaleX))
         scaleY = Math.max(0.5, Math.min(1.8, scaleY))
