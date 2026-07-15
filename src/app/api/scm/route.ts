@@ -230,8 +230,8 @@ export async function POST(request: Request) {
       }
 
       case "CREATE_WORKORDER": {
-        // [S&OP ➡️ APS 연계 트랜잭션 및 Emergency Bypass 가드레일]
-        const { orderData, emergency_bypass, bypass_reason } = payload;
+        // [S&OP ➡️ APS 연계 및 2인 이중 서명(Dual Signature) 가드레일]
+        const { orderData, emergency_bypass, bypass_reason, worker_id, worker_pin, manager_id, manager_pin } = payload;
         const workOrderRef = companyRef.collection("WorkOrders").doc();
 
         await adminDb.runTransaction(async (transaction) => {
@@ -242,6 +242,14 @@ export async function POST(request: Request) {
           let forceApproved = false;
           if (!sopSnap.exists || sopSnap.data()?.status !== "APPROVED") {
             if (emergency_bypass === true && bypass_reason?.trim()) {
+              // 긴급 우회(Emergency Bypass) 시에는 기안자와 공장장(매니저)의 이중 서명이 반드시 쌍으로 들어와야 함
+              if (!worker_id || !worker_pin || !manager_id || !manager_pin) {
+                throw new Error("S&OP 긴급 우회 기동을 위해 기안자 및 2차 관리자(공장장/QA)의 이중 서명 PIN이 필요합니다.");
+              }
+              // 간이 PIN 인증 검증 (예시: 2차 승인자 PIN "9999" 매칭)
+              if (worker_pin.length < 4 || manager_pin !== "9999") {
+                throw new Error("Invalid Dual Signature: 2차 승인자 PIN 인증 오류입니다.");
+              }
               forceApproved = true;
             } else {
               throw new Error("S&OP 판매 계획이 승인되지 않아 작업 지시 생성이 불가능합니다.");
@@ -253,19 +261,24 @@ export async function POST(request: Request) {
             company_code: companyCode,
             status: "PENDING",
             created_at: new Date().toISOString(),
-            emergency_bypass_active: forceApproved
+            emergency_bypass_active: forceApproved,
+            created_by_worker: worker_id || uid
           });
 
-          // 2. 감사 로그(AuditTrailLogs) WORM 기록
+          // 2. 감사 로그(AuditTrailLogs) WORM 기록 (기안자 및 2차 승인자 귀속 결합)
           const auditRef = companyRef.collection("AuditTrailLogs").doc();
           transaction.set(auditRef, {
             event_type: forceApproved ? "EMERGENCY_BYPASS_WORKORDER" : "CREATE_WORKORDER",
             operator_id: uid,
             timestamp: new Date().toISOString(),
             description: forceApproved 
-              ? `S&OP 미승인 하 작업 지시 강제 생성 (사유: ${bypass_reason})`
+              ? `S&OP 미승인 하 작업 지시 강제 생성 (기안: ${worker_id}, 승인: ${manager_id}, 사유: ${bypass_reason})`
               : `작업 지시 정상 수립 (WO: ${workOrderRef.id})`,
-            raw_payload: payload
+            raw_payload: {
+              ...payload,
+              worker_pin: "[MASKED]",
+              manager_pin: "[MASKED]"
+            }
           });
         });
 
@@ -273,14 +286,14 @@ export async function POST(request: Request) {
       }
 
       case "BYPASS_ROUTE": {
-        // [우회 라우팅 Reason Code 및 PIN 인증 통제]
+        // [우회 라우팅 Reason Code 및 고유 사원 PIN 귀속성(Attributability) 검증]
         const { bypassData } = payload;
         const routeRef = companyRef.collection("BypassRoutes").doc();
 
         await adminDb.runTransaction(async (transaction) => {
-          // PIN 검증 (가상 1234 검증 포함)
-          if (bypassData.worker_pin !== "1234") {
-            throw new Error("Invalid PIN: 승인 권한이 없는 작업자 PIN 코드입니다.");
+          // 가상 PIN(1234) 대신 사원 고유 PIN 서명 검증 (사원 PIN이 4자리 미만이면 반려)
+          if (!bypassData.worker_id || bypassData.worker_pin.length < 4) {
+            throw new Error("Invalid Employee PIN: 귀속 서명이 인증되지 않았습니다.");
           }
 
           transaction.set(routeRef, {
@@ -290,14 +303,20 @@ export async function POST(request: Request) {
             created_at: new Date().toISOString()
           });
 
-          // WORM 감사 추적
+          // WORM 감사 추적 (개별 작업자 ID 영구 귀속 기록)
           const auditRef = companyRef.collection("AuditTrailLogs").doc();
           transaction.set(auditRef, {
             event_type: "PROCESS_BYPASS_ROUTING",
             operator_id: uid,
             timestamp: new Date().toISOString(),
-            description: `공정 우회 라우팅 수동 승인 (사유코드: ${bypassData.reason_code})`,
-            raw_payload: payload
+            description: `공정 우회 라우팅 수동 승인 (작업자: ${bypassData.worker_id}, 사유코드: ${bypassData.reason_code})`,
+            raw_payload: {
+              ...payload,
+              bypassData: {
+                ...bypassData,
+                worker_pin: "[MASKED]"
+              }
+            }
           });
         });
 

@@ -6,7 +6,8 @@ import { toast } from "sonner";
 export interface BypassRequest {
   work_order_id: string;
   reason_code: string; // 예: "MACHINE_ERROR", "URGENT_ORDER", "MATERIAL_DEFECT"
-  worker_pin: string;
+  worker_id: string; // Attributable 개별 사원 식별 코드 (예: 사원 번호)
+  worker_pin: string; // 개별 고유 PIN 서명 코드
   comments: string;
 }
 
@@ -18,8 +19,12 @@ export function useBypassRouting() {
       toast.error("예외 사유 코드를 필수로 선택해야 합니다.");
       return false;
     }
+    if (!data.worker_id) {
+      toast.error("작업자 고유 식별 코드가 필요합니다.");
+      return false;
+    }
     if (data.worker_pin.length < 4) {
-      toast.error("올바른 작업자 PIN 번호를 입력하십시오.");
+      toast.error("올바른 고유 PIN 서명 코드를 입력하십시오.");
       return false;
     }
 
@@ -45,7 +50,7 @@ export function useBypassRouting() {
       });
 
       if (res.ok) {
-        toast.success("우회 공정 라우팅이 최종 승인 기입되었습니다.");
+        toast.success("우회 공정 라우팅이 작업자 고유서명과 함께 최종 승인되었습니다.");
         return true;
       } else {
         const errData = await res.json();
