@@ -162,9 +162,13 @@ export default function Dashboard() {
     }
     const queryLower = searchQuery.toLowerCase().trim()
     const matches = allShortcuts.filter(s => {
-      const nameMatch = s.name.toLowerCase().includes(queryLower)
-      const descMatch = s.desc.toLowerCase().includes(queryLower)
-      const keywordMatch = s.keywords?.some(k => k.toLowerCase().includes(queryLower)) || false
+      const nameMatch = s.name.toLowerCase().includes(queryLower) || queryLower.includes(s.name.toLowerCase())
+      const descMatch = s.desc.toLowerCase().includes(queryLower) || queryLower.includes(s.desc.toLowerCase())
+      // 검색어가 키워드를 포함하는지 또는 키워드가 검색어를 포함하는지 쌍방향 매칭 처리
+      const keywordMatch = s.keywords?.some(k => {
+        const kLower = k.toLowerCase()
+        return queryLower.includes(kLower) || kLower.includes(queryLower)
+      }) || false
       
       return nameMatch || descMatch || keywordMatch
     })

@@ -249,9 +249,11 @@ export default function AiSearchTab({
           </p>
         </div>
 
-        {/* 마스코트 (3D Canvas 왜곡과 하얀 네모 깨짐을 완벽히 방지하며 부드럽게 복귀하기 위해, 스케일/사이즈 변화를 차단하고 오직 Y축 transform만 스무스하게 이동함) */}
-        <div className={`relative flex flex-col items-center justify-center w-full max-w-md z-20 order-3 mt-1 -mb-[72px] transition-transform duration-[600ms] ease-out will-change-transform ${
-          isSearching ? "translate-y-[450px]" : "translate-y-0"
+        {/* 마스코트 (3D Canvas 왜곡과 깨짐을 방지하며, 검색결과 텍스트를 가리지 않도록 PC 뷰에서는 우측 구석으로, 모바일 뷰에서는 하단 구석으로 사선 미끄러짐 배치) */}
+        <div className={`relative flex flex-col items-center justify-center w-full max-w-md z-20 order-3 mt-1 -mb-[72px] transition-transform duration-[800ms] cubic-bezier(0.16, 1, 0.3, 1) will-change-transform ${
+          isSearching 
+            ? "translate-y-[420px] md:translate-x-[290px] translate-x-0" 
+            : "translate-y-0 translate-x-0"
         }`}>
           <svg className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-40 h-40 pointer-events-none overflow-visible">
             {(mascotDrag.x !== 0 || mascotDrag.y !== 0) && (
