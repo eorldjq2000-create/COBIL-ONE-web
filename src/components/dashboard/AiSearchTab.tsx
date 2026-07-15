@@ -84,29 +84,7 @@ export default function AiSearchTab({
     loadBranches();
   }, [appUser?.company_code]);
 
-  // 마스코트 3D 강아지 공통 렌더 헬퍼
-  const renderMascot = (isInBottom: boolean) => {
-    return (
-      <div className={`relative flex flex-col items-center justify-center w-full max-w-md transition-all duration-[800ms] ease-in-out z-20 ${
-        isInBottom ? "mt-6 mb-2 scale-[0.75] origin-center" : "mt-1 -mb-[72px]"
-      }`}>
-        <svg className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-40 h-40 pointer-events-none overflow-visible">
-          {(mascotDrag.x !== 0 || mascotDrag.y !== 0) && (
-            <path d={`M 80 80 Q ${80 + mascotDrag.x / 2} ${80 + mascotDrag.y / 2} ${80 + mascotDrag.x} ${80 + mascotDrag.y}`} stroke="#3b82f6" strokeWidth="3.5" strokeDasharray="4 4" fill="transparent" className="opacity-70" />
-          )}
-        </svg>
-        <div ref={dragContainerRef} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp}
-          style={{ transform: `translate(${mascotDrag.x}px, ${mascotDrag.y}px) scale(${1 + Math.min(0.2, Math.hypot(mascotDrag.x, mascotDrag.y) / 450)})`, touchAction: 'none' }}
-          className="relative cursor-grab active:cursor-grabbing select-none flex flex-col items-center justify-center">
-          <div className="relative -mb-4 bg-white dark:bg-neutral-800 px-4 py-2.5 rounded-2xl shadow-lg text-xs font-bold text-neutral-800 dark:text-neutral-100 border border-neutral-100 dark:border-neutral-700 text-center leading-snug max-w-[340px] select-none pointer-events-none whitespace-normal break-keep z-30">
-            {mascotBubble}
-            <div className="absolute -bottom-[7px] left-1/2 -translate-x-1/2 w-3 h-3 bg-white dark:bg-neutral-800 border-r border-b border-neutral-100 dark:border-neutral-700 rotate-45 z-20" />
-          </div>
-          <Mascot3D mascotMood={mascotMood} isDraggingMascot={isDraggingMascot} isSearching={isSearching} />
-        </div>
-      </div>
-    );
-  };
+  // 3D 마스코트의 생명주기를 완벽히 보존하기 위해 단일 DOM을 사용하고 CSS order로 순서를 제어합니다.
 
   // 동적 시스템 프롬프트 조립 (프로필, 지점목록, ERP 메뉴 컨텍스트 주입)
   const dynamicSystemPrompt = useMemo(() => {
@@ -152,10 +130,7 @@ export default function AiSearchTab({
 
     if (localAi.isAiActive) {
       localAi.setResponse("");
-      // AI 로딩 시작 트리거
-      localAi.askLocalAi(searchQuery, "데이터 가공 중...");
-
-      // 1. 비동기 5대 정보 RAG 수급 실행
+      // 1. 비동기 5대 정보 RAG 수급 실행 (로딩 중 상태는 isGenerating이 관리함)
       const ragContext = await contextBuilder.buildAiContext(searchQuery);
 
       // 2. 엑셀 파일 첨부 시 파싱 샘플 컨텍스트 결합
@@ -248,7 +223,7 @@ export default function AiSearchTab({
       <div className="w-full max-w-4xl flex flex-col items-center justify-center space-y-3 z-10">
         {/* 날씨 배지 */}
         {weather && (
-          <div className="z-10 flex items-center gap-2 bg-white/60 dark:bg-neutral-900/60 backdrop-blur-md px-4 py-2 rounded-full border border-neutral-200/50 dark:border-neutral-800 text-xs font-bold shadow-sm">
+          <div className="order-1 z-10 flex items-center gap-2 bg-white/60 dark:bg-neutral-900/60 backdrop-blur-md px-4 py-2 rounded-full border border-neutral-200/50 dark:border-neutral-800 text-xs font-bold shadow-sm">
             <span key={`${weather.location}_${weather.temp}`} className="weather-text-fade flex items-center gap-1.5 text-neutral-800 dark:text-neutral-200">
               {weather.status === '비' && <CloudRain className="w-4 h-4 text-blue-500 animate-bounce" />}
               {weather.status === '눈' && <CloudSnow className="w-4 h-4 text-sky-400 animate-spin" style={{ animationDuration: '6s' }} />}
@@ -260,7 +235,7 @@ export default function AiSearchTab({
         )}
 
         {/* 타이틀 */}
-        <div className="text-center space-y-2">
+        <div className="order-2 text-center space-y-2">
           <h2 className="text-2xl font-black text-neutral-800 dark:text-white flex items-center justify-center gap-2">
             {localAi.isAiActive
               ? <><Sparkles className="w-6 h-6 text-blue-500 animate-pulse" /> 코빌원 AI 업무 비서</>
@@ -274,11 +249,28 @@ export default function AiSearchTab({
           </p>
         </div>
 
-        {/* 마스코트 (검색 중이 아닐 때는 원래 중앙 상단에 노출) */}
-        {!isSearching && renderMascot(false)}
+        {/* 마스코트 (3D Canvas의 렌더 왜곡/다리 찢어짐 현상을 막기 위해 CSS transition-all을 완전히 배제하고 즉각적인 위치 및 크기 변경만 허용함) */}
+        <div className={`relative flex flex-col items-center justify-center w-full max-w-md z-20 ${
+          isSearching ? "order-last mt-10 mb-2 scale-[0.75] origin-center" : "order-3 mt-1 -mb-[72px]"
+        }`}>
+          <svg className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-40 h-40 pointer-events-none overflow-visible">
+            {(mascotDrag.x !== 0 || mascotDrag.y !== 0) && (
+              <path d={`M 80 80 Q ${80 + mascotDrag.x / 2} ${80 + mascotDrag.y / 2} ${80 + mascotDrag.x} ${80 + mascotDrag.y}`} stroke="#3b82f6" strokeWidth="3.5" strokeDasharray="4 4" fill="transparent" className="opacity-70" />
+            )}
+          </svg>
+          <div ref={dragContainerRef} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp}
+            style={{ transform: `translate(${mascotDrag.x}px, ${mascotDrag.y}px) scale(${1 + Math.min(0.2, Math.hypot(mascotDrag.x, mascotDrag.y) / 450)})`, touchAction: 'none' }}
+            className="relative cursor-grab active:cursor-grabbing select-none flex flex-col items-center justify-center">
+            <div className="relative -mb-4 bg-white dark:bg-neutral-800 px-4 py-2.5 rounded-2xl shadow-lg text-xs font-bold text-neutral-800 dark:text-neutral-100 border border-neutral-100 dark:border-neutral-700 text-center leading-snug max-w-[340px] select-none pointer-events-none whitespace-normal break-keep z-30">
+              {mascotBubble}
+              <div className="absolute -bottom-[7px] left-1/2 -translate-x-1/2 w-3 h-3 bg-white dark:bg-neutral-800 border-r border-b border-neutral-100 dark:border-neutral-700 rotate-45 z-20" />
+            </div>
+            <Mascot3D mascotMood={mascotMood} isDraggingMascot={isDraggingMascot} isSearching={isSearching} />
+          </div>
+        </div>
 
-        {/* 검색 영역 */}
-        <div className="w-full max-w-4xl space-y-2.5 pt-16">
+        {/* 검색 영역 (마스코트 하단 이동 시를 고려해 order-4 배치) */}
+        <div className="order-4 w-full max-w-4xl space-y-2.5 pt-16">
           
           {/* 엑셀 파일 파싱 완료 뱃지 */}
           {excelUploader.fileName && (
@@ -370,13 +362,6 @@ export default function AiSearchTab({
               })}
             </div>
           </div>
-
-          {/* 마스코트 (검색 결과가 표출된 상태일 때는 추천 리스트 하단에 안착시켜 결과를 가리지 않게 함) */}
-          {isSearching && (
-            <div className="pt-4 flex justify-center w-full animate-in fade-in-50 slide-in-from-bottom-2">
-              {renderMascot(true)}
-            </div>
-          )}
         </div>
       </div>
     </div>
