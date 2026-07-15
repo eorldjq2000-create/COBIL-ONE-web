@@ -143,7 +143,7 @@ export function useHrDashboard() {
         bMap[u.uid] = uBranch;
         bMap[u.user_name] = uBranch;
         branches.add(uBranch);
-        const rank = u.rank || (u.role === "master" ? "대표" : "사원");
+        const rank = u.role === "master" ? "대표" : (u.rank || "사원");
         rMap[u.uid] = rank;
         rMap[u.user_name] = rank;
         const workType = u.work_type || "근무자";

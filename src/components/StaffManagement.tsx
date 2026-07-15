@@ -266,7 +266,7 @@ export default function StaffManagement() {
                                         <td className="px-4 py-3 text-center">
                                             <select
                                               disabled={!canManageMember}
-                                              value={member.rank || (member.role === 'master' ? '대표' : '사원')}
+                                              value={member.role === 'master' ? '대표' : (member.rank || '사원')}
                                               onChange={e => handleRankChange(member, e.target.value)}
                                               className="px-2 py-1 border border-gray-250 dark:border-neutral-700 bg-transparent rounded text-xs text-gray-800 dark:text-gray-200 disabled:opacity-75 disabled:cursor-not-allowed"
                                             >

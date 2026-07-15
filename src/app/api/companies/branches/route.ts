@@ -50,7 +50,7 @@ export async function GET(request: Request) {
         user_name: d.user_name,
         email: d.email,
         role: d.role,
-        rank: d.rank,
+        rank: d.role === "master" ? "대표" : (d.rank || "사원"),
         branch: d.branch,
         is_approved: d.is_approved,
         joined_at: d.joined_at,
