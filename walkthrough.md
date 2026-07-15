@@ -75,8 +75,10 @@
 * **SWIFT 57a & 71B 중개수수료 교차 분석 및 uTradeHub 자가진단**: Tag 57a(제2통지은행)와 Tag 71B(수수료 부담 주체)를 교차 연동 분석하여 수수료 귀속 리스크를 표출하고, ERP 구동 초입에 uTradeHub EDI 약정 및 공인인증서 등록 상태를 실시간 자가진단하는 에이전트를 적재했습니다.
 * **인사관리 임직원 권한 탭 '본사' 노출 오류 수정**: [StaffManagement.tsx](file:///C:/Users/cs376/안티그래비티/코빌원/MY-DB/src/components/StaffManagement.tsx) 내에서 `companyBranches`가 존재할 시 본사 명세가 증발하는 배열 필터 가드 조건을 보완하여, 지점 존재 여부와 무관하게 '본사'가 최상위에 상시 정상 렌더링되도록 조치했습니다.
 
+* **임직원 목록 내 대표자 직급 표기 버그 수정**: [useHrDashboard.ts](file:///C:/Users/cs376/안티그래비티/코빌원/MY-DB/src/hooks/useHrDashboard.ts), [StaffManagement.tsx](file:///C:/Users/cs376/안티그래비티/코빌원/MY-DB/src/components/StaffManagement.tsx) 및 백엔드 지점 정보 FaaS API [route.ts](file:///C:/Users/cs376/안티그래비티/코빌원/MY-DB/src/app/api/companies/branches/route.ts)에서 DB 필드 값과 무관하게 `role === 'master'`인 최고 권한자는 직급 목록 및 급여 대장에서 무조건 **'대표'**로 고정 표기되도록 강제 고정 가드를 탑재했습니다.
+
 ---
-*현황*: **1. SCM/물류 모듈 기초 뼈대 아키텍처 및 6대 핵심 모듈 (견적, 입고, 출하, 반품, 실사, 품질) 개발, SCM-MES V14 초고도화 및 V14.1 초정밀 4대 가드레일, ERP 회계·세무 V15.2 금융-세무 무결성 4대 안전 가드레일, ERP 인사-채용-교육 V16.1 3대 모듈 법적 규제 준수 이식, ERP 협업-자산 관리 V17.2 5대 모듈 성능 병목 해제 이식, ERP 무역-신용장-통관 V18.2 UCP 600 및 Stale B/L 방어 컴플라이언스 엔진 이식, 그리고 인사관리 권한 탭 본사 노출 결함 보완 및 빌드 통과 완료.**
+*현황*: **1. SCM/물류 모듈 기초 뼈대 아키텍처 및 6대 핵심 모듈 (견적, 입고, 출하, 반품, 실사, 품질) 개발, SCM-MES V14 초고도화 및 V14.1 초정밀 4대 가드레일, ERP 회계·세무 V15.2 금융-세무 무결성 4대 안전 가드레일, ERP 인사-채용-교육 V16.1 3대 모듈 법적 규제 준수 이식, ERP 협업-자산 관리 V17.2 5대 모듈 성능 병목 해제 이식, ERP 무역-신용장-통관 V18.2 UCP 600 및 Stale B/L 방어 컴플라이언스 엔진 이식, 인사관리 권한 탭 본사 노출 결함 보완, 그리고 최고관리자 대표 직급 오표기 오류 조치 및 빌드 통과 완료.**
 
 ---
 *연관 허브: [[ERP_로드맵]]*
