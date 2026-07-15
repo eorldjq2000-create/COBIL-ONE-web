@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { collection, getDocs } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { db, auth } from '@/lib/firebase';
 import { useAuth } from '@/contexts/AuthContext';
 import { useExpenseDashboard } from '@/hooks/useExpenseDashboard';
 import ExpenseSummaryCards from './ExpenseSummaryCards';
@@ -28,16 +28,32 @@ export default function ExpenseCalendarTab() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [form, setForm] = useState({ title: '', category: 'FIXED' as 'FIXED' | 'VARIABLE', amount: '', date: new Date().toISOString().slice(0, 10), branch: '본사', memo: '' });
 
-  // 지점 목록 동적 로드
+  const isHQAuth = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.branch === 'HQ' || appUser?.branch === '본사' || appUser?.custom_permissions?.canViewAllBranches;
+
+  // 지사 직원은 자기 지점으로 지출 등록 폼 고정
+  useEffect(() => {
+    if (!isHQAuth && appUser?.branch) {
+      setForm(f => ({ ...f, branch: appUser.branch }));
+    }
+  }, [isHQAuth, appUser]);
+
+  // 지점 목록 동적 로드 (권한 에러 방지를 위해 공인 API 사용)
   useEffect(() => {
     const loadBranches = async () => {
       if (!appUser?.company_code) return;
       try {
-        const snap = await getDocs(collection(db, "Companies", appUser.company_code, "Branches"));
-        const branchNames = snap.docs.map(doc => doc.data().branch_name as string).filter(Boolean);
-        setBranches(['본사', ...branchNames]);
+        const token = await auth.currentUser?.getIdToken();
+        if (!token) return;
+        const res = await fetch("/api/companies/branches", {
+          headers: { "Authorization": "Bearer " + token }
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const branchList = data.branches || [];
+          setBranches(['본사', ...branchList]);
+        }
       } catch (e) {
-        console.error(e);
+        console.error("지출 캘린더 지점 로드 실패:", e);
       }
     };
     loadBranches();
@@ -89,16 +105,18 @@ export default function ExpenseCalendarTab() {
             지점 필터:
           </div>
           <select
+            disabled={!isHQAuth}
             value={activeBranch}
             onChange={e => {
               setActiveBranch(e.target.value);
               setForm(prev => ({ ...prev, branch: e.target.value !== '전체' ? e.target.value : '본사' }));
             }}
-            className="px-3 py-1.5 border border-gray-350 dark:border-neutral-700 rounded-xl text-xs bg-transparent text-gray-800 dark:text-white focus:outline-none"
+            className="px-3 py-1.5 border border-gray-350 dark:border-neutral-700 rounded-xl text-xs bg-transparent text-gray-800 dark:text-white focus:outline-none disabled:opacity-80 disabled:cursor-not-allowed"
           >
-            <option value="전체">🏢 전체 지점</option>
-            {branches.map(b => (
-              <option key={b} value={b}>{b}</option>
+            {isHQAuth && <option value="전체">🏢 전체 지점</option>}
+            <option value="본사">🏢 본사</option>
+            {branches.filter(b => b !== '본사').map(b => (
+              <option key={b} value={b}>🏢 {b}</option>
             ))}
           </select>
         </div>
@@ -214,15 +232,21 @@ export default function ExpenseCalendarTab() {
               <div className="grid grid-cols-2 gap-3">
                 <div className="col-span-2">
                   <label className="text-xs text-gray-400 font-bold block mb-1">귀속 지점 *</label>
-                  <select
-                    value={form.branch}
-                    onChange={e => setForm(p => ({ ...p, branch: e.target.value }))}
-                    className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-white dark:bg-neutral-900 text-gray-800 dark:text-white"
-                  >
-                    {branches.map(b => (
-                      <option key={b} value={b}>{b}</option>
-                    ))}
-                  </select>
+                  {isHQAuth ? (
+                    <select
+                      value={form.branch}
+                      onChange={e => setForm(p => ({ ...p, branch: e.target.value }))}
+                      className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-white dark:bg-neutral-900 text-gray-800 dark:text-white focus:outline-none"
+                    >
+                      {branches.map(b => (
+                        <option key={b} value={b}>{b}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <div className="px-3 py-2.5 border border-gray-200 dark:border-neutral-800 rounded-lg bg-neutral-50 dark:bg-neutral-950 text-xs font-bold text-neutral-600 dark:text-neutral-455">
+                      소속 지사 고정: [{appUser?.branch}]
+                    </div>
+                  )}
                 </div>
               </div>
 

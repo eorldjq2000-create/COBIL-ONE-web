@@ -18,11 +18,25 @@ export interface ExpenseItem {
 }
 
 export function useExpenseDashboard() {
-  const { appUser, currentViewBranchId } = useAuth();
+  const { appUser } = useAuth();
   const [expenses, setExpenses] = useState<ExpenseItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterMonth, setFilterMonth] = useState(new Date().toISOString().slice(0, 7)); // YYYY-MM
-  const [activeBranch, setActiveBranch] = useState("전체");
+
+  const isHQAuth = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.branch === 'HQ' || appUser?.branch === '본사' || appUser?.custom_permissions?.canViewAllBranches;
+
+  const [activeBranch, setActiveBranch] = useState(() => {
+    if (appUser?.branch && appUser.branch !== 'HQ' && appUser.branch !== '본사' && !appUser.custom_permissions?.canViewAllBranches) {
+      return appUser.branch;
+    }
+    return "전체";
+  });
+
+  useEffect(() => {
+    if (appUser?.branch && appUser.branch !== 'HQ' && appUser.branch !== '본사' && !appUser.custom_permissions?.canViewAllBranches) {
+      setActiveBranch(appUser.branch);
+    }
+  }, [appUser]);
 
   const DEFAULT_BRANCH = "본사";
 
