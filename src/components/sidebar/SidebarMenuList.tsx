@@ -179,6 +179,20 @@ export default function SidebarMenuList({
         { href: "/approval?tab=mine", label: "내 결재 문서" },
         { href: "/approval?tab=pending", label: "결재 대기함" }
       ]
+    },
+    {
+      key: "scm",
+      label: "스마트 SCM & 물류",
+      icon: Package,
+      enabled: true,
+      subItems: [
+        { href: "/orders/estimates", label: "견적서 관리" },
+        { href: "/orders/inbound", label: "입고 및 검수" },
+        { href: "/orders/shipments", label: "출하 및 배송추적" },
+        { href: "/orders/returns", label: "반품/회수 심사" },
+        { href: "/orders/inventory-audit", label: "재고 실사/조정" },
+        { href: "/orders/quality-claims", label: "품질 하자 클레임" }
+      ]
     }
   ]
 
