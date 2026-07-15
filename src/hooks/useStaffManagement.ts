@@ -1,7 +1,9 @@
+"use client";
+
 import { useState, useEffect, useCallback } from "react";
 import { doc, updateDoc, addDoc, collection, serverTimestamp, query, where, onSnapshot } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
-import { useAuth, RankType, UserPermissions } from "@/contexts/AuthContext";
+import { useAuth, RankType, RankWeight, UserPermissions } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { WorkType } from "@/components/StaffManagement";
 
@@ -95,8 +97,23 @@ export function useStaffManagement() {
     // 3. 임직원 목록 리스너 (실시간 동기화)
     const usersQuery = query(collection(db, "Users"), where("company_code", "==", companyCode));
     const unsubscribeUsers = onSnapshot(usersQuery, (snapshot) => {
-      const usersData = snapshot.docs.map(doc => ({ uid: doc.id, ...doc.data() })) as StaffUser[];
-      // 권한 가중치 정렬 등
+      const usersData = snapshot.docs.map(doc => {
+        const d = doc.data();
+        return {
+          uid: doc.id,
+          user_name: d.user_name,
+          email: d.email,
+          role: d.role,
+          rank: d.rank || (d.role === "master" ? "대표" : "사원"),
+          branch: d.branch,
+          is_approved: d.is_approved,
+          joined_at: d.joined_at,
+          custom_permissions: d.custom_permissions,
+          work_type: d.work_type || "근무자"
+        };
+      }) as StaffUser[];
+      // 직급 순 정렬
+      usersData.sort((a, b) => (RankWeight[b.rank || "사원"] || 1) - (RankWeight[a.rank || "사원"] || 1));
       setStaff(usersData);
     }, (err) => console.error("StaffManagement users load error:", err));
 
@@ -106,6 +123,162 @@ export function useStaffManagement() {
       unsubscribeUsers();
     };
   }, [appUser?.company_code]);
+
+  // 회사 초대코드 복사
+  const copyCompanyCode = () => {
+    if (!appUser?.company_code) return;
+    navigator.clipboard.writeText(appUser.company_code);
+    toast.success("회사 코드가 클립보드에 복사되었습니다.");
+  };
+
+  // 직원 승인 수동 처리
+  const handleApproveStaff = async (uid: string, name: string) => {
+    try {
+      const token = await auth.currentUser?.getIdToken();
+      const res = await fetch("/api/companies/approve-staff", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ targetUid: uid })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "승인 처리에 실패했습니다.");
+      toast.success(`${name} 직원의 가입 승인이 완료되었습니다.`);
+    } catch (error: any) {
+      toast.error(error.message || "승인 처리에 실패했습니다.");
+    }
+  };
+
+  // 직원 퇴사/권한 해제 처리
+  const handleRevokeStaff = async (uid: string, name: string) => {
+    if (!confirm(`'${name}' 직원의 접근 권한을 해제하시겠습니까?`)) return;
+    try {
+      await callApi("/api/companies/staff-update", { action: "revoke", targetUid: uid, payload: {} });
+      toast.success("직원의 접근 권한이 해제되었습니다.");
+    } catch (error: any) {
+      toast.error(error.message || "권한 해제에 실패했습니다.");
+    }
+  };
+
+  // 지점 등록/개설
+  const handleAddBranch = async (branchName: string) => {
+    if (!branchName.trim() || !appUser?.company_code) return;
+    try {
+      const token = await auth.currentUser?.getIdToken();
+      const res = await fetch("/api/companies/branches", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+        body: JSON.stringify({ action: "create", companyCode: appUser.company_code, branchName })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      toast.success("새 지점이 추가되고 인증코드가 발급되었습니다.");
+    } catch (error: any) {
+      toast.error(error.message || "지점 추가 실패");
+    }
+  };
+
+  // 지점명 수정
+  const handleRenameBranch = async (oldName: string, newName: string) => {
+    if (!newName.trim() || !appUser?.company_code) return;
+    try {
+      const token = await auth.currentUser?.getIdToken(false);
+      const res = await fetch("/api/companies/branches", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+        body: JSON.stringify({ action: "rename", companyCode: appUser.company_code, oldBranchName: oldName, newBranchName: newName })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      toast.success(`'${oldName}' → '${newName}' 지점명이 성공적으로 변경되었습니다.`);
+    } catch (error: any) {
+      toast.error(error.message || "이름 변경 실패");
+    }
+  };
+
+  // 지점 삭제
+  const handleDeleteBranch = async (branch: string) => {
+    if (!confirm(`'${branch}' 지점을 삭제하시겠습니까?`) || !appUser?.company_code) return;
+    try {
+      const token = await auth.currentUser?.getIdToken(false);
+      const codeToDelete = branchCodes[branch];
+      const res = await fetch("/api/companies/branches", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+        body: JSON.stringify({ action: "delete", companyCode: appUser.company_code, branchName: branch, branchCodeToDelete: codeToDelete })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      toast.success(`'${branch}' 지점이 삭제되었습니다.`);
+    } catch (error: any) {
+      toast.error(error.message || "지점 삭제 실패");
+    }
+  };
+
+  // 인사이동 요청/처리 제출
+  const handleRequestTransfer = async (targetBranch: string) => {
+    if (!showTransferModal || !targetBranch || !appUser?.company_code) return;
+    const isDirectorOrAbove = RankWeight[appUser.rank || "사원"] >= RankWeight["이사"] || appUser.role === "master";
+
+    if (isDirectorOrAbove) {
+      if (!confirm(`'${showTransferModal.user_name}'님을 즉시 '${targetBranch}'(으)로 발령하겠습니까?\n(기존 권한은 기본값으로 리셋됩니다)`)) return;
+      try {
+        await callApi("/api/companies/staff-update", {
+          action: "immediateTransfer",
+          targetUid: showTransferModal.uid,
+          payload: { toBranch: targetBranch }
+        });
+        toast.success("지점 발령 및 권한 리셋 완료");
+      } catch (error: any) {
+        toast.error(error.message || "발령 실패");
+      }
+      return;
+    }
+
+    try {
+      await addDoc(collection(db, "Companies", appUser.company_code, "BranchTransfers"), {
+        staff_uid: showTransferModal.uid,
+        staff_name: showTransferModal.user_name,
+        from_branch: appUser.branch || "본사",
+        to_branch: targetBranch,
+        status: "PENDING",
+        requested_at: serverTimestamp(),
+        requested_by_name: appUser.user_name
+      });
+      toast.success("인사이동 이동 요청이 전송되었습니다.");
+    } catch (error) {
+      toast.error("이동 요청 전송 실패");
+    }
+  };
+
+  // 인사이동 요청 수락
+  const handleAcceptTransfer = async (transfer: BranchTransfer) => {
+    if (!confirm(`'${transfer.staff_name}'님의 인사이동 발령을 승인(수락)하시겠습니까?`) || !appUser?.company_code) return;
+    try {
+      await callApi("/api/companies/staff-update", {
+        action: "acceptTransfer",
+        targetUid: transfer.staff_uid,
+        payload: { transferId: transfer.id, toBranch: transfer.to_branch, staffUid: transfer.staff_uid }
+      });
+      toast.success("인사이동 발령 수락 완료");
+    } catch (error: any) {
+      toast.error(error.message || "처리에 실패했습니다.");
+    }
+  };
+
+  // 인사이동 요청 반려/거절
+  const handleRejectTransfer = async (transfer: BranchTransfer) => {
+    if (!confirm("발령 요청을 거절하시겠습니까?") || !appUser?.company_code) return;
+    try {
+      await callApi("/api/companies/staff-update", {
+        action: "rejectTransfer",
+        targetUid: transfer.staff_uid,
+        payload: { transferId: transfer.id }
+      });
+      toast.success("발령 요청이 반려되었습니다.");
+    } catch (error: any) {
+      toast.error(error.message || "처리에 실패했습니다.");
+    }
+  };
 
   return {
     staff,
@@ -145,5 +318,14 @@ export function useStaffManagement() {
     setExpandedWorkTypeSections,
     callApi,
     loadAll,
+    copyCompanyCode,
+    handleApproveStaff,
+    handleRevokeStaff,
+    handleAddBranch,
+    handleRenameBranch,
+    handleDeleteBranch,
+    handleRequestTransfer,
+    handleAcceptTransfer,
+    handleRejectTransfer
   };
 }

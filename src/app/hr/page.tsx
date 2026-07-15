@@ -9,6 +9,8 @@ import LeaveTab from '@/components/hr/LeaveTab';
 import StaffManagement from '@/components/StaffManagement';
 import PayrollSettingsModal from '@/components/PayrollSettingsModal';
 import PayStubViewer from '@/components/PayStubViewer';
+import AlbaFreePayrollModal from '@/components/hr/AlbaFreePayrollModal';
+import LeaveRequestModal from '@/components/hr/LeaveRequestModal';
 import { Users, Plus, Clock, Lock } from "lucide-react";
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -74,6 +76,8 @@ function HRContent() {
     toggleBranch,
     handleCheckIn,
     handleDownloadPayrollLedger,
+    handlePayroll,
+    handleLeave,
   } = useHrDashboard();
 
   if (!canViewHR) {
@@ -137,6 +141,12 @@ function HRContent() {
                 <Plus className="w-4 h-4" /> 알바/프리 수당
               </button>
             </>
+          )}
+
+          {tab === 'leave' && (
+            <button onClick={() => setShowLeaveForm(true)} className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs shadow-sm flex items-center gap-1">
+              <Plus className="w-4 h-4" /> 휴가 신청
+            </button>
           )}
         </div>
       </div>
@@ -251,6 +261,27 @@ function HRContent() {
           payroll={selectedPayroll}
           initialEditMode={payStubInitialEdit}
           onSaved={loadAll}
+        />
+      )}
+
+      {/* 알바/프리 수당 모달 */}
+      {showPayrollForm && (
+        <AlbaFreePayrollModal
+          isOpen={showPayrollForm}
+          onClose={() => setShowPayrollForm(false)}
+          allStaff={allStaff}
+          payrollSettings={payrollSettings}
+          onSubmit={handlePayroll}
+        />
+      )}
+
+      {/* 휴가 신청 모달 */}
+      {showLeaveForm && (
+        <LeaveRequestModal
+          isOpen={showLeaveForm}
+          onClose={() => setShowLeaveForm(false)}
+          onSubmit={handleLeave}
+          defaultEmployeeName={appUser?.user_name || ''}
         />
       )}
     </div>

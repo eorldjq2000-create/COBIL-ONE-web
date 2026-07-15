@@ -383,6 +383,32 @@ export function useHrDashboard() {
     toast.success("급여대장 엑셀 파일이 저장되었습니다.");
   };
 
+  const handlePayroll = async (payrollData: any) => {
+    if (!appUser?.company_code) return;
+    const cc = appUser.company_code;
+    await addDoc(collection(db, 'Companies', cc, 'Payrolls'), {
+      ...payrollData,
+      status: 'PENDING',
+      created_at: serverTimestamp(),
+      created_by: appUser.uid,
+    });
+    toast.success('급여 명세서가 작성되었습니다.');
+    loadAll();
+  };
+
+  const handleLeave = async (leaveData: any) => {
+    if (!appUser?.company_code) return;
+    const cc = appUser.company_code;
+    await addDoc(collection(db, 'Companies', cc, 'LeaveRequests'), {
+      ...leaveData,
+      uid: appUser.uid,
+      status: 'PENDING',
+      created_at: serverTimestamp(),
+    });
+    toast.success('휴가 신청이 완료되었습니다.');
+    loadAll();
+  };
+
   return {
     tab,
     switchTab,
@@ -443,5 +469,7 @@ export function useHrDashboard() {
     toggleBranch,
     handleCheckIn,
     handleDownloadPayrollLedger,
+    handlePayroll,
+    handleLeave,
   };
 }
