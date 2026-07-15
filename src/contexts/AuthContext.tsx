@@ -185,7 +185,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               company_name: baseUserData.company_name || null,
               role: isAdminFlag ? "admin" : (baseUserData.role || null),
               user_name: baseUserData.user_name || "Unknown",
-              rank: baseUserData.rank || (baseUserData.role === "master" ? "대표" : "사원"),
+              rank: baseUserData.role === "master" ? "대표" : (baseUserData.rank || "사원"),
               permission_level: baseUserData.permission_level || (baseUserData.role === "master" || baseUserData.rank === "대표" ? 99 : 1),
               planType: baseUserData.planType || null,
               isProOrAbove: ['COMPANY_10', 'COMPANY_15', 'COMPANY_UNLIMITED'].includes(baseUserData.planType) || baseUserData.role === 'master',

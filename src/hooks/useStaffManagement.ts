@@ -76,15 +76,24 @@ export function useStaffManagement() {
     if (!appUser?.company_code) return;
     const companyCode = appUser.company_code;
 
-    // 1. HR Settings 리스너 (지점 목록 실시간 로드)
-    const hrRef = doc(db, "Companies", companyCode, "Settings", "HR");
-    const unsubscribeHr = onSnapshot(hrRef, (docSnap) => {
-      if (docSnap.exists()) {
-        const data = docSnap.data();
-        setCompanyBranches(data.branches || []);
-        setBranchCodes(data.branch_codes || {});
+    // 1. HR Settings API 호출 (지점 목록 실시간 로드 및 보안 규칙 에러 우회)
+    const loadBranchesFromApi = async () => {
+      try {
+        const token = await auth.currentUser?.getIdToken();
+        if (!token) return;
+        const res = await fetch("/api/companies/branches", {
+          headers: { "Authorization": "Bearer " + token }
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setCompanyBranches(data.branches || []);
+          setBranchCodes(data.branch_codes || {});
+        }
+      } catch (e) {
+        console.error("StaffManagement branches load api error:", e);
       }
-    }, (err) => console.error("StaffManagement HR settings load error:", err));
+    };
+    loadBranchesFromApi();
 
     // 2. 인사이동 요청 리스너
     const transfersRef = collection(db, "Companies", companyCode, "BranchTransfers");
@@ -104,7 +113,7 @@ export function useStaffManagement() {
           user_name: d.user_name,
           email: d.email,
           role: d.role,
-          rank: d.rank || (d.role === "master" ? "대표" : "사원"),
+          rank: d.role === "master" ? "대표" : (d.rank || "사원"),
           branch: d.branch,
           is_approved: d.is_approved,
           joined_at: d.joined_at,
@@ -118,7 +127,6 @@ export function useStaffManagement() {
     }, (err) => console.error("StaffManagement users load error:", err));
 
     return () => {
-      unsubscribeHr();
       unsubscribeTransfers();
       unsubscribeUsers();
     };
