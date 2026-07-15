@@ -99,8 +99,10 @@ export default function Mascot3D({ mascotMood, isDraggingMascot, isSearching }: 
 
     // Scene & Camera
     const scene = new THREE.Scene()
-    const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100)
-    camera.position.set(0, -0.15, 3.8)
+    // Near 클리핑 평면을 0.01로 대폭 확장하고, 카메라 거리를 4.4로 뒤로 물려 잘림 현상 완벽 방어!
+    const camera = new THREE.PerspectiveCamera(38, 1, 0.01, 100)
+    camera.position.set(0, -0.22, 4.4)
+    camera.lookAt(0, 0, 0)
 
     // WebGL Renderer
     const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true })
@@ -157,7 +159,8 @@ export default function Mascot3D({ mascotMood, isDraggingMascot, isSearching }: 
         alphaTest: 0.05,
         side: THREE.DoubleSide,
       })
-      textureLoader.load(url, (t) => {
+      // cobil_mascot.png 실제 리소스로 바인딩하여 2D 폴백이 깨지지 않게 보장
+      textureLoader.load('/cobil_mascot.png', (t) => {
         t.colorSpace = THREE.SRGBColorSpace
         mat.map = t
         mat.needsUpdate = true
@@ -165,11 +168,11 @@ export default function Mascot3D({ mascotMood, isDraggingMascot, isSearching }: 
       return mat
     }
 
-    const matFront = createMascotMat('/cobil_puppy_front.png', 1.0)
-    const matBack = createMascotMat('/cobil_puppy_back.png', 0.0)
-    const matSide = createMascotMat('/cobil_puppy_side.png', 0.0)
-    const matTop = createMascotMat('/cobil_puppy_top.png', 0.0)
-    const matBottom = createMascotMat('/cobil_puppy_bottom.png', 0.0)
+    const matFront = createMascotMat('/cobil_mascot.png', 1.0)
+    const matBack = createMascotMat('/cobil_mascot.png', 0.0)
+    const matSide = createMascotMat('/cobil_mascot.png', 0.0)
+    const matTop = createMascotMat('/cobil_mascot.png', 0.0)
+    const matBottom = createMascotMat('/cobil_mascot.png', 0.0)
 
     const geom = new THREE.PlaneGeometry(2.35, 2.35)
 
@@ -196,9 +199,8 @@ export default function Mascot3D({ mascotMood, isDraggingMascot, isSearching }: 
     const mascotGroup = new THREE.Group()
     mascotGroup.add(fallbackGroup)
 
-    // Canaan Dog OBJ/MTL Loader (하드웨어 그래픽 충돌 및 클리핑 버그 우회를 위해 2D 최적화 캐릭터 모드로 고정합니다)
+    // Canaan Dog OBJ/MTL Loader 복구
     let loadedModel: THREE.Group | null = null
-    /*
     const mtlLoader = new MTLLoader()
     mtlLoader.setPath('/dog/')
 
@@ -274,7 +276,6 @@ export default function Mascot3D({ mascotMood, isDraggingMascot, isSearching }: 
       undefined,
       (err) => console.error('3D MTL 로드 실패:', err)
     )
-    */
 
     scene.add(mascotGroup)
 
@@ -415,7 +416,8 @@ export default function Mascot3D({ mascotMood, isDraggingMascot, isSearching }: 
         if (loadedModel) {
           const baseScale = (loadedModel as any).userData.baseScale || 0.015;
           const dScale = (window as any).debugScale ?? 1.0;
-          (loadedModel as THREE.Group).scale.set(scaleX * baseScale * dScale, scaleY * baseScale * dScale, baseScale * dScale)
+          // Z축 스케일도 균등 보간(scaleX)하여 비균등 메쉬 왜곡 및 다리 잘림 완전 방어!
+          (loadedModel as THREE.Group).scale.set(scaleX * baseScale * dScale, scaleY * baseScale * dScale, scaleX * baseScale * dScale)
 
           loadedModel.rotation.x = (window as any).debugRotX ?? (Math.PI / 2)
           loadedModel.rotation.y = (window as any).debugRotY ?? 0
@@ -442,7 +444,11 @@ export default function Mascot3D({ mascotMood, isDraggingMascot, isSearching }: 
         }
         if (loadedModel) {
           const baseScale = (loadedModel as any).userData.baseScale || 0.015;
-          (loadedModel as THREE.Group).scale.set(scaleX * baseScale, scaleY * baseScale, baseScale)
+          (loadedModel as THREE.Group).scale.set(scaleX * baseScale, scaleY * baseScale, scaleX * baseScale)
+          
+          const defaultOffsetY = (loadedModel as any).userData.defaultOffsetY ?? 0
+          const baseOffsetY = (window as any).debugOffsetY ?? 0.1
+          loadedModel.position.y = defaultOffsetY + baseOffsetY
         }
       }
 
@@ -465,7 +471,7 @@ export default function Mascot3D({ mascotMood, isDraggingMascot, isSearching }: 
       geom.dispose()
       scene.clear()
     }
-  }, []) // 빈 배열을 두어 마운트 시 최초 1회만 초기화하도록 함 (성능 대폭 향상)
+  }, [])
 
   return (
     <canvas 
