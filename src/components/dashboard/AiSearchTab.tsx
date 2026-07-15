@@ -1,19 +1,16 @@
 "use client"
 
-// 단일 책임: AI 검색 홈 탭 화면 조립 (Presenter)
+// &apos;단일 책임: AI 검색 홈 탭 화면 조립 (Presenter)
 // 비즈니스 로직은 useLocalAi 훅, AI UI는 LocalAiToggle/LocalAiResultView로 분리
-import { useMemo } from "react"
+import { useMemo, useState, useEffect } from "react"
 import { Cloud, CloudRain, CloudSnow, Sun, Paperclip, X, Search, Lock, ArrowDown, Sparkles, CornerDownLeft } from "lucide-react"
 import Mascot3D, { MascotMood } from "@/components/dashboard/Mascot3D"
 import LocalAiToggle from "@/components/dashboard/LocalAiToggle"
 import LocalAiResultView from "@/components/dashboard/LocalAiResultView"
 import { toast } from "sonner"
+import { collection, getDocs } from "firebase/firestore"
+import { db } from "@/lib/firebase"
 
-// 코빌원 ERP 기능 안내 전용 시스템 프롬프트 (why: 로컬 AI를 ERP 도우미로 역할 한정)
-const ERP_SYSTEM_PROMPT = `너는 코빌원(COBILONE) ERP 시스템의 기능 안내 도우미야.
-사용자가 물어보는 코빌원의 세부 기능(창고관리, 입출고 내역, 재고이동, 영업 및 구매, 수주/발주, 회계 전표, 총계정원장, 금융/세무 통합관리, 생산 및 BOM, 인사 및 급여, 전자결재, 거래처 관리 등)을 올바르게 사용하는 방법을 친절하고 간결하게 한국어로 안내해줘.
-기능 이름, 위치(메뉴 경로), 사용 방법을 핵심만 3~5문장 이내로 설명해줘.
-코빌원과 관련 없는 질문에는 "코빌원 ERP 기능 사용에 관한 질문만 답변할 수 있습니다 😊"라고 답해줘.`
 
 interface LocalAiState {
   isAiActive: boolean
@@ -68,6 +65,61 @@ export default function AiSearchTab({
   localAi,
 }: AiSearchTabProps) {
 
+  // 지점 목록 로드
+  const [branches, setBranches] = useState<string[]>([]);
+
+  useEffect(() => {
+    const loadBranches = async () => {
+      if (!appUser?.company_code) return;
+      try {
+        const snap = await getDocs(collection(db, "Companies", appUser.company_code, "Branches"));
+        const branchNames = snap.docs.map(doc => doc.data().branch_name as string).filter(Boolean);
+        setBranches(branchNames);
+      } catch (e) {
+        console.error("AI 지점 정보 로드 실패:", e);
+      }
+    };
+    loadBranches();
+  }, [appUser?.company_code]);
+
+  // 동적 시스템 프롬프트 조립 (날씨, 지점목록, ERP 메뉴 컨텍스트 주입)
+  const dynamicSystemPrompt = useMemo(() => {
+    const weatherInfo = weather 
+      ? `현재 날씨 정보: [위치: ${weather.location}], [상태: ${weather.status}], [온도: ${weather.temp}°C] 입니다.` 
+      : "현재 날씨 정보: 실시간 날씨 데이터가 수집되지 않았습니다.";
+
+    const userInfo = appUser 
+      ? `로그인 프로필: 이름은 [${appUser.user_name || '사원'}], 직급은 [${appUser.rank || '사원'}], 역할은 [${appUser.role || '사원'}] 입니다. 본사 코드는 [${appUser.company_code || '무소속'}] 입니다.`
+      : "로그인 프로필: 로그인 정보가 없습니다.";
+
+    const branchList = branches.length > 0
+      ? `등록된 지점 목록: [본사], ${branches.map(b => `[${b}]`).join(', ')}`
+      : "등록된 지점 목록: [본사]만 존재합니다.";
+
+    const menuInfo = `사용 가능한 전체 ERP 메뉴 목록:
+1. 스마트 영업 & 수주: 주문서 접수, 수주/발주 등록, 주문서 현황, 발주 결재함, 확정 발주 관리, 수금 관리
+2. 스마트 회계 & 세무: 지출 현황 (캘린더), 총계정원장 (장부), 일반전표 관리, 금융/세무 통합관리
+3. 생산 & 다단계 BOM: 다단계 BOM 등록, 생산 공정 관리, 생산 완료 및 실적
+4. 스마트 인사 & 급여: 근태 모니터링, 급여 및 대장, 연차 및 휴가, 임직원 권한
+5. 다목적 전자결재: 기안서, 휴가신청서 등 결재 기안 및 승인 대기함 관리`;
+
+    return `너는 코빌원(COBILONE) ERP 시스템의 최첨단 AI 기능 안내 및 현재 시스템 정보 도우미야.
+아래의 [실시간 시스템 컨텍스트 정보]를 완전히 파악하고, 사용자의 질문에 맞춰 팩트에 입각하여 정확하게 대답해줘.
+
+[실시간 시스템 컨텍스트 정보]
+- ${userInfo}
+- - ${weatherInfo}
+- - ${branchList}
+- - ${menuInfo}
+
+[답변 원칙]
+1. 사용자가 날씨를 물어보면 위의 [실시간 날씨 정보]에 근거해서 알려줘.
+2. 사용자가 지점 목록이나 사용 가능한 기능(메뉴)을 물어보면 위의 [지점 목록] 및 [ERP 메뉴 목록]에 입각하여 정확하게 대답해줘.
+3. 사용자가 직급이나 역할, 본사코드를 물어보면 위의 [로그인 사용자 정보]에 입각하여 본인의 프로필을 답해줘.
+4. 코빌원의 세부 ERP 기능 사용법을 질문하면 위치(메뉴 경로)와 사용 방법을 핵심만 3~5문장 이내로 친절하게 한국어로 대답해줘.
+5. 위의 컨텍스트 정보 및 코빌원 ERP와 전혀 무관한 쌩뚱맞은 질문(예: 주식 투자 방법, 일반 상식 등)에는 "코빌원 ERP 기능 및 현재 시스템 정보에 관한 질문만 답변할 수 있습니다 😊"라고 정중히 답해줘.`;
+  }, [weather, appUser, branches]);
+
   // 날씨 파티클 캐싱 (Math.random rerendering stutter 방지)
   const rainParticles = useMemo(() => Array.from({ length: 30 }).map(() => ({
     left: Math.random() * 100, top: -50 + Math.random() * 20,
@@ -90,7 +142,7 @@ export default function AiSearchTab({
   const handleSearchSubmit = () => {
     if (!searchQuery.trim()) return
     if (localAi.isAiActive) {
-      localAi.askLocalAi(searchQuery, ERP_SYSTEM_PROMPT)
+      localAi.askLocalAi(searchQuery, dynamicSystemPrompt)
     } else {
       if (matchedShortcuts.length > 0) handleShortcutClick(matchedShortcuts[0])
     }
