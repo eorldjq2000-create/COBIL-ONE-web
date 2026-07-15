@@ -230,9 +230,9 @@ export function useMydbDashboard() {
     return () => unsubscribeLists();
   }, [appUser?.company_code]);
 
-  // Fetch all items count for CEO (Avoids collectionGroup index error by querying per list)
+  // Fetch all items count for all employees to enable global inventory search
   useEffect(() => {
-    if (!db || !isUserCEO || lists.length === 0 || !appUser?.company_code) return;
+    if (!db || lists.length === 0 || !appUser?.company_code) return;
     const companyCode = appUser.company_code;
     
     const unsubscribes = lists.map(list => {
