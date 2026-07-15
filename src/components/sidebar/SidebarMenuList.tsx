@@ -139,9 +139,9 @@ export default function SidebarMenuList({
       icon: Calculator,
       enabled: hasModule("finance"),
       subItems: [
-        { href: "/finance", label: "회계 대시보드" },
+        { href: "/finance/expenses", label: "지출 현황 (캘린더)" },
+        { href: "/finance/general-ledger", label: "총계정원장 (장부)" },
         { href: "/finance/journal-entries", label: "일반전표 관리" },
-        { href: "/finance/general-ledger", label: "총계정원장" },
         { href: "/finance/tax-finance", label: "금융/세무 통합관리" }
       ]
     },
