@@ -126,7 +126,9 @@ export default function StaffManagement() {
     setExpandedBranchSections(prev => ({ ...prev, [branch]: prev[branch] === false }));
   };
 
-  const activeBranches = companyBranches.length > 0 ? companyBranches : ['본사'];
+  const activeBranches = companyBranches.includes('본사') 
+    ? companyBranches 
+    : ['본사', ...companyBranches];
   const workTypes: WorkType[] = ['근무자', '알바', '프리랜서', '퇴직자'];
 
   return (
