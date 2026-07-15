@@ -484,6 +484,7 @@ export default function Dashboard() {
           handleShortcutClick={handleShortcutClick}
           appUser={appUser}
           localAi={localAi}
+          lists={lists}
         />
       )}
 

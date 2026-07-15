@@ -10,6 +10,7 @@ import { collection, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useExcelUploader } from "@/hooks/useExcelUploader";
 import { useAiContextBuilder } from "@/hooks/useAiContextBuilder";
+import * as XLSX from "xlsx";
 
 interface LocalAiState {
   isAiActive: boolean;
@@ -42,6 +43,7 @@ interface AiSearchTabProps {
   handleShortcutClick: (shortcut: any) => void;
   appUser: any;
   localAi: LocalAiState;
+  lists: any[];
 }
 
 export default function AiSearchTab({
@@ -62,12 +64,109 @@ export default function AiSearchTab({
   handleShortcutClick,
   appUser,
   localAi,
+  lists,
 }: AiSearchTabProps) {
 
   const excelUploader = useExcelUploader();
   const contextBuilder = useAiContextBuilder();
 
-  // 지점 목록 로드
+  const [isExporting, setIsExporting] = useState<string | null>(null);
+
+  // 사용자의 다운로드 및 백업 의도 분석 (Fuzzy)
+  const downloadTriggers = useMemo(() => {
+    if (!searchQuery.trim()) return null;
+    const queryLower = searchQuery.toLowerCase().trim();
+    const isDownloadIntent = /(다운로드|백업|다운|엑셀|excel|내려|받게|저장)/.test(queryLower);
+    if (!isDownloadIntent) return null;
+
+    // 1. 창고 목록 중 매칭되는 창고가 있는지 확인
+    const matchedWarehouse = lists.find(l => queryLower.includes(l.list_name.toLowerCase()));
+    // 2. 세무/지출/비용 언급 여부 확인
+    const hasTaxIntent = /(세무|지출|비용|돈|회계)/.test(queryLower);
+    // 3. 창고라는 글자만 있고 특정 창고명이 없을 때 전체 창고 백업으로 판정
+    const allWarehouses = queryLower.includes("창고") && !matchedWarehouse;
+
+    return {
+      warehouse: matchedWarehouse || null,
+      allWarehouses,
+      tax: hasTaxIntent
+    };
+  }, [searchQuery, lists]);
+
+  const handleDownloadWarehouse = async (listId: string, listName: string) => {
+    const cc = appUser?.company_code;
+    if (!cc) return;
+    setIsExporting(listId);
+    try {
+      const snap = await getDocs(collection(db, "Companies", cc, "Lists", listId, "Items"));
+      const items = snap.docs.map(doc => {
+        const d = doc.data();
+        return {
+          "자재 ID": doc.id,
+          "자재명": d.item_name || "",
+          "현재고": d.quantity || 0,
+          "안전재고": d.safety_stock || 0,
+          "단위": d.unit || "개",
+          "위치/구역": d.location || "",
+          "최종수정": d.updated_at ? new Date(d.updated_at.seconds * 1000).toLocaleString() : ""
+        };
+      });
+
+      if (items.length === 0) {
+        toast.error(`"${listName}" 창고에 자재 데이터가 없습니다.`);
+        return;
+      }
+
+      const ws = XLSX.utils.json_to_sheet(items);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "자재목록");
+      XLSX.writeFile(wb, `[자재백업]_${listName}_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      toast.success(`"${listName}" 자재 내역 엑셀 다운로드 완료!`);
+    } catch (e) {
+      console.error(e);
+      toast.error("자재 데이터 로드에 실패했습니다.");
+    } finally {
+      setIsExporting(null);
+    }
+  };
+
+  const handleDownloadExpenses = async () => {
+    const cc = appUser?.company_code;
+    if (!cc) return;
+    setIsExporting("expenses");
+    try {
+      const snap = await getDocs(collection(db, "Companies", cc, "Expenses"));
+      const expenses = snap.docs.map(doc => {
+        const d = doc.data();
+        return {
+          "전표 ID": doc.id,
+          "지출일자": d.date || "",
+          "구분": d.category === "FIXED" ? "고정비" : "변동비",
+          "항목명": d.name || "",
+          "지출금액": d.amount || 0,
+          "비고": d.memo || "",
+          "지점 ID": d.branch_id || "본사/공용"
+        };
+      });
+
+      if (expenses.length === 0) {
+        toast.error("다운로드할 세무/지출 내역이 없습니다.");
+        return;
+      }
+
+      const ws = XLSX.utils.json_to_sheet(expenses);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "세무지출내역");
+      XLSX.writeFile(wb, `[세무백업]_지출내역_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      toast.success("세무/지출 백업 엑셀 다운로드 완료!");
+    } catch (e) {
+      console.error(e);
+      toast.error("세무 데이터 로드에 실패했습니다.");
+    } finally {
+      setIsExporting(null);
+    }
+  };
+
   const [branches, setBranches] = useState<string[]>([]);
 
   useEffect(() => {
@@ -342,6 +441,46 @@ export default function AiSearchTab({
             onUpload={excelUploader.uploadToFirebase}
             onResetExcel={excelUploader.handleReset}
           />
+
+          {/* 실시간 백업 및 다운로드 퀵 액션 연동 */}
+          {downloadTriggers && (
+            <div className="w-full mt-2 p-4 rounded-xl border border-blue-500/20 bg-blue-50/30 dark:bg-blue-950/20 backdrop-blur-md flex flex-col sm:flex-row justify-between items-center gap-3 animate-in fade-in slide-in-from-bottom-2 duration-300">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-lg bg-blue-100 dark:bg-blue-900/40 flex items-center justify-center shrink-0">
+                  <FileSpreadsheet className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                </div>
+                <div className="min-w-0">
+                  <h4 className="text-xs font-bold text-neutral-800 dark:text-neutral-200">데이터 백업/다운로드 퀵 액션</h4>
+                  <p className="text-[10px] text-neutral-400 dark:text-neutral-500 truncate mt-0.5">요청한 엑셀 데이터를 즉석 생성하여 다운로드합니다.</p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2 w-full sm:w-auto shrink-0 justify-end">
+                {/* 특정 창고 엑셀 다운로드 */}
+                {(downloadTriggers.warehouse || downloadTriggers.allWarehouses) && (
+                  lists.filter(l => downloadTriggers.allWarehouses || l.list_name.toLowerCase().includes(downloadTriggers.warehouse?.list_name.toLowerCase() || "")).map(l => (
+                    <button
+                      key={l.list_id}
+                      onClick={() => handleDownloadWarehouse(l.list_id, l.list_name)}
+                      disabled={isExporting !== null}
+                      className="flex-1 sm:flex-none flex items-center justify-center gap-1 px-3 py-1.5 text-[10px] font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:bg-neutral-400 rounded-lg shadow-sm transition-all"
+                    >
+                      {isExporting === l.list_id ? "생성중..." : `📥 ${l.list_name} 받기`}
+                    </button>
+                  ))
+                )}
+                {/* 세무/지출 엑셀 다운로드 */}
+                {downloadTriggers.tax && (
+                  <button
+                    onClick={handleDownloadExpenses}
+                    disabled={isExporting !== null}
+                    className="flex-1 sm:flex-none flex items-center justify-center gap-1 px-3 py-1.5 text-[10px] font-bold text-white bg-pink-600 hover:bg-pink-700 disabled:bg-neutral-400 rounded-lg shadow-sm transition-all"
+                  >
+                    {isExporting === "expenses" ? "생성중..." : "📥 세무내역 받기"}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* 추천 메뉴 / 바로가기 */}
           <div className="space-y-2 w-full">
