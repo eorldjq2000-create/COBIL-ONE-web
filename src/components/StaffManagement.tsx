@@ -308,12 +308,12 @@ export default function StaffManagement() {
                                           </button>
                                         </td>
                                         <td className="px-4 py-3 text-center">
-                                          <div className="flex gap-1 justify-center">
+                                          <div className="flex gap-1 justify-center items-center flex-nowrap whitespace-nowrap">
                                             {/* 가입 승인 대기자 승인 버튼 */}
                                             {!member.is_approved && canManageMember && (
                                               <button
                                                 onClick={() => handleApproveStaff(member.uid, member.user_name)}
-                                                className="px-2 py-1 bg-green-600 hover:bg-green-700 text-white rounded text-xs font-bold transition"
+                                                className="px-2 py-1 bg-green-600 hover:bg-green-700 text-white rounded text-xs font-bold transition shrink-0 whitespace-nowrap"
                                               >
                                                 승인
                                               </button>
@@ -325,28 +325,28 @@ export default function StaffManagement() {
                                                   setSelectedPermissionsUser(member);
                                                   setCustomPermissions(member.custom_permissions || {});
                                                 }}
-                                                className="px-2 py-1 bg-indigo-50 hover:bg-indigo-100 dark:bg-neutral-800 dark:hover:bg-neutral-750 text-indigo-600 dark:text-indigo-300 rounded text-xs font-bold transition flex items-center gap-0.5 border border-indigo-100 dark:border-neutral-700"
+                                                className="px-2 py-1 bg-indigo-50 hover:bg-indigo-100 dark:bg-neutral-800 dark:hover:bg-neutral-750 text-indigo-600 dark:text-indigo-300 rounded text-xs font-bold transition flex items-center gap-0.5 border border-indigo-100 dark:border-neutral-700 shrink-0 whitespace-nowrap"
                                               >
-                                                <Settings2 className="w-3 h-3" /> 권한
+                                                <Settings2 className="w-3 h-3 shrink-0" /> 권한
                                               </button>
                                             )}
                                             {/* 지점 이동 요청 발령 버튼 */}
                                             {isDirectorOrAbove && !isMe && (
                                               <button
                                                 onClick={() => setShowTransferModal(member)}
-                                                className="px-2 py-1 bg-gray-50 hover:bg-gray-100 dark:bg-neutral-800 dark:hover:bg-neutral-750 text-gray-600 dark:text-gray-300 rounded text-xs font-bold transition flex items-center gap-0.5 border border-gray-200 dark:border-neutral-700"
+                                                className="px-2 py-1 bg-gray-50 hover:bg-gray-100 dark:bg-neutral-800 dark:hover:bg-neutral-750 text-gray-600 dark:text-gray-300 rounded text-xs font-bold transition flex items-center gap-0.5 border border-gray-200 dark:border-neutral-700 shrink-0 whitespace-nowrap"
                                               >
-                                                <Building2 className="w-3 h-3" /> 발령
+                                                <Building2 className="w-3 h-3 shrink-0" /> 발령
                                               </button>
                                             )}
                                             {/* 직원 권한 해제/삭제 */}
                                             {canManageMember && (
                                               <button
                                                 onClick={() => handleRevokeStaff(member.uid, member.user_name)}
-                                                className="p-1 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg transition"
+                                                className="p-1 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg transition shrink-0"
                                                 title="권한 해제"
                                               >
-                                                <Trash2 className="w-4 h-4" />
+                                                <Trash2 className="w-4 h-4 shrink-0" />
                                               </button>
                                             )}
                                           </div>
