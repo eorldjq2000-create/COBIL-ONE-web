@@ -11,13 +11,15 @@ service cloud.firestore {
     }
     function getUserBranchId() {
       let profile = getUserProfile();
-      return profile == null ? null : profile.get('branch_id', 'HQ'); // 기본값 HQ (본사)
+      let bId = profile == null ? null : profile.get('branch_id', 'HQ');
+      return (bId == null || bId == '') ? 'HQ' : bId;
     }
     function hasBranchAccess(docBranchId) {
+      let profile = getUserProfile();
+      let isMaster = profile != null && profile.get('role', null) == 'master';
       let myBranch = getUserBranchId();
-      // 본사 소속(HQ)이거나, 문서의 branch_id와 내 branch_id가 같으면 접근 허용
-      // (과거 데이터처럼 branch_id가 아예 없는 경우도 일단 통과시키고 마이그레이션으로 처리)
-      return myBranch == 'HQ' || myBranch == docBranchId || docBranchId == null;
+      // 대표(master)이거나, 본사 소속(HQ)이거나, 문서의 branch_id와 내 branch_id가 같으면 접근 허용
+      return isMaster || myBranch == 'HQ' || myBranch == '본사' || myBranch == docBranchId || docBranchId == null || docBranchId == 'common';
     }
     function getPermissionLevel() {
       let profile = getUserProfile();
