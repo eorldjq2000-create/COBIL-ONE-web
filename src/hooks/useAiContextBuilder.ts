@@ -32,48 +32,50 @@ export function useAiContextBuilder() {
     let contextStr = "--- [실시간 추가 비즈니스 정보] ---\n";
     const cc = appUser?.company_code;
 
-    // 1. 환율 및 유가 분석 (인터넷 실시간 수급)
-    if (/(환율|달러|USD|원화|엔화|유가|석유|시세)/.test(queryText)) {
+    // 병렬로 회사 ERP 및 외부 API 데이터 동시 수급 시작 (RAG 성능 극대화)
+    const promises: Promise<string>[] = [];
+
+    // 1. 환율 및 유가 수급 (항상 조회)
+    const fetchExchange = async () => {
       try {
         const res = await fetch("https://open.er-api.com/v6/latest/USD");
         if (res.ok) {
           const data = await res.json();
           const krwRate = data.rates?.KRW || 1320;
           const jpyRate = data.rates?.JPY || 155;
-          contextStr += `* 실시간 오픈 환율 정보: 1달러 = ${krwRate.toFixed(2)}원, 1달러 = ${jpyRate.toFixed(2)}엔\n`;
+          return `* 실시간 오픈 환율 정보: 1달러 = ${krwRate.toFixed(2)}원, 1달러 = ${jpyRate.toFixed(2)}엔\n`;
         }
       } catch (e) {
         console.error("환율 수급 실패:", e);
       }
-    }
+      return "";
+    };
+    promises.push(fetchExchange());
 
-    // 2. 타 지역 날씨 분석 (기상청 API 우회 연동 및 장애 방어 백업 탑재)
-    const matchedRegion = Object.keys(LOCATION_COORDS).find(region => queryText.includes(region));
-    if (matchedRegion && /(날씨|기온|비|눈|더위|추위)/.test(queryText)) {
+    // 2. 날씨 수급 (항상 조회, 서울 디폴트)
+    const fetchWeather = async () => {
+      const region = "서울";
       try {
-        const coord = LOCATION_COORDS[matchedRegion];
+        const coord = LOCATION_COORDS[region];
         const res = await fetch(`/api/finance/weather?lat=${coord.lat}&lon=${coord.lon}`);
         if (res.ok) {
           const data = await res.json();
           if (data && !data.error) {
-            contextStr += `* 실시간 날씨 정보 [${matchedRegion} 지역]: 날씨는 ${data.status || '맑음'}, 기온은 ${data.temp || 22}°C 입니다.\n`;
-          } else {
-            const mockTemp = 18 + Math.floor(Math.random() * 8);
-            contextStr += `* 실시간 날씨 정보 [${matchedRegion} 지역]: 날씨는 맑음(네트워크 백업), 기온은 ${mockTemp}°C 입니다.\n`;
+            return `* 실시간 날씨 정보 [${region} 지역]: 날씨는 ${data.status || '맑음'}, 기온은 ${data.temp || 22}°C 입니다.\n`;
           }
-        } else {
-          const mockTemp = 19 + Math.floor(Math.random() * 6);
-          contextStr += `* 실시간 날씨 정보 [${matchedRegion} 지역]: 날씨는 흐림(네트워크 백업), 기온은 ${mockTemp}°C 입니다.\n`;
         }
+        const mockTemp = 18 + Math.floor(Math.random() * 8);
+        return `* 실시간 날씨 정보 [${region} 지역]: 날씨는 맑음(네트워크 백업), 기온은 ${mockTemp}°C 입니다.\n`;
       } catch (e) {
-        console.error("타 지역 날씨 수급 실패:", e);
-        const mockTemp = 21;
-        contextStr += `* 실시간 날씨 정보 [${matchedRegion} 지역]: 날씨는 맑음(예외 가상 백업), 기온은 ${mockTemp}°C 입니다.\n`;
+        console.error("날씨 수급 실패:", e);
+        return `* 실시간 날씨 정보 [${region} 지역]: 날씨는 맑음(백업), 기온은 20°C 입니다.\n`;
       }
-    }
+    };
+    promises.push(fetchWeather());
 
-    // 3. 내부 ERP - 재고 부족 경고 분석
-    if (cc && /(재고|자재|부족|모자란)/.test(queryText)) {
+    // 3. 내부 ERP - 재고 부족 경고 분석 (항상 조회)
+    const fetchInventory = async () => {
+      if (!cc) return "";
       try {
         const snap = await getDocs(collection(db, "Companies", cc, "Items"));
         const items = snap.docs.map(doc => doc.data());
@@ -81,17 +83,19 @@ export function useAiContextBuilder() {
         
         if (lowStock.length > 0) {
           const summary = lowStock.slice(0, 4).map((it: any) => `[자재명: ${it.item_name}, 현재고: ${it.quantity}개, 안전재고: ${it.safety_stock}개]`).join(", ");
-          contextStr += `* 실시간 ERP 재고 경고: 안전재고 미만 자재가 존재합니다: ${summary}\n`;
-        } else {
-          contextStr += `* 실시간 ERP 재고 정보: 현재 모든 자재의 재고량이 안전재고 이상으로 든든하게 유지되고 있습니다.\n`;
+          return `* 실시간 ERP 재고 경고: 안전재고 미만 자재가 존재합니다: ${summary}\n`;
         }
+        return `* 실시간 ERP 재고 정보: 현재 모든 자재의 재고량이 안전재고 이상으로 든든하게 유지되고 있습니다.\n`;
       } catch (e) {
         console.error("재고부족 분석 실패:", e);
       }
-    }
+      return "";
+    };
+    promises.push(fetchInventory());
 
-    // 4. 내부 ERP - 미결재 건수 요약 분석
-    if (cc && /(결재|대기|미결재|기안)/.test(queryText)) {
+    // 4. 내부 ERP - 미결재 건수 요약 분석 (항상 조회)
+    const fetchApprovals = async () => {
+      if (!cc) return "";
       try {
         const [appSnap, leaveSnap] = await Promise.all([
           getDocs(collection(db, "Companies", cc, "Approvals")),
@@ -100,19 +104,22 @@ export function useAiContextBuilder() {
 
         const myName = appUser?.user_name || "";
         const pendingApprovals = appSnap.docs.map(d => d.data()).filter((d: any) => d.status === "PENDING" && d.approver_name === myName);
-        const pendingLeaves = leaveSnap.docs.map(d => d.data()).filter((d: any) => d.status === "PENDING"); // 휴가는 기본 관리자/대표 승인선
+        const pendingLeaves = leaveSnap.docs.map(d => d.data()).filter((d: any) => d.status === "PENDING"); 
 
         const totalPending = pendingApprovals.length + pendingLeaves.length;
-        contextStr += `* 실시간 결재 대기 현황: 현재 결재 대기 중인 문서가 총 ${totalPending}건 있습니다. (일반 기안서: ${pendingApprovals.length}건, 휴가 신청서: ${pendingLeaves.length}건)\n`;
+        return `* 실시간 결재 대기 현황: 현재 결재 대기 중인 문서가 총 ${totalPending}건 있습니다. (일반 기안서: ${pendingApprovals.length}건, 휴가 신청서: ${pendingLeaves.length}건)\n`;
       } catch (e) {
         console.error("결재 대기 분석 실패:", e);
       }
-    }
+      return "";
+    };
+    promises.push(fetchApprovals());
 
-    // 5. 내부 ERP - 월간 지출 총액 요약 분석
-    if (cc && /(지출|비용|돈|고정비)/.test(queryText)) {
+    // 5. 내부 ERP - 월간 지출 총액 요약 분석 (항상 조회)
+    const fetchExpenses = async () => {
+      if (!cc) return "";
       try {
-        const filterMonth = new Date().toISOString().slice(0, 7); // 당월 YYYY-MM
+        const filterMonth = new Date().toISOString().slice(0, 7); 
         const startDay = `${filterMonth}-01`;
         const endDay = `${filterMonth}-31`;
 
@@ -127,16 +134,19 @@ export function useAiContextBuilder() {
         const fixedTotal = expenses.filter((e: any) => e.category === "FIXED").reduce((sum, e: any) => sum + Number(e.amount || 0), 0);
         const varTotal = expenses.filter((e: any) => e.category === "VARIABLE").reduce((sum, e: any) => sum + Number(e.amount || 0), 0);
         
-        contextStr += `* 실시간 ERP 지출 요약: 이번 달(${Number(filterMonth.split('-')[1])}월) 총 지출은 ${(fixedTotal + varTotal).toLocaleString()}원 입니다. (고정지출: ${fixedTotal.toLocaleString()}원, 변동지출: ${varTotal.toLocaleString()}원)\n`;
+        return `* 실시간 ERP 지출 요약: 이번 달(${Number(filterMonth.split('-')[1])}월) 총 지출은 ${(fixedTotal + varTotal).toLocaleString()}원 입니다. (고정지출: ${fixedTotal.toLocaleString()}원, 변동지출: ${varTotal.toLocaleString()}원)\n`;
       } catch (e) {
         console.error("지출 정보 분석 실패:", e);
       }
-    }
+      return "";
+    };
+    promises.push(fetchExpenses());
 
-    // 6. 내부 ERP - 일정 및 회의 스케줄 RAG 수급 연동
-    if (cc && /(일정|스케줄|스케쥴|회의|미팅|약속|캘린더|달력)/.test(queryText)) {
+    // 6. 내부 ERP - 일정 및 회의 스케줄 RAG 수급 연동 (항상 조회)
+    const fetchSchedule = async () => {
+      if (!cc) return "";
       try {
-        const todayStr = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+        const todayStr = new Date().toISOString().slice(0, 10); 
         const [eventsSnap, meetingsSnap] = await Promise.all([
           getDocs(collection(db, "Companies", cc, "Events")),
           getDocs(collection(db, "Companies", cc, "Meetings"))
@@ -145,7 +155,6 @@ export function useAiContextBuilder() {
         const events = eventsSnap.docs.map(d => ({ id: d.id, ...d.data() as any }));
         const meetings = meetingsSnap.docs.map(d => ({ id: d.id, ...d.data() as any }));
 
-        // 오늘 날짜를 포함하거나 오늘 기준의 다가오는 이벤트/회의 필터링
         const todayEvents = events.filter(e => {
           if (!e.date) return false;
           const start = e.date;
@@ -158,16 +167,15 @@ export function useAiContextBuilder() {
           return m.date === todayStr;
         });
 
-        // 다가오는 전체 일정 (최대 5개까지 RAG 주입)
         const upcomingEvents = events
           .filter(e => e.date && e.date >= todayStr)
           .sort((a, b) => a.date.localeCompare(b.date))
-          .slice(0, 5);
+          .slice(0, 4);
 
         const upcomingMeetings = meetings
           .filter(m => m.date && m.date >= todayStr)
           .sort((a, b) => a.date.localeCompare(b.date))
-          .slice(0, 5);
+          .slice(0, 4);
 
         let scheduleStr = `* 오늘의 실시간 일정 및 회의 스케줄 [기준일: ${todayStr}]:\n`;
         if (todayEvents.length > 0) {
@@ -189,11 +197,19 @@ export function useAiContextBuilder() {
           scheduleStr += `  - 향후 예정된 회의 일정: ` + upcomingMeetings.map(m => `[${m.date} ${m.time || ''} - ${m.title}]`).join(", ") + `\n`;
         }
 
-        contextStr += scheduleStr;
+        return scheduleStr;
       } catch (e) {
         console.error("일정/회의 스케줄 RAG 분석 실패:", e);
       }
-    }
+      return "";
+    };
+    promises.push(fetchSchedule());
+
+    // 병렬 데이터 결합 조립
+    const results = await Promise.all(promises);
+    results.forEach(res => {
+      if (res) contextStr += res;
+    });
 
     return contextStr === "--- [실시간 추가 비즈니스 정보] ---\n" ? "" : contextStr;
   };
