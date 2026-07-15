@@ -11,7 +11,7 @@ interface ApprovalFormModalProps {
   appUser: any;
 }
 
-const DOC_TYPES = ['업무보고서', '기안서', '휴가신청서', '계약승인요청', '기타'];
+const DOC_TYPES = ['업무보고서', '기안서', '휴가신청서', '발주결재', '계약승인요청', '기타'];
 
 const LEAVE_TYPES = [
   { id: 'ANNUAL_DAY', label: '연차 (일 단위)' },
