@@ -6,7 +6,7 @@ import Mascot3D, { MascotMood } from "@/components/dashboard/Mascot3D";
 import LocalAiToggle from "@/components/dashboard/LocalAiToggle";
 import LocalAiResultView from "@/components/dashboard/LocalAiResultView";
 import { toast } from "sonner";
-import { collection, getDocs } from "firebase/firestore";
+import { collection, getDocs, query, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useExcelUploader } from "@/hooks/useExcelUploader";
 import { useAiContextBuilder } from "@/hooks/useAiContextBuilder";
@@ -72,24 +72,89 @@ export default function AiSearchTab({
 
   const [isExporting, setIsExporting] = useState<string | null>(null);
 
+  // 직급 등급체계 정의 (인덱스가 작을수록 더 강력함)
+  const RANK_ORDER = useMemo(() => ["대표", "지점장", "부장", "차장", "과장", "대리", "사원"], []);
+
+  // 역할 및 직급 기반 권한 가드 헬퍼 (마스터는 즉시 통과, 일반 임직원은 모듈 활성화와 직급 등급 조건 통과해야 함)
+  const hasPermission = (moduleId: string | null, minRank: string | null) => {
+    if (appUser?.role === "master") return true;
+
+    // 1. 모듈 활성화 조건 체크
+    if (moduleId && moduleId !== "core") {
+      const isModuleActive = appUser?.activeModules?.[moduleId]?.status === "ACTIVE";
+      if (!isModuleActive) return false;
+    }
+
+    // 2. 직급 제한 체크
+    if (minRank) {
+      const userRank = appUser?.rank || "사원";
+      const userRankIdx = RANK_ORDER.indexOf(userRank);
+      const reqRankIdx = RANK_ORDER.indexOf(minRank);
+      
+      if (userRankIdx === -1 || reqRankIdx === -1 || userRankIdx > reqRankIdx) {
+        return false;
+      }
+    }
+
+    return true;
+  };
+
   // 사용자의 다운로드 및 백업 의도 분석 (Fuzzy)
   const downloadTriggers = useMemo(() => {
     if (!searchQuery.trim()) return null;
     const queryLower = searchQuery.toLowerCase().trim();
-    const isDownloadIntent = /(다운로드|백업|다운|엑셀|excel|내려|받게|저장)/.test(queryLower);
+    const isDownloadIntent = /(다운로드|백업|다운|엑셀|excel|내려|받게|저장|정리|출력|만들어|보고|양식)/.test(queryLower);
     if (!isDownloadIntent) return null;
 
     // 1. 창고 목록 중 매칭되는 창고가 있는지 확인
     const matchedWarehouse = lists.find(l => queryLower.includes(l.list_name.toLowerCase()));
     // 2. 세무/지출/비용 언급 여부 확인
-    const hasTaxIntent = /(세무|지출|비용|돈|회계)/.test(queryLower);
+    const hasTaxIntent = /(세무|지출|비용|돈|회계)/.test(queryLower) && !/(전표|장부)/.test(queryLower);
     // 3. 창고라는 글자만 있고 특정 창고명이 없을 때 전체 창고 백업으로 판정
     const allWarehouses = queryLower.includes("창고") && !matchedWarehouse;
+
+    // 4. 기간 매칭 (@@월부터 @@월까지 전표)
+    const rangeMatch = queryLower.match(/(\d+)\s*월\s*(?:부터|~|-|에서|까지)\s*(\d+)\s*월/);
+    const singleMatch = queryLower.match(/(\d+)\s*월/);
+    const isJournalIntent = /(전표|장부|분개)/.test(queryLower);
+
+    let startMonth = 0;
+    let endMonth = 0;
+    if (rangeMatch) {
+      startMonth = parseInt(rangeMatch[1]);
+      endMonth = parseInt(rangeMatch[2]);
+    } else if (singleMatch) {
+      startMonth = parseInt(singleMatch[1]);
+      endMonth = startMonth;
+    }
+
+    // 5. 급여대장
+    const isPayrollIntent = /(급여|월급|명세서|페이롤)/.test(queryLower);
+    // 6. 근태기록
+    const isAttendanceIntent = /(근태|출퇴근|출근|퇴근|근무)/.test(queryLower);
+    // 7. 휴가신청
+    const isLeaveIntent = /(휴가|연차|월차|반차|조퇴)/.test(queryLower);
+    // 8. 영업 주문서 (수주/발주)
+    const isSalesIntent = /(수주|발주|주문|오더|납품|판매)/.test(queryLower);
+    // 9. 생산지시
+    const isProductionIntent = /(생산|공정|지시|제조)/.test(queryLower);
+    // 10. BOM
+    const isBomIntent = /(bom|자재명세|봄)/.test(queryLower);
+    // 11. 거래처
+    const isClientIntent = /(거래처|고객|회사|파트너)/.test(queryLower);
 
     return {
       warehouse: matchedWarehouse || null,
       allWarehouses,
-      tax: hasTaxIntent
+      tax: hasTaxIntent,
+      journal: isJournalIntent && startMonth > 0 && endMonth > 0 ? { startMonth, endMonth } : null,
+      payroll: isPayrollIntent ? { month: startMonth || new Date().getMonth() + 1 } : null,
+      attendance: isAttendanceIntent ? { month: startMonth || new Date().getMonth() + 1 } : null,
+      leave: isLeaveIntent,
+      sales: isSalesIntent,
+      production: isProductionIntent,
+      bom: isBomIntent,
+      client: isClientIntent
     };
   }, [searchQuery, lists]);
 
@@ -167,6 +232,315 @@ export default function AiSearchTab({
     }
   };
 
+  const handleDownloadJournalEntries = async (startM: number, endM: number) => {
+    const cc = appUser?.company_code;
+    if (!cc) return;
+    setIsExporting("journal");
+    try {
+      const snap = await getDocs(collection(db, "Companies", cc, "JournalEntries"));
+      const entries = snap.docs.map(doc => ({ id: doc.id, ...doc.data() as any }));
+
+      const filtered = entries.filter((e: any) => {
+        if (!e.date) return false;
+        const m = parseInt(e.date.split("-")[1]);
+        return m >= startM && m <= endM;
+      });
+
+      if (filtered.length === 0) {
+        toast.error(`${startM}월부터 ${endM}월 사이의 전표 데이터가 존재하지 않습니다.`);
+        return;
+      }
+
+      const formatted = filtered.map((e: any) => ({
+        "전표 일자": e.date || "",
+        "차변 계정": e.debitAccount || "",
+        "차변 금액": e.debitAmount || 0,
+        "대변 계정": e.creditAccount || "",
+        "대변 금액": e.creditAmount || 0,
+        "적요/설명": e.description || "",
+        "등록 일시": e.created_at ? new Date(e.created_at.seconds * 1000).toLocaleString() : ""
+      }));
+
+      const ws = XLSX.utils.json_to_sheet(formatted);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "일반전표");
+      XLSX.writeFile(wb, `[전표백업]_${startM}월_${endM}월_일반전표.xlsx`);
+      toast.success(`${startM}월 ~ ${endM}월 일반전표 내역 다운로드 완료!`);
+    } catch (e) {
+      console.error(e);
+      toast.error("전표 데이터 수급에 실패했습니다.");
+    } finally {
+      setIsExporting(null);
+    }
+  };
+
+  const handleDownloadPayrolls = async (m: number) => {
+    const cc = appUser?.company_code;
+    if (!cc) return;
+    setIsExporting("payroll");
+    try {
+      const snap = await getDocs(collection(db, "Companies", cc, "Payrolls"));
+      const targetMonth = `${new Date().getFullYear()}-${String(m).padStart(2, '0')}`;
+      const data = snap.docs.map(doc => doc.data()).filter((d: any) => d.month === targetMonth);
+
+      if (data.length === 0) {
+        toast.error(`${m}월 급여대장 데이터가 존재하지 않습니다.`);
+        return;
+      }
+
+      const formatted = data.map((d: any) => ({
+        "귀속월": d.month || "",
+        "사원명": d.employee_name || "",
+        "기본급": d.base_salary || 0,
+        "식대": d.meal_allowance || 0,
+        "자가운전보조": d.vehicle_allowance || 0,
+        "상여금": d.bonus || 0,
+        "소득세": d.income_tax || 0,
+        "국민연금": d.national_pension || 0,
+        "건강보험": d.health_insurance || 0,
+        "고용보험": d.employment_insurance || 0,
+        "실지급액": d.net_pay || 0
+      }));
+
+      const ws = XLSX.utils.json_to_sheet(formatted);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "급여대장");
+      XLSX.writeFile(wb, `[인사백업]_급여대장_${targetMonth}.xlsx`);
+      toast.success(`${m}월 급여대장 다운로드 완료!`);
+    } catch (e) {
+      console.error(e);
+      toast.error("급여 데이터 조회에 실패했습니다.");
+    } finally {
+      setIsExporting(null);
+    }
+  };
+
+  const handleDownloadAttendance = async (m: number) => {
+    const cc = appUser?.company_code;
+    if (!cc) return;
+    setIsExporting("attendance");
+    try {
+      const snap = await getDocs(collection(db, "Companies", cc, "Attendance"));
+      const data = snap.docs.map(doc => doc.data()).filter((d: any) => {
+        if (!d.date) return false;
+        const monthNum = parseInt(d.date.split("-")[1]);
+        return monthNum === m;
+      });
+
+      if (data.length === 0) {
+        toast.error(`${m}월 근태기록 데이터가 존재하지 않습니다.`);
+        return;
+      }
+
+      const formatted = data.map((d: any) => ({
+        "일자": d.date || "",
+        "사원명": d.employee_name || "",
+        "출근시간": d.clock_in || "",
+        "퇴근시간": d.clock_out || "",
+        "근무상태": d.status || "출근",
+        "비고": d.memo || ""
+      }));
+
+      const ws = XLSX.utils.json_to_sheet(formatted);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "근태기록");
+      XLSX.writeFile(wb, `[인사백업]_근태기록_${m}월.xlsx`);
+      toast.success(`${m}월 근태기록 다운로드 완료!`);
+    } catch (e) {
+      console.error(e);
+      toast.error("근태기록 조회에 실패했습니다.");
+    } finally {
+      setIsExporting(null);
+    }
+  };
+
+  const handleDownloadLeaves = async () => {
+    const cc = appUser?.company_code;
+    if (!cc) return;
+    setIsExporting("leave");
+    try {
+      const snap = await getDocs(collection(db, "Companies", cc, "LeaveRequests"));
+      const data = snap.docs.map(doc => doc.data());
+
+      if (data.length === 0) {
+        toast.error("휴가신청 내역 데이터가 존재하지 않습니다.");
+        return;
+      }
+
+      const formatted = data.map((d: any) => ({
+        "기안자": d.employee_name || "",
+        "휴가종류": d.leave_type || "",
+        "시작일": d.start_date || "",
+        "종료일": d.end_date || "",
+        "사용시간/일수": d.duration || "",
+        "결재상태": d.status || "대기",
+        "사유": d.reason || ""
+      }));
+
+      const ws = XLSX.utils.json_to_sheet(formatted);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "휴가신청");
+      XLSX.writeFile(wb, `[인사백업]_휴가신청내역.xlsx`);
+      toast.success("휴가신청내역 다운로드 완료!");
+    } catch (e) {
+      console.error(e);
+      toast.error("휴가신청내역 조회에 실패했습니다.");
+    } finally {
+      setIsExporting(null);
+    }
+  };
+
+  const handleDownloadSalesOrders = async () => {
+    const cc = appUser?.company_code;
+    if (!cc) return;
+    setIsExporting("sales");
+    try {
+      const [salesSnap, ordersSnap] = await Promise.all([
+        getDocs(collection(db, "Companies", cc, "SalesOrders")),
+        getDocs(collection(db, "Companies", cc, "Orders"))
+      ]);
+
+      const sales = salesSnap.docs.map(doc => ({ type: "수주", ...doc.data() as any }));
+      const orders = ordersSnap.docs.map(doc => ({ type: "발주", ...doc.data() as any }));
+      const merged = [...sales, ...orders];
+
+      if (merged.length === 0) {
+        toast.error("주문서/수발주 데이터가 존재하지 않습니다.");
+        return;
+      }
+
+      const formatted = merged.map((d: any) => ({
+        "구분": d.type,
+        "주문번호": d.order_number || d.id || "",
+        "거래처명": d.client_name || "",
+        "일자": d.date || d.order_date || "",
+        "자재명": d.item_name || "",
+        "수량": d.quantity || 0,
+        "단가": d.price || 0,
+        "합계금액": d.total_amount || ((d.quantity || 0) * (d.price || 0)),
+        "상태": d.status || "대기"
+      }));
+
+      const ws = XLSX.utils.json_to_sheet(formatted);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "수발주현황");
+      XLSX.writeFile(wb, `[영업백업]_주문_수발주현황.xlsx`);
+      toast.success("수발주현황 다운로드 완료!");
+    } catch (e) {
+      console.error(e);
+      toast.error("영업 데이터 조회에 실패했습니다.");
+    } finally {
+      setIsExporting(null);
+    }
+  };
+
+  const handleDownloadProductionOrders = async () => {
+    const cc = appUser?.company_code;
+    if (!cc) return;
+    setIsExporting("production");
+    try {
+      const snap = await getDocs(collection(db, "Companies", cc, "ProductionOrders"));
+      const data = snap.docs.map(doc => doc.data());
+
+      if (data.length === 0) {
+        toast.error("생산지시 데이터가 존재하지 않습니다.");
+        return;
+      }
+
+      const formatted = data.map((d: any) => ({
+        "지시 번호": d.instruction_number || "",
+        "생산 제품": d.product_name || "",
+        "목표 수량": d.target_quantity || 0,
+        "완료 수량": d.completed_quantity || 0,
+        "시작 예정일": d.start_date || "",
+        "지시 상태": d.status || "대기",
+        "비고": d.memo || ""
+      }));
+
+      const ws = XLSX.utils.json_to_sheet(formatted);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "생산지시");
+      XLSX.writeFile(wb, `[생산백업]_생산지시현황.xlsx`);
+      toast.success("생산지시현황 다운로드 완료!");
+    } catch (e) {
+      console.error(e);
+      toast.error("생산 데이터 조회에 실패했습니다.");
+    } finally {
+      setIsExporting(null);
+    }
+  };
+
+  const handleDownloadBOM = async () => {
+    const cc = appUser?.company_code;
+    if (!cc) return;
+    setIsExporting("bom");
+    try {
+      const snap = await getDocs(collection(db, "Companies", cc, "BOM"));
+      const data = snap.docs.map(doc => doc.data());
+
+      if (data.length === 0) {
+        toast.error("BOM 데이터가 존재하지 않습니다.");
+        return;
+      }
+
+      const formatted = data.map((d: any) => ({
+        "모품목명": d.parent_item_name || "",
+        "자품목명": d.child_item_name || "",
+        "소요량": d.dosage || 0,
+        "단위": d.unit || "개",
+        "BOM 레벨": d.level || 1,
+        "메모": d.memo || ""
+      }));
+
+      const ws = XLSX.utils.json_to_sheet(formatted);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "BOM목록");
+      XLSX.writeFile(wb, `[생산백업]_BOM목록.xlsx`);
+      toast.success("BOM 목록 다운로드 완료!");
+    } catch (e) {
+      console.error(e);
+      toast.error("BOM 데이터 조회에 실패했습니다.");
+    } finally {
+      setIsExporting(null);
+    }
+  };
+
+  const handleDownloadClients = async () => {
+    const cc = appUser?.company_code;
+    if (!cc) return;
+    setIsExporting("client");
+    try {
+      const snap = await getDocs(collection(db, "Companies", cc, "Clients"));
+      const data = snap.docs.map(doc => doc.data());
+
+      if (data.length === 0) {
+        toast.error("거래처 데이터가 존재하지 않습니다.");
+        return;
+      }
+
+      const formatted = data.map((d: any) => ({
+        "거래처 코드": d.client_code || "",
+        "거래처명": d.client_name || "",
+        "대표자명": d.ceo_name || "",
+        "사업자번호": d.business_number || "",
+        "연락처": d.phone || "",
+        "주소": d.address || "",
+        "구분": d.type || "영업/매출"
+      }));
+
+      const ws = XLSX.utils.json_to_sheet(formatted);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "거래처목록");
+      XLSX.writeFile(wb, `[마스터백]_거래처목록.xlsx`);
+      toast.success("거래처 목록 다운로드 완료!");
+    } catch (e) {
+      console.error(e);
+      toast.error("거래처 데이터 조회에 실패했습니다.");
+    } finally {
+      setIsExporting(null);
+    }
+  };
+
   const [branches, setBranches] = useState<string[]>([]);
 
   useEffect(() => {
@@ -183,8 +557,6 @@ export default function AiSearchTab({
     loadBranches();
   }, [appUser?.company_code]);
 
-  // 3D 마스코트의 생명주기를 완벽히 보존하기 위해 단일 DOM을 사용하고 CSS order로 순서를 제어합니다.
-
   // 동적 시스템 프롬프트 조립 (프로필, 지점목록, ERP 메뉴 컨텍스트 주입)
   const dynamicSystemPrompt = useMemo(() => {
     const weatherInfo = weather 
@@ -199,23 +571,38 @@ export default function AiSearchTab({
       ? `등록된 지점 목록: [본사], ${branches.map(b => `[${b}]`).join(', ')}`
       : "등록된 지점 목록: [본사]만 존재합니다.";
 
-    const menuInfo = `사용 가능한 전체 ERP 메뉴 목록:
-1. 스마트 영업 & 수주: 주문서 접수, 수주/발주 등록, 주문서 현황, 발주 결재함, 확정 발주 관리, 수금 관리
-2. 스마트 회계 & 세무: 지출 현황 (캘린더), 총계정원장 (장부), 일반전표 관리, 금융/세무 통합관리
-3. 생산 & 다단계 BOM: 다단계 BOM 등록, 생산 공정 관리, 생산 완료 및 실적
-4. 스마트 인사 & 급여: 근태 모니터링, 급여 및 대장, 연차 및 휴가, 임직원 권한
-5. 다목적 전자결재: 기안서, 휴가신청서 등 결재 기안 및 승인 대기함 관리`;
+    return `당신은 코빌원 ERP 시스템의 똑똑하고 친절한 AI 업무 비서입니다.
+아래의 [실시간 날씨 정보], [로그인 사용자 정보], [등록된 지점 목록]과 RAG로 공급되는 [추가 비즈니스 정보]를 활용하여 질문에 지능적으로 답변해주세요.
 
-    return `너는 코빌원(COBILONE) ERP 시스템의 최첨단 AI 기능 안내 및 현재 시스템 정보 도우미야.
-아래의 [실시간 시스템 컨텍스트 정보]를 완전히 파악하고, 사용자의 질문에 맞춰 팩트에 입각하여 정확하게 대답해줘.
-
-[실시간 시스템 컨텍스트 정보]
+[기본 시스템 정보]
+- ${weatherInfo}
 - ${userInfo}
-- - ${weatherInfo}
-- - ${branchList}
-- - ${menuInfo}
+- ${branchList}
 
-[답변 원칙]
+[ERP 메뉴 목록 및 이동 경로]
+- '대시보드 홈 / AI 검색': /dashboard?tab=ai (메인 대시보드 및 검색)
+- '일정 / 캘린더': /dashboard?tab=calendar (회사 일정 달력)
+- '재고 대시보드': /dashboard?tab=inventory (자재 총괄 대시보드)
+- '스마트 회계 & 자금': /finance (전표 및 총계정원장 메인)
+- '일반전표 관리': /finance/journal-entries (분개 및 전표 등록)
+- '총계정원장': /finance/general-ledger (장부 조회)
+- '금융/세무 통합관리': /finance/tax-finance (카드/통장/세금계산서 연동)
+- '영업 & 구매 사이클': /sales (수주 및 발주 관리)
+- '수금 관리': /sales?tab=collections (수금 등록 및 미수금)
+- '주문서 현황': /sales?tab=orders (주문서 조회)
+- '생산 & 다단계 BOM': /production (BOM 및 생산 공정)
+- '인사 & 급여 관리': /hr (임직원 급여 및 인사카드)
+- '근태 기록': /hr?tab=attendance (출퇴근 관리)
+- '급여 명세': /hr?tab=payroll (급여 대장 작성)
+- '휴가 관리': /hr?tab=leave (연차 신청 및 승인)
+- '다목적 전자결재': /approval (결재 상신 및 대기함)
+- '창고 재고이동': /branch-transfer (지점간 자재 이동)
+- '입출고 내역': /transactions (전체 수불 기록 조회)
+- '거래처 관리': /clients (고객/거래처 관리)
+- '구독 및 결제 관리': /settings/billing (요금제 및 billing)
+- '환경 설정': /settings (회사 정보 및 권한)
+
+[답변 작성 가이드]
 1. 사용자가 날씨를 물어보면 위의 [실시간 날씨 정보] 및 RAG 데이터를 기반으로 도시별 날씨를 상세하게 안내해줘.
 2. 사용자가 지점 목록이나 사용 가능한 기능(메뉴)을 물어보면 위의 [지점 목록] 및 [ERP 메뉴 목록]에 입각하여 정확하게 대답해줘.
 3. 사용자가 직급이나 역할, 본사코드를 물어보면 위의 [로그인 사용자 정보]에 입각하여 본인의 프로필을 답해줘.
@@ -229,10 +616,8 @@ export default function AiSearchTab({
 
     if (localAi.isAiActive) {
       localAi.setResponse("");
-      // 1. 비동기 5대 정보 RAG 수급 실행 (로딩 중 상태는 isGenerating이 관리함)
       const ragContext = await contextBuilder.buildAiContext(searchQuery);
 
-      // 2. 엑셀 파일 첨부 시 파싱 샘플 컨텍스트 결합
       let excelContext = "";
       if (excelUploader.excelData.length > 0) {
         const sample = excelUploader.excelData.slice(0, 3);
@@ -241,8 +626,6 @@ export default function AiSearchTab({
       }
 
       const finalSystemPrompt = `${dynamicSystemPrompt}\n\n${ragContext}${excelContext}`;
-
-      // 3. 로컬 AI 엔진 질의 전송
       await localAi.askLocalAi(searchQuery, finalSystemPrompt);
     } else {
       if (matchedShortcuts.length > 0) handleShortcutClick(matchedShortcuts[0]);
@@ -263,7 +646,6 @@ export default function AiSearchTab({
     }
   }, [localAi.response, localAi.isGenerating]);
 
-  // 엑셀 파일 인풋 변경 핸들러
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -279,47 +661,40 @@ export default function AiSearchTab({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") { e.preventDefault(); handleSearchSubmit(); }
+    if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+      handleSearchSubmit();
+    }
   };
 
-  // 날씨 파티클 캐싱
-  const rainParticles = useMemo(() => Array.from({ length: 30 }).map(() => ({
-    left: Math.random() * 100, top: -50 + Math.random() * 20, delay: Math.random() * 1.5, duration: 0.6 + Math.random() * 0.4
-  })), []);
-  const snowParticles = useMemo(() => Array.from({ length: 30 }).map(() => ({
-    left: Math.random() * 100, top: -30 + Math.random() * 20, delay: Math.random() * 3, duration: 2.5 + Math.random() * 1.5, scale: 0.5 + Math.random() * 0.7
-  })), []);
-  const mistLayers = useMemo(() => Array.from({ length: 4 }).map((_, i) => ({
-    left: Math.random() * 80, top: Math.random() * 80, width: 180 + Math.random() * 220, height: 120 + Math.random() * 120, delay: i * 2.5
-  })), []);
-  const sunSparkles = useMemo(() => Array.from({ length: 25 }).map(() => ({
-    left: Math.random() * 100, top: 20 + Math.random() * 65, delay: Math.random() * 4.5, duration: 3.5 + Math.random() * 2.0, scale: 0.4 + Math.random() * 0.8
-  })), []);
-
   return (
-    <div className="relative w-full flex-1 flex flex-col items-center justify-start p-8 pt-16 transition-all duration-300">
-      {/* 날씨 배경 파티클 */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden z-0">
-        {weather?.status === '비' && rainParticles.map((p, i) => (
-          <div key={`rain-${i}`} className="rain-line" style={{ left: `${p.left}%`, top: `${p.top}px`, animationDelay: `${p.delay}s`, animationDuration: `${p.duration}s` }} />
-        ))}
-        {weather?.status === '눈' && snowParticles.map((p, i) => (
-          <div key={`snow-${i}`} className="snow-dot" style={{ left: `${p.left}%`, top: `${p.top}px`, animationDelay: `${p.delay}s`, animationDuration: `${p.duration}s`, transform: `scale(${p.scale})` }} />
-        ))}
-        {weather?.status === '흐림' && mistLayers.map((p, i) => (
-          <div key={`mist-${i}`} className="mist-cloud-layer" style={{ left: `${p.left}%`, top: `${p.top}%`, width: `${p.width}px`, height: `${p.height}px`, animationDelay: `${p.delay}s` }} />
-        ))}
-        {weather?.status === '맑음' && (
-          <>
-            <div className="absolute top-10 right-10 w-64 h-64 bg-orange-200/15 dark:bg-orange-500/5 rounded-full filter blur-3xl animate-pulse" />
-            {sunSparkles.map((p, i) => (
-              <div key={`sparkle-${i}`} className="sun-sparkle" style={{ left: `${p.left}%`, top: `${p.top}%`, animationDelay: `${p.delay}s`, animationDuration: `${p.duration}s`, transform: `scale(${p.scale})` }} />
-            ))}
-          </>
-        )}
+    <div className="w-full bg-white/40 dark:bg-neutral-900/10 border border-neutral-200/65 dark:border-neutral-800/80 rounded-[32px] p-6 shadow-xl backdrop-blur-2xl transition-all duration-[600ms] flex flex-col space-y-6">
+      <div ref={dragContainerRef} className="relative w-full h-[180px] flex items-center justify-center pointer-events-none z-20">
+        
+        {/* Mascot drag & interaction wrapper */}
+        <div 
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          style={{ transform: `translate(${mascotDrag.x}px, ${mascotDrag.y}px)` }}
+          className="absolute z-20 cursor-grab active:cursor-grabbing pointer-events-auto"
+        >
+          <Mascot3D 
+            mascotMood={mascotMood} 
+            isDraggingMascot={isDraggingMascot}
+            isSearching={isSearching}
+          />
+        </div>
+
+        {/* Mascot Speech Bubble */}
+        <div className="absolute top-0 z-10 bg-white/95 dark:bg-neutral-900/95 border border-neutral-200 dark:border-neutral-800 px-5 py-3 rounded-2xl shadow-lg max-w-[280px] pointer-events-none text-center">
+          <p className="text-[11px] font-extrabold text-neutral-800 dark:text-neutral-200 leading-normal whitespace-pre-line">
+            {mascotBubble}
+          </p>
+          <div className="absolute bottom-[-6px] left-1/2 -translate-x-1/2 w-3 h-3 bg-white dark:bg-neutral-900 border-r border-b border-neutral-200 dark:border-neutral-800 rotate-45" />
+        </div>
       </div>
 
-      <div className="w-full max-w-4xl flex flex-col items-center justify-center space-y-3 z-10">
+      <div className="w-full max-w-4xl flex flex-col items-center justify-center space-y-3 z-10 mx-auto">
         {/* 날씨 배지 */}
         {weather && (
           <div className="order-1 z-10 flex items-center gap-2 bg-white/60 dark:bg-neutral-900/60 backdrop-blur-md px-4 py-2 rounded-full border border-neutral-200/50 dark:border-neutral-800 text-xs font-bold shadow-sm">
@@ -358,35 +733,13 @@ export default function AiSearchTab({
         }`}>
           <svg className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-40 h-40 pointer-events-none overflow-visible">
             {(mascotDrag.x !== 0 || mascotDrag.y !== 0) && (
-              <path d={`M 80 80 Q ${80 + mascotDrag.x / 2} ${80 + mascotDrag.y / 2} ${80 + mascotDrag.x} ${80 + mascotDrag.y}`} stroke="#3b82f6" strokeWidth="3.5" strokeDasharray="4 4" fill="transparent" className="opacity-70" />
+              <line x1="0" y1="0" x2={-mascotDrag.x} y2={-mascotDrag.y} stroke="#3b82f6" strokeWidth="2.5" strokeDasharray="5 5" opacity="0.65" />
             )}
           </svg>
-          <div ref={dragContainerRef} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp}
-            style={{ transform: `translate(${mascotDrag.x}px, ${mascotDrag.y}px) scale(${1 + Math.min(0.2, Math.hypot(mascotDrag.x, mascotDrag.y) / 450)})`, touchAction: 'none' }}
-            className="relative cursor-grab active:cursor-grabbing select-none flex flex-col items-center justify-center">
-            <div className="relative -mb-4 bg-white dark:bg-neutral-800 px-4 py-2.5 rounded-2xl shadow-lg text-xs font-bold text-neutral-800 dark:text-neutral-100 border border-neutral-100 dark:border-neutral-700 text-center leading-snug max-w-[340px] select-none pointer-events-none whitespace-normal break-keep z-30">
-              {mascotBubble}
-              <div className="absolute -bottom-[7px] left-1/2 -translate-x-1/2 w-3 h-3 bg-white dark:bg-neutral-800 border-r border-b border-neutral-100 dark:border-neutral-700 rotate-45 z-20" />
-            </div>
-            <Mascot3D mascotMood={mascotMood} isDraggingMascot={isDraggingMascot} isSearching={isSearching} />
-          </div>
         </div>
 
-        {/* 검색 영역 (마스코트가 transform으로 이동하는 범위를 고려하여 고정된 order-4 순서 유지) */}
-        <div className="order-4 w-full max-w-4xl space-y-2.5 pt-16">
-          
-          {/* 엑셀 파일 파싱 완료 뱃지 */}
-          {excelUploader.fileName && (
-            <div className="flex items-center gap-2 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/50 px-3 py-1.5 rounded-xl text-xs text-emerald-700 dark:text-emerald-400 font-bold w-fit animate-in slide-in-from-top-1">
-              <FileSpreadsheet className="w-4 h-4" />
-              <span>{excelUploader.fileName} ({excelUploader.excelData.length}행 파싱 완료)</span>
-              <button type="button" onClick={excelUploader.handleReset} className="hover:text-emerald-900 dark:hover:text-emerald-200 transition">
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          )}
-
-          {/* 검색바 */}
+        {/* Search Bar / Input wrapper */}
+        <div className="order-4 w-full space-y-4 pt-16">
           <div className="relative bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-lg p-2.5 flex items-center gap-3 focus-within:ring-2 focus-within:ring-blue-500/50 transition-all">
             <input 
               type="file" 
@@ -413,7 +766,7 @@ export default function AiSearchTab({
               </button>
             )}
 
-            {/* 돋보기 위 AI 토글 + 검색 버튼 묶음 */}
+            {/* AI Toggle + Search Button */}
             <div className="relative flex flex-col items-center shrink-0 gap-1">
               <LocalAiToggle
                 isAiActive={localAi.isAiActive}
@@ -451,13 +804,22 @@ export default function AiSearchTab({
                 </div>
                 <div className="min-w-0">
                   <h4 className="text-xs font-bold text-neutral-800 dark:text-neutral-200">데이터 백업/다운로드 퀵 액션</h4>
-                  <p className="text-[10px] text-neutral-400 dark:text-neutral-500 truncate mt-0.5">요청한 엑셀 데이터를 즉석 생성하여 다운로드합니다.</p>
+                  <p className="text-[10px] text-neutral-400 dark:text-neutral-500 truncate mt-0.5">권한 등급에 부합하는 자료의 다운로드를 지원합니다.</p>
                 </div>
               </div>
               <div className="flex flex-wrap gap-2 w-full sm:w-auto shrink-0 justify-end">
-                {/* 특정 창고 엑셀 다운로드 */}
+                
+                {/* 특정 창고 엑셀 다운로드 (지사 직원의 경우 공용 창고 및 본인 지점 창고만 필터링하여 허가) */}
                 {(downloadTriggers.warehouse || downloadTriggers.allWarehouses) && (
-                  lists.filter(l => downloadTriggers.allWarehouses || l.list_name.toLowerCase().includes(downloadTriggers.warehouse?.list_name.toLowerCase() || "")).map(l => (
+                  lists.filter(l => {
+                    const isAllowedWarehouse = downloadTriggers.allWarehouses || l.list_name.toLowerCase().includes(downloadTriggers.warehouse?.list_name.toLowerCase() || "");
+                    if (!isAllowedWarehouse) return false;
+                    if (appUser?.role === "master") return true;
+                    // 지사 직원은 본인 소속 지사 창고 및 공용 창고만 엑셀 다운로드 허용
+                    const isCommon = !l.branch_id || l.branch_id === "common";
+                    const isMyBranch = l.branch_id === appUser?.branch_id;
+                    return isCommon || isMyBranch;
+                  }).map(l => (
                     <button
                       key={l.list_id}
                       onClick={() => handleDownloadWarehouse(l.list_id, l.list_name)}
@@ -468,14 +830,103 @@ export default function AiSearchTab({
                     </button>
                   ))
                 )}
-                {/* 세무/지출 엑셀 다운로드 */}
-                {downloadTriggers.tax && (
+
+                {/* 세무/지출 엑셀 다운로드 (회계 모듈 활성 & 부장 직급 이상만) */}
+                {downloadTriggers.tax && hasPermission("finance", "부장") && (
                   <button
                     onClick={handleDownloadExpenses}
                     disabled={isExporting !== null}
                     className="flex-1 sm:flex-none flex items-center justify-center gap-1 px-3 py-1.5 text-[10px] font-bold text-white bg-pink-600 hover:bg-pink-700 disabled:bg-neutral-400 rounded-lg shadow-sm transition-all"
                   >
                     {isExporting === "expenses" ? "생성중..." : "📥 세무내역 받기"}
+                  </button>
+                )}
+
+                {/* 특정 기간 전표 다운로드 단추 (회계 모듈 활성 & 부장 직급 이상만) */}
+                {downloadTriggers.journal && hasPermission("finance", "부장") && (
+                  <button
+                    onClick={() => handleDownloadJournalEntries(downloadTriggers.journal!.startMonth, downloadTriggers.journal!.endMonth)}
+                    disabled={isExporting !== null}
+                    className="flex-1 sm:flex-none flex items-center justify-center gap-1 px-3 py-1.5 text-[10px] font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:bg-neutral-400 rounded-lg shadow-sm transition-all"
+                  >
+                    {isExporting === "journal" ? "생성중..." : `📥 ${downloadTriggers.journal.startMonth}월~${downloadTriggers.journal.endMonth}월 전표 받기`}
+                  </button>
+                )}
+
+                {/* 급여대장 다운로드 단추 (인사 모듈 활성 & 대표/지점장 극비 권한 소유자만) */}
+                {downloadTriggers.payroll && hasPermission("hr", "지점장") && (
+                  <button
+                    onClick={() => handleDownloadPayrolls(downloadTriggers.payroll!.month)}
+                    disabled={isExporting !== null}
+                    className="flex-1 sm:flex-none flex items-center justify-center gap-1 px-3 py-1.5 text-[10px] font-bold text-white bg-violet-600 hover:bg-violet-700 disabled:bg-neutral-400 rounded-lg shadow-sm transition-all"
+                  >
+                    {isExporting === "payroll" ? "생성중..." : `📥 ${downloadTriggers.payroll.month}월 급여대장 받기`}
+                  </button>
+                )}
+
+                {/* 근태기록 다운로드 단추 (인사 모듈 활성 & 부장 직급 이상만) */}
+                {downloadTriggers.attendance && hasPermission("hr", "부장") && (
+                  <button
+                    onClick={() => handleDownloadAttendance(downloadTriggers.attendance!.month)}
+                    disabled={isExporting !== null}
+                    className="flex-1 sm:flex-none flex items-center justify-center gap-1 px-3 py-1.5 text-[10px] font-bold text-white bg-cyan-600 hover:bg-cyan-700 disabled:bg-neutral-400 rounded-lg shadow-sm transition-all"
+                  >
+                    {isExporting === "attendance" ? "생성중..." : `📥 ${downloadTriggers.attendance.month}월 근태기록 받기`}
+                  </button>
+                )}
+
+                {/* 휴가신청 다운로드 단추 (인사 모듈 활성 & 부장 직급 이상만) */}
+                {downloadTriggers.leave && hasPermission("hr", "부장") && (
+                  <button
+                    onClick={handleDownloadLeaves}
+                    disabled={isExporting !== null}
+                    className="flex-1 sm:flex-none flex items-center justify-center gap-1 px-3 py-1.5 text-[10px] font-bold text-white bg-amber-600 hover:bg-amber-700 disabled:bg-neutral-400 rounded-lg shadow-sm transition-all"
+                  >
+                    {isExporting === "leave" ? "생성중..." : "📥 휴가신청내역 받기"}
+                  </button>
+                )}
+
+                {/* 영업/주문서 다운로드 단추 (영업 모듈 활성 & 대리 직급 이상만) */}
+                {downloadTriggers.sales && hasPermission("sales", "대리") && (
+                  <button
+                    onClick={handleDownloadSalesOrders}
+                    disabled={isExporting !== null}
+                    className="flex-1 sm:flex-none flex items-center justify-center gap-1 px-3 py-1.5 text-[10px] font-bold text-white bg-rose-600 hover:bg-rose-700 disabled:bg-neutral-400 rounded-lg shadow-sm transition-all"
+                  >
+                    {isExporting === "sales" ? "생성중..." : "📥 수발주현황 받기"}
+                  </button>
+                )}
+
+                {/* 생산지시 다운로드 단추 (생산 모듈 활성 & 과장 직급 이상만) */}
+                {downloadTriggers.production && hasPermission("production", "과장") && (
+                  <button
+                    onClick={handleDownloadProductionOrders}
+                    disabled={isExporting !== null}
+                    className="flex-1 sm:flex-none flex items-center justify-center gap-1 px-3 py-1.5 text-[10px] font-bold text-white bg-teal-600 hover:bg-teal-700 disabled:bg-neutral-400 rounded-lg shadow-sm transition-all"
+                  >
+                    {isExporting === "production" ? "생성중..." : "📥 생산지시 받기"}
+                  </button>
+                )}
+
+                {/* BOM 목록 다운로드 단추 (생산 모듈 활성 & 과장 직급 이상만) */}
+                {downloadTriggers.bom && hasPermission("production", "과장") && (
+                  <button
+                    onClick={handleDownloadBOM}
+                    disabled={isExporting !== null}
+                    className="flex-1 sm:flex-none flex items-center justify-center gap-1 px-3 py-1.5 text-[10px] font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:bg-neutral-400 rounded-lg shadow-sm transition-all"
+                  >
+                    {isExporting === "bom" ? "생성중..." : "📥 BOM 목록 받기"}
+                  </button>
+                )}
+
+                {/* 거래처 목록 다운로드 단추 (과장 직급 이상만) */}
+                {downloadTriggers.client && hasPermission("core", "과장") && (
+                  <button
+                    onClick={handleDownloadClients}
+                    disabled={isExporting !== null}
+                    className="flex-1 sm:flex-none flex items-center justify-center gap-1 px-3 py-1.5 text-[10px] font-bold text-white bg-gray-700 hover:bg-gray-800 disabled:bg-neutral-400 rounded-lg shadow-sm transition-all"
+                  >
+                    {isExporting === "client" ? "생성중..." : "📥 거래처 목록 받기"}
                   </button>
                 )}
               </div>
