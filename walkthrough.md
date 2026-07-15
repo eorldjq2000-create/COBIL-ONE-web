@@ -45,8 +45,15 @@
 * **품질 클레임 일람 및 접수 UI**: [page.tsx](file:///C:/Users/cs376/안티그래비티/코빌원/MY-DB/src/app/orders/quality-claims/page.tsx)를 구현하여, 지점별 접수 전표 목록 노출, 모달 대화상자를 통한 자재/수량/결함사유 기입 및 클레임 조치 종결 인터페이스를 완결했습니다.
 * **극 세분화 및 빌드 성공**: 200줄 제한 규칙을 준수하여 가독성을 높였고 컴파일 빌드를 아무 에러 없이 성공했습니다.
 
+## 📌 SCM-MES V14 초고도화 패키지 구현 완료 (완료)
+* **WORM 감사 추적 보안 규칙 탑재**: `firestore.rules` 보안 규칙을 개정하여 `AuditTrailLogs` 및 `VisionFeedbackLogs`, `BypassRoutes` 컬렉션의 수정/삭제 권한을 원천 영구 차단(`allow update, delete: if false;`)하여 위변조가 불가능한 불변 감사 원장을 수립했습니다.
+* **S&OP 긴급 우회 (Emergency Bypass) 트랜잭션**: [route.ts](file:///C:/Users/cs376/안티그래비티/코빌원/MY-DB/src/app/api/scm/route.ts)에 판매 계획(S&OP) 결재 지연 시 우회할 수 있는 긴급 구동 분기 및 PIN 사유 기입 트랜잭션을 적용했습니다.
+* **이유 코드(Reason Code) 필수 수동 우회**: [useBypassRouting.ts](file:///C:/Users/cs376/안티그래비티/코빌원/MY-DB/src/hooks/useBypassRouting.ts)를 통해 무분별한 우회를 모럴 해저드 방어용 예외 사유 선택 코드로 제한 기동하는 훅을 구현했습니다.
+* **비전 MLOps 피드백 루프**: [useVisionFeedback.ts](file:///C:/Users/cs376/안티그래비티/코빌원/MY-DB/src/hooks/useVisionFeedback.ts)를 설계하여 비전 오검출 판정 교정 로그를 재학습 파이프라인으로 피딩하는 큐를 적재하도록 완료했습니다.
+* **대화면 Zero-login Dashboard**: [page.tsx (viewer)](file:///C:/Users/cs376/안티그래비티/코빌원/MY-DB/src/app/dashboard/viewer/page.tsx) 및 [MicroStopChart.tsx](file:///C:/Users/cs376/안티그래비티/코빌원/MY-DB/src/components/dashboard/MicroStopChart.tsx)를 구현하여, 로그인 없이 55~75인치 대형 디스플레이에 IoT 미세 정지 요약 집계 가동률을 안전하게 관제 송출하는 프리미엄 다크 테마 뷰어를 탑재했습니다.
+
 ---
-*현황*: **1. SCM/물류 모듈 기초 뼈대 아키텍처 및 6대 핵심 모듈 (견적, 입고, 출하, 반품, 실사, 품질) 개발 및 상호 연동 완료.**
+*현황*: **1. SCM/물류 모듈 기초 뼈대 아키텍처 및 6대 핵심 모듈 (견적, 입고, 출하, 반품, 실사, 품질) 개발, 그리고 SCM-MES V14 초고도화 데이터 무결성 5대 안전핀 이식 및 빌드 통과 완료.**
 
 ---
 *연관 허브: [[ERP_로드맵]]*
