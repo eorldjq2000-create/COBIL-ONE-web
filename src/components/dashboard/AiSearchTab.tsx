@@ -249,9 +249,9 @@ export default function AiSearchTab({
           </p>
         </div>
 
-        {/* 마스코트 (3D Canvas의 렌더 왜곡/다리 찢어짐 현상을 막기 위해 CSS transition-all을 완전히 배제하고 즉각적인 위치 및 크기 변경만 허용함) */}
-        <div className={`relative flex flex-col items-center justify-center w-full max-w-md z-20 ${
-          isSearching ? "order-last mt-10 mb-2 scale-[0.75] origin-center" : "order-3 mt-1 -mb-[72px]"
+        {/* 마스코트 (3D Canvas 왜곡과 하얀 네모 깨짐을 완벽히 방지하며 부드럽게 복귀하기 위해, 스케일/사이즈 변화를 차단하고 오직 Y축 transform만 스무스하게 이동함) */}
+        <div className={`relative flex flex-col items-center justify-center w-full max-w-md z-20 order-3 mt-1 -mb-[72px] transition-transform duration-[600ms] ease-out will-change-transform ${
+          isSearching ? "translate-y-[450px]" : "translate-y-0"
         }`}>
           <svg className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-40 h-40 pointer-events-none overflow-visible">
             {(mascotDrag.x !== 0 || mascotDrag.y !== 0) && (
@@ -269,7 +269,7 @@ export default function AiSearchTab({
           </div>
         </div>
 
-        {/* 검색 영역 (마스코트 하단 이동 시를 고려해 order-4 배치) */}
+        {/* 검색 영역 (마스코트가 transform으로 이동하는 범위를 고려하여 고정된 order-4 순서 유지) */}
         <div className="order-4 w-full max-w-4xl space-y-2.5 pt-16">
           
           {/* 엑셀 파일 파싱 완료 뱃지 */}
