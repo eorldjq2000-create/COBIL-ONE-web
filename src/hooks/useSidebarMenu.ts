@@ -89,6 +89,7 @@ export function useSidebarMenu(onClose: () => void) {
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   const [newListName, setNewListName] = useState("")
+  const [newBranchId, setNewBranchId] = useState("")
 
   const [editingList, setEditingList] = useState<InventoryList | null>(null)
   const [editingListForm, setEditingListForm] = useState({ name: "", branch_id: "" })
@@ -136,13 +137,18 @@ export function useSidebarMenu(onClose: () => void) {
     )
     
     const unsubscribe = onSnapshot(listsQuery, (snapshot) => {
-      const data = snapshot.docs.map(doc => ({ list_id: doc.id, ...doc.data() })) as InventoryList[]
+      const data = snapshot.docs.map(doc => ({ list_id: doc.id, ...doc.data() })) as any[]
       data.sort((a, b) => a.list_name.localeCompare(b.list_name))
       
-      const isHQAuth = appUser.role === 'master' || appUser.branch === 'HQ' || appUser.branch === '본사' || appUser.custom_permissions?.canViewAllBranches
-      const filteredData = isHQAuth 
-        ? data 
-        : data.filter(item => item.list_name === appUser.branch)
+      const isHQAuth = appUser.role === 'master' || appUser.role === 'admin' || appUser.branch === 'HQ' || appUser.branch === '본사' || appUser.custom_permissions?.canViewAllBranches
+      const filteredData = data.filter(item => {
+        // 1. 매핑 지점이 없으면 공용 창고 -> 모든 직원이 다 조회 가능
+        if (!item.branch_id) return true
+        // 2. 본사 소속 및 대표/마스터 권한은 지점창고도 전부 다 조회 가능
+        if (isHQAuth) return true
+        // 3. 지사 사용자는 자기 지점과 매핑된 창고만 조회 가능
+        return item.branch_id === appUser.branch || item.list_name === appUser.branch
+      })
         
       setLists(filteredData)
     }, (error) => {
@@ -218,11 +224,13 @@ export function useSidebarMenu(onClose: () => void) {
       await addDoc(collection(db, "Companies", companyCode, "Inventory_Lists"), {
         company_code: companyCode,
         list_name: newListName.trim(),
+        branch_id: newBranchId || null,
         is_deleted: false,
         created_at: serverTimestamp()
       })
       toast.success("새 창고가 추가되었습니다.")
       setNewListName("")
+      setNewBranchId("")
       setIsCreateModalOpen(false)
       setIsListsExpanded(true)
     } catch (error) {
@@ -282,6 +290,8 @@ export function useSidebarMenu(onClose: () => void) {
     setIsCreateModalOpen,
     newListName,
     setNewListName,
+    newBranchId,
+    setNewBranchId,
     editingList,
     setEditingList,
     editingListForm,

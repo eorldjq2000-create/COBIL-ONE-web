@@ -37,6 +37,8 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
     setIsCreateModalOpen,
     newListName,
     setNewListName,
+    newBranchId,
+    setNewBranchId,
     editingList,
     setEditingList,
     editingListForm,
@@ -171,6 +173,10 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
         setIsCreateModalOpen={setIsCreateModalOpen}
         newListName={newListName}
         setNewListName={setNewListName}
+        newBranchId={newBranchId}
+        setNewBranchId={setNewBranchId}
+        branches={branches}
+        appUser={appUser}
         handleCreateList={handleCreateList}
       />
     </>
