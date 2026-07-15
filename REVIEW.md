@@ -22,3 +22,6 @@ When reviewing changes, analyze and prioritize the following categories:
 ## Specific Exclusions
 - Do not flag missing TypeScript types for experimental layout variables.
 - Ignore minor layout margins or paddings unless they visibly break responsive layouts.
+
+---
+*연관 허브: [[ERP_로드맵]]*

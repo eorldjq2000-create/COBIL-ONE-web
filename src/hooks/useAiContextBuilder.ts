@@ -205,8 +205,33 @@ export function useAiContextBuilder() {
     };
     promises.push(fetchSchedule());
 
-    // 7. 실시간 인터넷 웹 검색 RAG 수급 연동 (대시보드 외 일반 질문 대응용)
+    // 7. SCM 출하 대기 정보 RAG 연동 (출하/배송 질문 시 실행)
+    const fetchShipments = async () => {
+      if (!cc) return "";
+      try {
+        const snap = await getDocs(collection(db, "Companies", cc, "Shipments"));
+        const shipments = snap.docs.map(doc => doc.data());
+        const pending = shipments.filter((s: any) => s.status_history && s.status_history[s.status_history.length - 1]?.status !== "DELIVERED");
+        
+        if (pending.length > 0) {
+          const details = pending.slice(0, 3).map((s: any) => `[송장: ${s.invoice_no || '미지정'}, 현재상태: ${s.status_history[s.status_history.length - 1]?.status || 'READY'}]`).join(", ");
+          return `* 실시간 ERP 출하/배송 현황: 현재 대기 또는 배송 진행 중인 출하 건이 ${pending.length}건 존재합니다: ${details}\n`;
+        }
+        return `* 실시간 ERP 출하/배송 정보: 대기 중이거나 진행 중인 미완료 출하 정보가 없습니다.\n`;
+      } catch (e) {
+        console.error("출하 현황 RAG 수급 실패:", e);
+      }
+      return "";
+    };
+
+    // 8. 실시간 인터넷 웹 검색 RAG 수급 연동 (시맨틱 라우터를 통해 수치 질문 시 자동 스킵)
     const fetchWebSearch = async () => {
+      // [에이전틱 라우팅]: 질문에 수치, 출하, 재고, 결재 등 정형 데이터 키워드가 있으면 웹 RAG API 쿼리를 우회 차단 (할루시네이션 방어 및 토큰 절감)
+      const isStructuredQuery = /출하|배송|재고|결재|지출|돈|금액|개수|잔액|전표|회계/i.test(queryText);
+      if (isStructuredQuery) {
+        return ""; 
+      }
+
       try {
         const res = await fetch(`/api/search?q=${encodeURIComponent(queryText)}`);
         if (res.ok) {
@@ -220,6 +245,11 @@ export function useAiContextBuilder() {
       }
       return "";
     };
+
+    // 질문 목적에 맞춰 선택적으로 SCM 출하/배송 쿼리를 큐에 적재
+    if (/출하|배송|송장|택배/i.test(queryText)) {
+      promises.push(fetchShipments());
+    }
     promises.push(fetchWebSearch());
 
     // 병렬 데이터 결합 조립

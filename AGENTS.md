@@ -12,3 +12,6 @@ This version has breaking changes — APIs, conventions, and file structure may 
 ## 날짜 및 시간 처리 규칙 (KST Timezone Rule)
 - **원칙**: 코빌원(COBIL-ONE)에서 생성되는 모든 시스템 내장 기능, 출퇴근 기록, 예약 및 기안일자 등의 기준 시간은 무조건 **한국 표준시(KST, UTC+9)**로 처리해야 합니다.
 - **구현 방법**: `new Date().toISOString()` 등 기본 UTC 메서드를 사용할 때 시차가 발생하는 버그가 잦으므로, 로컬 시간을 기준으로 `YYYY-MM-DD` 형태를 추출하거나 한국 시간 오프셋을 계산하여 저장해야 합니다.
+
+---
+*연관 허브: [[ERP_로드맵]]*
