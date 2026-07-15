@@ -396,6 +396,25 @@ service cloud.firestore {
         allow update: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6 && hasBranchAccess(resource.data.get('branch_id', null));
         allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6 && hasBranchAccess(resource.data.get('branch_id', null));
       }
+
+      // 감사 추적 로그 WORM(Write Once, Read Many) 불변 처리
+      match /AuditTrailLogs/{logId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow create: if isAuthenticated() && belongsToCompany(companyCode);
+        allow update, delete: if false; // 수정/삭제는 영구적 불허
+      }
+
+      // AI 비전 MLOps 피드백 로그 WORM 처리
+      match /VisionFeedbackLogs/{logId} {
+        allow read, create: if isAuthenticated() && belongsToCompany(companyCode);
+        allow update, delete: if false;
+      }
+
+      // 우회 공정 라우팅 로그 WORM 처리
+      match /BypassRoutes/{routeId} {
+        allow read, create: if isAuthenticated() && belongsToCompany(companyCode);
+        allow update, delete: if false;
+      }
     }
 
 

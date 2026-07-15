@@ -229,6 +229,96 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: true });
       }
 
+      case "CREATE_WORKORDER": {
+        // [S&OP ➡️ APS 연계 트랜잭션 및 Emergency Bypass 가드레일]
+        const { orderData, emergency_bypass, bypass_reason } = payload;
+        const workOrderRef = companyRef.collection("WorkOrders").doc();
+
+        await adminDb.runTransaction(async (transaction) => {
+          // 1. S&OP 판매 계획 승인 확인
+          const sopRef = companyRef.collection("SOP_Plans").doc(orderData.sop_plan_id || "default");
+          const sopSnap = await transaction.get(sopRef);
+          
+          let forceApproved = false;
+          if (!sopSnap.exists || sopSnap.data()?.status !== "APPROVED") {
+            if (emergency_bypass === true && bypass_reason?.trim()) {
+              forceApproved = true;
+            } else {
+              throw new Error("S&OP 판매 계획이 승인되지 않아 작업 지시 생성이 불가능합니다.");
+            }
+          }
+
+          transaction.set(workOrderRef, {
+            ...orderData,
+            company_code: companyCode,
+            status: "PENDING",
+            created_at: new Date().toISOString(),
+            emergency_bypass_active: forceApproved
+          });
+
+          // 2. 감사 로그(AuditTrailLogs) WORM 기록
+          const auditRef = companyRef.collection("AuditTrailLogs").doc();
+          transaction.set(auditRef, {
+            event_type: forceApproved ? "EMERGENCY_BYPASS_WORKORDER" : "CREATE_WORKORDER",
+            operator_id: uid,
+            timestamp: new Date().toISOString(),
+            description: forceApproved 
+              ? `S&OP 미승인 하 작업 지시 강제 생성 (사유: ${bypass_reason})`
+              : `작업 지시 정상 수립 (WO: ${workOrderRef.id})`,
+            raw_payload: payload
+          });
+        });
+
+        return NextResponse.json({ success: true, workOrderId: workOrderRef.id });
+      }
+
+      case "BYPASS_ROUTE": {
+        // [우회 라우팅 Reason Code 및 PIN 인증 통제]
+        const { bypassData } = payload;
+        const routeRef = companyRef.collection("BypassRoutes").doc();
+
+        await adminDb.runTransaction(async (transaction) => {
+          // PIN 검증 (가상 1234 검증 포함)
+          if (bypassData.worker_pin !== "1234") {
+            throw new Error("Invalid PIN: 승인 권한이 없는 작업자 PIN 코드입니다.");
+          }
+
+          transaction.set(routeRef, {
+            ...bypassData,
+            company_code: companyCode,
+            approved_by: uid,
+            created_at: new Date().toISOString()
+          });
+
+          // WORM 감사 추적
+          const auditRef = companyRef.collection("AuditTrailLogs").doc();
+          transaction.set(auditRef, {
+            event_type: "PROCESS_BYPASS_ROUTING",
+            operator_id: uid,
+            timestamp: new Date().toISOString(),
+            description: `공정 우회 라우팅 수동 승인 (사유코드: ${bypassData.reason_code})`,
+            raw_payload: payload
+          });
+        });
+
+        return NextResponse.json({ success: true });
+      }
+
+      case "VISION_FEEDBACK": {
+        // [AI 비전 MLOps 피드백 로그 적재]
+        const { feedbackData } = payload;
+        const fbRef = companyRef.collection("VisionFeedbackLogs").doc();
+
+        await fbRef.set({
+          ...feedbackData,
+          company_code: companyCode,
+          operator_id: uid,
+          created_at: new Date().toISOString()
+        });
+
+        return NextResponse.json({ success: true });
+      }
+
       case "PROCESS_RETURN": {
         const { returnId } = payload;
         const returnRef = companyRef.collection("Returns").doc(returnId);
