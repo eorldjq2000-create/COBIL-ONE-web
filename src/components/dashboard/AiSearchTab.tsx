@@ -731,7 +731,16 @@ export default function AiSearchTab({
 
   return (
     <div className="w-full bg-white/40 dark:bg-neutral-900/10 border border-neutral-200/65 dark:border-neutral-800/80 rounded-[32px] p-6 shadow-xl backdrop-blur-2xl transition-all duration-[600ms] flex flex-col space-y-6">
-      <div ref={dragContainerRef} className="relative w-full h-[180px] flex items-center justify-center pointer-events-none z-20">
+      <div 
+        ref={dragContainerRef} 
+        className={`relative w-full h-[180px] flex items-center justify-center pointer-events-none z-20 transition-transform duration-[800ms] cubic-bezier(0.16, 1, 0.3, 1) will-change-transform ${
+          isSearching 
+            ? "translate-y-[240px] md:translate-x-[470px] translate-x-0" 
+            : (!localAi.isAiActive
+                ? "translate-y-[82px] md:translate-x-[270px] translate-x-0"
+                : "translate-y-0 translate-x-0")
+        }`}
+      >
         
         {/* Mascot drag & interaction wrapper */}
         <div 
@@ -755,6 +764,12 @@ export default function AiSearchTab({
           </p>
           <div className="absolute bottom-[-6px] left-1/2 -translate-x-1/2 w-3 h-3 bg-white dark:bg-neutral-900 border-r border-b border-neutral-200 dark:border-neutral-800 rotate-45" />
         </div>
+
+        <svg className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-40 h-40 pointer-events-none overflow-visible">
+          {(mascotDrag.x !== 0 || mascotDrag.y !== 0) && (
+            <line x1="0" y1="0" x2={-mascotDrag.x} y2={-mascotDrag.y} stroke="#3b82f6" strokeWidth="2.5" strokeDasharray="5 5" opacity="0.65" />
+          )}
+        </svg>
       </div>
 
       <div className="w-full max-w-4xl flex flex-col items-center justify-center space-y-3 z-10 mx-auto">
@@ -784,21 +799,6 @@ export default function AiSearchTab({
               ? "실시간 날씨/환율 질문, 재고/지출/결재 대기 요약, 엑셀 첨부 자동 등록까지 대행합니다."
               : "창고 지점, 자재 목록, 인사/회계 사이드바 메뉴 등 코빌원의 모든 위치로 이동할 수 있습니다."}
           </p>
-        </div>
-
-        {/* 마스코트 (3D Canvas 왜곡과 깨짐 방지: 검색결과를 전혀 가리지 않도록 결과 표출 시 완전히 우측 바깥 경계인 md:translate-x-[490px]로 쫓아냄!) */}
-        <div className={`relative flex flex-col items-center justify-center w-full max-w-md z-20 order-3 mt-1 -mb-[72px] transition-transform duration-[800ms] cubic-bezier(0.16, 1, 0.3, 1) will-change-transform ${
-          isSearching 
-            ? "translate-y-[420px] md:translate-x-[490px] translate-x-0" 
-            : (!localAi.isAiActive
-                ? "translate-y-[82px] md:translate-x-[270px] translate-x-0"
-                : "translate-y-0 translate-x-0")
-        }`}>
-          <svg className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-40 h-40 pointer-events-none overflow-visible">
-            {(mascotDrag.x !== 0 || mascotDrag.y !== 0) && (
-              <line x1="0" y1="0" x2={-mascotDrag.x} y2={-mascotDrag.y} stroke="#3b82f6" strokeWidth="2.5" strokeDasharray="5 5" opacity="0.65" />
-            )}
-          </svg>
         </div>
 
         {/* Search Bar / Input wrapper */}
