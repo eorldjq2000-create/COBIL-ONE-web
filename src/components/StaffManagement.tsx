@@ -1,6 +1,6 @@
 "use client";
 
-import { useAuth, RankWeight } from "@/contexts/AuthContext";
+import { useAuth, RankWeight, RankType } from "@/contexts/AuthContext";
 import { useStaffManagement, StaffUser, PermTab } from "@/hooks/useStaffManagement";
 import StaffCardModal from "./hr/StaffCardModal";
 import BranchManagementModal from "./hr/BranchManagementModal";
@@ -101,6 +101,14 @@ export default function StaffManagement() {
   };
 
   const handleRankChange = async (user: StaffUser, rank: string) => {
+    // 2중 가드: 대표가 아니면서 대상을 본인 이상 직급으로 승격시키려 할 때 차단
+    const isMasterUser = appUser?.role === 'master';
+    const nextRankWeight = RankWeight[rank as RankType] || 1;
+    if (!isMasterUser && myRankWeight <= nextRankWeight) {
+      toast.error("본인과 같거나 높은 직급으로는 승급 변경 권한이 없습니다.");
+      return;
+    }
+
     try {
       const userRef = doc(db, "Users", user.uid);
       await updateDoc(userRef, {
@@ -260,14 +268,15 @@ export default function StaffManagement() {
                                               onChange={e => handleRankChange(member, e.target.value)}
                                               className="px-2 py-1 border border-gray-250 dark:border-neutral-700 bg-transparent rounded text-xs text-gray-800 dark:text-gray-200 disabled:opacity-75 disabled:cursor-not-allowed"
                                             >
-                                              <option value="대표">대표</option>
-                                              <option value="이사">이사</option>
-                                              <option value="지점장">지점장</option>
-                                              <option value="부장">부장</option>
-                                              <option value="차장">차장</option>
-                                              <option value="과장">과장</option>
-                                              <option value="대리">대리</option>
-                                              <option value="사원">사원</option>
+                                              {(["대표", "이사", "지점장", "부장", "차장", "과장", "대리", "사원"] as RankType[]).map(rk => {
+                                                const isMasterUser = appUser?.role === 'master';
+                                                const targetWeight = RankWeight[rk];
+                                                // 본인보다 낮은 가중치만 노출 (대표는 무제한 노출, 그리고 대상의 현재 직급은 보존용 노출)
+                                                if (isMasterUser || myRankWeight > targetWeight || member.rank === rk) {
+                                                  return <option key={rk} value={rk}>{rk}</option>;
+                                                }
+                                                return null;
+                                              })}
                                             </select>
                                         </td>
                                         <td className="px-4 py-3 text-center">
