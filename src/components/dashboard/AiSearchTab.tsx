@@ -249,10 +249,10 @@ export default function AiSearchTab({
           </p>
         </div>
 
-        {/* 마스코트 (3D Canvas 왜곡과 깨짐 방지: 검색 중엔 우측 하단 구석, AI 비활성화 시엔 우측 AI ON 버튼 근처로 안내 미끄러짐, 평소엔 중앙 안착) */}
+        {/* 마스코트 (3D Canvas 왜곡과 깨짐 방지: 검색결과를 전혀 가리지 않도록 결과 표출 시 완전히 우측 바깥 경계인 md:translate-x-[490px]로 쫓아냄!) */}
         <div className={`relative flex flex-col items-center justify-center w-full max-w-md z-20 order-3 mt-1 -mb-[72px] transition-transform duration-[800ms] cubic-bezier(0.16, 1, 0.3, 1) will-change-transform ${
           isSearching 
-            ? "translate-y-[420px] md:translate-x-[290px] translate-x-0" 
+            ? "translate-y-[420px] md:translate-x-[490px] translate-x-0" 
             : (!localAi.isAiActive
                 ? "translate-y-[82px] md:translate-x-[270px] translate-x-0"
                 : "translate-y-0 translate-x-0")

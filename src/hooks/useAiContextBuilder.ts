@@ -133,6 +133,68 @@ export function useAiContextBuilder() {
       }
     }
 
+    // 6. 내부 ERP - 일정 및 회의 스케줄 RAG 수급 연동
+    if (cc && /(일정|스케줄|스케쥴|회의|미팅|약속|캘린더|달력)/.test(queryText)) {
+      try {
+        const todayStr = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+        const [eventsSnap, meetingsSnap] = await Promise.all([
+          getDocs(collection(db, "Companies", cc, "Events")),
+          getDocs(collection(db, "Companies", cc, "Meetings"))
+        ]);
+
+        const events = eventsSnap.docs.map(d => ({ id: d.id, ...d.data() as any }));
+        const meetings = meetingsSnap.docs.map(d => ({ id: d.id, ...d.data() as any }));
+
+        // 오늘 날짜를 포함하거나 오늘 기준의 다가오는 이벤트/회의 필터링
+        const todayEvents = events.filter(e => {
+          if (!e.date) return false;
+          const start = e.date;
+          const end = e.end_date || e.date;
+          return todayStr >= start && todayStr <= end;
+        });
+
+        const todayMeetings = meetings.filter(m => {
+          if (!m.date) return false;
+          return m.date === todayStr;
+        });
+
+        // 다가오는 전체 일정 (최대 5개까지 RAG 주입)
+        const upcomingEvents = events
+          .filter(e => e.date && e.date >= todayStr)
+          .sort((a, b) => a.date.localeCompare(b.date))
+          .slice(0, 5);
+
+        const upcomingMeetings = meetings
+          .filter(m => m.date && m.date >= todayStr)
+          .sort((a, b) => a.date.localeCompare(b.date))
+          .slice(0, 5);
+
+        let scheduleStr = `* 오늘의 실시간 일정 및 회의 스케줄 [기준일: ${todayStr}]:\n`;
+        if (todayEvents.length > 0) {
+          scheduleStr += `  - 오늘 등록된 일정: ` + todayEvents.map(e => `[제목: ${e.title}, 설명: ${e.description || '없음'}]`).join(", ") + `\n`;
+        } else {
+          scheduleStr += `  - 오늘 등록된 회사 일정은 없습니다.\n`;
+        }
+
+        if (todayMeetings.length > 0) {
+          scheduleStr += `  - 오늘 등록된 회의: ` + todayMeetings.map(m => `[주제: ${m.title}, 시간: ${m.time || '시간 미지정'}, 장소: ${m.location || '미정'}]`).join(", ") + `\n`;
+        } else {
+          scheduleStr += `  - 오늘 잡혀있는 공식 회의/미팅은 없습니다.\n`;
+        }
+
+        if (upcomingEvents.length > 0) {
+          scheduleStr += `  - 향후 다가오는 주요 일정: ` + upcomingEvents.map(e => `[${e.date} - ${e.title}]`).join(", ") + `\n`;
+        }
+        if (upcomingMeetings.length > 0) {
+          scheduleStr += `  - 향후 예정된 회의 일정: ` + upcomingMeetings.map(m => `[${m.date} ${m.time || ''} - ${m.title}]`).join(", ") + `\n`;
+        }
+
+        contextStr += scheduleStr;
+      } catch (e) {
+        console.error("일정/회의 스케줄 RAG 분석 실패:", e);
+      }
+    }
+
     return contextStr === "--- [실시간 추가 비즈니스 정보] ---\n" ? "" : contextStr;
   };
 
