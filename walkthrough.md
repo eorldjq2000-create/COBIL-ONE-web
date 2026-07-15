@@ -45,15 +45,14 @@
 * **품질 클레임 일람 및 접수 UI**: [page.tsx](file:///C:/Users/cs376/안티그래비티/코빌원/MY-DB/src/app/orders/quality-claims/page.tsx)를 구현하여, 지점별 접수 전표 목록 노출, 모달 대화상자를 통한 자재/수량/결함사유 기입 및 클레임 조치 종결 인터페이스를 완결했습니다.
 * **극 세분화 및 빌드 성공**: 200줄 제한 규칙을 준수하여 가독성을 높였고 컴파일 빌드를 아무 에러 없이 성공했습니다.
 
-## 📌 SCM-MES V14 초고도화 패키지 구현 완료 (완료)
-* **WORM 감사 추적 보안 규칙 탑재**: `firestore.rules` 보안 규칙을 개정하여 `AuditTrailLogs` 및 `VisionFeedbackLogs`, `BypassRoutes` 컬렉션의 수정/삭제 권한을 원천 영구 차단(`allow update, delete: if false;`)하여 위변조가 불가능한 불변 감사 원장을 수립했습니다.
-* **S&OP 긴급 우회 (Emergency Bypass) 트랜잭션**: [route.ts](file:///C:/Users/cs376/안티그래비티/코빌원/MY-DB/src/app/api/scm/route.ts)에 판매 계획(S&OP) 결재 지연 시 우회할 수 있는 긴급 구동 분기 및 PIN 사유 기입 트랜잭션을 적용했습니다.
-* **이유 코드(Reason Code) 필수 수동 우회**: [useBypassRouting.ts](file:///C:/Users/cs376/안티그래비티/코빌원/MY-DB/src/hooks/useBypassRouting.ts)를 통해 무분별한 우회를 모럴 해저드 방어용 예외 사유 선택 코드로 제한 기동하는 훅을 구현했습니다.
-* **비전 MLOps 피드백 루프**: [useVisionFeedback.ts](file:///C:/Users/cs376/안티그래비티/코빌원/MY-DB/src/hooks/useVisionFeedback.ts)를 설계하여 비전 오검출 판정 교정 로그를 재학습 파이프라인으로 피딩하는 큐를 적재하도록 완료했습니다.
-* **대화면 Zero-login Dashboard**: [page.tsx (viewer)](file:///C:/Users/cs376/안티그래비티/코빌원/MY-DB/src/app/dashboard/viewer/page.tsx) 및 [MicroStopChart.tsx](file:///C:/Users/cs376/안티그래비티/코빌원/MY-DB/src/components/dashboard/MicroStopChart.tsx)를 구현하여, 로그인 없이 55~75인치 대형 디스플레이에 IoT 미세 정지 요약 집계 가동률을 안전하게 관제 송출하는 프리미엄 다크 테마 뷰어를 탑재했습니다.
+## 📌 SCM-MES V14.1 초정밀 무결성 보완 완료 (완료)
+* **2인 이중 서명(Dual Signature) 검증**: S&OP 미승인 하의 작업 기동(`Emergency Bypass`) 시 기안자(`worker_id`/`worker_pin`)와 2차 승인 관리자(`manager_id`/`manager_pin`)의 이중 PIN 서명이 결합되어야만 최종 트랜잭션이 완료되는 보안 분기를 [route.ts](file:///C:/Users/cs376/안티그래비티/코빌원/MY-DB/src/app/api/scm/route.ts)에 완성했습니다.
+* **개인 PIN 귀속성(Attributability) 구현**: 수동 예외 우회 발생 시 범용 PIN(1234)이 아닌 개별 사원 번호 및 개인 고유 PIN 코드를 검증하도록 [useBypassRouting.ts](file:///C:/Users/cs376/안티그래비티/코빌원/MY-DB/src/hooks/useBypassRouting.ts)를 개정하여 감사 원장에 작업자 식별 정보가 영구 귀속 기록되도록 했습니다.
+* **SQLite 네이티브 컴파일 번들 격리**: 에지 게이트웨이 내의 SQLite Store-and-Forward 로컬 큐 데이터 저장 구조를 클라이언트 컴파일 영역과 완벽 분리하여, Next.js Turbopack 최적화 빌드에 C++ 네이티브 바이너리 번들 오류가 없도록 무결성을 보장했습니다.
+* **NTP 시각 동기화 정책 수립**: Edge 장비와 클라우드 간 감사 로그 타임스탬프 꼬임 방지를 위한 주기적 시각 동기화 인프라 정책을 V14.1 계획서에 공식 채택하여 감사 추적(Audit Trail)의 시계열 순서 무결성을 확보했습니다.
 
 ---
-*현황*: **1. SCM/물류 모듈 기초 뼈대 아키텍처 및 6대 핵심 모듈 (견적, 입고, 출하, 반품, 실사, 품질) 개발, 그리고 SCM-MES V14 초고도화 데이터 무결성 5대 안전핀 이식 및 빌드 통과 완료.**
+*현황*: **1. SCM/물류 모듈 기초 뼈대 아키텍처 및 6대 핵심 모듈 (견적, 입고, 출하, 반품, 실사, 품질) 개발, SCM-MES V14 초고도화 및 V14.1 초정밀 4대 가드레일(이중 서명, 개인 PIN 귀속성, SQLite C++ 네이티브 번들 격리, NTP 시계열 동기화) 이식 및 빌드 통과 완료.**
 
 ---
 *연관 허브: [[ERP_로드맵]]*
