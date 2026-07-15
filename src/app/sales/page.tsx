@@ -92,16 +92,19 @@ function SalesContent() {
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-gray-200 dark:border-neutral-800 gap-2">
+      <div className="flex border-b border-gray-200 dark:border-neutral-800 gap-2 overflow-x-auto no-scrollbar">
         {[
-          { id: 'sales', label: '📊 매출 현황' },
-          { id: 'collections', label: '💵 수금 및 미수금' },
-          { id: 'order-approvals', label: '📋 발주 결재' }
+          { id: 'sales', label: '📥 주문서(오더) 접수' },
+          { id: 'sales-reg', label: '➕ 수주/발주 등록' },
+          { id: 'orders', label: '📋 주문서 현황' },
+          { id: 'order-approvals', label: '📋 발주 결재함' },
+          { id: 'approved-orders', label: '🟢 확정 발주 관리' },
+          { id: 'collections', label: '💵 수금 관리' }
         ].map(t => (
           <button
             key={t.id}
             onClick={() => switchTab(t.id)}
-            className={`px-4 py-2.5 border-b-2 font-bold text-sm transition-colors ${
+            className={`px-4 py-2.5 border-b-2 font-bold text-sm whitespace-nowrap transition-colors ${
               tab === t.id 
                 ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400' 
                 : 'border-transparent text-gray-500 hover:text-gray-700'
@@ -114,7 +117,7 @@ function SalesContent() {
 
       {/* Loading fallback */}
       {loading ? (
-        <div className="py-12 text-center text-gray-500">데이터 로드 중...</div>
+        <div className="py-12 text-center text-gray-500 font-bold">데이터 로드 중...</div>
       ) : (
         <>
           {tab === 'sales' && (
@@ -131,14 +134,130 @@ function SalesContent() {
             />
           )}
 
-          {tab === 'collections' && (
-            <CollectionsTab
-              collections={collections}
-              clientReceivables={clientReceivables}
-              canWrite={canWrite}
-              setShowCollectionForm={setShowCollectionForm}
-              handleDeleteCollection={handleDeleteCollection}
-            />
+          {tab === 'sales-reg' && (
+            <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm max-w-xl mx-auto w-full">
+              <h2 className="text-base font-extrabold mb-4 text-neutral-850 dark:text-white flex items-center gap-2">
+                <Plus className="w-5 h-5 text-indigo-600" />
+                신규 수주 / 발주 거래 등록
+              </h2>
+              <form onSubmit={handleCreateSalesOrder} className="space-y-4">
+                <div className="flex gap-4">
+                  <label className="flex items-center gap-1.5 cursor-pointer font-bold text-sm">
+                    <input type="radio" name="type" checked={form.type === 'SALE'} onChange={() => setForm(p => ({ ...p, type: 'SALE' }))} className="text-indigo-650" /> 매출(수주)
+                  </label>
+                  <label className="flex items-center gap-1.5 cursor-pointer font-bold text-sm">
+                    <input type="radio" name="type" checked={form.type === 'PURCHASE'} onChange={() => setForm(p => ({ ...p, type: 'PURCHASE' }))} className="text-indigo-650" /> 매입(발주)
+                  </label>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-neutral-500 mb-1.5">거래처 *</label>
+                  <select
+                    required
+                    value={form.client}
+                    onChange={e => setForm(p => ({ ...p, client: e.target.value }))}
+                    className="w-full p-2.5 bg-neutral-50 dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/50 text-neutral-800 dark:text-neutral-200"
+                  >
+                    <option value="">거래처 선택...</option>
+                    {clients.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-neutral-500 mb-1.5">적요 *</label>
+                  <input
+                    required
+                    type="text"
+                    placeholder="예: 6월 원자재 납품 건"
+                    value={form.title}
+                    onChange={e => setForm(p => ({ ...p, title: e.target.value }))}
+                    className="w-full p-2.5 bg-neutral-50 dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/50 text-neutral-850 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-neutral-500 mb-1.5">금액 *</label>
+                  <input
+                    required
+                    type="number"
+                    placeholder="원 단위 입력"
+                    value={form.amount}
+                    onChange={e => setForm(p => ({ ...p, amount: e.target.value }))}
+                    className="w-full p-2.5 bg-neutral-50 dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/50 text-right text-neutral-850 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-neutral-500 mb-1.5">메모</label>
+                  <textarea
+                    placeholder="추가 세부 사항 기재"
+                    value={form.memo}
+                    onChange={e => setForm(p => ({ ...p, memo: e.target.value }))}
+                    className="w-full p-2.5 bg-neutral-50 dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/50 h-24 resize-none text-neutral-850 dark:text-white"
+                  />
+                </div>
+                <button type="submit" disabled={isSubmitting} className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-lg mt-2 transition">
+                  {isSubmitting ? "등록 중..." : "등록 완료"}
+                </button>
+              </form>
+            </div>
+          )}
+
+          {tab === 'orders' && (
+            <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm space-y-4">
+              <div className="flex justify-between items-center flex-wrap gap-2">
+                <h3 className="font-bold text-sm text-neutral-800 dark:text-white">접수된 주문서(수주/발주) 목록</h3>
+                <input 
+                  type="text"
+                  placeholder="거래처 또는 적요 검색..."
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                  className="px-3 py-1.5 text-xs border border-neutral-250 rounded-lg dark:border-neutral-800 bg-transparent text-neutral-800 dark:text-white"
+                />
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-left text-neutral-500 dark:text-neutral-400">
+                  <thead className="text-[10px] text-neutral-700 uppercase bg-neutral-50 dark:bg-neutral-850/50 dark:text-neutral-400 font-extrabold">
+                    <tr>
+                      <th className="px-4 py-3">구분</th>
+                      <th className="px-4 py-3">거래처</th>
+                      <th className="px-4 py-3">적요</th>
+                      <th className="px-4 py-3 text-right">금액</th>
+                      <th className="px-4 py-3 text-center">지점</th>
+                      <th className="px-4 py-3 text-center">진행 상태</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800 font-bold">
+                    {salesOrders.filter(o => 
+                      !search || 
+                      o.client?.toLowerCase().includes(search.toLowerCase()) || 
+                      o.title?.toLowerCase().includes(search.toLowerCase())
+                    ).map(o => (
+                      <tr key={o.id} className="hover:bg-neutral-50/50 dark:hover:bg-neutral-800/30">
+                        <td className="px-4 py-3">
+                          <span className={`px-2 py-0.5 rounded text-[10px] ${o.type === 'SALE' ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/40' : 'bg-orange-50 text-orange-600 dark:bg-orange-950/40'}`}>
+                            {o.type === 'SALE' ? '매출(수주)' : '매입(발주)'}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-neutral-800 dark:text-neutral-200">{o.client}</td>
+                        <td className="px-4 py-3 text-neutral-800 dark:text-neutral-200">{o.title}</td>
+                        <td className="px-4 py-3 text-right text-neutral-900 dark:text-neutral-100">{o.amount?.toLocaleString()}원</td>
+                        <td className="px-4 py-3 text-center">{o.branch_id || "본사"}</td>
+                        <td className="px-4 py-3 text-center">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] ${
+                            o.status === 'APPROVED' ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/30' :
+                            o.status === 'CANCELED' ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/30' : 'bg-yellow-50 text-yellow-600 dark:bg-yellow-950/30'
+                          }`}>
+                            {o.status === 'APPROVED' ? '확정' : o.status === 'CANCELED' ? '취소' : '접수/대기'}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                    {salesOrders.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="text-center py-8 text-neutral-400 italic">등록된 주문 내역이 없습니다.</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           )}
 
           {tab === 'order-approvals' && (
@@ -147,6 +266,55 @@ function SalesContent() {
               canApproveOrders={canApproveOrders}
               companyCode={companyCode}
               loadSalesOrders={loadSalesOrders}
+            />
+          )}
+
+          {tab === 'approved-orders' && (
+            <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm space-y-4">
+              <h3 className="font-bold text-sm text-neutral-800 dark:text-white">최종 확정/승인 완료 발주 현황</h3>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-left text-neutral-500 dark:text-neutral-400 font-bold">
+                  <thead className="text-[10px] text-neutral-700 uppercase bg-neutral-50 dark:bg-neutral-850/50 dark:text-neutral-400 font-extrabold">
+                    <tr>
+                      <th className="px-4 py-3">발주 창고</th>
+                      <th className="px-4 py-3">품목명</th>
+                      <th className="px-4 py-3 text-right">수량</th>
+                      <th className="px-4 py-3 text-center">승인권자</th>
+                      <th className="px-4 py-3 text-center">승인 상태</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
+                    {inventoryOrders.filter(io => io.status === 'APPROVED').map(io => (
+                      <tr key={io.id} className="hover:bg-neutral-50/50 dark:hover:bg-neutral-800/30">
+                        <td className="px-4 py-3 text-neutral-800 dark:text-neutral-200">{io.list_name || io.list_id}</td>
+                        <td className="px-4 py-3 text-neutral-800 dark:text-neutral-200">{io.item_name}</td>
+                        <td className="px-4 py-3 text-right text-neutral-900 dark:text-neutral-100">{io.quantity}개</td>
+                        <td className="px-4 py-3 text-center">{io.approved_by_name || "관리자"}</td>
+                        <td className="px-4 py-3 text-center">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] bg-emerald-50 text-emerald-600 dark:bg-emerald-950/30">
+                            승인완료 (확정)
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                    {inventoryOrders.filter(io => io.status === 'APPROVED').length === 0 && (
+                      <tr>
+                        <td colSpan={5} className="text-center py-8 text-neutral-400 italic">확정 승인된 발주 내역이 없습니다.</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {tab === 'collections' && (
+            <CollectionsTab
+              collections={collections}
+              clientReceivables={clientReceivables}
+              canWrite={canWrite}
+              setShowCollectionForm={setShowCollectionForm}
+              handleDeleteCollection={handleDeleteCollection}
             />
           )}
         </>

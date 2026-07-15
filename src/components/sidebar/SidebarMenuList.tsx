@@ -126,7 +126,7 @@ export default function SidebarMenuList({
       enabled: hasModule("sales"),
       subItems: [
         { href: "/sales", label: "주문서(오더) 접수" },
-        { href: "/sales?tab=sales", label: "수주/발주 등록" },
+        { href: "/sales?tab=sales-reg", label: "수주/발주 등록" },
         { href: "/sales?tab=orders", label: "주문서 현황" },
         { href: "/sales?tab=order-approvals", label: "발주 결재함" },
         { href: "/sales?tab=approved-orders", label: "확정 발주 관리" },
