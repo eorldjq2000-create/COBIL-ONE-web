@@ -205,6 +205,23 @@ export function useAiContextBuilder() {
     };
     promises.push(fetchSchedule());
 
+    // 7. 실시간 인터넷 웹 검색 RAG 수급 연동 (대시보드 외 일반 질문 대응용)
+    const fetchWebSearch = async () => {
+      try {
+        const res = await fetch(`/api/search?q=${encodeURIComponent(queryText)}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.success && data.results && data.results.length > 0) {
+            return `* [실시간 인터넷 웹 검색 결과 (참고자료)]:\n${data.results.map((r: string, idx: number) => `  - ${idx + 1}. ${r}`).join("\n")}\n`;
+          }
+        }
+      } catch (e) {
+        console.error("실시간 인터넷 검색 실패:", e);
+      }
+      return "";
+    };
+    promises.push(fetchWebSearch());
+
     // 병렬 데이터 결합 조립
     const results = await Promise.all(promises);
     results.forEach(res => {
