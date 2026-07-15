@@ -1,48 +1,47 @@
-"use client"
+"use client";
 
-// &apos;단일 책임: AI 검색 홈 탭 화면 조립 (Presenter)
-// 비즈니스 로직은 useLocalAi 훅, AI UI는 LocalAiToggle/LocalAiResultView로 분리
-import { useMemo, useState, useEffect } from "react"
-import { Cloud, CloudRain, CloudSnow, Sun, Paperclip, X, Search, Lock, ArrowDown, Sparkles, CornerDownLeft } from "lucide-react"
-import Mascot3D, { MascotMood } from "@/components/dashboard/Mascot3D"
-import LocalAiToggle from "@/components/dashboard/LocalAiToggle"
-import LocalAiResultView from "@/components/dashboard/LocalAiResultView"
-import { toast } from "sonner"
-import { collection, getDocs } from "firebase/firestore"
-import { db } from "@/lib/firebase"
-
+import { useMemo, useState, useEffect, useRef } from "react";
+import { Cloud, CloudRain, CloudSnow, Sun, Paperclip, X, Search, Lock, ArrowDown, Sparkles, CornerDownLeft, FileSpreadsheet } from "lucide-react";
+import Mascot3D, { MascotMood } from "@/components/dashboard/Mascot3D";
+import LocalAiToggle from "@/components/dashboard/LocalAiToggle";
+import LocalAiResultView from "@/components/dashboard/LocalAiResultView";
+import { toast } from "sonner";
+import { collection, getDocs } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import { useExcelUploader } from "@/hooks/useExcelUploader";
+import { useAiContextBuilder } from "@/hooks/useAiContextBuilder";
 
 interface LocalAiState {
-  isAiActive: boolean
-  isDownloading: boolean
-  progress: number
-  statusText: string
-  isSupported: boolean
-  isGenerating: boolean
-  response: string
-  setResponse: (val: string) => void
-  toggleAi: () => void
-  askLocalAi: (prompt: string, systemPrompt?: string) => Promise<void>
+  isAiActive: boolean;
+  isDownloading: boolean;
+  progress: number;
+  statusText: string;
+  isSupported: boolean;
+  isGenerating: boolean;
+  response: string;
+  setResponse: (val: string) => void;
+  toggleAi: () => void;
+  askLocalAi: (prompt: string, systemPrompt?: string) => Promise<void>;
 }
 
 interface AiSearchTabProps {
-  weather: { temp: number; status: string; location: string } | null
-  isSearching: boolean
-  mascotDrag: { x: number; y: number }
-  dragContainerRef: React.RefObject<HTMLDivElement | null>
-  handlePointerDown: (e: React.PointerEvent<HTMLDivElement>) => void
-  handlePointerMove: (e: React.PointerEvent<HTMLDivElement>) => void
-  handlePointerUp: (e: React.PointerEvent<HTMLDivElement>) => void
-  mascotBubble: string
-  mascotMood: MascotMood
-  isDraggingMascot: boolean
-  fileInputRef: React.RefObject<HTMLInputElement | null>
-  searchQuery: string
-  setSearchQuery: (val: string) => void
-  matchedShortcuts: any[]
-  handleShortcutClick: (shortcut: any) => void
-  appUser: any
-  localAi: LocalAiState
+  weather: { temp: number; status: string; location: string } | null;
+  isSearching: boolean;
+  mascotDrag: { x: number; y: number };
+  dragContainerRef: React.RefObject<HTMLDivElement | null>;
+  handlePointerDown: (e: React.PointerEvent<HTMLDivElement>) => void;
+  handlePointerMove: (e: React.PointerEvent<HTMLDivElement>) => void;
+  handlePointerUp: (e: React.PointerEvent<HTMLDivElement>) => void;
+  mascotBubble: string;
+  mascotMood: MascotMood;
+  isDraggingMascot: boolean;
+  fileInputRef: React.RefObject<HTMLInputElement | null>;
+  searchQuery: string;
+  setSearchQuery: (val: string) => void;
+  matchedShortcuts: any[];
+  handleShortcutClick: (shortcut: any) => void;
+  appUser: any;
+  localAi: LocalAiState;
 }
 
 export default function AiSearchTab({
@@ -65,6 +64,9 @@ export default function AiSearchTab({
   localAi,
 }: AiSearchTabProps) {
 
+  const excelUploader = useExcelUploader();
+  const contextBuilder = useAiContextBuilder();
+
   // 지점 목록 로드
   const [branches, setBranches] = useState<string[]>([]);
 
@@ -76,13 +78,13 @@ export default function AiSearchTab({
         const branchNames = snap.docs.map(doc => doc.data().branch_name as string).filter(Boolean);
         setBranches(branchNames);
       } catch (e) {
-        console.error("AI 지점 정보 로드 실패:", e);
+        console.error("AI 지점 목록 로드 실패:", e);
       }
     };
     loadBranches();
   }, [appUser?.company_code]);
 
-  // 동적 시스템 프롬프트 조립 (날씨, 지점목록, ERP 메뉴 컨텍스트 주입)
+  // 동적 시스템 프롬프트 조립 (프로필, 지점목록, ERP 메뉴 컨텍스트 주입)
   const dynamicSystemPrompt = useMemo(() => {
     const weatherInfo = weather 
       ? `현재 날씨 정보: [위치: ${weather.location}], [상태: ${weather.status}], [온도: ${weather.temp}°C] 입니다.` 
@@ -113,48 +115,91 @@ export default function AiSearchTab({
 - - ${menuInfo}
 
 [답변 원칙]
-1. 사용자가 날씨를 물어보면 위의 [실시간 날씨 정보]에 근거해서 알려줘.
+1. 사용자가 날씨를 물어보면 위의 [실시간 날씨 정보] 및 RAG 데이터를 기반으로 도시별 날씨를 상세하게 안내해줘.
 2. 사용자가 지점 목록이나 사용 가능한 기능(메뉴)을 물어보면 위의 [지점 목록] 및 [ERP 메뉴 목록]에 입각하여 정확하게 대답해줘.
 3. 사용자가 직급이나 역할, 본사코드를 물어보면 위의 [로그인 사용자 정보]에 입각하여 본인의 프로필을 답해줘.
 4. 코빌원의 세부 ERP 기능 사용법을 질문하면 위치(메뉴 경로)와 사용 방법을 핵심만 3~5문장 이내로 친절하게 한국어로 대답해줘.
 5. 위의 컨텍스트 정보 및 코빌원 ERP와 전혀 무관한 쌩뚱맞은 질문(예: 주식 투자 방법, 일반 상식 등)에는 "코빌원 ERP 기능 및 현재 시스템 정보에 관한 질문만 답변할 수 있습니다 😊"라고 정중히 답해줘.`;
   }, [weather, appUser, branches]);
 
-  // 날씨 파티클 캐싱 (Math.random rerendering stutter 방지)
-  const rainParticles = useMemo(() => Array.from({ length: 30 }).map(() => ({
-    left: Math.random() * 100, top: -50 + Math.random() * 20,
-    delay: Math.random() * 1.5, duration: 0.6 + Math.random() * 0.4
-  })), [])
-  const snowParticles = useMemo(() => Array.from({ length: 30 }).map(() => ({
-    left: Math.random() * 100, top: -30 + Math.random() * 20,
-    delay: Math.random() * 3, duration: 2.5 + Math.random() * 1.5, scale: 0.5 + Math.random() * 0.7
-  })), [])
-  const mistLayers = useMemo(() => Array.from({ length: 4 }).map((_, i) => ({
-    left: Math.random() * 80, top: Math.random() * 80,
-    width: 180 + Math.random() * 220, height: 120 + Math.random() * 120, delay: i * 2.5
-  })), [])
-  const sunSparkles = useMemo(() => Array.from({ length: 25 }).map(() => ({
-    left: Math.random() * 100, top: 20 + Math.random() * 65,
-    delay: Math.random() * 4.5, duration: 3.5 + Math.random() * 2.0, scale: 0.4 + Math.random() * 0.8
-  })), [])
-
   // AI ON: ERP 질문 전송 / AI OFF: 메뉴 바로가기
-  const handleSearchSubmit = () => {
-    if (!searchQuery.trim()) return
+  const handleSearchSubmit = async () => {
+    if (!searchQuery.trim()) return;
+
     if (localAi.isAiActive) {
-      localAi.askLocalAi(searchQuery, dynamicSystemPrompt)
+      localAi.setResponse("");
+      // AI 로딩 시작 트리거
+      localAi.askLocalAi(searchQuery, "데이터 가공 중...");
+
+      // 1. 비동기 5대 정보 RAG 수급 실행
+      const ragContext = await contextBuilder.buildAiContext(searchQuery);
+
+      // 2. 엑셀 파일 첨부 시 파싱 샘플 컨텍스트 결합
+      let excelContext = "";
+      if (excelUploader.excelData.length > 0) {
+        const sample = excelUploader.excelData.slice(0, 3);
+        const cols = Object.keys(excelUploader.excelData[0] || {});
+        excelContext = `\n\n--- [첨부 엑셀 파일 정보] ---\n파일명: ${excelUploader.fileName}\n데이터 건수: ${excelUploader.excelData.length}건\n컬럼 구조: [${cols.join(', ')}]\n상위 3개 행 샘플: ${JSON.stringify(sample)}\n\n사용자가 이 파일의 업로드나 분석을 요구했습니다. 데이터 컬럼명과 샘플 내용을 확인하여 '자재 목록', '일반전표', '거래처 목록' 3개 중 하나로 대형 분류를 정확히 판별하고 한국어로 설명과 함께 알려줘.`;
+      }
+
+      const finalSystemPrompt = `${dynamicSystemPrompt}\n\n${ragContext}${excelContext}`;
+
+      // 3. 로컬 AI 엔진 질의 전송
+      await localAi.askLocalAi(searchQuery, finalSystemPrompt);
     } else {
-      if (matchedShortcuts.length > 0) handleShortcutClick(matchedShortcuts[0])
+      if (matchedShortcuts.length > 0) handleShortcutClick(matchedShortcuts[0]);
     }
-  }
+  };
+
+  // AI 답변 완료 시 엑셀 데이터 성격 분류 판독
+  useEffect(() => {
+    if (localAi.response && !localAi.isGenerating) {
+      const res = localAi.response;
+      if (res.includes("자재 목록")) {
+        excelUploader.setDetectedType("items");
+      } else if (res.includes("일반전표")) {
+        excelUploader.setDetectedType("entries");
+      } else if (res.includes("거래처 목록")) {
+        excelUploader.setDetectedType("clients");
+      }
+    }
+  }, [localAi.response, localAi.isGenerating]);
+
+  // 엑셀 파일 인풋 변경 핸들러
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      await excelUploader.parseExcelFile(file);
+      toast.success(`"${file.name}" 파싱 성공! (총 ${excelUploader.excelData.length}행)`);
+      setSearchQuery(`${file.name} 분석하고 등록해줘.`);
+    } catch (err) {
+      console.error(err);
+      toast.error("엑셀 파일 파싱에 실패했습니다.");
+    }
+  };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") { e.preventDefault(); handleSearchSubmit() }
-  }
+    if (e.key === "Enter") { e.preventDefault(); handleSearchSubmit(); }
+  };
+
+  // 날씨 파티클 캐싱
+  const rainParticles = useMemo(() => Array.from({ length: 30 }).map(() => ({
+    left: Math.random() * 100, top: -50 + Math.random() * 20, delay: Math.random() * 1.5, duration: 0.6 + Math.random() * 0.4
+  })), []);
+  const snowParticles = useMemo(() => Array.from({ length: 30 }).map(() => ({
+    left: Math.random() * 100, top: -30 + Math.random() * 20, delay: Math.random() * 3, duration: 2.5 + Math.random() * 1.5, scale: 0.5 + Math.random() * 0.7
+  })), []);
+  const mistLayers = useMemo(() => Array.from({ length: 4 }).map((_, i) => ({
+    left: Math.random() * 80, top: Math.random() * 80, width: 180 + Math.random() * 220, height: 120 + Math.random() * 120, delay: i * 2.5
+  })), []);
+  const sunSparkles = useMemo(() => Array.from({ length: 25 }).map(() => ({
+    left: Math.random() * 100, top: 20 + Math.random() * 65, delay: Math.random() * 4.5, duration: 3.5 + Math.random() * 2.0, scale: 0.4 + Math.random() * 0.8
+  })), []);
 
   return (
     <div className="relative w-full flex-1 flex flex-col items-center justify-start p-8 pt-16 transition-all duration-300">
-
       {/* 날씨 배경 파티클 */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden z-0">
         {weather?.status === '비' && rainParticles.map((p, i) => (
@@ -194,13 +239,13 @@ export default function AiSearchTab({
         <div className="text-center space-y-2">
           <h2 className="text-2xl font-black text-neutral-800 dark:text-white flex items-center justify-center gap-2">
             {localAi.isAiActive
-              ? <><Sparkles className="w-6 h-6 text-blue-500 animate-pulse" /> 코빌원 기능 도우미</>
+              ? <><Sparkles className="w-6 h-6 text-blue-500 animate-pulse" /> 코빌원 AI 업무 비서</>
               : "무엇이든 검색해 보세요"
             }
           </h2>
           <p className="text-xs text-neutral-400 dark:text-neutral-500">
             {localAi.isAiActive
-              ? "창고관리, 영업, 회계, 생산, 인사, 결재 등 코빌원 ERP 기능 사용 방법을 질문해보세요."
+              ? "실시간 날씨/환율 질문, 재고/지출/결재 대기 요약, 엑셀 첨부 자동 등록까지 대행합니다."
               : "창고 지점, 자재 목록, 인사/회계 사이드바 메뉴 등 코빌원의 모든 위치로 이동할 수 있습니다."}
           </p>
         </div>
@@ -225,23 +270,40 @@ export default function AiSearchTab({
 
         {/* 검색 영역 */}
         <div className="w-full max-w-4xl space-y-2.5 pt-16">
+          
+          {/* 엑셀 파일 파싱 완료 뱃지 */}
+          {excelUploader.fileName && (
+            <div className="flex items-center gap-2 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/50 px-3 py-1.5 rounded-xl text-xs text-emerald-700 dark:text-emerald-400 font-bold w-fit animate-in slide-in-from-top-1">
+              <FileSpreadsheet className="w-4 h-4" />
+              <span>{excelUploader.fileName} ({excelUploader.excelData.length}행 파싱 완료)</span>
+              <button type="button" onClick={excelUploader.handleReset} className="hover:text-emerald-900 dark:hover:text-emerald-200 transition">
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
           {/* 검색바 */}
           <div className="relative bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-lg p-2.5 flex items-center gap-3 focus-within:ring-2 focus-within:ring-blue-500/50 transition-all">
-            <input type="file" ref={fileInputRef} className="hidden"
-              onChange={(e) => { const f = e.target.files?.[0]; if (f) toast.success(`"${f.name}" 첨부됨`) }} />
+            <input 
+              type="file" 
+              ref={fileInputRef} 
+              className="hidden"
+              accept=".xlsx, .xls"
+              onChange={handleFileChange} 
+            />
 
             <button type="button" onClick={() => fileInputRef.current?.click()}
-              className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl transition-colors shrink-0 text-neutral-500 hover:text-neutral-700" title="파일 첨부">
+              className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl transition-colors shrink-0 text-neutral-500 hover:text-neutral-700" title="엑셀 파일 첨부">
               <Paperclip className="w-5 h-5" />
             </button>
 
             <input type="text"
-              placeholder={localAi.isAiActive ? "입출고 방법, BOM 등록, 전자결재 사용법을 질문하세요..." : "지점명, 자재명, 메뉴이름(회계/BOM/급여 등)을 입력하세요..."}
+              placeholder={localAi.isAiActive ? "기능 질문, 실시간 날씨/환율, 엑셀 첨부 자동 분석..." : "지점명, 자재명, 메뉴이름(회계/BOM/급여 등)을 입력하세요..."}
               value={searchQuery} onChange={e => setSearchQuery(e.target.value)} onKeyDown={handleKeyDown}
               className="flex-1 bg-transparent p-2 text-sm text-neutral-800 dark:text-neutral-100 focus:outline-none" />
 
             {searchQuery.trim() !== "" && (
-              <button type="button" onClick={() => { setSearchQuery(""); localAi.setResponse("") }}
+              <button type="button" onClick={() => { setSearchQuery(""); localAi.setResponse(""); excelUploader.handleReset(); }}
                 className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl transition-colors shrink-0 text-neutral-400 hover:text-neutral-600" title="지우기">
                 <X className="w-4 h-4" />
               </button>
@@ -249,7 +311,6 @@ export default function AiSearchTab({
 
             {/* 돋보기 위 AI 토글 + 검색 버튼 묶음 */}
             <div className="relative flex flex-col items-center shrink-0 gap-1">
-              {/* LocalAiToggle: 돋보기 바로 위에 배치 */}
               <LocalAiToggle
                 isAiActive={localAi.isAiActive}
                 isDownloading={localAi.isDownloading}
@@ -267,8 +328,15 @@ export default function AiSearchTab({
             </div>
           </div>
 
-          {/* LocalAiResultView: AI 답변 출력 (null 안전 처리는 컴포넌트 내부) */}
-          <LocalAiResultView isGenerating={localAi.isGenerating} response={localAi.response} />
+          {/* LocalAiResultView: AI 답변 출력 및 자동 업로드 버튼 연계 */}
+          <LocalAiResultView 
+            isGenerating={localAi.isGenerating} 
+            response={localAi.response} 
+            detectedType={excelUploader.detectedType}
+            isUploading={excelUploader.isUploading}
+            onUpload={excelUploader.uploadToFirebase}
+            onResetExcel={excelUploader.handleReset}
+          />
 
           {/* 추천 메뉴 / 바로가기 */}
           <div className="space-y-2 w-full">
@@ -296,5 +364,5 @@ export default function AiSearchTab({
         </div>
       </div>
     </div>
-  )
+  );
 }
