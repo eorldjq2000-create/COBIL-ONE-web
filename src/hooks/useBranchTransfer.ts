@@ -65,17 +65,29 @@ export function useBranchTransfer() {
         const snap = await getDocs(q)
         const fetched = snap.docs.map(doc => ({
           list_id: doc.id,
-          list_name: doc.data().list_name
+          list_name: doc.data().list_name,
+          branch_id: doc.data().branch_id || null
         }))
         fetched.sort((a, b) => a.list_name.localeCompare(b.list_name))
-        setBranches(fetched)
+
+        const isHQAuth = appUser.role === 'master' || appUser.role === 'admin' || appUser.branch === 'HQ' || appUser.branch === '본사' || appUser.custom_permissions?.canViewAllBranches
+        const filteredBranches = fetched.filter(item => {
+          // 1. 매핑 지점이 없으면 공용 창고 -> 모든 직원이 다 조회 가능
+          if (!item.branch_id) return true
+          // 2. 본사 소속 및 대표/마스터 권한은 전부 조회 가능
+          if (isHQAuth) return true
+          // 3. 지사 사용자는 자기 지점과 매핑된 창고만 조회 가능
+          return item.branch_id === appUser.branch || item.list_name === appUser.branch
+        })
+
+        setBranches(filteredBranches)
       } catch (error) {
         console.error("Error fetching branches:", error)
         toast.error("지점 목록을 불러오지 못했습니다.")
       }
     }
     fetchBranches()
-  }, [appUser?.company_code])
+  }, [appUser?.company_code, appUser?.branch, appUser?.role, appUser?.custom_permissions])
 
   // Fetch Transfer Logs
   useEffect(() => {
