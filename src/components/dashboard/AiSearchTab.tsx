@@ -6,7 +6,7 @@ import Mascot3D, { MascotMood } from "@/components/dashboard/Mascot3D";
 import LocalAiToggle from "@/components/dashboard/LocalAiToggle";
 import LocalAiResultView from "@/components/dashboard/LocalAiResultView";
 import { toast } from "sonner";
-import { collection, getDocs, query, where } from "firebase/firestore";
+import { collection, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useExcelUploader } from "@/hooks/useExcelUploader";
 import { useAiContextBuilder } from "@/hooks/useAiContextBuilder";
@@ -72,31 +72,44 @@ export default function AiSearchTab({
 
   const [isExporting, setIsExporting] = useState<string | null>(null);
 
-  // 직급 등급체계 정의 (인덱스가 작을수록 더 강력함)
-  const RANK_ORDER = useMemo(() => ["대표", "지점장", "부장", "차장", "과장", "대리", "사원"], []);
+  // 본사 전지점 통합 조회 권한 판정
+  const isHQAuth = useMemo(() => {
+    if (!appUser) return false;
+    return (
+      appUser.role === 'master' || 
+      appUser.role === 'admin' || 
+      appUser.branch === 'HQ' || 
+      appUser.branch === '본사' || 
+      appUser.custom_permissions?.canViewAllBranches === true
+    );
+  }, [appUser]);
 
-  // 역할 및 직급 기반 권한 가드 헬퍼 (마스터는 즉시 통과, 일반 임직원은 모듈 활성화와 직급 등급 조건 통과해야 함)
-  const hasPermission = (moduleId: string | null, minRank: string | null) => {
-    if (appUser?.role === "master") return true;
+  // 회사 관리자로부터 부여받은 실제 권한 객체(custom_permissions) 기반 권한 평가 함수
+  const hasPermission = (permissionType: string) => {
+    // 1. 마스터(대표) 및 어드민(최고관리자)은 모든 권한 패스
+    if (appUser?.role === "master" || appUser?.role === "admin") return true;
 
-    // 1. 모듈 활성화 조건 체크
-    if (moduleId && moduleId !== "core") {
-      const isModuleActive = appUser?.activeModules?.[moduleId]?.status === "ACTIVE";
-      if (!isModuleActive) return false;
-    }
+    const perms = appUser?.custom_permissions;
+    if (!perms) return false;
 
-    // 2. 직급 제한 체크
-    if (minRank) {
-      const userRank = appUser?.rank || "사원";
-      const userRankIdx = RANK_ORDER.indexOf(userRank);
-      const reqRankIdx = RANK_ORDER.indexOf(minRank);
-      
-      if (userRankIdx === -1 || reqRankIdx === -1 || userRankIdx > reqRankIdx) {
+    switch (permissionType) {
+      case "warehouse": // 창고 관리 권한
+        return perms.canManageWarehouse !== false;
+      case "finance": // 회계/지출/전표 권한
+        return perms.canViewExpenses !== false;
+      case "payroll": // 급여대장 열람 권한 (매우 민감)
+        return perms.canViewAllPayroll === true;
+      case "hr": // 인사/근태/휴가 권한
+        return perms.canViewHR !== false;
+      case "sales": // 영업/수주 권한
+        return perms.canViewSales !== false;
+      case "production": // 생산/BOM 권한
+        return perms.canViewProduction !== false;
+      case "client": // 거래처 정보 열람 권한 (영업 또는 지출 권한 중 하나만 있어도 통과)
+        return perms.canViewSales !== false || perms.canViewExpenses !== false;
+      default:
         return false;
-      }
     }
-
-    return true;
   };
 
   // 사용자의 다운로드 및 백업 의도 분석 (Fuzzy)
@@ -158,6 +171,18 @@ export default function AiSearchTab({
     };
   }, [searchQuery, lists]);
 
+  // 본사 권한 여부와 매칭 상태에 따른 실제 조회 가능한 창고 목록 필터링
+  const viewableLists = useMemo(() => {
+    return lists.filter(l => {
+      // 1. 본사 권한을 가졌거나 마스터면 모든 지점 창고 다운로드 허용
+      if (isHQAuth) return true;
+      // 2. 지사 직원은 본인 소속 지점 창고 및 공용(common) 창고만 다운로드 허용
+      const isCommon = !l.branch_id || l.branch_id === "common";
+      const isMyBranch = l.branch_id === appUser?.branch_id;
+      return isCommon || isMyBranch;
+    });
+  }, [lists, isHQAuth, appUser]);
+
   const handleDownloadWarehouse = async (listId: string, listName: string) => {
     const cc = appUser?.company_code;
     if (!cc) return;
@@ -190,6 +215,44 @@ export default function AiSearchTab({
     } catch (e) {
       console.error(e);
       toast.error("자재 데이터 로드에 실패했습니다.");
+    } finally {
+      setIsExporting(null);
+    }
+  };
+
+  // 전체 조회 가능한 창고 목록 통합 엑셀 다운로드 (Sheet별 개별화하여 단일 파일로 묶어 패키징 다운로드)
+  const handleDownloadAllWarehouses = async (targetLists: any[]) => {
+    const cc = appUser?.company_code;
+    if (!cc || targetLists.length === 0) return;
+    setIsExporting("all_warehouses");
+    try {
+      const workbook = XLSX.utils.book_new();
+      
+      for (const l of targetLists) {
+        const snap = await getDocs(collection(db, "Companies", cc, "Lists", l.list_id, "Items"));
+        const items = snap.docs.map(doc => {
+          const d = doc.data();
+          return {
+            "자재 ID": doc.id,
+            "자재명": d.item_name || "",
+            "현재고": d.quantity || 0,
+            "안전재고": d.safety_stock || 0,
+            "단위": d.unit || "개",
+            "위치/구역": d.location || "",
+            "최종수정": d.updated_at ? new Date(d.updated_at.seconds * 1000).toLocaleString() : ""
+          };
+        });
+        
+        const sheetName = l.list_name.slice(0, 30);
+        const ws = XLSX.utils.json_to_sheet(items.length > 0 ? items : [{"자재 ID": "데이터 없음"}]);
+        XLSX.utils.book_append_sheet(workbook, ws, sheetName);
+      }
+      
+      XLSX.writeFile(workbook, `[전체창고통합백업]_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      toast.success("전체 창고 자재 내역 통합 엑셀 다운로드 완료!");
+    } catch (e) {
+      console.error(e);
+      toast.error("통합 자재 데이터 로드에 실패했습니다.");
     } finally {
       setIsExporting(null);
     }
@@ -809,30 +872,35 @@ export default function AiSearchTab({
               </div>
               <div className="flex flex-wrap gap-2 w-full sm:w-auto shrink-0 justify-end">
                 
-                {/* 특정 창고 엑셀 다운로드 (지사 직원의 경우 공용 창고 및 본인 지점 창고만 필터링하여 허가) */}
-                {(downloadTriggers.warehouse || downloadTriggers.allWarehouses) && (
-                  lists.filter(l => {
-                    const isAllowedWarehouse = downloadTriggers.allWarehouses || l.list_name.toLowerCase().includes(downloadTriggers.warehouse?.list_name.toLowerCase() || "");
-                    if (!isAllowedWarehouse) return false;
-                    if (appUser?.role === "master") return true;
-                    // 지사 직원은 본인 소속 지사 창고 및 공용 창고만 엑셀 다운로드 허용
-                    const isCommon = !l.branch_id || l.branch_id === "common";
-                    const isMyBranch = l.branch_id === appUser?.branch_id;
-                    return isCommon || isMyBranch;
-                  }).map(l => (
-                    <button
-                      key={l.list_id}
-                      onClick={() => handleDownloadWarehouse(l.list_id, l.list_name)}
-                      disabled={isExporting !== null}
-                      className="flex-1 sm:flex-none flex items-center justify-center gap-1 px-3 py-1.5 text-[10px] font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:bg-neutral-400 rounded-lg shadow-sm transition-all"
-                    >
-                      {isExporting === l.list_id ? "생성중..." : `📥 ${l.list_name} 받기`}
-                    </button>
-                  ))
+                {/* 1. 창고 자재 다운로드 (권한 보유 시 다운로드 가능) */}
+                {(downloadTriggers.warehouse || downloadTriggers.allWarehouses) && hasPermission("warehouse") && (
+                  <>
+                    {/* 전체 통합 다운로드 단추 (검색된 창고가 2개 이상이거나 전체 창고 요구 시 노출) */}
+                    {viewableLists.length > 1 && (
+                      <button
+                        onClick={() => handleDownloadAllWarehouses(viewableLists)}
+                        disabled={isExporting !== null}
+                        className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-1.5 text-[10px] font-extrabold text-white bg-blue-700 hover:bg-blue-800 disabled:bg-neutral-400 rounded-lg shadow-md transition-all ring-2 ring-blue-400/30"
+                      >
+                        {isExporting === "all_warehouses" ? "통합 생성중..." : "📥 [통합] 전체 창고 받기"}
+                      </button>
+                    )}
+                    {/* 개별 창고 다운로드 단추 세트 */}
+                    {viewableLists.map(l => (
+                      <button
+                        key={l.list_id}
+                        onClick={() => handleDownloadWarehouse(l.list_id, l.list_name)}
+                        disabled={isExporting !== null}
+                        className="flex-1 sm:flex-none flex items-center justify-center gap-1 px-3 py-1.5 text-[10px] font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:bg-neutral-400 rounded-lg shadow-sm transition-all"
+                      >
+                        {isExporting === l.list_id ? "생성중..." : `📥 ${l.list_name} 받기`}
+                      </button>
+                    ))}
+                  </>
                 )}
 
-                {/* 세무/지출 엑셀 다운로드 (회계 모듈 활성 & 부장 직급 이상만) */}
-                {downloadTriggers.tax && hasPermission("finance", "부장") && (
+                {/* 세무/지출 엑셀 다운로드 (회계 권한 보유 시) */}
+                {downloadTriggers.tax && hasPermission("finance") && (
                   <button
                     onClick={handleDownloadExpenses}
                     disabled={isExporting !== null}
@@ -842,8 +910,8 @@ export default function AiSearchTab({
                   </button>
                 )}
 
-                {/* 특정 기간 전표 다운로드 단추 (회계 모듈 활성 & 부장 직급 이상만) */}
-                {downloadTriggers.journal && hasPermission("finance", "부장") && (
+                {/* 특정 기간 전표 다운로드 단추 (회계 권한 보유 시) */}
+                {downloadTriggers.journal && hasPermission("finance") && (
                   <button
                     onClick={() => handleDownloadJournalEntries(downloadTriggers.journal!.startMonth, downloadTriggers.journal!.endMonth)}
                     disabled={isExporting !== null}
@@ -853,8 +921,8 @@ export default function AiSearchTab({
                   </button>
                 )}
 
-                {/* 급여대장 다운로드 단추 (인사 모듈 활성 & 대표/지점장 극비 권한 소유자만) */}
-                {downloadTriggers.payroll && hasPermission("hr", "지점장") && (
+                {/* 급여대장 다운로드 단추 (급여전용 극비권한 보유자만) */}
+                {downloadTriggers.payroll && hasPermission("payroll") && (
                   <button
                     onClick={() => handleDownloadPayrolls(downloadTriggers.payroll!.month)}
                     disabled={isExporting !== null}
@@ -864,8 +932,8 @@ export default function AiSearchTab({
                   </button>
                 )}
 
-                {/* 근태기록 다운로드 단추 (인사 모듈 활성 & 부장 직급 이상만) */}
-                {downloadTriggers.attendance && hasPermission("hr", "부장") && (
+                {/* 근태기록 다운로드 단추 (인사 권한 보유 시) */}
+                {downloadTriggers.attendance && hasPermission("hr") && (
                   <button
                     onClick={() => handleDownloadAttendance(downloadTriggers.attendance!.month)}
                     disabled={isExporting !== null}
@@ -875,8 +943,8 @@ export default function AiSearchTab({
                   </button>
                 )}
 
-                {/* 휴가신청 다운로드 단추 (인사 모듈 활성 & 부장 직급 이상만) */}
-                {downloadTriggers.leave && hasPermission("hr", "부장") && (
+                {/* 휴가신청 다운로드 단추 (인사 권한 보유 시) */}
+                {downloadTriggers.leave && hasPermission("hr") && (
                   <button
                     onClick={handleDownloadLeaves}
                     disabled={isExporting !== null}
@@ -886,8 +954,8 @@ export default function AiSearchTab({
                   </button>
                 )}
 
-                {/* 영업/주문서 다운로드 단추 (영업 모듈 활성 & 대리 직급 이상만) */}
-                {downloadTriggers.sales && hasPermission("sales", "대리") && (
+                {/* 영업/주문서 다운로드 단추 (영업 권한 보유 시) */}
+                {downloadTriggers.sales && hasPermission("sales") && (
                   <button
                     onClick={handleDownloadSalesOrders}
                     disabled={isExporting !== null}
@@ -897,8 +965,8 @@ export default function AiSearchTab({
                   </button>
                 )}
 
-                {/* 생산지시 다운로드 단추 (생산 모듈 활성 & 과장 직급 이상만) */}
-                {downloadTriggers.production && hasPermission("production", "과장") && (
+                {/* 생산지시 다운로드 단추 (생산 권한 보유 시) */}
+                {downloadTriggers.production && hasPermission("production") && (
                   <button
                     onClick={handleDownloadProductionOrders}
                     disabled={isExporting !== null}
@@ -908,8 +976,8 @@ export default function AiSearchTab({
                   </button>
                 )}
 
-                {/* BOM 목록 다운로드 단추 (생산 모듈 활성 & 과장 직급 이상만) */}
-                {downloadTriggers.bom && hasPermission("production", "과장") && (
+                {/* BOM 목록 다운로드 단추 (생산 권한 보유 시) */}
+                {downloadTriggers.bom && hasPermission("production") && (
                   <button
                     onClick={handleDownloadBOM}
                     disabled={isExporting !== null}
@@ -919,8 +987,8 @@ export default function AiSearchTab({
                   </button>
                 )}
 
-                {/* 거래처 목록 다운로드 단추 (과장 직급 이상만) */}
-                {downloadTriggers.client && hasPermission("core", "과장") && (
+                {/* 거래처 목록 다운로드 단추 (거래처 권한 보유 시) */}
+                {downloadTriggers.client && hasPermission("client") && (
                   <button
                     onClick={handleDownloadClients}
                     disabled={isExporting !== null}
