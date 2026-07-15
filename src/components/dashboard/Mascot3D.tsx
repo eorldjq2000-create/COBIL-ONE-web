@@ -196,8 +196,9 @@ export default function Mascot3D({ mascotMood, isDraggingMascot, isSearching }: 
     const mascotGroup = new THREE.Group()
     mascotGroup.add(fallbackGroup)
 
-    // Canaan Dog OBJ/MTL Loader
+    // Canaan Dog OBJ/MTL Loader (하드웨어 그래픽 충돌 및 클리핑 버그 우회를 위해 2D 최적화 캐릭터 모드로 고정합니다)
     let loadedModel: THREE.Group | null = null
+    /*
     const mtlLoader = new MTLLoader()
     mtlLoader.setPath('/dog/')
 
@@ -273,6 +274,7 @@ export default function Mascot3D({ mascotMood, isDraggingMascot, isSearching }: 
       undefined,
       (err) => console.error('3D MTL 로드 실패:', err)
     )
+    */
 
     scene.add(mascotGroup)
 
