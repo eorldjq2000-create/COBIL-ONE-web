@@ -125,12 +125,12 @@ export default function SidebarMenuList({
       icon: Briefcase,
       enabled: hasModule("sales"),
       subItems: [
-        { href: "/sales", label: "주문서(오더) 접수" },
-        { href: "/sales?tab=sales-reg", label: "수주/발주 등록" },
-        { href: "/sales?tab=orders", label: "주문서 현황" },
-        { href: "/sales?tab=order-approvals", label: "발주 결재함" },
-        { href: "/sales?tab=approved-orders", label: "확정 발주 관리" },
-        { href: "/sales?tab=collections", label: "수금 관리" }
+        { key: "receipt", href: "/sales", label: "주문서(오더) 접수" },
+        { key: "register", href: "/sales?tab=sales-reg", label: "수주/발주 등록" },
+        { key: "orders", href: "/sales?tab=orders", label: "주문서 현황" },
+        { key: "approvals", href: "/sales?tab=order-approvals", label: "발주 결재함" },
+        { key: "approved", href: "/sales?tab=approved-orders", label: "확정 발주 관리" },
+        { key: "collections", href: "/sales?tab=collections", label: "수금 관리" }
       ]
     },
     {
@@ -139,10 +139,10 @@ export default function SidebarMenuList({
       icon: Calculator,
       enabled: hasModule("finance"),
       subItems: [
-        { href: "/finance/expenses", label: "지출 현황 (캘린더)" },
-        { href: "/finance/general-ledger", label: "총계정원장 (장부)" },
-        { href: "/finance/journal-entries", label: "일반전표 관리" },
-        { href: "/finance/tax-finance", label: "금융/세무 통합관리" }
+        { key: "expenses", href: "/finance/expenses", label: "지출 현황 (캘린더)" },
+        { key: "ledger", href: "/finance/general-ledger", label: "총계정원장 (장부)" },
+        { key: "journal", href: "/finance/journal-entries", label: "일반전표 관리" },
+        { key: "tax", href: "/finance/tax-finance", label: "금융/세무 통합관리" }
       ]
     },
     {
@@ -151,9 +151,9 @@ export default function SidebarMenuList({
       icon: FolderTree,
       enabled: hasModule("production"),
       subItems: [
-        { href: "/production", label: "생산 현황" },
-        { href: "/production?tab=bom", label: "BOM 목록" },
-        { href: "/production?tab=orders", label: "생산지시 현황" }
+        { key: "status", href: "/production", label: "생산 현황" },
+        { key: "bom", href: "/production?tab=bom", label: "BOM 목록" },
+        { key: "orders", href: "/production?tab=orders", label: "생산지시 현황" }
       ]
     },
     {
@@ -162,11 +162,11 @@ export default function SidebarMenuList({
       icon: Users,
       enabled: hasModule("hr"),
       subItems: [
-        { href: "/hr", label: "인사 대시보드" },
-        { href: "/hr?tab=attendance", label: "근태 기록" },
-        { href: "/hr?tab=payroll", label: "급여 명세" },
-        { href: "/hr?tab=leave", label: "휴가 관리" },
-        { href: "/hr?tab=staff", label: "직원 관리" }
+        { key: "dashboard", href: "/hr", label: "인사 대시보드" },
+        { key: "attendance", href: "/hr?tab=attendance", label: "근태 기록" },
+        { key: "payroll", href: "/hr?tab=payroll", label: "급여 명세" },
+        { key: "leave", href: "/hr?tab=leave", label: "휴가 관리" },
+        { key: "staff", href: "/hr?tab=staff", label: "직원 관리" }
       ]
     },
     {
@@ -175,9 +175,9 @@ export default function SidebarMenuList({
       icon: FileCheck,
       enabled: hasModule("approval"),
       subItems: [
-        { href: "/approval", label: "전자결재 홈" },
-        { href: "/approval?tab=mine", label: "내 결재 문서" },
-        { href: "/approval?tab=pending", label: "결재 대기함" }
+        { key: "home", href: "/approval", label: "전자결재 홈" },
+        { key: "mine", href: "/approval?tab=mine", label: "내 결재 문서" },
+        { key: "pending", href: "/approval?tab=pending", label: "결재 대기함" }
       ]
     },
     {
@@ -186,12 +186,12 @@ export default function SidebarMenuList({
       icon: Package,
       enabled: true,
       subItems: [
-        { href: "/orders/estimates", label: "견적서 관리" },
-        { href: "/orders/inbound", label: "입고 및 검수" },
-        { href: "/orders/shipments", label: "출하 및 배송추적" },
-        { href: "/orders/returns", label: "반품/회수 심사" },
-        { href: "/orders/inventory-audit", label: "재고 실사/조정" },
-        { href: "/orders/quality-claims", label: "품질 하자 클레임" }
+        { key: "estimates", href: "/orders/estimates", label: "견적서 관리" },
+        { key: "inbound", href: "/orders/inbound", label: "입고 및 검수" },
+        { key: "shipments", href: "/orders/shipments", label: "출하 및 배송추적" },
+        { key: "returns", href: "/orders/returns", label: "반품/회수 심사" },
+        { key: "inventory-audit", href: "/orders/inventory-audit", label: "재고 실사/조정" },
+        { key: "quality-claims", href: "/orders/quality-claims", label: "품질 하자 클레임" }
       ]
     }
   ]
@@ -325,9 +325,25 @@ export default function SidebarMenuList({
       <div className="pt-4 pb-2 border-t border-neutral-200 dark:border-neutral-800">
         <span className="text-[10px] font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider pl-4 mb-2 block">ERP 확장 모듈</span>
         {erpModules.map((mod) => {
+          // 글로벌 메뉴 관리에서 대메뉴가 비활성화(OFF)된 경우 사이드바에서 완전히 숨깁니다 (단, SCM은 기본 활성 유지)
+          if (mod.key !== "scm" && globalMenus[mod.key] === false) {
+            return null
+          }
+
           const isModuleActive = mod.enabled
           const isExpanded = expandedErpModule === mod.key
           const Icon = mod.icon
+
+          // 켜져 있는 서브메뉴만 필터링합니다. (설정이 없거나 true인 것만 노출)
+          const visibleSubItems = mod.subItems.filter(sub => {
+            if (mod.key === "scm") return true // SCM은 개별 제어에서 예외 처리
+            return globalMenus[mod.key + "_" + sub.key] !== false
+          })
+
+          // 서브메뉴가 다 꺼졌다면 대메뉴 아코디언 자체도 의미가 없으므로 노출하지 않습니다.
+          if (mod.key !== "scm" && visibleSubItems.length === 0) {
+            return null
+          }
 
           return (
             <div key={mod.key} className="space-y-1">
@@ -352,23 +368,23 @@ export default function SidebarMenuList({
                 ) : (
                   <ChevronRight className="w-4 h-4" />
                 )}
-              </button>
-
-              {isModuleActive && isExpanded && (
-                <div className="pl-4 pr-1 space-y-1 py-1 border-l border-neutral-200 dark:border-neutral-800 ml-6">
-                  {mod.subItems.map((sub, sIdx) => (
-                    <Link 
-                      key={sIdx}
-                      href={sub.href}
-                      onClick={onClose}
-                      className={`block text-xs py-2 px-3 rounded-lg truncate transition-colors ${
-                        pathname === sub.href 
-                          ? "bg-blue-50/70 text-blue-600 dark:bg-blue-900/10 font-bold" 
-                          : "text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200"
-                      }`}
-                    >
-                      {sub.label}
-                    </Link>
+               </button>
+ 
+               {isModuleActive && isExpanded && (
+                 <div className="pl-4 pr-1 space-y-1 py-1 border-l border-neutral-200 dark:border-neutral-800 ml-6">
+                   {visibleSubItems.map((sub, sIdx) => (
+                     <Link 
+                       key={sIdx}
+                       href={sub.href}
+                       onClick={onClose}
+                       className={`block text-xs py-2 px-3 rounded-lg truncate transition-colors ${
+                         pathname === sub.href 
+                           ? "bg-blue-50/70 text-blue-600 dark:bg-blue-900/10 font-bold" 
+                           : "text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200"
+                       }`}
+                     >
+                       {sub.label}
+                     </Link>
                   ))}
                 </div>
               )}
