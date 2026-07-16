@@ -2,7 +2,7 @@
 import { Suspense } from "react"
 
 import { useEffect, useState } from "react"
-import { collection, query, onSnapshot, where } from "firebase/firestore"
+import { collection, query, onSnapshot, where, getDocs } from "firebase/firestore"
 import { db } from "@/lib/firebase"
 import { useAuth } from "@/contexts/AuthContext"
 import { ClipboardList, Search, ArrowRightLeft, ArrowDownToLine, ArrowUpFromLine, Calendar, Package } from "lucide-react"
@@ -68,7 +68,9 @@ function TransactionsContent() {
   
   // Filters
   const [selectedMonth, setSelectedMonth] = useState(new Date().toISOString().slice(0, 7)) // YYYY-MM
+  const [showTodayOnly, setShowTodayOnly] = useState(false)
   const [selectedListId, setSelectedListId] = useState("all")
+  const [filterType, setFilterType] = useState<"ALL" | "IN" | "OUT" | "PRODUCTION">("ALL")
 
   // Fetch Lists
   useEffect(() => {
@@ -76,8 +78,8 @@ function TransactionsContent() {
     const companyCode = appUser.company_code
     const listsQuery = query(collection(db, "Companies", companyCode, "Inventory_Lists"))
     const unsubLists = onSnapshot(listsQuery, snap => {
-      const fetchedLists = snap.docs.map(doc => ({ list_id: doc.id, list_name: doc.data().list_name }));
-      fetchedLists.sort((a, b) => (a.list_name || "").localeCompare(b.list_name || ""));
+      const fetchedLists = snap.docs.map(doc => ({ list_id: doc.id, list_name: doc.data().list_name || "이름 없음" }));
+      fetchedLists.sort((a, b) => a.list_name.localeCompare(b.list_name));
       setLists(fetchedLists);
     })
     return () => unsubLists()
@@ -91,20 +93,34 @@ function TransactionsContent() {
 
     const q = query(
       collection(db, "Companies", companyCode, "Inventory_Transactions"),
+      where("date", ">=", `${selectedMonth}-01`),
+      where("date", "<=", `${selectedMonth}-31`)
+    )
+    
+    // 호환성을 위해 구버전 Inventory_Transactions 도 같이 가져옴
+    const oldQ = query(
+      collection(db, "Companies", companyCode, "Inventory_Transactions"),
       where("month", "==", selectedMonth)
-      // orderBy 제거: 색인 에러 방지를 위해 클라이언트단에서 정렬합니다.
     )
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Transaction[]
-      setTransactions(data)
-      setLoading(false)
+    const unsubscribeNew = onSnapshot(q, (snapshot) => {
+      const newData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as any[];
+      
+      getDocs(oldQ).then(oldSnap => {
+         const oldData = oldSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })) as any[];
+         const combined = [...newData, ...oldData];
+         
+         // 중복 제거 (id 기준)
+         const unique = Array.from(new Map(combined.map(item => [item.id, item])).values());
+         setTransactions(unique as Transaction[]);
+         setLoading(false);
+      });
     }, (error) => {
       console.error("Transactions load error:", error)
       setLoading(false)
     })
 
-    return () => unsubscribe()
+    return () => unsubscribeNew()
   }, [appUser?.company_code, selectedMonth])
 
   // Scroll to highlight
@@ -120,11 +136,25 @@ function TransactionsContent() {
   }, [activeHighlightId, loading, transactions])
 
   const filteredData = transactions.filter(tx => {
-    if (selectedListId !== "all" && tx.list_id !== selectedListId) return false;
+    if (selectedListId !== "all" && tx.list_id !== selectedListId && (tx as any).warehouse_id !== selectedListId) return false;
+    
+    if (showTodayOnly) {
+      const todayDateStr = new Date().toISOString().split("T")[0];
+      const txDate = (tx as any).date || (tx.created_at ? tx.created_at.toDate().toISOString().split("T")[0] : null);
+      if (txDate !== todayDateStr) return false;
+    }
+    
+    // Type Filter
+    const isProduction = (tx as any).sub_type === '생산출고' || (tx as any).sub_type === '생산입고' || (tx as any).note?.includes('생산');
+    if (filterType === 'IN' && (tx.type !== 'IN' || isProduction)) return false;
+    if (filterType === 'OUT' && (tx.type !== 'OUT' || isProduction)) return false;
+    if (filterType === 'PRODUCTION' && !isProduction) return false;
+
     const search = searchQuery.toLowerCase();
     return tx.item_name.toLowerCase().includes(search) || 
            (tx.target || "").toLowerCase().includes(search) ||
-           (tx.user_name || "").toLowerCase().includes(search)
+           (tx.user_name || "").toLowerCase().includes(search) ||
+           ((tx as any).warehouse_name || "").toLowerCase().includes(search)
   }).sort((a, b) => {
     const timeA = a.created_at?.toMillis?.() || 0
     const timeB = b.created_at?.toMillis?.() || 0
@@ -154,15 +184,24 @@ function TransactionsContent() {
       {/* Filters Toolbar */}
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-4 flex flex-col md:flex-row gap-4 items-center justify-between shadow-sm">
         <div className="flex flex-col sm:flex-row items-center gap-4 w-full md:w-auto">
-          {/* Month Picker */}
+          {/* Month Picker & Today Toggle */}
           <div className="flex items-center gap-2 w-full sm:w-auto">
-            <Calendar className="w-5 h-5 text-neutral-400" />
+            <Calendar className="w-5 h-5 text-neutral-400 shrink-0" />
             <input 
               type="month" 
               value={selectedMonth}
               onChange={e => setSelectedMonth(e.target.value)}
-              className="px-3 py-2 bg-neutral-50 dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-lg text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 w-full"
+              className="px-3 py-2 bg-neutral-50 dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-lg text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 w-full sm:w-auto"
             />
+            <label className="flex items-center gap-2 ml-1 cursor-pointer border border-neutral-300 dark:border-neutral-700 px-3 py-2 rounded-lg bg-neutral-50 dark:bg-neutral-950 transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-900 shrink-0">
+              <input 
+                type="checkbox" 
+                checked={showTodayOnly}
+                onChange={e => setShowTodayOnly(e.target.checked)}
+                className="w-4 h-4 text-blue-600 rounded border-gray-300"
+              />
+              <span className="text-sm font-medium text-neutral-700 dark:text-neutral-300 whitespace-nowrap">당일 보기</span>
+            </label>
           </div>
 
           {/* Warehouse Dropdown */}
@@ -192,6 +231,24 @@ function TransactionsContent() {
             className="w-full pl-9 pr-4 py-2 bg-neutral-50 dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-shadow"
           />
         </div>
+      </div>
+
+      {/* Type Filter Tabs */}
+      <div className="flex gap-1 bg-neutral-100 dark:bg-neutral-800 p-1 rounded-lg w-fit mb-4">
+        {[
+          { id: 'ALL', label: '전체 내역' },
+          { id: 'IN', label: '입고 내역' },
+          { id: 'OUT', label: '출고 내역' },
+          { id: 'PRODUCTION', label: '생산 (자동차감)' }
+        ].map(tab => (
+          <button
+            key={tab.id}
+            onClick={() => setFilterType(tab.id as any)}
+            className={`px-5 py-2 rounded-md text-sm font-medium transition-all ${filterType === tab.id ? 'bg-white dark:bg-neutral-900 shadow text-blue-600 scale-100' : 'text-neutral-500 hover:text-neutral-700 scale-95'}`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
       {/* Data Table */}

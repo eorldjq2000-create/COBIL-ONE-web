@@ -4,7 +4,7 @@ import { useEffect, useState, useRef } from "react"
 import { collection, query, onSnapshot, where, addDoc, serverTimestamp, getDocs, doc, updateDoc, arrayUnion } from "firebase/firestore"
 import { db } from "@/lib/firebase"
 import { useAuth } from "@/contexts/AuthContext"
-import { MessageCircle, X, Send, ArrowLeft, Search, Bot } from "lucide-react"
+import { MessageCircle, X, Send, ArrowLeft, Search, Bot, ChevronLeft, ChevronRight, Calendar } from "lucide-react"
 import FAQChatbot from "./FAQChatbot"
 
 interface Message {
@@ -34,7 +34,15 @@ export default function MessengerWidget() {
   const [messages, setMessages] = useState<Message[]>([])
   const [text, setText] = useState("")
   const [chatSearchQuery, setChatSearchQuery] = useState("")
+  const [selectedDate, setSelectedDate] = useState<Date>(new Date())
   const scrollRef = useRef<HTMLDivElement>(null)
+
+  const closeChat = () => {
+    setIsOpen(false)
+    setView('list')
+    setChatSearchQuery('')
+    setSelectedDate(new Date())
+  }
 
   // Fetch users when widget opens
   useEffect(() => {
@@ -63,12 +71,19 @@ export default function MessengerWidget() {
     }
 
     try {
+      const startOfDay = new Date(selectedDate)
+      startOfDay.setHours(0, 0, 0, 0)
+      const endOfDay = new Date(selectedDate)
+      endOfDay.setHours(23, 59, 59, 999)
+
       const q = query(
-        collection(db, "Companies", companyCode, "Messenger")
+        collection(db, "Companies", companyCode, "Messenger"),
+        where("created_at", ">=", startOfDay),
+        where("created_at", "<=", endOfDay)
       )
       
       const unsubscribe = onSnapshot(q, (snapshot) => {
-        let data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Message[]
+        let data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data({ serverTimestamps: "estimate" }) })) as Message[]
         
         // Client-side filtering for chatId
         data = data.filter(msg => {
@@ -83,12 +98,12 @@ export default function MessengerWidget() {
         const unreadDocs = snapshot.docs.filter(docSnap => {
           const d = docSnap.data();
           const isCurrentChat = (chatId === "global" && (!d.chatId || d.chatId === "global")) || (chatId !== "global" && d.chatId === chatId);
-          return isCurrentChat && (!d.readBy || !d.readBy.includes(appUser.uid));
+          return isCurrentChat && (!d.readBy || !d.readBy.includes(appUser?.uid || "unknown"));
         });
 
         unreadDocs.forEach(docSnap => {
           updateDoc(doc(db, "Companies", companyCode, "Messenger", docSnap.id), {
-            readBy: arrayUnion(appUser.uid)
+            readBy: arrayUnion(appUser?.uid || "unknown")
           }).catch(console.error);
         });
         
@@ -104,7 +119,7 @@ export default function MessengerWidget() {
           if (scrollRef.current) {
             scrollRef.current.scrollTop = scrollRef.current.scrollHeight
           }
-        }, 100)
+        }, 10)
       }, (err) => {
         console.error("Messenger error:", err)
       })
@@ -112,7 +127,7 @@ export default function MessengerWidget() {
     } catch(e) {
       console.error(e)
     }
-  }, [view, selectedChat, appUser?.company_code, appUser?.uid])
+  }, [view, selectedChat, appUser?.company_code, appUser?.uid, selectedDate])
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -129,16 +144,18 @@ export default function MessengerWidget() {
     }
 
     try {
-      await addDoc(collection(db, "Companies", companyCode, "Messenger"), {
+      const docData: any = {
         company_code: companyCode,
-        sender_uid: appUser?.uid,
-        sender_name: appUser?.user_name,
-        receiver_uid: receiver_uid,
+        sender_uid: appUser?.uid || "unknown",
+        sender_name: appUser?.user_name || (appUser?.role === 'admin' ? "관리자" : "사용자"),
+        receiver_uid: receiver_uid || null,
         chatId: chatId,
         content: content.trim(),
         created_at: serverTimestamp(),
-        readBy: [appUser?.uid]
-      })
+        readBy: [appUser?.uid || "unknown"]
+      }
+      
+      await addDoc(collection(db, "Companies", companyCode, "Messenger"), docData)
     } catch (e) {
       console.error(e)
     }
@@ -166,7 +183,7 @@ export default function MessengerWidget() {
               )}
               {view === 'list' ? '사내 메신저' : (selectedChat === 'global' ? '사내 메신저 (전체)' : selectedChat === 'faq' ? '고객센터 FAQ 챗봇' : `${selectedChat?.user_name} 님`)}
             </div>
-            <button onClick={() => { setIsOpen(false); setView('list'); setChatSearchQuery(''); }} className="hover:bg-blue-700 p-1 rounded-full transition-colors"><X className="w-5 h-5" /></button>
+            <button onClick={closeChat} className="hover:bg-blue-700 p-1 rounded-full transition-colors"><X className="w-5 h-5" /></button>
           </div>
           
           {view === 'list' && (
@@ -209,7 +226,24 @@ export default function MessengerWidget() {
               <FAQChatbot />
             ) : (
             <>
-              <div className="bg-white dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800 p-2 shrink-0">
+              <div className="bg-white dark:bg-neutral-900 border-b border-neutral-200 dark:border-neutral-800 p-2 shrink-0 flex flex-col gap-2">
+                <div className="flex items-center justify-between px-1">
+                  <button onClick={() => { const d = new Date(selectedDate); d.setDate(d.getDate() - 1); setSelectedDate(d) }} className="p-1 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-full text-neutral-500 transition-colors"><ChevronLeft className="w-5 h-5" /></button>
+                  <div className="font-medium text-sm flex items-center gap-2 text-neutral-700 dark:text-neutral-300">
+                    <Calendar className="w-4 h-4" />
+                    {new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' }).format(selectedDate)}
+                    {new Date().toDateString() !== selectedDate.toDateString() && (
+                      <button onClick={() => setSelectedDate(new Date())} className="text-[10px] bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 px-2 py-0.5 rounded-full hover:bg-blue-200 dark:hover:bg-blue-900/50 transition-colors">오늘</button>
+                    )}
+                  </div>
+                  <button 
+                    onClick={() => { const d = new Date(selectedDate); d.setDate(d.getDate() + 1); setSelectedDate(d) }} 
+                    disabled={new Date().toDateString() === selectedDate.toDateString()} 
+                    className={`p-1 rounded-full transition-colors ${new Date().toDateString() === selectedDate.toDateString() ? 'text-neutral-300 dark:text-neutral-700' : 'hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-500'}`}
+                  >
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                </div>
                 <div className="relative">
                   <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
                   <input

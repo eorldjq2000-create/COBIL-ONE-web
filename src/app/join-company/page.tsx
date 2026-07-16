@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { doc, getDoc, setDoc, updateDoc, serverTimestamp } from "firebase/firestore";
-import { db, auth } from "@/lib/firebase";
+import { auth } from "@/lib/firebase";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
@@ -13,51 +12,38 @@ export default function JoinCompanyPage() {
   const [companyCode, setCompanyCode] = useState("");
   const [loading, setLoading] = useState(false);
   const router = useRouter();
-  const { currentUser, appUser } = useAuth();
+  const { currentUser } = useAuth();
 
   const handleJoin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!db || !currentUser) {
+    if (!currentUser) {
       toast.error("인증 정보가 없습니다.");
       return;
     }
 
     setLoading(true);
     try {
-      // 1. Validate Company Code
-      const cleanCompanyCode = companyCode.trim().toUpperCase();
-      const companyRef = doc(db, "Companies", cleanCompanyCode);
-      const companySnap = await getDoc(companyRef);
+      const token = await currentUser.getIdToken();
+      const res = await fetch("/api/companies/join", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ companyCode })
+      });
 
-      if (!companySnap.exists()) {
-        throw new Error("유효하지 않은 회사 코드입니다.");
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "회사 합류에 실패했습니다.");
       }
 
-      const companyData = companySnap.data();
-
-      // 2. Set/Update Staff User Document
-      await setDoc(doc(db, "Users", currentUser.uid), {
-        uid: currentUser.uid,
-        email: currentUser.email,
-        company_code: cleanCompanyCode,
-        company_name: companyData.company_name || null,
-        role: "staff",
-        joined_at: serverTimestamp(),
-        user_name: currentUser.displayName || currentUser.email?.split('@')[0] || "직원",
-        permission_level: 1,
-        planType: companyData.planType || "COMPANY_5"
-      }, { merge: true });
-
-      toast.success("회사 코드가 확인되었습니다! 환영합니다.");
+      toast.success(`${data.companyName || '회사'}에 합류되었습니다! 환영합니다!`);
       router.push("/");
 
     } catch (error: any) {
       console.error(error);
-      if (error.message.includes("유효하지 않은")) {
-        toast.error(error.message);
-      } else {
-        toast.error(`에러: ${error.message}`);
-      }
+      toast.error(error.message);
     } finally {
       setLoading(false);
     }
@@ -68,47 +54,28 @@ export default function JoinCompanyPage() {
   };
 
   const handleCreatePersonalWorkspace = async () => {
-    if (!db || !currentUser) return;
+    if (!currentUser) return;
     
     setLoading(true);
     try {
-      const companyRef = doc(db, "Companies", currentUser.uid);
-      const companySnap = await getDoc(companyRef);
-      
-      if (!companySnap.exists()) {
-        await setDoc(companyRef, {
-          company_code: currentUser.uid,
-          company_name: "개인용 창고",
-          master_uid: currentUser.uid,
-          planType: "PERSONAL",
-          subscriptionStatus: "TRIAL",
-          maxStaff: 0,
-          maxLists: 3,
-          created_at: serverTimestamp()
-        });
+      const token = await currentUser.getIdToken();
+      const res = await fetch("/api/companies/create-personal", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "개인 워크스페이스 생성에 실패했습니다.");
       }
 
-      await setDoc(doc(db, "Users", currentUser.uid), {
-        uid: currentUser.uid,
-        email: currentUser.email,
-        company_code: currentUser.uid,
-        company_name: "개인용 창고",
-        role: "personal",
-        planType: "PERSONAL",
-        permission_level: 99,
-        rank: "대표",
-        user_name: currentUser.displayName || currentUser.email?.split('@')[0] || "사용자",
-        subscriptionStatus: "TRIAL",
-        maxStaff: 0,
-        maxLists: 3,
-        joined_at: serverTimestamp()
-      }, { merge: true });
-
-      toast.success("개인 작업실이 생성되었습니다.");
+      toast.success("개인 워크스페이스가 생성되었습니다.");
       router.push("/");
     } catch (error: any) {
       console.error(error);
-      toast.error("개인 작업실 생성에 실패했습니다.");
+      toast.error(error.message);
     } finally {
       setLoading(false);
     }
@@ -124,8 +91,8 @@ export default function JoinCompanyPage() {
           <h1 className="text-2xl font-bold text-neutral-900 dark:text-white">소속 확인 필요</h1>
           <p className="text-neutral-500 text-sm mt-2 text-center leading-relaxed">
             현재 소속된 회사가 없습니다.<br/>
-            (권한이 만료되었거나 삭제되었습니다)<br/>
-            새로운 회사 코드를 입력해주세요.
+            (권한이 만료되었거나 제외되었습니다)<br/>
+            초대받은 회사 코드를 입력해주세요.
           </p>
         </div>
 

@@ -1,308 +1,431 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { collection, query, where, onSnapshot, doc, updateDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
-import { useAuth, RankType, RankWeight, UserPermissions } from "@/contexts/AuthContext";
+import { useAuth, RankWeight, RankType } from "@/contexts/AuthContext";
+import { useStaffManagement, StaffUser, PermTab } from "@/hooks/useStaffManagement";
+import StaffCardModal from "./hr/StaffCardModal";
+import BranchManagementModal from "./hr/BranchManagementModal";
+import TransferRequestModal from "./hr/TransferRequestModal";
+import { Building2, ChevronUp, ChevronDown, UserCog, Settings2, Trash2, Copy } from "lucide-react";
 import { toast } from "sonner";
-import { Users, Copy, Trash2, ShieldCheck, UserCog, Lock, Settings2, X } from "lucide-react";
-import { getPlanLimits } from "@/lib/planLimits";
-
-interface StaffUser {
-  uid: string;
-  user_name: string;
-  email: string;
-  role: string;
-  rank?: RankType;
-  joined_at: any;
-  custom_permissions?: UserPermissions;
-}
+import { doc, updateDoc, serverTimestamp } from "firebase/firestore";
+import { db, auth } from "@/lib/firebase";
+export type WorkType = '근무자' | '퇴직자' | '프리랜서' | '알바';
 
 export default function StaffManagement() {
   const { appUser } = useAuth();
-  const [staff, setStaff] = useState<StaffUser[]>([]);
-  const [selectedPermissionsUser, setSelectedPermissionsUser] = useState<StaffUser | null>(null);
-  const [customPermissions, setCustomPermissions] = useState<UserPermissions>({});
-  const [isUpdatingPermissions, setIsUpdatingPermissions] = useState(false);
+  const {
+    staff,
+    selectedPermissionsUser,
+    setSelectedPermissionsUser,
+    customPermissions,
+    setCustomPermissions,
+    permTab,
+    setPermTab,
+    isUpdatingPermissions,
+    setIsUpdatingPermissions,
+    companyBranches,
+    branchCodes,
+    showBranchModal,
+    setShowBranchModal,
+    transfers,
+    showTransferModal,
+    setShowTransferModal,
+    editingBranch,
+    editingBranchName,
+    expandedBranchSections,
+    setExpandedBranchSections,
+    copyCompanyCode,
+    handleApproveStaff,
+    handleRevokeStaff,
+    handleAddBranch,
+    handleRenameBranch,
+    handleDeleteBranch,
+    handleRequestTransfer,
+    handleAcceptTransfer,
+    handleRejectTransfer
+  } = useStaffManagement();
 
-  useEffect(() => {
-    if (!db || !appUser?.company_code) return;
-
-    // Fetch ALL staff in the company
-    const staffQuery = query(
-      collection(db, "Users"),
-      where("company_code", "==", appUser.company_code)
-    );
-
-    const unsubscribeStaff = onSnapshot(staffQuery, (snapshot) => {
-      const data = snapshot.docs.map(doc => {
-        const d = doc.data();
-        return { 
-          uid: doc.id, 
-          ...d,
-          rank: d.rank || (d.role === "master" ? "대표" : "사원")
-        };
-      }) as StaffUser[];
-      
-      // Sort by rank weight descending
-      data.sort((a, b) => (RankWeight[b.rank || "사원"] || 1) - (RankWeight[a.rank || "사원"] || 1));
-      
-      setStaff(data);
-    });
-
-    return () => {
-      unsubscribeStaff();
-    };
-  }, [appUser]);
-
-  const copyCompanyCode = () => {
-    if (!appUser?.company_code) return;
-    navigator.clipboard.writeText(appUser.company_code);
-    toast.success("회사 코드가 복사되었습니다.");
-  };
-
-  const handleRevokeStaff = async (uid: string, name: string) => {
-    if (uid === appUser?.uid) {
-      toast.error("본인의 계정은 삭제할 수 없습니다.");
-      return;
-    }
-    if (!confirm(`${name} 직원의 접근 권한을 영구적으로 박탈하시겠습니까?`)) return;
-    
+  const handleBranchChange = async (user: StaffUser, targetBranch: string) => {
+    if (!confirm(`"${user.user_name}"님을 즉시 "${targetBranch}"(으)로 발령하겠습니까?\n(기존 권한은 기본값으로 리셋됩니다)`)) return;
     try {
-      await updateDoc(doc(db, "Users", uid), {
-        company_code: null,
-        company_name: null,
-        role: "user",
-        planType: "PERSONAL",
-        permission_level: 0,
-        rank: "사원"
+      const token = await auth.currentUser?.getIdToken();
+      const res = await fetch("/api/companies/staff-update", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+        body: JSON.stringify({
+          action: "immediateTransfer",
+          targetUid: user.uid,
+          payload: { toBranch: targetBranch }
+        })
       });
-      toast.success("직원의 접근 권한이 해제되었습니다.");
-    } catch (error) {
-      console.error("Revoke error:", error);
-      toast.error("권한 해제에 실패했습니다.");
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "발령 처리에 실패했습니다.");
+      toast.success(`"${user.user_name}"님의 소속 지점이 [${targetBranch}]로 변경되었습니다.`);
+    } catch (e: any) {
+      console.error(e);
+      toast.error(e.message || "지점 변경 실패");
     }
   };
 
-  const handleChangeRank = async (uid: string, name: string, newRank: RankType) => {
-    try {
-      await updateDoc(doc(db, "Users", uid), {
-        rank: newRank,
-        permission_level: RankWeight[newRank]
-      });
-      toast.success(`${name}님의 직급이 ${newRank}(으)로 변경되었습니다.`);
-    } catch (error) {
-      console.error("Rank update error:", error);
-      toast.error("직급 변경에 실패했습니다.");
-    }
-  };
+  const companyCode = appUser?.company_code || '';
+
+  // 1. 현재 로그인 유저 권한 정보 계산
+  const myRankWeight = RankWeight[appUser?.rank || "사원"];
+  const isManagerOrAbove = myRankWeight >= RankWeight["부장"];
+  const isBranchManager = myRankWeight === RankWeight["지점장"];
+  const isDirectorOrAbove = myRankWeight >= RankWeight["이사"] || appUser?.role === "master";
 
   const handleSavePermissions = async () => {
-    if (!selectedPermissionsUser) return;
+    if (!selectedPermissionsUser || !companyCode) return;
     setIsUpdatingPermissions(true);
     try {
-      await updateDoc(doc(db, "Users", selectedPermissionsUser.uid), {
-        custom_permissions: customPermissions
+      const userRef = doc(db, "Users", selectedPermissionsUser.uid);
+      await updateDoc(userRef, {
+        custom_permissions: customPermissions,
+        updated_at: serverTimestamp()
       });
-      toast.success(`${selectedPermissionsUser.user_name}님의 권한이 업데이트되었습니다.`);
+      toast.success("권한 변경 사항이 저장되었습니다.");
       setSelectedPermissionsUser(null);
-    } catch (error) {
-      console.error("Permission update error:", error);
-      toast.error("권한 업데이트에 실패했습니다.");
+    } catch (e) {
+      console.error(e);
+      toast.error("저장 실패");
     } finally {
       setIsUpdatingPermissions(false);
     }
   };
 
-  if (!appUser) return null;
+  const handleToggleApprove = async (user: StaffUser) => {
+    try {
+      const userRef = doc(db, "Users", user.uid);
+      await updateDoc(userRef, {
+        is_approved: !user.is_approved,
+        updated_at: serverTimestamp()
+      });
+      toast.success(user.is_approved ? "승인 취소 처리 완료" : "직원 승인 완료");
+    } catch (e) {
+      console.error(e);
+      toast.error("상태 변경 실패");
+    }
+  };
 
-  const myRankWeight = RankWeight[appUser.rank || "사원"];
-  const isManagerOrAbove = myRankWeight >= RankWeight["부장"];
+  const handleWorkTypeChange = async (user: StaffUser, type: WorkType) => {
+    try {
+      const userRef = doc(db, "Users", user.uid);
+      await updateDoc(userRef, {
+        work_type: type,
+        updated_at: serverTimestamp()
+      });
+      toast.success(`"${user.user_name}"님의 근무형태가 [${type}]로 수정되었습니다.`);
+    } catch (e) {
+      console.error(e);
+      toast.error("근무형태 변경 실패");
+    }
+  };
+
+  const handleRankChange = async (user: StaffUser, rank: string) => {
+    // 2중 가드: 대표가 아니면서 대상을 본인 이상 직급으로 승격시키려 할 때 차단
+    const isMasterUser = appUser?.role === 'master';
+    const nextRankWeight = RankWeight[rank as RankType] || 1;
+    if (!isMasterUser && myRankWeight <= nextRankWeight) {
+      toast.error("본인과 같거나 높은 직급으로는 승급 변경 권한이 없습니다.");
+      return;
+    }
+
+    try {
+      const userRef = doc(db, "Users", user.uid);
+      await updateDoc(userRef, {
+        rank,
+        updated_at: serverTimestamp()
+      });
+      toast.success(`"${user.user_name}"님의 직급이 [${rank}]로 수정되었습니다.`);
+    } catch (e) {
+      console.error(e);
+      toast.error("직급 변경 실패");
+    }
+  };
+
+  const toggleBranchSection = (branch: string) => {
+    setExpandedBranchSections(prev => ({ ...prev, [branch]: prev[branch] === false }));
+  };
+
+  const activeBranches = companyBranches.includes('본사') 
+    ? companyBranches 
+    : ['본사', ...companyBranches];
+  const workTypes: WorkType[] = ['근무자', '알바', '프리랜서', '퇴직자'];
 
   return (
-    <>
-      <section className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm mb-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="p-2 bg-blue-100 dark:bg-blue-900/50 rounded-lg">
-          <UserCog className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-        </div>
-        <h2 className="text-xl font-bold text-neutral-900 dark:text-white">
-          회사 및 직원 관리
-        </h2>
-      </div>
-
+    <div className="space-y-6">
+      {/* 2. 회사 식별 코드 및 지점 개설 제어부 (권한 제어 복구) */}
       {isManagerOrAbove && (
-        <div className="mb-8">
-          <div className="p-4 bg-neutral-50 dark:bg-black rounded-xl border border-neutral-200 dark:border-neutral-800 flex flex-col justify-between">
-            <div>
-              <p className="text-sm text-neutral-500 dark:text-neutral-400 mb-2 font-medium">회사 식별 코드 (직원 초대용)</p>
-              <div className="flex items-center justify-between">
-                <span className="text-2xl font-mono tracking-widest font-bold text-neutral-900 dark:text-white">{appUser?.company_code}</span>
-                <button onClick={copyCompanyCode} className="p-2 hover:bg-neutral-200 dark:hover:bg-neutral-800 rounded-lg transition-colors">
-                  <Copy className="w-5 h-5 text-neutral-500" />
+        <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-5 shadow-sm">
+          <p className="text-xs text-gray-500 dark:text-gray-400 mb-1.5 font-bold">회사 식별 코드 (직원 초대용)</p>
+          <div className="flex items-center justify-between">
+            <span className="text-2xl font-mono tracking-widest font-extrabold text-indigo-600 dark:text-indigo-400">
+              {appUser?.company_code}
+            </span>
+            <div className="flex items-center gap-2">
+              {isDirectorOrAbove && (
+                <button
+                  onClick={() => setShowBranchModal(true)}
+                  className="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-neutral-800 dark:hover:bg-neutral-750 text-indigo-600 dark:text-indigo-300 text-xs font-bold rounded-lg transition-colors border border-indigo-100 dark:border-neutral-700"
+                >
+                  지점 개설 및 관리
                 </button>
-              </div>
+              )}
+              <button
+                onClick={copyCompanyCode}
+                className="p-2 bg-gray-50 hover:bg-gray-100 dark:bg-neutral-800 dark:hover:bg-neutral-750 rounded-lg border border-gray-250/10 transition-colors"
+                title="초대코드 복사"
+              >
+                <Copy className="w-4 h-4 text-gray-500" />
+              </button>
             </div>
           </div>
         </div>
       )}
 
-      <div className="border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden">
-        <table className="w-full text-left text-sm whitespace-nowrap">
-          <thead className="bg-neutral-50 dark:bg-neutral-950 border-b border-neutral-200 dark:border-neutral-800">
-            <tr>
-              <th className="px-4 py-3 font-semibold text-neutral-600 dark:text-neutral-400">직원 이름</th>
-              <th className="px-4 py-3 font-semibold text-neutral-600 dark:text-neutral-400">직급</th>
-              <th className="px-4 py-3 font-semibold text-neutral-600 dark:text-neutral-400">이메일</th>
-              <th className="px-4 py-3 font-semibold text-neutral-600 dark:text-neutral-400">가입 일자</th>
-              <th className="px-4 py-3 font-semibold text-neutral-600 dark:text-neutral-400 text-right">관리</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
-            {staff.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-neutral-500">등록된 직원이 없습니다.</td>
-              </tr>
-            ) : (
-              staff.map(user => {
-                const targetRankWeight = RankWeight[user.rank || "사원"];
-                const isMe = user.uid === appUser.uid;
-                const canEdit = !isMe && myRankWeight >= RankWeight["부장"] && myRankWeight > targetRankWeight;
-                const canDelete = !isMe && (appUser.role === "master" || myRankWeight === RankWeight["대표"]);
-
+      {/* 3. 인사이동 발령 요청 알림판 복구 */}
+      {(isBranchManager || isDirectorOrAbove) && transfers.filter(t => t.status === "PENDING" && (isDirectorOrAbove || t.to_branch === appUser?.branch || t.from_branch === appUser?.branch)).length > 0 && (
+        <div className="p-4 border border-blue-200 dark:border-blue-900/50 bg-blue-50/50 dark:bg-blue-900/10 rounded-xl space-y-3">
+          <h3 className="text-sm font-extrabold text-blue-900 dark:text-blue-300 flex items-center gap-2">
+            <UserCog className="w-4 h-4" /> 지점 발령 요청 대기함
+          </h3>
+          <div className="space-y-2">
+            {transfers
+              .filter(t => t.status === "PENDING" && (isDirectorOrAbove || t.to_branch === appUser?.branch || t.from_branch === appUser?.branch))
+              .map(t => {
+                const isReceived = isDirectorOrAbove || t.to_branch === appUser?.branch;
                 return (
-                  <tr key={user.uid} className="hover:bg-neutral-50 dark:hover:bg-neutral-900/50">
-                    <td className="px-4 py-3 font-medium text-neutral-900 dark:text-neutral-100">{user.user_name}</td>
-                    <td className="px-4 py-3">
-                      <select
-                        value={user.rank || "사원"}
-                        onChange={(e) => handleChangeRank(user.uid, user.user_name, e.target.value as RankType)}
-                        disabled={!canEdit}
-                        className="bg-transparent dark:bg-neutral-900 dark:text-white border border-neutral-300 dark:border-neutral-700 rounded px-2 py-1 text-sm focus:outline-none focus:border-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        {(Object.keys(RankWeight) as RankType[]).map(rank => {
-                          const w = RankWeight[rank];
-                          const canPromoteTo = w < myRankWeight;
-                          return (
-                            <option 
-                              key={rank} 
-                              value={rank}
-                              disabled={!canPromoteTo && rank !== user.rank}
-                              className="bg-white text-neutral-900 dark:bg-neutral-800 dark:text-white"
-                            >
-                              {rank}
-                            </option>
-                          )
-                        })}
-                      </select>
-                    </td>
-                    <td className="px-4 py-3 text-neutral-500">{user.email}</td>
-                    <td className="px-4 py-3 text-neutral-500">{user.joined_at?.toDate ? user.joined_at.toDate().toLocaleDateString() : "-"}</td>
-                    <td className="px-4 py-3 text-right">
-                      {canDelete && (
-                        <button 
-                          onClick={() => handleRevokeStaff(user.uid, user.user_name)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 dark:text-red-400 dark:bg-red-900/20 dark:hover:bg-red-900/40 rounded-lg transition-colors ml-2"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          삭제
-                        </button>
-                      )}
-                      <button
-                        onClick={() => {
-                          const planLimits = getPlanLimits(appUser?.planType);
-                          if (!planLimits.hasDetailedAccessControl) {
-                            toast.error("상세 권한 제어는 프로 플랜 이상에서 사용할 수 있습니다.");
-                            return;
-                          }
-                          setSelectedPermissionsUser(user);
-                          setCustomPermissions(user.custom_permissions || {
-                            canViewClients: true,
-                            canViewOrders: true,
-                            canViewTransactions: true
-                          });
-                        }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-600 bg-neutral-100 hover:bg-neutral-200 dark:text-neutral-300 dark:bg-neutral-800 dark:hover:bg-neutral-700 rounded-lg transition-colors ml-2"
-                      >
-                        <Settings2 className="w-3.5 h-3.5" />
-                        상세 권한
-                      </button>
-                    </td>
-                  </tr>
-                )
-              })
-            )}
-          </tbody>
-        </table>
+                  <div key={t.id} className="flex items-center justify-between p-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg">
+                    <div className="flex flex-col">
+                      <span className="text-sm font-bold dark:text-white">
+                        {t.staff_name} <span className="text-neutral-500 text-xs font-normal">({t.from_branch} → {t.to_branch})</span>
+                      </span>
+                      <span className="text-[10px] text-gray-400">요청자: {t.requested_by_name}</span>
+                    </div>
+                    {isReceived ? (
+                      <div className="flex gap-1.5">
+                        <button onClick={() => handleAcceptTransfer(t)} className="px-3 py-1 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-md">승인</button>
+                        <button onClick={() => handleRejectTransfer(t)} className="px-3 py-1 text-xs font-bold text-red-600 bg-red-50 hover:bg-red-100 dark:bg-red-950/30 dark:hover:bg-red-950/50 rounded-md">반려</button>
+                      </div>
+                    ) : (
+                      <span className="text-xs font-medium text-amber-600 bg-amber-50 dark:bg-amber-950/30 dark:text-amber-400 px-2 py-1 rounded">수락 대기중</span>
+                    )}
+                  </div>
+                );
+              })}
+          </div>
+        </div>
+      )}
+
+      {/* 4. 임직원 관리 및 지점별 목록 */}
+      <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-5 shadow-sm space-y-4">
+        <div className="flex items-center justify-between border-b dark:border-neutral-800 pb-3">
+          <h3 className="font-extrabold text-gray-800 dark:text-gray-100 flex items-center gap-2">
+            👥 임직원 권한 승인 및 관리
+          </h3>
+          <span className="text-xs text-gray-400">* 신규 승인 및 지점별 권한을 설정할 수 있습니다.</span>
+        </div>
+
+        <div className="space-y-4">
+          {activeBranches.map(branch => {
+            const branchStaff = staff.filter(s => (s.branch || '본사') === branch);
+            const isExpanded = expandedBranchSections[branch] !== false;
+
+            return (
+              <div key={branch} className="border border-gray-200 dark:border-neutral-850 rounded-xl overflow-hidden">
+                <button
+                  onClick={() => toggleBranchSection(branch)}
+                  className="w-full flex items-center justify-between p-4 bg-gray-50 dark:bg-neutral-950 hover:bg-gray-100 dark:hover:bg-neutral-900 transition-colors"
+                >
+                  <div className="flex items-center gap-3">
+                    <Building2 className="w-4 h-4 text-indigo-500" />
+                    <span className="font-bold text-gray-800 dark:text-gray-100">{branch} 지점</span>
+                    <span className="px-2 py-0.5 bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 text-xs font-semibold rounded-full">{branchStaff.length}명</span>
+                  </div>
+                  {isExpanded ? <ChevronUp className="w-4 h-4 text-gray-400" /> : <ChevronDown className="w-4 h-4 text-gray-400" />}
+                </button>
+
+                {isExpanded && (
+                  <div className="p-4 space-y-6 bg-white dark:bg-neutral-900">
+                    {branchStaff.length === 0 ? (
+                      <div className="py-6 text-center text-gray-400 text-sm">이 지점에 소속된 직원이 없습니다.</div>
+                    ) : (
+                      workTypes.map(wt => {
+                        const typeStaff = branchStaff.filter(s => (s.work_type || '근무자') === wt);
+                        if (typeStaff.length === 0) return null;
+
+                        return (
+                          <div key={wt} className="space-y-2">
+                            <h4 className="font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-2 mb-3">
+                              <span className="w-1.5 h-4 bg-indigo-50 rounded-full"></span>
+                              {wt} <span className="text-xs text-gray-400 font-normal">({typeStaff.length}명)</span>
+                            </h4>
+
+                            <div className="border border-gray-100 dark:border-neutral-850 rounded-lg overflow-hidden font-medium">
+                              <table className="w-full text-sm">
+                                <thead className="bg-gray-50 dark:bg-neutral-800 text-xs text-gray-500">
+                                  <tr>
+                                    <th className="px-4 py-2.5 text-left">이름</th>
+                                    <th className="px-4 py-2.5 text-left">이메일</th>
+                                    <th className="px-4 py-2.5 text-center">직급</th>
+                                    <th className="px-4 py-2.5 text-center">근무형태</th>
+                                    <th className="px-4 py-2.5 text-center">승인상태</th>
+                                    <th className="px-4 py-2.5 text-center w-36">액션</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-gray-100 dark:divide-neutral-850">
+                                  {typeStaff.map(member => {
+                                    const memberRankWeight = RankWeight[member.rank || "사원"] || 1;
+                                    const isMe = member.uid === appUser?.uid;
+                                    // 권한 가드: 대표/이사 이상이거나, 본인 직급보다 낮을 때만 제어가능 (본인 직급 변경 불가)
+                                    const canManageMember = !isMe && (isDirectorOrAbove || (isManagerOrAbove && myRankWeight > memberRankWeight));
+
+                                    return (
+                                      <tr key={member.uid} className="hover:bg-gray-50 dark:hover:bg-neutral-850/50">
+                                        <td className="px-4 py-3 font-bold text-gray-800 dark:text-white">{member.user_name}</td>
+                                        <td className="px-4 py-3 font-mono text-xs text-gray-500">{member.email}</td>
+                                        <td className="px-4 py-3 text-center">
+                                            <select
+                                              disabled={!canManageMember}
+                                              value={member.role === 'master' ? '대표' : (member.rank || '사원')}
+                                              onChange={e => handleRankChange(member, e.target.value)}
+                                              className="px-2 py-1 border border-gray-250 dark:border-neutral-700 bg-transparent rounded text-xs text-gray-800 dark:text-gray-200 disabled:opacity-75 disabled:cursor-not-allowed"
+                                            >
+                                              {(["대표", "이사", "지점장", "부장", "차장", "과장", "대리", "사원"] as RankType[]).map(rk => {
+                                                const isMasterUser = appUser?.role === 'master';
+                                                const targetWeight = RankWeight[rk];
+                                                // 본인보다 낮은 가중치만 노출 (대표는 무제한 노출, 그리고 대상의 현재 직급은 보존용 노출)
+                                                if (isMasterUser || myRankWeight > targetWeight || member.rank === rk) {
+                                                  return <option key={rk} value={rk}>{rk}</option>;
+                                                }
+                                                return null;
+                                              })}
+                                            </select>
+                                        </td>
+                                        <td className="px-4 py-3 text-center">
+                                          <select
+                                            disabled={!canManageMember}
+                                            value={member.work_type || '근무자'}
+                                            onChange={e => handleWorkTypeChange(member, e.target.value as WorkType)}
+                                            className="px-2 py-1 border border-gray-250 dark:border-neutral-700 bg-transparent rounded text-xs text-gray-800 dark:text-gray-200 disabled:opacity-75 disabled:cursor-not-allowed"
+                                          >
+                                            <option value="근무자">근무자</option>
+                                            <option value="알바">알바</option>
+                                            <option value="프리랜서">프리랜서</option>
+                                            <option value="퇴직자">퇴직자</option>
+                                          </select>
+                                        </td>
+                                        <td className="px-4 py-3 text-center">
+                                          <button
+                                            disabled={!canManageMember}
+                                            onClick={() => handleToggleApprove(member)}
+                                            className={`px-2 py-1 rounded text-xs font-bold transition disabled:opacity-75 disabled:cursor-not-allowed ${
+                                              member.is_approved 
+                                                ? 'bg-green-50 dark:bg-green-950/30 text-green-700 dark:text-green-400' 
+                                                : 'bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400 animate-pulse'
+                                            }`}
+                                          >
+                                            {member.is_approved ? '승인됨' : '대기중'}
+                                          </button>
+                                        </td>
+                                        <td className="px-4 py-3 text-center">
+                                          <div className="flex gap-1 justify-center items-center flex-nowrap whitespace-nowrap">
+                                            {/* 가입 승인 대기자 승인 버튼 */}
+                                            {!member.is_approved && canManageMember && (
+                                              <button
+                                                onClick={() => handleApproveStaff(member.uid, member.user_name)}
+                                                className="px-2 py-1 bg-green-600 hover:bg-green-700 text-white rounded text-xs font-bold transition shrink-0 whitespace-nowrap"
+                                              >
+                                                승인
+                                              </button>
+                                            )}
+                                            {/* 상세 메뉴별 CRUD 권한 카드 설정 */}
+                                            {canManageMember && (
+                                              <button
+                                                onClick={() => {
+                                                  setSelectedPermissionsUser(member);
+                                                  setCustomPermissions(member.custom_permissions || {});
+                                                }}
+                                                className="px-2 py-1 bg-indigo-50 hover:bg-indigo-100 dark:bg-neutral-800 dark:hover:bg-neutral-750 text-indigo-600 dark:text-indigo-300 rounded text-xs font-bold transition flex items-center gap-0.5 border border-indigo-100 dark:border-neutral-700 shrink-0 whitespace-nowrap"
+                                              >
+                                                <Settings2 className="w-3 h-3 shrink-0" /> 권한
+                                              </button>
+                                            )}
+                                            {/* 지점 이동 요청 발령 버튼 */}
+                                            {isDirectorOrAbove && !isMe && (
+                                              <button
+                                                onClick={() => setShowTransferModal(member)}
+                                                className="px-2 py-1 bg-gray-50 hover:bg-gray-100 dark:bg-neutral-800 dark:hover:bg-neutral-750 text-gray-600 dark:text-gray-300 rounded text-xs font-bold transition flex items-center gap-0.5 border border-gray-200 dark:border-neutral-700 shrink-0 whitespace-nowrap"
+                                              >
+                                                <Building2 className="w-3 h-3 shrink-0" /> 발령
+                                              </button>
+                                            )}
+                                            {/* 직원 권한 해제/삭제 */}
+                                            {canManageMember && (
+                                              <button
+                                                onClick={() => handleRevokeStaff(member.uid, member.user_name)}
+                                                className="p-1 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg transition shrink-0"
+                                                title="권한 해제"
+                                              >
+                                                <Trash2 className="w-4 h-4 shrink-0" />
+                                              </button>
+                                            )}
+                                          </div>
+                                        </td>
+                                      </tr>
+                                    );
+                                  })}
+                                </tbody>
+                              </table>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </div>
 
-
-    </section>
-
-      {/* 상세 권한 모달 */}
+      {/* 권한 상세 모달 */}
       {selectedPermissionsUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white dark:bg-neutral-900 rounded-2xl p-6 w-full max-w-md shadow-xl">
-            <div className="flex items-center justify-between mb-6">
-              <h3 className="text-lg font-bold text-neutral-900 dark:text-white flex items-center gap-2">
-                <Settings2 className="w-5 h-5 text-blue-500" />
-                {selectedPermissionsUser.user_name} 권한 설정
-              </h3>
-              <button 
-                onClick={() => setSelectedPermissionsUser(null)}
-                className="p-1 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200 transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            
-            <div className="space-y-4 mb-8">
-              {[
-                { key: 'canViewClients', label: '거래처 관리 접근 권한' },
-                { key: 'canViewOrders', label: '발주 시스템 접근 권한' },
-                { key: 'canViewTransactions', label: '입출고 내역 접근 권한' },
-              ].map((item) => (
-                <div key={item.key} className="flex items-center justify-between p-3 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl">
-                  <span className="text-sm font-medium text-neutral-700 dark:text-neutral-300">
-                    {item.label}
-                  </span>
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <input 
-                      type="checkbox" 
-                      className="sr-only peer"
-                      checked={customPermissions[item.key as keyof UserPermissions] ?? true}
-                      onChange={(e) => setCustomPermissions({
-                        ...customPermissions,
-                        [item.key]: e.target.checked
-                      })}
-                    />
-                    <div className="w-11 h-6 bg-neutral-300 peer-focus:outline-none rounded-full peer dark:bg-neutral-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
-                  </label>
-                </div>
-              ))}
-              <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-2 px-1">
-                * 비활성화 시 해당 직원은 지정된 메뉴에 접근할 수 없습니다. (단, 관리자 등급 이상은 권한 제한의 영향을 받지 않을 수 있습니다.)
-              </p>
-            </div>
-
-            <div className="flex gap-3">
-              <button
-                onClick={() => setSelectedPermissionsUser(null)}
-                className="flex-1 px-4 py-2 text-sm font-medium text-neutral-700 bg-neutral-100 hover:bg-neutral-200 dark:text-neutral-300 dark:bg-neutral-800 dark:hover:bg-neutral-700 rounded-xl transition-colors"
-              >
-                취소
-              </button>
-              <button
-                onClick={handleSavePermissions}
-                disabled={isUpdatingPermissions}
-                className="flex-1 px-4 py-2 text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors disabled:opacity-50"
-              >
-                {isUpdatingPermissions ? "저장 중..." : "저장하기"}
-              </button>
-            </div>
-          </div>
-        </div>
+        <StaffCardModal
+          isOpen={!!selectedPermissionsUser}
+          onClose={() => setSelectedPermissionsUser(null)}
+          user={selectedPermissionsUser}
+          permTab={permTab}
+          setPermTab={setPermTab}
+          customPermissions={customPermissions}
+          setCustomPermissions={setCustomPermissions}
+          isUpdating={isUpdatingPermissions}
+          onSave={handleSavePermissions}
+        />
       )}
-    </>
+
+      {/* 지점 관리 모달 */}
+      <BranchManagementModal
+        isOpen={showBranchModal}
+        onClose={() => setShowBranchModal(false)}
+        companyBranches={companyBranches}
+        branchCodes={branchCodes}
+        onAddBranch={handleAddBranch}
+        onDeleteBranch={handleDeleteBranch}
+        onRenameBranch={handleRenameBranch}
+      />
+
+      {/* 인사이동 모달 */}
+      <TransferRequestModal
+        isOpen={!!showTransferModal}
+        onClose={() => { setShowTransferModal(null); }}
+        staffUser={showTransferModal}
+        companyBranches={companyBranches}
+        isDirectorOrAbove={isDirectorOrAbove}
+        onSubmit={handleRequestTransfer}
+      />
+    </div>
   );
 }

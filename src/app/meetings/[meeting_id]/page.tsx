@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect, useRef, use } from "react"
-import { db } from "@/lib/firebase"
+import { auth, db } from "@/lib/firebase"
 import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp, doc, getDoc, updateDoc } from "firebase/firestore"
 import { useAuth } from "@/contexts/AuthContext"
 import { useRouter } from "next/navigation"
@@ -56,6 +56,10 @@ export default function MeetingRoomPage({ params }: { params: Promise<{ meeting_
         router.push("/meetings")
       }
       setIsLoading(false)
+    }, (error) => {
+      console.error("Meeting doc snapshot error:", error)
+      toast.error("회의실 정보를 불러오지 못했습니다. 오프라인이거나 권한이 없을 수 있습니다.")
+      setIsLoading(false)
     })
 
     // Fetch Messages
@@ -73,6 +77,9 @@ export default function MeetingRoomPage({ params }: { params: Promise<{ meeting_
       setTimeout(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
       }, 100)
+    }, (error) => {
+      console.error("Messages snapshot error:", error)
+      toast.error("메시지를 불러오지 못했습니다. 오프라인 상태일 수 있습니다.")
     })
     
     return () => {
@@ -181,7 +188,11 @@ export default function MeetingRoomPage({ params }: { params: Promise<{ meeting_
       }
 
       if (currentCount >= limit) {
-        toast.error(`이번 달 AI 요약 한도(${limit}회)를 모두 소진했습니다. 무제한으로 이용하시려면 프리미엄으로 업그레이드하세요.`)
+        if (limit === 2) {
+          toast.error("이번 달 AI 요약 무료 한도(2회)를 모두 소진했습니다. 어떤 모듈이든 하나라도 결제하시면 월 10회까지 이용 가능합니다.")
+        } else {
+          toast.error(`이번 달 AI 요약 한도(${limit}회)를 모두 소진했습니다.`)
+        }
         setIsSummarizing(false)
         return
       }
@@ -231,9 +242,13 @@ export default function MeetingRoomPage({ params }: { params: Promise<{ meeting_
 
       contents.unshift({ text: promptText })
 
+      const idToken = await auth.currentUser?.getIdToken()
       const response = await fetch("/api/summarize", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { 
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${idToken}`
+        },
         body: JSON.stringify({ contents })
       })
 

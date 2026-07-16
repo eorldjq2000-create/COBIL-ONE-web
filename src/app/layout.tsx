@@ -43,6 +43,7 @@ export default function RootLayout({
     <html lang="ko" translate="no" className="notranslate" suppressHydrationWarning>
       <head>
         <meta name="google" content="notranslate" />
+        <Script src="https://cdn.portone.io/v2/browser-sdk.js" strategy="beforeInteractive" />
       </head>
       <body className="notranslate font-sans min-h-screen bg-neutral-50 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-50 antialiased">
         <ThemeProvider
@@ -60,8 +61,6 @@ export default function RootLayout({
           </AuthProvider>
           <Toaster richColors position="bottom-right" />
         </ThemeProvider>
-        {/* PortOne V1 SDK for PG Test */}
-        <Script src="https://cdn.iamport.kr/v1/iamport.js" strategy="beforeInteractive" />
       </body>
     </html>
   );

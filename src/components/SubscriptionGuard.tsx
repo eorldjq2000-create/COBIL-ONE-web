@@ -1,0 +1,78 @@
+"use client";
+
+import { useAuth } from "@/contexts/AuthContext";
+import { useEffect, useState } from "react";
+import { AlertCircle } from "lucide-react";
+import Link from "next/link";
+
+interface SubscriptionGuardProps {
+  children: React.ReactNode;
+  moduleId: 'core' | 'finance' | 'sales' | 'production' | 'hr' | 'approval';
+  fallback?: React.ReactNode;
+}
+
+export default function SubscriptionGuard({ children, moduleId, fallback }: SubscriptionGuardProps) {
+  const { appUser, loading } = useAuth();
+  const [isAuthorized, setIsAuthorized] = useState<boolean | null>(null);
+
+  const getModuleName = (id: string) => {
+    const names: Record<string, string> = {
+      finance: '스마트 회계 & 세무',
+      sales: '영업 & 구매 사이클',
+      production: '생산 & 다단계 BOM',
+      hr: '인사 & 급여',
+      approval: '전자결재 & 통제',
+      core: '기본 플랫폼'
+    };
+    return names[id] || id;
+  };
+
+  useEffect(() => {
+    if (loading) return;
+
+    // 관리자는 무조건 패스
+    if (appUser?.role === 'admin') {
+      setIsAuthorized(true);
+      return;
+    }
+
+    const mod = appUser?.activeModules?.[moduleId];
+    if (mod && mod.status === 'ACTIVE') {
+      setIsAuthorized(true);
+    } else {
+      setIsAuthorized(false);
+    }
+  }, [appUser, loading, moduleId]);
+
+  if (loading || isAuthorized === null) return null;
+
+  if (!isAuthorized) {
+    if (fallback) return <>{fallback}</>;
+    return (
+      <div className="flex flex-col items-center justify-center p-8 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl max-w-lg mx-auto mt-12 text-center shadow-sm">
+        <div className="w-16 h-16 bg-blue-100 dark:bg-blue-900/30 rounded-full flex items-center justify-center mb-4">
+          <AlertCircle className="w-8 h-8 text-blue-600" />
+        </div>
+        <h2 className="text-xl font-bold mb-2">프리미엄 모듈 구독 필요</h2>
+        <p className="text-neutral-500 dark:text-neutral-400 mb-6 leading-relaxed">
+          이 메뉴는 <strong className="text-blue-600 dark:text-blue-400">[{getModuleName(moduleId)}]</strong> 모듈을 구독 중인 기업만 이용하실 수 있습니다.<br/>
+          대표자(관리자) 계정에서 모듈을 추가 결제한 후 이용해 주세요.
+        </p>
+        {appUser?.role === 'master' ? (
+          <Link 
+            href="/settings/billing" 
+            className="px-6 py-2.5 bg-blue-600 text-white font-medium rounded-xl hover:bg-blue-700 transition-colors shadow-sm"
+          >
+            모듈 추가 구독하기
+          </Link>
+        ) : (
+          <div className="px-6 py-2.5 bg-neutral-100 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400 font-medium rounded-xl">
+            권한이 없습니다 (대표자에게 요청)
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return <>{children}</>;
+}

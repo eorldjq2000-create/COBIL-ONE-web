@@ -55,10 +55,10 @@ export default function TermsPage() {
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">제5조 (유료 서비스의 청약철회 및 환불)</h2>
-            <ul className="list-decimal pl-5 space-y-2">
-              <li>회사의 유료 서비스를 구매한 회원은 수수료 등을 제외하고 7일 이내에 청약철회(환불)를 요청할 수 있습니다.</li>
-              <li>서비스 사용 흔적이 있거나 회사의 잘못이 아닌 회원의 단순 변심의 경우 환불이 제한되거나 일부 위약금이 공제될 수 있으며, 세부 환불 규정은 별도 환불 정책 안내에 따릅니다.</li>
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">제5조 (유료 서비스의 청약철회 및 중도 해지)</h2>
+            <ul className="list-disc pl-5 space-y-2">
+              <li>결제 후 7일간은 시스템 점검 및 테스트 기간으로 간주하여 위약금을 부과하지 않습니다. 7일 이내에 해지 시 전액 환불됩니다.</li>
+              <li>단, 7일 경과 후 시스템 내 최초 데이터 생성 시 실질적 이용으로 간주하며, 이후 중도 해지 시 (사용일수 일할 계산 + 잔여 금액의 10% 위약금)이 차감 후 환불됩니다.</li>
             </ul>
           </section>
 

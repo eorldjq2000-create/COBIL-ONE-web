@@ -60,9 +60,11 @@ export default function ForgotPassword() {
     
     try {
       await sendPasswordResetEmail(auth, trimmedEmail);
-    } catch (error) {
-      // 2. 안티 이뉴머레이션: 에러가 발생해도 콘솔에만 찍고 유저에게는 무조건 성공 메시지를 띄움
-      console.error('Password reset email error (Anti-Enumeration active):', error);
+    } catch (error: any) {
+      console.error('Password reset email error:', error);
+      toast.error(`이메일 발송 실패: ${error.message}`);
+      setLoading(false);
+      return;
     } finally {
       setLoading(false);
       // 무조건 성공 메시지 출력

@@ -1,0 +1,94 @@
+import { CreateMLCEngine, MLCEngine, InitProgressReport } from "@mlc-ai/web-llm";
+
+export const DEFAULT_MODEL_ID = "Qwen2-1.5B-Instruct-q4f16_1-MLC";
+
+export class LocalAiManager {
+  private static instance: LocalAiManager | null = null;
+  private engine: MLCEngine | null = null;
+  private isInitializing: boolean = false;
+
+  private constructor() {}
+
+  public static getInstance(): LocalAiManager {
+    if (!LocalAiManager.instance) {
+      LocalAiManager.instance = new LocalAiManager();
+    }
+    return LocalAiManager.instance;
+  }
+
+  public isWebGPUSupported(): boolean {
+    if (typeof window === "undefined") return false;
+    return !!(navigator as any).gpu;
+  }
+
+  public async initEngine(
+    modelId: string = DEFAULT_MODEL_ID,
+    onProgress: (progress: number, text: string) => void
+  ): Promise<MLCEngine> {
+    if (this.engine) {
+      return this.engine;
+    }
+
+    if (this.isInitializing) {
+      throw new Error("AI 엔진이 이미 초기화 중입니다.");
+    }
+
+    if (!this.isWebGPUSupported()) {
+      throw new Error("이 브라우저/기기는 WebGPU를 지원하지 않아 로컬 AI 구동이 불가능합니다.");
+    }
+
+    this.isInitializing = true;
+    try {
+      const initProgressCallback = (report: InitProgressReport) => {
+        onProgress(report.progress, report.text);
+      };
+
+      const engine = await CreateMLCEngine(modelId, {
+        initProgressCallback,
+      });
+
+      this.engine = engine;
+      return engine;
+    } catch (error) {
+      console.error("Local AI Initialization Failed:", error);
+      throw error;
+    } finally {
+      this.isInitializing = false;
+    }
+  }
+
+  public async generateResponse(prompt: string, systemPrompt?: string): Promise<string> {
+    if (!this.engine) {
+      throw new Error("AI 엔진이 로드되지 않았습니다. 먼저 토글을 활성화하세요.");
+    }
+
+    const messages: any[] = [];
+    if (systemPrompt) {
+      messages.push({ role: "system", content: systemPrompt });
+    }
+    messages.push({ role: "user", content: prompt });
+
+    try {
+      const reply = await this.engine.chat.completions.create({
+        messages,
+        temperature: 0.7,
+      });
+      return reply.choices[0].message.content || "";
+    } catch (error) {
+      console.error("AI Generation Error:", error);
+      throw error;
+    }
+  }
+
+  public async unloadEngine(): Promise<void> {
+    if (this.engine) {
+      await this.engine.unload();
+      this.engine = null;
+      console.log("Local AI Engine successfully unloaded from memory.");
+    }
+  }
+
+  public isLoaded(): boolean {
+    return this.engine !== null;
+  }
+}

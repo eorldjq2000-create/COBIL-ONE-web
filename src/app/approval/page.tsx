@@ -1,0 +1,90 @@
+"use client";
+
+import React, { Suspense } from 'react';
+import SubscriptionGuard from "@/components/SubscriptionGuard";
+import { useAuth } from '@/contexts/AuthContext';
+import { useApprovalDashboard } from '@/hooks/useApprovalDashboard';
+import ApprovalSidebar from '@/components/approval/ApprovalSidebar';
+import ApprovalDocTable from '@/components/approval/ApprovalDocTable';
+import ApprovalFormModal from '@/components/approval/ApprovalFormModal';
+import { FileText, Plus } from "lucide-react";
+
+function ApprovalContent() {
+  const { appUser } = useAuth();
+  const {
+    loading,
+    activeCategory,
+    setActiveCategory,
+    showFormModal,
+    setShowFormModal,
+    selectedDoc,
+    setSelectedDoc,
+    comment,
+    setComment,
+    filteredDocs,
+    counts,
+    handleCreateDocument,
+    handleProcessDocument
+  } = useApprovalDashboard();
+
+  return (
+    <div className="p-4 md:p-6 w-full max-w-7xl mx-auto space-y-6">
+      {/* 상단 헤더 */}
+      <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4 shadow-sm animate-in fade-in">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 bg-indigo-50 dark:bg-indigo-900/30 rounded-lg text-indigo-650">
+            <FileText className="w-6 h-6" />
+          </div>
+          <div>
+            <h1 className="text-xl font-extrabold text-gray-900 dark:text-white">다목적 전자결재 시스템</h1>
+            <p className="text-xs text-gray-400 mt-0.5">결재 기안, 휴가신청서 등 전자결재선 승인 관리</p>
+          </div>
+        </div>
+
+        <button
+          onClick={() => setShowFormModal(true)}
+          className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs shadow-sm flex items-center gap-1 transition"
+        >
+          <Plus className="w-4 h-4" /> 결재 기안서 작성
+        </button>
+      </div>
+
+      {/* 본문 레이아웃 (사이드바 + 메인 테이블 이원화) */}
+      <div className="flex flex-col md:flex-row gap-6 items-start">
+        <ApprovalSidebar
+          activeCategory={activeCategory}
+          onSelectCategory={setActiveCategory}
+          counts={counts}
+        />
+        <ApprovalDocTable
+          filteredDocs={filteredDocs}
+          loading={loading}
+          selectedDoc={selectedDoc}
+          setSelectedDoc={setSelectedDoc}
+          comment={comment}
+          setComment={setComment}
+          onProcess={handleProcessDocument}
+          appUser={appUser}
+        />
+      </div>
+
+      {/* 기안서 작성 모달 팝업 */}
+      <ApprovalFormModal
+        isOpen={showFormModal}
+        onClose={() => setShowFormModal(false)}
+        onSubmit={handleCreateDocument}
+        appUser={appUser}
+      />
+    </div>
+  );
+}
+
+export default function ApprovalPage() {
+  return (
+    <SubscriptionGuard moduleId="approval">
+      <Suspense fallback={<div className="p-8 text-center text-gray-500">결재 모듈 로딩 중...</div>}>
+        <ApprovalContent />
+      </Suspense>
+    </SubscriptionGuard>
+  );
+}

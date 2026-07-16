@@ -6,6 +6,7 @@ import { doc, getDoc, setDoc, serverTimestamp, collection, query, where, getDocs
 import { auth, db } from "@/lib/firebase";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 import { toast } from "sonner";
 import { Users, ChevronDown, ChevronUp } from "lucide-react";
 import PolicyModal, { PolicyType } from "@/components/PolicyModal";
@@ -40,6 +41,13 @@ export default function RegisterStaffPage() {
       return;
     }
 
+    // 비밀번호 특수문자 검증
+    const specialCharRegex = /[!@#$%^&*(),.?":{}|<>]/;
+    if (!specialCharRegex.test(password)) {
+      toast.error("비밀번호에 특수문자가 최소 1개 이상 포함되어야 합니다.");
+      return;
+    }
+
     if (!db) {
       toast.error("Firebase 환경변수가 설정되지 않았습니다.");
       return;
@@ -51,51 +59,36 @@ export default function RegisterStaffPage() {
     let authCreated = false;
 
     try {
-      const cleanCompanyCode = companyCode.trim().toUpperCase();
-      const companyRef = doc(db, "Companies", cleanCompanyCode);
-      const companySnap = await getDoc(companyRef);
-
-      if (!companySnap.exists()) {
-        throw new Error("유효하지 않은 회사 코드입니다.");
-      }
-
-      const companyData = companySnap.data();
-
-      if (companyData.planType === "PERSONAL") {
-        throw new Error("개인용 체험판 계정에는 직원을 가입시킬 수 없습니다.");
-      }
-
       const finalEmail = emailDomain === 'direct' ? `${emailId}@${customDomain}` : `${emailId}${emailDomain}`;
 
       const userCredential = await createUserWithEmailAndPassword(auth, finalEmail, password);
       const user = userCredential.user;
       authCreated = true;
 
-      let maxStaff = companyData.maxStaff || 1;
-      if (companyData.planType === 'FREE') maxStaff = 1;
-      const usersQuery = query(collection(db, "Users"), where("company_code", "==", cleanCompanyCode));
-      const usersSnap = await getDocs(usersQuery);
-      
-      if (usersSnap.size >= maxStaff) {
-        throw new Error(`회사의 직원 수 한도(${maxStaff}명)를 초과했습니다. 대표자에게 요금제 업그레이드를 요청하세요.`);
-      }
-
       const sessionId = Math.random().toString(36).substring(2) + Date.now().toString(36);
       localStorage.setItem("sessionId", sessionId);
 
-      await setDoc(doc(db, "Users", user.uid), {
-        uid: user.uid,
-        email: user.email,
-        company_code: cleanCompanyCode,
-        company_name: companyData.company_name || null,
-        role: "staff",
-        user_name: name,
-        permission_level: 1,
-        joined_at: serverTimestamp(),
-        sessionId: sessionId,
-        marketing_consent: agreeMarketing,
-        marketing_consent_date: agreeMarketing ? new Date().toISOString() : null
+      const token = await user.getIdToken();
+
+      const res = await fetch("/api/auth/register-staff", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          companyCode: companyCode.trim().toUpperCase(),
+          userName: name,
+          agreeMarketing,
+          sessionId
+        })
       });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.error || "직원 가입에 실패했습니다.");
+      }
 
       await sendEmailVerification(user);
 
@@ -106,10 +99,8 @@ export default function RegisterStaffPage() {
       console.error(error);
       if (error.code === 'auth/email-already-in-use') {
         toast.error("이미 가입된 계정입니다. 로그인 화면으로 이동하여 로그인 후 회사 코드를 입력해주세요.");
-      } else if (error.message.includes("유효하지 않은") || error.message.includes("한도")) {
-        toast.error(error.message);
       } else {
-        toast.error(`에러: ${error.message}`);
+        toast.error(error.message || "회원가입 중 오류가 발생했습니다.");
       }
 
       if (authCreated && auth.currentUser) {
@@ -125,9 +116,13 @@ export default function RegisterStaffPage() {
     <main className="min-h-screen flex items-center justify-center p-4 bg-neutral-50 dark:bg-black">
       <div className="w-full max-w-md bg-white dark:bg-neutral-900 rounded-3xl p-8 shadow-xl border border-neutral-200 dark:border-neutral-800">
         <div className="flex flex-col items-center mb-8">
-          <div className="p-3 bg-blue-50 dark:bg-blue-900/30 rounded-2xl mb-4">
-            <Users className="w-8 h-8 text-blue-600 dark:text-blue-500" />
-          </div>
+          <Link href="/">
+            <img 
+              src="/logo.png" 
+              alt="COBIL-ONE" 
+              className="h-24 mb-4 object-contain mix-blend-multiply dark:mix-blend-screen dark:invert dark:hue-rotate-180 transition-all cursor-pointer hover:scale-105" 
+            />
+          </Link>
           <h1 className="text-2xl font-bold text-neutral-900 dark:text-white">직원 가입</h1>
           <p className="text-neutral-500 text-sm mt-2 text-center">
             대표자에게 전달받은 회사 코드를 입력하여<br/>소속 직원으로 가입합니다.
@@ -137,16 +132,16 @@ export default function RegisterStaffPage() {
         <form onSubmit={handleRegister} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
-              회사 코드 (8자리)
+              회사 또는 지점 식별 코드
             </label>
             <input
               type="text"
               required
-              maxLength={8}
+              maxLength={15}
               value={companyCode}
               onChange={(e) => setCompanyCode(e.target.value.toUpperCase())}
               className="w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-center tracking-widest uppercase transition-shadow"
-              placeholder="X7A9B2D4"
+              placeholder="X7A9B2D4 또는 BR-XXXXXX"
             />
           </div>
 

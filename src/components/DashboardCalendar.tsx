@@ -4,8 +4,9 @@ import { useState, useEffect } from "react"
 import { collection, query, onSnapshot, where, addDoc, updateDoc, deleteDoc, doc, serverTimestamp } from "firebase/firestore"
 import { db } from "@/lib/firebase"
 import { useAuth } from "@/contexts/AuthContext"
-import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Plus, Trash2, X, Pencil } from "lucide-react"
+import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Plus, Trash2, X, Pencil, Lock, CreditCard } from "lucide-react"
 import { toast } from "sonner"
+import Link from "next/link"
 
 interface AppEvent {
   id: string
@@ -15,6 +16,7 @@ interface AppEvent {
   end_date?: string // YYYY-MM-DD
   color: string
   created_by: string
+  uid?: string
 }
 
 const COLORS = [
@@ -29,6 +31,16 @@ export default function DashboardCalendar() {
   const { appUser } = useAuth()
   const [currentDate, setCurrentDate] = useState(new Date())
   const [events, setEvents] = useState<AppEvent[]>([])
+  const [activeTab, setActiveTab] = useState<'my' | 'all'>('my')
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false)
+  
+  const planTypeStr = String(appUser?.planType || '');
+  const currentPlan = 
+    planTypeStr.includes('15') || planTypeStr === 'COMPANY_UNLIMITED' ? 'PREMIUM' :
+    planTypeStr.includes('10') ? 'PRO' :
+    planTypeStr.includes('5') ? 'BASIC' : 'FREE';
+    
+  const canUseIntegrated = currentPlan !== 'FREE';
   
   // Modal state
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
@@ -130,6 +142,7 @@ export default function DashboardCalendar() {
           end_date: newEventEndDate || newEventStartDate,
           color: newEventColor,
           created_by: appUser?.user_name || "Unknown",
+          uid: appUser?.uid || null,
           created_at: serverTimestamp()
         })
         toast.success("일정이 추가되었습니다.")
@@ -186,20 +199,50 @@ export default function DashboardCalendar() {
   })
 
   const dayNames = ["일", "월", "화", "수", "목", "금", "토"]
+  
+  // Filter events based on active tab
+  const filteredEvents = events.filter(e => {
+    if (activeTab === 'all') return true;
+    return e.uid === appUser?.uid || e.created_by === appUser?.user_name;
+  })
 
   // Events for selected date (shows all events that span across this day)
-  const selectedDateEvents = events.filter(e => {
+  const selectedDateEvents = filteredEvents.filter(e => {
     const end = e.end_date || e.date
     return selectedDate && selectedDate >= e.date && selectedDate <= end
   })
 
   return (
     <section className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm">
+      
+      {/* Tabs */}
+      <div className="flex border-b border-neutral-200 dark:border-neutral-800 mb-6 gap-6">
+        <button 
+          onClick={() => setActiveTab('my')}
+          className={`pb-3 text-sm font-bold border-b-2 transition-colors ${activeTab === 'my' ? 'border-blue-500 text-blue-600 dark:text-blue-400' : 'border-transparent text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300'}`}
+        >
+          내 캘린더
+        </button>
+        <button 
+          onClick={() => {
+            if (canUseIntegrated) {
+              setActiveTab('all')
+            } else {
+              setShowUpgradeModal(true)
+            }
+          }}
+          className={`pb-3 text-sm font-bold border-b-2 transition-colors flex items-center gap-1 ${activeTab === 'all' ? 'border-blue-500 text-blue-600 dark:text-blue-400' : 'border-transparent text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300'}`}
+        >
+          통합 캘린더
+          {!canUseIntegrated && <span className="ml-1 w-4 h-4 flex items-center justify-center bg-amber-100 text-amber-600 rounded-full text-[10px]">🔒</span>}
+        </button>
+      </div>
+
       {/* Calendar Header */}
       <div className="flex items-center justify-between mb-6">
         <h2 className="text-xl font-bold flex items-center gap-2 text-neutral-900 dark:text-neutral-100">
           <CalendarIcon className="w-6 h-6 text-blue-500" />
-          일정 관리
+          {activeTab === 'my' ? '내 캘린더' : '통합 캘린더'}
         </h2>
         <div className="flex items-center gap-4">
           <button onClick={prevMonth} className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-lg transition-colors">
@@ -423,6 +466,48 @@ export default function DashboardCalendar() {
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Upgrade Modal */}
+      {showUpgradeModal && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-neutral-900 w-full max-w-md rounded-2xl overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200 border border-neutral-200 dark:border-neutral-800 relative">
+            
+            <div className="bg-gradient-to-br from-blue-600 to-indigo-700 p-8 text-center relative overflow-hidden">
+              <div className="absolute inset-0 opacity-20 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] mix-blend-overlay"></div>
+              <Lock className="w-12 h-12 text-blue-200 mx-auto mb-4" />
+              <h3 className="text-xl font-extrabold text-white mb-2 relative z-10">
+                회사 통합 캘린더 기능
+              </h3>
+              <p className="text-blue-100 text-sm relative z-10">이 기능은 상위 요금제 전용 프리미엄 기능입니다.</p>
+            </div>
+            
+            <div className="p-6 text-center">
+              <p className="text-neutral-600 dark:text-neutral-400 mb-6 leading-relaxed text-sm">
+                코빌원(COBIL-ONE)을 업그레이드하고<br/>
+                제한 없이 모든 강력한 기능들을 마음껏 사용해 보세요!
+              </p>
+              
+              <div className="flex flex-col gap-3">
+                <Link 
+                  href="/billing"
+                  onClick={() => setShowUpgradeModal(false)}
+                  className="w-full py-3 px-4 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition-colors shadow-lg shadow-blue-600/30 flex items-center justify-center gap-2"
+                >
+                  <CreditCard className="w-5 h-5" />
+                  요금제 업그레이드 하기
+                </Link>
+                <button 
+                  onClick={() => setShowUpgradeModal(false)} 
+                  className="w-full py-3 px-4 text-neutral-500 font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl transition-colors"
+                >
+                  나중에 하기
+                </button>
+              </div>
+            </div>
+            
           </div>
         </div>
       )}

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { adminDb } from '@/lib/firebase-admin';
+import { getAdminDb } from '@/lib/firebase-admin';
 import { google } from 'googleapis';
 
 const TEST_ACCOUNT_EMAIL = 'google_test@test.com';
@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
       const paymentId = `pay_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
       
       // 1. 결제 내역 저장
-      await adminDb.collection('payments').doc(paymentId).set({
+      await getAdminDb().collection('payments').doc(paymentId).set({
         payment_id: paymentId,
         user_id: userId,
         purchase_token: purchaseToken,
@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
       });
 
       // 2. 유저 구독 상태 변경
-      await adminDb.collection('Users').doc(userId).update({
+      await getAdminDb().collection('Users').doc(userId).update({
         subscription_status: 'active'
       });
 

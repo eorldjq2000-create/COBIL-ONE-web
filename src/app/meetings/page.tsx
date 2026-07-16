@@ -5,7 +5,7 @@ import { db } from "@/lib/firebase"
 import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp, deleteDoc, doc, where } from "firebase/firestore"
 import { useAuth } from "@/contexts/AuthContext"
 import { useRouter } from "next/navigation"
-import { Users, Plus, MessageSquare, ChevronRight, Loader2, Calendar, Trash2, Search } from "lucide-react"
+import { Users, Plus, MessageSquare, ChevronRight, Loader2, Calendar, Trash2, Search, Sparkles } from "lucide-react"
 import { toast } from "sonner"
 import Link from "next/link"
 
@@ -20,7 +20,7 @@ interface Meeting {
 import { getPlanLimits } from "@/lib/planLimits"
 
 export default function MeetingsPage() {
-  const { appUser, isLoading: isAuthLoading } = useAuth()
+  const { appUser, loading: isAuthLoading } = useAuth()
   const router = useRouter()
   const [meetings, setMeetings] = useState<Meeting[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -29,29 +29,12 @@ export default function MeetingsPage() {
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [searchDate, setSearchDate] = useState("") // YYYY-MM-DD
   const [searchQuery, setSearchQuery] = useState("")
+  const [usageCount, setUsageCount] = useState(0)
+  const [usageMonth, setUsageMonth] = useState("")
 
   const planLimits = getPlanLimits(appUser?.planType)
 
-  if (!isAuthLoading && !planLimits.canUseMeetings) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] p-4 text-center">
-        <div className="bg-neutral-100 dark:bg-neutral-800 rounded-full p-6 mb-6">
-          <Users className="w-12 h-12 text-neutral-400" />
-        </div>
-        <h2 className="text-2xl font-bold mb-4">프로 플랜 기능입니다</h2>
-        <p className="text-neutral-500 mb-8 max-w-md">
-          사내톡 및 AI 요약 기능은 프로 플랜 이상에서 사용할 수 있습니다.
-          더 많은 기능을 이용하시려면 요금제를 업그레이드 해주세요.
-        </p>
-        <Link 
-          href="/billing"
-          className="bg-blue-600 hover:bg-blue-700 text-white font-medium px-6 py-3 rounded-xl transition-colors"
-        >
-          요금제 업그레이드
-        </Link>
-      </div>
-    )
-  }
+  // Basic feature: no premium lock needed
   useEffect(() => {
     if (!appUser?.company_code) return
     
@@ -96,6 +79,19 @@ export default function MeetingsPage() {
     
     return () => unsubscribe()
   }, [appUser?.company_code, searchDate])
+
+  // Get AI Usage Count
+  useEffect(() => {
+    if (!appUser?.company_code) return;
+    const unsub = onSnapshot(doc(db, "Companies", appUser.company_code), (docSnap) => {
+      if (docSnap.exists()) {
+        const data = docSnap.data();
+        setUsageCount(data.ai_summary_usage_count || 0);
+        setUsageMonth(data.ai_summary_usage_month || "");
+      }
+    });
+    return () => unsub();
+  }, [appUser?.company_code]);
 
   const handleCreateMeeting = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -157,11 +153,23 @@ export default function MeetingsPage() {
         <div>
           <h1 className="text-2xl font-bold text-neutral-900 dark:text-white flex items-center gap-2">
             <Users className="w-6 h-6 text-blue-500" />
-            사내톡
+            온라인 회의
           </h1>
           <p className="text-neutral-500 dark:text-neutral-400 mt-1">
             실시간 채팅 회의를 진행하고 AI가 자동으로 요약한 결과를 확인하세요.
           </p>
+          {planLimits.maxAiSummariesPerMonth > 0 && (
+            <div className="flex items-center gap-2 mt-3 text-sm bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 px-3 py-1.5 rounded-full w-fit border border-purple-100 dark:border-purple-800">
+              <Sparkles className="w-4 h-4" />
+              <span className="font-medium">
+                {planLimits.maxAiSummariesPerMonth === Infinity ? (
+                  'AI 요약 잔여 횟수: 무제한'
+                ) : (
+                  `AI 요약 잔여 횟수: ${Math.max(0, planLimits.maxAiSummariesPerMonth - (usageMonth === new Date().toISOString().slice(0, 7) ? usageCount : 0))}회 / ${planLimits.maxAiSummariesPerMonth}회 (매월 갱신)`
+                )}
+              </span>
+            </div>
+          )}
         </div>
         <button
           onClick={() => setIsModalOpen(true)}

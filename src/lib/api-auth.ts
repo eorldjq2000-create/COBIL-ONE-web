@@ -1,18 +1,24 @@
 import { NextRequest } from 'next/server';
-import { adminAuth, adminDb } from './firebase-admin';
+import { getAdminDb } from './firebase-admin';
+import { verifyFirebaseIdToken } from './verify-firebase-token';
 
 export async function verifyUser(request: NextRequest) {
   try {
+    const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+    if (!projectId) {
+      return { error: 'Vercel 환경 변수에 FIREBASE_PROJECT_ID가 없습니다.', status: 401 };
+    }
+    
     const authHeader = request.headers.get('Authorization');
     if (!authHeader?.startsWith('Bearer ')) {
       return { error: 'Unauthorized', status: 401 };
     }
 
     const token = authHeader.split('Bearer ')[1];
-    const decodedToken = await adminAuth.verifyIdToken(token);
+    const decodedToken = await verifyFirebaseIdToken(token, projectId);
     const uid = decodedToken.uid;
 
-    const userDoc = await adminDb.collection('Users').doc(uid).get();
+    const userDoc = await getAdminDb().collection('Users').doc(uid).get();
     if (!userDoc.exists) {
       return { error: 'User not found', status: 404 };
     }
@@ -20,8 +26,8 @@ export async function verifyUser(request: NextRequest) {
     const userData = userDoc.data();
 
     return { uid, userData, status: 200 };
-  } catch (error) {
+  } catch (error: any) {
     console.error('User verification error:', error);
-    return { error: 'Invalid token or server error', status: 401 };
+    return { error: `Firebase 인증 에러: ${error.message || '알 수 없는 서버 에러'}`, status: 401 };
   }
 }

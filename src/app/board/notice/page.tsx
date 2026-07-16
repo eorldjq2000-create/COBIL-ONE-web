@@ -1,8 +1,8 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { collection, query, onSnapshot, where, orderBy, addDoc, serverTimestamp, deleteDoc, doc, updateDoc } from "firebase/firestore"
-import { db } from "@/lib/firebase"
+import { collection, query, onSnapshot, addDoc, serverTimestamp, deleteDoc, doc, updateDoc } from "firebase/firestore"
+import { auth, db } from "@/lib/firebase"
 import { useAuth, RankWeight } from "@/contexts/AuthContext"
 import { Megaphone, Plus, Trash2, Calendar, User, Search, ChevronLeft, ChevronRight, Pin, ChevronDown, ChevronUp } from "lucide-react"
 import { toast } from "sonner"
@@ -74,22 +74,31 @@ export default function NoticeBoard() {
       setLoading(false)
     }, (err) => {
       console.error(err)
-      toast.error("공지사항을 불러오는 중 오류가 발생했습니다. (인덱스 생성 필요 가능성)")
+      toast.error("공지사항을 불러오는 중 오류가 발생했습니다.")
       setLoading(false)
     })
-    
-    const usersQ = query(collection(db, "Users"), where("company_code", "==", companyCode))
-    const unsubscribeUsers = onSnapshot(usersQ, (snapshot) => {
-      const uMap: Record<string, any> = {}
-      snapshot.forEach(doc => {
-        uMap[doc.data().uid] = doc.data()
-      })
-      setUsers(uMap)
-    })
+
+    // Users는 공지 작성자 표시용 → 1회만 fetch (onSnapshot 불필요)
+    const fetchUsers = async () => {
+      try {
+        const token = await auth.currentUser?.getIdToken()
+        const res = await fetch("/api/companies/branches", {
+          headers: { "Authorization": `Bearer ${token}` }
+        })
+        if (res.ok) {
+          const data = await res.json()
+          const uMap: Record<string, any> = {}
+          ;(data.staff || []).forEach((u: any) => { uMap[u.uid] = u })
+          setUsers(uMap)
+        }
+      } catch (err) {
+        console.error("Notice: users fetch error:", err)
+      }
+    }
+    fetchUsers()
     
     return () => {
       unsubscribe()
-      unsubscribeUsers()
     }
   }, [appUser?.company_code])
 

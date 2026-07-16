@@ -1,0 +1,52 @@
+"use client"
+
+import React from 'react'
+import { Smartphone } from 'lucide-react'
+
+interface GestureSettingsSectionProps {
+  swipeSensitivity: string
+  handleSaveSwipeSensitivity: (v: string) => void
+}
+
+export default function GestureSettingsSection({
+  swipeSensitivity,
+  handleSaveSwipeSensitivity
+}: GestureSettingsSectionProps) {
+  return (
+    <section className="bg-white dark:bg-neutral-900 p-6 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm">
+      <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-neutral-900 dark:text-white">
+        <Smartphone className="w-5 h-5 text-neutral-600 dark:text-neutral-400" />
+        화면 및 기능 설정 (모바일 제스처)
+      </h2>
+      <div className="bg-neutral-50 dark:bg-neutral-950 p-5 rounded-xl border border-neutral-200 dark:border-neutral-800 space-y-4">
+        <div>
+          <label className="text-sm font-bold text-neutral-700 dark:text-neutral-300 block mb-2">모바일 사이드바 스와이프 감도</label>
+          <div className="grid grid-cols-3 gap-3 max-w-md">
+            {[
+              { value: "high", label: "높음 (민감)", desc: "작은 쓸기동작에도 작동" },
+              { value: "medium", label: "보통 (기본)", desc: "일반적인 쓸기동작" },
+              { value: "low", label: "낮음 (둔함)", desc: "크고 확실한 쓸기동작" }
+            ].map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => handleSaveSwipeSensitivity(opt.value)}
+                className={`p-3 rounded-xl border text-center transition-all ${
+                  swipeSensitivity === opt.value
+                    ? "border-blue-600 bg-blue-50/50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 font-bold"
+                    : "border-neutral-200 dark:border-neutral-800 bg-white dark:bg-black text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100"
+                }`}
+              >
+                <div className="text-sm">{opt.label}</div>
+                <div className="text-[10px] opacity-75 mt-1 font-normal">{opt.desc}</div>
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-neutral-500 mt-3 leading-relaxed">
+            * 스마트폰 화면 왼쪽 가장자리를 터치해 오른쪽으로 쓸면 메뉴가 열리고, 왼쪽으로 쓸면 메뉴가 닫힙니다.
+          </p>
+        </div>
+      </div>
+    </section>
+  )
+}
