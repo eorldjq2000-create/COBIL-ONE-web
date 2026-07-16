@@ -1,12 +1,13 @@
- "use client";
+"use client";
 
 import { useState, useEffect } from "react";
 import { collection, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { ShipmentTracker } from "@/components/dashboard/ShipmentTracker";
-import { Plus, X, Truck, Calendar, User, MapPin } from "lucide-react";
+import { Plus, X, Truck, Calendar, ShieldAlert, BookOpen, FileCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useTradeLcInfo } from "@/hooks/useTradeLcInfo";
 
 interface StatusHistoryEntry {
   status: string;
@@ -34,6 +35,35 @@ export default function CustomerShipmentsPage() {
   // 모달 추적 상태
   const [selectedShipment, setSelectedShipment] = useState<Shipment | null>(null);
 
+  // 신용장(L/C) 훅 인풋 상태
+  const [presentationDate, setPresentationDate] = useState("2026-07-10");
+  const [onboardDate, setOnboardDate] = useState("2026-07-01");
+  const [presentationPeriod, setPresentationPeriod] = useState(21);
+  const [discrepancyCount, setDiscrepancyCount] = useState(0);
+  const [bankHolidays, setBankHolidays] = useState<string[]>(["2026-07-15"]); // 임의 지정 공휴일
+
+  const { bankingDaysPassed, isLimitOver, preclusionWaiverText, staleRemainingDays, isStaleBL } = useTradeLcInfo({
+    presentationDate,
+    onboardDate,
+    presentationPeriod,
+    discrepancyNoticesCount: discrepancyCount,
+    bankHolidays
+  });
+
+  // CIF 적하보험 검증 상태
+  const [invoiceAmount, setInvoiceAmount] = useState("10000");
+  const [insuranceAmount, setInsuranceAmount] = useState("11000");
+  const [coverEffectiveDate, setCoverEffectiveDate] = useState("2026-06-30");
+  const [insuranceResult, setInsuranceResult] = useState("");
+
+  // SWIFT 전문 파싱 상태
+  const [swiftText, setSwiftText] = useState(
+    ":20:LC-TEST-99281\n:31D:2026-12-31\n:44C:2026-07-15\n:48:21\n:57A:KORBKRSE\n:71B:BEN"
+  );
+  const [swiftResult, setSwiftResult] = useState("");
+
+  const [apiLoading, setApiLoading] = useState(false);
+
   useEffect(() => {
     const cc = appUser?.company_code;
     if (!cc) return;
@@ -55,6 +85,66 @@ export default function CustomerShipmentsPage() {
     return () => unsub();
   }, [appUser]);
 
+  // 1. SWIFT 전문 교차 분석 실행
+  const handleParseSwiftLc = async () => {
+    setApiLoading(true);
+    setSwiftResult("");
+    try {
+      const res = await fetch("/api/proxy/trade", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "PARSE_SWIFT_LC",
+          payload: { swiftText }
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+
+      setSwiftResult(
+        `파싱 성공: 신용장 번호: ${data.parsedData.lcNumber} | 만기: ${data.parsedData.expiryDate} \n` +
+        `수수료 리스크 경보: ${data.feeRiskAlert}`
+      );
+    } catch (e: any) {
+      setSwiftResult("에러: " + e.message);
+    } finally {
+      setApiLoading(false);
+    }
+  };
+
+  // 2. CIF/CIP 조건 하의 적하보험 110% 및 선적일 이전 개시일 검증
+  const handleVerifyCifInsurance = async () => {
+    setApiLoading(true);
+    setInsuranceResult("");
+    try {
+      const res = await fetch("/api/proxy/trade", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "VERIFY_CIF_INSURANCE",
+          payload: {
+            invoiceAmount: Number(invoiceAmount),
+            insuranceAmount: Number(insuranceAmount),
+            onboardDate,
+            coverEffectiveDate
+          }
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+
+      if (data.success) {
+        setInsuranceResult("검증 통과: 110% 최소 부보 가이드 충족 및 선적일 이전 보험 효력 개시 통과.");
+      } else {
+        setInsuranceResult(`🚨 검증 실패: ${data.errorMsg}`);
+      }
+    } catch (e: any) {
+      setInsuranceResult("에러: " + e.message);
+    } finally {
+      setApiLoading(false);
+    }
+  };
+
   return (
     <div className="p-8 max-w-6xl mx-auto space-y-6 text-slate-800 dark:text-white">
       <div className="flex justify-between items-center">
@@ -73,6 +163,103 @@ export default function CustomerShipmentsPage() {
         </button>
       </div>
 
+      {/* 무역·신용장·통관 컴플라이언스 모듈 (V18.2) */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-6">
+        <div>
+          <h2 className="text-sm font-extrabold text-gray-900 dark:text-white flex items-center gap-2">
+            🛡️ 무역·신용장·통관 컴플라이언스 엔진 (V18.2)
+          </h2>
+          <p className="text-[11px] text-gray-400 mt-0.5">UCP 600 신용장 통지 규칙 및 CIF/CIP 보험 부보 조건 통제 패널</p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* UCP 600 서류 검증 */}
+          <div className="p-4 border border-gray-100 dark:border-neutral-800 rounded-lg space-y-3">
+            <h3 className="text-xs font-bold text-gray-850 dark:text-neutral-200 flex items-center gap-1.5">
+              <Calendar className="w-4 h-4 text-indigo-600" /> UCP 600 D-Day 및 하자 검사
+            </h3>
+
+            <div className="grid grid-cols-2 gap-2 text-[10px]">
+              <div>
+                <span className="text-gray-400">서류 제시일</span>
+                <input type="date" className="w-full border p-1 rounded bg-transparent mt-0.5" value={presentationDate} onChange={e=>setPresentationDate(e.target.value)}/>
+              </div>
+              <div>
+                <span className="text-gray-400">B/L 선적일</span>
+                <input type="date" className="w-full border p-1 rounded bg-transparent mt-0.5" value={onboardDate} onChange={e=>setOnboardDate(e.target.value)}/>
+              </div>
+              <div>
+                <span className="text-gray-400">제시기간 (일)</span>
+                <input type="number" className="w-full border p-1 rounded bg-transparent mt-0.5" value={presentationPeriod} onChange={e=>setPresentationPeriod(Number(e.target.value))}/>
+              </div>
+              <div>
+                <span className="text-gray-400">수신 하자통지(회)</span>
+                <input type="number" className="w-full border p-1 rounded bg-transparent mt-0.5" value={discrepancyCount} onChange={e=>setDiscrepancyCount(Number(e.target.value))}/>
+              </div>
+            </div>
+
+            <div className="p-3 bg-neutral-50 dark:bg-neutral-850/50 rounded text-[10px] space-y-1.5">
+              <p>• UCP 600 영업일 경과: <strong>{bankingDaysPassed}일</strong> / {isLimitOver ? <span className="text-red-500 font-bold">⚠️ 5영업일 경과(권리 상실)</span> : <span className="text-green-500 font-bold">안전범위 내</span>}</p>
+              <p>• Stale B/L 남은 기한: {isStaleBL ? <span className="text-red-500 font-bold">⚠️ Stale B/L 발생!</span> : <strong>{staleRemainingDays}일 남음</strong>}</p>
+              {preclusionWaiverText && (
+                <div className="p-2 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/50 text-[9px] text-red-500 rounded font-semibold leading-relaxed">
+                  {preclusionWaiverText}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* CIF 적하보험 검증 */}
+          <div className="p-4 border border-gray-100 dark:border-neutral-800 rounded-lg space-y-3">
+            <h3 className="text-xs font-bold text-gray-850 dark:text-neutral-200 flex items-center gap-1.5">
+              <ShieldAlert className="w-4 h-4 text-indigo-600" /> CIF 적하보험 110% 부보 검증
+            </h3>
+
+            <div className="grid grid-cols-2 gap-2 text-[10px]">
+              <div>
+                <span className="text-gray-400">송장 가액 (USD)</span>
+                <input type="number" className="w-full border p-1 rounded bg-transparent mt-0.5" value={invoiceAmount} onChange={e=>setInvoiceAmount(e.target.value)}/>
+              </div>
+              <div>
+                <span className="text-gray-400">보험 가액 (USD)</span>
+                <input type="number" className="w-full border p-1 rounded bg-transparent mt-0.5" value={insuranceAmount} onChange={e=>setInsuranceAmount(e.target.value)}/>
+              </div>
+              <div className="col-span-2">
+                <span className="text-gray-400">보험 효력 개시일</span>
+                <input type="date" className="w-full border p-1 rounded bg-transparent mt-0.5" value={coverEffectiveDate} onChange={e=>setCoverEffectiveDate(e.target.value)}/>
+              </div>
+            </div>
+
+            <button onClick={handleVerifyCifInsurance} disabled={apiLoading} className="w-full py-1.5 bg-indigo-600 text-white rounded text-[10px] font-bold">
+              적하보험 적합성 검증
+            </button>
+            {insuranceResult && <p className="text-[10px] text-indigo-650 dark:text-indigo-400 font-semibold leading-relaxed">{insuranceResult}</p>}
+          </div>
+
+          {/* SWIFT 전문 파싱 */}
+          <div className="p-4 border border-gray-100 dark:border-neutral-800 rounded-lg space-y-3">
+            <h3 className="text-xs font-bold text-gray-850 dark:text-neutral-200 flex items-center gap-1.5">
+              <BookOpen className="w-4 h-4 text-indigo-600" /> SWIFT MT700 L/C 전문 파싱
+            </h3>
+
+            <div className="text-[10px] space-y-2">
+              <span className="text-gray-400">전문 데이터 입력</span>
+              <textarea className="w-full h-16 border p-1 rounded bg-transparent font-mono" value={swiftText} onChange={e=>setSwiftText(e.target.value)}/>
+            </div>
+
+            <button onClick={handleParseSwiftLc} disabled={apiLoading} className="w-full py-1.5 bg-indigo-600 text-white rounded text-[10px] font-bold">
+              전문 파싱 및 수수료 분석
+            </button>
+            {swiftResult && (
+              <div className="p-2 bg-neutral-50 dark:bg-neutral-850/50 rounded text-[9px] font-mono leading-relaxed whitespace-pre-line">
+                {swiftResult}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* 출하 및 배송 지시 대장 테이블 */}
       {loading ? (
         <div className="text-center py-12 text-slate-400">출하 대장을 로딩 중입니다...</div>
       ) : (

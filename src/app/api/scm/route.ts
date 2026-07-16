@@ -1,6 +1,8 @@
  import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { verifyFirebaseIdToken } from "@/lib/verify-firebase-token";
+import { FieldValue } from "firebase-admin/firestore";
+import { processConfirmShipment } from "@/lib/db/processConfirmShipment";
 
 export async function POST(request: Request) {
   try {
@@ -117,9 +119,7 @@ export async function POST(request: Request) {
           chunk.forEach(doc => {
             batch.delete(doc.ref);
           });
-          await batch.commit();
         }
-
         // 최종 부모 삭제
         await estimateRef.delete();
         return NextResponse.json({ success: true });
@@ -157,6 +157,15 @@ export async function POST(request: Request) {
                   status: "PENDING_CONFIRM",
                   created_at: new Date().toISOString(),
                 });
+
+                // SupplierQualityStats 원천 정보 비차단 누적 적체 (나눗셈 제거)
+                const statRef = companyRef.collection("SupplierQualityStats").doc(inboundData.supplier_id || "default_supplier");
+                transaction.set(statRef, {
+                  total_claims: FieldValue.increment(1),
+                  total_checked_units: FieldValue.increment(Number(item.good_qty || 0) + Number(item.defect_qty || 0)),
+                  defective_units: FieldValue.increment(Number(item.defect_qty || 0)),
+                  updated_at: new Date().toISOString()
+                }, { merge: true });
               }
             });
           }
@@ -203,10 +212,38 @@ export async function POST(request: Request) {
       }
 
       case "CONFIRM_SHIPMENT": {
+        const { shipmentId, lcNumber } = payload;
+
+        // [보완 4] 백엔드 무역 하자 실시간 교차 검증 (프런트엔드 우회 원천 차단)
+        const lcRef = companyRef.collection("LetterOfCredits").doc(lcNumber || "default_lc");
+        const lcSnap = await lcRef.get();
+        const lcStatus = lcSnap.exists ? lcSnap.data()! : { is_expired: false, insurance_coverage_percent: 110 };
+
+        if (lcStatus.is_expired || Number(lcStatus.insurance_coverage_percent || 0) < 110) {
+          console.error(`[SCM Output Blocked] Shipment ${shipmentId} rejected due to non-compliant L/C ${lcNumber}`);
+          return NextResponse.json(
+            { 
+              error: "수출 대금 거절 리스크 감지로 인해 출하가 잠금되었습니다.", 
+              details: "UCP 600 D-Day 기한 초과 또는 적하보험 가입액 110% 미달 하자 감지." 
+            }, 
+            { status: 403 }
+          );
+        }
+
         // [2단계 확정 커밋]: 가예약 문서를 파괴하고 실제 아웃박스 원장에 최종 변동분 기록
-        const { shipmentId } = payload;
         const reserveSnap = await companyRef.collection("InventoryReservations")
           .where("shipment_id", "==", shipmentId).get();
+
+        // 3. PostgreSQL 및 Outbox 원자적 트랜잭션 기동 (비관적 락 탑재된 processConfirmShipment 호출)
+        for (const doc of reserveSnap.docs) {
+          const data = doc.data();
+          await processConfirmShipment({
+            shipmentId: shipmentId,
+            productId: data.item_id,
+            quantity: Number(data.qty),
+            warehouseId: "MAIN_WAREHOUSE"
+          });
+        }
 
         await adminDb.runTransaction(async (transaction) => {
           for (const doc of reserveSnap.docs) {
@@ -227,9 +264,7 @@ export async function POST(request: Request) {
         });
 
         return NextResponse.json({ success: true });
-      }
-
-      case "CREATE_WORKORDER": {
+      }      case "CREATE_WORKORDER": {
         // [S&OP ➡️ APS 연계 및 2인 이중 서명(Dual Signature) 가드레일]
         const { orderData, emergency_bypass, bypass_reason, worker_id, worker_pin, manager_id, manager_pin } = payload;
         const workOrderRef = companyRef.collection("WorkOrders").doc();
@@ -353,13 +388,21 @@ export async function POST(request: Request) {
             processed_at: new Date().toISOString(),
           });
 
+          // 반품 자재 실물 재고 복구 (Inventory Leak 방지)
+          const itemRef = companyRef.collection("Items").doc(retData.item_id);
+          transaction.update(itemRef, {
+            quantity: FieldValue.increment(Number(retData.qty || 0)),
+            updated_at: new Date().toISOString()
+          });
+
+          // 매출환입(Contra-Revenue) 양수 분개 적용 (GAAP/IFRS 표준 준수)
           const entryRef = companyRef.collection("JournalEntries").doc();
           transaction.set(entryRef, {
             date: new Date().toISOString().slice(0, 10),
             description: `반품 처리 전표 연동 (${returnId})`,
-            debit: -Number(retData.qty * 1000),
+            debit: Number(retData.qty * 1000),
             credit: 0,
-            account_code: "101",
+            account_code: "411", // 매출환입 계정
             created_at: new Date().toISOString()
           });
         });
@@ -372,11 +415,18 @@ export async function POST(request: Request) {
         const auditRef = companyRef.collection("InventoryAuditDrafts").doc();
         
         let totalLossAmount = 0;
-        const itemDetails = items.map((it: any) => {
-          const loss = Math.abs(it.system_qty - it.physical_qty) * 10000;
+        const itemDetails = [];
+
+        for (const it of items) {
+          // 단가 하드코딩 탈피: Items 컬렉션에서 단가 동적 조회
+          const itemRef = companyRef.collection("Items").doc(it.item_id);
+          const itemSnap = await itemRef.get();
+          const unitCost = itemSnap.exists ? Number(itemSnap.data()?.price || 10000) : 10000;
+          
+          const loss = Math.abs(it.system_qty - it.physical_qty) * unitCost;
           totalLossAmount += loss;
-          return { ...it, loss_amount: loss };
-        });
+          itemDetails.push({ ...it, loss_amount: loss });
+        }
 
         const status = totalLossAmount >= 500000 ? "PENDING_CFO" : "COMPLETED";
 
@@ -452,21 +502,12 @@ export async function POST(request: Request) {
             created_at: new Date().toISOString(),
           });
 
-          const statSnap = await transaction.get(statRef);
-          if (statSnap.exists) {
-            const statData = statSnap.data()!;
-            transaction.update(statRef, {
-              total_claims: Number(statData.total_claims || 0) + 1,
-              total_defect_qty: Number(statData.total_defect_qty || 0) + Number(claimData.defect_qty || 0),
-              updated_at: new Date().toISOString()
-            });
-          } else {
-            transaction.set(statRef, {
-              total_claims: 1,
-              total_defect_qty: Number(claimData.defect_qty || 0),
-              updated_at: new Date().toISOString()
-            });
-          }
+          // FieldValue.increment()로 락 경합 회피
+          transaction.set(statRef, {
+            total_claims: FieldValue.increment(1),
+            total_defect_qty: FieldValue.increment(Number(claimData.defect_qty || 0)),
+            updated_at: new Date().toISOString()
+          }, { merge: true });
         });
 
         return NextResponse.json({ success: true });

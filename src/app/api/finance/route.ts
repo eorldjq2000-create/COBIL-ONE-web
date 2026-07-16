@@ -68,9 +68,7 @@ export async function POST(request: Request) {
             success: false, 
             error: `정합성 오류: 프런트 계산값(${clientCalculated})과 백엔드 검증값(${serverCalculated})이 일치하지 않습니다.` 
           }, { status: 400 });
-        }
-
-        // 정상 완료 시 Outbox 패턴 기반 비동기 적재
+        }        // 정상 완료 시 Outbox 패턴 기반 비동기 적재
         const outboxRef = companyRef.collection("TransactionalOutbox").doc();
         await outboxRef.set({
           event_type: "DEPRECIATION_COMMITTED",
@@ -79,6 +77,17 @@ export async function POST(request: Request) {
           created_at: new Date().toISOString()
         });
 
+        // [보완 9] 감가상각 전표 자동 전기 (General Ledger Posting 연동)
+        const entryRef = companyRef.collection("JournalEntries").doc();
+        await entryRef.set({
+          date: new Date().toISOString().slice(0, 10),
+          description: `법인 자산 감가상각 대사 승인 자동 전기 (${currentYear}년차)`,
+          debit: serverCalculated, // 상각 비용 차변 기입
+          credit: 0,
+          account_code: "888", // 감가상각비 판관비 계정 코드
+          status: "DRAFT", // 미결 상태 (CFO/CPA 승인 대기)
+          created_at: new Date().toISOString()
+        });
         return NextResponse.json({ success: true, verifiedAmount: serverCalculated });
       }
 

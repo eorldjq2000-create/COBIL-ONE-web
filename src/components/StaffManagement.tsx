@@ -8,7 +8,7 @@ import TransferRequestModal from "./hr/TransferRequestModal";
 import { Building2, ChevronUp, ChevronDown, UserCog, Settings2, Trash2, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { doc, updateDoc, serverTimestamp } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { db, auth } from "@/lib/firebase";
 export type WorkType = '근무자' | '퇴직자' | '프리랜서' | '알바';
 
 export default function StaffManagement() {
@@ -44,6 +44,28 @@ export default function StaffManagement() {
     handleAcceptTransfer,
     handleRejectTransfer
   } = useStaffManagement();
+
+  const handleBranchChange = async (user: StaffUser, targetBranch: string) => {
+    if (!confirm(`"${user.user_name}"님을 즉시 "${targetBranch}"(으)로 발령하겠습니까?\n(기존 권한은 기본값으로 리셋됩니다)`)) return;
+    try {
+      const token = await auth.currentUser?.getIdToken();
+      const res = await fetch("/api/companies/staff-update", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+        body: JSON.stringify({
+          action: "immediateTransfer",
+          targetUid: user.uid,
+          payload: { toBranch: targetBranch }
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "발령 처리에 실패했습니다.");
+      toast.success(`"${user.user_name}"님의 소속 지점이 [${targetBranch}]로 변경되었습니다.`);
+    } catch (e: any) {
+      console.error(e);
+      toast.error(e.message || "지점 변경 실패");
+    }
+  };
 
   const companyCode = appUser?.company_code || '';
 

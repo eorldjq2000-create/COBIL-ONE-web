@@ -1,22 +1,230 @@
 "use client";
 
-import React, { Suspense } from 'react';
+import React, { Suspense, useState } from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
 import ExpenseCalendarTab from "@/components/finance/ExpenseCalendarTab";
-import { Landmark } from "lucide-react";
+import { useFinanceFormulas } from "@/hooks/useFinanceFormulas";
+import { Landmark, Receipt, Calculator, Settings } from "lucide-react";
 
 function ExpensesContent() {
+  const { calcDecliningBalance } = useFinanceFormulas();
+
+  // 감가상각 대사 폼 상태
+  const [cost, setCost] = useState("10000000");
+  const [salvage, setSalvage] = useState("1000");
+  const [life, setLife] = useState("5");
+  const [currentYear, setCurrentYear] = useState("1");
+  const [prevBookValue, setPrevBookValue] = useState("10000000");
+  const [depResult, setDepResult] = useState<string>("");
+
+  // 가산세 폼 상태
+  const [unpaidTax, setUnpaidTax] = useState("5000000");
+  const [delayDays, setDelayDays] = useState("30");
+  const [penaltyResult, setPenaltyResult] = useState<string>("");
+
+  // IFRS 18 분류 상태
+  const [relType, setRelType] = useState("Associate");
+  const [classifyResult, setClassifyResult] = useState<string>("");
+
+  const [loading, setLoading] = useState(false);
+
+  // 1. 감가상각 이중 대사 검증 실행
+  const handleDepreciateDoubleCheck = async () => {
+    setLoading(true);
+    setDepResult("");
+    try {
+      // 프런트엔드 연산 선 실행
+      const clientCalc = calcDecliningBalance({
+        cost: Number(cost),
+        salvage: Number(salvage),
+        life: Number(life),
+        currentYear: Number(currentYear),
+        bookValuePrev: Number(prevBookValue)
+      });
+
+      // BFF 프록시를 경유해 백엔드 이중 대사 수행
+      const res = await fetch("/api/proxy/finance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "DEPRECIATE_DOUBLE_CHECK",
+          payload: {
+            cost: Number(cost),
+            salvage: Number(salvage),
+            life: Number(life),
+            currentYear: Number(currentYear),
+            bookValuePrev: Number(prevBookValue),
+            clientCalculated: clientCalc
+          }
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "대사 검증에 실패했습니다.");
+
+      setDepResult(`대사 검증 성공: 백엔드 검증 금액 ${data.verifiedAmount.toLocaleString()}원 (Outbox PENDING 적재 완료)`);
+    } catch (e: any) {
+      setDepResult("에러: " + e.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // 2. 가산세 연산 실행
+  const handleCalculatePenalty = async () => {
+    setLoading(true);
+    setPenaltyResult("");
+    try {
+      const res = await fetch("/api/proxy/finance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "CALC_TAX_PENALTY",
+          payload: {
+            unpaidTax: Number(unpaidTax),
+            delayDays: Number(delayDays)
+          }
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+
+      setPenaltyResult(`지연가산세: ${data.penaltyAmount.toLocaleString()}원 (최대 10% 한도 적용 여부: ${data.isMaxed ? "예" : "아니오"})`);
+    } catch (e: any) {
+      setPenaltyResult("에러: " + e.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // 3. IFRS 18 투자분류 실행
+  const handleIfrsClassify = async () => {
+    setLoading(true);
+    setClassifyResult("");
+    try {
+      const res = await fetch("/api/proxy/finance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "PROCESS_IFRS18_CLASSIFY",
+          payload: {
+            relationType: relType,
+            transactionData: {
+              description: `${relType} 지분 손익 회계 인식`,
+              amount: 15000000,
+              is_financing_activity: false
+            }
+          }
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+
+      setClassifyResult(`분류 결과: IFRS 18 기준에 의해 '${data.assignedCategory}' 범주로 격리 분류 완료`);
+    } catch (e: any) {
+      setClassifyResult("에러: " + e.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="p-4 md:p-6 w-full max-w-7xl mx-auto space-y-6">
       {/* 상단 헤더 */}
-      <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4 shadow-sm animate-in fade-in">
+      <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4 shadow-sm">
         <div className="flex items-center gap-3">
           <div className="p-2.5 bg-indigo-50 dark:bg-indigo-900/30 rounded-lg text-indigo-650">
             <Landmark className="w-6 h-6" />
           </div>
           <div>
             <h1 className="text-xl font-extrabold text-gray-900 dark:text-white">지점별 지출 현황 (캘린더)</h1>
-            <p className="text-xs text-gray-400 mt-0.5">고정 지출 및 변동 지출을 지점별로 필터링하여 캘린더 형태로 조회</p>
+            <p className="text-xs text-gray-400 mt-0.5">고정 지출 및 변동 지출을 필터링하여 조회하며 세무 컴플라이언스를 검증합니다.</p>
+          </div>
+        </div>
+      </div>
+
+      {/* 규제 준수 가산세 & 감가상각 룰 엔진 패널 */}
+      <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-6 shadow-sm space-y-6">
+        <div>
+          <h2 className="text-sm font-extrabold text-gray-900 dark:text-white flex items-center gap-2">
+            🛡️ 2026 차세대 금융-세무 가산세 룰 엔진 (V15.2)
+          </h2>
+          <p className="text-[11px] text-gray-400 mt-0.5">국세기본법 제47조의5 및 IFRS 18 투자 범주 영업외 격리 정책 모니터링</p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* 감가상각 이중 대사 */}
+          <div className="p-4 border border-gray-100 dark:border-neutral-800 rounded-lg space-y-3">
+            <h3 className="text-xs font-bold text-gray-800 dark:text-neutral-250 flex items-center gap-1.5">
+              <Calculator className="w-4 h-4 text-indigo-600" /> 감가상각 5년 정률법 대사
+            </h3>
+            
+            <div className="grid grid-cols-2 gap-2 text-[10px]">
+              <div>
+                <span className="text-gray-400">취득원가</span>
+                <input type="number" className="w-full border p-1 rounded bg-transparent mt-0.5" value={cost} onChange={e=>setCost(e.target.value)}/>
+              </div>
+              <div>
+                <span className="text-gray-400">잔존가치</span>
+                <input type="number" className="w-full border p-1 rounded bg-transparent mt-0.5" value={salvage} onChange={e=>setSalvage(e.target.value)}/>
+              </div>
+              <div>
+                <span className="text-gray-400">전기말 장부가액</span>
+                <input type="number" className="w-full border p-1 rounded bg-transparent mt-0.5" value={prevBookValue} onChange={e=>setPrevBookValue(e.target.value)}/>
+              </div>
+              <div>
+                <span className="text-gray-400">현재 상각 연차</span>
+                <input type="number" className="w-full border p-1 rounded bg-transparent mt-0.5" value={currentYear} onChange={e=>setCurrentYear(e.target.value)}/>
+              </div>
+            </div>
+
+            <button onClick={handleDepreciateDoubleCheck} disabled={loading} className="w-full py-1.5 bg-indigo-600 text-white rounded text-[10px] font-bold">
+              상각비 이중 대사 검증
+            </button>
+            {depResult && <p className="text-[10px] text-indigo-600 dark:text-indigo-400 leading-relaxed font-semibold">{depResult}</p>}
+          </div>
+
+          {/* 원천징수 지연가산세 */}
+          <div className="p-4 border border-gray-100 dark:border-neutral-800 rounded-lg space-y-3">
+            <h3 className="text-xs font-bold text-gray-800 dark:text-neutral-250 flex items-center gap-1.5">
+              <Receipt className="w-4 h-4 text-indigo-600" /> 원천징수 지연가산세 (최대 10%)
+            </h3>
+
+            <div className="space-y-2 text-[10px]">
+              <div>
+                <span className="text-gray-400">미납세액 (원)</span>
+                <input type="number" className="w-full border p-1.5 rounded bg-transparent mt-0.5" value={unpaidTax} onChange={e=>setUnpaidTax(e.target.value)}/>
+              </div>
+              <div>
+                <span className="text-gray-400">지연 일수</span>
+                <input type="number" className="w-full border p-1.5 rounded bg-transparent mt-0.5" value={delayDays} onChange={e=>setDelayDays(e.target.value)}/>
+              </div>
+            </div>
+
+            <button onClick={handleCalculatePenalty} disabled={loading} className="w-full py-1.5 bg-indigo-600 text-white rounded text-[10px] font-bold">
+              지연 가산세 계산
+            </button>
+            {penaltyResult && <p className="text-[10px] text-indigo-600 dark:text-indigo-400 leading-relaxed font-semibold">{penaltyResult}</p>}
+          </div>
+
+          {/* IFRS 18 투자분류 격리 */}
+          <div className="p-4 border border-gray-100 dark:border-neutral-800 rounded-lg space-y-3">
+            <h3 className="text-xs font-bold text-gray-800 dark:text-neutral-250 flex items-center gap-1.5">
+              <Settings className="w-4 h-4 text-indigo-600" /> IFRS 18 투자 손익 범주 분류
+            </h3>
+
+            <div className="space-y-2 text-[10px]">
+              <span className="text-gray-400">관계기업/공동기업 유형</span>
+              <select className="w-full border p-1.5 rounded bg-transparent text-gray-900 dark:text-white mt-0.5" value={relType} onChange={e=>setRelType(e.target.value)}>
+                <option value="Associate">관계기업 (Associate)</option>
+                <option value="Joint_Venture">공동기업 (Joint Venture)</option>
+                <option value="Subsidiary">종속기업 (Operating Area)</option>
+              </select>
+            </div>
+
+            <button onClick={handleIfrsClassify} disabled={loading} className="w-full py-1.5 bg-indigo-600 text-white rounded text-[10px] font-bold">
+              IFRS 18 계정 분류 판별
+            </button>
+            {classifyResult && <p className="text-[10px] text-indigo-600 dark:text-indigo-400 leading-relaxed font-semibold">{classifyResult}</p>}
           </div>
         </div>
       </div>

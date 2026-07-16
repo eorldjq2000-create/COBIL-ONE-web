@@ -1,6 +1,7 @@
  import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { verifyFirebaseIdToken } from "@/lib/verify-firebase-token";
+import { parseSwiftTag57Secure } from "@/lib/swift/swiftParser";
 
 export async function POST(request: Request) {
   try {
@@ -47,12 +48,14 @@ export async function POST(request: Request) {
         const tag31D = swiftText.match(/:31D:([^\n]+)/)?.[1]?.trim() || "N/A";
         const tag44C = swiftText.match(/:44C:([^\n]+)/)?.[1]?.trim() || "N/A";
         const tag48 = swiftText.match(/:48:([^\n]+)/)?.[1]?.trim() || "N/A";
-        const tag57A = swiftText.match(/:57[AD]:([^\n]+)/)?.[1]?.trim() || null;
         const tag71B = swiftText.match(/:71B:([^\n]+)/)?.[1]?.trim() || "N/A";
 
+        // [보완 2] ReDoS 방지를 위해 57A/D 태그는 안전한 커스텀 라인 파서 적용
+        const parsedBank = parseSwiftTag57Secure(swiftText);
+
         let feeRiskAlert = "정상 경로";
-        if (tag57A) {
-          feeRiskAlert = `경고: 제2통지은행(${tag57A})이 지정되었습니다. `;
+        if (parsedBank.isVerified) {
+          feeRiskAlert = `경고: 제2통지은행(${parsedBank.tag})이 지정되었습니다. \n지점 정보: \n${parsedBank.bankDetails}\n`;
           if (tag71B.includes("BEN") || tag71B.includes("OUR")) {
             feeRiskAlert += `수수료 조건(${tag71B})에 따라 수출자 또는 바이어에게 중개 수수료 리스크가 부과됩니다.`;
           }
@@ -65,13 +68,12 @@ export async function POST(request: Request) {
             expiryDate: tag31D,
             lastShipmentDate: tag44C,
             presentationPeriod: tag48,
-            advisingThroughBank: tag57A,
+            advisingThroughBank: parsedBank.bankDetails,
             chargesRule: tag71B
           },
           feeRiskAlert
         });
       }
-
       case "VERIFY_CIF_INSURANCE": {
         // [② CIF/CIP 조건 하의 적하보험 110% 부보율 및 선적일 이전 보험 효력 개시일 검증]
         const { invoiceAmount, insuranceAmount, onboardDate, coverEffectiveDate } = payload;

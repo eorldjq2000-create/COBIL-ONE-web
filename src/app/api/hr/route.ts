@@ -32,6 +32,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "No company associated" }, { status: 400 });
     }
 
+    // [Gotcha 5] 인사담당자 권한 검사 (Role-Based Access Control) 가드 결합
+    const userRole = userData.role || "STAFF";
+    if (userRole !== "ADMIN" && userRole !== "HR_MANAGER" && userRole !== "DIRECTOR") {
+      return NextResponse.json({ error: "Access Denied: Insufficient HR administrative permissions." }, { status: 403 });
+    }
+
     const body = await request.json();
     const { action, payload } = body;
 

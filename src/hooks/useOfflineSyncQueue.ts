@@ -1,184 +1,225 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
+import { offlineDb, OfflineRequest } from "@/lib/db/offlineDb";
 import { toast } from "sonner";
-
-interface QueueItem {
-  id: string; // UUID 멱등 식별자
-  action: string;
-  payload: any;
-  timestamp: string;
-}
-
-const DB_NAME = "cobil_offline_scm_db";
-const STORE_NAME = "sync_queue";
 
 export function useOfflineSyncQueue() {
   const [isOnline, setIsOnline] = useState<boolean>(true);
-  const [queueLength, setQueueLength] = useState<number>(0);
+  const [isSyncing, setIsSyncing] = useState<boolean>(false);
+  const isSyncingRef = useRef(false);
 
-  // IndexedDB 초기화 헬퍼
-  const getDB = (): Promise<IDBDatabase> => {
-    return new Promise((resolve, reject) => {
-      const request = indexedDB.open(DB_NAME, 1);
-      request.onupgradeneeded = () => {
-        const db = request.result;
-        if (!db.objectStoreNames.contains(STORE_NAME)) {
-          db.createObjectStore(STORE_NAME, { keyPath: "id" });
-        }
-      };
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-  };
-
-  const getQueueFromDB = async (): Promise<QueueItem[]> => {
-    try {
-      const db = await getDB();
-      return new Promise((resolve, reject) => {
-        const transaction = db.transaction(STORE_NAME, "readonly");
-        const store = transaction.objectStore(STORE_NAME);
-        const request = store.getAll();
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
-    } catch (e) {
-      return [];
-    }
-  };
-
-  const saveToDB = async (item: QueueItem): Promise<void> => {
-    const db = await getDB();
-    return new Promise((resolve, reject) => {
-      const transaction = db.transaction(STORE_NAME, "readwrite");
-      const store = transaction.objectStore(STORE_NAME);
-      const request = store.put(item);
-      request.onsuccess = () => resolve();
-      request.onerror = () => reject(request.error);
-    });
-  };
-
-  const deleteFromDB = async (id: string): Promise<void> => {
-    const db = await getDB();
-    return new Promise((resolve, reject) => {
-      const transaction = db.transaction(STORE_NAME, "readwrite");
-      const store = transaction.objectStore(STORE_NAME);
-      const request = store.delete(id);
-      request.onsuccess = () => resolve();
-      request.onerror = () => reject(request.error);
-    });
-  };
-
-  const updateQueueLength = async () => {
-    const list = await getQueueFromDB();
-    setQueueLength(list.length);
-  };
+  // useLiveQuery를 사용해 IndexedDB 변경 사항을 컴포넌트에 즉각 반영
+  const queuedRequests = useLiveQuery(() => offlineDb.offlineQueue.toArray()) || [];
 
   useEffect(() => {
     if (typeof window === "undefined") return;
 
     setIsOnline(navigator.onLine);
 
+    // 다중 브라우저 탭 간 동시 동기화 방지 및 하트비트 세션 감지
+    const channel = new BroadcastChannel("cobil_offline_sync_channel");
+    let heartbeatInterval: any = null;
+    let heartbeatTimeout: any = null;
+
+    const resetHeartbeatTimeout = () => {
+      if (heartbeatTimeout) clearTimeout(heartbeatTimeout);
+      heartbeatTimeout = setTimeout(() => {
+        // 하트비트 6초 두절 시 리더 크래시로 판단하고 차순위 탭 권한 복구 (Leader Re-election)
+        if (isSyncingRef.current) {
+          console.warn("[SCM Sync] Leader heartbeat lost. Performing re-election...");
+          isSyncingRef.current = false;
+          setIsSyncing(false);
+          // 리더가 끊겼으므로 직접 큐 처리를 시도
+          handleOnline();
+        }
+      }, 6000);
+    };
+
+    const handleSyncMessage = (event: MessageEvent) => {
+      if (event.data === "SYNC_START") {
+        isSyncingRef.current = true;
+        setIsSyncing(true);
+        resetHeartbeatTimeout();
+      } else if (event.data === "SYNC_END") {
+        isSyncingRef.current = false;
+        setIsSyncing(false);
+        if (heartbeatTimeout) clearTimeout(heartbeatTimeout);
+      } else if (event.data === "SYNC_HEARTBEAT") {
+        resetHeartbeatTimeout();
+      }
+    };
+    channel.addEventListener("message", handleSyncMessage);
+
     const handleOnline = () => {
       setIsOnline(true);
-      toast.success("네트워크가 복구되었습니다. IndexedDB 오프라인 데이터를 동기화합니다.");
-      processOfflineQueue();
+      toast.success("네트워크가 복구되었습니다. 오프라인 데이터를 동기화합니다.");
+      
+      // 대표 탭(리더)으로서 동기화 시도
+      if (!isSyncingRef.current) {
+        channel.postMessage("SYNC_START");
+        isSyncingRef.current = true;
+        setIsSyncing(true);
+
+        // 리더 생존 하트비트 주기적 송신 기동 (2초 주기)
+        heartbeatInterval = setInterval(() => {
+          channel.postMessage("SYNC_HEARTBEAT");
+        }, 2000);
+
+        processOfflineQueue().finally(() => {
+          if (heartbeatInterval) clearInterval(heartbeatInterval);
+          channel.postMessage("SYNC_END");
+          isSyncingRef.current = false;
+          setIsSyncing(false);
+          if (heartbeatTimeout) clearTimeout(heartbeatTimeout);
+        });
+      }
     };
 
     const handleOffline = () => {
       setIsOnline(false);
-      toast.warning("네트워크 연결이 끊겼습니다. 오프라인 IndexedDB 보존 모드로 전환합니다.");
+      toast.warning("네트워크 연결이 끊겼습니다. 오프라인 보존 모드로 전환합니다.");
     };
 
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
 
-    updateQueueLength();
-
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
+      channel.removeEventListener("message", handleSyncMessage);
+      if (heartbeatInterval) clearInterval(heartbeatInterval);
+      if (heartbeatTimeout) clearTimeout(heartbeatTimeout);
+      channel.close();
     };
-  }, []);
+  }, [queuedRequests]);
 
-  const enqueueRequest = async (action: string, payload: any) => {
-    const newItem: QueueItem = {
-      id: crypto.randomUUID(),
-      action,
-      payload,
-      timestamp: new Date().toISOString()
+  const queueRequest = async (
+    moduleOrAction: OfflineRequest["module"] | string,
+    endpointOrPayload: string | any,
+    maybePayload?: any
+  ) => {
+    let targetModule: OfflineRequest["module"] = "INSPECT";
+    let targetEndpoint: string = "scm";
+    let targetPayload: any = null;
+
+    if (maybePayload === undefined) {
+      // 2개의 인자만 전달된 경우 (하위 호환성: queueRequest(action, payload))
+      targetModule = "INSPECT";
+      targetEndpoint = "scm";
+      targetPayload = {
+        action: moduleOrAction,
+        payload: endpointOrPayload
+      };
+    } else {
+      targetModule = moduleOrAction as OfflineRequest["module"];
+      targetEndpoint = endpointOrPayload as string;
+      targetPayload = maybePayload;
+    }
+
+    // [보완 6] 동기화 멱등성 가드(Idempotency Key): 클라이언트 단에서 UUID 생성 바인딩
+    const idempotencyKey = typeof crypto !== "undefined" && crypto.randomUUID 
+      ? crypto.randomUUID() 
+      : Math.random().toString(36).substring(2, 15);
+
+    const requestPayload = {
+      ...targetPayload,
+      idempotency_key: idempotencyKey,
+      client_timestamp: Date.now() // 충돌 해결(Conflict Resolution) 대조용 타임스탬프
     };
-    
-    await saveToDB(newItem);
-    await updateQueueLength();
-    toast.info("오프라인 보존: 검수 데이터가 IndexedDB에 안전하게 영구 보존되었습니다.");
+
+    const requestData: OfflineRequest = {
+      module: targetModule,
+      endpoint: targetEndpoint,
+      payload: requestPayload,
+      timestamp: Date.now(),
+      attempts: 0,
+    };
+
+    if (!navigator.onLine) {
+      // 오프라인인 경우 IndexedDB에 즉시 보존하여 브라우저 동결 현상 방지
+      await offlineDb.offlineQueue.add(requestData);
+      toast.info(`[SCM 오프라인 보존] ${targetModule} 데이터가 안전하게 저장되었습니다.`);
+      return { status: "STORED_OFFLINE", data: requestData };
+    }
+
+    try {
+      // localStorage 사용을 전면 차단하고 BFF 쿠키 자동 전달을 활용
+      const response = await fetch(`/api/proxy/${targetEndpoint}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(requestPayload),
+      });
+      const resData = await response.json();
+      return { status: "ONLINE_PROCESSED", data: resData };
+    } catch (err) {
+      await offlineDb.offlineQueue.add(requestData);
+      toast.warning("[SCM 일시 오류] 네트워크 요청 실패로 데이터를 로컬 보존 처리합니다.");
+      return { status: "FALLBACK_STORED_OFFLINE", error: err };
+    }
   };
 
   const processOfflineQueue = async () => {
-    const queue = await getQueueFromDB();
-    if (queue.length === 0) return;
+    if (queuedRequests.length === 0) return;
 
-    let successCount = 0;
-    let quarantineCount = 0;
-    const token = localStorage.getItem("cobil_auth_token") || "";
-
-    const NOW = new Date().getTime();
-    const LIMIT_48H = 48 * 60 * 60 * 1000;
-
-    for (const item of queue) {
+    for (const request of queuedRequests) {
       try {
-        const itemTime = new Date(item.timestamp).getTime();
-        const isStale = (NOW - itemTime) > LIMIT_48H;
-        
-        // 48시간 이상 장기 이탈된 건은 격리 액션으로 전향
-        const targetAction = isStale ? "QUARANTINE_STALE_TRX" : item.action;
+        const updatedAttempts = request.attempts + 1;
+        await offlineDb.offlineQueue.update(request.id!, { attempts: updatedAttempts });
 
-        const res = await fetch("/api/scm", {
+        // [충돌 해결: Server-Wins 알고리즘 접목]
+        const conflictCheck = await fetch(`/api/proxy/scm/check-version`, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${token}`
-          },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            action: targetAction,
-            payload: {
-              ...item.payload,
-              original_action: item.action,
-              idempotency_key: item.id,
-              offline_timestamp: item.timestamp
-            }
+            module: request.module,
+            payload: request.payload
           })
         });
 
-        if (res.ok) {
-          await deleteFromDB(item.id);
-          if (isStale) {
-            quarantineCount++;
-          } else {
-            successCount++;
+        if (conflictCheck.ok) {
+          const { serverLastUpdated } = await conflictCheck.json();
+          if (serverLastUpdated && serverLastUpdated > request.timestamp) {
+            console.warn(`[SCM Conflict] Server-Wins 적용: ID #${request.id} 건은 서버 데이터와 충돌하여 자동 반영을 스킵합니다.`);
+            toast.error(`[동기화 충돌] ${request.module} 모듈의 일부 오프라인 데이터가 서버의 최신 정보와 충돌하여 격리되었습니다.`);
+            
+            await offlineDb.deadLetterQueue.add(request);
+            await offlineDb.offlineQueue.delete(request.id!);
+            continue;
           }
         }
-      } catch (err) {
-        console.error("IndexedDB 큐 동기화 실패:", item.id, err);
+
+        // BFF API 프록시 경로로 요청 전송
+        const response = await fetch(`/api/proxy/${request.endpoint}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(request.payload),
+        });
+
+        if (response.ok) {
+          await offlineDb.offlineQueue.delete(request.id!);
+          console.log(`[SCM Sync Complete] Handled request ID #${request.id} for module ${request.module}`);
+        } else if (updatedAttempts >= 5) {
+          console.error(`[SCM Sync Poison Message] Dequeued failed transaction #${request.id} to Dead Letter Queue.`);
+          toast.error(`[동기화 실패] 오류가 지속되는 일부 데이터를 DLQ로 격리 보존했습니다.`);
+          
+          await offlineDb.deadLetterQueue.add(request);
+          await offlineDb.offlineQueue.delete(request.id!);
+        }
+      } catch (error) {
+        console.error(`[SCM Background Sync Failure] Error processing queue ID ${request.id}: `, error);
       }
-    }
-
-    await updateQueueLength();
-
-    if (successCount > 0) {
-      toast.success(`동기화 완료: IndexedDB 데이터 ${successCount}건이 ERP 시스템에 변동분(Delta) 병합 처리되었습니다.`);
-    }
-    if (quarantineCount > 0) {
-      toast.warning(`[장기 이탈 격리] 48시간을 초과한 ${quarantineCount}건의 오프라인 데이터가 수동 감사 대기열로 이관 격리되었습니다.`);
     }
   };
 
   return {
+    queueRequest,
+    processOfflineQueue,
+    queuedCount: queuedRequests.length,
     isOnline,
-    queueLength,
-    enqueueRequest,
-    processOfflineQueue
+    isSyncing,
+    queueLength: queuedRequests.length,
+    enqueueRequest: queueRequest,
   };
 }
-
-

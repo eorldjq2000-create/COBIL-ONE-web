@@ -1,7 +1,8 @@
- "use client";
+"use client";
 
+import { useState, useEffect } from "react";
 import { useShipmentCreator } from "@/hooks/useShipmentCreator";
-import { ArrowLeft, Navigation, MapPin, Send, Truck } from "lucide-react";
+import { ArrowLeft, Navigation, MapPin, Truck, ShieldAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 export default function NewShipmentPage() {
@@ -18,6 +19,33 @@ export default function NewShipmentPage() {
     handleCreateShipment
   } = useShipmentCreator();
 
+  // L/C(신용장) 검증 상태 및 경보 연동 (UI 인터락)
+  const [lcNumber, setLcNumber] = useState("LC-TEST-99281");
+  const [isLcCompliant, setIsLcCompliant] = useState(true);
+  const [lcAlertDetails, setLcAlertDetails] = useState("");
+
+  // 수주서 선택에 따라 신용장 규격 임의 매칭 및 이중 대조 시뮬레이션
+  useEffect(() => {
+    if (!selectedOrderId) {
+      setIsLcCompliant(true);
+      setLcAlertDetails("");
+      return;
+    }
+
+    // 모의 테스트용: 특정 ID 또는 기본 매칭 조건 시 하자가 있는 신용장 감지
+    // 실제 운영 환경에서는 Firestore에서 수주 정보와 결합된 L/C 원장을 직접 fetch
+    const orderNumber = orders.find(o => o.id === selectedOrderId)?.order_number || "";
+    
+    // 모의 테스트용: "ORD"가 포함된 모든 수주에 하자 신용장 연결 모사
+    if (orderNumber.includes("ORD") || selectedOrderId.startsWith("demo")) {
+      setIsLcCompliant(false);
+      setLcAlertDetails("🚨 UCP 600 D-Day 기한 초과(5영업일 경과) 또는 CIF 적하보험 가입액 110% 미달 상태입니다.");
+    } else {
+      setIsLcCompliant(true);
+      setLcAlertDetails("");
+    }
+  }, [selectedOrderId, orders]);
+
   return (
     <div className="p-8 max-w-5xl mx-auto space-y-6 text-slate-800 dark:text-white">
       <div className="flex items-center space-x-3">
@@ -28,7 +56,18 @@ export default function NewShipmentPage() {
       </div>
 
       <div className="bg-white dark:bg-slate-900 rounded-[24px] border border-slate-100 dark:border-slate-800 p-6 shadow-sm space-y-6">
-        <div className="grid grid-cols-3 gap-6">
+        {/* 무역 L/C 하자 인터락 경보창 */}
+        {!isLcCompliant && (
+          <div className="p-4 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/50 rounded-2xl flex items-start gap-3">
+            <ShieldAlert className="w-5 h-5 text-red-500 mt-0.5 flex-shrink-0" />
+            <div>
+              <h4 className="text-sm font-bold text-red-650 dark:text-red-400">수출 대금 거절 리스크 감지로 인해 출하가 잠금되었습니다.</h4>
+              <p className="text-xs text-red-500 dark:text-red-400/80 mt-1 leading-relaxed">{lcAlertDetails}</p>
+            </div>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div>
             <label className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">출하 대상 수주서 선택</label>
             <select
@@ -113,7 +152,12 @@ export default function NewShipmentPage() {
           <div className="flex justify-end border-t border-slate-100 dark:border-slate-800 pt-6">
             <button
               onClick={handleCreateShipment}
-              className="flex items-center space-x-2 px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold shadow-md shadow-indigo-600/10 transition-colors"
+              disabled={!isLcCompliant}
+              className={`flex items-center space-x-2 px-6 py-3 rounded-xl font-bold transition-colors ${
+                isLcCompliant 
+                  ? "bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-600/10" 
+                  : "bg-gray-300 text-gray-500 dark:bg-neutral-800 dark:text-neutral-600 cursor-not-allowed"
+              }`}
             >
               <Truck className="w-5 h-5" />
               <span>출하 지시 발행</span>
