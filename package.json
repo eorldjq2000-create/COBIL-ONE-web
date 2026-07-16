@@ -16,7 +16,6 @@
     "@tailwindcss/typography": "^0.5.20",
     "@types/bcryptjs": "^2.4.6",
     "@types/big.js": "^7.0.0",
-    "@types/three": "^0.185.1",
     "bcryptjs": "^3.0.3",
     "big.js": "^7.0.1",
     "class-variance-authority": "^0.7.1",
@@ -44,7 +43,6 @@
     "sonner": "^1.7.1",
     "tailwind-merge": "^2.6.0",
     "tesseract.js": "^7.0.0",
-    "three": "^0.185.1",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {

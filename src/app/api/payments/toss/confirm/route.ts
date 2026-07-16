@@ -1,5 +1,4 @@
-import { NextRequest, NextResponse } from "next/server"
-import { adminDb } from "@/lib/firebase-admin"
+import { getAdminDb } from "@/lib/firebase-admin"
 
 const TOSS_SECRET_KEY = process.env.TOSS_SECRET_KEY || "test_sk_zXLkKEypNArWmo50nX3lmeaxYG5R"
 
@@ -52,10 +51,10 @@ export async function POST(request: NextRequest) {
       endDate.setMonth(endDate.getMonth() + 1)
     }
 
-    const batch = adminDb.batch()
+    const batch = getAdminDb().batch()
     
     // Update Company
-    const companyRef = adminDb.collection("Companies").doc(companyCode)
+    const companyRef = getAdminDb().collection("Companies").doc(companyCode)
     batch.update(companyRef, {
       maxStaff: selectedPlan,
       planType: newPlanType,
@@ -66,7 +65,7 @@ export async function POST(request: NextRequest) {
     })
 
     // Update User
-    const userRef = adminDb.collection("Users").doc(userId)
+    const userRef = getAdminDb().collection("Users").doc(userId)
     batch.update(userRef, {
       maxStaff: selectedPlan,
       planType: newPlanType,
@@ -78,7 +77,7 @@ export async function POST(request: NextRequest) {
     })
 
     // Save Payment Record
-    const paymentRef = adminDb.collection("payments").doc(orderId)
+    const paymentRef = getAdminDb().collection("payments").doc(orderId)
     batch.set(paymentRef, {
       payment_id: paymentKey,
       order_id: orderId,
