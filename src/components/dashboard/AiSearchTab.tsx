@@ -228,7 +228,7 @@ export default function AiSearchTab({
                   : "translate-y-0 translate-x-0")
           }`}
         >
-          <div onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp}
+          <div onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp}
             style={{ transform: `translate(${mascotDrag.x}px, ${mascotDrag.y}px)` }}
             className="absolute z-20 cursor-grab active:cursor-grabbing pointer-events-auto">
             <Mascot3D mascotMood={mascotMood} isDraggingMascot={isDraggingMascot} isSearching={isSearching} mascotDrag={mascotDrag} />

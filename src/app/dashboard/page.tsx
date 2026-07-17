@@ -270,10 +270,7 @@ export default function Dashboard() {
     if (animFrameIdRef.current) {
       cancelAnimationFrame(animFrameIdRef.current)
     }
-    const container = dragContainerRef.current
-    if (container) {
-      container.setPointerCapture(e.pointerId)
-    }
+    e.currentTarget.setPointerCapture(e.pointerId)
   }
 
   const handlePointerMove = (e: React.PointerEvent) => {
@@ -293,10 +290,7 @@ export default function Dashboard() {
   const handlePointerUp = (e: React.PointerEvent) => {
     if (!isDraggingMascot) return
     setIsDraggingMascot(false)
-    const container = dragContainerRef.current
-    if (container) {
-      container.releasePointerCapture(e.pointerId)
-    }
+    e.currentTarget.releasePointerCapture(e.pointerId)
 
     setMascotBubble("통~ 🏐")
     let x = mascotDrag.x
