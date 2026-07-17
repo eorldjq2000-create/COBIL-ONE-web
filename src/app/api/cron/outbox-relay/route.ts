@@ -3,7 +3,7 @@ import { getPgPoolConnection } from "@/lib/db/pgConnection";
 import { getAdminDb } from "@/lib/firebase-admin";
 
 // Vercel Serverless Function 최대 실행 시간 30분 연장 명시
-export const maxDuration = 1800;
+export const maxDuration = 60;
 
 export async function GET(request: NextRequest) {
   // 크론 트리거 전용 헤더 토큰 검증 수행
@@ -64,73 +64,79 @@ export async function GET(request: NextRequest) {
     await client.query("COMMIT;");
 
     // 3. Firestore TransactionalOutbox 이중 아웃박스 통합 스캔 및 처리
-    const companiesSnap = await adminDb.collection("Companies").get();
-    for (const companyDoc of companiesSnap.docs) {
-      const companyRef = companyDoc.ref;
+    // [Vercel 타임아웃 제한 준수 및 BulkWriter 적용]
+    const CLEANUP_LIMIT = 1000; // 각 컬렉션당 최대 1000개 페이징 제한
+    const bulkWriter = adminDb.bulkWriter();
+    let fsProcessedCount = 0;
 
-      // 3-1. 30분 경과한 Firestore 가예약 재고 자동 해제
-      const staleTime = new Date(Date.now() - 30 * 60 * 1000).toISOString();
-      const reservationsSnap = await companyRef.collection("InventoryReservations")
-        .where("status", "==", "RESERVED")
-        .where("created_at", "<", staleTime)
-        .limit(20) // 청킹
-        .get();
-
-      if (!reservationsSnap.empty) {
-        const batch = adminDb.batch();
-        for (const doc of reservationsSnap.docs) {
-          batch.update(doc.ref, { status: "RELEASED", released_at: new Date().toISOString() });
-        }
-        await batch.commit();
-        console.log(`[Firestore Sync] Released ${reservationsSnap.size} expired reservations for company ${companyDoc.id}`);
+    bulkWriter.onWriteError((error) => {
+      const MAX_RETRIES = 5; 
+      if (error.failedAttempts < MAX_RETRIES) {
+        console.warn(`[Retry Attempt ${error.failedAttempts}] Re-trying write operation on: ${error.documentRef.path}`);
+        return true; 
       }
+      console.error(`[Fatal Write Error] Operation permanently failed on: ${error.documentRef.path}. Error: ${error.message}`);
+      return false; 
+    });
 
-      // 3-2. Firestore TransactionalOutbox PENDING 이벤트 발송 및 처리 완료
-      const fsOutboxSnap = await companyRef.collection("TransactionalOutbox")
-        .where("status", "==", "PENDING")
-        .limit(20) // 청킹
-        .get();
+    // 3-1. 30분 경과한 Firestore 가예약 재고 자동 해제 (Collection Group)
+    const staleTime = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+    const reservationsSnap = await adminDb.collectionGroup("InventoryReservations")
+      .where("status", "==", "RESERVED")
+      .where("created_at", "<", staleTime)
+      .limit(CLEANUP_LIMIT)
+      .get();
 
-      if (!fsOutboxSnap.empty) {
-        const batch = adminDb.batch();
-        for (const doc of fsOutboxSnap.docs) {
-          batch.update(doc.ref, { status: "PROCESSED", processed_at: new Date().toISOString() });
-        }
-        await batch.commit();
-        console.log(`[Firestore Outbox] Processed ${fsOutboxSnap.size} events for company ${companyDoc.id}`);
+    for (const doc of reservationsSnap.docs) {
+      bulkWriter.update(doc.ref, { status: "RELEASED", released_at: new Date().toISOString() });
+      fsProcessedCount++;
+    }
+
+    // 3-2. Firestore TransactionalOutbox PENDING 이벤트 발송 및 처리 완료 (Collection Group)
+    const fsOutboxSnap = await adminDb.collectionGroup("TransactionalOutbox")
+      .where("status", "==", "PENDING")
+      .limit(CLEANUP_LIMIT)
+      .get();
+
+    for (const doc of fsOutboxSnap.docs) {
+      bulkWriter.update(doc.ref, { status: "PROCESSED", processed_at: new Date().toISOString() });
+      fsProcessedCount++;
+    }
+
+    // 3-3. 개인정보 보호법 제21조 의무 준수: 3년 경과 지원서 자동 파기 (Batch Purge via Collection Group)
+    const threeYearsAgo = new Date(Date.now() - 3 * 365 * 24 * 60 * 60 * 1000).toISOString();
+    const expiredAppsSnap = await adminDb.collectionGroup("Applications")
+      .where("created_at", "<", threeYearsAgo)
+      .limit(CLEANUP_LIMIT)
+      .get();
+
+    for (const doc of expiredAppsSnap.docs) {
+      bulkWriter.delete(doc.ref);
+      
+      const companyRef = doc.ref.parent.parent;
+      if (companyRef) {
+        const logRef = companyRef.collection("AccessLogs").doc();
+        bulkWriter.set(logRef, {
+          event: "APPLICATION_PURGE_AUTO_CRON",
+          target_application_id: doc.id,
+          operator_id: "SYSTEM_CRON",
+          timestamp: new Date().toISOString(),
+          retain_until: new Date(Date.now() + 2 * 365 * 24 * 60 * 60 * 1000).toISOString(),
+          description: "개인정보 보호법 제21조 자동 파기 준수: 3년 경과 지원서 삭제 완료"
+        });
       }
+      fsProcessedCount++;
+    }
 
-      // 3-3. 개인정보 보호법 제21조 의무 준수: 3년 경과 지원서 자동 파기 (Batch Purge)
-      const threeYearsAgo = new Date(Date.now() - 3 * 365 * 24 * 60 * 60 * 1000).toISOString();
-      const expiredAppsSnap = await companyRef.collection("Applications")
-        .where("created_at", "<", threeYearsAgo)
-        .limit(20) // 청킹
-        .get();
-
-      if (!expiredAppsSnap.empty) {
-        const batch = adminDb.batch();
-        for (const doc of expiredAppsSnap.docs) {
-          batch.delete(doc.ref);
-
-          // WORM 감사 로그 영구 분리 적치
-          const logRef = companyRef.collection("AccessLogs").doc();
-          batch.set(logRef, {
-            event: "APPLICATION_PURGE_AUTO_CRON",
-            target_application_id: doc.id,
-            operator_id: "SYSTEM_CRON",
-            timestamp: new Date().toISOString(),
-            retain_until: new Date(Date.now() + 2 * 365 * 24 * 60 * 60 * 1000).toISOString(),
-            description: "개인정보 보호법 제21조 자동 파기 준수: 3년 경과 지원서 삭제 완료"
-          });
-        }
-        await batch.commit();
-        console.log(`[Compliance TTL] Auto-purged ${expiredAppsSnap.size} expired applications for company ${companyDoc.id}`);
-      }
+    // 서버리스 컨텍스트 유지를 위한 완결 대기
+    if (fsProcessedCount > 0) {
+      await bulkWriter.close();
+      console.log(`[Firestore Sync] Successfully processed ${fsProcessedCount} background tasks.`);
     }
 
     return NextResponse.json({
       success: true,
-      processedCount: dispatchedIds.length,
+      processedCount: dispatchedIds.length + fsProcessedCount,
       heartbeat: new Date().toISOString()
     });
   } catch (err) {
