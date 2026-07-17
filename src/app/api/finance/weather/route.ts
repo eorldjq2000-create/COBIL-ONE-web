@@ -108,31 +108,51 @@ export async function GET(req: NextRequest) {
 
     // Parallel fetch for weather variables
     const [temp, pty, sky] = await Promise.all([
-      fetchVar('T1H'),
-      fetchVar('PTY'),
-      fetchVar('SKY')
+      fetchVar('T1H').catch(() => null),
+      fetchVar('PTY').catch(() => null),
+      fetchVar('SKY').catch(() => null)
     ]);
 
-    if (temp === null) {
-      return NextResponse.json({ error: 'Failed to retrieve grid weather information' }, { status: 404 });
+    let finalTemp = temp;
+    let status = '맑음';
+
+    if (finalTemp === null) {
+      console.log('KMA fetch failed or returned null, falling back to Open-Meteo...');
+      // Fallback to Open-Meteo
+      const meteoUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true`;
+      const meteoRes = await fetch(meteoUrl);
+      if (meteoRes.ok) {
+        const meteoData = await meteoRes.json();
+        if (meteoData && meteoData.current_weather) {
+          finalTemp = meteoData.current_weather.temperature;
+          const code = meteoData.current_weather.weathercode;
+          if (code === 3 || code === 45 || code === 48) status = '흐림';
+          else if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82) || (code >= 95)) status = '비';
+          else if ((code >= 71 && code <= 77) || (code >= 85 && code <= 86)) status = '눈';
+          else status = '맑음';
+        }
+      }
+    } else {
+      // Map weather status from KMA variables
+      if (pty !== null && pty > 0) {
+        if (pty === 1 || pty === 5 || pty === 6) {
+          status = '비';
+        } else if (pty === 2 || pty === 3 || pty === 7) {
+          status = '눈';
+        }
+      } else if (sky !== null) {
+        if (sky === 3 || sky === 4) {
+          status = '흐림';
+        }
+      }
     }
 
-    // Map weather status from KMA variables
-    let status = '맑음';
-    if (pty !== null && pty > 0) {
-      if (pty === 1 || pty === 5 || pty === 6) {
-        status = '비';
-      } else if (pty === 2 || pty === 3 || pty === 7) {
-        status = '눈';
-      }
-    } else if (sky !== null) {
-      if (sky === 3 || sky === 4) {
-        status = '흐림';
-      }
+    if (finalTemp === null) {
+      return NextResponse.json({ error: 'Failed to retrieve grid weather information from both KMA and fallback' }, { status: 404 });
     }
 
     return NextResponse.json({
-      temp,
+      temp: finalTemp,
       status,
       nx,
       ny,

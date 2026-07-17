@@ -4,14 +4,24 @@ import { verifyFirebaseIdToken } from "@/lib/verify-firebase-token";
 import { FieldValue } from "firebase-admin/firestore";
 import { processConfirmShipment } from "@/lib/db/processConfirmShipment";
 
+import { cookies } from "next/headers";
+
 export async function POST(request: Request) {
   try {
-    const authHeader = request.headers.get("Authorization");
-    if (!authHeader?.startsWith("Bearer ")) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const cookieStore = await cookies();
+    let token = cookieStore.get("session_token")?.value;
+
+    if (!token) {
+      const authHeader = request.headers.get("Authorization");
+      if (authHeader?.startsWith("Bearer ")) {
+        token = authHeader.split("Bearer ")[1];
+      }
     }
 
-    const token = authHeader.split("Bearer ")[1];
+    if (!token) {
+      return NextResponse.json({ error: "Unauthorized: Session token missing" }, { status: 401 });
+    }
+
     const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "";
     
     let decodedToken;
@@ -34,6 +44,13 @@ export async function POST(request: Request) {
 
     if (!companyCode) {
       return NextResponse.json({ error: "No company associated" }, { status: 400 });
+    }
+
+    // Backend Double RBAC Guard
+    const userRole = userData.role || "staff";
+    const permissions = userData.custom_permissions || {};
+    if (userRole !== "admin" && userRole !== "master" && permissions.canViewOrders === false) {
+      return NextResponse.json({ error: "Access Denied: Insufficient SCM privileges." }, { status: 403 });
     }
 
     const body = await request.json();

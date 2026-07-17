@@ -144,6 +144,29 @@ export default function StaffManagement() {
     }
   };
 
+  const handleExportExcel = () => {
+    const BOM = "\uFEFF";
+    const headers = ["이름", "이메일", "지점", "직급", "근무형태", "승인여부", "마케팅동의"];
+    const rows = staff.map(s => [
+      s.user_name,
+      s.email,
+      s.branch || '본사',
+      s.rank || '사원',
+      s.work_type || '근무자',
+      s.is_approved ? '승인됨' : '대기중',
+      s.marketing_consent ? '동의' : '미동의'
+    ]);
+    const csvContent = [headers.join(","), ...rows.map(r => r.join(","))].join("\n");
+    const blob = new Blob([BOM + csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `코빌원_임직원_목록_${new Date().toISOString().split("T")[0]}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    toast.success("임직원 데이터가 성공적으로 다운로드되었습니다.");
+  };
+
   const toggleBranchSection = (branch: string) => {
     setExpandedBranchSections(prev => ({ ...prev, [branch]: prev[branch] === false }));
   };
@@ -221,10 +244,20 @@ export default function StaffManagement() {
       {/* 4. 임직원 관리 및 지점별 목록 */}
       <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-5 shadow-sm space-y-4">
         <div className="flex items-center justify-between border-b dark:border-neutral-800 pb-3">
-          <h3 className="font-extrabold text-gray-800 dark:text-gray-100 flex items-center gap-2">
-            👥 임직원 권한 승인 및 관리
-          </h3>
-          <span className="text-xs text-gray-400">* 신규 승인 및 지점별 권한을 설정할 수 있습니다.</span>
+          <div>
+            <h3 className="font-extrabold text-gray-800 dark:text-gray-100 flex items-center gap-2">
+              👥 임직원 권한 승인 및 관리
+            </h3>
+            <span className="text-xs text-gray-400">* 신규 승인 및 지점별 권한을 설정할 수 있습니다.</span>
+          </div>
+          {isDirectorOrAbove && (
+            <button
+              onClick={handleExportExcel}
+              className="px-3 py-1.5 bg-green-50 hover:bg-green-100 dark:bg-green-900/30 dark:hover:bg-green-900/50 text-green-700 dark:text-green-400 text-xs font-bold rounded-lg transition-colors border border-green-200 dark:border-green-800/50 flex items-center gap-1 shadow-sm"
+            >
+              📥 엑셀 다운로드
+            </button>
+          )}
         </div>
 
         <div className="space-y-4">
@@ -271,6 +304,7 @@ export default function StaffManagement() {
                                     <th className="px-4 py-2.5 text-center">직급</th>
                                     <th className="px-4 py-2.5 text-center">근무형태</th>
                                     <th className="px-4 py-2.5 text-center">승인상태</th>
+                                    <th className="px-4 py-2.5 text-center">마케팅동의</th>
                                     <th className="px-4 py-2.5 text-center w-36">액션</th>
                                   </tr>
                                 </thead>
@@ -328,6 +362,11 @@ export default function StaffManagement() {
                                           >
                                             {member.is_approved ? '승인됨' : '대기중'}
                                           </button>
+                                        </td>
+                                        <td className="px-4 py-3 text-center">
+                                          <span className={`text-xs font-bold ${member.marketing_consent ? 'text-blue-600 dark:text-blue-400' : 'text-gray-400'}`}>
+                                            {member.marketing_consent ? '동의' : '미동의'}
+                                          </span>
                                         </td>
                                         <td className="px-4 py-3 text-center">
                                           <div className="flex gap-1 justify-center items-center flex-nowrap whitespace-nowrap">

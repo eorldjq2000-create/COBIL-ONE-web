@@ -34,13 +34,13 @@ export default function Mascot3D({ isDraggingMascot, isSearching, mascotDrag = {
       return "/cobil_mascot/오른쪽밑 가르킴.png"
     }
 
-    const { x, y } = mascotDrag
-    // 왼쪽 밑으로 갈 때 (x < -30 && y > 30) -> 오른손인사.jpeg
-    if (x < -30 && y > 30) {
+    const { x } = mascotDrag
+    // 왼쪽으로 갈 때 (x < -20) -> 오른손인사.jpeg
+    if (x < -20) {
       return "/cobil_mascot/오른손인사.jpeg"
     }
-    // 오른쪽 밑으로 갈 때 (x > 30 && y > 30) -> 왼손인사.jpeg
-    if (x > 30 && y > 30) {
+    // 오른쪽으로 갈 때 (x > 20) -> 왼손인사.jpeg
+    if (x > 20) {
       return "/cobil_mascot/왼손인사.jpeg"
     }
 

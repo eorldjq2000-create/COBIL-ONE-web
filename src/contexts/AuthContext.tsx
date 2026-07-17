@@ -126,6 +126,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       
       if (user) {
         setLoading(true);
+        // Sync Firebase ID Token with BFF HttpOnly Cookie
+        user.getIdToken().then(token => {
+          fetch("/api/auth/session", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ token })
+          }).catch(console.error);
+        });
         let isAdminFlag = false;
         let baseUserData: any = null;
         let companyDataCache: any = null;
@@ -329,6 +337,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (offlineTimeout) clearTimeout(offlineTimeout);
         setAppUser(null);
         setLoading(false);
+        // Clear BFF HttpOnly session cookie
+        fetch("/api/auth/session", { method: "DELETE" }).catch(console.error);
       }
     });
 

@@ -33,7 +33,26 @@ export default function AttendanceTab({
 }: AttendanceTabProps) {
   
   const dateAttendances = attendanceFilterDate 
-    ? attendances.filter(a => a.date === attendanceFilterDate)
+    ? attendances.filter(a => {
+        if (a.date === attendanceFilterDate) return true;
+        
+        // 새벽 퇴근(익일) 또는 미퇴근인 경우, 다음 날(오늘)에도 표시되도록 수정
+        const filterDateObj = new Date(attendanceFilterDate);
+        const aDateObj = new Date(a.date);
+        const diffDays = (filterDateObj.getTime() - aDateObj.getTime()) / (1000 * 3600 * 24);
+        
+        if (diffDays === 1) {
+          if (!a.check_out) return true;
+          
+          if (a.check_in && a.check_out) {
+            const [inH, inM] = a.check_in.split(':').map(Number);
+            const [outH, outM] = a.check_out.split(':').map(Number);
+            // 체크아웃 시간이 체크인 시간보다 작으면 자정(24시)을 넘긴 것으로 간주
+            if ((outH * 60 + outM) < (inH * 60 + inM)) return true;
+          }
+        }
+        return false;
+      })
     : attendances;
 
   const changeDateByDays = (days: number) => {
@@ -256,29 +275,55 @@ export default function AttendanceTab({
                                         let endPct = 0;
 
                                         if (record && record.check_in) {
-                                          startPct = timeToPercent(record.check_in);
-                                          if (record.check_out) {
-                                            endPct = timeToPercent(record.check_out);
-                                            const [h1, m1] = record.check_in.split(':').map(Number);
-                                            const [h2, m2] = record.check_out.split(':').map(Number);
-                                            let mins = (h2 * 60 + m2) - (h1 * 60 + m1);
-                                            if (mins < 0) { mins += 24 * 60; endPct = 100; }
-                                            workDuration = `${Math.floor(mins / 60)}시간 ${mins % 60}분 근무`;
-                                          } else {
-                                            const now = new Date();
-                                            const kst = new Date(now.getTime() + (9 * 60 * 60 * 1000));
-                                            const isToday = attendanceFilterDate === kst.toISOString().split('T')[0];
-                                            if (isToday) {
-                                              const currentH = Number(kst.toISOString().split('T')[1].slice(0, 2));
-                                              const currentM = Number(kst.toISOString().split('T')[1].slice(3, 5));
-                                              endPct = timeToPercent(`${currentH}:${currentM}`);
-                                              const [h1, m1] = record.check_in.split(':').map(Number);
-                                              let mins = (currentH * 60 + currentM) - (h1 * 60 + m1);
-                                              if (mins < 0) { mins += 24 * 60; endPct = 100; }
-                                              workDuration = `${Math.floor(mins / 60)}시간 ${mins % 60}분 근무 (진행중)`;
+                                          const isYesterday = attendanceFilterDate && record.date !== attendanceFilterDate;
+                                          const [inH, inM] = record.check_in.split(':').map(Number);
+                                          
+                                          if (isYesterday) {
+                                            startPct = 0; // 어제 시작된 근무는 오늘은 자정(0시)부터 그려짐
+                                            if (record.check_out) {
+                                              endPct = timeToPercent(record.check_out);
+                                              const [outH, outM] = record.check_out.split(':').map(Number);
+                                              let mins = (outH * 60 + outM) - (inH * 60 + inM);
+                                              if (mins < 0) mins += 24 * 60;
+                                              workDuration = `(전일) ${Math.floor(mins / 60)}시간 ${mins % 60}분 근무`;
                                             } else {
-                                              endPct = 100;
-                                              workDuration = '퇴근 미체크';
+                                              const now = new Date();
+                                              const kst = new Date(now.getTime() + (9 * 60 * 60 * 1000));
+                                              if (attendanceFilterDate === kst.toISOString().split('T')[0]) {
+                                                const currentH = Number(kst.toISOString().split('T')[1].slice(0, 2));
+                                                const currentM = Number(kst.toISOString().split('T')[1].slice(3, 5));
+                                                endPct = timeToPercent(`${currentH}:${currentM}`);
+                                                let mins = (currentH * 60 + currentM) - (inH * 60 + inM);
+                                                if (mins < 0) mins += 24 * 60;
+                                                workDuration = `(전일) ${Math.floor(mins / 60)}시간 ${mins % 60}분 근무 (진행중)`;
+                                              } else {
+                                                endPct = 100;
+                                                workDuration = '퇴근 미체크 (전일)';
+                                              }
+                                            }
+                                          } else {
+                                            startPct = timeToPercent(record.check_in);
+                                            if (record.check_out) {
+                                              endPct = timeToPercent(record.check_out);
+                                              const [outH, outM] = record.check_out.split(':').map(Number);
+                                              let mins = (outH * 60 + outM) - (inH * 60 + inM);
+                                              if (mins < 0) { mins += 24 * 60; endPct = 100; } // 다음날로 넘어가면 오늘은 24시까지만 그려짐
+                                              workDuration = `${Math.floor(mins / 60)}시간 ${mins % 60}분 근무`;
+                                            } else {
+                                              const now = new Date();
+                                              const kst = new Date(now.getTime() + (9 * 60 * 60 * 1000));
+                                              const isToday = attendanceFilterDate === kst.toISOString().split('T')[0];
+                                              if (isToday) {
+                                                const currentH = Number(kst.toISOString().split('T')[1].slice(0, 2));
+                                                const currentM = Number(kst.toISOString().split('T')[1].slice(3, 5));
+                                                endPct = timeToPercent(`${currentH}:${currentM}`);
+                                                let mins = (currentH * 60 + currentM) - (inH * 60 + inM);
+                                                if (mins < 0) { mins += 24 * 60; endPct = 100; }
+                                                workDuration = `${Math.floor(mins / 60)}시간 ${mins % 60}분 근무 (진행중)`;
+                                              } else {
+                                                endPct = 100;
+                                                workDuration = '퇴근 미체크';
+                                              }
                                             }
                                           }
                                           if (endPct <= startPct) endPct = startPct + 2;
