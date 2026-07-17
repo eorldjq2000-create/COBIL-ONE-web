@@ -56,9 +56,9 @@ export default function Mascot3D({ isDraggingMascot, isSearching, mascotDrag = {
       <img
         src={imageSrc}
         alt="코빌원 마스코트"
-        className={`w-full h-full object-contain rounded-2xl bg-white dark:bg-neutral-850 p-1.5 border border-neutral-250/15 dark:border-neutral-800 shadow-md transition-all duration-300 ${
+        className={`w-full h-full object-contain drop-shadow-md transition-all duration-300 ${
           isDraggingMascot 
-            ? "scale-105 rotate-2 shadow-xl cursor-grabbing" 
+            ? "scale-105 rotate-2 drop-shadow-xl cursor-grabbing" 
             : "hover:scale-[1.03] cursor-grab active:scale-[0.98]"
         }`}
       />
