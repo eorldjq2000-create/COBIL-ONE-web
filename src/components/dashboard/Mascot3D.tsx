@@ -12,11 +12,11 @@ interface Mascot3DProps {
 }
 
 const DEFAULT_IMAGES = [
-  "그냥서있음.jpeg",
-  "오른손패드.jpeg",
-  "왼손인사오른손패드.jpeg",
-  "왼손인사오른손패드보드탐.jpeg",
-  "환영하는느낌.jpeg"
+  "그냥서있음.png",
+  "오른손패드.png",
+  "왼손인사오른손패드.png",
+  "왼손인사오른손패드보드탐.png",
+  "환영하는느낌.png"
 ]
 
 export default function Mascot3D({ isDraggingMascot, isSearching, mascotDrag = { x: 0, y: 0 } }: Mascot3DProps) {
@@ -35,17 +35,17 @@ export default function Mascot3D({ isDraggingMascot, isSearching, mascotDrag = {
     }
 
     const { x } = mascotDrag
-    // 왼쪽으로 갈 때 (x < -20) -> 오른손인사.jpeg
+    // 왼쪽으로 갈 때 (x < -20) -> 오른손인사.png
     if (x < -20) {
-      return "/cobil_mascot/오른손인사.jpeg"
+      return "/cobil_mascot/오른손인사.png"
     }
-    // 오른쪽으로 갈 때 (x > 20) -> 왼손인사.jpeg
+    // 오른쪽으로 갈 때 (x > 20) -> 왼손인사.png
     if (x > 20) {
-      return "/cobil_mascot/왼손인사.jpeg"
+      return "/cobil_mascot/왼손인사.png"
     }
 
     // 그 외는 새로고침 시 무작위 1개
-    return randomDefaultImage ? `/cobil_mascot/${randomDefaultImage}` : "/cobil_mascot/그냥서있음.jpeg"
+    return randomDefaultImage ? `/cobil_mascot/${randomDefaultImage}` : "/cobil_mascot/그냥서있음.png"
   }
 
   const imageSrc = getMascotSrc()
