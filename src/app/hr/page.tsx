@@ -142,7 +142,7 @@ function HRContent() {
       setAllStaff(mappedStaff);
 
       const allPayrolls = paySnap.docs.map(d => attachBranch({ id: d.id, ...d.data() }));
-      setPayrolls(sortDesc(canViewAllPayroll ? allPayrolls : allPayrolls.filter(p => p.employee_name === (appUser as any).name || p.employee_name === (appUser as any).displayName)));
+      setPayrolls(sortDesc(canViewAllPayroll ? allPayrolls : allPayrolls.filter(p => p.employee_name === appUser.name || p.employee_name === (appUser as any).user_name)));
 
       setLeaves(sortDesc(leaveSnap.docs.map(d => attachBranch({ id: d.id, ...d.data() }))));
 

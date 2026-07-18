@@ -111,13 +111,3 @@ This version has breaking changes — APIs, conventions, and file structure may 
 ---
 *연관 허브: [[ERP_로드맵]]*
 
-## 에이전트 자율 실행 및 기획 철학 (Agent Autonomy & Planning Philosophy)
-
-### 1. OMC (oh-my-claudecode) 및 `/ralplan` 기획 게이트키핑
-- **합의 기반 설계**: 기획, 아키텍트, 비평가 에이전트가 스스로 논쟁하여 최적의 설계안을 도출하는 `/ralplan` 프로세스를 지향합니다.
-- **게이트키핑 UX**: 모호한 지시는 즉각 실행하지 않고 설계 단계로 되돌려 자동 위험 분석 및 의존성 문제(예: 레거시 코드 제거 시 발생할 수 있는 시스템 장애)를 사전 감지합니다. 기획 실패 비용을 최소화하는 것을 최우선으로 합니다.
-
-### 2. Ralph Playbook (순수 배시 루프 및 Context Rot 방어)
-- **Context Rot 방어 (Dumb Zone 극복)**: 단일 대화창을 무한정 길게 유지하여 발생하는 인지 저하 및 오류 재생산을 막기 위해, 매 작업마다 세션을 종료하고 0-토큰의 깨끗한 컨텍스트로 재시작하는 것을 핵심 철학으로 삼습니다.
-- **보안 격리**: 자율 루프 실행 시 권한 승인 단계를 건너뛰어 발생하는 보안 위협을 방어하기 위해 로컬 Docker 샌드박스 또는 클라우드 MicroVM(E2B 등) 내부에서 격리 실행해야 합니다.
-- **하류 역압 (Downstream Backpressure) 제어**: 에이전트에게 잔소리(Over-prompting)를 하는 대신, 테스트 자동 통과 및 정적 분석 린터를 통한 시스템적 피드백 루프로 코드 품질을 가장 빠르고 정교하게 수렴시킵니다.

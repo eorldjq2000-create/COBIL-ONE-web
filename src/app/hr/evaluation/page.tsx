@@ -5,8 +5,14 @@ import SubscriptionGuard from "@/components/SubscriptionGuard";
 import { ArrowLeft, TrendingUp, BarChart3, Users, MessageSquare, AlertTriangle, CheckSquare, Target } from "lucide-react";
 import Link from "next/link";
 
-import { EmployeeEval } from './types';
-import { Feedback4AModal } from './components/Feedback4AModal';
+interface EmployeeEval {
+  id: string;
+  name: string;
+  department: string;
+  level: string;
+  proposedGrade: 'S' | 'A' | 'B' | 'C' | null;
+  history3Years: { year: number; grade: string; raisePct: number }[];
+}
 
 const INITIAL_EMPLOYEES: EmployeeEval[] = [
   { 
@@ -174,12 +180,43 @@ export default function EvaluationPage() {
           </div>
         </div>
 
+        {/* 3. 4A 피드백 루프 면담 가이드 모달 */}
         {show4AModal && selectedEmp && (
-          <Feedback4AModal 
-            employee={selectedEmp} 
-            onClose={() => setShow4AModal(false)} 
-            onSave={() => { alert('면담 스크립트가 대상 직원에게 투명하게 공유되었습니다.'); setShow4AModal(false); }} 
-          />
+          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in">
+            <div className="bg-white dark:bg-neutral-900 rounded-2xl p-6 md:p-8 max-w-2xl w-full shadow-2xl relative">
+              <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2 flex items-center gap-2">
+                <MessageSquare className="w-6 h-6 text-indigo-500" /> 4A 면담 템플릿 (골든타임 대응)
+              </h2>
+              <p className="text-sm text-gray-500 mb-6">
+                평가 직후 30일 골든타임 이직 예방 루프입니다. {selectedEmp.name}님에게 등급({selectedEmp.proposedGrade || '미정'})을 설명할 때 아래 4가지 원칙(4A)을 반드시 준수하여 스크립트를 작성하고 공유하십시오.
+              </p>
+              
+              <div className="space-y-4">
+                <div className="p-4 bg-blue-50 dark:bg-blue-900/10 border border-blue-200 dark:border-blue-800/50 rounded-xl">
+                  <h4 className="font-bold text-blue-900 dark:text-blue-400 mb-1">1. Acknowledgment (인정)</h4>
+                  <p className="text-xs text-blue-700 dark:text-blue-300 mb-2">올해 직원이 가장 크게 기여한 사실 기반의 팩트를 먼저 구체적으로 인정하십시오.</p>
+                  <textarea className="w-full bg-white dark:bg-neutral-950 border border-blue-200 dark:border-blue-800 rounded-lg p-2 text-sm" rows={2} placeholder="예: 1분기 공정 불량률을 15% 단축시킨 점을 회사는 매우 높게 평가합니다."></textarea>
+                </div>
+
+                <div className="p-4 bg-emerald-50 dark:bg-emerald-900/10 border border-emerald-200 dark:border-emerald-800/50 rounded-xl">
+                  <h4 className="font-bold text-emerald-900 dark:text-emerald-400 mb-1">2. Answer (투명한 답변)</h4>
+                  <p className="text-xs text-emerald-700 dark:text-emerald-300 mb-2">왜 이 등급이 나왔는지 '구조화 평가표'를 근거로 투명하게 답변하십시오.</p>
+                  <textarea className="w-full bg-white dark:bg-neutral-950 border border-emerald-200 dark:border-emerald-800 rounded-lg p-2 text-sm" rows={2} placeholder="예: 다만, 3분기 QC팀과의 소통 지연 이슈가 구조화 지표에서 미충족으로 작용하여 B등급이 배정되었습니다."></textarea>
+                </div>
+
+                <div className="p-4 bg-amber-50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-800/50 rounded-xl">
+                  <h4 className="font-bold text-amber-900 dark:text-amber-400 mb-1">3. Action (행동 계획) & 4. Apology (제도적 한계 사과)</h4>
+                  <p className="text-xs text-amber-700 dark:text-amber-300 mb-2">내년 S등급을 위한 행동 계획을 제안하고, 상대평가 룰의 한계(모두 S를 줄 수 없음)에 대해 진솔하게 양해를 구하십시오.</p>
+                  <textarea className="w-full bg-white dark:bg-neutral-950 border border-amber-200 dark:border-amber-800 rounded-lg p-2 text-sm" rows={2}></textarea>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-3 mt-6 pt-6 border-t border-gray-100 dark:border-neutral-800">
+                <button onClick={() => setShow4AModal(false)} className="px-5 py-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-neutral-800 rounded-xl font-bold transition-colors">취소</button>
+                <button onClick={() => { alert('면담 스크립트가 대상 직원에게 투명하게 공유되었습니다.'); setShow4AModal(false); }} className="px-5 py-2 bg-indigo-600 text-white hover:bg-indigo-700 rounded-xl font-bold shadow-md transition-colors">면담 기록 시스템 보존</button>
+              </div>
+            </div>
+          </div>
         )}
 
       </div>

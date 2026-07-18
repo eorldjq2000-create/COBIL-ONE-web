@@ -2,9 +2,9 @@
 
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import SubscriptionGuard from '@/components/SubscriptionGuard';
+import { SubscriptionGuard } from '@/components/SubscriptionGuard';
 import Sidebar from '@/components/Sidebar';
-
+import Header from '@/components/Header';
 import { ExternalLink, UploadCloud, FileSpreadsheet, CheckCircle2, AlertTriangle } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -55,24 +55,31 @@ export default function VATManagementPage() {
 
   const hasCustomPermission = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewFinance !== false;
 
-    if (!hasCustomPermission) {
-      return (
+  if (!hasCustomPermission) {
+    return (
+      <div className="flex h-screen bg-gray-50">
+        <Sidebar activeTab="finance" />
         <div className="flex-1 flex flex-col">
+          <Header />
           <div className="p-8 flex items-center justify-center h-full">
             <div className="bg-white p-8 rounded-xl shadow-sm text-center">
               <AlertTriangle className="w-12 h-12 text-red-500 mx-auto mb-4" />
               <h2 className="text-xl font-bold text-gray-800 mb-2">접근 권한이 없습니다</h2>
-              <p className="text-gray-500">스마트 회계 및 세무 모듈에 접근할 수 있는 권한이 없습니다.</p>
             </div>
           </div>
         </div>
-      );
-    }
+      </div>
+    );
+  }
 
   return (
     <SubscriptionGuard moduleId="finance">
-      <main className="flex-1 overflow-y-auto p-6 lg:p-8">
-        <div className="max-w-4xl mx-auto space-y-6">
+      <div className="flex h-screen bg-gray-50 dark:bg-neutral-900 transition-colors">
+        <Sidebar activeTab="finance" />
+        <div className="flex-1 flex flex-col overflow-hidden">
+          <Header />
+          <main className="flex-1 overflow-y-auto p-6 lg:p-8">
+            <div className="max-w-4xl mx-auto space-y-6">
               
               <div className="flex justify-between items-center">
                 <div>
@@ -174,6 +181,8 @@ export default function VATManagementPage() {
               )}
             </div>
           </main>
+        </div>
+      </div>
     </SubscriptionGuard>
   );
 }

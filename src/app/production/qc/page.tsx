@@ -42,7 +42,7 @@ export default function QualityControlPage() {
         return {
           ...lot,
           status: 'CANCELED_NG',
-          history: [...lot.history, `[WORM 로그] NG 판정 강제 취소됨. 사유: ${reason} (작업자: ${(appUser as any)?.name || (appUser as any)?.displayName || '관리자'})`]
+          history: [...lot.history, `[WORM 로그] NG 판정 강제 취소됨. 사유: ${reason} (작업자: ${appUser?.name || '관리자'})`]
         };
       }
       return lot;
@@ -57,7 +57,7 @@ export default function QualityControlPage() {
         return {
           ...lot,
           status: 'PASS',
-          inspector: (appUser as any)?.name || (appUser as any)?.displayName || '검사자',
+          inspector: appUser?.name || '검사자',
           history: [...lot.history, `[${lot.stage}] 합격(PASS) 판정`]
         };
       }
@@ -74,7 +74,7 @@ export default function QualityControlPage() {
         return {
           ...lot,
           status: 'NG',
-          inspector: (appUser as any)?.name || (appUser as any)?.displayName || '검사자',
+          inspector: appUser?.name || '검사자',
           ngReason: reason,
           history: [...lot.history, `[${lot.stage}] 불량(NG) 판정 - 사유: ${reason}`]
         };
