@@ -6,6 +6,7 @@ import { Toaster } from "sonner";
 import { AuthProvider } from "@/contexts/AuthContext";
 import MainLayout from "@/components/MainLayout";
 import SecurityWrapper from "@/components/SecurityWrapper";
+import PrototypeFreeze from "@/components/PrototypeFreeze";
 
 export const viewport: Viewport = {
   themeColor: "#3b82f6",
@@ -54,6 +55,7 @@ export default function RootLayout({
         >
           <AuthProvider>
             <SecurityWrapper>
+              <PrototypeFreeze />
               <MainLayout>
                 {children}
               </MainLayout>
