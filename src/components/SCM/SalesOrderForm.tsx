@@ -1,0 +1,139 @@
+import React, { useState } from "react"
+import { Client, Estimate, OrderItem } from "@/hooks/useSalesOrders"
+import { db } from "@/lib/firebase"
+import { collection, getDocs } from "firebase/firestore"
+import { useAuth } from "@/contexts/AuthContext"
+import { toast } from "sonner"
+import { Trash2, X } from "lucide-react"
+
+interface SalesOrderFormProps {
+  clients: Client[]
+  estimates: Estimate[]
+  onCreate: (clientId: string, estimateId: string, deliveryDate: string, memo: string, items: OrderItem[]) => Promise<boolean>
+  onClose: () => void
+}
+
+export default function SalesOrderForm({ clients, estimates, onCreate, onClose }: SalesOrderFormProps) {
+  const { appUser } = { appUser: null, ...useAuth() }
+  const [selectedClientId, setSelectedClientId] = useState("")
+  const [selectedEstimateId, setSelectedEstimateId] = useState("NONE")
+  const [deliveryDate, setDeliveryDate] = useState("")
+  const [memo, setMemo] = useState("")
+  const [items, setItems] = useState<OrderItem[]>([{ item_name: "", qty: 1, unit_price: 0 }])
+  const [submitting, setSubmitting] = useState(false)
+
+  const handleEstimateChange = async (estId: string) => {
+    setSelectedEstimateId(estId)
+    if (estId === "NONE") return
+
+    const est = estimates.find(e => e.id === estId)
+    if (est && appUser?.company_code) {
+      setSelectedClientId(est.client_id)
+      try {
+        const itemsSnap = await getDocs(collection(db, "Companies", appUser.company_code, "Estimates", est.id, "Items"))
+        setItems(itemsSnap.docs.map(d => ({
+          item_name: d.data().item_name || "",
+          qty: d.data().qty ?? 1,
+          unit_price: d.data().estimated_price ?? 0
+        })))
+      } catch (err) {
+        toast.error("견적서 세부 품목을 로드하지 못했습니다.")
+      }
+    }
+  }
+
+  const handleItemChange = (idx: number, field: keyof OrderItem, value: any) => {
+    const updated = [...items]
+    updated[idx] = {
+      ...updated[idx],
+      [field]: field === "item_name" ? value : Number(value) || 0
+    }
+    setItems(updated)
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setSubmitting(true)
+    const success = await onCreate(selectedClientId, selectedEstimateId, deliveryDate, memo, items)
+    setSubmitting(false)
+    if (success) {
+      onClose()
+    }
+  }
+
+  const totalAmount = items.reduce((sum, item) => sum + (item.qty * item.unit_price), 0)
+
+  return (
+    <form onSubmit={handleSubmit} className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-6 mb-8 shadow-sm flex flex-col gap-5 animate-in slide-in-from-top-4 duration-200">
+      <div className="flex justify-between items-center">
+        <h3 className="font-bold text-lg text-neutral-800 dark:text-white">신규 수주 등록 기안서</h3>
+        <button type="button" onClick={onClose} className="p-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-full transition-colors"><X className="w-5 h-5" /></button>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div>
+          <label className="block text-xs font-semibold text-neutral-500 mb-1">연계할 견적서 선택</label>
+          <select value={selectedEstimateId} disabled={submitting} onChange={e => handleEstimateChange(e.target.value)} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm">
+            <option value="NONE">선택 안 함 (직접 입력)</option>
+            {estimates.map(e => <option key={e.id} value={e.id}>{e.estimate_number} ({e.client_name})</option>)}
+          </select>
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-neutral-500 mb-1">고객 거래처</label>
+          <select required value={selectedClientId} disabled={submitting} onChange={e => setSelectedClientId(e.target.value)} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm">
+            <option value="">거래처 선택</option>
+            {clients.map(c => <option key={c.id} value={c.id}>{c.client_name}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-neutral-500 mb-1">납기 요구 기한</label>
+          <input type="date" required value={deliveryDate} disabled={submitting} onChange={e => setDeliveryDate(e.target.value)} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
+        </div>
+      </div>
+
+      <div className="border-t border-neutral-200 dark:border-neutral-800 pt-4">
+        <div className="flex justify-between items-center mb-3">
+          <h4 className="font-bold text-sm text-neutral-800 dark:text-white">품목 상세 명세</h4>
+          <button type="button" disabled={submitting} onClick={() => setItems([...items, { item_name: "", qty: 1, unit_price: 0 }])} className="text-xs bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 px-3 py-1.5 rounded-lg font-semibold">품목 추가</button>
+        </div>
+
+        <div className="space-y-3">
+          {items.map((item, idx) => (
+            <div key={idx} className="flex flex-col md:flex-row gap-3 items-end">
+              <div className="flex-1 w-full">
+                <input type="text" required disabled={submitting} value={item.item_name} onChange={e => handleItemChange(idx, "item_name", e.target.value)} placeholder="품목명 입력" className="w-full p-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
+              </div>
+              <div className="w-full md:w-32">
+                <input type="number" required min={1} disabled={submitting} value={item.qty} onChange={e => handleItemChange(idx, "qty", e.target.value)} className="w-full p-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm font-bold text-right" />
+              </div>
+              <div className="w-full md:w-44">
+                <input type="number" required min={0} disabled={submitting} value={item.unit_price} onChange={e => handleItemChange(idx, "unit_price", e.target.value)} className="w-full p-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm font-bold text-right" />
+              </div>
+              <div className="w-full md:w-44 p-2.5 bg-neutral-50 dark:bg-neutral-800/40 rounded-xl text-right text-sm font-mono font-bold text-neutral-700 dark:text-neutral-300">
+                {(item.qty * item.unit_price).toLocaleString()}원
+              </div>
+              {items.length > 1 && (
+                <button type="button" disabled={submitting} onClick={() => setItems(items.filter((_, i) => i !== idx))} className="p-3 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-xl"><Trash2 className="w-4.5 h-4.5" /></button>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <input type="text" disabled={submitting} value={memo} onChange={e => setMemo(e.target.value)} placeholder="메모 기입" className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
+
+      <div className="flex justify-between items-center border-t border-neutral-200 dark:border-neutral-800 pt-4">
+        <div>
+          <span className="text-xs text-neutral-400 block">총 수주 계약액</span>
+          <span className="text-xl font-black text-blue-600 dark:text-blue-400 font-mono">{totalAmount.toLocaleString()}원</span>
+        </div>
+        <div className="flex gap-2">
+          <button type="button" onClick={onClose} className="px-5 py-3 bg-neutral-100 dark:bg-neutral-800 rounded-xl text-sm font-bold">취소</button>
+          <button type="submit" disabled={submitting} className="px-6 py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold rounded-xl text-sm shadow-md">
+            {submitting ? "수주 등록 중..." : "수주 등록 및 확정"}
+          </button>
+        </div>
+      </div>
+    </form>
+  )
+}

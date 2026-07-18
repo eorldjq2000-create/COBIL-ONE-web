@@ -79,6 +79,7 @@ export async function POST(req: NextRequest) {
         company_code,
         company_name: companyName,
         role: 'master',
+        rank: '대표',
         user_name: userName,
         permission_level: 99,
         planType: 'FREE',

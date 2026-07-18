@@ -11,13 +11,15 @@ service cloud.firestore {
     }
     function getUserBranchId() {
       let profile = getUserProfile();
-      return profile == null ? null : profile.get('branch_id', 'HQ'); // 기본값 HQ (본사)
+      let bId = profile == null ? null : profile.get('branch_id', 'HQ');
+      return (bId == null || bId == '') ? 'HQ' : bId;
     }
     function hasBranchAccess(docBranchId) {
+      let profile = getUserProfile();
+      let isMaster = profile != null && profile.get('role', null) == 'master';
       let myBranch = getUserBranchId();
-      // 본사 소속(HQ)이거나, 문서의 branch_id와 내 branch_id가 같으면 접근 허용
-      // (과거 데이터처럼 branch_id가 아예 없는 경우도 일단 통과시키고 마이그레이션으로 처리)
-      return myBranch == 'HQ' || myBranch == docBranchId || docBranchId == null;
+      // 대표(master)이거나, 본사 소속(HQ)이거나, 문서의 branch_id와 내 branch_id가 같으면 접근 허용
+      return isMaster || myBranch == 'HQ' || myBranch == '본사' || myBranch == docBranchId || docBranchId == null || docBranchId == 'common';
     }
     function getPermissionLevel() {
       let profile = getUserProfile();
@@ -309,90 +311,125 @@ service cloud.firestore {
 
       // 영업 & 구매 주문
       match /SalesOrders/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
-        allow create: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(request.resource.data.get('branch_id', null));
-        allow update: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
-        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3 && hasBranchAccess(resource.data.get('branch_id', null));
+        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
       }
 
       // 생산 BOM
       match /BOM/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
-        allow create: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(request.resource.data.get('branch_id', null));
-        allow update: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
-        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3 && hasBranchAccess(resource.data.get('branch_id', null));
+        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
       }
 
       // 생산지시
       match /ProductionOrders/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
-        allow create: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(request.resource.data.get('branch_id', null));
-        allow update: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
-        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3 && hasBranchAccess(resource.data.get('branch_id', null));
+        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
       }
 
       // 재고 (Inventory - 생산 연동 신규)
       match /Inventory/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
-        allow create: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(request.resource.data.get('branch_id', null));
-        allow update: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
-        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
+        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
       }
 
       // 입출고 내역 (InventoryTransactions - 신규 트랜잭션용)
       match /Inventory_Transactions/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
-        allow create: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(request.resource.data.get('branch_id', null));
-        allow update: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
-        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
+        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
       }
 
       // 근태
       match /Attendance/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
-        allow create: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(request.resource.data.get('branch_id', null));
-        allow update: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
-        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6 && hasBranchAccess(resource.data.get('branch_id', null));
+        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6;
       }
 
       // 급여
       match /Payrolls/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3 && hasBranchAccess(resource.data.get('branch_id', null));
-        allow create: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3 && hasBranchAccess(request.resource.data.get('branch_id', null));
-        allow update: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3 && hasBranchAccess(resource.data.get('branch_id', null));
-        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6 && hasBranchAccess(resource.data.get('branch_id', null));
+        allow read, write: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6;
       }
 
       // 휴가 신청
       match /LeaveRequests/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
-        allow create: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(request.resource.data.get('branch_id', null));
-        allow update: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
-        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6 && hasBranchAccess(resource.data.get('branch_id', null));
+        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6;
       }
 
       // 전자결재
       match /Approvals/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
-        allow create: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(request.resource.data.get('branch_id', null));
-        allow update: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
-        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6 && hasBranchAccess(resource.data.get('branch_id', null));
+        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6;
       }
 
       // 회계 계정과목
       match /Accounts/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
-        allow create: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3 && hasBranchAccess(request.resource.data.get('branch_id', null));
-        allow update: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3 && hasBranchAccess(resource.data.get('branch_id', null));
-        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6 && hasBranchAccess(resource.data.get('branch_id', null));
+        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+        allow create, update: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6;
       }
 
       // 일반전표
       match /JournalEntries/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
-        allow create: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3 && hasBranchAccess(request.resource.data.get('branch_id', null));
-        allow update: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6 && hasBranchAccess(resource.data.get('branch_id', null));
-        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6 && hasBranchAccess(resource.data.get('branch_id', null));
+        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+        allow create: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
+        allow update, delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6;
+      }
+
+      // [신설] 반품
+      match /Returns/{docId} {
+        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+      }
+
+      // [신설] 출하
+      match /Shipments/{docId} {
+        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+      }
+
+      // [신설] 품질 클레임
+      match /QualityClaims/{docId} {
+        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+      }
+
+      // [신설] 견적
+      match /Estimates/{docId} {
+        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+        match /Items/{itemId} {
+          allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+        }
+      }
+
+      // [신설] 지출 및 카드전표
+      match /Expenses/{docId} {
+        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+      }
+
+      // [신설] 컬렉션
+      match /Collections/{docId} {
+        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+      }
+
+      // [신설] 재고폴더
+      match /Inventory_Folders/{docId} {
+        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+      }
+
+      // 감사 추적 로그 WORM(Write Once, Read Many) 불변 처리
+      match /AuditTrailLogs/{logId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow create: if isAuthenticated() && belongsToCompany(companyCode);
+        allow update, delete: if false; // 수정/삭제는 영구적 불허
+      }
+
+      // AI 비전 MLOps 피드백 로그 WORM 처리
+      match /VisionFeedbackLogs/{logId} {
+        allow read, create: if isAuthenticated() && belongsToCompany(companyCode);
+        allow update, delete: if false;
+      }
+
+      // 우회 공정 라우팅 로그 WORM 처리
+      match /BypassRoutes/{routeId} {
+        allow read, create: if isAuthenticated() && belongsToCompany(companyCode);
+        allow update, delete: if false;
       }
     }
 

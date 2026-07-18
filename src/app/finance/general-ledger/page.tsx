@@ -1,13 +1,11 @@
 "use client";
 import React, { useState, useEffect, useMemo } from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
-import { ArrowLeft, Lock, Calendar, Filter, FileText, Download, Trash2, Sparkles } from "lucide-react";
+import { ArrowLeft, Lock, Calendar, Filter, FileText, Download } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/lib/firebase';
 import { collection, getDocs } from 'firebase/firestore';
-import SliderLock from '@/components/common/SliderLock';
-import AiAgentConsole from '@/components/ai/AiAgentConsole';
 
 export default function GeneralLedgerPage() {
   const { appUser } = useAuth();
@@ -16,8 +14,6 @@ export default function GeneralLedgerPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [accounts, setAccounts] = useState<any[]>([]);
   const [allEntries, setAllEntries] = useState<any[]>([]);
-  const [showDeleteAction, setShowDeleteAction] = useState(false);
-  const [isEftDeleted, setIsEftDeleted] = useState(false);
   
   // 상태: 필터
   const today = new Date().toISOString().split('T')[0];
@@ -40,14 +36,17 @@ export default function GeneralLedgerPage() {
     setIsLoading(true);
     try {
       const cc = appUser.company_code;
-      // 계정과목 로드
-      const accSnap = await getDocs(collection(db, 'Companies', cc, 'Accounts'));
+      
+      // 계정과목 및 전표 조회를 병렬로 수행
+      const [accSnap, entSnap] = await Promise.all([
+        getDocs(collection(db, 'Companies', cc, 'Accounts')),
+        getDocs(collection(db, 'Companies', cc, 'JournalEntries'))
+      ]);
+
       const loadedAccounts = accSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
       const uniqueAccounts = Array.from(new Map(loadedAccounts.map((item:any) => [item.code, item])).values());
       setAccounts(uniqueAccounts.sort((a:any, b:any) => a.code.localeCompare(b.code)));
       
-      // 전표 전체 로드 (GL은 이전 잔액 계산을 위해 가급적 전체를 로드하는 것이 유리함)
-      const entSnap = await getDocs(collection(db, 'Companies', cc, 'JournalEntries'));
       const data = entSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
       setAllEntries(data);
     } catch (error) {
@@ -96,12 +95,6 @@ export default function GeneralLedgerPage() {
     setMonthInput('');
     setStartDate(today);
     setEndDate(today);
-  };
-
-  const handleEftDelete = () => {
-    setIsEftDeleted(true);
-    alert('원장 EFT 파일이 영구 삭제(보이드) 되었습니다. 타임스탬프와 함께 삭제 로그가 블록체인 노드에 각인되었습니다.');
-    setTimeout(() => setShowDeleteAction(false), 2000);
   };
 
   // 원장 데이터 계산 로직
@@ -219,25 +212,9 @@ export default function GeneralLedgerPage() {
             <ArrowLeft className="w-6 h-6 text-gray-500" />
           </Link>
           <h1 className="text-3xl font-bold flex-1 text-gray-900 dark:text-white">총계정원장 (General Ledger)</h1>
-          <button 
-            onClick={() => setShowDeleteAction(!showDeleteAction)}
-            className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-red-600 bg-red-50 hover:bg-red-100 rounded-lg transition-colors border border-red-200"
-          >
-            <Trash2 className="w-4 h-4" />
-            {showDeleteAction ? '취소' : 'EFT 일괄 삭제 모드'}
-          </button>
         </div>
 
-        {/* 파괴적 액션 록 UI 영역 */}
-        {showDeleteAction && !isEftDeleted && (
-          <div className="mb-6 animate-in slide-in-from-top-4 fade-in duration-300">
-            <SliderLock 
-              actionText="밀어서 EFT 원장 삭제 승인" 
-              dangerText="EFT(전자이체파일) 배치 내역 전체가 파괴됩니다. 복구할 수 없으며 타임스탬프와 함께 삭제 감사 로그가 각인됩니다."
-              onUnlock={handleEftDelete} 
-            />
-          </div>
-        )}
+        {/* 상단 검색 및 필터 바 */}
         <div className="bg-white dark:bg-neutral-900 rounded-2xl p-5 mb-6 border border-gray-200 dark:border-neutral-800 shadow-sm flex flex-col xl:flex-row xl:items-center gap-6 justify-between">
           
           <div className="flex flex-col sm:flex-row sm:items-center gap-4">
@@ -388,20 +365,6 @@ export default function GeneralLedgerPage() {
             </div>
           </div>
         )}
-
-        {/* AI 에이전트 RAG 콘솔 (할루시네이션 프리 추적 UI 데모) */}
-        <div className="mt-8 animate-in fade-in slide-in-from-bottom-4 duration-500 delay-300">
-          <div className="mb-4">
-            <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-indigo-500" />
-              지능형 원장 분석 어시스턴트
-            </h2>
-            <p className="text-sm text-gray-500 dark:text-neutral-400 mt-1">
-              자연어로 원장 데이터를 쿼리하세요. 도출된 재무 수치는 원본 데이터베이스와 실시간 그라운딩되어 <strong className="text-indigo-600 dark:text-indigo-400">출처 역추적(Traceability)</strong>이 보장됩니다.
-            </p>
-          </div>
-          <AiAgentConsole />
-        </div>
       </div>
     </SubscriptionGuard>
   );

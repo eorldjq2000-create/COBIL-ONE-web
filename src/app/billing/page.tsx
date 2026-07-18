@@ -24,7 +24,7 @@ const MODULES = [
 
 export default function BillingSettingsPage() {
   const { appUser } = useAuth();
-  const [modules, setModules] = useState(MODULES);
+  const [modules, setModules] = useState<any[]>(MODULES);
   const [selectedModules, setSelectedModules] = useState<Record<string, boolean>>({
     core: true,
   });
@@ -94,7 +94,7 @@ export default function BillingSettingsPage() {
   const { basePrice, discountAmount, finalPrice, discountRate } = calculateTotal();
 
   const handleSubscribe = async () => {
-    if (!window.PortOne) {
+    if (!(window as any).PortOne) {
       toast.error("결제 모듈을 불러올 수 없습니다. 화면을 새로고침해 주세요.");
       return;
     }
@@ -102,7 +102,7 @@ export default function BillingSettingsPage() {
     const paymentId = `subscription_${new Date().getTime()}`;
 
     try {
-      const response = await window.PortOne.requestPayment({
+      const response = await (window as any).PortOne.requestPayment({
         storeId: process.env.NEXT_PUBLIC_PORTONE_STORE_ID,
         channelKey: process.env.NEXT_PUBLIC_PORTONE_CHANNEL_KEY,
         paymentId: paymentId,

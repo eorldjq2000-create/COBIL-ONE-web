@@ -45,6 +45,13 @@ export default function LoginPage() {
         let userDoc = await getDoc(doc(db, "Users", userCredential.user.uid));
         let userData = userDoc.data();
         
+        if (userData && userData.is_withdrawn === true) {
+          toast.error("탈퇴 처리된 계정입니다. 고객센터로 문의해 주세요.");
+          sessionStorage.removeItem("isLoggingIn");
+          await auth.signOut();
+          return;
+        }
+        
         // --- BULLETPROOF ACCOUNT RECOVERY LOGIC ---
         // Always check if there is a better orphaned document for this email
         const q = query(collection(db, "Users"), where("email", "==", email));

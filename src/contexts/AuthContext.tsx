@@ -41,6 +41,7 @@ export interface UserPermissions {
   payrollAlertEnabled?: boolean; // 급여명세 알림 수신 (신규)
   canViewAllBranches?: boolean;  // 전 지점 데이터 조회 (본사 전용)
   canManageWarehouse?: boolean;  // 창고 개설 및 수정 (본사/지점장 등은 기본, 외엔 권한 부여)
+  receiveStockAlerts?: boolean;  // 재고 부족 알림 메일 수신
 }
 
 export interface AppUser {
@@ -125,6 +126,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       
       if (user) {
         setLoading(true);
+        // Sync Firebase ID Token with BFF HttpOnly Cookie
+        user.getIdToken().then(token => {
+          fetch("/api/auth/session", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ token })
+          }).catch(console.error);
+        });
         let isAdminFlag = false;
         let baseUserData: any = null;
         let companyDataCache: any = null;
@@ -184,7 +193,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               company_name: baseUserData.company_name || null,
               role: isAdminFlag ? "admin" : (baseUserData.role || null),
               user_name: baseUserData.user_name || "Unknown",
-              rank: baseUserData.rank || (baseUserData.role === "master" ? "대표" : "사원"),
+              rank: baseUserData.role === "master" ? "대표" : (baseUserData.rank || "사원"),
               permission_level: baseUserData.permission_level || (baseUserData.role === "master" || baseUserData.rank === "대표" ? 99 : 1),
               planType: baseUserData.planType || null,
               isProOrAbove: ['COMPANY_10', 'COMPANY_15', 'COMPANY_UNLIMITED'].includes(baseUserData.planType) || baseUserData.role === 'master',
@@ -244,6 +253,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (offlineTimeout) clearTimeout(offlineTimeout);
           if (docSnap.exists()) {
             baseUserData = docSnap.data();
+            
+            // 회원 탈퇴 여부 검증 가드
+            if (baseUserData && baseUserData.is_withdrawn === true) {
+              signOut(auth).then(() => {
+                toast.error("탈퇴 처리된 계정입니다. 고객센터로 문의해 주세요.");
+                window.location.href = "/login";
+              });
+              return;
+            }
             
             // Concurrent Login Check
             if (typeof window !== "undefined") {
@@ -319,6 +337,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (offlineTimeout) clearTimeout(offlineTimeout);
         setAppUser(null);
         setLoading(false);
+        // Clear BFF HttpOnly session cookie
+        fetch("/api/auth/session", { method: "DELETE" }).catch(console.error);
       }
     });
 
@@ -347,6 +367,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       
       // Logged in
       if (currentUser && appUser) {
+        // 만약 어드민 권한(role === 'admin')이 있다면 고객용 사이트 진입을 차단하고 로그아웃
+        if (appUser.role === "admin") {
+          signOut(auth).then(() => {
+            toast.error("관리자 계정은 일반 사용자 웹앱에 접근할 수 없습니다.");
+            window.location.href = "/login";
+          });
+          return;
+        }
+
         // Staff approval check
         if (appUser.role === "staff" && appUser.is_approved === false) {
           if (!isPendingRoute) {
@@ -375,8 +404,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           return;
         }
 
-        // Any user (except admin) without company_code -> must go to /join-company
-        if (appUser.role !== "admin" && !appUser.company_code) {
+        // Any user without company_code -> must go to /join-company
+        if (!appUser.company_code) {
           if (!isJoinRoute) {
             router.push("/join-company");
           }

@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react"
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode"
-import { X, ScanLine, Keyboard, ArrowDownToLine, ArrowUpFromLine, MessageSquare, ChevronDown, ChevronUp, MapPin } from "lucide-react"
-import { collection, query, where, getDocs, getDoc, runTransaction, doc, addDoc, serverTimestamp } from "firebase/firestore"
+import { X, ScanLine, Keyboard, ArrowDownToLine, ArrowUpFromLine, MessageSquare, ChevronDown, ChevronUp, MapPin, Tag } from "lucide-react"
+import { collection, query, where, getDocs, getDoc, runTransaction, doc, addDoc, serverTimestamp, setDoc } from "firebase/firestore"
 import { db } from "@/lib/firebase"
 import { toast } from "sonner"
 import { useAuth } from "@/contexts/AuthContext"
@@ -33,6 +33,12 @@ export default function BarcodeScannerModal({ onClose, listId }: BarcodeScannerM
   const [actionType, setActionType] = useState<'add' | 'subtract'>('add')
   const [actionQty, setActionQty] = useState<number | "">(1)
   
+  // Serials State
+  const [availableSerials, setAvailableSerials] = useState<any[]>([]) // Serials with status 'IN'
+  const [selectedSerialsToSubtract, setSelectedSerialsToSubtract] = useState<string[]>([]) // Serial doc IDs
+  const [serialsToAdd, setSerialsToAdd] = useState<string[]>([]) // Local list of serials to register
+  const [inputSerial, setInputSerial] = useState("")
+
   // Memo State
   const [isMemoOpen, setIsMemoOpen] = useState(false)
   const [memo, setMemo] = useState("")
@@ -42,24 +48,31 @@ export default function BarcodeScannerModal({ onClose, listId }: BarcodeScannerM
 
   useEffect(() => {
     if (!isManualMode) {
-      const timer = setTimeout(() => {
+      const timer = setTimeout(async () => {
         try {
-            const html5QrCode = new Html5Qrcode("reader", {
-              formatsToSupport: [
-                Html5QrcodeSupportedFormats.EAN_13,
-                Html5QrcodeSupportedFormats.EAN_8,
-                Html5QrcodeSupportedFormats.UPC_A,
-                Html5QrcodeSupportedFormats.UPC_E,
-                Html5QrcodeSupportedFormats.CODE_128,
-                Html5QrcodeSupportedFormats.CODE_39,
-                Html5QrcodeSupportedFormats.QR_CODE
-              ],
-              verbose: false
-            } as any)
+          // 갤럭시/아이폰 호환성을 위해 카메라 목록 먼저 조회
+          const cameras = await Html5Qrcode.getCameras();
+          const backCamera = cameras.find(c => c.label.toLowerCase().includes('back') || c.label.toLowerCase().includes('rear'));
           
+          const html5QrCode = new Html5Qrcode("reader", {
+            formatsToSupport: [
+              Html5QrcodeSupportedFormats.EAN_13,
+              Html5QrcodeSupportedFormats.EAN_8,
+              Html5QrcodeSupportedFormats.UPC_A,
+              Html5QrcodeSupportedFormats.UPC_E,
+              Html5QrcodeSupportedFormats.CODE_128,
+              Html5QrcodeSupportedFormats.CODE_39,
+              Html5QrcodeSupportedFormats.QR_CODE
+            ],
+            verbose: false
+          } as any)
+          
+          const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+          const cameraSource = backCamera ? { deviceId: { exact: backCamera.id } } : { facingMode: "environment" };
+
           html5QrCode.start(
-            { facingMode: "environment" },
-            { fps: 10, qrbox: { width: 250, height: 250 } },
+            cameraSource,
+            config,
             (decodedText) => {
               if (isProcessingRef.current) return
               isProcessingRef.current = true
@@ -73,6 +86,20 @@ export default function BarcodeScannerModal({ onClose, listId }: BarcodeScannerM
             (error) => {}
           ).catch((error) => {
             console.error("Scanner start error:", error)
+            // fallback for some devices
+            if (backCamera) {
+               html5QrCode.start({ facingMode: "environment" }, config, (decodedText) => {
+                  if (isProcessingRef.current) return
+                  isProcessingRef.current = true
+                  setScanResult(decodedText)
+                  if (html5QrCode.isScanning) html5QrCode.stop().catch(console.error)
+                  handleScanProcess(decodedText)
+               }, () => {}).catch(e => {
+                  setIsManualMode(true)
+                  toast.error("카메라 접근에 실패했습니다. 수동 입력을 사용해주세요.")
+               });
+               return;
+            }
             setIsManualMode(true)
             toast.error("카메라 접근에 실패했습니다. 수동 입력을 사용해주세요.")
           })
@@ -133,11 +160,21 @@ export default function BarcodeScannerModal({ onClose, listId }: BarcodeScannerM
         }
       }
       
+      // Fetch Active Serials
+      const serialsRef = collection(db, "Companies", appUser.company_code, "Lists", listId, "Items", itemDoc.id, "Serials")
+      const serialsQ = query(serialsRef, where("status", "==", "IN"))
+      const serialsSnap = await getDocs(serialsQ)
+      const serials = serialsSnap.docs.map(d => ({ id: d.id, ...d.data() }))
+      
       setFolderName(fName)
+      setAvailableSerials(serials)
       setScannedItem({ id: itemDoc.id, ...itemData })
       setScanResult(code)
       setActionQty(1)
       setActionType('add')
+      setSelectedSerialsToSubtract([])
+      setSerialsToAdd([])
+      setInputSerial("")
       setMemo("")
       setIsMemoOpen(false)
       setIsProcessing(false)
@@ -156,6 +193,36 @@ export default function BarcodeScannerModal({ onClose, listId }: BarcodeScannerM
   const handleManualSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     handleScanProcess(manualInput)
+  }
+
+  const handleAddSerialTag = () => {
+    const cleaned = inputSerial.trim()
+    if (!cleaned) return
+    if (serialsToAdd.includes(cleaned)) {
+      toast.warning("이미 추가된 시리얼 번호입니다.")
+      return
+    }
+    const updated = [...serialsToAdd, cleaned]
+    setSerialsToAdd(updated)
+    setActionQty(updated.length)
+    setInputSerial("")
+  }
+
+  const handleRemoveSerialTag = (index: number) => {
+    const updated = serialsToAdd.filter((_, i) => i !== index)
+    setSerialsToAdd(updated)
+    setActionQty(updated.length)
+  }
+
+  const handleToggleSubtractSerial = (serialNo: string) => {
+    let updated = []
+    if (selectedSerialsToSubtract.includes(serialNo)) {
+      updated = selectedSerialsToSubtract.filter(s => s !== serialNo)
+    } else {
+      updated = [...selectedSerialsToSubtract, serialNo]
+    }
+    setSelectedSerialsToSubtract(updated)
+    setActionQty(updated.length)
   }
 
   const handleActionSubmit = async (e: React.FormEvent) => {
@@ -185,7 +252,6 @@ export default function BarcodeScannerModal({ onClose, listId }: BarcodeScannerM
         const currentQty = snap.data().quantity
         const currentSafety = snap.data().safety_stock
         
-        // Validation inside transaction
         if (actionType === 'subtract' && qty > currentQty) {
           throw new Error("INSUFFICIENT_STOCK")
         }
@@ -212,8 +278,31 @@ export default function BarcodeScannerModal({ onClose, listId }: BarcodeScannerM
           created_at: serverTimestamp(),
           created_by: appUser.uid,
           user_name: appUser.user_name || "Unknown",
-          memo: memo.trim() || null
+          memo: memo.trim() || null,
+          serials: actionType === 'add' ? serialsToAdd : selectedSerialsToSubtract
         })
+
+        // Write serial numbers status
+        if (actionType === 'add') {
+          serialsToAdd.forEach(serial => {
+            const sDocRef = doc(db, "Companies", appUser.company_code!, "Lists", listId, "Items", scannedItem.id, "Serials", serial)
+            transaction.set(sDocRef, {
+              serial_number: serial,
+              status: "IN",
+              created_at: serverTimestamp(),
+              created_by: appUser.uid
+            })
+          })
+        } else {
+          selectedSerialsToSubtract.forEach(serial => {
+            const sDocRef = doc(db, "Companies", appUser.company_code!, "Lists", listId, "Items", scannedItem.id, "Serials", serial)
+            transaction.update(sDocRef, {
+              status: "OUT",
+              updated_at: serverTimestamp(),
+              updated_by: appUser.uid
+            })
+          })
+        }
       })
       
       toast.success(`${scannedItem.item_name} ${actionType === 'add' ? '입고' : '출고'} 처리가 완료되었습니다.`)
@@ -272,7 +361,7 @@ export default function BarcodeScannerModal({ onClose, listId }: BarcodeScannerM
           </button>
         </div>
 
-        <div className="p-6 flex-1 flex flex-col items-center justify-center min-h-[300px]">
+        <div className="p-6 flex-1 flex flex-col items-center justify-center min-h-[300px] overflow-y-auto max-h-[80vh]">
           {isProcessing ? (
             <div className="flex flex-col items-center gap-4 text-neutral-500">
               <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
@@ -360,7 +449,7 @@ export default function BarcodeScannerModal({ onClose, listId }: BarcodeScannerM
               <div className="flex p-1 bg-neutral-100 dark:bg-neutral-800 rounded-xl">
                 <button
                   type="button"
-                  onClick={() => setActionType('add')}
+                  onClick={() => { setActionType('add'); setActionQty(serialsToAdd.length); }}
                   className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg font-bold text-sm transition-all ${
                     actionType === 'add' 
                       ? 'bg-white dark:bg-neutral-700 text-blue-600 shadow-sm' 
@@ -371,7 +460,7 @@ export default function BarcodeScannerModal({ onClose, listId }: BarcodeScannerM
                 </button>
                 <button
                   type="button"
-                  onClick={() => setActionType('subtract')}
+                  onClick={() => { setActionType('subtract'); setActionQty(selectedSerialsToSubtract.length); }}
                   className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg font-bold text-sm transition-all ${
                     actionType === 'subtract' 
                       ? 'bg-white dark:bg-neutral-700 text-red-600 shadow-sm' 
@@ -382,19 +471,84 @@ export default function BarcodeScannerModal({ onClose, listId }: BarcodeScannerM
                 </button>
               </div>
 
-              {/* Quantity Input */}
+              {/* Serial Number Management Section */}
+              <div className="border border-neutral-200 dark:border-neutral-700 rounded-2xl p-4 flex flex-col gap-3">
+                <h5 className="font-bold text-sm flex items-center gap-2 text-neutral-800 dark:text-white">
+                  <Tag className="w-4 h-4 text-blue-600" />
+                  일련번호(Serial) 관리
+                </h5>
+
+                {actionType === 'add' ? (
+                  // Add Serials
+                  <div className="flex flex-col gap-2">
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={inputSerial}
+                        onChange={e => setInputSerial(e.target.value)}
+                        onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), handleAddSerialTag())}
+                        placeholder="시리얼 번호 스캔 또는 입력..."
+                        className="flex-1 p-2.5 text-sm border border-neutral-200 dark:border-neutral-700 focus:border-blue-500 rounded-xl bg-transparent outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddSerialTag}
+                        className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 py-2 rounded-xl text-sm transition-colors"
+                      >
+                        추가
+                      </button>
+                    </div>
+
+                    {/* Serial Tags Container */}
+                    <div className="flex flex-wrap gap-1.5 mt-1 max-h-[100px] overflow-y-auto">
+                      {serialsToAdd.length === 0 ? (
+                        <span className="text-xs text-neutral-400 p-1">입고할 품목의 시리얼 번호들을 순차 입력해 주세요.</span>
+                      ) : (
+                        serialsToAdd.map((s, idx) => (
+                          <span key={s} className="bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 text-xs font-bold px-2 py-1 rounded-lg flex items-center gap-1">
+                            {s}
+                            <button type="button" onClick={() => handleRemoveSerialTag(idx)} className="text-blue-400 hover:text-blue-600 font-extrabold text-sm ml-0.5">×</button>
+                          </span>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  // Subtract Serials (Select from active list)
+                  <div className="flex flex-col gap-2">
+                    <span className="text-xs text-neutral-500">출고할 자재의 시리얼 번호를 선택해 주세요:</span>
+                    <div className="max-h-[150px] overflow-y-auto border border-neutral-100 dark:border-neutral-800 rounded-xl divide-y divide-neutral-100 dark:divide-neutral-800">
+                      {availableSerials.length === 0 ? (
+                        <div className="p-4 text-center text-xs text-neutral-400">보관 중인 시리얼 번호가 없습니다.</div>
+                      ) : (
+                        availableSerials.map(s => (
+                          <label key={s.id} className="flex items-center gap-3 p-2.5 hover:bg-neutral-50 dark:hover:bg-neutral-800/50 cursor-pointer transition-colors text-sm">
+                            <input
+                              type="checkbox"
+                              checked={selectedSerialsToSubtract.includes(s.id)}
+                              onChange={() => handleToggleSubtractSerial(s.id)}
+                              className="rounded border-neutral-300 text-blue-600 focus:ring-blue-500"
+                            />
+                            <span className="font-mono font-medium text-neutral-700 dark:text-neutral-300">{s.serial_number}</span>
+                          </label>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Quantity Output (Readonly / Controlled by serial count) */}
               <div>
                 <label className="block text-sm font-bold text-neutral-700 dark:text-neutral-300 mb-2">
-                  {actionType === 'add' ? '추가할(입고) 수량' : '뺄(출고) 수량'}
+                  {actionType === 'add' ? '입고 수량 (자동 계산)' : '출고 수량 (자동 계산)'}
                 </label>
                 <input 
-                  autoFocus
                   type="number" 
+                  readOnly
                   required
-                  min={1}
                   value={actionQty}
-                  onChange={e => setActionQty(e.target.value === "" ? "" : Number(e.target.value))}
-                  className="w-full p-4 border-2 border-neutral-200 dark:border-neutral-700 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/20 rounded-xl bg-transparent outline-none transition-all font-bold text-2xl text-center"
+                  className="w-full p-4 border-2 border-neutral-200 dark:border-neutral-700 rounded-xl bg-neutral-50 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400 outline-none font-bold text-2xl text-center cursor-not-allowed"
                 />
               </div>
 

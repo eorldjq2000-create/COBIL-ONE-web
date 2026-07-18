@@ -67,6 +67,16 @@ export async function POST(req: NextRequest) {
     // === 액션별 처리 ===
     switch (action) {
 
+      case 'changeName': {
+        if (!isDirectorOrAbove) {
+          return NextResponse.json({ error: '이사급 이상만 직원의 이름을 수정할 수 있습니다.' }, { status: 403 });
+        }
+        const { name } = payload;
+        if (!name) return NextResponse.json({ error: '이름 정보가 필요합니다.' }, { status: 400 });
+        await targetRef.update({ user_name: name });
+        return NextResponse.json({ success: true });
+      }
+
       case 'revoke': {
         // 직원 접근 권한 해제
         if (!isDirectorOrAbove) {
@@ -116,13 +126,16 @@ export async function POST(req: NextRequest) {
         if (!isManagerOrAbove) {
           return NextResponse.json({ error: '지점장급 이상만 권한을 수정할 수 있습니다.' }, { status: 403 });
         }
-        const { custom_permissions } = payload;
+        const { custom_permissions, birth_date } = payload;
         if (!custom_permissions) return NextResponse.json({ error: '권한 정보가 필요합니다.' }, { status: 400 });
         // 대표 전용 권한은 master만 부여 가능
         if (custom_permissions.canViewAllPayroll === true && !isMaster) {
           return NextResponse.json({ error: '전체 급여 열람 권한은 대표만 부여할 수 있습니다.' }, { status: 403 });
         }
-        await targetRef.update({ custom_permissions });
+        await targetRef.update({ 
+          custom_permissions,
+          birth_date: birth_date || null
+        });
         return NextResponse.json({ success: true });
       }
 
