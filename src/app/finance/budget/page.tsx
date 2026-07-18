@@ -2,9 +2,9 @@
 
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { SubscriptionGuard } from '@/components/SubscriptionGuard';
+import SubscriptionGuard from '@/components/SubscriptionGuard';
 import Sidebar from '@/components/Sidebar';
-import Header from '@/components/Header';
+
 import { Plus, AlertCircle, CheckCircle2, TrendingUp, Search } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -74,12 +74,9 @@ export default function BudgetControlPage() {
 
   const hasCustomPermission = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewFinance !== false;
 
-  if (!hasCustomPermission) {
-    return (
-      <div className="flex h-screen bg-gray-50">
-        <Sidebar activeTab="finance" />
+    if (!hasCustomPermission) {
+      return (
         <div className="flex-1 flex flex-col">
-          <Header />
           <div className="p-8 flex items-center justify-center h-full">
             <div className="bg-white p-8 rounded-xl shadow-sm text-center">
               <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
@@ -88,18 +85,13 @@ export default function BudgetControlPage() {
             </div>
           </div>
         </div>
-      </div>
-    );
-  }
+      );
+    }
 
   return (
     <SubscriptionGuard moduleId="finance">
-      <div className="flex h-screen bg-gray-50 dark:bg-neutral-900 transition-colors">
-        <Sidebar activeTab="finance" />
-        <div className="flex-1 flex flex-col overflow-hidden">
-          <Header />
-          <main className="flex-1 overflow-y-auto p-6 lg:p-8">
-            <div className="max-w-7xl mx-auto space-y-6">
+      <main className="flex-1 overflow-y-auto p-6 lg:p-8">
+        <div className="max-w-7xl mx-auto space-y-6">
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
                   <h1 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
@@ -198,9 +190,6 @@ export default function BudgetControlPage() {
               )}
             </div>
           </main>
-        </div>
-      </div>
-
       {showAllocateModal && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
           <div className="bg-white dark:bg-neutral-800 rounded-2xl w-full max-w-md shadow-xl overflow-hidden">

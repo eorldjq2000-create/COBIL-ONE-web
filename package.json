@@ -8,6 +8,7 @@
     "start": "next start"
   },
   "dependencies": {
+    "@e965/xlsx": "^0.20.0",
     "@google/generative-ai": "^0.24.1",
     "@googlemaps/js-api-loader": "^2.1.1",
     "@hello-pangea/dnd": "^18.0.1",
@@ -37,14 +38,13 @@
     "radix-ui": "^1.1.2",
     "react": "19.2.4",
     "react-dom": "19.2.4",
+    "react-hot-toast": "^2.6.0",
     "react-markdown": "^10.1.0",
     "recharts": "^3.9.2",
     "remark-gfm": "^4.0.1",
     "sonner": "^1.7.1",
     "tailwind-merge": "^2.6.0",
-    "tesseract.js": "^7.0.0",
-    "dexie": "^3.2.2",
-    "@e965/xlsx": "^0.19.3",
+    "tesseract.js": "^5.0.5",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {

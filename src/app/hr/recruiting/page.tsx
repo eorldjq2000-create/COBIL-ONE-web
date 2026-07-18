@@ -5,15 +5,9 @@ import SubscriptionGuard from "@/components/SubscriptionGuard";
 import { ArrowLeft, UserPlus, Database, AlertOctagon, Euro, FileText, BrainCircuit, Eye, Download, Search } from "lucide-react";
 import Link from "next/link";
 
-interface Candidate {
-  id: string;
-  name: string;
-  position: string;
-  stage: 'APPLIED' | 'SCREENING' | 'INTERVIEW' | 'REJECTED';
-  dataRetentionDaysLeft: number; // GDPR 보존 기간 타이머
-  aiScore?: number;
-  aiDecisionLog?: string; // EU AI Act 설명 가능한 AI 로깅
-}
+import { Candidate } from './types';
+import { JobCreationModal } from './components/JobCreationModal';
+import { SarExtractionModal } from './components/SarExtractionModal';
 
 const INITIAL_CANDIDATES: Candidate[] = [
   { id: 'CAN-001', name: '이프론트', position: '시니어 프론트엔드', stage: 'INTERVIEW', dataRetentionDaysLeft: 365, aiScore: 92, aiDecisionLog: 'React/Next.js 생태계 경험 7년(가중치 40%), 아키텍처 설계 역량 우수(가중치 30%) 기반 긍정적 편향 없는 순수 역량 평가 도출.' },
@@ -131,84 +125,20 @@ export default function RecruitingAtsPage() {
           </div>
         </div>
 
-        {/* 신규 공고 개설 모달 (임금 투명성 게이트) */}
         {showJobModal && (
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in">
-            <div className="bg-white dark:bg-neutral-900 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative">
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">신규 공고 개설 (규제 검증)</h2>
-              <p className="text-sm text-indigo-600 dark:text-indigo-400 font-semibold mb-6 flex items-center gap-1">
-                <Euro className="w-4 h-4" /> EU 임금 투명성 지침 (Pay Transparency) 적용 모드
-              </p>
-              
-              <form onSubmit={handleCreateJob} className="space-y-4">
-                <div>
-                  <label className="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-1">포지션명</label>
-                  <input type="text" required className="w-full bg-gray-50 dark:bg-neutral-800 border border-gray-300 dark:border-neutral-700 rounded-lg px-4 py-2" placeholder="예: 시니어 백엔드 개발자" />
-                </div>
-                
-                <div className="p-4 bg-indigo-50 dark:bg-indigo-900/10 border border-indigo-200 dark:border-indigo-800 rounded-xl">
-                  <label className="block text-sm font-bold text-indigo-900 dark:text-indigo-300 mb-3 flex items-center gap-2">
-                    <AlertOctagon className="w-4 h-4" /> 필수: 합리적인(Realistic) 급여 밴드 명시
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <input type="number" name="minPay" className="w-full bg-white dark:bg-neutral-950 border border-indigo-200 dark:border-indigo-800 rounded-lg px-3 py-2 text-sm" placeholder="최소 연봉 (만원)" />
-                    <span className="text-gray-500">~</span>
-                    <input type="number" name="maxPay" className="w-full bg-white dark:bg-neutral-950 border border-indigo-200 dark:border-indigo-800 rounded-lg px-3 py-2 text-sm" placeholder="최대 연봉 (만원)" />
-                  </div>
-                  <p className="text-xs text-indigo-500 mt-2">* 이 항목을 비워두면 법적 규제에 의해 공고 발행 버튼이 잠금 해제되지 않습니다.</p>
-                </div>
-
-                <div className="flex justify-end gap-3 mt-6 pt-6 border-t border-gray-100 dark:border-neutral-800">
-                  <button type="button" onClick={() => setShowJobModal(false)} className="px-5 py-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-neutral-800 rounded-xl font-bold transition-colors">취소</button>
-                  <button type="submit" className="px-5 py-2 bg-indigo-600 text-white hover:bg-indigo-700 rounded-xl font-bold shadow-md transition-colors">검증 후 발행</button>
-                </div>
-              </form>
-            </div>
-          </div>
+          <JobCreationModal 
+            onClose={() => setShowJobModal(false)} 
+            onCreate={handleCreateJob} 
+          />
         )}
 
         {/* SAR 및 Explainable AI 검증 모달 */}
         {showSarModal && (
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in">
-            <div className="bg-white dark:bg-neutral-900 rounded-2xl p-6 md:p-8 max-w-xl w-full shadow-2xl relative">
-              <div className="flex justify-between items-start mb-6">
-                <div>
-                  <h2 className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                    <Search className="w-5 h-5 text-emerald-500" /> 정보주체 열람(SAR) 패키지
-                  </h2>
-                  <p className="text-sm text-gray-500 mt-1">{showSarModal.name} 지원자의 식별 데이터 원장</p>
-                </div>
-              </div>
-
-              <div className="space-y-4 mb-6">
-                <div className="p-4 bg-gray-50 dark:bg-neutral-800/50 rounded-xl border border-gray-200 dark:border-neutral-700">
-                  <h4 className="text-xs font-bold text-gray-400 mb-2 uppercase tracking-wider">이력서 및 수집 정보</h4>
-                  <div className="flex items-center justify-between text-sm text-gray-700 dark:text-gray-300">
-                    <span className="flex items-center gap-2"><FileText className="w-4 h-4 text-blue-500" /> 원본 이력서.pdf</span>
-                    <span className="text-xs text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full font-bold">포함됨</span>
-                  </div>
-                </div>
-
-                {/* EU AI Act Explainable AI Log */}
-                <div className="p-4 bg-indigo-50 dark:bg-indigo-900/10 rounded-xl border border-indigo-200 dark:border-indigo-800/50">
-                  <h4 className="text-xs font-bold text-indigo-400 mb-2 uppercase tracking-wider flex items-center gap-1">
-                    <BrainCircuit className="w-3 h-3" /> Explainable AI (의사결정 논리 로깅)
-                  </h4>
-                  <p className="text-sm text-indigo-900 dark:text-indigo-200 leading-relaxed font-mono bg-white/50 dark:bg-neutral-950/50 p-3 rounded-lg border border-indigo-100 dark:border-indigo-900/30">
-                    {showSarModal.aiDecisionLog || 'AI 평가 기록이 없습니다.'}
-                  </p>
-                  <p className="text-xs text-indigo-500 mt-2">* EU AI Act에 의거하여 지원자가 점수의 근거를 요구할 때 즉각 소명할 수 있는 백업 원장입니다.</p>
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-3 pt-4 border-t border-gray-100 dark:border-neutral-800">
-                <button onClick={() => setShowSarModal(null)} className="px-5 py-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-neutral-800 rounded-xl font-bold transition-colors">닫기</button>
-                <button onClick={() => extractSarData(showSarModal)} className="px-5 py-2 bg-emerald-600 text-white hover:bg-emerald-700 rounded-xl font-bold shadow-md flex items-center gap-2 transition-colors">
-                  <Download className="w-4 h-4" /> 통합 규제 패키지 추출 (ZIP)
-                </button>
-              </div>
-            </div>
-          </div>
+          <SarExtractionModal 
+            candidate={showSarModal} 
+            onClose={() => setShowSarModal(null)} 
+            onExtract={extractSarData} 
+          />
         )}
 
       </div>
