@@ -4,7 +4,7 @@ const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: false,
   },
-  serverExternalPackages: ["firebase-admin", "jwks-rsa", "jose", "googleapis"],
+  serverExternalPackages: ["firebase-admin", "jwks-rsa", "jose", "googleapis", "better-sqlite3"],
 };
 
 export default nextConfig;

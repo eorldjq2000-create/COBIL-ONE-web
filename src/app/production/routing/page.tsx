@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
-import { QrCode, Play, Square, Wifi, WifiOff, CloudSync, RefreshCw, Box, AlertCircle, FileText } from "lucide-react";
+import { QrCode, Play, Square, Wifi, WifiOff, RefreshCw, Box, AlertCircle, FileText } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from '@/contexts/AuthContext';
 import { addMESEvent, getPendingEvents, markEventAsSynced, MESEvent } from '@/lib/offlineSync';
@@ -159,7 +159,7 @@ export default function ProductionRoutingPage() {
                   : 'bg-gray-100 text-gray-400 cursor-not-allowed dark:bg-neutral-800 dark:text-neutral-500'
               }`}
             >
-              <CloudSync className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
               동기화 대기 ({pendingCount})
             </button>
             <Link href="/production/shadow-tracker" className="p-2 bg-white dark:bg-neutral-800 border border-gray-200 dark:border-neutral-700 rounded-lg text-gray-600 hover:bg-gray-50">

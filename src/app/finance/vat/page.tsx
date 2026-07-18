@@ -2,9 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { SubscriptionGuard } from '@/components/SubscriptionGuard';
-import Sidebar from '@/components/Sidebar';
-import Header from '@/components/Header';
+import SubscriptionGuard from '@/components/SubscriptionGuard';
 import { ExternalLink, UploadCloud, FileSpreadsheet, CheckCircle2, AlertTriangle } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -57,16 +55,10 @@ export default function VATManagementPage() {
 
   if (!hasCustomPermission) {
     return (
-      <div className="flex h-screen bg-gray-50">
-        <Sidebar activeTab="finance" />
-        <div className="flex-1 flex flex-col">
-          <Header />
-          <div className="p-8 flex items-center justify-center h-full">
-            <div className="bg-white p-8 rounded-xl shadow-sm text-center">
-              <AlertTriangle className="w-12 h-12 text-red-500 mx-auto mb-4" />
-              <h2 className="text-xl font-bold text-gray-800 mb-2">접근 권한이 없습니다</h2>
-            </div>
-          </div>
+      <div className="p-8 flex items-center justify-center h-full min-h-[50vh]">
+        <div className="bg-white dark:bg-neutral-900 p-8 rounded-xl shadow-sm text-center border border-neutral-200 dark:border-neutral-800">
+          <AlertTriangle className="w-12 h-12 text-red-500 mx-auto mb-4" />
+          <h2 className="text-xl font-bold text-gray-800 dark:text-white mb-2">접근 권한이 없습니다</h2>
         </div>
       </div>
     );
@@ -74,12 +66,7 @@ export default function VATManagementPage() {
 
   return (
     <SubscriptionGuard moduleId="finance">
-      <div className="flex h-screen bg-gray-50 dark:bg-neutral-900 transition-colors">
-        <Sidebar activeTab="finance" />
-        <div className="flex-1 flex flex-col overflow-hidden">
-          <Header />
-          <main className="flex-1 overflow-y-auto p-6 lg:p-8">
-            <div className="max-w-4xl mx-auto space-y-6">
+      <div className="p-6 lg:p-8 max-w-4xl mx-auto space-y-6">
               
               <div className="flex justify-between items-center">
                 <div>
@@ -180,9 +167,6 @@ export default function VATManagementPage() {
                 </div>
               )}
             </div>
-          </main>
-        </div>
-      </div>
     </SubscriptionGuard>
   );
 }

@@ -58,3 +58,14 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 ---
 *연관 허브: [[ERP_로드맵]]*
+
+## 옵시디언 추출 규칙 (Obsidian Export Rule - V4 Engine Standard)
+- 앞으로 안티그래비티가 대화 내역이나 코드를 옵시디언으로 내보낼 때는 단순 텍스트 덧붙이기가 아닌, **무결점 데이터베이스 구조화**를 위해 다음 5대 원칙을 반드시 준수해야 합니다.
+  1. **정식 YAML 파싱 (gray-matter)**: 기존 프론트매터가 있는 문서 파괴를 막기 위해 정규식이 아닌 정식 파서를 사용하여 기존 속성(Array, Object 등)을 보존한 상태로 4대 필수 메타데이터(`title`, `date`, `category`, `project`, `tags`)를 병합(Deep Merge)합니다.
+  2. **엄격한 역할(Role) 분류 큐**: 파일 경로 분석 시 태그 엉킴을 막기 위해 10대 분류 우선순위(`test` ➡️ `config` ➡️ `ai-agent` ➡️ `database` ➡️ `backend-api` ➡️ `backend-core` ➡️ `frontend` ➡️ `script` ➡️ `document`)를 폭포수(Waterfall) 방식으로 검사합니다.
+  3. **안전한 Fallback 태그 정제**: 미분류 파일에 부모 폴더명을 태그로 부여할 때, 태그 파서를 망가뜨리는 공백/특수문자를 제거하고 영문/숫자/하이픈 기반의 Slug(`role/v1-2-old`) 형태로 정제(Sanitization)합니다.
+  4. **원본 이력 보존 (시간/제목)**: 기존 YAML에 `date`나 `title`이 존재하면 원본을 유지하고, 누락되었을 때만 OS 최초 생성일(`fs.statSync.birthtime`)을 주입하여 문서 히스토리를 보호합니다.
+  5. **멱등성(Idempotency) 보장 및 백링크 연결**: 파편화된 고립 노드를 방지하기 위해 파일 하단에 `🔗 **Related**: [[마스터 허브]] | [[프로젝트명]]` 백링크를 주입하되, 1시간 간격의 자동 스케줄러가 돌아도 동일 텍스트가 무한 덧붙여지지 않도록 **반드시 텍스트 중복 포함 여부(includes)를 검사하는 멱등성 로직**을 거쳐야 합니다.
+
+## 옵시디언 기억 추출 규칙 (Obsidian Memory Retrieval Rule)
+- 사용자가 과거의 정보, 대화 내역, 아이디어 등을 찾아달라고 요청할 경우, 에이전트는 즉시 \grep_search\ 도구를 활용하여 \C:\Users\cs376\안티그래비티\제2의뇌\ 경로(옵시디언 금고) 내부의 파일들을 검색하고, 관련된 핵심 내용만 정확하게 추출하여 답변해야 합니다.

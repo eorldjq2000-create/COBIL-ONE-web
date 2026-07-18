@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from 'react';
-import { ChevronRight, Clock, CheckCircle2, XCircle, FileText, Send, X } from 'lucide-react';
+import { ChevronRight, Clock, CheckCircle2, XCircle, FileText, Send, X, FastForward, UserCheck } from 'lucide-react';
+import { RankWeight } from '@/contexts/AuthContext';
 
 interface ApprovalDocTableProps {
   filteredDocs: any[];
@@ -11,6 +12,7 @@ interface ApprovalDocTableProps {
   comment: string;
   setComment: (val: string) => void;
   onProcess: (id: string, action: "APPROVED" | "REJECTED") => Promise<void>;
+  onReserve: (id: string) => Promise<void>;
   appUser: any;
 }
 
@@ -28,6 +30,7 @@ export default function ApprovalDocTable({
   comment,
   setComment,
   onProcess,
+  onReserve,
   appUser
 }: ApprovalDocTableProps) {
   const [processing, setProcessing] = useState(false);
@@ -42,6 +45,48 @@ export default function ApprovalDocTable({
     }
   };
 
+  const renderApprovalLineBadges = (line: any[], currentIndex: number) => {
+    if (!line || line.length === 0) return <span className="text-gray-400">-</span>;
+    return (
+      <div className="flex items-center justify-center gap-1">
+        {line.map((step, idx) => {
+          let badgeColor = 'bg-gray-100 text-gray-500 border-gray-200 dark:bg-neutral-800 dark:text-gray-400 dark:border-neutral-700';
+          let icon = null;
+          
+          if (step.status === 'APPROVED') {
+            badgeColor = 'bg-green-100 text-green-700 border-green-200 dark:bg-green-900/30 dark:text-green-400 dark:border-green-800/50';
+          } else if (step.status === 'SKIPPED') {
+            badgeColor = 'bg-purple-100 text-purple-700 border-purple-200 dark:bg-purple-900/30 dark:text-purple-400 dark:border-purple-800/50';
+          } else if (step.status === 'REJECTED') {
+            badgeColor = 'bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800/50';
+          } else if (step.is_auto_approved) {
+            badgeColor = 'bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-800/50';
+            icon = <FastForward className="w-3 h-3 inline mr-0.5" />;
+          } else if (idx === currentIndex) {
+            badgeColor = 'bg-yellow-100 text-yellow-700 border-yellow-300 dark:bg-yellow-900/40 dark:text-yellow-400 dark:border-yellow-700/50 ring-2 ring-yellow-400/50';
+          }
+
+          return (
+            <div key={idx} className={`flex items-center px-1.5 py-0.5 border rounded text-[10px] font-bold ${badgeColor}`} title={step.actual_approver_name || step.name}>
+              {icon}{step.rank}
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
+  const canReserve = selectedDoc?.status === 'PENDING' && selectedDoc?.approval_line?.some((s: any, idx: number) => idx > selectedDoc.current_step_index && s.uid === appUser?.uid && !s.is_auto_approved);
+  
+  const currentStepUid = selectedDoc?.approval_line?.[selectedDoc.current_step_index]?.uid;
+  const isMyTurn = currentStepUid === appUser?.uid;
+  const isBranchManager = (appUser?.rank === '지점장' || RankWeight[appUser?.rank || '사원'] >= 50) && appUser?.branch === selectedDoc?.branch;
+  const isHQAdmin = RankWeight[appUser?.rank || '사원'] >= 50 || appUser?.role === 'master';
+  const hoursPending = selectedDoc?.pending_since ? (Date.now() - new Date(selectedDoc.pending_since).getTime()) / 3600000 : 0;
+  const isTimeout = hoursPending >= 24;
+  
+  const canProcess = selectedDoc?.status === 'PENDING' && (isMyTurn || isBranchManager || isHQAdmin || isTimeout);
+
   return (
     <div className="flex-1 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-4 shadow-sm overflow-hidden flex flex-col h-fit">
       <div className="overflow-x-auto">
@@ -51,7 +96,7 @@ export default function ApprovalDocTable({
               <th className="px-4 py-3 text-left">구분</th>
               <th className="px-4 py-3 text-left">제목</th>
               <th className="px-4 py-3 text-center">기안자</th>
-              <th className="px-4 py-3 text-center">결재자</th>
+              <th className="px-4 py-3 text-center">결재선 진행도</th>
               <th className="px-4 py-3 text-right">금액</th>
               <th className="px-4 py-3 text-center">상태</th>
               <th className="px-4 py-3 text-center w-10"></th>
@@ -78,7 +123,11 @@ export default function ApprovalDocTable({
                     </td>
                     <td className="px-4 py-3 font-bold text-gray-900 dark:text-white truncate max-w-[150px]">{item.title}</td>
                     <td className="px-4 py-3 text-center text-gray-500 text-xs">{item.requester_name}</td>
-                    <td className="px-4 py-3 text-center text-gray-500 text-xs">{item.approver_name}</td>
+                    <td className="px-4 py-3 text-center">
+                      {item.approval_line?.length > 0 
+                        ? renderApprovalLineBadges(item.approval_line, item.current_step_index)
+                        : <span className="text-xs text-gray-500">{item.approver_name}</span>}
+                    </td>
                     <td className="px-4 py-3 text-right text-gray-600 dark:text-gray-300 font-mono text-xs">
                       {item.amount ? `${item.amount.toLocaleString()}원` : '-'}
                     </td>
@@ -100,7 +149,7 @@ export default function ApprovalDocTable({
 
       {/* 결재 상세 정보 팝업 모달 */}
       {selectedDoc && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 animate-in fade-in">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 animate-in fade-in">
           <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-lg border border-gray-200 dark:border-neutral-800 overflow-hidden">
             <div className="flex items-center justify-between p-5 border-b dark:border-neutral-850">
               <div className="flex items-center gap-2">
@@ -122,7 +171,7 @@ export default function ApprovalDocTable({
             <div className="p-5 space-y-4 max-h-[60vh] overflow-y-auto custom-scrollbar">
               <div className="grid grid-cols-2 gap-3 text-xs bg-gray-50 dark:bg-neutral-950 p-3.5 rounded-xl border border-gray-150 dark:border-neutral-800 font-bold">
                 <div className="flex justify-between"><span className="text-gray-400">기안자:</span> <span className="text-gray-800 dark:text-white">{selectedDoc.requester_name}</span></div>
-                <div className="flex justify-between"><span className="text-gray-400">결재자:</span> <span className="text-gray-800 dark:text-white">{selectedDoc.approver_name}</span></div>
+                <div className="flex justify-between"><span className="text-gray-400">결재자:</span> <span className="text-gray-800 dark:text-white">{selectedDoc.approval_line?.length > 0 ? "다중 결재선 적용" : selectedDoc.approver_name}</span></div>
                 {selectedDoc.amount && (
                   <div className="col-span-2 flex justify-between border-t border-gray-200/50 dark:border-neutral-800 pt-2 mt-2">
                     <span className="text-gray-400">청구 금액:</span> 
@@ -130,6 +179,34 @@ export default function ApprovalDocTable({
                   </div>
                 )}
               </div>
+
+              {/* 결재선 상세 */}
+              {selectedDoc.approval_line && selectedDoc.approval_line.length > 0 && (
+                <div>
+                  <label className="text-xs text-gray-400 font-bold block mb-2">결재 라인 진행 현황</label>
+                  <div className="flex flex-col gap-2 bg-gray-50 dark:bg-neutral-850 p-3 rounded-xl border border-gray-200 dark:border-neutral-700">
+                    {selectedDoc.approval_line.map((step: any, idx: number) => (
+                      <div key={idx} className="flex items-center justify-between text-xs">
+                        <div className="flex items-center gap-2">
+                          <span className="w-5 h-5 flex items-center justify-center bg-gray-200 dark:bg-neutral-700 rounded-full font-black text-gray-500 dark:text-gray-300 text-[10px]">{idx + 1}</span>
+                          <span className="font-bold text-gray-800 dark:text-gray-200">{step.name} {step.rank}</span>
+                        </div>
+                        <div className="text-[10px] font-bold">
+                          {step.status === 'APPROVED' && <span className="text-green-600 dark:text-green-400 flex items-center gap-1"><CheckCircle2 className="w-3 h-3"/>승인완료 ({step.actual_approver_name})</span>}
+                          {step.status === 'REJECTED' && <span className="text-red-600 dark:text-red-400 flex items-center gap-1"><XCircle className="w-3 h-3"/>반려됨 ({step.actual_approver_name})</span>}
+                          {step.status === 'SKIPPED' && <span className="text-purple-600 dark:text-purple-400 flex items-center gap-1"><UserCheck className="w-3 h-3"/>대리/직권 ({step.actual_approver_name})</span>}
+                          {step.status === 'PENDING' && step.is_auto_approved && <span className="text-blue-600 dark:text-blue-400 flex items-center gap-1"><FastForward className="w-3 h-3"/>승인 예약됨</span>}
+                          {step.status === 'PENDING' && !step.is_auto_approved && (
+                            idx === selectedDoc.current_step_index 
+                              ? <span className="text-yellow-600 dark:text-yellow-400 flex items-center gap-1"><Clock className="w-3 h-3"/>결재 대기 중</span>
+                              : <span className="text-gray-400">-</span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div>
                 <label className="text-xs text-gray-400 font-bold block mb-1">기안 상세 내용</label>
@@ -156,9 +233,30 @@ export default function ApprovalDocTable({
                 </div>
               )}
 
+              {/* 결재 예약 액션 (내 차례가 아닐 때) */}
+              {canReserve && (
+                <div className="border-t dark:border-neutral-800 pt-4">
+                  <button 
+                    onClick={() => {
+                      onReserve(selectedDoc.id);
+                      setSelectedDoc(null);
+                    }}
+                    className="w-full py-2.5 bg-blue-50 hover:bg-blue-100 dark:bg-blue-900/20 dark:hover:bg-blue-900/40 text-blue-700 dark:text-blue-400 font-bold rounded-xl text-xs transition flex items-center justify-center gap-1.5 border border-blue-200 dark:border-blue-800"
+                  >
+                    <FastForward className="w-4 h-4" /> 내 차례 도래 시 자동 결재 예약하기
+                  </button>
+                  <p className="text-[10px] text-gray-400 text-center mt-1">상급자가 미리 예약을 걸어두면 결재 지연을 막을 수 있습니다.</p>
+                </div>
+              )}
+
               {/* 결재 권한자가 결재 중 상태일 때만 처리 인터페이스 노출 */}
-              {selectedDoc.status === 'PENDING' && selectedDoc.requester_uid !== appUser?.uid && (
+              {canProcess && (
                 <div className="border-t dark:border-neutral-800 pt-4 space-y-3">
+                  {!isMyTurn && (
+                    <div className="p-2 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-700/50 rounded-lg text-xs font-bold text-yellow-700 dark:text-yellow-400">
+                      ⚠️ 본인 결재 차례가 아니지만 임원/지점장 직권 또는 24시간 타임아웃으로 인해 강제 대리 결재가 가능합니다. (로그 기록됨)
+                    </div>
+                  )}
                   <div>
                     <label className="text-xs text-gray-400 font-bold block mb-1">의견 기재 (반려 시 필수)</label>
                     <input 

@@ -165,8 +165,9 @@ export default function SidebarMenuList({
         { key: "dashboard", href: "/hr", label: "인사 대시보드" },
         { key: "attendance", href: "/hr?tab=attendance", label: "근태 기록" },
         { key: "payroll", href: "/hr?tab=payroll", label: "급여 명세" },
-        { key: "leave", href: "/hr?tab=leave", label: "휴가 관리" },
-        { key: "staff", href: "/hr?tab=staff", label: "직원 관리" }
+        { key: "leave", href: "/hr?tab=leave", label: "연차및휴가" },
+        { key: "staff", href: "/hr?tab=staff", label: "임직원권한" },
+        { key: "recruiting", href: "/hr/recruiting", label: "채용교육 컴플라이언스" }
       ]
     },
     {
@@ -175,7 +176,7 @@ export default function SidebarMenuList({
       icon: FileCheck,
       enabled: hasModule("approval"),
       subItems: [
-        { key: "home", href: "/approval", label: "전자결재 홈" },
+        { key: "home", href: "/approval", label: "스마트결재라인 전체" },
         { key: "mine", href: "/approval?tab=mine", label: "내 결재 문서" },
         { key: "pending", href: "/approval?tab=pending", label: "결재 대기함" }
       ]
@@ -186,6 +187,7 @@ export default function SidebarMenuList({
       icon: Package,
       enabled: true,
       subItems: [
+        { key: "home", href: "/orders", label: "물류라인전체" },
         { key: "estimates", href: "/orders/estimates", label: "견적서 관리" },
         { key: "inbound", href: "/orders/inbound", label: "입고 및 검수" },
         { key: "shipments", href: "/orders/shipments", label: "출하 및 배송추적" },
@@ -397,7 +399,7 @@ export default function SidebarMenuList({
       <NavItem 
         href="/board/notice" 
         icon={MessageSquare} 
-        label="공지사항 게시판" 
+        label="공지사항게시판" 
         pathname={pathname} 
         onClose={onClose} 
       />
@@ -406,7 +408,7 @@ export default function SidebarMenuList({
       <NavItem 
         href="/settings" 
         icon={Settings} 
-        label="시스템 설정" 
+        label="시스템설정" 
         pathname={pathname} 
         onClose={onClose} 
       />

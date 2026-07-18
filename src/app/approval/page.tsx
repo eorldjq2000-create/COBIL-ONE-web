@@ -24,7 +24,8 @@ function ApprovalContent() {
     filteredDocs,
     counts,
     handleCreateDocument,
-    handleProcessDocument
+    handleProcessDocument,
+    handleReserveDocument
   } = useApprovalDashboard();
 
   return (
@@ -64,6 +65,7 @@ function ApprovalContent() {
           comment={comment}
           setComment={setComment}
           onProcess={handleProcessDocument}
+          onReserve={handleReserveDocument}
           appUser={appUser}
         />
       </div>

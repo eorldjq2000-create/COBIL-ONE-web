@@ -3,8 +3,9 @@
 import { useState, useEffect, useCallback } from "react";
 import { collection, getDocs, addDoc, updateDoc, doc, serverTimestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { useAuth } from "@/contexts/AuthContext";
+import { useAuth, RankWeight } from "@/contexts/AuthContext";
 import { toast } from "sonner";
+import { ApprovalStep } from "./usePurchaseOrders";
 
 export type ApprovalCategory = 
   | "pending"          // 승인 대기
@@ -53,7 +54,11 @@ export function useApprovalDashboard() {
           title: `${data.employee_name} 휴가 신청 (${data.type})`,
           requester_uid: data.uid,
           requester_name: data.employee_name,
-          approver_name: "대표", // 기본 결재선
+          approver_name: data.approver_name || "대표", // Fallback
+          approval_line: data.approval_line || [],
+          current_step_index: data.current_step_index || 0,
+          pending_since: data.pending_since,
+          branch: data.branch,
           amount: null,
           content: `기간: ${data.start_date} ~ ${data.end_date}\n사유: ${data.reason}`,
           status: data.status,
@@ -82,35 +87,40 @@ export function useApprovalDashboard() {
   }, [loadAll]);
 
   // 결재 서류 작성 제출
-  const handleCreateDocument = async (formData: any) => {
+  const handleCreateDocument = async (formData: any, approvalLine: ApprovalStep[]) => {
     if (!appUser?.company_code) return;
     const cc = appUser.company_code;
 
     try {
+      const baseData = {
+        requester_uid: appUser.uid,
+        requester_name: appUser.user_name || "기안자",
+        branch: appUser.branch || "",
+        status: "PENDING",
+        approval_line: approvalLine,
+        current_step_index: 0,
+        pending_since: new Date().toISOString(),
+        comments: [],
+        created_at: serverTimestamp()
+      };
+
       if (formData.doc_type === "휴가신청서") {
         await addDoc(collection(db, "Companies", cc, "LeaveRequests"), {
+          ...baseData,
           employee_name: appUser.user_name || "기안자",
           uid: appUser.uid,
           type: formData.leave_type,
           start_date: formData.start_date,
           end_date: formData.end_date,
-          reason: formData.reason || "",
-          status: "PENDING",
-          comments: [],
-          created_at: serverTimestamp()
+          reason: formData.reason || ""
         });
       } else {
         await addDoc(collection(db, "Companies", cc, "Approvals"), {
+          ...baseData,
           doc_type: formData.doc_type,
           title: formData.title,
           content: formData.content,
-          amount: formData.amount ? Number(formData.amount) : null,
-          approver_name: formData.approver_name || "대표",
-          requester_uid: appUser.uid,
-          requester_name: appUser.user_name || "기안자",
-          status: "PENDING",
-          comments: [],
-          created_at: serverTimestamp()
+          amount: formData.amount ? Number(formData.amount) : null
         });
       }
       toast.success("결재 요청 기안이 제출되었습니다.");
@@ -121,28 +131,143 @@ export function useApprovalDashboard() {
     }
   };
 
-  // 결재 처리 (승인 / 반려)
+  // 결재 예약
+  const handleReserveDocument = async (id: string) => {
+    if (!appUser?.company_code) return;
+    const cc = appUser.company_code;
+    const target = allDocs.find(d => d.id === id);
+    if (!target) return;
+
+    const newLine = [...(target.approval_line || [])];
+    const myStepIdx = newLine.findIndex((s, idx) => idx > target.current_step_index && s.uid === appUser.uid);
+    if (myStepIdx === -1) {
+      toast.error("결재 예약 대상이 아닙니다.");
+      return;
+    }
+
+    newLine[myStepIdx].is_auto_approved = true;
+
+    try {
+      await updateDoc(doc(db, "Companies", cc, target._originalCollection), id, {
+        approval_line: newLine,
+        updated_at: serverTimestamp()
+      });
+      toast.success("결재 예약이 완료되었습니다. 내 차례가 오면 자동 승인됩니다.");
+      loadAll();
+    } catch (err) {
+      console.error(err);
+      toast.error("결재 예약 실패");
+    }
+  };
+
+  // 결재 처리 (승인 / 반려 / 직권)
   const handleProcessDocument = async (id: string, action: "APPROVED" | "REJECTED") => {
     if (!appUser?.company_code) return;
     const cc = appUser.company_code;
     const target = allDocs.find(d => d.id === id);
     if (!target) return;
 
-    const newComment = {
-      author: appUser.user_name || "결재자",
-      text: comment || (action === "APPROVED" ? "승인합니다." : "반려합니다."),
-      action,
-      time: new Date().toISOString()
-    };
     const collectionName = target._originalCollection || "Approvals";
+    const line = [...(target.approval_line || [])];
+    let currentIndex = target.current_step_index || 0;
+    
+    // 단순 결재 (approval_line이 없는 옛날 데이터 호환용)
+    if (line.length === 0) {
+      const newComment = {
+        author: appUser.user_name || "결재자",
+        text: comment || (action === "APPROVED" ? "승인합니다." : "반려합니다."),
+        action,
+        time: new Date().toISOString()
+      };
+      try {
+        await updateDoc(doc(db, "Companies", cc, collectionName, id), {
+          status: action,
+          comments: [...(target.comments || []), newComment],
+          updated_at: serverTimestamp()
+        });
+        toast.success(action === "APPROVED" ? "✅ 승인 완료" : "❌ 반려 완료");
+        setSelectedDoc(null);
+        setComment("");
+        loadAll();
+      } catch (e) {
+        toast.error("처리에 실패했습니다.");
+      }
+      return;
+    }
+
+    const currentStep = line[currentIndex];
+    const isMyTurn = currentStep.uid === appUser.uid;
+    const isBranchManager = (appUser.rank === '지점장' || RankWeight[appUser.rank || '사원'] >= 50) && appUser.branch === target.branch;
+    const isHQAdmin = RankWeight[appUser.rank || '사원'] >= 50 || appUser.role === 'master';
+
+    let isProxy = false;
+    let actualApproverStr = "";
+
+    if (!isMyTurn) {
+      if (!isBranchManager && !isHQAdmin) {
+        const hoursPending = target.pending_since ? (Date.now() - new Date(target.pending_since).getTime()) / 3600000 : 0;
+        if (hoursPending < 24) {
+          toast.error("결재 권한이 없습니다 (24시간 타임아웃 미달).");
+          return;
+        }
+      }
+      isProxy = true;
+      actualApproverStr = `${appUser.user_name} ${appUser.rank || ''} (직권/대리 결재)`;
+      line[currentIndex].status = 'SKIPPED';
+      line[currentIndex].actual_approver_name = actualApproverStr;
+    } else {
+      line[currentIndex].status = action;
+      line[currentIndex].actual_approver_name = appUser.user_name;
+    }
+
+    if (action === "REJECTED") {
+      try {
+        await updateDoc(doc(db, "Companies", cc, collectionName, id), {
+          status: "REJECTED",
+          approval_line: line,
+          comments: [...(target.comments || []), {
+            author: actualApproverStr || appUser.user_name,
+            text: comment || "반려합니다.",
+            action: "REJECTED",
+            time: new Date().toISOString()
+          }],
+          updated_at: serverTimestamp()
+        });
+        toast.success("반려 처리되었습니다.");
+        setSelectedDoc(null);
+        setComment("");
+        loadAll();
+      } catch (err) {
+        toast.error("처리 실패");
+      }
+      return;
+    }
+
+    // 승인 (APPROVED) 인 경우 도미노 처리
+    currentIndex++;
+    while (currentIndex < line.length && line[currentIndex].is_auto_approved) {
+      line[currentIndex].status = 'APPROVED';
+      line[currentIndex].actual_approver_name = `${line[currentIndex].name} (예약 자동 결재)`;
+      currentIndex++;
+    }
+
+    const isFinished = currentIndex >= line.length;
 
     try {
       await updateDoc(doc(db, "Companies", cc, collectionName, id), {
-        status: action,
-        comments: [...(target.comments || []), newComment],
+        approval_line: line,
+        current_step_index: currentIndex,
+        status: isFinished ? "APPROVED" : "PENDING",
+        pending_since: isFinished ? null : new Date().toISOString(),
+        comments: comment ? [...(target.comments || []), {
+          author: actualApproverStr || appUser.user_name,
+          text: comment,
+          action: "APPROVED",
+          time: new Date().toISOString()
+        }] : target.comments,
         updated_at: serverTimestamp()
       });
-      toast.success(action === "APPROVED" ? "✅ 승인 완료" : "❌ 반려 완료");
+      toast.success(isFinished ? "✅ 최종 승인 완료" : "✅ 승인 완료 (다음 결재자에게 전달됨)");
       setSelectedDoc(null);
       setComment("");
       loadAll();
@@ -155,12 +280,44 @@ export function useApprovalDashboard() {
   // --- 카테고리별 필터링 연산 ---
   const myUid = appUser?.uid || "";
 
-  // 1. 내 결재 - 승인 대기 (내가 결재자이고 PENDING인 상태)
-  const pendingDocs = allDocs.filter(d => d.status === "PENDING" && d.requester_uid !== myUid);
-  // 2. 내 결재 - 확인할 문서 (전체 중 기안자가 아니고 나에게 할당된 것 등)
-  const toCheckDocs = allDocs.filter(d => d.requester_uid !== myUid && d.status === "PENDING");
-  // 3. 내 결재 - 내가 처리한 문서 (기안자가 아니고 상태가 APPROVED 또는 REJECTED)
-  const processedDocs = allDocs.filter(d => d.requester_uid !== myUid && d.status !== "PENDING");
+  // 1. 내 결재 - 승인 대기 (내 차례이거나, 지연되어 대리결재 가능하거나)
+  const pendingDocs = allDocs.filter(d => {
+    if (d.status !== "PENDING" || d.requester_uid === myUid) return false;
+    
+    // 단순 결재 문서
+    if (!d.approval_line || d.approval_line.length === 0) {
+      return d.approver_name === appUser?.user_name;
+    }
+    // 다중 결재 문서
+    const currentStep = d.approval_line[d.current_step_index];
+    if (!currentStep) return false;
+    
+    const isMyTurn = currentStep.uid === myUid;
+    const isBranchManager = (appUser?.rank === '지점장' || RankWeight[appUser?.rank || '사원'] >= 50) && appUser?.branch === d.branch;
+    const isHQAdmin = RankWeight[appUser?.rank || '사원'] >= 50 || appUser?.role === 'master';
+    const hoursPending = d.pending_since ? (Date.now() - new Date(d.pending_since).getTime()) / 3600000 : 0;
+    const canProxy = !isMyTurn && (hoursPending >= 24);
+
+    return isMyTurn || isBranchManager || isHQAdmin || canProxy;
+  });
+
+  // 2. 내 결재 - 확인할 문서 (내가 결재선에 포함되어 있으나 아직 차례가 아닌 경우)
+  const toCheckDocs = allDocs.filter(d => {
+    if (d.status !== "PENDING" || d.requester_uid === myUid) return false;
+    if (!d.approval_line || d.approval_line.length === 0) return false;
+    const isMyFutureTurn = d.approval_line.some((s: any, idx: number) => idx > d.current_step_index && s.uid === myUid);
+    const notPendingNow = !pendingDocs.some(pd => pd.id === d.id);
+    return isMyFutureTurn && notPendingNow;
+  });
+
+  // 3. 내 결재 - 내가 처리한 문서 (결재선에서 내가 승인/스킵한 기록이 있는 경우)
+  const processedDocs = allDocs.filter(d => {
+    if (d.requester_uid === myUid) return false;
+    if (!d.approval_line || d.approval_line.length === 0) {
+      return d.status !== "PENDING" && d.approver_name === appUser?.user_name;
+    }
+    return d.approval_line.some((s: any) => s.uid === myUid && s.status !== 'PENDING');
+  });
 
   // 4. 내 문서 - 내가 기안
   const myDrafts = allDocs.filter(d => d.requester_uid === myUid);
@@ -170,19 +327,18 @@ export function useApprovalDashboard() {
   const myCompleted = myDrafts.filter(d => d.status === "APPROVED");
   // 7. 내 문서 - 반려
   const myRejected = myDrafts.filter(d => d.status === "REJECTED");
-  // 8. 내 문서 - 임시 저장 (파이어베이스 연결 구현 생략, 목업으로 유지)
+  // 8. 내 문서 - 임시 저장
   const myTemp: any[] = [];
 
-  // 9. 문서함 - 전체 문서 (마스터는 다 보고 사원은 본인 관련만)
-  const isMaster = appUser?.role === "master" || appUser?.role === "admin";
+  // 9. 문서함 - 전체 문서 (마스터/임원은 다 보고, 사원은 본인 관련만)
+  const isMaster = appUser?.role === "master" || appUser?.role === "admin" || RankWeight[appUser?.rank || '사원'] >= 50;
   const allDocsVisible = isMaster 
     ? allDocs 
-    : allDocs.filter(d => d.requester_uid === myUid || d.approver_name === appUser?.user_name);
+    : allDocs.filter(d => d.requester_uid === myUid || d.approval_line?.some((s: any) => s.uid === myUid));
   
-  // 10. 문서함 - 참조 문서 (임시로 전체 중 일부 연동)
+  // 10. 문서함 - 참조 문서
   const refDocs = allDocsVisible.filter(d => d.requester_uid !== myUid && d.status === "APPROVED");
 
-  // 선택된 카테고리에 맞는 리스트 리턴
   const getFilteredList = () => {
     switch (activeCategory) {
       case "pending": return pendingDocs;
@@ -199,7 +355,6 @@ export function useApprovalDashboard() {
     }
   };
 
-  // 카테고리별 개수 뱃지 데이터
   const counts = {
     pending: pendingDocs.length,
     processed: processedDocs.length,
@@ -221,6 +376,7 @@ export function useApprovalDashboard() {
     counts,
     handleCreateDocument,
     handleProcessDocument,
+    handleReserveDocument,
     loadAll
   };
 }

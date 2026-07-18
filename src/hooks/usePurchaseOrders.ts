@@ -1,12 +1,23 @@
 import { useState, useEffect } from "react"
-import { useAuth } from "@/contexts/AuthContext"
+import { useAuth, RankWeight } from "@/contexts/AuthContext"
 import { db } from "@/lib/firebase"
-import { collection, query, where, getDocs, addDoc, serverTimestamp, doc, updateDoc, onSnapshot, orderBy, limit } from "firebase/firestore"
+import { collection, query, where, getDocs, addDoc, serverTimestamp, doc, updateDoc, onSnapshot, orderBy, limit, getDoc } from "firebase/firestore"
 import { toast } from "sonner"
 
 export interface Client {
   id: string
   client_name: string
+}
+
+export interface ApprovalStep {
+  uid: string
+  name: string
+  rank: string
+  status: "PENDING" | "APPROVED" | "SKIPPED"
+  actual_approver_uid?: string
+  actual_approver_name?: string
+  approved_at?: any
+  is_auto_approved?: boolean
 }
 
 export interface PurchaseOrder {
@@ -18,7 +29,12 @@ export interface PurchaseOrder {
   request_date: string
   status: "PENDING_APPROVAL" | "PENDING_INBOUND" | "COMPLETED" | "CANCELLED"
   created_at: string
+  created_by: string
+  branch: string
   memo?: string
+  approval_line: ApprovalStep[]
+  current_step_index: number
+  pending_since?: string // for timeout check
 }
 
 export interface POItem {
@@ -38,11 +54,13 @@ export function usePurchaseOrders() {
     if (!appUser?.company_code) return
     const companyCode = appUser.company_code
 
-    const qOrders = query(
-      collection(db, "Companies", companyCode, "PurchaseOrders"),
-      orderBy("created_at", "desc"),
-      limit(200)
-    )
+    // Firestore Security Rules limit reads based on Custom Claims, so frontend query is simplified.
+    // However, we still supply the correct where clause for good measure if needed.
+    const isHQ = RankWeight[appUser.rank || '사원'] >= 50 || appUser.role === 'master'
+    const qOrders = isHQ 
+      ? query(collection(db, "Companies", companyCode, "PurchaseOrders"), orderBy("created_at", "desc"), limit(200))
+      : query(collection(db, "Companies", companyCode, "PurchaseOrders"), where("branch", "==", appUser.branch || 'HQ'), orderBy("created_at", "desc"), limit(200))
+
     const unsubOrders = onSnapshot(qOrders, (snapshot) => {
       const ordersData = snapshot.docs.map(d => {
         const data = d.data()
@@ -55,91 +73,174 @@ export function usePurchaseOrders() {
           request_date: data.request_date || "",
           status: data.status || "PENDING_APPROVAL",
           created_at: data.created_at?.toDate()?.toISOString() || new Date().toISOString(),
-          memo: data.memo || ""
+          created_by: data.created_by || "",
+          branch: data.branch || "HQ",
+          memo: data.memo || "",
+          approval_line: data.approval_line || [],
+          current_step_index: data.current_step_index || 0,
+          pending_since: data.pending_since?.toDate()?.toISOString() || null
         }
       }) as PurchaseOrder[]
       setPurchaseOrders(ordersData)
       setLoading(false)
+    }, (err) => {
+       console.error("Orders sync error:", err)
     })
 
     fetchSuppliers()
-
     return () => unsubOrders()
-  }, [appUser?.company_code])
+  }, [appUser])
 
   const fetchSuppliers = async () => {
     if (!appUser?.company_code) return
-    const companyCode = appUser.company_code
     try {
-      const snap = await getDocs(collection(db, "Companies", companyCode, "Clients"))
+      const snap = await getDocs(collection(db, "Companies", appUser.company_code, "Clients"))
       setSuppliers(snap.docs.map(d => ({ id: d.id, client_name: d.data().client_name || "이름 없음" })))
     } catch (err) {
       console.error(err)
     }
   }
 
-  const createPO = async (supplierId: string, requestDate: string, memo: string, items: POItem[]) => {
-    if (!appUser?.company_code || !supplierId || !requestDate) {
-      toast.error("필수 정보를 입력해 주세요.")
-      return false
-    }
-
-    const companyCode = appUser.company_code
-    const supplier = suppliers.find(s => s.id === supplierId)
+  const createPO = async (supplierId: string, requestDate: string, memo: string, items: POItem[], approvalLine: ApprovalStep[]) => {
+    if (!appUser?.company_code || !supplierId || !requestDate) return false
     const total = items.reduce((sum, item) => sum + (item.qty * item.unit_price), 0)
+    const supplier = suppliers.find(s => s.id === supplierId)
     const poNum = `PO-${Date.now().toString().substring(6)}`
 
     try {
-      const poRef = await addDoc(collection(db, "Companies", companyCode, "PurchaseOrders"), {
+      const poRef = await addDoc(collection(db, "Companies", appUser.company_code, "PurchaseOrders"), {
         po_number: poNum,
         supplier_id: supplierId,
         supplier_name: supplier?.client_name || "Unknown",
         total_amount: total,
         request_date: requestDate,
-        status: "PENDING_APPROVAL",
+        status: approvalLine.length === 0 ? "PENDING_INBOUND" : "PENDING_APPROVAL",
         memo: memo.trim(),
+        branch: appUser.branch || 'HQ',
+        created_by: appUser.uid,
         created_at: serverTimestamp(),
-        created_by: appUser.uid
+        pending_since: serverTimestamp(),
+        approval_line: approvalLine,
+        current_step_index: 0
       })
 
-      await Promise.all(
-        items.map(item =>
-          addDoc(collection(db, "Companies", companyCode, "PurchaseOrders", poRef.id, "Items"), {
-            item_name: item.item_name,
-            sku_code: item.sku_code,
-            qty: item.qty,
-            unit_price: item.unit_price,
-            created_at: serverTimestamp()
-          })
-        )
+      const batchPromises = items.map(item =>
+        addDoc(collection(db, "Companies", appUser.company_code!, "PurchaseOrders", poRef.id, "Items"), {
+          ...item, created_at: serverTimestamp()
+        })
       )
-
+      await Promise.all(batchPromises)
+      
       toast.success(`발주 기안 번호 ${poNum} 건이 상신되었습니다.`)
       return true
     } catch (err) {
       console.error(err)
-      toast.error("발주 기안 중 오류가 발생했습니다.")
+      toast.error("기안 상신 오류")
+      return false
+    }
+  }
+
+  const reserveApproval = async (po: PurchaseOrder) => {
+    if (!appUser?.company_code) return false
+    const newLine = [...po.approval_line]
+    let found = false
+    newLine.forEach(step => {
+      if (step.uid === appUser.uid && step.status === 'PENDING') {
+        step.is_auto_approved = true
+        found = true
+      }
+    })
+    if (!found) {
+      toast.error("사전 예약을 걸 수 있는 권한이 없습니다.")
+      return false
+    }
+    
+    try {
+      await updateDoc(doc(db, "Companies", appUser.company_code, "PurchaseOrders", po.id), { approval_line: newLine })
+      toast.success("사전 결재 예약이 완료되었습니다. 내 차례가 오면 자동 승인됩니다.")
+      return true
+    } catch (e) {
+      toast.error("결재 예약 실패")
       return false
     }
   }
 
   const approvePO = async (po: PurchaseOrder) => {
     if (!appUser?.company_code) return false
-    if (!confirm(`발주서 [${po.po_number}]를 승인하여 납기 대기(PENDING_INBOUND) 상태로 변환합니까?`)) return false
+    if (po.created_by === appUser.uid) {
+      toast.error("보안 위반: 본인이 상신한 기안은 직권 승인(대결)이 불가합니다.")
+      return false
+    }
 
+    const currentStep = po.approval_line[po.current_step_index]
+    const isCurrentApprover = currentStep?.uid === appUser.uid
+    const isBranchManager = (appUser.rank === '지점장' || RankWeight[appUser.rank || '사원'] >= 50) && appUser.branch === po.branch
+    const isHQAdmin = RankWeight[appUser.rank || '사원'] >= 50 || appUser.role === 'master'
+
+    // Check Proxy Absence
+    let canProxy = false
+    if (!isCurrentApprover) {
+      // 1. Time delay check (24h)
+      const hoursPending = po.pending_since ? (Date.now() - new Date(po.pending_since).getTime()) / 3600000 : 0
+      if (hoursPending >= 24) canProxy = true
+
+      // 2. Fetch current approver profile for explicit vacation status
+      try {
+        const snap = await getDoc(doc(db, "Users", currentStep.uid))
+        if (snap.exists() && snap.data().work_type === '휴가/부재중') canProxy = true
+      } catch (e) { /* ignore */ }
+    }
+
+    if (!isCurrentApprover && !isBranchManager && !isHQAdmin && !canProxy) {
+      toast.error("현재 대리 결재(Skip) 권한이 없습니다. (상급자 부재 또는 24시간 지연 시 활성화)")
+      return false
+    }
+
+    const newLine = [...po.approval_line]
+    let newIndex = po.current_step_index
+
+    if (isBranchManager || isHQAdmin) {
+      // 직권 최종 승인 (Force complete all)
+      for (let i = newIndex; i < newLine.length; i++) {
+        newLine[i].status = "SKIPPED"
+        newLine[i].actual_approver_uid = appUser.uid
+        newLine[i].actual_approver_name = appUser.user_name + " (직권 승인)"
+        newLine[i].approved_at = new Date().toISOString()
+      }
+      newIndex = newLine.length // forces PENDING_INBOUND
+    } else {
+      // Normal or Proxy approve 1 step
+      newLine[newIndex].status = "APPROVED"
+      newLine[newIndex].actual_approver_uid = appUser.uid
+      newLine[newIndex].actual_approver_name = isCurrentApprover ? appUser.user_name : `${appUser.user_name} (대리 결재)`
+      newLine[newIndex].approved_at = new Date().toISOString()
+      newIndex++
+
+      // Domino auto-approve logic
+      while (newIndex < newLine.length && newLine[newIndex].is_auto_approved) {
+        newLine[newIndex].status = "APPROVED"
+        newLine[newIndex].actual_approver_uid = newLine[newIndex].uid
+        newLine[newIndex].actual_approver_name = newLine[newIndex].name + " (사전 예약 자동 승인)"
+        newLine[newIndex].approved_at = new Date().toISOString()
+        newIndex++
+      }
+    }
+
+    const isFinished = newIndex >= newLine.length
     try {
-      const companyCode = appUser.company_code
-      const poRef = doc(db, "Companies", companyCode, "PurchaseOrders", po.id)
-      await updateDoc(poRef, {
-        status: "PENDING_INBOUND",
-        approved_at: serverTimestamp(),
-        approved_by: appUser.uid
+      await updateDoc(doc(db, "Companies", appUser.company_code, "PurchaseOrders", po.id), {
+        approval_line: newLine,
+        current_step_index: newIndex,
+        status: isFinished ? "PENDING_INBOUND" : "PENDING_APPROVAL",
+        pending_since: serverTimestamp(),
+        approved_at: isFinished ? serverTimestamp() : null,
+        approved_by: isFinished ? appUser.uid : null
       })
-      toast.success("발주서 승인이 완료되었습니다. 입고대기 연동 상태가 활성화되었습니다.")
+      toast.success(isFinished ? "최종 결재가 완료되었습니다!" : "결재가 다음 단계로 넘어갔습니다.")
       return true
     } catch (err) {
       console.error(err)
-      toast.error("발주서 승인 중 오류가 발생했습니다.")
+      toast.error("결재 승인 실패")
       return false
     }
   }
@@ -151,17 +252,9 @@ export function usePurchaseOrders() {
       return snap.docs.map(d => d.data() as POItem)
     } catch (err) {
       console.error(err)
-      toast.error("발주서 상세 품목 로드 실패")
       return []
     }
   }
 
-  return {
-    purchaseOrders,
-    suppliers,
-    loading,
-    createPO,
-    approvePO,
-    getPOItems
-  }
+  return { purchaseOrders, suppliers, loading, createPO, approvePO, reserveApproval, getPOItems }
 }

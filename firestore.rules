@@ -315,6 +315,24 @@ service cloud.firestore {
         allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
       }
 
+      // [신설] 구매 발주 (Phase 4: 지점 격리 및 Custom Claims 읽기 비용 Zero 최적화)
+      match /PurchaseOrders/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && (
+          // 본사 임원(이사 7등급 / rankWeight >= 50 등)이거나
+          (request.auth.token.rankWeight != null && request.auth.token.rankWeight >= 50) || 
+          isMaster() || isAdmin() ||
+          // 동일 지점 소속인 경우만 열람 허용 (비용 Zero 검증)
+          resource.data.branch == request.auth.token.branch
+        );
+        allow create: if isAuthenticated() && belongsToCompany(companyCode);
+        allow update: if isAuthenticated() && belongsToCompany(companyCode);
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
+        
+        match /Items/{itemId} {
+          allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+        }
+      }
+
       // 생산 BOM
       match /BOM/{docId} {
         allow read, write: if isAuthenticated() && belongsToCompany(companyCode);

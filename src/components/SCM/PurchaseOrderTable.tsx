@@ -1,19 +1,22 @@
 import React, { useState } from "react"
-import { PurchaseOrder, POItem } from "@/hooks/usePurchaseOrders"
-import { Eye, X, FileText, Check } from "lucide-react"
+import { PurchaseOrder, POItem, ApprovalStep } from "@/hooks/usePurchaseOrders"
+import { Eye, X, FileText, Check, Clock } from "lucide-react"
+import { useAuth, RankWeight } from "@/contexts/AuthContext"
 
 interface PurchaseOrderTableProps {
   orders: PurchaseOrder[]
   searchTerm: string
   onGetItems: (poId: string) => Promise<POItem[]>
   onApprove: (po: PurchaseOrder) => Promise<boolean>
+  onReserve?: (po: PurchaseOrder) => Promise<boolean>
 }
 
-export default function PurchaseOrderTable({ orders, searchTerm, onGetItems, onApprove }: PurchaseOrderTableProps) {
+export default function PurchaseOrderTable({ orders, searchTerm, onGetItems, onApprove, onReserve }: PurchaseOrderTableProps) {
+  const { appUser } = { appUser: null, ...useAuth() }
   const [selectedPO, setSelectedPO] = useState<PurchaseOrder | null>(null)
   const [items, setItems] = useState<POItem[]>([])
   const [loading, setLoading] = useState(false)
-  const [approving, setApproving] = useState<Record<string, boolean>>({})
+  const [processing, setProcessing] = useState<Record<string, boolean>>({})
 
   const handleViewDetails = async (po: PurchaseOrder) => {
     setSelectedPO(po)
@@ -24,16 +27,92 @@ export default function PurchaseOrderTable({ orders, searchTerm, onGetItems, onA
     setLoading(false)
   }
 
-  const handleApproveClick = async (po: PurchaseOrder) => {
-    setApproving(prev => ({ ...prev, [po.id]: true }))
-    await onApprove(po)
-    setApproving(prev => ({ ...prev, [po.id]: false }))
+  const handleActionClick = async (po: PurchaseOrder, action: 'approve' | 'reserve') => {
+    if (!appUser) return
+    setProcessing(prev => ({ ...prev, [po.id]: true }))
+    if (action === 'approve') await onApprove(po)
+    if (action === 'reserve' && onReserve) await onReserve(po)
+    setProcessing(prev => ({ ...prev, [po.id]: false }))
   }
 
   const filteredOrders = orders.filter(
     po => po.po_number.toLowerCase().includes(searchTerm.toLowerCase()) || 
           po.supplier_name.toLowerCase().includes(searchTerm.toLowerCase())
   )
+
+  const renderStatusBadge = (po: PurchaseOrder) => {
+    if (po.status === 'COMPLETED') return <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-green-100 text-green-700 dark:bg-green-950/30 dark:text-green-400">입고 완료</span>
+    if (po.status === 'PENDING_INBOUND') {
+      const isProxyFinal = po.approval_line.length > 0 && po.approval_line[po.approval_line.length - 1].status === 'SKIPPED'
+      const finalApprover = po.approval_line[po.approval_line.length - 1]?.actual_approver_name
+      return (
+        <div className="flex flex-col items-center gap-1">
+          <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400">최종 결재 완료 (입고 대기)</span>
+          {isProxyFinal && <span className="text-[10px] text-red-500 font-bold">{finalApprover} 직권 결재</span>}
+        </div>
+      )
+    }
+    if (po.status === 'PENDING_APPROVAL') {
+      const currentStep = po.approval_line[po.current_step_index]
+      if (!currentStep) return <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-neutral-100">알 수 없음</span>
+      
+      const isMyTurn = currentStep.uid === appUser?.uid
+      return (
+        <div className="flex flex-col items-center gap-1">
+          <span className={`px-2.5 py-1 rounded-full text-xs font-extrabold ${isMyTurn ? 'bg-red-100 text-red-700 border border-red-200' : 'bg-blue-100 text-blue-700 dark:bg-blue-950/30 dark:text-blue-400'}`}>
+            {isMyTurn ? "🔴 내 결재 대기 중" : `🔵 ${po.current_step_index + 1}차 ${currentStep.name} ${currentStep.rank} 대기`}
+          </span>
+        </div>
+      )
+    }
+    return <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-neutral-100 text-neutral-700">취소됨</span>
+  }
+
+  const renderActionButtons = (po: PurchaseOrder) => {
+    if (po.status !== 'PENDING_APPROVAL' || !appUser) return null
+    if (po.created_by === appUser.uid) return <span className="text-[10px] text-neutral-400">본인 기안</span>
+
+    const currentStep = po.approval_line[po.current_step_index]
+    const isMyTurn = currentStep?.uid === appUser.uid
+
+    // Am I later in the approval line?
+    const myFutureStep = po.approval_line.find((s, idx) => idx > po.current_step_index && s.uid === appUser.uid && s.status === 'PENDING')
+    const hasReserved = myFutureStep?.is_auto_approved
+
+    // Can I proxy/skip?
+    const isBranchManager = (appUser.rank === '지점장' || RankWeight[appUser.rank || '사원'] >= 50) && appUser.branch === po.branch
+    const isHQAdmin = RankWeight[appUser.rank || '사원'] >= 50 || appUser.role === 'master'
+    const hoursPending = po.pending_since ? (Date.now() - new Date(po.pending_since).getTime()) / 3600000 : 0
+    const canProxy = !isMyTurn && (hoursPending >= 24) // Simplified frontend check. Backend does the strict check.
+
+    return (
+      <div className="flex gap-1 justify-end flex-wrap">
+        {isMyTurn && (
+          <button onClick={() => handleActionClick(po, 'approve')} disabled={processing[po.id]} className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1">
+            <Check className="w-3.5 h-3.5" /> 승인
+          </button>
+        )}
+        
+        {myFutureStep && !hasReserved && onReserve && (
+          <button onClick={() => handleActionClick(po, 'reserve')} disabled={processing[po.id]} className="bg-emerald-100 hover:bg-emerald-200 text-emerald-800 disabled:opacity-50 font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1">
+            <Clock className="w-3.5 h-3.5" /> 결재 예약
+          </button>
+        )}
+        
+        {myFutureStep && hasReserved && (
+          <span className="bg-emerald-600 text-white font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1 cursor-default opacity-80">
+            🟢 예약됨
+          </span>
+        )}
+
+        {(isBranchManager || isHQAdmin || canProxy) && !isMyTurn && (
+          <button onClick={() => handleActionClick(po, 'approve')} disabled={processing[po.id]} className="bg-amber-400 hover:bg-amber-500 text-amber-950 disabled:opacity-50 font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1">
+            🟡 대리/직권 결재
+          </button>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl overflow-hidden shadow-sm">
@@ -42,43 +121,31 @@ export default function PurchaseOrderTable({ orders, searchTerm, onGetItems, onA
           <thead className="bg-neutral-50 dark:bg-neutral-800/50 text-neutral-500 font-semibold text-xs border-b border-neutral-200 dark:border-neutral-800">
             <tr>
               <th className="p-4 pl-6">발주 번호</th>
-              <th className="p-4">공급처명</th>
+              <th className="p-4">기안자/공급처</th>
               <th className="p-4 text-right">총액</th>
-              <th className="p-4">납기기한 요구일</th>
-              <th className="p-4 text-center">결재 및 진행 상태</th>
-              <th className="p-4 pr-6 text-right">관리</th>
+              <th className="p-4 text-center">결재 상태</th>
+              <th className="p-4 pr-6 text-right">액션</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
             {filteredOrders.map(po => (
               <tr key={po.id} className="hover:bg-neutral-50/50 dark:hover:bg-neutral-800/20 transition-colors">
                 <td className="p-4 pl-6 font-mono font-bold text-neutral-900 dark:text-white">{po.po_number}</td>
-                <td className="p-4">{po.supplier_name}</td>
+                <td className="p-4">
+                  <div className="font-bold text-neutral-800 dark:text-neutral-200">{po.supplier_name}</div>
+                  <div className="text-[10px] text-neutral-400">기안자 UID: {po.created_by.substring(0,6)}</div>
+                </td>
                 <td className="p-4 text-right font-black text-blue-600 dark:text-blue-400 font-mono">
                   {po.total_amount.toLocaleString()}원
                 </td>
-                <td className="p-4 font-medium text-neutral-600 dark:text-neutral-400">{po.request_date}</td>
                 <td className="p-4 text-center">
-                  <span className={`px-2.5 py-1 rounded-full text-xs font-extrabold ${
-                    po.status === 'COMPLETED' ? 'bg-green-100 text-green-700 dark:bg-green-950/30 dark:text-green-400' :
-                    po.status === 'PENDING_INBOUND' ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400' :
-                    po.status === 'PENDING_APPROVAL' ? 'bg-blue-100 text-blue-700 dark:bg-blue-950/30 dark:text-blue-400' :
-                    'bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-400'
-                  }`}>
-                    {po.status === 'COMPLETED' ? '입고 완료' : 
-                     po.status === 'PENDING_INBOUND' ? '납기/입고 대기' : 
-                     po.status === 'PENDING_APPROVAL' ? '결재 대기' : '취소됨'}
-                  </span>
+                  {renderStatusBadge(po)}
                 </td>
-                <td className="p-4 pr-6 text-right flex justify-end gap-2">
+                <td className="p-4 pr-6 text-right flex justify-end gap-2 items-center">
                   <button onClick={() => handleViewDetails(po)} className="p-2 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl transition-colors inline-flex items-center gap-1 font-semibold text-xs">
                     <Eye className="w-4 h-4" /> 보기
                   </button>
-                  {po.status === 'PENDING_APPROVAL' && (
-                    <button onClick={() => handleApproveClick(po)} disabled={approving[po.id]} className="bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1 transition-all">
-                      <Check className="w-3.5 h-3.5" /> {approving[po.id] ? "승인 중" : "승인"}
-                    </button>
-                  )}
+                  {renderActionButtons(po)}
                 </td>
               </tr>
             ))}
@@ -99,6 +166,25 @@ export default function PurchaseOrderTable({ orders, searchTerm, onGetItems, onA
               </div>
             </div>
 
+            <div className="bg-neutral-50 dark:bg-neutral-800/20 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 mb-4">
+              <h4 className="text-xs font-bold text-neutral-500 mb-2">결재선 (진행 이력)</h4>
+              <div className="flex gap-2 flex-wrap">
+                {selectedPO.approval_line?.map((step, idx) => (
+                  <div key={idx} className={`px-2 py-1.5 rounded-lg text-xs font-bold border flex items-center gap-1 ${
+                    step.status === 'APPROVED' ? 'bg-green-50 border-green-200 text-green-700' :
+                    step.status === 'SKIPPED' ? 'bg-amber-50 border-amber-200 text-amber-700' :
+                    'bg-neutral-50 border-neutral-200 text-neutral-500'
+                  }`}>
+                    {idx + 1}차 {step.name}
+                    {step.status === 'APPROVED' && <Check className="w-3 h-3"/>}
+                    {step.status === 'SKIPPED' && <span className="text-[10px]">(대결/건너뜀)</span>}
+                    {step.is_auto_approved && <span className="text-[10px] ml-1 bg-green-200 text-green-800 px-1 rounded">예약</span>}
+                  </div>
+                ))}
+                {(!selectedPO.approval_line || selectedPO.approval_line.length === 0) && <span className="text-xs text-neutral-400">결재자 지정 없이 직권 상신된 건입니다.</span>}
+              </div>
+            </div>
+
             <div className="grid grid-cols-2 gap-4 mb-6 text-sm">
               <div className="p-3 bg-neutral-50 dark:bg-neutral-800/40 rounded-2xl border border-neutral-100 dark:border-neutral-800">
                 <span className="text-xs text-neutral-400 block mb-1">공급처</span>
@@ -115,7 +201,7 @@ export default function PurchaseOrderTable({ orders, searchTerm, onGetItems, onA
               {loading ? (
                 <div className="text-center py-4 text-xs text-neutral-500">자재 내역 조회 중...</div>
               ) : (
-                <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
                   {items.map((item, idx) => (
                     <div key={idx} className="flex justify-between items-center p-3 bg-neutral-50 dark:bg-neutral-800/20 rounded-xl text-sm border border-neutral-100/50 dark:border-neutral-800">
                       <div>

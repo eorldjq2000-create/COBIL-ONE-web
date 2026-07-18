@@ -3,11 +3,15 @@
 import React, { useState, useEffect } from 'react';
 import { X, Send } from 'lucide-react';
 import { toast } from 'sonner';
+import { db } from '@/lib/firebase';
+import { collection, query, where, getDocs } from 'firebase/firestore';
+import { RankWeight } from '@/contexts/AuthContext';
+import { ApprovalStep } from '@/hooks/usePurchaseOrders';
 
 interface ApprovalFormModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (data: any) => Promise<void>;
+  onSubmit: (data: any, approvalLine: ApprovalStep[]) => Promise<void>;
   appUser: any;
 }
 
@@ -37,16 +41,53 @@ export default function ApprovalFormModal({
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [amount, setAmount] = useState('');
-  const [approverName, setApproverName] = useState('대표');
   const [leaveType, setLeaveType] = useState('ANNUAL_DAY');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [reason, setReason] = useState('');
-  const [leaveHours, setLeaveHours] = useState('1'); // 시간 연차일 때 기본 1시간
-
+  const [leaveHours, setLeaveHours] = useState('1'); 
   const [processing, setProcessing] = useState(false);
 
-  // 1. 휴가신청서 선택 시 자동 제목 세팅
+  // 다중 결재선 상태 관리
+  const [availableStaff, setAvailableStaff] = useState<any[]>([]);
+  const [selectedApproverIds, setSelectedApproverIds] = useState<string[]>([]);
+
+  // 1. 동일 지점 상급자 및 임원 목록 불러오기 & 기본 결재선 세팅 (대리->과장->부장)
+  useEffect(() => {
+    if (!isOpen || !appUser?.company_code) return;
+    const fetchStaff = async () => {
+      try {
+        const q = query(collection(db, "Users"), where("company_code", "==", appUser.company_code));
+        const snap = await getDocs(q);
+        const staff = snap.docs.map(d => ({ id: d.id, ...d.data() } as any)).filter((s: any) => {
+          if (s.id === appUser.uid) return false;
+          const isHQAdmin = RankWeight[s.rank || '사원'] >= 50 || s.role === 'master';
+          const isSameBranchHigherRank = s.branch === appUser.branch && RankWeight[s.rank || '사원'] >= RankWeight[appUser.rank || '사원'];
+          return isHQAdmin || isSameBranchHigherRank;
+        });
+        setAvailableStaff(staff);
+
+        // 기본 결재선 자동 세팅 (대리, 과장, 부장)
+        const defaults = staff.filter((s: any) => s.branch === appUser.branch && ['대리', '과장', '부장'].includes(s.rank));
+        const defaultIds = defaults.map((s: any) => s.id);
+        
+        // 정렬
+        defaultIds.sort((a, b) => {
+          const staffA = staff.find((s: any) => s.id === a);
+          const staffB = staff.find((s: any) => s.id === b);
+          return RankWeight[staffA?.rank || '사원'] - RankWeight[staffB?.rank || '사원'];
+        });
+        
+        setSelectedApproverIds(defaultIds);
+
+      } catch (err) {
+        console.error("Staff fetch error", err);
+      }
+    };
+    fetchStaff();
+  }, [appUser, isOpen]);
+
+  // 2. 휴가신청서 선택 시 자동 제목 세팅
   useEffect(() => {
     if (docType === '휴가신청서') {
       const selectedLeaveLabel = LEAVE_TYPES.find(l => l.id === leaveType)?.label || '';
@@ -56,14 +97,45 @@ export default function ApprovalFormModal({
     }
   }, [docType, leaveType, appUser]);
 
+  const handleApproverSelect = (uid: string) => {
+    if (!uid) return;
+    if (selectedApproverIds.includes(uid)) return;
+    const newIds = [...selectedApproverIds, uid];
+    
+    // UI 강제 정렬: RankWeight 오름차순
+    newIds.sort((a, b) => {
+      const staffA = availableStaff.find(s => s.id === a);
+      const staffB = availableStaff.find(s => s.id === b);
+      return RankWeight[staffA?.rank || '사원'] - RankWeight[staffB?.rank || '사원'];
+    });
+    setSelectedApproverIds(newIds);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setProcessing(true);
+
+    const approvalLine: ApprovalStep[] = selectedApproverIds.map(uid => {
+      const s = availableStaff.find(x => x.id === uid);
+      return {
+        uid: s.id,
+        name: s.user_name || '이름 없음',
+        rank: s.rank || '사원',
+        status: "PENDING"
+      };
+    });
+
+    if (approvalLine.length === 0) {
+      toast.error("최소 1명 이상의 결재권자를 지정해주세요.");
+      setProcessing(false);
+      return;
+    }
 
     try {
       if (docType === '휴가신청서') {
         if (!startDate) {
           toast.error("휴가 시작일을 입력해주세요.");
+          setProcessing(false);
           return;
         }
         
@@ -78,15 +150,14 @@ export default function ApprovalFormModal({
           end_date: isAnnualHour ? startDate : (endDate || startDate),
           reason: reason || '',
           leave_hours: finalHours,
-          // 휴가신청서도 결재 라인에 연계
           title: `${appUser?.user_name || '기안자'} 휴가 신청 (${selectedLeaveLabel})`,
           content: `유형: ${selectedLeaveLabel}\n기간: ${startDate} ~ ${isAnnualHour ? startDate : (endDate || startDate)}\n사용 시간: ${finalHours}시간\n사유: ${reason}`,
-          approver_name: approverName || '대표',
           amount: null
-        });
+        }, approvalLine);
       } else {
-        if (!title.trim() || !approverName.trim()) {
-          toast.error("제목과 결재자 이름을 지정해주세요.");
+        if (!title.trim()) {
+          toast.error("제목을 기입해주세요.");
+          setProcessing(false);
           return;
         }
         await onSubmit({
@@ -94,12 +165,11 @@ export default function ApprovalFormModal({
           title,
           content,
           amount: amount ? Number(amount) : null,
-          approver_name: approverName,
           leave_type: null,
           start_date: '',
           end_date: '',
           reason: ''
-        });
+        }, approvalLine);
       }
       onClose();
       // Reset form
@@ -122,8 +192,8 @@ export default function ApprovalFormModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 animate-in fade-in">
-      <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-lg border border-gray-200 dark:border-neutral-800 overflow-hidden">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 animate-in fade-in">
+      <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-lg border border-gray-200 dark:border-neutral-800 overflow-hidden flex flex-col">
         <div className="flex items-center justify-between p-5 border-b dark:border-neutral-850">
           <h2 className="font-extrabold text-lg text-gray-900 dark:text-white flex items-center gap-2">
             📝 신규 전자결재 기안 등록
@@ -133,7 +203,7 @@ export default function ApprovalFormModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4 max-h-[75vh] overflow-y-auto custom-scrollbar">
+        <form onSubmit={handleSubmit} className="p-5 flex-1 overflow-y-auto custom-scrollbar space-y-4 max-h-[75vh]">
           {/* 기안 종류 선택 */}
           <div>
             <label className="text-xs text-gray-400 font-bold block mb-1">결재 문서 양식 *</label>
@@ -148,17 +218,28 @@ export default function ApprovalFormModal({
             </select>
           </div>
 
-          {/* 결재선 지정 */}
-          <div>
-            <label className="text-xs text-gray-400 font-bold block mb-1">최종 결재권자명 *</label>
-            <input
-              required
-              type="text"
-              value={approverName}
-              onChange={e => setApproverName(e.target.value)}
-              placeholder="예: 대표 (또는 지점장)"
-              className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent text-gray-800 dark:text-white focus:outline-none"
-            />
+          {/* 다중 결재선 지정 UI */}
+          <div className="border border-indigo-100 dark:border-indigo-900/30 rounded-2xl p-4 bg-indigo-50/50 dark:bg-indigo-900/10">
+            <label className="block text-xs font-bold text-indigo-700 dark:text-indigo-400 mb-2">다중 결재선 지정 (직급순 자동 정렬)</label>
+            <div className="flex gap-2 flex-wrap items-center mb-3">
+              {selectedApproverIds.map((uid, index) => {
+                const s = availableStaff.find(x => x.id === uid);
+                return (
+                  <div key={uid} className="flex items-center gap-1.5 bg-indigo-100 dark:bg-indigo-800 text-indigo-800 dark:text-indigo-200 px-3 py-1.5 rounded-full text-xs font-bold border border-indigo-200 dark:border-indigo-700">
+                    <span className="opacity-50 text-[10px]">{index + 1}차</span>
+                    {s?.user_name} {s?.rank}
+                    <button type="button" onClick={() => setSelectedApproverIds(prev => prev.filter(id => id !== uid))} className="hover:text-red-500 ml-1"><X className="w-3 h-3"/></button>
+                  </div>
+                );
+              })}
+              {selectedApproverIds.length === 0 && <span className="text-xs text-red-500 font-bold">결재자를 1명 이상 추가해주세요.</span>}
+            </div>
+            <select value="" onChange={e => handleApproverSelect(e.target.value)} className="w-full p-2 rounded-xl border border-gray-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-xs font-bold text-gray-700 dark:text-gray-300">
+              <option value="">+ 결재자 추가 (동일 지점 상급자 / 본사 임원)</option>
+              {availableStaff.filter(s => !selectedApproverIds.includes(s.id)).map(s => (
+                <option key={s.id} value={s.id}>{s.branch !== appUser?.branch ? `[${s.branch}] ` : ''}{s.user_name} {s.rank}</option>
+              ))}
+            </select>
           </div>
 
           {/* 휴가신청서 전용 입력 폼 */}
@@ -269,7 +350,7 @@ export default function ApprovalFormModal({
             </div>
           )}
 
-          <div className="flex gap-3 pt-2">
+          <div className="flex gap-3 pt-2 pb-2">
             <button
               type="button"
               onClick={onClose}

@@ -1,19 +1,49 @@
-import React, { useState } from "react"
-import { Client, POItem } from "@/hooks/usePurchaseOrders"
-import { Trash2, X } from "lucide-react"
+import React, { useState, useEffect } from "react"
+import { Client, POItem, ApprovalStep } from "@/hooks/usePurchaseOrders"
+import { Trash2, X, Plus } from "lucide-react"
+import { db } from "@/lib/firebase"
+import { collection, query, where, getDocs } from "firebase/firestore"
+import { useAuth, RankWeight } from "@/contexts/AuthContext"
 
 interface PurchaseOrderFormProps {
   suppliers: Client[]
-  onCreate: (supplierId: string, requestDate: string, memo: string, items: POItem[]) => Promise<boolean>
+  onCreate: (supplierId: string, requestDate: string, memo: string, items: POItem[], approvalLine: ApprovalStep[]) => Promise<boolean>
   onClose: () => void
 }
 
 export default function PurchaseOrderForm({ suppliers, onCreate, onClose }: PurchaseOrderFormProps) {
+  const { appUser } = { appUser: null, ...useAuth() }
   const [selectedSupplierId, setSelectedSupplierId] = useState("")
   const [requestDate, setRequestDate] = useState("")
   const [memo, setMemo] = useState("")
   const [items, setItems] = useState<POItem[]>([{ item_name: "", sku_code: "", qty: 1, unit_price: 0 }])
   const [submitting, setSubmitting] = useState(false)
+  
+  // Approval line state
+  const [availableStaff, setAvailableStaff] = useState<any[]>([])
+  const [selectedApproverIds, setSelectedApproverIds] = useState<string[]>([])
+
+  useEffect(() => {
+    if (!appUser?.company_code) return
+    const fetchStaff = async () => {
+      try {
+        const q = query(collection(db, "Users"), where("company_code", "==", appUser.company_code))
+        const snap = await getDocs(q)
+        const staff = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter((s: any) => {
+          // Filter out self
+          if (s.id === appUser.uid) return false
+          // Keep if same branch and higher/equal rank, or if HQ admin (이사 이상)
+          const isHQAdmin = RankWeight[s.rank || '사원'] >= 50 || s.role === 'master'
+          const isSameBranchHigherRank = s.branch === appUser.branch && RankWeight[s.rank || '사원'] >= RankWeight[appUser.rank || '사원']
+          return isHQAdmin || isSameBranchHigherRank
+        })
+        setAvailableStaff(staff)
+      } catch (err) {
+        console.error("Staff fetch error", err)
+      }
+    }
+    fetchStaff()
+  }, [appUser])
 
   const handleItemChange = (idx: number, field: keyof POItem, value: any) => {
     const updated = [...items]
@@ -24,10 +54,34 @@ export default function PurchaseOrderForm({ suppliers, onCreate, onClose }: Purc
     setItems(updated)
   }
 
+  const handleApproverSelect = (uid: string) => {
+    if (!uid) return
+    if (selectedApproverIds.includes(uid)) return
+    const newIds = [...selectedApproverIds, uid]
+    // UI 강제 정렬: 제일 낮은 직급이 왼쪽으로 (RankWeight 오름차순)
+    newIds.sort((a, b) => {
+      const staffA = availableStaff.find(s => s.id === a)
+      const staffB = availableStaff.find(s => s.id === b)
+      return RankWeight[staffA?.rank || '사원'] - RankWeight[staffB?.rank || '사원']
+    })
+    setSelectedApproverIds(newIds)
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setSubmitting(true)
-    const success = await onCreate(selectedSupplierId, requestDate, memo, items)
+    
+    const approvalLine: ApprovalStep[] = selectedApproverIds.map(uid => {
+      const s = availableStaff.find(x => x.id === uid)
+      return {
+        uid: s.id,
+        name: s.user_name || '이름 없음',
+        rank: s.rank || '사원',
+        status: "PENDING"
+      }
+    })
+
+    const success = await onCreate(selectedSupplierId, requestDate, memo, items, approvalLine)
     setSubmitting(false)
     if (success) {
       onClose()
@@ -55,6 +109,29 @@ export default function PurchaseOrderForm({ suppliers, onCreate, onClose }: Purc
           <label className="block text-xs font-semibold text-neutral-500 mb-1">발주 요구 기한</label>
           <input type="date" required value={requestDate} disabled={submitting} onChange={e => setRequestDate(e.target.value)} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
         </div>
+      </div>
+
+      <div className="border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 bg-neutral-50 dark:bg-neutral-800/20">
+        <label className="block text-xs font-semibold text-neutral-500 mb-2">다중 결재선 지정 (선택 시 직급순 자동 정렬)</label>
+        <div className="flex gap-2 flex-wrap items-center mb-3">
+          {selectedApproverIds.map((uid, index) => {
+            const s = availableStaff.find(x => x.id === uid)
+            return (
+              <div key={uid} className="flex items-center gap-1.5 bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-3 py-1.5 rounded-full text-xs font-bold border border-blue-200 dark:border-blue-800">
+                <span className="opacity-50 text-[10px]">{index + 1}차</span>
+                {s?.user_name} {s?.rank}
+                <button type="button" onClick={() => setSelectedApproverIds(prev => prev.filter(id => id !== uid))} className="hover:text-red-500 ml-1"><X className="w-3 h-3"/></button>
+              </div>
+            )
+          })}
+          {selectedApproverIds.length === 0 && <span className="text-xs text-neutral-400">지정된 결재자가 없습니다. (바로 최종 확정됩니다.)</span>}
+        </div>
+        <select value="" onChange={e => handleApproverSelect(e.target.value)} className="w-full md:w-64 p-2 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-xs font-bold">
+          <option value="">+ 결재자 추가 (동일 지점 상급자 / 본사 임원)</option>
+          {availableStaff.filter(s => !selectedApproverIds.includes(s.id)).map(s => (
+            <option key={s.id} value={s.id}>{s.branch !== appUser?.branch ? `[${s.branch}] ` : ''}{s.user_name} {s.rank}</option>
+          ))}
+        </select>
       </div>
 
       <div className="border-t border-neutral-200 dark:border-neutral-800 pt-4">
@@ -106,3 +183,4 @@ export default function PurchaseOrderForm({ suppliers, onCreate, onClose }: Purc
     </form>
   )
 }
+
