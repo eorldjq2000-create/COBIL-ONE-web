@@ -41,6 +41,8 @@ export default function SettingsPage() {
     isChangingPassword,
     swipeSensitivity,
     handleSaveSwipeSensitivity,
+    enableScrollSnap,
+    handleToggleScrollSnap,
     handleInstallClick,
     handleSaveAlarmSettings,
     handleCopyCode,
@@ -127,6 +129,8 @@ export default function SettingsPage() {
       <GestureSettingsSection
         swipeSensitivity={swipeSensitivity}
         handleSaveSwipeSensitivity={handleSaveSwipeSensitivity}
+        enableScrollSnap={enableScrollSnap}
+        handleToggleScrollSnap={handleToggleScrollSnap}
       />
 
       {/* 위험 구역 섹션 */}

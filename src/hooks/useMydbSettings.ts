@@ -56,6 +56,9 @@ export function useMydbSettings() {
     if (typeof window !== "undefined") {
       const saved = localStorage.getItem("swipe_sensitivity") || "medium"
       setSwipeSensitivity(saved)
+      
+      const snapSaved = localStorage.getItem("enable_scroll_snap")
+      setEnableScrollSnap(snapSaved !== "false") // 기본값 true
     }
   }, [])
 
@@ -65,6 +68,18 @@ export function useMydbSettings() {
       localStorage.setItem("swipe_sensitivity", value)
       window.dispatchEvent(new Event("swipeSensitivityChanged"))
       toast.success(`스와이프 감도가 변경되었습니다.`)
+    }
+  }
+
+  // Scroll Snap Feature
+  const [enableScrollSnap, setEnableScrollSnap] = useState(true)
+
+  const handleToggleScrollSnap = (value: boolean) => {
+    setEnableScrollSnap(value)
+    if (typeof window !== "undefined") {
+      localStorage.setItem("enable_scroll_snap", String(value))
+      window.dispatchEvent(new Event("scrollSnapChanged"))
+      toast.success(value ? '숏츠 스크롤 모드가 켜졌습니다.' : '숏츠 스크롤 모드가 꺼졌습니다.')
     }
   }
 
@@ -364,6 +379,8 @@ export function useMydbSettings() {
     withdrawPassword,
     setWithdrawPassword,
     isWithdrawing,
-    executeWithdraw
+    executeWithdraw,
+    enableScrollSnap,
+    handleToggleScrollSnap
   }
 }

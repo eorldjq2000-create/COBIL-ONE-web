@@ -13,6 +13,7 @@ export default function SnapScrollContainer({ children, onSnapChange, initialId 
   const containerRef = useRef<HTMLDivElement>(null)
   const [activeId, setActiveId] = useState<string | null>(initialId || null)
   const [snapEnabled, setSnapEnabled] = useState(true)
+  const [userPrefersSnap, setUserPrefersSnap] = useState(true)
   
   const router = useRouter()
   const pathname = usePathname()
@@ -22,6 +23,20 @@ export default function SnapScrollContainer({ children, onSnapChange, initialId 
   // Virtualization: 현재 활성화된 슬라이드와 앞뒤 슬라이드만 렌더링
   const childrenArray = useMemo(() => React.Children.toArray(children), [children])
   
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const saved = localStorage.getItem("enable_scroll_snap")
+      setUserPrefersSnap(saved !== "false")
+
+      const handlePrefChange = () => {
+        const updated = localStorage.getItem("enable_scroll_snap")
+        setUserPrefersSnap(updated !== "false")
+      }
+      window.addEventListener("scrollSnapChanged", handlePrefChange)
+      return () => window.removeEventListener("scrollSnapChanged", handlePrefChange)
+    }
+  }, [])
+
   useEffect(() => {
     const container = containerRef.current
     if (!container) return
@@ -84,9 +99,10 @@ export default function SnapScrollContainer({ children, onSnapChange, initialId 
   // Overscroll Protection (Wheel & Touch)
   useEffect(() => {
     const container = containerRef.current
-    if (!container) return
-
+    if (!container) return // 스크롤 이벤트 핸들러: userPrefersSnap이 꺼져있으면 아예 작동하지 않음
     const handleWheel = (e: WheelEvent) => {
+      if (!userPrefersSnap) return // 사용자가 스냅 모드를 껐으면 브라우저 기본 스크롤에 온전히 맡김
+      
       const target = e.target as HTMLElement;
       const isScrollingDown = e.deltaY > 0
       const isScrollingUp = e.deltaY < 0
@@ -140,16 +156,18 @@ export default function SnapScrollContainer({ children, onSnapChange, initialId 
       }
     }
 
-    container.addEventListener("wheel", handleWheel, { passive: false })
-    return () => container.removeEventListener("wheel", handleWheel)
-  }, [activeId])
+    if (userPrefersSnap) {
+      container.addEventListener("wheel", handleWheel, { passive: false })
+      return () => container.removeEventListener("wheel", handleWheel)
+    }
+  }, [activeId, userPrefersSnap])
 
   return (
     <div
       ref={containerRef}
-      className="w-full h-[100dvh] overflow-y-auto no-scrollbar"
+      className={`w-full overflow-y-auto no-scrollbar ${userPrefersSnap ? 'h-[100dvh]' : 'h-full'}`}
       style={{
-        scrollSnapType: snapEnabled ? "y mandatory" : "none",
+        scrollSnapType: (userPrefersSnap && snapEnabled) ? "y mandatory" : "none",
         touchAction: "pan-y",
       }}
     >
