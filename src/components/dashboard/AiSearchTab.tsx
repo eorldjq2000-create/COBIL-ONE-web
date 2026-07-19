@@ -149,6 +149,10 @@ export default function AiSearchTab({
   // AI ON: ERP 질문 전송 / AI OFF: 메뉴 바로가기
   const handleSearchSubmit = async () => {
     if (!searchQuery.trim()) return;
+    if (localAi.isGenerating || contextBuilder.isProcessing) {
+      toast.warning("현재 답변을 생성 중입니다. 잠시만 기다려주세요.");
+      return;
+    }
     if (localAi.isAiActive) {
       localAi.setResponse("");
       const ragContext = await contextBuilder.buildAiContext(searchQuery);
