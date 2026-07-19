@@ -44,9 +44,9 @@ export class LocalAiManager {
         onProgress(report.progress, report.text);
       };
 
-      const engine = await CreateMLCEngine(modelId, {
-        initProgressCallback,
-      });
+      const engine = new MLCEngine();
+      engine.setInitProgressCallback(initProgressCallback);
+      await engine.reload(modelId);
 
       this.engine = engine;
       return engine;
