@@ -124,7 +124,7 @@ export default function Dashboard() {
 
     const listShortcuts = lists.map(l => ({
       name: `[창고] ${l.list_name}`,
-      path: `/lists/${l.list_id}`,
+      path: `/warehouse/lists/${l.list_id}`,
       desc: "실시간 자재 내역 및 재고 등록",
       moduleId: "core",
       keywords: ["창고", "자재", "재고", l.list_name]

@@ -5,6 +5,7 @@ import { collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissionGuard } from "./useAiSearchDownloads";
+import { getPlanLimits } from "@/lib/planLimits";
 
 // 타 지역 위경도 매핑 딕셔너리 (기상청 API 연계용)
 const LOCATION_COORDS: Record<string, { lat: number; lon: number }> = {
@@ -39,7 +40,7 @@ export function useAiContextBuilder() {
     const cc = appUser?.company_code;
 
     // [Gotcha 4] AI RAG 라우터: 무조건적인 LLM 분류 대신 저지연 규칙/키워드 라우팅 적용
-    const queryContainsInternal = /출하|배송|재고|결재|지출|돈|금액|개수|잔액|전표|회계|회의|미팅|일정|공지|매출|생산/i.test(userQuery);
+    const queryContainsInternal = /출하|배송|재고|결재|승인|지출|돈|금액|개수|잔액|전표|회계|회의|미팅|일정|공지|매출|생산|인사|급여|월급|연차|휴가|설정|요금|플랜|관리자/i.test(userQuery);
     const queryContainsExternal = /기상|날씨|태풍|환율|시장동향|외부요인/i.test(userQuery);
 
     let internalContext = "";
@@ -70,19 +71,84 @@ export function useAiContextBuilder() {
         })());
       }
 
-      // 미결재 건수 요약
-      if (/결재|승인|휴가/i.test(userQuery)) {
+      // 스마트 결재 라인 요약 (수신함, 발신함 및 민감어 필터링)
+      if (/결재|승인/i.test(userQuery)) {
         promises.push((async () => {
           try {
-            const [appSnap, leaveSnap] = await Promise.all([
-              getDocs(collection(db, "Companies", cc, "Approvals")),
-              getDocs(collection(db, "Companies", cc, "LeaveRequests"))
-            ]);
-            const pendingApprovals = appSnap.docs.map(d => d.data()).filter((d: any) => d.status === "PENDING" && d.approver_name === appUser?.user_name);
-            const pendingLeaves = leaveSnap.docs.map(d => d.data()).filter((d: any) => d.status === "PENDING");
-            internalContext += `* [ERP 결재 현황] 대기 문서: 총 ${pendingApprovals.length + pendingLeaves.length}건 (일반: ${pendingApprovals.length}건, 휴가: ${pendingLeaves.length}건)\n`;
+            const appSnap = await getDocs(collection(db, "Companies", cc, "Approvals"));
+            const allApprovals = appSnap.docs.map(d => d.data());
+            
+            // 수신함 (내가 결재해야 할 문서)
+            const myPendingInbox = allApprovals.filter((d: any) => d.status === "PENDING" && d.approver_name === appUser?.user_name);
+            
+            // 발신함 (내가 기안한 문서 중 아직 진행 중인 것)
+            const myPendingOutbox = allApprovals.filter((d: any) => d.status === "PENDING" && d.drafter_uid === appUser?.uid);
+            
+            // 민감 문서 필터링 로직 (연봉, 지출결의 등) - 수신함 요약용
+            const safeInbox = myPendingInbox.filter((d: any) => !/연봉|계약|지출결의/i.test(d.title || ""));
+            const inboxDetails = safeInbox.slice(0, 3).map((d: any) => `[제목: ${d.title}, 기안자: ${d.drafter_name}]`).join(", ");
+            const outboxDetails = myPendingOutbox.slice(0, 3).map((d: any) => `[제목: ${d.title}, 현재결재자: ${d.approver_name}]`).join(", ");
+            
+            internalContext += `* [ERP 결재 수신함] 내가 결재할 대기 문서: ${myPendingInbox.length}건 ${inboxDetails ? `(요약: ${inboxDetails})` : ''}\n`;
+            internalContext += `* [ERP 결재 발신함] 내가 기안한 진행중 문서: ${myPendingOutbox.length}건 ${outboxDetails ? `(위치: ${outboxDetails})` : ''}\n`;
           } catch (e) {
             console.error("ERP 결재 RAG 실패:", e);
+          }
+        })());
+      }
+
+      // 인사/급여 데이터 (RBAC 격리 적용)
+      if (/인사|급여|월급|연차|휴가/i.test(userQuery)) {
+        promises.push((async () => {
+          try {
+            const [paySnap, leaveSnap] = await Promise.all([
+              getDocs(collection(db, "Companies", cc, "Payrolls")),
+              getDocs(collection(db, "Companies", cc, "LeaveRequests"))
+            ]);
+            const allPayrolls = paySnap.docs.map(d => d.data());
+            const allLeaves = leaveSnap.docs.map(d => d.data());
+            
+            if (!hasPermission("hr")) {
+              // 일반 직원: 자신의 정보만 조회 가능
+              const myPayrolls = allPayrolls.filter((p: any) => p.employee_uid === appUser?.uid || p.employee_name === appUser?.user_name);
+              const myLeaves = allLeaves.filter((l: any) => l.uid === appUser?.uid || l.user_name === appUser?.user_name);
+              const myPendingLeaves = myLeaves.filter((l: any) => l.status === "PENDING");
+              
+              const recentPay = myPayrolls.sort((a: any, b: any) => (b.month || "").localeCompare(a.month || ""))[0];
+              const payInfo = recentPay ? `최근 월급(${recentPay.month}): 기본급 ${Number(recentPay.base_salary || 0).toLocaleString()}원` : '정보 없음';
+              
+              internalContext += `* [인사/급여] 내 급여 요약: ${payInfo}\n`;
+              internalContext += `* [인사/연차] 내 휴가 신청 대기 건수: ${myPendingLeaves.length}건\n`;
+            } else {
+              // HR 담당자: 전체 요약
+              const pendingLeaves = allLeaves.filter((l: any) => l.status === "PENDING");
+              internalContext += `* [HR 관리] 전사 휴가 신청 대기 건수: ${pendingLeaves.length}건\n`;
+            }
+          } catch (e) {
+            console.error("ERP 인사/급여 RAG 실패:", e);
+          }
+        })());
+      }
+
+      // 시스템 설정 (master/admin 전용)
+      if (/설정|요금|플랜|관리자/i.test(userQuery)) {
+        promises.push((async () => {
+          const isMaster = appUser?.role === 'master' || appUser?.role === 'admin';
+          if (!isMaster) {
+             internalContext += "* [권한 거부] 시스템 설정 데이터 열람 권한이 없습니다.\n";
+             return;
+          }
+          try {
+            const planLimits = getPlanLimits(appUser?.planType);
+            const planTypeStr = appUser?.planType || 'FREE';
+            internalContext += `* [시스템 설정] 현재 요금제: ${planTypeStr}\n`;
+            
+            if (planLimits.maxAiSummariesPerMonth > 0) {
+              const maxAi = planLimits.maxAiSummariesPerMonth === Infinity ? '무제한' : `${planLimits.maxAiSummariesPerMonth}회`;
+              internalContext += `* [시스템 설정] 매월 AI 요약 한도: ${maxAi}\n`;
+            }
+          } catch (e) {
+            console.error("ERP 설정 RAG 실패:", e);
           }
         })());
       }
