@@ -42,7 +42,7 @@ export default function ExpiringItemsAlerts({ expiringItems, lists }: ExpiringIt
             return (
               <Link
                 key={item.item_id}
-                href={`/lists/${item.list_id}?item=${item.item_id}`}
+                href={`/warehouse/lists/${item.list_id}?item=${item.item_id}`}
                 className="block bg-white dark:bg-neutral-900 p-4 rounded-xl border border-red-100 dark:border-red-900/20 hover:border-red-300 dark:hover:border-red-700 hover:shadow-md flex justify-between items-center shrink-0 transition-all cursor-pointer"
               >
                 <div className="min-w-0 flex-1">

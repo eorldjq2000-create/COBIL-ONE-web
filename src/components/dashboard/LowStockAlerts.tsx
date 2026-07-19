@@ -42,7 +42,7 @@ export default function LowStockAlerts({ lowStockItems, lists }: LowStockAlertsP
             return (
               <Link
                 key={item.item_id}
-                href={`/lists/${item.list_id}?item=${item.item_id}`}
+                href={`/warehouse/lists/${item.list_id}?item=${item.item_id}`}
                 className="block bg-white dark:bg-neutral-900 p-4 rounded-xl border border-orange-100 dark:border-orange-900/20 hover:border-orange-300 dark:hover:border-orange-700 hover:shadow-md flex justify-between items-center shrink-0 transition-all cursor-pointer"
               >
                 <div className="min-w-0 flex-1">

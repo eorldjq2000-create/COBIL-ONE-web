@@ -61,7 +61,7 @@ export function useSidebarMenu(onClose: () => void) {
   useEffect(() => {
     if (lists.length > 0 && typeof window !== "undefined") {
       lists.forEach(list => {
-        router.prefetch(`/lists/${list.list_id}`)
+        router.prefetch(`/warehouse/lists/${list.list_id}`)
       })
     }
   }, [lists, router])
