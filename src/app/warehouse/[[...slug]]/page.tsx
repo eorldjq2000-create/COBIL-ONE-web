@@ -142,13 +142,13 @@ function WarehouseFeed() {
         </DetailDashboardTemplate>
 
         {/* Frame 2: 입출고 내역 (Step 1 통합) */}
-        <DetailDashboardTemplate id="warehouse-transactions">
-          <div className="flex flex-col h-full p-4 md:p-6">
-            <div className="flex-1 min-h-0 overflow-hidden">
-              <TransactionsContent />
-            </div>
-          </div>
-        </DetailDashboardTemplate>
+        <section 
+          id="warehouse-transactions"
+          className="w-full h-[100dvh] shrink-0 overflow-y-auto overscroll-contain"
+          style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
+        >
+          <TransactionsContent />
+        </section>
 
         {/* Frame 3: Data Table */}
         <DetailDashboardTemplate id="warehouse-table">
