@@ -9,6 +9,7 @@ interface Mascot3DProps {
   isDraggingMascot: boolean
   isSearching: boolean
   mascotDrag?: { x: number; y: number }
+  isAiActive?: boolean
 }
 
 const DEFAULT_IMAGES = [
@@ -19,7 +20,7 @@ const DEFAULT_IMAGES = [
   "환영하는느낌.png"
 ]
 
-export default function Mascot3D({ isDraggingMascot, isSearching, mascotDrag = { x: 0, y: 0 } }: Mascot3DProps) {
+export default function Mascot3D({ isDraggingMascot, isSearching, mascotDrag = { x: 0, y: 0 }, mascotMood, isAiActive = true }: Mascot3DProps) {
   const [randomDefaultImage, setRandomDefaultImage] = useState("")
 
   // 1. 마운트 시점에 새로고침할 때마다 무작위로 하나의 기본 마스코트 이미지를 배정
@@ -30,7 +31,9 @@ export default function Mascot3D({ isDraggingMascot, isSearching, mascotDrag = {
 
   // 2. 스마트 마스코트 이미지 결정 알고리즘
   const getMascotSrc = () => {
-    if (isSearching) {
+    // AI 비활성 상태에서 'wave' (버튼 가리킴) 상태이거나,
+    // AI 검색이 아닌 일반 검색 모드일 때
+    if ((!isAiActive && mascotMood === 'wave') || (isSearching && !isAiActive)) {
       return "/cobil_mascot/오른쪽밑 가르킴.png"
     }
 
