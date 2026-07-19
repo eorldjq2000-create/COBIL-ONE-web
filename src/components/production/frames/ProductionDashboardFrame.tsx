@@ -1,8 +1,7 @@
 "use client"
 
 import React from 'react'
-import { Package, Activity, AlertCircle, TrendingUp } from "lucide-react"
-import DetailDashboardTemplate from '@/components/common/DetailDashboardTemplate'
+import { Package, Activity, AlertCircle } from "lucide-react"
 import HeaderWidget from '@/components/dashboard/widgets/HeaderWidget'
 import ProgressWidget from '@/components/dashboard/widgets/ProgressWidget'
 import RelationWidget from '@/components/dashboard/widgets/RelationWidget'
@@ -24,13 +23,32 @@ export default function ProductionDashboardFrame({ boms, orders }: ProductionDas
     .slice(0, 5)
 
   return (
-    <div id="prod-dashboard" className="w-full h-full snap-start relative pt-[calc(env(safe-area-inset-top)+1rem)] pb-[env(safe-area-inset-bottom)] overscroll-y-none">
-      <div className="absolute inset-0 max-w-5xl mx-auto h-full flex flex-col px-4 sm:px-6">
-        <DetailDashboardTemplate id="prod-dashboard-template">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 w-full pt-4">
+    <section 
+      id="prod-dashboard" 
+      className="w-full h-[100dvh] shrink-0 overflow-hidden"
+      style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
+    >
+      <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8">
+        <div className="min-h-full space-y-6 md:space-y-8">
+          
+          {/* Header */}
+          <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4 shadow-sm shrink-0">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 bg-indigo-50 dark:bg-indigo-900/30 rounded-lg text-indigo-600">
+                <Package className="w-6 h-6" />
+              </div>
+              <div>
+                <h1 className="text-xl font-extrabold text-gray-900 dark:text-white">생산 대시보드</h1>
+                <p className="text-xs text-gray-400 mt-0.5">전사 생산 지시 및 BOM 레시피 종합 현황</p>
+              </div>
+            </div>
+          </div>
+          
+          {/* Bento Grid Layout */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             
-            {/* 1. 생산 진행 현황 (Progress) */}
-            <div className="md:col-span-2">
+            {/* Left: Progress (span 2) */}
+            <div className="lg:col-span-2 flex flex-col h-full">
               <ProgressWidget 
                 title={`진행 중인 생산 지시 (${activeOrders}건 가동 중)`}
                 progressPercentage={orders.length ? Math.round((completedOrders / orders.length) * 100) : 0}
@@ -41,41 +59,52 @@ export default function ProductionDashboardFrame({ boms, orders }: ProductionDas
                 ]}
               />
             </div>
-            
-            {/* 2. 등록된 BOM 레시피 */}
-            <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-5 shadow-sm hover:shadow transition-shadow">
-              <div className="flex items-center gap-3 mb-2 text-gray-500">
-                <Package className="w-5 h-5" />
-                <h3 className="font-semibold text-sm">총 BOM 레시피</h3>
-              </div>
-              <p className="text-3xl font-black text-gray-900 dark:text-white mt-4">{totalBoms}<span className="text-sm font-medium text-gray-400 ml-1">종</span></p>
-            </div>
-            
-            {/* 3. 대기 중인 생산 지시 */}
-            <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-5 shadow-sm hover:shadow transition-shadow">
-              <div className="flex items-center gap-3 mb-2 text-gray-500">
-                <AlertCircle className="w-5 h-5 text-amber-500" />
-                <h3 className="font-semibold text-sm">대기 중인 지시</h3>
-              </div>
-              <p className="text-3xl font-black text-gray-900 dark:text-white mt-4">{pendingOrders}<span className="text-sm font-medium text-gray-400 ml-1">건</span></p>
-            </div>
-            
-            {/* 4. 최근 생산 지시 목록 */}
-            <div className="md:col-span-2 lg:col-span-4 h-64 mt-4">
-              <RelationWidget 
-                title="최근 생산 지시" 
-                items={recentOrders.map(o => ({
-                  id: o.id,
-                  title: o.order_number,
-                  subtitle: `${o.product_name} - ${o.target_qty}${o.unit}`,
-                  value: o.status === 'completed' ? '완료' : o.status === 'in_progress' ? '진행중' : '대기중'
-                }))}
+
+            {/* Right: KPI Summary Cards */}
+            <div className="grid grid-rows-2 gap-6 flex-col">
+              <HeaderWidget
+                title="총 BOM 레시피"
+                subtitle={`${totalBoms}종`}
+                icon={Package}
+                status="정상"
+                statusColor="blue"
+              />
+              <HeaderWidget
+                title="대기 중인 지시"
+                subtitle={`${pendingOrders}건`}
+                icon={AlertCircle}
+                status="대기"
+                statusColor="yellow"
               />
             </div>
-
+            
           </div>
-        </DetailDashboardTemplate>
-      </div>
-    </div>
+          
+          {/* Bottom Bento */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pb-8">
+            <RelationWidget 
+              title="최근 생산 지시" 
+              items={recentOrders.map(o => ({
+                id: o.id,
+                title: o.order_number,
+                subtitle: `${o.product_name || '미상'} - ${o.target_qty || 0}${o.unit || '개'}`,
+                value: o.status === 'completed' ? '완료' : o.status === 'in_progress' ? '진행중' : '대기중'
+              }))}
+            />
+            {/* AuditLogWidget Placeholder to match Warehouse layout */}
+            <div className="w-full flex flex-col p-4 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-sm transition-opacity duration-300 hover:opacity-95">
+              <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100 mb-3">생산 활동 로그</h3>
+              <div className="flex flex-col gap-2 max-h-[250px] overflow-y-auto overscroll-contain custom-scrollbar pr-1 items-center justify-center text-neutral-400 text-sm">
+                활동 내역이 없습니다.
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        {/* Spacer for bottom scroll padding */}
+        <div className="h-[200px] shrink-0 w-full" />
+      </main>
+    </section>
   )
 }

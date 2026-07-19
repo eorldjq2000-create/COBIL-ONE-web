@@ -53,7 +53,7 @@ export default function OrderForm({
                 <select required value={orderForm.bom_id} 
                   onChange={e => {
                     const selBom = boms.find(b => b.id === e.target.value)
-                    setOrderForm(f => ({ ...f, bom_id: e.target.value, warehouse_id: selBom?.warehouse_id || f.warehouse_id }))
+                    setOrderForm(f => ({ ...f, bom_id: e.target.value, warehouse_id: f.warehouse_id || selBom?.warehouse_id || "" }))
                   }}
                   className="w-full px-3 py-2.5 border rounded-xl text-sm outline-none bg-transparent">
                   <option value="">BOM을 선택하세요</option>

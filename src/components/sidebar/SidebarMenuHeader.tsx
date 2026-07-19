@@ -32,7 +32,7 @@ export default function SidebarMenuHeader({
       </Link>
       <button 
         onClick={onClose}
-        className="md:hidden p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-lg transition-colors text-neutral-500"
+        className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-lg transition-colors text-neutral-500"
       >
         <X className="w-5 h-5" />
       </button>
