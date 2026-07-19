@@ -86,21 +86,48 @@ export default function SnapScrollContainer({ children, onSnapChange, initialId 
     const handleWheel = (e: WheelEvent) => {
       const target = e.target as HTMLElement
       // 내부 스크롤이 가능한 컨텐츠 찾기
-      const scrollable = target.closest('.overflow-y-auto, .overflow-auto') as HTMLElement
+      let scrollable = target.closest('.overflow-y-auto, .overflow-auto') as HTMLElement
       
+      // 만약 스크롤 타겟이 컨테이너 자신이거나 외부 여백인 경우, 활성화된 슬라이드의 내부 스크롤 영역을 찾아서 연결 (Scroll routing)
+      if (!scrollable || scrollable === container) {
+        if (activeId) {
+          const activeSlide = document.getElementById(activeId)
+          if (activeSlide) {
+            const innerScrollable = activeSlide.querySelector('.overflow-y-auto, .overflow-auto') as HTMLElement
+            if (innerScrollable) {
+              scrollable = innerScrollable
+              
+              const isAtBottom = scrollable.scrollTop + scrollable.clientHeight >= scrollable.scrollHeight - 1
+              const isAtTop = scrollable.scrollTop <= 1
+              const isScrollingDown = e.deltaY > 0
+              const isScrollingUp = e.deltaY < 0
+
+              // 바닥을 뚫고 내려가거나 천장을 뚫고 올라가는 상황이 아니라면, 내부 스크롤을 프로그램적으로 이동시킴
+              if (!((isAtBottom && isScrollingDown) || (isAtTop && isScrollingUp))) {
+                e.preventDefault() // 바깥 껍데기(SnapContainer)가 스냅되는 것을 방지
+                scrollable.scrollTop += e.deltaY
+                return
+              }
+            }
+          }
+        }
+      }
+
       if (scrollable && scrollable !== container) {
         const isAtBottom = scrollable.scrollTop + scrollable.clientHeight >= scrollable.scrollHeight - 1
+        const isAtTop = scrollable.scrollTop <= 1
         const isScrollingDown = e.deltaY > 0
+        const isScrollingUp = e.deltaY < 0
 
-        if (isAtBottom && isScrollingDown) {
-          // 1. 내부 스크롤 바닥 도달 시 부모 스냅 임시 해제
+        // 바닥에서 밑으로 내리거나, 천장에서 위로 올릴 때 락을 건다
+        if ((isAtBottom && isScrollingDown) || (isAtTop && isScrollingUp)) {
+          // 1. 부모 스냅 임시 해제
           setSnapEnabled(false)
 
-          // 2. 임계치(Threshold) 검증 (예: deltaY 100 이상이거나 연속 스크롤)
+          // 2. 임계치(Threshold) 검증
           const now = Date.now()
-          if (e.deltaY > 50 || now - lastScrollTime.current < 200) {
-            // 강한 휠이나 연속 휠일 경우 다음 섹션으로 이동 허용
-            // 브라우저 기본 스크롤에 맡기거나 수동으로 scrollTo 호출
+          if (Math.abs(e.deltaY) > 50 || now - lastScrollTime.current < 200) {
+            // 강한 휠이나 연속 휠일 경우 이동 허용
           } else {
             // 약한 휠은 무시하여 다음 장벽으로 넘어가는 것을 방지
             e.preventDefault()
@@ -114,7 +141,7 @@ export default function SnapScrollContainer({ children, onSnapChange, initialId 
 
     container.addEventListener("wheel", handleWheel, { passive: false })
     return () => container.removeEventListener("wheel", handleWheel)
-  }, [])
+  }, [activeId])
 
   return (
     <div
