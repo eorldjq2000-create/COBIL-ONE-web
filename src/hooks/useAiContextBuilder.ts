@@ -50,87 +50,95 @@ export function useAiContextBuilder() {
     // 1. 내부 ERP 데이터 소스 수급 (인텐트 매칭 시 병렬 기동)
     if (queryContainsInternal && cc) {
       // 재고 부족 분석 (권한 체크)
-      promises.push((async () => {
-        if (!hasPermission("warehouse")) {
-          internalContext += "* [권한 거부] 재고/창고 데이터 열람 권한이 없습니다.\n";
-          return;
-        }
-        try {
-          const snap = await getDocs(collection(db, "Companies", cc, "Items"));
-          const items = snap.docs.map(doc => doc.data());
-          const lowStock = items.filter((it: any) => Number(it.quantity || 0) < Number(it.safety_stock || 0));
-          if (lowStock.length > 0) {
-            const summary = lowStock.slice(0, 3).map((it: any) => `[자재: ${it.item_name}, 현재고: ${it.quantity}개, 안전재고: ${it.safety_stock}개]`).join(", ");
-            internalContext += `* [ERP 재고 경고] 안전재고 미만: ${summary}\n`;
+      if (/재고|자재|물품|창고/i.test(userQuery)) {
+        promises.push((async () => {
+          if (!hasPermission("warehouse")) {
+            internalContext += "* [권한 거부] 재고/창고 데이터 열람 권한이 없습니다.\n";
+            return;
           }
-        } catch (e) {
-          console.error("ERP 재고 RAG 실패:", e);
-        }
-      })());
+          try {
+            const snap = await getDocs(collection(db, "Companies", cc, "Items"));
+            const items = snap.docs.map(doc => doc.data());
+            const lowStock = items.filter((it: any) => Number(it.quantity || 0) < Number(it.safety_stock || 0));
+            if (lowStock.length > 0) {
+              const summary = lowStock.slice(0, 3).map((it: any) => `[자재: ${it.item_name}, 현재고: ${it.quantity}개, 안전재고: ${it.safety_stock}개]`).join(", ");
+              internalContext += `* [ERP 재고 경고] 안전재고 미만: ${summary}\n`;
+            }
+          } catch (e) {
+            console.error("ERP 재고 RAG 실패:", e);
+          }
+        })());
+      }
 
       // 미결재 건수 요약
-      promises.push((async () => {
-        try {
-          const [appSnap, leaveSnap] = await Promise.all([
-            getDocs(collection(db, "Companies", cc, "Approvals")),
-            getDocs(collection(db, "Companies", cc, "LeaveRequests"))
-          ]);
-          const pendingApprovals = appSnap.docs.map(d => d.data()).filter((d: any) => d.status === "PENDING" && d.approver_name === appUser?.user_name);
-          const pendingLeaves = leaveSnap.docs.map(d => d.data()).filter((d: any) => d.status === "PENDING");
-          internalContext += `* [ERP 결재 현황] 대기 문서: 총 ${pendingApprovals.length + pendingLeaves.length}건 (일반: ${pendingApprovals.length}건, 휴가: ${pendingLeaves.length}건)\n`;
-        } catch (e) {
-          console.error("ERP 결재 RAG 실패:", e);
-        }
-      })());
+      if (/결재|승인|휴가/i.test(userQuery)) {
+        promises.push((async () => {
+          try {
+            const [appSnap, leaveSnap] = await Promise.all([
+              getDocs(collection(db, "Companies", cc, "Approvals")),
+              getDocs(collection(db, "Companies", cc, "LeaveRequests"))
+            ]);
+            const pendingApprovals = appSnap.docs.map(d => d.data()).filter((d: any) => d.status === "PENDING" && d.approver_name === appUser?.user_name);
+            const pendingLeaves = leaveSnap.docs.map(d => d.data()).filter((d: any) => d.status === "PENDING");
+            internalContext += `* [ERP 결재 현황] 대기 문서: 총 ${pendingApprovals.length + pendingLeaves.length}건 (일반: ${pendingApprovals.length}건, 휴가: ${pendingLeaves.length}건)\n`;
+          } catch (e) {
+            console.error("ERP 결재 RAG 실패:", e);
+          }
+        })());
+      }
 
       // 월간 지출 총액 요약 (권한 체크)
-      promises.push((async () => {
-        if (!hasPermission("finance")) {
-          internalContext += "* [권한 거부] 회계/지출 데이터 열람 권한이 없습니다.\n";
-          return;
-        }
-        try {
-          const filterMonth = new Date().toISOString().slice(0, 7);
-          const startDay = `${filterMonth}-01`;
-          const endDay = `${filterMonth}-31`;
-          const q = query(
-            collection(db, "Companies", cc, "Expenses"),
-            where("date", ">=", startDay),
-            where("date", "<=", endDay)
-          );
-          const snap = await getDocs(q);
-          const expenses = snap.docs.map(d => d.data());
-          const fixedTotal = expenses.filter((e: any) => e.category === "FIXED").reduce((sum, e: any) => sum + Number(e.amount || 0), 0);
-          const varTotal = expenses.filter((e: any) => e.category === "VARIABLE").reduce((sum, e: any) => sum + Number(e.amount || 0), 0);
-          internalContext += `* [ERP 지출 요약] ${Number(filterMonth.split('-')[1])}월 총 지출: ${(fixedTotal + varTotal).toLocaleString()}원 (고정: ${fixedTotal.toLocaleString()}원, 변동: ${varTotal.toLocaleString()}원)\n`;
-        } catch (e) {
-          console.error("ERP 지출 RAG 실패:", e);
-        }
-      })());
+      if (/지출|돈|금액|잔액|전표|회계/i.test(userQuery)) {
+        promises.push((async () => {
+          if (!hasPermission("finance")) {
+            internalContext += "* [권한 거부] 회계/지출 데이터 열람 권한이 없습니다.\n";
+            return;
+          }
+          try {
+            const filterMonth = new Date().toISOString().slice(0, 7);
+            const startDay = `${filterMonth}-01`;
+            const endDay = `${filterMonth}-31`;
+            const q = query(
+              collection(db, "Companies", cc, "Expenses"),
+              where("date", ">=", startDay),
+              where("date", "<=", endDay)
+            );
+            const snap = await getDocs(q);
+            const expenses = snap.docs.map(d => d.data());
+            const fixedTotal = expenses.filter((e: any) => e.category === "FIXED").reduce((sum, e: any) => sum + Number(e.amount || 0), 0);
+            const varTotal = expenses.filter((e: any) => e.category === "VARIABLE").reduce((sum, e: any) => sum + Number(e.amount || 0), 0);
+            internalContext += `* [ERP 지출 요약] ${Number(filterMonth.split('-')[1])}월 총 지출: ${(fixedTotal + varTotal).toLocaleString()}원 (고정: ${fixedTotal.toLocaleString()}원, 변동: ${varTotal.toLocaleString()}원)\n`;
+          } catch (e) {
+            console.error("ERP 지출 RAG 실패:", e);
+          }
+        })());
+      }
 
       // 회의 (Meetings) 조회 연동 (지정 참석자 필터링)
-      promises.push((async () => {
-        try {
-          const snap = await getDocs(collection(db, "Companies", cc, "Meetings"));
-          const allMeetings = snap.docs.map(doc => doc.data());
-          
-          const isMaster = appUser?.role === 'master' || appUser?.role === 'admin';
-          const visibleMeetings = allMeetings.filter((m: any) => {
-            const isPublic = !m.participants || m.participants.length === 0;
-            const isCreator = m.created_by === appUser?.uid;
-            const isParticipant = m.participants?.includes(appUser?.uid);
-            return isPublic || isCreator || isParticipant || isMaster;
-          });
-          
-          const recent = visibleMeetings.filter((m:any) => m.status === 'ongoing').slice(0, 5);
-          if (recent.length > 0) {
-            const details = recent.map((m: any) => `[제목: ${m.title}, 생성자: ${m.created_by_name}]`).join(", ");
-            internalContext += `* [ERP 회의 일정] 진행중인 회의: ${recent.length}건 (${details})\n`;
+      if (/회의|미팅|일정/i.test(userQuery)) {
+        promises.push((async () => {
+          try {
+            const snap = await getDocs(collection(db, "Companies", cc, "Meetings"));
+            const allMeetings = snap.docs.map(doc => doc.data());
+            
+            const isMaster = appUser?.role === 'master' || appUser?.role === 'admin';
+            const visibleMeetings = allMeetings.filter((m: any) => {
+              const isPublic = !m.participants || m.participants.length === 0;
+              const isCreator = m.created_by === appUser?.uid;
+              const isParticipant = m.participants?.includes(appUser?.uid);
+              return isPublic || isCreator || isParticipant || isMaster;
+            });
+            
+            const recent = visibleMeetings.filter((m:any) => m.status === 'ongoing').slice(0, 5);
+            if (recent.length > 0) {
+              const details = recent.map((m: any) => `[제목: ${m.title}, 생성자: ${m.created_by_name}]`).join(", ");
+              internalContext += `* [ERP 회의 일정] 진행중인 회의: ${recent.length}건 (${details})\n`;
+            }
+          } catch (e) {
+            console.error("ERP 회의 RAG 실패:", e);
           }
-        } catch (e) {
-          console.error("ERP 회의 RAG 실패:", e);
-        }
-      })());
+        })());
+      }
 
       // SCM 출하 대기 정보 연동
       if (/출하|배송|송장|택배/i.test(userQuery)) {
@@ -154,20 +162,22 @@ export function useAiContextBuilder() {
       }
 
       // 공지사항 (Notices) 연동
-      promises.push((async () => {
-        try {
-          const snap = await getDocs(collection(db, "Companies", cc, "Notices"));
-          const notices = snap.docs.map(doc => doc.data());
-          // 최근 3개 공지
-          const recentNotices = notices.sort((a: any, b: any) => b.created_at - a.created_at).slice(0, 3);
-          if (recentNotices.length > 0) {
-            const details = recentNotices.map((n: any) => `[공지: ${n.title}]`).join(", ");
-            internalContext += `* [ERP 공지사항] 최신 공지: ${details}\n`;
+      if (/공지|게시/i.test(userQuery)) {
+        promises.push((async () => {
+          try {
+            const snap = await getDocs(collection(db, "Companies", cc, "Notices"));
+            const notices = snap.docs.map(doc => doc.data());
+            // 최근 3개 공지
+            const recentNotices = notices.sort((a: any, b: any) => b.created_at - a.created_at).slice(0, 3);
+            if (recentNotices.length > 0) {
+              const details = recentNotices.map((n: any) => `[공지: ${n.title}]`).join(", ");
+              internalContext += `* [ERP 공지사항] 최신 공지: ${details}\n`;
+            }
+          } catch (e) {
+            console.error("ERP 공지사항 RAG 실패:", e);
           }
-        } catch (e) {
-          console.error("ERP 공지사항 RAG 실패:", e);
-        }
-      })());
+        })());
+      }
 
       // 영업 (Sales) 연동
       if (/매출|영업|계약|수주/i.test(userQuery)) {
