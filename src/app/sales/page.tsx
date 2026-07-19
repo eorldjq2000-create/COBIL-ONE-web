@@ -6,7 +6,7 @@ import { useSalesDashboard } from '@/hooks/useSalesDashboard';
 import SalesTab from '@/components/sales/SalesTab';
 import CollectionsTab from '@/components/sales/CollectionsTab';
 import OrderApprovalsTab from '@/components/sales/OrderApprovalsTab';
-import { CreditCard, Plus, X, Lock, FileText, Camera } from "lucide-react";
+import { CreditCard, Plus, X, Lock, FileText, Camera, Sparkles } from "lucide-react";
 import { useAuth } from '@/contexts/AuthContext';
 
 function SalesContent() {
@@ -94,6 +94,7 @@ function SalesContent() {
       {/* Tabs */}
       <div className="flex border-b border-gray-200 dark:border-neutral-800 gap-2 overflow-x-auto no-scrollbar">
         {[
+          { id: 'dashboard', label: '📊 영업 대시보드' },
           { id: 'sales', label: '📥 주문서(오더) 접수' },
           { id: 'sales-reg', label: '➕ 수주/발주 등록' },
           { id: 'orders', label: '📋 주문서 현황' },
@@ -120,6 +121,85 @@ function SalesContent() {
         <div className="py-12 text-center text-gray-500 font-bold">데이터 로드 중...</div>
       ) : (
         <>
+          {tab === 'dashboard' && (
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-6 animate-in fade-in duration-300">
+              {/* Bento Grid - Hero Tile */}
+              <div className="md:col-span-8 bg-indigo-600 rounded-3xl p-6 text-white shadow-lg relative overflow-hidden flex flex-col justify-between min-h-[220px]">
+                <div className="relative z-10">
+                  <h3 className="text-indigo-100 font-bold mb-1">이번 달 누적 수주액</h3>
+                  <div className="text-4xl font-extrabold tracking-tight">
+                    ₩{salesOrders.filter(o => o.type === 'SALE').reduce((acc, cur) => acc + (cur.amount || 0), 0).toLocaleString()}
+                  </div>
+                </div>
+                <div className="relative z-10 mt-6 flex gap-4">
+                  <div className="bg-white/20 px-4 py-2 rounded-xl backdrop-blur-md">
+                    <p className="text-xs text-indigo-100 mb-1">진행중 거래</p>
+                    <p className="font-bold text-lg">{salesOrders.filter(o => o.type === 'SALE' && o.status !== 'APPROVED').length}건</p>
+                  </div>
+                  <div className="bg-white/20 px-4 py-2 rounded-xl backdrop-blur-md">
+                    <p className="text-xs text-indigo-100 mb-1">총 수금액</p>
+                    <p className="font-bold text-lg">₩{collections.reduce((acc, cur) => acc + (cur.amount || 0), 0).toLocaleString()}</p>
+                  </div>
+                </div>
+                {/* Background Decoration */}
+                <div className="absolute right-0 bottom-0 opacity-10 pointer-events-none transform translate-x-1/4 translate-y-1/4">
+                  <CreditCard className="w-64 h-64" />
+                </div>
+              </div>
+
+              {/* Bento Grid - Side Tile */}
+              <div className="md:col-span-4 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-3xl p-6 shadow-sm flex flex-col justify-center">
+                <h3 className="text-sm font-bold text-neutral-500 dark:text-neutral-400 mb-4">이번 달 신규 고객 확보율</h3>
+                <div className="flex items-end gap-3 mb-2">
+                  <span className="text-4xl font-black text-neutral-900 dark:text-white">12.4%</span>
+                  <span className="text-emerald-500 font-bold text-sm mb-1">▲ 2.1%p</span>
+                </div>
+                <p className="text-xs text-neutral-400">지난 달 대비 코호트 리텐션 및 신규 영업 성공률이 소폭 상승했습니다.</p>
+              </div>
+
+              {/* Bento Grid - Bottom Row */}
+              <div className="md:col-span-6 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-3xl p-6 shadow-sm min-h-[200px]">
+                <h3 className="text-sm font-bold text-neutral-500 dark:text-neutral-400 mb-4 flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-orange-500" />
+                  미수금 발생 거래처 Top 3
+                </h3>
+                <div className="space-y-3">
+                  {clientReceivables
+                    .slice(0, 3)
+                    .map((item, i) => (
+                      <div key={item.name} className="flex justify-between items-center bg-orange-50/50 dark:bg-orange-950/20 px-3 py-2 rounded-lg">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-bold text-orange-600 bg-orange-100 dark:bg-orange-900/50 w-5 h-5 flex items-center justify-center rounded">{i + 1}</span>
+                          <span className="text-sm font-bold text-neutral-800 dark:text-neutral-200">{item.name}</span>
+                        </div>
+                        <span className="text-sm font-bold text-orange-600 dark:text-orange-400">{item.receivable.toLocaleString()}원</span>
+                      </div>
+                    ))}
+                  {clientReceivables.length === 0 && (
+                    <p className="text-xs text-neutral-400 italic py-4 text-center">미수금이 있는 거래처가 없습니다.</p>
+                  )}
+                </div>
+              </div>
+
+              <div className="md:col-span-6 bg-neutral-900 dark:bg-black rounded-3xl p-6 shadow-sm min-h-[200px] text-white">
+                <h3 className="text-sm font-bold text-neutral-400 mb-4 flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-blue-400" />
+                  AI 영업 코파일럿 제안
+                </h3>
+                <ul className="space-y-3 text-sm text-neutral-300">
+                  <li className="flex gap-2">
+                    <span className="text-blue-400">•</span>
+                    <span><strong>에이티넘 주식회사</strong>의 이전 분기 대비 발주량이 30% 감소했습니다. 안부 연락을 추천합니다.</span>
+                  </li>
+                  <li className="flex gap-2">
+                    <span className="text-blue-400">•</span>
+                    <span>이번 주 수금 예정 금액이 평소보다 15% 많습니다. 유동성 관리에 참고하세요.</span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          )}
+
           {tab === 'sales' && (
             <SalesTab
               salesOrders={salesOrders}

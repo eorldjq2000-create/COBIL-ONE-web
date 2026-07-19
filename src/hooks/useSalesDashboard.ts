@@ -14,7 +14,7 @@ export function useSalesDashboard() {
   const canWrite = appUser?.role === "master" || appUser?.role === "admin" || appUser?.custom_permissions?.canWriteSales !== false;
   const canApproveOrders = appUser?.role === "master" || appUser?.role === "admin" || appUser?.custom_permissions?.canApproveOrders === true;
 
-  const tab = (searchParams.get("tab") as "sales" | "sales-reg" | "orders" | "order-approvals" | "approved-orders" | "collections") || "sales";
+  const tab = (searchParams.get("tab") as "dashboard" | "sales" | "sales-reg" | "orders" | "order-approvals" | "approved-orders" | "collections") || "sales";
   const switchTab = (t: string) => router.push(`/sales?tab=${t}`, { scroll: false });
 
   const [salesOrders, setSalesOrders] = useState<any[]>([]);

@@ -16,13 +16,8 @@ import {
 // Standalone Granular Components
 import DashboardHeader from "@/components/dashboard/DashboardHeader"
 import AiSearchTab from "@/components/dashboard/AiSearchTab"
-import InventoryTab from "@/components/dashboard/InventoryTab"
-import InventoryItemsTable from "@/components/dashboard/InventoryItemsTable"
 import LockedModuleModal from "@/components/dashboard/LockedModuleModal"
-import PrintOptionModal from "@/components/dashboard/PrintOptionModal"
 import DashboardCalendar from "@/components/DashboardCalendar"
-import LowStockAlerts from "@/components/dashboard/LowStockAlerts"
-import ExpiringItemsAlerts from "@/components/dashboard/ExpiringItemsAlerts"
 
 import { MascotMood } from "@/components/dashboard/Mascot3D"
 
@@ -32,8 +27,6 @@ export default function Dashboard() {
   const localAi = useLocalAi()
   
   const {
-    lowStockItems,
-    expiringItems,
     lists,
     searchQuery,
     setSearchQuery,
@@ -46,23 +39,6 @@ export default function Dashboard() {
     mascotBubble,
     setMascotBubble,
     isCEO,
-    listCounts,
-    isDownloading,
-    allItems,
-    allItemsSearch,
-    setAllItemsSearch,
-    sortColumn,
-    sortDirection,
-    currentPage,
-    setCurrentPage,
-    paginatedItems,
-    totalPages,
-    isPrintModalOpen,
-    setIsPrintModalOpen,
-    printSelectedList,
-    setPrintSelectedList,
-    handleSort,
-    handleDownloadBackup,
   } = useMydbDashboard()
 
   const [mascotDrag, setMascotDrag] = useState({ x: 0, y: 0 })
@@ -347,24 +323,6 @@ export default function Dashboard() {
     }
   }
 
-  const handlePrint = () => {
-    let itemsToPrint = allItems
-    let title = "전체 창고 재고 내역"
-    
-    if (printSelectedList !== "all") {
-      itemsToPrint = allItems.filter(item => item.list_id === printSelectedList)
-      const listName = lists.find(l => l.list_id === printSelectedList)?.list_name || "알 수 없는 창고"
-      title = `[${listName}] 창고 재고 내역`
-    }
-
-    if (itemsToPrint.length === 0) {
-      toast.error("인쇄할 재고 데이터가 없습니다.")
-      return
-    }
-
-    printItems(title, itemsToPrint)
-    setIsPrintModalOpen(false)
-  }
 
   if (appUser?.role === "personal" || !appUser?.company_code) {
     return (
@@ -432,7 +390,6 @@ export default function Dashboard() {
           {[
             { id: 'ai', label: '🔍 AI 검색 홈', icon: Sparkles },
             { id: 'calendar', label: '📅 일정/캘린더', icon: CalendarIcon },
-            { id: 'inventory', label: '📦 재고 대시보드', icon: LayoutDashboard },
           ].map(tabItem => {
             const Icon = tabItem.icon
             const active = dashboardTab === tabItem.id
@@ -489,41 +446,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      {dashboardTab === 'inventory' && (
-        <div className="space-y-6 animate-in fade-in duration-300">
-          <InventoryTab
-            isCEO={isCEO}
-            greetingMessage={greetingMessage}
-            lists={lists}
-            listCounts={listCounts}
-            allItems={allItems}
-            isDownloading={isDownloading}
-            setIsPrintModalOpen={setIsPrintModalOpen}
-            handleDownloadBackup={handleDownloadBackup}
-          />
-          <InventoryItemsTable
-            allItemsSearch={allItemsSearch}
-            setAllItemsSearch={setAllItemsSearch}
-            paginatedItems={paginatedItems}
-            lists={lists}
-            handleSort={handleSort}
-            sortColumn={sortColumn}
-            sortDirection={sortDirection}
-            totalPages={totalPages}
-            currentPage={currentPage}
-            setCurrentPage={setCurrentPage}
-            totalCount={allItems.length}
-            itemsPerPage={50}
-          />
-          {/* 재고 알림 위젯 - 인벤토리 탭 하단 2열 그리드 */}
-          {(lowStockItems.length > 0 || expiringItems.length > 0) && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {lowStockItems.length > 0 && <LowStockAlerts lowStockItems={lowStockItems} lists={lists} />}
-              {isCEO && expiringItems.length > 0 && <ExpiringItemsAlerts expiringItems={expiringItems} lists={lists} />}
-            </div>
-          )}
-        </div>
-      )}
+
 
       {/* Subscription Lock Warning Modal */}
       <LockedModuleModal
@@ -532,15 +455,7 @@ export default function Dashboard() {
         routerPush={router.push}
       />
 
-      {/* Print Configuration Dialog */}
-      <PrintOptionModal
-        isOpen={isPrintModalOpen}
-        onClose={() => setIsPrintModalOpen(false)}
-        printSelectedList={printSelectedList}
-        setPrintSelectedList={setPrintSelectedList}
-        lists={lists}
-        handlePrint={handlePrint}
-      />
+
     </main>
   )
 }
