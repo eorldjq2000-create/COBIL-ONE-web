@@ -36,7 +36,7 @@ export default function BranchTransferContent() {
   } = useBranchTransfer()
 
   return (
-    <main className="w-full h-full overflow-y-auto custom-scrollbar p-6 md:p-8 pb-[200px] animate-in fade-in duration-500">
+    <main className="w-full h-full overflow-y-auto custom-scrollbar p-6 md:p-8 animate-in fade-in duration-500">
       <div className="max-w-5xl mx-auto space-y-6">
       <div>
         <h1 className="text-2xl md:text-3xl font-extrabold text-neutral-900 dark:text-white flex items-center gap-3">
@@ -81,6 +81,8 @@ export default function BranchTransferContent() {
         branches={branches}
       />
       </div>
+      {/* Spacer for bottom scroll padding */}
+      <div className="h-[200px] shrink-0 w-full" />
     </main>
   )
 }

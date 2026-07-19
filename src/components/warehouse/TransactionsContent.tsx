@@ -168,7 +168,7 @@ export default function TransactionsContent() {
   }
 
   return (
-    <main className="w-full h-full overflow-y-auto custom-scrollbar p-4 md:p-8 pb-[200px]">
+    <main className="w-full h-full overflow-y-auto custom-scrollbar p-4 md:p-8">
       <div className="max-w-[95%] mx-auto space-y-6">
         <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
@@ -409,6 +409,8 @@ export default function TransactionsContent() {
         </div>
       </div>
       </div>
+      {/* Spacer for bottom scroll padding */}
+      <div className="h-[200px] shrink-0 w-full" />
     </main>
   )
 }
