@@ -111,9 +111,14 @@ function WarehouseFeed() {
       mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3"
     }`}>
       <SnapScrollContainer initialId={initialId} onSnapChange={handleSnapChange}>
-        {/* Frame 1: Header & KPI Summary */}
-        <DetailDashboardTemplate id="warehouse-summary">
-          <div className="flex flex-col h-full gap-4 md:gap-6 p-4 md:p-6">
+        {/* Frame 1: 대시보드 메인 (원본 디자인 복구) */}
+        <section 
+          id="warehouse-dashboard"
+          className="w-full h-[100dvh] shrink-0 overflow-hidden"
+          style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
+        >
+          <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8 space-y-6 md:space-y-8 pb-20">
+            {/* Header */}
             <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4 shadow-sm shrink-0">
               <div className="flex items-center gap-3">
                 <div className="p-2.5 bg-blue-50 dark:bg-blue-900/30 rounded-lg text-blue-600">
@@ -126,35 +131,21 @@ function WarehouseFeed() {
               </div>
             </div>
             
-            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar">
-              <InventoryTab
-                isCEO={isCEO}
-                greetingMessage={greetingMessage}
-                lists={lists}
-                listCounts={listCounts}
-                allItems={allItems}
-                isDownloading={isDownloading}
-                setIsPrintModalOpen={setIsPrintModalOpen}
-                handleDownloadBackup={handleDownloadBackup}
-              />
-            </div>
-          </div>
-        </DetailDashboardTemplate>
+            {/* KPI Summary */}
+            <InventoryTab
+              isCEO={isCEO}
+              greetingMessage={greetingMessage}
+              lists={lists}
+              listCounts={listCounts}
+              allItems={allItems}
+              isDownloading={isDownloading}
+              setIsPrintModalOpen={setIsPrintModalOpen}
+              handleDownloadBackup={handleDownloadBackup}
+            />
 
-        {/* Frame 2: 입출고 내역 (Step 1 통합) */}
-        <section 
-          id="warehouse-transactions"
-          className="w-full h-[100dvh] shrink-0 overflow-y-auto overscroll-contain"
-          style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
-        >
-          <TransactionsContent />
-        </section>
-
-        {/* Frame 3: Data Table */}
-        <DetailDashboardTemplate id="warehouse-table">
-          <div className="flex flex-col h-full p-4 md:p-6">
-            <h2 className="text-lg font-bold mb-4 text-neutral-900 dark:text-white">전체 재고 리스트</h2>
-            <div className="flex-1 min-h-0 overflow-hidden">
+            {/* Data Table */}
+            <div className="space-y-4">
+              <h2 className="text-lg font-bold text-neutral-900 dark:text-white">전체 재고 리스트</h2>
               <InventoryItemsTable
                 allItemsSearch={allItemsSearch}
                 setAllItemsSearch={setAllItemsSearch}
@@ -170,23 +161,28 @@ function WarehouseFeed() {
                 itemsPerPage={50}
               />
             </div>
-          </div>
-        </DetailDashboardTemplate>
 
-        {/* Frame 4: Alerts */}
-        {(lowStockItems.length > 0 || expiringItems.length > 0) && (
-          <DetailDashboardTemplate id="warehouse-alerts">
-            <div className="flex flex-col h-full p-4 md:p-6">
-              <h2 className="text-lg font-bold mb-4 text-red-500">주의 및 경고 현황</h2>
-              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar">
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 h-full pb-8">
+            {/* Alerts */}
+            {(lowStockItems.length > 0 || expiringItems.length > 0) && (
+              <div className="space-y-4 pt-4 border-t border-neutral-200 dark:border-neutral-800">
+                <h2 className="text-lg font-bold text-red-500">주의 및 경고 현황</h2>
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                   {lowStockItems.length > 0 && <LowStockAlerts lowStockItems={lowStockItems} lists={lists} />}
                   {isCEO && expiringItems.length > 0 && <ExpiringItemsAlerts expiringItems={expiringItems} lists={lists} />}
                 </div>
               </div>
-            </div>
-          </DetailDashboardTemplate>
-        )}
+            )}
+          </main>
+        </section>
+
+        {/* Frame 2: 입출고 내역 (Step 1 통합) */}
+        <section 
+          id="warehouse-transactions"
+          className="w-full h-[100dvh] shrink-0 overflow-hidden"
+          style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
+        >
+          <TransactionsContent />
+        </section>
       </SnapScrollContainer>
 
       <PrintOptionModal

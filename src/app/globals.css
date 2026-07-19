@@ -36,6 +36,15 @@ body {
   background-color: rgba(75, 85, 99, 0.5); /* neutral-600 equivalent */
 }
 
+/* Hide scrollbar utility */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;  /* IE and Edge */
+  scrollbar-width: none;  /* Firefox */
+}
+
 @layer base {
   /* Fix text color for all inputs in dark mode */
   .dark input, .dark select, .dark textarea {

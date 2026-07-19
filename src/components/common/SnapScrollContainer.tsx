@@ -119,7 +119,7 @@ export default function SnapScrollContainer({ children, onSnapChange, initialId 
   return (
     <div
       ref={containerRef}
-      className="w-full h-[100dvh] overflow-y-auto"
+      className="w-full h-[100dvh] overflow-y-auto no-scrollbar"
       style={{
         scrollSnapType: snapEnabled ? "y mandatory" : "none",
         touchAction: "pan-y",
