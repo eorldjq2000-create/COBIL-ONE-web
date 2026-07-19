@@ -49,7 +49,7 @@ export class LocalAiManager {
         this.engine = new MLCEngine();
       }
       this.engine.setInitProgressCallback(initProgressCallback);
-      await this.engine.reload(modelId);
+      await this.engine.reload(modelId, { context_window_size: 4096 });
       
       this.isModelLoaded = true;
       return this.engine;
