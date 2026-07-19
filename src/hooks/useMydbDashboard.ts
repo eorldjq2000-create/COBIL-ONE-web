@@ -88,7 +88,7 @@ export function useMydbDashboard() {
     if (typeof window !== "undefined") {
       router.prefetch("/warehouse/transactions");
       router.prefetch("/warehouse/clients");
-      router.prefetch("/sales/meetings");
+      router.prefetch("/meetings");
       router.prefetch("/settings");
       router.prefetch("/board/notice");
       router.prefetch("/support");
