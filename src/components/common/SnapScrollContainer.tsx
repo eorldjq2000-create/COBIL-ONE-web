@@ -153,28 +153,7 @@ export default function SnapScrollContainer({ children, onSnapChange, initialId 
         touchAction: "pan-y",
       }}
     >
-      {/* 윈도잉/가상화: 현재 화면과 그 전후 요소만 렌더링 (나머지는 빈 높이 유지) */}
-      {childrenArray.map((child: any, index) => {
-        const activeIndex = childrenArray.findIndex(
-          (c: any) => c.props.id === activeId
-        )
-        const isVisible =
-          activeIndex === -1 || Math.abs(activeIndex - index) <= 1
-
-        if (isVisible) {
-          return child
-        }
-
-        // 보이지 않는 슬라이드는 스켈레톤(빈 공간)만 렌더링하여 높이와 ID 유지
-        return (
-          <div
-            key={child.props.id || index}
-            id={child.props.id}
-            className="w-full h-[100dvh] shrink-0"
-            style={{ scrollSnapAlign: "start" }}
-          />
-        )
-      })}
+      {children}
     </div>
   )
 }
