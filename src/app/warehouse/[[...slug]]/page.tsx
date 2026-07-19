@@ -20,6 +20,7 @@ import { printItems } from "@/lib/printUtils"
 import { toast } from "sonner"
 import Footer from "@/components/Footer"
 import { useParams } from "next/navigation"
+import { getPlanLimits } from "@/lib/planLimits"
 import TransactionsContent from "@/components/warehouse/TransactionsContent"
 import BranchTransferContent from "@/components/warehouse/BranchTransferContent"
 import ClientsContent from "@/components/warehouse/ClientsContent"
@@ -59,6 +60,11 @@ function WarehouseFeed() {
   const [greetingMessage, setGreetingMessage] = useState("")
   const [mounted, setMounted] = useState(false)
   const isCEO = appUser?.rank === "대표"
+
+  const canViewTransactions = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewTransactions !== false;
+  const canViewClients = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewClients !== false;
+  const planLimits = getPlanLimits(appUser?.planType)
+  const showClients = planLimits.canUseClients && canViewClients;
 
   useEffect(() => {
     // 숏츠 뷰 전용 글로벌 스크롤 및 외부 푸터 강제 비활성화 (스크롤 꼬임 방지)
@@ -193,13 +199,15 @@ function WarehouseFeed() {
         </section>
 
         {/* Frame 2: 입출고 내역 (Step 1 통합) */}
-        <section 
-          id="warehouse-transactions"
-          className="w-full h-[100dvh] shrink-0 overflow-hidden"
-          style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
-        >
-          <TransactionsContent />
-        </section>
+        {canViewTransactions && (
+          <section 
+            id="warehouse-transactions"
+            className="w-full h-[100dvh] shrink-0 overflow-hidden"
+            style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
+          >
+            <TransactionsContent />
+          </section>
+        )}
 
         {/* Frame 3: 지점 간 재고 이동 (Step 2 통합) */}
         <section 
@@ -211,13 +219,15 @@ function WarehouseFeed() {
         </section>
 
         {/* Frame 4: 거래처 관리 (Step 3 통합) */}
-        <section 
-          id="warehouse-clients"
-          className="w-full h-[100dvh] shrink-0 overflow-hidden"
-          style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
-        >
-          <ClientsContent />
-        </section>
+        {showClients && (
+          <section 
+            id="warehouse-clients"
+            className="w-full h-[100dvh] shrink-0 overflow-hidden"
+            style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
+          >
+            <ClientsContent />
+          </section>
+        )}
 
         {/* 푸터 슬라이드: 마지막에 부드럽게 이어지도록 포함 */}
         <section 
