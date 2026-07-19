@@ -37,7 +37,7 @@ export default function BranchTransferContent() {
 
   return (
     <main className="w-full h-full overflow-y-auto custom-scrollbar p-6 md:p-8 animate-in fade-in duration-500">
-      <div className="max-w-5xl mx-auto space-y-6">
+      <div className="max-w-5xl mx-auto space-y-6 min-h-full">
       <div>
         <h1 className="text-2xl md:text-3xl font-extrabold text-neutral-900 dark:text-white flex items-center gap-3">
           <FolderTree className="w-8 h-8 text-blue-500" />
