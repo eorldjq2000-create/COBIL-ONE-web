@@ -18,6 +18,7 @@ import DashboardHeader from "@/components/dashboard/DashboardHeader"
 import AiSearchTab from "@/components/dashboard/AiSearchTab"
 import LockedModuleModal from "@/components/dashboard/LockedModuleModal"
 import DashboardCalendar from "@/components/DashboardCalendar"
+import WeatherParticles from "@/components/dashboard/WeatherParticles"
 
 import { MascotMood } from "@/components/dashboard/Mascot3D"
 
@@ -397,6 +398,8 @@ export default function Dashboard() {
         .dark .mist-cloud-layer { background: radial-gradient(circle, rgba(220, 225, 235, 0.12) 0%, transparent 70%); }
         .dark .sun-sparkle { background: radial-gradient(circle, rgba(253, 224, 71, 0.85) 0%, rgba(251, 191, 36, 0.45) 50%, rgba(251, 191, 36, 0) 100%); mix-blend-mode: screen; filter: drop-shadow(0 0 3.5px rgba(251, 191, 36, 0.55)); }
       `}} />
+
+      {weather && <WeatherParticles status={weather.status} />}
 
       {/* Header controls and Tab Switcher */}
       <DashboardHeader companyName={appUser?.company_name || ""} weather={weather} />
