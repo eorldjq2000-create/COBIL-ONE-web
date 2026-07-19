@@ -1,0 +1,152 @@
+"use client"
+
+import React, { useEffect, useRef, useState, useMemo } from "react"
+import { useRouter, usePathname, useSearchParams } from "next/navigation"
+
+interface SnapScrollContainerProps {
+  children: React.ReactNode
+  onSnapChange?: (id: string) => void
+  initialId?: string
+}
+
+export default function SnapScrollContainer({ children, onSnapChange, initialId }: SnapScrollContainerProps) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const [activeId, setActiveId] = useState<string | null>(initialId || null)
+  const [snapEnabled, setSnapEnabled] = useState(true)
+  
+  const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+  const lastScrollTime = useRef(0)
+
+  // Virtualization: 현재 활성화된 슬라이드와 앞뒤 슬라이드만 렌더링
+  const childrenArray = useMemo(() => React.Children.toArray(children), [children])
+  
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+
+    // 초기 활성화된 슬라이드로 즉시 스크롤 (Hydration Auto-scroll)
+    if (initialId) {
+      const targetElement = document.getElementById(initialId)
+      if (targetElement) {
+        targetElement.scrollIntoView({ behavior: "instant" })
+      }
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        let maxRatio = 0
+        let targetId = null
+        entries.forEach((entry) => {
+          if (entry.isIntersecting && entry.intersectionRatio > maxRatio) {
+            maxRatio = entry.intersectionRatio
+            targetId = entry.target.id
+          }
+        })
+        if (targetId) {
+          setActiveId(targetId)
+        }
+      },
+      {
+        root: container,
+        threshold: [0.1, 0.5, 0.9],
+      }
+    )
+
+    const childNodes = Array.from(container.children)
+    childNodes.forEach((child) => observer.observe(child))
+
+    return () => {
+      childNodes.forEach((child) => observer.unobserve(child))
+      observer.disconnect()
+    }
+  }, [initialId, childrenArray.length])
+
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+
+    const handleScrollEnd = () => {
+      if (activeId) {
+        onSnapChange?.(activeId)
+        setSnapEnabled(true) // 스크롤 안착 시 스냅 재활성화
+      }
+    }
+
+    container.addEventListener("scrollend", handleScrollEnd)
+    return () => container.removeEventListener("scrollend", handleScrollEnd)
+  }, [activeId, onSnapChange])
+
+  // Overscroll Protection (Wheel & Touch)
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+
+    const handleWheel = (e: WheelEvent) => {
+      const target = e.target as HTMLElement
+      // 내부 스크롤이 가능한 컨텐츠 찾기
+      const scrollable = target.closest('.overflow-y-auto, .overflow-auto') as HTMLElement
+      
+      if (scrollable && scrollable !== container) {
+        const isAtBottom = scrollable.scrollTop + scrollable.clientHeight >= scrollable.scrollHeight - 1
+        const isScrollingDown = e.deltaY > 0
+
+        if (isAtBottom && isScrollingDown) {
+          // 1. 내부 스크롤 바닥 도달 시 부모 스냅 임시 해제
+          setSnapEnabled(false)
+
+          // 2. 임계치(Threshold) 검증 (예: deltaY 100 이상이거나 연속 스크롤)
+          const now = Date.now()
+          if (e.deltaY > 50 || now - lastScrollTime.current < 200) {
+            // 강한 휠이나 연속 휠일 경우 다음 섹션으로 이동 허용
+            // 브라우저 기본 스크롤에 맡기거나 수동으로 scrollTo 호출
+          } else {
+            // 약한 휠은 무시하여 다음 장벽으로 넘어가는 것을 방지
+            e.preventDefault()
+          }
+          lastScrollTime.current = now
+        } else {
+          setSnapEnabled(true)
+        }
+      }
+    }
+
+    container.addEventListener("wheel", handleWheel, { passive: false })
+    return () => container.removeEventListener("wheel", handleWheel)
+  }, [])
+
+  return (
+    <div
+      ref={containerRef}
+      className="w-full h-[100dvh] overflow-y-auto"
+      style={{
+        scrollSnapType: snapEnabled ? "y mandatory" : "none",
+        touchAction: "pan-y",
+      }}
+    >
+      {/* 윈도잉/가상화: 현재 화면과 그 전후 요소만 렌더링 (나머지는 빈 높이 유지) */}
+      {childrenArray.map((child: any, index) => {
+        const activeIndex = childrenArray.findIndex(
+          (c: any) => c.props.id === activeId
+        )
+        const isVisible =
+          activeIndex === -1 || Math.abs(activeIndex - index) <= 1
+
+        if (isVisible) {
+          return child
+        }
+
+        // 보이지 않는 슬라이드는 스켈레톤(빈 공간)만 렌더링하여 높이와 ID 유지
+        return (
+          <div
+            key={child.props.id || index}
+            id={child.props.id}
+            className="w-full h-[100dvh] shrink-0"
+            style={{ scrollSnapAlign: "start" }}
+          />
+        )
+      })}
+    </div>
+  )
+}
