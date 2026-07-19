@@ -130,7 +130,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
             {children}
           </main>
         </div>
-        <div className="sticky bottom-0 -z-10 w-full">
+        <div id="global-footer" className="sticky bottom-0 -z-10 w-full">
           <Footer />
         </div>
       </div>

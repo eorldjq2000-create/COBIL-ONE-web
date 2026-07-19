@@ -61,13 +61,13 @@ function WarehouseFeed() {
   const isCEO = appUser?.rank === "대표"
 
   useEffect(() => {
-    // 숏츠 뷰 전용 글로벌 스크롤 및 푸터 강제 비활성화 (스크롤 꼬임 방지)
+    // 숏츠 뷰 전용 글로벌 스크롤 및 외부 푸터 강제 비활성화 (스크롤 꼬임 방지)
     document.body.style.overflow = "hidden"
-    const footer = document.querySelector("footer")
-    if (footer) footer.style.display = "none"
+    const globalFooter = document.getElementById("global-footer")
+    if (globalFooter) globalFooter.style.display = "none"
     return () => {
       document.body.style.overflow = ""
-      if (footer) footer.style.display = ""
+      if (globalFooter) globalFooter.style.display = ""
     }
   }, [])
 
