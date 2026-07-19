@@ -18,6 +18,7 @@ import PrintOptionModal from "@/components/dashboard/PrintOptionModal"
 import { Package, ShieldAlert, LogOut } from "lucide-react"
 import { printItems } from "@/lib/printUtils"
 import { toast } from "sonner"
+import Footer from "@/components/Footer"
 import { useParams } from "next/navigation"
 import TransactionsContent from "@/components/warehouse/TransactionsContent"
 import BranchTransferContent from "@/components/warehouse/BranchTransferContent"
@@ -209,6 +210,8 @@ function WarehouseFeed() {
           <BranchTransferContent />
         </section>
 
+        </section>
+
         {/* Frame 4: 거래처 관리 (Step 3 통합) */}
         <section 
           id="warehouse-clients"
@@ -216,6 +219,15 @@ function WarehouseFeed() {
           style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
         >
           <ClientsContent />
+        </section>
+
+        {/* 푸터 슬라이드: 마지막에 부드럽게 이어지도록 포함 */}
+        <section 
+          id="warehouse-footer"
+          className="w-full shrink-0 bg-gray-900"
+          style={{ scrollSnapAlign: "end" }}
+        >
+          <Footer />
         </section>
       </SnapScrollContainer>
 
