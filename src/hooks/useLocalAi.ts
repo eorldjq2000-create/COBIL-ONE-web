@@ -72,6 +72,7 @@ export function useLocalAi() {
     setResponse("");
     try { localStorage.setItem("cobil_local_ai_active", "false"); } catch {}
     // 싱글톤 명시적 해제 - 메모리 OS 반환
+    aiManager.clearHistory();
     await aiManager.unloadEngine();
     isInitializingRef.current = false;
   };

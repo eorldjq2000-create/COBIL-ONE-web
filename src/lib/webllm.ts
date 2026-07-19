@@ -6,6 +6,7 @@ export class LocalAiManager {
   private static instance: LocalAiManager | null = null;
   private engine: MLCEngine | null = null;
   private isInitializing: boolean = false;
+  private conversationHistory: { role: string; content: string }[] = [];
 
   private constructor() {}
 
@@ -66,18 +67,39 @@ export class LocalAiManager {
     if (systemPrompt) {
       messages.push({ role: "system", content: systemPrompt });
     }
-    messages.push({ role: "user", content: prompt });
+    
+    // 이전 대화 기록 추가 (최대 10개 메시지 = 5번의 턴)
+    messages.push(...this.conversationHistory.slice(-10));
+    
+    const userMessage = { role: "user", content: prompt };
+    messages.push(userMessage);
 
     try {
       const reply = await this.engine.chat.completions.create({
         messages,
         temperature: 0.7,
       });
-      return reply.choices[0].message.content || "";
+      
+      const assistantMessage = { role: "assistant", content: reply.choices[0].message.content || "" };
+      
+      // 대화 기록 저장
+      this.conversationHistory.push(userMessage);
+      this.conversationHistory.push(assistantMessage);
+      
+      // 메모리 관리: 기록이 너무 길어지면 오래된 것부터 삭제 (최대 20개 유지)
+      if (this.conversationHistory.length > 20) {
+        this.conversationHistory = this.conversationHistory.slice(-20);
+      }
+      
+      return assistantMessage.content;
     } catch (error) {
       console.error("AI Generation Error:", error);
       throw error;
     }
+  }
+
+  public clearHistory(): void {
+    this.conversationHistory = [];
   }
 
   public async unloadEngine(): Promise<void> {
