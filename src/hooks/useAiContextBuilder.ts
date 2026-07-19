@@ -4,6 +4,7 @@ import { useState } from "react";
 import { collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
+import { usePermissionGuard } from "./useAiSearchDownloads";
 
 // 타 지역 위경도 매핑 딕셔너리 (기상청 API 연계용)
 const LOCATION_COORDS: Record<string, { lat: number; lon: number }> = {
@@ -31,13 +32,14 @@ export interface HybridRAGResult {
 export function useAiContextBuilder() {
   const { appUser } = useAuth();
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
+  const { hasPermission } = usePermissionGuard(appUser);
 
   const buildContextualPrompt = async (userQuery: string): Promise<HybridRAGResult> => {
     setIsProcessing(true);
     const cc = appUser?.company_code;
 
     // [Gotcha 4] AI RAG 라우터: 무조건적인 LLM 분류 대신 저지연 규칙/키워드 라우팅 적용
-    const queryContainsInternal = /출하|배송|재고|결재|지출|돈|금액|개수|잔액|전표|회계/i.test(userQuery);
+    const queryContainsInternal = /출하|배송|재고|결재|지출|돈|금액|개수|잔액|전표|회계|회의|미팅|일정|공지|매출|생산/i.test(userQuery);
     const queryContainsExternal = /기상|날씨|태풍|환율|시장동향|외부요인/i.test(userQuery);
 
     let internalContext = "";
@@ -47,8 +49,12 @@ export function useAiContextBuilder() {
 
     // 1. 내부 ERP 데이터 소스 수급 (인텐트 매칭 시 병렬 기동)
     if (queryContainsInternal && cc) {
-      // 재고 부족 분석
+      // 재고 부족 분석 (권한 체크)
       promises.push((async () => {
+        if (!hasPermission("warehouse")) {
+          internalContext += "* [권한 거부] 재고/창고 데이터 열람 권한이 없습니다.\n";
+          return;
+        }
         try {
           const snap = await getDocs(collection(db, "Companies", cc, "Items"));
           const items = snap.docs.map(doc => doc.data());
@@ -77,8 +83,12 @@ export function useAiContextBuilder() {
         }
       })());
 
-      // 월간 지출 총액 요약
+      // 월간 지출 총액 요약 (권한 체크)
       promises.push((async () => {
+        if (!hasPermission("finance")) {
+          internalContext += "* [권한 거부] 회계/지출 데이터 열람 권한이 없습니다.\n";
+          return;
+        }
         try {
           const filterMonth = new Date().toISOString().slice(0, 7);
           const startDay = `${filterMonth}-01`;
@@ -98,9 +108,37 @@ export function useAiContextBuilder() {
         }
       })());
 
+      // 회의 (Meetings) 조회 연동 (지정 참석자 필터링)
+      promises.push((async () => {
+        try {
+          const snap = await getDocs(collection(db, "Companies", cc, "Meetings"));
+          const allMeetings = snap.docs.map(doc => doc.data());
+          
+          const isMaster = appUser?.role === 'master' || appUser?.role === 'admin';
+          const visibleMeetings = allMeetings.filter((m: any) => {
+            const isPublic = !m.participants || m.participants.length === 0;
+            const isCreator = m.created_by === appUser?.uid;
+            const isParticipant = m.participants?.includes(appUser?.uid);
+            return isPublic || isCreator || isParticipant || isMaster;
+          });
+          
+          const recent = visibleMeetings.filter((m:any) => m.status === 'ongoing').slice(0, 5);
+          if (recent.length > 0) {
+            const details = recent.map((m: any) => `[제목: ${m.title}, 생성자: ${m.created_by_name}]`).join(", ");
+            internalContext += `* [ERP 회의 일정] 진행중인 회의: ${recent.length}건 (${details})\n`;
+          }
+        } catch (e) {
+          console.error("ERP 회의 RAG 실패:", e);
+        }
+      })());
+
       // SCM 출하 대기 정보 연동
       if (/출하|배송|송장|택배/i.test(userQuery)) {
         promises.push((async () => {
+          if (!hasPermission("sales") && !hasPermission("warehouse")) {
+             internalContext += "* [권한 거부] 영업 및 창고 데이터 열람 권한이 없어 출하 정보를 볼 수 없습니다.\n";
+             return;
+          }
           try {
             const snap = await getDocs(collection(db, "Companies", cc, "Shipments"));
             const shipments = snap.docs.map(doc => doc.data());
@@ -111,6 +149,62 @@ export function useAiContextBuilder() {
             }
           } catch (e) {
             console.error("ERP 출하 RAG 실패:", e);
+          }
+        })());
+      }
+
+      // 공지사항 (Notices) 연동
+      promises.push((async () => {
+        try {
+          const snap = await getDocs(collection(db, "Companies", cc, "Notices"));
+          const notices = snap.docs.map(doc => doc.data());
+          // 최근 3개 공지
+          const recentNotices = notices.sort((a: any, b: any) => b.created_at - a.created_at).slice(0, 3);
+          if (recentNotices.length > 0) {
+            const details = recentNotices.map((n: any) => `[공지: ${n.title}]`).join(", ");
+            internalContext += `* [ERP 공지사항] 최신 공지: ${details}\n`;
+          }
+        } catch (e) {
+          console.error("ERP 공지사항 RAG 실패:", e);
+        }
+      })());
+
+      // 영업 (Sales) 연동
+      if (/매출|영업|계약|수주/i.test(userQuery)) {
+        promises.push((async () => {
+          if (!hasPermission("sales")) {
+             internalContext += "* [권한 거부] 영업/매출 데이터 열람 권한이 없습니다.\n";
+             return;
+          }
+          try {
+            const filterMonth = new Date().toISOString().slice(0, 7);
+            const startDay = `${filterMonth}-01`;
+            const endDay = `${filterMonth}-31`;
+            const q = query(collection(db, "Companies", cc, "Sales"), where("date", ">=", startDay), where("date", "<=", endDay));
+            const snap = await getDocs(q);
+            const sales = snap.docs.map(doc => doc.data());
+            const total = sales.reduce((sum, s: any) => sum + Number(s.amount || 0), 0);
+            internalContext += `* [ERP 영업/매출] 이번 달 전체 매출액: ${total.toLocaleString()}원\n`;
+          } catch (e) {
+            console.error("ERP 영업 RAG 실패:", e);
+          }
+        })());
+      }
+      
+      // 생산 (Production) 연동
+      if (/생산|작업지시|공정/i.test(userQuery)) {
+        promises.push((async () => {
+          if (!hasPermission("production")) {
+             internalContext += "* [권한 거부] 생산 관리 데이터 열람 권한이 없습니다.\n";
+             return;
+          }
+          try {
+            const snap = await getDocs(collection(db, "Companies", cc, "ProductionOrders"));
+            const orders = snap.docs.map(doc => doc.data());
+            const active = orders.filter((o: any) => o.status !== "COMPLETED");
+            internalContext += `* [ERP 생산 관리] 진행 중인 생산 지시: ${active.length}건\n`;
+          } catch (e) {
+            console.error("ERP 생산 RAG 실패:", e);
           }
         })());
       }

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { db } from "@/lib/firebase"
-import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp, deleteDoc, doc, where } from "firebase/firestore"
+import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp, deleteDoc, doc, where, getDocs } from "firebase/firestore"
 import { useAuth } from "@/contexts/AuthContext"
 import { useRouter } from "next/navigation"
 import { Users, Plus, MessageSquare, ChevronRight, Loader2, Calendar, Trash2, Search, Sparkles } from "lucide-react"
@@ -15,6 +15,9 @@ interface Meeting {
   status: "ongoing" | "completed"
   created_at: any
   summary?: string
+  participants?: string[]
+  created_by?: string
+  created_by_name?: string
 }
 
 import { getPlanLimits } from "@/lib/planLimits"
@@ -31,6 +34,8 @@ export default function MeetingsPage() {
   const [searchQuery, setSearchQuery] = useState("")
   const [usageCount, setUsageCount] = useState(0)
   const [usageMonth, setUsageMonth] = useState("")
+  const [companyUsers, setCompanyUsers] = useState<any[]>([])
+  const [selectedParticipants, setSelectedParticipants] = useState<string[]>([])
 
   const planLimits = getPlanLimits(appUser?.planType)
 
@@ -65,7 +70,16 @@ export default function MeetingsPage() {
         id: doc.id,
         ...doc.data()
       })) as Meeting[]
-      setMeetings(data)
+      
+      const isMaster = appUser.role === 'master' || appUser.role === 'admin'
+      const filteredByAuth = data.filter(m => {
+        const isPublic = !m.participants || m.participants.length === 0
+        const isCreator = m.created_by === appUser.uid
+        const isParticipant = m.participants?.includes(appUser.uid)
+        return isPublic || isCreator || isParticipant || isMaster
+      })
+      
+      setMeetings(filteredByAuth)
       setIsLoading(false)
     }, (error) => {
       console.error("Firestore Error in Meetings:", error)
@@ -76,6 +90,23 @@ export default function MeetingsPage() {
       }
       setIsLoading(false)
     })
+    
+    // Fetch users for designated meetings
+    const fetchUsers = async () => {
+      try {
+        const snap = await getDocs(collection(db, "Companies", appUser.company_code, "Employees"))
+        setCompanyUsers(snap.docs.map(doc => ({ id: doc.id, ...doc.data() })))
+      } catch (e) {
+        // Fallback to global Users
+        try {
+          const snap2 = await getDocs(query(collection(db, "Users"), where("company_code", "==", appUser.company_code)))
+          setCompanyUsers(snap2.docs.map(doc => ({ id: doc.id, ...doc.data() })))
+        } catch (err) {
+          console.error("Fetch users error", err)
+        }
+      }
+    }
+    fetchUsers()
     
     return () => unsubscribe()
   }, [appUser?.company_code, searchDate])
@@ -104,11 +135,13 @@ export default function MeetingsPage() {
         status: "ongoing",
         created_at: serverTimestamp(),
         created_by: appUser.uid,
-        created_by_name: appUser.user_name
+        created_by_name: appUser.user_name,
+        participants: selectedParticipants
       })
       toast.success("회의방이 생성되었습니다.")
       setIsModalOpen(false)
       setNewTitle("")
+      setSelectedParticipants([])
       router.push(`/meetings/${docRef.id}`)
     } catch (error) {
       console.error(error)
@@ -293,6 +326,38 @@ export default function MeetingsPage() {
                   placeholder="예: 주간 업무 보고, 발주처 미팅 등"
                   className="w-full px-4 py-3 rounded-xl bg-neutral-100 dark:bg-neutral-800 border-none focus:ring-2 focus:ring-blue-500 dark:text-white"
                 />
+              </div>
+              <div className="mb-6">
+                <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
+                  지정 참석자 (선택 안함 시 전체 공개)
+                </label>
+                <div className="max-h-40 overflow-y-auto rounded-xl border border-neutral-200 dark:border-neutral-800 p-2 space-y-1">
+                  {companyUsers.filter(u => u.id !== appUser.uid).map(user => {
+                    const isSelected = selectedParticipants.includes(user.id);
+                    return (
+                      <label key={user.id} className="flex items-center gap-3 p-2 hover:bg-neutral-50 dark:hover:bg-neutral-800 rounded-lg cursor-pointer transition-colors">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setSelectedParticipants(prev => [...prev, user.id]);
+                            } else {
+                              setSelectedParticipants(prev => prev.filter(id => id !== user.id));
+                            }
+                          }}
+                          className="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
+                        />
+                        <span className="text-sm font-medium text-neutral-700 dark:text-neutral-300">
+                          {user.user_name || user.name} {user.position && `(${user.position})`}
+                        </span>
+                      </label>
+                    );
+                  })}
+                  {companyUsers.filter(u => u.id !== appUser.uid).length === 0 && (
+                    <p className="text-sm text-neutral-500 p-2 text-center">선택 가능한 직원이 없습니다.</p>
+                  )}
+                </div>
               </div>
               <div className="flex gap-3">
                 <button
