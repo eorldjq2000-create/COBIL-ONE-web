@@ -86,7 +86,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
     const fetchClients = async () => {
       try {
         const snap = await getDocs(query(collection(db, "Companies", companyCode, "Clients")))
-        const data = snap.docs.map(doc => ({ id: doc.id, name: doc.data().name }))
+        const data = snap.docs.map(doc => ({ id: doc.id, name: doc.data().client_name }))
         setClients(data)
       } catch (e) {
         console.error(e)
