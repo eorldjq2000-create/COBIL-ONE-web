@@ -3,7 +3,7 @@
 import React from 'react'
 import { Package, Activity, AlertCircle } from "lucide-react"
 import HeaderWidget from '@/components/dashboard/widgets/HeaderWidget'
-import ProgressWidget from '@/components/dashboard/widgets/ProgressWidget'
+import DashboardPieChart from '@/components/DashboardPieChart'
 import RelationWidget from '@/components/dashboard/widgets/RelationWidget'
 
 interface ProductionDashboardFrameProps {
@@ -45,19 +45,24 @@ export default function ProductionDashboardFrame({ boms, orders }: ProductionDas
           </div>
           
           {/* Bento Grid Layout */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             
-            {/* Left: Progress (span 2) */}
-            <div className="lg:col-span-2 flex flex-col h-full">
-              <ProgressWidget 
-                title={`진행 중인 생산 지시 (${activeOrders}건 가동 중)`}
-                progressPercentage={orders.length ? Math.round((completedOrders / orders.length) * 100) : 0}
-                steps={[
-                  { label: "지시 대기", completed: true },
-                  { label: "생산 가동", completed: activeOrders > 0, current: activeOrders > 0 },
-                  { label: "생산 완료", completed: completedOrders > 0 && activeOrders === 0 }
-                ]}
-              />
+            {/* Left: Pie Chart */}
+            <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm flex flex-col justify-between h-full">
+              <div>
+                <h2 className="text-lg font-bold text-neutral-900 dark:text-white">생산 지시 상태 비율</h2>
+                <p className="text-xs text-neutral-400">대기/진행/완료 상태 분석</p>
+              </div>
+              <div className="mt-4 flex-grow flex items-center justify-center min-h-[300px]">
+                {(() => {
+                  const chartData = [
+                    { name: '진행 중', value: activeOrders, color: '#3b82f6' },
+                    { name: '대기 중', value: pendingOrders, color: '#f97316' },
+                    { name: '생산 완료', value: completedOrders, color: '#10b981' },
+                  ]
+                  return <DashboardPieChart data={chartData} total={orders.length} />
+                })()}
+              </div>
             </div>
 
             {/* Right: KPI Summary Cards */}
