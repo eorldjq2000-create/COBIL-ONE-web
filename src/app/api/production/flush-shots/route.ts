@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server'
 import { getAdminDb } from '@/lib/firebase-admin'
-const adminDb = getAdminDb()
 import { FieldValue } from 'firebase-admin/firestore'
 import { logShotCount } from '@/lib/db/productionOfflineDb'
 
 export async function POST(req: Request) {
   try {
+    const adminDb = getAdminDb()
     const { companyCode, shots } = await req.json()
     if (!companyCode || !shots) {
       return NextResponse.json({ error: "Missing parameters" }, { status: 400 })

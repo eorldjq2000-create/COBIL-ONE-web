@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server'
 import { getAdminDb } from '@/lib/firebase-admin'
-const adminDb = getAdminDb()
 import crypto from 'crypto'
 import { FieldValue } from 'firebase-admin/firestore'
 
@@ -18,6 +17,7 @@ const hashPin = (pin: string) => {
 
 export async function POST(req: Request) {
   try {
+    const adminDb = getAdminDb()
     const { companyCode, managerId, plainPin, actionContext } = await req.json()
     
     // WORM 검증 (예시: 이 엔드포인트 내에서 로그를 수정/삭제하려고 하는지 검사)

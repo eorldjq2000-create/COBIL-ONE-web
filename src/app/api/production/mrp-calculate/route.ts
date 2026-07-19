@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server'
 import { getAdminDb } from '@/lib/firebase-admin'
-const adminDb = getAdminDb()
 import { FieldValue } from 'firebase-admin/firestore'
 
 // Phase 3: FaaS 2원화 분산 라우팅 API
@@ -8,6 +7,7 @@ import { FieldValue } from 'firebase-admin/firestore'
 // 대형 수주(Heavy)는 Vercel 타임아웃을 피해 Firebase Cloud Functions로 오프로딩합니다.
 export async function POST(req: Request) {
   try {
+    const adminDb = getAdminDb()
     const { companyCode, orderId } = await req.json()
     if (!companyCode || !orderId) {
       return NextResponse.json({ error: "Missing parameters" }, { status: 400 })

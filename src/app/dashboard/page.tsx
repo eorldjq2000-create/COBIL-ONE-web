@@ -183,27 +183,31 @@ export default function Dashboard() {
     return result
   }, [searchQuery, allShortcuts])
 
-  // 3. Track search query to trigger mascot walk & repositioning
+  // 3. Track search query to trigger mascot walk & repositioning (디바운스 적용)
   useEffect(() => {
     if (searchQuery.trim() !== "") {
       setIsSearching(true)
-      setMascotMood('walk')
-      setMascotBubble("대표님, 검색 결과를 요기 찾아보러 가요! 🐾")
       
       const t = setTimeout(() => {
         if (matchedShortcuts.length > 0) {
           setMascotMood('wave')
-          setMascotBubble("요기 있어요! 🐶💛")
+          setMascotBubble("빠른 메뉴를 찾았어요! 🐶💛")
         } else {
           setMascotMood('idle')
-          setMascotBubble("그건 아직 준비중이에요... 😢")
+          setMascotBubble("일치하는 메뉴가 없네요... 😢\n엔터를 쳐서 AI에게 물어보세요!")
         }
-      }, 1300)
-      return () => clearTimeout(t)
+      }, 600) // 타이핑 중에는 0.6초간 대기 후 최종 결과만 대답
+      
+      return () => {
+        clearTimeout(t)
+        // 타이핑 중일 때의 임시 상태
+        setMascotMood('walk')
+        setMascotBubble("메뉴 검색 중... 🐾")
+      }
     } else {
       setIsSearching(false)
     }
-  }, [searchQuery, matchedShortcuts, setMascotBubble, setIsSearching])
+  }, [searchQuery, matchedShortcuts])
 
   // 4. Mascot Idle Mood Cycler
   useEffect(() => {

@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server'
 import { getAdminDb } from '@/lib/firebase-admin'
-const adminDb = getAdminDb()
 import { FieldValue } from 'firebase-admin/firestore'
 import crypto from 'crypto'
 // SQLite는 Server-side에서만 로드되어 번들 크래시 방지
@@ -12,6 +11,7 @@ const hashPin = (pin: string) => {
 
 export async function POST(req: Request) {
   try {
+    const adminDb = getAdminDb()
     const { companyCode, orderId, targetStatus, pin, managerId, edge_recorded_at } = await req.json()
     if (!companyCode || !orderId || !targetStatus || !pin) {
       return NextResponse.json({ error: "Missing parameters" }, { status: 400 })
