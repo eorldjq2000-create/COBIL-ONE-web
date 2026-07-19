@@ -78,6 +78,9 @@ export default function SnapScrollContainer({ children, onSnapChange, initialId 
     return () => container.removeEventListener("scrollend", handleScrollEnd)
   }, [activeId, onSnapChange])
 
+  const overscrollAccumulator = useRef(0)
+  const overscrollTimeout = useRef<NodeJS.Timeout | null>(null)
+
   // Overscroll Protection (Wheel & Touch)
   useEffect(() => {
     const container = containerRef.current
@@ -106,6 +109,7 @@ export default function SnapScrollContainer({ children, onSnapChange, initialId 
               if (!((isAtBottom && isScrollingDown) || (isAtTop && isScrollingUp))) {
                 e.preventDefault() // 바깥 껍데기(SnapContainer)가 스냅되는 것을 방지
                 scrollable.scrollTop += e.deltaY
+                overscrollAccumulator.current = 0
                 return
               }
             }
@@ -121,20 +125,23 @@ export default function SnapScrollContainer({ children, onSnapChange, initialId 
 
         // 바닥에서 밑으로 내리거나, 천장에서 위로 올릴 때 락을 건다
         if ((isAtBottom && isScrollingDown) || (isAtTop && isScrollingUp)) {
-          // 1. 부모 스냅 임시 해제
-          setSnapEnabled(false)
+          // Accumulate the wheel delta
+          overscrollAccumulator.current += Math.abs(e.deltaY)
+          
+          if (overscrollTimeout.current) clearTimeout(overscrollTimeout.current)
+          overscrollTimeout.current = setTimeout(() => {
+            overscrollAccumulator.current = 0
+          }, 500)
 
-          // 2. 임계치(Threshold) 검증
-          const now = Date.now()
-          if (Math.abs(e.deltaY) > 50 || now - lastScrollTime.current < 200) {
-            // 강한 휠이나 연속 휠일 경우 이동 허용
+          // 300px 이상의 스크롤 델타가 누적되어야만 다음 슬라이드로 넘어갈 수 있도록 락(Lock)
+          if (overscrollAccumulator.current > 300) {
+             // 락 해제: 브라우저 기본 스크롤(Snap) 허용
           } else {
-            // 약한 휠은 무시하여 다음 장벽으로 넘어가는 것을 방지
-            e.preventDefault()
+             // 락 유지: 스크롤 이벤트 차단하여 스냅 방지
+             e.preventDefault()
           }
-          lastScrollTime.current = now
         } else {
-          setSnapEnabled(true)
+          overscrollAccumulator.current = 0
         }
       }
     }

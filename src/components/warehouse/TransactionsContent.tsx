@@ -168,7 +168,7 @@ export default function TransactionsContent() {
   }
 
   return (
-    <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-[95%] mx-auto p-4 md:p-8 space-y-6 pb-20">
+    <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-[95%] mx-auto p-4 md:p-8 space-y-6 pb-40">
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2 text-neutral-900 dark:text-white">
