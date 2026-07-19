@@ -14,9 +14,9 @@ interface ProductionDashboardFrameProps {
 export default function ProductionDashboardFrame({ boms, orders }: ProductionDashboardFrameProps) {
   // 간단한 통계 계산
   const totalBoms = boms.length
-  const activeOrders = orders.filter(o => o.status === 'in_progress').length
-  const completedOrders = orders.filter(o => o.status === 'completed').length
-  const pendingOrders = orders.filter(o => o.status === 'pending').length
+  const activeOrders = orders.filter(o => o.status === 'IN_PROGRESS').length
+  const completedOrders = orders.filter(o => o.status === 'COMPLETED').length
+  const pendingOrders = orders.filter(o => o.status === 'PLANNED').length
 
   const recentOrders = [...orders]
     .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
@@ -93,7 +93,7 @@ export default function ProductionDashboardFrame({ boms, orders }: ProductionDas
                 id: o.id,
                 title: o.order_number,
                 subtitle: `${o.product_name || '미상'} - ${o.target_qty || 0}${o.unit || '개'}`,
-                value: o.status === 'completed' ? '완료' : o.status === 'in_progress' ? '진행중' : '대기중'
+                value: o.status === 'COMPLETED' ? '완료' : o.status === 'IN_PROGRESS' ? '진행중' : '대기중'
               }))}
             />
             {/* AuditLogWidget Placeholder to match Warehouse layout */}
