@@ -73,8 +73,8 @@ export function usePayStub({
       setLoadingAtt(true)
       setAttError(null)
       try {
-        const firstDay = `${payroll.month}-01`
-        const lastDay = `${payroll.month}-31`
+        const firstDay = `${payroll?.month}-01`
+        const lastDay = `${payroll?.month}-31`
         const q = query(
           collection(db, 'Companies', companyCode, 'Attendance'),
           where('date', '>=', firstDay),
@@ -83,8 +83,8 @@ export function usePayStub({
         const snap = await getDocs(q)
         const records = snap.docs.map(d => d.data())
         
-        const targetUid = payroll.employee_uid
-        const targetName = (payroll.employee_name || '').trim()
+        const targetUid = payroll?.employee_uid
+        const targetName = (payroll?.employee_name || '').trim()
         const monthRecords = records.filter(r => {
           if (targetUid && r.uid) {
             return r.uid === targetUid
@@ -189,7 +189,7 @@ export function usePayStub({
   useEffect(() => {
     if (!isOpen || !payroll) return
 
-    const baseAndBonus = Number(payroll.base_salary || 0) + Number(payroll.bonus || 0)
+    const baseAndBonus = Number(payroll?.base_salary || 0) + Number(payroll?.bonus || 0)
     const defPension = Math.floor(baseAndBonus * (settings.nationalPension / 100) / 10) * 10
     const defHealth = Math.floor(baseAndBonus * (settings.healthInsurance / 100) / 10) * 10
     const defLongTermCare = Math.floor(defHealth * (settings.longTermCare / 100) / 10) * 10
@@ -198,18 +198,18 @@ export function usePayStub({
     const defLocalTax = Math.floor(defIncomeTax * (settings.localTaxRate / 100) / 10) * 10
     
     const defCalcTotalDeduction = defPension + defHealth + defLongTermCare + defEmployment + defIncomeTax + defLocalTax
-    const defSavedDeduction = Number(payroll.deduction || 0)
+    const defSavedDeduction = Number(payroll?.deduction || 0)
     const defOtherDeduction = defSavedDeduction - defCalcTotalDeduction
     const defHourlyWage = Math.floor(baseAndBonus / 209)
 
     setEditValues({
-      baseSalary: payroll.base_salary !== undefined ? Number(payroll.base_salary) : 0,
-      bonus: payroll.bonus !== undefined ? Number(payroll.bonus) : 0,
-      meals: payroll.meals !== undefined ? Number(payroll.meals) : 0,
-      carAllowance: payroll.car_allowance !== undefined ? Number(payroll.car_allowance) : 0,
-      childAllowance: payroll.child_allowance !== undefined ? Number(payroll.child_allowance) : 0,
-      tenureAllowance: payroll.tenure_allowance !== undefined ? Number(payroll.tenure_allowance) : 0,
-      otherAllowance: payroll.other_allowance !== undefined ? Number(payroll.other_allowance) : 0,
+      baseSalary: payroll?.base_salary !== undefined ? Number(payroll?.base_salary) : 0,
+      bonus: payroll?.bonus !== undefined ? Number(payroll?.bonus) : 0,
+      meals: payroll?.meals !== undefined ? Number(payroll?.meals) : 0,
+      carAllowance: payroll?.car_allowance !== undefined ? Number(payroll?.car_allowance) : 0,
+      childAllowance: payroll?.child_allowance !== undefined ? Number(payroll?.child_allowance) : 0,
+      tenureAllowance: payroll?.tenure_allowance !== undefined ? Number(payroll?.tenure_allowance) : 0,
+      otherAllowance: payroll?.other_allowance !== undefined ? Number(payroll?.other_allowance) : 0,
       health: payroll.health !== undefined ? Number(payroll.health) : defHealth,
       longTermCare: payroll.long_term_care !== undefined ? Number(payroll.long_term_care) : defLongTermCare,
       pension: payroll.pension !== undefined ? Number(payroll.pension) : defPension,
@@ -291,9 +291,9 @@ export function usePayStub({
     })
   }
 
-  const currentBase = isEditing ? editValues.baseSalary : Number(payroll.base_salary || 0)
-  const currentBonus = isEditing ? editValues.bonus : Number(payroll.bonus || 0)
-  const currentMeals = isEditing ? editValues.meals : Number(payroll.meals || 0)
+  const currentBase = isEditing ? editValues.baseSalary : Number(payroll?.base_salary || 0)
+  const currentBonus = isEditing ? editValues.bonus : Number(payroll?.bonus || 0)
+  const currentMeals = isEditing ? editValues.meals : Number(payroll?.meals || 0)
   
   const currentTaxable = currentBase + currentBonus 
   const currentTotalPay = currentBase + currentBonus + currentMeals
@@ -313,7 +313,7 @@ export function usePayStub({
   const currentLocalTax = isEditing ? editValues.localTax : (payroll.local_tax !== undefined ? Number(payroll.local_tax) : calculatedLocalTax)
   
   const defaultTotalDeductions = calculatedPension + calculatedHealth + calculatedLongTermCare + calculatedEmployment + calculatedIncomeTax + calculatedLocalTax
-  const currentOtherDeduction = isEditing ? editValues.otherDeduction : (payroll.other_deduction !== undefined ? Number(payroll.other_deduction) : (Number(payroll.deduction || 0) - defaultTotalDeductions))
+  const currentOtherDeduction = isEditing ? editValues.otherDeduction : (payroll.other_deduction !== undefined ? Number(payroll.other_deduction) : (Number(payroll?.deduction || 0) - defaultTotalDeductions))
 
   const currentTotalDeduction = currentPension + currentHealth + currentLongTermCare + currentEmployment + currentIncomeTax + currentLocalTax + currentOtherDeduction
   const currentNetPay = currentTotalPay - currentTotalDeduction
@@ -329,11 +329,11 @@ export function usePayStub({
 
   const handleSave = async () => {
     try {
-      const isCalculated = payroll.id.startsWith('calc-') || payroll.isCalculated
+      const isCalculated = payroll?.id.startsWith('calc-') || payroll.isCalculated
       if (isCalculated) {
         await addDoc(collection(db, 'Companies', companyCode, 'Payrolls'), {
-          employee_uid: payroll.employee_uid || '',
-          employee_name: payroll.employee_name,
+          employee_uid: payroll?.employee_uid || '',
+          employee_name: payroll?.employee_name,
           base_salary: editValues.baseSalary,
           bonus: editValues.bonus,
           meals: editValues.meals,
@@ -358,15 +358,15 @@ export function usePayStub({
           holiday_hours: editValues.holidayHours,
           hourly_wage: editValues.hourlyWage,
           dependents: editValues.dependents,
-          month: payroll.month,
-          work_type: payroll.work_type || '근무자',
+          month: payroll?.month,
+          work_type: payroll?.work_type || '근무자',
           rank: payroll.rank || '사원',
           branch: payroll.branch || '본사',
           status: 'UNPAID',
           created_at: serverTimestamp()
         })
       } else {
-        const docRef = doc(db, 'Companies', companyCode, 'Payrolls', payroll.id)
+        const docRef = doc(db, 'Companies', companyCode, 'Payrolls', payroll?.id)
         await updateDoc(docRef, {
           base_salary: editValues.baseSalary,
           bonus: editValues.bonus,

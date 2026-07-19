@@ -293,9 +293,21 @@ export default function SidebarMenuList({
                   {/* 커스텀 렌더링: 창고 모듈일 때 동적 창고 목록 주입 */}
                   {mod.key === 'warehouse' && (
                     <div className="pt-2 mt-2 border-t border-neutral-100 dark:border-neutral-800">
-                      <span className="text-[10px] font-bold text-neutral-400 dark:text-neutral-500 pl-3 mb-1 block">개별 창고 목록</span>
-                      {lists.map(list => (
-                        <div key={list.list_id} className="group flex items-center justify-between gap-1.5">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setIsListsExpanded(!isListsExpanded);
+                        }}
+                        className="flex items-center justify-between w-full px-3 py-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 transition-colors"
+                      >
+                        <span className="text-[10px] font-bold uppercase tracking-wider">개별 창고 목록</span>
+                        {isListsExpanded ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
+                      </button>
+
+                      {isListsExpanded && (
+                        <div className="mt-1 space-y-1 border-l border-neutral-200 dark:border-neutral-800 ml-3 pl-1">
+                          {lists.map(list => (
+                            <div key={list.list_id} className="group flex items-center justify-between gap-1.5">
                           {editingListId === list.list_id ? (
                             <div className="flex-1 flex gap-1 p-1 bg-neutral-50 rounded-lg ml-2">
                               <input 
@@ -361,6 +373,8 @@ export default function SidebarMenuList({
                           <Plus className="w-3 h-3" />
                           <span>새 창고 추가</span>
                         </button>
+                      )}
+                        </div>
                       )}
                     </div>
                   )}

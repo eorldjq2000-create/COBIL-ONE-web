@@ -48,8 +48,8 @@ export function useSidebarMenu(onClose: () => void) {
   useEffect(() => {
     if (typeof window !== "undefined") {
       router.prefetch("/dashboard")
-      router.prefetch("/transactions")
-      router.prefetch("/clients")
+      router.prefetch("/warehouse/transactions")
+      router.prefetch("/warehouse/clients")
       router.prefetch("/meetings")
       router.prefetch("/settings")
       router.prefetch("/board/notice")

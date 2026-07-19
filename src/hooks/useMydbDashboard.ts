@@ -86,9 +86,9 @@ export function useMydbDashboard() {
   // Page Prefetching
   useEffect(() => {
     if (typeof window !== "undefined") {
-      router.prefetch("/transactions");
-      router.prefetch("/clients");
-      router.prefetch("/meetings");
+      router.prefetch("/warehouse/transactions");
+      router.prefetch("/warehouse/clients");
+      router.prefetch("/sales/meetings");
       router.prefetch("/settings");
       router.prefetch("/board/notice");
       router.prefetch("/support");
