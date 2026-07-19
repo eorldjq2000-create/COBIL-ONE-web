@@ -76,8 +76,11 @@ self.addEventListener('fetch', (event) => {
           }
           // 만약 페이지 탐색(navigation) 요청이 오프라인으로 실패한 경우, 루트(/) 페이지를 반환하여 SPA 구동 시도
           if (event.request.mode === 'navigate') {
-            return caches.match('/');
+            return caches.match('/').then((rootResponse) => {
+              return rootResponse || new Response('Offline', { status: 503, statusText: 'Service Unavailable' });
+            });
           }
+          return new Response('', { status: 503, statusText: 'Service Unavailable' });
         });
       })
   );

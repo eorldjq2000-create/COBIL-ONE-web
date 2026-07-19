@@ -4,15 +4,11 @@ import { useEffect } from 'react';
 
 export default function PrototypeFreeze() {
   useEffect(() => {
-    // Prototype Pollution 방어: SheetJS 등 구버전 취약점 차단
-    try {
-      if (!Object.isFrozen(Object.prototype)) {
-        Object.freeze(Object.prototype);
-        console.log('[Security] Object.prototype frozen to prevent prototype pollution.');
-      }
-    } catch (e) {
-      console.warn('[Security] Could not freeze Object.prototype:', e);
-    }
+    // Prototype Pollution 방어 목적으로 Object.prototype을 얼리면(freeze),
+    // 외부 라이브러리(big.js, recharts 등)가 인스턴스에 valueOf 등을 재정의할 때 
+    // TypeError: Cannot assign to read only property 'valueOf' 에러가 발생합니다.
+    // 따라서 전역 프로토타입 freeze는 해제해야 합니다.
+    console.warn('[Security] Object.prototype freezing is disabled due to library conflicts.');
   }, []);
 
   return null;
