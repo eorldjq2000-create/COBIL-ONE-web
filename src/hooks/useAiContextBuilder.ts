@@ -134,7 +134,14 @@ export function useAiContextBuilder() {
 
       // 날씨 수급 (인천 항구 등 날씨 분석)
       promises.push((async () => {
-        const region = /인천/i.test(userQuery) ? "인천" : "서울";
+        let region = "서울";
+        for (const loc of Object.keys(LOCATION_COORDS)) {
+          if (userQuery.includes(loc)) {
+            region = loc;
+            break;
+          }
+        }
+        
         try {
           const coord = LOCATION_COORDS[region];
           const res = await fetch(`/api/finance/weather?lat=${coord.lat}&lon=${coord.lon}`);
