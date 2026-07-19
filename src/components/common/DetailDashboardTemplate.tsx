@@ -9,7 +9,7 @@ export default function DetailDashboardTemplate({ id, children }: DetailDashboar
   return (
     <section
       id={id}
-      className="w-full flex flex-col p-4 md:p-6"
+      className="w-full flex flex-col p-4 md:p-6 overflow-y-auto custom-scrollbar pb-40"
       style={{
         // 1. Dynamic viewport height to prevent cutoff from mobile address bars
         height: "100dvh",

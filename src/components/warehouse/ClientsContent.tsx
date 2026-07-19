@@ -33,7 +33,8 @@ export default function ClientsContent() {
   if (!appUser) return null
   if (!planLimits.canUseClients || !hasCustomPermission) {
     return (
-      <main className="w-full h-full overflow-y-auto custom-scrollbar p-6 md:p-8 max-w-5xl mx-auto space-y-6 pb-40 animate-in fade-in duration-500">
+      <main className="w-full h-full overflow-y-auto custom-scrollbar p-6 md:p-8 pb-40 animate-in fade-in duration-500">
+        <div className="max-w-5xl mx-auto space-y-6">
         <div className="flex flex-col items-center justify-center min-h-[60vh] p-4 text-center">
           <div className="bg-neutral-100 dark:bg-neutral-800 rounded-full p-6 mb-6">
             <Building2 className="w-12 h-12 text-neutral-400" />
@@ -59,6 +60,7 @@ export default function ClientsContent() {
               요금제 업그레이드
             </Link>
           )}
+        </div>
         </div>
       </main>
     )
@@ -216,7 +218,8 @@ export default function ClientsContent() {
   }
 
   return (
-    <main className="w-full h-full overflow-y-auto custom-scrollbar p-6 md:p-8 max-w-5xl mx-auto space-y-6 pb-40 animate-in fade-in duration-500">
+    <main className="w-full h-full overflow-y-auto custom-scrollbar p-6 md:p-8 pb-40 animate-in fade-in duration-500">
+      <div className="max-w-5xl mx-auto space-y-6">
       <header className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-black tracking-tight text-neutral-900 dark:text-white flex items-center gap-3">
@@ -583,6 +586,7 @@ export default function ClientsContent() {
             ))
           )}
         </div>
+      </div>
       </div>
     </main>
   )

@@ -168,8 +168,9 @@ export default function TransactionsContent() {
   }
 
   return (
-    <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-[95%] mx-auto p-4 md:p-8 space-y-6 pb-40">
-      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <main className="w-full h-full overflow-y-auto custom-scrollbar p-4 md:p-8 pb-40">
+      <div className="max-w-[95%] mx-auto space-y-6">
+        <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2 text-neutral-900 dark:text-white">
             <ClipboardList className="w-6 h-6 text-blue-500" />
@@ -406,6 +407,7 @@ export default function TransactionsContent() {
             ))
           )}
         </div>
+      </div>
       </div>
     </main>
   )

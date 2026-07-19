@@ -99,9 +99,9 @@ function WarehouseFeed() {
 
   // 스냅 뷰 변경 시 URL 업데이트 핸들러
   const handleSnapChange = (id: string) => {
-    // id 형식: warehouse-summary, warehouse-transactions, warehouse-branch-transfer ...
+    // id 형식: warehouse-dashboard, warehouse-transactions, warehouse-branch-transfer ...
     const route = id.replace("warehouse-", "")
-    if (route === "summary") {
+    if (route === "dashboard" || route === "summary") {
       router.replace("/warehouse", { scroll: false })
     } else {
       router.replace(`/warehouse/${route}`, { scroll: false })
