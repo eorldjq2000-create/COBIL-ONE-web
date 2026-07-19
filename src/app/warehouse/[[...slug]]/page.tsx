@@ -101,11 +101,9 @@ function WarehouseFeed() {
   const handleSnapChange = (id: string) => {
     // id 형식: warehouse-dashboard, warehouse-transactions, warehouse-branch-transfer ...
     const route = id.replace("warehouse-", "")
-    if (route === "dashboard" || route === "summary") {
-      router.replace("/warehouse", { scroll: false })
-    } else {
-      router.replace(`/warehouse/${route}`, { scroll: false })
-    }
+    const newUrl = (route === "dashboard" || route === "summary") ? "/warehouse" : `/warehouse/${route}`
+    // Next.js 라우터를 사용하면 리렌더링 및 데이터 재호출(2번 불러옴) 현상이 발생하므로 네이티브 브라우저 API 사용
+    window.history.replaceState(null, "", newUrl)
   }
 
   return (
