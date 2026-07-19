@@ -60,6 +60,17 @@ function WarehouseFeed() {
   const isCEO = appUser?.rank === "대표"
 
   useEffect(() => {
+    // 숏츠 뷰 전용 글로벌 스크롤 및 푸터 강제 비활성화 (스크롤 꼬임 방지)
+    document.body.style.overflow = "hidden"
+    const footer = document.querySelector("footer")
+    if (footer) footer.style.display = "none"
+    return () => {
+      document.body.style.overflow = ""
+      if (footer) footer.style.display = ""
+    }
+  }, [])
+
+  useEffect(() => {
     setMounted(true)
     if (isCEO) {
       setGreetingMessage("재고 및 창고 현황을 실시간으로 확인하세요. 📦")
