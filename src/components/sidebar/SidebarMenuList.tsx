@@ -385,6 +385,15 @@ export default function SidebarMenuList({
         })}
       </div>
 
+      {/* 5. 온라인 회의 */}
+      <NavItem 
+        href="/meetings" 
+        icon={HeadphonesIcon} 
+        label="온라인 회의 (AI)" 
+        pathname={pathname} 
+        onClose={onClose} 
+      />
+
       {/* 6. 공지사항 */}
       <NavItem 
         href="/board/notice" 
