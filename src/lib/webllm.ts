@@ -6,6 +6,7 @@ export class LocalAiManager {
   private static instance: LocalAiManager | null = null;
   private engine: MLCEngine | null = null;
   private isInitializing: boolean = false;
+  private isModelLoaded: boolean = false;
   private conversationHistory: { role: string; content: string }[] = [];
 
   private constructor() {}
@@ -26,7 +27,7 @@ export class LocalAiManager {
     modelId: string = DEFAULT_MODEL_ID,
     onProgress: (progress: number, text: string) => void
   ): Promise<MLCEngine> {
-    if (this.engine) {
+    if (this.isModelLoaded && this.engine) {
       return this.engine;
     }
 
@@ -44,12 +45,14 @@ export class LocalAiManager {
         onProgress(report.progress, report.text);
       };
 
-      const engine = new MLCEngine();
-      engine.setInitProgressCallback(initProgressCallback);
-      await engine.reload(modelId);
-
-      this.engine = engine;
-      return engine;
+      if (!this.engine) {
+        this.engine = new MLCEngine();
+      }
+      this.engine.setInitProgressCallback(initProgressCallback);
+      await this.engine.reload(modelId);
+      
+      this.isModelLoaded = true;
+      return this.engine;
     } catch (error) {
       console.error("Local AI Initialization Failed:", error);
       throw error;
@@ -59,7 +62,7 @@ export class LocalAiManager {
   }
 
   public async generateResponse(prompt: string, systemPrompt?: string): Promise<string> {
-    if (!this.engine) {
+    if (!this.engine || !this.isModelLoaded) {
       throw new Error("AI 엔진이 로드되지 않았습니다. 먼저 토글을 활성화하세요.");
     }
 
@@ -105,12 +108,12 @@ export class LocalAiManager {
   public async unloadEngine(): Promise<void> {
     if (this.engine) {
       await this.engine.unload();
-      this.engine = null;
+      this.isModelLoaded = false;
       console.log("Local AI Engine successfully unloaded from memory.");
     }
   }
 
   public isLoaded(): boolean {
-    return this.engine !== null;
+    return this.isModelLoaded;
   }
 }
