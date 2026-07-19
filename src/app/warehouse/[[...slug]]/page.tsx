@@ -210,8 +210,6 @@ function WarehouseFeed() {
           <BranchTransferContent />
         </section>
 
-        </section>
-
         {/* Frame 4: 거래처 관리 (Step 3 통합) */}
         <section 
           id="warehouse-clients"
