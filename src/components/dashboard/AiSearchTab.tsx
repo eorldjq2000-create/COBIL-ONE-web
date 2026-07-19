@@ -144,32 +144,6 @@ export default function AiSearchTab({
   }, [weather, appUser, branches]);
 
   // AI ON: ERP 질문 전송 / AI OFF: 메뉴 바로가기
-  // 3. Track search query to trigger mascot walk & repositioning (디바운스 적용)
-  useEffect(() => {
-    if (searchQuery.trim() !== "") {
-      setIsSearching(true)
-      
-      const t = setTimeout(() => {
-        if (matchedShortcuts.length > 0) {
-          setMascotMood('wave')
-          setMascotBubble("빠른 메뉴를 찾았어요! 🐶💛")
-        } else {
-          setMascotMood('idle')
-          setMascotBubble("일치하는 메뉴가 없네요... 😢\n엔터를 쳐서 AI에게 물어보세요!")
-        }
-      }, 600) // 타이핑 중에는 조용히 있다가 0.6초 멈추면 결과만 대답
-      
-      return () => {
-        clearTimeout(t)
-        // 타이핑 중일 때의 임시 상태
-        setMascotMood('walk')
-        setMascotBubble("메뉴 검색 중... 🐾")
-      }
-    } else {
-      setIsSearching(false)
-    }
-  }, [searchQuery, matchedShortcuts, setMascotBubble, setIsSearching, setMascotMood])
-
   const handleSearchSubmit = async () => {
     if (!searchQuery.trim()) return;
     if (localAi.isAiActive) {
