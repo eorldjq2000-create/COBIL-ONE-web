@@ -87,7 +87,8 @@ export default function SnapScrollContainer({ children, onSnapChange, initialId 
     if (!container) return
 
     const handleWheel = (e: WheelEvent) => {
-      const target = e.target as HTMLElement;\n      const isScrollingDown = e.deltaY > 0
+      const target = e.target as HTMLElement;
+      const isScrollingDown = e.deltaY > 0
       const isScrollingUp = e.deltaY < 0
 
       // 내부 스크롤이 가능한 컨텐츠 찾기 (마우스가 올라간 곳 기준)
