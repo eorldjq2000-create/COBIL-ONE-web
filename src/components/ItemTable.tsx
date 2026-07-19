@@ -59,6 +59,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
     totalPages,
     companyCode,
     handleSaveEdit,
+    handleSaveQuantityAndUnit,
     handleAddNewItem,
     handleDeleteItem,
     handleMoveItems,
@@ -68,6 +69,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
 
   // Local state for modals in UI
   const [clients, setClients] = useState<{ id: string; name: string }[]>([])
+  const [editUnitValue, setEditUnitValue] = useState<string>("")
   
   // Transaction Modal state
   const [transactionItem, setTransactionItem] = useState<Item | null>(null)
@@ -416,18 +418,52 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                       </button>
                       <div
                         className="min-w-[4rem] text-center cursor-pointer group/qty"
-                        onDoubleClick={() => handleDoubleClick(item, "quantity")}
+                        onDoubleClick={() => {
+                          handleDoubleClick(item, "quantity")
+                          setEditUnitValue(item.unit || "개")
+                        }}
                       >
                         {editingId === item.item_id && editField === "quantity" ? (
-                          <input
-                            ref={inputRef}
-                            type="number"
-                            value={editValue}
-                            onChange={e => setEditValue(e.target.value)}
-                            onBlur={() => handleSaveEdit(item, "quantity", editValue)}
-                            onKeyDown={e => handleKeyDown(e, item)}
-                            className="w-16 p-1 text-center border-2 border-blue-500 rounded bg-white dark:bg-neutral-950 focus:outline-none"
-                          />
+                          <div className="flex flex-col items-center gap-1">
+                            <div className="flex items-center gap-1 bg-white dark:bg-neutral-950 p-1 rounded border-2 border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/50">
+                              <input
+                                ref={inputRef}
+                                type="number"
+                                value={editValue}
+                                onChange={e => setEditValue(e.target.value)}
+                                onKeyDown={e => {
+                                  if (e.key === "Enter") {
+                                    handleSaveQuantityAndUnit(item, Number(editValue), editUnitValue)
+                                  } else if (e.key === "Escape") {
+                                    setEditingId(null)
+                                    setEditField(null)
+                                  }
+                                }}
+                                className="w-12 text-center bg-transparent focus:outline-none"
+                              />
+                              <select
+                                value={editUnitValue}
+                                onChange={e => setEditUnitValue(e.target.value)}
+                                onKeyDown={e => {
+                                  if (e.key === "Enter") {
+                                    handleSaveQuantityAndUnit(item, Number(editValue), editUnitValue)
+                                  } else if (e.key === "Escape") {
+                                    setEditingId(null)
+                                    setEditField(null)
+                                  }
+                                }}
+                                className="w-14 text-xs bg-transparent focus:outline-none cursor-pointer"
+                              >
+                                {['개', 'BOX', 'kg', 'g', 'L', 'ml', 'm', 'cm', 'set'].map(u => <option key={u} value={u}>{u}</option>)}
+                              </select>
+                            </div>
+                            <button
+                              onClick={() => handleSaveQuantityAndUnit(item, Number(editValue), editUnitValue)}
+                              className="text-[10px] px-2 py-0.5 bg-blue-100 text-blue-700 hover:bg-blue-200 dark:bg-blue-900/50 dark:text-blue-300 rounded font-bold w-full"
+                            >
+                              저장(Enter)
+                            </button>
+                          </div>
                         ) : (
                           <div className="flex flex-col items-center">
                             <span className="text-base font-bold text-neutral-900 dark:text-white leading-none">{item.quantity}</span>

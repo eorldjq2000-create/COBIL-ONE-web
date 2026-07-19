@@ -106,7 +106,17 @@ export default function MasterItemTable({ items, onEdit, onDelete }: MasterItemT
                       <input type="text" disabled={submitting} value={editSkuCode} onChange={e => setEditSkuCode(e.target.value)} className="p-1 text-xs border rounded w-full dark:bg-neutral-850 font-mono" />
                     </td>
                     <td className="p-4">
-                      <input type="text" disabled={submitting} value={editUnit} onChange={e => setEditUnit(e.target.value)} className="p-1 text-xs border rounded w-16 dark:bg-neutral-850" />
+                      <select disabled={submitting} value={editUnit} onChange={e => setEditUnit(e.target.value)} className="p-1 text-xs border rounded w-16 dark:bg-neutral-850">
+                        <option value="개">개</option>
+                        <option value="BOX">BOX</option>
+                        <option value="kg">kg</option>
+                        <option value="g">g</option>
+                        <option value="L">L</option>
+                        <option value="ml">ml</option>
+                        <option value="m">m</option>
+                        <option value="cm">cm</option>
+                        <option value="set">set</option>
+                      </select>
                     </td>
                     <td className="p-4 text-right font-mono font-bold">{item.quantity}</td>
                     <td className="p-4">

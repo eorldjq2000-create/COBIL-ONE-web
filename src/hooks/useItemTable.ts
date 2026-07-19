@@ -149,6 +149,64 @@ export function useItemTable(listId: string, folderId: string) {
     }
   };
 
+  const handleSaveQuantityAndUnit = async (item: Item, qty: number, unit: string) => {
+    if (!companyCode || !listId) return;
+    if (isNaN(qty)) {
+      toast.error("숫자 형식으로 입력해주세요.");
+      return;
+    }
+    try {
+      const docRef = doc(db, "Companies", companyCode, "Lists", listId, "Items", item.item_id);
+      
+      const safetyStock = item.safety_stock || 0;
+      const status = qty <= safetyStock ? (qty === 0 ? "품절" : "부족") : "정상";
+      
+      await runTransaction(db, async (transaction) => {
+        const itemDoc = await transaction.get(docRef);
+        if (!itemDoc.exists()) throw new Error("Document does not exist!");
+        
+        const currentQty = itemDoc.data().quantity || 0;
+        
+        transaction.update(docRef, {
+          quantity: qty,
+          unit: unit,
+          status: status,
+          updated_at: serverTimestamp()
+        });
+
+        // Add history log only if quantity actually changed
+        if (currentQty !== qty) {
+          const type = qty > currentQty ? "IN" : "OUT";
+          const diff = Math.abs(qty - currentQty);
+          const txLogRef = doc(collection(db, "Companies", companyCode, "Inventory_Transactions"));
+          transaction.set(txLogRef, {
+            company_code: companyCode,
+            list_id: listId,
+            item_id: item.item_id,
+            item_name: item.item_name,
+            sku_code: item.sku_code || null,
+            type,
+            quantity: diff,
+            prev_quantity: currentQty,
+            next_quantity: qty,
+            memo: "관리자 직접 재고수정",
+            created_at: serverTimestamp(),
+            created_by: appUser?.uid || null,
+            manager_name: appUser?.user_name || null
+          });
+        }
+      });
+      
+      toast.success("수량 및 단위가 저장되었습니다.");
+    } catch (e) {
+      console.error(e);
+      toast.error("저장 중 오류가 발생했습니다.");
+    } finally {
+      setEditingId(null);
+      setEditField(null);
+    }
+  };
+
   const handleAddNewItem = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!companyCode || !listId || !folderId || isAddingItem) return;
@@ -408,6 +466,7 @@ export function useItemTable(listId: string, folderId: string) {
     totalPages,
     companyCode,
     handleSaveEdit,
+    handleSaveQuantityAndUnit,
     handleAddNewItem,
     handleDeleteItem,
     handleMoveItems,

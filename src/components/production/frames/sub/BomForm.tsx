@@ -72,7 +72,7 @@ export default function BomForm({
               <div className="bg-gray-50 dark:bg-neutral-800/50 p-4 rounded-xl border border-gray-100 dark:border-neutral-800">
                 <div className="flex items-center justify-between mb-3">
                   <label className="text-sm font-bold text-gray-700 dark:text-gray-300">투입 자재 (1개 생산 기준)</label>
-                  <button type="button" onClick={() => setBomForm(f => ({ ...f, materials: [...f.materials, { name: '', qty: '', unit: 'kg' }] }))} className="text-xs text-indigo-600 font-bold bg-indigo-50 px-3 py-1.5 rounded-lg flex items-center gap-1">열 추가</button>
+                  <button type="button" onClick={() => setBomForm(f => ({ ...f, materials: [...f.materials, { name: '', qty: '', unit: '개' }] }))} className="text-xs text-indigo-600 font-bold bg-indigo-50 px-3 py-1.5 rounded-lg flex items-center gap-1">열 추가</button>
                 </div>
                 <div className="space-y-2">
                   {bomForm.materials.map((m, i) => (
@@ -80,7 +80,7 @@ export default function BomForm({
                       <input placeholder="자재명" value={m.name} onChange={e => { const ms = [...bomForm.materials]; ms[i].name = e.target.value; setBomForm(f => ({ ...f, materials: ms })) }} className="flex-1 px-3 py-2 border-none rounded text-sm outline-none bg-transparent" />
                       <input placeholder="수량" type="number" step="0.01" value={m.qty} onChange={e => { const ms = [...bomForm.materials]; ms[i].qty = e.target.value; setBomForm(f => ({ ...f, materials: ms })) }} className="w-20 px-3 py-2 border-none rounded text-sm text-right font-medium outline-none bg-transparent" />
                       <select value={m.unit} onChange={e => { const ms = [...bomForm.materials]; ms[i].unit = e.target.value; setBomForm(f => ({ ...f, materials: ms })) }} className="w-20 px-2 py-2 border-none rounded text-sm font-medium outline-none cursor-pointer bg-transparent">
-                        {['kg', 'g', 'L', 'mL', '개', 'm', 'EA'].map(u => <option key={u}>{u}</option>)}
+                        {['개', 'BOX', 'kg', 'g', 'L', 'ml', 'm', 'cm', 'set'].map(u => <option key={u} value={u}>{u}</option>)}
                       </select>
                       {bomForm.materials.length > 1 && <button type="button" onClick={() => setBomForm(f => ({ ...f, materials: f.materials.filter((_, j) => j !== i) }))} className="p-1.5 text-gray-400 hover:text-red-500 rounded-md"><X className="w-4 h-4" /></button>}
                     </div>

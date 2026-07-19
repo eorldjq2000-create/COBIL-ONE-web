@@ -66,14 +66,22 @@ export default function AddItemForm({
         </div>
         <div>
           <label className="block text-xs font-bold text-neutral-500 mb-1.5">단위 *</label>
-          <input
+          <select
             required
-            type="text"
-            placeholder="개, Box, kg 등"
             value={newItem.unit}
             onChange={e => setNewItem((prev: any) => ({ ...prev, unit: e.target.value }))}
             className="w-full p-2.5 bg-white dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50"
-          />
+          >
+            <option value="개">개</option>
+            <option value="BOX">BOX</option>
+            <option value="kg">kg</option>
+            <option value="g">g</option>
+            <option value="L">L</option>
+            <option value="ml">ml</option>
+            <option value="m">m</option>
+            <option value="cm">cm</option>
+            <option value="set">set</option>
+          </select>
         </div>
         <div>
           <label className="block text-xs font-bold text-neutral-500 mb-1.5">초기 수량 *</label>
