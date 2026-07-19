@@ -178,12 +178,8 @@ export function useAiContextBuilder() {
           : "EXTERNAL_ONLY",
     };
 
-    // 4. 고도의 팩트 기반 컨텍스트 유니피케이션 프롬프트 합성 및 출처 표기 강제 정책 바인딩
+    // 4. 고도의 팩트 기반 컨텍스트 유니피케이션 프롬프트 합성
     const groundedPrompt = `
-You are the COBIL-1 ERP Interactive Intelligence Assistant.
-Answer the user's query utilizing the grounding facts provided below.
-Each answer statement must be accompanied by its strict reference locator (e.g., [REF:doc_id] or [SQL:query_hash]) based on the actual source of truth.
-Do not infer, assume, or hallucinate anything outside the factual context. If you cannot find the answer, clearly state the data gap.
 
 [Grounding Facts - Internal ERP Sources]
 ${internalContext || "No internal context requested or retrieved."}
@@ -193,9 +189,6 @@ ${externalContext || "No external web context requested or retrieved."}
 
 [User Query]
 ${userQuery}
-
-[Unified Synthesis Goal]
-Analyze the impact of weather trends on the current internal shipments delays if both datasets are populated.
 `;
 
     setIsProcessing(false);
