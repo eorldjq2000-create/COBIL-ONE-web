@@ -87,11 +87,13 @@ export default function SnapScrollContainer({ children, onSnapChange, initialId 
     if (!container) return
 
     const handleWheel = (e: WheelEvent) => {
-      const target = e.target as HTMLElement
-      // 내부 스크롤이 가능한 컨텐츠 찾기
+      const target = e.target as HTMLElement;\n      const isScrollingDown = e.deltaY > 0
+      const isScrollingUp = e.deltaY < 0
+
+      // 내부 스크롤이 가능한 컨텐츠 찾기 (마우스가 올라간 곳 기준)
       let scrollable = target.closest('.overflow-y-auto, .overflow-auto') as HTMLElement
       
-      // 만약 스크롤 타겟이 컨테이너 자신이거나 외부 여백인 경우, 활성화된 슬라이드의 내부 스크롤 영역을 찾아서 연결 (Scroll routing)
+      // 스크롤 타겟이 바깥 껍데기거나 없으면, 현재 활성화된 슬라이드의 내부 스크롤 영역을 강제로 찾음
       if (!scrollable || scrollable === container) {
         if (activeId) {
           const activeSlide = document.getElementById(activeId)
@@ -99,49 +101,40 @@ export default function SnapScrollContainer({ children, onSnapChange, initialId 
             const innerScrollable = activeSlide.querySelector('.overflow-y-auto, .overflow-auto') as HTMLElement
             if (innerScrollable) {
               scrollable = innerScrollable
-              
-              const isAtBottom = scrollable.scrollTop + scrollable.clientHeight >= scrollable.scrollHeight - 1
-              const isAtTop = scrollable.scrollTop <= 1
-              const isScrollingDown = e.deltaY > 0
-              const isScrollingUp = e.deltaY < 0
-
-              // 바닥을 뚫고 내려가거나 천장을 뚫고 올라가는 상황이 아니라면, 내부 스크롤을 프로그램적으로 이동시킴
-              if (!((isAtBottom && isScrollingDown) || (isAtTop && isScrollingUp))) {
-                e.preventDefault() // 바깥 껍데기(SnapContainer)가 스냅되는 것을 방지
-                scrollable.scrollTop += e.deltaY
-                overscrollAccumulator.current = 0
-                return
-              }
             }
           }
         }
       }
 
       if (scrollable && scrollable !== container) {
-        const isAtBottom = scrollable.scrollTop + scrollable.clientHeight >= scrollable.scrollHeight - 1
-        const isAtTop = scrollable.scrollTop <= 1
-        const isScrollingDown = e.deltaY > 0
-        const isScrollingUp = e.deltaY < 0
+        const isAtBottom = scrollable.scrollTop + scrollable.clientHeight >= scrollable.scrollHeight - 2 // 오차 보정
+        const isAtTop = scrollable.scrollTop <= 2
 
-        // 바닥에서 밑으로 내리거나, 천장에서 위로 올릴 때 락을 건다
-        if ((isAtBottom && isScrollingDown) || (isAtTop && isScrollingUp)) {
-          // Accumulate the wheel delta
-          overscrollAccumulator.current += Math.abs(e.deltaY)
-          
-          if (overscrollTimeout.current) clearTimeout(overscrollTimeout.current)
-          overscrollTimeout.current = setTimeout(() => {
-            overscrollAccumulator.current = 0
-          }, 500)
-
-          // 300px 이상의 스크롤 델타가 누적되어야만 다음 슬라이드로 넘어갈 수 있도록 락(Lock)
-          if (overscrollAccumulator.current > 300) {
-             // 락 해제: 브라우저 기본 스크롤(Snap) 허용
-          } else {
-             // 락 유지: 스크롤 이벤트 차단하여 스냅 방지
-             e.preventDefault()
+        // 바닥을 뚫고 내려가거나 천장을 뚫고 올라가는 상황이 아니라면, 자연스럽게 내부 스크롤
+        if (!((isAtBottom && isScrollingDown) || (isAtTop && isScrollingUp))) {
+          // 마우스가 바깥 여백에 있어도 내부를 스크롤시키기 위해 deltaY 만큼 이동
+          if (!target.closest('.overflow-y-auto, .overflow-auto') || target.closest('.overflow-y-auto, .overflow-auto') === container) {
+            e.preventDefault()
+            scrollable.scrollTop += e.deltaY
           }
-        } else {
           overscrollAccumulator.current = 0
+          return
+        }
+
+        // --- 여기서부터는 바닥(또는 천장)에 닿은 상태에서 더 스크롤하려는 경우 ---
+        overscrollAccumulator.current += Math.abs(e.deltaY)
+        
+        if (overscrollTimeout.current) clearTimeout(overscrollTimeout.current)
+        overscrollTimeout.current = setTimeout(() => {
+          overscrollAccumulator.current = 0
+        }, 300) // 0.3초간 추가 스크롤이 없으면 누적값 초기화 (더 짧게 설정하여 확실하게 멈췄을 때만 리셋)
+
+        // 누적 스크롤 델타가 500 이상이어야만 락 해제 (강력한 락)
+        if (overscrollAccumulator.current > 500) {
+           // 락 해제: 브라우저 기본 스크롤(Snap)을 허용하여 다음 슬라이드로 넘어가게 함
+        } else {
+           // 락 유지: 500이 넘기 전까지는 스크롤 이벤트를 차단하여 절대 안 넘어가게 막음
+           e.preventDefault()
         }
       }
     }

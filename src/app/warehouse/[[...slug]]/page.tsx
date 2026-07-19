@@ -119,7 +119,7 @@ function WarehouseFeed() {
           className="w-full h-[100dvh] shrink-0 overflow-hidden"
           style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
         >
-          <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8 space-y-6 md:space-y-8 pb-20">
+          <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8 space-y-6 md:space-y-8">
             {/* Header */}
             <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4 shadow-sm shrink-0">
               <div className="flex items-center gap-3">
@@ -174,6 +174,9 @@ function WarehouseFeed() {
                 </div>
               </div>
             )}
+
+            {/* Spacer for bottom scroll padding */}
+            <div className="h-[200px] shrink-0 w-full" />
           </main>
         </section>
 
