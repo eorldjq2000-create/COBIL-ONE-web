@@ -168,7 +168,7 @@ export default function MeetingRoomPage({ params }: { params: Promise<{ meeting_
     if (!confirm("AI 요약을 시작하시겠습니까?")) return
     if (!appUser?.company_code) return
 
-    const planLimits = getPlanLimits(appUser?.planType)
+    const planLimits = getPlanLimits(appUser)
     const limit = planLimits.maxAiSummariesPerMonth
     const currentMonth = new Date().toISOString().slice(0, 7)
 

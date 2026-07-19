@@ -214,7 +214,7 @@ export function useSidebarMenu(onClose: () => void) {
     const companyCode = appUser?.company_code
     if (!companyCode) return
 
-    const { maxLists } = getPlanLimits(appUser?.planType)
+    const { maxLists } = getPlanLimits(appUser)
     if (lists.length >= maxLists) {
       setUpgradeFeature(`창고 ${maxLists}개 한도 도달`)
       return

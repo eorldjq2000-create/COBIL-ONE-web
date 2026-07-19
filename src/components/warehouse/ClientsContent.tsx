@@ -27,7 +27,7 @@ export default function ClientsContent() {
   const [sortColumn, setSortColumn] = useState<"client_name" | "contact" | "email">("client_name")
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc")
   
-  const planLimits = getPlanLimits(appUser?.planType)
+  const planLimits = getPlanLimits(appUser)
   const hasCustomPermission = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewClients !== false;
 
   if (!appUser) return null

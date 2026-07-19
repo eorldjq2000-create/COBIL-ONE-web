@@ -1,10 +1,31 @@
-export type PlanType = 'FREE' | 'COMPANY_5' | 'COMPANY_10' | 'COMPANY_15' | 'COMPANY_UNLIMITED' | string;
+export type PlanType = 'FREE' | 'COMPANY_5' | 'COMPANY_10' | 'COMPANY_15' | 'COMPANY_UNLIMITED' | 'CUSTOM_MODULES' | string;
 
-export const getPlanLimits = (planType?: PlanType | null) => {
-  // Default to FREE if undefined
-  const type = planType || 'FREE';
+export const getPlanLimits = (userDataOrPlanType?: any | null) => {
+  // Handle both string (legacy) and object (AppUser or CompanyData) inputs
+  let type = 'FREE';
+  let activeModulesCount = 0;
+  let extraStaffSlots = 0;
 
-  if (type === 'COMPANY_15' || type === 'COMPANY_UNLIMITED' || type === 'CUSTOM_MODULES') {
+  if (typeof userDataOrPlanType === 'string') {
+    type = userDataOrPlanType;
+  } else if (userDataOrPlanType && typeof userDataOrPlanType === 'object') {
+    type = userDataOrPlanType.planType || 'FREE';
+    
+    // Extract active modules count
+    if (userDataOrPlanType.activeModules) {
+      activeModulesCount = Object.values(userDataOrPlanType.activeModules).filter(
+        (m: any) => m.status === 'ACTIVE'
+      ).length;
+    }
+    
+    // Extract extra staff slots
+    if (userDataOrPlanType.extraStaffSlots && typeof userDataOrPlanType.extraStaffSlots === 'number') {
+      extraStaffSlots = userDataOrPlanType.extraStaffSlots;
+    }
+  }
+
+  // 1. 레거시 호환성 (과거 요금제 유지)
+  if (type === 'COMPANY_15' || type === 'COMPANY_UNLIMITED') {
     return {
       maxLists: 25,
       maxStaff: type === 'COMPANY_UNLIMITED' ? 9999 : 15,
@@ -13,11 +34,11 @@ export const getPlanLimits = (planType?: PlanType | null) => {
       canUseOrders: true,
       canUseMeetings: true,
       canUseClients: true,
-      maxAiSummariesPerMonth: type === 'CUSTOM_MODULES' ? 10 : Infinity,
+      maxAiSummariesPerMonth: Infinity,
       hasDetailedAccessControl: true,
       hasAdvancedAnalytics: true,
       canUseMultiBranch: true,
-      planName: type === 'CUSTOM_MODULES' ? '맞춤형 모듈 플랜' : '프리미엄'
+      planName: '프리미엄'
     };
   }
 
@@ -52,6 +73,27 @@ export const getPlanLimits = (planType?: PlanType | null) => {
       hasAdvancedAnalytics: false,
       canUseMultiBranch: false,
       planName: '베이직'
+    };
+  }
+
+  // 2. 신규 모듈형 요금제 (맞춤형 모듈 플랜)
+  if (type === 'CUSTOM_MODULES') {
+    // 동적 인원 계산 공식: 5(기본) + (활성 모듈 * 5) + 추가 인원 슬롯
+    const calculatedMaxStaff = 5 + (activeModulesCount * 5) + extraStaffSlots;
+    
+    return {
+      maxLists: 25,
+      maxStaff: calculatedMaxStaff,
+      canUseExcel: true,
+      canUseScanner: true,
+      canUseOrders: true,
+      canUseMeetings: true,
+      canUseClients: true,
+      maxAiSummariesPerMonth: 10,
+      hasDetailedAccessControl: true,
+      hasAdvancedAnalytics: true,
+      canUseMultiBranch: true,
+      planName: '맞춤형 모듈 플랜'
     };
   }
 

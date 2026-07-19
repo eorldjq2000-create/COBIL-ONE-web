@@ -35,7 +35,7 @@ export default function DashboardCalendar() {
   const [activeTab, setActiveTab] = useState<'my' | 'all'>('my')
   const [showUpgradeModal, setShowUpgradeModal] = useState(false)
   
-  const planLimits = getPlanLimits(appUser?.planType);
+  const planLimits = getPlanLimits(appUser);
   const canUseIntegrated = planLimits.planName !== '프리(무료)';
   
   // Modal state

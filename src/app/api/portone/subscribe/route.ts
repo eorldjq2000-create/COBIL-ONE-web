@@ -129,6 +129,20 @@ export async function POST(request: NextRequest) {
         throw new Error('Already processed');
       }
 
+      // 멱등성 검증 (Idempotency Check): processedPayments 서브컬렉션 활용
+      const processedPaymentRef = cRef.collection('processedPayments').doc(paymentId);
+      const processedDoc = await transaction.get(processedPaymentRef);
+      if (processedDoc.exists) {
+        throw new Error('Already processed');
+      }
+
+      // 처리된 결제 ID 기록 (멱등성 보장)
+      transaction.set(processedPaymentRef, {
+        paymentId: paymentId,
+        processedAt: now,
+        amount: amount
+      });
+
       // PendingPayments 상태 변경
       transaction.update(pRef, { status: 'SUCCESS', verifiedAt: now });
 

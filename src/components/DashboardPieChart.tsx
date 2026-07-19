@@ -10,10 +10,10 @@ import Link from "next/link";
 export default function DashboardPieChart({ data, total }: { data: any, total: number }) {
   const [activeItem, setActiveItem] = useState<any>(null);
   const { appUser } = useAuth();
-  const planLimits = getPlanLimits(appUser?.planType);
+  const planLimits = getPlanLimits(appUser);
 
   // 차트 시각화는 PRO 이상에서만 제공된다고 가정 (planLimits에 없으면 일단 PRO 이상으로 제한)
-  const isProOrAbove = appUser?.planType === 'COMPANY_10' || appUser?.planType === 'COMPANY_15' || appUser?.planType === 'COMPANY_UNLIMITED' || appUser?.role === 'master';
+  const isProOrAbove = (appUser?.planType as string) === 'COMPANY_10' || (appUser?.planType as string) === 'COMPANY_15' || (appUser?.planType as string) === 'COMPANY_UNLIMITED' || (appUser?.planType as string) === 'CUSTOM_MODULES' || appUser?.role === 'master';
 
   if (!isProOrAbove) {
     return (

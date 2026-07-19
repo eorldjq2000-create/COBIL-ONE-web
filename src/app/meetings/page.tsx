@@ -37,7 +37,7 @@ export default function MeetingsPage() {
   const [companyUsers, setCompanyUsers] = useState<any[]>([])
   const [selectedParticipants, setSelectedParticipants] = useState<string[]>([])
 
-  const planLimits = getPlanLimits(appUser?.planType)
+  const planLimits = getPlanLimits(appUser)
 
   // Basic feature: no premium lock needed
   useEffect(() => {

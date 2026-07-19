@@ -22,7 +22,7 @@ export function useWarehouseDetail(paramsPromise: Promise<{ id: string }>) {
   const list_id = unwrappedParams.id
   const { appUser } = useAuth()
   const companyCode = appUser?.company_code
-  const { canUseScanner, canUseExcel } = getPlanLimits(appUser?.planType)
+  const { canUseScanner, canUseExcel } = getPlanLimits(appUser)
   
   const [listName, setListName] = useState("Loading...")
   const [folders, setFolders] = useState<Folder[]>([])

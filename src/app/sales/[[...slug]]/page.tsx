@@ -1,6 +1,11 @@
 "use client";
 
 import React, { Suspense } from 'react';
+import SalesDashboardFrame from '@/components/sales/frames/SalesDashboardFrame';
+import SalesOrdersFrame from '@/components/sales/frames/SalesOrdersFrame';
+import SalesCollectionsFrame from '@/components/sales/frames/SalesCollectionsFrame';
+import SalesApprovalsFrame from '@/components/sales/frames/SalesApprovalsFrame';
+
 import SubscriptionGuard from "@/components/SubscriptionGuard";
 import { useSalesDashboard } from '@/hooks/useSalesDashboard';
 import SalesTab from '@/components/sales/SalesTab';
@@ -8,6 +13,11 @@ import CollectionsTab from '@/components/sales/CollectionsTab';
 import OrderApprovalsTab from '@/components/sales/OrderApprovalsTab';
 import { CreditCard, Plus, X, Lock, FileText, Camera, Sparkles } from "lucide-react";
 import { useAuth } from '@/contexts/AuthContext';
+import SnapScrollContainer from '@/components/common/SnapScrollContainer';
+import DetailDashboardTemplate from '@/components/common/DetailDashboardTemplate';
+import { useParams } from 'next/navigation';
+import Footer from '@/components/Footer';
+
 
 function SalesContent() {
   const { appUser } = useAuth();
@@ -63,6 +73,33 @@ function SalesContent() {
   } = useSalesDashboard();
   
   const companyCode = appUser?.company_code || '';
+
+  const params = useParams();
+  const slug = params?.slug as string[] | undefined;
+  const initialId = slug ? `sales-${slug[0]}` : 'sales-dashboard';
+
+  React.useEffect(() => {
+    document.body.style.overflow = 'hidden';
+    const globalFooter = document.getElementById('global-footer');
+    if (globalFooter) globalFooter.style.display = 'none';
+    return () => {
+      document.body.style.overflow = '';
+      if (globalFooter) globalFooter.style.display = '';
+    }
+  }, []);
+
+  const handleSnapChange = (id: string) => {
+    const route = id.replace('sales-', '');
+    const newUrl = (route === 'dashboard') ? '/sales' : `/sales/${route}`;
+    window.history.replaceState(
+        <SalesDashboardFrame 
+          salesOrders={salesOrders} 
+          collections={collections} 
+          clientReceivables={clientReceivables} 
+        />
+      , '', newUrl);
+  };
+
 
   if (!hasCustomPermission) {
     return (

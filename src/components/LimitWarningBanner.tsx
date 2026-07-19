@@ -16,7 +16,7 @@ export default function LimitWarningBanner() {
   useEffect(() => {
     if (!appUser || !appUser.company_code || appUser.planType === 'COMPANY_UNLIMITED') return
 
-    const { maxLists, maxStaff } = getPlanLimits(appUser.planType)
+    const { maxLists, maxStaff } = getPlanLimits(appUser)
     
     // Check Lists
     const qLists = query(collection(db, "Companies", appUser.company_code, "Inventory_Lists"), where("is_deleted", "==", false))

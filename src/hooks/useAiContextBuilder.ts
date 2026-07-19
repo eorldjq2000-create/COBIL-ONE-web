@@ -139,7 +139,7 @@ export function useAiContextBuilder() {
              return;
           }
           try {
-            const planLimits = getPlanLimits(appUser?.planType);
+            const planLimits = getPlanLimits(appUser);
             const planTypeStr = appUser?.planType || 'FREE';
             internalContext += `* [시스템 설정] 현재 요금제: ${planTypeStr}\n`;
             

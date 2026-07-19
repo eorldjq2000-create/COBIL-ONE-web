@@ -57,8 +57,9 @@ export async function POST(req: NextRequest) {
         currentStaffCount = usersSnap.size;
       }
 
-      let maxStaff = companyData?.maxStaff || 1;
-      if (companyData?.planType === 'FREE') maxStaff = 1;
+      const { getPlanLimits } = require('@/lib/planLimits');
+      const planLimits = getPlanLimits(companyData);
+      let maxStaff = planLimits.maxStaff;
 
       if (currentStaffCount >= maxStaff) {
         throw new Error('LIMIT_EXCEEDED');

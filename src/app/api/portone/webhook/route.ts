@@ -136,6 +136,13 @@ export async function POST(request: Request) {
       const uRef = getAdminDb().collection('Users').doc(uid);
       const paymentRef = getAdminDb().collection('payments').doc(paymentId);
       
+      // 멱등성 검증 (Idempotency Check): processedPayments 서브컬렉션 활용
+      const processedPaymentRef = cRef.collection('processedPayments').doc(paymentId);
+      const processedDoc = await transaction.get(processedPaymentRef);
+      if (processedDoc.exists) {
+        throw new Error('Already processed');
+      }
+
       if (!isRenewal) {
         const pRef = getAdminDb().collection('PendingPayments').doc(paymentId);
         const pDoc = await transaction.get(pRef);
@@ -144,6 +151,13 @@ export async function POST(request: Request) {
         }
         transaction.update(pRef, { status: 'SUCCESS', verifiedAt: now, verifiedBy: 'webhook' });
       }
+
+      // 처리된 결제 ID 기록 (멱등성 보장)
+      transaction.set(processedPaymentRef, {
+        paymentId: paymentId,
+        processedAt: now,
+        amount: amountPaid
+      });
 
       const companyUpdateData: any = { 
         maxStaff: selectedPlan,
