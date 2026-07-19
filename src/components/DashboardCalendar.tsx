@@ -7,6 +7,7 @@ import { useAuth } from "@/contexts/AuthContext"
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Plus, Trash2, X, Pencil, Lock, CreditCard } from "lucide-react"
 import { toast } from "sonner"
 import Link from "next/link"
+import { getPlanLimits } from "@/lib/planLimits"
 
 interface AppEvent {
   id: string
@@ -34,13 +35,8 @@ export default function DashboardCalendar() {
   const [activeTab, setActiveTab] = useState<'my' | 'all'>('my')
   const [showUpgradeModal, setShowUpgradeModal] = useState(false)
   
-  const planTypeStr = String(appUser?.planType || '');
-  const currentPlan = 
-    planTypeStr.includes('15') || planTypeStr === 'COMPANY_UNLIMITED' ? 'PREMIUM' :
-    planTypeStr.includes('10') ? 'PRO' :
-    planTypeStr.includes('5') ? 'BASIC' : 'FREE';
-    
-  const canUseIntegrated = currentPlan !== 'FREE';
+  const planLimits = getPlanLimits(appUser?.planType);
+  const canUseIntegrated = planLimits.planName !== '프리(무료)';
   
   // Modal state
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
