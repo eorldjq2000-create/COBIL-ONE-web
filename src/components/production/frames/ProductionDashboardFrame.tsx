@@ -32,9 +32,13 @@ export default function ProductionDashboardFrame({ boms, orders }: ProductionDas
             {/* 1. 생산 진행 현황 (Progress) */}
             <div className="md:col-span-2">
               <ProgressWidget 
-                title="진행 중인 생산 지시" 
-                percent={orders.length ? Math.round((completedOrders / orders.length) * 100) : 0}
-                label={`${activeOrders}건 가동 중`}
+                title={`진행 중인 생산 지시 (${activeOrders}건 가동 중)`}
+                progressPercentage={orders.length ? Math.round((completedOrders / orders.length) * 100) : 0}
+                steps={[
+                  { label: "지시 대기", completed: true },
+                  { label: "생산 가동", completed: activeOrders > 0, current: activeOrders > 0 },
+                  { label: "생산 완료", completed: completedOrders > 0 && activeOrders === 0 }
+                ]}
               />
             </div>
             
@@ -60,12 +64,11 @@ export default function ProductionDashboardFrame({ boms, orders }: ProductionDas
             <div className="md:col-span-2 lg:col-span-4 h-64 mt-4">
               <RelationWidget 
                 title="최근 생산 지시" 
-                icon={<Activity className="w-4 h-4 text-indigo-500" />}
                 items={recentOrders.map(o => ({
                   id: o.id,
                   title: o.order_number,
                   subtitle: `${o.product_name} - ${o.target_qty}${o.unit}`,
-                  status: o.status === 'completed' ? '완료' : o.status === 'in_progress' ? '진행중' : '대기중'
+                  value: o.status === 'completed' ? '완료' : o.status === 'in_progress' ? '진행중' : '대기중'
                 }))}
               />
             </div>
