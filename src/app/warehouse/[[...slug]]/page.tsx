@@ -20,6 +20,8 @@ import { printItems } from "@/lib/printUtils"
 import { toast } from "sonner"
 import { useParams } from "next/navigation"
 import TransactionsContent from "@/components/warehouse/TransactionsContent"
+import BranchTransferContent from "@/components/warehouse/BranchTransferContent"
+import ClientsContent from "@/components/warehouse/ClientsContent"
 
 function WarehouseFeed() {
   const router = useRouter()
@@ -28,7 +30,7 @@ function WarehouseFeed() {
   // URL에서 slug 파싱하여 초기 활성화 슬라이드 결정
   const params = useParams()
   const slug = params?.slug as string[] | undefined
-  const initialId = slug ? `warehouse-${slug[0]}` : "warehouse-summary"
+  const initialId = slug ? `warehouse-${slug[0]}` : "warehouse-dashboard"
 
   const {
     lowStockItems,
@@ -182,6 +184,24 @@ function WarehouseFeed() {
           style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
         >
           <TransactionsContent />
+        </section>
+
+        {/* Frame 3: 지점 간 재고 이동 (Step 2 통합) */}
+        <section 
+          id="warehouse-branch-transfer"
+          className="w-full h-[100dvh] shrink-0 overflow-hidden"
+          style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
+        >
+          <BranchTransferContent />
+        </section>
+
+        {/* Frame 4: 거래처 관리 (Step 3 통합) */}
+        <section 
+          id="warehouse-clients"
+          className="w-full h-[100dvh] shrink-0 overflow-hidden"
+          style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
+        >
+          <ClientsContent />
         </section>
       </SnapScrollContainer>
 

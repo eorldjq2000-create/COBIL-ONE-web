@@ -18,7 +18,7 @@ interface Client {
   warehouse_ids?: string[]
 }
 
-export default function ClientsPage() {
+export default function ClientsContent() {
   const { appUser } = useAuth()
   const [clients, setClients] = useState<Client[]>([])
   const [searchTerm, setSearchTerm] = useState("")
@@ -33,32 +33,34 @@ export default function ClientsPage() {
   if (!appUser) return null
   if (!planLimits.canUseClients || !hasCustomPermission) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] p-4 text-center">
-        <div className="bg-neutral-100 dark:bg-neutral-800 rounded-full p-6 mb-6">
-          <Building2 className="w-12 h-12 text-neutral-400" />
+      <main className="w-full h-full overflow-y-auto custom-scrollbar p-6 md:p-8 max-w-5xl mx-auto space-y-6 pb-20 animate-in fade-in duration-500">
+        <div className="flex flex-col items-center justify-center min-h-[60vh] p-4 text-center">
+          <div className="bg-neutral-100 dark:bg-neutral-800 rounded-full p-6 mb-6">
+            <Building2 className="w-12 h-12 text-neutral-400" />
+          </div>
+          <h2 className="text-2xl font-bold mb-4">{!hasCustomPermission ? "접근 권한이 없습니다" : "베이직 플랜 기능입니다"}</h2>
+          <p className="text-neutral-500 mb-8 max-w-md">
+            {!hasCustomPermission 
+              ? "이 메뉴에 접근할 수 있는 권한이 없습니다. 관리자에게 문의하세요." 
+              : "거래처 관리 기능은 베이직 플랜 이상에서 사용할 수 있습니다. 더 많은 기능을 이용하시려면 요금제를 업그레이드 해주세요."}
+          </p>
+          {!hasCustomPermission ? (
+            <Link 
+              href="/dashboard"
+              className="bg-blue-600 hover:bg-blue-700 text-white font-medium px-6 py-3 rounded-xl transition-colors"
+            >
+              대시보드로 돌아가기
+            </Link>
+          ) : (
+            <Link 
+              href="/billing"
+              className="bg-blue-600 hover:bg-blue-700 text-white font-medium px-6 py-3 rounded-xl transition-colors"
+            >
+              요금제 업그레이드
+            </Link>
+          )}
         </div>
-        <h2 className="text-2xl font-bold mb-4">{!hasCustomPermission ? "접근 권한이 없습니다" : "베이직 플랜 기능입니다"}</h2>
-        <p className="text-neutral-500 mb-8 max-w-md">
-          {!hasCustomPermission 
-            ? "이 메뉴에 접근할 수 있는 권한이 없습니다. 관리자에게 문의하세요." 
-            : "거래처 관리 기능은 베이직 플랜 이상에서 사용할 수 있습니다. 더 많은 기능을 이용하시려면 요금제를 업그레이드 해주세요."}
-        </p>
-        {!hasCustomPermission ? (
-          <Link 
-            href="/dashboard"
-            className="bg-blue-600 hover:bg-blue-700 text-white font-medium px-6 py-3 rounded-xl transition-colors"
-          >
-            대시보드로 돌아가기
-          </Link>
-        ) : (
-          <Link 
-            href="/billing"
-            className="bg-blue-600 hover:bg-blue-700 text-white font-medium px-6 py-3 rounded-xl transition-colors"
-          >
-            요금제 업그레이드
-          </Link>
-        )}
-      </div>
+      </main>
     )
   }
   
@@ -214,7 +216,7 @@ export default function ClientsPage() {
   }
 
   return (
-    <div className="w-full max-w-[95%] mx-auto p-4 md:p-8 space-y-6 pb-20">
+    <main className="w-full h-full overflow-y-auto custom-scrollbar p-6 md:p-8 max-w-5xl mx-auto space-y-6 pb-20 animate-in fade-in duration-500">
       <header className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-black tracking-tight text-neutral-900 dark:text-white flex items-center gap-3">
@@ -582,6 +584,6 @@ export default function ClientsPage() {
           )}
         </div>
       </div>
-    </div>
+    </main>
   )
 }

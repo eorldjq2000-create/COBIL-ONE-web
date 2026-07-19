@@ -7,7 +7,7 @@ import { useBranchTransfer } from "@/hooks/useBranchTransfer"
 import TransferRequestForm from "@/components/inventory/TransferRequestForm"
 import TransferHistoryTable from "@/components/inventory/TransferHistoryTable"
 
-export default function BranchTransferPage() {
+export default function BranchTransferContent() {
   const {
     branches,
     fromBranch,
@@ -36,7 +36,7 @@ export default function BranchTransferPage() {
   } = useBranchTransfer()
 
   return (
-    <div className="p-6 md:p-8 max-w-5xl mx-auto space-y-6 animate-in fade-in duration-500">
+    <main className="w-full h-full overflow-y-auto custom-scrollbar p-6 md:p-8 max-w-5xl mx-auto space-y-6 pb-20 animate-in fade-in duration-500">
       <div>
         <h1 className="text-2xl md:text-3xl font-extrabold text-neutral-900 dark:text-white flex items-center gap-3">
           <FolderTree className="w-8 h-8 text-blue-500" />
@@ -79,6 +79,6 @@ export default function BranchTransferPage() {
         setLogSortDir={setLogSortDir}
         branches={branches}
       />
-    </div>
+    </main>
   )
 }
