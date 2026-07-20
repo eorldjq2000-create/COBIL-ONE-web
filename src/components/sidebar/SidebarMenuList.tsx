@@ -138,11 +138,9 @@ export default function SidebarMenuList({
       enabled: hasModule("sales"),
       subItems: [
         { key: "dashboard", href: "/sales", label: "영업 대시보드" },
-        { key: "register", href: "/sales?tab=sales-reg", label: "수주/발주 등록" },
-        { key: "orders", href: "/sales?tab=orders", label: "주문서 현황" },
-        { key: "approvals", href: "/sales?tab=order-approvals", label: "발주 결재함" },
-        { key: "approved", href: "/sales?tab=approved-orders", label: "확정 발주 관리" },
-        { key: "collections", href: "/sales?tab=collections", label: "수금 관리" }
+        { key: "orders", href: "/sales/orders", label: "수주/발주 통합 관리" },
+        { key: "approvals", href: "/sales/order-approvals", label: "발주 결재함" },
+        { key: "collections", href: "/sales/collections", label: "수금 관리" }
       ]
     },
     {

@@ -31,7 +31,7 @@ export default function SalesOrdersFrame({
   const [showMobileForm, setShowMobileForm] = useState(false);
 
   return (
-    <div className="w-full h-full flex flex-col p-4 md:p-6 gap-6 bg-gray-50 dark:bg-[#0a0a0a]">
+    <div className="w-full h-full flex flex-col p-4 md:p-6 pb-32 gap-6 bg-gray-50 dark:bg-[#0a0a0a] overflow-y-auto no-scrollbar">
       {/* Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shrink-0">
         <div>
