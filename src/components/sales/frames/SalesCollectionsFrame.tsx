@@ -20,28 +20,10 @@ const getCollectionsQuery = (db: any, user: any, companyCode: string) => {
 };
 
 export default function SalesCollectionsFrame({
-  collections, canWrite, setShowCollectionForm, handleDeleteCollection
+  collections, clientReceivables, canWrite, setShowCollectionForm, handleDeleteCollection
 }: any) {
   const { appUser } = useAuth();
-  const [realClientReceivables, setRealClientReceivables] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    async function fetchReceivables() {
-      if (!appUser?.company_code) return;
-      try {
-        const q = getCollectionsQuery(db, appUser, appUser.company_code);
-        const snap = await getDocs(q);
-        const data = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-        setRealClientReceivables(data);
-      } catch (error) {
-        console.error("Failed to fetch client receivables", error);
-      } finally {
-        setLoading(false);
-      }
-    }
-    fetchReceivables();
-  }, [appUser]);
 
   return (
     <div className="w-full h-full bg-gray-50 dark:bg-[#0a0a0a] overflow-y-auto no-scrollbar">
@@ -54,7 +36,7 @@ export default function SalesCollectionsFrame({
         </div>
         <CollectionsTab
           collections={collections}
-          clientReceivables={realClientReceivables}
+          clientReceivables={clientReceivables}
           canWrite={canWrite}
           setShowCollectionForm={setShowCollectionForm}
           handleDeleteCollection={handleDeleteCollection}

@@ -83,6 +83,16 @@ export default function SnapScrollContainer({ children, onSnapChange, initialId,
   }, [initialId, childrenArray.length])
 
   useEffect(() => {
+    // 외부 라우팅에 의해 initialId가 변경되었을 때 뷰포트 이동
+    if (initialId && hasHydrated.current) {
+      const targetElement = document.getElementById(initialId);
+      if (targetElement && targetElement.id !== activeId) {
+        targetElement.scrollIntoView({ behavior: "auto" });
+      }
+    }
+  }, [initialId]);
+
+  useEffect(() => {
     const container = containerRef.current
     if (!container) return
 

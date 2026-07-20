@@ -57,11 +57,12 @@ export function useSalesDashboard() {
   const [expandedBranches, setExpandedBranches] = useState<Record<string, boolean>>({});
   const toggleBranch = (branch: string) => setExpandedBranches(prev => ({ ...prev, [branch]: !prev[branch] }));
 
-  const loadCollections = useCallback(async () => {
-    if (!appUser?.company_code) return;
-    try {
-      const cc = appUser.company_code;
-      const snap = await getDocs(collection(db, "Companies", cc, "Collections"));
+  const loadCollections = useCallback(() => {
+    if (!appUser?.company_code) return () => {};
+    const cc = appUser.company_code;
+    const q = collection(db, "Companies", cc, "Collections");
+    
+    const unsubscribe = onSnapshot(q, (snap) => {
       const data = snap.docs.map(d => ({ id: d.id, ...d.data() }));
       data.sort((a: any, b: any) => {
         const da = a.date || "";
@@ -69,9 +70,11 @@ export function useSalesDashboard() {
         return db.localeCompare(da);
       });
       setCollections(data);
-    } catch (e) {
-      console.error("Failed to load collections", e);
-    }
+    }, (error) => {
+      console.error("Failed to load collections", error);
+    });
+
+    return unsubscribe;
   }, [appUser?.company_code]);
 
   const loadSalesOrders = useCallback(async () => {
@@ -164,12 +167,13 @@ export function useSalesDashboard() {
   useEffect(() => {
     if (appUser?.company_code) {
       loadSalesOrders();
-      loadCollections();
+      const unsubCollections = loadCollections();
       const unsubInvOrders = loadInventoryOrders();
       const unsubAlarms = loadInventoryAlarms();
       loadClientsAndItems();
 
       return () => {
+        unsubCollections?.();
         unsubInvOrders?.();
         unsubAlarms?.();
       };
@@ -210,7 +214,7 @@ export function useSalesDashboard() {
       toast.success("수금 기록이 성공적으로 등록되었습니다.");
       setShowCollectionForm(false);
       setColForm({ client: "", amount: "", date: new Date().toISOString().slice(0, 10), memo: "", method: "통장입금" });
-      await loadCollections();
+      // onSnapshot이 자동 처리하므로 await loadCollections() 제거
     } catch (e) {
       console.error(e);
       toast.error("등록 실패");
@@ -226,7 +230,7 @@ export function useSalesDashboard() {
       const cc = appUser.company_code;
       await deleteDoc(doc(db, "Companies", cc, "Collections", id));
       toast.success("수금 기록이 삭제되었습니다.");
-      await loadCollections();
+      // onSnapshot이 자동 처리하므로 await loadCollections() 제거
     } catch (e) {
       console.error(e);
       toast.error("삭제 실패");
