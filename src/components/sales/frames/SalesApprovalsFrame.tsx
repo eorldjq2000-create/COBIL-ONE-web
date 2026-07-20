@@ -6,13 +6,15 @@ export default function SalesApprovalsFrame({
   inventoryOrders, canApproveOrders, companyCode, loadSalesOrders
 }) {
   return (
-    <div className="w-full h-full flex flex-col p-4 md:p-6 gap-6 bg-gray-50 dark:bg-[#0a0a0a] overflow-y-auto no-scrollbar">
-      <OrderApprovalsTab
-        inventoryOrders={inventoryOrders}
-        canApproveOrders={canApproveOrders}
-        companyCode={companyCode}
-        loadSalesOrders={loadSalesOrders}
-      />
+    <div className="w-full h-full bg-gray-50 dark:bg-[#0a0a0a] overflow-y-auto no-scrollbar">
+      <div className="flex flex-col min-h-full p-4 md:p-6 gap-6">
+        <OrderApprovalsTab
+          inventoryOrders={inventoryOrders}
+          canApproveOrders={canApproveOrders}
+          companyCode={companyCode}
+          loadSalesOrders={loadSalesOrders}
+        />
+      </div>
       
       {/* Spacer for bottom scroll padding (Epic rule) */}
       <div className="h-[200px] shrink-0 w-full" />

@@ -44,20 +44,22 @@ export default function SalesCollectionsFrame({
   }, [appUser]);
 
   return (
-    <div className="w-full h-full flex flex-col p-4 md:p-6 gap-6 bg-gray-50 dark:bg-[#0a0a0a] overflow-y-auto no-scrollbar">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shrink-0">
-        <div>
-          <h2 className="text-xl font-extrabold text-neutral-900 dark:text-white">수금 관리</h2>
-          <p className="text-xs text-neutral-500 mt-1">미수금 내역과 수금 처리 현황을 관리합니다.</p>
+    <div className="w-full h-full bg-gray-50 dark:bg-[#0a0a0a] overflow-y-auto no-scrollbar">
+      <div className="flex flex-col min-h-full p-4 md:p-6 gap-6">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shrink-0">
+          <div>
+            <h2 className="text-xl font-extrabold text-neutral-900 dark:text-white">수금 관리</h2>
+            <p className="text-xs text-neutral-500 mt-1">미수금 내역과 수금 처리 현황을 관리합니다.</p>
+          </div>
         </div>
+        <CollectionsTab
+          collections={collections}
+          clientReceivables={realClientReceivables}
+          canWrite={canWrite}
+          setShowCollectionForm={setShowCollectionForm}
+          handleDeleteCollection={handleDeleteCollection}
+        />
       </div>
-      <CollectionsTab
-        collections={collections}
-        clientReceivables={realClientReceivables}
-        canWrite={canWrite}
-        setShowCollectionForm={setShowCollectionForm}
-        handleDeleteCollection={handleDeleteCollection}
-      />
       
       {/* Spacer for bottom scroll padding (Epic rule) */}
       <div className="h-[200px] shrink-0 w-full" />

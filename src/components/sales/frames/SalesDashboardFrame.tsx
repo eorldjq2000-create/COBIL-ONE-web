@@ -65,7 +65,8 @@ export default function SalesDashboardFrame({
   }, [salesOrders]);
 
   return (
-    <div className="w-full h-full p-4 md:p-6 flex flex-col gap-4 overflow-y-auto no-scrollbar bg-gray-50 dark:bg-[#0a0a0a]">
+    <div className="w-full h-full bg-gray-50 dark:bg-[#0a0a0a] overflow-y-auto no-scrollbar">
+      <div className="flex flex-col min-h-full p-4 md:p-6 gap-4">
       {/* Top Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 shrink-0">
         <div 
@@ -146,6 +147,7 @@ export default function SalesDashboardFrame({
           clientReceivables={clientReceivables}
           branch={branch}
         />
+      </div>
       </div>
 
       {/* Spacer for bottom scroll padding (Epic rule) */}

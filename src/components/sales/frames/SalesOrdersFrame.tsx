@@ -31,77 +31,79 @@ export default function SalesOrdersFrame({
   const [showMobileForm, setShowMobileForm] = useState(false);
 
   return (
-    <div className="w-full h-full flex flex-col p-4 md:p-6 gap-6 bg-gray-50 dark:bg-[#0a0a0a] overflow-y-auto no-scrollbar">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shrink-0">
-        <div>
-          <h2 className="text-xl font-extrabold text-neutral-900 dark:text-white">주문 및 수주 관리</h2>
-          <p className="text-xs text-neutral-500 mt-1">매출 및 매입 거래 내역을 등록하고 관리합니다.</p>
-        </div>
-        
-        {/* Mobile action button to show form as a modal */}
-        <div className="md:hidden w-full flex gap-2">
-          {canWrite && (
-            <button 
-              onClick={() => setShowMobileForm(true)}
-              className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition shadow-sm"
-            >
-              <Plus className="w-4 h-4" />
-              신규 등록
-            </button>
-          )}
-        </div>
-      </div>
-
-      <div className="flex-1 flex flex-col md:flex-row gap-6 min-h-0 relative">
-        {/* Left side: Order List */}
-        <div className="flex-1 w-full min-w-0 h-full">
-          <OrderList 
-            salesOrders={salesOrders}
-            search={search}
-            setSearch={setSearch}
-          />
-        </div>
-
-        {/* Right side: Desktop Form */}
-        <div className="hidden md:block w-80 lg:w-96 shrink-0 h-full">
-          {canWrite ? (
-            <OrderForm 
-              form={form}
-              setForm={setForm}
-              clients={clients}
-              isSubmitting={isSubmitting}
-              handleCreateSalesOrder={handleCreateSalesOrder}
-            />
-          ) : (
-             <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm w-full h-full flex items-center justify-center text-neutral-400 text-xs text-center">
-               등록 권한이 없습니다.<br/>관리자에게 문의하세요.
-             </div>
-          )}
-        </div>
-      </div>
-
-      {/* Mobile Form Modal */}
-      {showMobileForm && (
-        <div className="md:hidden fixed inset-0 z-50 flex flex-col bg-white dark:bg-neutral-900 animate-in slide-in-from-bottom-full">
-          <div className="flex-1 overflow-y-auto w-full p-4">
-            <div className="flex justify-end mb-2">
-               <button onClick={() => setShowMobileForm(false)} className="px-4 py-2 bg-neutral-100 dark:bg-neutral-800 rounded-lg text-xs font-bold">닫기</button>
-            </div>
-            <OrderForm 
-              form={form}
-              setForm={setForm}
-              clients={clients}
-              isSubmitting={isSubmitting}
-              handleCreateSalesOrder={async (e) => {
-                await handleCreateSalesOrder(e);
-                setShowMobileForm(false);
-              }}
-              onClose={() => setShowMobileForm(false)}
-            />
+    <div className="w-full h-full bg-gray-50 dark:bg-[#0a0a0a] overflow-y-auto no-scrollbar">
+      <div className="flex flex-col min-h-full p-4 md:p-6 gap-6">
+        {/* Header */}
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shrink-0">
+          <div>
+            <h2 className="text-xl font-extrabold text-neutral-900 dark:text-white">주문 및 수주 관리</h2>
+            <p className="text-xs text-neutral-500 mt-1">매출 및 매입 거래 내역을 등록하고 관리합니다.</p>
+          </div>
+          
+          {/* Mobile action button to show form as a modal */}
+          <div className="md:hidden w-full flex gap-2">
+            {canWrite && (
+              <button 
+                onClick={() => setShowMobileForm(true)}
+                className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition shadow-sm"
+              >
+                <Plus className="w-4 h-4" />
+                신규 등록
+              </button>
+            )}
           </div>
         </div>
-      )}
+
+        <div className="flex-1 flex flex-col md:flex-row gap-6 min-h-0 relative">
+          {/* Left side: Order List */}
+          <div className="flex-1 w-full min-w-0 h-full">
+            <OrderList 
+              salesOrders={salesOrders}
+              search={search}
+              setSearch={setSearch}
+            />
+          </div>
+
+          {/* Right side: Desktop Form */}
+          <div className="hidden md:block w-80 lg:w-96 shrink-0 h-full">
+            {canWrite ? (
+              <OrderForm 
+                form={form}
+                setForm={setForm}
+                clients={clients}
+                isSubmitting={isSubmitting}
+                handleCreateSalesOrder={handleCreateSalesOrder}
+              />
+            ) : (
+               <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm w-full h-full flex items-center justify-center text-neutral-400 text-xs text-center">
+                 등록 권한이 없습니다.<br/>관리자에게 문의하세요.
+               </div>
+            )}
+          </div>
+        </div>
+
+        {/* Mobile Form Modal */}
+        {showMobileForm && (
+          <div className="md:hidden fixed inset-0 z-50 flex flex-col bg-white dark:bg-neutral-900 animate-in slide-in-from-bottom-full">
+            <div className="flex-1 overflow-y-auto w-full p-4">
+              <div className="flex justify-end mb-2">
+                 <button onClick={() => setShowMobileForm(false)} className="px-4 py-2 bg-neutral-100 dark:bg-neutral-800 rounded-lg text-xs font-bold">닫기</button>
+              </div>
+              <OrderForm 
+                form={form}
+                setForm={setForm}
+                clients={clients}
+                isSubmitting={isSubmitting}
+                handleCreateSalesOrder={async (e) => {
+                  await handleCreateSalesOrder(e);
+                  setShowMobileForm(false);
+                }}
+                onClose={() => setShowMobileForm(false)}
+              />
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Spacer for bottom scroll padding (Epic rule) */}
       <div className="h-[200px] shrink-0 w-full" />
