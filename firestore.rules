@@ -145,61 +145,29 @@ service cloud.firestore {
       match /Lists/{listId} {
         match /Folders/{folderId} {
           allow read: if isAuthenticated() && belongsToCompany(companyCode);
-                        request.resource.data.get('company_code', null) == resource.data.get('company_code', null) &&
-                        request.resource.data.get('created_at', null) == resource.data.get('created_at', null) &&
-                        request.resource.data.get('created_by', null) == resource.data.get('created_by', null);
+
         }
         match /Items/{itemId} {
           allow read: if isAuthenticated() && belongsToCompany(companyCode);
-                        request.resource.data.get('company_code', null) == resource.data.get('company_code', null) &&
-                        request.resource.data.get('created_at', null) == resource.data.get('created_at', null) &&
-                        request.resource.data.get('created_by', null) == resource.data.get('created_by', null) &&
-                        (request.resource.data.get('item_name', '') == null || request.resource.data.get('item_name', '').size() <= 200) &&
-                        (request.resource.data.get('memo', '') == null || request.resource.data.get('memo', '').size() <= 2000) &&
-                        (request.resource.data.get('stock', 0) is number) &&
-                        (request.resource.data.get('stock', 0) >= -99999999) &&
-                        (request.resource.data.get('stock', 0) <= 99999999);
-                        (request.resource.data.get('item_name', '') == null || request.resource.data.get('item_name', '').size() <= 200) &&
-                        (request.resource.data.get('memo', '') == null || request.resource.data.get('memo', '').size() <= 2000) &&
-                        (request.resource.data.get('stock', 0) is number) &&
-                        (request.resource.data.get('stock', 0) >= -99999999) &&
-                        (request.resource.data.get('stock', 0) <= 99999999);
+
         }
       }
 
       match /Inventory_Transactions/{txId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
-                      request.resource.data.get('company_code', null) == resource.data.get('company_code', null) &&
-                      request.resource.data.get('created_at', null) == resource.data.get('created_at', null) &&
-                      request.resource.data.get('created_by', null) == resource.data.get('created_by', null) &&
-                      (request.resource.data.get('quantity', 0) is number) &&
-                      (request.resource.data.get('quantity', 0) >= -99999999) &&
-                      (request.resource.data.get('quantity', 0) <= 99999999);
-                      (request.resource.data.get('quantity', 0) is number) &&
-                      (request.resource.data.get('quantity', 0) >= -99999999) &&
-                      (request.resource.data.get('quantity', 0) <= 99999999);
+
       }
       match /Orders/{orderId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
-                      request.resource.data.get('company_code', null) == resource.data.get('company_code', null) &&
-                      request.resource.data.get('created_at', null) == resource.data.get('created_at', null) &&
-                      request.resource.data.get('created_by', null) == resource.data.get('created_by', null) &&
-                      (request.resource.data.get('memo', '') == null || request.resource.data.get('memo', '').size() <= 2000);
-                      (request.resource.data.get('memo', '') == null || request.resource.data.get('memo', '').size() <= 2000);
+
       }
       match /Clients/{clientId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
-                      request.resource.data.get('company_code', null) == resource.data.get('company_code', null) &&
-                      request.resource.data.get('created_at', null) == resource.data.get('created_at', null) &&
-                      request.resource.data.get('created_by', null) == resource.data.get('created_by', null) &&
-                      (request.resource.data.get('client_name', '') == null || request.resource.data.get('client_name', '').size() <= 100);
-                      (request.resource.data.get('client_name', '') == null || request.resource.data.get('client_name', '').size() <= 100);
+
       }
       match /Events/{eventId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
-                      request.resource.data.get('company_code', null) == resource.data.get('company_code', null) &&
-                      request.resource.data.get('created_at', null) == resource.data.get('created_at', null) &&
-                      request.resource.data.get('created_by', null) == resource.data.get('created_by', null);
+
       }
 
       match /Messenger/{msgId} {

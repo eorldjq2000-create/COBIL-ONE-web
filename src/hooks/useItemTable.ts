@@ -81,10 +81,15 @@ export function useItemTable(listId: string, folderId: string) {
     setLoading(true);
     setIndexError(null);
 
-    const itemsQuery = query(
-      collection(db, "Companies", companyCode, "Lists", listId, "Items"),
-      where("folder_id", "==", folderId)
-    );
+    let itemsQuery;
+    if (folderId === "all") {
+      itemsQuery = query(collection(db, "Companies", companyCode, "Lists", listId, "Items"));
+    } else {
+      itemsQuery = query(
+        collection(db, "Companies", companyCode, "Lists", listId, "Items"),
+        where("folder_id", "==", folderId)
+      );
+    }
 
     const unsubscribe = onSnapshot(itemsQuery, (snapshot) => {
       const data = snapshot.docs.map(doc => ({
