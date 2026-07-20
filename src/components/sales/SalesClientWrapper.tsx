@@ -85,11 +85,12 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
   }
 
   return (
-    <SnapScrollContainer 
-      initialId={initialId} 
-      onSnapChange={handleSnapChange}
-      className={showCollectionForm ? '!snap-none' : ''}
-    >
+    <>
+      <SnapScrollContainer 
+        initialId={initialId} 
+        onSnapChange={handleSnapChange}
+        className={showCollectionForm ? '!snap-none' : ''}
+      >
       {/* 1. 영업 대시보드 */}
       <section id="sales-dashboard" className="w-full h-[100dvh] shrink-0 overflow-hidden" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
         <SalesDashboardFrame 
@@ -145,18 +146,19 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
       >
         <Footer />
       </section>
-
-      {/* 수금 등록 팝업 모달 */}
-      {showCollectionForm && (
-        <CollectionFormModal 
-          colForm={colForm}
-          setColForm={setColForm}
-          clients={clients}
-          onClose={() => setShowCollectionForm(false)}
-          onSubmit={handleCreateCollection}
-          isSubmitting={isSubmittingCollection}
-        />
-      )}
     </SnapScrollContainer>
+
+    {/* 수금 등록 팝업 모달 (SnapScrollContainer 외부에 배치하여 렌더링 시 스크롤 점프 방지) */}
+    {showCollectionForm && (
+      <CollectionFormModal 
+        colForm={colForm}
+        setColForm={setColForm}
+        clients={clients}
+        onClose={() => setShowCollectionForm(false)}
+        onSubmit={handleCreateCollection}
+        isSubmitting={isSubmittingCollection}
+      />
+    )}
+    </>
   );
 }

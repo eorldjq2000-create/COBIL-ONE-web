@@ -38,12 +38,15 @@ export default function SnapScrollContainer({ children, onSnapChange, initialId,
     }
   }, [])
 
+  const hasHydrated = useRef(false);
+
   useEffect(() => {
     const container = containerRef.current
     if (!container) return
 
-    // 초기 활성화된 슬라이드로 즉시 스크롤 (Hydration Auto-scroll)
-    if (initialId) {
+    // 초기 활성화된 슬라이드로 즉시 스크롤 (Hydration Auto-scroll) - 최초 1회만
+    if (initialId && !hasHydrated.current) {
+      hasHydrated.current = true;
       const targetElement = document.getElementById(initialId)
       if (targetElement) {
         targetElement.scrollIntoView({ behavior: "instant" })
@@ -147,11 +150,15 @@ export default function SnapScrollContainer({ children, onSnapChange, initialId,
           overscrollAccumulator.current = 0
         }, 300) // 0.3초간 추가 스크롤이 없으면 누적값 초기화 (더 짧게 설정하여 확실하게 멈췄을 때만 리셋)
 
-        // 누적 스크롤 델타가 500 이상이어야만 락 해제 (강력한 락)
-        if (overscrollAccumulator.current > 500) {
+        // 스크롤 방향에 관계없이 임계치(Threshold) 200으로 고정
+        // - 한 번 굴리면 100이 차오르며 대기(바닥에 닿는 느낌), 한 번 더 굴려야 200을 돌파하며 넘어감
+        const threshold = 200;
+
+        // 누적 스크롤 델타가 임계치 이상이어야만 락 해제
+        if (overscrollAccumulator.current > threshold) {
            // 락 해제: 브라우저 기본 스크롤(Snap)을 허용하여 다음 슬라이드로 넘어가게 함
         } else {
-           // 락 유지: 500이 넘기 전까지는 스크롤 이벤트를 차단하여 절대 안 넘어가게 막음
+           // 락 유지: 임계치를 넘기 전까지는 스크롤 이벤트를 차단하여 절대 안 넘어가게 막음
            e.preventDefault()
         }
       }
