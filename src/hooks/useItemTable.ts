@@ -81,7 +81,7 @@ export function useItemTable(listId: string, folderId: string) {
     setLoading(true);
     setIndexError(null);
 
-    let itemsQuery;
+    let itemsQuery: any;
     if (folderId === "all") {
       itemsQuery = query(collection(db, "Companies", companyCode, "Lists", listId, "Items"));
     } else {
