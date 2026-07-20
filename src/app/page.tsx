@@ -4,15 +4,12 @@ import React, { useState, useRef, useEffect, useDeferredValue } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { 
-  Package, ShieldCheck, Zap, BarChart, ChevronDown, 
-  WifiOff, Users, MessageSquare, Sun, Moon, Calendar 
+  Package, ShieldCheck, Zap, ChevronDown, 
+  WifiOff 
 } from "lucide-react";
-import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTheme } from "next-themes";
-import { db } from "@/lib/firebase";
-import { doc, onSnapshot } from "firebase/firestore";
-import { motion, useScroll, useTransform, useSpring, AnimatePresence } from "motion/react";
+import { motion, useScroll, useTransform, useSpring } from "motion/react";
 
 // Google Flow 3D Asset Placeholder Component
 const HeroSequenceCanvas = ({ scrollYProgress }: { scrollYProgress: any }) => {
