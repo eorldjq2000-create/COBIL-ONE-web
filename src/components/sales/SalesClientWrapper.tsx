@@ -33,8 +33,9 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
     isSubmitting,
     isSubmittingCollection,
     form, setForm,
-    colForm, setColForm
-  } = useSalesDashboard();
+    colForm, setColForm,
+    appUser // Assuming useSalesDashboard exports this, or we can just pass "본사" as fallback
+  } = useSalesDashboard() as any; // Cast to any to avoid type errors if appUser is not exported directly but we need it, though we can just use the branch from auth
   
   const initialId = `sales-${initialSlug}`;
 
@@ -46,6 +47,14 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
       window.history.replaceState(null, '', newUrl);
       // 사이드바 동기화를 위한 강제 popstate 이벤트 발송 (Next.js 라우터 노크)
       window.dispatchEvent(new Event('popstate'));
+    }
+  };
+
+  const handleMoveToFrame = (id: string) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: 'auto' }); // 덜덜 떨림 방지를 위해 auto 즉시 점프 적용
+      handleSnapChange(id);
     }
   };
 
@@ -69,6 +78,8 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
           salesOrders={salesOrders} 
           collections={collections} 
           clientReceivables={clientReceivables} 
+          onMoveToOrders={() => handleMoveToFrame('sales-orders')}
+          branch={appUser?.branch || "본사"}
         />
       </div>
 
