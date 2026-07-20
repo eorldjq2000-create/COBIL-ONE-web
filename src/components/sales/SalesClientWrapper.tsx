@@ -32,6 +32,7 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
     search, setSearch,
     isSubmitting,
     isSubmittingCollection,
+    setShowCollectionForm,
     form, setForm,
     colForm, setColForm,
     appUser // Assuming useSalesDashboard exports this, or we can just pass "본사" as fallback
@@ -104,6 +105,7 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
            inventoryOrders={inventoryOrders}
            canApproveOrders={canApproveOrders}
            loadSalesOrders={loadSalesOrders}
+           companyCode={appUser?.company_code}
         />
       </div>
 
@@ -111,11 +113,9 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
       <div id="sales-collections" className="h-[100dvh] snap-center shrink-0 w-full overflow-hidden">
         <SalesCollectionsFrame 
            collections={collections}
-           clients={clients}
            clientReceivables={clientReceivables}
            canWrite={canWrite}
-           isSubmittingCollection={isSubmittingCollection}
-           handleCreateCollection={handleCreateCollection}
+           setShowCollectionForm={setShowCollectionForm}
            handleDeleteCollection={handleDeleteCollection}
         />
       </div>
