@@ -91,7 +91,7 @@ export function useItemTable(listId: string, folderId: string) {
       );
     }
 
-    const unsubscribe = onSnapshot(itemsQuery, (snapshot) => {
+    const unsubscribe = onSnapshot(itemsQuery, (snapshot: any) => {
       const data = snapshot.docs.map(doc => ({
         item_id: doc.id,
         ...doc.data()
