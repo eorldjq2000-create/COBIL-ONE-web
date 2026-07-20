@@ -9,6 +9,7 @@ import SalesCollectionsFrame from '@/components/sales/frames/SalesCollectionsFra
 import { useSalesDashboard } from '@/hooks/useSalesDashboard';
 import { Lock, CreditCard } from 'lucide-react';
 import Footer from '@/components/Footer';
+import CollectionFormModal from '@/components/sales/CollectionFormModal';
 
 interface SalesClientWrapperProps {
   initialSlug: string;
@@ -32,6 +33,7 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
     search, setSearch,
     isSubmitting,
     isSubmittingCollection,
+    showCollectionForm,
     setShowCollectionForm,
     form, setForm,
     colForm, setColForm,
@@ -83,7 +85,11 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
   }
 
   return (
-    <SnapScrollContainer initialId={initialId} onSnapChange={handleSnapChange}>
+    <SnapScrollContainer 
+      initialId={initialId} 
+      onSnapChange={handleSnapChange}
+      className={showCollectionForm ? '!snap-none' : ''}
+    >
       {/* 1. 영업 대시보드 */}
       <section id="sales-dashboard" className="w-full h-[100dvh] shrink-0 overflow-hidden" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
         <SalesDashboardFrame 
@@ -139,6 +145,18 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
       >
         <Footer />
       </section>
+
+      {/* 수금 등록 팝업 모달 */}
+      {showCollectionForm && (
+        <CollectionFormModal 
+          colForm={colForm}
+          setColForm={setColForm}
+          clients={clients}
+          onClose={() => setShowCollectionForm(false)}
+          onSubmit={handleCreateCollection}
+          isSubmitting={isSubmittingCollection}
+        />
+      )}
     </SnapScrollContainer>
   );
 }

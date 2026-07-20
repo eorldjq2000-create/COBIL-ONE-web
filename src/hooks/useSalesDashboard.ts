@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { collection, query, where, getDocs, addDoc, updateDoc, doc, deleteDoc, serverTimestamp, onSnapshot } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 
@@ -185,17 +185,28 @@ export function useSalesDashboard() {
     }
     setIsSubmittingCollection(true);
     try {
-      const cc = appUser.company_code;
-      await addDoc(collection(db, "Companies", cc, "Collections"), {
-        client: colForm.client,
-        amount: Number(colForm.amount),
-        date: colForm.date,
-        method: colForm.method,
-        memo: colForm.memo,
-        created_by: appUser.uid,
-        creator_name: appUser.user_name || "관리자",
-        created_at: serverTimestamp()
+      // API를 통한 백엔드 트랜잭션 처리 (보안 룰 API-First 원칙 준수)
+      const token = await auth.currentUser?.getIdToken();
+      const res = await fetch('/api/trade/collections', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          payload: {
+            client: colForm.client,
+            amount: Number(colForm.amount),
+            date: colForm.date,
+            method: colForm.method,
+            memo: colForm.memo
+          }
+        })
       });
+
+      if (!res.ok) {
+        throw new Error('수금 처리 중 오류가 발생했습니다.');
+      }
       toast.success("수금 기록이 성공적으로 등록되었습니다.");
       setShowCollectionForm(false);
       setColForm({ client: "", amount: "", date: new Date().toISOString().slice(0, 10), memo: "", method: "통장입금" });
@@ -256,19 +267,28 @@ export function useSalesDashboard() {
 
     setIsSubmitting(true);
     try {
-      const cc = appUser.company_code;
-      await addDoc(collection(db, "Companies", cc, "SalesOrders"), {
-        client: form.client,
-        title: form.title,
-        amount: Number(form.amount),
-        memo: form.memo,
-        type: form.type,
-        branch_id: appUser.branch || "본사",
-        status: "ORDER",
-        created_at: serverTimestamp(),
-        created_by: appUser.uid,
-        creator_name: appUser.user_name || "직원"
+      const token = await auth.currentUser?.getIdToken();
+      const res = await fetch('/api/trade/sales-orders', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          payload: {
+            client: form.client,
+            title: form.title,
+            amount: Number(form.amount),
+            memo: form.memo,
+            type: form.type,
+            branch_id: appUser.branch || "본사"
+          }
+        })
       });
+
+      if (!res.ok) {
+        throw new Error('영업 주문 처리 중 오류가 발생했습니다.');
+      }
       toast.success("거래 내역이 등록되었습니다.");
       setShowForm(false);
       setForm({ client: "", title: "", amount: "", memo: "", type: "SALE" });

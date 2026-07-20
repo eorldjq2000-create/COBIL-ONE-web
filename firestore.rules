@@ -1,6 +1,16 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // 전역 또는 모든 비즈니스 컬렉션 공통 규칙
+    match /Companies/{companyCode}/{document=**} {
+      // 읽기는 기존 Custom Claims 지점 권한 스파이로 허용하되,
+      allow read: if isAuthenticated() && request.auth.token.branch == resource.data.branch;
+      
+      // 🚨 [API-First 핵심 쐐기] 클라이언트 앱에서의 직접적인 쓰기/수정/삭제는 무조건 원천 차단
+      // 서버의 Admin SDK는 이 write: if false를 완벽하게 바이패스하므로 오직 서버만 쓸 수 있게 됨
+      allow write: if false;
+    }
+
     
     function isAuthenticated() { return request.auth != null; }
     function hasUserProfile() { return exists(/databases/$(database)/documents/Users/$(request.auth.uid)); }
@@ -55,15 +65,11 @@ service cloud.firestore {
     // Admins Collection
     match /Admins/{userId} {
       allow read: if isAuthenticated() && (isAdmin() || request.auth.uid == userId);
-      allow create: if isAuthenticated() && request.auth.token.email == 'eorldjq2000@gmail.com';
-      allow delete: if isAuthenticated() && isAdmin() && resource.data.email != 'eorldjq2000@gmail.com';
     }
 
     // BranchCodes Collection
     match /BranchCodes/{code} {
       allow read: if true;
-      allow create: if isAuthenticated() && (isAdmin() || (getUserCompanyCode() == request.resource.data.company_code && getPermissionLevel() >= 7));
-      allow update, delete: if isAuthenticated() && (isAdmin() || (getUserCompanyCode() == resource.data.company_code && getPermissionLevel() >= 7));
     }
 
     // Users Collection
@@ -77,9 +83,7 @@ service cloud.firestore {
       );
       
       // [FINAL PATCH] Perfect Create Validation -> ALL CREATIONS ARE NOW HANDLED BY ADMIN SDK API
-      allow create: if false;
                     
-      allow update: if isAuthenticated() && (
         isAdmin() || 
         (isMaster() && resource.data.company_code == getUserCompanyCode()) ||
         (request.auth.uid == userId && (
@@ -106,7 +110,6 @@ service cloud.firestore {
            )
         ))
       );
-      allow delete: if isAuthenticated() && (
         isAdmin() || 
         (isMaster() && resource.data.company_code == getUserCompanyCode()) ||
         resource.data.email == request.auth.token.email
@@ -119,68 +122,35 @@ service cloud.firestore {
       allow read: if isAuthenticated() && (belongsToCompany(companyCode) || isAdmin());
       
       // [FINAL PATCH] Companies create validation -> ALL CREATIONS ARE NOW HANDLED BY ADMIN SDK API
-      allow create: if false;
                     
-      allow update: if isAuthenticated() && (isAdmin() || (getUserCompanyCode() == companyCode && isMaster()));
-      allow delete: if isAuthenticated() && isAdmin();
 
       match /BranchTransfers/{transferId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
-        allow create, update, delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 7;
       }
 
       match /Branches/{branchId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
-        allow write: if isAuthenticated() && belongsToCompany(companyCode) && (isAdmin() || isMaster() || getPermissionLevel() >= 7);
       }
 
       match /Settings/{settingId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
-        allow create, update, delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 7;
       }
 
       match /Inventory_Lists/{listId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
-        allow update, delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
-        allow create: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
       }
       
-      match /Accounts/{accountId} {
-        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
-      }
-      match /Clients/{clientId} {
-        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
-      }
-      match /Projects/{projectId} {
-        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
-      }
-      match /JournalEntries/{entryId} {
-        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
-      }
-      match /Inventory_Transactions/{txId} {
-        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
-      }
-      
-      match /Meetings/{meetingId} {
-        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
-        match /Messages/{messageId} {
-          allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
-        }
-      }
+
       
       match /Lists/{listId} {
         match /Folders/{folderId} {
           allow read: if isAuthenticated() && belongsToCompany(companyCode);
-          allow update: if isAuthenticated() && belongsToCompany(companyCode) &&
                         request.resource.data.get('company_code', null) == resource.data.get('company_code', null) &&
                         request.resource.data.get('created_at', null) == resource.data.get('created_at', null) &&
                         request.resource.data.get('created_by', null) == resource.data.get('created_by', null);
-          allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
-          allow create: if isAuthenticated() && belongsToCompany(companyCode);
         }
         match /Items/{itemId} {
           allow read: if isAuthenticated() && belongsToCompany(companyCode);
-          allow update: if isAuthenticated() && belongsToCompany(companyCode) &&
                         request.resource.data.get('company_code', null) == resource.data.get('company_code', null) &&
                         request.resource.data.get('created_at', null) == resource.data.get('created_at', null) &&
                         request.resource.data.get('created_by', null) == resource.data.get('created_by', null) &&
@@ -189,8 +159,6 @@ service cloud.firestore {
                         (request.resource.data.get('stock', 0) is number) &&
                         (request.resource.data.get('stock', 0) >= -99999999) &&
                         (request.resource.data.get('stock', 0) <= 99999999);
-          allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
-          allow create: if isAuthenticated() && belongsToCompany(companyCode) &&
                         (request.resource.data.get('item_name', '') == null || request.resource.data.get('item_name', '').size() <= 200) &&
                         (request.resource.data.get('memo', '') == null || request.resource.data.get('memo', '').size() <= 2000) &&
                         (request.resource.data.get('stock', 0) is number) &&
@@ -201,55 +169,42 @@ service cloud.firestore {
 
       match /Inventory_Transactions/{txId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
-        allow update: if isAuthenticated() && belongsToCompany(companyCode) &&
                       request.resource.data.get('company_code', null) == resource.data.get('company_code', null) &&
                       request.resource.data.get('created_at', null) == resource.data.get('created_at', null) &&
                       request.resource.data.get('created_by', null) == resource.data.get('created_by', null) &&
                       (request.resource.data.get('quantity', 0) is number) &&
                       (request.resource.data.get('quantity', 0) >= -99999999) &&
                       (request.resource.data.get('quantity', 0) <= 99999999);
-        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
-        allow create: if isAuthenticated() && belongsToCompany(companyCode) &&
                       (request.resource.data.get('quantity', 0) is number) &&
                       (request.resource.data.get('quantity', 0) >= -99999999) &&
                       (request.resource.data.get('quantity', 0) <= 99999999);
       }
       match /Orders/{orderId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
-        allow update: if isAuthenticated() && belongsToCompany(companyCode) &&
                       request.resource.data.get('company_code', null) == resource.data.get('company_code', null) &&
                       request.resource.data.get('created_at', null) == resource.data.get('created_at', null) &&
                       request.resource.data.get('created_by', null) == resource.data.get('created_by', null) &&
                       (request.resource.data.get('memo', '') == null || request.resource.data.get('memo', '').size() <= 2000);
-        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
-        allow create: if isAuthenticated() && belongsToCompany(companyCode) &&
                       (request.resource.data.get('memo', '') == null || request.resource.data.get('memo', '').size() <= 2000);
       }
       match /Clients/{clientId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
-        allow update: if isAuthenticated() && belongsToCompany(companyCode) &&
                       request.resource.data.get('company_code', null) == resource.data.get('company_code', null) &&
                       request.resource.data.get('created_at', null) == resource.data.get('created_at', null) &&
                       request.resource.data.get('created_by', null) == resource.data.get('created_by', null) &&
                       (request.resource.data.get('client_name', '') == null || request.resource.data.get('client_name', '').size() <= 100);
-        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
-        allow create: if isAuthenticated() && belongsToCompany(companyCode) &&
                       (request.resource.data.get('client_name', '') == null || request.resource.data.get('client_name', '').size() <= 100);
       }
       match /Events/{eventId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
-        allow update: if isAuthenticated() && belongsToCompany(companyCode) &&
                       request.resource.data.get('company_code', null) == resource.data.get('company_code', null) &&
                       request.resource.data.get('created_at', null) == resource.data.get('created_at', null) &&
                       request.resource.data.get('created_by', null) == resource.data.get('created_by', null);
-        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
-        allow create: if isAuthenticated() && belongsToCompany(companyCode);
       }
 
       match /Messenger/{msgId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
         // [FINAL PATCH] Sender Immutability Check & ReadBy Update
-        allow update: if isAuthenticated() && belongsToCompany(companyCode) && 
                       (
                         // Sender updating their own message
                         (
@@ -261,24 +216,19 @@ service cloud.firestore {
                           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy'])
                         )
                       );
-        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && 
                       (resource.data.get('sender_uid', null) == request.auth.uid || resource.data.get('uid', null) == request.auth.uid);
-        allow create: if isAuthenticated() && belongsToCompany(companyCode) &&
                       (request.resource.data.sender_uid == request.auth.uid || request.resource.data.get('uid', null) == request.auth.uid) &&
                       (request.resource.data.get('content', '') == null || request.resource.data.get('content', '').size() <= 2000);
       }
       
       match /Meetings/{meetingId} {
         allow read, create: if isAuthenticated() && belongsToCompany(companyCode);
-        allow update, delete: if isAuthenticated() && belongsToCompany(companyCode) && 
                               (resource.data.host_uid == request.auth.uid || resource.data.uid == request.auth.uid || getPermissionLevel() >= 6);
         
         match /Messages/{messageId} {
           allow read: if isAuthenticated() && belongsToCompany(companyCode);
-          allow create: if isAuthenticated() && belongsToCompany(companyCode) &&
                         (request.resource.data.sender_uid == request.auth.uid || request.resource.data.uid == request.auth.uid);
           // [FINAL PATCH] Sender Immutability Check
-          allow update, delete: if isAuthenticated() && belongsToCompany(companyCode) && 
                                 (resource.data.sender_uid == request.auth.uid || resource.data.uid == request.auth.uid) &&
                                 request.resource.data.get('sender_uid', resource.data.get('sender_uid', null)) == resource.data.get('sender_uid', null);
         }
@@ -286,33 +236,35 @@ service cloud.firestore {
       
       match /Notices/{noticeId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
-        allow create: if isAuthenticated() && belongsToCompany(companyCode) &&
                       canWriteNotice() &&
                       request.resource.data.title.size() <= 100 &&
                       request.resource.data.content.size() <= 5000 &&
                       (request.resource.data.is_global == false || getPermissionLevel() >= 6);
         
-        allow update: if isAuthenticated() && belongsToCompany(companyCode) &&
                       canWriteNotice() &&
                       request.resource.data.title.size() <= 100 &&
                       request.resource.data.content.size() <= 5000 &&
                       (request.resource.data.is_global == false || resource.data.is_global == true || getPermissionLevel() >= 6);
                       
-        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && canWriteNotice();
       }
 
       match /Transfer_Logs/{logId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
-        allow create: if isAuthenticated() && belongsToCompany(companyCode);
-        allow update, delete: if false; // 불변성 보장 (Audit Log)
       }
 
       // ── ERP 모듈 서브컬렉션 ──────────────────────────────────────
 
+      // ==========================================
+      // [LEGACY DEBT] 하단 신형 포맷 고도화 예정 (Phase 4 대상)
+      // ==========================================
+      match /Projects/{projectId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+      }
+
       // 영업 & 구매 주문
       match /SalesOrders/{docId} {
-        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
-        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        // 쓰기는 API에서 처리 (API-First Rule)
       }
 
       // [신설] 구매 발주 (Phase 4: 지점 격리 및 Custom Claims 읽기 비용 Zero 최적화)
@@ -324,169 +276,159 @@ service cloud.firestore {
           // 동일 지점 소속인 경우만 열람 허용 (비용 Zero 검증)
           resource.data.branch == request.auth.token.branch
         );
-        allow create: if isAuthenticated() && belongsToCompany(companyCode);
-        allow update: if isAuthenticated() && belongsToCompany(companyCode);
-        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
         
         match /Items/{itemId} {
-          allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+          allow read: if isAuthenticated() && belongsToCompany(companyCode);
         }
       }
 
       // 생산 BOM
       match /BOM/{docId} {
-        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
-        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
       }
 
       // 생산지시
       match /ProductionOrders/{docId} {
-        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
-        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
       }
 
       // 재고 (Inventory - 생산 연동 신규)
       match /Inventory/{docId} {
-        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
       }
 
       // 입출고 내역 (InventoryTransactions - 신규 트랜잭션용)
       match /Inventory_Transactions/{docId} {
-        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
       }
 
       // 근태
       match /Attendance/{docId} {
-        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
-        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6;
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
       }
 
       // 급여
       match /Payrolls/{docId} {
-        allow read, write: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
-        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6;
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
       }
 
       // 휴가 신청
       match /LeaveRequests/{docId} {
-        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
-        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6;
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
       }
 
       // 전자결재
       match /Approvals/{docId} {
-        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
-        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6;
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
       }
 
       // 회계 계정과목
       match /Accounts/{docId} {
-        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
-        allow create, update: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
-        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6;
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
       }
 
       // 일반전표
       match /JournalEntries/{docId} {
-        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
-        allow create: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
-        allow update, delete: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 6;
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
       }
 
       // [신설] 반품
       match /Returns/{docId} {
-        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
       }
 
       // [신설] 출하
       match /Shipments/{docId} {
-        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+      }
+
+      match /PurchaseRequests/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+      }
+      match /WorkOrders/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+      }
+      match /OrderRequests/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+      }
+      match /MrpSummaries/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
       }
 
       // [신설] 품질 클레임
       match /QualityClaims/{docId} {
-        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
       }
 
       // [신설] 견적
       match /Estimates/{docId} {
-        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
         match /Items/{itemId} {
-          allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+          allow read: if isAuthenticated() && belongsToCompany(companyCode);
         }
       }
 
       // [신설] 지출 및 카드전표
       match /Expenses/{docId} {
-        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+      }
+
+      // [신설] 미수금 원장
+      match /clientReceivables/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
       }
 
       // [신설] 컬렉션
       match /Collections/{docId} {
-        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
       }
 
       // [신설] 재고폴더
       match /Inventory_Folders/{docId} {
-        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
       }
 
       // 감사 추적 로그 WORM(Write Once, Read Many) 불변 처리
       match /AuditTrailLogs/{logId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
-        allow create: if isAuthenticated() && belongsToCompany(companyCode);
-        allow update, delete: if false; // 수정/삭제는 영구적 불허
       }
 
       // AI 비전 MLOps 피드백 로그 WORM 처리
       match /VisionFeedbackLogs/{logId} {
         allow read, create: if isAuthenticated() && belongsToCompany(companyCode);
-        allow update, delete: if false;
       }
 
       // 우회 공정 라우팅 로그 WORM 처리
       match /BypassRoutes/{routeId} {
         allow read, create: if isAuthenticated() && belongsToCompany(companyCode);
-        allow update, delete: if false;
       }
     }
 
 
-    match /{path=**}/Items/{itemId} {
-        allow read: if isAuthenticated() && getUserCompanyCode() != null && resource.data.company_code == getUserCompanyCode();
-    }
 
     match /AdminLogs/{logId} {
-      allow read, write: if isAuthenticated() && (isAdmin() || request.auth.token.email == 'eorldjq2000@gmail.com');
+      allow read: if isAuthenticated() && (isAdmin() || request.auth.token.email == 'eorldjq2000@gmail.com');
     }
     match /AdminChats/{chatId} {
-      allow read, write: if isAuthenticated() && isAdmin();
+      allow read: if isAuthenticated() && isAdmin();
     }
     match /payments/{paymentId} {
-      allow read, write: if isAuthenticated() && isAdmin();
+      allow read: if isAuthenticated() && isAdmin();
     }
     match /PendingPayments/{paymentId} {
-      allow create: if isAuthenticated() && request.resource.data.uid == request.auth.uid;
       allow read: if isAuthenticated() && (isAdmin() || resource.data.uid == request.auth.uid);
-      allow update, delete: if isAuthenticated() && isAdmin();
     }
     match /system_config/{configId} {
       allow read: if true; 
-      allow write: if isAuthenticated() && isAdmin();
     }
     match /SystemConfig/{configId} {
       allow read: if true; 
-      allow write: if isAuthenticated() && (isAdmin() || request.auth.token.email == 'eorldjq2000@gmail.com');
     }
     match /SupportTickets/{ticketId} {
       allow read: if isAuthenticated() && (isAdmin() || resource.data.uid == request.auth.uid);
-      allow create: if isAuthenticated() && request.resource.data.uid == request.auth.uid;
-      allow update: if isAuthenticated() && isAdmin();
-      allow delete: if isAuthenticated() && (isAdmin() || resource.data.uid == request.auth.uid);
     }
     match /SystemNotices/{noticeId} {
       allow read: if isAuthenticated();
-      allow write: if isAuthenticated() && isAdmin();
     }
   }
 }

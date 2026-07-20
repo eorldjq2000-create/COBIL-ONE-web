@@ -7,9 +7,10 @@ interface SnapScrollContainerProps {
   children: React.ReactNode
   onSnapChange?: (id: string) => void
   initialId?: string
+  className?: string
 }
 
-export default function SnapScrollContainer({ children, onSnapChange, initialId }: SnapScrollContainerProps) {
+export default function SnapScrollContainer({ children, onSnapChange, initialId, className }: SnapScrollContainerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const [activeId, setActiveId] = useState<string | null>(initialId || null)
   const [snapEnabled, setSnapEnabled] = useState(true)
@@ -167,7 +168,7 @@ export default function SnapScrollContainer({ children, onSnapChange, initialId 
   return (
     <div
       ref={containerRef}
-      className={`w-full overflow-y-auto no-scrollbar ${userPrefersSnap ? 'h-[100dvh]' : 'h-full'}`}
+      className={`w-full overflow-y-auto no-scrollbar ${userPrefersSnap ? 'h-[100dvh]' : 'h-full'} ${className || ''}`}
       style={{
         scrollSnapType: (userPrefersSnap && snapEnabled && !isEditing) ? "y mandatory" : "none",
         touchAction: "pan-y",
