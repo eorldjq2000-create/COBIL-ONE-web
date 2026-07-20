@@ -59,6 +59,17 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
     }
   };
 
+  useEffect(() => {
+    // 숏츠 뷰 전용 글로벌 스크롤 및 외부 푸터 강제 비활성화 (스크롤 꼬임 방지)
+    document.body.style.overflow = "hidden";
+    const globalFooter = document.getElementById("global-footer");
+    if (globalFooter) globalFooter.style.display = "none";
+    return () => {
+      document.body.style.overflow = "";
+      if (globalFooter) globalFooter.style.display = "";
+    };
+  }, []);
+
   if (!hasCustomPermission) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[50vh] p-8 text-center bg-gray-50 dark:bg-neutral-900 rounded-xl m-4">
@@ -74,7 +85,7 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
   return (
     <SnapScrollContainer initialId={initialId} onSnapChange={handleSnapChange}>
       {/* 1. 영업 대시보드 */}
-      <div id="sales-dashboard" className="h-[100dvh] snap-center shrink-0 w-full overflow-hidden">
+      <section id="sales-dashboard" className="w-full h-[100dvh] shrink-0 overflow-hidden" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
         <SalesDashboardFrame 
           salesOrders={salesOrders} 
           collections={collections} 
@@ -82,10 +93,10 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
           onMoveToOrders={() => handleMoveToFrame('sales-orders')}
           branch={appUser?.branch || "본사"}
         />
-      </div>
+      </section>
 
       {/* 2. 주문/수주 관리 (폼 + 리스트) */}
-      <div id="sales-orders" className="h-[100dvh] snap-center shrink-0 w-full overflow-hidden">
+      <section id="sales-orders" className="w-full h-[100dvh] shrink-0 overflow-hidden" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
         <SalesOrdersFrame 
           salesOrders={salesOrders}
           clients={clients}
@@ -97,20 +108,20 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
           setForm={setForm}
           handleCreateSalesOrder={handleCreateSalesOrder}
         />
-      </div>
+      </section>
 
       {/* 3. 발주 결재함 */}
-      <div id="sales-order-approvals" className="h-[100dvh] snap-center shrink-0 w-full overflow-hidden">
+      <section id="sales-order-approvals" className="w-full h-[100dvh] shrink-0 overflow-hidden" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
         <SalesApprovalsFrame 
            inventoryOrders={inventoryOrders}
            canApproveOrders={canApproveOrders}
            loadSalesOrders={loadSalesOrders}
            companyCode={appUser?.company_code}
         />
-      </div>
+      </section>
 
       {/* 4. 수금 관리 */}
-      <div id="sales-collections" className="h-[100dvh] snap-center shrink-0 w-full overflow-hidden">
+      <section id="sales-collections" className="w-full h-[100dvh] shrink-0 overflow-hidden" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
         <SalesCollectionsFrame 
            collections={collections}
            clientReceivables={clientReceivables}
@@ -118,7 +129,16 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
            setShowCollectionForm={setShowCollectionForm}
            handleDeleteCollection={handleDeleteCollection}
         />
-      </div>
+      </section>
+
+      {/* 푸터 슬라이드: 마지막에 부드럽게 이어지도록 포함 */}
+      <section 
+        id="sales-footer"
+        className="w-full shrink-0 bg-gray-900"
+        style={{ scrollSnapAlign: "end" }}
+      >
+        <Footer />
+      </section>
     </SnapScrollContainer>
   );
 }

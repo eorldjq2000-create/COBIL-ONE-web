@@ -9,6 +9,7 @@ import SnapScrollContainer from '@/components/common/SnapScrollContainer'
 import ProductionDashboardFrame from '@/components/production/frames/ProductionDashboardFrame'
 import ProductionBomFrame from '@/components/production/frames/ProductionBomFrame'
 import ProductionOrdersFrame from '@/components/production/frames/ProductionOrdersFrame'
+import Footer from '@/components/Footer'
 
 function ProductionContent() {
   const productionState = useProduction()
@@ -38,12 +39,32 @@ function ProductionContent() {
     window.history.replaceState(null, '', newUrl)
   }
 
+  React.useEffect(() => {
+    // 숏츠 뷰 전용 글로벌 스크롤 및 외부 푸터 강제 비활성화
+    document.body.style.overflow = "hidden"
+    const globalFooter = document.getElementById("global-footer")
+    if (globalFooter) globalFooter.style.display = "none"
+    return () => {
+      document.body.style.overflow = ""
+      if (globalFooter) globalFooter.style.display = ""
+    }
+  }, [])
+
   return (
     <SubscriptionGuard moduleId="production">
       <SnapScrollContainer onSnapChange={handleSnapChange} initialId={initialId}>
         <ProductionDashboardFrame boms={productionState.boms} orders={productionState.orders} />
         <ProductionBomFrame {...productionState} />
         <ProductionOrdersFrame {...productionState} />
+
+        {/* 푸터 슬라이드: 마지막에 부드럽게 이어지도록 포함 */}
+        <section 
+          id="prod-footer"
+          className="w-full shrink-0 bg-gray-900"
+          style={{ scrollSnapAlign: "end" }}
+        >
+          <Footer />
+        </section>
       </SnapScrollContainer>
     </SubscriptionGuard>
   )
