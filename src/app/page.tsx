@@ -37,7 +37,7 @@ const HeroSequenceCanvas = ({ scrollYProgress }: { scrollYProgress: any }) => {
     let animationFrameId: number;
 
     const render = () => {
-      const progress = physicsProgress.get();
+      const progress = Number(physicsProgress.get() || 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       
       // Draw a rotating 3D-like placeholder
