@@ -229,3 +229,29 @@ body {
   mask-composite: exclude;
   pointer-events: none;
 }
+
+
+/* ? 핵심: 부드럽게 미끄러지는 네이티브 스냅 스크롤 설정 */
+.smooth-scroll-container {
+  height: 100vh;
+  width: 100vw;
+  overflow-y: scroll;
+  scroll-snap-type: y mandatory; /* Y축 강제 스냅 */
+  scroll-behavior: smooth;     /* 스르륵 애니메이션 적용 */
+  -webkit-overflow-scrolling: touch; /* iOS/모바일 관성 스크롤 */
+  
+  /* 스크롤바 숨기기 (디자인 깔끔하게) */
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE/Edge */
+}
+
+.smooth-scroll-container::-webkit-scrollbar {
+  display: none; /* Chrome/Safari */
+}
+
+.smooth-section {
+  height: 100vh;
+  width: 100vw;
+  scroll-snap-align: start;  /* 섹션 시작점에 '스르륵' 감김 */
+  scroll-snap-stop: always;  /* 휠 가속도에도 한 번에 한 섹션씩 안정적으로 안착 */
+}
