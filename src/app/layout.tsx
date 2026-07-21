@@ -7,6 +7,13 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import MainLayout from "@/components/MainLayout";
 import SecurityWrapper from "@/components/SecurityWrapper";
 import PrototypeFreeze from "@/components/PrototypeFreeze";
+import localFont from 'next/font/local';
+
+const chosunGu = localFont({
+  src: '../../public/fonts/ChosunGu/ChosunGu.TTF',
+  variable: '--font-chosungu',
+  display: 'swap',
+});
 
 export const viewport: Viewport = {
   themeColor: "#3b82f6",
@@ -46,7 +53,7 @@ export default function RootLayout({
         <meta name="google" content="notranslate" />
         <Script src="https://cdn.portone.io/v2/browser-sdk.js" strategy="beforeInteractive" />
       </head>
-      <body className="notranslate font-sans min-h-screen bg-neutral-50 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-50 antialiased">
+      <body className={`notranslate font-sans min-h-screen bg-neutral-50 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-50 antialiased ${chosunGu.variable}`}>
         <ThemeProvider
           attribute="class"
           defaultTheme="system"

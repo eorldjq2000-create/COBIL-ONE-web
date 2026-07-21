@@ -9,7 +9,7 @@ module.exports = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['var(--font-pretendard)', 'Inter', 'sans-serif'],
+        sans: ['var(--font-chosungu)', 'Inter', 'sans-serif'],
       },
       colors: {
         background: "var(--background)",

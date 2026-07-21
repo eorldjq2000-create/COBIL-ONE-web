@@ -1,6 +1,6 @@
 ---
 name: frontend-design
-description: Guidance for distinctive, intentional visual design when building new UI or reshaping an existing one. Helps with aesthetic direction, typography, and making choices that don't read as templated defaults.
+description: frontend-design: React, Vue, HTML 등 신규 UI 컴포넌트 개발 및 기존 화면 리디자인 시 독창적인 시각적 디자인(Aesthetic) 방향과 타이포그래피, 레이아웃을 기획할 때 사용합니다.
 license: Complete terms in LICENSE.txt
 ---
 

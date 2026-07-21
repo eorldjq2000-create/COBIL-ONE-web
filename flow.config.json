@@ -1,0 +1,18 @@
+{
+  "$schema": "https://google-flow.dev/schemas/config.json",
+  "version": "1.0.0",
+  "project": "COBIL-ONE",
+  "settings": {
+    "engine": "isometric-3d",
+    "format": "webp",
+    "optimization": {
+      "gpuAcceleration": true,
+      "lazyLoading": true
+    }
+  },
+  "enabledModules": [
+    "dashboard",
+    "warehouse",
+    "production"
+  ]
+}
