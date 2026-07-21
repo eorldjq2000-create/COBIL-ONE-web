@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useEffect, useState } from "react";
+import Link from "next/link";
 import { motion, useScroll, useTransform, AnimatePresence, MotionValue } from "framer-motion";
 import { IconAI, IconHR, IconSCM, IconBOM, IconFinance, IconApproval } from "@/components/landing/ModuleIcons";
 
@@ -188,9 +189,11 @@ export default function LandingPage() {
           <h2 className="text-6xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-400 mb-8 tracking-tight drop-shadow-sm">
             한계를 뛰어넘는 비즈니스.
           </h2>
-          <button className="px-10 py-5 bg-white text-gray-900 font-bold rounded-full text-xl hover:scale-105 transition-transform shadow-[0_0_50px_rgba(255,255,255,0.4)] pointer-events-auto">
-            지금 COBIL-ONE과 함께 시작하세요
-          </button>
+          <Link href="/login">
+            <button className="px-10 py-5 bg-white text-gray-900 font-bold rounded-full text-xl hover:scale-105 transition-transform shadow-[0_0_50px_rgba(255,255,255,0.4)] pointer-events-auto">
+              지금 COBIL-ONE과 함께 시작하세요
+            </button>
+          </Link>
         </motion.div>
 
         {/* Interactive Click Modal (AnimatePresence) */}

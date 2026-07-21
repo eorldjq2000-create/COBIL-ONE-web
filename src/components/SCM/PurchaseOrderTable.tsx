@@ -2,6 +2,8 @@ import React, { useState } from "react"
 import { PurchaseOrder, POItem, ApprovalStep } from "@/hooks/usePurchaseOrders"
 import { Eye, X, FileText, Check, Clock } from "lucide-react"
 import { useAuth, RankWeight } from "@/contexts/AuthContext"
+import { usePagination } from "@/hooks/usePagination"
+import Pagination from "@/components/common/Pagination"
 
 interface PurchaseOrderTableProps {
   orders: PurchaseOrder[]
@@ -39,6 +41,12 @@ export default function PurchaseOrderTable({ orders, searchTerm, onGetItems, onA
     po => po.po_number.toLowerCase().includes(searchTerm.toLowerCase()) || 
           po.supplier_name.toLowerCase().includes(searchTerm.toLowerCase())
   )
+
+  const { paginatedData, currentPage, totalPages, totalCount, itemsPerPage, setCurrentPage, resetPage } = usePagination(filteredOrders, 20)
+
+  React.useEffect(() => {
+    resetPage()
+  }, [searchTerm, resetPage])
 
   const renderStatusBadge = (po: PurchaseOrder) => {
     if (po.status === 'COMPLETED') return <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-green-100 text-green-700 dark:bg-green-950/30 dark:text-green-400">입고 완료</span>
@@ -128,7 +136,7 @@ export default function PurchaseOrderTable({ orders, searchTerm, onGetItems, onA
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
-            {filteredOrders.map(po => (
+            {paginatedData.map(po => (
               <tr key={po.id} className="hover:bg-neutral-50/50 dark:hover:bg-neutral-800/20 transition-colors">
                 <td className="p-4 pl-6 font-mono font-bold text-neutral-900 dark:text-white">{po.po_number}</td>
                 <td className="p-4">
@@ -151,6 +159,16 @@ export default function PurchaseOrderTable({ orders, searchTerm, onGetItems, onA
             ))}
           </tbody>
         </table>
+      </div>
+      
+      <div className="p-4 border-t border-neutral-200 dark:border-neutral-800">
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalCount={totalCount}
+          itemsPerPage={itemsPerPage}
+          onPageChange={setCurrentPage}
+        />
       </div>
 
       {selectedPO && (

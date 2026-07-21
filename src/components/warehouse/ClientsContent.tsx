@@ -8,6 +8,8 @@ import { toast } from "sonner"
 import { Building2, Plus, Search, Trash2, Edit2, X, Check, ArrowUp, ArrowDown } from "lucide-react"
 import { getPlanLimits } from "@/lib/planLimits"
 import Link from "next/link"
+import { usePagination } from "@/hooks/usePagination"
+import Pagination from "@/components/common/Pagination"
 
 interface Client {
   id: string
@@ -203,6 +205,13 @@ export default function ClientsContent() {
     return bVal.localeCompare(aVal)
   })
 
+  const { paginatedData, currentPage, totalPages, totalCount, itemsPerPage, setCurrentPage, resetPage } = usePagination(sortedClients, 20)
+
+  useEffect(() => {
+    resetPage()
+  }, [searchTerm, selectedWarehouseFilter, sortColumn, sortDirection, resetPage])
+
+
   const handleSort = (column: "client_name" | "contact" | "email") => {
     if (sortColumn === column) {
       setSortDirection(prev => prev === "asc" ? "desc" : "asc")
@@ -380,7 +389,7 @@ export default function ClientsContent() {
                   </td>
                 </tr>
               ) : (
-                sortedClients.map(client => (
+                paginatedData.map(client => (
                   <tr key={client.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-900/50 group transition-colors">
                     <td className="px-6 py-3">
                       {editingId === client.id ? (
@@ -490,7 +499,7 @@ export default function ClientsContent() {
               등록된 거래처가 없습니다.
             </div>
           ) : (
-            sortedClients.map(client => (
+            paginatedData.map(client => (
               <div key={`mobile-${client.id}`} className="bg-white dark:bg-neutral-950 p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 shadow-sm flex flex-col gap-3">
                 {editingId === client.id ? (
                   <div className="flex flex-col gap-2">
@@ -586,7 +595,15 @@ export default function ClientsContent() {
             ))
           )}
         </div>
+        </div>
       </div>
+      <Pagination
+        currentPage={currentPage}
+        totalPages={totalPages}
+        totalCount={totalCount}
+        itemsPerPage={itemsPerPage}
+        onPageChange={setCurrentPage}
+      />
       </div>
       {/* Spacer for bottom scroll padding */}
       <div className="h-[200px] shrink-0 w-full" />

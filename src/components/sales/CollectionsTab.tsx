@@ -1,5 +1,7 @@
 import React from 'react';
 import { Search, Plus, Trash2 } from 'lucide-react';
+import { usePagination } from "@/hooks/usePagination"
+import Pagination from "@/components/common/Pagination"
 
 interface CollectionsTabProps {
   collections: any[];
@@ -21,6 +23,13 @@ export default function CollectionsTab({
   const filteredReceivables = clientReceivables.filter(c =>
     c.name.toLowerCase().includes(receiveSearch.toLowerCase())
   );
+
+  const { paginatedData: paginatedReceivables, currentPage: currentRecPage, totalPages: totalRecPages, totalCount: totalRecCount, itemsPerPage: recItemsPerPage, setCurrentPage: setRecPage, resetPage: resetRecPage } = usePagination(filteredReceivables, 20);
+  const { paginatedData: paginatedCollections, currentPage: currentColPage, totalPages: totalColPages, totalCount: totalColCount, itemsPerPage: colItemsPerPage, setCurrentPage: setColPage } = usePagination(collections, 20);
+
+  React.useEffect(() => {
+    resetRecPage();
+  }, [receiveSearch, resetRecPage]);
 
   return (
     <div className="space-y-6">
@@ -84,7 +93,7 @@ export default function CollectionsTab({
                     <td colSpan={4} className="py-6 text-center text-gray-400">데이터가 없습니다.</td>
                   </tr>
                 ) : (
-                  filteredReceivables.map(c => (
+                  paginatedReceivables.map(c => (
                     <tr key={c.name} className="hover:bg-gray-50 dark:hover:bg-neutral-850/50">
                       <td className="px-3 py-2.5 font-bold">{c.name}</td>
                       <td className="px-3 py-2.5 text-right">{c.totalSales.toLocaleString()}원</td>
@@ -97,6 +106,15 @@ export default function CollectionsTab({
                 )}
               </tbody>
             </table>
+          </div>
+          <div className="mt-4">
+            <Pagination
+              currentPage={currentRecPage}
+              totalPages={totalRecPages}
+              totalCount={totalRecCount}
+              itemsPerPage={recItemsPerPage}
+              onPageChange={setRecPage}
+            />
           </div>
         </div>
 
@@ -132,7 +150,7 @@ export default function CollectionsTab({
                     <td colSpan={canWrite ? 6 : 5} className="py-6 text-center text-gray-400">등록된 수금 기록이 없습니다.</td>
                   </tr>
                 ) : (
-                  collections.map(c => (
+                  paginatedCollections.map(c => (
                     <tr key={c.id} className="hover:bg-gray-50 dark:hover:bg-neutral-850/50">
                       <td className="px-3 py-2.5 font-mono text-gray-500">{c.date}</td>
                       <td className="px-3 py-2.5 font-bold">{c.client}</td>
@@ -154,6 +172,15 @@ export default function CollectionsTab({
                 )}
               </tbody>
             </table>
+          </div>
+          <div className="mt-4">
+            <Pagination
+              currentPage={currentColPage}
+              totalPages={totalColPages}
+              totalCount={totalColCount}
+              itemsPerPage={colItemsPerPage}
+              onPageChange={setColPage}
+            />
           </div>
         </div>
       </div>

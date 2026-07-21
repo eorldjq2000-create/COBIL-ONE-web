@@ -7,6 +7,8 @@ import { db } from "@/lib/firebase"
 import { useAuth } from "@/contexts/AuthContext"
 import { ClipboardList, Search, ArrowRightLeft, ArrowDownToLine, ArrowUpFromLine, Calendar, Package } from "lucide-react"
 import { useSearchParams, useRouter } from "next/navigation"
+import { usePagination } from "@/hooks/usePagination"
+import Pagination from "@/components/common/Pagination"
 
 interface Transaction {
   id: string
@@ -161,6 +163,13 @@ export default function TransactionsContent() {
     return sortDirection === "desc" ? timeB - timeA : timeA - timeB
   })
 
+  const { paginatedData, currentPage, totalPages, totalCount, itemsPerPage, setCurrentPage, resetPage } = usePagination(filteredData, 20)
+
+  React.useEffect(() => {
+    resetPage()
+  }, [searchQuery, selectedMonth, selectedListId, filterType, sortDirection])
+
+
   const formatDate = (timestamp: any) => {
     if (!timestamp) return "-"
     const d = timestamp.toDate()
@@ -289,7 +298,7 @@ export default function TransactionsContent() {
                   </td>
                 </tr>
               ) : (
-                filteredData.map(tx => (
+                paginatedData.map(tx => (
                   <tr 
                       key={tx.id} 
                       id={`tx-${tx.id}`}
@@ -347,7 +356,7 @@ export default function TransactionsContent() {
               <p className="text-sm">조건에 맞는 입출고 내역이 존재하지 않습니다.</p>
             </div>
           ) : (
-            filteredData.map(tx => (
+            paginatedData.map(tx => (
                 <div 
                   key={tx.id} 
                   id={`tx-mobile-${tx.id}`}
@@ -407,7 +416,15 @@ export default function TransactionsContent() {
             ))
           )}
         </div>
+        </div>
       </div>
+      <Pagination
+        currentPage={currentPage}
+        totalPages={totalPages}
+        totalCount={totalCount}
+        itemsPerPage={itemsPerPage}
+        onPageChange={setCurrentPage}
+      />
       </div>
       {/* Spacer for bottom scroll padding */}
       <div className="h-[200px] shrink-0 w-full" />

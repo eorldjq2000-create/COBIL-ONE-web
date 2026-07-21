@@ -26,7 +26,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
 
   // Don't show sidebar on auth pages or public pages
   const isAuthPage = pathname.startsWith("/login") || pathname.startsWith("/register") || pathname.startsWith("/join-company") || pathname.startsWith("/forgot-password") || pathname.startsWith("/verify-email")
-  const isPublicRoute = pathname === "/" || pathname === "/terms" || pathname === "/privacy" || pathname === "/refund" || pathname === "/pricing"
+  const isPublicRoute = pathname === "/" || pathname === "/terms" || pathname === "/privacy" || pathname === "/refund" || pathname === "/pricing" || pathname === "/hero-test"
   
   const isNoSidebarPage = isAuthPage || isPublicRoute
   const { isBlocked, blockReason } = useCompanyLimitCheck(isAuthPage)

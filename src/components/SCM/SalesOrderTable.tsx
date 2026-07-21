@@ -1,6 +1,8 @@
 import React, { useState } from "react"
 import { SalesOrder, OrderItem } from "@/hooks/useSalesOrders"
 import { Eye, X, FileText } from "lucide-react"
+import { usePagination } from "@/hooks/usePagination"
+import Pagination from "@/components/common/Pagination"
 
 interface SalesOrderTableProps {
   orders: SalesOrder[]
@@ -27,6 +29,12 @@ export default function SalesOrderTable({ orders, searchTerm, onGetItems }: Sale
          o.client_name.toLowerCase().includes(searchTerm.toLowerCase())
   )
 
+  const { paginatedData, currentPage, totalPages, totalCount, itemsPerPage, setCurrentPage, resetPage } = usePagination(filteredOrders, 20)
+
+  React.useEffect(() => {
+    resetPage()
+  }, [searchTerm, resetPage])
+
   return (
     <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl overflow-hidden shadow-sm">
       <div className="overflow-x-auto">
@@ -43,7 +51,7 @@ export default function SalesOrderTable({ orders, searchTerm, onGetItems }: Sale
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
-            {filteredOrders.map(order => (
+            {paginatedData.map(order => (
               <tr key={order.id} className="hover:bg-neutral-50/50 dark:hover:bg-neutral-800/20 transition-colors">
                 <td className="p-4 pl-6 font-mono font-bold text-neutral-900 dark:text-white">{order.order_number}</td>
                 <td className="p-4">{order.client_name}</td>
@@ -68,6 +76,16 @@ export default function SalesOrderTable({ orders, searchTerm, onGetItems }: Sale
             ))}
           </tbody>
         </table>
+      </div>
+
+      <div className="p-4 border-t border-neutral-200 dark:border-neutral-800">
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalCount={totalCount}
+          itemsPerPage={itemsPerPage}
+          onPageChange={setCurrentPage}
+        />
       </div>
 
       {selectedOrder && (

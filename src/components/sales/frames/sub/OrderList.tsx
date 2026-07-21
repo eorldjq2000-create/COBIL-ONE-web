@@ -1,6 +1,8 @@
 "use client";
 
-import React from 'react';
+import React, { useMemo } from 'react';
+import { usePagination } from "@/hooks/usePagination"
+import Pagination from "@/components/common/Pagination"
 
 interface OrderListProps {
   salesOrders: any[];
@@ -13,6 +15,20 @@ export default function OrderList({
   search,
   setSearch
 }: OrderListProps) {
+  const filteredOrders = useMemo(() => {
+    return salesOrders.filter(o => 
+      !search || 
+      o.client?.toLowerCase().includes(search.toLowerCase()) || 
+      o.title?.toLowerCase().includes(search.toLowerCase())
+    );
+  }, [salesOrders, search]);
+
+  const { paginatedData, currentPage, totalPages, totalCount, itemsPerPage, setCurrentPage, resetPage } = usePagination(filteredOrders, 20)
+
+  React.useEffect(() => {
+    resetPage()
+  }, [search, resetPage])
+
   return (
     <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm space-y-4 flex flex-col max-h-[85vh] md:max-h-full h-full">
       <div className="flex justify-between items-center flex-wrap gap-2 shrink-0">
@@ -38,11 +54,7 @@ export default function OrderList({
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800 font-bold">
-            {salesOrders.filter(o => 
-              !search || 
-              o.client?.toLowerCase().includes(search.toLowerCase()) || 
-              o.title?.toLowerCase().includes(search.toLowerCase())
-            ).map(o => (
+            {paginatedData.map(o => (
               <tr key={o.id} className="hover:bg-neutral-50/50 dark:hover:bg-neutral-800/30 transition-colors">
                 <td className="px-4 py-3">
                   <span className={`px-2 py-0.5 rounded text-[10px] ${o.type === 'SALE' ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/40' : 'bg-orange-50 text-orange-600 dark:bg-orange-950/40'}`}>
@@ -70,6 +82,15 @@ export default function OrderList({
             )}
           </tbody>
         </table>
+    </div>
+      <div className="p-4 border-t border-neutral-200 dark:border-neutral-800 shrink-0">
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalCount={totalCount}
+          itemsPerPage={itemsPerPage}
+          onPageChange={setCurrentPage}
+        />
       </div>
     </div>
   );

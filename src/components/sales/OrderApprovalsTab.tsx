@@ -3,6 +3,8 @@ import { Package, ClipboardList, CheckCircle2, XCircle } from 'lucide-react';
 import { updateDoc, doc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { toast } from 'sonner';
+import { usePagination } from "@/hooks/usePagination"
+import Pagination from "@/components/common/Pagination"
 
 interface OrderApprovalsTabProps {
   inventoryOrders: any[];
@@ -39,6 +41,9 @@ export default function OrderApprovalsTab({
   const pendingOrders = inventoryOrders.filter(o => o.status === 'PENDING');
   const completedOrders = inventoryOrders.filter(o => o.status === 'APPROVED' || o.status === 'REJECTED');
 
+  const { paginatedData: paginatedPending, currentPage: currentPendingPage, totalPages: totalPendingPages, totalCount: totalPendingCount, itemsPerPage: pendingItemsPerPage, setCurrentPage: setPendingPage } = usePagination(pendingOrders, 20);
+  const { paginatedData: paginatedCompleted, currentPage: currentCompletedPage, totalPages: totalCompletedPages, totalCount: totalCompletedCount, itemsPerPage: completedItemsPerPage, setCurrentPage: setCompletedPage } = usePagination(completedOrders, 20);
+
   return (
     <div className="space-y-6">
       {/* Pending Approvals */}
@@ -69,7 +74,7 @@ export default function OrderApprovalsTab({
                   </td>
                 </tr>
               ) : (
-                pendingOrders.map(order => {
+                paginatedPending.map(order => {
                   const createdDate = order.created_at?.toMillis 
                     ? new Date(order.created_at.toMillis()).toLocaleString() 
                     : '-';
@@ -104,6 +109,15 @@ export default function OrderApprovalsTab({
             </tbody>
           </table>
         </div>
+        <div className="mt-4">
+          <Pagination
+            currentPage={currentPendingPage}
+            totalPages={totalPendingPages}
+            totalCount={totalPendingCount}
+            itemsPerPage={pendingItemsPerPage}
+            onPageChange={setPendingPage}
+          />
+        </div>
       </div>
 
       {/* Completed Approvals */}
@@ -131,7 +145,7 @@ export default function OrderApprovalsTab({
                   <td colSpan={6} className="py-6 text-center text-gray-400">결재 완료된 내역이 없습니다.</td>
                 </tr>
               ) : (
-                completedOrders.map(order => {
+                paginatedCompleted.map(order => {
                   const createdDate = order.created_at?.toMillis 
                     ? new Date(order.created_at.toMillis()).toLocaleString() 
                     : '-';
@@ -157,6 +171,15 @@ export default function OrderApprovalsTab({
               )}
             </tbody>
           </table>
+        </div>
+        <div className="mt-4">
+          <Pagination
+            currentPage={currentCompletedPage}
+            totalPages={totalCompletedPages}
+            totalCount={totalCompletedCount}
+            itemsPerPage={completedItemsPerPage}
+            onPageChange={setCompletedPage}
+          />
         </div>
       </div>
     </div>

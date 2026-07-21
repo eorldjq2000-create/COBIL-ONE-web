@@ -3,6 +3,8 @@
 import React from 'react'
 import { Clock, Search, ArrowUp, ArrowDown } from "lucide-react"
 import { TransferLog, Branch } from "@/hooks/useBranchTransfer"
+import { usePagination } from "@/hooks/usePagination"
+import Pagination from "@/components/common/Pagination"
 
 interface TransferHistoryTableProps {
   logs: TransferLog[]
@@ -29,6 +31,39 @@ export default function TransferHistoryTable({
   setLogSortDir,
   branches
 }: TransferHistoryTableProps) {
+  const processedLogs = React.useMemo(() => {
+    return logs
+      .filter(log => logSearch === "" || log.product_name.includes(logSearch) || log.barcode.includes(logSearch))
+      .sort((a, b) => {
+        if (logSortCol === "created_at") {
+          const timeA = a.created_at?.toMillis?.() || 0
+          const timeB = b.created_at?.toMillis?.() || 0
+          return logSortDir === "asc" ? timeA - timeB : timeB - timeA
+        }
+        if (logSortCol === "product_name") {
+          return logSortDir === "asc" ? a.product_name.localeCompare(b.product_name) : b.product_name.localeCompare(a.product_name)
+        }
+        if (logSortCol === "amount") {
+          return logSortDir === "asc" ? a.amount - b.amount : b.amount - a.amount
+        }
+        return 0
+      })
+  }, [logs, logSearch, logSortCol, logSortDir])
+
+  const { 
+    paginatedData, 
+    currentPage, 
+    totalPages, 
+    totalCount, 
+    itemsPerPage, 
+    setCurrentPage,
+    resetPage
+  } = usePagination(processedLogs, 20)
+
+  React.useEffect(() => {
+    resetPage()
+  }, [logSearch, logMonth, logSortCol, logSortDir])
+
   return (
     <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm">
       <div className="flex flex-col md:flex-row md:items-center justify-between mb-6 gap-4">
@@ -84,23 +119,7 @@ export default function TransferHistoryTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800">
-            {logs
-              .filter(log => logSearch === "" || log.product_name.includes(logSearch) || log.barcode.includes(logSearch))
-              .sort((a, b) => {
-                if (logSortCol === "created_at") {
-                  const timeA = a.created_at?.toMillis?.() || 0
-                  const timeB = b.created_at?.toMillis?.() || 0
-                  return logSortDir === "asc" ? timeA - timeB : timeB - timeA
-                }
-                if (logSortCol === "product_name") {
-                  return logSortDir === "asc" ? a.product_name.localeCompare(b.product_name) : b.product_name.localeCompare(a.product_name)
-                }
-                if (logSortCol === "amount") {
-                  return logSortDir === "asc" ? a.amount - b.amount : b.amount - a.amount
-                }
-                return 0
-              })
-              .map(log => {
+            {paginatedData.map(log => {
                 const fromName = branches.find(b => b.list_id === log.from_list_id)?.list_name || "삭제된 지점"
                 const toName = branches.find(b => b.list_id === log.to_list_id)?.list_name || "삭제된 지점"
                 return (
@@ -136,6 +155,13 @@ export default function TransferHistoryTable({
           </tbody>
         </table>
       </div>
+      <Pagination
+        currentPage={currentPage}
+        totalPages={totalPages}
+        totalCount={totalCount}
+        itemsPerPage={itemsPerPage}
+        onPageChange={setCurrentPage}
+      />
     </div>
   )
 }

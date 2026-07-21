@@ -3,6 +3,8 @@
 import React, { useState } from 'react';
 import { ChevronRight, Clock, CheckCircle2, XCircle, FileText, Send, X, FastForward, UserCheck } from 'lucide-react';
 import { RankWeight } from '@/contexts/AuthContext';
+import { usePagination } from "@/hooks/usePagination"
+import Pagination from "@/components/common/Pagination"
 
 interface ApprovalDocTableProps {
   filteredDocs: any[];
@@ -87,6 +89,8 @@ export default function ApprovalDocTable({
   
   const canProcess = selectedDoc?.status === 'PENDING' && (isMyTurn || isBranchManager || isHQAdmin || isTimeout);
 
+  const { paginatedData, currentPage, totalPages, totalCount, itemsPerPage, setCurrentPage } = usePagination(filteredDocs, 20);
+
   return (
     <div className="flex-1 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-4 shadow-sm overflow-hidden flex flex-col h-fit">
       <div className="overflow-x-auto">
@@ -105,10 +109,10 @@ export default function ApprovalDocTable({
           <tbody className="divide-y divide-gray-100 dark:divide-neutral-800 font-medium">
             {loading ? (
               <tr><td colSpan={7} className="py-8 text-center text-gray-400">결재 문서를 불러오는 중...</td></tr>
-            ) : filteredDocs.length === 0 ? (
+            ) : paginatedData.length === 0 ? (
               <tr><td colSpan={7} className="py-8 text-center text-gray-400">표시할 결재 문서가 없습니다.</td></tr>
             ) : (
-              filteredDocs.map((item) => {
+              paginatedData.map((item) => {
                 const st = STATUS_CONF[item.status] || STATUS_CONF.PENDING;
                 return (
                   <tr 
@@ -146,6 +150,17 @@ export default function ApprovalDocTable({
           </tbody>
         </table>
       </div>
+      {filteredDocs.length > 0 && (
+        <div className="mt-4 shrink-0 border-t border-neutral-200 dark:border-neutral-800 pt-4">
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalCount={totalCount}
+            itemsPerPage={itemsPerPage}
+            onPageChange={setCurrentPage}
+          />
+        </div>
+      )}
 
       {/* 결재 상세 정보 팝업 모달 */}
       {selectedDoc && (

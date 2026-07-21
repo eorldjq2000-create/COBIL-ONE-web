@@ -355,7 +355,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const isAuthRoute = pathname === "/login" || pathname === "/register" || pathname === "/register-staff" || pathname === "/register-personal" || pathname === "/forgot-password" || pathname === "/signup";
       const isJoinRoute = pathname === "/join-company";
       const isVerifyRoute = pathname === "/verify-email";
-      const isPublicRoute = pathname === "/" || pathname === "/terms" || pathname === "/privacy" || pathname === "/refund" || pathname === "/pricing";
+      const isPublicRoute = pathname === "/" || pathname === "/terms" || pathname === "/privacy" || pathname === "/refund" || pathname === "/pricing" || pathname === "/hero-test";
       
       const isPendingRoute = pathname === "/pending-approval";
       

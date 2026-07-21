@@ -1,5 +1,7 @@
 import React from 'react'
 import { FileWarning, Zap, RefreshCw, Send } from 'lucide-react'
+import { usePagination } from "@/hooks/usePagination"
+import Pagination from "@/components/common/Pagination"
 
 interface MrpTableProps {
   summaries: any[]
@@ -25,9 +27,11 @@ export default function MrpTable({ summaries, loading, onGeneratePR, onTriggerFa
     )
   }
 
+  const { paginatedData, currentPage, totalPages, totalCount, itemsPerPage, setCurrentPage } = usePagination(summaries, 20);
+
   return (
     <div className="space-y-6">
-      {summaries.map((summary) => {
+      {paginatedData.map((summary) => {
         const shortages = summary.materials?.filter((m: any) => m.shortage > 0) || []
         const hasShortage = shortages.length > 0
 
@@ -98,11 +102,23 @@ export default function MrpTable({ summaries, loading, onGeneratePR, onTriggerFa
                     </tr>
                   ))}
                 </tbody>
-              </table>
+                </table>
+              </div>
             </div>
+          )
+        })}
+        
+        {summaries.length > 0 && (
+          <div className="mt-4">
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalCount={totalCount}
+              itemsPerPage={itemsPerPage}
+              onPageChange={setCurrentPage}
+            />
           </div>
-        )
-      })}
-    </div>
-  )
-}
+        )}
+      </div>
+    )
+  }
