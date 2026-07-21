@@ -425,7 +425,6 @@ export default function TransactionsContent() {
         itemsPerPage={itemsPerPage}
         onPageChange={setCurrentPage}
       />
-      </div>
       {/* Spacer for bottom scroll padding */}
       <div className="h-[200px] shrink-0 w-full" />
     </main>
