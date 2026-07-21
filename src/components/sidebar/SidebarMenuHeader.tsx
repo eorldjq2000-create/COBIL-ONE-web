@@ -22,7 +22,7 @@ export default function SidebarMenuHeader({
         onClick={onClose}
       >
         <Image
-          src="/logo_transparent.png"
+          src="https://pub-c0ea6c312c9d4e518561e63f0d97b78b.r2.dev/%EC%BD%94%EB%B9%8C%EC%9B%90/public/logo_transparent.png"
           alt="COBIL 로고"
           width={120}
           height={32}

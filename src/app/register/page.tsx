@@ -121,7 +121,7 @@ export default function RegisterMasterPage() {
         <div className="flex flex-col items-center mb-8">
           <Link href="/">
             <img 
-              src="/logo.png" 
+              src="https://pub-c0ea6c312c9d4e518561e63f0d97b78b.r2.dev/%EC%BD%94%EB%B9%8C%EC%9B%90/public/logo.png" 
               alt="COBIL-ONE" 
               className="h-24 mb-4 object-contain mix-blend-multiply dark:mix-blend-screen dark:invert dark:hue-rotate-180 transition-all cursor-pointer hover:scale-105" 
             />

@@ -1,250 +1,270 @@
 "use client";
 
-import { useRef, useEffect, useState } from "react";
-import Link from "next/link";
-import { motion, useScroll, useTransform, AnimatePresence, MotionValue } from "framer-motion";
-import { IconAI, IconHR, IconSCM, IconBOM, IconFinance, IconApproval } from "@/components/landing/ModuleIcons";
+import React, { useState, useEffect, useRef } from 'react';
+import Footer from '@/components/Footer';
+import { Layers, Cpu, Truck, Globe, LineChart, RefreshCcw, Calendar, RotateCcw, FileSignature, Users, Network, Lock, BookOpen, Bot, FileSpreadsheet, Mic, LayoutDashboard, Headset } from 'lucide-react';
 
-const MODULES = [
-  { id: "hr", title: "인사 및 급여 관리", desc: "영수증 OCR 및 자동 3년경과 파기", icon: <IconHR /> },
-  { id: "finance", title: "스마트 회계 & 자금", desc: "감가상각 정률법 대사 및 전표 자동 적재", icon: <IconFinance /> },
-  { id: "production", title: "생산 & 다단계 BOM", desc: "원자재 소요량 계산 및 물리 재고 연동", icon: <IconBOM /> },
-  { id: "scm", title: "SCM 물류 및 출하", desc: "오프라인 PWA 검수 및 서버 충돌 방어", icon: <IconSCM /> },
-  { id: "ai", title: "AI RAG 실무 비서", desc: "SWIFT 57 파싱 및 ReDoS 정규식 방어", icon: <IconAI /> },
-  { id: "approval", title: "전자결재 통합", desc: "직급 가중치 보정 및 타임아웃 권한 이양", icon: <IconApproval /> },
-];
+export default function CinematicLanding() {
+  const [step, setStep] = useState<number>(0); // 0: 도시 비디오, 1: 사무실 비디오, 2: 모니터 HUD
+  const [isAnimating, setIsAnimating] = useState<boolean>(false);
 
-const POSITIONS = [
-  { explodeX: -400, explodeY: -300, alignX: -320, alignY: -120 }, // HR
-  { explodeX: 0,    explodeY: -400, alignX: 0,    alignY: -120 }, // Finance
-  { explodeX: 400,  explodeY: -300, alignX: 320,  alignY: -120 }, // Production
-  { explodeX: -400, explodeY: 300,  alignX: -320, alignY: 120 },  // SCM
-  { explodeX: 0,    explodeY: 400,  alignX: 0,    alignY: 120 },  // AI
-  { explodeX: 400,  explodeY: 300,  alignX: 320,  alignY: 120 },  // Approval
-];
+  const innerScrollRef = useRef<HTMLDivElement>(null);
+  const accumulator = useRef<number>(0);
 
-// React Hook Rule 방어를 위한 개별 카드 컴포넌트 분리
-function ModuleCard({
-  mod,
-  index,
-  progress,
-  setSelectedId
-}: {
-  mod: typeof MODULES[0];
-  index: number;
-  progress: MotionValue<number>;
-  setSelectedId: (id: string) => void;
-}) {
-  const pos = POSITIONS[index];
-  
-  const x = useTransform(progress, 
-    [0.15, 0.25, 0.5, 0.714, 0.857, 0.971], 
-    [0, pos.explodeX, pos.explodeX, pos.alignX, 0, 0]
-  );
-  const y = useTransform(progress, 
-    [0.15, 0.25, 0.5, 0.714, 0.857, 0.971], 
-    [0, pos.explodeY, pos.explodeY, pos.alignY, 0, 0]
-  );
-  
-  const opacity = useTransform(progress, 
-    [0, 0.14, 0.15, 0.2, 0.857, 0.971, 0.98, 1], 
-    [0, 0, 0, 1, 1, 0, 0, 0]
-  );
-  const scale = useTransform(progress, [0.15, 0.25, 0.857, 0.971], [0.5, 1, 1, 0]);
-  
-  const rotateZ = useTransform(progress, 
-    [0.714, 0.857, 0.971], 
-    [0, 360 * (index % 2 === 0 ? 1 : -1), 1080 * (index % 2 === 0 ? 1 : -1)]
-  );
-  const rotateX = useTransform(progress, [0.857, 0.971], [0, 180 * (index % 3 + 1)]);
-  const rotateY = useTransform(progress, [0.857, 0.971], [0, -180 * (index % 2 + 1)]);
+  // 스냅 스크롤 제어 & 쿨다운
+  useEffect(() => {
+    const handleWheel = (e: WheelEvent) => {
+      if (isAnimating) return;
+
+      if (step === 2 && innerScrollRef.current) {
+        const el = innerScrollRef.current;
+        const isAtBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
+        const isAtTop = el.scrollTop <= 2;
+
+        if ((!isAtBottom && e.deltaY > 0) || (!isAtTop && e.deltaY < 0)) {
+          accumulator.current = 0;
+          // 마우스가 바깥에 있어도 무조건 내부 스크롤 강제 진행!
+          el.scrollTop += e.deltaY;
+          e.preventDefault();
+          return;
+        }
+      }
+
+      e.preventDefault();
+      accumulator.current += e.deltaY;
+
+      if (Math.abs(accumulator.current) >= 120) {
+        setIsAnimating(true);
+
+        if (accumulator.current > 0) {
+          if (step === 0) setStep(1);
+          else if (step === 1) setStep(2);
+          else if (step === 2) setStep(3); // HUD 바닥에서 내리면 푸터 및 CTA 진입 화면
+        } else {
+          if (step === 3) setStep(2); // 푸터에서 올리면 다시 HUD
+          else if (step === 2) setStep(1);
+          else if (step === 1) setStep(0);
+        }
+
+        accumulator.current = 0;
+        setTimeout(() => setIsAnimating(false), 900);
+      }
+    };
+
+    window.addEventListener('wheel', handleWheel, { passive: false });
+    return () => window.removeEventListener('wheel', handleWheel);
+  }, [step, isAnimating]);
 
   return (
-    <motion.div
-      layoutId={mod.id}
-      className="absolute w-[280px] h-[220px] bg-gray-800/80 border border-gray-600 rounded-2xl p-6 flex flex-col justify-between cursor-pointer hover:bg-gray-700/80 transition-colors pointer-events-auto will-change-transform will-change-opacity shadow-lg"
-      style={{ x, y, opacity, scale, rotateZ, rotateX, rotateY }}
-      onClick={() => setSelectedId(mod.id)}
+    <div 
+      className="relative w-screen h-screen bg-black text-white font-sans overflow-hidden select-none cursor-default"
     >
-      <div>
-        {mod.icon && <div className="mb-2">{mod.icon}</div>}
-        <h3 className="text-xl font-bold text-white mb-2">{mod.title}</h3>
-        <div className="w-10 h-1 bg-blue-500 rounded-full mb-3"></div>
-      </div>
-      <p className="text-sm text-gray-300 leading-relaxed font-light">{mod.desc}</p>
-    </motion.div>
-  );
-}
+      {/* 2D 일반 전체화면 캔버스 */}
+      <div className="relative w-full h-full overflow-hidden">
 
-export default function LandingPage() {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  const { scrollYProgress } = useScroll({
-    target: containerRef,
-    offset: ["start start", "end end"]
-  });
-
-  // Scene 1: Zoom-in (0 ~ 0.15)
-  const scene1Scale = useTransform(scrollYProgress, [0, 0.15], [1, 2.5]);
-  const scene1Opacity = useTransform(scrollYProgress, [0, 0.1, 0.15, 1], [1, 1, 0, 0]);
-
-  // Scene 2: Core Text (0.1 ~ 0.25)
-  const coreOpacity = useTransform(scrollYProgress, [0.1, 0.15, 0.25, 0.26, 1], [0, 1, 0, 0, 0]);
-
-  // CTA (0.8 ~ 1.0)
-  const ctaOpacity = useTransform(scrollYProgress, [0.75, 0.8, 0.95, 1], [0, 0, 1, 1]);
-  const ctaScale = useTransform(scrollYProgress, [0.8, 0.95], [0.8, 1]);
-  const maskOpacity = useTransform(scrollYProgress, [0.8, 0.95], [0, 1]);
-
-  return (
-    <div ref={containerRef} className="relative w-full bg-gray-900 text-white font-sans overflow-x-clip" style={{ height: '700vh' }}>
-      <div className="fixed top-0 left-0 z-[9999] bg-green-600 text-white px-4 py-2 font-bold shadow-lg rounded-br-lg opacity-80">
-        DEBUG: Page is rendering successfully
-      </div>
-      
-      <div className="sticky top-0 w-full h-screen overflow-hidden flex items-center justify-center">
-        <div className="digital-space-bg absolute inset-0 z-0" />
-        {/* Scene 1: Zoom In */}
-        <motion.div 
-          className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-10"
-          style={{ scale: scene1Scale, opacity: scene1Opacity }}
+        {/* ============================================================ */}
+        {/* ============================================================ */}
+        {/* STEP 0: 1번 도시 전체화면 비디오 */}
+        {/* ============================================================ */}
+        <div 
+          className="absolute inset-0 w-full h-full transition-opacity duration-1000 ease-[cubic-bezier(0.16,1,0.3,1)] overflow-hidden"
+          style={{
+            opacity: step === 0 ? 1 : 0,
+            pointerEvents: step === 0 ? 'auto' : 'none',
+          }}
         >
-          <h1 className="mt-12 text-5xl md:text-7xl font-black tracking-tighter text-white drop-shadow-lg whitespace-nowrap">
-            물류부터 생산까지, 단 하나의 스크롤로.
-          </h1>
-        </motion.div>
-
-        {/* Scene 2: Core Platform Text */}
-        <motion.div 
-          className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-20"
-          style={{ opacity: coreOpacity }}
-        >
-          <div className="text-center">
-            <h2 className="text-6xl font-black text-white mb-6 drop-shadow-md">
-              COBIL-ONE 핵심 플랫폼
-            </h2>
-          </div>
-        </motion.div>
-
-        {/* Scene 3: Module Cards Spiraling */}
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-30 perspective-[2000px]">
-          {MODULES.map((mod, i) => (
-            <ModuleCard 
-              key={mod.id}
-              mod={mod}
-              index={i}
-              progress={scrollYProgress}
-              setSelectedId={setSelectedId} 
-            />
-          ))}
+          <video 
+            autoPlay 
+            loop 
+            muted 
+            playsInline 
+            className="w-full h-full object-cover scale-[1.15] origin-left"
+          >
+            <source src="/images/City_skyline_above_lake_ocean_202607211812.mp4" type="video/mp4" />
+          </video>
         </div>
 
-        {/* 사건의 지평선 (Event Horizon) 정적 암전 마스크 */}
-        <motion.div 
-          className="pointer-events-none absolute inset-0 z-30"
-          style={{ 
-            opacity: maskOpacity, 
-            background: 'radial-gradient(circle at center, black 0%, transparent 60%)' 
+        {/* ============================================================ */}
+        {/* STEP 1: 2번 사무실 전체화면 비디오 */}
+        {/* ============================================================ */}
+        <div 
+          className="absolute inset-0 w-full h-full transition-opacity duration-1000 ease-[cubic-bezier(0.16,1,0.3,1)] overflow-hidden"
+          style={{
+            opacity: step === 1 ? 1 : 0,
+            pointerEvents: step === 1 ? 'auto' : 'none',
           }}
-        />
-
-        {/* Scene 5: Blackhole Vortex */}
-        <motion.div 
-          className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center"
-          style={{ opacity: maskOpacity }}
         >
-          <div className="vortex-container">
-            <svg viewBox="0 0 500 500" className="vortex-svg">
-              <defs>
-                <radialGradient id="vortexGlow" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor="#000000" />
-                  <stop offset="40%" stopColor="#032b45" />
-                  <stop offset="80%" stopColor="#00f2fe" stopOpacity="0.8" />
-                  <stop offset="100%" stopColor="#000000" stopOpacity="0" />
-                </radialGradient>
-                <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#00f2fe" />
-                  <stop offset="100%" stopColor="#4facfe" />
-                </linearGradient>
-              </defs>
-              <circle cx="250" cy="250" r="200" fill="url(#vortexGlow)" />
-              <g className="spinning-rings" stroke="url(#ringGrad)" fill="none" strokeWidth="2" opacity="0.6">
-                <ellipse cx="250" cy="250" rx="180" ry="60" transform="rotate(0 250 250)" />
-                <ellipse cx="250" cy="250" rx="180" ry="60" transform="rotate(30 250 250)" />
-                <ellipse cx="250" cy="250" rx="180" ry="60" transform="rotate(60 250 250)" />
-                <ellipse cx="250" cy="250" rx="180" ry="60" transform="rotate(90 250 250)" />
-                <ellipse cx="250" cy="250" rx="180" ry="60" transform="rotate(120 250 250)" />
-                <ellipse cx="250" cy="250" rx="180" ry="60" transform="rotate(150 250 250)" />
-              </g>
-            </svg>
+          <video 
+            autoPlay 
+            loop 
+            muted 
+            playsInline 
+            className="w-full h-full object-cover scale-[1.15] origin-right"
+          >
+            <source src="/images/Employees_working_in_modern_office_202607211736.mp4" type="video/mp4" />
+          </video>
+        </div>
+
+
+
+        {/* ============================================================ */}
+        {/* STEP 0 타이틀 오버레이 (절대 안 잘리는 좌측 안전 패딩) */}
+        {/* ============================================================ */}
+        <div 
+          className={`absolute inset-0 z-20 flex flex-col justify-center p-8 md:p-16 lg:p-20 transition-all duration-500 ${
+            step === 0 ? 'opacity-100' : 'opacity-0 pointer-events-none'
+          }`}
+        >
+          <div className="w-full max-w-4xl">
+            <h1 className="text-4xl sm:text-6xl md:text-7xl font-extrabold tracking-tight leading-none mb-6 drop-shadow-[0_4px_25px_rgba(0,0,0,0.9)]">
+              비즈니스의 모든 흐름이<br />
+              <span className="text-cyan-400 drop-shadow-[0_0_30px_rgba(34,211,238,0.5)]">
+                투명해지는 순간.
+              </span>
+            </h1>
+            <p className="text-lg md:text-2xl text-gray-200 font-light drop-shadow-md max-w-2xl leading-relaxed">
+              스크롤을 내려 글로벌 공급망 내부의 실시간 AI 모듈로 진입하세요.
+            </p>
           </div>
-        </motion.div>
+        </div>
 
-        {/* Scene 4: CTA Button */}
-        <motion.div
-          className="absolute flex flex-col items-center justify-center z-40"
-          style={{ opacity: ctaOpacity, scale: ctaScale }}
+        {/* ============================================================ */}
+        {/* STEP 2 HUD: 18대 모듈 기능 패널 */}
+        {/* ============================================================ */}
+        <div 
+          className={`absolute inset-0 z-30 flex items-center justify-center p-4 md:p-10 transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+            (step === 2) ? 'opacity-100 scale-100 pointer-events-auto' : 'opacity-0 scale-90 pointer-events-none'
+          }`}
         >
-          <h2 className="text-6xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-400 mb-8 tracking-tight drop-shadow-sm">
-            한계를 뛰어넘는 비즈니스.
-          </h2>
-          <Link href="/login">
-            <button className="px-10 py-5 bg-white text-gray-900 font-bold rounded-full text-xl hover:scale-105 transition-transform shadow-[0_0_50px_rgba(255,255,255,0.4)] pointer-events-auto">
-              지금 COBIL-ONE과 함께 시작하세요
-            </button>
-          </Link>
-        </motion.div>
+          <div className="relative w-full max-w-7xl h-[85vh] bg-black/90 backdrop-blur-3xl border border-zinc-800 rounded-2xl p-6 md:p-10 flex flex-col justify-between shadow-2xl overflow-hidden">
+            
+            <div className="relative z-10 flex items-center justify-between border-b border-zinc-800/80 pb-5 mb-6">
+              <div className="flex items-center gap-3">
+                <span className="w-2 h-2 rounded-full bg-zinc-500 animate-pulse" />
+                <h2 className="text-lg font-semibold text-zinc-100 tracking-wide">COBILONE CORE MODULES</h2>
+              </div>
+              <span className="text-[11px] text-zinc-500 font-mono tracking-widest">18 FACT-BASED MODULES</span>
+            </div>
 
-        {/* Interactive Click Modal (AnimatePresence) */}
-        <AnimatePresence>
-          {selectedId && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 pointer-events-auto"
-              onClick={() => setSelectedId(null)}
-            >
-              {MODULES.filter(m => m.id === selectedId).map(mod => (
-                <motion.div
-                  key={`modal-${mod.id}`}
-                  layoutId={mod.id}
-                  className="w-full max-w-2xl bg-gray-800 border border-gray-600 rounded-3xl p-10 flex flex-col justify-between shadow-2xl overflow-hidden relative"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none"></div>
-                  
-                  <div>
-                    <h2 className="text-4xl font-black text-white mb-4">{mod.title}</h2>
-                    <div className="w-20 h-1 bg-blue-500 rounded-full mb-8"></div>
-                    <p className="text-lg text-gray-300 leading-relaxed">{mod.desc}</p>
-                    
-                    <div className="mt-8 space-y-4">
-                      <div className="flex items-center gap-3 text-gray-400">
-                        <svg className="w-6 h-6 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7"></path></svg>
-                        <span>실시간 무결성 보장 및 데이터 보호 알고리즘 작동</span>
+            {/* 18개 모듈 목록 */}
+            <div ref={innerScrollRef} className="relative z-10 flex-1 overflow-y-auto pr-4 custom-scrollbar grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {[
+                { title: "스마트 재고/창고 관리", desc: "글로벌 거점 재고 실시간 파악 및 입출고 자동화\n바코드 스캔 연동 및 다중 창고 재고 이동 추적", icon: Layers },
+                { title: "AI 자원 BOM 산출", desc: "부품 및 원자재 결품 리스크 사전 예측 및 차단\n과거 생산 데이터 분석을 통한 최적 발주 수량 제안", icon: Cpu },
+                { title: "SCM 배송 피킹 트래킹", desc: "물류 이동 경로 및 배송 상태 1초 단위 투명 제공\n도착 예정 시간(ETA) 계산 및 지연 알림 자동 발송", icon: Truck },
+                { title: "글로벌 영업/발주 통합", desc: "전 세계 지사 및 협력사 발주 데이터 중앙 일원화\n환율 자동 적용 및 국가별 맞춤형 인보이스 발행", icon: Globe },
+                { title: "자동화 회계/자금 흐름", desc: "재고 입출고 및 영업 데이터 기반 회계 장부 연동\n실시간 현금 흐름 모니터링 및 재무제표 자동 생성", icon: LineChart },
+                { title: "B2B 구독 및 자동 과금", desc: "포트원 및 토스페이먼츠 연동 정기 결제 인보이스\n고객 등급별 과금 플랜 및 미납 내역 자동 팔로업", icon: RefreshCcw },
+                { title: "지출 캘린더/예산 통제", desc: "부서별, 프로젝트별 예산 통제 및 지출 내역 시각화\n초과 지출 알림 및 분기별 재무 건전성 리포트 제공", icon: Calendar },
+                { title: "반품/클레임 프로세스", desc: "고객 클레임 접수부터 환불까지의 원클릭 간소화\n불량 유형 데이터화를 통한 품질 개선 인사이트 도출", icon: RotateCcw },
+                { title: "다국어 모바일 전자결재", desc: "언어 장벽 없는 지사 간 실시간 결재 라인 구축\n모바일 알림 기반의 신속한 의사결정 프로세스 지원", icon: FileSignature },
+                { title: "글로벌 HR/직원 관리", desc: "지사별 임직원 근무 스케줄링 및 근태 통합 관리\n조직도 연동 및 부서별 업무 리소스 효율성 분석", icon: Users },
+                { title: "협력사 통합 CRM", desc: "수백 개 거래처의 커뮤니케이션 히스토리 중앙 보존\n미팅 내역, 계약서, 발주 이력의 단일 창구화(SSOT)", icon: Network },
+                { title: "실시간 보안 메신저", desc: "사내 주요 데이터 유출 방지용 폐쇄형 워크스페이스\nERP 데이터 딥링크 공유 및 업무 스레드 분리 지원", icon: Lock },
+                { title: "전사 지식 커뮤니티", desc: "사내 노하우 및 업무 매뉴얼의 자산화 게시판 운영\n권한별 열람 통제 및 부서 간 문서 공동 편집 기능", icon: BookOpen },
+                { title: "AI 사내 RAG 비서", desc: "로컬 LLM 기반의 보안 철저 대화형 데이터 분석 비서\n자연어 질의로 재고 수량 및 매출 지표 즉각 답변", icon: Bot },
+                { title: "AI 엑셀 대량 업로드", desc: "복잡한 레거시 엑셀 양식을 AI가 인지하여 자동 매핑\n대규모 데이터 마이그레이션 시 수작업 오류 원천 차단", icon: FileSpreadsheet },
+                { title: "AI 회의록 요약", desc: "화상 회의 음성 텍스트 변환 및 핵심 안건 자동 요약\n회의 결론 기반의 실무자용 To-Do 리스트 자동 생성", icon: Mic },
+                { title: "경영진 AI 대시보드", desc: "CEO 및 임원진을 위한 핵심 경영 지표 통합 시각화\n시장 트렌드 및 재무 리스크 사전 감지 알림 제공", icon: LayoutDashboard },
+                { title: "시스템 공지 & 지원", desc: "전사 긴급 공지망 및 24시간 장애 접수 헬프데스크\n버전 업데이트 노트 및 실시간 사용자 피드백 수집", icon: Headset },
+              ].map((item, idx) => {
+                const IconComponent = item.icon;
+                return (
+                  <div 
+                    key={idx}
+                    className="transition-all ease-[cubic-bezier(0.16,1,0.3,1)]"
+                    style={{
+                      transitionDuration: '800ms',
+                      transitionDelay: `${step === 2 ? idx * 0.05 : 0}s`,
+                      opacity: step === 2 ? 1 : 0,
+                      transform: step === 2 ? 'translateY(0) scale(1)' : 'translateY(60px) scale(0.9)',
+                    }}
+                  >
+                    <div className="h-full group relative rounded-xl border border-zinc-800 bg-zinc-950 p-6 shadow-sm transition-all duration-300 ease-in-out hover:-translate-y-1 hover:border-zinc-600 hover:bg-zinc-900/50 hover:shadow-lg">
+                      {/* 모듈 번호 */}
+                      <div className="absolute top-6 right-6 text-[10px] font-mono text-zinc-600 opacity-60">MODULE {(idx + 1).toString().padStart(2, '0')}</div>
+
+                      {/* 아이콘 컨테이너 */}
+                      <div className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-lg bg-zinc-900 text-zinc-400 border border-zinc-800 transition-colors duration-300 group-hover:border-zinc-500 group-hover:bg-zinc-800 group-hover:text-zinc-100 group-hover:shadow-[0_0_15px_rgba(255,255,255,0.1)]">
+                        <IconComponent className="h-5 w-5 stroke-[1.5]" />
                       </div>
-                      <div className="flex items-center gap-3 text-gray-400">
-                        <svg className="w-6 h-6 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7"></path></svg>
-                        <span>VRAM 최적화 및 60fps 하드웨어 가속 지원</span>
-                      </div>
+
+                      {/* 타이틀 & 설명 */}
+                      <h3 className="text-base font-semibold text-zinc-100 transition-colors">
+                        {item.title}
+                      </h3>
+                      <p className="mt-2 text-sm text-zinc-400 leading-relaxed whitespace-pre-line">
+                        {item.desc}
+                      </p>
                     </div>
                   </div>
-                  
-                  <button 
-                    className="mt-12 self-end px-6 py-3 bg-gray-700 hover:bg-gray-600 text-white font-bold rounded-xl transition-colors"
-                    onClick={() => setSelectedId(null)}
-                  >
-                    닫기
-                  </button>
-                </motion.div>
-              ))}
-            </motion.div>
-          )}
-        </AnimatePresence>
-        
+                );
+              })}
+            </div>
+
+            <div className="relative z-10 pt-5 border-t border-zinc-800/80 flex items-center justify-between text-[11px] text-zinc-500 font-mono">
+              <span>SCROLL TO BOTTOM & WHEEL DOWN TO EXIT</span>
+              <span>STEP 2 / 2</span>
+            </div>
+
+          </div>
+        </div>
+
       </div>
+
+      {/* ============================================================ */}
+      {/* STEP 3: 최종 진입 CTA 화면 */}
+      {/* ============================================================ */}
+      <div 
+        className={`absolute inset-0 z-30 flex flex-col items-center justify-center transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          step === 3 ? 'opacity-100 scale-100 pointer-events-auto' : 'opacity-0 scale-95 pointer-events-none'
+        }`}
+      >
+        <div className="text-center mb-24 px-4">
+          <h1 className="text-4xl md:text-6xl font-bold text-white mb-6 tracking-tight leading-tight">
+            압도적인 비즈니스 효율,<br/>지금 경험할 차례입니다.
+          </h1>
+          <p className="text-lg md:text-xl text-zinc-400 mb-10">
+            COBIL-ONE 플랫폼과 함께 당신의 업무를 한 차원 높이세요.
+          </p>
+          
+          {/* 14일 무료 체험 강조 뱃지 */}
+          <div className="flex justify-center mb-8">
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-cyan-950/30 border border-cyan-500/30 text-cyan-400 text-sm font-medium">
+              <span className="flex h-2 w-2 relative">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-cyan-500"></span>
+              </span>
+              신규 가입 시 14일간 모든 모듈 무제한 무료 체험
+            </div>
+          </div>
+
+          <a 
+            href="/dashboard" 
+            className="inline-flex items-center justify-center px-10 py-5 bg-white text-black rounded-full font-bold text-lg hover:bg-zinc-200 hover:scale-105 transition-all shadow-[0_0_40px_rgba(255,255,255,0.2)]"
+          >
+            COBIL-ONE 시작하기
+          </a>
+        </div>
+      </div>
+
+      {/* ============================================================ */}
+      {/* FOOTER (STEP 3에서만 등장) */}
+      {/* ============================================================ */}
+      <div 
+        className={`absolute bottom-0 left-0 w-full z-40 transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          step === 3 ? 'translate-y-0 opacity-100 pointer-events-auto' : 'translate-y-full opacity-0 pointer-events-none'
+        }`}
+      >
+        <Footer />
+      </div>
+
+      <style>{`
+        .custom-scrollbar::-webkit-scrollbar { width: 5px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.05); }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(6, 182, 212, 0.5); border-radius: 10px; }
+      `}</style>
+
     </div>
   );
 }

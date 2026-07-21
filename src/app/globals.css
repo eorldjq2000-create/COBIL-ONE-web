@@ -18,7 +18,7 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
-  overflow-y: scroll; /* 항상 스크롤바를 띄워서 좌우 깜빡임 방지 */
+  overflow-y: scroll; /* ??긽 ?ㅽ겕濡ㅻ컮瑜??꾩썙??醫뚯슦 源쒕묀??諛⑹? */
 }
 
 /* Custom Scrollbar for alert lists */
@@ -53,11 +53,11 @@ body {
 }
 
 /* ============================================
-   프린트 최적화 (Print Optimization)
-   window.print() 호출 시 테이블만 깔끔하게 출력
+   ?꾨┛??理쒖쟻??(Print Optimization)
+   window.print() ?몄텧 ???뚯씠釉붾쭔 源붾걫?섍쾶 異쒕젰
    ============================================ */
 @media print {
-  /* 사이드바, 헤더, 버튼, 모달, 네비게이션 숨기기 */
+  /* ?ъ씠?쒕컮, ?ㅻ뜑, 踰꾪듉, 紐⑤떖, ?ㅻ퉬寃뚯씠???④린湲?*/
   nav,
   aside,
   header,
@@ -69,23 +69,23 @@ body {
     display: none !important;
   }
 
-  /* 본문 여백 제거 */
+  /* 蹂몃Ц ?щ갚 ?쒓굅 */
   body {
     margin: 0;
     padding: 0;
     background: white !important;
     color: black !important;
     font-size: 11px;
-    font-family: 'Malgun Gothic', '맑은 고딕', Arial, sans-serif;
+    font-family: 'Malgun Gothic', '留묒? 怨좊뵓', Arial, sans-serif;
   }
 
-  /* A4 페이지 설정 */
+  /* A4 ?섏씠吏 ?ㅼ젙 */
   @page {
     size: A4;
     margin: 15mm 12mm;
   }
 
-  /* 메인 콘텐츠 영역 전체 너비 사용 */
+  /* 硫붿씤 肄섑뀗痢??곸뿭 ?꾩껜 ?덈퉬 ?ъ슜 */
   main,
   .p-6,
   .max-w-7xl {
@@ -95,7 +95,7 @@ body {
     width: 100% !important;
   }
 
-  /* 테이블 스타일 */
+  /* ?뚯씠釉??ㅽ???*/
   table {
     width: 100% !important;
     border-collapse: collapse !important;
@@ -132,7 +132,7 @@ body {
     page-break-inside: avoid;
   }
 
-  /* 배지/태그 단색 처리 */
+  /* 諛곗?/?쒓렇 ?⑥깋 泥섎━ */
   span[class*="bg-"] {
     background: #f0f0f0 !important;
     color: black !important;
@@ -141,13 +141,13 @@ body {
     print-color-adjust: exact;
   }
 
-  /* 다크모드 무효화 */
+  /* ?ㅽ겕紐⑤뱶 臾댄슚??*/
   .dark {
     background: white !important;
     color: black !important;
   }
 
-  /* 인쇄 제목 표시 */
+  /* ?몄뇙 ?쒕ぉ ?쒖떆 */
   h1 {
     font-size: 16px !important;
     margin-bottom: 12px !important;
@@ -155,7 +155,7 @@ body {
   }
 }
 
-/* 텍스트 뒤에 깔리는 3D 격자 배경 */
+/* ?띿뒪???ㅼ뿉 源붾━??3D 寃⑹옄 諛곌꼍 */
 .digital-space-bg {
   width: 100%;
   height: 100vh;
@@ -202,7 +202,7 @@ body {
   to { transform: rotate(360deg); }
 }
 
-/* 럭셔리 액체 유리(Liquid Glass) 효과 */
+/* ??뀛由??≪껜 ?좊━(Liquid Glass) ?④낵 */
 .liquid-glass {
   background: rgba(0, 0, 0, 0.4);
   background-blend-mode: luminosity;
@@ -231,16 +231,16 @@ body {
 }
 
 
-/* ? �ٽ�: �ε巴�� �̲������� ����Ƽ�� ���� ��ũ�� ���� */
+/* ? 핵심: 부드럽게 미끄러지는 네이티브 스냅 스크롤 설정 */
 .smooth-scroll-container {
   height: 100vh;
   width: 100vw;
   overflow-y: scroll;
-  scroll-snap-type: y mandatory; /* Y�� ���� ���� */
-  scroll-behavior: smooth;     /* ������ �ִϸ��̼� ���� */
-  -webkit-overflow-scrolling: touch; /* iOS/����� ���� ��ũ�� */
+  scroll-snap-type: y mandatory; /* Y축 강제 스냅 */
+  scroll-behavior: smooth;     /* 스르륵 애니메이션 적용 */
+  -webkit-overflow-scrolling: touch; /* iOS/모바일 관성 스크롤 */
   
-  /* ��ũ�ѹ� ����� (������ ����ϰ�) */
+  /* 스크롤바 숨기기 (디자인 깔끔하게) */
   scrollbar-width: none; /* Firefox */
   -ms-overflow-style: none; /* IE/Edge */
 }
@@ -252,6 +252,22 @@ body {
 .smooth-section {
   height: 100vh;
   width: 100vw;
-  scroll-snap-align: start;  /* ���� �������� '������' ���� */
-  scroll-snap-stop: always;  /* �� ���ӵ����� �� ���� �� ���Ǿ� ���������� ���� */
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
 }
+
+/* 움직이는 구름 오버레이 애니메이션 */
+@keyframes moveClouds {
+  0% { background-position: 0% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.moving-clouds {
+  background-image: url('/images/clouds.png');
+  background-repeat: repeat-x;
+  background-size: cover;
+  animation: moveClouds 100s linear infinite;
+  mix-blend-mode: screen; /* 하늘과 자연스럽게 합성 */
+  pointer-events: none;
+}
+
