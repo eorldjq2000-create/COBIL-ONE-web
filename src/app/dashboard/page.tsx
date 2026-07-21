@@ -19,6 +19,7 @@ import AiSearchTab from "@/components/dashboard/AiSearchTab"
 import LockedModuleModal from "@/components/dashboard/LockedModuleModal"
 import DashboardCalendar from "@/components/DashboardCalendar"
 import WeatherParticles from "@/components/dashboard/WeatherParticles"
+import InventoryTab from "@/components/dashboard/InventoryTab"
 
 import { MascotMood } from "@/components/dashboard/Mascot3D"
 
@@ -40,6 +41,12 @@ export default function Dashboard() {
     mascotBubble,
     setMascotBubble,
     isCEO,
+    listCounts,
+    allItems,
+    isDownloading,
+    isPrintModalOpen,
+    setIsPrintModalOpen,
+    handleDownloadBackup,
   } = useMydbDashboard()
 
   const [mascotDrag, setMascotDrag] = useState({ x: 0, y: 0 })
@@ -410,6 +417,7 @@ export default function Dashboard() {
           {[
             { id: 'ai', label: '🔍 AI 검색 홈', icon: Sparkles },
             { id: 'calendar', label: '📅 일정/캘린더', icon: CalendarIcon },
+            { id: 'inventory', label: '📦 재고 대시보드', icon: LayoutDashboard },
           ].map(tabItem => {
             const Icon = tabItem.icon
             const active = dashboardTab === tabItem.id
@@ -464,6 +472,19 @@ export default function Dashboard() {
         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-6 shadow-sm animate-in fade-in duration-300">
           <DashboardCalendar />
         </div>
+      )}
+
+      {dashboardTab === 'inventory' && (
+        <InventoryTab
+          isCEO={isCEO}
+          greetingMessage={greetingMessage}
+          lists={lists}
+          listCounts={listCounts}
+          allItems={allItems}
+          isDownloading={isDownloading}
+          setIsPrintModalOpen={setIsPrintModalOpen}
+          handleDownloadBackup={handleDownloadBackup}
+        />
       )}
 
 

@@ -44,13 +44,12 @@ export default function SnapScrollContainer({ children, onSnapChange, initialId,
     const container = containerRef.current
     if (!container) return
 
-    // 초기 활성화된 슬라이드로 즉시 스크롤 (Hydration Auto-scroll) - 최초 1회만
-    if (initialId && !hasHydrated.current) {
-      hasHydrated.current = true;
+    if (initialId) {
       const targetElement = document.getElementById(initialId)
       if (targetElement) {
-        targetElement.scrollIntoView({ behavior: "instant" })
+        targetElement.scrollIntoView({ behavior: hasHydrated.current ? "auto" : "instant" })
       }
+      hasHydrated.current = true;
     }
 
     const observer = new IntersectionObserver(
@@ -81,16 +80,6 @@ export default function SnapScrollContainer({ children, onSnapChange, initialId,
       observer.disconnect()
     }
   }, [initialId, childrenArray.length])
-
-  useEffect(() => {
-    // 외부 라우팅에 의해 initialId가 변경되었을 때 뷰포트 이동
-    if (initialId && hasHydrated.current) {
-      const targetElement = document.getElementById(initialId);
-      if (targetElement && targetElement.id !== activeId) {
-        targetElement.scrollIntoView({ behavior: "auto" });
-      }
-    }
-  }, [initialId]);
 
   useEffect(() => {
     const container = containerRef.current
