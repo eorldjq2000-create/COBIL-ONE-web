@@ -2,9 +2,10 @@ import React, { useState, useEffect } from 'react';
 
 interface AnimatedHeadingProps {
   text: string;
+  className?: string;
 }
 
-export const AnimatedHeading: React.FC<AnimatedHeadingProps> = ({ text }) => {
+export const AnimatedHeading: React.FC<AnimatedHeadingProps> = ({ text, className = "" }) => {
   const [animate, setAnimate] = useState(false);
   const initialDelay = 200;
   const charDelay = 30;
@@ -19,7 +20,7 @@ export const AnimatedHeading: React.FC<AnimatedHeadingProps> = ({ text }) => {
 
   return (
     <h1 
-      className="text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-normal mb-4 text-white block leading-[1.15]"
+      className={`text-white block leading-[1.15] ${className}`}
       style={{ letterSpacing: '-0.04em' }}
     >
       {lines.map((line, lineIndex) => {

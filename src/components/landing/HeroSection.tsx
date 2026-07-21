@@ -24,12 +24,12 @@ export default function HeroSection() {
         <nav className="liquid-glass rounded-xl px-4 py-2 flex items-center justify-between">
           {/* 좌측 로고 */}
           <div className="text-2xl font-semibold tracking-tight">
-            COBILONE
+            VEX
           </div>
 
           {/* 중앙 네비게이션 링크 */}
           <div className="hidden md:flex items-center gap-8 text-sm">
-            {['Story', 'Solution', 'Architecture', 'Advisory'].map((link) => (
+            {['Story', 'Investing', 'Building', 'Advisory'].map((link) => (
               <a key={link} href="#" className="hover:text-gray-300 transition-colors duration-200">
                 {link}
               </a>
@@ -52,12 +52,14 @@ export default function HeroSection() {
           {/* 좌측 메인 텍스트 및 버튼 */}
           <div className="flex flex-col items-start">
             {/* 시네마틱 한 글자씩 등장하는 타이틀 */}
-            <AnimatedHeading text={"물류부터 생산까지,\n단 하나의 스크롤로."} />
+            <div className="mb-4" style={{ letterSpacing: '-0.04em' }}>
+              <AnimatedHeading text={"Shaping tomorrow\nwith vision and action."} className="text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-normal" />
+            </div>
 
             {/* 서브 타이틀 (800ms 지연) */}
             <FadeIn delay={800} duration={1000}>
-              <p className="text-base md:text-lg text-gray-300 mb-5 max-w-xl font-light">
-                복잡한 공급망과 공정 데이터를 실시간 AI 파이프라인으로 연결합니다.
+              <p className="text-base md:text-lg text-gray-300 mb-5 max-w-xl">
+                We back visionaries and craft ventures that define what comes next.
               </p>
             </FadeIn>
 
@@ -82,8 +84,8 @@ export default function HeroSection() {
           <div className="flex items-end justify-start lg:justify-end mt-6 lg:mt-0">
             <FadeIn delay={1400} duration={1000}>
               <div className="liquid-glass border border-white/20 px-6 py-3 rounded-xl">
-                <span className="text-lg md:text-xl lg:text-2xl font-light tracking-wide whitespace-nowrap">
-                  SCM. ERP. Intelligence.
+                <span className="text-lg md:text-xl lg:text-2xl font-light">
+                  Investing. Building. Advisory.
                 </span>
               </div>
             </FadeIn>
