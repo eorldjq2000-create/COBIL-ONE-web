@@ -12,6 +12,7 @@ import { auth } from "@/lib/firebase"
 import { AlertTriangle, LogOut } from "lucide-react"
 import { signOut } from "firebase/auth"
 import { useCompanyLimitCheck } from "@/hooks/useCompanyLimitCheck"
+import TopNav from "./TopNav"
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
@@ -58,18 +59,16 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
   const handleTouchEnd = (e: React.TouchEvent) => {
     if (!touchStart || isNoSidebarPage || isBlocked) return
     const touch = e.changedTouches[0]
+    if (!touch) return
+
     const diffX = touch.clientX - touchStart.x
     const diffY = touch.clientY - touchStart.y
 
-    if (Math.abs(diffX) > Math.abs(diffY)) {
-      if (isSidebarOpen) {
-        if (diffX < -sensitivity) {
-          setIsSidebarOpen(false)
-        }
-      } else {
-        if (touchStart.x < 45 && diffX > sensitivity) {
-          setIsSidebarOpen(true)
-        }
+    if (Math.abs(diffX) > Math.abs(diffY) && Math.abs(diffX) > sensitivity) {
+      if (diffX > 0 && !isSidebarOpen) {
+        setIsSidebarOpen(true)
+      } else if (diffX < 0 && isSidebarOpen) {
+        setIsSidebarOpen(false)
       }
     }
     setTouchStart(null)
@@ -77,23 +76,23 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
 
   if (isNoSidebarPage) {
     return (
-      <div className="flex flex-col min-h-screen">
-        <main className="flex-grow min-h-screen">{children}</main>
-        {pathname !== "/hero-test" && pathname !== "/" && <Footer />}
+      <div className="min-h-screen bg-neutral-50 dark:bg-neutral-950 flex flex-col justify-between">
+        <main className="flex-grow">{children}</main>
+        <Footer />
       </div>
     )
   }
 
   if (isBlocked) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen bg-neutral-50 dark:bg-black p-4 text-center">
-        <div className="bg-white dark:bg-neutral-900 p-8 rounded-3xl shadow-xl max-w-md w-full border border-neutral-200 dark:border-neutral-800">
-          <div className="w-16 h-16 bg-red-100 dark:bg-red-900/30 text-red-600 rounded-full flex items-center justify-center mx-auto mb-6">
+      <div className="min-h-screen bg-neutral-900 text-white flex items-center justify-center p-4">
+        <div className="bg-neutral-800 border border-neutral-700 rounded-2xl p-8 max-w-md w-full text-center space-y-4">
+          <div className="w-16 h-16 bg-red-500/10 text-red-500 rounded-full flex items-center justify-center mx-auto">
             <AlertTriangle className="w-8 h-8" />
           </div>
-          <h1 className="text-2xl font-bold text-neutral-900 dark:text-white mb-4">접속 차단 안내</h1>
-          <p className="text-neutral-600 dark:text-neutral-400 mb-8 leading-relaxed">
-            {blockReason}
+          <h2 className="text-xl font-bold">서비스 이용이 일시 정지되었습니다</h2>
+          <p className="text-sm text-neutral-400 leading-relaxed">
+            {blockReason || "기업 라이선스가 만료되었거나 인원 한도를 초과하였습니다. 관리자에게 문의하거나 요금제를 변경해주세요."}
           </p>
           <button 
             onClick={() => {
@@ -131,7 +130,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
       {/* Desktop Hamburger (Visible when sidebar is closed) */}
       <button 
         onClick={() => setIsSidebarOpen(true)}
-        className={`hidden md:flex fixed top-5 left-5 z-30 p-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-sm hover:bg-neutral-50 dark:hover:bg-neutral-800 transition-all duration-300 ${isSidebarOpen ? 'opacity-0 pointer-events-none -translate-x-10' : 'opacity-100 translate-x-0'}`}
+        className={`hidden md:flex fixed top-3 left-5 z-40 p-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-sm hover:bg-neutral-50 dark:hover:bg-neutral-800 transition-all duration-300 ${isSidebarOpen ? 'opacity-0 pointer-events-none -translate-x-10' : 'opacity-100 translate-x-0'}`}
       >
         <svg className="w-5 h-5 text-neutral-700 dark:text-neutral-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
@@ -140,6 +139,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
 
       {/* Main Content Area */}
       <div className={`flex-1 transition-all duration-300 w-full pt-14 md:pt-0 overflow-x-hidden min-h-screen flex flex-col relative z-0 ${isSidebarOpen ? 'md:ml-72' : 'md:ml-0'}`}>
+        <TopNav />
         <div className="flex-grow flex flex-col bg-neutral-50 dark:bg-neutral-950 z-10 shadow-[0_20px_50px_rgba(0,0,0,0.3)] min-w-0">
           <NoticeBanner />
           <LimitWarningBanner />
