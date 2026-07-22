@@ -69,16 +69,16 @@ export default function RecruitingAtsPage() {
                   </span>
                 )}
               </div>
-              <p className="text-xs text-gray-500 mb-3">{cand.position}</p>
+              <p className="text-xs text-gray-500 mb-3">{candidate.position ?? '직무 미지정'}</p>
               
               {/* GDPR 타이머 */}
               <div className="flex items-center justify-between border-t border-gray-100 dark:border-neutral-800 pt-3">
-                <div className={`text-[10px] font-bold flex items-center gap-1 ${cand.dataRetentionDaysLeft <= 30 ? 'text-rose-500 animate-pulse' : 'text-emerald-600'}`}>
+                <div className={`text-[10px] font-bold flex items-center gap-1 ${(candidate.dataRetentionDaysLeft ?? 365) <= 30 ? 'text-rose-500 animate-pulse' : 'text-emerald-600'}`}>
                   <Database className="w-3 h-3" />
-                  파기까지 D-{cand.dataRetentionDaysLeft}
+                  파기까지 D-{(candidate.dataRetentionDaysLeft ?? 365)}
                 </div>
                 <button 
-                  onClick={() => setShowSarModal(cand)}
+                  onClick={() => setShowSarModal(candidate)}
                   className="text-[10px] bg-gray-100 hover:bg-gray-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-gray-600 dark:text-gray-300 px-2 py-1 rounded font-bold transition-colors"
                 >
                   SAR 추출
