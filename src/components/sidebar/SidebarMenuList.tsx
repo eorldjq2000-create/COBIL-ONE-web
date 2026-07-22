@@ -239,7 +239,7 @@ export default function SidebarMenuList({
         <NavItem 
           href="/analytics" 
           icon={BarChart} 
-          label={t('nav.analytics') || 'BI 분석 & 관리자 리포트'} 
+          label={t('nav.analytics') || 'BI 분석 & 리포트'} 
           pathname={pathname} 
           onClose={onClose} 
         />
