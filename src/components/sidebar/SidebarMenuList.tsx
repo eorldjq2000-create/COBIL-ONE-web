@@ -8,6 +8,7 @@ import {
   BarChart, Calculator, FileText, FileCheck, Users, CreditCard 
 } from 'lucide-react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { toast } from 'sonner'
 import { useLanguage } from '@/contexts/LanguageContext'
 
@@ -114,6 +115,25 @@ export default function SidebarMenuList({
   handleLogout
 }: SidebarMenuListProps) {
   const { t } = useLanguage()
+  const searchParams = useSearchParams()
+
+  // 7대 ERP 모듈 전역 서브메뉴 Active 정밀 감지 헬퍼
+  const isSubItemActive = (subHref: string) => {
+    const currentTab = searchParams ? searchParams.get('tab') : null
+    const [basePath, targetQuery] = subHref.split('?')
+
+    if (pathname !== basePath && !pathname.startsWith(basePath + '/')) {
+      return false
+    }
+
+    if (!targetQuery) {
+      return !currentTab || currentTab === 'dashboard'
+    }
+
+    const params = new URLSearchParams(targetQuery)
+    const targetTab = params.get('tab')
+    return currentTab === targetTab
+  }
 
   const onLockClick = (featureName: string) => {
     setUpgradeFeature(featureName)
@@ -291,20 +311,23 @@ export default function SidebarMenuList({
 
                 {isModuleActive && isExpanded && (
                   <div className="pl-4 pr-1 space-y-1 py-1 border-l-2 border-neutral-200 dark:border-neutral-800 ml-6">
-                    {visibleSubItems.map((sub, sIdx) => (
-                      <Link 
-                        key={sIdx}
-                        href={sub.href}
-                        onClick={onClose}
-                        className={`block text-sm py-2 px-3.5 rounded-lg truncate transition-colors ${
-                          pathname === sub.href || pathname.startsWith(sub.href + '?')
-                            ? "bg-blue-50/70 text-blue-600 dark:bg-blue-900/10 font-bold text-base" 
-                            : "text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100 font-medium"
-                        }`}
-                      >
-                        {sub.label}
-                      </Link>
-                    ))}
+                    {visibleSubItems.map((sub, sIdx) => {
+                      const isActive = isSubItemActive(sub.href)
+                      return (
+                        <Link 
+                          key={sIdx}
+                          href={sub.href}
+                          onClick={onClose}
+                          className={`block text-sm py-2 px-3.5 rounded-lg truncate transition-colors ${
+                            isActive
+                              ? "bg-blue-50/70 text-blue-600 dark:bg-blue-900/10 font-bold text-base shadow-xs" 
+                              : "text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100 font-medium"
+                          }`}
+                        >
+                          {sub.label}
+                        </Link>
+                      )
+                    })}
 
                     {/* 커스텀 렌더링: 창고 모듈일 때 동적 창고 목록 주입 */}
                     {mod.key === 'warehouse' && (
