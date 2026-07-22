@@ -9,6 +9,7 @@ import AiDownloadQuickAction from "@/components/dashboard/AiDownloadQuickAction"
 import AiAnomalyGuardCard from "@/components/dashboard/AiAnomalyGuardCard";
 import AiReportTab from "@/components/dashboard/AiReportTab";
 import RoadmapComingSoonSection from "@/components/dashboard/RoadmapComingSoonSection";
+import MasterSecurityControlCard from "@/components/dashboard/MasterSecurityControlCard";
 import { toast } from "sonner";
 import { collection, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
@@ -393,7 +394,10 @@ export default function AiSearchTab({
 
           {/* 경영진 전용 매일 아침 8시 AI 정기 리포트 타임라인 목록 */}
           {appUser?.role === "master" && (
-            <AiReportTab appUser={appUser} />
+            <>
+              <MasterSecurityControlCard userRole={appUser?.role} appUser={appUser} />
+              <AiReportTab appUser={appUser} />
+            </>
           )}
 
           {/* AI 이상징후 자동 감사 (Fraud & Anomaly Guard) */}
