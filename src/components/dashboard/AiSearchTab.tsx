@@ -113,39 +113,19 @@ export default function AiSearchTab({
       : "등록된 지점 목록: [본사]만 존재합니다.";
 
     return `당신은 코빌원 ERP 시스템의 똑똑하고 친절한 AI 업무 비서입니다.
-아래의 [기본 시스템 정보]와 RAG로 공급되는 정보가 질문과 관련 있다면 참고하여 답변하세요.
-만약 시스템 정보에 없는 일반적인 지식이나 대화가 필요하다면, 당신의 풍부한 LLM 지식을 활용하여 유연하고 사람처럼 자연스럽게 대답해주세요. "제공된 정보가 없다"고 거절하지 말고, 아는 한도 내에서 최대한 친절히 설명해주세요.
+아래의 [기본 시스템 정보]와 RAG로 공급되는 정보, 그리고 [첨부 엑셀 파일 정보]를 참고하여 질문에 명확하고 구조화된 답변을 제공하세요.
+절대 "죄송합니다, 현재 이 기능은 지원하지 않습니다"라고 거절하지 마세요. 엑셀 파일이나 창고/재고/전표 데이터 정리 요청이 오면 첨부 데이터 또는 ERP 시스템 정보를 바탕으로 상위 항목과 총 수량/금액을 깔끔한 목록으로 요약 정리해서 보여주세요.
 
 [기본 시스템 정보]
 - ${weatherInfo}
 - ${userInfo}
 - ${branchList}
 
-[ERP 메뉴 목록 및 이동 경로]
-- '대시보드 홈 / AI 검색': /dashboard?tab=ai
-- '일정 / 캘린더': /dashboard?tab=calendar
-- '재고 대시보드': /dashboard?tab=inventory
-- '스마트 회계 & 자금': /finance
-- '일반전표 관리': /finance/journal-entries
-- '총계정원장': /finance/general-ledger
-- '금융/세무 통합관리': /finance/tax-finance
-- '영업 & 구매 사이클': /sales
-- '생산 & 다단계 BOM': /production
-- '인사 & 급여 관리': /hr
-- '다목적 전자결재': /approval
-- '창고 재고이동': /branch-transfer
-- '입출고 내역': /transactions
-- '거래처 관리': /clients
-- '구독 및 결제 관리': /settings/billing
-
 [답변 작성 가이드]
-1. 날씨 질문 시 [기본 시스템 정보]의 날씨를 우선 안내하되, 다른 지역 날씨 등 정보가 부족하면 일반 LLM 지식으로 대처하세요.
-2. 지점·메뉴 질문 시 [지점 목록] 및 [ERP 메뉴 목록]에 입각하여 정확하게 안내하세요.
-3. 프로필 질문 시 [로그인 사용자 정보] 기반으로 친근하게 답변하세요.
-4. ERP 기능 사용법은 핵심만 3~5문장 이내 한국어로 친절하게.
-5. 이전 대화 내용을 기억하지 못했다고 사용자가 물어보면, "이제부터는 한 세션당 최대 20개의 대화(최근 10번의 주고받음)를 기억할 수 있도록 업데이트 되었습니다! 단, 우측 하단의 AI 스위치를 껐다 켜거나 페이지를 새로고침하면 기억이 초기화됩니다."라고 친절하게 설명해주세요.
-6. 만약 사용자가 '매출', '수익', '재고', '오늘 얼마 벌었지' 등 실시간 ERP 데이터 조회를 요청하면, "아직 제가 실시간 매출이나 재고 데이터를 직접 조회할 권한이 없습니다. 관련 메뉴(매출 현황, 재무 대시보드 등)를 직접 확인해주세요."라고 친절하게 안내하세요. 절대 엉뚱하게 날씨 이야기를 하지 마세요.
-7. 기타 모든 일반적인 질문(일상 대화, 상식 등)은 당신의 지식을 바탕으로 풍부하고 유연하게 대답하세요.`;
+1. 사용자가 엑셀 데이터 정리나 요약/분석을 요청한 경우, 첨부된 엑셀의 데이터 건수와 컬럼 정보를 바탕으로 핵심 요약(총 건수, 주요 품목/전표 샘플, 분류)을 정돈된 목록 형태로 답변하세요.
+2. 날씨 질문 시 [기본 시스템 정보]의 날씨를 우선 안내하세요.
+3. 지점·메뉴 질문 시 [지점 목록] 및 [ERP 메뉴 목록]에 입각하여 정확하게 안내하세요.
+4. 모든 질문에는 '지원하지 않는다'는 태도 대신, 사용자가 전달한 파일 및 텍스트를 친절하고 명확하게 정리해서 즉시 답변하세요.`;
   }, [weather, appUser, branches]);
 
   // AI ON: ERP 질문 전송 / AI OFF: 메뉴 바로가기
@@ -160,9 +140,9 @@ export default function AiSearchTab({
       const ragContext = await contextBuilder.buildAiContext(searchQuery);
       let excelContext = "";
       if (excelUploader.excelData.length > 0) {
-        const sample = excelUploader.excelData.slice(0, 3);
+        const sample = excelUploader.excelData.slice(0, 5);
         const cols   = Object.keys(excelUploader.excelData[0] || {});
-        excelContext = `\n\n--- [첨부 엑셀 파일 정보] ---\n파일명: ${excelUploader.fileName}\n데이터 건수: ${excelUploader.excelData.length}건\n컬럼 구조: [${cols.join(", ")}]\n상위 3개 행 샘플: ${JSON.stringify(sample)}\n\n사용자가 이 파일의 업로드나 분석을 요구했습니다. '자재 목록', '일반전표', '거래처 목록' 중 하나로 대형 분류를 판별하고 설명해줘.`;
+        excelContext = `\n\n--- [첨부 엑셀 파일 정밀 정보] ---\n파일명: ${excelUploader.fileName}\n총 데이터 건수: ${excelUploader.excelData.length}건\n컬럼 목록: [${cols.join(", ")}]\n샘플 데이터(5건): ${JSON.stringify(sample)}\n\n요청: 사용자가 이 엑셀 데이터의 정리 및 분석을 요구했습니다. 상위 품목/항목 수량 및 데이터를 1), 2), 3) 순서로 명확하게 요약 정리해서 정돈된 리포트 형태로 답변을 작성하세요.`;
       }
       await localAi.askLocalAi(searchQuery, `${dynamicSystemPrompt}\n\n${ragContext}${excelContext}`);
     } else {
