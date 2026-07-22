@@ -77,6 +77,12 @@ const translations: Record<Language, Record<string, string>> = {
     'billing.staffLimit': '이용 가능 직원 수',
     'billing.baseStaff': '기본 5명 제공',
     'billing.extraStaff': '선택 모듈당 5명 추가',
+
+    'nav.searchPlaceholder': '전역 기능/메뉴 검색',
+    'dash.aiTitle': '코빌원 AI 업무 비서',
+    'dash.searchTitle': '무엇이든 검색해 보세요',
+    'dash.aiDesc': '실시간 날씨/환율 질문, 재고/지출/결재 대기 요약, 엑셀 첨부 자동 등록까지 대행합니다.',
+    'dash.searchDesc': '창고 지점, 자재 목록, 인사/회계 사이드바 메뉴 등 코빌원의 모든 위치로 이동할 수 있습니다.',
   },
   EN: {
     'nav.dashboard': 'Inventory Dashboard',
@@ -144,6 +150,12 @@ const translations: Record<Language, Record<string, string>> = {
     'billing.staffLimit': 'Available Staff Slots',
     'billing.baseStaff': '5 Base Slots',
     'billing.extraStaff': '+5 Slots per Module',
+
+    'nav.searchPlaceholder': 'Search features / menus',
+    'dash.aiTitle': 'COBIL AI Assistant',
+    'dash.searchTitle': 'Search Anything',
+    'dash.aiDesc': 'Real-time weather/forex, inventory/expenses summary, excel auto-import.',
+    'dash.searchDesc': 'Quickly navigate to any warehouse, material, HR, finance menu in COBIL.',
   },
   JP: {
     'nav.dashboard': '在庫ダッシュボード',
@@ -211,6 +223,12 @@ const translations: Record<Language, Record<string, string>> = {
     'billing.staffLimit': '利用可能スタッフ数',
     'billing.baseStaff': '基本5名提供',
     'billing.extraStaff': 'モジュール毎に5名追加',
+
+    'nav.searchPlaceholder': '全域機能・メニュー検索',
+    'dash.aiTitle': 'COBIL AI業務秘書',
+    'dash.searchTitle': '何でも検索してみてください',
+    'dash.aiDesc': 'リアルタイム天気/為替質問、在庫/支出/決済待機要約、Excel添付自動登録まで代行します。',
+    'dash.searchDesc': '倉庫拠点、資材リスト、人事/会計サイドバーメニューなどCOBILのすべての位置に移動できます。',
   },
   ZH: {
     'nav.dashboard': '库存仪表板',
@@ -278,6 +296,12 @@ const translations: Record<Language, Record<string, string>> = {
     'billing.staffLimit': '可接入员工数',
     'billing.baseStaff': '基础包含 5 人',
     'billing.extraStaff': '每个模块额外增加 5 人',
+
+    'nav.searchPlaceholder': '全局功能/菜单搜索',
+    'dash.aiTitle': 'COBIL AI 业务助手',
+    'dash.searchTitle': '搜索任意内容',
+    'dash.aiDesc': '实时天气/汇率查询，库存/支出/待办汇总，Excel 附件自动导入。',
+    'dash.searchDesc': '快速跳转至仓库、物料、人事、财务等任意 COBIL 页面。',
   }
 };
 

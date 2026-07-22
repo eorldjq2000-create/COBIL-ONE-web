@@ -13,6 +13,8 @@ import { useExcelUploader } from "@/hooks/useExcelUploader";
 import { useAiContextBuilder } from "@/hooks/useAiContextBuilder";
 import { useAiSearchDownloads, usePermissionGuard, useDownloadTriggers } from "@/hooks/useAiSearchDownloads";
 
+import { useLanguage } from "@/contexts/LanguageContext";
+
 interface LocalAiState {
   isAiActive: boolean;
   isDownloading: boolean;
@@ -195,6 +197,8 @@ export default function AiSearchTab({
     if (e.key === "Enter" && !e.nativeEvent.isComposing) handleSearchSubmit();
   };
 
+  const { t } = useLanguage();
+
   return (
     <div className="w-full transition-all duration-[600ms] flex flex-col space-y-6 px-1">
       <div className="w-full max-w-4xl flex flex-col items-center justify-center space-y-3 z-10 mx-auto">
@@ -215,12 +219,12 @@ export default function AiSearchTab({
         {/* 타이틀 */}
         <div className="order-2 text-center space-y-2">
           <h2 className="text-2xl font-black text-neutral-800 dark:text-white flex items-center justify-center gap-2">
-            {localAi.isAiActive ? <><Sparkles className="w-6 h-6 text-blue-500 animate-pulse" /> 코빌원 AI 업무 비서</> : "무엇이든 검색해 보세요"}
+            {localAi.isAiActive ? <><Sparkles className="w-6 h-6 text-blue-500 animate-pulse" /> {t('dash.aiTitle') || "코빌원 AI 업무 비서"}</> : (t('dash.searchTitle') || "무엇이든 검색해 보세요")}
           </h2>
           <p className="text-xs text-neutral-400 dark:text-neutral-500">
             {localAi.isAiActive
-              ? "실시간 날씨/환율 질문, 재고/지출/결재 대기 요약, 엑셀 첨부 자동 등록까지 대행합니다."
-              : "창고 지점, 자재 목록, 인사/회계 사이드바 메뉴 등 코빌원의 모든 위치로 이동할 수 있습니다."}
+              ? (t('dash.aiDesc') || "실시간 날씨/환율 질문, 재고/지출/결재 대기 요약, 엑셀 첨부 자동 등록까지 대행합니다.")
+              : (t('dash.searchDesc') || "창고 지점, 자재 목록, 인사/회계 사이드바 메뉴 등 코빌원의 모든 위치로 이동할 수 있습니다.")}
           </p>
         </div>
 
