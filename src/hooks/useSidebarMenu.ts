@@ -37,8 +37,10 @@ export function useSidebarMenu(onClose: () => void) {
   }, [appUser?.company_code])
 
   const hasModule = (id: string) => {
-    if (appUser?.role === 'admin') return true
-    return appUser?.activeModules?.[id]?.status === 'ACTIVE'
+    if (appUser?.role === 'admin') return true;
+    if (appUser?.subscriptionStatus === 'TRIAL' || !appUser?.subscriptionStatus) return true;
+    const modStatus = appUser?.activeModules?.[id]?.status;
+    return modStatus === 'ACTIVE' || modStatus === 'TRIAL';
   }
 
   const hasListPermission = appUser?.role === 'master' || appUser?.role === 'admin' || 

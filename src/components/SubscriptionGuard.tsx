@@ -13,7 +13,7 @@ interface SubscriptionGuardProps {
 }
 
 export default function SubscriptionGuard({ children, moduleId, fallback }: SubscriptionGuardProps) {
-    const { t } = useLanguage();
+  const { t } = useLanguage();
   const { appUser, loading } = useAuth();
   const [isAuthorized, setIsAuthorized] = useState<boolean | null>(null);
 
@@ -33,14 +33,22 @@ export default function SubscriptionGuard({ children, moduleId, fallback }: Subs
   useEffect(() => {
     if (loading) return;
 
-    // 관리자는 무조건 패스
+    // 1. 관리자는 무조건 전면 허용
     if (appUser?.role === 'admin') {
       setIsAuthorized(true);
       return;
     }
 
+    // 2. 14일 무상 무료 체험 중인 유저(TRIAL 또는 미설정)는 전 메뉴 100% 개방
+    if (appUser?.subscriptionStatus === 'TRIAL' || !appUser?.subscriptionStatus) {
+      setIsAuthorized(true);
+      return;
+    }
+
+    // 3. 만료된 경우 결제된 모듈만 허용
     const mod = appUser?.activeModules?.[moduleId];
-    if (mod && mod.status === 'ACTIVE') {
+    const status = mod?.status as string | undefined;
+    if (mod && (status === 'ACTIVE' || status === 'TRIAL')) {
       setIsAuthorized(true);
     } else {
       setIsAuthorized(false);
@@ -58,17 +66,20 @@ export default function SubscriptionGuard({ children, moduleId, fallback }: Subs
         </div>
         <h2 className="text-xl font-bold mb-2">{t('프리미엄 모듈 구독 필요')}</h2>
         <p className="text-neutral-500 dark:text-neutral-400 mb-6 leading-relaxed">
-          {t('이 메뉴는')}<strong className="text-blue-600 dark:text-blue-400">[{getModuleName(moduleId)}]</strong> {t('모듈을 구독 중인 기업만 이용하실 수 있습니다.')}<br/>
-          {t('대표자(관리자) 계정에서 모듈을 추가 결제한 후 이용해 주세요.')}</p>
+          {t('이 메뉴는')} <strong className="text-blue-600 dark:text-blue-400">[{getModuleName(moduleId)}]</strong> {t('모듈을 구독 중인 기업만 이용하실 수 있습니다.')}<br/>
+          {t('대표자(관리자) 계정에서 모듈을 추가 결제한 후 이용해 주세요.')}
+        </p>
         {appUser?.role === 'master' ? (
           <Link 
             href="/settings/billing" 
             className="px-6 py-2.5 bg-blue-600 text-white font-medium rounded-xl hover:bg-blue-700 transition-colors shadow-sm"
           >
-            {t('모듈 추가 구독하기')}</Link>
+            {t('모듈 추가 구독하기')}
+          </Link>
         ) : (
           <div className="px-6 py-2.5 bg-neutral-100 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400 font-medium rounded-xl">
-            {t('권한이 없습니다 (대표자에게 요청)')}</div>
+            {t('권한이 없습니다 (대표자에게 요청)')}
+          </div>
         )}
       </div>
     );

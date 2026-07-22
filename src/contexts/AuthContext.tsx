@@ -64,7 +64,7 @@ export interface AppUser {
   is_blocked?: boolean;
   custom_permissions?: UserPermissions;
   is_approved?: boolean;
-  activeModules?: Record<string, { status: 'ACTIVE' | 'EXPIRED' | 'INACTIVE', expiresAt?: any }>;
+  activeModules?: Record<string, { status: 'ACTIVE' | 'EXPIRED' | 'INACTIVE' | 'TRIAL', expiresAt?: any }>;
   serviceCredits?: number;
 }
 
