@@ -255,11 +255,11 @@ export default function SidebarMenuList({
           onClose={onClose} 
         />
 
-        {/* 2위치: BI 분석 & 관리자 리포트 (구분선 바로 위) */}
+        {/* 2위치: 경영 종합 분석 & 관리자 리포트 (구분선 바로 위) */}
         <NavItem 
           href="/analytics" 
           icon={BarChart} 
-          label={t('nav.analytics') || 'BI 분석 & 리포트'} 
+          label={t('nav.analytics') || '경영 종합 분석 & 리포트'} 
           pathname={pathname} 
           onClose={onClose} 
         />
