@@ -7,7 +7,6 @@ import LocalAiToggle from "@/components/dashboard/LocalAiToggle";
 import LocalAiResultView from "@/components/dashboard/LocalAiResultView";
 import AiDownloadQuickAction from "@/components/dashboard/AiDownloadQuickAction";
 import AiAnomalyGuardCard from "@/components/dashboard/AiAnomalyGuardCard";
-import AiReportTab from "@/components/dashboard/AiReportTab";
 import RoadmapComingSoonSection from "@/components/dashboard/RoadmapComingSoonSection";
 import MasterSecurityControlCard from "@/components/dashboard/MasterSecurityControlCard";
 import { toast } from "sonner";
@@ -391,11 +390,6 @@ export default function AiSearchTab({
             searchQuery={searchQuery}
             onDownloadRequest={() => downloads.handleDownloadWarehouse(lists[0]?.id || "wh-1", lists[0]?.list_name || "1번 창고")}
           />
-
-          {/* 경영진 전용 매일 아침 8시 AI 정기 리포트 타임라인 목록 */}
-          {appUser?.role === "master" && (
-            <AiReportTab appUser={appUser} />
-          )}
 
           {/* AI 이상징후 자동 감사 (Fraud & Anomaly Guard) */}
           <AiAnomalyGuardCard />
