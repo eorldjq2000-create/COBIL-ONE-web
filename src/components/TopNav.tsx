@@ -9,9 +9,10 @@ import { useLanguage } from '@/contexts/LanguageContext';
 
 interface TopNavProps {
   onOpenSearch?: () => void;
+  isSidebarOpen?: boolean;
 }
 
-export default function TopNav({ onOpenSearch }: TopNavProps) {
+export default function TopNav({ onOpenSearch, isSidebarOpen = true }: TopNavProps) {
   const pathname = usePathname();
   const [isMac, setIsMac] = useState(false);
   const { t } = useLanguage();
@@ -48,7 +49,7 @@ export default function TopNav({ onOpenSearch }: TopNavProps) {
   return (
     <header className="w-full h-16 bg-white/80 dark:bg-neutral-900/80 backdrop-blur-md border-b border-gray-200 dark:border-neutral-800 px-4 md:px-6 flex items-center justify-between gap-4 sticky top-0 z-30 shrink-0">
       {/* Left: Breadcrumbs */}
-      <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 font-semibold overflow-hidden pl-12 md:pl-0">
+      <div className={`flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 font-semibold overflow-hidden transition-all duration-300 pl-12 ${!isSidebarOpen ? 'md:pl-12' : 'md:pl-0'}`}>
         <span className="font-bold text-base text-gray-900 dark:text-white truncate">{breadcrumbs[0]}</span>
         <ChevronRight className="w-4 h-4 text-gray-400 shrink-0" />
         <span className="text-gray-600 dark:text-gray-300 truncate">{breadcrumbs[1]}</span>
