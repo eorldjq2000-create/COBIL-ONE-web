@@ -23,6 +23,57 @@ const translations: Record<Language, Record<string, string>> = {
     'nav.logout': '안전하게 로그아웃',
     'nav.guest': '게스트님',
     'nav.admin': '관리자',
+    'nav.erpModules': 'ERP 확장 모듈',
+    
+    // Modules
+    'mod.warehouse': '스마트 창고 & 재고',
+    'mod.sales': '스마트 영업 & 수주',
+    'mod.finance': '스마트 회계 & 세무',
+    'mod.production': '생산 & 다단계 BOM',
+    'mod.hr': '인사 마스터 & 급여대장',
+    'mod.approval': '스마트 결재 라인',
+    'mod.scm': '스마트 SCM & 물류',
+
+    // Sub items
+    'sub.warehouse.dashboard': '재고 대시보드',
+    'sub.warehouse.transactions': '입출고 내역',
+    'sub.warehouse.transfer': '지점 간 재고이동',
+    'sub.warehouse.clients': '거래처 관리',
+
+    'sub.sales.dashboard': '영업 대시보드',
+    'sub.sales.orders': '수주/발주 통합 관리',
+    'sub.sales.approvals': '발주 결재함',
+    'sub.sales.collections': '수금 관리',
+
+    'sub.finance.dashboard': '회계 대시보드',
+    'sub.finance.expenses': '지출 현황 (캘린더)',
+    'sub.finance.ledger': '총계정원장 (장부)',
+    'sub.finance.journal': '일반전표 관리',
+    'sub.finance.tax': '금융/세무 통합관리',
+
+    'sub.production.dashboard': '생산 대시보드',
+    'sub.production.bom': 'BOM 목록',
+    'sub.production.orders': '생산지시 현황',
+
+    'sub.hr.dashboard': '인사 대시보드',
+    'sub.hr.attendance': '근태 기록',
+    'sub.hr.payroll': '급여 명세',
+    'sub.hr.leave': '연차및휴가',
+    'sub.hr.staff': '임직원권한',
+    'sub.hr.recruiting': '채용교육 컴플라이언스',
+
+    'sub.approval.dashboard': '결재 대시보드',
+    'sub.approval.mine': '내 결재 문서',
+    'sub.approval.pending': '결재 대기함',
+
+    'sub.scm.dashboard': 'SCM 대시보드',
+    'sub.scm.estimates': '견적서 관리',
+    'sub.scm.inbound': '입고 및 검수',
+    'sub.scm.shipments': '출하 및 배송추적',
+    'sub.scm.returns': '반품/회수 심사',
+    'sub.scm.audit': '재고 실사/조정',
+    'sub.scm.claims': '품질 하자 클레임',
+
     'billing.staffLimit': '이용 가능 직원 수',
     'billing.baseStaff': '기본 5명 제공',
     'billing.extraStaff': '선택 모듈당 5명 추가',
@@ -39,22 +90,124 @@ const translations: Record<Language, Record<string, string>> = {
     'nav.logout': 'Sign Out Safely',
     'nav.guest': 'Guest',
     'nav.admin': 'Administrator',
+    'nav.erpModules': 'ERP Modules',
+
+    // Modules
+    'mod.warehouse': 'Smart Warehouse & Inventory',
+    'mod.sales': 'Smart Sales & Orders',
+    'mod.finance': 'Smart Finance & Tax',
+    'mod.production': 'Production & Multi-BOM',
+    'mod.hr': 'HR Master & Payroll',
+    'mod.approval': 'Smart Approval Line',
+    'mod.scm': 'Smart SCM & Logistics',
+
+    // Sub items
+    'sub.warehouse.dashboard': 'Inventory Dashboard',
+    'sub.warehouse.transactions': 'In/Out Log',
+    'sub.warehouse.transfer': 'Branch Transfer',
+    'sub.warehouse.clients': 'Clients',
+
+    'sub.sales.dashboard': 'Sales Dashboard',
+    'sub.sales.orders': 'Integrated Orders',
+    'sub.sales.approvals': 'Order Approvals',
+    'sub.sales.collections': 'Collections',
+
+    'sub.finance.dashboard': 'Finance Dashboard',
+    'sub.finance.expenses': 'Expense Calendar',
+    'sub.finance.ledger': 'General Ledger',
+    'sub.finance.journal': 'Journal Entries',
+    'sub.finance.tax': 'Tax & Finance',
+
+    'sub.production.dashboard': 'Production Dashboard',
+    'sub.production.bom': 'BOM List',
+    'sub.production.orders': 'Work Orders',
+
+    'sub.hr.dashboard': 'HR Dashboard',
+    'sub.hr.attendance': 'Attendance Log',
+    'sub.hr.payroll': 'Pay Stubs',
+    'sub.hr.leave': 'Leaves & Vacations',
+    'sub.hr.staff': 'Staff Roles',
+    'sub.hr.recruiting': 'Recruiting & Compliance',
+
+    'sub.approval.dashboard': 'Approval Dashboard',
+    'sub.approval.mine': 'My Documents',
+    'sub.approval.pending': 'Pending Box',
+
+    'sub.scm.dashboard': 'SCM Dashboard',
+    'sub.scm.estimates': 'Estimates Management',
+    'sub.scm.inbound': 'Inbound & Inspection',
+    'sub.scm.shipments': 'Shipments & Tracking',
+    'sub.scm.returns': 'Returns & Audit',
+    'sub.scm.audit': 'Inventory Audit',
+    'sub.scm.claims': 'Quality Claims',
+
     'billing.staffLimit': 'Available Staff Slots',
     'billing.baseStaff': '5 Base Slots',
     'billing.extraStaff': '+5 Slots per Module',
   },
   JP: {
     'nav.dashboard': '在庫ダッシュボード',
-    'nav.transactions': '入 de 出庫履歴',
+    'nav.transactions': '入出庫履歴',
     'nav.transfer': '拠点間移動',
     'nav.clients': '取引先管理',
     'nav.meetings': 'オンライン会議 (AI)',
     'nav.notice': 'お知らせ掲示板',
-    'nav.settings': ' 시스템設定',
+    'nav.settings': 'システム設定',
     'nav.billing': 'サブスク・決済管理',
     'nav.logout': 'ログアウト',
     'nav.guest': 'ゲスト様',
     'nav.admin': '管理者',
+    'nav.erpModules': 'ERP拡張モジュール',
+
+    // Modules
+    'mod.warehouse': 'スマート倉庫＆在庫',
+    'mod.sales': 'スマート営業＆受注',
+    'mod.finance': 'スマート会計＆税務',
+    'mod.production': '生産＆多段階BOM',
+    'mod.hr': '人事マスター＆給与台帳',
+    'mod.approval': 'スマート決済ライン',
+    'mod.scm': 'スマートSCM＆物流',
+
+    // Sub items
+    'sub.warehouse.dashboard': '在庫ダッシュボード',
+    'sub.warehouse.transactions': '入出庫履歴',
+    'sub.warehouse.transfer': '拠点間在庫移動',
+    'sub.warehouse.clients': '取引先管理',
+
+    'sub.sales.dashboard': '営業ダッシュボード',
+    'sub.sales.orders': '受発注統合管理',
+    'sub.sales.approvals': '発注決済箱',
+    'sub.sales.collections': '集金管理',
+
+    'sub.finance.dashboard': '会計ダッシュボード',
+    'sub.finance.expenses': '支出現況 (カレンダー)',
+    'sub.finance.ledger': '総勘定元帳',
+    'sub.finance.journal': '一般仕訳帳',
+    'sub.finance.tax': '金融・税務統合管理',
+
+    'sub.production.dashboard': '生産ダッシュボード',
+    'sub.production.bom': 'BOMリスト',
+    'sub.production.orders': '生産指示現況',
+
+    'sub.hr.dashboard': '人事ダッシュボード',
+    'sub.hr.attendance': '勤怠記録',
+    'sub.hr.payroll': '給与明細',
+    'sub.hr.leave': '年休・休暇',
+    'sub.hr.staff': 'スタッフ権限',
+    'sub.hr.recruiting': '採用・コンプライアンス',
+
+    'sub.approval.dashboard': '決済ダッシュボード',
+    'sub.approval.mine': '私の決済文書',
+    'sub.approval.pending': '決済待機箱',
+
+    'sub.scm.dashboard': 'SCMダッシュボード',
+    'sub.scm.estimates': '見積書管理',
+    'sub.scm.inbound': '入荷・検品',
+    'sub.scm.shipments': '出荷・配送追跡',
+    'sub.scm.returns': '返品・回収審査',
+    'sub.scm.audit': '棚卸・調整',
+    'sub.scm.claims': '品質クレーム',
+
     'billing.staffLimit': '利用可能スタッフ数',
     'billing.baseStaff': '基本5名提供',
     'billing.extraStaff': 'モジュール毎に5名追加',
@@ -71,6 +224,57 @@ const translations: Record<Language, Record<string, string>> = {
     'nav.logout': '安全退出',
     'nav.guest': '访客',
     'nav.admin': '管理员',
+    'nav.erpModules': 'ERP 扩展模块',
+
+    // Modules
+    'mod.warehouse': '智能仓库与库存',
+    'mod.sales': '智能销售与订单',
+    'mod.finance': '智能财务与税务',
+    'mod.production': '生产与多级 BOM',
+    'mod.hr': '人事主数据与薪酬',
+    'mod.approval': '智能审批流',
+    'mod.scm': '智能 SCM 与物流',
+
+    // Sub items
+    'sub.warehouse.dashboard': '库存仪表板',
+    'sub.warehouse.transactions': '出入库明细',
+    'sub.warehouse.transfer': '分公司调拨',
+    'sub.warehouse.clients': '往来单位管理',
+
+    'sub.sales.dashboard': '销售仪表板',
+    'sub.sales.orders': '购销订单综合管理',
+    'sub.sales.approvals': '采购审批箱',
+    'sub.sales.collections': '收款管理',
+
+    'sub.finance.dashboard': '财务仪表板',
+    'sub.finance.expenses': '支出日历',
+    'sub.finance.ledger': '总分类账',
+    'sub.finance.journal': '记账凭证',
+    'sub.finance.tax': '金融税务综合管理',
+
+    'sub.production.dashboard': '生产仪表板',
+    'sub.production.bom': 'BOM 清单',
+    'sub.production.orders': '生产派工单',
+
+    'sub.hr.dashboard': '人事仪表板',
+    'sub.hr.attendance': '考勤打卡记录',
+    'sub.hr.payroll': '工资条明细',
+    'sub.hr.leave': '年假与休假',
+    'sub.hr.staff': '员工权限',
+    'sub.hr.recruiting': '招聘培训合规',
+
+    'sub.approval.dashboard': '审批仪表板',
+    'sub.approval.mine': '我的审批单',
+    'sub.approval.pending': '待我审批',
+
+    'sub.scm.dashboard': 'SCM 仪表板',
+    'sub.scm.estimates': '报价单管理',
+    'sub.scm.inbound': '入库质检',
+    'sub.scm.shipments': '发货物流追踪',
+    'sub.scm.returns': '退货回收审核',
+    'sub.scm.audit': '盘点盘亏调整',
+    'sub.scm.claims': '质量客诉索赔',
+
     'billing.staffLimit': '可接入员工数',
     'billing.baseStaff': '基础包含 5 人',
     'billing.extraStaff': '每个模块额外增加 5 人',

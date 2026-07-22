@@ -123,90 +123,90 @@ export default function SidebarMenuList({
   const erpModules = [
     {
       key: "warehouse",
-      label: "스마트 창고 & 재고",
+      label: t('mod.warehouse'),
       icon: Package,
       enabled: true,
       subItems: [
-        { key: "dashboard", href: "/warehouse", label: "재고 대시보드" },
-        { key: "transactions", href: "/warehouse/transactions", label: "입출고 내역" },
-        { key: "transfer", href: "/warehouse/branch-transfer", label: "지점 간 재고이동" },
-        { key: "clients", href: "/warehouse/clients", label: "거래처 관리" }
+        { key: "dashboard", href: "/warehouse", label: t('sub.warehouse.dashboard') },
+        { key: "transactions", href: "/warehouse/transactions", label: t('sub.warehouse.transactions') },
+        { key: "transfer", href: "/warehouse/branch-transfer", label: t('sub.warehouse.transfer') },
+        { key: "clients", href: "/warehouse/clients", label: t('sub.warehouse.clients') }
       ]
     },
     {
       key: "sales",
-      label: "스마트 영업 & 수주",
+      label: t('mod.sales'),
       icon: Briefcase,
       enabled: hasModule("sales"),
       subItems: [
-        { key: "dashboard", href: "/sales", label: "영업 대시보드" },
-        { key: "orders", href: "/sales/orders", label: "수주/발주 통합 관리" },
-        { key: "approvals", href: "/sales/order-approvals", label: "발주 결재함" },
-        { key: "collections", href: "/sales/collections", label: "수금 관리" }
+        { key: "dashboard", href: "/sales", label: t('sub.sales.dashboard') },
+        { key: "orders", href: "/sales/orders", label: t('sub.sales.orders') },
+        { key: "approvals", href: "/sales/order-approvals", label: t('sub.sales.approvals') },
+        { key: "collections", href: "/sales/collections", label: t('sub.sales.collections') }
       ]
     },
     {
       key: "finance",
-      label: "스마트 회계 & 세무",
+      label: t('mod.finance'),
       icon: Calculator,
       enabled: hasModule("finance"),
       subItems: [
-        { key: "dashboard", href: "/finance", label: "회계 대시보드" },
-        { key: "expenses", href: "/finance/expenses", label: "지출 현황 (캘린더)" },
-        { key: "ledger", href: "/finance/general-ledger", label: "총계정원장 (장부)" },
-        { key: "journal", href: "/finance/journal-entries", label: "일반전표 관리" },
-        { key: "tax", href: "/finance/tax-finance", label: "금융/세무 통합관리" }
+        { key: "dashboard", href: "/finance", label: t('sub.finance.dashboard') },
+        { key: "expenses", href: "/finance/expenses", label: t('sub.finance.expenses') },
+        { key: "ledger", href: "/finance/general-ledger", label: t('sub.finance.ledger') },
+        { key: "journal", href: "/finance/journal-entries", label: t('sub.finance.journal') },
+        { key: "tax", href: "/finance/tax-finance", label: t('sub.finance.tax') }
       ]
     },
     {
       key: "production",
-      label: "생산 & 다단계 BOM",
+      label: t('mod.production'),
       icon: FolderTree,
       enabled: hasModule("production"),
       subItems: [
-        { key: "dashboard", href: "/production", label: "생산 대시보드" },
-        { key: "bom", href: "/production?tab=bom", label: "BOM 목록" },
-        { key: "orders", href: "/production?tab=orders", label: "생산지시 현황" }
+        { key: "dashboard", href: "/production", label: t('sub.production.dashboard') },
+        { key: "bom", href: "/production?tab=bom", label: t('sub.production.bom') },
+        { key: "orders", href: "/production?tab=orders", label: t('sub.production.orders') }
       ]
     },
     {
       key: "hr",
-      label: "인사 마스터 & 급여대장",
+      label: t('mod.hr'),
       icon: Users,
       enabled: hasModule("hr"),
       subItems: [
-        { key: "dashboard", href: "/hr", label: "인사 대시보드" },
-        { key: "attendance", href: "/hr?tab=attendance", label: "근태 기록" },
-        { key: "payroll", href: "/hr?tab=payroll", label: "급여 명세" },
-        { key: "leave", href: "/hr?tab=leave", label: "연차및휴가" },
-        { key: "staff", href: "/hr?tab=staff", label: "임직원권한" },
-        { key: "recruiting", href: "/hr/recruiting", label: "채용교육 컴플라이언스" }
+        { key: "dashboard", href: "/hr", label: t('sub.hr.dashboard') },
+        { key: "attendance", href: "/hr?tab=attendance", label: t('sub.hr.attendance') },
+        { key: "payroll", href: "/hr?tab=payroll", label: t('sub.hr.payroll') },
+        { key: "leave", href: "/hr?tab=leave", label: t('sub.hr.leave') },
+        { key: "staff", href: "/hr?tab=staff", label: t('sub.hr.staff') },
+        { key: "recruiting", href: "/hr/recruiting", label: t('sub.hr.recruiting') }
       ]
     },
     {
       key: "approval",
-      label: "스마트 결재 라인",
+      label: t('mod.approval'),
       icon: FileCheck,
       enabled: hasModule("approval"),
       subItems: [
-        { key: "dashboard", href: "/approval", label: "결재 대시보드" },
-        { key: "mine", href: "/approval?tab=mine", label: "내 결재 문서" },
-        { key: "pending", href: "/approval?tab=pending", label: "결재 대기함" }
+        { key: "dashboard", href: "/approval", label: t('sub.approval.dashboard') },
+        { key: "mine", href: "/approval?tab=mine", label: t('sub.approval.mine') },
+        { key: "pending", href: "/approval?tab=pending", label: t('sub.approval.pending') }
       ]
     },
     {
       key: "scm",
-      label: "스마트 SCM & 물류",
+      label: t('mod.scm'),
       icon: Package,
       enabled: true,
       subItems: [
-        { key: "dashboard", href: "/scm", label: "SCM 대시보드" },
-        { key: "estimates", href: "/orders/estimates", label: "견적서 관리" },
-        { key: "inbound", href: "/orders/inbound", label: "입고 및 검수" },
-        { key: "shipments", href: "/orders/shipments", label: "출하 및 배송추적" },
-        { key: "returns", href: "/orders/returns", label: "반품/회수 심사" },
-        { key: "inventory-audit", href: "/orders/inventory-audit", label: "재고 실사/조정" },
-        { key: "quality-claims", href: "/orders/quality-claims", label: "품질 하자 클레임" }
+        { key: "dashboard", href: "/scm", label: t('sub.scm.dashboard') },
+        { key: "estimates", href: "/orders/estimates", label: t('sub.scm.estimates') },
+        { key: "inbound", href: "/orders/inbound", label: t('sub.scm.inbound') },
+        { key: "shipments", href: "/orders/shipments", label: t('sub.scm.shipments') },
+        { key: "returns", href: "/orders/returns", label: t('sub.scm.returns') },
+        { key: "inventory-audit", href: "/orders/inventory-audit", label: t('sub.scm.audit') },
+        { key: "quality-claims", href: "/orders/quality-claims", label: t('sub.scm.claims') }
       ]
     }
   ]
@@ -235,7 +235,7 @@ export default function SidebarMenuList({
 
         {/* ERP 확장 모듈 영역 (대분류 아코디언) */}
         <div className="pt-4 pb-2 border-t border-neutral-200 dark:border-neutral-800">
-          <span className="text-[10px] font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider pl-4 mb-2 block">ERP 확장 모듈</span>
+          <span className="text-[10px] font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider pl-4 mb-2 block">{t('nav.erpModules')}</span>
           {erpModules.map((mod) => {
             if (mod.key !== "scm" && globalMenus[mod.key] === false) {
               return null
