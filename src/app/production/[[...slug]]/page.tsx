@@ -1,7 +1,7 @@
 "use client"
 
 import React, { Suspense } from 'react'
-import { useParams } from 'next/navigation'
+import { useParams, useSearchParams } from 'next/navigation'
 import SubscriptionGuard from "@/components/SubscriptionGuard"
 import { useProduction } from '@/hooks/useProduction'
 import { Lock } from "lucide-react"
@@ -17,10 +17,13 @@ function ProductionContent() {
   const productionState = useProduction()
   const { appUser, hasCustomPermission } = productionState
   const params = useParams()
+  const searchParams = useSearchParams()
   const slug = params?.slug as string[] | undefined
+  const tabParam = searchParams.get('tab')
   
-  // 새로고침 시 주소창 slug 기반으로 정확한 initialId 동적 바인딩
-  const initialId = slug ? `prod-${slug[0]}` : 'prod-dashboard'
+  // 주소창 slug 및 ?tab= 쿼리 기반으로 정확한 initialId 동적 바인딩
+  const activeTab = tabParam || (slug ? slug[0] : 'dashboard')
+  const initialId = `prod-${activeTab}`
 
   if (appUser && !hasCustomPermission) {
     return (

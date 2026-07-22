@@ -78,9 +78,9 @@ export default function AlarmCenter() {
     
     // Navigate first
     if (alarm.tx_id) {
-      router.push(`/transactions?highlight=${alarm.tx_id}&t=${Date.now()}`)
+      router.push(`/warehouse/transactions?highlight=${alarm.tx_id}&t=${Date.now()}`)
     } else {
-      router.push(`/`)
+      router.push(`/warehouse/transactions`)
     }
     
     setIsOpen(false)

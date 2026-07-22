@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, Suspense } from "react";
-import { useRouter, useParams } from "next/navigation";
+import { useRouter, useParams, useSearchParams } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMydbDashboard } from "@/hooks/useMydbDashboard";
 import SubscriptionGuard from "@/components/SubscriptionGuard";
@@ -33,8 +33,22 @@ const WarehouseLocationRackView = dynamic(
 function WarehouseFeed() {
   const { t } = useLanguage();
   const params = useParams();
+  const searchParams = useSearchParams();
   const slug = params?.slug as string[] | undefined;
-  const initialId = slug ? `warehouse-${slug[0]}` : "warehouse-dashboard";
+  const tabParam = searchParams.get("tab");
+
+  // ?tab= 쿼리 파라미터를 snapScroll id로 매핑
+  const TAB_TO_FRAME: Record<string, string> = {
+    transactions: "warehouse-transactions",
+    transfer: "warehouse-branch-transfer",
+    clients: "warehouse-clients",
+  };
+
+  const initialId = tabParam
+    ? (TAB_TO_FRAME[tabParam] || "warehouse-dashboard")
+    : slug
+    ? `warehouse-${slug[0]}`
+    : "warehouse-dashboard";
 
   const { appUser } = useAuth();
   const {

@@ -3,7 +3,7 @@ import React from "react";
 import { Suspense } from "react"
 
 import { useEffect, useState } from "react"
-import { collection, query, onSnapshot, where, getDocs } from "firebase/firestore"
+import { collection, query, onSnapshot } from "firebase/firestore"
 import { db } from "@/lib/firebase"
 import { useAuth } from "@/contexts/AuthContext"
 import { ClipboardList, Search, ArrowRightLeft, ArrowDownToLine, ArrowUpFromLine, Calendar, Package } from "lucide-react"
@@ -29,8 +29,15 @@ interface Transaction {
   month: string
 }
 
+// KST 기준 YYYY-MM 반환
+function getKSTMonth(): string {
+  const now = new Date();
+  const kst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+  return kst.toISOString().slice(0, 7);
+}
+
 export default function TransactionsContent() {
-    const { t } = useLanguage();
+  const { t } = useLanguage();
   const { appUser } = useAuth()
   const searchParams = useSearchParams()
   const router = useRouter()
@@ -38,44 +45,22 @@ export default function TransactionsContent() {
   const tParam = searchParams.get("t")
   const [activeHighlightId, setActiveHighlightId] = useState<string | null>(highlightId)
 
-  const hasCustomPermission = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewTransactions !== false;
-
-  if (!appUser) return null
-  if (!hasCustomPermission) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] p-4 text-center">
-        <div className="bg-neutral-100 dark:bg-neutral-800 rounded-full p-6 mb-6">
-          <ClipboardList className="w-12 h-12 text-neutral-400" />
-        </div>
-        <h2 className="text-2xl font-bold mb-4">{t('접근 권한이 없습니다')}</h2>
-        <p className="text-neutral-500 mb-8 max-w-md">
-          {t('이 메뉴에 접근할 수 있는 권한이 없습니다. 관리자에게 문의하세요.')}</p>
-        <button 
-          onClick={() => router.push("/dashboard")}
-          className="bg-blue-600 hover:bg-blue-700 text-white font-medium px-6 py-3 rounded-xl transition-colors"
-        >
-          {t('대시보드로 돌아가기')}</button>
-      </div>
-    )
-  }
-  
-  useEffect(() => {
-    setActiveHighlightId(highlightId)
-  }, [highlightId, tParam])
-
+  // --- All hooks declared unconditionally (React rules of hooks) ---
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [lists, setLists] = useState<{list_id: string, list_name: string}[]>([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState("")
   const [sortDirection, setSortDirection] = useState<"desc" | "asc">("desc")
-  
-  // Filters
-  const [selectedMonth, setSelectedMonth] = useState(new Date().toISOString().slice(0, 7)) // YYYY-MM
+  const [selectedMonth, setSelectedMonth] = useState(getKSTMonth())
   const [showTodayOnly, setShowTodayOnly] = useState(false)
   const [selectedListId, setSelectedListId] = useState("all")
   const [filterType, setFilterType] = useState<"ALL" | "IN" | "OUT" | "PRODUCTION">("ALL")
 
-  // Fetch Lists
+  useEffect(() => {
+    setActiveHighlightId(highlightId)
+  }, [highlightId, tParam])
+
+  // Fetch Warehouse Lists
   useEffect(() => {
     if (!db || !appUser?.company_code) return
     const companyCode = appUser.company_code
@@ -88,45 +73,47 @@ export default function TransactionsContent() {
     return () => unsubLists()
   }, [appUser?.company_code])
 
-  // Fetch Transactions
+  // Fetch Transactions — company_code 기준 전체 조회 후 클라이언트에서 월 필터링
+  // (date 필드 유무와 상관없이 created_at / month / date 중 하나를 기준으로 필터링)
   useEffect(() => {
     if (!db || !appUser?.company_code || !selectedMonth) return
     const companyCode = appUser.company_code
     setLoading(true)
 
-    const q = query(
-      collection(db, "Companies", companyCode, "Inventory_Transactions"),
-      where("date", ">=", `${selectedMonth}-01`),
-      where("date", "<=", `${selectedMonth}-31`)
-    )
-    
-    // 호환성을 위해 구버전 Inventory_Transactions 도 같이 가져옴
-    const oldQ = query(
-      collection(db, "Companies", companyCode, "Inventory_Transactions"),
-      where("month", "==", selectedMonth)
-    )
+    const q = query(collection(db, "Companies", companyCode, "Inventory_Transactions"))
 
-    const unsubscribeNew = onSnapshot(q, (snapshot) => {
-      const newData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as any[];
-      
-      getDocs(oldQ).then(oldSnap => {
-         const oldData = oldSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })) as any[];
-         const combined = [...newData, ...oldData];
-         
-         // 중복 제거 (id 기준)
-         const unique = Array.from(new Map(combined.map(item => [item.id, item])).values());
-         setTransactions(unique as Transaction[]);
-         setLoading(false);
+    const unsub = onSnapshot(q, (snapshot) => {
+      const allData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as any[];
+
+      const filtered = allData.filter(item => {
+        // 1순위: date 문자열 필드 (YYYY-MM-DD)
+        if (item.date && typeof item.date === 'string') {
+          return item.date.startsWith(selectedMonth);
+        }
+        // 2순위: month 필드 (YYYY-MM)
+        if (item.month) {
+          return item.month === selectedMonth;
+        }
+        // 3순위: created_at Timestamp → KST 변환 후 월 비교
+        if (item.created_at?.toDate) {
+          const d = item.created_at.toDate();
+          const kst = new Date(d.getTime() + 9 * 60 * 60 * 1000);
+          return kst.toISOString().slice(0, 7) === selectedMonth;
+        }
+        return false;
       });
+
+      setTransactions(filtered as Transaction[]);
+      setLoading(false);
     }, (error) => {
       console.error("Transactions load error:", error)
       setLoading(false)
     })
 
-    return () => unsubscribeNew()
+    return () => unsub()
   }, [appUser?.company_code, selectedMonth])
 
-  // Scroll to highlight
+  // Scroll to highlighted row
   useEffect(() => {
     if (activeHighlightId && !loading && transactions.length > 0) {
       setTimeout(() => {
@@ -134,27 +121,28 @@ export default function TransactionsContent() {
         if (el) {
           el.scrollIntoView({ behavior: "smooth", block: "center" })
         }
-      }, 100) // brief delay to ensure DOM is ready
+      }, 100)
     }
   }, [activeHighlightId, loading, transactions])
 
   const filteredData = transactions.filter(tx => {
     if (selectedListId !== "all" && tx.list_id !== selectedListId && (tx as any).warehouse_id !== selectedListId) return false;
-    
+
     if (showTodayOnly) {
-      const todayDateStr = new Date().toISOString().split("T")[0];
-      const txDate = (tx as any).date || (tx.created_at ? tx.created_at.toDate().toISOString().split("T")[0] : null);
+      // KST 기준 오늘 날짜
+      const nowKST = new Date(Date.now() + 9 * 60 * 60 * 1000);
+      const todayDateStr = nowKST.toISOString().slice(0, 10);
+      const txDate = (tx as any).date || (tx.created_at ? new Date(tx.created_at.toDate().getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10) : null);
       if (txDate !== todayDateStr) return false;
     }
-    
-    // Type Filter
+
     const isProduction = (tx as any).sub_type === '생산출고' || (tx as any).sub_type === '생산입고' || (tx as any).note?.includes('생산');
     if (filterType === 'IN' && (tx.type !== 'IN' || isProduction)) return false;
     if (filterType === 'OUT' && (tx.type !== 'OUT' || isProduction)) return false;
     if (filterType === 'PRODUCTION' && !isProduction) return false;
 
     const search = searchQuery.toLowerCase();
-    return tx.item_name.toLowerCase().includes(search) || 
+    return (tx.item_name || "").toLowerCase().includes(search) ||
            (tx.target || "").toLowerCase().includes(search) ||
            (tx.user_name || "").toLowerCase().includes(search) ||
            ((tx as any).warehouse_name || "").toLowerCase().includes(search)
@@ -170,11 +158,36 @@ export default function TransactionsContent() {
     resetPage()
   }, [searchQuery, selectedMonth, selectedListId, filterType, sortDirection])
 
-
   const formatDate = (timestamp: any) => {
     if (!timestamp) return "-"
-    const d = timestamp.toDate()
-    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`
+    try {
+      const d = timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
+      // KST 표시
+      const kst = new Date(d.getTime() + 9 * 60 * 60 * 1000);
+      return `${kst.getFullYear()}-${String(kst.getMonth()+1).padStart(2,'0')}-${String(kst.getDate()).padStart(2,'0')} ${String(kst.getHours()).padStart(2,'0')}:${String(kst.getMinutes()).padStart(2,'0')}`
+    } catch { return "-" }
+  }
+
+  // --- Permission guard rendered after all hooks ---
+  const hasCustomPermission = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewTransactions !== false;
+
+  if (!appUser) return null
+  if (!hasCustomPermission) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[60vh] p-4 text-center">
+        <div className="bg-neutral-100 dark:bg-neutral-800 rounded-full p-6 mb-6">
+          <ClipboardList className="w-12 h-12 text-neutral-400" />
+        </div>
+        <h2 className="text-2xl font-bold mb-4">{t('접근 권한이 없습니다')}</h2>
+        <p className="text-neutral-500 mb-8 max-w-md">
+          {t('이 메뉴에 접근할 수 있는 권한이 없습니다. 관리자에게 문의하세요.')}</p>
+        <button
+          onClick={() => router.push("/dashboard")}
+          className="bg-blue-600 hover:bg-blue-700 text-white font-medium px-6 py-3 rounded-xl transition-colors"
+        >
+          {t('대시보드로 돌아가기')}</button>
+      </div>
+    )
   }
 
   return (
@@ -196,15 +209,15 @@ export default function TransactionsContent() {
           {/* Month Picker & Today Toggle */}
           <div className="flex items-center gap-2 w-full sm:w-auto">
             <Calendar className="w-5 h-5 text-neutral-400 shrink-0" />
-            <input 
-              type="month" 
+            <input
+              type="month"
               value={selectedMonth}
               onChange={e => setSelectedMonth(e.target.value)}
               className="px-3 py-2 bg-neutral-50 dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-lg text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 w-full sm:w-auto"
             />
             <label className="flex items-center gap-2 ml-1 cursor-pointer border border-neutral-300 dark:border-neutral-700 px-3 py-2 rounded-lg bg-neutral-50 dark:bg-neutral-950 transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-900 shrink-0">
-              <input 
-                type="checkbox" 
+              <input
+                type="checkbox"
                 checked={showTodayOnly}
                 onChange={e => setShowTodayOnly(e.target.checked)}
                 className="w-4 h-4 text-blue-600 rounded border-gray-300"
@@ -232,9 +245,9 @@ export default function TransactionsContent() {
         {/* Search Input */}
         <div className="relative w-full md:max-w-xs shrink-0">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
-          <input 
-            type="text" 
-            placeholder={t('자재명, 현장명, 작업자 검색...')} 
+          <input
+            type="text"
+            placeholder={t('자재명, 현장명, 작업자 검색...')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-9 pr-4 py-2 bg-neutral-50 dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-shadow"
@@ -267,7 +280,7 @@ export default function TransactionsContent() {
           <table className="w-full text-left text-sm whitespace-nowrap">
             <thead className="bg-neutral-50 dark:bg-neutral-900/80 sticky top-0 border-b border-neutral-200 dark:border-neutral-800 z-10">
               <tr>
-                <th 
+                <th
                   className="font-semibold py-4 px-6 text-neutral-500 dark:text-neutral-400 cursor-pointer hover:text-neutral-900 dark:hover:text-white transition-colors"
                   onClick={() => setSortDirection(prev => prev === "desc" ? "asc" : "desc")}
                 >
@@ -298,18 +311,18 @@ export default function TransactionsContent() {
                 </tr>
               ) : (
                 paginatedData.map(tx => (
-                  <tr 
-                      key={tx.id} 
+                  <tr
+                      key={tx.id}
                       id={`tx-${tx.id}`}
                       onClick={() => {
                         if (activeHighlightId === tx.id) {
                           setActiveHighlightId(null)
-                          window.history.replaceState(null, '', '/transactions')
+                          window.history.replaceState(null, '', '/warehouse/transactions')
                         }
                       }}
                       className={`transition-colors cursor-pointer ${
-                        activeHighlightId === tx.id 
-                          ? "bg-yellow-100 dark:bg-yellow-900/40 animate-pulse border-y-2 border-yellow-400" 
+                        activeHighlightId === tx.id
+                          ? "bg-yellow-100 dark:bg-yellow-900/40 animate-pulse border-y-2 border-yellow-400"
                           : "hover:bg-neutral-50 dark:hover:bg-neutral-800/50"
                       }`}
                     >
@@ -354,18 +367,18 @@ export default function TransactionsContent() {
             </div>
           ) : (
             paginatedData.map(tx => (
-                <div 
-                  key={tx.id} 
+                <div
+                  key={tx.id}
                   id={`tx-mobile-${tx.id}`}
                   onClick={() => {
                     if (activeHighlightId === tx.id) {
                       setActiveHighlightId(null)
-                      window.history.replaceState(null, '', '/transactions')
+                      window.history.replaceState(null, '', '/warehouse/transactions')
                     }
                   }}
                   className={`p-4 rounded-xl border cursor-pointer transition-colors ${
-                    activeHighlightId === tx.id 
-                      ? "bg-yellow-100 border-yellow-400 dark:bg-yellow-900/30" 
+                    activeHighlightId === tx.id
+                      ? "bg-yellow-100 border-yellow-400 dark:bg-yellow-900/30"
                       : "bg-white border-neutral-200 dark:bg-neutral-900 dark:border-neutral-800"
                   }`}
                 >
@@ -425,5 +438,3 @@ export default function TransactionsContent() {
     </main>
   )
 }
-
-

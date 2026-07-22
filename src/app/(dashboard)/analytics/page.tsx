@@ -111,7 +111,7 @@ export default function AnalyticsPage() {
   }, [appUser?.company_code]);
 
   return (
-    <main className="w-full max-w-7xl mx-auto p-4 md:p-8 space-y-6 min-h-screen">
+    <main className="w-full max-w-7xl mx-auto p-4 md:p-8 space-y-6 overflow-y-auto">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-6 rounded-2xl shadow-sm">
         <div>

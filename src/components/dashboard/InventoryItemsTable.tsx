@@ -1,5 +1,6 @@
 "use client"
 
+import { useRouter } from "next/navigation"
 import { Search, Package, ArrowUp, ArrowDown } from "lucide-react"
 import { useLanguage } from "@/contexts/LanguageContext"
 
@@ -33,6 +34,7 @@ export default function InventoryItemsTable({
   itemsPerPage
 }: InventoryItemsTableProps) {
   const { t } = useLanguage()
+  const router = useRouter()
 
   const SortIcon = ({ col }: { col: string }) => {
     if (sortColumn !== col) return <span className="ml-1 text-neutral-300 dark:text-neutral-600"><ArrowUp className="w-3 h-3 inline-block" /></span>
@@ -97,7 +99,11 @@ export default function InventoryItemsTable({
                 rawStatus === "만료됨" ? "bg-slate-100 text-slate-600 dark:bg-slate-800/40 dark:text-slate-400" :
                 "bg-gray-100 text-gray-700 dark:bg-gray-900/40 dark:text-gray-400"
               return (
-                <tr key={`${item.list_id}_${item.item_id}`} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors">
+                <tr 
+                  key={`${item.list_id}_${item.item_id}`} 
+                  onClick={() => item.list_id && router.push(`/warehouse/lists/${item.list_id}?item=${item.item_id}`)}
+                  className="hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors cursor-pointer"
+                >
                   <td className="py-3 px-4 font-semibold text-neutral-900 dark:text-neutral-100">{item.item_name}</td>
                   <td className="py-3 px-4 text-neutral-500 text-xs font-mono">{item.sku_code || "-"}</td>
                   <td className="py-3 px-4">
@@ -135,7 +141,11 @@ export default function InventoryItemsTable({
               "bg-gray-100 text-gray-700 dark:bg-gray-900/40 dark:text-gray-400"
             
             return (
-              <div key={`mobile-${item.list_id}_${item.item_id}`} className="bg-white dark:bg-neutral-900 p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 shadow-sm flex flex-col gap-3">
+              <div 
+                key={`mobile-${item.list_id}_${item.item_id}`} 
+                onClick={() => item.list_id && router.push(`/warehouse/lists/${item.list_id}?item=${item.item_id}`)}
+                className="bg-white dark:bg-neutral-900 p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 shadow-sm flex flex-col gap-3 cursor-pointer hover:border-blue-400 transition-colors"
+              >
                 <div className="flex justify-between items-start gap-2">
                   <div className="flex-1 min-w-0">
                     <h3 className="font-bold text-neutral-900 dark:text-white text-base truncate">{item.item_name}</h3>
