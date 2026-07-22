@@ -69,9 +69,9 @@ function ApprovalContent() {
             <FileText className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-xs text-gray-500 font-medium">내가 상신한 기안</p>
+            <p className="text-xs text-gray-500 font-medium">내가 상신한 기안 (진행)</p>
             <p className="text-lg font-bold text-gray-900 dark:text-white">
-              {counts.mine}건
+              {counts.my_progress}건
             </p>
           </div>
         </div>
@@ -81,21 +81,21 @@ function ApprovalContent() {
             <FileText className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-xs text-gray-500 font-medium">승인 완료 문서</p>
+            <p className="text-xs text-gray-500 font-medium">내가 처리한 결재</p>
             <p className="text-lg font-bold text-gray-900 dark:text-white">
-              {counts.completed}건
+              {counts.processed}건
             </p>
           </div>
         </div>
 
         <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-4 shadow-sm flex items-center gap-3">
-          <div className="p-3 bg-red-50 dark:bg-red-900/30 text-red-600 rounded-xl">
+          <div className="p-3 bg-purple-50 dark:bg-purple-900/30 text-purple-600 rounded-xl">
             <FileText className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-xs text-gray-500 font-medium">반려 / 보류 문서</p>
+            <p className="text-xs text-gray-500 font-medium">전체 문서함</p>
             <p className="text-lg font-bold text-gray-900 dark:text-white">
-              {counts.rejected}건
+              {counts.all_docs}건
             </p>
           </div>
         </div>
