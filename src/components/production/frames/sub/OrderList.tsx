@@ -2,6 +2,7 @@
 
 import React, { useRef } from 'react'
 import { Plus, ChevronRight, Play, CheckCircle, ArrowRightLeft, Layers, Download, Upload } from "lucide-react"
+import GooDropdown from '@/components/ui/GooDropdown';
 
 interface OrderListProps {
   orders: any[]
@@ -80,24 +81,28 @@ export default function OrderList({
         </div>
       </div>
 
-      <div className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 p-4 flex flex-wrap items-center gap-3">
-        <div className="flex items-center gap-2">
+      <div className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 p-4 flex flex-wrap items-center gap-3">
+        <div className="flex items-center gap-2 flex-wrap">
           <span className="text-xs font-semibold text-gray-500">상태:</span>
           {[{v:'all',l:'전체'},{v:'PLANNED',l:'계획'},{v:'IN_PROGRESS',l:'생산중'},{v:'COMPLETED',l:'완료'}].map(({v,l}) => (
             <button key={v} onClick={() => setOrderStatusFilter(v)}
-              className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${orderStatusFilter === v ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-600 border-gray-200 hover:border-indigo-400'}`}>
+              className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${orderStatusFilter === v ? 'bg-indigo-600 text-white border-indigo-600 font-bold' : 'bg-white dark:bg-neutral-900 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-neutral-700 hover:border-indigo-400'}`}>
               {l}
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-2 ml-4">
+        <div className="flex items-center gap-2 ml-auto">
           <span className="text-xs font-semibold text-gray-500">생산라인:</span>
-          <select value={orderWarehouseFilter} onChange={e => setOrderWarehouseFilter(e.target.value)} className="px-3 py-1 border border-gray-300 rounded-md text-sm bg-transparent">
-            <option value="all">전체 그룹별</option>
-            {orderWarehouses.map(id => <option key={id} value={id}>{getWarehouseName(id as string)}</option>)}
-          </select>
+          <GooDropdown 
+            options={[
+              { label: '전체 생산라인', value: 'all' },
+              ...orderWarehouses.map(id => ({ label: getWarehouseName(id as string), value: id as string }))
+            ]}
+            value={orderWarehouseFilter}
+            onChange={(val) => setOrderWarehouseFilter(val)}
+          />
         </div>
-        <div className="ml-auto text-xs text-gray-400">{filteredOrders.length}건</div>
+        <div className="text-xs font-bold text-indigo-600 dark:text-indigo-400 ml-2">{filteredOrders.length}건</div>
       </div>
 
       {filteredOrders.length === 0 ? (
