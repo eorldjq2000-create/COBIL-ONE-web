@@ -7,7 +7,6 @@ import LocalAiToggle from "@/components/dashboard/LocalAiToggle";
 import LocalAiResultView from "@/components/dashboard/LocalAiResultView";
 import AiDownloadQuickAction from "@/components/dashboard/AiDownloadQuickAction";
 import AiAnomalyGuardCard from "@/components/dashboard/AiAnomalyGuardCard";
-import RoadmapComingSoonSection from "@/components/dashboard/RoadmapComingSoonSection";
 import MasterSecurityControlCard from "@/components/dashboard/MasterSecurityControlCard";
 import { toast } from "sonner";
 import { collection, getDocs } from "firebase/firestore";
@@ -390,9 +389,6 @@ export default function AiSearchTab({
             searchQuery={searchQuery}
             onDownloadRequest={() => downloads.handleDownloadWarehouse(lists[0]?.id || "wh-1", lists[0]?.list_name || "1번 창고")}
           />
-
-          {/* Phase 2 Coming Soon 로드맵 안내 카드 */}
-          <RoadmapComingSoonSection />
 
           {/* 퀵 다운로드 패널 (분리된 컴포넌트) */}
           {downloadTriggers && (
