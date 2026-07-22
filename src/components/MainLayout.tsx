@@ -140,12 +140,12 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
       </button>
 
       {/* Main Content Area */}
-      <div className={`flex-1 transition-all duration-300 w-full pt-14 md:pt-0 overflow-x-clip min-h-screen flex flex-col relative z-0 ${isSidebarOpen ? 'md:ml-80' : 'md:ml-0'}`}>
+      <div className={`flex-1 transition-all duration-300 w-full overflow-x-clip min-h-screen flex flex-col relative z-0 ${isSidebarOpen ? 'md:ml-80' : 'md:ml-0'}`}>
         <TopNav isSidebarOpen={isSidebarOpen} />
         <div className="flex-grow flex flex-col bg-neutral-50 dark:bg-neutral-950 z-10 shadow-[0_20px_50px_rgba(0,0,0,0.3)] min-w-0">
           <NoticeBanner />
           <LimitWarningBanner />
-          <main className="flex-grow min-h-screen">
+          <main className="flex-grow min-h-[calc(100vh-3.5rem)] md:min-h-[calc(100vh-4rem)] p-2 sm:p-4 md:p-6">
             {children}
           </main>
         </div>
