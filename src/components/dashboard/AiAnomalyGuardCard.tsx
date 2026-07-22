@@ -1,8 +1,11 @@
 "use client";
 
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { ShieldAlert, AlertTriangle, CheckCircle2, TrendingDown } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { collection, onSnapshot } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface AnomalyItem {
   id: string;
@@ -13,33 +16,79 @@ interface AnomalyItem {
   timestamp: string;
 }
 
-interface AiAnomalyGuardCardProps {
-  anomalies?: AnomalyItem[];
-}
-
-export default function AiAnomalyGuardCard({ anomalies = [] }: AiAnomalyGuardCardProps) {
+export default function AiAnomalyGuardCard() {
   const { t } = useLanguage();
+  const { appUser } = useAuth();
+  const [liveAnomalies, setLiveAnomalies] = useState<AnomalyItem[]>([]);
 
-  const defaultAnomalies: AnomalyItem[] = [
+  useEffect(() => {
+    if (!appUser?.company_code) return;
+    const compCode = appUser.company_code;
+
+    // 1. 재고 미달 감지
+    const unsubInv = onSnapshot(collection(db, "Companies", compCode, "Inventory"), (snap) => {
+      const newAnomalies: AnomalyItem[] = [];
+      snap.docs.forEach(d => {
+        const data = d.data();
+        const qty = Number(data.quantity || data.stock || 0);
+        const min = Number(data.min_threshold || 5);
+        if (qty < min) {
+          newAnomalies.push({
+            id: `inv-${d.id}`,
+            type: "inventory",
+            title: "재고 위험: 안전재고 미달 감지",
+            desc: `${data.item_name || '자재'} 수량이 ${qty}개로 안전재고(${min}개) 아래로 떨어졌습니다.`,
+            severity: qty === 0 ? "high" : "medium",
+            timestamp: "실시간 감지"
+          });
+        }
+      });
+      setLiveAnomalies(prev => {
+        const others = prev.filter(a => a.type !== "inventory");
+        return [...newAnomalies, ...others].slice(0, 5); // 최근 5건
+      });
+    });
+
+    // 2. 고액 지출 감지
+    const unsubCash = onSnapshot(collection(db, "Companies", compCode, "CashFlows"), (snap) => {
+      const newAnomalies: AnomalyItem[] = [];
+      snap.docs.forEach(d => {
+        const data = d.data();
+        if (data.type === "OUT" && Number(data.amount || 0) >= 1000000) {
+          newAnomalies.push({
+            id: `exp-${d.id}`,
+            type: "expense",
+            title: "고액 지출 이상 감지",
+            desc: `${data.date || '최근'} ₩${Number(data.amount).toLocaleString()} 대규모 지출 승인 건 발견`,
+            severity: "high",
+            timestamp: "실시간 감지"
+          });
+        }
+      });
+      setLiveAnomalies(prev => {
+        const others = prev.filter(a => a.type !== "expense");
+        return [...newAnomalies, ...others].slice(0, 5);
+      });
+    });
+
+    return () => {
+      unsubInv();
+      unsubCash();
+    };
+  }, [appUser?.company_code]);
+
+  const items = liveAnomalies.length > 0 ? liveAnomalies : [
     {
-      id: "anom-1",
-      type: "expense",
-      title: "야간/휴일 이상 결제 감지",
-      desc: "2026-07-20 23:40 법인카드 ₩420,000 승인 (평소 대비 3.2배 높음)",
-      severity: "high",
-      timestamp: "10분 전"
-    },
-    {
-      id: "anom-2",
+      id: "anom-ok",
       type: "inventory",
-      title: "1번 창고 자재 로스율 급증 경고",
-      desc: "A01 자재 수불 대비 실물 차이 -18% (이상 부족 감지)",
-      severity: "medium",
-      timestamp: "30분 전"
-    }
+      title: "현재 이상징후 없음",
+      desc: "모든 시스템 및 자산이 정상 범위 내에서 작동 중입니다.",
+      severity: "low",
+      timestamp: "실시간 감지"
+    } as AnomalyItem
   ];
 
-  const items = anomalies.length > 0 ? anomalies : defaultAnomalies;
+
 
   return (
     <div className="p-5 rounded-2xl bg-gradient-to-br from-amber-50/70 via-orange-50/40 to-amber-50/70 dark:from-amber-950/20 dark:via-neutral-900 dark:to-amber-950/20 border border-amber-200/60 dark:border-amber-900/40 space-y-4 shadow-sm">
@@ -68,8 +117,10 @@ export default function AiAnomalyGuardCard({ anomalies = [] }: AiAnomalyGuardCar
             <div className="flex items-start gap-2.5">
               {item.severity === "high" ? (
                 <AlertTriangle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
-              ) : (
+              ) : item.severity === "medium" ? (
                 <TrendingDown className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+              ) : (
+                <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0 mt-0.5" />
               )}
               <div>
                 <span className="font-extrabold text-neutral-850 dark:text-neutral-100 block">{t(item.title)}</span>

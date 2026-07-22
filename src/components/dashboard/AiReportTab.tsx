@@ -51,6 +51,13 @@ export default function AiReportTab({ appUser }: AiReportTabProps) {
     }
     const compCode = appUser.company_code;
 
+    // 0. 회사 설정 집계 (AI 리포트 설정 등)
+    const unsubCompany = onSnapshot(doc(db, "Companies", compCode), (snap) => {
+      if (snap.exists()) {
+        setIsAutoReportEnabled(!!snap.data().auto_ai_report_enabled);
+      }
+    });
+
     // 1. 창고/재고 집계
     const unsubInv = onSnapshot(collection(db, "Companies", compCode, "Inventory"), (snap) => {
       let totalVal = 0;
@@ -133,6 +140,7 @@ export default function AiReportTab({ appUser }: AiReportTabProps) {
     });
 
     return () => {
+      unsubCompany();
       unsubInv();
       unsubSales();
       unsubProd();
