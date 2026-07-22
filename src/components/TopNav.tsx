@@ -1,6 +1,6 @@
 "use client";
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { Search, Command, ChevronRight } from 'lucide-react';
 import ThemeSegmentToggle from './topnav/ThemeSegmentToggle';
@@ -12,6 +12,13 @@ interface TopNavProps {
 
 export default function TopNav({ onOpenSearch }: TopNavProps) {
   const pathname = usePathname();
+  const [isMac, setIsMac] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setIsMac(/Mac|iPod|iPhone|iPad/.test(navigator.platform || navigator.userAgent));
+    }
+  }, []);
 
   const getBreadcrumb = (path: string) => {
     if (path.startsWith('/scm')) return ['스마트 SCM & 물류', '통합 대시보드'];
@@ -47,7 +54,7 @@ export default function TopNav({ onOpenSearch }: TopNavProps) {
 
       {/* Right: Controls (Cmd+K Search, Theme, Language) */}
       <div className="flex items-center gap-3 shrink-0">
-        {/* Global Cmd+K Search trigger button */}
+        {/* Global Cmd+K / Ctrl+K Search trigger button */}
         <button
           onClick={triggerSearchModal}
           className="flex items-center gap-2 px-3 py-1.5 bg-gray-100 dark:bg-neutral-800 hover:bg-gray-200 dark:hover:bg-neutral-700 text-gray-500 dark:text-gray-300 rounded-xl text-xs transition border border-gray-200 dark:border-neutral-700"
@@ -55,7 +62,13 @@ export default function TopNav({ onOpenSearch }: TopNavProps) {
           <Search className="w-3.5 h-3.5 text-gray-400" />
           <span className="hidden sm:inline">전역 기능/메뉴 검색</span>
           <span className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-white dark:bg-neutral-900 text-[10px] font-bold text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-neutral-800">
-            <Command className="w-2.5 h-2.5" /> K
+            {isMac ? (
+              <>
+                <Command className="w-2.5 h-2.5" /> K
+              </>
+            ) : (
+              'Ctrl + K'
+            )}
           </span>
         </button>
 
