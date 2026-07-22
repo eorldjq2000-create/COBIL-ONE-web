@@ -60,7 +60,7 @@ export default function ExpiringItemsAlerts({ expiringItems, lists }: ExpiringIt
                   </p>
                   <div className="mt-2 flex items-baseline gap-2">
                     <span className={`text-base font-black ${isExpired ? 'text-red-600 dark:text-red-400' : 'text-yellow-600 dark:text-yellow-400'}`}>
-                      {isExpired ? '만료됨' : `D-${diffDays}`}
+                      {isExpired ? t('만료됨') : `D-${diffDays}`}
                     </span>
                     <span className="text-xs font-medium text-neutral-450">({item.expiration_date})</span>
                   </div>
