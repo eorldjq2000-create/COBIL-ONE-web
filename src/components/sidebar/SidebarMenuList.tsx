@@ -391,27 +391,25 @@ export default function SidebarMenuList({
           })}
         </div>
 
-        {/* 4. 온라인 회의 & 공지사항 */}
-        <div className="pt-2 space-y-1 border-t border-neutral-100 dark:border-neutral-800 mt-2">
-          <NavItem 
-            href="/meetings" 
-            icon={HeadphonesIcon} 
-            label={t('nav.meetings')} 
-            pathname={pathname} 
-            onClose={onClose} 
-          />
-          <NavItem 
-            href="/board/notice" 
-            icon={MessageSquare} 
-            label={t('nav.notice')} 
-            pathname={pathname} 
-            onClose={onClose} 
-          />
-        </div>
       </nav>
 
-      {/* Sticky Bottom Footer: 시스템 설정 & 로그아웃 */}
+      {/* Sticky Bottom Footer: 온라인 회의, 공지사항, 시스템 설정 & 로그아웃 */}
       <div className="shrink-0 p-4 border-t border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 space-y-1 shadow-lg">
+        <NavItem 
+          href="/meetings" 
+          icon={HeadphonesIcon} 
+          label={t('nav.meetings')} 
+          pathname={pathname} 
+          onClose={onClose} 
+        />
+        <NavItem 
+          href="/board/notice" 
+          icon={MessageSquare} 
+          label={t('nav.notice')} 
+          pathname={pathname} 
+          onClose={onClose} 
+        />
+        <div className="pt-1 border-t border-neutral-100 dark:border-neutral-800/60 my-1" />
         <NavItem 
           href="/settings" 
           icon={Settings} 
