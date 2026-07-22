@@ -6,6 +6,8 @@ import { Eye, X, FileText } from "lucide-react"
 import { usePagination } from "@/hooks/usePagination"
 import Pagination from "@/components/common/Pagination"
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useDesignMode } from "@/contexts/DesignModeContext";
+import LiquidGlassCard from "@/components/common/LiquidGlassCard";
 
 interface SalesOrderTableProps {
   orders: SalesOrder[]
@@ -14,7 +16,8 @@ interface SalesOrderTableProps {
 }
 
 export default function SalesOrderTable({ orders, searchTerm, onGetItems }: SalesOrderTableProps) {
-    const { t } = useLanguage();
+  const { t } = useLanguage();
+  const { isLiquidGlassActive } = useDesignMode();
   const [selectedOrder, setSelectedOrder] = useState<SalesOrder | null>(null)
   const [items, setItems] = useState<OrderItem[]>([])
   const [loading, setLoading] = useState(false)
@@ -40,9 +43,49 @@ export default function SalesOrderTable({ orders, searchTerm, onGetItems }: Sale
   }, [searchTerm, resetPage])
 
   return (
-    <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl overflow-hidden shadow-sm">
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left text-sm">
+    <div>
+      {isLiquidGlassActive ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+          {paginatedData.map((order) => (
+            <LiquidGlassCard
+              key={order.id}
+              title={order.order_number}
+              badge={
+                <span className={`px-2.5 py-0.5 rounded-full text-xs font-extrabold ${
+                  order.status === 'SHIPPED' ? 'bg-green-100 text-green-700 dark:bg-green-950/40 dark:text-green-400' :
+                  order.status === 'PENDING' ? 'bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400' :
+                  'bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-400'
+                }`}>
+                  {order.status === 'SHIPPED' ? t('출고 완료') : order.status === 'PENDING' ? t('출고 대기') : t('취소됨')}
+                </span>
+              }
+              action={
+                <button onClick={() => handleViewDetails(order)} className="p-1.5 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-xl text-xs font-bold">
+                  {t('상세')}
+                </button>
+              }
+            >
+              <div className="space-y-2 text-sm">
+                <div className="flex justify-between items-center text-neutral-600 dark:text-neutral-300">
+                  <span>{t('거래처')}</span>
+                  <span className="font-bold text-neutral-900 dark:text-white">{order.client_name}</span>
+                </div>
+                <div className="flex justify-between items-center text-neutral-500 text-xs">
+                  <span>{t('총액')}</span>
+                  <span className="font-extrabold text-blue-600 dark:text-blue-400 font-mono text-base">₩{order.total_amount.toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between items-center text-neutral-400 text-xs pt-1 border-t border-neutral-100 dark:border-neutral-800">
+                  <span>{t('납기 기한')}</span>
+                  <span>{order.delivery_date}</span>
+                </div>
+              </div>
+            </LiquidGlassCard>
+          ))}
+        </div>
+      ) : (
+        <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl overflow-hidden shadow-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-sm">
           <thead className="bg-neutral-50 dark:bg-neutral-800/50 text-neutral-500 font-semibold text-xs border-b border-neutral-200 dark:border-neutral-800">
             <tr>
               <th className="p-4 pl-6">{t('수주 번호')}</th>
@@ -89,6 +132,8 @@ export default function SalesOrderTable({ orders, searchTerm, onGetItems }: Sale
           onPageChange={setCurrentPage}
         />
       </div>
+        </div>
+      )}
 
       {selectedOrder && (
         <div className="fixed inset-0 bg-neutral-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">

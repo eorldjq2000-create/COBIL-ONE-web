@@ -12,6 +12,8 @@ import { getPlanLimits } from "@/lib/planLimits"
 import { collection, query, getDocs } from "firebase/firestore"
 import { db } from "@/lib/firebase"
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useDesignMode } from "@/contexts/DesignModeContext";
+import LiquidGlassCard from "./common/LiquidGlassCard";
 
 interface ItemTableProps {
   listId: string
@@ -21,8 +23,9 @@ interface ItemTableProps {
 }
 
 export default function ItemTable({ listId, folderId, folderType = "GENERAL", folders }: ItemTableProps) {
-    const { t } = useLanguage();
-  const { appUser } = useAuth()
+  const { t } = useLanguage();
+  const { appUser } = useAuth();
+  const { isLiquidGlassActive } = useDesignMode();
   
   const {
     items,
@@ -242,7 +245,46 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
       )}
 
       {/* Main Table */}
-      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-sm overflow-hidden">
+      {/* Mobile Liquid Glass Card View */}
+      {isLiquidGlassActive ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-4">
+          {paginatedItems.map((item) => (
+            <LiquidGlassCard
+              key={item.item_id}
+              title={item.item_name}
+              badge={
+                <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                  item.quantity < (item.safety_stock || 5)
+                    ? "bg-red-100 text-red-600 dark:bg-red-950/40 dark:text-red-400"
+                    : "bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400"
+                }`}>
+                  {item.quantity < (item.safety_stock || 5) ? t('재고부족') : t('정상재고')}
+                </span>
+              }
+            >
+              <div className="space-y-2 text-sm">
+                <div className="flex justify-between items-center text-neutral-600 dark:text-neutral-300">
+                  <span>{t('보유 수량')}</span>
+                  <span className="font-extrabold text-base text-blue-600 dark:text-blue-400 font-mono">
+                    {item.quantity.toLocaleString()} {item.unit || "개"}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center text-neutral-500 text-xs">
+                  <span>{t('단가')}</span>
+                  <span className="font-bold font-mono">₩{(item.price || 0).toLocaleString()}</span>
+                </div>
+                {item.target_client && (
+                  <div className="flex justify-between items-center text-neutral-500 text-xs pt-1 border-t border-neutral-100 dark:border-neutral-800">
+                    <span>{t('거래처')}</span>
+                    <span className="font-semibold">{item.target_client}</span>
+                  </div>
+                )}
+              </div>
+            </LiquidGlassCard>
+          ))}
+        </div>
+      ) : (
+        <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-sm overflow-hidden">
         <table className="w-full text-left text-sm whitespace-nowrap">
           <thead className="bg-neutral-50 dark:bg-neutral-900/80 sticky top-0 border-b border-neutral-200 dark:border-neutral-800 font-bold text-neutral-500">
             <tr>
@@ -512,6 +554,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
           </tbody>
         </table>
       </div>
+      )}
 
       <MoveItemsModal
         isOpen={isMoveModalOpen}

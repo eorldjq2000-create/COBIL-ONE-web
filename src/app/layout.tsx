@@ -5,6 +5,7 @@ import { ThemeProvider } from "@/components/ThemeProvider";
 import { Toaster } from "sonner";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { LanguageProvider } from "@/contexts/LanguageContext";
+import { DesignModeProvider } from "@/contexts/DesignModeContext";
 import MainLayout from "@/components/MainLayout";
 import SecurityWrapper from "@/components/SecurityWrapper";
 import PrototypeFreeze from "@/components/PrototypeFreeze";
@@ -63,12 +64,14 @@ export default function RootLayout({
         >
           <AuthProvider>
             <LanguageProvider>
-              <SecurityWrapper>
-                <PrototypeFreeze />
-                <MainLayout>
-                  {children}
-                </MainLayout>
-              </SecurityWrapper>
+              <DesignModeProvider>
+                <SecurityWrapper>
+                  <PrototypeFreeze />
+                  <MainLayout>
+                    {children}
+                  </MainLayout>
+                </SecurityWrapper>
+              </DesignModeProvider>
             </LanguageProvider>
           </AuthProvider>
           <Toaster richColors position="bottom-right" />
