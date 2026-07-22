@@ -17,19 +17,14 @@ export default function RefundPage() {
         
         <div className="prose dark:prose-invert max-w-none text-gray-600 dark:text-gray-400 space-y-6">
           <section>
-            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">제1조 (결제 취소 및 중도 해지 위약금)</h2>
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">제1조 (결제 취소 및 당월 중도 환불 불가)</h2>
             <p>
               코빌원(COBIL-ONE)은 B2B 전용 ERP 솔루션으로서, 신규 고객사에게 14일간의 전체 모듈 무제한 테스트 기간(무료 체험)을 선제적으로 제공합니다.
             </p>
             <ul className="list-disc pl-5 space-y-2 mt-4">
-              <li><strong>단순 변심 제한:</strong> 14일 무료 체험 기간 제공에 따라, 유료 요금제 전환 결제 이후에는 원칙적으로 단순 변심에 의한 청약철회(전액 환불)가 불가합니다.</li>
-              <li><strong>중도 해지 및 위약금:</strong> 유료 결제 후 고객사의 귀책 또는 변심으로 계약을 중도 해지하는 경우, 이용약관 제5조에 의거하여 아래 산식에 따라 위약금을 공제한 후 환불됩니다.
-                <div className="bg-gray-100 dark:bg-neutral-800 p-4 rounded-lg mt-2 font-mono text-sm break-keep">
-                  환불 금액 = 잔여 선납 이용료 - 위약금<br/>
-                  위약금 = 잔여 선납 이용료 × 10%<br/>
-                  *잔여 선납 이용료 = 총 선납금액 × (남은 이용일수 / 전체 계약일수)
-                </div>
-              </li>
+              <li><strong>청약철회(전액 환불) 조건:</strong> 결제 후 7일 이내이며 시스템 내 이용 내역(데이터 생성)이 전혀 없는 경우에 한하여 전액 환불이 가능합니다.</li>
+              <li><strong>중도 환불 및 일할 정산 불가:</strong> 결제 후 7일이 경과했거나 시스템 사용 이력이 한 건이라도 존재하는 경우, 당월 요금의 중도 환불 및 일할 정산은 전면 불가능합니다.</li>
+              <li><strong>중도 해지 시 이용 권한:</strong> 중도 해지 시 당월 결제 주기가 끝나는 날까지 ERP(18대 모듈)를 정상 이용할 수 있으며, 익월 결제일 기점으로 정기 자동 결제 및 라이선스만 소멸됩니다.</li>
             </ul>
           </section>
 
@@ -73,7 +68,7 @@ export default function RefundPage() {
           <section>
             <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">제3조 (회사의 채무불이행에 따른 고객의 해지권 캡(Cap))</h2>
             <ul className="list-disc pl-5 space-y-2">
-              <li>제2조의 서비스 크레딧 보상에도 불구하고, <strong>연속 3개월 동안 월 가용성이 95.0% 미만인 극단적 장애 사유가 지속</strong>될 경우에 한하여, 고객사는 제1조의 위약금 공제 없이 즉시 계약을 해지할 수 있습니다.</li>
+              <li>제2조의 서비스 크레딧 보상에도 불구하고, <strong>연속 3개월 동안 월 가용성이 95.0% 미만인 극단적 장애 사유가 지속</strong>될 경우에 한하여, 고객사는 당월 결제 주기 만료를 기다리지 않고 즉시 계약을 해지할 수 있습니다.</li>
               <li>다만, 계속적 계약의 장래효 원칙에 따라 이 경우에도 기납부한 과거 이용료에 대한 소급 전액 환불은 불가하며, 오직 <strong>'미사용 잔여 선납 이용료'</strong>에 한하여 환급됩니다.</li>
             </ul>
           </section>
@@ -82,7 +77,7 @@ export default function RefundPage() {
             <h2 className="text-xl font-semibold text-red-600 dark:text-red-400 mt-8 mb-4">제4조 (고의 및 중과실 예외 단서)</h2>
             <div className="p-4 bg-red-50 dark:bg-red-900/10 rounded-lg border border-red-200 dark:border-red-900/30">
               <p className="text-red-800 dark:text-red-300 font-medium">
-                단, 본 정책의 손해배상액 책임 제한, 서비스 크레딧 보상 요율 및 위약금 규정은 회사의 고의 또는 중대한 과실로 인하여 발생한 법률상의 직접 손해에 대하여는 적용되지 아니하며, 관련 법령에 따른 통상의 책임 한도가 적용됩니다.
+                단, 본 정책의 손해배상액 책임 제한, 서비스 크레딧 보상 요율 규정은 회사의 고의 또는 중대한 과실로 인하여 발생한 법률상의 직접 손해에 대하여는 적용되지 아니하며, 관련 법령에 따른 통상의 책임 한도가 적용됩니다.
               </p>
             </div>
           </section>

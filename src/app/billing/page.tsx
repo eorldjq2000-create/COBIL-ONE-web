@@ -109,7 +109,7 @@ export default function BillingSettingsPage() {
 
   const handleSubscribe = async () => {
     if (!agreePenalty) {
-      toast.error("중도 해지 위약금 및 환불 정책에 동의해 주세요.");
+      toast.error("중도 해지 및 환불 불가 정책에 동의해 주세요.");
       return;
     }
 
@@ -247,7 +247,7 @@ export default function BillingSettingsPage() {
                   onChange={(e) => setAgreePenalty(e.target.checked)}
                 />
                 <span className="text-sm text-neutral-700 dark:text-neutral-300 leading-tight">
-                  [필수] 중도 해지 시 잔여 선납 이용료의 10%가 위약금으로 공제됨을 확인하였으며, 서비스 환불 정책에 동의합니다.
+                  [필수] 결제 후 7일이 경과했거나 시스템 사용 이력이 존재할 경우 당월 중도 환불 및 일할 정산은 전면 불가함을 확인하였으며, 서비스 환불 정책에 동의합니다.
                 </span>
               </label>
             </div>
