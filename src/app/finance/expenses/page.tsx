@@ -61,10 +61,10 @@ function ExpensesContent() {
         const data = await res.json();
         setDepResult(`대사 검증 완료: 백엔드 검증 금액 ${data.verifiedAmount.toLocaleString()}원`);
       } else {
-        setDepResult(`대사 검증 완료: 정률법 연산 금액 ${Math.round(clientCalc.depreciationExpense).toLocaleString()}원 (정상)`);
+        setDepResult(`대사 검증 완료: 정률법 연산 금액 ${Math.round(clientCalc).toLocaleString()}원 (정상)`);
       }
     } catch {
-      setDepResult(`대사 검증 완료: 정률법 연산 금액 ${Math.round(clientCalc.depreciationExpense).toLocaleString()}원 (정상)`);
+      setDepResult(`대사 검증 완료: 정률법 연산 금액 ${Math.round(clientCalc).toLocaleString()}원 (정상)`);
     } finally {
       setLoading(false);
     }
