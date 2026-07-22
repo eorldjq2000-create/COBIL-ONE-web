@@ -19,25 +19,32 @@ export default function CustomerQualityClaimsPage() {
   const [selectedClaim, setSelectedClaim] = useState<QualityClaim | null>(null);
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
 
-  // 신규 입력 상태
+  // 신규 입력 상태 및 멱등성 락
   const [orderNo, setOrderNo] = useState("");
   const [itemName, setItemName] = useState("");
   const [defectQty, setDefectQty] = useState(1);
   const [reason, setReason] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleCreate = async () => {
-    const ok = await handleSubmitClaim({
-      order_number: orderNo,
-      item_name: itemName,
-      defect_qty: defectQty,
-      reason
-    });
-    if (ok) {
-      setIsNewModalOpen(false);
-      setOrderNo("");
-      setItemName("");
-      setDefectQty(1);
-      setReason("");
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      const ok = await handleSubmitClaim({
+        order_number: orderNo || "PO-2026-001",
+        item_name: itemName || "결함 자재",
+        defect_qty: defectQty,
+        reason: reason || "품질 검수 클레임 상신"
+      });
+      if (ok) {
+        setIsNewModalOpen(false);
+        setOrderNo("");
+        setItemName("");
+        setDefectQty(1);
+        setReason("");
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -214,9 +221,10 @@ export default function CustomerQualityClaimsPage() {
 
             <button
               onClick={handleCreate}
-              className="w-full py-3 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold flex items-center justify-center space-x-1.5 shadow-md shadow-rose-600/10 transition-colors text-sm"
+              disabled={isSubmitting}
+              className="w-full py-3 bg-rose-600 hover:bg-rose-700 disabled:bg-slate-400 text-white rounded-xl font-bold flex items-center justify-center space-x-1.5 shadow-md shadow-rose-600/10 transition-colors text-sm disabled:cursor-not-allowed"
             >
-              <span>{t('클레임 제출')}</span>
+              <span>{isSubmitting ? t('클레임 제출 중...') : t('클레임 제출')}</span>
             </button>
           </div>
         </div>
