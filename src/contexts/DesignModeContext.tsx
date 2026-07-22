@@ -46,8 +46,17 @@ export function DesignModeProvider({ children }: { children: React.ReactNode }) 
     setDesignModeState(mode);
     if (typeof window !== "undefined") {
       localStorage.setItem("cobil_design_mode", mode);
+      document.documentElement.classList.remove("liquid-glass", "classic-desktop");
+      document.documentElement.classList.add(mode);
     }
   };
+
+  useEffect(() => {
+    if (mounted) {
+      document.documentElement.classList.remove("liquid-glass", "classic-desktop");
+      document.documentElement.classList.add(designMode);
+    }
+  }, [designMode, mounted]);
 
   const toggleDesignMode = () => {
     const nextMode: DesignMode = designMode === "liquid-glass" ? "classic-desktop" : "liquid-glass";

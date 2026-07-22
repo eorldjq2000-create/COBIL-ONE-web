@@ -7,6 +7,25 @@
   --foreground: #171717;
 }
 
+/* Liquid Glass Theme Variations */
+html.liquid-glass body {
+  background: linear-gradient(135deg, #f0f4ff 0%, #fae8ff 50%, #f0fdf4 100%) !important;
+}
+
+html.dark.liquid-glass body {
+  background: linear-gradient(135deg, #090d16 0%, #15091d 50%, #091710 100%) !important;
+}
+
+html.liquid-glass .bg-white {
+  background-color: rgba(255, 255, 255, 0.75) !important;
+  backdrop-filter: blur(12px) !important;
+}
+
+html.dark.liquid-glass .dark\:bg-neutral-900 {
+  background-color: rgba(15, 15, 22, 0.75) !important;
+  backdrop-filter: blur(12px) !important;
+}
+
 @media (prefers-color-scheme: dark) {
   :root {
     --background: #0a0a0a;
@@ -19,6 +38,7 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
   overflow-y: scroll; /* ??긽 ?ㅽ겕濡ㅻ컮瑜??꾩썙??醫뚯슦 源쒕묀??諛⑹? */
+  transition: background 0.4s ease, color 0.4s ease;
 }
 
 /* Custom Scrollbar for alert lists */

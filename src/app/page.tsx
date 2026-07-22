@@ -12,9 +12,13 @@ export default function CinematicLanding() {
   const innerScrollRef = useRef<HTMLDivElement>(null);
   const accumulator = useRef<number>(0);
 
-  // 스냅 스크롤 제어 & 쿨다운
+  // 터치 스와이프 감지 변수
+  const touchStartY = useRef<number>(0);
+
+  // 스냅 스크롤 제어 & 터치 이벤트 추가
   useEffect(() => {
     const handleWheel = (e: WheelEvent) => {
+      if (window.innerWidth < 768) return; // 모바일에서는 스냅 휠 차단하여 모바일 터치 스크롤 자유 보장
       if (isAnimating) return;
 
       if (step === 2 && innerScrollRef.current) {
@@ -24,7 +28,6 @@ export default function CinematicLanding() {
 
         if ((!isAtBottom && e.deltaY > 0) || (!isAtTop && e.deltaY < 0)) {
           accumulator.current = 0;
-          // 마우스가 바깥에 있어도 무조건 내부 스크롤 강제 진행!
           el.scrollTop += e.deltaY;
           e.preventDefault();
           return;
@@ -40,9 +43,9 @@ export default function CinematicLanding() {
         if (accumulator.current > 0) {
           if (step === 0) setStep(1);
           else if (step === 1) setStep(2);
-          else if (step === 2) setStep(3); // HUD 바닥에서 내리면 푸터 및 CTA 진입 화면
+          else if (step === 2) setStep(3);
         } else {
-          if (step === 3) setStep(2); // 푸터에서 올리면 다시 HUD
+          if (step === 3) setStep(2);
           else if (step === 2) setStep(1);
           else if (step === 1) setStep(0);
         }
@@ -52,8 +55,35 @@ export default function CinematicLanding() {
       }
     };
 
+    const handleTouchStart = (e: TouchEvent) => {
+      touchStartY.current = e.touches[0].clientY;
+    };
+
+    const handleTouchEnd = (e: TouchEvent) => {
+      if (window.innerWidth >= 768) return;
+      const touchEndY = e.changedTouches[0].clientY;
+      const deltaY = touchStartY.current - touchEndY;
+
+      if (Math.abs(deltaY) > 50) {
+        if (deltaY > 0) {
+          // 스와이프 업 (다음 단계)
+          setStep(prev => Math.min(3, prev + 1));
+        } else {
+          // 스와이프 다운 (이전 단계)
+          setStep(prev => Math.max(0, prev - 1));
+        }
+      }
+    };
+
     window.addEventListener('wheel', handleWheel, { passive: false });
-    return () => window.removeEventListener('wheel', handleWheel);
+    window.addEventListener('touchstart', handleTouchStart, { passive: true });
+    window.addEventListener('touchend', handleTouchEnd, { passive: true });
+
+    return () => {
+      window.removeEventListener('wheel', handleWheel);
+      window.removeEventListener('touchstart', handleTouchStart);
+      window.removeEventListener('touchend', handleTouchEnd);
+    };
   }, [step, isAnimating]);
 
   return (
@@ -243,9 +273,19 @@ export default function CinematicLanding() {
         </div>
       </div>
 
-      {/* ============================================================ */}
-      {/* FOOTER (MainLayout에서 통합 제공) */}
-      {/* ============================================================ */}
+      {/* 모바일 전용 하단 고정 진입 CTA 바 (휴대폰 진입 가로막힘 원천 차단) */}
+      <div className="md:hidden fixed bottom-4 left-4 right-4 z-50 p-2 bg-black/80 backdrop-blur-md rounded-2xl border border-white/20 shadow-2xl flex items-center justify-between">
+        <div className="pl-2">
+          <span className="text-xs font-black text-white block">{t('COBIL-ONE ERP')}</span>
+          <span className="text-[10px] text-cyan-400 font-bold">{t('14일 무상 무제한 체험')}</span>
+        </div>
+        <a
+          href="/dashboard"
+          className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-extrabold text-xs rounded-xl shadow-md active:scale-95 transition-transform"
+        >
+          {t('지금 시작하기')}
+        </a>
+      </div>
 
       <style>{`
         .custom-scrollbar::-webkit-scrollbar { width: 5px; }
