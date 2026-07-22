@@ -177,33 +177,17 @@ export default function MeetingRoomPage({ params }: { params: Promise<{ meeting_
     setIsSummarizing(true)
 
     try {
-      // AI usage check
+      // AI 토큰 잔여량 사전 체크 (10 Tokens)
       const companyRef = doc(db, "Companies", appUser.company_code)
       const companySnap = await getDoc(companyRef)
       const companyData = companySnap.data()
 
-      let currentCount = companyData?.ai_summary_usage_count || 0
-      const usageMonth = companyData?.ai_summary_usage_month || ""
-
-      if (usageMonth !== currentMonth) {
-        currentCount = 0
-      }
-
-      if (currentCount >= limit) {
-        if (limit === 2) {
-          toast.error("이번 달 AI 요약 무료 한도(2회)를 모두 소진했습니다. 어떤 모듈이든 하나라도 결제하시면 월 10회까지 이용 가능합니다.")
-        } else {
-          toast.error(`이번 달 AI 요약 한도(${limit}회)를 모두 소진했습니다.`)
-        }
+      const currentTokens = companyData?.ai_token_balance ?? 10000;
+      if (currentTokens < 10) {
+        toast.error("AI 잔여 토큰이 부족합니다. (최소 10 Tokens 필요) 결제 및 구독 관리 페이지에서 AI 토큰을 충전해 주세요.")
         setIsSummarizing(false)
         return
       }
-
-      // Increment usage
-      await updateDoc(companyRef, {
-        ai_summary_usage_count: currentCount + 1,
-        ai_summary_usage_month: currentMonth
-      })
 
       // API 라우트로 요약 요청 (Gemini)
       let promptText = "다음은 우리 회사의 실시간 회의(채팅) 기록입니다. 이 내용을 바탕으로 전문적이고 깔끔한 회의록을 작성해주세요.\n\n"

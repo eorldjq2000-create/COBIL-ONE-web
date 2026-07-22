@@ -6,9 +6,10 @@ import { useLanguage } from "@/contexts/LanguageContext"
 interface DashboardHeaderProps {
   companyName: string
   weather: { temp: number; status: string; location: string } | null
+  aiTokens?: number
 }
 
-export default function DashboardHeader({ companyName, weather }: DashboardHeaderProps) {
+export default function DashboardHeader({ companyName, weather, aiTokens = 10000 }: DashboardHeaderProps) {
   const { t } = useLanguage()
 
   return (
@@ -26,6 +27,14 @@ export default function DashboardHeader({ companyName, weather }: DashboardHeade
             </span>
           </span>
         )}
+      </div>
+
+      {/* 이모지 없이 정돈된 컴팩트 AI 토큰 잔여 배지 */}
+      <div className="flex items-center gap-2 px-3 py-1 bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 rounded-xl text-xs font-bold shadow-sm">
+        <span className="text-neutral-500 dark:text-neutral-400">{t('AI 잔여 토큰:')}</span>
+        <span className="text-purple-600 dark:text-purple-400 font-mono font-black text-sm">
+          {aiTokens.toLocaleString()} Tokens
+        </span>
       </div>
     </div>
   )

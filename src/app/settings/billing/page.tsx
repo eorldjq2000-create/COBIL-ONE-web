@@ -214,6 +214,30 @@ export default function BillingSettingsPage() {
           </div>
         </div>
       </div>
+      {/* AI 토큰 기능별 소모 기준 및 안내 카드 (이모지 제거) */}
+      <div className="mb-6 p-4 rounded-2xl bg-purple-50/60 dark:bg-purple-950/20 border border-purple-200 dark:border-purple-800/50 space-y-3">
+        <div className="flex items-center justify-between border-b border-purple-200 dark:border-purple-800/50 pb-2">
+          <span className="font-extrabold text-sm text-purple-900 dark:text-purple-300">{t('AI 기능별 토큰 차감 기준 안내')}</span>
+          <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/50 px-2.5 py-0.5 rounded-full">
+            {t('답변 실패/오류 시 0개 차감 (100% 무료 보장)')}
+          </span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-neutral-600 dark:text-neutral-300 font-medium">
+          <div className="p-2.5 bg-white dark:bg-neutral-900 rounded-xl border border-purple-100 dark:border-purple-900/30">
+            <span className="block font-bold text-neutral-900 dark:text-white">{t('AI ERP 지식검색 (RAG)')}</span>
+            <span className="text-purple-600 dark:text-purple-400 font-black">5 Tokens</span> {t('/ 1회 질문')}
+          </div>
+          <div className="p-2.5 bg-white dark:bg-neutral-900 rounded-xl border border-purple-100 dark:border-purple-900/30">
+            <span className="block font-bold text-neutral-900 dark:text-white">{t('AI 자동 요약 & 보고서')}</span>
+            <span className="text-purple-600 dark:text-purple-400 font-black">10 Tokens</span> {t('/ 1회 요약')}
+          </div>
+          <div className="p-2.5 bg-white dark:bg-neutral-900 rounded-xl border border-purple-100 dark:border-purple-900/30">
+            <span className="block font-bold text-neutral-900 dark:text-white">{t('온라인 AI 회의실 실시간 번역')}</span>
+            <span className="text-purple-600 dark:text-purple-400 font-black">20 Tokens</span> {t('/ 1분')}
+          </div>
+        </div>
+      </div>
+
       {/* Real-time Staff Limit Info Banner */}
       <div className="mb-8 p-4 rounded-2xl bg-gradient-to-r from-blue-500/10 via-indigo-500/10 to-purple-500/10 border border-blue-200 dark:border-blue-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -231,7 +255,7 @@ export default function BillingSettingsPage() {
           </div>
         </div>
         <div className="text-xs text-neutral-500 dark:text-neutral-400 bg-white/80 dark:bg-neutral-900/80 px-3 py-2 rounded-xl border border-neutral-200 dark:border-neutral-800">
-          💡 <strong>{t('기본 5명')}</strong> {t('+ 선택 모듈당')}<strong>{t('+5명씩 실시간 자동 추가')}</strong>{t('됩니다!')}
+          <strong>{t('기본 5명')}</strong> {t('+ 선택 모듈당')} <strong>{t('+5명씩 실시간 자동 추가')}</strong>{t('됩니다!')}
         </div>
       </div>
 
