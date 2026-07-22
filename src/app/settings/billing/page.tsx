@@ -249,7 +249,7 @@ export default function BillingSettingsPage() {
   return (
     <div className="max-w-5xl mx-auto p-4 md:p-8 pt-20">
       <QuotationTemplate 
-        companyName={appUser?.company_code || "고객사"} 
+        companyName={appUser?.company_name || appUser?.company_code || "고객사"} 
         selectedModules={modules.filter(m => selectedModules[m.id])}
         basePrice={basePrice}
         discountAmount={discountAmount}

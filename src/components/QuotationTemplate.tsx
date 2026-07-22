@@ -20,10 +20,11 @@ export function QuotationTemplate({ companyName, selectedModules, basePrice, dis
           <p className="text-sm text-neutral-600 mt-1">견적일: {today}</p>
         </div>
         <div className="text-right text-sm">
-          <p className="font-bold text-lg mb-2">(주) 안티그래비티</p>
-          <p>사업자등록번호: 123-45-67890</p>
-          <p>대표이사: 황령산</p>
-          <p>주소: 서울특별시 강남구 테헤란로</p>
+          <p className="font-bold text-lg mb-2">코빌(COBIL)</p>
+          <p>사업자등록번호: 143-29-02140</p>
+          <p>대표자명: 정지우</p>
+          <p>주소: 부산광역시 사상구 백양대로 880</p>
+          <p>전화: 010-9275-9991</p>
         </div>
       </div>
 
