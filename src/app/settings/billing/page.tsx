@@ -256,9 +256,30 @@ export default function BillingSettingsPage() {
         finalPrice={finalPrice}
       />
       <h1 className="text-3xl font-bold mb-2">모듈형 요금제 구독 설정</h1>
-      <p className="text-neutral-600 dark:text-neutral-400 mb-8">
+      <p className="text-neutral-600 dark:text-neutral-400 mb-6">
         회사에 꼭 필요한 모듈만 선택하여 스마트하게 결제하세요. 3개 이상 선택 시 10%, 전체 선택 시 25% 할인 혜택이 적용됩니다.
       </p>
+
+      {/* Real-time Staff Limit Info Banner */}
+      <div className="mb-8 p-4 rounded-2xl bg-gradient-to-r from-blue-500/10 via-indigo-500/10 to-purple-500/10 border border-blue-200 dark:border-blue-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="p-3 bg-blue-600 text-white rounded-xl font-bold text-lg shadow-sm">
+            👥
+          </div>
+          <div>
+            <div className="text-xs font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider">직원 수 자동 산정 안내</div>
+            <div className="text-lg font-bold text-neutral-900 dark:text-white flex items-center gap-2">
+              <span>이용 가능 인원:</span>
+              <span className="text-blue-600 dark:text-blue-400 text-2xl font-extrabold">
+                {appUser?.planType === 'COMPANY_UNLIMITED' ? '무제한 (9999명)' : `총 ${5 + (Object.values(selectedModules).filter(Boolean).length * 5)}명`}
+              </span>
+            </div>
+          </div>
+        </div>
+        <div className="text-xs text-neutral-500 dark:text-neutral-400 bg-white/80 dark:bg-neutral-900/80 px-3 py-2 rounded-xl border border-neutral-200 dark:border-neutral-800">
+          💡 <strong>기본 5명</strong> + 선택 모듈당 <strong>+5명씩 실시간 자동 추가</strong>됩니다!
+        </div>
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2 space-y-4">

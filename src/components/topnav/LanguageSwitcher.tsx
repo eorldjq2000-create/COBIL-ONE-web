@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useState } from 'react';
+import React from 'react';
 import GooDropdown from '@/components/ui/GooDropdown';
 import { Globe } from 'lucide-react';
+import { useLanguage, Language } from '@/contexts/LanguageContext';
 
 export default function LanguageSwitcher() {
-  const [lang, setLang] = useState('KO');
+  const { lang, setLang } = useLanguage();
 
   const langOptions = [
     { label: '🇰🇷 한국어 (KO)', value: 'KO' },
@@ -20,7 +21,7 @@ export default function LanguageSwitcher() {
       <GooDropdown
         options={langOptions}
         value={lang}
-        onChange={(val) => setLang(val)}
+        onChange={(val) => setLang(val as Language)}
         width={140}
       />
     </div>

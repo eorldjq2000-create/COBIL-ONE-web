@@ -5,10 +5,11 @@ import {
   Home, ClipboardList, Package, FolderTree, Settings, 
   HelpCircle, MessageSquare, HeadphonesIcon, LogOut, ChevronDown, 
   ChevronRight, Plus, Edit2, Trash2, Lock, Building2, Briefcase, 
-  BarChart, Calculator, FileText, FileCheck, Users 
+  BarChart, Calculator, FileText, FileCheck, Users, CreditCard 
 } from 'lucide-react'
 import Link from 'next/link'
 import { toast } from 'sonner'
+import { useLanguage } from '@/contexts/LanguageContext'
 
 interface NavItemProps {
   href: string
@@ -383,41 +384,127 @@ export default function SidebarMenuList({
         })}
       </div>
 
-      {/* 5. 온라인 회의 */}
-      <NavItem 
-        href="/meetings" 
-        icon={HeadphonesIcon} 
-        label="온라인 회의 (AI)" 
-        pathname={pathname} 
-        onClose={onClose} 
-      />
+  const { t } = useLanguage();
 
-      {/* 6. 공지사항 */}
-      <NavItem 
-        href="/board/notice" 
-        icon={MessageSquare} 
-        label="공지사항게시판" 
-        pathname={pathname} 
-        onClose={onClose} 
-      />
+  return (
+    <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+      {/* Scrollable Nav Area */}
+      <nav className="flex-1 overflow-y-auto px-4 py-4 space-y-1.5 custom-scrollbar">
+        {/* 1. 구독 & 결제 바로가기 */}
+        <NavItem 
+          href="/settings/billing" 
+          icon={CreditCard} 
+          label={t('nav.billing')} 
+          pathname={pathname} 
+          onClose={onClose} 
+        />
 
-      {/* 7. 시스템 설정 */}
-      <NavItem 
-        href="/settings" 
-        icon={Settings} 
-        label="시스템설정" 
-        pathname={pathname} 
-        onClose={onClose} 
-      />
+        {/* 2. 대시보드 */}
+        <NavItem 
+          href="/warehouse" 
+          icon={Home} 
+          label={t('nav.dashboard')} 
+          pathname={pathname} 
+          onClose={onClose} 
+        />
 
-      {/* 8. 로그아웃 */}
-      <button 
-        onClick={handleLogout}
-        className="w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors mt-8"
-      >
-        <LogOut className="w-5 h-5" />
-        <span>안전하게 로그아웃</span>
-      </button>
-    </nav>
+        {/* 3. ERP 모듈 서브메뉴 그룹 */}
+        <div className="space-y-1 pt-2">
+          <div className="px-3 py-1 text-[11px] font-bold text-neutral-400 uppercase tracking-wider">
+            ERP 모듈 메뉴
+          </div>
+          {erpModules.map((module) => {
+            const isExpanded = expandedErpModule === module.key;
+            const ModuleIcon = module.icon;
+            
+            return (
+              <div key={module.key} className="space-y-1">
+                <button
+                  onClick={() => {
+                    if (!module.enabled) {
+                      onLockClick(module.label);
+                      return;
+                    }
+                    toggleErpModule(module.key);
+                  }}
+                  className={`w-full flex items-center justify-between px-4 py-3 rounded-xl font-medium transition-colors ${
+                    !module.enabled ? "opacity-50 hover:bg-neutral-100 dark:hover:bg-neutral-800" :
+                    isExpanded 
+                      ? "bg-neutral-100 text-neutral-900 dark:bg-neutral-800 dark:text-white" 
+                      : "text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <ModuleIcon className="w-5 h-5" />
+                    <span>{module.label}</span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    {!module.enabled && <Lock className="w-4 h-4 text-neutral-400" />}
+                    {module.enabled && (
+                      isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />
+                    )}
+                  </div>
+                </button>
+
+                {isExpanded && module.enabled && (
+                  <div className="ml-4 pl-3 border-l-2 border-neutral-200 dark:border-neutral-800 space-y-1 py-1">
+                    {module.subItems.map((sub) => (
+                      <Link
+                        key={sub.key}
+                        href={sub.href}
+                        onClick={onClose}
+                        className={`block px-3 py-2 rounded-lg text-sm transition-colors ${
+                          pathname === sub.href
+                            ? "bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400 font-semibold"
+                            : "text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white"
+                        }`}
+                      >
+                        {sub.label}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* 4. 온라인 회의 & 공지사항 */}
+        <div className="pt-2 space-y-1 border-t border-neutral-100 dark:border-neutral-800 mt-2">
+          <NavItem 
+            href="/meetings" 
+            icon={HeadphonesIcon} 
+            label={t('nav.meetings')} 
+            pathname={pathname} 
+            onClose={onClose} 
+          />
+          <NavItem 
+            href="/board/notice" 
+            icon={MessageSquare} 
+            label={t('nav.notice')} 
+            pathname={pathname} 
+            onClose={onClose} 
+          />
+        </div>
+      </nav>
+
+      {/* Sticky Bottom Footer: 시스템 설정 & 로그아웃 */}
+      <div className="shrink-0 p-4 border-t border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 space-y-1 shadow-lg">
+        <NavItem 
+          href="/settings" 
+          icon={Settings} 
+          label={t('nav.settings')} 
+          pathname={pathname} 
+          onClose={onClose} 
+        />
+        <button 
+          onClick={handleLogout}
+          className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors text-sm"
+        >
+          <LogOut className="w-4 h-4" />
+          <span>{t('nav.logout')}</span>
+        </button>
+      </div>
+    </div>
   )
 }
