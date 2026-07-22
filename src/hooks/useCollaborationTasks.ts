@@ -1,0 +1,122 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { useAuth } from "@/contexts/AuthContext";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { db } from "@/lib/firebase";
+import { collection, query, onSnapshot, orderBy, addDoc, updateDoc, doc, serverTimestamp } from "firebase/firestore";
+import { toast } from "react-hot-toast";
+
+export interface TaskItem {
+  id: string;
+  title: string;
+  assignee: string;
+  status: "IN_PROGRESS" | "COMPLETED" | "PENDING";
+  dueDate: string;
+  created_at?: any;
+}
+
+export function useCollaborationTasks() {
+  const { t } = useLanguage();
+  const { appUser } = useAuth();
+
+  const [notices, setNotices] = useState<any[]>([]);
+  const [tasks, setTasks] = useState<TaskItem[]>([]);
+  const [loadingTasks, setLoadingTasks] = useState(true);
+
+  const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
+  const [newTitle, setNewTitle] = useState("");
+  const [newAssignee, setNewAssignee] = useState(appUser?.user_name || "");
+  const [newDueDate, setNewDueDate] = useState(new Date().toISOString().split("T")[0]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // 1. 공지사항 구독
+  useEffect(() => {
+    if (!appUser?.company_code) return;
+    const q = query(collection(db, "Companies", appUser.company_code, "Notices"), orderBy("created_at", "desc"));
+    const unsub = onSnapshot(q, (snap) => {
+      const docs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      setNotices(docs);
+    }, (err) => console.error("Notices sync error:", err));
+
+    return () => unsub();
+  }, [appUser?.company_code]);
+
+  // 2. Tasks 실시간 구독
+  useEffect(() => {
+    if (!appUser?.company_code) {
+      setLoadingTasks(false);
+      return;
+    }
+    const q = query(collection(db, "Companies", appUser.company_code, "Tasks"), orderBy("created_at", "desc"));
+    const unsub = onSnapshot(q, (snap) => {
+      const docs = snap.docs.map(d => ({ id: d.id, ...d.data() as TaskItem }));
+      setTasks(docs);
+      setLoadingTasks(false);
+    }, (err) => {
+      console.error("Tasks sync error:", err);
+      setLoadingTasks(false);
+    });
+
+    return () => unsub();
+  }, [appUser?.company_code]);
+
+  // Task 신규 등록
+  const handleCreateTask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!appUser?.company_code || !newTitle.trim()) {
+      toast.error(t('Task 제목을 입력해 주세요.'));
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      await addDoc(collection(db, "Companies", appUser.company_code, "Tasks"), {
+        title: newTitle.trim(),
+        assignee: newAssignee || appUser?.user_name || "담당자",
+        status: "IN_PROGRESS",
+        dueDate: newDueDate,
+        created_at: serverTimestamp()
+      });
+      toast.success(t('신규 Task가 등록되었습니다.'));
+      setNewTitle("");
+      setIsTaskModalOpen(false);
+    } catch (err: any) {
+      console.error("Failed to create task:", err);
+      toast.error(t('Task 등록 중 오류가 발생했습니다.'));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Task 상태 변경
+  const handleToggleTaskStatus = async (taskId: string, currentStatus: string) => {
+    if (!appUser?.company_code) return;
+    const nextStatus = currentStatus === "IN_PROGRESS" ? "COMPLETED" : currentStatus === "COMPLETED" ? "PENDING" : "IN_PROGRESS";
+    try {
+      await updateDoc(doc(db, "Companies", appUser.company_code, "Tasks", taskId), {
+        status: nextStatus
+      });
+      toast.success(t('Task 상태가 변경되었습니다.'));
+    } catch (err: any) {
+      console.error("Failed to update status:", err);
+      toast.error(t('상태 변경 중 오류가 발생했습니다.'));
+    }
+  };
+
+  return {
+    notices,
+    tasks,
+    loadingTasks,
+    isTaskModalOpen,
+    setIsTaskModalOpen,
+    newTitle,
+    setNewTitle,
+    newAssignee,
+    setNewAssignee,
+    newDueDate,
+    setNewDueDate,
+    isSubmitting,
+    handleCreateTask,
+    handleToggleTaskStatus,
+  };
+}
