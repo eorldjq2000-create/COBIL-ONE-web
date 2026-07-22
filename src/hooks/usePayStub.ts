@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react'
 import { collection, getDocs, query, where, doc, updateDoc, addDoc, serverTimestamp } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
 import { toast } from 'sonner'
-import { PayrollSettings } from '@/components/PayrollSettingsModal'
+import { PayrollSettings, defaultPayrollSettings } from '@/components/PayrollSettingsModal'
 
 interface UsePayStubProps {
   companyCode: string
