@@ -174,6 +174,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               baseUserData.maxStaff = companyDataCache.maxStaff;
               baseUserData.maxLists = companyDataCache.maxLists;
               baseUserData.activeModules = companyDataCache.activeModules;
+              baseUserData.serviceCredits = companyDataCache.serviceCredits ?? baseUserData.serviceCredits;
             }
 
             // Expiration check logic
@@ -204,6 +205,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               billingCycle: baseUserData.billingCycle || null,
               maxStaff: baseUserData.maxStaff || 0,
               maxLists: baseUserData.maxLists || 0,
+              serviceCredits: Number(baseUserData.serviceCredits || 0),
               is_blocked: baseUserData.is_blocked || false,
               is_approved: baseUserData.is_approved !== false,
               custom_permissions: baseUserData.custom_permissions || null,
