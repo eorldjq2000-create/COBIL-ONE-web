@@ -1,6 +1,7 @@
 "use client"
 
 import { Search, Package, ArrowUp, ArrowDown } from "lucide-react"
+import { useLanguage } from "@/contexts/LanguageContext"
 
 interface InventoryItemsTableProps {
   allItemsSearch: string
@@ -31,6 +32,7 @@ export default function InventoryItemsTable({
   totalCount,
   itemsPerPage
 }: InventoryItemsTableProps) {
+  const { t } = useLanguage()
 
   const SortIcon = ({ col }: { col: string }) => {
     if (sortColumn !== col) return <span className="ml-1 text-neutral-300 dark:text-neutral-600"><ArrowUp className="w-3 h-3 inline-block" /></span>
@@ -47,15 +49,15 @@ export default function InventoryItemsTable({
             <Package className="w-5 h-5 text-blue-600 dark:text-blue-400" />
           </div>
           <div>
-            <h2 className="text-lg font-bold text-neutral-900 dark:text-white">전체 자재 실시간 목록</h2>
-            <p className="text-xs text-neutral-500">전체 {totalCount}종 자재</p>
+            <h2 className="text-lg font-bold text-neutral-900 dark:text-white">{t('tbl.realtimeTitle') || "전체 자재 실시간 목록"}</h2>
+            <p className="text-xs text-neutral-500">{t('tbl.totalTypes') || "전체"} {totalCount}{t('wh.unitTypes') || "종 자재"}</p>
           </div>
         </div>
         <div className="relative w-full sm:max-w-xs">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
           <input
             type="text"
-            placeholder="자재명, 바코드 검색..."
+            placeholder={t('tbl.searchPlaceholder') || "자재명, 바코드 검색..."}
             value={allItemsSearch}
             onChange={e => setAllItemsSearch(e.target.value)}
             className="w-full pl-9 pr-4 py-2 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 text-neutral-800 dark:text-white"
@@ -67,12 +69,12 @@ export default function InventoryItemsTable({
         <table className="w-full text-left text-sm whitespace-nowrap">
           <thead className="bg-neutral-50 dark:bg-neutral-900/80 sticky top-0 z-10 border-b border-neutral-200 dark:border-neutral-800 font-bold text-neutral-500">
             <tr>
-              <th className="py-3 px-4 cursor-pointer select-none hover:text-neutral-800 dark:hover:text-neutral-200" onClick={() => handleSort("item_name")}>자재명 <SortIcon col="item_name" /></th>
-              <th className="py-3 px-4 cursor-pointer select-none hover:text-neutral-800 dark:hover:text-neutral-200" onClick={() => handleSort("sku_code")}>바코드(SKU) <SortIcon col="sku_code" /></th>
-              <th className="py-3 px-4 cursor-pointer select-none hover:text-neutral-800 dark:hover:text-neutral-200" onClick={() => handleSort("status")}>상태 <SortIcon col="status" /></th>
-              <th className="py-3 px-4 text-right cursor-pointer select-none hover:text-neutral-800 dark:hover:text-neutral-200" onClick={() => handleSort("quantity")}>수량 <SortIcon col="quantity" /></th>
-              <th className="py-3 px-4 text-right cursor-pointer select-none hover:text-neutral-800 dark:hover:text-neutral-200" onClick={() => handleSort("safety_stock")}>안전재고 <SortIcon col="safety_stock" /></th>
-              <th className="py-3 px-4 cursor-pointer select-none hover:text-neutral-800 dark:hover:text-neutral-200" onClick={() => handleSort("list_name")}>창고 <SortIcon col="list_name" /></th>
+              <th className="py-3 px-4 cursor-pointer select-none hover:text-neutral-800 dark:hover:text-neutral-200" onClick={() => handleSort("item_name")}>{t('tbl.itemName') || "자재명"} <SortIcon col="item_name" /></th>
+              <th className="py-3 px-4 cursor-pointer select-none hover:text-neutral-800 dark:hover:text-neutral-200" onClick={() => handleSort("sku_code")}>{t('tbl.skuCode') || "바코드(SKU)"} <SortIcon col="sku_code" /></th>
+              <th className="py-3 px-4 cursor-pointer select-none hover:text-neutral-800 dark:hover:text-neutral-200" onClick={() => handleSort("status")}>{t('tbl.status') || "상태"} <SortIcon col="status" /></th>
+              <th className="py-3 px-4 text-right cursor-pointer select-none hover:text-neutral-800 dark:hover:text-neutral-200" onClick={() => handleSort("quantity")}>{t('tbl.quantity') || "수량"} <SortIcon col="quantity" /></th>
+              <th className="py-3 px-4 text-right cursor-pointer select-none hover:text-neutral-800 dark:hover:text-neutral-200" onClick={() => handleSort("safety_stock")}>{t('tbl.safetyStock') || "안전재고"} <SortIcon col="safety_stock" /></th>
+              <th className="py-3 px-4 cursor-pointer select-none hover:text-neutral-800 dark:hover:text-neutral-200" onClick={() => handleSort("list_name")}>{t('tbl.warehouse') || "창고"} <SortIcon col="list_name" /></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800 font-medium">
@@ -81,12 +83,18 @@ export default function InventoryItemsTable({
               const today = new Date(); today.setHours(0,0,0,0)
               const isExpired = item.expiration_date && new Date(item.expiration_date) < today
               const isExpiring = item.expiration_date && !isExpired && Math.ceil((new Date(item.expiration_date).getTime() - today.getTime()) / (1000 * 60 * 60 * 24)) <= 30
-              const displayStatus = isExpired ? "만료됨" : (isExpiring ? "임박" : (item.status || "정상"))
+              const rawStatus = isExpired ? "만료됨" : (isExpiring ? "임박" : (item.status || "정상"))
+              
+              const displayStatus = rawStatus === "만료됨" ? (t('wh.statusExpired') || "만료됨") :
+                                    rawStatus === "임박" ? (t('wh.statusExpiring') || "임박") :
+                                    rawStatus === "부족" ? (t('wh.statusLow') || "부족") :
+                                    (t('wh.statusNormal') || "정상");
+
               const statusColor =
-                displayStatus === "정상" ? "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400" :
-                displayStatus === "부족" ? "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-400 animate-pulse" :
-                displayStatus === "임박" ? "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400 animate-pulse" :
-                displayStatus === "만료됨" ? "bg-slate-100 text-slate-600 dark:bg-slate-800/40 dark:text-slate-400" :
+                rawStatus === "정상" ? "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400" :
+                rawStatus === "부족" ? "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-400 animate-pulse" :
+                rawStatus === "임박" ? "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400 animate-pulse" :
+                rawStatus === "만료됨" ? "bg-slate-100 text-slate-600 dark:bg-slate-800/40 dark:text-slate-400" :
                 "bg-gray-100 text-gray-700 dark:bg-gray-900/40 dark:text-gray-400"
               return (
                 <tr key={`${item.list_id}_${item.item_id}`} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors">
@@ -102,7 +110,7 @@ export default function InventoryItemsTable({
               )
             })}
             {paginatedItems.length === 0 && (
-              <tr><td colSpan={6} className="py-10 text-center text-neutral-400">자재가 없습니다.</td></tr>
+              <tr><td colSpan={6} className="py-10 text-center text-neutral-400">{t('tbl.noItems') || "자재가 없습니다."}</td></tr>
             )}
           </tbody>
         </table>
