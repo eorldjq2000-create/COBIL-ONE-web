@@ -19,6 +19,7 @@ import { HrPayrollTab } from "@/components/hr/HrPayrollTab";
 import { HrLeaveTab } from "@/components/hr/HrLeaveTab";
 import { HrPayrollFormModal } from "@/components/hr/HrPayrollFormModal";
 import { HrLeaveFormModal } from "@/components/hr/HrLeaveFormModal";
+import { HrDashboardTab } from "@/components/hr/HrDashboardTab";
 
 import SnapScrollContainer from "@/components/common/SnapScrollContainer";
 
