@@ -58,9 +58,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: '결제 금액이 일치하지 않습니다. 위변조가 의심됩니다.' }, { status: 400 });
     }
 
-    const { company_code, planType, uid, selectedPlan, billingCycle } = pendingData as any;
+    const { company_code, planType, uid, selectedPlan, billingCycle, selectedModules } = pendingData as any;
 
-    let newPlanType = planType || 'BASIC';
+    let newPlanType = planType || 'CUSTOM_MODULES';
     if (newPlanType === 'BASIC') newPlanType = 'COMPANY_5';
     if (newPlanType === 'PRO') newPlanType = 'COMPANY_10';
     if (newPlanType === 'PREMIUM') newPlanType = 'COMPANY_15';
@@ -68,6 +68,15 @@ export async function POST(request: Request) {
     const now = new Date();
     const endDate = new Date();
     endDate.setMonth(endDate.getMonth() + 1);
+
+    const activeModulesData: Record<string, any> = {};
+    if (selectedModules) {
+      Object.keys(selectedModules).forEach(modId => {
+        if (selectedModules[modId]) {
+          activeModulesData[modId] = { status: 'ACTIVE', activated_at: now.toISOString() };
+        }
+      });
+    }
 
     // 4. Firestore 상태 업데이트 (트랜잭션)
     await getAdminDb().runTransaction(async (transaction) => {
@@ -84,25 +93,25 @@ export async function POST(request: Request) {
       // PendingPayments 상태 변경
       transaction.update(pRef, { status: 'SUCCESS', verifiedAt: now });
 
-      // Companies 요금제 업데이트
-      transaction.update(cRef, { 
-        maxStaff: selectedPlan,
+      const updates: any = {
+        maxStaff: selectedPlan || 5,
         planType: newPlanType,
         subscriptionStatus: "ACTIVE",
         subscription_end_date: endDate,
         billingCycle: 'MONTHLY',
         updatedAt: now
-      });
+      };
+      if (Object.keys(activeModulesData).length > 0) {
+        updates.activeModules = activeModulesData;
+      }
+
+      // Companies 요금제 업데이트
+      transaction.update(cRef, updates);
 
       // Users 요금제 업데이트
       transaction.update(uRef, {
-        maxStaff: selectedPlan,
-        planType: newPlanType,
-        subscriptionStatus: "ACTIVE",
-        subscription_status: "active",
-        subscription_end_date: endDate,
-        billingCycle: 'MONTHLY',
-        updatedAt: now
+        ...updates,
+        subscription_status: "active"
       });
 
       // 결제 기록 생성

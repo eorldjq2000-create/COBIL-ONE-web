@@ -47,6 +47,7 @@ export default function BillingSettingsPage() {
         setModules(prev => prev.map(mod => {
           switch(mod.id) {
             case 'core': return { ...mod, price: (data.priceCore ?? 10000) * (1 - (data.discountCore ?? 0) / 100), originalPrice: data.priceCore ?? 10000, discountRate: data.discountCore ?? 0 };
+            case 'scm': return { ...mod, price: (data.priceScm ?? 20000) * (1 - (data.discountScm ?? 0) / 100), originalPrice: data.priceScm ?? 20000, discountRate: data.discountScm ?? 0 };
             case 'finance': return { ...mod, price: (data.priceFinance ?? 30000) * (1 - (data.discountFinance ?? 0) / 100), originalPrice: data.priceFinance ?? 30000, discountRate: data.discountFinance ?? 0 };
             case 'sales': return { ...mod, price: (data.priceSales ?? 20000) * (1 - (data.discountSales ?? 0) / 100), originalPrice: data.priceSales ?? 20000, discountRate: data.discountSales ?? 0 };
             case 'production': return { ...mod, price: (data.priceProduction ?? 25000) * (1 - (data.discountProduction ?? 0) / 100), originalPrice: data.priceProduction ?? 25000, discountRate: data.discountProduction ?? 0 };
@@ -90,7 +91,7 @@ export default function BillingSettingsPage() {
     });
 
     let discountRate = 0;
-    if (optionalCount === 5) {
+    if (optionalCount >= 6) {
       discountRate = 0.25;
     } else if (optionalCount >= 3) {
       discountRate = 0.10;

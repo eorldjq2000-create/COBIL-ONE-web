@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
     const companySnap = await companyRef.get();
     const companyData = companySnap.data() || {};
 
-    const userRef = adminDb.collection('AppUsers').doc(uid);
+    const userRef = adminDb.collection('Users').doc(uid);
     const userSnap = await userRef.get();
     const userCredits = userSnap.data()?.serviceCredits || companyData.serviceCredits || 0;
 
