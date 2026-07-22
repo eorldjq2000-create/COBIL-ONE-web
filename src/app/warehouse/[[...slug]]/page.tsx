@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, Suspense } from "react";
+import { useEffect, useState, useMemo, Suspense } from "react";
 import { useRouter, useParams, useSearchParams } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMydbDashboard } from "@/hooks/useMydbDashboard";
@@ -44,11 +44,15 @@ function WarehouseFeed() {
     clients: "warehouse-clients",
   };
 
-  const initialId = tabParam
-    ? (TAB_TO_FRAME[tabParam] || "warehouse-dashboard")
-    : slug
-    ? `warehouse-${slug[0]}`
-    : "warehouse-dashboard";
+  const initialId = useMemo(() => {
+    if (tabParam) {
+      return TAB_TO_FRAME[tabParam] || "warehouse-dashboard";
+    }
+    if (slug && slug[0]) {
+      return `warehouse-${slug[0]}`;
+    }
+    return "warehouse-dashboard";
+  }, [tabParam, slug]);
 
   const { appUser } = useAuth();
   const {

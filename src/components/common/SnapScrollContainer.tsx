@@ -41,16 +41,18 @@ export default function SnapScrollContainer({ children, onSnapChange, initialId,
   const hasHydrated = useRef(false);
 
   useEffect(() => {
+    if (!initialId) return;
+    const targetElement = document.getElementById(initialId)
+    if (targetElement) {
+      targetElement.scrollIntoView({ behavior: hasHydrated.current ? "smooth" : "instant" })
+      setActiveId(initialId)
+    }
+    hasHydrated.current = true;
+  }, [initialId])
+
+  useEffect(() => {
     const container = containerRef.current
     if (!container) return
-
-    if (initialId) {
-      const targetElement = document.getElementById(initialId)
-      if (targetElement) {
-        targetElement.scrollIntoView({ behavior: hasHydrated.current ? "auto" : "instant" })
-      }
-      hasHydrated.current = true;
-    }
 
     const observer = new IntersectionObserver(
       (entries) => {

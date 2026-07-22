@@ -6,7 +6,7 @@ import { useEffect, useState } from "react"
 import { collection, query, onSnapshot } from "firebase/firestore"
 import { db } from "@/lib/firebase"
 import { useAuth } from "@/contexts/AuthContext"
-import { ClipboardList, Search, ArrowRightLeft, ArrowDownToLine, ArrowUpFromLine, Calendar, Package } from "lucide-react"
+import { ClipboardList, Search, ArrowRightLeft, ArrowDownToLine, ArrowUpFromLine, Calendar, Package, X, Building } from "lucide-react"
 import { useSearchParams, useRouter } from "next/navigation"
 import { usePagination } from "@/hooks/usePagination"
 import Pagination from "@/components/common/Pagination"
@@ -51,10 +51,11 @@ export default function TransactionsContent() {
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState("")
   const [sortDirection, setSortDirection] = useState<"desc" | "asc">("desc")
-  const [selectedMonth, setSelectedMonth] = useState(getKSTMonth())
+  const [selectedMonth, setSelectedMonth] = useState<string>(getKSTMonth())
   const [showTodayOnly, setShowTodayOnly] = useState(false)
   const [selectedListId, setSelectedListId] = useState("all")
   const [filterType, setFilterType] = useState<"ALL" | "IN" | "OUT" | "PRODUCTION">("ALL")
+  const [selectedDetailTx, setSelectedDetailTx] = useState<Transaction | null>(null)
 
   useEffect(() => {
     setActiveHighlightId(highlightId)
@@ -73,10 +74,16 @@ export default function TransactionsContent() {
     return () => unsubLists()
   }, [appUser?.company_code])
 
-  // Fetch Transactions — company_code 기준 전체 조회 후 클라이언트에서 월 필터링
-  // (date 필드 유무와 상관없이 created_at / month / date 중 하나를 기준으로 필터링)
+  // Helper to get warehouse name safely
+  const getWarehouseName = (tx: any) => {
+    if (tx.warehouse_name) return tx.warehouse_name;
+    const found = lists.find(l => l.list_id === tx.list_id || l.list_id === (tx as any).warehouse_id);
+    return found ? found.list_name : (t('미지정 창고') || "미지정 창고");
+  };
+
+  // Fetch Transactions — company_code 기준 전체 조회 후 클라이언트에서 월 필터링 (all이면 전체)
   useEffect(() => {
-    if (!db || !appUser?.company_code || !selectedMonth) return
+    if (!db || !appUser?.company_code) return
     const companyCode = appUser.company_code
     setLoading(true)
 
@@ -86,6 +93,7 @@ export default function TransactionsContent() {
       const allData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as any[];
 
       const filtered = allData.filter(item => {
+        if (!selectedMonth || selectedMonth === "all") return true;
         // 1순위: date 문자열 필드 (YYYY-MM-DD)
         if (item.date && typeof item.date === 'string') {
           return item.date.startsWith(selectedMonth);
@@ -100,7 +108,7 @@ export default function TransactionsContent() {
           const kst = new Date(d.getTime() + 9 * 60 * 60 * 1000);
           return kst.toISOString().slice(0, 7) === selectedMonth;
         }
-        return false;
+        return true;
       });
 
       setTransactions(filtered as Transaction[]);
@@ -211,10 +219,23 @@ export default function TransactionsContent() {
             <Calendar className="w-5 h-5 text-neutral-400 shrink-0" />
             <input
               type="month"
-              value={selectedMonth}
-              onChange={e => setSelectedMonth(e.target.value)}
+              value={selectedMonth === "all" ? "" : selectedMonth}
+              onChange={e => setSelectedMonth(e.target.value || "all")}
               className="px-3 py-2 bg-neutral-50 dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-lg text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 w-full sm:w-auto"
             />
+            {selectedMonth !== "all" ? (
+              <button
+                type="button"
+                onClick={() => setSelectedMonth("all")}
+                className="px-2.5 py-2 text-xs font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30 hover:bg-blue-100 rounded-lg border border-blue-200 dark:border-blue-800 transition-colors shrink-0"
+              >
+                {t('전체 기간')}
+              </button>
+            ) : (
+              <span className="px-2.5 py-1.5 text-xs font-bold text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/30 rounded-lg border border-green-200 dark:border-green-800 shrink-0">
+                {t('전체 기간 조회 중')}
+              </span>
+            )}
             <label className="flex items-center gap-2 ml-1 cursor-pointer border border-neutral-300 dark:border-neutral-700 px-3 py-2 rounded-lg bg-neutral-50 dark:bg-neutral-950 transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-900 shrink-0">
               <input
                 type="checkbox"
@@ -289,6 +310,7 @@ export default function TransactionsContent() {
                   </div>
                 </th>
                 <th className="font-semibold py-4 px-6 text-neutral-500 dark:text-neutral-400">{t('구분')}</th>
+                <th className="font-semibold py-4 px-6 text-neutral-500 dark:text-neutral-400">{t('창고')}</th>
                 <th className="font-semibold py-4 px-6 text-neutral-500 dark:text-neutral-400 w-1/4">{t('자재명')}</th>
                 <th className="font-semibold py-4 px-6 text-neutral-500 dark:text-neutral-400 text-right">{t('수량')}</th>
                 <th className="font-semibold py-4 px-6 text-neutral-500 dark:text-neutral-400 w-1/4">{t('입/출고처 (현장명)')}</th>
@@ -298,13 +320,13 @@ export default function TransactionsContent() {
             </thead>
             <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
               {loading ? (
-                <tr><td colSpan={7} className="py-12 text-center text-neutral-400">{t('로딩 중...')}</td></tr>
+                <tr><td colSpan={8} className="py-12 text-center text-neutral-400">{t('로딩 중...')}</td></tr>
               ) : filteredData.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-16 text-center text-neutral-500 dark:text-neutral-400">
+                  <td colSpan={8} className="py-16 text-center text-neutral-500 dark:text-neutral-400">
                     <div className="flex flex-col items-center gap-3">
                       <ArrowRightLeft className="w-10 h-10 text-neutral-300 dark:text-neutral-600" />
-                      <p className="text-lg font-medium">{selectedMonth} {t('기록이 없습니다.')}</p>
+                      <p className="text-lg font-medium">{selectedMonth === "all" ? t('전체 기간') : selectedMonth} {t('기록이 없습니다.')}</p>
                       <p className="text-sm">{t('조건에 맞는 입출고 내역이 존재하지 않습니다.')}</p>
                     </div>
                   </td>
@@ -319,6 +341,7 @@ export default function TransactionsContent() {
                           setActiveHighlightId(null)
                           window.history.replaceState(null, '', '/warehouse/transactions')
                         }
+                        setSelectedDetailTx(tx)
                       }}
                       className={`transition-colors cursor-pointer ${
                         activeHighlightId === tx.id
@@ -337,6 +360,12 @@ export default function TransactionsContent() {
                           <ArrowUpFromLine className="w-3.5 h-3.5" />
                           {t('출고')}</span>
                       )}
+                    </td>
+                    <td className="py-4 px-6 font-semibold text-neutral-800 dark:text-neutral-200">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 text-xs border border-blue-200 dark:border-blue-800">
+                        <Building className="w-3.5 h-3.5" />
+                        {getWarehouseName(tx)}
+                      </span>
                     </td>
                     <td className="py-4 px-6 font-semibold text-neutral-900 dark:text-neutral-100">
                       {tx.item_name}
@@ -362,7 +391,7 @@ export default function TransactionsContent() {
           ) : filteredData.length === 0 ? (
             <div className="py-16 text-center text-neutral-500 dark:text-neutral-400 flex flex-col items-center gap-3">
               <ArrowRightLeft className="w-10 h-10 text-neutral-300 dark:text-neutral-600" />
-              <p className="text-lg font-medium">{selectedMonth} {t('기록이 없습니다.')}</p>
+              <p className="text-lg font-medium">{selectedMonth === "all" ? t('전체 기간') : selectedMonth} {t('기록이 없습니다.')}</p>
               <p className="text-sm">{t('조건에 맞는 입출고 내역이 존재하지 않습니다.')}</p>
             </div>
           ) : (
@@ -375,6 +404,7 @@ export default function TransactionsContent() {
                       setActiveHighlightId(null)
                       window.history.replaceState(null, '', '/warehouse/transactions')
                     }
+                    setSelectedDetailTx(tx)
                   }}
                   className={`p-4 rounded-xl border cursor-pointer transition-colors ${
                     activeHighlightId === tx.id
@@ -406,10 +436,14 @@ export default function TransactionsContent() {
 
                 <div className="grid grid-cols-2 gap-2 text-sm bg-neutral-50 dark:bg-neutral-950/50 p-2.5 rounded-lg border border-neutral-100 dark:border-neutral-800">
                   <div className="flex flex-col">
+                    <span className="text-[10px] font-bold text-neutral-400 mb-0.5">{t('소속 창고')}</span>
+                    <span className="font-medium text-neutral-700 dark:text-neutral-300 truncate">{getWarehouseName(tx)}</span>
+                  </div>
+                  <div className="flex flex-col">
                     <span className="text-[10px] font-bold text-neutral-400 mb-0.5">{tx.type === 'IN' ? '입고처' : '출고처'}</span>
                     <span className="font-medium text-neutral-700 dark:text-neutral-300 truncate">{tx.target || "-"}</span>
                   </div>
-                  <div className="flex flex-col">
+                  <div className="flex flex-col col-span-2">
                     <span className="text-[10px] font-bold text-neutral-400 mb-0.5">{t('작업자')}</span>
                     <span className="font-medium text-neutral-700 dark:text-neutral-300 truncate">{tx.user_name || "-"}</span>
                   </div>
@@ -433,6 +467,116 @@ export default function TransactionsContent() {
         itemsPerPage={itemsPerPage}
         onPageChange={setCurrentPage}
       />
+
+      {/* 입출고 세부 내역 상세 모달 (Transaction Detail Modal) */}
+      {selectedDetailTx && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
+            {/* Modal Header */}
+            <div className="px-6 py-4 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between bg-neutral-50/50 dark:bg-neutral-950/50">
+              <div className="flex items-center gap-2">
+                <ClipboardList className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                <h3 className="font-bold text-lg text-neutral-900 dark:text-white">
+                  {t('입출고 세부 상세 내역')}
+                </h3>
+              </div>
+              <button
+                onClick={() => setSelectedDetailTx(null)}
+                className="p-1.5 rounded-lg text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-6 space-y-4 text-sm">
+              {/* Type and Item Name Header */}
+              <div className="flex items-start justify-between pb-4 border-b border-neutral-100 dark:border-neutral-800">
+                <div>
+                  <div className="flex items-center gap-2 mb-1">
+                    {selectedDetailTx.type === "IN" ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-400 text-xs font-bold border border-green-200 dark:border-green-800">
+                        <ArrowDownToLine className="w-3.5 h-3.5" />
+                        {t('입고')}
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-400 text-xs font-bold border border-red-200 dark:border-red-800">
+                        <ArrowUpFromLine className="w-3.5 h-3.5" />
+                        {t('출고')}
+                      </span>
+                    )}
+                    <span className="text-xs text-neutral-400">{formatDate(selectedDetailTx.created_at)}</span>
+                  </div>
+                  <h2 className="text-xl font-bold text-neutral-900 dark:text-white">{selectedDetailTx.item_name}</h2>
+                  <p className="text-xs text-neutral-500 font-mono mt-0.5">{selectedDetailTx.sku_code || "바코드 없음"}</p>
+                </div>
+                <div className="text-right">
+                  <span className="text-xs text-neutral-400 block mb-1">{t('입출고 수량')}</span>
+                  <span className={`text-2xl font-black ${selectedDetailTx.type === 'IN' ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+                    {selectedDetailTx.type === 'IN' ? '+' : '-'}{selectedDetailTx.quantity}
+                  </span>
+                </div>
+              </div>
+
+              {/* Grid Details */}
+              <div className="grid grid-cols-2 gap-4 bg-neutral-50 dark:bg-neutral-950 p-4 rounded-xl border border-neutral-200/60 dark:border-neutral-800">
+                <div>
+                  <span className="text-xs font-bold text-neutral-400 block mb-1">{t('소속 창고')}</span>
+                  {selectedDetailTx.list_id ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const targetListId = selectedDetailTx.list_id;
+                        const targetItemId = selectedDetailTx.item_id;
+                        setSelectedDetailTx(null);
+                        router.push(`/warehouse/lists/${targetListId}?item=${targetItemId}`);
+                      }}
+                      className="inline-flex items-center gap-1 font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                    >
+                      <Building className="w-3.5 h-3.5" />
+                      {getWarehouseName(selectedDetailTx)}
+                    </button>
+                  ) : (
+                    <span className="font-semibold text-neutral-800 dark:text-neutral-200">{getWarehouseName(selectedDetailTx)}</span>
+                  )}
+                </div>
+
+                <div>
+                  <span className="text-xs font-bold text-neutral-400 block mb-1">{selectedDetailTx.type === 'IN' ? t('입고처 (출처)') : t('출고처 (현장명)')}</span>
+                  <span className="font-semibold text-neutral-800 dark:text-neutral-200">{selectedDetailTx.target || "-"}</span>
+                </div>
+
+                <div>
+                  <span className="text-xs font-bold text-neutral-400 block mb-1">{t('작업 담당자')}</span>
+                  <span className="font-semibold text-neutral-800 dark:text-neutral-200">{selectedDetailTx.user_name || "-"}</span>
+                </div>
+
+                <div>
+                  <span className="text-xs font-bold text-neutral-400 block mb-1">{t('작업 일시 (KST)')}</span>
+                  <span className="font-semibold text-neutral-800 dark:text-neutral-200">{formatDate(selectedDetailTx.created_at)}</span>
+                </div>
+              </div>
+
+              {/* Memo */}
+              <div className="bg-neutral-50 dark:bg-neutral-950 p-4 rounded-xl border border-neutral-200/60 dark:border-neutral-800">
+                <span className="text-xs font-bold text-neutral-400 block mb-1">{t('작업 메모')}</span>
+                <p className="text-neutral-700 dark:text-neutral-300 leading-relaxed whitespace-pre-wrap">{selectedDetailTx.memo || t('등록된 메모가 없습니다.')}</p>
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="px-6 py-4 bg-neutral-50/50 dark:bg-neutral-950/50 border-t border-neutral-200 dark:border-neutral-800 flex justify-end">
+              <button
+                onClick={() => setSelectedDetailTx(null)}
+                className="px-5 py-2 bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900 rounded-xl text-sm font-bold hover:bg-neutral-800 dark:hover:bg-white transition-colors"
+              >
+                {t('확인')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Spacer for bottom scroll padding */}
       <div className="h-[200px] shrink-0 w-full" />
     </main>
