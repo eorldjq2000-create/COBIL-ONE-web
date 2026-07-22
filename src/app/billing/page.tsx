@@ -290,11 +290,11 @@ export default function BillingSettingsPage() {
               모든 결제 내역은 암호화되어 안전하게 처리됩니다.
             </p>
 
-            {/* 환불 규정 추가 */}
+            {/* 구독 해지 및 서비스 정책 안내 */}
             <div className="mt-6 p-4 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed border border-neutral-100 dark:border-neutral-800">
-              <h4 className="font-bold text-neutral-700 dark:text-neutral-300 mb-2">환불 및 해지 정책 안내</h4>
-              결제 후 7일간은 시스템 점검 및 테스트 기간으로 간주하여 위약금을 부과하지 않습니다. 7일 이내 해지 시 즉시 전액 환불됩니다.<br/><br/>
-              단, 7일 경과 후 시스템 내 최초 데이터 생성 시 실질적 이용으로 간주하며, 이후 중도 해지 시 (사용일수 일할 계산 + 잔여 금액의 10% 위약금)이 차감 후 환불됩니다.
+              <h4 className="font-bold text-neutral-700 dark:text-neutral-300 mb-2">구독 해지 및 서비스 정책 안내</h4>
+              • <strong>14일 무상 테스트 제공:</strong> 코빌원은 결제 전 14일간의 전체 모듈 무제한 무료 체험 기간을 선제 제공합니다.<br/>
+              • <strong>정기 자동결제 해지:</strong> 결제 후 서비스 이용 특성상 중도 환불은 제공되지 않으며, 구독 해지 신청 시 해당 결제 주기 종료일까지 서비스 정상 이용 후 익월부터 자동 결제가 정지됩니다.
             </div>
           </div>
         </div>

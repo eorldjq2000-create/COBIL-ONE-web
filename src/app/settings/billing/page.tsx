@@ -396,68 +396,11 @@ export default function BillingSettingsPage() {
               모든 결제 내역은 암호화되어 안전하게 처리됩니다.
             </p>
 
-            {/* 중도 해지 시뮬레이터 UI */}
-            {appUser?.activeModules && Object.keys(appUser.activeModules).some(k => appUser.activeModules[k].status === 'ACTIVE' && k !== 'core') && (
-              <div className="mt-8 pt-8 border-t border-neutral-100 dark:border-neutral-800">
-                <h3 className="font-bold text-lg mb-4">구독 중도 해지 관리</h3>
-                <div className="space-y-3">
-                  {Object.entries(appUser.activeModules).map(([modId, modData]) => {
-                    if (modData.status !== 'ACTIVE' || modId === 'core') return null;
-                    const modInfo = modules.find(m => m.id === modId);
-                    if (!modInfo) return null;
-                    const sim = getRefundSimulation(modId);
-                    
-                    return (
-                      <div key={modId} className="p-4 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl border border-neutral-200 dark:border-neutral-700">
-                        <div className="flex justify-between items-center mb-2">
-                          <span className="font-bold text-neutral-700 dark:text-neutral-300">{modInfo.name}</span>
-                          <button 
-                            onClick={() => setCancelSimulating(cancelSimulating === modId ? null : modId)}
-                            className="text-xs px-3 py-1.5 bg-white dark:bg-neutral-700 border border-neutral-300 dark:border-neutral-600 rounded-lg font-bold text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20"
-                          >
-                            해지 시뮬레이션
-                          </button>
-                        </div>
-                        
-                        {cancelSimulating === modId && (
-                          <div className="mt-4 p-4 bg-white dark:bg-neutral-900 rounded-lg text-sm space-y-2 border border-red-100 dark:border-red-900/30">
-                            <div className="flex justify-between">
-                              <span className="text-neutral-500">이용 일수</span>
-                              <span className="font-bold">{sim.daysUsed}일</span>
-                            </div>
-                            <div className="flex justify-between">
-                              <span className="text-neutral-500">위약금 (잔여의 10%)</span>
-                              <span className="font-bold text-red-500">- ₩{sim.penalty.toLocaleString()}</span>
-                            </div>
-                            <div className="flex justify-between pt-2 border-t border-neutral-100 dark:border-neutral-800 mt-2">
-                              <span className="font-bold text-neutral-700 dark:text-neutral-300">환불 예상액</span>
-                              <span className="font-extrabold text-blue-600">₩{sim.refundAmount.toLocaleString()}</span>
-                            </div>
-                            {sim.fullRefund && (
-                              <p className="text-xs text-green-600 font-bold mt-2 pt-2 border-t border-green-100">
-                                ✓ 7일 유예 기간 이내이거나 데이터 생성 이력이 없어 위약금 없이 100% 환불됩니다.
-                              </p>
-                            )}
-                            <button 
-                              onClick={() => handleConfirmCancel(modId)}
-                              className="w-full mt-4 py-2 bg-red-500 hover:bg-red-600 text-white font-bold rounded-lg transition-colors"
-                            >
-                              이대로 환불 및 해지하기
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* 환불 규정 추가 */}
+            {/* 구독 해지 및 서비스 정책 안내 */}
             <div className="mt-6 p-4 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed border border-neutral-100 dark:border-neutral-800">
-              <h4 className="font-bold text-neutral-700 dark:text-neutral-300 mb-2">환불 및 해지 정책 안내</h4>
-              결제 후 7일간은 시스템 점검 및 테스트 기간으로 간주하여 위약금을 부과하지 않습니다. 7일 이내 해지 시 즉시 전액 환불됩니다.<br/><br/>
-              단, 7일 경과 후 시스템 내 최초 데이터 생성 시 실질적 이용으로 간주하며, 이후 중도 해지 시 (사용일수 일할 계산 + 잔여 금액의 10% 위약금)이 차감 후 환불됩니다.
+              <h4 className="font-bold text-neutral-700 dark:text-neutral-300 mb-2">구독 해지 및 서비스 정책 안내</h4>
+              • <strong>14일 무상 테스트 제공:</strong> 코빌원은 결제 전 14일간의 전체 모듈 무제한 무료 체험 기간을 선제 제공합니다.<br/>
+              • <strong>정기 자동결제 해지:</strong> 결제 후 서비스 이용 특성상 중도 환불은 제공되지 않으며, 구독 해지 신청 시 해당 결제 주기 종료일까지 서비스 정상 이용 후 익월부터 자동 결제가 정지됩니다.
             </div>
           </div>
         </div>
