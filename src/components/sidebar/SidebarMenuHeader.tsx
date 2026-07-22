@@ -24,9 +24,9 @@ export default function SidebarMenuHeader({
         <Image
           src="https://pub-c0ea6c312c9d4e518561e63f0d97b78b.r2.dev/%EC%BD%94%EB%B9%8C%EC%9B%90/public/logo_transparent.png"
           alt="COBIL 로고"
-          width={120}
-          height={32}
-          className="h-8 w-auto object-contain dark:brightness-200 dark:contrast-125 dark:drop-shadow-[0_0_8px_rgba(59,130,246,0.5)]"
+          width={150}
+          height={40}
+          className="h-10 w-auto object-contain dark:brightness-200 dark:contrast-125 dark:drop-shadow-[0_0_8px_rgba(59,130,246,0.5)]"
           priority
         />
       </Link>

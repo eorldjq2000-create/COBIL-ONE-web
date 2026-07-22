@@ -66,7 +66,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
 
       {/* Sidebar Container */}
       <aside className={`
-        fixed top-0 left-0 h-screen w-72 bg-white dark:bg-neutral-900 border-r border-neutral-200 dark:border-neutral-800 
+        fixed top-0 left-0 h-screen w-80 bg-white dark:bg-neutral-900 border-r border-neutral-200 dark:border-neutral-800 
         flex flex-col z-40 transition-transform duration-300 ease-in-out
         ${isOpen ? "translate-x-0" : "-translate-x-full"}
       `}>

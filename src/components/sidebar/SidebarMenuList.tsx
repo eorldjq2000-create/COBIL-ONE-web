@@ -51,13 +51,13 @@ const NavItem = ({
     <Link 
       href={href}
       onClick={handleClick}
-      className={`flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-colors ${
+      className={`flex items-center gap-3.5 px-4 py-3 rounded-xl text-base font-semibold transition-colors ${
         active 
           ? "bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400" 
           : "text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800"
       } ${isLocked ? "opacity-50" : ""}`}
     >
-      <Icon className="w-5 h-5" />
+      <Icon className="w-5.5 h-5.5 shrink-0" />
       <span className="flex-1 whitespace-normal break-keep leading-tight tracking-tight">{label}</span>
       {isLocked && <Lock className="w-4 h-4 text-neutral-400" />}
     </Link>
@@ -255,10 +255,10 @@ export default function SidebarMenuList({
                     }
                     toggleErpModule(mod.key)
                   }}
-                  className={`flex items-center justify-between w-full px-4 py-3 rounded-xl hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 font-medium transition-colors ${!isModuleActive ? 'opacity-50' : ''}`}
+                  className={`flex items-center justify-between w-full px-4 py-3 rounded-xl hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300 text-base font-bold transition-colors ${!isModuleActive ? 'opacity-50' : ''}`}
                 >
-                  <div className="flex items-center gap-3">
-                    <Icon className="w-5 h-5" />
+                  <div className="flex items-center gap-3.5">
+                    <Icon className="w-5.5 h-5.5 shrink-0" />
                     <span className="flex-1 text-left">{mod.label}</span>
                   </div>
                   {!isModuleActive ? (
@@ -271,16 +271,16 @@ export default function SidebarMenuList({
                 </button>
 
                 {isModuleActive && isExpanded && (
-                  <div className="pl-4 pr-1 space-y-1 py-1 border-l border-neutral-200 dark:border-neutral-800 ml-6">
+                  <div className="pl-4 pr-1 space-y-1 py-1 border-l-2 border-neutral-200 dark:border-neutral-800 ml-6">
                     {visibleSubItems.map((sub, sIdx) => (
                       <Link 
                         key={sIdx}
                         href={sub.href}
                         onClick={onClose}
-                        className={`block text-xs py-2 px-3 rounded-lg truncate transition-colors ${
+                        className={`block text-sm py-2 px-3.5 rounded-lg truncate transition-colors ${
                           pathname === sub.href || pathname.startsWith(sub.href + '?')
-                            ? "bg-blue-50/70 text-blue-600 dark:bg-blue-900/10 font-bold" 
-                            : "text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200"
+                            ? "bg-blue-50/70 text-blue-600 dark:bg-blue-900/10 font-bold text-base" 
+                            : "text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100 font-medium"
                         }`}
                       >
                         {sub.label}
