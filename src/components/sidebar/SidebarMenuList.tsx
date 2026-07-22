@@ -198,7 +198,7 @@ export default function SidebarMenuList({
       icon: Package,
       enabled: true,
       subItems: [
-        { key: "dashboard", href: "/orders", label: "SCM 대시보드" },
+        { key: "dashboard", href: "/scm", label: "SCM 대시보드" },
         { key: "estimates", href: "/orders/estimates", label: "견적서 관리" },
         { key: "inbound", href: "/orders/inbound", label: "입고 및 검수" },
         { key: "shipments", href: "/orders/shipments", label: "출하 및 배송추적" },

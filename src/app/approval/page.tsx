@@ -50,6 +50,57 @@ function ApprovalContent() {
         </button>
       </div>
 
+      {/* 결재 현황 요약 KPI 카드 4종 */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-4 shadow-sm flex items-center gap-3">
+          <div className="p-3 bg-amber-50 dark:bg-amber-900/30 text-amber-600 rounded-xl">
+            <FileText className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-xs text-gray-500 font-medium">결재 대기 문서</p>
+            <p className="text-lg font-bold text-gray-900 dark:text-white">
+              {counts.pending}건
+            </p>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-4 shadow-sm flex items-center gap-3">
+          <div className="p-3 bg-blue-50 dark:bg-blue-900/30 text-blue-600 rounded-xl">
+            <FileText className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-xs text-gray-500 font-medium">내가 상신한 기안</p>
+            <p className="text-lg font-bold text-gray-900 dark:text-white">
+              {counts.mine}건
+            </p>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-4 shadow-sm flex items-center gap-3">
+          <div className="p-3 bg-green-50 dark:bg-green-900/30 text-green-600 rounded-xl">
+            <FileText className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-xs text-gray-500 font-medium">승인 완료 문서</p>
+            <p className="text-lg font-bold text-gray-900 dark:text-white">
+              {counts.completed}건
+            </p>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-4 shadow-sm flex items-center gap-3">
+          <div className="p-3 bg-red-50 dark:bg-red-900/30 text-red-600 rounded-xl">
+            <FileText className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-xs text-gray-500 font-medium">반려 / 보류 문서</p>
+            <p className="text-lg font-bold text-gray-900 dark:text-white">
+              {counts.rejected}건
+            </p>
+          </div>
+        </div>
+      </div>
+
       {/* 본문 레이아웃 (사이드바 + 메인 테이블 이원화) */}
       <div className="flex flex-col md:flex-row gap-6 items-start">
         <ApprovalSidebar

@@ -773,6 +773,60 @@ function HRContent() {
           </div>
         </div>
 
+        {/* 인사/급여 대시보드 KPI 카드 4종 요약 */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-4 shadow-sm flex items-center gap-3">
+            <div className="p-3 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 rounded-xl">
+              <Users className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-xs text-gray-500 font-medium">오늘 출근율</p>
+              <p className="text-lg font-bold text-gray-900 dark:text-white">
+                {allStaff.length > 0 ? Math.round((attendances.filter(a => a.date === todayKST && a.check_in).length / allStaff.length) * 100) : 0}%
+                <span className="text-xs text-gray-400 font-normal ml-1">({attendances.filter(a => a.date === todayKST && a.check_in).length}/{allStaff.length}명)</span>
+              </p>
+            </div>
+          </div>
+
+          <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-4 shadow-sm flex items-center gap-3">
+            <div className="p-3 bg-green-50 dark:bg-green-900/30 text-green-600 rounded-xl">
+              <Clock className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-xs text-gray-500 font-medium">이번 달 휴가 승인</p>
+              <p className="text-lg font-bold text-gray-900 dark:text-white">
+                {leaves.filter(l => l.start_date.startsWith(new Date().toISOString().slice(0, 7)) && l.status === 'APPROVED').length}건
+                <span className="text-xs text-amber-500 font-normal ml-1">(대기 {leaves.filter(l => l.status === 'PENDING').length}건)</span>
+              </p>
+            </div>
+          </div>
+
+          <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-4 shadow-sm flex items-center gap-3">
+            <div className="p-3 bg-blue-50 dark:bg-blue-900/30 text-blue-600 rounded-xl">
+              <Building2 className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-xs text-gray-500 font-medium">급여일 디데이</p>
+              <p className="text-lg font-bold text-gray-900 dark:text-white">
+                {payday ? `매월 ${payday}일` : '미설정'}
+                <span className="text-xs text-indigo-500 font-normal ml-1">({payday && new Date().getDate() === Number(payday) ? 'TODAY!' : payday ? `D-${(Number(payday) - new Date().getDate() + 31) % 31}` : '-'})</span>
+              </p>
+            </div>
+          </div>
+
+          <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-4 shadow-sm flex items-center gap-3">
+            <div className="p-3 bg-amber-50 dark:bg-amber-900/30 text-amber-600 rounded-xl">
+              <Lock className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-xs text-gray-500 font-medium">근태 예외 (미퇴근)</p>
+              <p className="text-lg font-bold text-gray-900 dark:text-white">
+                {attendances.filter(a => a.check_in && !a.check_out && a.date !== todayKST).length}건
+              </p>
+            </div>
+          </div>
+        </div>
+
         {/* 오늘 출근 상태 배너 */}
         <div className={`rounded-xl p-4 flex items-center gap-3 ${todayAttendance?.check_out ? 'bg-green-50 dark:bg-green-900/20 text-green-700' : isCheckedIn ? 'bg-yellow-50 dark:bg-yellow-900/20 text-yellow-700' : 'bg-gray-50 dark:bg-neutral-800 text-gray-500'}`}>
           <Clock className="w-5 h-5" />
