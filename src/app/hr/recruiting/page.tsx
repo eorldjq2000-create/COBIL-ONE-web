@@ -21,6 +21,10 @@ interface Candidate {
 const INITIAL_CANDIDATES: Candidate[] = [];
 
 export default function RecruitingAtsPage() {
+  const { t } = useLanguage();
+  const [candidates, setCandidates] = useState<Candidate[]>(INITIAL_CANDIDATES);
+  const [showJobModal, setShowJobModal] = useState(false);
+  const [showSarModal, setShowSarModal] = useState<Candidate | null>(null);
 
   // 새로운 채용 공고 개설 (EU 임금 투명성 지침 하드 게이트 적용)
   const handleCreateJob = (e: React.FormEvent) => {

@@ -487,6 +487,10 @@ const translations: Record<Language, Record<string, string>> = {
     '수신된 견적서 이력이 존재하지 않습니다.': 'No received estimate history found.',
 
     // General & Sidebar
+    '원': 'WON',
+    '만원': '10k WON',
+    '만 원': '10k WON',
+    '50만 원': '500,000 WON',
     '의자': 'Chair',
     '5개': '5 Pcs',
     '우드 나무의자 · 진행중': 'Wood Chair · In Progress',
