@@ -190,12 +190,13 @@ export function usePayStub({
     if (!isOpen || !payroll) return
 
     const baseAndBonus = Number(payroll?.base_salary || 0) + Number(payroll?.bonus || 0)
-    const defPension = Math.floor(baseAndBonus * (settings.nationalPension / 100) / 10) * 10
-    const defHealth = Math.floor(baseAndBonus * (settings.healthInsurance / 100) / 10) * 10
-    const defLongTermCare = Math.floor(defHealth * (settings.longTermCare / 100) / 10) * 10
-    const defEmployment = Math.floor(baseAndBonus * (settings.employmentInsurance / 100) / 10) * 10
-    const defIncomeTax = Math.floor(baseAndBonus * (settings.incomeTaxRate / 100) / 10) * 10
-    const defLocalTax = Math.floor(defIncomeTax * (settings.localTaxRate / 100) / 10) * 10
+    const settingsSafe = settings || defaultPayrollSettings
+    const defPension = Math.floor(baseAndBonus * ((settingsSafe.nationalPension || 4.5) / 100) / 10) * 10
+    const defHealth = Math.floor(baseAndBonus * ((settingsSafe.healthInsurance || 3.545) / 100) / 10) * 10
+    const defLongTermCare = Math.floor(defHealth * ((settingsSafe.longTermCare || 12.95) / 100) / 10) * 10
+    const defEmployment = Math.floor(baseAndBonus * ((settingsSafe.employmentInsurance || 0.9) / 100) / 10) * 10
+    const defIncomeTax = Math.floor(baseAndBonus * ((settingsSafe.incomeTaxRate || 3.0) / 100) / 10) * 10
+    const defLocalTax = Math.floor(defIncomeTax * ((settingsSafe.localTaxRate || 10.0) / 100) / 10) * 10
     
     const defCalcTotalDeduction = defPension + defHealth + defLongTermCare + defEmployment + defIncomeTax + defLocalTax
     const defSavedDeduction = Number(payroll?.deduction || 0)
@@ -210,21 +211,21 @@ export function usePayStub({
       childAllowance: payroll?.child_allowance !== undefined ? Number(payroll?.child_allowance) : 0,
       tenureAllowance: payroll?.tenure_allowance !== undefined ? Number(payroll?.tenure_allowance) : 0,
       otherAllowance: payroll?.other_allowance !== undefined ? Number(payroll?.other_allowance) : 0,
-      health: payroll.health !== undefined ? Number(payroll.health) : defHealth,
-      longTermCare: payroll.long_term_care !== undefined ? Number(payroll.long_term_care) : defLongTermCare,
-      pension: payroll.pension !== undefined ? Number(payroll.pension) : defPension,
-      employment: payroll.employment !== undefined ? Number(payroll.employment) : defEmployment,
-      incomeTax: payroll.income_tax !== undefined ? Number(payroll.income_tax) : defIncomeTax,
-      localTax: payroll.local_tax !== undefined ? Number(payroll.local_tax) : defLocalTax,
-      otherDeduction: payroll.other_deduction !== undefined ? Number(payroll.other_deduction) : defOtherDeduction,
-      workingDays: payroll.working_days !== undefined ? Number(payroll.working_days) : attStats.workingDays,
-      totalWorkingHours: payroll.total_working_hours !== undefined ? Number(payroll.total_working_hours) : attStats.totalWorkingHours,
-      overtimeHours: payroll.overtime_hours !== undefined ? Number(payroll.overtime_hours) : attStats.overtimeHours,
-      extendedHours: payroll.extended_hours !== undefined ? Number(payroll.extended_hours) : attStats.extendedHours,
-      nightHours: payroll.night_hours !== undefined ? Number(payroll.night_hours) : attStats.nightHours,
-      holidayHours: payroll.holiday_hours !== undefined ? Number(payroll.holiday_hours) : attStats.holidayHours,
-      hourlyWage: payroll.hourly_wage !== undefined ? Number(payroll.hourly_wage) : defHourlyWage,
-      dependents: payroll.dependents !== undefined ? Number(payroll.dependents) : 1
+      health: payroll?.health !== undefined ? Number(payroll?.health) : defHealth,
+      longTermCare: payroll?.long_term_care !== undefined ? Number(payroll?.long_term_care) : defLongTermCare,
+      pension: payroll?.pension !== undefined ? Number(payroll?.pension) : defPension,
+      employment: payroll?.employment !== undefined ? Number(payroll?.employment) : defEmployment,
+      incomeTax: payroll?.income_tax !== undefined ? Number(payroll?.income_tax) : defIncomeTax,
+      localTax: payroll?.local_tax !== undefined ? Number(payroll?.local_tax) : defLocalTax,
+      otherDeduction: payroll?.other_deduction !== undefined ? Number(payroll?.other_deduction) : defOtherDeduction,
+      workingDays: payroll?.working_days !== undefined ? Number(payroll?.working_days) : attStats.workingDays,
+      totalWorkingHours: payroll?.total_working_hours !== undefined ? Number(payroll?.total_working_hours) : attStats.totalWorkingHours,
+      overtimeHours: payroll?.overtime_hours !== undefined ? Number(payroll?.overtime_hours) : attStats.overtimeHours,
+      extendedHours: payroll?.extended_hours !== undefined ? Number(payroll?.extended_hours) : attStats.extendedHours,
+      nightHours: payroll?.night_hours !== undefined ? Number(payroll?.night_hours) : attStats.nightHours,
+      holidayHours: payroll?.holiday_hours !== undefined ? Number(payroll?.holiday_hours) : attStats.holidayHours,
+      hourlyWage: payroll?.hourly_wage !== undefined ? Number(payroll?.hourly_wage) : defHourlyWage,
+      dependents: payroll?.dependents !== undefined ? Number(payroll?.dependents) : 1
     })
     setIsEditing(initialEditMode)
   }, [isOpen, payroll, attStats, settings, initialEditMode])
