@@ -24,7 +24,26 @@ export const getPlanLimits = (userDataOrPlanType?: any | null) => {
     }
   }
 
-  // 1. 레거시 호환성 (과거 요금제 유지)
+  // 14일 엔터프라이즈 무료 체험 (TRIAL) 또는 PRO_BUSINESS 인 경우 전 기능 100% 제공
+  const trialEndsAt = userDataOrPlanType?.trial_ends_at || userDataOrPlanType?.trialEndsAt;
+  const isTrialActive = trialEndsAt ? new Date(trialEndsAt).getTime() > Date.now() : false;
+
+  if (type === 'TRIAL' || type === 'PRO_BUSINESS' || isTrialActive) {
+    return {
+      maxLists: 50,
+      maxStaff: 50,
+      canUseExcel: true,
+      canUseScanner: true,
+      canUseOrders: true,
+      canUseMeetings: true,
+      canUseClients: true,
+      maxAiSummariesPerMonth: Infinity,
+      hasDetailedAccessControl: true,
+      hasAdvancedAnalytics: true,
+      canUseMultiBranch: true,
+      planName: '14일 무료 체험 (엔터프라이즈)'
+    };
+  }
   if (type === 'COMPANY_15' || type === 'COMPANY_UNLIMITED') {
     return {
       maxLists: 25,

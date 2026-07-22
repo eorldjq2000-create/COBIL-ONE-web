@@ -24,15 +24,18 @@ export async function POST(req: NextRequest) {
     const companyRef = getAdminDb().collection('Companies').doc(uid);
     const companySnap = await companyRef.get();
     
+    const trialEndsAt = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000).toISOString();
+    
     if (!companySnap.exists) {
       await companyRef.set({
         company_code: uid,
         company_name: "개인용 창고",
         master_uid: uid,
-        planType: "PERSONAL",
+        planType: "TRIAL",
         subscriptionStatus: "TRIAL",
-        maxStaff: 0,
-        maxLists: 3,
+        trial_ends_at: trialEndsAt,
+        maxStaff: 50,
+        maxLists: 50,
         created_at: now
       });
     }
@@ -46,13 +49,14 @@ export async function POST(req: NextRequest) {
       company_code: uid,
       company_name: "개인용 창고",
       role: "personal",
-      planType: "PERSONAL",
+      planType: "TRIAL",
       permission_level: 99,
       rank: "대표",
       user_name: userSnap.data()?.user_name || decodedToken.name || decodedToken.email?.split('@')[0] || "사용자",
       subscriptionStatus: "TRIAL",
-      maxStaff: 0,
-      maxLists: 3,
+      trial_ends_at: trialEndsAt,
+      maxStaff: 50,
+      maxLists: 50,
       joined_at: now
     }, { merge: true });
 
