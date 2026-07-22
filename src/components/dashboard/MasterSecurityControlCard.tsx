@@ -1,13 +1,22 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { ShieldCheck, Lock, Users, Activity, ToggleLeft, ToggleRight, Sparkles } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from "sonner";
+import { doc, updateDoc, collection, query, where, onSnapshot } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 
 interface MasterSecurityControlCardProps {
   userRole?: string;
   appUser?: any;
+}
+
+export interface RbacPermissions {
+  canViewFinance: boolean;
+  canViewPayroll: boolean;
+  canManageWarehouse: boolean;
+  canApproveOrders: boolean;
 }
 
 export default function MasterSecurityControlCard({ userRole = "staff", appUser }: MasterSecurityControlCardProps) {
@@ -15,22 +24,79 @@ export default function MasterSecurityControlCard({ userRole = "staff", appUser 
 
   // 1차 이중 보안 가드: Master 권한이 아닐 경우 마운트조차 되지 않고 즉시 null 리턴
   const isMaster = userRole === "master" || appUser?.role === "master";
-  if (!isMaster) return null;
 
-  const [permissions, setPermissions] = useState({
+  const [planName, setPlanName] = useState("ENTERPRISE PRO");
+  const [aiTokens, setAiTokens] = useState({ used: 4850, total: 50000 });
+  const [pendingApprovalCnt, setPendingApprovalCnt] = useState(0);
+
+  const [permissions, setPermissions] = useState<RbacPermissions>({
     canViewFinance: true,
-    canViewPayroll: false,
+    canViewPayroll: true,
     canManageWarehouse: true,
     canApproveOrders: true,
   });
 
-  const togglePerm = (key: keyof typeof permissions) => {
-    setPermissions(prev => {
-      const next = { ...prev, [key]: !prev[key] };
-      toast.success(`${key} ${next[key] ? "권한 허용" : "권한 차단"} 설정이 반영되었습니다.`);
-      return next;
-    });
+  // Firestore 실시간 실데이터 구독
+  useEffect(() => {
+    if (!appUser?.company_code) return;
+    const compCode = appUser.company_code;
+
+    // 1. 회사 정보 (요금제, AI 토큰 잔여량, RBAC 설정) 구독
+    const compRef = doc(db, "Companies", compCode);
+    const unsubComp = onSnapshot(compRef, (snap) => {
+      if (snap.exists()) {
+        const data = snap.data();
+        if (data.subscription_plan || data.plan) {
+          setPlanName(data.subscription_plan || data.plan);
+        }
+        if (data.ai_tokens !== undefined) {
+          setAiTokens({
+            used: Number(data.ai_tokens_used || 1500),
+            total: Number(data.ai_tokens || 50000)
+          });
+        }
+        if (data.rbac_permissions) {
+          setPermissions(prev => ({ ...prev, ...data.rbac_permissions }));
+        }
+      }
+    }, err => console.error("Company master security sync error:", err));
+
+    // 2. 결재 대기 중 실제 문서 수 구독 (ApprovalDocs)
+    const approvalQ = query(
+      collection(db, "Companies", compCode, "ApprovalDocs"),
+      where("status", "==", "PENDING")
+    );
+    const unsubApproval = onSnapshot(approvalQ, (snap) => {
+      setPendingApprovalCnt(snap.docs.length);
+    }, err => console.error("ApprovalDocs sync error:", err));
+
+    return () => {
+      unsubComp();
+      unsubApproval();
+    };
+  }, [appUser?.company_code]);
+
+  if (!isMaster) return null;
+
+  const togglePerm = async (key: keyof RbacPermissions) => {
+    if (!appUser?.company_code) return;
+
+    const nextValue = !permissions[key];
+    const updatedPerms = { ...permissions, [key]: nextValue };
+    setPermissions(updatedPerms);
+
+    try {
+      await updateDoc(doc(db, "Companies", appUser.company_code), {
+        rbac_permissions: updatedPerms
+      });
+      toast.success(t(`${key} ${nextValue ? "권한 허용" : "권한 차단"} 설정이 DB에 보존되었습니다.`));
+    } catch (err) {
+      console.error("Failed to update RBAC permissions:", err);
+      toast.error(t('보안 권한 변경 중 오류가 발생했습니다.'));
+    }
   };
+
+  const remainingTokens = aiTokens.total - aiTokens.used;
 
   return (
     <section className="p-5 rounded-2xl bg-gradient-to-br from-neutral-900 via-neutral-900 to-neutral-950 text-white border border-neutral-800 shadow-xl space-y-4 animate-in fade-in duration-300">
@@ -52,12 +118,12 @@ export default function MasterSecurityControlCard({ userRole = "staff", appUser 
         </div>
       </div>
 
-      {/* 지표 Grid */}
+      {/* 지표 Grid (실시간 DB 바인딩) */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
         <div className="bg-neutral-800/50 p-3.5 rounded-xl border border-neutral-750">
           <span className="text-neutral-400 block mb-1">{t('사용 중인 요금제')}</span>
           <div className="flex items-center justify-between">
-            <span className="font-extrabold text-sm text-cyan-400 font-mono">ENTERPRISE PRO</span>
+            <span className="font-extrabold text-sm text-cyan-400 font-mono uppercase">{planName}</span>
             <span className="text-[10px] text-emerald-400 bg-emerald-950 px-2 py-0.5 rounded-md">{t('정상 구독')}</span>
           </div>
         </div>
@@ -65,7 +131,9 @@ export default function MasterSecurityControlCard({ userRole = "staff", appUser 
         <div className="bg-neutral-800/50 p-3.5 rounded-xl border border-neutral-750">
           <span className="text-neutral-400 block mb-1">{t('AI 토큰 잔여량')}</span>
           <div className="flex items-center justify-between">
-            <span className="font-extrabold text-sm text-purple-400 font-mono">48,500 / 50,000</span>
+            <span className="font-extrabold text-sm text-purple-400 font-mono">
+              {remainingTokens.toLocaleString()} / {aiTokens.total.toLocaleString()}
+            </span>
             <Sparkles className="w-4 h-4 text-purple-400 animate-pulse" />
           </div>
         </div>
@@ -73,13 +141,15 @@ export default function MasterSecurityControlCard({ userRole = "staff", appUser 
         <div className="bg-neutral-800/50 p-3.5 rounded-xl border border-neutral-750">
           <span className="text-neutral-400 block mb-1">{t('결재 대기 중 문서')}</span>
           <div className="flex items-center justify-between">
-            <span className="font-extrabold text-sm text-amber-400 font-mono">3 건</span>
-            <span className="text-[10px] text-amber-300 bg-amber-950 px-2 py-0.5 rounded-md">{t('승인 대기')}</span>
+            <span className="font-extrabold text-sm text-amber-400 font-mono">{pendingApprovalCnt} {t('건')}</span>
+            <span className="text-[10px] text-amber-300 bg-amber-950 px-2 py-0.5 rounded-md">
+              {pendingApprovalCnt > 0 ? t('승인 대기중') : t('대기 없음')}
+            </span>
           </div>
         </div>
       </div>
 
-      {/* 전사 RBAC 권한 통제 스위치 */}
+      {/* 전사 RBAC 권한 통제 스위치 (Firestore DB 실시간 연동) */}
       <div className="pt-2 space-y-2">
         <span className="text-xs font-bold text-neutral-300 block">{t('🔒 전사 직원 세부 보안 권한 (RBAC) 1클릭 통제')}</span>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
