@@ -60,11 +60,28 @@ export async function POST(request: NextRequest) {
       }, { merge: true }),
       adminDb.collection('PaymentHistory').add({
         uid,
+        user_id: uid,
         companyCode,
+        company_code: companyCode,
         amount: amountToDeduct,
         payMethod: 'SERVICE_CREDITS',
         description: 'SLA 보유 크레딧 100% 전액 차감 모듈 구독',
-        created_at: now
+        status: 'success',
+        created_at: new Date()
+      }),
+      adminDb.collection('payments').add({
+        payment_id: `CREDIT_${Date.now()}`,
+        paymentId: `CREDIT_${Date.now()}`,
+        uid,
+        user_id: uid,
+        company_code: companyCode,
+        amount: amountToDeduct,
+        pay_method: 'SERVICE_CREDITS',
+        payMethod: 'SERVICE_CREDITS',
+        description: 'SLA 보유 크레딧 100% 전액 차감 모듈 구독',
+        status: 'success',
+        plan_type: 'CUSTOM_MODULES',
+        created_at: new Date()
       })
     ]);
 
