@@ -134,6 +134,32 @@ export default function SidebarMenuList({
       ]
     },
     {
+      key: "scm",
+      label: t('mod.scm'),
+      icon: Package,
+      enabled: hasModule("scm"),
+      subItems: [
+        { key: "dashboard", href: "/scm", label: t('sub.scm.dashboard') },
+        { key: "estimates", href: "/orders/estimates", label: t('sub.scm.estimates') },
+        { key: "inbound", href: "/orders/inbound", label: t('sub.scm.inbound') },
+        { key: "shipments", href: "/orders/shipments", label: t('sub.scm.shipments') },
+        { key: "returns", href: "/orders/returns", label: t('sub.scm.returns') },
+        { key: "inventory-audit", href: "/orders/inventory-audit", label: t('sub.scm.audit') },
+        { key: "quality-claims", href: "/orders/quality-claims", label: t('sub.scm.claims') }
+      ]
+    },
+    {
+      key: "production",
+      label: t('mod.production'),
+      icon: FolderTree,
+      enabled: hasModule("production"),
+      subItems: [
+        { key: "dashboard", href: "/production", label: t('sub.production.dashboard') },
+        { key: "bom", href: "/production?tab=bom", label: t('sub.production.bom') },
+        { key: "orders", href: "/production?tab=orders", label: t('sub.production.orders') }
+      ]
+    },
+    {
       key: "sales",
       label: t('mod.sales'),
       icon: Briefcase,
@@ -156,17 +182,6 @@ export default function SidebarMenuList({
         { key: "ledger", href: "/finance/general-ledger", label: t('sub.finance.ledger') },
         { key: "journal", href: "/finance/journal-entries", label: t('sub.finance.journal') },
         { key: "tax", href: "/finance/tax-finance", label: t('sub.finance.tax') }
-      ]
-    },
-    {
-      key: "production",
-      label: t('mod.production'),
-      icon: FolderTree,
-      enabled: hasModule("production"),
-      subItems: [
-        { key: "dashboard", href: "/production", label: t('sub.production.dashboard') },
-        { key: "bom", href: "/production?tab=bom", label: t('sub.production.bom') },
-        { key: "orders", href: "/production?tab=orders", label: t('sub.production.orders') }
       ]
     },
     {
@@ -193,21 +208,6 @@ export default function SidebarMenuList({
         { key: "mine", href: "/approval?tab=mine", label: t('sub.approval.mine') },
         { key: "pending", href: "/approval?tab=pending", label: t('sub.approval.pending') }
       ]
-    },
-    {
-      key: "scm",
-      label: t('mod.scm'),
-      icon: Package,
-      enabled: true,
-      subItems: [
-        { key: "dashboard", href: "/scm", label: t('sub.scm.dashboard') },
-        { key: "estimates", href: "/orders/estimates", label: t('sub.scm.estimates') },
-        { key: "inbound", href: "/orders/inbound", label: t('sub.scm.inbound') },
-        { key: "shipments", href: "/orders/shipments", label: t('sub.scm.shipments') },
-        { key: "returns", href: "/orders/returns", label: t('sub.scm.returns') },
-        { key: "inventory-audit", href: "/orders/inventory-audit", label: t('sub.scm.audit') },
-        { key: "quality-claims", href: "/orders/quality-claims", label: t('sub.scm.claims') }
-      ]
     }
   ]
 
@@ -228,7 +228,7 @@ export default function SidebarMenuList({
         <div className="pt-4 pb-2 border-t border-neutral-200 dark:border-neutral-800">
           <span className="text-[10px] font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider pl-4 mb-2 block">{t('nav.erpModules')}</span>
           {erpModules.map((mod) => {
-            if (mod.key !== "scm" && globalMenus[mod.key] === false) {
+            if (globalMenus[mod.key] === false) {
               return null
             }
 
@@ -237,11 +237,10 @@ export default function SidebarMenuList({
             const Icon = mod.icon
 
             const visibleSubItems = mod.subItems.filter(sub => {
-              if (mod.key === "scm") return true
               return globalMenus[mod.key + "_" + sub.key] !== false
             })
 
-            if (mod.key !== "scm" && visibleSubItems.length === 0) {
+            if (visibleSubItems.length === 0) {
               return null
             }
 

@@ -3,8 +3,8 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { Check, CreditCard, Box, Calculator, Users, FileText, CheckCircle2 } from "lucide-react";
-import { db } from "@/lib/firebase";
+import { Check, CreditCard, Box, Calculator, Users, FileText, CheckCircle2, Truck } from "lucide-react";
+import { db, auth } from "@/lib/firebase";
 import { doc, onSnapshot } from "firebase/firestore";
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -14,17 +14,24 @@ declare global {
   }
 }
 
+declare global {
+  interface Window {
+    IMP?: any;
+  }
+}
+
 const MODULES = [
-  { id: 'core', name: '기본 플랫폼 (필수)', price: 10000, required: true, icon: <Box className="w-5 h-5" />, desc: '창고, 재고 입출고, 사내 캘린더, 사내톡' },
-  { id: 'finance', name: '스마트 회계 & 세무', price: 30000, required: false, icon: <Calculator className="w-5 h-5" />, desc: '자동 전표, 통장 스크래핑, 세금계산서' },
-  { id: 'sales', name: '영업 & 구매 사이클', price: 20000, required: false, icon: <CreditCard className="w-5 h-5" />, desc: '견적-주문-출하 연계, 단가표, 포털' },
-  { id: 'production', name: '생산 & 다단계 BOM', price: 25000, required: false, icon: <Box className="w-5 h-5" />, desc: 'BOM 등록, 백플러시 자동 역산' },
-  { id: 'hr', name: '인사 & 급여', price: 20000, required: false, icon: <Users className="w-5 h-5" />, desc: '스마트 근태, 각종 수당 계산, 급여 명세서' },
-  { id: 'approval', name: '전자결재 & 통제', price: 15000, required: false, icon: <FileText className="w-5 h-5" />, desc: '결재 문서 빌더, 전표 자동 반영' },
+  { id: 'core', nameKey: 'mod.core', name: '기본 플랫폼 (필수)', price: 10000, required: true, icon: <Box className="w-5 h-5" />, descKey: 'mod.core.desc', desc: '창고, 재고 입출고, 사내 캘린더, 사내톡' },
+  { id: 'scm', nameKey: 'mod.scm', name: '스마트 SCM & 물류', price: 20000, required: false, icon: <Truck className="w-5 h-5" />, descKey: 'mod.scm.desc', desc: 'B2B 숏츠형 물류 뷰어, 수불 관리, 타임라인' },
+  { id: 'production', nameKey: 'mod.production', name: '생산 & 다단계 BOM', price: 25000, required: false, icon: <Box className="w-5 h-5" />, descKey: 'mod.production.desc', desc: 'BOM 등록, 백플러시 자동 역산' },
+  { id: 'sales', nameKey: 'mod.sales', name: '영업 & 구매 사이클', price: 20000, required: false, icon: <CreditCard className="w-5 h-5" />, descKey: 'mod.sales.desc', desc: '견적-주문-출하 연계, 단가표, 포털' },
+  { id: 'finance', nameKey: 'mod.finance', name: '스마트 회계 & 세무', price: 30000, required: false, icon: <Calculator className="w-5 h-5" />, descKey: 'mod.finance.desc', desc: '자동 전표, 통장 스크래핑, 세금계산서' },
+  { id: 'hr', nameKey: 'mod.hr', name: '인사 & 급여', price: 20000, required: false, icon: <Users className="w-5 h-5" />, descKey: 'mod.hr.desc', desc: '스마트 근태, 각종 수당 계산, 급여 명세서' },
+  { id: 'approval', nameKey: 'mod.approval', name: '전자결재 & 통제', price: 15000, required: false, icon: <FileText className="w-5 h-5" />, descKey: 'mod.approval.desc', desc: '결재 문서 빌더, 전표 자동 반영' }
 ];
 
 export default function BillingSettingsPage() {
-    const { t } = useLanguage();
+  const { t } = useLanguage();
   const { appUser } = useAuth();
   const [modules, setModules] = useState<any[]>(MODULES);
   const [selectedModules, setSelectedModules] = useState<Record<string, boolean>>({
@@ -64,7 +71,7 @@ export default function BillingSettingsPage() {
   }, [appUser]);
 
   const toggleModule = (id: string) => {
-    if (id === 'core') return; // core is always required
+    if (id === 'core') return;
     setSelectedModules(prev => ({
       ...prev,
       [id]: !prev[id]
@@ -84,15 +91,14 @@ export default function BillingSettingsPage() {
 
     let discountRate = 0;
     if (optionalCount === 5) {
-      discountRate = 0.25; // 25% discount for full suite
+      discountRate = 0.25;
     } else if (optionalCount >= 3) {
-      discountRate = 0.10; // 10% discount for 3+ modules
+      discountRate = 0.10;
     }
 
     const discountAmount = Math.floor(basePrice * discountRate);
     let finalPrice = basePrice - discountAmount;
     
-    // SLA 서비스 크레딧 적용
     let appliedCredits = 0;
     if (serviceCredits > 0) {
       if (serviceCredits >= finalPrice) {
@@ -111,12 +117,39 @@ export default function BillingSettingsPage() {
 
   const handleSubscribe = async () => {
     if (!agreePenalty) {
-      toast.error("중도 해지 및 환불 불가 정책에 동의해 주세요.");
+      toast.error(t('중도 해지 및 환불 불가 정책에 동의해 주세요.'));
       return;
     }
 
+    if (finalPrice === 0) {
+      try {
+        const token = await auth.currentUser?.getIdToken();
+        const res = await fetch("/api/portone/pay-with-credits", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            selectedModules,
+            totalAmount: appliedCredits
+          })
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || t('크레딧 결제 실패'));
+
+        toast.success(t('보유 크레딧만으로 100% 결제가 완료되어 모듈 구독이 즉시 활성화되었습니다!'));
+        setTimeout(() => window.location.reload(), 1500);
+        return;
+      } catch (err: any) {
+        toast.error(err.message || t('크레딧 결제 중 오류가 발생했습니다.'));
+        return;
+      }
+    }
+
     if (!(window as any).PortOne) {
-      toast.error("결제 모듈을 불러올 수 없습니다. 화면을 새로고침해 주세요.");
+      toast.error(t('결제 모듈을 불러올 수 없습니다. 화면을 새로고침해 주세요.'));
       return;
     }
 
@@ -127,10 +160,10 @@ export default function BillingSettingsPage() {
         storeId: process.env.NEXT_PUBLIC_PORTONE_STORE_ID,
         channelKey: process.env.NEXT_PUBLIC_PORTONE_CHANNEL_KEY,
         paymentId: paymentId,
-        orderName: '코빌원 모듈 구독 결제',
+        orderName: '코빌원 모듈 구독 결제 (크레딧 차감 적용)',
         totalAmount: finalPrice,
         currency: "CURRENCY_KRW",
-        payMethod: "CARD", // "EASY_PAY" requires explicit easyPay provider
+        payMethod: "CARD",
         customer: {
           customerId: appUser?.uid || "guest",
           fullName: appUser?.user_name || '고객',
@@ -145,19 +178,17 @@ export default function BillingSettingsPage() {
         return;
       }
 
-      toast.success('결제가 성공적으로 완료되었습니다! 선택하신 모듈이 활성화됩니다.');
-      // Note: Realistically, the server webhook processes this and updates Firestore.
+      toast.success(t('크레딧 차감 후 차액 결제가 완료되었습니다!'));
     } catch (err) {
-      toast.error('결제 중 오류가 발생했습니다.');
+      toast.error(t('결제 중 오류가 발생했습니다.'));
       console.error(err);
     }
   };
 
   return (
-    <div className="max-w-5xl mx-auto p-4 md:p-8 pt-20">
-      <h1 className="text-3xl font-bold mb-2">{t('모듈형 요금제 구독 설정')}</h1>
-      <p className="text-neutral-600 dark:text-neutral-400 mb-6">
-        {t('회사에 꼭 필요한 모듈만 선택하여 스마트하게 결제하세요. 3개 이상 선택 시 10%, 전체 선택 시 25% 할인 혜택이 적용됩니다.')}</p>
+    <div className="p-6 md:p-10 max-w-7xl mx-auto">
+        <h1 className="text-3xl font-black mb-2">{t('구독 및 빌링 설정')}</h1>
+        <p className="text-neutral-500 mb-8">{t('회사에 꼭 필요한 모듈만 선택하여 스마트하게 결제하세요. 3개 이상 선택 시 10%, 전체 선택 시 25% 할인 혜택이 적용됩니다.')}</p>
 
       {/* 보유 크레딧 및 AI 토큰 실시간 배지 */}
       <div className="mb-4 p-4 rounded-2xl bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-emerald-500/10 border border-emerald-200 dark:border-emerald-800 flex items-center justify-between">
@@ -178,6 +209,7 @@ export default function BillingSettingsPage() {
             {((appUser as any)?.ai_token_balance ?? 10000).toLocaleString()} Tokens
           </div>
         </div>
+      </div>
       {/* Real-time Staff Limit Info Banner */}
       <div className="mb-8 p-4 rounded-2xl bg-gradient-to-r from-blue-500/10 via-indigo-500/10 to-purple-500/10 border border-blue-200 dark:border-blue-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -202,11 +234,7 @@ export default function BillingSettingsPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2 space-y-4">
           <h2 className="text-xl font-bold mb-4">{t('선택 가능한 ERP 모듈')}</h2>
-          {[...modules].sort((a, b) => {
-            if (a.id === 'core') return -1;
-            if (b.id === 'core') return 1;
-            return b.price - a.price;
-          }).map(mod => {
+          {modules.map(mod => {
             const isSelected = selectedModules[mod.id];
             return (
               <div 
@@ -233,7 +261,7 @@ export default function BillingSettingsPage() {
                   <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center mb-1 gap-2">
                     <div className="flex items-center gap-2">
                       <div className="text-blue-600 dark:text-blue-400">{mod.icon}</div>
-                      <h3 className="font-bold text-lg">{mod.name}</h3>
+                      <h3 className="font-bold text-lg">{mod.nameKey ? t(mod.nameKey) : t(mod.name)}</h3>
                       {isSelected && (
                         <span className="px-2 py-0.5 bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 rounded-md text-xs font-bold">
                           ✓ {t('선택됨')}
@@ -250,7 +278,7 @@ export default function BillingSettingsPage() {
                       <span className="font-bold text-lg whitespace-nowrap">₩{mod.price.toLocaleString()}<span className="text-sm text-neutral-500 font-normal">{t('/월')}</span></span>
                     </div>
                   </div>
-                  <p className="text-sm text-neutral-500 dark:text-neutral-400">{mod.desc}</p>
+                  <p className="text-sm text-neutral-500 dark:text-neutral-400">{mod.descKey ? t(mod.descKey) : t(mod.desc)}</p>
                 </div>
               </div>
             );
@@ -260,6 +288,7 @@ export default function BillingSettingsPage() {
         <div>
           <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-6 sticky top-24 shadow-md">
             <h2 className="text-xl font-bold mb-6">{t('월 결제 예정액')}</h2>
+            <div className="space-y-3 mb-6">
               <div className="flex justify-between text-neutral-600 dark:text-neutral-400 font-medium">
                 <span>{t('선택된 모듈 금액')}</span>
                 <span>₩{basePrice.toLocaleString()}</span>
@@ -290,12 +319,13 @@ export default function BillingSettingsPage() {
               <label className="flex items-start gap-3 cursor-pointer">
                 <input 
                   type="checkbox" 
-                  className="mt-1 w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
+                  className="mt-1 w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500 shrink-0"
                   checked={agreePenalty}
                   onChange={(e) => setAgreePenalty(e.target.checked)}
                 />
                 <span className="text-sm text-neutral-700 dark:text-neutral-300 leading-tight">
-                  {t('[필수] 결제 후 7일이 경과했거나 시스템 사용 이력이 존재할 경우 당월 중도 환불 및 일할 정산은 전면 불가함을 확인하였으며, 서비스 환불 정책에 동의합니다.')}</span>
+                  {t('[필수] 결제 후 7일이 경과했거나 시스템 사용 이력이 존재할 경우 당월 중도 환불 및 일할 정산은 전면 불가함을 확인하였으며, 서비스 환불 정책에 동의합니다.')}
+                </span>
               </label>
             </div>
 
@@ -309,16 +339,21 @@ export default function BillingSettingsPage() {
               }`}
             >
               <CheckCircle2 className="w-5 h-5" />
-              {t('결제 및 구독 활성화')}</button>
+              {t('결제 및 구독 활성화')}
+            </button>
+
             <p className="text-xs text-center text-neutral-400 mt-4 leading-relaxed">
-              {t('결제 시 정기 결제용 빌링키가 등록되며 매월 자동 결제됩니다.')}<br/>
-              {t('모든 결제 내역은 암호화되어 안전하게 처리됩니다.')}</p>
+              {t('결제 시 정기 결제용 빌링키가 등록되며 매월 자동 결제됩니다.')}
+              <br />
+              {t('모든 결제 내역은 암호화되어 안전하게 처리됩니다.')}
+            </p>
 
             {/* 구독 해지 및 서비스 정책 안내 */}
-            <div className="mt-6 p-4 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed border border-neutral-100 dark:border-neutral-800">
+            <div className="mt-6 p-4 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed border border-neutral-100 dark:border-neutral-800 space-y-1">
               <h4 className="font-bold text-neutral-700 dark:text-neutral-300 mb-2">{t('구독 해지 및 서비스 정책 안내')}</h4>
-              • <strong>{t('14일 무상 테스트 제공:')}</strong> {t('코빌원은 결제 전 14일간의 전체 모듈 무제한 무료 체험 기간을 선제 제공합니다.')}<br/>
-              • <strong>{t('정기 자동결제 해지:')}</strong> {t('결제 후 서비스 이용 특성상 중도 환불은 제공되지 않으며, 구독 해지 신청 시 해당 결제 주기 종료일까지 서비스 정상 이용 후 익월부터 자동 결제가 정지됩니다.')}</div>
+              <p>• <strong>{t('14일 무상 테스트 제공:')}</strong> {t('코빌원은 결제 전 14일간의 전체 모듈 무제한 무료 체험 기간을 선제 제공합니다.')}</p>
+              <p>• <strong>{t('정기 자동결제 해지:')}</strong> {t('결제 후 서비스 이용 특성상 중도 환불은 제공되지 않으며, 구독 해지 신청 시 해당 결제 주기 종료일까지 서비스 정상 이용 후 익월부터 자동 결제가 정지됩니다.')}</p>
+            </div>
           </div>
         </div>
       </div>
