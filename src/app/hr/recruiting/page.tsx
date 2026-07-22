@@ -59,13 +59,13 @@ export default function RecruitingAtsPage() {
         
         <div className="space-y-3">
           {list.length === 0 && <p className="text-center text-sm text-gray-400 py-4">지원자 없음</p>}
-          {list.map(cand => (
-            <div key={cand.id} className="bg-white dark:bg-neutral-900 rounded-xl p-4 border border-gray-200 dark:border-neutral-800 shadow-sm cursor-pointer hover:border-indigo-300 transition-all">
+          {list.map(candidate => (
+            <div key={candidate.id} className="bg-white dark:bg-neutral-900 rounded-xl p-4 border border-gray-200 dark:border-neutral-800 shadow-sm cursor-pointer hover:border-indigo-300 transition-all">
               <div className="flex justify-between items-start mb-2">
-                <span className="font-bold text-gray-900 dark:text-white">{cand.name}</span>
-                {cand.aiScore && (
-                  <span className={`text-xs font-bold px-2 py-0.5 rounded-full flex items-center gap-1 ${cand.aiScore >= 90 ? 'bg-indigo-50 text-indigo-700' : 'bg-gray-100 text-gray-600'}`}>
-                    <BrainCircuit className="w-3 h-3" /> AI: {cand.aiScore}점
+                <span className="font-bold text-gray-900 dark:text-white">{candidate.name ?? '미상 지원자'}</span>
+                {(candidate.aiScore ?? 0) > 0 && (
+                  <span className={`text-xs font-bold px-2 py-0.5 rounded-full flex items-center gap-1 ${(candidate.aiScore ?? 0) >= 90 ? 'bg-indigo-50 text-indigo-700' : 'bg-gray-100 text-gray-600'}`}>
+                    <BrainCircuit className="w-3 h-3" /> AI: {(candidate.aiScore ?? 0)}점
                   </span>
                 )}
               </div>

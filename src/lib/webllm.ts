@@ -5,7 +5,8 @@ export const DEFAULT_MODEL_ID = "Qwen2-1.5B-Instruct-q4f16_1-MLC";
 export class LocalAiManager {
   private static instance: LocalAiManager | null = null;
   private engine: MLCEngine | null = null;
-  private isInitializing: boolean = false;
+  private initPromise: Promise<MLCEngine> | null = null;
+  private progressListeners: Set<(progress: number, text: string) => void> = new Set();
   private isModelLoaded: boolean = false;
   private conversationHistory: { role: string; content: string }[] = [];
 
@@ -25,40 +26,50 @@ export class LocalAiManager {
 
   public async initEngine(
     modelId: string = DEFAULT_MODEL_ID,
-    onProgress: (progress: number, text: string) => void
+    onProgress?: (progress: number, text: string) => void
   ): Promise<MLCEngine> {
+    if (onProgress) {
+      this.progressListeners.add(onProgress);
+    }
+
     if (this.isModelLoaded && this.engine) {
       return this.engine;
     }
 
-    if (this.isInitializing) {
-      throw new Error("AI 엔진이 이미 초기화 중입니다.");
+    if (this.initPromise) {
+      return this.initPromise;
     }
 
     if (!this.isWebGPUSupported()) {
       throw new Error("이 브라우저/기기는 WebGPU를 지원하지 않아 로컬 AI 구동이 불가능합니다.");
     }
 
-    this.isInitializing = true;
-    try {
-      const initProgressCallback = (report: InitProgressReport) => {
-        onProgress(report.progress, report.text);
-      };
+    this.initPromise = (async () => {
+      try {
+        const initProgressCallback = (report: InitProgressReport) => {
+          this.progressListeners.forEach(listener => listener(report.progress, report.text));
+        };
 
-      if (!this.engine) {
-        this.engine = new MLCEngine();
+        if (!this.engine) {
+          this.engine = new MLCEngine();
+        }
+        this.engine.setInitProgressCallback(initProgressCallback);
+        await this.engine.reload(modelId, { context_window_size: 4096 });
+        
+        this.isModelLoaded = true;
+        return this.engine;
+      } catch (error) {
+        console.error("Local AI Initialization Failed:", error);
+        this.engine = null;
+        this.isModelLoaded = false;
+        throw error;
       }
-      this.engine.setInitProgressCallback(initProgressCallback);
-      await this.engine.reload(modelId, { context_window_size: 4096 });
-      
-      this.isModelLoaded = true;
-      return this.engine;
-    } catch (error) {
-      console.error("Local AI Initialization Failed:", error);
-      throw error;
-    } finally {
-      this.isInitializing = false;
-    }
+    })().catch((err) => {
+      this.initPromise = null;
+      throw err;
+    });
+
+    return this.initPromise;
   }
 
   public async generateResponse(prompt: string, systemPrompt?: string): Promise<string> {

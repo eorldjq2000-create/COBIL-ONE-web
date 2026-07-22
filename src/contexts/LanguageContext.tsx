@@ -8,6 +8,7 @@ interface LanguageContextType {
   lang: Language;
   setLang: (lang: Language) => void;
   t: (key: string) => string;
+  formatCurrency: (amount: number) => string;
 }
 
 const translations: Record<Language, Record<string, string>> = {
@@ -510,8 +511,20 @@ export const LanguageProvider = ({ children }: { children: React.ReactNode }) =>
     return translations[lang]?.[key] || translations['KO']?.[key] || key;
   };
 
+  const formatCurrency = (amount: number): string => {
+    const safeAmount = amount ?? 0;
+    const config: Record<Language, { locale: string; currency: string }> = {
+      KO: { locale: 'ko-KR', currency: 'KRW' },
+      EN: { locale: 'en-US', currency: 'USD' },
+      JP: { locale: 'ja-JP', currency: 'JPY' },
+      ZH: { locale: 'zh-CN', currency: 'CNY' },
+    };
+    const { locale, currency } = config[lang] || config.KO;
+    return new Intl.NumberFormat(locale, { style: 'currency', currency, maximumFractionDigits: 0 }).format(safeAmount);
+  };
+
   return (
-    <LanguageContext.Provider value={{ lang, setLang, t }}>
+    <LanguageContext.Provider value={{ lang, setLang, t, formatCurrency }}>
       {children}
     </LanguageContext.Provider>
   );

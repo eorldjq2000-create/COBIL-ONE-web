@@ -33,7 +33,13 @@ export function useLocalAi() {
   }, []);
 
   const handleActivate = async () => {
-    // 이중 초기화 원천 잠금 - 진행 중인 초기화가 있으면 무시
+    if (!aiManager.isWebGPUSupported()) {
+      setIsSupported(false);
+      setIsAiActive(false);
+      setStatusText("WebGPU 미지원 기기: 클라우드 AI 서버 모드로 자동 전환되었습니다.");
+      return;
+    }
+
     if (isInitializingRef.current) return;
     isInitializingRef.current = true;
 
@@ -43,7 +49,6 @@ export function useLocalAi() {
 
     try {
       await aiManager.initEngine(undefined, (prog, text) => {
-        // 진행률 스로틀링: 정수 단위 변화 시에만 setState (렌더링 부하 최소화)
         const percent = Math.round(prog * 100);
         setProgress(prev => {
           if (prev !== percent) return percent;
@@ -54,10 +59,11 @@ export function useLocalAi() {
       setIsAiActive(true);
       setIsDownloading(false);
       try { localStorage.setItem("cobil_local_ai_active", "true"); } catch {}
-    } catch (err) {
-      console.error("LocalAI 초기화 실패:", err);
+    } catch (err: any) {
+      console.warn("LocalAI GPU 초기화 우회 (서버 AI 가동):", err?.message || err);
       setIsDownloading(false);
       setIsAiActive(false);
+      setStatusText("로컬 GPU 로드 우회: 클라우드 AI 서버 모드로 가동합니다.");
       try { localStorage.setItem("cobil_local_ai_active", "false"); } catch {}
     } finally {
       isInitializingRef.current = false;

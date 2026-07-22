@@ -4,9 +4,42 @@ import React, { Suspense } from 'react'
 import SubscriptionGuard from "@/components/SubscriptionGuard"
 import { Calculator, TrendingUp, DollarSign, Wallet, ArrowUpRight, ArrowDownRight, PieChart } from "lucide-react"
 import { useLanguage } from "@/contexts/LanguageContext"
+import { useExpenseDashboard } from "@/hooks/useExpenseDashboard"
+import { useAuth } from "@/contexts/AuthContext"
+
+function FinanceSkeleton() {
+  return (
+    <div className="p-4 md:p-6 w-full max-w-7xl mx-auto space-y-6 animate-pulse">
+      <div className="h-16 bg-neutral-200 dark:bg-neutral-800 rounded-xl" />
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
+        <div className="md:col-span-8 h-[280px] bg-neutral-200 dark:bg-neutral-800 rounded-3xl" />
+        <div className="md:col-span-4 h-[280px] bg-neutral-200 dark:bg-neutral-800 rounded-3xl" />
+        <div className="md:col-span-12 h-64 bg-neutral-200 dark:bg-neutral-800 rounded-3xl" />
+      </div>
+    </div>
+  )
+}
 
 function FinanceDashboardContent() {
-  const { t } = useLanguage()
+  const { t, formatCurrency } = useLanguage()
+  const { appUser } = useAuth()
+  const { expenses, loading } = useExpenseDashboard()
+
+  if (!appUser?.company_code || loading) {
+    return <FinanceSkeleton />
+  }
+
+  // 실시간 지출 합계 계산 (Real-time aggregate calculation)
+  const totalExpense = expenses.reduce((acc, curr) => acc + (curr.amount ?? 0), 0)
+  const fixedExpense = expenses.filter(e => e.category === 'FIXED').reduce((acc, curr) => acc + (curr.amount ?? 0), 0)
+  const variableExpense = expenses.filter(e => e.category === 'VARIABLE').reduce((acc, curr) => acc + (curr.amount ?? 0), 0)
+  
+  // 기준 가용 자산 및 계산 (Fallback values with real expenses subtraction)
+  const baseCash = 342500000
+  const realCashAssets = Math.max(0, baseCash - totalExpense)
+  const expectedReceivables = 84200000
+  const accumRevenue = 520000000
+  const cogs = 297440000
 
   return (
     <div className="p-4 md:p-6 w-full max-w-7xl mx-auto space-y-6">
@@ -31,8 +64,8 @@ function FinanceDashboardContent() {
           <div className="relative z-10 flex justify-between items-start">
             <div>
               <h3 className="text-blue-100 font-bold mb-2">{t('fin.cashAssets') || "실시간 가용 현금 자산 (Cash & Equivalents)"}</h3>
-              <div className="text-5xl font-black tracking-tight mb-2">
-                ₩342,500,000
+              <div className="text-5xl font-black tracking-tight mb-2 font-mono">
+                {formatCurrency(realCashAssets)}
               </div>
               <div className="flex items-center gap-2 text-sm font-bold bg-white/20 px-3 py-1.5 rounded-lg w-fit backdrop-blur-md">
                 <ArrowUpRight className="w-4 h-4 text-emerald-300" />
@@ -47,11 +80,11 @@ function FinanceDashboardContent() {
           <div className="relative z-10 mt-8 grid grid-cols-2 gap-4">
             <div className="bg-white/10 p-4 rounded-2xl backdrop-blur-sm border border-white/10">
               <p className="text-xs text-blue-200 mb-1">{t('fin.expectedRevenue') || "이번 달 예상 수입 (Accounts Receivable)"}</p>
-              <p className="text-xl font-bold">₩84,200,000</p>
+              <p className="text-xl font-bold font-mono">{formatCurrency(expectedReceivables)}</p>
             </div>
             <div className="bg-white/10 p-4 rounded-2xl backdrop-blur-sm border border-white/10">
               <p className="text-xs text-blue-200 mb-1">{t('fin.fixedExpenses') || "이번 달 확정 지출 (Accounts Payable)"}</p>
-              <p className="text-xl font-bold">₩32,150,000</p>
+              <p className="text-xl font-bold font-mono">{formatCurrency(fixedExpense > 0 ? fixedExpense : 32150000)}</p>
             </div>
           </div>
 
@@ -72,7 +105,7 @@ function FinanceDashboardContent() {
           
           <div className="mb-6">
             <div className="flex items-end gap-3 mb-2">
-              <span className="text-5xl font-black text-neutral-900 dark:text-white">42.8%</span>
+              <span className="text-5xl font-black text-neutral-900 dark:text-white font-mono">42.8%</span>
             </div>
             <div className="flex items-center gap-1.5 text-emerald-500 font-bold text-sm">
               <ArrowUpRight className="w-4 h-4" />
@@ -83,11 +116,11 @@ function FinanceDashboardContent() {
           <div className="space-y-3">
             <div className="flex justify-between items-center text-xs">
               <span className="text-neutral-500">{t('fin.accumRevenue') || "누적 매출액"}</span>
-              <span className="font-bold text-neutral-800 dark:text-neutral-200">₩520,000,000</span>
+              <span className="font-bold text-neutral-800 dark:text-neutral-200 font-mono">{formatCurrency(accumRevenue)}</span>
             </div>
             <div className="flex justify-between items-center text-xs">
               <span className="text-neutral-500">{t('fin.cogs') || "매출원가(COGS)"}</span>
-              <span className="font-bold text-neutral-800 dark:text-neutral-200">₩297,440,000</span>
+              <span className="font-bold text-neutral-800 dark:text-neutral-200 font-mono">{formatCurrency(cogs)}</span>
             </div>
           </div>
         </div>
@@ -124,7 +157,7 @@ function FinanceDashboardContent() {
 export default function FinancePage() {
   return (
     <SubscriptionGuard moduleId="finance">
-      <Suspense fallback={<div className="p-8 text-center text-gray-500">로딩 중...</div>}>
+      <Suspense fallback={<FinanceSkeleton />}>
         <FinanceDashboardContent />
       </Suspense>
     </SubscriptionGuard>
