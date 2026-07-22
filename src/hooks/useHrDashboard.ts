@@ -337,12 +337,13 @@ export function useHrDashboard() {
       );
       
       const taxable = defaultBase + calculatedBonus;
-      const pension = Math.floor(taxable * (payrollSettings.nationalPension / 100) / 10) * 10;
-      const health = Math.floor(taxable * (payrollSettings.healthInsurance / 100) / 10) * 10;
-      const longTermCare = Math.floor(health * (payrollSettings.longTermCare / 100) / 10) * 10;
-      const employment = Math.floor(taxable * (payrollSettings.employmentInsurance / 100) / 10) * 10;
-      const incomeTax = Math.floor(taxable * (payrollSettings.incomeTaxRate / 100) / 10) * 10;
-      const localTax = Math.floor(incomeTax * (payrollSettings.localTaxRate / 100) / 10) * 10;
+      const settings = payrollSettings || defaultPayrollSettings;
+      const pension = Math.floor(taxable * ((settings.nationalPension || 4.5) / 100) / 10) * 10;
+      const health = Math.floor(taxable * ((settings.healthInsurance || 3.545) / 100) / 10) * 10;
+      const longTermCare = Math.floor(health * ((settings.longTermCare || 12.95) / 100) / 10) * 10;
+      const employment = Math.floor(taxable * ((settings.employmentInsurance || 0.9) / 100) / 10) * 10;
+      const incomeTax = Math.floor(taxable * ((settings.incomeTaxRate || 3.0) / 100) / 10) * 10;
+      const localTax = Math.floor(incomeTax * ((settings.localTaxRate || 10.0) / 100) / 10) * 10;
       const totalDeduction = pension + health + longTermCare + employment + incomeTax + localTax;
 
       return {
