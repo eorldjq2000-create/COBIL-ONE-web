@@ -3,6 +3,7 @@
 import React from 'react';
 import { ApprovalCategory } from '@/hooks/useApprovalDashboard';
 import { FileText, Clock, CheckSquare, Inbox, BookOpen, Settings } from 'lucide-react';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface ApprovalSidebarProps {
   activeCategory: ApprovalCategory;
@@ -20,41 +21,42 @@ export default function ApprovalSidebar({
   onSelectCategory,
   counts
 }: ApprovalSidebarProps) {
+  const { t } = useLanguage();
   
   const menuGroups = [
     {
-      title: "내 결재",
+      title: t('app.menuMyApproval') || "내 결재",
       icon: CheckSquare,
       items: [
-        { id: "pending" as ApprovalCategory, label: "승인 대기", count: counts.pending },
-        { id: "to_check" as ApprovalCategory, label: "확인할 문서" },
-        { id: "processed" as ApprovalCategory, label: "내가 처리한 문서", count: counts.processed }
+        { id: "pending" as ApprovalCategory, label: t('app.lblPending') || "승인 대기", count: counts.pending },
+        { id: "to_check" as ApprovalCategory, label: t('app.lblToCheck') || "확인할 문서" },
+        { id: "processed" as ApprovalCategory, label: t('app.lblProcessed') || "내가 처리한 문서", count: counts.processed }
       ]
     },
     {
-      title: "내 문서",
+      title: t('app.menuMyDocs') || "내 문서",
       icon: FileText,
       items: [
-        { id: "my_drafts" as ApprovalCategory, label: "내가 기안" },
-        { id: "my_progress" as ApprovalCategory, label: "진행 중", count: counts.my_progress },
-        { id: "my_completed" as ApprovalCategory, label: "완료" },
-        { id: "my_rejected" as ApprovalCategory, label: "반려" },
-        { id: "my_temp" as ApprovalCategory, label: "임시 저장" }
+        { id: "my_drafts" as ApprovalCategory, label: t('app.lblMyDrafts') || "내가 기안" },
+        { id: "my_progress" as ApprovalCategory, label: t('app.lblMyProgress') || "진행 중", count: counts.my_progress },
+        { id: "my_completed" as ApprovalCategory, label: t('app.lblCompleted') || "완료" },
+        { id: "my_rejected" as ApprovalCategory, label: t('app.lblRejected') || "반려" },
+        { id: "my_temp" as ApprovalCategory, label: t('app.lblTemp') || "임시 저장" }
       ]
     },
     {
-      title: "문서함",
+      title: t('app.menuDocBox') || "문서함",
       icon: Inbox,
       items: [
-        { id: "all_docs" as ApprovalCategory, label: "전체 문서", count: counts.all_docs },
-        { id: "ref_docs" as ApprovalCategory, label: "참조 문서" }
+        { id: "all_docs" as ApprovalCategory, label: t('app.lblAllDocs') || "전체 문서", count: counts.all_docs },
+        { id: "ref_docs" as ApprovalCategory, label: t('app.lblRefDocs') || "참조 문서" }
       ]
     },
     {
-      title: "관리",
+      title: t('app.menuManage') || "관리",
       icon: Settings,
       items: [
-        { id: "form_manage" as ApprovalCategory, label: "결재 양식 관리" }
+        { id: "form_manage" as ApprovalCategory, label: t('app.lblFormManage') || "결재 양식 관리" }
       ]
     }
   ];

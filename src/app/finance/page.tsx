@@ -3,8 +3,11 @@
 import React, { Suspense } from 'react'
 import SubscriptionGuard from "@/components/SubscriptionGuard"
 import { Calculator, TrendingUp, DollarSign, Wallet, ArrowUpRight, ArrowDownRight, PieChart } from "lucide-react"
+import { useLanguage } from "@/contexts/LanguageContext"
 
 function FinanceDashboardContent() {
+  const { t } = useLanguage()
+
   return (
     <div className="p-4 md:p-6 w-full max-w-7xl mx-auto space-y-6">
       {/* Header */}
@@ -14,8 +17,8 @@ function FinanceDashboardContent() {
             <Calculator className="w-6 h-6" />
           </div>
           <div>
-            <h1 className="text-xl font-extrabold text-gray-900 dark:text-white">회계 및 재무 대시보드</h1>
-            <p className="text-xs text-gray-400 mt-0.5">실시간 현금 흐름 및 매출 총이익률 요약</p>
+            <h1 className="text-xl font-extrabold text-gray-900 dark:text-white">{t('fin.title') || "회계 및 재무 대시보드"}</h1>
+            <p className="text-xs text-gray-400 mt-0.5">{t('fin.subtitle') || "실시간 현금 흐름 및 매출 총이익률 요약"}</p>
           </div>
         </div>
       </div>
@@ -27,13 +30,13 @@ function FinanceDashboardContent() {
         <div className="md:col-span-8 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-3xl p-8 text-white shadow-lg relative overflow-hidden flex flex-col justify-between min-h-[280px]">
           <div className="relative z-10 flex justify-between items-start">
             <div>
-              <h3 className="text-blue-100 font-bold mb-2">실시간 가용 현금 자산 (Cash & Equivalents)</h3>
+              <h3 className="text-blue-100 font-bold mb-2">{t('fin.cashAssets') || "실시간 가용 현금 자산 (Cash & Equivalents)"}</h3>
               <div className="text-5xl font-black tracking-tight mb-2">
                 ₩342,500,000
               </div>
               <div className="flex items-center gap-2 text-sm font-bold bg-white/20 px-3 py-1.5 rounded-lg w-fit backdrop-blur-md">
                 <ArrowUpRight className="w-4 h-4 text-emerald-300" />
-                <span>전월 대비 +15.4% 증가</span>
+                <span>{t('fin.momGrowth') || "전월 대비 +15.4% 증가"}</span>
               </div>
             </div>
             <div className="bg-white/10 p-4 rounded-2xl backdrop-blur-sm">
@@ -43,11 +46,11 @@ function FinanceDashboardContent() {
 
           <div className="relative z-10 mt-8 grid grid-cols-2 gap-4">
             <div className="bg-white/10 p-4 rounded-2xl backdrop-blur-sm border border-white/10">
-              <p className="text-xs text-blue-200 mb-1">이번 달 예상 수입 (Accounts Receivable)</p>
+              <p className="text-xs text-blue-200 mb-1">{t('fin.expectedRevenue') || "이번 달 예상 수입 (Accounts Receivable)"}</p>
               <p className="text-xl font-bold">₩84,200,000</p>
             </div>
             <div className="bg-white/10 p-4 rounded-2xl backdrop-blur-sm border border-white/10">
-              <p className="text-xs text-blue-200 mb-1">이번 달 확정 지출 (Accounts Payable)</p>
+              <p className="text-xs text-blue-200 mb-1">{t('fin.fixedExpenses') || "이번 달 확정 지출 (Accounts Payable)"}</p>
               <p className="text-xl font-bold">₩32,150,000</p>
             </div>
           </div>
@@ -61,7 +64,7 @@ function FinanceDashboardContent() {
         {/* Tier 1 Hero Tile: 매출 총이익률 (Gross Margin) */}
         <div className="md:col-span-4 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-3xl p-8 shadow-sm flex flex-col justify-center min-h-[280px]">
           <div className="flex items-center justify-between mb-6">
-            <h3 className="text-sm font-bold text-neutral-500 dark:text-neutral-400">매출 총이익률 (Gross Margin)</h3>
+            <h3 className="text-sm font-bold text-neutral-500 dark:text-neutral-400">{t('fin.grossMargin') || "매출 총이익률 (Gross Margin)"}</h3>
             <div className="p-2 bg-emerald-50 dark:bg-emerald-900/30 rounded-lg text-emerald-600">
               <PieChart className="w-5 h-5" />
             </div>
@@ -73,17 +76,17 @@ function FinanceDashboardContent() {
             </div>
             <div className="flex items-center gap-1.5 text-emerald-500 font-bold text-sm">
               <ArrowUpRight className="w-4 h-4" />
-              <span>업계 평균(35%) 상회</span>
+              <span>{t('fin.aboveAvg') || "업계 평균(35%) 상회"}</span>
             </div>
           </div>
 
           <div className="space-y-3">
             <div className="flex justify-between items-center text-xs">
-              <span className="text-neutral-500">누적 매출액</span>
+              <span className="text-neutral-500">{t('fin.accumRevenue') || "누적 매출액"}</span>
               <span className="font-bold text-neutral-800 dark:text-neutral-200">₩520,000,000</span>
             </div>
             <div className="flex justify-between items-center text-xs">
-              <span className="text-neutral-500">매출원가(COGS)</span>
+              <span className="text-neutral-500">{t('fin.cogs') || "매출원가(COGS)"}</span>
               <span className="font-bold text-neutral-800 dark:text-neutral-200">₩297,440,000</span>
             </div>
           </div>
@@ -93,7 +96,7 @@ function FinanceDashboardContent() {
         <div className="md:col-span-12 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-3xl p-6 shadow-sm">
           <h3 className="text-sm font-bold text-neutral-800 dark:text-neutral-200 mb-6 flex items-center gap-2">
             <DollarSign className="w-5 h-5 text-blue-500" />
-            AI 기반 30일 현금 흐름 예측 (Cash Flow Forecast)
+            {t('fin.cashForecast') || "AI 기반 30일 현금 흐름 예측 (Cash Flow Forecast)"}
           </h3>
           <div className="h-40 flex items-end gap-2">
             {/* Inline mock trend graph */}
@@ -107,9 +110,9 @@ function FinanceDashboardContent() {
             ))}
           </div>
           <div className="mt-4 flex justify-between text-[10px] text-neutral-400 font-bold uppercase tracking-wider">
-            <span>과거 30일 (Historical)</span>
-            <span>현재 (Today)</span>
-            <span className="text-blue-500">향후 30일 예측 (Predicted)</span>
+            <span>{t('fin.past30') || "과거 30일 (Historical)"}</span>
+            <span>{t('fin.today') || "현재 (Today)"}</span>
+            <span className="text-blue-500">{t('fin.next30') || "향후 30일 예측 (Predicted)"}</span>
           </div>
         </div>
 

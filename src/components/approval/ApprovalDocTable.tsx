@@ -5,6 +5,7 @@ import { ChevronRight, Clock, CheckCircle2, XCircle, FileText, Send, X, FastForw
 import { RankWeight } from '@/contexts/AuthContext';
 import { usePagination } from "@/hooks/usePagination"
 import Pagination from "@/components/common/Pagination"
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface ApprovalDocTableProps {
   filteredDocs: any[];
@@ -18,12 +19,6 @@ interface ApprovalDocTableProps {
   appUser: any;
 }
 
-const STATUS_CONF: Record<string, { label: string; color: string; icon: any }> = {
-  PENDING:  { label: '결재중',   color: 'bg-yellow-150 text-yellow-750 dark:bg-yellow-950/30 dark:text-yellow-450', icon: Clock },
-  APPROVED: { label: '승인완료', color: 'bg-green-150 text-green-750 dark:bg-green-950/30 dark:text-green-450',  icon: CheckCircle2 },
-  REJECTED: { label: '반려',    color: 'bg-red-150 text-red-650 dark:bg-red-950/30 dark:text-red-450',      icon: XCircle },
-};
-
 export default function ApprovalDocTable({
   filteredDocs,
   loading,
@@ -35,7 +30,14 @@ export default function ApprovalDocTable({
   onReserve,
   appUser
 }: ApprovalDocTableProps) {
+  const { t } = useLanguage();
   const [processing, setProcessing] = useState(false);
+
+  const STATUS_CONF: Record<string, { label: string; color: string; icon: any }> = {
+    PENDING:  { label: t('app.stPending') || '결재중',   color: 'bg-yellow-150 text-yellow-750 dark:bg-yellow-950/30 dark:text-yellow-450', icon: Clock },
+    APPROVED: { label: t('app.stApproved') || '승인완료', color: 'bg-green-150 text-green-750 dark:bg-green-950/30 dark:text-green-450',  icon: CheckCircle2 },
+    REJECTED: { label: t('app.stRejected') || '반려',    color: 'bg-red-150 text-red-650 dark:bg-red-950/30 dark:text-red-450',      icon: XCircle },
+  };
 
   const handleAction = async (action: "APPROVED" | "REJECTED") => {
     if (!selectedDoc) return;
@@ -58,7 +60,8 @@ export default function ApprovalDocTable({
           if (step.status === 'APPROVED') {
             badgeColor = 'bg-green-100 text-green-700 border-green-200 dark:bg-green-900/30 dark:text-green-400 dark:border-green-800/50';
           } else if (step.status === 'SKIPPED') {
-            badgeColor = 'bg-purple-100 text-purple-700 border-purple-200 dark:bg-purple-900/30 dark:text-purple-400 dark:border-purple-800/50';
+            badgeColor = 'bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-800/50';
+            icon = <FastForward className="w-3 h-3 inline mr-0.5" />;
           } else if (step.status === 'REJECTED') {
             badgeColor = 'bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800/50';
           } else if (step.is_auto_approved) {
@@ -97,20 +100,20 @@ export default function ApprovalDocTable({
         <table className="w-full text-sm">
           <thead className="bg-gray-50 dark:bg-neutral-850 text-xs uppercase text-gray-500 font-bold border-b border-gray-150 dark:border-neutral-800">
             <tr>
-              <th className="px-4 py-3 text-left">구분</th>
-              <th className="px-4 py-3 text-left">제목</th>
-              <th className="px-4 py-3 text-center">기안자</th>
-              <th className="px-4 py-3 text-center">결재선 진행도</th>
-              <th className="px-4 py-3 text-right">금액</th>
-              <th className="px-4 py-3 text-center">상태</th>
+              <th className="px-4 py-3 text-left">{t('app.colCategory') || "구분"}</th>
+              <th className="px-4 py-3 text-left">{t('app.colTitle') || "제목"}</th>
+              <th className="px-4 py-3 text-center">{t('app.colRequester') || "기안자"}</th>
+              <th className="px-4 py-3 text-center">{t('app.colProgress') || "결재선 진행도"}</th>
+              <th className="px-4 py-3 text-right">{t('app.colAmount') || "금액"}</th>
+              <th className="px-4 py-3 text-center">{t('tbl.status') || "상태"}</th>
               <th className="px-4 py-3 text-center w-10"></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100 dark:divide-neutral-800 font-medium">
             {loading ? (
-              <tr><td colSpan={7} className="py-8 text-center text-gray-400">결재 문서를 불러오는 중...</td></tr>
+              <tr><td colSpan={7} className="py-8 text-center text-gray-400">{t('app.loading') || "결재 문서를 불러오는 중..."}</td></tr>
             ) : paginatedData.length === 0 ? (
-              <tr><td colSpan={7} className="py-8 text-center text-gray-400">표시할 결재 문서가 없습니다.</td></tr>
+              <tr><td colSpan={7} className="py-8 text-center text-gray-400">{t('app.noDocs') || "표시할 결재 문서가 없습니다."}</td></tr>
             ) : (
               paginatedData.map((item) => {
                 const st = STATUS_CONF[item.status] || STATUS_CONF.PENDING;

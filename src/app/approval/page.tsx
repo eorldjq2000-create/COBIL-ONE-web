@@ -8,9 +8,11 @@ import ApprovalSidebar from '@/components/approval/ApprovalSidebar';
 import ApprovalDocTable from '@/components/approval/ApprovalDocTable';
 import ApprovalFormModal from '@/components/approval/ApprovalFormModal';
 import { FileText, Plus } from "lucide-react";
+import { useLanguage } from '@/contexts/LanguageContext';
 
 function ApprovalContent() {
   const { appUser } = useAuth();
+  const { t } = useLanguage();
   const {
     loading,
     activeCategory,
@@ -37,8 +39,8 @@ function ApprovalContent() {
             <FileText className="w-6 h-6" />
           </div>
           <div>
-            <h1 className="text-xl font-extrabold text-gray-900 dark:text-white">다목적 전자결재 시스템</h1>
-            <p className="text-xs text-gray-400 mt-0.5">결재 기안, 휴가신청서 등 전자결재선 승인 관리</p>
+            <h1 className="text-xl font-extrabold text-gray-900 dark:text-white">{t('app.title') || "다목적 전자결재 시스템"}</h1>
+            <p className="text-xs text-gray-400 mt-0.5">{t('app.subtitle') || "결재 기안, 휴가신청서 등 전자결재선 승인 관리"}</p>
           </div>
         </div>
 
@@ -46,7 +48,7 @@ function ApprovalContent() {
           onClick={() => setShowFormModal(true)}
           className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs shadow-sm flex items-center gap-1 transition"
         >
-          <Plus className="w-4 h-4" /> 결재 기안서 작성
+          <Plus className="w-4 h-4" /> {t('app.createDraft') || "결재 기안서 작성"}
         </button>
       </div>
 
@@ -57,9 +59,9 @@ function ApprovalContent() {
             <FileText className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-xs text-gray-500 font-medium">결재 대기 문서</p>
+            <p className="text-xs text-gray-500 font-medium">{t('app.kpiPending') || "결재 대기 문서"}</p>
             <p className="text-lg font-bold text-gray-900 dark:text-white">
-              {counts.pending}건
+              {counts.pending}{t('wh.unitCount') || "건"}
             </p>
           </div>
         </div>
@@ -69,9 +71,9 @@ function ApprovalContent() {
             <FileText className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-xs text-gray-500 font-medium">내가 상신한 기안 (진행)</p>
+            <p className="text-xs text-gray-500 font-medium">{t('app.kpiMyProgress') || "내가 상신한 기안 (진행)"}</p>
             <p className="text-lg font-bold text-gray-900 dark:text-white">
-              {counts.my_progress}건
+              {counts.my_progress}{t('wh.unitCount') || "건"}
             </p>
           </div>
         </div>
@@ -81,9 +83,9 @@ function ApprovalContent() {
             <FileText className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-xs text-gray-500 font-medium">내가 처리한 결재</p>
+            <p className="text-xs text-gray-500 font-medium">{t('app.kpiProcessed') || "내가 처리한 결재"}</p>
             <p className="text-lg font-bold text-gray-900 dark:text-white">
-              {counts.processed}건
+              {counts.processed}{t('wh.unitCount') || "건"}
             </p>
           </div>
         </div>
@@ -93,9 +95,9 @@ function ApprovalContent() {
             <FileText className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-xs text-gray-500 font-medium">전체 문서함</p>
+            <p className="text-xs text-gray-500 font-medium">{t('app.kpiAllDocs') || "전체 문서함"}</p>
             <p className="text-lg font-bold text-gray-900 dark:text-white">
-              {counts.all_docs}건
+              {counts.all_docs}{t('wh.unitCount') || "건"}
             </p>
           </div>
         </div>
