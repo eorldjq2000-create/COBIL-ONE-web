@@ -391,9 +391,6 @@ export default function AiSearchTab({
             onDownloadRequest={() => downloads.handleDownloadWarehouse(lists[0]?.id || "wh-1", lists[0]?.list_name || "1번 창고")}
           />
 
-          {/* AI 이상징후 자동 감사 (Fraud & Anomaly Guard) */}
-          <AiAnomalyGuardCard />
-
           {/* Phase 2 Coming Soon 로드맵 안내 카드 */}
           <RoadmapComingSoonSection />
 
