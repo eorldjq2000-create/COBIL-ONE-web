@@ -5,9 +5,11 @@ import SubscriptionGuard from "@/components/SubscriptionGuard";
 import ExpenseCalendarTab from "@/components/finance/ExpenseCalendarTab";
 import { useFinanceFormulas } from "@/hooks/useFinanceFormulas";
 import { Landmark, Receipt, Calculator, Settings } from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 function ExpensesContent() {
   const { calcDecliningBalance } = useFinanceFormulas();
+  const { t } = useLanguage();
 
   // 감가상각 대사 폼 상태
   const [cost, setCost] = useState("10000000");
@@ -130,14 +132,14 @@ function ExpensesContent() {
   return (
     <div className="p-4 md:p-6 w-full max-w-7xl mx-auto space-y-6">
       {/* 상단 헤더 */}
-      <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4 shadow-sm">
+      <div className="sticky top-0 z-40 bg-white/80 dark:bg-neutral-900/80 backdrop-blur-md border border-gray-200 dark:border-neutral-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4 shadow-sm">
         <div className="flex items-center gap-3">
           <div className="p-2.5 bg-indigo-50 dark:bg-indigo-900/30 rounded-lg text-indigo-650">
             <Landmark className="w-6 h-6" />
           </div>
           <div>
-            <h1 className="text-xl font-extrabold text-gray-900 dark:text-white">지점별 지출 현황 (캘린더)</h1>
-            <p className="text-xs text-gray-400 mt-0.5">고정 지출 및 변동 지출을 필터링하여 조회하며 세무 컴플라이언스를 검증합니다.</p>
+            <h1 className="text-xl font-extrabold text-gray-900 dark:text-white">{t('fin.exp.title')}</h1>
+            <p className="text-xs text-gray-400 mt-0.5">{t('fin.exp.subtitle')}</p>
           </div>
         </div>
       </div>
@@ -146,39 +148,39 @@ function ExpensesContent() {
       <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-6 shadow-sm space-y-6">
         <div>
           <h2 className="text-sm font-extrabold text-gray-900 dark:text-white flex items-center gap-2">
-            🛡️ 2026 차세대 금융-세무 가산세 룰 엔진 (V15.2)
+            🛡️ {t('fin.exp.taxRuleTitle')}
           </h2>
-          <p className="text-[11px] text-gray-400 mt-0.5">국세기본법 제47조의5 및 IFRS 18 투자 범주 영업외 격리 정책 모니터링</p>
+          <p className="text-[11px] text-gray-400 mt-0.5">{t('fin.exp.taxRuleSubtitle')}</p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* 감가상각 이중 대사 */}
           <div className="p-4 border border-gray-100 dark:border-neutral-800 rounded-lg space-y-3">
             <h3 className="text-xs font-bold text-gray-800 dark:text-neutral-250 flex items-center gap-1.5">
-              <Calculator className="w-4 h-4 text-indigo-600" /> 감가상각 5년 정률법 대사
+              <Calculator className="w-4 h-4 text-indigo-600" /> {t('fin.exp.depTitle')}
             </h3>
             
             <div className="grid grid-cols-2 gap-2 text-[10px]">
               <div>
-                <span className="text-gray-400">취득원가</span>
+                <span className="text-gray-400">{t('fin.exp.cost')}</span>
                 <input type="number" className="w-full border p-1 rounded bg-transparent mt-0.5" value={cost} onChange={e=>setCost(e.target.value)}/>
               </div>
               <div>
-                <span className="text-gray-400">잔존가치</span>
+                <span className="text-gray-400">{t('fin.exp.salvage')}</span>
                 <input type="number" className="w-full border p-1 rounded bg-transparent mt-0.5" value={salvage} onChange={e=>setSalvage(e.target.value)}/>
               </div>
               <div>
-                <span className="text-gray-400">전기말 장부가액</span>
+                <span className="text-gray-400">{t('fin.exp.prevBook')}</span>
                 <input type="number" className="w-full border p-1 rounded bg-transparent mt-0.5" value={prevBookValue} onChange={e=>setPrevBookValue(e.target.value)}/>
               </div>
               <div>
-                <span className="text-gray-400">현재 상각 연차</span>
+                <span className="text-gray-400">{t('fin.exp.currentYear')}</span>
                 <input type="number" className="w-full border p-1 rounded bg-transparent mt-0.5" value={currentYear} onChange={e=>setCurrentYear(e.target.value)}/>
               </div>
             </div>
 
             <button onClick={handleDepreciateDoubleCheck} disabled={loading} className="w-full py-1.5 bg-indigo-600 text-white rounded text-[10px] font-bold">
-              상각비 이중 대사 검증
+              {t('fin.exp.btnDep')}
             </button>
             {depResult && <p className="text-[10px] text-indigo-600 dark:text-indigo-400 leading-relaxed font-semibold">{depResult}</p>}
           </div>
@@ -186,22 +188,22 @@ function ExpensesContent() {
           {/* 원천징수 지연가산세 */}
           <div className="p-4 border border-gray-100 dark:border-neutral-800 rounded-lg space-y-3">
             <h3 className="text-xs font-bold text-gray-800 dark:text-neutral-250 flex items-center gap-1.5">
-              <Receipt className="w-4 h-4 text-indigo-600" /> 원천징수 지연가산세 (최대 10%)
+              <Receipt className="w-4 h-4 text-indigo-600" /> {t('fin.exp.penaltyTitle')}
             </h3>
 
             <div className="space-y-2 text-[10px]">
               <div>
-                <span className="text-gray-400">미납세액 (원)</span>
+                <span className="text-gray-400">{t('fin.exp.unpaid')}</span>
                 <input type="number" className="w-full border p-1.5 rounded bg-transparent mt-0.5" value={unpaidTax} onChange={e=>setUnpaidTax(e.target.value)}/>
               </div>
               <div>
-                <span className="text-gray-400">지연 일수</span>
+                <span className="text-gray-400">{t('fin.exp.delayDays')}</span>
                 <input type="number" className="w-full border p-1.5 rounded bg-transparent mt-0.5" value={delayDays} onChange={e=>setDelayDays(e.target.value)}/>
               </div>
             </div>
 
             <button onClick={handleCalculatePenalty} disabled={loading} className="w-full py-1.5 bg-indigo-600 text-white rounded text-[10px] font-bold">
-              지연 가산세 계산
+              {t('fin.exp.btnPenalty')}
             </button>
             {penaltyResult && <p className="text-[10px] text-indigo-600 dark:text-indigo-400 leading-relaxed font-semibold">{penaltyResult}</p>}
           </div>
@@ -209,20 +211,20 @@ function ExpensesContent() {
           {/* IFRS 18 투자분류 격리 */}
           <div className="p-4 border border-gray-100 dark:border-neutral-800 rounded-lg space-y-3">
             <h3 className="text-xs font-bold text-gray-800 dark:text-neutral-250 flex items-center gap-1.5">
-              <Settings className="w-4 h-4 text-indigo-600" /> IFRS 18 투자 손익 범주 분류
+              <Settings className="w-4 h-4 text-indigo-600" /> {t('fin.exp.ifrsTitle')}
             </h3>
 
             <div className="space-y-2 text-[10px]">
-              <span className="text-gray-400">관계기업/공동기업 유형</span>
+              <span className="text-gray-400">{t('fin.exp.relType')}</span>
               <select className="w-full border p-1.5 rounded bg-transparent text-gray-900 dark:text-white mt-0.5" value={relType} onChange={e=>setRelType(e.target.value)}>
-                <option value="Associate">관계기업 (Associate)</option>
-                <option value="Joint_Venture">공동기업 (Joint Venture)</option>
-                <option value="Subsidiary">종속기업 (Operating Area)</option>
+                <option value="Associate">{t('fin.exp.associate')}</option>
+                <option value="Joint_Venture">{t('fin.exp.joint')}</option>
+                <option value="Subsidiary">{t('fin.exp.subsidiary')}</option>
               </select>
             </div>
 
             <button onClick={handleIfrsClassify} disabled={loading} className="w-full py-1.5 bg-indigo-600 text-white rounded text-[10px] font-bold">
-              IFRS 18 계정 분류 판별
+              {t('fin.exp.btnIfrs')}
             </button>
             {classifyResult && <p className="text-[10px] text-indigo-600 dark:text-indigo-400 leading-relaxed font-semibold">{classifyResult}</p>}
           </div>
@@ -238,7 +240,7 @@ function ExpensesContent() {
 export default function ExpensesPage() {
   return (
     <SubscriptionGuard moduleId="finance">
-      <Suspense fallback={<div className="p-8 text-center text-gray-500">지출 현황 데이터 로딩 중...</div>}>
+      <Suspense fallback={<div className="p-8 text-center text-gray-500">로딩 중...</div>}>
         <ExpensesContent />
       </Suspense>
     </SubscriptionGuard>
