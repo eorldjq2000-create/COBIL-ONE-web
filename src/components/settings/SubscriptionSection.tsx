@@ -158,29 +158,37 @@ export default function SubscriptionSection({
           </p>
         </div>
         
-        <div className="flex gap-3 w-full md:w-auto">
-          <button 
-            onClick={() => router.push('/billing')}
-            className="flex-1 md:flex-none whitespace-nowrap px-4 py-2 bg-neutral-200 hover:bg-neutral-300 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 font-bold rounded-lg transition-colors text-sm"
-          >
-            요금제 변경
-          </button>
-          
-          {appUser?.subscriptionStatus === 'ACTIVE' ? (
+        <div className="flex flex-col gap-3 w-full md:w-auto">
+          {appUser?.serviceCredits > 0 && (
+            <div className="flex items-center justify-between md:justify-start gap-2 px-4 py-2 bg-green-50 dark:bg-green-900/10 border border-green-200 dark:border-green-900/30 rounded-lg">
+              <span className="text-sm font-medium text-green-700 dark:text-green-400">보유 크레딧</span>
+              <span className="text-sm font-bold text-green-700 dark:text-green-400">₩{appUser.serviceCredits.toLocaleString()}</span>
+            </div>
+          )}
+          <div className="flex gap-3 w-full md:w-auto">
             <button 
-              onClick={handleCancelSubscription}
-              className="flex-1 md:flex-none whitespace-nowrap px-4 py-2 border border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900/50 dark:text-red-400 dark:hover:bg-red-900/20 font-bold rounded-lg transition-colors text-sm"
+              onClick={() => router.push('/billing')}
+              className="flex-1 md:flex-none whitespace-nowrap px-4 py-2 bg-neutral-200 hover:bg-neutral-300 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-800 dark:text-neutral-200 font-bold rounded-lg transition-colors text-sm"
             >
-              구독 해지
+              요금제 변경
             </button>
-          ) : appUser?.subscriptionStatus === 'CANCELED' && appUser?.subscription_end_date && new Date(appUser.subscription_end_date.seconds * 1000) > new Date() ? (
-            <button 
-              onClick={handleResumeSubscription}
-              className="flex-1 md:flex-none whitespace-nowrap px-4 py-2 border border-green-500 text-green-600 hover:bg-green-50 dark:border-green-800 dark:text-green-400 dark:hover:bg-green-900/20 font-bold rounded-lg transition-colors text-sm shadow-sm"
-            >
-              구독 해지 철회 (재구독)
-            </button>
-          ) : null}
+            
+            {appUser?.subscriptionStatus === 'ACTIVE' ? (
+              <button 
+                onClick={handleCancelSubscription}
+                className="flex-1 md:flex-none whitespace-nowrap px-4 py-2 border border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900/50 dark:text-red-400 dark:hover:bg-red-900/20 font-bold rounded-lg transition-colors text-sm"
+              >
+                구독 해지
+              </button>
+            ) : appUser?.subscriptionStatus === 'CANCELED' && appUser?.subscription_end_date && new Date(appUser.subscription_end_date.seconds * 1000) > new Date() ? (
+              <button 
+                onClick={handleResumeSubscription}
+                className="flex-1 md:flex-none whitespace-nowrap px-4 py-2 border border-green-500 text-green-600 hover:bg-green-50 dark:border-green-800 dark:text-green-400 dark:hover:bg-green-900/20 font-bold rounded-lg transition-colors text-sm shadow-sm"
+              >
+                구독 해지 철회 (재구독)
+              </button>
+            ) : null}
+          </div>
         </div>
       </div>
     </section>

@@ -28,6 +28,8 @@ export default function BillingSettingsPage() {
   const [selectedModules, setSelectedModules] = useState<Record<string, boolean>>({
     core: true,
   });
+  const [agreePenalty, setAgreePenalty] = useState(false);
+  const serviceCredits = appUser?.serviceCredits || 0;
 
   useEffect(() => {
     const unsubscribe = onSnapshot(doc(db, "SystemConfig", "Pricing"), (docSnap) => {
@@ -86,14 +88,31 @@ export default function BillingSettingsPage() {
     }
 
     const discountAmount = Math.floor(basePrice * discountRate);
-    const finalPrice = basePrice - discountAmount;
+    let finalPrice = basePrice - discountAmount;
+    
+    // SLA 서비스 크레딧 적용
+    let appliedCredits = 0;
+    if (serviceCredits > 0) {
+      if (serviceCredits >= finalPrice) {
+        appliedCredits = finalPrice;
+        finalPrice = 0;
+      } else {
+        appliedCredits = serviceCredits;
+        finalPrice -= serviceCredits;
+      }
+    }
 
-    return { basePrice, discountAmount, finalPrice, discountRate };
+    return { basePrice, discountAmount, finalPrice, discountRate, appliedCredits };
   };
 
-  const { basePrice, discountAmount, finalPrice, discountRate } = calculateTotal();
+  const { basePrice, discountAmount, finalPrice, discountRate, appliedCredits } = calculateTotal();
 
   const handleSubscribe = async () => {
+    if (!agreePenalty) {
+      toast.error("중도 해지 위약금 및 환불 정책에 동의해 주세요.");
+      return;
+    }
+
     if (!(window as any).PortOne) {
       toast.error("결제 모듈을 불러올 수 없습니다. 화면을 새로고침해 주세요.");
       return;
@@ -203,9 +222,15 @@ export default function BillingSettingsPage() {
                   <span>- ₩{discountAmount.toLocaleString()}</span>
                 </div>
               )}
+              {serviceCredits > 0 && (
+                <div className="flex justify-between text-green-600 font-bold bg-green-50 dark:bg-green-900/20 p-3 rounded-xl">
+                  <span>SLA 서비스 크레딧 적용</span>
+                  <span>- ₩{appliedCredits.toLocaleString()}</span>
+                </div>
+              )}
             </div>
 
-            <div className="flex justify-between items-end mb-8">
+            <div className="flex justify-between items-end mb-6">
               <span className="text-lg font-bold">최종 결제 금액</span>
               <div className="text-right">
                 <span className="text-3xl font-extrabold text-blue-600 tracking-tight">₩{finalPrice.toLocaleString()}</span>
@@ -213,9 +238,28 @@ export default function BillingSettingsPage() {
               </div>
             </div>
 
+            <div className="mb-6 p-4 bg-red-50/50 dark:bg-red-900/10 rounded-xl border border-red-100 dark:border-red-900/30">
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input 
+                  type="checkbox" 
+                  className="mt-1 w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
+                  checked={agreePenalty}
+                  onChange={(e) => setAgreePenalty(e.target.checked)}
+                />
+                <span className="text-sm text-neutral-700 dark:text-neutral-300 leading-tight">
+                  [필수] 중도 해지 시 잔여 선납 이용료의 10%가 위약금으로 공제됨을 확인하였으며, 서비스 환불 정책에 동의합니다.
+                </span>
+              </label>
+            </div>
+
             <button 
               onClick={handleSubscribe}
-              className="w-full py-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl flex items-center justify-center gap-2 transition-all shadow-md hover:shadow-lg active:scale-[0.98]"
+              disabled={!agreePenalty}
+              className={`w-full py-4 font-bold rounded-xl flex items-center justify-center gap-2 transition-all shadow-md hover:shadow-lg active:scale-[0.98] ${
+                agreePenalty 
+                  ? 'bg-blue-600 hover:bg-blue-700 text-white' 
+                  : 'bg-neutral-200 dark:bg-neutral-800 text-neutral-400 cursor-not-allowed'
+              }`}
             >
               <CheckCircle2 className="w-5 h-5" />
               결제 및 구독 활성화

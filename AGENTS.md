@@ -58,3 +58,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 ---
 *연관 허브: [[ERP_로드맵]]*
+
+## 옵시디언 강제 격리 규칙 (Obsidian Vault Isolation)
+- **원칙**: 새로운 지식 문서나 대화 기록을 내보낼 때는 **절대 현재 코드베이스(예: MY-DB) 내부에 생성하지 마라**.
+- **동적 탐색**: 상위 디렉토리를 탐색하여, 폴더 이름이 제2의뇌 이거나 second-brain인 곳, 혹은 내부에 .obsidian 폴더가 존재하는 최상위 옵시디언 금고를 동적으로 찾아내라. 그리고 반드시 그 찾아낸 금고 내부의 적절한 경로(Works, Inbox 등)에 문서를 저장해야 한다.

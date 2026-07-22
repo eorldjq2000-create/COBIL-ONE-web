@@ -6,76 +6,85 @@ import { ArrowLeft } from "lucide-react";
 export default function TermsPage() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-neutral-900 py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-3xl mx-auto bg-white dark:bg-black rounded-2xl shadow-sm p-8 border border-gray-200 dark:border-neutral-800">
+      <div className="max-w-4xl mx-auto bg-white dark:bg-black rounded-2xl shadow-sm p-8 border border-gray-200 dark:border-neutral-800">
         <Link href="/" className="inline-flex items-center text-blue-600 hover:text-blue-700 mb-8 font-medium">
           <ArrowLeft className="w-4 h-4 mr-2" />
           메인으로 돌아가기
         </Link>
         
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-8">이용약관</h1>
+        <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">코빌원(COBIL-ONE) 서비스 이용약관</h1>
+        <p className="text-gray-500 mb-8">시행일: 2026년 7월 21일</p>
         
         <div className="prose dark:prose-invert max-w-none text-gray-600 dark:text-gray-400 space-y-6">
           <section>
             <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">제1조 (목적)</h2>
             <p>
-              본 약관은 코빌(COBIL) (이하 "회사"라 합니다)가 제공하는 코빌원(COBIL-ONE) 서비스(이하 "서비스"라 합니다) 및 관련 웹/앱 시스템을 이용함에 있어 "회사"와 "이용자"의 권리, 의무 및 책임사항, 기타 필요한 사항을 규정함을 목적으로 합니다.
+              본 약관은 코빌(COBIL) (이하 "회사"라 합니다)가 제공하는 코빌원(COBIL-ONE) B2B 엔터프라이즈 통합 ERP 서비스(이하 "서비스"라 합니다)를 이용함에 있어 "회사"와 "이용자(고객사)"의 권리, 의무 및 책임사항, 기타 필요한 사항을 규정함을 목적으로 합니다.
             </p>
           </section>
 
           <section>
             <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">제2조 (정의)</h2>
             <ul className="list-disc pl-5 space-y-2">
-              <li>"이용자"란 본 약관에 따라 회사가 제공하는 서비스를 이용하는 회원 및 비회원을 말합니다.</li>
-              <li>"회원"이란 회사에 개인정보를 제공하여 이용계약을 체결하고 회원 ID를 부여받은 자를 말합니다.</li>
-              <li>"결제"란 회원이 서비스 내 유료 기능을 이용하기 위해 통합 결제창(포트원)을 통한 신용카드, 간편결제(토스페이, 카카오페이 등) 및 실시간 계좌이체 등의 결제 수단을 통해 일정 금액을 회사에 지급하는 행위를 말합니다.</li>
-              <li>"사내톡"이란 서비스 내에서 회원 간 또는 조직 내 원활한 소통을 위해 제공되는 자체 텍스트/미디어 메시징 기능을 말합니다.</li>
+              <li>"서비스"란 회사가 제공하는 인사, 재무, SCM, 전자결재, AI RAG 비서 등 18대 핵심 모듈로 구성된 B2B SaaS(Software as a Service) 기반의 클라우드 ERP 시스템을 말합니다.</li>
+              <li>"고객사(이용자)"란 본 약관에 동의하고 회사와 서비스 이용계약을 체결하여 서비스를 자사의 업무 목적으로 이용하는 사업자(법인 또는 개인사업자)를 말합니다.</li>
+              <li>"결제"란 고객사가 서비스 내 유료 모듈을 이용하기 위해 신용카드, 계좌이체 등을 통해 일정 금액의 구독료를 선납하는 행위를 말합니다.</li>
             </ul>
           </section>
 
           <section>
             <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">제3조 (약관의 명시와 개정)</h2>
             <ul className="list-decimal pl-5 space-y-2">
-              <li>회사는 본 약관의 내용을 이용자가 쉽게 알 수 있도록 서비스 초기 화면 또는 회원가입 페이지에 게시합니다.</li>
-              <li>회사는 관계법령을 위배하지 않는 범위에서 본 약관을 개정할 수 있으며, 개정 시 적용일자 7일 전(회원에게 불리한 변경의 경우 30일 전)부터 공지합니다.</li>
+              <li>회사는 본 약관의 내용을 고객사가 쉽게 알 수 있도록 서비스 초기 화면 또는 회원가입 페이지에 게시합니다.</li>
+              <li>회사는 관계법령을 위배하지 않는 범위에서 본 약관을 개정할 수 있으며, 개정 시 적용일자 7일 전(고객사에게 불리한 변경의 경우 30일 전)부터 공지합니다.</li>
             </ul>
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">제4조 (서비스의 제공 및 유료 서비스의 결제)</h2>
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">제4조 (무료 체험 및 유료 서비스의 결제)</h2>
             <ul className="list-decimal pl-5 space-y-2">
-              <li>회사는 이용자에게 자체 사내 소통 기능("사내톡")을 포함한 종합 서비스를 제공합니다.</li>
-              <li>회원이 서비스 내 유료 기능을 이용하는 경우 대금 결제 수단은 다음 각 호의 방법 중 가능한 방법으로 합니다.
-                <ul className="list-[lower-alpha] pl-5 mt-2 space-y-1">
-                  <li>포트원(PortOne) 통합 결제창을 통해 연동된 전자지급결제대행(PG) 수단 (신용카드, 간편결제 등)</li>
-                  <li>포트원을 통한 실시간 계좌이체 및 가상계좌 입금</li>
-                </ul>
+              <li>회사는 신규 가입 기업 회원에게 14일간의 무료 체험(Free Trial) 기간을 제공하여 전체 모듈을 테스트할 수 있도록 지원합니다.</li>
+              <li>체험 기간 종료 후 유료 요금제로 전환하기 전까지, 고객사의 사전에 명시적인 동의가 없는 자동 결제는 절대 발생하지 않으며 안전하게 통제됩니다.</li>
+              <li>유료 서비스의 대금 결제는 포트원(PortOne) 등 공인된 전자지급결제대행(PG) 수단을 통해 처리됩니다.</li>
+            </ul>
+          </section>
+
+          <section>
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">제5조 (청약철회 및 중도 해지)</h2>
+            <ul className="list-decimal pl-5 space-y-2">
+              <li>회사는 B2B 사업자 간의 계약으로서 14일간의 충분한 무료 체험 기회를 선제적으로 제공하므로, 유료 결제 전환 이후에는 원칙적으로 단순 변심에 의한 청약철회(전액 환불)가 제한됩니다.</li>
+              <li>유료 결제 후 고객사 사정으로 인한 중도 해지 시, 환불 금액은 다음의 수학적 산식에 따라 위약금을 공제한 후 지급됩니다.
+                <div className="bg-gray-100 dark:bg-neutral-800 p-4 rounded-lg mt-2 font-mono text-sm break-keep">
+                  [환불 금액 = 잔여 선납 이용료 - 위약금]<br/>
+                  [위약금 = 잔여 선납 이용료 × 10%]<br/>
+                  *잔여 선납 이용료 = 총 선납금액 × (남은 이용일수 / 전체 계약일수)
+                </div>
               </li>
-              <li>회사는 회원의 결제정보가 유출되지 않도록 안전하게 관리하며, 결제 오류 발생 시 성실히 소명하고 조치합니다.</li>
+              <li>고객사는 결제 전 화면에서 상기 위약금 규정 및 산식에 대해 명시적으로 동의하는 절차를 거치게 됩니다.</li>
             </ul>
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">제5조 (유료 서비스의 청약철회 및 중도 해지)</h2>
-            <ul className="list-disc pl-5 space-y-2">
-              <li>결제 후 7일간은 시스템 점검 및 테스트 기간으로 간주하여 위약금을 부과하지 않습니다. 7일 이내에 해지 시 전액 환불됩니다.</li>
-              <li>단, 7일 경과 후 시스템 내 최초 데이터 생성 시 실질적 이용으로 간주하며, 이후 중도 해지 시 (사용일수 일할 계산 + 잔여 금액의 10% 위약금)이 차감 후 환불됩니다.</li>
-            </ul>
-          </section>
-
-          <section>
-            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">제6조 (사내톡 기능 이용 시 회원의 의무 및 제한)</h2>
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">제6조 (전자결재 서비스의 효력 및 책임)</h2>
             <ul className="list-decimal pl-5 space-y-2">
-              <li>회원은 "사내톡"을 이용함에 있어 음란물, 사기성 정보, 타인의 명예를 훼손하거나 업무를 방해하는 메시지 및 파일을 전송해서는 안 됩니다.</li>
-              <li>사내톡 내용의 저작권 및 보안 책임은 대화를 나눈 회원과 해당 조직에 있으며, 회사는 시스템의 안정적 운영 및 관리(서버 유지, 백업 등) 역할만 수행합니다. 단, 범죄 수사 등 법령에 따른 정당한 기관의 요청이 있는 경우 대화 로그가 제공될 수 있습니다.</li>
-              <li>회원이 제1항의 의무를 위반하여 타인에게 피해를 입힌 경우, 그에 대한 법적 책임은 회원 본인에게 있으며 회사는 면책됩니다.</li>
+              <li>서비스 내 '스마트 결재 라인'을 통해 승인된 전자문서 및 전자서명은 고객사 내부 규정 및 전자문서법에 따라 종이 서면과 동일한 유효한 효력을 가집니다.</li>
+              <li>스마트 결재 라인을 통과한 문서의 무결성 보존 및 인프라 구동 상태 보장은 회사의 의무이나, 고객사 내부의 권한 일탈이나 위임 규정 위반으로 발생한 무권한 결재 사건의 실질적인 손해 책임은 전적으로 고객사 자체의 내부 통제 영역에 귀속됩니다.</li>
             </ul>
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">제7조 (계약해지 및 면책조항)</h2>
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">제7조 (AI RAG 비서 및 자동화 기능의 면책)</h2>
             <ul className="list-decimal pl-5 space-y-2">
-              <li>회원은 언제든지 회원탈퇴를 신청할 수 있으며, 탈퇴 시 사내톡 데이터 및 결제 정보의 조회 기능은 즉시 정지됩니다. (단, 법령에 따른 보존 데이터 제외)</li>
-              <li>회사는 천재지변, 기간통신사업자의 회선 장애, 디도스(DDoS) 공격 등 불가항력적인 사유로 서비스를 제공할 수 없는 경우 책임을 지지 않습니다.</li>
+              <li>서비스 내 제공되는 'AI RAG 비서' 및 기타 요약/추천 기능은 고객의 업무 편의를 위한 보조 도구입니다. AI의 산출물(환각 현상 포함)에 대한 최종 검토 및 의사결정 책임은 전적으로 이용자(고객사)에게 있습니다.</li>
+              <li>단, 본 조의 손해배상액 책임 제한 규정은 회사의 고의 또는 중대한 과실로 인하여 발생한 법률상의 직접 손해에 대하여는 적용되지 아니하며, 관련 법령에 따른 통상의 책임 한도가 적용됩니다.</li>
+            </ul>
+          </section>
+
+          <section>
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">제8조 (개인정보 수탁자 지위 및 인사/재무 데이터 관리)</h2>
+            <ul className="list-decimal pl-5 space-y-2">
+              <li>인사, 재무 모듈에 임직원의 민감정보(급여, 주민등록번호 등)를 업로드할 경우 정보주체 동의 획득 책임은 '개인정보처리자(Controller)'인 고객사에게 있습니다.</li>
+              <li>회사는 단순 '개인정보 수탁자(Processor)'로서 보안 인프라 유지 의무만을 부담합니다. 회사가 제공하는 회계/재무 대시보드 데이터는 참고용이며, 최종 세무 신고 및 법적 회계 처리의 책임은 고객사에게 있습니다.</li>
             </ul>
           </section>
         </div>
