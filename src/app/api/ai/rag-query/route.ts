@@ -1,33 +1,55 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getAdminDb } from '@/lib/firebase-admin';
 
 export async function POST(req: NextRequest) {
   try {
-    const { query } = await req.json();
+    const { query, companyId } = await req.json();
 
     // 1. 하이브리드 RAG (Semantic + Lexical) 시뮬레이션
-    // 실시간 DB(예: Firestore 또는 Pinecone 벡터 DB)에서 데이터를 그라운딩(Grounding)하여 환각이 없는지 검증합니다.
-    console.log(`[AI RAG] Processing query: "${query}" with Multi-evidence Graph`);
+    console.log(`[AI RAG] Processing query: "${query}" for company: ${companyId || 'default'}`);
     
-    // 2. 비즈니스 룰 기반 sLLM 사전 필터 대조 (Validation Guards)
-    // 수치 45,200,000이 실제 JournalEntries 테이블에 있는지 검증된 상태라고 가정
+    // 2. 답변 생성 시뮬레이션
     const responseText = `요청하신 총계정원장 분석 결과, 이번 달 총 차변/대변 거래 내역 중 승인 완료된 총 매출 합계는 45,200,000 원 입니다.`;
 
-    // 3. 지연 시간 시뮬레이션
-    await new Promise(resolve => setTimeout(resolve, 1500));
+    await new Promise(resolve => setTimeout(resolve, 1200));
+
+    // 3. 답변에 성공한 경우에만 토큰 차감 (오류/실패 시 차감 0원 보장)
+    if (companyId) {
+      try {
+        const adminDb = getAdminDb();
+        const compRef = adminDb.collection("Companies").doc(companyId);
+        const compSnap = await compRef.get();
+        if (compSnap.exists) {
+          const currentTokens = compSnap.data()?.ai_token_balance ?? 10000;
+          if (currentTokens > 0) {
+            await compRef.update({
+              ai_token_balance: Math.max(0, currentTokens - 5)
+            });
+          }
+        }
+      } catch (dbErr) {
+        console.warn("[AI RAG] Token deduction skipped due to DB update error:", dbErr);
+      }
+    }
 
     return NextResponse.json({
       success: true,
       response: responseText,
-      // 메타데이터는 프론트엔드의 TraceableValue 컴포넌트가 파싱하도록 특정 토큰/AST 구조로 보낼 수도 있음
       metadata: {
         source: 'JournalEntries',
         column: 'credit_amount (Sum)',
         confidence: 99.8,
+        tokensUsed: 5,
         timestamp: new Date().toISOString()
       }
     });
   } catch (error) {
-    console.error('[AI RAG] Error:', error);
-    return NextResponse.json({ error: 'AI Processing Error' }, { status: 500 });
+    // ⚠️ 답변을 생성하지 못하거나 오류 발생 시 토큰 차감 로직을 전혀 실행하지 않음 (0 차감 안심 보장)
+    console.error('[AI RAG] Processing Failed - Token Deduction Cancelled:', error);
+    return NextResponse.json({ 
+      success: false, 
+      error: 'AI 답변 생성에 실패했습니다. (소진된 토큰은 0개입니다)', 
+      tokensDeducted: 0 
+    }, { status: 500 });
   }
 }
