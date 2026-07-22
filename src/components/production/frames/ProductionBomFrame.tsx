@@ -7,7 +7,7 @@ import BomForm from './sub/BomForm'
 export default function ProductionBomFrame(props: any) {
   return (
     <section 
-      id="prod-bom" 
+      id="prod-boms" 
       className="w-full h-[100dvh] shrink-0 overflow-hidden"
       style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
     >

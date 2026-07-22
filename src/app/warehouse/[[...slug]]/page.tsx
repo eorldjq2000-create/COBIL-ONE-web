@@ -142,7 +142,11 @@ function WarehouseFeed() {
     <div className={`w-full max-w-none select-none transition-all duration-[650ms] ease-out ${
       mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3"
     }`}>
-      <SnapScrollContainer initialId={initialId} onSnapChange={handleSnapChange}>
+      <SnapScrollContainer 
+        initialId={initialId} 
+        onSnapChange={handleSnapChange}
+        className={isPrintModalOpen ? "!snap-none" : ""}
+      >
         {/* Frame 1: 대시보드 메인 */}
         <section 
           id="warehouse-dashboard"

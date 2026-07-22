@@ -2,7 +2,8 @@
 
 import React, { Suspense, useEffect } from 'react'
 import SubscriptionGuard from "@/components/SubscriptionGuard"
-import { Calculator, TrendingUp, DollarSign, Wallet, ArrowUpRight, ArrowDownRight, PieChart, FileText, Calendar, Receipt } from "lucide-react"
+import { Calculator, TrendingUp, DollarSign, Wallet, ArrowUpRight, ArrowDownRight, PieChart, FileText, Calendar, Receipt, ShieldCheck } from "lucide-react"
+import Footer from '@/components/Footer'
 import { useLanguage } from "@/contexts/LanguageContext"
 import { useExpenseDashboard } from "@/hooks/useExpenseDashboard"
 import { useAuth } from "@/contexts/AuthContext"
@@ -247,11 +248,22 @@ function FinanceDashboardContent() {
         <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8 space-y-6">
           <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-3xl p-6 shadow-sm space-y-4">
             <h3 className="text-lg font-black text-neutral-900 dark:text-white flex items-center gap-2">
-              ⚖️ {t('금융 & 세무 통합 통제 센서 (부가세/원천세)')}
+              <ShieldCheck className="w-6 h-6 text-emerald-600" />
+              {t('금융 & 세무 통합 통제 센서 (부가세/원천세)')}
             </h3>
             <p className="text-xs text-neutral-400">{t('2026년도 부가가치세 신고 및 원천징수 세액 자동 연산 모듈')}</p>
           </div>
+          <div className="h-[200px] shrink-0 w-full" />
         </main>
+      </section>
+
+      {/* 푸터 슬라이드 */}
+      <section 
+        id="finance-footer"
+        className="w-full shrink-0 bg-gray-900"
+        style={{ scrollSnapAlign: "end" }}
+      >
+        <Footer />
       </section>
     </SnapScrollContainer>
   )

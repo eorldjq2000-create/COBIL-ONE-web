@@ -173,12 +173,14 @@ export default function SnapScrollContainer({ children, onSnapChange, initialId,
 
   const [isEditing, setIsEditing] = useState(false)
 
+  const isSnapDisabledByClass = Boolean(className?.includes('snap-none'))
+
   return (
     <div
       ref={containerRef}
       className={`w-full overflow-y-auto no-scrollbar ${userPrefersSnap ? 'h-[100dvh]' : 'h-full'} ${className || ''}`}
       style={{
-        scrollSnapType: (userPrefersSnap && snapEnabled && !isEditing) ? "y mandatory" : "none",
+        scrollSnapType: (userPrefersSnap && snapEnabled && !isEditing && !isSnapDisabledByClass) ? "y mandatory" : "none",
         touchAction: "pan-y",
       }}
       onFocusCapture={(e) => {
