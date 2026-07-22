@@ -38,7 +38,7 @@ export default function BillingSettingsPage() {
     core: true,
   });
   const [agreePenalty, setAgreePenalty] = useState(false);
-  const serviceCredits = appUser?.serviceCredits || 0;
+  const serviceCredits = appUser?.serviceCredits ?? (appUser as any)?.companyCredits ?? 0;
 
   useEffect(() => {
     const unsubscribe = onSnapshot(doc(db, "SystemConfig", "Pricing"), (docSnap) => {
@@ -262,7 +262,7 @@ export default function BillingSettingsPage() {
                   <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center mb-1 gap-2">
                     <div className="flex items-center gap-2">
                       <div className="text-blue-600 dark:text-blue-400">{mod.icon}</div>
-                      <h3 className="font-bold text-lg">{mod.nameKey ? t(mod.nameKey) : t(mod.name)}</h3>
+                      <h3 className="font-bold text-lg">{mod.nameKey && t(mod.nameKey) !== mod.nameKey ? t(mod.nameKey) : t(mod.name)}</h3>
                       {isSelected && (
                         <span className="px-2 py-0.5 bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 rounded-md text-xs font-bold">
                           ✓ {t('선택됨')}
@@ -279,7 +279,7 @@ export default function BillingSettingsPage() {
                       <span className="font-bold text-lg whitespace-nowrap">₩{mod.price.toLocaleString()}<span className="text-sm text-neutral-500 font-normal">{t('/월')}</span></span>
                     </div>
                   </div>
-                  <p className="text-sm text-neutral-500 dark:text-neutral-400">{mod.descKey ? t(mod.descKey) : t(mod.desc)}</p>
+                  <p className="text-sm text-neutral-500 dark:text-neutral-400">{mod.descKey && t(mod.descKey) !== mod.descKey ? t(mod.descKey) : t(mod.desc)}</p>
                 </div>
               </div>
             );
@@ -343,7 +343,17 @@ export default function BillingSettingsPage() {
               {t('결제 및 구독 활성화')}
             </button>
 
-            <p className="text-xs text-center text-neutral-400 mt-4 leading-relaxed">
+            {/* 결제 버튼 하단 크레딧 잔액 컴팩트 배지 */}
+            <div className="mt-3 p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 flex items-center justify-between text-xs">
+              <span className="flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-300">
+                💳 {t('보유 SLA 크레딧')}
+              </span>
+              <span className="font-extrabold text-emerald-600 dark:text-emerald-400 font-mono text-sm">
+                ₩{serviceCredits.toLocaleString()}{t('원')}
+              </span>
+            </div>
+
+            <p className="text-xs text-center text-neutral-400 mt-3 leading-relaxed">
               {t('결제 시 정기 결제용 빌링키가 등록되며 매월 자동 결제됩니다.')}
               <br />
               {t('모든 결제 내역은 암호화되어 안전하게 처리됩니다.')}
