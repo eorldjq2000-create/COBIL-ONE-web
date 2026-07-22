@@ -2,6 +2,7 @@
 
 import { Sparkles, Printer, Download } from "lucide-react"
 import DashboardPieChart from "@/components/DashboardPieChart"
+import { useLanguage } from "@/contexts/LanguageContext"
 
 interface InventoryTabProps {
   isCEO: boolean
@@ -24,6 +25,8 @@ export default function InventoryTab({
   setIsPrintModalOpen,
   handleDownloadBackup
 }: InventoryTabProps) {
+  const { t } = useLanguage()
+
   return (
     <div className="space-y-6">
       {/* Greeting Box */}
@@ -35,7 +38,7 @@ export default function InventoryTab({
               {greetingMessage}
             </h2>
             <p className="text-xs text-blue-100">
-              실시간 회사 재고 상태 분석을 시작합니다. 전체 {lists.length}개 창고 정보가 연동되었습니다.
+              {t('wh.syncMessage') || `실시간 회사 재고 상태 분석을 시작합니다. 전체 ${lists.length}개 창고 정보가 연동되었습니다.`}
             </p>
           </div>
           <div className="z-10 flex gap-2 shrink-0">
@@ -44,7 +47,7 @@ export default function InventoryTab({
               className="flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white border border-white/20 px-4 py-2.5 rounded-xl text-xs font-bold transition-all"
             >
               <Printer className="w-4 h-4" />
-              창고 인쇄하기
+              {t('wh.print') || "창고 인쇄하기"}
             </button>
             <button
               onClick={handleDownloadBackup}
@@ -52,7 +55,7 @@ export default function InventoryTab({
               className="flex items-center gap-2 bg-white text-blue-600 hover:bg-blue-50 px-4 py-2.5 rounded-xl text-xs font-black transition-all shadow-md disabled:opacity-50"
             >
               <Download className="w-4 h-4" />
-              {isDownloading ? "다운로드 중..." : "전체 창고 백업"}
+              {isDownloading ? (t('wh.downloading') || "다운로드 중...") : (t('wh.backup') || "전체 창고 백업")}
             </button>
           </div>
         </div>
