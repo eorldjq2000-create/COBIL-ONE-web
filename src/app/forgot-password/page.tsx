@@ -6,6 +6,7 @@ import { auth } from '@/lib/firebase';
 import { toast } from 'sonner';
 import Link from 'next/link';
 import { ArrowLeft, Mail, ExternalLink } from 'lucide-react';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 // 이메일 정규식 검증
 const isValidEmail = (email: string) => {
@@ -25,6 +26,7 @@ const getMailboxLink = (email: string) => {
 };
 
 export default function ForgotPassword() {
+    const { t } = useLanguage();
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [cooldown, setCooldown] = useState(0);
@@ -89,16 +91,14 @@ export default function ForgotPassword() {
             <Mail className="w-8 h-8 text-blue-600 dark:text-blue-400" />
           </div>
           <h1 className="text-3xl font-black tracking-tight bg-gradient-to-br from-blue-600 to-indigo-600 bg-clip-text text-transparent text-center">
-            비밀번호 찾기
-          </h1>
+            {t('비밀번호 찾기')}</h1>
           <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-2 text-center">
-            가입하신 이메일을 입력하시면,<br/>임시 비밀번호 재설정 링크를 보내드립니다.
-          </p>
+            {t('가입하신 이메일을 입력하시면,')}<br/>{t('임시 비밀번호 재설정 링크를 보내드립니다.')}</p>
         </div>
 
         <form onSubmit={handleResetPassword} className="space-y-4">
           <div className="space-y-1">
-            <label className="text-sm font-semibold text-neutral-700 dark:text-neutral-300 ml-1">이메일 주소</label>
+            <label className="text-sm font-semibold text-neutral-700 dark:text-neutral-300 ml-1">{t('이메일 주소')}</label>
             <input
               type="email"
               placeholder="example@company.com"
@@ -119,15 +119,13 @@ export default function ForgotPassword() {
         </form>
 
         <p className="mt-4 text-xs text-center text-neutral-400 dark:text-neutral-500">
-          ※ 메일이 오지 않을 경우, <span className="font-semibold text-neutral-500 dark:text-neutral-400">스팸 메일함</span>을 꼭 확인해 주세요.
-        </p>
+          {t('※ 메일이 오지 않을 경우,')}<span className="font-semibold text-neutral-500 dark:text-neutral-400">{t('스팸 메일함')}</span>{t('을 꼭 확인해 주세요.')}</p>
 
         {/* 4. 스마트 메일함 딥링크 렌더링 */}
         {isSent && mailbox && (
           <div className="mt-6 pt-6 border-t border-neutral-100 dark:border-neutral-800 animate-in fade-in slide-in-from-bottom-4 duration-500">
             <p className="text-sm text-neutral-600 dark:text-neutral-400 text-center mb-3">
-              가입하신 메일함으로 바로 이동하시겠어요?
-            </p>
+              {t('가입하신 메일함으로 바로 이동하시겠어요?')}</p>
             <a 
               href={mailbox.url} 
               target="_blank" 
@@ -135,8 +133,7 @@ export default function ForgotPassword() {
               className="w-full py-3 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-900 dark:text-white font-medium rounded-xl transition-colors flex items-center justify-center gap-2"
             >
               <ExternalLink className="w-4 h-4" />
-              {mailbox.name} 확인하기
-            </a>
+              {mailbox.name} {t('확인하기')}</a>
           </div>
         )}
 
@@ -147,8 +144,7 @@ export default function ForgotPassword() {
             className="flex items-center gap-2 text-neutral-500 dark:text-neutral-400 hover:text-blue-600 dark:hover:text-blue-400 font-medium transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
-            로그인 화면으로 돌아가기
-          </Link>
+            {t('로그인 화면으로 돌아가기')}</Link>
         </div>
       </div>
     </main>

@@ -1,5 +1,6 @@
 import React from "react"
 import { LucideIcon } from "lucide-react"
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface HeaderWidgetProps {
   title: string
@@ -20,6 +21,7 @@ export default function HeaderWidget({
   담당자,
   마감일
 }: HeaderWidgetProps) {
+    const { t } = useLanguage();
   const colorMap = {
     blue: "bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-900/30 dark:text-blue-300",
     green: "bg-green-100 text-green-800 border-green-200 dark:bg-green-900/30 dark:text-green-300",
@@ -49,13 +51,13 @@ export default function HeaderWidget({
         <div className="flex flex-wrap items-center gap-4 pt-2 mt-1 border-t border-neutral-100 dark:border-neutral-800 text-sm text-neutral-600 dark:text-neutral-400">
           {담당자 && (
             <div className="flex items-center gap-1.5">
-              <span className="font-medium">담당자:</span>
+              <span className="font-medium">{t('담당자:')}</span>
               <span>{담당자}</span>
             </div>
           )}
           {마감일 && (
             <div className="flex items-center gap-1.5">
-              <span className="font-medium">마감일:</span>
+              <span className="font-medium">{t('마감일:')}</span>
               <span>{마감일}</span>
             </div>
           )}

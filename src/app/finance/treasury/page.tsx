@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TrendingUp, TrendingDown, DollarSign } from "lucide-react";
 import { TreasuryAlert } from '@/components/finance/TreasuryAlert';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface CashFlow {
   date: string;
@@ -13,6 +14,7 @@ interface CashFlow {
 }
 
 export default function TreasuryDashboardPage() {
+    const { t } = useLanguage();
   const [flows, setFlows] = useState<CashFlow[]>([]);
   const [summary, setSummary] = useState({ totalIn: 0, totalOut: 0, currentBalance: 5000000 });
 
@@ -56,9 +58,8 @@ export default function TreasuryDashboardPage() {
         <div>
           <h1 className="text-2xl font-black text-gray-900 dark:text-white flex items-center gap-2">
             <DollarSign className="h-6 w-6 text-green-500" />
-            일일 자금 수지 대시보드 (Treasury)
-          </h1>
-          <p className="text-sm text-gray-500 mt-1">14일 내 단기 자금 유동성 예측 및 가용 예산 건전성(CS) 모니터링</p>
+            {t('일일 자금 수지 대시보드 (Treasury)')}</h1>
+          <p className="text-sm text-gray-500 mt-1">{t('14일 내 단기 자금 유동성 예측 및 가용 예산 건전성(CS) 모니터링')}</p>
         </div>
       </div>
 
@@ -68,7 +69,7 @@ export default function TreasuryDashboardPage() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-gray-500">현재 총 가용 자금</CardTitle>
+            <CardTitle className="text-sm font-medium text-gray-500">{t('현재 총 가용 자금')}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-gray-900 dark:text-white">₩{(5000000).toLocaleString()}</div>
@@ -79,8 +80,7 @@ export default function TreasuryDashboardPage() {
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-green-500 flex items-center gap-1">
               <TrendingUp className="h-4 w-4" />
-              14일 내 입금(수금) 예정
-            </CardTitle>
+              {t('14일 내 입금(수금) 예정')}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-green-600">₩{summary.totalIn.toLocaleString()}</div>
@@ -91,8 +91,7 @@ export default function TreasuryDashboardPage() {
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-red-500 flex items-center gap-1">
               <TrendingDown className="h-4 w-4" />
-              14일 내 출금(지출) 예정
-            </CardTitle>
+              {t('14일 내 출금(지출) 예정')}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-red-600">₩{summary.totalOut.toLocaleString()}</div>
@@ -102,17 +101,17 @@ export default function TreasuryDashboardPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>일별 자금 수지 캘린더 (14일 예측)</CardTitle>
+          <CardTitle>{t('일별 자금 수지 캘린더 (14일 예측)')}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-left">
               <thead className="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-800 dark:text-gray-400">
                 <tr>
-                  <th className="px-6 py-3 rounded-tl-lg">일자</th>
-                  <th className="px-6 py-3 text-right">입금 예상액 (원)</th>
-                  <th className="px-6 py-3 text-right">출금 예상액 (원)</th>
-                  <th className="px-6 py-3 text-right rounded-tr-lg">일말 잔액 (원)</th>
+                  <th className="px-6 py-3 rounded-tl-lg">{t('일자')}</th>
+                  <th className="px-6 py-3 text-right">{t('입금 예상액 (원)')}</th>
+                  <th className="px-6 py-3 text-right">{t('출금 예상액 (원)')}</th>
+                  <th className="px-6 py-3 text-right rounded-tr-lg">{t('일말 잔액 (원)')}</th>
                 </tr>
               </thead>
               <tbody>

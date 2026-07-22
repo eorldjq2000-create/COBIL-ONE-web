@@ -7,8 +7,10 @@ import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { Users, LogOut } from "lucide-react";
 import { signOut } from "firebase/auth";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function JoinCompanyPage() {
+    const { t } = useLanguage();
   const [companyCode, setCompanyCode] = useState("");
   const [loading, setLoading] = useState(false);
   const router = useRouter();
@@ -88,19 +90,17 @@ export default function JoinCompanyPage() {
           <div className="p-3 bg-blue-50 dark:bg-blue-900/30 rounded-2xl mb-4">
             <Users className="w-8 h-8 text-blue-600 dark:text-blue-500" />
           </div>
-          <h1 className="text-2xl font-bold text-neutral-900 dark:text-white">소속 확인 필요</h1>
+          <h1 className="text-2xl font-bold text-neutral-900 dark:text-white">{t('소속 확인 필요')}</h1>
           <p className="text-neutral-500 text-sm mt-2 text-center leading-relaxed">
-            현재 소속된 회사가 없습니다.<br/>
-            (권한이 만료되었거나 제외되었습니다)<br/>
-            초대받은 회사 코드를 입력해주세요.
-          </p>
+            {t('현재 소속된 회사가 없습니다.')}<br/>
+            {t('(권한이 만료되었거나 제외되었습니다)')}<br/>
+            {t('초대받은 회사 코드를 입력해주세요.')}</p>
         </div>
 
         <form onSubmit={handleJoin} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
-              회사 식별 코드 (8자리)
-            </label>
+              {t('회사 식별 코드 (8자리)')}</label>
             <input
               type="text"
               required
@@ -127,13 +127,12 @@ export default function JoinCompanyPage() {
               disabled={loading}
               className="flex-1 py-3 text-neutral-600 bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700 font-semibold rounded-xl transition-colors"
             >
-              개인용으로 시작
-            </button>
+              {t('개인용으로 시작')}</button>
             <button
               type="button"
               onClick={handleLogout}
               className="flex-none p-3 text-red-600 bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/40 rounded-xl transition-colors"
-              title="로그아웃"
+              title={t('로그아웃')}
             >
               <LogOut className="w-6 h-6" />
             </button>

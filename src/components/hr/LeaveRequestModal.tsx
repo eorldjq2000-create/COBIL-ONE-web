@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
 import { toast } from 'sonner';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface LeaveRequestModalProps {
   isOpen: boolean;
@@ -31,6 +32,7 @@ export default function LeaveRequestModal({
   onSubmit,
   defaultEmployeeName = "",
 }: LeaveRequestModalProps) {
+    const { t } = useLanguage();
   const [employeeName, setEmployeeName] = useState(defaultEmployeeName);
   const [type, setType] = useState("연차");
   const [startDate, setStartDate] = useState("");
@@ -83,8 +85,7 @@ export default function LeaveRequestModal({
       <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-md border border-gray-200 dark:border-neutral-800 overflow-hidden">
         <div className="flex items-center justify-between p-5 border-b dark:border-neutral-850">
           <h2 className="font-extrabold text-lg text-gray-900 dark:text-white flex items-center gap-2">
-            📅 연차 및 특별 휴가 신청 등록
-          </h2>
+            {t('📅 연차 및 특별 휴가 신청 등록')}</h2>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition">
             <X className="w-5 h-5" />
           </button>
@@ -93,20 +94,20 @@ export default function LeaveRequestModal({
         <form onSubmit={handleSubmit} className="p-5 space-y-4 max-h-[75vh] overflow-y-auto custom-scrollbar">
           {/* 신청자명 */}
           <div>
-            <label className="text-xs text-gray-400 font-bold block mb-1">신청자명 *</label>
+            <label className="text-xs text-gray-400 font-bold block mb-1">{t('신청자명 *')}</label>
             <input
               required
               type="text"
               value={employeeName}
               onChange={(e) => setEmployeeName(e.target.value)}
-              placeholder="본인 또는 신청 직원 이름 입력"
+              placeholder={t('본인 또는 신청 직원 이름 입력')}
               className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent text-gray-800 dark:text-white focus:outline-none"
             />
           </div>
 
           {/* 휴가 구분 */}
           <div>
-            <label className="text-xs text-gray-400 font-bold block mb-1">휴가 종류 및 분류 *</label>
+            <label className="text-xs text-gray-400 font-bold block mb-1">{t('휴가 종류 및 분류 *')}</label>
             <select
               value={type}
               onChange={(e) => setType(e.target.value)}
@@ -122,15 +123,14 @@ export default function LeaveRequestModal({
           {type === '시간연차' && (
             <div className="animate-in slide-in-from-top-1">
               <label className="text-xs text-indigo-650 dark:text-indigo-400 font-bold block mb-1">
-                ⏱️ 연차 사용 시간
-              </label>
+                {t('⏱️ 연차 사용 시간')}</label>
               <select
                 value={leaveHours}
                 onChange={e => setLeaveHours(e.target.value)}
                 className="w-full px-3 py-2 border border-indigo-300 dark:border-indigo-800 rounded-lg text-sm bg-white dark:bg-neutral-900 text-indigo-600 dark:text-indigo-455 font-black"
               >
                 {[1, 2, 3, 4, 5, 6, 7, 8].map(h => (
-                  <option key={h} value={h}>{h}시간 사용</option>
+                  <option key={h} value={h}>{h}{t('시간 사용')}</option>
                 ))}
               </select>
             </div>
@@ -139,7 +139,7 @@ export default function LeaveRequestModal({
           {/* 시작일 및 종료일 */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-xs text-gray-400 font-bold block mb-1">시작일 *</label>
+              <label className="text-xs text-gray-400 font-bold block mb-1">{t('시작일 *')}</label>
               <input
                 required
                 type="date"
@@ -150,7 +150,7 @@ export default function LeaveRequestModal({
             </div>
             {type !== '시간연차' && (
               <div>
-                <label className="text-xs text-gray-400 font-bold block mb-1">종료일</label>
+                <label className="text-xs text-gray-400 font-bold block mb-1">{t('종료일')}</label>
                 <input
                   type="date"
                   value={endDate}
@@ -163,12 +163,12 @@ export default function LeaveRequestModal({
 
           {/* 사유 */}
           <div>
-            <label className="text-xs text-gray-400 font-bold block mb-1">상세 사유</label>
+            <label className="text-xs text-gray-400 font-bold block mb-1">{t('상세 사유')}</label>
             <input
               type="text"
               value={reason}
               onChange={e => setReason(e.target.value)}
-              placeholder="예: 개인 소정 사유로 인한 휴가 청구"
+              placeholder={t('예: 개인 소정 사유로 인한 휴가 청구')}
               className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent text-gray-800 dark:text-white"
             />
           </div>
@@ -179,14 +179,12 @@ export default function LeaveRequestModal({
               onClick={onClose}
               className="flex-1 py-2.5 border border-gray-300 dark:border-neutral-700 rounded-xl text-sm font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-neutral-800 transition"
             >
-              취소
-            </button>
+              {t('취소')}</button>
             <button
               type="submit"
               className="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold shadow-md shadow-indigo-500/20 transition"
             >
-              휴가 신청
-            </button>
+              {t('휴가 신청')}</button>
           </div>
         </form>
       </div>

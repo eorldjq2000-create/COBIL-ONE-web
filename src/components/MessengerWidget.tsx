@@ -6,6 +6,7 @@ import { db } from "@/lib/firebase"
 import { useAuth } from "@/contexts/AuthContext"
 import { MessageCircle, X, Send, ArrowLeft, Search, Bot, ChevronLeft, ChevronRight, Calendar } from "lucide-react"
 import FAQChatbot from "./FAQChatbot"
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface Message {
   id: string
@@ -25,6 +26,7 @@ interface ChatUser {
 }
 
 export default function MessengerWidget() {
+    const { t } = useLanguage();
   const { appUser } = useAuth()
   const [isOpen, setIsOpen] = useState(false)
   const [view, setView] = useState<'list' | 'chat'>('list')
@@ -190,7 +192,7 @@ export default function MessengerWidget() {
             <div className="flex-1 relative overflow-y-auto p-3 bg-neutral-50 dark:bg-neutral-950 space-y-2">
                <div onClick={() => { setSelectedChat('global'); setView('chat') }} className="p-3 bg-white dark:bg-neutral-900 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl cursor-pointer flex items-center gap-3 shadow-sm border border-transparent dark:border-neutral-800 transition-colors">
                   <div className="w-10 h-10 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center font-bold"><MessageCircle className="w-5 h-5" /></div>
-                  <div className="font-medium text-neutral-800 dark:text-neutral-100">전체 공용 채팅</div>
+                  <div className="font-medium text-neutral-800 dark:text-neutral-100">{t('전체 공용 채팅')}</div>
                </div>
 
 
@@ -202,19 +204,19 @@ export default function MessengerWidget() {
                     </div>
                     <div>
                       <div className="font-medium text-neutral-800 dark:text-neutral-100">{u.user_name} <span className="text-xs text-neutral-500 font-normal">{u.rank || (u.role === 'master' ? '대표' : '사원')}</span></div>
-                      {u.role === 'master' && <div className="text-xs text-blue-500 font-medium">관리자</div>}
+                      {u.role === 'master' && <div className="text-xs text-blue-500 font-medium">{t('관리자')}</div>}
                     </div>
                  </div>
                ))}
                {users.length === 0 && (
-                 <div className="text-center text-neutral-400 text-sm mt-10">등록된 사원이 없습니다.</div>
+                 <div className="text-center text-neutral-400 text-sm mt-10">{t('등록된 사원이 없습니다.')}</div>
                )}
                
                {/* 챗봇 플로팅 버튼 (사내 메신저 내부 우측 하단) */}
                <button 
                  onClick={() => { setSelectedChat('faq'); setView('chat'); }}
                  className="absolute bottom-4 right-4 w-12 h-12 bg-indigo-600 text-white rounded-full shadow-lg hover:bg-indigo-700 flex items-center justify-center transition-transform hover:scale-105 z-10"
-                 title="고객센터 FAQ 챗봇"
+                 title={t('고객센터 FAQ 챗봇')}
                >
                  <Bot className="w-6 h-6" />
                </button>
@@ -233,7 +235,7 @@ export default function MessengerWidget() {
                     <Calendar className="w-4 h-4" />
                     {new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' }).format(selectedDate)}
                     {new Date().toDateString() !== selectedDate.toDateString() && (
-                      <button onClick={() => setSelectedDate(new Date())} className="text-[10px] bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 px-2 py-0.5 rounded-full hover:bg-blue-200 dark:hover:bg-blue-900/50 transition-colors">오늘</button>
+                      <button onClick={() => setSelectedDate(new Date())} className="text-[10px] bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 px-2 py-0.5 rounded-full hover:bg-blue-200 dark:hover:bg-blue-900/50 transition-colors">{t('오늘')}</button>
                     )}
                   </div>
                   <button 
@@ -250,14 +252,14 @@ export default function MessengerWidget() {
                     type="text"
                     value={chatSearchQuery}
                     onChange={e => setChatSearchQuery(e.target.value)}
-                    placeholder="대화 내용 검색..."
+                    placeholder={t('대화 내용 검색...')}
                     className="w-full pl-9 pr-3 py-1.5 bg-neutral-100 dark:bg-neutral-800 border-none rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-white"
                   />
                 </div>
               </div>
               <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-neutral-50 dark:bg-neutral-950" ref={scrollRef}>
                 {messages.length === 0 && (
-                  <div className="text-center text-neutral-400 text-sm mt-10">첫 메시지를 보내보세요!</div>
+                  <div className="text-center text-neutral-400 text-sm mt-10">{t('첫 메시지를 보내보세요!')}</div>
                 )}
                 {messages
                   .filter(msg => msg.content.toLowerCase().includes(chatSearchQuery.toLowerCase()))
@@ -295,7 +297,7 @@ export default function MessengerWidget() {
                   type="text" 
                   value={text}
                   onChange={(e) => setText(e.target.value)}
-                  placeholder="메시지를 입력하세요..."
+                  placeholder={t('메시지를 입력하세요...')}
                   className="flex-1 p-3 bg-neutral-100 dark:bg-neutral-800 border-none rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm dark:text-white"
                 />
                 <button type="submit" disabled={!text.trim()} className="p-3 bg-blue-600 text-white rounded-xl disabled:opacity-50 hover:bg-blue-700 transition-colors">

@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export type MascotMood = 'idle' | 'dance' | 'jump' | 'wave' | 'spin' | 'walk'
 
@@ -21,6 +22,7 @@ const DEFAULT_IMAGES = [
 ]
 
 export default function Mascot3D({ isDraggingMascot, isSearching, mascotDrag = { x: 0, y: 0 }, mascotMood, isAiActive = true }: Mascot3DProps) {
+    const { t } = useLanguage();
   const [randomDefaultImage, setRandomDefaultImage] = useState("")
 
   // 1. 마운트 시점에 새로고침할 때마다 무작위로 하나의 기본 마스코트 이미지를 배정
@@ -58,7 +60,7 @@ export default function Mascot3D({ isDraggingMascot, isSearching, mascotDrag = {
       {/* 2D 마스코트 본체 */}
       <img
         src={imageSrc}
-        alt="코빌원 마스코트"
+        alt={t('코빌원 마스코트')}
         className={`w-full h-full object-contain drop-shadow-md mix-blend-multiply dark:mix-blend-normal transition-all duration-300 ${
           isDraggingMascot 
             ? "scale-105 rotate-2 drop-shadow-xl cursor-grabbing" 

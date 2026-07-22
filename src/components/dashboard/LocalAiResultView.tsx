@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Sparkles, Database, Check, Loader2 } from "lucide-react";
 import { ExcelDataType } from "@/hooks/useExcelUploader";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface LocalAiResultViewProps {
   isGenerating: boolean;
@@ -21,6 +22,7 @@ export default function LocalAiResultView({
   onUpload,
   onResetExcel
 }: LocalAiResultViewProps) {
+    const { t } = useLanguage();
   const [uploadSuccess, setUploadSuccess] = useState(false);
 
   if (!isGenerating && !response) return null;
@@ -48,7 +50,7 @@ export default function LocalAiResultView({
     <div className="p-5 rounded-2xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200/40 dark:border-indigo-900/30 animate-in fade-in slide-in-from-top-2 duration-300 space-y-4">
       <div className="flex items-center gap-1.5 text-xs text-indigo-650 dark:text-indigo-400 font-black">
         <Sparkles className="w-4 h-4 animate-pulse" />
-        <span>코빌원 AI 비서 답변</span>
+        <span>{t('코빌원 AI 비서 답변')}</span>
       </div>
 
       {isGenerating ? (
@@ -56,7 +58,7 @@ export default function LocalAiResultView({
           <div className="w-1.5 h-1.5 bg-indigo-600 rounded-full animate-bounce [animation-delay:-0.3s]" />
           <div className="w-1.5 h-1.5 bg-indigo-600 rounded-full animate-bounce [animation-delay:-0.15s]" />
           <div className="w-1.5 h-1.5 bg-indigo-600 rounded-full animate-bounce" />
-          <span>AI 비서가 실시간 정보를 분석하는 중입니다...</span>
+          <span>{t('AI 비서가 실시간 정보를 분석하는 중입니다...')}</span>
         </div>
       ) : (
         <div className="space-y-4">
@@ -68,14 +70,12 @@ export default function LocalAiResultView({
           {detectedType && !isGenerating && (
             <div className="border-t border-indigo-100 dark:border-indigo-900/40 pt-4 flex flex-wrap gap-2 items-center justify-between">
               <span className="text-[10px] text-gray-400 font-bold">
-                * 판독 결과: {getTypeNameKr()} 데이터형식
-              </span>
+                {t('* 판독 결과:')}{getTypeNameKr()} {t('데이터형식')}</span>
               
               {uploadSuccess ? (
                 <div className="flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400 font-black bg-emerald-50 dark:bg-emerald-950/30 px-3 py-1.5 rounded-lg border border-emerald-150">
                   <Check className="w-3.5 h-3.5" />
-                  ERP 업로드 완료!
-                </div>
+                  {t('ERP 업로드 완료!')}</div>
               ) : (
                 <button
                   type="button"
@@ -86,13 +86,11 @@ export default function LocalAiResultView({
                   {isUploading ? (
                     <>
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      데이터 적재 중...
-                    </>
+                      {t('데이터 적재 중...')}</>
                   ) : (
                     <>
                       <Database className="w-3.5 h-3.5" />
-                      {getTypeNameKr()} ERP에 바로 등록하기
-                    </>
+                      {getTypeNameKr()} {t('ERP에 바로 등록하기')}</>
                   )}
                 </button>
               )}

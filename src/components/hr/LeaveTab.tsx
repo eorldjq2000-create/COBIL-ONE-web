@@ -3,6 +3,7 @@
 import React from 'react';
 import { Building2, ChevronUp, ChevronDown } from 'lucide-react';
 import LeaveSummaryCards from './LeaveSummaryCards';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface LeaveTabProps {
   leaves: any[];
@@ -43,6 +44,7 @@ export default function LeaveTab({
   isDirectorOrAbove,
   effectiveBranchFilter,
 }: LeaveTabProps) {
+    const { t } = useLanguage();
   const [year, month] = leaveMonth.split('-').map(Number);
   const daysInMonth = new Date(year, month, 0).getDate();
   const firstDay = new Date(year, month - 1, 1).getDay();
@@ -93,13 +95,13 @@ export default function LeaveTab({
         <div className="flex items-center gap-3">
           {isDirectorOrAbove && uniqueBranches.length > 1 && (
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-gray-500">🏢 지점 필터:</span>
+              <span className="text-xs font-bold text-gray-500">{t('🏢 지점 필터:')}</span>
               <select 
                 value={branchFilter} 
                 onChange={e => setBranchFilter(e.target.value)} 
                 className="px-3 py-1.5 border border-gray-300 dark:border-neutral-700 rounded-xl text-xs bg-transparent text-gray-800 dark:text-white focus:outline-none"
               >
-                <option value="">전 지점 (달력 합산)</option>
+                <option value="">{t('전 지점 (달력 합산)')}</option>
                 {uniqueBranches.map(b => <option key={b} value={b}>{b}</option>)}
               </select>
             </div>
@@ -123,7 +125,7 @@ export default function LeaveTab({
 
       {/* 휴가 일정 달력 */}
       <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 p-5 rounded-2xl shadow-sm">
-        <h3 className="font-extrabold text-sm text-gray-800 dark:text-gray-200 mb-4">📅 월간 휴가 일정 달력</h3>
+        <h3 className="font-extrabold text-sm text-gray-800 dark:text-gray-200 mb-4">{t('📅 월간 휴가 일정 달력')}</h3>
         <div className="grid grid-cols-7 gap-px bg-gray-200 dark:bg-neutral-700 rounded-xl overflow-hidden font-bold border border-gray-200 dark:border-neutral-700">
           {['일', '월', '화', '수', '목', '금', '토'].map((d, idx) => (
             <div key={d} className={`bg-white dark:bg-neutral-900 text-center py-2.5 text-xs ${idx === 0 ? 'text-red-500' : idx === 6 ? 'text-blue-500' : 'text-gray-500'}`}>
@@ -163,7 +165,7 @@ export default function LeaveTab({
 
       {/* 이번 달 상세 내역 */}
       <div className="space-y-3">
-        <h3 className="font-extrabold text-sm text-gray-800 dark:text-gray-200">📋 이번 달 휴가 신청 내역 (지점별 상세)</h3>
+        <h3 className="font-extrabold text-sm text-gray-800 dark:text-gray-200">{t('📋 이번 달 휴가 신청 내역 (지점별 상세)')}</h3>
         {visibleBranches.map(branch => {
           const rows = leaves.filter(l => l.start_date.startsWith(leaveMonth) && l.branch === branch);
           return (
@@ -176,8 +178,7 @@ export default function LeaveTab({
                   <Building2 className="w-4 h-4 text-indigo-500" />
                   <span className="font-extrabold text-xs text-gray-800 dark:text-gray-100">{branch}</span>
                   <span className="px-2.5 py-0.5 bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-350 text-[10px] font-black rounded-full">
-                    {rows.length}건
-                  </span>
+                    {rows.length}{t('건')}</span>
                 </div>
                 {expandedBranches[branch] !== false ? <ChevronUp className="w-4 h-4 text-gray-400" /> : <ChevronDown className="w-4 h-4 text-gray-400" />}
               </button>
@@ -185,7 +186,7 @@ export default function LeaveTab({
               {expandedBranches[branch] !== false && (
                 <ul className="divide-y divide-gray-100 dark:divide-neutral-800 bg-white dark:bg-neutral-900 font-bold text-xs">
                   {rows.length === 0 ? (
-                    <li className="py-6 text-center text-gray-400">이 지점의 휴가 신청 내역이 없습니다.</li>
+                    <li className="py-6 text-center text-gray-400">{t('이 지점의 휴가 신청 내역이 없습니다.')}</li>
                   ) : (
                     rows.map(l => (
                       <li key={l.id} className="flex items-center justify-between px-4 py-3 hover:bg-gray-50 dark:hover:bg-neutral-850/50 transition">
@@ -194,7 +195,7 @@ export default function LeaveTab({
                           <span className="text-[10px] text-gray-450 font-normal">({l.rank || '사원'})</span> ·{" "}
                           <span className="text-indigo-650 dark:text-indigo-400">{l.type}</span>{" "}
                           <span className="font-mono text-gray-500">({l.start_date} ~ {l.end_date})</span>{" "}
-                          {l.leave_hours && <span className="text-indigo-500 font-mono">[{l.leave_hours}시간]</span>}{" "}
+                          {l.leave_hours && <span className="text-indigo-500 font-mono">[{l.leave_hours}{t('시간]')}</span>}{" "}
                           {l.reason && <span className="text-gray-405 font-medium block md:inline md:ml-1.5">- {l.reason}</span>}
                         </span>
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${

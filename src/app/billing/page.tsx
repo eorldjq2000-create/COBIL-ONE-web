@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Check, CreditCard, Box, Calculator, Users, FileText, CheckCircle2 } from "lucide-react";
 import { db } from "@/lib/firebase";
 import { doc, onSnapshot } from "firebase/firestore";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 declare global {
   interface Window {
@@ -23,6 +24,7 @@ const MODULES = [
 ];
 
 export default function BillingSettingsPage() {
+    const { t } = useLanguage();
   const { appUser } = useAuth();
   const [modules, setModules] = useState<any[]>(MODULES);
   const [selectedModules, setSelectedModules] = useState<Record<string, boolean>>({
@@ -153,10 +155,9 @@ export default function BillingSettingsPage() {
 
   return (
     <div className="max-w-5xl mx-auto p-4 md:p-8 pt-20">
-      <h1 className="text-3xl font-bold mb-2">모듈형 요금제 구독 설정</h1>
+      <h1 className="text-3xl font-bold mb-2">{t('모듈형 요금제 구독 설정')}</h1>
       <p className="text-neutral-600 dark:text-neutral-400 mb-6">
-        회사에 꼭 필요한 모듈만 선택하여 스마트하게 결제하세요. 3개 이상 선택 시 10%, 전체 선택 시 25% 할인 혜택이 적용됩니다.
-      </p>
+        {t('회사에 꼭 필요한 모듈만 선택하여 스마트하게 결제하세요. 3개 이상 선택 시 10%, 전체 선택 시 25% 할인 혜택이 적용됩니다.')}</p>
 
       {/* Real-time Staff Limit Info Banner */}
       <div className="mb-8 p-4 rounded-2xl bg-gradient-to-r from-blue-500/10 via-indigo-500/10 to-purple-500/10 border border-blue-200 dark:border-blue-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
@@ -165,9 +166,9 @@ export default function BillingSettingsPage() {
             👥
           </div>
           <div>
-            <div className="text-xs font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider">직원 수 자동 산정 안내</div>
+            <div className="text-xs font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider">{t('직원 수 자동 산정 안내')}</div>
             <div className="text-lg font-bold text-neutral-900 dark:text-white flex items-center gap-2">
-              <span>이용 가능 인원:</span>
+              <span>{t('이용 가능 인원:')}</span>
               <span className="text-blue-600 dark:text-blue-400 text-2xl font-extrabold">
                 {appUser?.planType === 'COMPANY_UNLIMITED' ? '무제한 (9999명)' : `총 ${5 + (Object.values(selectedModules).filter(Boolean).length * 5)}명`}
               </span>
@@ -175,13 +176,12 @@ export default function BillingSettingsPage() {
           </div>
         </div>
         <div className="text-xs text-neutral-500 dark:text-neutral-400 bg-white/80 dark:bg-neutral-900/80 px-3 py-2 rounded-xl border border-neutral-200 dark:border-neutral-800">
-          💡 <strong>기본 5명</strong> + 선택 모듈당 <strong>+5명씩 실시간 자동 추가</strong>됩니다!
-        </div>
+          💡 <strong>{t('기본 5명')}</strong> {t('+ 선택 모듈당')}<strong>{t('+5명씩 실시간 자동 추가')}</strong>{t('됩니다!')}</div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2 space-y-4">
-          <h2 className="text-xl font-bold mb-4">선택 가능한 ERP 모듈</h2>
+          <h2 className="text-xl font-bold mb-4">{t('선택 가능한 ERP 모듈')}</h2>
           {[...modules].sort((a, b) => {
             if (a.id === 'core') return -1;
             if (b.id === 'core') return 1;
@@ -214,11 +214,11 @@ export default function BillingSettingsPage() {
                     <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                       {mod.discountRate > 0 && (
                         <div className="flex items-center gap-1.5">
-                          <span className="text-xs font-bold text-red-500 bg-red-50 dark:bg-red-900/20 px-2 py-0.5 rounded-full">{mod.discountRate}% 할인</span>
+                          <span className="text-xs font-bold text-red-500 bg-red-50 dark:bg-red-900/20 px-2 py-0.5 rounded-full">{mod.discountRate}{t('% 할인')}</span>
                           <span className="text-sm text-neutral-400 line-through">₩{mod.originalPrice?.toLocaleString()}</span>
                         </div>
                       )}
-                      <span className="font-bold text-lg whitespace-nowrap">₩{mod.price.toLocaleString()}<span className="text-sm text-neutral-500 font-normal">/월</span></span>
+                      <span className="font-bold text-lg whitespace-nowrap">₩{mod.price.toLocaleString()}<span className="text-sm text-neutral-500 font-normal">{t('/월')}</span></span>
                     </div>
                   </div>
                   <p className="text-sm text-neutral-500 dark:text-neutral-400">{mod.desc}</p>
@@ -230,32 +230,32 @@ export default function BillingSettingsPage() {
 
         <div>
           <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-6 sticky top-24 shadow-md">
-            <h2 className="text-xl font-bold mb-6">월 결제 예정액</h2>
+            <h2 className="text-xl font-bold mb-6">{t('월 결제 예정액')}</h2>
             
             <div className="space-y-4 mb-6 pb-6 border-b border-neutral-100 dark:border-neutral-800 text-sm">
               <div className="flex justify-between text-neutral-600 dark:text-neutral-400 font-medium">
-                <span>선택된 모듈 금액</span>
+                <span>{t('선택된 모듈 금액')}</span>
                 <span>₩{basePrice.toLocaleString()}</span>
               </div>
               {discountAmount > 0 && (
                 <div className="flex justify-between text-blue-600 font-bold bg-blue-50 dark:bg-blue-900/20 p-3 rounded-xl">
-                  <span>다중 모듈 할인 ({discountRate * 100}%)</span>
+                  <span>{t('다중 모듈 할인 (')}{discountRate * 100}%)</span>
                   <span>- ₩{discountAmount.toLocaleString()}</span>
                 </div>
               )}
               {serviceCredits > 0 && (
                 <div className="flex justify-between text-green-600 font-bold bg-green-50 dark:bg-green-900/20 p-3 rounded-xl">
-                  <span>SLA 서비스 크레딧 적용</span>
+                  <span>{t('SLA 서비스 크레딧 적용')}</span>
                   <span>- ₩{appliedCredits.toLocaleString()}</span>
                 </div>
               )}
             </div>
 
             <div className="flex justify-between items-end mb-6">
-              <span className="text-lg font-bold">최종 결제 금액</span>
+              <span className="text-lg font-bold">{t('최종 결제 금액')}</span>
               <div className="text-right">
                 <span className="text-3xl font-extrabold text-blue-600 tracking-tight">₩{finalPrice.toLocaleString()}</span>
-                <span className="text-sm text-neutral-500 block mt-1">/ 월 (VAT 포함)</span>
+                <span className="text-sm text-neutral-500 block mt-1">{t('/ 월 (VAT 포함)')}</span>
               </div>
             </div>
 
@@ -268,8 +268,7 @@ export default function BillingSettingsPage() {
                   onChange={(e) => setAgreePenalty(e.target.checked)}
                 />
                 <span className="text-sm text-neutral-700 dark:text-neutral-300 leading-tight">
-                  [필수] 결제 후 7일이 경과했거나 시스템 사용 이력이 존재할 경우 당월 중도 환불 및 일할 정산은 전면 불가함을 확인하였으며, 서비스 환불 정책에 동의합니다.
-                </span>
+                  {t('[필수] 결제 후 7일이 경과했거나 시스템 사용 이력이 존재할 경우 당월 중도 환불 및 일할 정산은 전면 불가함을 확인하였으며, 서비스 환불 정책에 동의합니다.')}</span>
               </label>
             </div>
 
@@ -283,19 +282,16 @@ export default function BillingSettingsPage() {
               }`}
             >
               <CheckCircle2 className="w-5 h-5" />
-              결제 및 구독 활성화
-            </button>
+              {t('결제 및 구독 활성화')}</button>
             <p className="text-xs text-center text-neutral-400 mt-4 leading-relaxed">
-              결제 시 정기 결제용 빌링키가 등록되며 매월 자동 결제됩니다.<br/>
-              모든 결제 내역은 암호화되어 안전하게 처리됩니다.
-            </p>
+              {t('결제 시 정기 결제용 빌링키가 등록되며 매월 자동 결제됩니다.')}<br/>
+              {t('모든 결제 내역은 암호화되어 안전하게 처리됩니다.')}</p>
 
             {/* 구독 해지 및 서비스 정책 안내 */}
             <div className="mt-6 p-4 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed border border-neutral-100 dark:border-neutral-800">
-              <h4 className="font-bold text-neutral-700 dark:text-neutral-300 mb-2">구독 해지 및 서비스 정책 안내</h4>
-              • <strong>14일 무상 테스트 제공:</strong> 코빌원은 결제 전 14일간의 전체 모듈 무제한 무료 체험 기간을 선제 제공합니다.<br/>
-              • <strong>정기 자동결제 해지:</strong> 결제 후 서비스 이용 특성상 중도 환불은 제공되지 않으며, 구독 해지 신청 시 해당 결제 주기 종료일까지 서비스 정상 이용 후 익월부터 자동 결제가 정지됩니다.
-            </div>
+              <h4 className="font-bold text-neutral-700 dark:text-neutral-300 mb-2">{t('구독 해지 및 서비스 정책 안내')}</h4>
+              • <strong>{t('14일 무상 테스트 제공:')}</strong> {t('코빌원은 결제 전 14일간의 전체 모듈 무제한 무료 체험 기간을 선제 제공합니다.')}<br/>
+              • <strong>{t('정기 자동결제 해지:')}</strong> {t('결제 후 서비스 이용 특성상 중도 환불은 제공되지 않으며, 구독 해지 신청 시 해당 결제 주기 종료일까지 서비스 정상 이용 후 익월부터 자동 결제가 정지됩니다.')}</div>
           </div>
         </div>
       </div>

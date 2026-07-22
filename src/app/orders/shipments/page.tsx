@@ -8,6 +8,7 @@ import { ShipmentTracker } from "@/components/dashboard/ShipmentTracker";
 import { Plus, X, Truck, Calendar, ShieldAlert, BookOpen, FileCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTradeLcInfo } from "@/hooks/useTradeLcInfo";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface StatusHistoryEntry {
   status: string;
@@ -27,6 +28,7 @@ interface Shipment {
 }
 
 export default function CustomerShipmentsPage() {
+    const { t } = useLanguage();
   const { appUser } = useAuth();
   const router = useRouter();
   const [shipments, setShipments] = useState<Shipment[]>([]);
@@ -149,17 +151,16 @@ export default function CustomerShipmentsPage() {
     <div className="p-8 max-w-6xl mx-auto space-y-6 text-slate-800 dark:text-white">
       <div className="flex justify-between items-center">
         <div>
-          <h2 className="text-2xl font-bold">출하 및 배송 지시 대장</h2>
+          <h2 className="text-2xl font-bold">{t('출하 및 배송 지시 대장')}</h2>
           <p className="text-sm text-slate-400 mt-1">
-            출하된 송장의 실시간 배송 추적 상태 및 담당자 타임라인 이력을 조회합니다.
-          </p>
+            {t('출하된 송장의 실시간 배송 추적 상태 및 담당자 타임라인 이력을 조회합니다.')}</p>
         </div>
         <button
           onClick={() => router.push("/orders/shipments/new")}
           className="flex items-center space-x-1.5 px-5 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold shadow-md shadow-indigo-600/15 transition-colors"
         >
           <Plus className="w-5 h-5" />
-          <span>신규 출고 지시</span>
+          <span>{t('신규 출고 지시')}</span>
         </button>
       </div>
 
@@ -167,40 +168,38 @@ export default function CustomerShipmentsPage() {
       <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-6">
         <div>
           <h2 className="text-sm font-extrabold text-gray-900 dark:text-white flex items-center gap-2">
-            🛡️ 무역·신용장·통관 컴플라이언스 엔진 (V18.2)
-          </h2>
-          <p className="text-[11px] text-gray-400 mt-0.5">UCP 600 신용장 통지 규칙 및 CIF/CIP 보험 부보 조건 통제 패널</p>
+            {t('🛡️ 무역·신용장·통관 컴플라이언스 엔진 (V18.2)')}</h2>
+          <p className="text-[11px] text-gray-400 mt-0.5">{t('UCP 600 신용장 통지 규칙 및 CIF/CIP 보험 부보 조건 통제 패널')}</p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* UCP 600 서류 검증 */}
           <div className="p-4 border border-gray-100 dark:border-neutral-800 rounded-lg space-y-3">
             <h3 className="text-xs font-bold text-gray-850 dark:text-neutral-200 flex items-center gap-1.5">
-              <Calendar className="w-4 h-4 text-indigo-600" /> UCP 600 D-Day 및 하자 검사
-            </h3>
+              <Calendar className="w-4 h-4 text-indigo-600" /> {t('UCP 600 D-Day 및 하자 검사')}</h3>
 
             <div className="grid grid-cols-2 gap-2 text-[10px]">
               <div>
-                <span className="text-gray-400">서류 제시일</span>
+                <span className="text-gray-400">{t('서류 제시일')}</span>
                 <input type="date" className="w-full border p-1 rounded bg-transparent mt-0.5" value={presentationDate} onChange={e=>setPresentationDate(e.target.value)}/>
               </div>
               <div>
-                <span className="text-gray-400">B/L 선적일</span>
+                <span className="text-gray-400">{t('B/L 선적일')}</span>
                 <input type="date" className="w-full border p-1 rounded bg-transparent mt-0.5" value={onboardDate} onChange={e=>setOnboardDate(e.target.value)}/>
               </div>
               <div>
-                <span className="text-gray-400">제시기간 (일)</span>
+                <span className="text-gray-400">{t('제시기간 (일)')}</span>
                 <input type="number" className="w-full border p-1 rounded bg-transparent mt-0.5" value={presentationPeriod} onChange={e=>setPresentationPeriod(Number(e.target.value))}/>
               </div>
               <div>
-                <span className="text-gray-400">수신 하자통지(회)</span>
+                <span className="text-gray-400">{t('수신 하자통지(회)')}</span>
                 <input type="number" className="w-full border p-1 rounded bg-transparent mt-0.5" value={discrepancyCount} onChange={e=>setDiscrepancyCount(Number(e.target.value))}/>
               </div>
             </div>
 
             <div className="p-3 bg-neutral-50 dark:bg-neutral-850/50 rounded text-[10px] space-y-1.5">
-              <p>• UCP 600 영업일 경과: <strong>{bankingDaysPassed}일</strong> / {isLimitOver ? <span className="text-red-500 font-bold">⚠️ 5영업일 경과(권리 상실)</span> : <span className="text-green-500 font-bold">안전범위 내</span>}</p>
-              <p>• Stale B/L 남은 기한: {isStaleBL ? <span className="text-red-500 font-bold">⚠️ Stale B/L 발생!</span> : <strong>{staleRemainingDays}일 남음</strong>}</p>
+              <p>{t('• UCP 600 영업일 경과:')}<strong>{bankingDaysPassed}{t('일')}</strong> / {isLimitOver ? <span className="text-red-500 font-bold">{t('⚠️ 5영업일 경과(권리 상실)')}</span> : <span className="text-green-500 font-bold">{t('안전범위 내')}</span>}</p>
+              <p>{t('• Stale B/L 남은 기한:')}{isStaleBL ? <span className="text-red-500 font-bold">{t('⚠️ Stale B/L 발생!')}</span> : <strong>{staleRemainingDays}{t('일 남음')}</strong>}</p>
               {preclusionWaiverText && (
                 <div className="p-2 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/50 text-[9px] text-red-500 rounded font-semibold leading-relaxed">
                   {preclusionWaiverText}
@@ -212,44 +211,40 @@ export default function CustomerShipmentsPage() {
           {/* CIF 적하보험 검증 */}
           <div className="p-4 border border-gray-100 dark:border-neutral-800 rounded-lg space-y-3">
             <h3 className="text-xs font-bold text-gray-850 dark:text-neutral-200 flex items-center gap-1.5">
-              <ShieldAlert className="w-4 h-4 text-indigo-600" /> CIF 적하보험 110% 부보 검증
-            </h3>
+              <ShieldAlert className="w-4 h-4 text-indigo-600" /> {t('CIF 적하보험 110% 부보 검증')}</h3>
 
             <div className="grid grid-cols-2 gap-2 text-[10px]">
               <div>
-                <span className="text-gray-400">송장 가액 (USD)</span>
+                <span className="text-gray-400">{t('송장 가액 (USD)')}</span>
                 <input type="number" className="w-full border p-1 rounded bg-transparent mt-0.5" value={invoiceAmount} onChange={e=>setInvoiceAmount(e.target.value)}/>
               </div>
               <div>
-                <span className="text-gray-400">보험 가액 (USD)</span>
+                <span className="text-gray-400">{t('보험 가액 (USD)')}</span>
                 <input type="number" className="w-full border p-1 rounded bg-transparent mt-0.5" value={insuranceAmount} onChange={e=>setInsuranceAmount(e.target.value)}/>
               </div>
               <div className="col-span-2">
-                <span className="text-gray-400">보험 효력 개시일</span>
+                <span className="text-gray-400">{t('보험 효력 개시일')}</span>
                 <input type="date" className="w-full border p-1 rounded bg-transparent mt-0.5" value={coverEffectiveDate} onChange={e=>setCoverEffectiveDate(e.target.value)}/>
               </div>
             </div>
 
             <button onClick={handleVerifyCifInsurance} disabled={apiLoading} className="w-full py-1.5 bg-indigo-600 text-white rounded text-[10px] font-bold">
-              적하보험 적합성 검증
-            </button>
+              {t('적하보험 적합성 검증')}</button>
             {insuranceResult && <p className="text-[10px] text-indigo-650 dark:text-indigo-400 font-semibold leading-relaxed">{insuranceResult}</p>}
           </div>
 
           {/* SWIFT 전문 파싱 */}
           <div className="p-4 border border-gray-100 dark:border-neutral-800 rounded-lg space-y-3">
             <h3 className="text-xs font-bold text-gray-850 dark:text-neutral-200 flex items-center gap-1.5">
-              <BookOpen className="w-4 h-4 text-indigo-600" /> SWIFT MT700 L/C 전문 파싱
-            </h3>
+              <BookOpen className="w-4 h-4 text-indigo-600" /> {t('SWIFT MT700 L/C 전문 파싱')}</h3>
 
             <div className="text-[10px] space-y-2">
-              <span className="text-gray-400">전문 데이터 입력</span>
+              <span className="text-gray-400">{t('전문 데이터 입력')}</span>
               <textarea className="w-full h-16 border p-1 rounded bg-transparent font-mono" value={swiftText} onChange={e=>setSwiftText(e.target.value)}/>
             </div>
 
             <button onClick={handleParseSwiftLc} disabled={apiLoading} className="w-full py-1.5 bg-indigo-600 text-white rounded text-[10px] font-bold">
-              전문 파싱 및 수수료 분석
-            </button>
+              {t('전문 파싱 및 수수료 분석')}</button>
             {swiftResult && (
               <div className="p-2 bg-neutral-50 dark:bg-neutral-850/50 rounded text-[9px] font-mono leading-relaxed whitespace-pre-line">
                 {swiftResult}
@@ -261,17 +256,17 @@ export default function CustomerShipmentsPage() {
 
       {/* 출하 및 배송 지시 대장 테이블 */}
       {loading ? (
-        <div className="text-center py-12 text-slate-400">출하 대장을 로딩 중입니다...</div>
+        <div className="text-center py-12 text-slate-400">{t('출하 대장을 로딩 중입니다...')}</div>
       ) : (
         <div className="bg-white dark:bg-slate-900 rounded-[24px] border border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden">
           <table className="w-full text-left text-sm text-slate-600 dark:text-slate-300">
             <thead>
               <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800 text-slate-400 dark:text-slate-500 font-semibold">
-                <th className="px-6 py-4">출하 송장 ID</th>
-                <th className="px-6 py-4">수주서 번호</th>
-                <th className="px-6 py-4">배송 택배사</th>
-                <th className="px-6 py-4">운송장 번호</th>
-                <th className="px-6 py-4">현재 상태</th>
+                <th className="px-6 py-4">{t('출하 송장 ID')}</th>
+                <th className="px-6 py-4">{t('수주서 번호')}</th>
+                <th className="px-6 py-4">{t('배송 택배사')}</th>
+                <th className="px-6 py-4">{t('운송장 번호')}</th>
+                <th className="px-6 py-4">{t('현재 상태')}</th>
               </tr>
             </thead>
             <tbody>
@@ -304,8 +299,7 @@ export default function CustomerShipmentsPage() {
 
           {shipments.length === 0 && (
             <div className="text-center py-20 text-slate-400">
-              진행 중인 출하 및 배송 거래 내역이 존재하지 않습니다.
-            </div>
+              {t('진행 중인 출하 및 배송 거래 내역이 존재하지 않습니다.')}</div>
           )}
         </div>
       )}

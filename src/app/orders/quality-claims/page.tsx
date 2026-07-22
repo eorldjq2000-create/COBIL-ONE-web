@@ -7,8 +7,10 @@ import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { AlertOctagon, X, Plus, ClipboardList, CheckCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function CustomerQualityClaimsPage() {
+    const { t } = useLanguage();
   const router = useRouter();
   const { appUser } = useAuth();
   const { claims, loading, handleSubmitClaim, handleResolveClaim } = useQualityClaims();
@@ -42,28 +44,28 @@ export default function CustomerQualityClaimsPage() {
   return (
     <div className="p-8 max-w-5xl mx-auto space-y-6 text-slate-800 dark:text-white">
       <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-bold">품질 및 자재 클레임 관리</h2>
+        <h2 className="text-2xl font-bold">{t('품질 및 자재 클레임 관리')}</h2>
         <button
           onClick={() => setIsNewModalOpen(true)}
           className="flex items-center space-x-1.5 px-5 py-3 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold shadow-md shadow-rose-600/10 transition-colors"
         >
           <Plus className="w-5 h-5" />
-          <span>신규 클레임 접수</span>
+          <span>{t('신규 클레임 접수')}</span>
         </button>
       </div>
 
       {loading ? (
-        <div className="text-center py-12 text-slate-400">품질 대장을 로드하는 중입니다...</div>
+        <div className="text-center py-12 text-slate-400">{t('품질 대장을 로드하는 중입니다...')}</div>
       ) : (
         <div className="bg-white dark:bg-slate-900 rounded-[24px] border border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden">
           <table className="w-full text-left text-sm text-slate-600 dark:text-slate-300">
             <thead>
               <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800 text-slate-400 dark:text-slate-500 font-semibold">
-                <th className="px-6 py-4">접수 전표 ID</th>
-                <th className="px-6 py-4">연계 발주서</th>
-                <th className="px-6 py-4">품목명</th>
-                <th className="px-6 py-4">결함 수량</th>
-                <th className="px-6 py-4">현재 상태</th>
+                <th className="px-6 py-4">{t('접수 전표 ID')}</th>
+                <th className="px-6 py-4">{t('연계 발주서')}</th>
+                <th className="px-6 py-4">{t('품목명')}</th>
+                <th className="px-6 py-4">{t('결함 수량')}</th>
+                <th className="px-6 py-4">{t('현재 상태')}</th>
               </tr>
             </thead>
             <tbody>
@@ -78,7 +80,7 @@ export default function CustomerQualityClaimsPage() {
                   </td>
                   <td className="px-6 py-4 font-mono">{claim.order_number}</td>
                   <td className="px-6 py-4 font-semibold">{claim.item_name}</td>
-                  <td className="px-6 py-4 text-rose-500 font-bold">{claim.defect_qty}개</td>
+                  <td className="px-6 py-4 text-rose-500 font-bold">{claim.defect_qty}{t('개')}</td>
                   <td className="px-6 py-4">
                     <span className={`px-2.5 py-1 text-xs font-semibold rounded-full border ${
                       claim.status === "RESOLVED"
@@ -95,8 +97,7 @@ export default function CustomerQualityClaimsPage() {
 
           {claims.length === 0 && (
             <div className="text-center py-20 text-slate-400">
-              품질 하자 클레임 상신 이력이 존재하지 않습니다.
-            </div>
+              {t('품질 하자 클레임 상신 이력이 존재하지 않습니다.')}</div>
           )}
         </div>
       )}
@@ -115,18 +116,18 @@ export default function CustomerQualityClaimsPage() {
             <div className="flex items-center space-x-3 mb-6">
               <AlertOctagon className="w-6 h-6 text-rose-500" />
               <div>
-                <h3 className="text-lg font-bold text-slate-800 dark:text-white">품질 하자 심사</h3>
+                <h3 className="text-lg font-bold text-slate-800 dark:text-white">{t('품질 하자 심사')}</h3>
                 <span className="text-xs text-slate-400 font-mono">CLM-{selectedClaim.id.slice(0, 8).toUpperCase()}</span>
               </div>
             </div>
 
             <div className="space-y-4 text-sm mb-6">
               <div>
-                <span className="text-xs text-slate-400 block">하자 품목</span>
-                <span className="font-semibold">{selectedClaim.item_name} ({selectedClaim.defect_qty}개)</span>
+                <span className="text-xs text-slate-400 block">{t('하자 품목')}</span>
+                <span className="font-semibold">{selectedClaim.item_name} ({selectedClaim.defect_qty}{t('개)')}</span>
               </div>
               <div>
-                <span className="text-xs text-slate-400 block">하자가 상세 사유</span>
+                <span className="text-xs text-slate-400 block">{t('하자가 상세 사유')}</span>
                 <span className="text-slate-600 dark:text-slate-300 block bg-slate-50 dark:bg-slate-800/40 p-3 rounded-xl mt-1 text-xs">
                   {selectedClaim.reason}
                 </span>
@@ -142,12 +143,11 @@ export default function CustomerQualityClaimsPage() {
                 className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold flex items-center justify-center space-x-1.5 shadow-md shadow-indigo-600/10 transition-colors text-sm"
               >
                 <CheckCircle className="w-4 h-4" />
-                <span>품질 클레임 종결 및 보상 반영</span>
+                <span>{t('품질 클레임 종결 및 보상 반영')}</span>
               </button>
             ) : (
               <div className="text-center py-2.5 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold text-sm rounded-xl border border-emerald-100 dark:border-emerald-500/20">
-                본 클레임 건은 조치 종결(완료) 되었습니다.
-              </div>
+                {t('본 클레임 건은 조치 종결(완료) 되었습니다.')}</div>
             )}
           </div>
         </div>
@@ -166,32 +166,32 @@ export default function CustomerQualityClaimsPage() {
 
             <div className="flex items-center space-x-3 mb-6">
               <ClipboardList className="w-6 h-6 text-rose-500" />
-              <h3 className="text-lg font-bold">결함 자재 클레임 상신</h3>
+              <h3 className="text-lg font-bold">{t('결함 자재 클레임 상신')}</h3>
             </div>
 
             <div className="space-y-4 mb-6">
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1.5">발주서 번호</label>
+                <label className="block text-xs font-semibold text-slate-400 mb-1.5">{t('발주서 번호')}</label>
                 <input
                   type="text"
                   value={orderNo}
                   onChange={(e) => setOrderNo(e.target.value)}
-                  placeholder="예: PO-2026-001"
+                  placeholder={t('예: PO-2026-001')}
                   className="w-full border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-xl px-3 py-2 text-sm"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1.5">불량 자재명</label>
+                <label className="block text-xs font-semibold text-slate-400 mb-1.5">{t('불량 자재명')}</label>
                 <input
                   type="text"
                   value={itemName}
                   onChange={(e) => setItemName(e.target.value)}
-                  placeholder="예: 실리콘 마감링"
+                  placeholder={t('예: 실리콘 마감링')}
                   className="w-full border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-xl px-3 py-2 text-sm"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1.5">결함 수량</label>
+                <label className="block text-xs font-semibold text-slate-400 mb-1.5">{t('결함 수량')}</label>
                 <input
                   type="number"
                   min={1}
@@ -201,11 +201,11 @@ export default function CustomerQualityClaimsPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1.5">구체적인 불량 사유</label>
+                <label className="block text-xs font-semibold text-slate-400 mb-1.5">{t('구체적인 불량 사유')}</label>
                 <textarea
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
-                  placeholder="자재 크랙 결함 발생..."
+                  placeholder={t('자재 크랙 결함 발생...')}
                   rows={3}
                   className="w-full border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-xl px-3 py-2 text-sm"
                 />
@@ -216,7 +216,7 @@ export default function CustomerQualityClaimsPage() {
               onClick={handleCreate}
               className="w-full py-3 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold flex items-center justify-center space-x-1.5 shadow-md shadow-rose-600/10 transition-colors text-sm"
             >
-              <span>클레임 제출</span>
+              <span>{t('클레임 제출')}</span>
             </button>
           </div>
         </div>

@@ -10,8 +10,10 @@ import Image from "next/image";
 import { toast } from "sonner";
 import { Users, ChevronDown, ChevronUp } from "lucide-react";
 import PolicyModal, { PolicyType } from "@/components/PolicyModal";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function RegisterStaffPage() {
+    const { t } = useLanguage();
   const [name, setName] = useState("");
   const [emailId, setEmailId] = useState("");
   const [emailDomain, setEmailDomain] = useState("@gmail.com");
@@ -123,17 +125,15 @@ export default function RegisterStaffPage() {
               className="h-24 mb-4 object-contain mix-blend-multiply dark:mix-blend-screen dark:invert dark:hue-rotate-180 transition-all cursor-pointer hover:scale-105" 
             />
           </Link>
-          <h1 className="text-2xl font-bold text-neutral-900 dark:text-white">직원 가입</h1>
+          <h1 className="text-2xl font-bold text-neutral-900 dark:text-white">{t('직원 가입')}</h1>
           <p className="text-neutral-500 text-sm mt-2 text-center">
-            대표자에게 전달받은 회사 코드를 입력하여<br/>소속 직원으로 가입합니다.
-          </p>
+            {t('대표자에게 전달받은 회사 코드를 입력하여')}<br/>{t('소속 직원으로 가입합니다.')}</p>
         </div>
 
         <form onSubmit={handleRegister} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
-              회사 또는 지점 식별 코드
-            </label>
+              {t('회사 또는 지점 식별 코드')}</label>
             <input
               type="text"
               required
@@ -141,28 +141,26 @@ export default function RegisterStaffPage() {
               value={companyCode}
               onChange={(e) => setCompanyCode(e.target.value.toUpperCase())}
               className="w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-center tracking-widest uppercase transition-shadow"
-              placeholder="X7A9B2D4 또는 BR-XXXXXX"
+              placeholder={t('X7A9B2D4 또는 BR-XXXXXX')}
             />
           </div>
 
           <div className="pt-4 border-t border-neutral-100 dark:border-neutral-800">
             <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
-              이름 (사내 표출용)
-            </label>
+              {t('이름 (사내 표출용)')}</label>
             <input
               type="text"
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow"
-              placeholder="직원 이름"
+              placeholder={t('직원 이름')}
             />
           </div>
 
           <div>
             <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
-              로그인 이메일
-            </label>
+              {t('로그인 이메일')}</label>
             <div className="flex flex-col gap-2">
               <div className="flex items-center gap-2">
                 <input
@@ -171,7 +169,7 @@ export default function RegisterStaffPage() {
                   value={emailId}
                   onChange={(e) => setEmailId(e.target.value)}
                   className="flex-1 p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow"
-                  placeholder="아이디"
+                  placeholder={t('아이디')}
                 />
                 <div className="relative flex-1">
                   <button
@@ -226,8 +224,7 @@ export default function RegisterStaffPage() {
           </div>
           <div>
             <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
-              비밀번호 (6자리 이상)
-            </label>
+              {t('비밀번호 (6자리 이상)')}</label>
             <input
               type="password"
               required
@@ -260,8 +257,7 @@ export default function RegisterStaffPage() {
                   className="w-5 h-5 rounded border-neutral-300 text-blue-600 focus:ring-blue-500"
                 />
                 <span className="font-semibold text-neutral-800 dark:text-neutral-200">
-                  모두 동의합니다.
-                </span>
+                  {t('모두 동의합니다.')}</span>
               </label>
               {isTermsExpanded ? <ChevronUp className="w-5 h-5 text-neutral-500" /> : <ChevronDown className="w-5 h-5 text-neutral-500" />}
             </div>
@@ -276,15 +272,14 @@ export default function RegisterStaffPage() {
                       onChange={(e) => setAgreeTerms(e.target.checked)}
                       className="w-4 h-4 rounded border-neutral-300 text-blue-600 focus:ring-blue-500"
                     />
-                    <span className="text-sm text-neutral-600 dark:text-neutral-400">(필수) 서비스 이용약관 동의</span>
+                    <span className="text-sm text-neutral-600 dark:text-neutral-400">{t('(필수) 서비스 이용약관 동의')}</span>
                   </label>
                   <button 
                     type="button" 
                     onClick={() => { setModalType('terms'); setIsModalOpen(true); }}
                     className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-medium"
                   >
-                    전문보기
-                  </button>
+                    {t('전문보기')}</button>
                 </div>
                 
                 <div className="flex items-center justify-between">
@@ -295,15 +290,14 @@ export default function RegisterStaffPage() {
                       onChange={(e) => setAgreePrivacy(e.target.checked)}
                       className="w-4 h-4 rounded border-neutral-300 text-blue-600 focus:ring-blue-500"
                     />
-                    <span className="text-sm text-neutral-600 dark:text-neutral-400">(필수) 개인정보 수집 및 이용 동의</span>
+                    <span className="text-sm text-neutral-600 dark:text-neutral-400">{t('(필수) 개인정보 수집 및 이용 동의')}</span>
                   </label>
                   <button 
                     type="button" 
                     onClick={() => { setModalType('privacy'); setIsModalOpen(true); }}
                     className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-medium"
                   >
-                    전문보기
-                  </button>
+                    {t('전문보기')}</button>
                 </div>
 
                 <div className="flex items-center justify-between">
@@ -314,15 +308,14 @@ export default function RegisterStaffPage() {
                       onChange={(e) => setAgreeMarketing(e.target.checked)}
                       className="w-4 h-4 rounded border-neutral-300 text-blue-600 focus:ring-blue-500"
                     />
-                    <span className="text-sm text-neutral-600 dark:text-neutral-400">(선택) 광고성 정보 수신 동의</span>
+                    <span className="text-sm text-neutral-600 dark:text-neutral-400">{t('(선택) 광고성 정보 수신 동의')}</span>
                   </label>
                   <button 
                     type="button" 
                     onClick={() => { setModalType('marketing'); setIsModalOpen(true); }}
                     className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-medium"
                   >
-                    전문보기
-                  </button>
+                    {t('전문보기')}</button>
                 </div>
               </div>
             )}
@@ -339,10 +332,9 @@ export default function RegisterStaffPage() {
 
         <div className="mt-6 pt-6 border-t border-neutral-100 dark:border-neutral-800 text-center">
           <p className="text-sm text-neutral-500 dark:text-neutral-400">
-            이미 계정이 있으신가요?{" "}
+            {t('이미 계정이 있으신가요?')}{" "}
             <Link href="/login" className="text-blue-600 dark:text-blue-400 font-medium hover:underline">
-              로그인하기
-            </Link>
+              {t('로그인하기')}</Link>
           </p>
         </div>
       </div>

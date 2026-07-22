@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Factory, CalendarClock, Box } from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface ProductionOrder {
   id: string;
@@ -15,6 +16,7 @@ interface ProductionOrder {
 }
 
 export default function MpsDashboardPage() {
+    const { t } = useLanguage();
   const [orders, setOrders] = useState<ProductionOrder[]>([]);
 
   useEffect(() => {
@@ -37,16 +39,14 @@ export default function MpsDashboardPage() {
         <div>
           <h1 className="text-2xl font-black text-gray-900 dark:text-white flex items-center gap-2">
             <Factory className="h-6 w-6 text-purple-500" />
-            주생산계획 (MPS) 대시보드
-          </h1>
-          <p className="text-sm text-gray-500 mt-1">영업 수주와 원자재 재고/공장 캐파를 비교하여 일별 최적 생산 계획 수립</p>
+            {t('주생산계획 (MPS) 대시보드')}</h1>
+          <p className="text-sm text-gray-500 mt-1">{t('영업 수주와 원자재 재고/공장 캐파를 비교하여 일별 최적 생산 계획 수립')}</p>
         </div>
         <button 
           onClick={handleCreateRouting}
           className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg font-medium shadow-sm transition-colors"
         >
-          작업지시 확정 및 배포
-        </button>
+          {t('작업지시 확정 및 배포')}</button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -54,8 +54,7 @@ export default function MpsDashboardPage() {
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-gray-500 flex items-center gap-1">
               <CalendarClock className="h-4 w-4" />
-              금주 총 생산 할당량
-            </CardTitle>
+              {t('금주 총 생산 할당량')}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-gray-900 dark:text-white">
@@ -68,12 +67,11 @@ export default function MpsDashboardPage() {
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-red-500 flex items-center gap-1">
               <Box className="h-4 w-4" />
-              자재 부족 지연 리스크
-            </CardTitle>
+              {t('자재 부족 지연 리스크')}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-red-600">
-              {orders.filter(o => o.status === '자재부족').length} <span className="text-sm font-normal text-gray-500">건</span>
+              {orders.filter(o => o.status === '자재부족').length} <span className="text-sm font-normal text-gray-500">{t('건')}</span>
             </div>
           </CardContent>
         </Card>
@@ -82,12 +80,11 @@ export default function MpsDashboardPage() {
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-orange-500 flex items-center gap-1">
               <Factory className="h-4 w-4" />
-              생산 라인 캐파 초과
-            </CardTitle>
+              {t('생산 라인 캐파 초과')}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-orange-600">
-              {orders.filter(o => o.status === '캐파초과').length} <span className="text-sm font-normal text-gray-500">건</span>
+              {orders.filter(o => o.status === '캐파초과').length} <span className="text-sm font-normal text-gray-500">{t('건')}</span>
             </div>
           </CardContent>
         </Card>
@@ -95,19 +92,19 @@ export default function MpsDashboardPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>수주별 MPS (Master Production Schedule) 전개</CardTitle>
+          <CardTitle>{t('수주별 MPS (Master Production Schedule) 전개')}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-left">
               <thead className="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-800 dark:text-gray-400">
                 <tr>
-                  <th className="px-6 py-3 rounded-tl-lg">수주 번호</th>
-                  <th className="px-6 py-3">생산 품목</th>
-                  <th className="px-6 py-3 text-right">수주 수량</th>
-                  <th className="px-6 py-3">납기일</th>
-                  <th className="px-6 py-3 text-right">필요/가용 자재</th>
-                  <th className="px-6 py-3 text-center rounded-tr-lg">상태 및 판정</th>
+                  <th className="px-6 py-3 rounded-tl-lg">{t('수주 번호')}</th>
+                  <th className="px-6 py-3">{t('생산 품목')}</th>
+                  <th className="px-6 py-3 text-right">{t('수주 수량')}</th>
+                  <th className="px-6 py-3">{t('납기일')}</th>
+                  <th className="px-6 py-3 text-right">{t('필요/가용 자재')}</th>
+                  <th className="px-6 py-3 text-center rounded-tr-lg">{t('상태 및 판정')}</th>
                 </tr>
               </thead>
               <tbody>

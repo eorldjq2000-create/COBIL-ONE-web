@@ -2,10 +2,12 @@
 
 import React, { useEffect, useState } from 'react';
 import { Sun, Moon, Monitor } from 'lucide-react';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 type ThemeMode = 'light' | 'dark' | 'system';
 
 export default function ThemeSegmentToggle() {
+    const { t } = useLanguage();
   const [theme, setTheme] = useState<ThemeMode>('system');
 
   useEffect(() => {
@@ -36,7 +38,7 @@ export default function ThemeSegmentToggle() {
     <div className="flex items-center bg-gray-100 dark:bg-neutral-800 p-1 rounded-xl border border-gray-200 dark:border-neutral-700">
       <button
         onClick={() => applyTheme('light')}
-        title="라이트 모드"
+        title={t('라이트 모드')}
         className={`p-1.5 rounded-lg transition-all ${
           theme === 'light'
             ? 'bg-white text-amber-500 shadow-sm font-bold'
@@ -48,7 +50,7 @@ export default function ThemeSegmentToggle() {
 
       <button
         onClick={() => applyTheme('dark')}
-        title="다크 모드"
+        title={t('다크 모드')}
         className={`p-1.5 rounded-lg transition-all ${
           theme === 'dark'
             ? 'bg-neutral-900 text-indigo-400 shadow-sm font-bold'
@@ -60,7 +62,7 @@ export default function ThemeSegmentToggle() {
 
       <button
         onClick={() => applyTheme('system')}
-        title="시스템 모드"
+        title={t('시스템 모드')}
         className={`p-1.5 rounded-lg transition-all ${
           theme === 'system'
             ? 'bg-white dark:bg-neutral-900 text-indigo-600 dark:text-indigo-300 shadow-sm font-bold'

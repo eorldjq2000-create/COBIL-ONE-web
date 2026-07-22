@@ -11,8 +11,10 @@ import AlarmCenterSection from "@/components/settings/AlarmCenterSection"
 import SecuritySettingsSection from "@/components/settings/SecuritySettingsSection"
 import GestureSettingsSection from "@/components/settings/GestureSettingsSection"
 import DangerZoneSection from "@/components/settings/DangerZoneSection"
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function SettingsPage() {
+    const { t } = useLanguage();
   const {
     theme,
     setTheme,
@@ -66,8 +68,7 @@ export default function SettingsPage() {
     <div className="w-full max-w-[95%] mx-auto p-4 md:p-8 space-y-8 pb-20">
       <header className="mb-8">
         <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-br from-neutral-900 to-neutral-500 dark:from-white dark:to-neutral-400 bg-clip-text text-transparent">
-          설정
-        </h1>
+          {t('설정')}</h1>
       </header>
 
       {/* 회사 식별 코드 섹션 */}

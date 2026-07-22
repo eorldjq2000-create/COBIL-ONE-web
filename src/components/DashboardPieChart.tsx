@@ -6,8 +6,10 @@ import { useAuth } from "@/contexts/AuthContext";
 import { getPlanLimits } from "@/lib/planLimits";
 import { Lock } from "lucide-react";
 import Link from "next/link";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function DashboardPieChart({ data, total }: { data: any, total: number }) {
+    const { t } = useLanguage();
   const [activeItem, setActiveItem] = useState<any>(null);
   const { appUser } = useAuth();
   const planLimits = getPlanLimits(appUser);
@@ -21,14 +23,13 @@ export default function DashboardPieChart({ data, total }: { data: any, total: n
         <div className="w-16 h-16 bg-neutral-200 dark:bg-neutral-800 rounded-full mb-4 flex items-center justify-center">
           <Lock className="w-6 h-6 text-neutral-400" />
         </div>
-        <p className="text-neutral-600 dark:text-neutral-400 font-medium mb-2">차트 시각화 기능은 프로 요금제 이상에서 제공됩니다.</p>
-        <p className="text-sm text-neutral-400 mb-6">총 자재: {total}개</p>
+        <p className="text-neutral-600 dark:text-neutral-400 font-medium mb-2">{t('차트 시각화 기능은 프로 요금제 이상에서 제공됩니다.')}</p>
+        <p className="text-sm text-neutral-400 mb-6">{t('총 자재:')}{total}{t('개')}</p>
         <Link 
           href="/billing"
           className="text-sm bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition-colors font-medium"
         >
-          요금제 업그레이드
-        </Link>
+          {t('요금제 업그레이드')}</Link>
       </div>
     );
   }
@@ -37,7 +38,7 @@ export default function DashboardPieChart({ data, total }: { data: any, total: n
   if (total === 0) {
     return (
       <div className="p-10 border border-neutral-200 dark:border-neutral-800 rounded-xl bg-neutral-50 dark:bg-neutral-950 text-center flex flex-col items-center justify-center min-h-[300px]">
-        <p className="text-neutral-500 font-medium">등록된 자재가 없습니다.</p>
+        <p className="text-neutral-500 font-medium">{t('등록된 자재가 없습니다.')}</p>
       </div>
     );
   }
@@ -45,10 +46,9 @@ export default function DashboardPieChart({ data, total }: { data: any, total: n
   return (
     <div className="p-6 border border-neutral-200 dark:border-neutral-800 rounded-xl bg-white dark:bg-neutral-900 w-full">
       <div className="flex items-center justify-between mb-6">
-        <h3 className="text-base font-bold text-neutral-900 dark:text-white">전체 재고 상태 요약</h3>
+        <h3 className="text-base font-bold text-neutral-900 dark:text-white">{t('전체 재고 상태 요약')}</h3>
         <span className="text-sm font-medium text-neutral-500 bg-neutral-100 dark:bg-neutral-800 px-3 py-1 rounded-full">
-          총 {total}개
-        </span>
+          {t('총')}{total}{t('개')}</span>
       </div>
       <div className="h-[350px] w-full relative">
         <ResponsiveContainer width="100%" height="100%">
@@ -105,12 +105,12 @@ export default function DashboardPieChart({ data, total }: { data: any, total: n
               
               <p className="text-sm text-neutral-400 mb-1 font-medium">{activeItem.name}</p>
               <p className="text-2xl font-bold text-white mb-3">
-                {activeItem.value}<span className="text-sm font-normal text-neutral-400 ml-1">개</span>
+                {activeItem.value}<span className="text-sm font-normal text-neutral-400 ml-1">{t('개')}</span>
               </p>
               
               <div className="pt-3 border-t border-neutral-800">
                 <p className="text-xs text-neutral-500 font-medium">
-                  전체 대비 비중: {total > 0 ? ((Number(activeItem.value) / total) * 100).toFixed(1) : 0}%
+                  {t('전체 대비 비중:')}{total > 0 ? ((Number(activeItem.value) / total) * 100).toFixed(1) : 0}%
                 </p>
               </div>
             </div>

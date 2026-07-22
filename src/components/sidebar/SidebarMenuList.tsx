@@ -297,7 +297,7 @@ export default function SidebarMenuList({
                           }}
                           className="flex items-center justify-between w-full px-3 py-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 transition-colors"
                         >
-                          <span className="text-[10px] font-bold uppercase tracking-wider">개별 창고 목록</span>
+                          <span className="text-[10px] font-bold uppercase tracking-wider">{t('개별 창고 목록')}</span>
                           {isListsExpanded ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
                         </button>
 
@@ -315,7 +315,7 @@ export default function SidebarMenuList({
                                       onKeyDown={e => e.key === 'Enter' && handleSaveListName(list.list_id)}
                                       className="flex-1 px-2 py-1 text-[10px] border rounded focus:outline-none text-neutral-850 dark:text-white"
                                     />
-                                    <button onClick={() => handleSaveListName(list.list_id)} className="p-1 text-blue-600 hover:bg-blue-100 rounded text-[10px] font-bold">변경</button>
+                                    <button onClick={() => handleSaveListName(list.list_id)} className="p-1 text-blue-600 hover:bg-blue-100 rounded text-[10px] font-bold">{t('변경')}</button>
                                   </div>
                                 ) : (
                                   <>
@@ -359,7 +359,7 @@ export default function SidebarMenuList({
                             ))}
                             
                             {lists.length === 0 && (
-                              <p className="text-[10px] text-neutral-400 italic py-1 pl-3">생성된 창고가 없습니다.</p>
+                              <p className="text-[10px] text-neutral-400 italic py-1 pl-3">{t('생성된 창고가 없습니다.')}</p>
                             )}
 
                             {hasListPermission && (
@@ -368,7 +368,7 @@ export default function SidebarMenuList({
                                 className="flex items-center gap-1.5 w-full pl-3 py-1.5 mt-1 text-[10px] font-bold text-blue-600 hover:text-blue-700 transition-colors"
                               >
                                 <Plus className="w-3 h-3" />
-                                <span>새 창고 추가</span>
+                                <span>{t('새 창고 추가')}</span>
                               </button>
                             )}
                           </div>

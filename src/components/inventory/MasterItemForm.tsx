@@ -1,6 +1,7 @@
 import React, { useState } from "react"
 import { Warehouse } from "@/hooks/useMasterItems"
 import { X } from "lucide-react"
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface MasterItemFormProps {
   warehouses: Warehouse[]
@@ -9,6 +10,7 @@ interface MasterItemFormProps {
 }
 
 export default function MasterItemForm({ warehouses, onAdd, onClose }: MasterItemFormProps) {
+    const { t } = useLanguage();
   const [name, setName] = useState("")
   const [sku, setSku] = useState("")
   const [unit, setUnit] = useState("개")
@@ -30,7 +32,7 @@ export default function MasterItemForm({ warehouses, onAdd, onClose }: MasterIte
   return (
     <form onSubmit={handleSubmit} className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-6 mb-6 shadow-sm flex flex-col gap-4 animate-in slide-in-from-top-4 duration-200">
       <div className="flex justify-between items-center">
-        <h3 className="font-bold text-lg text-neutral-800 dark:text-white">새로운 품목 마스터 정보 기입</h3>
+        <h3 className="font-bold text-lg text-neutral-800 dark:text-white">{t('새로운 품목 마스터 정보 기입')}</h3>
         <button type="button" onClick={onClose} className="p-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-full transition-colors">
           <X className="w-5 h-5 text-neutral-500" />
         </button>
@@ -38,7 +40,7 @@ export default function MasterItemForm({ warehouses, onAdd, onClose }: MasterIte
 
       <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
         <div>
-          <label className="block text-xs font-semibold text-neutral-500 mb-1">소속 창고</label>
+          <label className="block text-xs font-semibold text-neutral-500 mb-1">{t('소속 창고')}</label>
           <select
             value={warehouseId}
             disabled={submitting}
@@ -51,43 +53,43 @@ export default function MasterItemForm({ warehouses, onAdd, onClose }: MasterIte
           </select>
         </div>
         <div className="md:col-span-2">
-          <label className="block text-xs font-semibold text-neutral-500 mb-1">품목명</label>
+          <label className="block text-xs font-semibold text-neutral-500 mb-1">{t('품목명')}</label>
           <input
             type="text"
             required
             disabled={submitting}
             value={name}
             onChange={e => setName(e.target.value)}
-            placeholder="자재/품명 입력"
+            placeholder={t('자재/품명 입력')}
             className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm"
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-neutral-500 mb-1">바코드 / SKU</label>
+          <label className="block text-xs font-semibold text-neutral-500 mb-1">{t('바코드 / SKU')}</label>
           <input
             type="text"
             required
             disabled={submitting}
             value={sku}
             onChange={e => setSku(e.target.value)}
-            placeholder="바코드 또는 SKU"
+            placeholder={t('바코드 또는 SKU')}
             className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm font-mono"
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-neutral-500 mb-1">단위</label>
+          <label className="block text-xs font-semibold text-neutral-500 mb-1">{t('단위')}</label>
           <input
             type="text"
             required
             disabled={submitting}
             value={unit}
             onChange={e => setUnit(e.target.value)}
-            placeholder="개, Box, Roll 등"
+            placeholder={t('개, Box, Roll 등')}
             className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm"
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-neutral-500 mb-1">안전 재고 수량</label>
+          <label className="block text-xs font-semibold text-neutral-500 mb-1">{t('안전 재고 수량')}</label>
           <input
             type="number"
             required
@@ -102,7 +104,7 @@ export default function MasterItemForm({ warehouses, onAdd, onClose }: MasterIte
 
       <div className="flex justify-between items-center pt-2 border-t border-neutral-100 dark:border-neutral-800">
         <div>
-          <label className="block text-xs font-semibold text-neutral-500 mb-0.5">기초 기준 단가 (₩)</label>
+          <label className="block text-xs font-semibold text-neutral-500 mb-0.5">{t('기초 기준 단가 (₩)')}</label>
           <input
             type="number"
             min={0}

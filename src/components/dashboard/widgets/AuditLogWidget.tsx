@@ -1,4 +1,5 @@
 import React from "react"
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface AuditLogEntry {
   id: string
@@ -14,6 +15,7 @@ interface AuditLogWidgetProps {
 }
 
 export default function AuditLogWidget({ title = "변경 이력 (Audit Log)", logs }: AuditLogWidgetProps) {
+    const { t } = useLanguage();
   return (
     <div className="w-full flex flex-col p-4 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-sm transition-opacity duration-300 hover:opacity-95">
       <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100 mb-4">{title}</h3>
@@ -23,7 +25,7 @@ export default function AuditLogWidget({ title = "변경 이력 (Audit Log)", lo
       */}
       <div className="relative pl-3 border-l-2 border-neutral-100 dark:border-neutral-800 flex flex-col gap-5 max-h-[300px] overflow-y-auto overscroll-contain custom-scrollbar pr-1 py-1">
         {logs.length === 0 ? (
-          <div className="text-sm text-neutral-500 py-4 text-center">기록이 없습니다.</div>
+          <div className="text-sm text-neutral-500 py-4 text-center">{t('기록이 없습니다.')}</div>
         ) : (
           logs.map((log) => (
             <div key={log.id} className="relative flex flex-col gap-1 group">

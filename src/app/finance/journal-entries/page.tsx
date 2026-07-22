@@ -10,8 +10,10 @@ import { useAuth } from '@/contexts/AuthContext';
 import { auth } from '@/lib/firebase';
 import * as XLSX from 'xlsx';
 import { parseExcelFile, downloadModuleExcelTemplate } from '@/lib/excelUtils';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function JournalEntriesPage() {
+    const { t } = useLanguage();
   const { appUser } = useAuth();
   const hasCustomPermission = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewFinance !== false;
   
@@ -249,11 +251,10 @@ export default function JournalEntriesPage() {
     return (
       <div className="flex flex-col items-center justify-center min-h-[50vh] p-8 text-center bg-gray-50 dark:bg-neutral-900 rounded-xl m-4">
         <Lock className="w-16 h-16 text-neutral-300 dark:text-neutral-700 mb-4" />
-        <h2 className="text-xl font-bold text-neutral-800 dark:text-white mb-2">접근 권한이 없습니다</h2>
+        <h2 className="text-xl font-bold text-neutral-800 dark:text-white mb-2">{t('접근 권한이 없습니다')}</h2>
         <p className="text-neutral-500 dark:text-neutral-400">
-          이 메뉴를 열람할 권한이 부여되지 않았습니다.<br/>
-          최고관리자 또는 부서장에게 권한 설정을 요청하세요.
-        </p>
+          {t('이 메뉴를 열람할 권한이 부여되지 않았습니다.')}<br/>
+          {t('최고관리자 또는 부서장에게 권한 설정을 요청하세요.')}</p>
       </div>
     );
   }
@@ -265,21 +266,19 @@ export default function JournalEntriesPage() {
           <Link href="/finance" className="p-2 hover:bg-gray-100 dark:hover:bg-neutral-800 rounded-full transition">
             <ArrowLeft className="w-6 h-6 text-gray-500" />
           </Link>
-          <h1 className="text-3xl font-bold flex-1 text-gray-900 dark:text-white">일반전표 관리</h1>
+          <h1 className="text-3xl font-bold flex-1 text-gray-900 dark:text-white">{t('일반전표 관리')}</h1>
           <div className="flex items-center gap-2 no-print">
-            <button onClick={() => downloadModuleExcelTemplate('FINANCE')} className="px-3 py-2 border border-gray-300 text-gray-700 hover:bg-gray-50 font-medium rounded-lg flex items-center gap-2">               <Download className="w-4 h-4" /> 양식             </button>             <label className="px-3 py-2 border border-indigo-300 text-indigo-700 bg-indigo-50 hover:bg-indigo-100 cursor-pointer font-medium rounded-lg flex items-center gap-2 transition-colors">               <Upload className="w-4 h-4" /> 업로드               <input type="file" accept=".xlsx, .xls" className="hidden" onChange={handleFinanceExcelUpload} />             </label>
+            <button onClick={() => downloadModuleExcelTemplate('FINANCE')} className="px-3 py-2 border border-gray-300 text-gray-700 hover:bg-gray-50 font-medium rounded-lg flex items-center gap-2">               <Download className="w-4 h-4" /> {t('양식')}</button>             <label className="px-3 py-2 border border-indigo-300 text-indigo-700 bg-indigo-50 hover:bg-indigo-100 cursor-pointer font-medium rounded-lg flex items-center gap-2 transition-colors">               <Upload className="w-4 h-4" /> {t('업로드')}<input type="file" accept=".xlsx, .xls" className="hidden" onChange={handleFinanceExcelUpload} />             </label>
             <button onClick={() => window.print()}
               className="px-3 py-2 border border-gray-400 text-gray-600 hover:bg-gray-50 font-medium rounded-lg flex items-center gap-2">
-              프린트
-            </button>
+              {t('프린트')}</button>
             {!showForm && (
               <button
                 onClick={() => setShowForm(true)}
                 className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg flex items-center gap-2 shadow-sm"
               >
                 <Plus className="w-4 h-4" />
-                전표 등록
-              </button>
+                {t('전표 등록')}</button>
             )}
           </div>
         </div>
@@ -317,8 +316,7 @@ export default function JournalEntriesPage() {
                     onClick={handleSetToday}
                     className={`px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${(!isRecentWeek && !monthInput && startDate === today && endDate === today) ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-400' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-neutral-800'}`}
                   >
-                    당일
-                  </button>
+                    {t('당일')}</button>
                   <label className="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300 cursor-pointer">
                     <input 
                       type="checkbox"
@@ -326,8 +324,7 @@ export default function JournalEntriesPage() {
                       onChange={handleRecentWeekToggle}
                       className="w-4 h-4 text-indigo-600 rounded border-gray-300 focus:ring-indigo-500 cursor-pointer"
                     />
-                    최근 1주일
-                  </label>
+                    {t('최근 1주일')}</label>
                 </div>
               </div>
 
@@ -337,7 +334,7 @@ export default function JournalEntriesPage() {
                   <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input 
                     type="text"
-                    placeholder="적요, 거래처, 작성자 검색..."
+                    placeholder={t('적요, 거래처, 작성자 검색...')}
                     value={keyword}
                     onChange={(e) => setKeyword(e.target.value)}
                     className="pl-9 pr-4 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent focus:ring-2 focus:ring-indigo-500 outline-none w-64"
@@ -348,7 +345,7 @@ export default function JournalEntriesPage() {
                 <button
                   onClick={toggleSortOrder}
                   className="p-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-neutral-800 flex items-center gap-2"
-                  title="정렬 변경 (최신순/과거순)"
+                  title={t('정렬 변경 (최신순/과거순)')}
                 >
                   <ArrowDownUp className="w-4 h-4" />
                   <span className="text-sm font-medium">{sortOrder === 'desc' ? '최신순' : '과거순'}</span>
@@ -362,24 +359,24 @@ export default function JournalEntriesPage() {
                 <table className="w-full text-sm text-left">
                   <thead className="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-neutral-800 dark:text-gray-300 border-b border-gray-200 dark:border-neutral-800">
                     <tr>
-                      <th className="px-6 py-4 font-semibold">일자</th>
-                      <th className="px-6 py-4 font-semibold">유형</th>
-                      <th className="px-6 py-4 font-semibold">적요 (거래내용)</th>
-                      <th className="px-6 py-4 font-semibold text-right">금액</th>
-                      <th className="px-6 py-4 font-semibold">거래처/프로젝트</th>
-                      <th className="px-6 py-4 font-semibold text-center">작성자</th>
+                      <th className="px-6 py-4 font-semibold">{t('일자')}</th>
+                      <th className="px-6 py-4 font-semibold">{t('유형')}</th>
+                      <th className="px-6 py-4 font-semibold">{t('적요 (거래내용)')}</th>
+                      <th className="px-6 py-4 font-semibold text-right">{t('금액')}</th>
+                      <th className="px-6 py-4 font-semibold">{t('거래처/프로젝트')}</th>
+                      <th className="px-6 py-4 font-semibold text-center">{t('작성자')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-200 dark:divide-neutral-800">
                     {isLoading ? (
                       <tr>
-                        <td colSpan={6} className="px-6 py-8 text-center text-gray-500">데이터를 불러오는 중입니다...</td>
+                        <td colSpan={6} className="px-6 py-8 text-center text-gray-500">{t('데이터를 불러오는 중입니다...')}</td>
                       </tr>
                     ) : filteredEntries.length === 0 ? (
                       <tr>
                         <td colSpan={6} className="px-6 py-12 text-center">
                           <Filter className="w-8 h-8 text-gray-300 mx-auto mb-3" />
-                          <p className="text-gray-500">해당 조건에 맞는 전표가 없습니다.</p>
+                          <p className="text-gray-500">{t('해당 조건에 맞는 전표가 없습니다.')}</p>
                         </td>
                       </tr>
                     ) : filteredEntries.map(entry => {

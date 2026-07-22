@@ -7,8 +7,10 @@ import { auth } from "@/lib/firebase";
 import { toast } from "sonner";
 import { Lock, ArrowRight, ShieldCheck, Mail } from "lucide-react";
 import Link from "next/link";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 function AuthActionContent() {
+    const { t } = useLanguage();
   const searchParams = useSearchParams();
   const router = useRouter();
   
@@ -73,7 +75,7 @@ function AuthActionContent() {
     return (
       <div className="flex flex-col items-center justify-center space-y-4">
         <div className="w-12 h-12 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin" />
-        <p className="text-neutral-500 dark:text-neutral-400 font-medium">링크 유효성을 확인하는 중...</p>
+        <p className="text-neutral-500 dark:text-neutral-400 font-medium">{t('링크 유효성을 확인하는 중...')}</p>
       </div>
     );
   }
@@ -85,14 +87,14 @@ function AuthActionContent() {
           <ShieldCheck className="w-10 h-10 text-red-500 dark:text-red-400" />
         </div>
         <div>
-          <h2 className="text-2xl font-bold text-neutral-900 dark:text-white mb-2">링크가 만료되었습니다</h2>
+          <h2 className="text-2xl font-bold text-neutral-900 dark:text-white mb-2">{t('링크가 만료되었습니다')}</h2>
           <p className="text-neutral-500 dark:text-neutral-400">{error}</p>
         </div>
         <Link 
           href="/forgot-password"
           className="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition-colors flex items-center justify-center gap-2"
         >
-          비밀번호 다시 찾기 <ArrowRight className="w-4 h-4" />
+          {t('비밀번호 다시 찾기')}<ArrowRight className="w-4 h-4" />
         </Link>
       </div>
     );
@@ -105,14 +107,14 @@ function AuthActionContent() {
           <ShieldCheck className="w-10 h-10 text-green-600 dark:text-green-400" />
         </div>
         <div>
-          <h2 className="text-2xl font-bold text-neutral-900 dark:text-white mb-2">비밀번호 변경 완료!</h2>
-          <p className="text-neutral-500 dark:text-neutral-400">성공적으로 비밀번호가 재설정되었습니다.<br/>이제 새 비밀번호로 로그인할 수 있습니다.</p>
+          <h2 className="text-2xl font-bold text-neutral-900 dark:text-white mb-2">{t('비밀번호 변경 완료!')}</h2>
+          <p className="text-neutral-500 dark:text-neutral-400">{t('성공적으로 비밀번호가 재설정되었습니다.')}<br/>{t('이제 새 비밀번호로 로그인할 수 있습니다.')}</p>
         </div>
         <Link 
           href="/login"
           className="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition-colors flex items-center justify-center gap-2 w-full max-w-xs"
         >
-          로그인하러 가기 <ArrowRight className="w-4 h-4" />
+          {t('로그인하러 가기')}<ArrowRight className="w-4 h-4" />
         </Link>
       </div>
     );
@@ -125,8 +127,7 @@ function AuthActionContent() {
           <Lock className="w-8 h-8 text-indigo-600 dark:text-indigo-400" />
         </div>
         <h1 className="text-3xl font-black tracking-tight bg-gradient-to-br from-indigo-600 to-purple-600 bg-clip-text text-transparent text-center">
-          새 비밀번호 설정
-        </h1>
+          {t('새 비밀번호 설정')}</h1>
         <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-3 text-center flex items-center justify-center gap-1.5 bg-white dark:bg-neutral-800 px-3 py-1.5 rounded-full border border-neutral-200 dark:border-neutral-700 shadow-sm font-medium">
           <Mail className="w-4 h-4 text-neutral-400" /> {email}
         </p>
@@ -134,26 +135,26 @@ function AuthActionContent() {
 
       <form onSubmit={handleResetPassword} className="space-y-5">
         <div className="space-y-1">
-          <label className="text-sm font-bold text-neutral-700 dark:text-neutral-300 ml-1">새 비밀번호</label>
+          <label className="text-sm font-bold text-neutral-700 dark:text-neutral-300 ml-1">{t('새 비밀번호')}</label>
           <input
             type="password"
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
             required
-            placeholder="특수문자 포함 필수"
+            placeholder={t('특수문자 포함 필수')}
             className="w-full px-5 py-3.5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-xl text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all shadow-sm"
           />
-          <p className="text-xs text-indigo-600 dark:text-indigo-400 mt-1.5 ml-2 font-medium">* 특수문자(!@#$ 등)가 최소 1개 이상 포함되어야 합니다.</p>
+          <p className="text-xs text-indigo-600 dark:text-indigo-400 mt-1.5 ml-2 font-medium">{t('* 특수문자(!@#$ 등)가 최소 1개 이상 포함되어야 합니다.')}</p>
         </div>
 
         <div className="space-y-1">
-          <label className="text-sm font-bold text-neutral-700 dark:text-neutral-300 ml-1">새 비밀번호 확인</label>
+          <label className="text-sm font-bold text-neutral-700 dark:text-neutral-300 ml-1">{t('새 비밀번호 확인')}</label>
           <input
             type="password"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
             required
-            placeholder="비밀번호를 다시 입력하세요"
+            placeholder={t('비밀번호를 다시 입력하세요')}
             className="w-full px-5 py-3.5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-xl text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all shadow-sm"
           />
         </div>

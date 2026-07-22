@@ -54,13 +54,13 @@ export default function LowStockAlerts({ lowStockItems, lists }: LowStockAlertsP
                     <span className="bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400 px-2 py-0.5 rounded font-bold">
                       {locationName}
                     </span>
-                    <span className="font-medium">안전재고: {item.safety_stock}</span>
+                    <span className="font-medium">{t('안전재고:')}{item.safety_stock}</span>
                   </p>
                   <div className="mt-2 flex items-baseline gap-2">
                     <span className="text-base font-black text-orange-600 dark:text-orange-400">
-                      {Math.max(0, item.safety_stock - item.quantity)}<span className="text-xs font-bold ml-0.5">{item.unit} 부족</span>
+                      {Math.max(0, item.safety_stock - item.quantity)}<span className="text-xs font-bold ml-0.5">{item.unit} {t('부족')}</span>
                     </span>
-                    <span className="text-xs font-medium text-neutral-400 dark:text-neutral-500">(현재 {item.quantity}{item.unit})</span>
+                    <span className="text-xs font-medium text-neutral-400 dark:text-neutral-500">{t('(현재')}{item.quantity}{item.unit})</span>
                   </div>
                 </div>
                 

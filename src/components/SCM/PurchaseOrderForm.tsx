@@ -4,6 +4,7 @@ import { Trash2, X, Plus } from "lucide-react"
 import { db } from "@/lib/firebase"
 import { collection, query, where, getDocs } from "firebase/firestore"
 import { useAuth, RankWeight } from "@/contexts/AuthContext"
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface PurchaseOrderFormProps {
   suppliers: Client[]
@@ -12,6 +13,7 @@ interface PurchaseOrderFormProps {
 }
 
 export default function PurchaseOrderForm({ suppliers, onCreate, onClose }: PurchaseOrderFormProps) {
+    const { t } = useLanguage();
   const { appUser } = { appUser: null, ...useAuth() }
   const [selectedSupplierId, setSelectedSupplierId] = useState("")
   const [requestDate, setRequestDate] = useState("")
@@ -93,41 +95,41 @@ export default function PurchaseOrderForm({ suppliers, onCreate, onClose }: Purc
   return (
     <form onSubmit={handleSubmit} className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-6 mb-8 shadow-sm flex flex-col gap-5 animate-in slide-in-from-top-4 duration-200">
       <div className="flex justify-between items-center">
-        <h3 className="font-bold text-lg text-neutral-800 dark:text-white">구매 발주 기안서 작성</h3>
+        <h3 className="font-bold text-lg text-neutral-800 dark:text-white">{t('구매 발주 기안서 작성')}</h3>
         <button type="button" onClick={onClose} className="p-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-full transition-colors"><X className="w-5 h-5" /></button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs font-semibold text-neutral-500 mb-1">납품 공급처 (Supplier)</label>
+          <label className="block text-xs font-semibold text-neutral-500 mb-1">{t('납품 공급처 (Supplier)')}</label>
           <select required value={selectedSupplierId} disabled={submitting} onChange={e => setSelectedSupplierId(e.target.value)} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm">
-            <option value="">공급처를 선택하세요</option>
+            <option value="">{t('공급처를 선택하세요')}</option>
             {suppliers.map(s => <option key={s.id} value={s.id}>{s.client_name}</option>)}
           </select>
         </div>
         <div>
-          <label className="block text-xs font-semibold text-neutral-500 mb-1">발주 요구 기한</label>
+          <label className="block text-xs font-semibold text-neutral-500 mb-1">{t('발주 요구 기한')}</label>
           <input type="date" required value={requestDate} disabled={submitting} onChange={e => setRequestDate(e.target.value)} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
         </div>
       </div>
 
       <div className="border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 bg-neutral-50 dark:bg-neutral-800/20">
-        <label className="block text-xs font-semibold text-neutral-500 mb-2">다중 결재선 지정 (선택 시 직급순 자동 정렬)</label>
+        <label className="block text-xs font-semibold text-neutral-500 mb-2">{t('다중 결재선 지정 (선택 시 직급순 자동 정렬)')}</label>
         <div className="flex gap-2 flex-wrap items-center mb-3">
           {selectedApproverIds.map((uid, index) => {
             const s = availableStaff.find(x => x.id === uid)
             return (
               <div key={uid} className="flex items-center gap-1.5 bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-3 py-1.5 rounded-full text-xs font-bold border border-blue-200 dark:border-blue-800">
-                <span className="opacity-50 text-[10px]">{index + 1}차</span>
+                <span className="opacity-50 text-[10px]">{index + 1}{t('차')}</span>
                 {s?.user_name} {s?.rank}
                 <button type="button" onClick={() => setSelectedApproverIds(prev => prev.filter(id => id !== uid))} className="hover:text-red-500 ml-1"><X className="w-3 h-3"/></button>
               </div>
             )
           })}
-          {selectedApproverIds.length === 0 && <span className="text-xs text-neutral-400">지정된 결재자가 없습니다. (바로 최종 확정됩니다.)</span>}
+          {selectedApproverIds.length === 0 && <span className="text-xs text-neutral-400">{t('지정된 결재자가 없습니다. (바로 최종 확정됩니다.)')}</span>}
         </div>
         <select value="" onChange={e => handleApproverSelect(e.target.value)} className="w-full md:w-64 p-2 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-xs font-bold">
-          <option value="">+ 결재자 추가 (동일 지점 상급자 / 본사 임원)</option>
+          <option value="">{t('+ 결재자 추가 (동일 지점 상급자 / 본사 임원)')}</option>
           {availableStaff.filter(s => !selectedApproverIds.includes(s.id)).map(s => (
             <option key={s.id} value={s.id}>{s.branch !== appUser?.branch ? `[${s.branch}] ` : ''}{s.user_name} {s.rank}</option>
           ))}
@@ -136,18 +138,18 @@ export default function PurchaseOrderForm({ suppliers, onCreate, onClose }: Purc
 
       <div className="border-t border-neutral-200 dark:border-neutral-800 pt-4">
         <div className="flex justify-between items-center mb-3">
-          <h4 className="font-bold text-sm text-neutral-800 dark:text-white">구매 신청 품목 내역</h4>
-          <button type="button" disabled={submitting} onClick={() => setItems([...items, { item_name: "", sku_code: "", qty: 1, unit_price: 0 }])} className="text-xs bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 px-3 py-1.5 rounded-lg font-semibold">품목 추가</button>
+          <h4 className="font-bold text-sm text-neutral-800 dark:text-white">{t('구매 신청 품목 내역')}</h4>
+          <button type="button" disabled={submitting} onClick={() => setItems([...items, { item_name: "", sku_code: "", qty: 1, unit_price: 0 }])} className="text-xs bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 px-3 py-1.5 rounded-lg font-semibold">{t('품목 추가')}</button>
         </div>
 
         <div className="space-y-3">
           {items.map((item, idx) => (
             <div key={idx} className="flex flex-col md:flex-row gap-3 items-end">
               <div className="flex-1 w-full">
-                <input type="text" required disabled={submitting} value={item.item_name} onChange={e => handleItemChange(idx, "item_name", e.target.value)} placeholder="자재명 입력" className="w-full p-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
+                <input type="text" required disabled={submitting} value={item.item_name} onChange={e => handleItemChange(idx, "item_name", e.target.value)} placeholder={t('자재명 입력')} className="w-full p-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
               </div>
               <div className="w-full md:w-44">
-                <input type="text" required disabled={submitting} value={item.sku_code} onChange={e => handleItemChange(idx, "sku_code", e.target.value)} placeholder="SKU 코드" className="w-full p-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm font-mono" />
+                <input type="text" required disabled={submitting} value={item.sku_code} onChange={e => handleItemChange(idx, "sku_code", e.target.value)} placeholder={t('SKU 코드')} className="w-full p-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm font-mono" />
               </div>
               <div className="w-full md:w-28">
                 <input type="number" required min={1} disabled={submitting} value={item.qty} onChange={e => handleItemChange(idx, "qty", e.target.value)} className="w-full p-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm font-bold text-right" />
@@ -156,8 +158,7 @@ export default function PurchaseOrderForm({ suppliers, onCreate, onClose }: Purc
                 <input type="number" required min={0} disabled={submitting} value={item.unit_price} onChange={e => handleItemChange(idx, "unit_price", e.target.value)} className="w-full p-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm font-bold text-right" />
               </div>
               <div className="w-full md:w-40 p-2.5 bg-neutral-50 dark:bg-neutral-800/40 rounded-xl text-right text-sm font-mono font-bold text-neutral-700 dark:text-neutral-300">
-                {(item.qty * item.unit_price).toLocaleString()}원
-              </div>
+                {(item.qty * item.unit_price).toLocaleString()}{t('원')}</div>
               {items.length > 1 && (
                 <button type="button" disabled={submitting} onClick={() => setItems(items.filter((_, i) => i !== idx))} className="p-3 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-xl"><Trash2 className="w-4.5 h-4.5" /></button>
               )}
@@ -166,15 +167,15 @@ export default function PurchaseOrderForm({ suppliers, onCreate, onClose }: Purc
         </div>
       </div>
 
-      <input type="text" disabled={submitting} value={memo} onChange={e => setMemo(e.target.value)} placeholder="기안 의견 및 비고" className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
+      <input type="text" disabled={submitting} value={memo} onChange={e => setMemo(e.target.value)} placeholder={t('기안 의견 및 비고')} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
 
       <div className="flex justify-between items-center border-t border-neutral-200 dark:border-neutral-800 pt-4">
         <div>
-          <span className="text-xs text-neutral-400 block">총 예상 구매 예산</span>
-          <span className="text-xl font-black text-blue-600 dark:text-blue-400 font-mono">{totalAmount.toLocaleString()}원</span>
+          <span className="text-xs text-neutral-400 block">{t('총 예상 구매 예산')}</span>
+          <span className="text-xl font-black text-blue-600 dark:text-blue-400 font-mono">{totalAmount.toLocaleString()}{t('원')}</span>
         </div>
         <div className="flex gap-2">
-          <button type="button" onClick={onClose} className="px-5 py-3 bg-neutral-100 dark:bg-neutral-800 rounded-xl text-sm font-bold">취소</button>
+          <button type="button" onClick={onClose} className="px-5 py-3 bg-neutral-100 dark:bg-neutral-800 rounded-xl text-sm font-bold">{t('취소')}</button>
           <button type="submit" disabled={submitting} className="px-6 py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold rounded-xl text-sm shadow-md">
             {submitting ? "기안서 상신 중..." : "발주 기안서 결재 상신"}
           </button>

@@ -8,8 +8,10 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Package } from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function LoginPage() {
+    const { t } = useLanguage();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -144,17 +146,15 @@ export default function LoginPage() {
               className="h-32 mb-4 object-contain mix-blend-multiply dark:mix-blend-screen dark:invert dark:hue-rotate-180 transition-all cursor-pointer hover:scale-105" 
             />
           </Link>
-          <h1 className="text-2xl font-bold text-neutral-900 dark:text-white">로그인</h1>
+          <h1 className="text-2xl font-bold text-neutral-900 dark:text-white">{t('로그인')}</h1>
           <p className="text-neutral-500 text-sm mt-2 text-center">
-            통합 재고 관리 시스템에 오신 것을 환영합니다.
-          </p>
+            {t('통합 재고 관리 시스템에 오신 것을 환영합니다.')}</p>
         </div>
 
         <form onSubmit={handleLogin} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
-              이메일
-            </label>
+              {t('이메일')}</label>
             <input
               type="email"
               required
@@ -166,8 +166,7 @@ export default function LoginPage() {
           </div>
           <div>
             <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
-              비밀번호
-            </label>
+              {t('비밀번호')}</label>
             <input
               type="password"
               required
@@ -189,8 +188,7 @@ export default function LoginPage() {
 
         <div className="mt-4 text-center">
           <Link href="/forgot-password" className="text-sm text-neutral-500 hover:text-blue-600 dark:hover:text-blue-400 font-medium transition-colors">
-            비밀번호를 잊으셨나요?
-          </Link>
+            {t('비밀번호를 잊으셨나요?')}</Link>
         </div>
 
         <div className="mt-8 pt-6 border-t border-neutral-100 dark:border-neutral-800 flex flex-col gap-3">
@@ -199,28 +197,24 @@ export default function LoginPage() {
               onClick={() => setShowSignupOptions(true)}
               className="w-full py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold rounded-xl shadow-md hover:shadow-lg transition-all text-center"
             >
-              회원가입
-            </button>
+              {t('회원가입')}</button>
           ) : (
             <div className="animate-in fade-in slide-in-from-bottom-4 duration-300 flex flex-col gap-3">
               <Link 
                 href="/register" 
                 className="w-full py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold rounded-xl shadow-md hover:shadow-lg transition-all text-center"
               >
-                새로운 회사 등록 (대표자 가입)
-              </Link>
+                {t('새로운 회사 등록 (대표자 가입)')}</Link>
               <Link 
                 href="/register-staff" 
                 className="w-full py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300 font-medium rounded-xl transition-colors text-center"
               >
-                초대 코드로 가입 (직원용)
-              </Link>
+                {t('초대 코드로 가입 (직원용)')}</Link>
               <button 
                 onClick={() => setShowSignupOptions(false)}
                 className="mt-2 text-sm text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300 transition-colors"
               >
-                취소
-              </button>
+                {t('취소')}</button>
             </div>
           )}
         </div>

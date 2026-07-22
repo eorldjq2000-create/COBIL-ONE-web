@@ -6,8 +6,10 @@ import Link from "next/link";
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/lib/firebase';
 import { collection, getDocs } from 'firebase/firestore';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function GeneralLedgerPage() {
+    const { t } = useLanguage();
   const { appUser } = useAuth();
   const hasCustomPermission = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewFinance !== false;
   
@@ -196,10 +198,9 @@ export default function GeneralLedgerPage() {
     return (
       <div className="flex flex-col items-center justify-center min-h-[50vh] p-8 text-center bg-gray-50 dark:bg-neutral-900 rounded-xl m-4">
         <Lock className="w-16 h-16 text-neutral-300 dark:text-neutral-700 mb-4" />
-        <h2 className="text-xl font-bold text-neutral-800 dark:text-white mb-2">접근 권한이 없습니다</h2>
+        <h2 className="text-xl font-bold text-neutral-800 dark:text-white mb-2">{t('접근 권한이 없습니다')}</h2>
         <p className="text-neutral-500 dark:text-neutral-400">
-          이 메뉴를 열람할 권한이 부여되지 않았습니다.
-        </p>
+          {t('이 메뉴를 열람할 권한이 부여되지 않았습니다.')}</p>
       </div>
     );
   }
@@ -211,7 +212,7 @@ export default function GeneralLedgerPage() {
           <Link href="/finance" className="p-2 hover:bg-gray-100 dark:hover:bg-neutral-800 rounded-full transition">
             <ArrowLeft className="w-6 h-6 text-gray-500" />
           </Link>
-          <h1 className="text-3xl font-bold flex-1 text-gray-900 dark:text-white">총계정원장 (General Ledger)</h1>
+          <h1 className="text-3xl font-bold flex-1 text-gray-900 dark:text-white">{t('총계정원장 (General Ledger)')}</h1>
         </div>
 
         {/* 상단 검색 및 필터 바 */}
@@ -220,13 +221,13 @@ export default function GeneralLedgerPage() {
           <div className="flex flex-col sm:flex-row sm:items-center gap-4">
             {/* 계정과목 선택 */}
             <div className="flex items-center gap-2">
-              <label className="text-sm font-semibold text-gray-700 dark:text-gray-300 min-w-max">계정과목</label>
+              <label className="text-sm font-semibold text-gray-700 dark:text-gray-300 min-w-max">{t('계정과목')}</label>
               <select
                 value={selectedAccountCode}
                 onChange={(e) => setSelectedAccountCode(e.target.value)}
                 className="w-full sm:w-64 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 bg-transparent font-medium"
               >
-                <option value="">-- 계정과목을 선택하세요 --</option>
+                <option value="">{t('-- 계정과목을 선택하세요 --')}</option>
                 {accounts.map(acc => (
                   <option key={acc.id} value={acc.code}>[{acc.code}] {acc.name}</option>
                 ))}
@@ -250,8 +251,7 @@ export default function GeneralLedgerPage() {
                   onClick={handleSetToday}
                   className={`px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${(!isRecentWeek && !monthInput && startDate === today && endDate === today) ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-400' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-neutral-800'}`}
                 >
-                  당일
-                </button>
+                  {t('당일')}</button>
                 <label className="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300 cursor-pointer hover:bg-gray-50 dark:hover:bg-neutral-800 px-2 py-1.5 rounded-md">
                   <input 
                     type="checkbox"
@@ -259,8 +259,7 @@ export default function GeneralLedgerPage() {
                     onChange={handleRecentWeekToggle}
                     className="w-4 h-4 text-indigo-600 rounded border-gray-300 focus:ring-indigo-500 cursor-pointer"
                   />
-                  최근 1주일
-                </label>
+                  {t('최근 1주일')}</label>
               </div>
             </div>
           </div>
@@ -268,37 +267,35 @@ export default function GeneralLedgerPage() {
 
         {/* 원장 데이터 표시 영역 */}
         {isLoading ? (
-          <div className="p-12 text-center text-gray-500">데이터를 불러오는 중입니다...</div>
+          <div className="p-12 text-center text-gray-500">{t('데이터를 불러오는 중입니다...')}</div>
         ) : !selectedAccountCode ? (
           <div className="bg-white dark:bg-neutral-900 rounded-2xl p-12 border border-gray-200 dark:border-neutral-800 flex flex-col items-center justify-center text-center shadow-sm">
             <FileText className="w-12 h-12 text-gray-300 dark:text-neutral-700 mb-4" />
-            <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">조회할 계정과목을 선택해주세요</h3>
+            <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">{t('조회할 계정과목을 선택해주세요')}</h3>
             <p className="text-gray-500 dark:text-gray-400">
-              상단 드롭다운에서 조회할 계정과목을 선택하면 해당 장부 내역이 나타납니다.
-            </p>
+              {t('상단 드롭다운에서 조회할 계정과목을 선택하면 해당 장부 내역이 나타납니다.')}</p>
           </div>
         ) : !ledgerData ? (
-           <div className="p-12 text-center text-gray-500">계정과목 정보에 오류가 있습니다.</div>
+           <div className="p-12 text-center text-gray-500">{t('계정과목 정보에 오류가 있습니다.')}</div>
         ) : (
           <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-sm border border-gray-200 dark:border-neutral-800 overflow-hidden">
             
             <div className="bg-gray-50 dark:bg-neutral-800/50 p-4 border-b border-gray-200 dark:border-neutral-800 flex flex-wrap gap-4 justify-between items-center">
               <div>
                 <h3 className="text-lg font-bold text-gray-900 dark:text-white">
-                  [{ledgerData.accountInfo.code}] {ledgerData.accountInfo.name} 원장
-                </h3>
+                  [{ledgerData.accountInfo.code}] {ledgerData.accountInfo.name} {t('원장')}</h3>
                 <p className="text-sm text-gray-500 mt-1">
-                  조회 기간: {isRecentWeek ? '최근 1주일' : (startDate === endDate && startDate === today ? '당일' : `${startDate} ~ ${endDate}`)}
+                  {t('조회 기간:')}{isRecentWeek ? '최근 1주일' : (startDate === endDate && startDate === today ? '당일' : `${startDate} ~ ${endDate}`)}
                 </p>
               </div>
               <div className="flex gap-4">
                 <div className="text-right">
-                  <div className="text-xs text-gray-500 font-medium">전기(조회시작전) 이월잔액</div>
-                  <div className="font-bold text-gray-700 dark:text-gray-300">{ledgerData.carriedForwardBalance.toLocaleString()} 원</div>
+                  <div className="text-xs text-gray-500 font-medium">{t('전기(조회시작전) 이월잔액')}</div>
+                  <div className="font-bold text-gray-700 dark:text-gray-300">{ledgerData.carriedForwardBalance.toLocaleString()} {t('원')}</div>
                 </div>
                 <div className="text-right border-l border-gray-300 dark:border-neutral-700 pl-4">
-                  <div className="text-xs text-indigo-600 dark:text-indigo-400 font-medium">조회 종료일 최종잔액</div>
-                  <div className="font-bold text-lg text-indigo-700 dark:text-indigo-300">{ledgerData.finalBalance.toLocaleString()} 원</div>
+                  <div className="text-xs text-indigo-600 dark:text-indigo-400 font-medium">{t('조회 종료일 최종잔액')}</div>
+                  <div className="font-bold text-lg text-indigo-700 dark:text-indigo-300">{ledgerData.finalBalance.toLocaleString()} {t('원')}</div>
                 </div>
               </div>
             </div>
@@ -307,19 +304,19 @@ export default function GeneralLedgerPage() {
               <table className="w-full text-sm text-left">
                 <thead className="text-xs text-gray-700 uppercase bg-gray-100 dark:bg-neutral-800 dark:text-gray-300 border-b border-gray-200 dark:border-neutral-700">
                   <tr>
-                    <th className="px-5 py-3 font-semibold">일자</th>
-                    <th className="px-5 py-3 font-semibold">적요 / 거래처</th>
-                    <th className="px-5 py-3 font-semibold text-right">차변(증가)</th>
-                    <th className="px-5 py-3 font-semibold text-right">대변(감소)</th>
-                    <th className="px-5 py-3 font-semibold text-right text-indigo-700 dark:text-indigo-400">잔액</th>
+                    <th className="px-5 py-3 font-semibold">{t('일자')}</th>
+                    <th className="px-5 py-3 font-semibold">{t('적요 / 거래처')}</th>
+                    <th className="px-5 py-3 font-semibold text-right">{t('차변(증가)')}</th>
+                    <th className="px-5 py-3 font-semibold text-right">{t('대변(감소)')}</th>
+                    <th className="px-5 py-3 font-semibold text-right text-indigo-700 dark:text-indigo-400">{t('잔액')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200 dark:divide-neutral-800">
                   {/* 전기이월 행 */}
                   {startDate && (
                     <tr className="bg-orange-50/50 dark:bg-orange-900/10">
-                      <td className="px-5 py-3 text-gray-500">이전</td>
-                      <td className="px-5 py-3 font-medium text-gray-700 dark:text-gray-300">전기(조회일 이전) 이월잔액</td>
+                      <td className="px-5 py-3 text-gray-500">{t('이전')}</td>
+                      <td className="px-5 py-3 font-medium text-gray-700 dark:text-gray-300">{t('전기(조회일 이전) 이월잔액')}</td>
                       <td className="px-5 py-3 text-right text-gray-400">-</td>
                       <td className="px-5 py-3 text-right text-gray-400">-</td>
                       <td className="px-5 py-3 text-right font-bold text-gray-900 dark:text-white">
@@ -331,8 +328,7 @@ export default function GeneralLedgerPage() {
                   {ledgerData.displayLines.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="px-6 py-12 text-center text-gray-500">
-                        조회 기간 내에 발생한 거래 내역이 없습니다.
-                      </td>
+                        {t('조회 기간 내에 발생한 거래 내역이 없습니다.')}</td>
                     </tr>
                   ) : ledgerData.displayLines.map((line, idx) => (
                     <tr key={`${line.entryId}-${idx}`} className="hover:bg-gray-50 dark:hover:bg-neutral-800/50 transition-colors">
@@ -355,7 +351,7 @@ export default function GeneralLedgerPage() {
                   
                   {/* 월계/누계 영역 */}
                   <tr className="bg-gray-100 dark:bg-neutral-800 font-bold border-t-2 border-gray-300 dark:border-neutral-700">
-                    <td colSpan={2} className="px-5 py-3 text-center">조회 기간 합계 (누계)</td>
+                    <td colSpan={2} className="px-5 py-3 text-center">{t('조회 기간 합계 (누계)')}</td>
                     <td className="px-5 py-3 text-right text-blue-700 dark:text-blue-400">{ledgerData.periodDebit.toLocaleString()}</td>
                     <td className="px-5 py-3 text-right text-red-700 dark:text-red-400">{ledgerData.periodCredit.toLocaleString()}</td>
                     <td className="px-5 py-3 text-right text-indigo-700 dark:text-indigo-400">{ledgerData.finalBalance.toLocaleString()}</td>

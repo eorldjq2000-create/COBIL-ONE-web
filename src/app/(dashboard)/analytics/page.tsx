@@ -7,10 +7,12 @@ import { useAuth } from "@/contexts/AuthContext"
 import { toast } from "sonner"
 import { BarChart as BarChartIcon, TrendingUp, AlertCircle, PackageX, Calendar } from "lucide-react"
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip, Legend, BarChart, Bar, XAxis, YAxis, CartesianGrid } from "recharts"
+import { useLanguage } from "@/contexts/LanguageContext";
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#6366f1', '#ec4899']
 
 export default function AnalyticsPage() {
+    const { t } = useLanguage();
   const { appUser } = useAuth()
   const [loading, setLoading] = useState(true)
   
@@ -155,16 +157,13 @@ export default function AnalyticsPage() {
         <div>
           <h1 className="text-2xl md:text-3xl font-extrabold text-neutral-900 dark:text-white flex items-center gap-3">
             <BarChartIcon className="w-8 h-8 text-blue-500" />
-            고급 통계 대시보드
-          </h1>
+            {t('고급 통계 대시보드')}</h1>
           <p className="text-neutral-500 dark:text-neutral-400 mt-2">
-            최근 30일 데이터를 기준으로 핵심 지표를 분석합니다.
-          </p>
+            {t('최근 30일 데이터를 기준으로 핵심 지표를 분석합니다.')}</p>
         </div>
         <div className="flex items-center gap-2 bg-neutral-100 dark:bg-neutral-800 px-4 py-2 rounded-xl text-sm text-neutral-600 dark:text-neutral-300 font-medium">
           <Calendar className="w-4 h-4" />
-          최근 30일 기준
-        </div>
+          {t('최근 30일 기준')}</div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -172,7 +171,7 @@ export default function AnalyticsPage() {
         <div className="bg-gradient-to-br from-blue-600 to-indigo-700 rounded-2xl p-6 text-white shadow-lg shadow-blue-900/20 col-span-1 lg:col-span-3">
           <div className="flex items-start justify-between">
             <div>
-              <p className="text-blue-100 font-medium mb-1">총 재고 자산 가치</p>
+              <p className="text-blue-100 font-medium mb-1">{t('총 재고 자산 가치')}</p>
               <h2 className="text-4xl md:text-5xl font-black">
                 ₩{totalAssetValue.toLocaleString()}
               </h2>
@@ -185,7 +184,7 @@ export default function AnalyticsPage() {
 
         {/* Branch Share Chart */}
         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm col-span-1 lg:col-span-1 min-h-[300px]">
-          <h3 className="font-bold text-lg text-neutral-900 dark:text-white mb-4">지점별 재고 자산 점유율</h3>
+          <h3 className="font-bold text-lg text-neutral-900 dark:text-white mb-4">{t('지점별 재고 자산 점유율')}</h3>
           {branchShareData.length > 0 ? (
             <div className="flex flex-col h-full">
               <div className="flex-none">
@@ -224,13 +223,13 @@ export default function AnalyticsPage() {
               </div>
             </div>
           ) : (
-            <div className="h-full flex items-center justify-center text-neutral-400">데이터 없음</div>
+            <div className="h-full flex items-center justify-center text-neutral-400">{t('데이터 없음')}</div>
           )}
         </div>
 
         {/* Top 5 Active Items */}
         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm col-span-1 lg:col-span-2 min-h-[300px]">
-          <h3 className="font-bold text-lg text-neutral-900 dark:text-white mb-4">입출고 활성 품목 Top 5 (최근 30일)</h3>
+          <h3 className="font-bold text-lg text-neutral-900 dark:text-white mb-4">{t('입출고 활성 품목 Top 5 (최근 30일)')}</h3>
           {topItemsData.length > 0 ? (
             <ResponsiveContainer width="100%" height={250}>
               <BarChart data={topItemsData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
@@ -245,19 +244,19 @@ export default function AnalyticsPage() {
                       return (
                         <div className="bg-white dark:bg-neutral-800 p-3 border border-neutral-200 dark:border-neutral-700 shadow-md rounded-lg">
                           <p className="font-bold text-neutral-900 dark:text-white mb-1">{data.name}</p>
-                          <p className="text-sm text-neutral-500 dark:text-neutral-400 mb-2">창고: {data.branchName}</p>
-                          <p className="text-sm text-blue-600 dark:text-blue-400 font-semibold">총 변동 수량: {data.count.toLocaleString()}개</p>
+                          <p className="text-sm text-neutral-500 dark:text-neutral-400 mb-2">{t('창고:')}{data.branchName}</p>
+                          <p className="text-sm text-blue-600 dark:text-blue-400 font-semibold">{t('총 변동 수량:')}{data.count.toLocaleString()}{t('개')}</p>
                         </div>
                       );
                     }
                     return null;
                   }}
                 />
-                <Bar dataKey="count" fill="#3b82f6" radius={[4, 4, 0, 0]} name="총 변동 수량" />
+                <Bar dataKey="count" fill="#3b82f6" radius={[4, 4, 0, 0]} name={t('총 변동 수량')} />
               </BarChart>
             </ResponsiveContainer>
           ) : (
-            <div className="h-full flex items-center justify-center text-neutral-400">데이터 없음</div>
+            <div className="h-full flex items-center justify-center text-neutral-400">{t('데이터 없음')}</div>
           )}
         </div>
       </div>
@@ -269,7 +268,7 @@ export default function AnalyticsPage() {
             <div className="p-2 bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 rounded-xl">
               <AlertCircle className="w-5 h-5" />
             </div>
-            <h3 className="font-bold text-lg text-neutral-900 dark:text-white">안전재고 미달 (5개 이하)</h3>
+            <h3 className="font-bold text-lg text-neutral-900 dark:text-white">{t('안전재고 미달 (5개 이하)')}</h3>
           </div>
           
           <div className="max-h-64 overflow-y-auto space-y-3 pr-2">
@@ -280,11 +279,11 @@ export default function AnalyticsPage() {
                   <p className="text-xs text-neutral-500">{item.branchName}</p>
                 </div>
                 <div className="text-right">
-                  <span className="font-bold text-red-600 dark:text-red-400">{item.quantity}개</span>
+                  <span className="font-bold text-red-600 dark:text-red-400">{item.quantity}{t('개')}</span>
                 </div>
               </div>
             )) : (
-              <p className="text-neutral-500 text-center py-8">미달된 품목이 없습니다.</p>
+              <p className="text-neutral-500 text-center py-8">{t('미달된 품목이 없습니다.')}</p>
             )}
           </div>
         </div>
@@ -295,7 +294,7 @@ export default function AnalyticsPage() {
             <div className="p-2 bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400 rounded-xl">
               <PackageX className="w-5 h-5" />
             </div>
-            <h3 className="font-bold text-lg text-neutral-900 dark:text-white">장기 미이동 악성 재고 (60일 이상)</h3>
+            <h3 className="font-bold text-lg text-neutral-900 dark:text-white">{t('장기 미이동 악성 재고 (60일 이상)')}</h3>
           </div>
           
           <div className="max-h-64 overflow-y-auto space-y-3 pr-2">
@@ -303,15 +302,15 @@ export default function AnalyticsPage() {
               <div key={item.id} className="flex items-center justify-between p-3 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl">
                 <div>
                   <p className="font-bold text-neutral-900 dark:text-white">{item.item_name}</p>
-                  <p className="text-xs text-neutral-500">{item.branchName} • <span className="text-orange-500">{item.daysInactive}일 방치됨</span></p>
+                  <p className="text-xs text-neutral-500">{item.branchName} • <span className="text-orange-500">{item.daysInactive}{t('일 방치됨')}</span></p>
                 </div>
                 <div className="text-right">
-                  <p className="font-bold text-neutral-900 dark:text-white">{item.quantity}개</p>
+                  <p className="font-bold text-neutral-900 dark:text-white">{item.quantity}{t('개')}</p>
                   <p className="text-xs font-medium text-neutral-500">₩{(item.quantity * (item.price || 0)).toLocaleString()}</p>
                 </div>
               </div>
             )) : (
-              <p className="text-neutral-500 text-center py-8">장기 미이동 재고가 없습니다.</p>
+              <p className="text-neutral-500 text-center py-8">{t('장기 미이동 재고가 없습니다.')}</p>
             )}
           </div>
         </div>

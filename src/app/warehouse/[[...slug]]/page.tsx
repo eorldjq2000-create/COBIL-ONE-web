@@ -24,8 +24,10 @@ import { getPlanLimits } from "@/lib/planLimits"
 import TransactionsContent from "@/components/warehouse/TransactionsContent"
 import BranchTransferContent from "@/components/warehouse/BranchTransferContent"
 import ClientsContent from "@/components/warehouse/ClientsContent"
+import { useLanguage } from "@/contexts/LanguageContext";
 
 function WarehouseFeed() {
+    const { t } = useLanguage();
   const router = useRouter()
   const { appUser } = useAuth()
   
@@ -86,10 +88,9 @@ function WarehouseFeed() {
     return (
       <div className="flex flex-col items-center justify-center min-h-[50vh] p-8 text-center bg-gray-50 dark:bg-neutral-900 rounded-xl m-4">
         <ShieldAlert className="w-16 h-16 text-neutral-300 dark:text-neutral-700 mb-4" />
-        <h2 className="text-xl font-bold text-neutral-800 dark:text-white mb-2">접근 권한이 없습니다</h2>
+        <h2 className="text-xl font-bold text-neutral-800 dark:text-white mb-2">{t('접근 권한이 없습니다')}</h2>
         <p className="text-neutral-500 dark:text-neutral-400">
-          소속된 회사가 없거나 접근 권한이 부족합니다.
-        </p>
+          {t('소속된 회사가 없거나 접근 권한이 부족합니다.')}</p>
       </div>
     )
   }
@@ -142,8 +143,8 @@ function WarehouseFeed() {
                   <Package className="w-6 h-6" />
                 </div>
                 <div>
-                  <h1 className="text-xl font-extrabold text-gray-900 dark:text-white">재고 대시보드</h1>
-                  <p className="text-xs text-gray-400 mt-0.5">전사 자재 총괄 현황 및 요약 대시보드</p>
+                  <h1 className="text-xl font-extrabold text-gray-900 dark:text-white">{t('재고 대시보드')}</h1>
+                  <p className="text-xs text-gray-400 mt-0.5">{t('전사 자재 총괄 현황 및 요약 대시보드')}</p>
                 </div>
               </div>
             </div>
@@ -162,7 +163,7 @@ function WarehouseFeed() {
 
             {/* Data Table */}
             <div className="space-y-4">
-              <h2 className="text-lg font-bold text-neutral-900 dark:text-white">전체 재고 리스트</h2>
+              <h2 className="text-lg font-bold text-neutral-900 dark:text-white">{t('전체 재고 리스트')}</h2>
               <InventoryItemsTable
                 allItemsSearch={allItemsSearch}
                 setAllItemsSearch={setAllItemsSearch}
@@ -182,7 +183,7 @@ function WarehouseFeed() {
             {/* Alerts */}
             {(lowStockItems.length > 0 || expiringItems.length > 0) && (
               <div className="space-y-4 pt-4 border-t border-neutral-200 dark:border-neutral-800">
-                <h2 className="text-lg font-bold text-red-500">주의 및 경고 현황</h2>
+                <h2 className="text-lg font-bold text-red-500">{t('주의 및 경고 현황')}</h2>
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                   {lowStockItems.length > 0 && <LowStockAlerts lowStockItems={lowStockItems} lists={lists} />}
                   {isCEO && expiringItems.length > 0 && <ExpiringItemsAlerts expiringItems={expiringItems} lists={lists} />}
@@ -250,9 +251,10 @@ function WarehouseFeed() {
 }
 
 export default function WarehousePage() {
+    const { t } = useLanguage();
   return (
     <SubscriptionGuard moduleId="core">
-      <Suspense fallback={<div className="p-8 text-center text-gray-500">로딩 중...</div>}>
+      <Suspense fallback={<div className="p-8 text-center text-gray-500">{t('로딩 중...')}</div>}>
         <WarehouseFeed />
       </Suspense>
     </SubscriptionGuard>

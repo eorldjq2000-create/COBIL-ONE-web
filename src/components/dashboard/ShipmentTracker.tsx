@@ -2,6 +2,7 @@
 
 import React from "react";
 import { CheckCircle2, Circle, Truck, Package, PackageOpen, Award, ArrowRight } from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface StatusHistoryEntry {
   status: string;
@@ -24,6 +25,7 @@ const STEPS = [
 ];
 
 export const ShipmentTracker: React.FC<ShipmentTrackerProps> = ({ shipmentId, statusHistory }) => {
+    const { t } = useLanguage();
   const getStepIndex = (status: string) => {
     return STEPS.findIndex(step => step.key === status);
   };
@@ -39,12 +41,11 @@ export const ShipmentTracker: React.FC<ShipmentTrackerProps> = ({ shipmentId, st
     <div className="p-6 rounded-[24px] border border-white/20 bg-white/10 backdrop-blur-xl shadow-xl text-slate-800 dark:text-white transition-all hover:shadow-2xl">
       <div className="flex justify-between items-center mb-6">
         <div>
-          <span className="text-xs uppercase tracking-widest text-indigo-500 font-semibold">출하 송장 번호</span>
+          <span className="text-xs uppercase tracking-widest text-indigo-500 font-semibold">{t('출하 송장 번호')}</span>
           <h4 className="text-lg font-bold font-mono">{shipmentId}</h4>
         </div>
         <div className="px-3 py-1 text-xs rounded-full bg-indigo-500/20 text-indigo-400 font-medium border border-indigo-500/30 animate-pulse">
-          실시간 배송 추적 중
-        </div>
+          {t('실시간 배송 추적 중')}</div>
       </div>
 
       {/* 가로 타임라인 바 */}
@@ -95,7 +96,7 @@ export const ShipmentTracker: React.FC<ShipmentTrackerProps> = ({ shipmentId, st
               {/* 툴팁 마이크로 인터랙션 */}
               {history?.processor_id && (
                 <div className="absolute bottom-full mb-2 hidden group-hover:block bg-slate-900 text-white text-[10px] py-1 px-2 rounded-md shadow-md whitespace-nowrap z-50">
-                  담당: {history.processor_id}
+                  {t('담당:')}{history.processor_id}
                 </div>
               )}
             </div>
@@ -105,7 +106,7 @@ export const ShipmentTracker: React.FC<ShipmentTrackerProps> = ({ shipmentId, st
 
       {/* 하단 세부 타임라인 이력 목록 */}
       <div className="border-t border-white/10 pt-4">
-        <h5 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">처리 이력 타임라인</h5>
+        <h5 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">{t('처리 이력 타임라인')}</h5>
         <div className="space-y-3">
           {[...statusHistory].reverse().map((entry, idx) => (
             <div key={idx} className="flex items-start space-x-3 text-sm">
@@ -120,7 +121,7 @@ export const ShipmentTracker: React.FC<ShipmentTrackerProps> = ({ shipmentId, st
                   </span>
                 </div>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  처리 사원: {entry.processor_id} {entry.details ? `| 사유: ${entry.details}` : ""}
+                  {t('처리 사원:')}{entry.processor_id} {entry.details ? `| 사유: ${entry.details}` : ""}
                 </p>
               </div>
             </div>

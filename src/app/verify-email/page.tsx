@@ -6,8 +6,10 @@ import { sendEmailVerification, signOut } from "firebase/auth";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Mail, CheckCircle2, RefreshCw, LogOut } from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function VerifyEmailPage() {
+    const { t } = useLanguage();
   const [loading, setLoading] = useState(false);
   const [checking, setChecking] = useState(false);
   const [cooldown, setCooldown] = useState(0);
@@ -108,12 +110,10 @@ export default function VerifyEmailPage() {
         </div>
 
         <h1 className="text-2xl font-bold text-neutral-900 dark:text-white mb-2 text-center">
-          이메일 인증이 필요합니다
-        </h1>
+          {t('이메일 인증이 필요합니다')}</h1>
         <p className="text-neutral-500 dark:text-neutral-400 text-center mb-8 text-sm">
-          가입 시 입력하신 이메일(<span className="font-semibold text-neutral-900 dark:text-white">{auth.currentUser?.email}</span>)로 인증 링크를 발송해 드렸습니다. 
-          <br/><br/>
-          <span className="text-red-500 font-medium">※ 예전에 가입하신 기존 유저분들은 시스템 업데이트로 인해 인증 메일이 자동 발송되지 않았습니다. 반드시 아래의 <b>[인증 메일 다시 보내기]</b> 버튼을 직접 한 번 눌러주세요!</span>
+          {t('가입 시 입력하신 이메일(')}<span className="font-semibold text-neutral-900 dark:text-white">{auth.currentUser?.email}</span>{t(')로 인증 링크를 발송해 드렸습니다.')}<br/><br/>
+          <span className="text-red-500 font-medium">{t('※ 예전에 가입하신 기존 유저분들은 시스템 업데이트로 인해 인증 메일이 자동 발송되지 않았습니다. 반드시 아래의')}<b>{t('[인증 메일 다시 보내기]')}</b> {t('버튼을 직접 한 번 눌러주세요!')}</span>
         </p>
 
         <div className="w-full space-y-3">
@@ -127,8 +127,7 @@ export default function VerifyEmailPage() {
             ) : (
               <CheckCircle2 className="w-5 h-5 mr-2" />
             )}
-            인증 완료 확인 (새로고침)
-          </button>
+            {t('인증 완료 확인 (새로고침)')}</button>
 
           <button
             onClick={handleResendEmail}
@@ -145,13 +144,11 @@ export default function VerifyEmailPage() {
             className="flex items-center text-sm text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition-colors"
           >
             <LogOut className="w-4 h-4 mr-1.5" />
-            다른 계정으로 로그인
-          </button>
+            {t('다른 계정으로 로그인')}</button>
         </div>
         
         <p className="mt-6 text-xs text-center text-neutral-400 dark:text-neutral-500">
-          ※ 메일이 오지 않을 경우, <span className="font-semibold text-neutral-500 dark:text-neutral-400">스팸 메일함</span>을 꼭 확인해 주세요.
-        </p>
+          {t('※ 메일이 오지 않을 경우,')}<span className="font-semibold text-neutral-500 dark:text-neutral-400">{t('스팸 메일함')}</span>{t('을 꼭 확인해 주세요.')}</p>
 
       </div>
     </div>

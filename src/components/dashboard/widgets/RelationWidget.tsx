@@ -1,4 +1,5 @@
 import React from "react"
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface RelationItem {
   id: string
@@ -14,6 +15,7 @@ interface RelationWidgetProps {
 }
 
 export default function RelationWidget({ title = "연관 항목", items }: RelationWidgetProps) {
+    const { t } = useLanguage();
   return (
     <div className="w-full flex flex-col p-4 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-sm transition-opacity duration-300 hover:opacity-95">
       <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100 mb-3">{title}</h3>
@@ -25,7 +27,7 @@ export default function RelationWidget({ title = "연관 항목", items }: Relat
       */}
       <div className="flex flex-col gap-2 max-h-[250px] overflow-y-auto overscroll-contain custom-scrollbar pr-1">
         {items.length === 0 ? (
-          <div className="text-sm text-neutral-500 py-4 text-center">연관된 항목이 없습니다.</div>
+          <div className="text-sm text-neutral-500 py-4 text-center">{t('연관된 항목이 없습니다.')}</div>
         ) : (
           items.map((item) => (
             <div 

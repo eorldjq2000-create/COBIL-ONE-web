@@ -13,8 +13,10 @@ import {
 import Link from "next/link";
 import { fetchRealTimeWeather, WeatherData } from "@/lib/weather";
 import { classifyMerchant, CardTransaction } from "@/lib/cardClassifier";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function TaxFinancePage() {
+    const { t } = useLanguage();
   const { appUser } = useAuth();
   const [apiSettings, setApiSettings] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -161,9 +163,9 @@ export default function TaxFinancePage() {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] text-center p-4">
         <AlertTriangle className="w-12 h-12 text-red-500 mb-4" />
-        <h2 className="text-xl font-bold mb-2">접근 권한이 없습니다.</h2>
-        <p className="text-neutral-500 mb-6">회계 및 자금 관리에 접근할 수 있는 권한이 부여되지 않았습니다.</p>
-        <Link href="/dashboard" className="px-5 py-2.5 bg-blue-600 text-white rounded-xl font-medium">대시보드로 이동</Link>
+        <h2 className="text-xl font-bold mb-2">{t('접근 권한이 없습니다.')}</h2>
+        <p className="text-neutral-500 mb-6">{t('회계 및 자금 관리에 접근할 수 있는 권한이 부여되지 않았습니다.')}</p>
+        <Link href="/dashboard" className="px-5 py-2.5 bg-blue-600 text-white rounded-xl font-medium">{t('대시보드로 이동')}</Link>
       </div>
     );
   }
@@ -320,15 +322,12 @@ export default function TaxFinancePage() {
         <div>
           <h1 className="text-3xl font-black text-neutral-900 dark:text-white flex items-center gap-3">
             <Calculator className="w-9 h-9 text-blue-600" />
-            금융 및 세무 통합관리
-          </h1>
+            {t('금융 및 세무 통합관리')}</h1>
           <p className="text-sm text-neutral-500 mt-1.5">
-            국세청 중계 API, 카드 내역 스크래핑 분류 및 계좌 실시간 조회를 제공하는 스마트 통합 대시보드입니다.
-          </p>
+            {t('국세청 중계 API, 카드 내역 스크래핑 분류 및 계좌 실시간 조회를 제공하는 스마트 통합 대시보드입니다.')}</p>
         </div>
         <Link href="/finance/journal-entries" className="flex items-center gap-2 text-xs font-bold text-neutral-600 hover:text-blue-600 bg-neutral-100 hover:bg-blue-50 px-3 py-2 rounded-xl transition">
-          <ArrowLeft className="w-4 h-4" /> 일반전표 화면 복귀
-        </Link>
+          <ArrowLeft className="w-4 h-4" /> {t('일반전표 화면 복귀')}</Link>
       </header>
 
       {/* 데모 모드 배너: API 미등록 시 */}
@@ -336,10 +335,10 @@ export default function TaxFinancePage() {
         <div className="flex items-center gap-3 p-4 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/40 rounded-2xl">
           <AlertTriangle className="w-5 h-5 text-amber-500 shrink-0" />
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-bold text-amber-800 dark:text-amber-300">데모 모드 동작 중 &mdash; API 미연동 상태</p>
-            <p className="text-xs text-amber-600 dark:text-amber-400 mt-0.5">실제 데이터는 불러오지 않습니다. 설정 &gt; API 연동 관리에서 API Key를 등록하면 실제 데이터가 연동됩니다.</p>
+            <p className="text-sm font-bold text-amber-800 dark:text-amber-300">{t('데모 모드 동작 중 &mdash; API 미연동 상태')}</p>
+            <p className="text-xs text-amber-600 dark:text-amber-400 mt-0.5">{t('실제 데이터는 불러오지 않습니다. 설정 &gt; API 연동 관리에서 API Key를 등록하면 실제 데이터가 연동됩니다.')}</p>
           </div>
-          <Link href="/settings" className="shrink-0 text-xs font-bold text-amber-700 hover:text-amber-900 underline">API 설정</Link>
+          <Link href="/settings" className="shrink-0 text-xs font-bold text-amber-700 hover:text-amber-900 underline">{t('API 설정')}</Link>
         </div>
       )}
 
@@ -347,23 +346,19 @@ export default function TaxFinancePage() {
       <div className="flex gap-2 border-b overflow-x-auto pb-1 shrink-0">
         {(isDemoMode || apiSettings?.weather_api?.enabled) && (
           <button onClick={() => setActiveTab("weather")} className={`px-5 py-3 rounded-t-xl font-bold text-sm transition-all whitespace-nowrap ${activeTab === "weather" ? "border-b-2 border-blue-600 text-blue-600" : "text-neutral-500 hover:text-neutral-800"}`}>
-            ☀️ 실시간 지점 날씨
-          </button>
+            {t('☀️ 실시간 지점 날씨')}</button>
         )}
         {(isDemoMode || apiSettings?.tax_invoice_api?.enabled) && (
           <button onClick={() => setActiveTab("invoice")} className={`px-5 py-3 rounded-t-xl font-bold text-sm transition-all whitespace-nowrap ${activeTab === "invoice" ? "border-b-2 border-blue-600 text-blue-600" : "text-neutral-500 hover:text-neutral-800"}`}>
-            📄 세금계산서/현금영수증
-          </button>
+            {t('📄 세금계산서/현금영수증')}</button>
         )}
         {(isDemoMode || apiSettings?.card_api?.enabled) && (
           <button onClick={() => setActiveTab("card")} className={`px-5 py-3 rounded-t-xl font-bold text-sm transition-all whitespace-nowrap ${activeTab === "card" ? "border-b-2 border-blue-600 text-blue-600" : "text-neutral-500 hover:text-neutral-800"}`}>
-            💳 카드전표 자동분류
-          </button>
+            {t('💳 카드전표 자동분류')}</button>
         )}
         {(isDemoMode || apiSettings?.bank_api?.enabled) && (
           <button onClick={() => setActiveTab("bank")} className={`px-5 py-3 rounded-t-xl font-bold text-sm transition-all whitespace-nowrap ${activeTab === "bank" ? "border-b-2 border-blue-600 text-blue-600" : "text-neutral-500 hover:text-neutral-800"}`}>
-            🏦 계좌 잔액/거래 조회
-          </button>
+            {t('🏦 계좌 잔액/거래 조회')}</button>
         )}
       </div>
 
@@ -378,10 +373,10 @@ export default function TaxFinancePage() {
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="font-extrabold text-lg text-blue-100">{weather?.cityName || '조회 중'}</h3>
-                  <p className="text-xs text-blue-200 mt-0.5">실시간 기상청 좌표 기준 예보</p>
+                  <p className="text-xs text-blue-200 mt-0.5">{t('실시간 기상청 좌표 기준 예보')}</p>
                 </div>
                 {!apiSettings.weather_api.api_key && (
-                  <span className="bg-yellow-400 text-neutral-900 text-[10px] font-bold px-2 py-0.5 rounded-full">데모 데이터</span>
+                  <span className="bg-yellow-400 text-neutral-900 text-[10px] font-bold px-2 py-0.5 rounded-full">{t('데모 데이터')}</span>
                 )}
               </div>
               {weatherLoading ? (
@@ -400,21 +395,19 @@ export default function TaxFinancePage() {
                 </div>
               )}
               <div className="grid grid-cols-2 gap-2 text-xs border-t border-white/20 pt-4 opacity-90">
-                <div>습도: <strong>{weather?.humidity}%</strong></div>
-                <div>풍속: <strong>{weather?.windSpeed} m/s</strong></div>
+                <div>{t('습도:')}<strong>{weather?.humidity}%</strong></div>
+                <div>{t('풍속:')}<strong>{weather?.windSpeed} m/s</strong></div>
               </div>
             </div>
 
             <div className="md:col-span-2 bg-white dark:bg-neutral-900 p-6 border rounded-3xl shadow-sm space-y-4">
-              <h3 className="font-black text-lg text-neutral-950 dark:text-white">실시간 기상청 연동 정보</h3>
+              <h3 className="font-black text-lg text-neutral-950 dark:text-white">{t('실시간 기상청 연동 정보')}</h3>
               <p className="text-sm text-neutral-500 leading-relaxed">
-                관리자 페이지에 등록된 <strong>OpenWeatherMap API Key</strong>를 활용해 물류 창고 및 지점 좌표(서울 기준 nx=60, ny=127)의 날씨를 매시간 실시간 조회합니다. <br />
-                날씨 데이터는 근태 달력 및 배송 물류 예측 캘린더와 즉각 연계하여 외부 기후 변화에 민감한 납품 일정을 통제하는 데 사용됩니다.
-              </p>
+                {t('관리자 페이지에 등록된')}<strong>OpenWeatherMap API Key</strong>{t('를 활용해 물류 창고 및 지점 좌표(서울 기준 nx=60, ny=127)의 날씨를 매시간 실시간 조회합니다.')}<br />
+                {t('날씨 데이터는 근태 달력 및 배송 물류 예측 캘린더와 즉각 연계하여 외부 기후 변화에 민감한 납품 일정을 통제하는 데 사용됩니다.')}</p>
               <div className="flex gap-2">
                 <button onClick={loadWeather} className="flex items-center gap-1.5 px-4 py-2 border rounded-xl hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-bold transition">
-                  <RefreshCw className="w-3.5 h-3.5" /> 기상 정보 새로고침
-                </button>
+                  <RefreshCw className="w-3.5 h-3.5" /> {t('기상 정보 새로고침')}</button>
               </div>
             </div>
           </div>
@@ -424,27 +417,27 @@ export default function TaxFinancePage() {
         {activeTab === "invoice" && apiSettings?.tax_invoice_api?.enabled && (
           <div className="grid md:grid-cols-3 gap-6">
             <div className="md:col-span-1 bg-white dark:bg-neutral-900 p-6 border rounded-3xl shadow-sm h-fit">
-              <h3 className="font-black text-lg text-neutral-950 dark:text-white mb-4">세금계산서/영수증 모의 발행</h3>
+              <h3 className="font-black text-lg text-neutral-950 dark:text-white mb-4">{t('세금계산서/영수증 모의 발행')}</h3>
               <form onSubmit={handleIssueInvoice} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-bold text-neutral-500 mb-1">구분</label>
+                  <label className="block text-xs font-bold text-neutral-500 mb-1">{t('구분')}</label>
                   <select value={invoiceForm.type} onChange={e => setInvoiceForm({...invoiceForm, type: e.target.value})} className="w-full p-2.5 border rounded-xl bg-neutral-50 dark:bg-neutral-950 text-sm">
-                    <option value="매출">매출 세금계산서</option>
-                    <option value="매입">매입 세금계산서</option>
-                    <option value="현금영수증">현금영수증(지출증빙)</option>
+                    <option value={t('매출')}>{t('매출 세금계산서')}</option>
+                    <option value={t('매입')}>{t('매입 세금계산서')}</option>
+                    <option value={t('현금영수증')}>{t('현금영수증(지출증빙)')}</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-neutral-500 mb-1">상호명(가맹점)</label>
-                  <input type="text" required value={invoiceForm.client} onChange={e => setInvoiceForm({...invoiceForm, client: e.target.value})} placeholder="예: (주)한국물류" className="w-full p-2.5 border rounded-xl bg-neutral-50 dark:bg-neutral-950 text-sm" />
+                  <label className="block text-xs font-bold text-neutral-500 mb-1">{t('상호명(가맹점)')}</label>
+                  <input type="text" required value={invoiceForm.client} onChange={e => setInvoiceForm({...invoiceForm, client: e.target.value})} placeholder={t('예: (주)한국물류')} className="w-full p-2.5 border rounded-xl bg-neutral-50 dark:bg-neutral-950 text-sm" />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-neutral-500 mb-1">총 공급금액(부가세 포함)</label>
-                  <input type="number" required value={invoiceForm.amount} onChange={e => setInvoiceForm({...invoiceForm, amount: e.target.value})} placeholder="금액 입력" className="w-full p-2.5 border rounded-xl bg-neutral-50 dark:bg-neutral-950 text-sm" />
+                  <label className="block text-xs font-bold text-neutral-500 mb-1">{t('총 공급금액(부가세 포함)')}</label>
+                  <input type="number" required value={invoiceForm.amount} onChange={e => setInvoiceForm({...invoiceForm, amount: e.target.value})} placeholder={t('금액 입력')} className="w-full p-2.5 border rounded-xl bg-neutral-50 dark:bg-neutral-950 text-sm" />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-neutral-500 mb-1">승인결과 전송 이메일</label>
-                  <input type="email" value={invoiceForm.email} onChange={e => setInvoiceForm({...invoiceForm, email: e.target.value})} placeholder="이메일 입력" className="w-full p-2.5 border rounded-xl bg-neutral-50 dark:bg-neutral-950 text-sm" />
+                  <label className="block text-xs font-bold text-neutral-500 mb-1">{t('승인결과 전송 이메일')}</label>
+                  <input type="email" value={invoiceForm.email} onChange={e => setInvoiceForm({...invoiceForm, email: e.target.value})} placeholder={t('이메일 입력')} className="w-full p-2.5 border rounded-xl bg-neutral-50 dark:bg-neutral-950 text-sm" />
                 </div>
                 <button type="submit" disabled={invoiceSubmitting} className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-sm transition active:scale-95 flex items-center justify-center gap-1.5 shadow-sm shadow-blue-600/10">
                   <Send className="w-4 h-4" /> {invoiceSubmitting ? "국세청 전송 승인 대기 중..." : "국세청 전송 모의 발행"}
@@ -454,20 +447,20 @@ export default function TaxFinancePage() {
 
             <div className="md:col-span-2 bg-white dark:bg-neutral-900 p-6 border rounded-3xl shadow-sm space-y-4">
               <div className="flex items-center justify-between border-b pb-3">
-                <h3 className="font-black text-lg text-neutral-950 dark:text-white">국세청 중계 발행 이력 (팝빌 샌드박스)</h3>
-                <span className="bg-green-50 text-green-700 text-[10px] font-bold px-2 py-0.5 rounded-full">연동 정상</span>
+                <h3 className="font-black text-lg text-neutral-950 dark:text-white">{t('국세청 중계 발행 이력 (팝빌 샌드박스)')}</h3>
+                <span className="bg-green-50 text-green-700 text-[10px] font-bold px-2 py-0.5 rounded-full">{t('연동 정상')}</span>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm text-center border-collapse">
                   <thead>
                     <tr className="bg-neutral-50 dark:bg-neutral-800 text-neutral-500">
-                      <th className="p-3">일자</th>
-                      <th className="p-3">발행 코드</th>
-                      <th className="p-3">구분</th>
-                      <th className="p-3">거래처</th>
-                      <th className="p-3 text-right">공급가액</th>
-                      <th className="p-3 text-right">세액</th>
-                      <th className="p-3">국세청 승인상태</th>
+                      <th className="p-3">{t('일자')}</th>
+                      <th className="p-3">{t('발행 코드')}</th>
+                      <th className="p-3">{t('구분')}</th>
+                      <th className="p-3">{t('거래처')}</th>
+                      <th className="p-3 text-right">{t('공급가액')}</th>
+                      <th className="p-3 text-right">{t('세액')}</th>
+                      <th className="p-3">{t('국세청 승인상태')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -479,11 +472,11 @@ export default function TaxFinancePage() {
                           <span className={`px-2 py-0.5 rounded text-xs font-bold ${inv.type === '매출' ? 'bg-blue-50 text-blue-600' : 'bg-orange-50 text-orange-600'}`}>{inv.type}</span>
                         </td>
                         <td className="p-3 text-left font-medium">{inv.client}</td>
-                        <td className="p-3 text-right font-semibold">{Number(inv.supply_amount).toLocaleString()}원</td>
-                        <td className="p-3 text-right font-medium text-neutral-500">{Number(inv.tax_amount).toLocaleString()}원</td>
+                        <td className="p-3 text-right font-semibold">{Number(inv.supply_amount).toLocaleString()}{t('원')}</td>
+                        <td className="p-3 text-right font-medium text-neutral-500">{Number(inv.tax_amount).toLocaleString()}{t('원')}</td>
                         <td className="p-3 text-xs">
                           <div className="flex flex-col items-center">
-                            <span className="text-green-600 font-bold flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5" /> 승인완료</span>
+                            <span className="text-green-600 font-bold flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5" /> {t('승인완료')}</span>
                             <span className="text-[9px] text-neutral-400 mt-0.5 select-all">{inv.app_no}</span>
                           </div>
                         </td>
@@ -503,11 +496,9 @@ export default function TaxFinancePage() {
               <div className="space-y-1">
                 <h3 className="font-black text-lg text-neutral-950 dark:text-white flex items-center gap-2">
                   <CreditCard className="w-5 h-5 text-blue-600" />
-                  코드에프 신용카드 스크래핑 연동
-                </h3>
+                  {t('코드에프 신용카드 스크래핑 연동')}</h3>
                 <p className="text-sm text-neutral-500">
-                  회사 카드 승인 내역을 API로 읽어와 가맹점 상호명을 판별해 계정과목을 자동 분류합니다.
-                </p>
+                  {t('회사 카드 승인 내역을 API로 읽어와 가맹점 상호명을 판별해 계정과목을 자동 분류합니다.')}</p>
               </div>
               <div className="flex gap-2">
                 <button onClick={fetchCardTransactions} disabled={cardLoading} className="flex items-center gap-1.5 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition shadow-sm">
@@ -515,8 +506,7 @@ export default function TaxFinancePage() {
                 </button>
                 {cardTxList.length > 0 && (
                   <button onClick={handlePostJournalEntries} className="flex items-center gap-1.5 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition shadow-sm">
-                    <Send className="w-4 h-4" /> 선택한 {cardTxList.filter(t => selectedTxIds[t.id]).length}건 일반전표 일괄 전송
-                  </button>
+                    <Send className="w-4 h-4" /> {t('선택한')}{cardTxList.filter(tx => selectedTxIds[tx.id]).length}{t('건 일반전표 일괄 전송')}</button>
                 )}
               </div>
             </div>
@@ -524,8 +514,8 @@ export default function TaxFinancePage() {
             {cardTxList.length > 0 ? (
               <div className="bg-white dark:bg-neutral-900 p-6 border rounded-3xl shadow-sm space-y-4">
                 <div className="flex items-center justify-between border-b pb-3">
-                  <div className="font-bold text-neutral-900 dark:text-white">가맹점 승인 내역 ({cardTxList.length}건)</div>
-                  <div className="text-xs text-blue-600 font-bold">* 전송하려는 내역을 체크하여 회계 대장으로 바로 밀어넣습니다.</div>
+                  <div className="font-bold text-neutral-900 dark:text-white">{t('가맹점 승인 내역 (')}{cardTxList.length}{t('건)')}</div>
+                  <div className="text-xs text-blue-600 font-bold">{t('* 전송하려는 내역을 체크하여 회계 대장으로 바로 밀어넣습니다.')}</div>
                 </div>
 
                 <div className="overflow-x-auto">
@@ -536,17 +526,17 @@ export default function TaxFinancePage() {
                           <input type="checkbox" onChange={e => {
                             const nextSel = {};
                             if (e.target.checked) {
-                              cardTxList.forEach(t => { if(!sentTxIds[t.id]) nextSel[t.id] = true; });
+                              cardTxList.forEach(tx => { if(!sentTxIds[tx.id]) nextSel[tx.id] = true; });
                             }
                             setSelectedTxIds(nextSel);
-                          }} checked={cardTxList.filter(t => !sentTxIds[t.id]).every(t => selectedTxIds[t.id])} />
+                          }} checked={cardTxList.filter(tx => !sentTxIds[tx.id]).every(tx => selectedTxIds[tx.id])} />
                         </th>
-                        <th className="p-3">승인 일시</th>
-                        <th className="p-3">카드 번호</th>
-                        <th className="p-3">가맹점명</th>
-                        <th className="p-3 text-right">사용 금액</th>
-                        <th className="p-3">자동 식별 계정</th>
-                        <th className="p-3">분개 전송</th>
+                        <th className="p-3">{t('승인 일시')}</th>
+                        <th className="p-3">{t('카드 번호')}</th>
+                        <th className="p-3">{t('가맹점명')}</th>
+                        <th className="p-3 text-right">{t('사용 금액')}</th>
+                        <th className="p-3">{t('자동 식별 계정')}</th>
+                        <th className="p-3">{t('분개 전송')}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -562,7 +552,7 @@ export default function TaxFinancePage() {
                           <td className="p-3 text-neutral-500 font-medium">{tx.approved_at}</td>
                           <td className="p-3 font-medium text-neutral-600">{tx.card_no}</td>
                           <td className="p-3 font-bold text-left">{tx.merchant_name}</td>
-                          <td className="p-3 text-right font-bold text-neutral-900 dark:text-neutral-100">{Number(tx.amount).toLocaleString()}원</td>
+                          <td className="p-3 text-right font-bold text-neutral-900 dark:text-neutral-100">{Number(tx.amount).toLocaleString()}{t('원')}</td>
                           <td className="p-3">
                             <span className="bg-blue-50 text-blue-700 text-xs font-bold px-2.5 py-1 rounded-full border border-blue-100">
                               {tx.account_name} ({tx.account_code})
@@ -570,9 +560,9 @@ export default function TaxFinancePage() {
                           </td>
                           <td className="p-3">
                             {sentTxIds[tx.id] ? (
-                              <span className="text-green-600 font-bold flex items-center justify-center gap-1 text-xs"><Check className="w-3.5 h-3.5" /> 대장전송 완료</span>
+                              <span className="text-green-600 font-bold flex items-center justify-center gap-1 text-xs"><Check className="w-3.5 h-3.5" /> {t('대장전송 완료')}</span>
                             ) : (
-                              <span className="text-neutral-400 text-xs font-medium">대기</span>
+                              <span className="text-neutral-400 text-xs font-medium">{t('대기')}</span>
                             )}
                           </td>
                         </tr>
@@ -584,8 +574,8 @@ export default function TaxFinancePage() {
             ) : (
               <div className="bg-white dark:bg-neutral-900 border rounded-3xl p-12 text-center text-neutral-400 space-y-4">
                 <Layers className="w-12 h-12 mx-auto text-neutral-300" />
-                <p className="font-bold">스크래핑된 카드 결제 내역이 없습니다.</p>
-                <p className="text-xs text-neutral-500">상단의 [신용카드 내역 가져오기] 버튼을 눌러 코드에프 API 데이터를 호출하십시오.</p>
+                <p className="font-bold">{t('스크래핑된 카드 결제 내역이 없습니다.')}</p>
+                <p className="text-xs text-neutral-500">{t('상단의 [신용카드 내역 가져오기] 버튼을 눌러 코드에프 API 데이터를 호출하십시오.')}</p>
               </div>
             )}
           </div>
@@ -606,24 +596,24 @@ export default function TaxFinancePage() {
                   </div>
                   <div className="my-4">
                     <div className="text-xs text-neutral-400 mb-1 select-all">{acc.account_no}</div>
-                    <div className="text-2xl font-black text-neutral-900 dark:text-white">{Number(acc.balance).toLocaleString()}원</div>
+                    <div className="text-2xl font-black text-neutral-900 dark:text-white">{Number(acc.balance).toLocaleString()}{t('원')}</div>
                   </div>
-                  <div className="text-[10px] text-neutral-400 text-right">최근 업데이트: {acc.updated}</div>
+                  <div className="text-[10px] text-neutral-400 text-right">{t('최근 업데이트:')}{acc.updated}</div>
                 </div>
               ))}
             </div>
 
             <div className="bg-white dark:bg-neutral-900 p-6 border rounded-3xl shadow-sm space-y-4">
-              <h3 className="font-black text-lg text-neutral-950 dark:text-white border-b pb-3">실시간 계좌 입출금 거래 내역 (코드에프 연동)</h3>
+              <h3 className="font-black text-lg text-neutral-950 dark:text-white border-b pb-3">{t('실시간 계좌 입출금 거래 내역 (코드에프 연동)')}</h3>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm text-center border-collapse">
                   <thead>
                     <tr className="bg-neutral-50 dark:bg-neutral-800 text-neutral-500">
-                      <th className="p-3">거래 일시</th>
-                      <th className="p-3">해당 계좌</th>
-                      <th className="p-3 text-left">거래 적요 (보낸이/받는이)</th>
-                      <th className="p-3 text-right">거래 금액</th>
-                      <th className="p-3">구분</th>
+                      <th className="p-3">{t('거래 일시')}</th>
+                      <th className="p-3">{t('해당 계좌')}</th>
+                      <th className="p-3 text-left">{t('거래 적요 (보낸이/받는이)')}</th>
+                      <th className="p-3 text-right">{t('거래 금액')}</th>
+                      <th className="p-3">{t('구분')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -634,8 +624,7 @@ export default function TaxFinancePage() {
                         <td className="p-3 text-left font-medium">{hist.desc}</td>
                         <td className="p-3 text-right font-bold text-neutral-900 dark:text-neutral-100">
                           <span className={hist.amount > 0 ? 'text-blue-600' : 'text-red-500'}>
-                            {hist.amount > 0 ? '+' : ''}{Number(hist.amount).toLocaleString()}원
-                          </span>
+                            {hist.amount > 0 ? '+' : ''}{Number(hist.amount).toLocaleString()}{t('원')}</span>
                         </td>
                         <td className="p-3">
                           <span className={`px-2 py-0.5 rounded text-xs font-bold ${hist.type === '입금' ? 'bg-blue-50 text-blue-600' : 'bg-red-50 text-red-500'}`}>{hist.type}</span>

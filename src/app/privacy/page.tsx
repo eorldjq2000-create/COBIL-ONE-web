@@ -2,46 +2,47 @@
 
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function PrivacyPage() {
+    const { t } = useLanguage();
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-neutral-900 py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-4xl mx-auto bg-white dark:bg-black rounded-2xl shadow-sm p-8 border border-gray-200 dark:border-neutral-800">
         <Link href="/" className="inline-flex items-center text-blue-600 hover:text-blue-700 mb-8 font-medium">
           <ArrowLeft className="w-4 h-4 mr-2" />
-          메인으로 돌아가기
-        </Link>
+          {t('메인으로 돌아가기')}</Link>
         
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">코빌원(COBIL-ONE) 개인정보처리방침</h1>
-        <p className="text-gray-500 mb-8">시행일: 2026년 7월 21일</p>
+        <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">{t('코빌원(COBIL-ONE) 개인정보처리방침')}</h1>
+        <p className="text-gray-500 mb-8">{t('시행일: 2026년 7월 21일')}</p>
         
         <div className="prose dark:prose-invert max-w-none text-gray-600 dark:text-gray-400 space-y-6">
           <section>
-            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">제1조 (개인정보 수집 및 이용 목적)</h2>
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">{t('제1조 (개인정보 수집 및 이용 목적)')}</h2>
             <div className="overflow-x-auto">
               <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700 border border-gray-200 dark:border-gray-700">
                 <thead className="bg-gray-50 dark:bg-gray-800">
                   <tr>
-                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">수집 목적</th>
-                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">수집 항목</th>
-                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">보유 및 이용 기간</th>
+                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{t('수집 목적')}</th>
+                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{t('수집 항목')}</th>
+                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{t('보유 및 이용 기간')}</th>
                   </tr>
                 </thead>
                 <tbody className="bg-white dark:bg-neutral-900 divide-y divide-gray-200 dark:divide-gray-700">
                   <tr>
-                    <td className="px-6 py-4 text-sm font-medium text-gray-900 dark:text-white">ERP 모듈 통합 제공<br/>(인사/급여, 재무, 결재 등)</td>
-                    <td className="px-6 py-4 text-sm text-gray-500 dark:text-gray-400">기업 정보, 임직원 이메일, 이름, 직급, 부서명, 결재 라인 이력 등</td>
-                    <td className="px-6 py-4 text-sm text-gray-500 dark:text-gray-400">회원 탈퇴 시 즉시 파기<br/>(단, 법령 규정 항목 제외)</td>
+                    <td className="px-6 py-4 text-sm font-medium text-gray-900 dark:text-white">{t('ERP 모듈 통합 제공')}<br/>{t('(인사/급여, 재무, 결재 등)')}</td>
+                    <td className="px-6 py-4 text-sm text-gray-500 dark:text-gray-400">{t('기업 정보, 임직원 이메일, 이름, 직급, 부서명, 결재 라인 이력 등')}</td>
+                    <td className="px-6 py-4 text-sm text-gray-500 dark:text-gray-400">{t('회원 탈퇴 시 즉시 파기')}<br/>{t('(단, 법령 규정 항목 제외)')}</td>
                   </tr>
                   <tr>
-                    <td className="px-6 py-4 text-sm font-medium text-gray-900 dark:text-white">고객사 수탁 데이터 보호</td>
-                    <td className="px-6 py-4 text-sm text-gray-500 dark:text-gray-400">고객사가 입력하는 인사 고유식별정보, 재무 원천 데이터, 영업 이력 등 일체</td>
-                    <td className="px-6 py-4 text-sm text-gray-500 dark:text-gray-400">서비스 해지 시 고객사 요청에 따라 파기</td>
+                    <td className="px-6 py-4 text-sm font-medium text-gray-900 dark:text-white">{t('고객사 수탁 데이터 보호')}</td>
+                    <td className="px-6 py-4 text-sm text-gray-500 dark:text-gray-400">{t('고객사가 입력하는 인사 고유식별정보, 재무 원천 데이터, 영업 이력 등 일체')}</td>
+                    <td className="px-6 py-4 text-sm text-gray-500 dark:text-gray-400">{t('서비스 해지 시 고객사 요청에 따라 파기')}</td>
                   </tr>
                   <tr>
-                    <td className="px-6 py-4 text-sm font-medium text-gray-900 dark:text-white">구독 결제 및 환불 처리</td>
-                    <td className="px-6 py-4 text-sm text-gray-500 dark:text-gray-400">포트원(PortOne) 연동 결제 승인 번호, 결제 상태 정보</td>
-                    <td className="px-6 py-4 text-sm text-gray-500 dark:text-gray-400">전자상거래법에 따라 5년간 보관</td>
+                    <td className="px-6 py-4 text-sm font-medium text-gray-900 dark:text-white">{t('구독 결제 및 환불 처리')}</td>
+                    <td className="px-6 py-4 text-sm text-gray-500 dark:text-gray-400">{t('포트원(PortOne) 연동 결제 승인 번호, 결제 상태 정보')}</td>
+                    <td className="px-6 py-4 text-sm text-gray-500 dark:text-gray-400">{t('전자상거래법에 따라 5년간 보관')}</td>
                   </tr>
                 </tbody>
               </table>
@@ -49,39 +50,34 @@ export default function PrivacyPage() {
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">제2조 (개인정보 수탁자 지위 및 책임)</h2>
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">{t('제2조 (개인정보 수탁자 지위 및 책임)')}</h2>
             <p>
-              회사는 B2B ERP 클라우드 서비스를 제공하는 주체로서, 고객사(가입 기업)가 시스템(인사, 재무 모듈 등)에 직접 업로드하는 임직원 및 거래처의 개인정보를 단순히 위탁받아 처리하는 <strong>'개인정보 수탁자(Processor)'</strong>의 지위를 가집니다.
-              고객사는 <strong>'개인정보처리자(Controller)'</strong>로서 해당 정보를 시스템에 업로드하기 전 소속 임직원 등으로부터 적법한 수집 및 위탁 동의를 획득할 법적 책임이 있습니다. 회사는 수탁받은 데이터를 안전하게 보관할 보안 인프라 유지 의무를 다하며, 고객사의 명시적 지시 없이 이를 열람하거나 제3자에게 제공하지 않습니다.
-            </p>
+              {t('회사는 B2B ERP 클라우드 서비스를 제공하는 주체로서, 고객사(가입 기업)가 시스템(인사, 재무 모듈 등)에 직접 업로드하는 임직원 및 거래처의 개인정보를 단순히 위탁받아 처리하는')}<strong>{t('\'개인정보 수탁자(Processor)\'')}</strong>{t('의 지위를 가집니다. 고객사는')}<strong>{t('\'개인정보처리자(Controller)\'')}</strong>{t('로서 해당 정보를 시스템에 업로드하기 전 소속 임직원 등으로부터 적법한 수집 및 위탁 동의를 획득할 법적 책임이 있습니다. 회사는 수탁받은 데이터를 안전하게 보관할 보안 인프라 유지 의무를 다하며, 고객사의 명시적 지시 없이 이를 열람하거나 제3자에게 제공하지 않습니다.')}</p>
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">제3조 (무료 체험 이탈 고객 데이터의 보존 및 파기)</h2>
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">{t('제3조 (무료 체험 이탈 고객 데이터의 보존 및 파기)')}</h2>
             <p>
-              14일 무료 체험 기간이 만료된 후 유료 결제로 전환하지 않은 고객사의 방대한 B2B 데이터(인사, 재무 등)는, 데이터 복구 및 유예 목적을 위한 양 당사자 간의 합법적 사전 합의에 따라 <strong>체험 만료일로부터 30일간 유예 보관(읽기 전용 상태)</strong>됩니다.
-            </p>
+              {t('14일 무료 체험 기간이 만료된 후 유료 결제로 전환하지 않은 고객사의 방대한 B2B 데이터(인사, 재무 등)는, 데이터 복구 및 유예 목적을 위한 양 당사자 간의 합법적 사전 합의에 따라')}<strong>{t('체험 만료일로부터 30일간 유예 보관(읽기 전용 상태)')}</strong>{t('됩니다.')}</p>
             <p className="mt-2 text-red-600 dark:text-red-400 font-medium">
-              30일의 백업 유예 기간이 끝난 시점으로부터, 회사는 개인정보 보호법 제21조에 의거하여 "지체 없이(5일 이내)" 해당 기업의 모든 수탁 데이터를 복구 불가능한 방법으로 영구 파기합니다.
-            </p>
+              {t('30일의 백업 유예 기간이 끝난 시점으로부터, 회사는 개인정보 보호법 제21조에 의거하여 "지체 없이(5일 이내)" 해당 기업의 모든 수탁 데이터를 복구 불가능한 방법으로 영구 파기합니다.')}</p>
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">제4조 (법령에 따른 개인정보 보유 항목 안내)</h2>
-            <p className="mb-4">회원탈퇴를 하거나 데이터가 파기되더라도, 아래의 법령 규정에 따라 결제 및 거래 관련 필수 로그는 일정 기간 별도 보관됩니다.</p>
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">{t('제4조 (법령에 따른 개인정보 보유 항목 안내)')}</h2>
+            <p className="mb-4">{t('회원탈퇴를 하거나 데이터가 파기되더라도, 아래의 법령 규정에 따라 결제 및 거래 관련 필수 로그는 일정 기간 별도 보관됩니다.')}</p>
             <ul className="list-disc pl-5 mt-2 space-y-2">
-              <li><strong>계약 또는 청약철회 등에 관한 기록:</strong> 5년 (전자상거래법)</li>
-              <li><strong>대금결제 및 재화 등의 공급에 관한 기록:</strong> 5년 (전자상거래법)</li>
-              <li><strong>소비자의 불만 또는 분쟁처리에 관한 기록:</strong> 3년 (전자상거래법)</li>
-              <li><strong>웹사이트 접속 방문 기록(로그):</strong> 3개월 (통신비밀보호법)</li>
+              <li><strong>{t('계약 또는 청약철회 등에 관한 기록:')}</strong> {t('5년 (전자상거래법)')}</li>
+              <li><strong>{t('대금결제 및 재화 등의 공급에 관한 기록:')}</strong> {t('5년 (전자상거래법)')}</li>
+              <li><strong>{t('소비자의 불만 또는 분쟁처리에 관한 기록:')}</strong> {t('3년 (전자상거래법)')}</li>
+              <li><strong>{t('웹사이트 접속 방문 기록(로그):')}</strong> {t('3개월 (통신비밀보호법)')}</li>
             </ul>
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">제5조 (동의 거부 권리 고지)</h2>
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">{t('제5조 (동의 거부 권리 고지)')}</h2>
             <p>
-              귀사(고객사)는 본 개인정보 수집 및 위탁 처리 방침에 대한 동의를 거부할 권리가 있습니다. 다만, 필수 동의를 거부하실 경우 ERP 서비스 가입 및 기능 이용이 불가능합니다.
-            </p>
+              {t('귀사(고객사)는 본 개인정보 수집 및 위탁 처리 방침에 대한 동의를 거부할 권리가 있습니다. 다만, 필수 동의를 거부하실 경우 ERP 서비스 가입 및 기능 이용이 불가능합니다.')}</p>
           </section>
         </div>
       </div>

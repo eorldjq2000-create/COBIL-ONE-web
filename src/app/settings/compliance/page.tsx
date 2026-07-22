@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Shield, AlertTriangle, CheckCircle, Save, Gavel } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface ValidationResult {
   level: 'HARD_BLOCK' | 'SOFT_WARN' | 'PASS';
@@ -11,6 +12,7 @@ interface ValidationResult {
 }
 
 export default function ComplianceSettingsPage() {
+    const { t } = useLanguage();
   const [settings, setSettings] = useState({
     overtime_premium_rate: 0.5,
     candidate_retention_days: 1095,
@@ -58,8 +60,8 @@ export default function ComplianceSettingsPage() {
       <div className="flex items-center gap-3 border-b pb-6">
         <Shield className="w-8 h-8 text-indigo-600" />
         <div>
-          <h1 className="text-3xl font-black text-gray-900 dark:text-white">컴플라이언스 가드레일 (Compliance-as-Code)</h1>
-          <p className="text-sm text-gray-500 mt-1">테넌트 커스텀 취업규칙 설정 및 법적 의무 기반 다계층 검증 파이프라인</p>
+          <h1 className="text-3xl font-black text-gray-900 dark:text-white">{t('컴플라이언스 가드레일 (Compliance-as-Code)')}</h1>
+          <p className="text-sm text-gray-500 mt-1">{t('테넌트 커스텀 취업규칙 설정 및 법적 의무 기반 다계층 검증 파이프라인')}</p>
         </div>
       </div>
 
@@ -70,13 +72,12 @@ export default function ComplianceSettingsPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Gavel className="w-5 h-5 text-gray-600" />
-                HR 및 근태 관리 설정
-              </CardTitle>
+                {t('HR 및 근태 관리 설정')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-6">
               
               <div className="space-y-2">
-                <label className="text-sm font-bold text-gray-700 dark:text-gray-300">연장근로 가산율 (%)</label>
+                <label className="text-sm font-bold text-gray-700 dark:text-gray-300">{t('연장근로 가산율 (%)')}</label>
                 <div className="flex items-center gap-2">
                   <input 
                     type="number" 
@@ -87,11 +88,11 @@ export default function ComplianceSettingsPage() {
                   />
                   <span className="text-sm text-gray-500">%</span>
                 </div>
-                <p className="text-xs text-gray-500">사내 기준: {(companyPolicies.overtime_premium_rate * 100).toFixed(0)}% / 법정 하한선: 50%</p>
+                <p className="text-xs text-gray-500">{t('사내 기준:')}{(companyPolicies.overtime_premium_rate * 100).toFixed(0)}{t('% / 법정 하한선: 50%')}</p>
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-bold text-gray-700 dark:text-gray-300">채용 탈락자 개인정보 보존 기한 (일)</label>
+                <label className="text-sm font-bold text-gray-700 dark:text-gray-300">{t('채용 탈락자 개인정보 보존 기한 (일)')}</label>
                 <div className="flex items-center gap-2">
                   <input 
                     type="number" 
@@ -99,9 +100,9 @@ export default function ComplianceSettingsPage() {
                     onChange={e => setSettings({...settings, candidate_retention_days: Number(e.target.value)})}
                     className="flex-1 px-4 py-2 border rounded-lg dark:bg-neutral-800 dark:border-neutral-700"
                   />
-                  <span className="text-sm text-gray-500">일</span>
+                  <span className="text-sm text-gray-500">{t('일')}</span>
                 </div>
-                <p className="text-xs text-gray-500">사내 기준: {companyPolicies.candidate_retention_days}일 / 법정 상한선: 1095일 (3년)</p>
+                <p className="text-xs text-gray-500">{t('사내 기준:')}{companyPolicies.candidate_retention_days}{t('일 / 법정 상한선: 1095일 (3년)')}</p>
               </div>
 
             </CardContent>
@@ -121,13 +122,13 @@ export default function ComplianceSettingsPage() {
         <div>
           <Card className="h-full bg-gray-50 dark:bg-neutral-900/50">
             <CardHeader>
-              <CardTitle>검증 파이프라인 리포트</CardTitle>
+              <CardTitle>{t('검증 파이프라인 리포트')}</CardTitle>
             </CardHeader>
             <CardContent>
               {status === 'IDLE' ? (
                 <div className="text-center py-12 text-gray-400">
                   <Shield className="w-12 h-12 mx-auto mb-4 opacity-20" />
-                  <p>저장 버튼을 누르면 실시간 법무 검증이 시작됩니다.</p>
+                  <p>{t('저장 버튼을 누르면 실시간 법무 검증이 시작됩니다.')}</p>
                 </div>
               ) : (
                 <div className="space-y-4">
@@ -135,8 +136,8 @@ export default function ComplianceSettingsPage() {
                     <div className="p-4 bg-rose-100 dark:bg-rose-900/30 text-rose-800 dark:text-rose-400 rounded-lg flex gap-3 border border-rose-200 dark:border-rose-800/50">
                       <AlertTriangle className="w-5 h-5 shrink-0" />
                       <div>
-                        <p className="font-bold">저장 차단 (Hard Block)</p>
-                        <p className="text-sm mt-1">법정 의무 기준을 위반하는 설정이 포함되어 시스템에 저장할 수 없습니다.</p>
+                        <p className="font-bold">{t('저장 차단 (Hard Block)')}</p>
+                        <p className="text-sm mt-1">{t('법정 의무 기준을 위반하는 설정이 포함되어 시스템에 저장할 수 없습니다.')}</p>
                       </div>
                     </div>
                   )}
@@ -144,8 +145,8 @@ export default function ComplianceSettingsPage() {
                     <div className="p-4 bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-400 rounded-lg flex gap-3 border border-amber-200 dark:border-amber-800/50">
                       <AlertTriangle className="w-5 h-5 shrink-0" />
                       <div>
-                        <p className="font-bold">승인 필요 (Soft Warn)</p>
-                        <p className="text-sm mt-1">법적 한계선은 통과했으나, 사내 취업규칙과 불일치하여 저장 시 추가 승인이 필요합니다.</p>
+                        <p className="font-bold">{t('승인 필요 (Soft Warn)')}</p>
+                        <p className="text-sm mt-1">{t('법적 한계선은 통과했으나, 사내 취업규칙과 불일치하여 저장 시 추가 승인이 필요합니다.')}</p>
                       </div>
                     </div>
                   )}
@@ -153,8 +154,8 @@ export default function ComplianceSettingsPage() {
                     <div className="p-4 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-400 rounded-lg flex gap-3 border border-emerald-200 dark:border-emerald-800/50">
                       <CheckCircle className="w-5 h-5 shrink-0" />
                       <div>
-                        <p className="font-bold">완벽 준수 (All Clear)</p>
-                        <p className="text-sm mt-1">모든 법정 가이드라인과 사내 규정을 만족하여 안전하게 저장되었습니다.</p>
+                        <p className="font-bold">{t('완벽 준수 (All Clear)')}</p>
+                        <p className="text-sm mt-1">{t('모든 법정 가이드라인과 사내 규정을 만족하여 안전하게 저장되었습니다.')}</p>
                       </div>
                     </div>
                   )}

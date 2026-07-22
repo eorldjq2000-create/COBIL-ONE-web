@@ -1,6 +1,7 @@
 import React from 'react';
 import { Building2, ChevronUp, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { DEFAULT_BRANCH } from '@/hooks/useHrDashboard';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface AttendanceTabProps {
   attendances: any[];
@@ -31,6 +32,7 @@ export default function AttendanceTab({
   loading,
   toggleBranch,
 }: AttendanceTabProps) {
+    const { t } = useLanguage();
   
   const dateAttendances = attendanceFilterDate 
     ? attendances.filter(a => {
@@ -97,7 +99,7 @@ export default function AttendanceTab({
         <div className="flex-1">
           {isDirectorOrAbove && uniqueBranches.length > 1 && (
             <select value={branchFilter} onChange={e => setBranchFilter(e.target.value)} className="px-3 py-1.5 border border-gray-300 dark:border-neutral-700 rounded-md text-sm bg-transparent font-medium">
-              <option value="">전 지점 통합 (부서별)</option>
+              <option value="">{t('전 지점 통합 (부서별)')}</option>
               {uniqueBranches.map(b => <option key={b} value={b}>{b}</option>)}
             </select>
           )}
@@ -109,7 +111,7 @@ export default function AttendanceTab({
               type="button"
               onClick={() => changeDateByDays(-1)}
               className="p-1.5 rounded hover:bg-white dark:hover:bg-neutral-700 hover:shadow-sm text-gray-600 dark:text-gray-300 transition-all cursor-pointer"
-              title="이전 날짜"
+              title={t('이전 날짜')}
             >
               <ChevronLeft className="w-5 h-5" />
             </button>
@@ -127,7 +129,7 @@ export default function AttendanceTab({
               type="button"
               onClick={() => changeDateByDays(1)}
               className="p-1.5 rounded hover:bg-white dark:hover:bg-neutral-700 hover:shadow-sm text-gray-600 dark:text-gray-300 transition-all cursor-pointer"
-              title="다음 날짜"
+              title={t('다음 날짜')}
             >
               <ChevronRight className="w-5 h-5" />
             </button>
@@ -140,13 +142,12 @@ export default function AttendanceTab({
             onClick={goToToday} 
             className="px-4 py-1.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 font-semibold text-sm rounded-md border border-indigo-100 dark:border-indigo-800/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors shadow-sm"
           >
-            오늘 (Today)
-          </button>
+            {t('오늘 (Today)')}</button>
         </div>
       </div>
 
       {loading ? (
-        <div className="py-12 text-center text-gray-400">로딩 중...</div>
+        <div className="py-12 text-center text-gray-400">{t('로딩 중...')}</div>
       ) : (
         <div className="space-y-3">
           {visibleBranches.map(branch => {
@@ -175,7 +176,7 @@ export default function AttendanceTab({
                   <div className="flex items-center gap-3">
                     <Building2 className="w-4 h-4 text-indigo-500" />
                     <span className="font-bold text-gray-800 dark:text-gray-100">{branch}</span>
-                    <span className="px-2 py-0.5 bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 text-xs font-semibold rounded-full">{branchStaff.length}건</span>
+                    <span className="px-2 py-0.5 bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 text-xs font-semibold rounded-full">{branchStaff.length}{t('건')}</span>
                   </div>
                   {isExpanded ? <ChevronUp className="w-4 h-4 text-gray-400" /> : <ChevronDown className="w-4 h-4 text-gray-400" />}
                 </button>
@@ -183,7 +184,7 @@ export default function AttendanceTab({
                 {isExpanded && (
                   <div className="p-4 space-y-8">
                     {branchStaff.length === 0 ? (
-                      <div className="py-6 text-center text-gray-400">이 지점에 등록된 직원이 없습니다.</div>
+                      <div className="py-6 text-center text-gray-400">{t('이 지점에 등록된 직원이 없습니다.')}</div>
                     ) : (
                       workTypes.map(wt => {
                         const typeStaff = branchStaff.filter(s => s.work_type === wt);
@@ -246,8 +247,7 @@ export default function AttendanceTab({
                                         } else {
                                           return (
                                             <div key={i} className="absolute text-[10px] text-gray-400/70 dark:text-gray-500/70 whitespace-nowrap" style={{ left: `${(i * 30 / TOTAL_MINUTES) * 100}%`, transform: 'translateX(-50%)', top: '6px' }}>
-                                              30분
-                                            </div>
+                                              {t('30분')}</div>
                                           );
                                         }
                                       })}
@@ -344,7 +344,7 @@ export default function AttendanceTab({
                                               </div>
                                             ) : (
                                               <div className="absolute h-10 flex items-center px-4 rounded-full bg-gray-50 dark:bg-neutral-800/50 border border-gray-100 dark:border-neutral-800" style={{ left: '0%', width: '100px' }}>
-                                                <span className="text-xs text-gray-400">미출근</span>
+                                                <span className="text-xs text-gray-400">{t('미출근')}</span>
                                               </div>
                                             )}
                                           </div>

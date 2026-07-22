@@ -2,8 +2,10 @@
 
 import React from 'react';
 import { ApiFallbackView } from '@/components/common/ApiFallbackView';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function CardsFallbackPage() {
+    const { t } = useLanguage();
   const cardOptions = [
     { label: '신한 법인카드', portalUrl: 'https://www.shinhancard.com' },
     { label: '현대 법인카드', portalUrl: 'https://www.hyundaicard.com' },
@@ -33,10 +35,10 @@ export default function CardsFallbackPage() {
 
   return (
     <div className="p-8">
-      <h1 className="text-2xl font-bold mb-6">법인카드 수동 폴백</h1>
+      <h1 className="text-2xl font-bold mb-6">{t('법인카드 수동 폴백')}</h1>
       <ApiFallbackView
-        title="법인카드 이용대금 명세서 수동 연동"
-        description="카드사 스크래핑 오류로 자동 수집이 지연되고 있습니다. 각 카드사 포털에서 엑셀 명세서를 다운로드하여 드롭해 주십시오."
+        title={t('법인카드 이용대금 명세서 수동 연동')}
+        description={t('카드사 스크래핑 오류로 자동 수집이 지연되고 있습니다. 각 카드사 포털에서 엑셀 명세서를 다운로드하여 드롭해 주십시오.')}
         dropdownOptions={cardOptions}
         onFileUpload={handleCardFileUpload}
         channelType="MANUAL_CARD"

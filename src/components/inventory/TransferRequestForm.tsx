@@ -3,6 +3,7 @@
 import React from 'react'
 import { ArrowRightLeft, Search, Package, AlertTriangle, FolderTree } from "lucide-react"
 import { Branch, Product } from "@/hooks/useBranchTransfer"
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface TransferRequestFormProps {
   branches: Branch[]
@@ -39,18 +40,19 @@ export default function TransferRequestForm({
   handleSearch,
   executeTransfer
 }: TransferRequestFormProps) {
+    const { t } = useLanguage();
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-white dark:bg-neutral-900 p-6 rounded-2xl shadow-sm border border-neutral-200 dark:border-neutral-800">
         {/* From */}
         <div className="space-y-2">
-          <label className="text-sm font-bold text-neutral-700 dark:text-neutral-300">출발 지점 (출고)</label>
+          <label className="text-sm font-bold text-neutral-700 dark:text-neutral-300">{t('출발 지점 (출고)')}</label>
           <select
             value={fromBranch}
             onChange={(e) => setFromBranch(e.target.value)}
             className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all"
           >
-            <option value="">출발 지점을 선택하세요</option>
+            <option value="">{t('출발 지점을 선택하세요')}</option>
             {branches.map(b => (
               <option key={b.list_id} value={b.list_id} disabled={b.list_id === toBranch}>
                 {b.list_name} {b.list_id === toBranch ? '(도착지로 선택됨)' : ''}
@@ -61,13 +63,13 @@ export default function TransferRequestForm({
 
         {/* To */}
         <div className="space-y-2">
-          <label className="text-sm font-bold text-neutral-700 dark:text-neutral-300">도착 지점 (입고)</label>
+          <label className="text-sm font-bold text-neutral-700 dark:text-neutral-300">{t('도착 지점 (입고)')}</label>
           <select
             value={toBranch}
             onChange={(e) => setToBranch(e.target.value)}
             className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all"
           >
-            <option value="">도착 지점을 선택하세요</option>
+            <option value="">{t('도착 지점을 선택하세요')}</option>
             {branches.map(b => (
               <option key={b.list_id} value={b.list_id} disabled={b.list_id === fromBranch}>
                 {b.list_name} {b.list_id === fromBranch ? '(출발지로 선택됨)' : ''}
@@ -84,7 +86,7 @@ export default function TransferRequestForm({
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400" />
               <input 
                 type="text" 
-                placeholder="이동할 상품명 또는 바코드 검색..."
+                placeholder={t('이동할 상품명 또는 바코드 검색...')}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
@@ -95,8 +97,7 @@ export default function TransferRequestForm({
               onClick={handleSearch}
               className="px-6 py-3 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-bold rounded-xl hover:bg-neutral-800 dark:hover:bg-neutral-100 transition-colors"
             >
-              검색
-            </button>
+              {t('검색')}</button>
           </div>
 
           {!selectedProduct ? (
@@ -104,7 +105,7 @@ export default function TransferRequestForm({
               {products.length === 0 ? (
                 <div className="p-8 text-center text-neutral-500">
                   <Package className="w-12 h-12 mx-auto mb-3 opacity-20" />
-                  <p>상품이 없거나 검색 결과가 없습니다.</p>
+                  <p>{t('상품이 없거나 검색 결과가 없습니다.')}</p>
                 </div>
               ) : (
                 <ul className="divide-y divide-neutral-100 dark:divide-neutral-800">
@@ -124,9 +125,8 @@ export default function TransferRequestForm({
                       </div>
                       <div className="text-right">
                         <span className={`font-bold ${p.quantity > 0 ? 'text-blue-600 dark:text-blue-400' : 'text-red-500'}`}>
-                          {p.quantity}개
-                        </span>
-                        {p.quantity === 0 && <p className="text-xs text-red-500 mt-1">재고 없음</p>}
+                          {p.quantity}{t('개')}</span>
+                        {p.quantity === 0 && <p className="text-xs text-red-500 mt-1">{t('재고 없음')}</p>}
                       </div>
                     </li>
                   ))}
@@ -144,20 +144,19 @@ export default function TransferRequestForm({
                   onClick={() => setSelectedProduct(null)}
                   className="text-sm text-blue-600 hover:underline"
                 >
-                  다른 상품 선택
-                </button>
+                  {t('다른 상품 선택')}</button>
               </div>
 
               <div className="flex flex-col md:flex-row gap-6 items-center">
                 <div className="flex-1 w-full bg-white dark:bg-neutral-900 p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 text-center">
-                  <p className="text-sm text-neutral-500 mb-1">출발지 현재 재고</p>
-                  <p className="text-2xl font-bold text-neutral-900 dark:text-white">{selectedProduct.quantity}개</p>
+                  <p className="text-sm text-neutral-500 mb-1">{t('출발지 현재 재고')}</p>
+                  <p className="text-2xl font-bold text-neutral-900 dark:text-white">{selectedProduct.quantity}{t('개')}</p>
                 </div>
                 
                 <ArrowRightLeft className="w-6 h-6 text-neutral-400 hidden md:block" />
 
                 <div className="flex-1 w-full space-y-2">
-                  <label className="text-sm font-bold text-neutral-700 dark:text-neutral-300">이동할 수량</label>
+                  <label className="text-sm font-bold text-neutral-700 dark:text-neutral-300">{t('이동할 수량')}</label>
                   <input 
                     type="number" 
                     min="1"
@@ -168,8 +167,7 @@ export default function TransferRequestForm({
                   />
                   {transferAmount > selectedProduct.quantity && (
                     <p className="text-red-500 text-sm flex items-center gap-1 mt-1">
-                      <AlertTriangle className="w-4 h-4" /> 이동 수량이 현재 재고보다 많습니다.
-                    </p>
+                      <AlertTriangle className="w-4 h-4" /> {t('이동 수량이 현재 재고보다 많습니다.')}</p>
                   )}
                 </div>
               </div>

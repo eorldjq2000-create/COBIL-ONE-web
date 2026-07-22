@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { setOptions, importLibrary } from '@googlemaps/js-api-loader';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface UserInfo {
   user_id: string;
@@ -24,6 +25,7 @@ interface Academy {
 }
 
 export default function MainDashboard() {
+    const { t } = useLanguage();
   const router = useRouter();
   const [user, setUser] = useState<UserInfo | null>(null);
   const [academies, setAcademies] = useState<Academy[]>([]);
@@ -421,7 +423,7 @@ export default function MainDashboard() {
   if (!user) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-900 text-slate-100">
-        <p className="text-sm font-medium animate-pulse">로딩 중...</p>
+        <p className="text-sm font-medium animate-pulse">{t('로딩 중...')}</p>
       </div>
     );
   }
@@ -448,8 +450,7 @@ export default function MainDashboard() {
             </svg>
           </div>
           <span className="text-lg font-bold bg-clip-text text-transparent bg-gradient-to-r from-slate-100 to-indigo-200">
-            클래스파인
-          </span>
+            {t('클래스파인')}</span>
         </div>
 
         <div className="flex items-center gap-4">
@@ -463,8 +464,7 @@ export default function MainDashboard() {
             onClick={handleLogout}
             className="text-xs font-medium text-slate-400 hover:text-slate-200 py-1.5 px-3 rounded-lg hover:bg-white/5 transition-all cursor-pointer"
           >
-            로그아웃
-          </button>
+            {t('로그아웃')}</button>
         </div>
       </header>
 
@@ -475,11 +475,10 @@ export default function MainDashboard() {
           {/* Header & Filter Controls */}
           <div className="p-5 border-b border-white/5 bg-slate-900/30">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-base font-bold text-slate-200">내 주변 학원 추천</h2>
+              <h2 className="text-base font-bold text-slate-200">{t('내 주변 학원 추천')}</h2>
               {isLocationFallback && (
                 <span className="text-[10px] font-bold text-amber-400 bg-amber-400/10 border border-amber-400/20 px-2 py-0.5 rounded">
-                  임시 위치(강남)
-                </span>
+                  {t('임시 위치(강남)')}</span>
               )}
             </div>
 
@@ -488,8 +487,7 @@ export default function MainDashboard() {
               {/* Target Class Filter */}
               <div>
                 <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block mb-1.5">
-                  학년 구분
-                </span>
+                  {t('학년 구분')}</span>
                 <div className="flex flex-wrap gap-1.5">
                   {['전체', '초등', '중등', '고등'].map((tab) => (
                     <button
@@ -510,8 +508,7 @@ export default function MainDashboard() {
               {/* Category Filter */}
               <div>
                 <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block mb-1.5">
-                  과목 분야
-                </span>
+                  {t('과목 분야')}</span>
                 <div className="flex flex-wrap gap-1.5">
                   {['전체', '국어', '수학', '영어', '과학', '예체능'].map((cat) => (
                     <button
@@ -532,8 +529,8 @@ export default function MainDashboard() {
 
             {/* Search Radius Info */}
             <div className="mt-4 flex items-center justify-between text-[11px] text-slate-500">
-              <span>검색 반경: <strong className="text-slate-400">{currentRadius === 99999 ? '전국' : `${currentRadius}km`}</strong></span>
-              <span>추천 개수: <strong className="text-slate-400">{filteredAcademies.length}개</strong></span>
+              <span>{t('검색 반경:')}<strong className="text-slate-400">{currentRadius === 99999 ? '전국' : `${currentRadius}km`}</strong></span>
+              <span>{t('추천 개수:')}<strong className="text-slate-400">{filteredAcademies.length}{t('개')}</strong></span>
             </div>
           </div>
 
@@ -563,8 +560,8 @@ export default function MainDashboard() {
                     d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
                   />
                 </svg>
-                <p className="text-sm font-semibold text-slate-400">학원을 찾지 못했습니다.</p>
-                <p className="text-xs text-slate-500 mt-1">필터 조건을 완화해 보거나 반경을 넓혀 보세요.</p>
+                <p className="text-sm font-semibold text-slate-400">{t('학원을 찾지 못했습니다.')}</p>
+                <p className="text-xs text-slate-500 mt-1">{t('필터 조건을 완화해 보거나 반경을 넓혀 보세요.')}</p>
               </div>
             ) : (
               // Academy List
@@ -582,8 +579,7 @@ export default function MainDashboard() {
                     {/* Membership Badge */}
                     {ac.is_premium && (
                       <span className="absolute top-4 right-4 flex items-center gap-1 text-[10px] font-bold text-amber-400 bg-amber-400/10 border border-amber-400/20 px-2 py-0.5 rounded-full uppercase tracking-wider">
-                        ★ 추천 학원
-                      </span>
+                        {t('★ 추천 학원')}</span>
                     )}
 
                     <div>
@@ -607,7 +603,7 @@ export default function MainDashboard() {
                     <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between">
                       {/* Distance */}
                       <span className="text-xs font-semibold text-slate-500">
-                        내 위치에서{' '}
+                        {t('내 위치에서')}{' '}
                         <strong className="text-indigo-400 font-bold">
                           {ac.distance?.toFixed(1)}km
                         </strong>
@@ -618,7 +614,7 @@ export default function MainDashboard() {
                         <button
                           onClick={(e) => handleShare(e, ac)}
                           className="p-1.5 rounded-lg bg-white/5 hover:bg-indigo-500/20 hover:text-indigo-300 border border-white/5 text-slate-400 transition-all cursor-pointer"
-                          title="학부모/학생에게 공유하기"
+                          title={t('학부모/학생에게 공유하기')}
                         >
                           <svg
                             className="w-4 h-4"
@@ -636,8 +632,7 @@ export default function MainDashboard() {
                           </svg>
                         </button>
                         <span className="text-[10px] font-bold text-indigo-400 group-hover:translate-x-1 duration-300 flex items-center gap-0.5">
-                          방문하기
-                          <svg
+                          {t('방문하기')}<svg
                             className="w-3 h-3"
                             fill="none"
                             stroke="currentColor"
@@ -682,11 +677,10 @@ export default function MainDashboard() {
                   />
                 </svg>
               </div>
-              <h3 className="text-base font-bold text-slate-200">Google Maps API 키가 설정되지 않음</h3>
+              <h3 className="text-base font-bold text-slate-200">{t('Google Maps API 키가 설정되지 않음')}</h3>
               <p className="text-xs text-slate-500 mt-2 max-w-sm">
-                개발자 콘솔에서 발급받은 API 키를 <code>.env.local</code> 파일의{' '}
-                <code>NEXT_PUBLIC_GOOGLE_MAPS_API_KEY</code> 변수에 기입해 주세요. 지도 마커 연동 외의 다른 추천 및 로그 기능은 여전히 사용 가능합니다.
-              </p>
+                {t('개발자 콘솔에서 발급받은 API 키를')}<code>.env.local</code> {t('파일의')}{' '}
+                <code>NEXT_PUBLIC_GOOGLE_MAPS_API_KEY</code> {t('변수에 기입해 주세요. 지도 마커 연동 외의 다른 추천 및 로그 기능은 여전히 사용 가능합니다.')}</p>
             </div>
           ) : (
             // Google Map element
@@ -702,8 +696,7 @@ export default function MainDashboard() {
                   <div className="absolute inset-0 rounded-full border-4 border-t-indigo-500 animate-spin" />
                 </div>
                 <span className="text-xs text-indigo-300 font-semibold tracking-wider animate-pulse">
-                  지도를 로딩하고 있습니다...
-                </span>
+                  {t('지도를 로딩하고 있습니다...')}</span>
               </div>
             </div>
           )}

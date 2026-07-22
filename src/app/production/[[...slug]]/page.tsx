@@ -10,8 +10,10 @@ import ProductionDashboardFrame from '@/components/production/frames/ProductionD
 import ProductionBomFrame from '@/components/production/frames/ProductionBomFrame'
 import ProductionOrdersFrame from '@/components/production/frames/ProductionOrdersFrame'
 import Footer from '@/components/Footer'
+import { useLanguage } from "@/contexts/LanguageContext";
 
 function ProductionContent() {
+    const { t } = useLanguage();
   const productionState = useProduction()
   const { appUser, hasCustomPermission } = productionState
   const params = useParams()
@@ -24,11 +26,10 @@ function ProductionContent() {
     return (
       <div className="flex flex-col items-center justify-center min-h-[50vh] p-8 text-center bg-gray-50 dark:bg-neutral-900 rounded-xl m-4">
         <Lock className="w-16 h-16 text-neutral-300 dark:text-neutral-700 mb-4" />
-        <h2 className="text-xl font-bold text-neutral-800 dark:text-white mb-2">접근 권한이 없습니다</h2>
+        <h2 className="text-xl font-bold text-neutral-800 dark:text-white mb-2">{t('접근 권한이 없습니다')}</h2>
         <p className="text-neutral-500 dark:text-neutral-400">
-          이 메뉴를 열람할 권한이 부여되지 않았습니다.<br/>
-          대표자(마스터) 또는 관리자에게 권한 부여를 요청해 주세요.
-        </p>
+          {t('이 메뉴를 열람할 권한이 부여되지 않았습니다.')}<br/>
+          {t('대표자(마스터) 또는 관리자에게 권한 부여를 요청해 주세요.')}</p>
       </div>
     )
   }
@@ -71,8 +72,9 @@ function ProductionContent() {
 }
 
 export default function ProductionModule() {
+    const { t } = useLanguage();
   return (
-    <Suspense fallback={<div className="p-8 text-center text-gray-400">로딩 중...</div>}>
+    <Suspense fallback={<div className="p-8 text-center text-gray-400">{t('로딩 중...')}</div>}>
       <ProductionContent />
     </Suspense>
   )

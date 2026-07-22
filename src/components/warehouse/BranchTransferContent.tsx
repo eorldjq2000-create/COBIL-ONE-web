@@ -6,8 +6,10 @@ import { useBranchTransfer } from "@/hooks/useBranchTransfer"
 
 import TransferRequestForm from "@/components/inventory/TransferRequestForm"
 import TransferHistoryTable from "@/components/inventory/TransferHistoryTable"
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function BranchTransferContent() {
+    const { t } = useLanguage();
   const {
     branches,
     fromBranch,
@@ -41,11 +43,9 @@ export default function BranchTransferContent() {
       <div>
         <h1 className="text-2xl md:text-3xl font-extrabold text-neutral-900 dark:text-white flex items-center gap-3">
           <FolderTree className="w-8 h-8 text-blue-500" />
-          창고 재고이동
-        </h1>
+          {t('창고 재고이동')}</h1>
         <p className="text-neutral-500 dark:text-neutral-400 mt-2">
-          지점(창고) 간 재고를 안전하고 정확하게 이동시킵니다.
-        </p>
+          {t('지점(창고) 간 재고를 안전하고 정확하게 이동시킵니다.')}</p>
       </div>
 
       {/* 재고 이동 요청 등록 양식 */}

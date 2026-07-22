@@ -7,8 +7,10 @@ import { db } from "@/lib/firebase"
 import { collection, query, where, onSnapshot } from "firebase/firestore"
 import { AlertCircle, X, ChevronRight } from "lucide-react"
 import Link from "next/link"
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function LimitWarningBanner() {
+    const { t } = useLanguage();
   const { appUser } = useAuth()
   const [isVisible, setIsVisible] = useState(true)
   const [warningMessage, setWarningMessage] = useState("")
@@ -64,7 +66,7 @@ export default function LimitWarningBanner() {
             {warningMessage}
           </p>
           <Link href="/billing" className="text-sm font-bold text-blue-600 dark:text-blue-400 flex items-center hover:underline">
-            요금제 업그레이드 <ChevronRight className="w-3 h-3 ml-0.5" />
+            {t('요금제 업그레이드')}<ChevronRight className="w-3 h-3 ml-0.5" />
           </Link>
         </div>
       </div>

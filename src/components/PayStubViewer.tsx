@@ -8,6 +8,7 @@ import { usePayStub } from "@/hooks/usePayStub"
 import PayStubHeader from "./hr/PayStubHeader"
 import PayStubDetailTable from "./hr/PayStubDetailTable"
 import PayStubAttendanceTable from "./hr/PayStubAttendanceTable"
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface PayStubViewerProps {
   companyCode: string
@@ -30,6 +31,7 @@ export default function PayStubViewer({
   onSaved, 
   initialEditMode = false 
 }: PayStubViewerProps) {
+    const { t } = useLanguage();
   const printRef = useRef<HTMLDivElement>(null)
 
   const {
@@ -211,11 +213,10 @@ export default function PayStubViewer({
             {isEditing && (
               <div className="mb-4 bg-yellow-50 text-yellow-800 p-3 rounded-lg border border-yellow-200 flex items-center gap-2 text-xs font-semibold">
                 <AlertCircle className="w-4 h-4 text-yellow-600 shrink-0" />
-                근무일수, 근무시간, 통상시급 등을 바꾸면 상단 지급/공제 금액 및 실지급액이 자동 계산되어 반응합니다.
-              </div>
+                {t('근무일수, 근무시간, 통상시급 등을 바꾸면 상단 지급/공제 금액 및 실지급액이 자동 계산되어 반응합니다.')}</div>
             )}
 
-            <h1 className="text-3xl font-bold text-center mb-1">급여명세서</h1>
+            <h1 className="text-3xl font-bold text-center mb-1">{t('급여명세서')}</h1>
             <p className="text-center text-lg font-bold text-neutral-700 dark:text-neutral-300 mb-3">
               {formatDate(payroll.month)}
             </p>
@@ -226,8 +227,8 @@ export default function PayStubViewer({
             </p>
             
             <div className="flex justify-between items-end mb-4 font-medium">
-              <div>성명: <span className="font-bold">{payroll.employee_name}</span> 님</div>
-              <div>회사명: <span className="font-bold">{companyName}</span></div>
+              <div>{t('성명:')}<span className="font-bold">{payroll.employee_name}</span> {t('님')}</div>
+              <div>{t('회사명:')}<span className="font-bold">{companyName}</span></div>
             </div>
 
             {/* 지급 / 공제 내역 표 */}
@@ -255,7 +256,7 @@ export default function PayStubViewer({
 
             {/* 근태 및 근로시간 표 */}
             {loadingAtt && !isEditing ? (
-              <div className="text-center p-4 text-sm text-gray-500">근태 기록 분석 중...</div>
+              <div className="text-center p-4 text-sm text-gray-500">{t('근태 기록 분석 중...')}</div>
             ) : (
               <PayStubAttendanceTable
                 isEditing={isEditing}
@@ -278,27 +279,27 @@ export default function PayStubViewer({
             <table className="w-full border-collapse border border-black text-sm text-center mb-4">
               <thead>
                 <tr>
-                  <th className="border border-black bg-gray-200 p-2" colSpan={4}>계산방법(산출식) {isFive === false && <span className="text-red-600 font-bold ml-2">(5인 미만 사업장: 가산수당 1.5배 미적용)</span>}</th>
+                  <th className="border border-black bg-gray-200 p-2" colSpan={4}>{t('계산방법(산출식)')}{isFive === false && <span className="text-red-600 font-bold ml-2">{t('(5인 미만 사업장: 가산수당 1.5배 미적용)')}</span>}</th>
                 </tr>
                 <tr>
-                  <th className="border border-black bg-gray-100 p-2 w-[20%]">항목</th>
-                  <th className="border border-black bg-gray-100 p-2 w-[30%]">산출방법</th>
-                  <th className="border border-black bg-gray-100 p-2 w-[20%]">항목</th>
-                  <th className="border border-black bg-gray-100 p-2 w-[30%]">산출방법</th>
+                  <th className="border border-black bg-gray-100 p-2 w-[20%]">{t('항목')}</th>
+                  <th className="border border-black bg-gray-100 p-2 w-[30%]">{t('산출방법')}</th>
+                  <th className="border border-black bg-gray-100 p-2 w-[20%]">{t('항목')}</th>
+                  <th className="border border-black bg-gray-100 p-2 w-[30%]">{t('산출방법')}</th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
-                  <td className="border border-black p-2">초과근로임금</td>
-                  <td className="border border-black p-2">초과근로시간 * 통상시급{isFive ? ' * 1.5' : ''}</td>
-                  <td className="border border-black p-2">연장근로수당</td>
-                  <td className="border border-black p-2">연장근로시간 * 통상시급{isFive ? ' * 1.5' : ''}</td>
+                  <td className="border border-black p-2">{t('초과근로임금')}</td>
+                  <td className="border border-black p-2">{t('초과근로시간 * 통상시급')}{isFive ? ' * 1.5' : ''}</td>
+                  <td className="border border-black p-2">{t('연장근로수당')}</td>
+                  <td className="border border-black p-2">{t('연장근로시간 * 통상시급')}{isFive ? ' * 1.5' : ''}</td>
                 </tr>
                 <tr>
-                  <td className="border border-black p-2">야간근로수당</td>
+                  <td className="border border-black p-2">{t('야간근로수당')}</td>
                   <td className="border border-black p-2">{isFive ? '야간근로시간 * 통상시급 * 0.5' : '해당 없음 (5인미만)'}</td>
-                  <td className="border border-black p-2">휴일근로수당</td>
-                  <td className="border border-black p-2">휴일근로시간 * 통상시급{isFive ? ' * 1.5' : ''}</td>
+                  <td className="border border-black p-2">{t('휴일근로수당')}</td>
+                  <td className="border border-black p-2">{t('휴일근로시간 * 통상시급')}{isFive ? ' * 1.5' : ''}</td>
                 </tr>
               </tbody>
             </table>

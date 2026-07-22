@@ -1,5 +1,6 @@
 import React from "react"
 import { Calendar, User, CheckCircle2, AlertCircle, Clock, Link as LinkIcon, FileText, MessageSquare, Activity, ChevronRight } from "lucide-react"
+import { useLanguage } from "@/contexts/LanguageContext";
 
 // 1. Header Widget (Premium Glassmorphism)
 export function HeaderWidget({ title, status, assignee, date }: { title: string, status: string, assignee: string, date: string }) {
@@ -40,6 +41,7 @@ export function HeaderWidget({ title, status, assignee, date }: { title: string,
 
 // 2. Progress Widget (Glowing & Animated)
 export function ProgressWidget({ progress }: { progress: number }) {
+    const { t } = useLanguage();
   return (
     <div className="bg-white/60 dark:bg-neutral-900/60 backdrop-blur-xl border border-white/40 dark:border-white/5 rounded-3xl p-6 flex flex-col gap-4 shadow-lg shadow-neutral-200/20 dark:shadow-none">
       <div className="flex justify-between items-end">
@@ -47,7 +49,7 @@ export function ProgressWidget({ progress }: { progress: number }) {
           <div className="p-2 bg-blue-500/10 rounded-xl">
             <Activity className="w-5 h-5 text-blue-600 dark:text-blue-400" />
           </div>
-          <span className="text-base font-bold text-neutral-800 dark:text-neutral-200 tracking-tight">전체 진행 상황</span>
+          <span className="text-base font-bold text-neutral-800 dark:text-neutral-200 tracking-tight">{t('전체 진행 상황')}</span>
         </div>
         <span className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600 dark:from-blue-400 dark:to-indigo-400">
           {progress}%
@@ -68,11 +70,12 @@ export function ProgressWidget({ progress }: { progress: number }) {
 
 // 3. Relation Widget (Premium Lists)
 export function RelationWidget({ items }: { items: { id: string, name: string, detail: string }[] }) {
+    const { t } = useLanguage();
   return (
     <div className="bg-white/70 dark:bg-neutral-900/70 backdrop-blur-xl border border-white/50 dark:border-white/10 rounded-3xl p-6 shadow-sm flex flex-col min-h-0 flex-1 group hover:shadow-md transition-shadow">
       <div className="flex items-center gap-2 mb-4">
         <LinkIcon className="w-5 h-5 text-indigo-500" />
-        <h3 className="text-lg font-bold text-neutral-800 dark:text-neutral-100 tracking-tight">연관 데이터</h3>
+        <h3 className="text-lg font-bold text-neutral-800 dark:text-neutral-100 tracking-tight">{t('연관 데이터')}</h3>
       </div>
       <div className="overflow-y-auto max-h-[25dvh] overscroll-contain pr-2 space-y-3 custom-scrollbar">
         {items.map(item => {
@@ -98,11 +101,12 @@ export function RelationWidget({ items }: { items: { id: string, name: string, d
 
 // 4. Audit Log Widget (Glowing Timeline)
 export function AuditLogWidget({ logs }: { logs: { id: string, timestamp: string, user: string, action: string }[] }) {
+    const { t } = useLanguage();
   return (
     <div className="bg-white/70 dark:bg-neutral-900/70 backdrop-blur-xl border border-white/50 dark:border-white/10 rounded-3xl p-6 shadow-sm flex flex-col min-h-0 flex-1">
       <div className="flex items-center gap-2 mb-5">
         <Clock className="w-5 h-5 text-emerald-500" />
-        <h3 className="text-lg font-bold text-neutral-800 dark:text-neutral-100 tracking-tight">변경 이력</h3>
+        <h3 className="text-lg font-bold text-neutral-800 dark:text-neutral-100 tracking-tight">{t('변경 이력')}</h3>
       </div>
       <div className="overflow-y-auto max-h-[25dvh] overscroll-contain pr-4 space-y-4 relative before:absolute before:inset-0 before:ml-[11px] before:-translate-x-px before:h-full before:w-[2px] before:bg-gradient-to-b before:from-neutral-200 before:via-neutral-200 before:to-transparent dark:before:from-neutral-700 dark:before:via-neutral-700 custom-scrollbar">
         {logs.map((log, index) => (

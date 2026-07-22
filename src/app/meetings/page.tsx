@@ -21,8 +21,10 @@ interface Meeting {
 }
 
 import { getPlanLimits } from "@/lib/planLimits"
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function MeetingsPage() {
+    const { t } = useLanguage();
   const { appUser, loading: isAuthLoading } = useAuth()
   const router = useRouter()
   const [meetings, setMeetings] = useState<Meeting[]>([])
@@ -186,11 +188,9 @@ export default function MeetingsPage() {
         <div>
           <h1 className="text-2xl font-bold text-neutral-900 dark:text-white flex items-center gap-2">
             <Users className="w-6 h-6 text-blue-500" />
-            온라인 회의
-          </h1>
+            {t('온라인 회의')}</h1>
           <p className="text-neutral-500 dark:text-neutral-400 mt-1">
-            실시간 채팅 회의를 진행하고 AI가 자동으로 요약한 결과를 확인하세요.
-          </p>
+            {t('실시간 채팅 회의를 진행하고 AI가 자동으로 요약한 결과를 확인하세요.')}</p>
           {planLimits.maxAiSummariesPerMonth > 0 && (
             <div className="flex items-center gap-2 mt-3 text-sm bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 px-3 py-1.5 rounded-full w-fit border border-purple-100 dark:border-purple-800">
               <Sparkles className="w-4 h-4" />
@@ -209,8 +209,7 @@ export default function MeetingsPage() {
           className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl flex items-center gap-2 font-medium transition-colors shrink-0"
         >
           <Plus className="w-5 h-5" />
-          새 회의 시작
-        </button>
+          {t('새 회의 시작')}</button>
       </div>
 
       {/* 검색 바 */}
@@ -219,7 +218,7 @@ export default function MeetingsPage() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400" />
           <input 
             type="text" 
-            placeholder="회의 제목이나 요약 내용 검색..." 
+            placeholder={t('회의 제목이나 요약 내용 검색...')} 
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-neutral-100 dark:bg-neutral-800 border-transparent focus:bg-white dark:focus:bg-neutral-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 dark:text-white transition-all outline-none"
@@ -232,15 +231,14 @@ export default function MeetingsPage() {
             value={searchDate}
             onChange={(e) => setSearchDate(e.target.value)}
             className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-neutral-100 dark:bg-neutral-800 border-transparent focus:bg-white dark:focus:bg-neutral-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 dark:text-white transition-all outline-none"
-            title="특정 날짜 검색 (비워두면 최근 1주일)"
+            title={t('특정 날짜 검색 (비워두면 최근 1주일)')}
           />
           {searchDate && (
             <button 
               onClick={() => setSearchDate("")}
               className="px-3 py-2 text-sm text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition-colors"
             >
-              초기화
-            </button>
+              {t('초기화')}</button>
           )}
         </div>
       </div>
@@ -253,8 +251,8 @@ export default function MeetingsPage() {
       ) : filteredMeetings.length === 0 ? (
         <div className="flex flex-col items-center justify-center h-[160px] bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800">
           <MessageSquare className="w-8 h-8 text-neutral-300 dark:text-neutral-700 mb-3" />
-          <h3 className="text-base font-bold text-neutral-900 dark:text-white mb-1">검색된 회의가 없습니다</h3>
-          <p className="text-sm text-neutral-500">다른 날짜나 검색어를 입력해보세요.</p>
+          <h3 className="text-base font-bold text-neutral-900 dark:text-white mb-1">{t('검색된 회의가 없습니다')}</h3>
+          <p className="text-sm text-neutral-500">{t('다른 날짜나 검색어를 입력해보세요.')}</p>
         </div>
       ) : (
         <div className="grid gap-4">
@@ -292,7 +290,7 @@ export default function MeetingsPage() {
                   <button 
                     onClick={(e) => handleDeleteMeeting(e, meeting.id)}
                     className="p-2 text-neutral-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-full transition-colors"
-                    title="삭제"
+                    title={t('삭제')}
                   >
                     <Trash2 className="w-5 h-5" />
                   </button>
@@ -311,26 +309,24 @@ export default function MeetingsPage() {
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
           <div className="bg-white dark:bg-neutral-900 rounded-3xl p-6 w-full max-w-md border border-neutral-200 dark:border-neutral-800 shadow-xl">
-            <h2 className="text-xl font-bold text-neutral-900 dark:text-white mb-4">새 회의 시작</h2>
+            <h2 className="text-xl font-bold text-neutral-900 dark:text-white mb-4">{t('새 회의 시작')}</h2>
             <form onSubmit={handleCreateMeeting}>
               <div className="mb-6">
                 <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
-                  회의 주제 (제목)
-                </label>
+                  {t('회의 주제 (제목)')}</label>
                 <input
                   type="text"
                   required
                   autoFocus
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="예: 주간 업무 보고, 발주처 미팅 등"
+                  placeholder={t('예: 주간 업무 보고, 발주처 미팅 등')}
                   className="w-full px-4 py-3 rounded-xl bg-neutral-100 dark:bg-neutral-800 border-none focus:ring-2 focus:ring-blue-500 dark:text-white"
                 />
               </div>
               <div className="mb-6">
                 <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">
-                  지정 참석자 (선택 안함 시 전체 공개)
-                </label>
+                  {t('지정 참석자 (선택 안함 시 전체 공개)')}</label>
                 <div className="max-h-40 overflow-y-auto rounded-xl border border-neutral-200 dark:border-neutral-800 p-2 space-y-1">
                   {companyUsers.filter(u => u.id !== appUser.uid).map(user => {
                     const isSelected = selectedParticipants.includes(user.id);
@@ -355,7 +351,7 @@ export default function MeetingsPage() {
                     );
                   })}
                   {companyUsers.filter(u => u.id !== appUser.uid).length === 0 && (
-                    <p className="text-sm text-neutral-500 p-2 text-center">선택 가능한 직원이 없습니다.</p>
+                    <p className="text-sm text-neutral-500 p-2 text-center">{t('선택 가능한 직원이 없습니다.')}</p>
                   )}
                 </div>
               </div>
@@ -365,8 +361,7 @@ export default function MeetingsPage() {
                   onClick={() => setIsModalOpen(false)}
                   className="flex-1 py-3 text-neutral-600 dark:text-neutral-400 font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl transition-colors"
                 >
-                  취소
-                </button>
+                  {t('취소')}</button>
                 <button
                   type="submit"
                   disabled={isCreating || !newTitle.trim()}

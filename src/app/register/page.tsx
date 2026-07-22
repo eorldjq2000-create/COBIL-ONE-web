@@ -9,8 +9,10 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { ChevronDown, ChevronUp, Building2 } from "lucide-react";
 import PolicyModal, { PolicyType } from "@/components/PolicyModal";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function RegisterMasterPage() {
+    const { t } = useLanguage();
   const [name, setName] = useState("");
   const [companyName, setCompanyName] = useState("");
   const [emailId, setEmailId] = useState("");
@@ -126,43 +128,39 @@ export default function RegisterMasterPage() {
               className="h-24 mb-4 object-contain mix-blend-multiply dark:mix-blend-screen dark:invert dark:hue-rotate-180 transition-all cursor-pointer hover:scale-105" 
             />
           </Link>
-          <h1 className="text-2xl font-bold text-neutral-900 dark:text-white">회사 등록 (대표자)</h1>
+          <h1 className="text-2xl font-bold text-neutral-900 dark:text-white">{t('회사 등록 (대표자)')}</h1>
           <p className="text-neutral-500 text-sm mt-2 text-center">
-            새로운 회사의 마스터 계정을 생성합니다.<br/>가입 후 직원을 초대할 수 있습니다.
-          </p>
+            {t('새로운 회사의 마스터 계정을 생성합니다.')}<br/>{t('가입 후 직원을 초대할 수 있습니다.')}</p>
         </div>
 
         <form onSubmit={handleRegister} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
-              회사명 (또는 상호명)
-            </label>
+              {t('회사명 (또는 상호명)')}</label>
             <input
               type="text"
               required
               value={companyName}
               onChange={(e) => setCompanyName(e.target.value)}
               className="w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow"
-              placeholder="코빌 주식회사"
+              placeholder={t('코빌 주식회사')}
             />
           </div>
           <div>
             <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
-              대표자 이름
-            </label>
+              {t('대표자 이름')}</label>
             <input
               type="text"
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow"
-              placeholder="홍길동"
+              placeholder={t('홍길동')}
             />
           </div>
           <div>
             <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
-              로그인 이메일
-            </label>
+              {t('로그인 이메일')}</label>
             <div className="flex flex-col gap-2">
               <div className="flex items-center gap-2">
                 <input
@@ -171,7 +169,7 @@ export default function RegisterMasterPage() {
                   value={emailId}
                   onChange={(e) => setEmailId(e.target.value)}
                   className="flex-1 p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow"
-                  placeholder="아이디"
+                  placeholder={t('아이디')}
                 />
                 <div className="relative flex-1">
                   <button
@@ -226,8 +224,7 @@ export default function RegisterMasterPage() {
           </div>
           <div>
             <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
-              비밀번호 (6자리 이상)
-            </label>
+              {t('비밀번호 (6자리 이상)')}</label>
             <input
               type="password"
               required
@@ -260,8 +257,7 @@ export default function RegisterMasterPage() {
                   className="w-5 h-5 rounded border-neutral-300 text-blue-600 focus:ring-blue-500"
                 />
                 <span className="font-semibold text-neutral-800 dark:text-neutral-200">
-                  모두 동의합니다.
-                </span>
+                  {t('모두 동의합니다.')}</span>
               </label>
               {isTermsExpanded ? <ChevronUp className="w-5 h-5 text-neutral-500" /> : <ChevronDown className="w-5 h-5 text-neutral-500" />}
             </div>
@@ -276,15 +272,14 @@ export default function RegisterMasterPage() {
                       onChange={(e) => setAgreeTerms(e.target.checked)}
                       className="w-4 h-4 rounded border-neutral-300 text-blue-600 focus:ring-blue-500"
                     />
-                    <span className="text-sm text-neutral-600 dark:text-neutral-400">(필수) 서비스 이용약관 동의</span>
+                    <span className="text-sm text-neutral-600 dark:text-neutral-400">{t('(필수) 서비스 이용약관 동의')}</span>
                   </label>
                   <button 
                     type="button" 
                     onClick={() => { setModalType('terms'); setIsModalOpen(true); }}
                     className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-medium"
                   >
-                    전문보기
-                  </button>
+                    {t('전문보기')}</button>
                 </div>
                 
                 <div className="flex items-center justify-between">
@@ -295,15 +290,14 @@ export default function RegisterMasterPage() {
                       onChange={(e) => setAgreePrivacy(e.target.checked)}
                       className="w-4 h-4 rounded border-neutral-300 text-blue-600 focus:ring-blue-500"
                     />
-                    <span className="text-sm text-neutral-600 dark:text-neutral-400">(필수) 개인정보 수집 및 이용 동의</span>
+                    <span className="text-sm text-neutral-600 dark:text-neutral-400">{t('(필수) 개인정보 수집 및 이용 동의')}</span>
                   </label>
                   <button 
                     type="button" 
                     onClick={() => { setModalType('privacy'); setIsModalOpen(true); }}
                     className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-medium"
                   >
-                    전문보기
-                  </button>
+                    {t('전문보기')}</button>
                 </div>
 
                 <div className="flex items-center justify-between">
@@ -314,15 +308,14 @@ export default function RegisterMasterPage() {
                       onChange={(e) => setAgreeMarketing(e.target.checked)}
                       className="w-4 h-4 rounded border-neutral-300 text-blue-600 focus:ring-blue-500"
                     />
-                    <span className="text-sm text-neutral-600 dark:text-neutral-400">(선택) 광고성 정보 수신 동의</span>
+                    <span className="text-sm text-neutral-600 dark:text-neutral-400">{t('(선택) 광고성 정보 수신 동의')}</span>
                   </label>
                   <button 
                     type="button" 
                     onClick={() => { setModalType('marketing'); setIsModalOpen(true); }}
                     className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-medium"
                   >
-                    전문보기
-                  </button>
+                    {t('전문보기')}</button>
                 </div>
               </div>
             )}
@@ -339,10 +332,9 @@ export default function RegisterMasterPage() {
 
         <div className="mt-6 pt-6 border-t border-neutral-100 dark:border-neutral-800 text-center flex flex-col gap-2">
           <p className="text-sm text-neutral-500 dark:text-neutral-400">
-            이미 계정이 있으신가요?{" "}
+            {t('이미 계정이 있으신가요?')}{" "}
             <Link href="/login" className="text-blue-600 dark:text-blue-400 font-medium hover:underline">
-              로그인하기
-            </Link>
+              {t('로그인하기')}</Link>
           </p>
         </div>
       </div>

@@ -5,6 +5,7 @@ import SubscriptionGuard from "@/components/SubscriptionGuard";
 import { ArrowLeft, Activity, Wrench, AlertOctagon, CheckCircle2, Play, Settings } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 // 가상 금형(Mold) 데이터베이스
 interface MoldEquipment {
@@ -24,6 +25,7 @@ const INITIAL_MOLDS: MoldEquipment[] = [
 ];
 
 export default function PredictiveMaintenancePage() {
+    const { t } = useLanguage();
   const { appUser } = useAuth();
   const [molds, setMolds] = useState<MoldEquipment[]>(INITIAL_MOLDS);
   const [plcActive, setPlcActive] = useState(false);
@@ -83,8 +85,8 @@ export default function PredictiveMaintenancePage() {
               <ArrowLeft className="w-6 h-6 text-gray-500" />
             </Link>
             <div>
-              <h1 className="text-3xl font-bold text-gray-900 dark:text-white">예지 보전 대시보드 (PdM)</h1>
-              <p className="text-sm text-gray-500 mt-1">IoT PLC 연동 금형 타발수(Shot Count) 실시간 트래커 및 정비 자동화</p>
+              <h1 className="text-3xl font-bold text-gray-900 dark:text-white">{t('예지 보전 대시보드 (PdM)')}</h1>
+              <p className="text-sm text-gray-500 mt-1">{t('IoT PLC 연동 금형 타발수(Shot Count) 실시간 트래커 및 정비 자동화')}</p>
             </div>
           </div>
           
@@ -111,25 +113,25 @@ export default function PredictiveMaintenancePage() {
                 
                 let gaugeColor = 'bg-emerald-500';
                 let textColor = 'text-emerald-700 dark:text-emerald-400';
-                let statusBadge = <span className="px-2 py-0.5 rounded text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">정상 가동</span>;
+                let statusBadge = <span className="px-2 py-0.5 rounded text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">{t('정상 가동')}</span>;
                 
                 if (ratio >= 0.9) {
                   gaugeColor = 'bg-rose-500 animate-pulse';
                   textColor = 'text-rose-700 dark:text-rose-400';
-                  statusBadge = <span className="px-2 py-0.5 rounded text-xs font-bold bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-300 flex items-center gap-1"><AlertOctagon className="w-3 h-3" />위험 임계치</span>;
+                  statusBadge = <span className="px-2 py-0.5 rounded text-xs font-bold bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-300 flex items-center gap-1"><AlertOctagon className="w-3 h-3" />{t('위험 임계치')}</span>;
                 } else if (ratio >= 0.7) {
                   gaugeColor = 'bg-amber-500';
                   textColor = 'text-amber-700 dark:text-amber-400';
-                  statusBadge = <span className="px-2 py-0.5 rounded text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">주의 요망</span>;
+                  statusBadge = <span className="px-2 py-0.5 rounded text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">{t('주의 요망')}</span>;
                 }
 
                 if (mold.status === 'MAINTENANCE') {
                   gaugeColor = 'bg-neutral-400';
                   textColor = 'text-neutral-500';
-                  statusBadge = <span className="px-2 py-0.5 rounded text-xs font-bold bg-neutral-200 text-neutral-800 dark:bg-neutral-800 dark:text-neutral-300 flex items-center gap-1"><Wrench className="w-3 h-3" />정비 중</span>;
+                  statusBadge = <span className="px-2 py-0.5 rounded text-xs font-bold bg-neutral-200 text-neutral-800 dark:bg-neutral-800 dark:text-neutral-300 flex items-center gap-1"><Wrench className="w-3 h-3" />{t('정비 중')}</span>;
                 } else if (mold.status === 'IDLE') {
                   gaugeColor = 'bg-blue-400';
-                  statusBadge = <span className="px-2 py-0.5 rounded text-xs font-bold bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300">대기 중</span>;
+                  statusBadge = <span className="px-2 py-0.5 rounded text-xs font-bold bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300">{t('대기 중')}</span>;
                 }
 
                 return (
@@ -146,7 +148,7 @@ export default function PredictiveMaintenancePage() {
                     </div>
 
                     <div className="mb-2 flex justify-between items-end">
-                      <span className="text-sm font-semibold text-gray-600 dark:text-gray-400">누적 타발수 (Shot Count)</span>
+                      <span className="text-sm font-semibold text-gray-600 dark:text-gray-400">{t('누적 타발수 (Shot Count)')}</span>
                       <span className={`text-2xl font-bold font-mono ${textColor}`}>
                         {mold.currentShots.toLocaleString()} <span className="text-sm font-normal text-gray-400">/ {mold.maxLife.toLocaleString()}</span>
                       </span>
@@ -161,31 +163,28 @@ export default function PredictiveMaintenancePage() {
                     </div>
 
                     <div className="flex items-center justify-between mt-4 pt-4 border-t border-gray-100 dark:border-neutral-800">
-                      <div className="text-xs text-gray-500">최근 정비: {mold.lastMaintainedAt}</div>
+                      <div className="text-xs text-gray-500">{t('최근 정비:')}{mold.lastMaintainedAt}</div>
                       <div>
                         {mold.status === 'RUNNING' && ratio >= 0.9 && (
                           <button 
                             onClick={() => requestMaintenance(mold.id)}
                             className="px-3 py-1.5 bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-900/30 dark:hover:bg-rose-900/50 rounded-lg text-xs font-bold transition-colors"
                           >
-                            정비로 전환
-                          </button>
+                            {t('정비로 전환')}</button>
                         )}
                         {mold.status === 'MAINTENANCE' && (
                           <button 
                             onClick={() => finishMaintenance(mold.id)}
                             className="px-3 py-1.5 bg-neutral-800 text-white hover:bg-neutral-700 dark:bg-white dark:text-neutral-900 rounded-lg text-xs font-bold transition-colors flex items-center gap-1"
                           >
-                            <CheckCircle2 className="w-3 h-3" /> 완료 처리
-                          </button>
+                            <CheckCircle2 className="w-3 h-3" /> {t('완료 처리')}</button>
                         )}
                         {mold.status === 'IDLE' && (
                           <button 
                             onClick={() => setMolds(prev => prev.map(m => m.id === mold.id ? { ...m, status: 'RUNNING' } : m))}
                             className="px-3 py-1.5 bg-emerald-50 text-emerald-600 hover:bg-emerald-100 dark:bg-emerald-900/30 dark:hover:bg-emerald-900/50 rounded-lg text-xs font-bold transition-colors"
                           >
-                            가동 재개
-                          </button>
+                            {t('가동 재개')}</button>
                         )}
                       </div>
                     </div>
@@ -202,17 +201,16 @@ export default function PredictiveMaintenancePage() {
                 <div className="p-2 bg-indigo-100 dark:bg-indigo-900/40 rounded-lg">
                   <Activity className="w-6 h-6 text-indigo-600 dark:text-indigo-400" />
                 </div>
-                <h3 className="font-bold text-lg text-indigo-900 dark:text-indigo-100">자동 예방정비 지시서</h3>
+                <h3 className="font-bold text-lg text-indigo-900 dark:text-indigo-100">{t('자동 예방정비 지시서')}</h3>
               </div>
               <p className="text-sm text-indigo-700 dark:text-indigo-300 mb-6">
-                수명 임계치(90%)를 초과한 설비가 감지되면, 불량품(NG) 발생을 막기 위해 <strong>작업지시서(Work Order)가 자동으로 발행</strong>됩니다.
-              </p>
+                {t('수명 임계치(90%)를 초과한 설비가 감지되면, 불량품(NG) 발생을 막기 위해')}<strong>{t('작업지시서(Work Order)가 자동으로 발행')}</strong>{t('됩니다.')}</p>
 
               <div className="space-y-3 max-h-[500px] overflow-y-auto pr-2 custom-scrollbar">
                 {workOrders.length === 0 ? (
                   <div className="text-center py-12 text-indigo-300 dark:text-indigo-700">
                     <CheckCircle2 className="w-10 h-10 mx-auto mb-2 opacity-50" />
-                    <p className="text-sm font-semibold">발급된 위험 정비 지시가 없습니다.</p>
+                    <p className="text-sm font-semibold">{t('발급된 위험 정비 지시가 없습니다.')}</p>
                   </div>
                 ) : (
                   workOrders.map((order, idx) => (

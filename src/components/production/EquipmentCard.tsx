@@ -1,5 +1,6 @@
 import React from 'react'
 import { Activity, Settings, AlertOctagon, Wrench } from 'lucide-react'
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface EquipmentCardProps {
   equipment: any
@@ -7,6 +8,7 @@ interface EquipmentCardProps {
 }
 
 export default function EquipmentCard({ equipment, onSimulateShot }: EquipmentCardProps) {
+    const { t } = useLanguage();
   const currentShots = equipment.current_shots || 0
   const maxShots = equipment.max_shots || 100000
   const ratio = (currentShots / maxShots) * 100
@@ -28,28 +30,25 @@ export default function EquipmentCard({ equipment, onSimulateShot }: EquipmentCa
           </div>
           <div>
             <h3 className="font-bold text-gray-900 dark:text-white text-lg">{equipment.name}</h3>
-            <span className="text-xs font-semibold text-gray-500 dark:text-neutral-400">설비 ID: {equipment.id}</span>
+            <span className="text-xs font-semibold text-gray-500 dark:text-neutral-400">{t('설비 ID:')}{equipment.id}</span>
           </div>
         </div>
         
         {isDanger ? (
           <span className="flex items-center gap-1 text-xs px-2 py-1 bg-rose-600 text-white rounded-full font-bold shadow-sm animate-pulse">
-            <AlertOctagon className="w-3.5 h-3.5" /> 한계 도달 (정지 권장)
-          </span>
+            <AlertOctagon className="w-3.5 h-3.5" /> {t('한계 도달 (정지 권장)')}</span>
         ) : isWarning ? (
           <span className="flex items-center gap-1 text-xs px-2 py-1 bg-amber-500 text-white rounded-full font-bold shadow-sm">
-            <Wrench className="w-3.5 h-3.5" /> 예방 정비 요망
-          </span>
+            <Wrench className="w-3.5 h-3.5" /> {t('예방 정비 요망')}</span>
         ) : (
           <span className="flex items-center gap-1 text-xs px-2 py-1 bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 rounded-full font-bold">
-            <Activity className="w-3.5 h-3.5" /> 가동 중
-          </span>
+            <Activity className="w-3.5 h-3.5" /> {t('가동 중')}</span>
         )}
       </div>
 
       <div className="mb-4">
         <div className="flex justify-between text-xs font-bold text-gray-700 dark:text-gray-300 mb-1.5">
-          <span>금형 타발수 (Shots)</span>
+          <span>{t('금형 타발수 (Shots)')}</span>
           <span>{currentShots.toLocaleString()} / {maxShots.toLocaleString()}</span>
         </div>
         <div className="w-full bg-gray-200 dark:bg-neutral-800 rounded-full h-2.5 overflow-hidden">
@@ -59,8 +58,7 @@ export default function EquipmentCard({ equipment, onSimulateShot }: EquipmentCa
           ></div>
         </div>
         <p className="text-[10px] text-right mt-1 text-gray-400">
-          * 2중 에지 로깅 큐 적용됨 (오프라인 무결성 보장)
-        </p>
+          {t('* 2중 에지 로깅 큐 적용됨 (오프라인 무결성 보장)')}</p>
       </div>
 
       <div className="pt-4 border-t border-gray-100 dark:border-neutral-800/50">
@@ -68,8 +66,7 @@ export default function EquipmentCard({ equipment, onSimulateShot }: EquipmentCa
           onClick={() => onSimulateShot(equipment.id, 150)}
           className="w-full py-2 bg-gray-100 dark:bg-neutral-800 hover:bg-gray-200 dark:hover:bg-neutral-700 text-gray-700 dark:text-gray-200 text-sm font-semibold rounded-lg transition-colors"
         >
-          PLC 타발 신호 150회 시뮬레이션
-        </button>
+          {t('PLC 타발 신호 150회 시뮬레이션')}</button>
       </div>
     </div>
   )

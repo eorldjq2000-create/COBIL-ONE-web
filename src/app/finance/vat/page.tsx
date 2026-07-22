@@ -5,8 +5,10 @@ import { useAuth } from '@/contexts/AuthContext';
 import SubscriptionGuard from '@/components/SubscriptionGuard';
 import { ExternalLink, UploadCloud, FileSpreadsheet, CheckCircle2, AlertTriangle } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function VATManagementPage() {
+    const { t } = useLanguage();
   const { appUser } = useAuth();
   const [isApiConnected, setIsApiConnected] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -58,7 +60,7 @@ export default function VATManagementPage() {
       <div className="p-8 flex items-center justify-center h-full min-h-[50vh]">
         <div className="bg-white dark:bg-neutral-900 p-8 rounded-xl shadow-sm text-center border border-neutral-200 dark:border-neutral-800">
           <AlertTriangle className="w-12 h-12 text-red-500 mx-auto mb-4" />
-          <h2 className="text-xl font-bold text-gray-800 dark:text-white mb-2">접근 권한이 없습니다</h2>
+          <h2 className="text-xl font-bold text-gray-800 dark:text-white mb-2">{t('접근 권한이 없습니다')}</h2>
         </div>
       </div>
     );
@@ -70,8 +72,8 @@ export default function VATManagementPage() {
               
               <div className="flex justify-between items-center">
                 <div>
-                  <h1 className="text-2xl font-bold text-gray-900 dark:text-white">고정자산 및 부가세 관리</h1>
-                  <p className="text-gray-500 mt-1">세금계산서 대사 및 홈택스 스크래핑 내역 관리</p>
+                  <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('고정자산 및 부가세 관리')}</h1>
+                  <p className="text-gray-500 mt-1">{t('세금계산서 대사 및 홈택스 스크래핑 내역 관리')}</p>
                 </div>
                 
                 {/* 하이브리드 폴백 뱃지 UI */}
@@ -79,13 +81,11 @@ export default function VATManagementPage() {
                   isApiConnected ? (
                     <div className="flex items-center gap-2 px-3 py-1.5 bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 rounded-full text-sm font-semibold">
                       <CheckCircle2 className="w-4 h-4" />
-                      바로빌 API 연동 중
-                    </div>
+                      {t('바로빌 API 연동 중')}</div>
                   ) : (
-                    <div className="flex items-center gap-2 px-3 py-1.5 bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400 rounded-full text-sm font-semibold shadow-sm" title="수동 조회 및 폴백 모드 활성화됨">
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400 rounded-full text-sm font-semibold shadow-sm" title={t('수동 조회 및 폴백 모드 활성화됨')}>
                       <AlertTriangle className="w-4 h-4" />
-                      수동 조회 및 폴백 모드 활성화됨
-                    </div>
+                      {t('수동 조회 및 폴백 모드 활성화됨')}</div>
                   )
                 )}
               </div>
@@ -99,17 +99,16 @@ export default function VATManagementPage() {
                   {isApiConnected ? (
                     <div className="text-center py-12">
                       <CheckCircle2 className="w-16 h-16 text-green-500 mx-auto mb-4" />
-                      <h2 className="text-xl font-bold text-gray-900 dark:text-white">바로빌 스크래핑 파이프라인 가동 중</h2>
-                      <p className="text-gray-500 mt-2">매일 새벽 4~6시 사이 백그라운드 스케줄러를 통해 국세청 데이터가 자동 수합됩니다.</p>
+                      <h2 className="text-xl font-bold text-gray-900 dark:text-white">{t('바로빌 스크래핑 파이프라인 가동 중')}</h2>
+                      <p className="text-gray-500 mt-2">{t('매일 새벽 4~6시 사이 백그라운드 스케줄러를 통해 국세청 데이터가 자동 수합됩니다.')}</p>
                     </div>
                   ) : (
                     <div className="space-y-8">
                       <div className="text-center">
-                        <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">국세청 공동인증서 미등록 상태입니다</h2>
+                        <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">{t('국세청 공동인증서 미등록 상태입니다')}</h2>
                         <p className="text-gray-500 text-sm max-w-lg mx-auto">
-                          초기 온보딩 단계 또는 API 연동 오류로 인해 자동 스크래핑이 중단되었습니다. <br/>
-                          아래 폴백(Fallback) 프로세스를 통해 세무 대사 업무를 지속할 수 있습니다.
-                        </p>
+                          {t('초기 온보딩 단계 또는 API 연동 오류로 인해 자동 스크래핑이 중단되었습니다.')}<br/>
+                          {t('아래 폴백(Fallback) 프로세스를 통해 세무 대사 업무를 지속할 수 있습니다.')}</p>
                       </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -118,16 +117,15 @@ export default function VATManagementPage() {
                           <div className="w-12 h-12 bg-indigo-50 dark:bg-indigo-900/30 rounded-full flex items-center justify-center mb-4">
                             <ExternalLink className="w-6 h-6 text-indigo-600 dark:text-indigo-400" />
                           </div>
-                          <h3 className="font-bold text-gray-900 dark:text-white mb-2">Step 1. 국세청 홈택스 접속</h3>
-                          <p className="text-xs text-gray-500 mb-4">홈택스에서 세금계산서 합계표 엑셀을 다운로드합니다.</p>
+                          <h3 className="font-bold text-gray-900 dark:text-white mb-2">{t('Step 1. 국세청 홈택스 접속')}</h3>
+                          <p className="text-xs text-gray-500 mb-4">{t('홈택스에서 세금계산서 합계표 엑셀을 다운로드합니다.')}</p>
                           <a 
                             href="https://www.hometax.go.kr" 
                             target="_blank" 
                             rel="noopener noreferrer"
                             className="mt-auto inline-flex items-center gap-2 px-4 py-2 bg-white dark:bg-neutral-800 border border-gray-300 dark:border-neutral-600 rounded-lg text-sm font-medium hover:bg-gray-50 dark:hover:bg-neutral-700 transition shadow-sm"
                           >
-                            국세청 홈택스 바로가기
-                          </a>
+                            {t('국세청 홈택스 바로가기')}</a>
                         </div>
 
                         {/* Step 2: 엑셀 드롭존 */}
@@ -135,8 +133,8 @@ export default function VATManagementPage() {
                           <div className="w-12 h-12 bg-indigo-100 dark:bg-indigo-800/50 rounded-full flex items-center justify-center mb-4">
                             <UploadCloud className="w-6 h-6 text-indigo-600 dark:text-indigo-400" />
                           </div>
-                          <h3 className="font-bold text-gray-900 dark:text-white mb-2">Step 2. 엑셀 수동 파서 (업로드)</h3>
-                          <p className="text-xs text-gray-500 mb-4">다운로드한 엑셀 파일을 여기에 끌어다 놓으세요.</p>
+                          <h3 className="font-bold text-gray-900 dark:text-white mb-2">{t('Step 2. 엑셀 수동 파서 (업로드)')}</h3>
+                          <p className="text-xs text-gray-500 mb-4">{t('다운로드한 엑셀 파일을 여기에 끌어다 놓으세요.')}</p>
                           
                           <input 
                             type="file" 
@@ -148,9 +146,9 @@ export default function VATManagementPage() {
                           
                           <div className="mt-auto inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium shadow-sm group-hover:bg-indigo-700 transition">
                             {isUploading ? (
-                              <><div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div> 파싱 중...</>
+                              <><div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div> {t('파싱 중...')}</>
                             ) : (
-                              <><FileSpreadsheet className="w-4 h-4" /> 엑셀 파일 선택</>
+                              <><FileSpreadsheet className="w-4 h-4" /> {t('엑셀 파일 선택')}</>
                             )}
                           </div>
                         </div>
@@ -159,8 +157,7 @@ export default function VATManagementPage() {
                       <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg flex items-start gap-3">
                         <AlertTriangle className="w-5 h-5 text-blue-600 mt-0.5 flex-shrink-0" />
                         <div className="text-xs text-blue-800 dark:text-blue-300">
-                          <strong>감사 채널 추적 안내:</strong> 수동으로 업로드된 모든 전표 데이터는 사후 세무 감사 시 출처 증빙을 위해 <code>creation_channel: "MANUAL"</code> 속성이 영구적으로 메타데이터에 박혀 기록됩니다.
-                        </div>
+                          <strong>{t('감사 채널 추적 안내:')}</strong> {t('수동으로 업로드된 모든 전표 데이터는 사후 세무 감사 시 출처 증빙을 위해')}<code>creation_channel: "MANUAL"</code> {t('속성이 영구적으로 메타데이터에 박혀 기록됩니다.')}</div>
                       </div>
                     </div>
                   )}

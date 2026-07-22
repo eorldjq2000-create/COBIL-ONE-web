@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import OrderForm from './sub/OrderForm';
 import OrderList from './sub/OrderList';
 import { Plus } from 'lucide-react';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface SalesOrdersFrameProps {
   salesOrders: any[];
@@ -28,6 +29,7 @@ export default function SalesOrdersFrame({
   setForm,
   handleCreateSalesOrder
 }: SalesOrdersFrameProps) {
+    const { t } = useLanguage();
   const [showMobileForm, setShowMobileForm] = useState(false);
 
   return (
@@ -36,8 +38,8 @@ export default function SalesOrdersFrame({
         {/* Header */}
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shrink-0">
           <div>
-            <h2 className="text-xl font-extrabold text-neutral-900 dark:text-white">주문 및 수주 관리</h2>
-            <p className="text-xs text-neutral-500 mt-1">매출 및 매입 거래 내역을 등록하고 관리합니다.</p>
+            <h2 className="text-xl font-extrabold text-neutral-900 dark:text-white">{t('주문 및 수주 관리')}</h2>
+            <p className="text-xs text-neutral-500 mt-1">{t('매출 및 매입 거래 내역을 등록하고 관리합니다.')}</p>
           </div>
           
           {/* Mobile action button to show form as a modal */}
@@ -48,8 +50,7 @@ export default function SalesOrdersFrame({
                 className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition shadow-sm"
               >
                 <Plus className="w-4 h-4" />
-                신규 등록
-              </button>
+                {t('신규 등록')}</button>
             )}
           </div>
         </div>
@@ -76,8 +77,7 @@ export default function SalesOrdersFrame({
               />
             ) : (
                <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm w-full h-full flex items-center justify-center text-neutral-400 text-xs text-center">
-                 등록 권한이 없습니다.<br/>관리자에게 문의하세요.
-               </div>
+                 {t('등록 권한이 없습니다.')}<br/>{t('관리자에게 문의하세요.')}</div>
             )}
           </div>
         </div>
@@ -87,7 +87,7 @@ export default function SalesOrdersFrame({
           <div className="md:hidden fixed inset-0 z-50 flex flex-col bg-white dark:bg-neutral-900 animate-in slide-in-from-bottom-full">
             <div className="flex-1 overflow-y-auto w-full p-4">
               <div className="flex justify-end mb-2">
-                 <button onClick={() => setShowMobileForm(false)} className="px-4 py-2 bg-neutral-100 dark:bg-neutral-800 rounded-lg text-xs font-bold">닫기</button>
+                 <button onClick={() => setShowMobileForm(false)} className="px-4 py-2 bg-neutral-100 dark:bg-neutral-800 rounded-lg text-xs font-bold">{t('닫기')}</button>
               </div>
               <OrderForm 
                 form={form}

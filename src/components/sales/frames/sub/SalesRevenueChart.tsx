@@ -2,12 +2,14 @@
 
 import React, { useMemo } from 'react';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface SalesRevenueChartProps {
   salesOrders: any[];
 }
 
 export default function SalesRevenueChart({ salesOrders }: SalesRevenueChartProps) {
+    const { t } = useLanguage();
   const chartData = useMemo(() => {
     // 1. Calculate dates (last 7 days)
     const data = [];
@@ -64,17 +66,16 @@ export default function SalesRevenueChart({ salesOrders }: SalesRevenueChartProp
   }, [salesOrders]);
 
   const CustomTooltip = ({ active, payload, label }: any) => {
+      const { t } = useLanguage();
     if (active && payload && payload.length) {
       return (
         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-3 rounded-xl shadow-lg">
           <p className="font-bold text-xs text-neutral-800 dark:text-neutral-200 mb-2">{label}</p>
           <div className="space-y-1">
             <p className="text-[11px] font-bold" style={{ color: payload[0].color }}>
-              매출액: {payload[0].value.toLocaleString()}원
-            </p>
+              {t('매출액:')}{payload[0].value.toLocaleString()}{t('원')}</p>
             <p className="text-[11px] font-bold" style={{ color: payload[1].color }}>
-              신규고객 확보: {payload[1].value}건
-            </p>
+              {t('신규고객 확보:')}{payload[1].value}{t('건')}</p>
           </div>
         </div>
       );
@@ -118,7 +119,7 @@ export default function SalesRevenueChart({ salesOrders }: SalesRevenueChartProp
             yAxisId="left"
             type="monotone" 
             dataKey="revenue" 
-            name="매출액"
+            name={t('매출액')}
             stroke="#6366f1" 
             strokeWidth={3}
             dot={{ r: 4, strokeWidth: 2, fill: '#fff' }}
@@ -128,7 +129,7 @@ export default function SalesRevenueChart({ salesOrders }: SalesRevenueChartProp
             yAxisId="right"
             type="monotone" 
             dataKey="newClients" 
-            name="신규 확보(건)"
+            name={t('신규 확보(건)')}
             stroke="#10b981" 
             strokeWidth={3}
             dot={{ r: 4, strokeWidth: 2, fill: '#fff' }}

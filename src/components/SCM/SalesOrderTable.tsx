@@ -3,6 +3,7 @@ import { SalesOrder, OrderItem } from "@/hooks/useSalesOrders"
 import { Eye, X, FileText } from "lucide-react"
 import { usePagination } from "@/hooks/usePagination"
 import Pagination from "@/components/common/Pagination"
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface SalesOrderTableProps {
   orders: SalesOrder[]
@@ -11,6 +12,7 @@ interface SalesOrderTableProps {
 }
 
 export default function SalesOrderTable({ orders, searchTerm, onGetItems }: SalesOrderTableProps) {
+    const { t } = useLanguage();
   const [selectedOrder, setSelectedOrder] = useState<SalesOrder | null>(null)
   const [items, setItems] = useState<OrderItem[]>([])
   const [loading, setLoading] = useState(false)
@@ -41,13 +43,13 @@ export default function SalesOrderTable({ orders, searchTerm, onGetItems }: Sale
         <table className="w-full border-collapse text-left text-sm">
           <thead className="bg-neutral-50 dark:bg-neutral-800/50 text-neutral-500 font-semibold text-xs border-b border-neutral-200 dark:border-neutral-800">
             <tr>
-              <th className="p-4 pl-6">수주 번호</th>
-              <th className="p-4">거래처명</th>
-              <th className="p-4 font-mono">연계 견적 번호</th>
-              <th className="p-4 text-right">총액</th>
-              <th className="p-4">납기 기한</th>
-              <th className="p-4 text-center">진행 상태</th>
-              <th className="p-4 pr-6 text-right">상세조회</th>
+              <th className="p-4 pl-6">{t('수주 번호')}</th>
+              <th className="p-4">{t('거래처명')}</th>
+              <th className="p-4 font-mono">{t('연계 견적 번호')}</th>
+              <th className="p-4 text-right">{t('총액')}</th>
+              <th className="p-4">{t('납기 기한')}</th>
+              <th className="p-4 text-center">{t('진행 상태')}</th>
+              <th className="p-4 pr-6 text-right">{t('상세조회')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
@@ -57,8 +59,7 @@ export default function SalesOrderTable({ orders, searchTerm, onGetItems }: Sale
                 <td className="p-4">{order.client_name}</td>
                 <td className="p-4 font-mono text-neutral-500">{order.estimate_number || "-"}</td>
                 <td className="p-4 text-right font-black text-blue-600 dark:text-blue-400 font-mono">
-                  {order.total_amount.toLocaleString()}원
-                </td>
+                  {order.total_amount.toLocaleString()}{t('원')}</td>
                 <td className="p-4 font-medium text-neutral-600 dark:text-neutral-400">{order.delivery_date}</td>
                 <td className="p-4 text-center">
                   <span className={`px-2.5 py-1 rounded-full text-xs font-extrabold ${
@@ -69,8 +70,7 @@ export default function SalesOrderTable({ orders, searchTerm, onGetItems }: Sale
                 </td>
                 <td className="p-4 pr-6 text-right">
                   <button onClick={() => handleViewDetails(order)} className="p-2 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl transition-colors inline-flex items-center gap-1 font-semibold text-xs">
-                    <Eye className="w-4 h-4" /> 상세 보기
-                  </button>
+                    <Eye className="w-4 h-4" /> {t('상세 보기')}</button>
                 </td>
               </tr>
             ))}
@@ -96,37 +96,37 @@ export default function SalesOrderTable({ orders, searchTerm, onGetItems }: Sale
             <div className="flex items-center space-x-3 mb-6">
               <FileText className="w-6 h-6 text-blue-600" />
               <div>
-                <h3 className="text-lg font-bold text-neutral-900 dark:text-white">수주 명세 상세 정보</h3>
+                <h3 className="text-lg font-bold text-neutral-900 dark:text-white">{t('수주 명세 상세 정보')}</h3>
                 <span className="text-xs text-neutral-400 font-mono">{selectedOrder.order_number}</span>
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4 mb-6 text-sm">
               <div className="p-3 bg-neutral-50 dark:bg-neutral-800/40 rounded-2xl border border-neutral-100 dark:border-neutral-800">
-                <span className="text-xs text-neutral-400 block mb-1">거래처</span>
+                <span className="text-xs text-neutral-400 block mb-1">{t('거래처')}</span>
                 <span className="font-bold text-neutral-900 dark:text-white">{selectedOrder.client_name}</span>
               </div>
               <div className="p-3 bg-neutral-50 dark:bg-neutral-800/40 rounded-2xl border border-neutral-100 dark:border-neutral-800">
-                <span className="text-xs text-neutral-400 block mb-1">납기 기한</span>
+                <span className="text-xs text-neutral-400 block mb-1">{t('납기 기한')}</span>
                 <span className="font-semibold text-neutral-700 dark:text-neutral-200">{selectedOrder.delivery_date}</span>
               </div>
             </div>
 
             <div className="mb-6">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-3">수주 제품 명세</h4>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-3">{t('수주 제품 명세')}</h4>
               {loading ? (
-                <div className="text-center py-4 text-xs text-neutral-500">품목 명세 조회 중...</div>
+                <div className="text-center py-4 text-xs text-neutral-500">{t('품목 명세 조회 중...')}</div>
               ) : (
                 <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
                   {items.map((item, idx) => (
                     <div key={idx} className="flex justify-between items-center p-3 bg-neutral-50 dark:bg-neutral-800/20 rounded-xl text-sm border border-neutral-100/50 dark:border-neutral-800">
                       <div>
                         <div className="font-bold text-neutral-800 dark:text-neutral-200">{item.item_name}</div>
-                        <div className="text-xs text-neutral-400">수량: {item.qty}개</div>
+                        <div className="text-xs text-neutral-400">{t('수량:')}{item.qty}{t('개')}</div>
                       </div>
                       <div className="text-right">
-                        <div className="font-bold text-neutral-900 dark:text-white font-mono">{(item.qty * item.unit_price).toLocaleString()}원</div>
-                        <div className="text-[10px] text-neutral-400 font-mono">단가: {item.unit_price.toLocaleString()}원</div>
+                        <div className="font-bold text-neutral-900 dark:text-white font-mono">{(item.qty * item.unit_price).toLocaleString()}{t('원')}</div>
+                        <div className="text-[10px] text-neutral-400 font-mono">{t('단가:')}{item.unit_price.toLocaleString()}{t('원')}</div>
                       </div>
                     </div>
                   ))}
@@ -136,16 +136,16 @@ export default function SalesOrderTable({ orders, searchTerm, onGetItems }: Sale
 
             {selectedOrder.memo && (
               <div className="p-3 bg-blue-50/30 dark:bg-blue-950/10 border border-blue-100/30 rounded-2xl text-xs text-neutral-500 dark:text-neutral-400 mb-6">
-                <strong>비고:</strong> {selectedOrder.memo}
+                <strong>{t('비고:')}</strong> {selectedOrder.memo}
               </div>
             )}
 
             <div className="flex justify-between items-center border-t border-neutral-200 dark:border-neutral-800 pt-4">
               <div>
-                <span className="text-xs text-neutral-400 block">총액</span>
-                <span className="font-bold text-xl text-blue-600 dark:text-blue-400 font-mono">{selectedOrder.total_amount.toLocaleString()}원</span>
+                <span className="text-xs text-neutral-400 block">{t('총액')}</span>
+                <span className="font-bold text-xl text-blue-600 dark:text-blue-400 font-mono">{selectedOrder.total_amount.toLocaleString()}{t('원')}</span>
               </div>
-              <button onClick={() => setSelectedOrder(null)} className="py-3 px-6 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 rounded-xl font-bold transition-colors text-sm">닫기</button>
+              <button onClick={() => setSelectedOrder(null)} className="py-3 px-6 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 rounded-xl font-bold transition-colors text-sm">{t('닫기')}</button>
             </div>
           </div>
         </div>

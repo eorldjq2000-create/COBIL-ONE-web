@@ -11,6 +11,7 @@ import { printItems } from "@/lib/printUtils"
 import { getPlanLimits } from "@/lib/planLimits"
 import { collection, query, getDocs } from "firebase/firestore"
 import { db } from "@/lib/firebase"
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface ItemTableProps {
   listId: string
@@ -20,6 +21,7 @@ interface ItemTableProps {
 }
 
 export default function ItemTable({ listId, folderId, folderType = "GENERAL", folders }: ItemTableProps) {
+    const { t } = useLanguage();
   const { appUser } = useAuth()
   
   const {
@@ -137,15 +139,15 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "정상":
-        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-400">정상</span>
+        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-400">{t('정상')}</span>
       case "부족":
-        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-yellow-50 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400 animate-pulse">재고 부족</span>
+        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-yellow-50 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400 animate-pulse">{t('재고 부족')}</span>
       case "품절":
-        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-400">품절</span>
+        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-400">{t('품절')}</span>
       case "임박":
-        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-orange-50 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400 animate-pulse">유통기한 임박</span>
+        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-orange-50 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400 animate-pulse">{t('유통기한 임박')}</span>
       case "만료됨":
-        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400">유통기한 만료</span>
+        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400">{t('유통기한 만료')}</span>
       default:
         return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-neutral-100 text-neutral-600">{status}</span>
     }
@@ -157,7 +159,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
     const exp = new Date(expDate)
     const diff = Math.ceil((exp.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
     
-    if (diff < 0) return <span className="text-red-600 font-bold">만료 ({expDate})</span>
+    if (diff < 0) return <span className="text-red-600 font-bold">{t('만료 (')}{expDate})</span>
     if (diff <= 7) return <span className="text-orange-600 font-bold">D-{diff} ({expDate})</span>
     if (diff <= 30) return <span className="text-yellow-600 font-medium">D-{diff} ({expDate})</span>
     return <span className="text-neutral-500 font-medium">{expDate}</span>
@@ -171,7 +173,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
   }
 
   if (loading) {
-    return <div className="py-12 text-center text-neutral-500 dark:text-neutral-400 font-bold">자재 데이터를 불러오는 중...</div>
+    return <div className="py-12 text-center text-neutral-500 dark:text-neutral-400 font-bold">{t('자재 데이터를 불러오는 중...')}</div>
   }
 
   return (
@@ -180,8 +182,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
         <div className="p-4 bg-red-50/50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/50 text-red-600 dark:text-red-400 rounded-2xl flex items-center gap-3">
           <AlertTriangle className="w-5 h-5" />
           <div className="text-xs font-semibold">
-            Firebase 인덱스 구성 중입니다. 인덱스가 아직 빌드되지 않은 필터링 정렬 쿼리를 수행하고 있습니다. 잠시만 대기해 주세요.
-          </div>
+            {t('Firebase 인덱스 구성 중입니다. 인덱스가 아직 빌드되지 않은 필터링 정렬 쿼리를 수행하고 있습니다. 잠시만 대기해 주세요.')}</div>
         </div>
       )}
 
@@ -191,7 +192,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
           <input
             type="text"
-            placeholder="자재명, 바코드(SKU) 검색..."
+            placeholder={t('자재명, 바코드(SKU) 검색...')}
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             className="w-full pl-9 pr-4 py-2 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 text-neutral-850 dark:text-white"
@@ -202,15 +203,13 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
           {selectedItemIds.size > 0 && (
             <>
               <span className="text-xs font-bold text-blue-600 dark:text-blue-400 px-2.5 py-1.5 bg-blue-50 dark:bg-blue-900/30 rounded-xl shadow-inner">
-                {selectedItemIds.size}개 선택됨
-              </span>
+                {selectedItemIds.size}{t('개 선택됨')}</span>
               <button
                 onClick={() => setIsMoveModalOpen(true)}
                 className="px-3.5 py-2 border border-blue-200 text-blue-600 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-400 rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5"
               >
                 <FolderClosed className="w-4 h-4" />
-                이동
-              </button>
+                {t('이동')}</button>
             </>
           )}
 
@@ -226,8 +225,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
             className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-extrabold transition-all shadow-md shadow-blue-500/20 flex items-center gap-1.5 ml-auto"
           >
             <Plus className="w-4.5 h-4.5" />
-            자재 직접 등록
-          </button>
+            {t('자재 직접 등록')}</button>
         </div>
       </div>
 
@@ -263,17 +261,17 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                   className="w-5 h-5 text-blue-600 rounded border-neutral-300 focus:ring-blue-500 cursor-pointer"
                 />
               </th>
-              <th className="py-3 px-4 cursor-pointer" onClick={() => handleSort("item_name")}>자재명 <SortIcon col="item_name" /></th>
-              <th className="py-3 px-4 text-right cursor-pointer" onClick={() => handleSort("price")}>단가 <SortIcon col="price" /></th>
-              <th className="py-3 px-4 cursor-pointer" onClick={() => handleSort("sku_code")}>바코드/SKU <SortIcon col="sku_code" /></th>
-              <th className="py-3 px-4 cursor-pointer" onClick={() => handleSort("target_client")}>주요 납품처 <SortIcon col="target_client" /></th>
+              <th className="py-3 px-4 cursor-pointer" onClick={() => handleSort("item_name")}>{t('자재명')}<SortIcon col="item_name" /></th>
+              <th className="py-3 px-4 text-right cursor-pointer" onClick={() => handleSort("price")}>{t('단가')}<SortIcon col="price" /></th>
+              <th className="py-3 px-4 cursor-pointer" onClick={() => handleSort("sku_code")}>{t('바코드/SKU')}<SortIcon col="sku_code" /></th>
+              <th className="py-3 px-4 cursor-pointer" onClick={() => handleSort("target_client")}>{t('주요 납품처')}<SortIcon col="target_client" /></th>
               {(folderType === "CONSUMABLE" || folderId === "all") && (
-                <th className="py-3 px-4 cursor-pointer" onClick={() => handleSort("expiration_date")}>유통기한 <SortIcon col="expiration_date" /></th>
+                <th className="py-3 px-4 cursor-pointer" onClick={() => handleSort("expiration_date")}>{t('유통기한')}<SortIcon col="expiration_date" /></th>
               )}
-              <th className="py-3 px-4 cursor-pointer" onClick={() => handleSort("status")}>상태 <SortIcon col="status" /></th>
-              <th className="py-3 px-4 text-center cursor-pointer" onClick={() => handleSort("quantity")}>수량 <SortIcon col="quantity" /></th>
-              <th className="py-3 px-4 text-right cursor-pointer" onClick={() => handleSort("safety_stock")}>안전재고 <SortIcon col="safety_stock" /></th>
-              <th className="py-3 px-4 text-center w-10">액션</th>
+              <th className="py-3 px-4 cursor-pointer" onClick={() => handleSort("status")}>{t('상태')}<SortIcon col="status" /></th>
+              <th className="py-3 px-4 text-center cursor-pointer" onClick={() => handleSort("quantity")}>{t('수량')}<SortIcon col="quantity" /></th>
+              <th className="py-3 px-4 text-right cursor-pointer" onClick={() => handleSort("safety_stock")}>{t('안전재고')}<SortIcon col="safety_stock" /></th>
+              <th className="py-3 px-4 text-center w-10">{t('액션')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
@@ -282,7 +280,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                 <td colSpan={(folderType === "CONSUMABLE" || folderId === "all") ? 10 : 9} className="py-12 text-center text-neutral-500 dark:text-neutral-400">
                   <div className="flex flex-col items-center gap-2">
                     <Search className="w-8 h-8 text-neutral-300 dark:text-neutral-600" />
-                    <p>표시할 자재가 없습니다.</p>
+                    <p>{t('표시할 자재가 없습니다.')}</p>
                   </div>
                 </td>
               </tr>
@@ -371,7 +369,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                         onBlur={() => handleSaveEdit(item, "target_client", editValue)}
                         className="w-32 p-1 border-2 border-blue-500 rounded bg-white dark:bg-neutral-950 focus:outline-none"
                       >
-                        <option value="">거래처 선택 (없음)</option>
+                        <option value="">{t('거래처 선택 (없음)')}</option>
                         {clients.map(c => (
                           <option key={c.id} value={c.name}>{c.name}</option>
                         ))}
@@ -461,8 +459,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                               onClick={() => handleSaveQuantityAndUnit(item, Number(editValue), editUnitValue)}
                               className="text-[10px] px-2 py-0.5 bg-blue-100 text-blue-700 hover:bg-blue-200 dark:bg-blue-900/50 dark:text-blue-300 rounded font-bold w-full"
                             >
-                              저장(Enter)
-                            </button>
+                              {t('저장(Enter)')}</button>
                           </div>
                         ) : (
                           <div className="flex flex-col items-center">
@@ -537,24 +534,24 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
             </div>
             <div className="p-5 space-y-4">
               <div>
-                <label className="block text-xs font-bold text-neutral-500 mb-1.5">자재명</label>
+                <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('자재명')}</label>
                 <div className="text-sm font-bold text-neutral-800 dark:text-neutral-250">{transactionItem.item_name}</div>
               </div>
               <div>
-                <label className="block text-xs font-bold text-neutral-500 mb-1.5">수량 *</label>
+                <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('수량 *')}</label>
                 <input
                   type="number"
-                  placeholder="증감할 수량 입력"
+                  placeholder={t('증감할 수량 입력')}
                   value={txQty}
                   onChange={e => setTxQty(e.target.value)}
                   className="w-full p-2.5 bg-white dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl text-sm focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-neutral-500 mb-1.5">메모</label>
+                <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('메모')}</label>
                 <input
                   type="text"
-                  placeholder="예: 입고처 납품, 테스트 출고 등"
+                  placeholder={t('예: 입고처 납품, 테스트 출고 등')}
                   value={txMemo}
                   onChange={e => setTxMemo(e.target.value)}
                   className="w-full p-2.5 bg-white dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl text-sm focus:outline-none"
@@ -562,7 +559,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
               </div>
             </div>
             <div className="p-4 bg-neutral-50 dark:bg-neutral-900/50 border-t border-neutral-200 dark:border-neutral-800 flex gap-3">
-              <button onClick={() => setTransactionItem(null)} className="flex-1 py-2.5 bg-white dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 rounded-xl text-xs font-bold">취소</button>
+              <button onClick={() => setTransactionItem(null)} className="flex-1 py-2.5 bg-white dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 rounded-xl text-xs font-bold">{t('취소')}</button>
               <button
                 onClick={() => {
                   handleTransactionSubmit(transactionItem, transactionType, txQty, txMemo)
@@ -570,8 +567,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                 }}
                 className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-lg"
               >
-                처리 완료
-              </button>
+                {t('처리 완료')}</button>
             </div>
           </div>
         </div>
@@ -581,14 +577,13 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
       {itemToDelete && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
           <div className="bg-white dark:bg-neutral-900 w-full max-w-sm rounded-2xl shadow-xl overflow-hidden border border-neutral-200 dark:border-neutral-800 p-5 space-y-4">
-            <h3 className="text-lg font-bold text-neutral-900 dark:text-white">자재 삭제</h3>
+            <h3 className="text-lg font-bold text-neutral-900 dark:text-white">{t('자재 삭제')}</h3>
             <p className="text-sm text-neutral-500 leading-relaxed">
-              정말로 <strong>"{itemToDelete.item_name}"</strong> 자재를 삭제하시겠습니까?<br />
-              이 작업은 되돌릴 수 없습니다.
-            </p>
+              {t('정말로')}<strong>"{itemToDelete.item_name}"</strong> {t('자재를 삭제하시겠습니까?')}<br />
+              {t('이 작업은 되돌릴 수 없습니다.')}</p>
             <div className="flex gap-3">
-              <button onClick={() => setItemToDelete(null)} className="flex-1 py-2.5 bg-neutral-100 hover:bg-neutral-200 rounded-xl text-xs font-bold">취소</button>
-              <button onClick={() => handleDeleteItem(itemToDelete)} className="flex-1 py-2.5 bg-red-600 hover:bg-red-750 text-white rounded-xl text-xs font-bold shadow-lg">삭제</button>
+              <button onClick={() => setItemToDelete(null)} className="flex-1 py-2.5 bg-neutral-100 hover:bg-neutral-200 rounded-xl text-xs font-bold">{t('취소')}</button>
+              <button onClick={() => handleDeleteItem(itemToDelete)} className="flex-1 py-2.5 bg-red-600 hover:bg-red-750 text-white rounded-xl text-xs font-bold shadow-lg">{t('삭제')}</button>
             </div>
           </div>
         </div>

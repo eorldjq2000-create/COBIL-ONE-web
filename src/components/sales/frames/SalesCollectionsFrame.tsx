@@ -4,6 +4,7 @@ import CollectionsTab from '@/components/sales/CollectionsTab';
 import { collection, query, where, orderBy, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 const MASTER_RANK_WEIGHT = 100; // 적절한 마스터 권한 점수로 변경 가능 (예: 100)
 
@@ -22,6 +23,7 @@ const getCollectionsQuery = (db: any, user: any, companyCode: string) => {
 export default function SalesCollectionsFrame({
   collections, clientReceivables, canWrite, setShowCollectionForm, handleDeleteCollection
 }: any) {
+    const { t } = useLanguage();
   const { appUser } = useAuth();
 
 
@@ -30,8 +32,8 @@ export default function SalesCollectionsFrame({
       <div className="flex flex-col min-h-full p-4 md:p-6 gap-6">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shrink-0">
           <div>
-            <h2 className="text-xl font-extrabold text-neutral-900 dark:text-white">수금 관리</h2>
-            <p className="text-xs text-neutral-500 mt-1">미수금 내역과 수금 처리 현황을 관리합니다.</p>
+            <h2 className="text-xl font-extrabold text-neutral-900 dark:text-white">{t('수금 관리')}</h2>
+            <p className="text-xs text-neutral-500 mt-1">{t('미수금 내역과 수금 처리 현황을 관리합니다.')}</p>
           </div>
         </div>
         <CollectionsTab

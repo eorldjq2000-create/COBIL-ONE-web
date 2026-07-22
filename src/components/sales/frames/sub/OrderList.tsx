@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import OrderListItemAccordion from './OrderListItemAccordion';
 import OrderListPaginationBar from './OrderListPaginationBar';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface OrderListProps {
   salesOrders: any[];
@@ -15,6 +16,7 @@ export default function OrderList({
   search,
   setSearch
 }: OrderListProps) {
+    const { t } = useLanguage();
   const [selectedMonth, setSelectedMonth] = useState<string>('');
   const [pageSize, setPageSize] = useState<number>(10);
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -41,8 +43,8 @@ export default function OrderList({
     <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-5 shadow-sm space-y-4 flex flex-col h-full">
       <div className="flex justify-between items-center flex-wrap gap-3 shrink-0">
         <div>
-          <h3 className="font-bold text-base text-gray-900 dark:text-white">접수된 수주/발주 목록</h3>
-          <p className="text-xs text-gray-400 mt-0.5">클릭 시 하위 상세 품목 및 창고 정보를 확인합니다.</p>
+          <h3 className="font-bold text-base text-gray-900 dark:text-white">{t('접수된 수주/발주 목록')}</h3>
+          <p className="text-xs text-gray-400 mt-0.5">{t('클릭 시 하위 상세 품목 및 창고 정보를 확인합니다.')}</p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
@@ -60,13 +62,12 @@ export default function OrderList({
               onClick={() => { setSelectedMonth(''); setCurrentPage(1); }}
               className="text-xs text-indigo-500 hover:underline"
             >
-              월 초기화
-            </button>
+              {t('월 초기화')}</button>
           )}
 
           <input 
             type="text"
-            placeholder="거래처/적요/메모 통합 검색..."
+            placeholder={t('거래처/적요/메모 통합 검색...')}
             value={search}
             onChange={e => {
               setSearch(e.target.value);
@@ -80,8 +81,7 @@ export default function OrderList({
       <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 min-h-[350px]">
         {paginatedOrders.length === 0 ? (
           <div className="py-16 text-center text-xs text-gray-400">
-            조회 조건에 일치하는 수주/발주 내역이 없습니다.
-          </div>
+            {t('조회 조건에 일치하는 수주/발주 내역이 없습니다.')}</div>
         ) : (
           paginatedOrders.map(o => (
             <OrderListItemAccordion 

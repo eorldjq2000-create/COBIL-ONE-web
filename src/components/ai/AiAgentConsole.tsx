@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Bot, Send, User, Sparkles, ShieldCheck } from 'lucide-react';
 import TraceableValue, { GroundingMetadata } from './TraceableValue';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface ChatMessage {
   id: string;
@@ -12,6 +13,7 @@ interface ChatMessage {
 }
 
 export default function AiAgentConsole() {
+    const { t } = useLanguage();
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: '1',
@@ -85,10 +87,9 @@ export default function AiAgentConsole() {
             <Bot className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
           </div>
           <div>
-            <h3 className="font-bold text-neutral-800 dark:text-neutral-100 text-sm">코빌원 AI 에이전트</h3>
+            <h3 className="font-bold text-neutral-800 dark:text-neutral-100 text-sm">{t('코빌원 AI 에이전트')}</h3>
             <p className="text-[10px] text-neutral-500 dark:text-neutral-400 flex items-center gap-1">
-              <ShieldCheck className="w-3 h-3 text-green-500" /> 하이브리드 RAG (Hallucination-Free)
-            </p>
+              <ShieldCheck className="w-3 h-3 text-green-500" /> {t('하이브리드 RAG (Hallucination-Free)')}</p>
           </div>
         </div>
       </div>
@@ -131,7 +132,7 @@ export default function AiAgentConsole() {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-            placeholder="ERP 데이터를 기반으로 질문을 입력하세요..."
+            placeholder={t('ERP 데이터를 기반으로 질문을 입력하세요...')}
             className="w-full pl-4 pr-12 py-3 bg-neutral-50 dark:bg-neutral-800 border-none rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 dark:text-white"
             disabled={isLoading}
           />

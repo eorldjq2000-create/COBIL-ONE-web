@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { AlertTriangle } from 'lucide-react';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface SolvencyData {
   cashAvailable: number;
@@ -12,6 +13,7 @@ interface SolvencyData {
 }
 
 export function TreasuryAlert() {
+    const { t } = useLanguage();
   const [solvency, setSolvency] = useState<SolvencyData | null>(null);
 
   useEffect(() => {
@@ -57,16 +59,15 @@ export function TreasuryAlert() {
         </div>
         <div className="ml-3">
           <h3 className="text-sm font-bold text-red-800 dark:text-red-300">
-            [긴급] 자금 경색(부도) 위험 경고
-          </h3>
+            {t('[긴급] 자금 경색(부도) 위험 경고')}</h3>
           <div className="mt-2 text-sm text-red-700 dark:text-red-400">
-            <p>자금 건전성 점수(CS Score)가 <strong>{solvency.csScore.toFixed(2)}</strong>로 1.0 미만입니다.</p>
+            <p>{t('자금 건전성 점수(CS Score)가')}<strong>{solvency.csScore.toFixed(2)}</strong>{t('로 1.0 미만입니다.')}</p>
             <ul className="list-disc pl-5 mt-1 space-y-1">
-              <li>가용 잔액: ₩{solvency.cashAvailable.toLocaleString()}</li>
-              <li>14일 내 수금 예정: ₩{solvency.expectedReceivables.toLocaleString()}</li>
-              <li>14일 내 지출 예정(고정비 포함): ₩{solvency.expectedPayables.toLocaleString()}</li>
+              <li>{t('가용 잔액: ₩')}{solvency.cashAvailable.toLocaleString()}</li>
+              <li>{t('14일 내 수금 예정: ₩')}{solvency.expectedReceivables.toLocaleString()}</li>
+              <li>{t('14일 내 지출 예정(고정비 포함): ₩')}{solvency.expectedPayables.toLocaleString()}</li>
             </ul>
-            <p className="mt-2 font-semibold">※ CEO 모바일 기기로 긴급 푸시 알람이 발송되었습니다.</p>
+            <p className="mt-2 font-semibold">{t('※ CEO 모바일 기기로 긴급 푸시 알람이 발송되었습니다.')}</p>
           </div>
         </div>
       </div>

@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Database, Clock, Fingerprint } from 'lucide-react';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export interface GroundingMetadata {
   tableName: string;
@@ -16,6 +17,7 @@ interface TraceableValueProps {
 }
 
 export default function TraceableValue({ value, metadata }: TraceableValueProps) {
+    const { t } = useLanguage();
   const [showTooltip, setShowTooltip] = useState(false);
 
   return (
@@ -35,10 +37,9 @@ export default function TraceableValue({ value, metadata }: TraceableValueProps)
           <div className="bg-indigo-50 dark:bg-indigo-900/20 px-3 py-2 border-b border-indigo-100 dark:border-neutral-700 flex items-center justify-between">
             <span className="text-xs font-bold text-indigo-800 dark:text-indigo-300 flex items-center gap-1.5">
               <Database className="w-3 h-3" />
-              출처 데이터 그라운딩 (Grounding)
-            </span>
+              {t('출처 데이터 그라운딩 (Grounding)')}</span>
             <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${metadata.confidenceScore > 90 ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>
-              신뢰도 {metadata.confidenceScore}%
+              {t('신뢰도')}{metadata.confidenceScore}%
             </span>
           </div>
           <div className="p-3 space-y-2">

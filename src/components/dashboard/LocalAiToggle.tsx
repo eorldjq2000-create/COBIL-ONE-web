@@ -2,6 +2,7 @@
 
 // 단일 책임: 로컬 AI ON/OFF 토글 버튼 + 다운로드 진행 바 UI만 담당
 import { Sparkles, AlertCircle } from "lucide-react"
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface LocalAiToggleProps {
   isAiActive: boolean
@@ -20,6 +21,7 @@ export default function LocalAiToggle({
   statusText,
   toggleAi,
 }: LocalAiToggleProps) {
+    const { t } = useLanguage();
   return (
     <div className="flex flex-col items-center gap-1">
       {/* 돋보기 위 AI ON/OFF 토글 */}
@@ -42,8 +44,7 @@ export default function LocalAiToggle({
         ) : (
           <span className="flex items-center gap-1 text-[9px] text-amber-500 font-bold">
             <AlertCircle className="w-2.5 h-2.5" />
-            미지원
-          </span>
+            {t('미지원')}</span>
         )}
       </div>
 

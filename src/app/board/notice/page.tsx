@@ -6,6 +6,7 @@ import { auth, db } from "@/lib/firebase"
 import { useAuth, RankWeight } from "@/contexts/AuthContext"
 import { Megaphone, Plus, Trash2, Calendar, User, Search, ChevronLeft, ChevronRight, Pin, ChevronDown, ChevronUp } from "lucide-react"
 import { toast } from "sonner"
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface Notice {
   id: string
@@ -20,6 +21,7 @@ interface Notice {
 }
 
 export default function NoticeBoard() {
+    const { t } = useLanguage();
   const { appUser } = useAuth()
   const [notices, setNotices] = useState<Notice[]>([])
   const [users, setUsers] = useState<Record<string, any>>({})
@@ -205,9 +207,8 @@ export default function NoticeBoard() {
         <div>
           <h1 className="text-3xl font-bold flex items-center gap-3 bg-gradient-to-br from-neutral-900 to-neutral-500 dark:from-white dark:to-neutral-400 bg-clip-text text-transparent">
             <Megaphone className="w-8 h-8 text-blue-600" />
-            사내 공지게시판
-          </h1>
-          <p className="text-neutral-500 mt-2 font-medium">조직의 중요한 소식과 업데이트를 확인하세요.</p>
+            {t('사내 공지게시판')}</h1>
+          <p className="text-neutral-500 mt-2 font-medium">{t('조직의 중요한 소식과 업데이트를 확인하세요.')}</p>
         </div>
         <div className="flex flex-col sm:flex-row items-center gap-4 w-full md:w-auto">
           <input 
@@ -223,7 +224,7 @@ export default function NoticeBoard() {
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
             <input 
               type="text" 
-              placeholder="제목, 내용, 작성자 검색..." 
+              placeholder={t('제목, 내용, 작성자 검색...')} 
               value={searchTerm}
               onChange={(e) => {
                 setSearchTerm(e.target.value)
@@ -237,16 +238,15 @@ export default function NoticeBoard() {
             className="w-full sm:w-auto flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-5 py-3 rounded-xl font-bold transition-colors shadow-lg shadow-blue-500/20"
           >
             <Plus className="w-5 h-5" />
-            공지 작성
-          </button>
+            {t('공지 작성')}</button>
         </div>
       </header>
 
       <div className="w-full">
         {loading ? (
-          <div className="p-12 text-center text-neutral-500 font-medium bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800">불러오는 중...</div>
+          <div className="p-12 text-center text-neutral-500 font-medium bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800">{t('불러오는 중...')}</div>
         ) : filteredNotices.length === 0 ? (
-          <div className="p-12 text-center text-neutral-500 font-medium bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800">검색 결과가 없습니다.</div>
+          <div className="p-12 text-center text-neutral-500 font-medium bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800">{t('검색 결과가 없습니다.')}</div>
         ) : (
           <div className="space-y-6">
             <div className="grid grid-cols-1 gap-6">
@@ -268,13 +268,11 @@ export default function NoticeBoard() {
                     <div className="flex flex-wrap items-center gap-3 pr-4">
                       {notice.is_pinned && (
                         <span className="flex items-center gap-1 px-3 py-1 bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400 text-sm font-bold rounded-full shadow-sm">
-                          <Pin className="w-3.5 h-3.5 fill-current" /> 상단고정
-                        </span>
+                          <Pin className="w-3.5 h-3.5 fill-current" /> {t('상단고정')}</span>
                       )}
                       {notice.is_global && (
                         <span className="px-3 py-1 bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400 text-sm font-bold rounded-full shadow-sm">
-                          전체공지
-                        </span>
+                          {t('전체공지')}</span>
                       )}
                       <h3 className="text-xl md:text-2xl font-bold text-neutral-900 dark:text-white leading-tight tracking-tight">{notice.title}</h3>
                     </div>
@@ -295,7 +293,7 @@ export default function NoticeBoard() {
                           <button 
                             onClick={(e) => { e.stopPropagation(); handleDelete(notice.id, e); }}
                             className="p-2 text-neutral-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-colors"
-                            title="삭제"
+                            title={t('삭제')}
                           >
                             <Trash2 className="w-5 h-5" />
                           </button>
@@ -371,10 +369,10 @@ export default function NoticeBoard() {
       {isModalOpen && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in">
           <div className="bg-white dark:bg-neutral-900 w-full max-w-2xl rounded-2xl shadow-2xl p-6">
-            <h2 className="text-2xl font-bold mb-6 text-neutral-900 dark:text-white">새 공지사항 작성</h2>
+            <h2 className="text-2xl font-bold mb-6 text-neutral-900 dark:text-white">{t('새 공지사항 작성')}</h2>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-sm font-bold text-neutral-700 dark:text-neutral-300 mb-1">제목</label>
+                <label className="block text-sm font-bold text-neutral-700 dark:text-neutral-300 mb-1">{t('제목')}</label>
                 <input 
                   type="text" 
                   value={title}
@@ -384,7 +382,7 @@ export default function NoticeBoard() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-bold text-neutral-700 dark:text-neutral-300 mb-1">내용</label>
+                <label className="block text-sm font-bold text-neutral-700 dark:text-neutral-300 mb-1">{t('내용')}</label>
                 <textarea 
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
@@ -402,7 +400,7 @@ export default function NoticeBoard() {
                     onChange={(e) => setIsGlobal(e.target.checked)}
                     className="w-4 h-4 text-red-600 rounded border-red-300 focus:ring-red-500"
                   />
-                  <span className="font-bold text-red-700 dark:text-red-400 text-sm">상단 배너에 노출되는 전체공지로 등록 (부장/이사/대표 전용)</span>
+                  <span className="font-bold text-red-700 dark:text-red-400 text-sm">{t('상단 배너에 노출되는 전체공지로 등록 (부장/이사/대표 전용)')}</span>
                 </label>
               )}
 
@@ -412,8 +410,7 @@ export default function NoticeBoard() {
                   onClick={() => setIsModalOpen(false)}
                   className="flex-1 py-3 bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 font-bold rounded-xl"
                 >
-                  취소
-                </button>
+                  {t('취소')}</button>
                 <button 
                   type="submit"
                   disabled={isSubmitting || !title.trim() || !content.trim()}

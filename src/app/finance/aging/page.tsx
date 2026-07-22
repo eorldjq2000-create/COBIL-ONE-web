@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PieChart, AlertCircle } from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface AgingBucket {
   period: string;
@@ -18,6 +19,7 @@ interface Receivable {
 }
 
 export default function AgingChartPage() {
+    const { t } = useLanguage();
   const [receivables, setReceivables] = useState<Receivable[]>([]);
   const [buckets, setBuckets] = useState<AgingBucket[]>([
     { period: '정상 (기한 내)', amount: 0, allowanceRate: 0.01 },
@@ -73,22 +75,20 @@ export default function AgingChartPage() {
         <div>
           <h1 className="text-2xl font-black text-gray-900 dark:text-white flex items-center gap-2">
             <PieChart className="h-6 w-6 text-blue-500" />
-            미수금 연령 분석 (Aging Chart)
-          </h1>
-          <p className="text-sm text-gray-500 mt-1">매출 채권 연체 기간 분류 및 연령분석법 기반 대손충당금 자동 산출</p>
+            {t('미수금 연령 분석 (Aging Chart)')}</h1>
+          <p className="text-sm text-gray-500 mt-1">{t('매출 채권 연체 기간 분류 및 연령분석법 기반 대손충당금 자동 산출')}</p>
         </div>
         <button 
           onClick={handleCreateJournal}
           className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium shadow-sm transition-colors"
         >
-          대손충당금 결산 전표 발행
-        </button>
+          {t('대손충당금 결산 전표 발행')}</button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-gray-500">총 미수금 잔액</CardTitle>
+            <CardTitle className="text-sm font-medium text-gray-500">{t('총 미수금 잔액')}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-gray-900 dark:text-white">₩{totalAR.toLocaleString()}</div>
@@ -99,8 +99,7 @@ export default function AgingChartPage() {
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-red-500 flex items-center gap-1">
               <AlertCircle className="h-4 w-4" />
-              설정된 대손충당금 (리스크)
-            </CardTitle>
+              {t('설정된 대손충당금 (리스크)')}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-red-600">₩{totalAllowance.toLocaleString()}</div>
@@ -109,7 +108,7 @@ export default function AgingChartPage() {
 
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-gray-500">평균 대손 설정률</CardTitle>
+            <CardTitle className="text-sm font-medium text-gray-500">{t('평균 대손 설정률')}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-blue-600">
@@ -121,17 +120,17 @@ export default function AgingChartPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>연령별 미수금 현황</CardTitle>
+          <CardTitle>{t('연령별 미수금 현황')}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-left">
               <thead className="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-800 dark:text-gray-400">
                 <tr>
-                  <th className="px-6 py-3 rounded-tl-lg">연체 구간</th>
-                  <th className="px-6 py-3 text-right">잔액 (원)</th>
-                  <th className="px-6 py-3 text-right">대손 설정률</th>
-                  <th className="px-6 py-3 text-right rounded-tr-lg">필요 충당금 (원)</th>
+                  <th className="px-6 py-3 rounded-tl-lg">{t('연체 구간')}</th>
+                  <th className="px-6 py-3 text-right">{t('잔액 (원)')}</th>
+                  <th className="px-6 py-3 text-right">{t('대손 설정률')}</th>
+                  <th className="px-6 py-3 text-right rounded-tr-lg">{t('필요 충당금 (원)')}</th>
                 </tr>
               </thead>
               <tbody>

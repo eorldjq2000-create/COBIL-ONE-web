@@ -119,7 +119,7 @@ export default function InventoryItemsTable({
       {/* Mobile Card View */}
       <div className="block md:hidden p-4 space-y-3 max-h-[500px] overflow-y-auto bg-neutral-50/50 dark:bg-neutral-950/50">
         {paginatedItems.length === 0 ? (
-          <div className="py-10 text-center text-neutral-400">자재가 없습니다.</div>
+          <div className="py-10 text-center text-neutral-400">{t('자재가 없습니다.')}</div>
         ) : (
           paginatedItems.map(item => {
             const listName = lists.find(l => l.list_id === item.list_id)?.list_name || "-"
@@ -148,11 +148,11 @@ export default function InventoryItemsTable({
 
                 <div className="grid grid-cols-2 gap-2 text-sm bg-neutral-50 dark:bg-neutral-950/50 p-2.5 rounded-lg border border-neutral-100 dark:border-neutral-800">
                   <div className="flex flex-col">
-                    <span className="text-[10px] font-bold text-neutral-400 mb-0.5">안전재고</span>
+                    <span className="text-[10px] font-bold text-neutral-400 mb-0.5">{t('안전재고')}</span>
                     <span className="font-semibold text-neutral-700 dark:text-neutral-300">{item.safety_stock} {item.unit}</span>
                   </div>
                   <div className="flex flex-col">
-                    <span className="text-[10px] font-bold text-neutral-400 mb-0.5">창고</span>
+                    <span className="text-[10px] font-bold text-neutral-400 mb-0.5">{t('창고')}</span>
                     <span className="font-semibold text-neutral-700 dark:text-neutral-300 truncate">{listName}</span>
                   </div>
                 </div>
@@ -171,7 +171,7 @@ export default function InventoryItemsTable({
       {totalPages > 1 && (
         <div className="border-t border-neutral-200 dark:border-neutral-800 p-4 flex items-center justify-between bg-neutral-50 dark:bg-neutral-900">
           <span className="text-sm text-neutral-500 dark:text-neutral-400">
-            총 {totalCount}개 중 {(currentPage - 1) * itemsPerPage + 1}-{Math.min(currentPage * itemsPerPage, totalCount)}
+            {t('총')}{totalCount}{t('개 중')}{(currentPage - 1) * itemsPerPage + 1}-{Math.min(currentPage * itemsPerPage, totalCount)}
           </span>
           <div className="flex items-center gap-2">
             <button
@@ -179,8 +179,7 @@ export default function InventoryItemsTable({
               disabled={currentPage === 1}
               className="px-3 py-1.5 text-xs font-bold border border-neutral-200 dark:border-neutral-700 rounded-md bg-white dark:bg-neutral-850 text-neutral-700 dark:text-neutral-350 disabled:opacity-50 hover:bg-neutral-50"
             >
-              이전
-            </button>
+              {t('이전')}</button>
             <span className="text-xs font-bold text-neutral-900 dark:text-white px-2">
               {currentPage} / {totalPages}
             </span>
@@ -189,8 +188,7 @@ export default function InventoryItemsTable({
               disabled={currentPage === totalPages}
               className="px-3 py-1.5 text-xs font-bold border border-neutral-200 dark:border-neutral-700 rounded-md bg-white dark:bg-neutral-850 text-neutral-700 dark:text-neutral-350 disabled:opacity-50 hover:bg-neutral-50"
             >
-              다음
-            </button>
+              {t('다음')}</button>
           </div>
         </div>
       )}

@@ -4,6 +4,7 @@ import Fuse from "fuse.js";
 import { Search, Sparkles, X, CornerDownLeft, AlertCircle, Lock } from "lucide-react";
 import { useLocalAi } from "@/hooks/useLocalAi";
 import { useAuth } from "@/contexts/AuthContext";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface SearchItem {
   name: string;
@@ -14,6 +15,7 @@ interface SearchItem {
 }
 
 export default function CommandPalette() {
+    const { t } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchItem[]>([]);
@@ -203,7 +205,7 @@ export default function CommandPalette() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs font-semibold text-neutral-500 dark:text-neutral-400">
               <Sparkles className="w-4 h-4 text-blue-500 animate-pulse" />
-              <span>로컬 AI 도우미 (보안 모드)</span>
+              <span>{t('로컬 AI 도우미 (보안 모드)')}</span>
             </div>
             
             {isSupported ? (
@@ -221,7 +223,7 @@ export default function CommandPalette() {
             ) : (
               <div className="flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-500 font-medium">
                 <AlertCircle className="w-3.5 h-3.5" />
-                <span>WebGPU 미지원 기기</span>
+                <span>{t('WebGPU 미지원 기기')}</span>
               </div>
             )}
           </div>
@@ -250,14 +252,14 @@ export default function CommandPalette() {
             <div className="p-3 mx-2 mt-1 rounded-xl bg-blue-50/50 dark:bg-blue-950/20 border border-blue-100/50 dark:border-blue-900/30">
               <div className="flex items-center gap-1.5 text-xs text-blue-600 dark:text-blue-400 font-bold mb-1.5">
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>로컬 AI 답변</span>
+                <span>{t('로컬 AI 답변')}</span>
               </div>
               {isGenerating ? (
                 <div className="flex items-center gap-2 text-sm text-neutral-500 dark:text-neutral-400">
                   <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce [animation-delay:-0.3s]"></div>
                   <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce [animation-delay:-0.15s]"></div>
                   <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-bounce"></div>
-                  <span>로컬 추론 중...</span>
+                  <span>{t('로컬 추론 중...')}</span>
                 </div>
               ) : (
                 <p className="text-sm text-neutral-700 dark:text-neutral-300 leading-relaxed whitespace-pre-wrap">
@@ -271,8 +273,7 @@ export default function CommandPalette() {
           {results.length > 0 ? (
             <div className="space-y-1">
               <div className="px-3 text-[11px] font-bold text-neutral-400 uppercase tracking-wider mb-1">
-                검색 결과
-              </div>
+                {t('검색 결과')}</div>
               {results.map((item, idx) => {
                 const isLocked = item.moduleId !== "core" && !(appUser?.activeModules?.[item.moduleId]?.status === "ACTIVE");
                 return (
@@ -293,8 +294,7 @@ export default function CommandPalette() {
                       <Lock className="w-3.5 h-3.5 text-orange-500 shrink-0 bg-orange-100 dark:bg-orange-950/50 p-0.5 rounded" />
                     ) : (
                       <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400">
-                        바로가기
-                      </span>
+                        {t('바로가기')}</span>
                     )}
                   </button>
                 );
@@ -303,19 +303,18 @@ export default function CommandPalette() {
           ) : (
             query && !isAiActive && (
               <div className="text-center py-6 text-sm text-neutral-400">
-                일치하는 메뉴가 없습니다.
-              </div>
+                {t('일치하는 메뉴가 없습니다.')}</div>
             )
           )}
 
           {/* Tips */}
           {!query && (
             <div className="p-3 text-xs text-neutral-400 dark:text-neutral-500 leading-relaxed">
-              <div className="font-bold text-neutral-500 dark:text-neutral-400 mb-1.5">검색 팁</div>
+              <div className="font-bold text-neutral-500 dark:text-neutral-400 mb-1.5">{t('검색 팁')}</div>
               <ul className="space-y-1 list-disc list-inside">
-                <li><span className="font-semibold">회계, BOM, 급여, 연차</span> 등을 입력하여 빠르게 메뉴로 이동해 보세요.</li>
-                <li>로컬 AI 모드가 켜진 경우, ERP 질문을 자유롭게 입력해 답변을 구해보세요.</li>
-                <li><kbd className="px-1 py-0.5 border rounded bg-neutral-100 dark:bg-neutral-800 text-[10px]">Esc</kbd>를 누르면 창이 닫힙니다.</li>
+                <li><span className="font-semibold">{t('회계, BOM, 급여, 연차')}</span> {t('등을 입력하여 빠르게 메뉴로 이동해 보세요.')}</li>
+                <li>{t('로컬 AI 모드가 켜진 경우, ERP 질문을 자유롭게 입력해 답변을 구해보세요.')}</li>
+                <li><kbd className="px-1 py-0.5 border rounded bg-neutral-100 dark:bg-neutral-800 text-[10px]">Esc</kbd>{t('를 누르면 창이 닫힙니다.')}</li>
               </ul>
             </div>
           )}

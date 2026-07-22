@@ -5,6 +5,7 @@ import SubscriptionGuard from "@/components/SubscriptionGuard";
 import { ArrowLeft, CheckCircle2, XCircle, AlertTriangle, FileText, Download, ShieldBan, History, Play } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 type QCStage = 'IQC' | 'LQC' | 'OQC'; // 수입검사, 공정검사, 출하검사
 type QCStatus = 'PENDING' | 'PASS' | 'NG' | 'CANCELED_NG';
@@ -28,6 +29,7 @@ const INITIAL_LOTS: QCLot[] = [
 ];
 
 export default function QualityControlPage() {
+    const { t } = useLanguage();
   const { appUser } = useAuth();
   const [lots, setLots] = useState<QCLot[]>(INITIAL_LOTS);
   const [showCoaModal, setShowCoaModal] = useState<string | null>(null);
@@ -91,13 +93,12 @@ export default function QualityControlPage() {
         <h3 className="font-bold text-gray-800 dark:text-gray-200 mb-4 px-2 flex items-center justify-between">
           <span>{title}</span>
           <span className="bg-white dark:bg-neutral-800 text-xs px-2 py-1 rounded-full border border-gray-200 dark:border-neutral-700">
-            {columnLots.length}건
-          </span>
+            {columnLots.length}{t('건')}</span>
         </h3>
         
         <div className="space-y-4 flex-1">
           {columnLots.length === 0 ? (
-            <div className="text-center text-gray-400 dark:text-neutral-500 py-8 text-sm">대기 중인 검사가 없습니다</div>
+            <div className="text-center text-gray-400 dark:text-neutral-500 py-8 text-sm">{t('대기 중인 검사가 없습니다')}</div>
           ) : (
             columnLots.map(lot => (
               <div key={lot.id} className={`bg-white dark:bg-neutral-900 rounded-xl p-4 border shadow-sm ${
@@ -109,31 +110,30 @@ export default function QualityControlPage() {
                 <div className="flex justify-between items-start mb-2">
                   <span className="text-xs font-mono font-bold text-gray-500">{lot.id}</span>
                   {lot.status === 'PASS' && <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">PASS</span>}
-                  {lot.status === 'NG' && <span className="text-xs font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full animate-pulse">NG (불량)</span>}
-                  {lot.status === 'CANCELED_NG' && <span className="text-xs font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">NG 취소됨</span>}
-                  {lot.status === 'PENDING' && <span className="text-xs font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">검사 대기</span>}
+                  {lot.status === 'NG' && <span className="text-xs font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full animate-pulse">{t('NG (불량)')}</span>}
+                  {lot.status === 'CANCELED_NG' && <span className="text-xs font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">{t('NG 취소됨')}</span>}
+                  {lot.status === 'PENDING' && <span className="text-xs font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">{t('검사 대기')}</span>}
                 </div>
                 
                 <p className="font-bold text-gray-900 dark:text-white mb-1">{lot.item}</p>
-                <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">수량: {lot.quantity.toLocaleString()} 개</p>
+                <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">{t('수량:')}{lot.quantity.toLocaleString()} {t('개')}</p>
 
                 {lot.status === 'NG' && (
                   <div className="mb-4 p-3 bg-rose-50 dark:bg-rose-900/10 rounded-lg text-sm border border-rose-100 dark:border-rose-900/30">
                     <p className="text-rose-800 dark:text-rose-400 font-bold mb-1 flex items-center gap-1">
-                      <AlertTriangle className="w-4 h-4" /> 사유: {lot.ngReason}
+                      <AlertTriangle className="w-4 h-4" /> {t('사유:')}{lot.ngReason}
                     </p>
                     <button 
                       onClick={() => cancelNgVerdict(lot.id)}
                       className="mt-2 text-xs font-bold text-rose-600 hover:text-rose-800 underline flex items-center gap-1"
                     >
-                      <ShieldBan className="w-3 h-3" /> 불량 판정 임의 취소 (WORM 경고)
-                    </button>
+                      <ShieldBan className="w-3 h-3" /> {t('불량 판정 임의 취소 (WORM 경고)')}</button>
                   </div>
                 )}
 
                 {/* Audit History (WORM) */}
                 <div className="mb-4">
-                  <p className="text-xs font-bold text-gray-400 mb-1 flex items-center gap-1"><History className="w-3 h-3" /> WORM 감사 로그</p>
+                  <p className="text-xs font-bold text-gray-400 mb-1 flex items-center gap-1"><History className="w-3 h-3" /> {t('WORM 감사 로그')}</p>
                   <div className="max-h-24 overflow-y-auto custom-scrollbar text-[11px] text-gray-500 bg-gray-50 dark:bg-neutral-900/50 p-2 rounded border border-gray-100 dark:border-neutral-800 space-y-1">
                     {lot.history.map((log, idx) => (
                       <p key={idx} className={log.includes('WORM') || log.includes('NG') ? 'text-rose-500 font-semibold' : ''}>• {log}</p>
@@ -145,17 +145,14 @@ export default function QualityControlPage() {
                   {(lot.status === 'PENDING' || lot.status === 'CANCELED_NG') && (
                     <>
                       <button onClick={() => passLot(lot.id)} className="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-bold flex items-center justify-center gap-1 transition-colors">
-                        <CheckCircle2 className="w-4 h-4" /> 합격
-                      </button>
+                        <CheckCircle2 className="w-4 h-4" /> {t('합격')}</button>
                       <button onClick={() => failLot(lot.id)} className="flex-1 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-sm font-bold flex items-center justify-center gap-1 transition-colors">
-                        <XCircle className="w-4 h-4" /> 불량
-                      </button>
+                        <XCircle className="w-4 h-4" /> {t('불량')}</button>
                     </>
                   )}
                   {lot.status === 'PASS' && lot.stage === 'OQC' && (
                     <button onClick={() => setShowCoaModal(lot.id)} className="w-full py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-bold flex items-center justify-center gap-1 transition-colors">
-                      <FileText className="w-4 h-4" /> COA (성적서) 발행
-                    </button>
+                      <FileText className="w-4 h-4" /> {t('COA (성적서) 발행')}</button>
                   )}
                 </div>
               </div>
@@ -175,8 +172,8 @@ export default function QualityControlPage() {
               <ArrowLeft className="w-6 h-6 text-gray-500" />
             </Link>
             <div>
-              <h1 className="text-3xl font-bold text-gray-900 dark:text-white">품질 검사 (Quality Control)</h1>
-              <p className="text-sm text-gray-500 mt-1">불량률 조작 방지 WORM 아키텍처 및 다단계 칸반 보드</p>
+              <h1 className="text-3xl font-bold text-gray-900 dark:text-white">{t('품질 검사 (Quality Control)')}</h1>
+              <p className="text-sm text-gray-500 mt-1">{t('불량률 조작 방지 WORM 아키텍처 및 다단계 칸반 보드')}</p>
             </div>
           </div>
         </div>
@@ -197,7 +194,7 @@ export default function QualityControlPage() {
               
               <div className="text-center mb-8 border-b-2 border-gray-900 dark:border-white pb-6">
                 <h2 className="text-3xl font-serif font-black tracking-widest text-gray-900 dark:text-white">CERTIFICATE OF ANALYSIS</h2>
-                <p className="text-gray-500 mt-2 font-mono">품질 검사 성적서 (COA)</p>
+                <p className="text-gray-500 mt-2 font-mono">{t('품질 검사 성적서 (COA)')}</p>
               </div>
 
               <div className="space-y-4 font-mono text-sm text-gray-800 dark:text-gray-200 mb-8">
@@ -215,14 +212,13 @@ export default function QualityControlPage() {
                 </div>
                 <div className="flex justify-between border-b border-gray-200 dark:border-neutral-800 py-2">
                   <span className="font-bold">Final Verdict:</span>
-                  <span className="text-emerald-600 font-bold text-lg">PASSED (합격)</span>
+                  <span className="text-emerald-600 font-bold text-lg">{t('PASSED (합격)')}</span>
                 </div>
               </div>
 
               <div className="flex justify-end pt-4 border-t border-gray-100 dark:border-neutral-800">
                 <button onClick={() => { alert('PDF 다운로드가 시작되었습니다.'); setShowCoaModal(null); }} className="flex items-center gap-2 px-6 py-3 bg-gray-900 dark:bg-white text-white dark:text-gray-900 rounded-xl font-bold hover:scale-105 transition-transform shadow-lg">
-                  <Download className="w-5 h-5" /> PDF 성적서 다운로드
-                </button>
+                  <Download className="w-5 h-5" /> {t('PDF 성적서 다운로드')}</button>
               </div>
             </div>
           </div>

@@ -4,6 +4,7 @@ import React, { useMemo } from 'react';
 import { CreditCard, ArrowUpRight } from "lucide-react";
 import SalesRevenueChart from './sub/SalesRevenueChart';
 import SalesCopilotSection from './sub/SalesCopilotSection';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface SalesDashboardFrameProps {
   salesOrders: any[];
@@ -20,6 +21,7 @@ export default function SalesDashboardFrame({
   onMoveToOrders,
   branch = "본사"
 }: SalesDashboardFrameProps) {
+    const { t } = useLanguage();
   // 이번 달 통계 계산
   const { currentMonthRevenue, orderCount, newClientRate, rateChange } = useMemo(() => {
     const now = new Date();
@@ -77,25 +79,25 @@ export default function SalesDashboardFrame({
             <CreditCard className="w-32 h-32" />
           </div>
           <div>
-            <p className="text-sm font-bold opacity-90">이번 달 누적 수주액</p>
+            <p className="text-sm font-bold opacity-90">{t('이번 달 누적 수주액')}</p>
             <h2 className="text-3xl md:text-4xl font-extrabold mt-1 tracking-tight">
               ₩{currentMonthRevenue.toLocaleString()}
             </h2>
           </div>
           <div className="flex gap-3">
             <div className="bg-white/20 rounded-lg px-3 py-1.5 flex flex-col">
-               <span className="text-[10px] font-bold opacity-80">진행중 거래</span>
-               <span className="text-sm font-bold">{orderCount}건</span>
+               <span className="text-[10px] font-bold opacity-80">{t('진행중 거래')}</span>
+               <span className="text-sm font-bold">{orderCount}{t('건')}</span>
             </div>
             <div className="bg-white/20 rounded-lg px-3 py-1.5 flex flex-col">
-               <span className="text-[10px] font-bold opacity-80">자세히 보기</span>
-               <span className="text-sm font-bold flex items-center gap-1 group-hover:translate-x-1 transition-transform">이동 <ArrowUpRight className="w-3 h-3"/></span>
+               <span className="text-[10px] font-bold opacity-80">{t('자세히 보기')}</span>
+               <span className="text-sm font-bold flex items-center gap-1 group-hover:translate-x-1 transition-transform">{t('이동')}<ArrowUpRight className="w-3 h-3"/></span>
             </div>
           </div>
         </div>
 
         <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm flex flex-col justify-between h-40">
-           <p className="text-xs font-bold text-neutral-500">이번 달 신규 고객 확보율</p>
+           <p className="text-xs font-bold text-neutral-500">{t('이번 달 신규 고객 확보율')}</p>
            <div className="flex items-end gap-2 mt-2">
              <h3 className="text-3xl font-extrabold text-neutral-900 dark:text-white">{newClientRate}%</h3>
              <span className="text-xs font-bold text-emerald-500 mb-1 flex items-center">
@@ -103,14 +105,13 @@ export default function SalesDashboardFrame({
              </span>
            </div>
            <p className="text-[10px] text-neutral-400 mt-auto leading-relaxed">
-             지난 달 대비 코호트 리텐션 및 신규 영업 성공률이 소폭 상승했습니다.
-           </p>
+             {t('지난 달 대비 코호트 리텐션 및 신규 영업 성공률이 소폭 상승했습니다.')}</p>
         </div>
       </div>
 
       {/* Middle Chart */}
       <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-5 shadow-sm shrink-0">
-        <h3 className="font-bold text-sm text-neutral-800 dark:text-white mb-4">월간 매출 추이</h3>
+        <h3 className="font-bold text-sm text-neutral-800 dark:text-white mb-4">{t('월간 매출 추이')}</h3>
         <SalesRevenueChart salesOrders={salesOrders} />
       </div>
 
@@ -118,8 +119,7 @@ export default function SalesDashboardFrame({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 flex-1 min-h-[250px]">
         <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-5 shadow-sm flex flex-col h-full">
            <h3 className="font-bold text-sm text-neutral-800 dark:text-white flex items-center gap-2 mb-4">
-              📄 미수금 발생 거래처 Top 3
-           </h3>
+              {t('📄 미수금 발생 거래처 Top 3')}</h3>
            <div className="space-y-3 flex-1 overflow-y-auto no-scrollbar">
              {clientReceivables.filter(c => c.receivable > 0).slice(0, 3).map((client, idx) => (
                <div key={client.name} className="flex justify-between items-center p-3 bg-orange-50/50 dark:bg-orange-950/20 rounded-xl">
@@ -130,14 +130,12 @@ export default function SalesDashboardFrame({
                    <span className="text-xs font-bold text-neutral-800 dark:text-neutral-200">{client.name}</span>
                  </div>
                  <span className="text-xs font-bold text-orange-600 dark:text-orange-400">
-                   {client.receivable.toLocaleString()}원
-                 </span>
+                   {client.receivable.toLocaleString()}{t('원')}</span>
                </div>
              ))}
              {clientReceivables.filter(c => c.receivable > 0).length === 0 && (
                <div className="text-center py-8 text-xs font-bold text-neutral-400">
-                 현재 미수금이 발생한 거래처가 없습니다.
-               </div>
+                 {t('현재 미수금이 발생한 거래처가 없습니다.')}</div>
              )}
            </div>
         </div>

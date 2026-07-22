@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import { MessageCircle, X, Send, User, Bot, HelpCircle, RefreshCw } from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 // 챗봇에 사용될 FAQ 데이터셋
 const faqData = [
@@ -45,6 +46,7 @@ type Message = {
 };
 
 export default function FAQChatbot() {
+    const { t } = useLanguage();
   const [messages, setMessages] = useState<Message[]>([
     {
       id: "welcome-1",
@@ -144,8 +146,7 @@ export default function FAQChatbot() {
         {messages.length === 1 ? (
           <div className="flex flex-col gap-2 mt-4 ml-10">
             <p className="text-xs text-neutral-500 dark:text-neutral-400 mb-1 flex items-center gap-1">
-              <HelpCircle className="w-3 h-3" /> 자주 묻는 질문 (클릭)
-            </p>
+              <HelpCircle className="w-3 h-3" /> {t('자주 묻는 질문 (클릭)')}</p>
             {faqData.map((faq, idx) => (
               <button
                 key={idx}
@@ -192,7 +193,7 @@ export default function FAQChatbot() {
             type: "bot",
             text: "안녕하세요! 코빌원 고객센터 챗봇입니다. 무엇을 도와드릴까요? 🤖"
           }])}
-          title="처음으로 (자주 묻는 질문 보기)"
+          title={t('처음으로 (자주 묻는 질문 보기)')}
           className="p-3 bg-neutral-100 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400 rounded-xl hover:bg-neutral-200 dark:hover:bg-neutral-700 hover:text-neutral-800 dark:hover:text-neutral-200 transition-colors"
         >
           <RefreshCw className="w-5 h-5" />
@@ -201,7 +202,7 @@ export default function FAQChatbot() {
           type="text"
           value={inputValue}
           onChange={(e) => setInputValue(e.target.value)}
-          placeholder="질문을 입력해주세요..."
+          placeholder={t('질문을 입력해주세요...')}
           className="flex-1 p-3 bg-neutral-100 dark:bg-neutral-800 border-none rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm dark:text-white"
         />
         <button 

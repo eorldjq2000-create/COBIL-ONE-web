@@ -7,6 +7,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { Plus, ClipboardList, CheckCircle2, Package, AlertTriangle, ExternalLink } from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface InboundLog {
   id: string;
@@ -23,6 +24,7 @@ interface ItemSummary {
 }
 
 export default function CustomerInboundPage() {
+    const { t } = useLanguage();
   const { appUser } = useAuth();
   const router = useRouter();
 
@@ -68,17 +70,16 @@ export default function CustomerInboundPage() {
     <div className="p-8 max-w-6xl mx-auto space-y-6 text-slate-800 dark:text-white">
       <div className="flex justify-between items-center">
         <div>
-          <h2 className="text-2xl font-bold">지점 입고 및 검수 현황</h2>
+          <h2 className="text-2xl font-bold">{t('지점 입고 및 검수 현황')}</h2>
           <p className="text-sm text-slate-400 mt-1">
-            창고로 입고 완료된 내역과 자재별 실시간 재고 갱신 정합성을 모니터링합니다.
-          </p>
+            {t('창고로 입고 완료된 내역과 자재별 실시간 재고 갱신 정합성을 모니터링합니다.')}</p>
         </div>
         <button
           onClick={() => router.push("/orders/inbound/inspect")}
           className="flex items-center space-x-1.5 px-5 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold shadow-md shadow-indigo-600/15 transition-colors"
         >
           <Plus className="w-5 h-5" />
-          <span>신규 검수 등록</span>
+          <span>{t('신규 검수 등록')}</span>
         </button>
       </div>
 
@@ -89,8 +90,8 @@ export default function CustomerInboundPage() {
             <ClipboardList className="w-6 h-6" />
           </div>
           <div>
-            <span className="text-xs text-slate-400">누적 입고 검수 건수</span>
-            <div className="text-xl font-bold font-mono mt-0.5">{logs.length}건</div>
+            <span className="text-xs text-slate-400">{t('누적 입고 검수 건수')}</span>
+            <div className="text-xl font-bold font-mono mt-0.5">{logs.length}{t('건')}</div>
           </div>
         </div>
 
@@ -99,10 +100,9 @@ export default function CustomerInboundPage() {
             <CheckCircle2 className="w-6 h-6" />
           </div>
           <div>
-            <span className="text-xs text-slate-400">안전재고 확보 품목</span>
+            <span className="text-xs text-slate-400">{t('안전재고 확보 품목')}</span>
             <div className="text-xl font-bold font-mono mt-0.5">
-              {items.filter(it => Number(it.quantity || 0) >= Number(it.safety_stock || 0)).length}종 / {items.length}종
-            </div>
+              {items.filter(it => Number(it.quantity || 0) >= Number(it.safety_stock || 0)).length}{t('종 /')}{items.length}{t('종')}</div>
           </div>
         </div>
 
@@ -111,10 +111,9 @@ export default function CustomerInboundPage() {
             <AlertTriangle className="w-6 h-6" />
           </div>
           <div>
-            <span className="text-xs text-slate-400">안전재고 미달 품목 (경고)</span>
+            <span className="text-xs text-slate-400">{t('안전재고 미달 품목 (경고)')}</span>
             <div className="text-xl font-bold font-mono text-rose-500 mt-0.5">
-              {items.filter(it => Number(it.quantity || 0) < Number(it.safety_stock || 0)).length}종
-            </div>
+              {items.filter(it => Number(it.quantity || 0) < Number(it.safety_stock || 0)).length}{t('종')}</div>
           </div>
         </div>
       </div>
@@ -122,17 +121,17 @@ export default function CustomerInboundPage() {
       <div className="grid grid-cols-3 gap-6">
         {/* 입고 로그 목록 */}
         <div className="col-span-2 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-[24px] shadow-sm p-6 space-y-4">
-          <h3 className="text-lg font-bold">입고 검하 로그</h3>
+          <h3 className="text-lg font-bold">{t('입고 검하 로그')}</h3>
           {loading ? (
-            <div className="text-center py-12 text-slate-400">로그를 가져오는 중입니다...</div>
+            <div className="text-center py-12 text-slate-400">{t('로그를 가져오는 중입니다...')}</div>
           ) : (
             <div className="overflow-hidden rounded-xl border border-slate-100 dark:border-slate-800">
               <table className="w-full text-left text-sm text-slate-600 dark:text-slate-300">
                 <thead>
                   <tr className="bg-slate-50 dark:bg-slate-800/40 border-b border-slate-100 dark:border-slate-800 text-slate-400 dark:text-slate-500 font-semibold">
-                    <th className="px-4 py-3">발주서 번호</th>
-                    <th className="px-4 py-3">검수 일자</th>
-                    <th className="px-4 py-3">상태</th>
+                    <th className="px-4 py-3">{t('발주서 번호')}</th>
+                    <th className="px-4 py-3">{t('검수 일자')}</th>
+                    <th className="px-4 py-3">{t('상태')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -143,7 +142,7 @@ export default function CustomerInboundPage() {
                       <td className="px-4 py-3">
                         <span className="text-emerald-500 font-semibold text-xs flex items-center space-x-1">
                           <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>입고 완료</span>
+                          <span>{t('입고 완료')}</span>
                         </span>
                       </td>
                     </tr>
@@ -151,7 +150,7 @@ export default function CustomerInboundPage() {
                 </tbody>
               </table>
               {logs.length === 0 && (
-                <div className="text-center py-12 text-slate-400">입고 검수 로그가 없습니다.</div>
+                <div className="text-center py-12 text-slate-400">{t('입고 검수 로그가 없습니다.')}</div>
               )}
             </div>
           )}
@@ -161,7 +160,7 @@ export default function CustomerInboundPage() {
         <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-[24px] shadow-sm p-6 space-y-4">
           <h3 className="text-lg font-bold flex items-center space-x-1.5">
             <Package className="w-5 h-5 text-indigo-500" />
-            <span>실시간 창고 재고</span>
+            <span>{t('실시간 창고 재고')}</span>
           </h3>
           <div className="space-y-3 max-h-[300px] overflow-y-auto pr-1">
             {items.map((item) => {
@@ -170,21 +169,20 @@ export default function CustomerInboundPage() {
                 <div key={item.id} className="p-3 bg-slate-50 dark:bg-slate-800/30 rounded-xl flex justify-between items-center text-sm border border-slate-50 dark:border-slate-800/50">
                   <div>
                     <div className="font-semibold text-slate-700 dark:text-slate-200">{item.item_name}</div>
-                    <span className="text-[10px] text-slate-400">안전재고: {item.safety_stock}개</span>
+                    <span className="text-[10px] text-slate-400">{t('안전재고:')}{item.safety_stock}{t('개')}</span>
                   </div>
                   <div className="text-right">
                     <span className={`font-bold text-base ${isWarning ? "text-rose-500" : "text-slate-800 dark:text-slate-100"}`}>
-                      {item.quantity || 0}개
-                    </span>
+                      {item.quantity || 0}{t('개')}</span>
                     {isWarning && (
-                      <span className="block text-[9px] text-rose-400 font-semibold">보충 요망</span>
+                      <span className="block text-[9px] text-rose-400 font-semibold">{t('보충 요망')}</span>
                     )}
                   </div>
                 </div>
               );
             })}
             {items.length === 0 && (
-              <div className="text-center py-12 text-slate-400">창고에 등록된 품목이 없습니다.</div>
+              <div className="text-center py-12 text-slate-400">{t('창고에 등록된 품목이 없습니다.')}</div>
             )}
           </div>
         </div>

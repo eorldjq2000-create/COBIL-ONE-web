@@ -11,6 +11,7 @@ import Link from "next/link"
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { getPlanLimits } from "@/lib/planLimits"
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface Message {
   id: string
@@ -30,6 +31,7 @@ interface Meeting {
 }
 
 export default function MeetingRoomPage({ params }: { params: Promise<{ meeting_id: string }> }) {
+    const { t } = useLanguage();
   const { meeting_id } = use(params)
   const { appUser } = useAuth()
   const router = useRouter()
@@ -318,8 +320,8 @@ export default function MeetingRoomPage({ params }: { params: Promise<{ meeting_
               onClick={handleEndMeeting}
               className="shrink-0 bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors"
             >
-              <span className="hidden sm:inline">회의 종료</span>
-              <span className="sm:hidden">종료</span>
+              <span className="hidden sm:inline">{t('회의 종료')}</span>
+              <span className="sm:hidden">{t('종료')}</span>
             </button>
           )}
           {meeting.status === 'completed' && !meeting.summary && (
@@ -333,8 +335,8 @@ export default function MeetingRoomPage({ params }: { params: Promise<{ meeting_
               ) : (
                 <Bot className="w-4 h-4" />
               )}
-              <span className="hidden sm:inline">AI 요약 생성</span>
-              <span className="sm:hidden">요약</span>
+              <span className="hidden sm:inline">{t('AI 요약 생성')}</span>
+              <span className="sm:hidden">{t('요약')}</span>
             </button>
           )}
         </div>
@@ -348,7 +350,7 @@ export default function MeetingRoomPage({ params }: { params: Promise<{ meeting_
           <div className="bg-blue-50 dark:bg-blue-900/10 border border-blue-200 dark:border-blue-800 rounded-2xl p-6 shadow-sm mb-8">
             <div className="flex items-center gap-2 mb-4">
               <Bot className="w-6 h-6 text-blue-600 dark:text-blue-400" />
-              <h2 className="text-lg font-bold text-blue-900 dark:text-blue-300">AI 회의 요약 리포트</h2>
+              <h2 className="text-lg font-bold text-blue-900 dark:text-blue-300">{t('AI 회의 요약 리포트')}</h2>
             </div>
             <div className="prose prose-sm dark:prose-invert max-w-none prose-blue">
               <ReactMarkdown remarkPlugins={[remarkGfm]}>
@@ -414,7 +416,7 @@ export default function MeetingRoomPage({ params }: { params: Promise<{ meeting_
                     handleSendMessage(e)
                   }
                 }}
-                placeholder="메시지를 입력하세요... (Enter로 전송)"
+                placeholder={t('메시지를 입력하세요... (Enter로 전송)')}
                 className="w-full max-h-32 min-h-[48px] bg-transparent border-none resize-none px-4 py-3 text-sm focus:ring-0 dark:text-white"
                 rows={1}
               />

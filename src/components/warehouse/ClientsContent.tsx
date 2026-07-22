@@ -10,6 +10,7 @@ import { getPlanLimits } from "@/lib/planLimits"
 import Link from "next/link"
 import { usePagination } from "@/hooks/usePagination"
 import Pagination from "@/components/common/Pagination"
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface Client {
   id: string
@@ -21,6 +22,7 @@ interface Client {
 }
 
 export default function ClientsContent() {
+    const { t } = useLanguage();
   const { appUser } = useAuth()
   const [clients, setClients] = useState<Client[]>([])
   const [searchTerm, setSearchTerm] = useState("")
@@ -52,15 +54,13 @@ export default function ClientsContent() {
               href="/dashboard"
               className="bg-blue-600 hover:bg-blue-700 text-white font-medium px-6 py-3 rounded-xl transition-colors"
             >
-              대시보드로 돌아가기
-            </Link>
+              {t('대시보드로 돌아가기')}</Link>
           ) : (
             <Link 
               href="/billing"
               className="bg-blue-600 hover:bg-blue-700 text-white font-medium px-6 py-3 rounded-xl transition-colors"
             >
-              요금제 업그레이드
-            </Link>
+              {t('요금제 업그레이드')}</Link>
           )}
         </div>
         </div>
@@ -233,11 +233,9 @@ export default function ClientsContent() {
         <div>
           <h1 className="text-3xl font-black tracking-tight text-neutral-900 dark:text-white flex items-center gap-3">
             <Building2 className="w-8 h-8 text-blue-500" />
-            거래처 관리
-          </h1>
+            {t('거래처 관리')}</h1>
           <p className="text-neutral-500 dark:text-neutral-400 mt-2 font-medium">
-            발주 및 입출고에 사용할 거래처(공급사, 고객사 등) 목록을 관리합니다.
-          </p>
+            {t('발주 및 입출고에 사용할 거래처(공급사, 고객사 등) 목록을 관리합니다.')}</p>
         </div>
         <button
           onClick={() => setIsAdding(!isAdding)}
@@ -251,42 +249,42 @@ export default function ClientsContent() {
       {/* Add Client Form */}
       {isAdding && (
         <form onSubmit={handleAddClient} className="bg-white dark:bg-neutral-900 p-5 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm animate-in slide-in-from-top-4 duration-300">
-          <h3 className="font-bold text-neutral-900 dark:text-white mb-4">새 거래처 정보 입력</h3>
+          <h3 className="font-bold text-neutral-900 dark:text-white mb-4">{t('새 거래처 정보 입력')}</h3>
           <div className="grid md:grid-cols-3 gap-4 mb-4">
             <div>
-              <label className="block text-sm font-medium text-neutral-500 dark:text-neutral-400 mb-1">회사명 *</label>
+              <label className="block text-sm font-medium text-neutral-500 dark:text-neutral-400 mb-1">{t('회사명 *')}</label>
               <input
                 type="text"
                 required
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
-                placeholder="예: 대한물류"
+                placeholder={t('예: 대한물류')}
                 className="w-full p-2.5 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-neutral-500 dark:text-neutral-400 mb-1">연락처</label>
+              <label className="block text-sm font-medium text-neutral-500 dark:text-neutral-400 mb-1">{t('연락처')}</label>
               <input
                 type="text"
                 value={newContact}
                 onChange={(e) => setNewContact(e.target.value)}
-                placeholder="예: 02-1234-5678"
+                placeholder={t('예: 02-1234-5678')}
                 className="w-full p-2.5 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-neutral-500 dark:text-neutral-400 mb-1">이메일</label>
+              <label className="block text-sm font-medium text-neutral-500 dark:text-neutral-400 mb-1">{t('이메일')}</label>
               <input
                 type="email"
                 value={newEmail}
                 onChange={(e) => setNewEmail(e.target.value)}
-                placeholder="예: contact@company.com"
+                placeholder={t('예: contact@company.com')}
                 className="w-full p-2.5 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow"
               />
             </div>
           </div>
           <div className="mb-6">
-            <label className="block text-sm font-medium text-neutral-500 dark:text-neutral-400 mb-2">소속 창고 지정 (중복 선택 가능)</label>
+            <label className="block text-sm font-medium text-neutral-500 dark:text-neutral-400 mb-2">{t('소속 창고 지정 (중복 선택 가능)')}</label>
             <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto p-1">
               <label className={`flex items-center gap-2 px-3 py-2 rounded-lg border cursor-pointer transition-colors ${newWarehouseIds.includes('ALL') ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/30' : 'border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-950'}`}>
                 <input type="checkbox" className="w-4 h-4 text-blue-600 rounded" 
@@ -296,7 +294,7 @@ export default function ClientsContent() {
                      else setNewWarehouseIds([]);
                   }}
                 />
-                <span className="font-bold text-sm text-neutral-800 dark:text-white">전체 공용</span>
+                <span className="font-bold text-sm text-neutral-800 dark:text-white">{t('전체 공용')}</span>
               </label>
               {warehouses.map(w => (
                 <label key={w.id} className={`flex items-center gap-2 px-3 py-2 rounded-lg border cursor-pointer transition-colors ${newWarehouseIds.includes(w.id) ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/30' : 'border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-950'}`}>
@@ -314,12 +312,11 @@ export default function ClientsContent() {
                 </label>
               ))}
             </div>
-            {newWarehouseIds.length === 0 && <p className="text-xs text-red-500 mt-1">* 1개 이상의 창고를 선택하거나 전체 공용을 선택하세요.</p>}
+            {newWarehouseIds.length === 0 && <p className="text-xs text-red-500 mt-1">{t('* 1개 이상의 창고를 선택하거나 전체 공용을 선택하세요.')}</p>}
           </div>
           <div className="flex justify-end">
             <button type="submit" className="px-5 py-2.5 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-bold rounded-xl hover:bg-neutral-800 dark:hover:bg-neutral-100 transition-colors">
-              등록하기
-            </button>
+              {t('등록하기')}</button>
           </div>
         </form>
       )}
@@ -330,14 +327,12 @@ export default function ClientsContent() {
           onClick={() => setSelectedWarehouseFilter("ALL")}
           className={`px-4 py-2 rounded-lg text-sm font-bold whitespace-nowrap transition-colors ${selectedWarehouseFilter === "ALL" ? "bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 shadow-sm" : "bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-400 border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800"}`}
         >
-          전체 보기
-        </button>
+          {t('전체 보기')}</button>
         <button
           onClick={() => setSelectedWarehouseFilter("SHARED")}
           className={`px-4 py-2 rounded-lg text-sm font-bold whitespace-nowrap transition-colors ${selectedWarehouseFilter === "SHARED" ? "bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 shadow-sm" : "bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-400 border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800"}`}
         >
-          공용 거래처
-        </button>
+          {t('공용 거래처')}</button>
         {warehouses.map(w => (
           <button
             key={w.id}
@@ -356,7 +351,7 @@ export default function ClientsContent() {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" />
             <input
               type="text"
-              placeholder="거래처 이름, 연락처 검색..."
+              placeholder={t('거래처 이름, 연락처 검색...')}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-9 pr-4 py-2 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow text-sm"
@@ -370,23 +365,22 @@ export default function ClientsContent() {
             <thead className="bg-neutral-50 dark:bg-neutral-950/50 text-neutral-500 dark:text-neutral-400">
               <tr>
                 <th className="px-6 py-3 font-semibold cursor-pointer select-none hover:text-neutral-900 dark:hover:text-neutral-200 transition-colors" onClick={() => handleSort("client_name")}>
-                  회사명 <SortIcon column="client_name" />
+                  {t('회사명')}<SortIcon column="client_name" />
                 </th>
                 <th className="px-6 py-3 font-semibold cursor-pointer select-none hover:text-neutral-900 dark:hover:text-neutral-200 transition-colors" onClick={() => handleSort("contact")}>
-                  연락처 <SortIcon column="contact" />
+                  {t('연락처')}<SortIcon column="contact" />
                 </th>
                 <th className="px-6 py-3 font-semibold cursor-pointer select-none hover:text-neutral-900 dark:hover:text-neutral-200 transition-colors" onClick={() => handleSort("email")}>
-                  이메일 <SortIcon column="email" />
+                  {t('이메일')}<SortIcon column="email" />
                 </th>
-                <th className="px-6 py-3 font-semibold text-right">관리</th>
+                <th className="px-6 py-3 font-semibold text-right">{t('관리')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
               {sortedClients.length === 0 ? (
                 <tr>
                   <td colSpan={4} className="px-6 py-8 text-center text-neutral-500">
-                    등록된 거래처가 없습니다.
-                  </td>
+                    {t('등록된 거래처가 없습니다.')}</td>
                 </tr>
               ) : (
                 paginatedData.map(client => (
@@ -409,7 +403,7 @@ export default function ClientsContent() {
                                   else setEditWarehouseIds([]);
                                 }}
                               />
-                              <span className="font-bold text-[11px]">전체 공용</span>
+                              <span className="font-bold text-[11px]">{t('전체 공용')}</span>
                             </label>
                             {warehouses.map(w => (
                               <label key={w.id} className="flex items-center gap-1.5 px-2 py-1 rounded border cursor-pointer hover:bg-white dark:hover:bg-neutral-900">
@@ -496,8 +490,7 @@ export default function ClientsContent() {
         <div className="block md:hidden p-4 space-y-3">
           {sortedClients.length === 0 ? (
             <div className="py-8 text-center text-neutral-500">
-              등록된 거래처가 없습니다.
-            </div>
+              {t('등록된 거래처가 없습니다.')}</div>
           ) : (
             paginatedData.map(client => (
               <div key={`mobile-${client.id}`} className="bg-white dark:bg-neutral-950 p-4 rounded-xl border border-neutral-200 dark:border-neutral-800 shadow-sm flex flex-col gap-3">
@@ -507,11 +500,11 @@ export default function ClientsContent() {
                       type="text"
                       value={editName}
                       onChange={(e) => setEditName(e.target.value)}
-                      placeholder="회사명"
+                      placeholder={t('회사명')}
                       className="w-full p-2 border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-neutral-900 focus:outline-none focus:border-blue-500 text-sm"
                     />
                     <div className="flex flex-wrap gap-1 p-2 bg-neutral-50 dark:bg-neutral-950 rounded-lg border border-neutral-200 dark:border-neutral-800">
-                      <span className="w-full text-xs font-medium text-neutral-500 mb-1">소속 창고 선택</span>
+                      <span className="w-full text-xs font-medium text-neutral-500 mb-1">{t('소속 창고 선택')}</span>
                       <label className="flex items-center gap-1.5 px-2 py-1 rounded border cursor-pointer bg-white dark:bg-neutral-900">
                         <input type="checkbox" className="w-3 h-3 text-blue-600 rounded" 
                           checked={editWarehouseIds.includes('ALL')}
@@ -520,7 +513,7 @@ export default function ClientsContent() {
                             else setEditWarehouseIds([]);
                           }}
                         />
-                        <span className="font-bold text-xs">전체 공용</span>
+                        <span className="font-bold text-xs">{t('전체 공용')}</span>
                       </label>
                       {warehouses.map(w => (
                         <label key={w.id} className="flex items-center gap-1.5 px-2 py-1 rounded border cursor-pointer bg-white dark:bg-neutral-900">
@@ -539,23 +532,21 @@ export default function ClientsContent() {
                       type="text"
                       value={editContact}
                       onChange={(e) => setEditContact(e.target.value)}
-                      placeholder="연락처"
+                      placeholder={t('연락처')}
                       className="w-full p-2 border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-neutral-900 focus:outline-none focus:border-blue-500 text-sm"
                     />
                     <input
                       type="email"
                       value={editEmail}
                       onChange={(e) => setEditEmail(e.target.value)}
-                      placeholder="이메일"
+                      placeholder={t('이메일')}
                       className="w-full p-2 border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-neutral-900 focus:outline-none focus:border-blue-500 text-sm"
                     />
                     <div className="flex justify-end gap-2 mt-2">
                       <button onClick={() => setEditingId(null)} className="px-3 py-1.5 text-sm text-neutral-600 bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 dark:text-neutral-300 rounded-lg">
-                        취소
-                      </button>
+                        {t('취소')}</button>
                       <button onClick={() => saveEdit(client.id)} className="px-3 py-1.5 text-sm text-white bg-blue-600 hover:bg-blue-700 rounded-lg font-medium">
-                        저장
-                      </button>
+                        {t('저장')}</button>
                     </div>
                   </div>
                 ) : (
@@ -581,11 +572,11 @@ export default function ClientsContent() {
                     </div>
                     <div className="flex flex-col gap-1 text-sm bg-neutral-50 dark:bg-neutral-900/50 p-3 rounded-lg border border-neutral-100 dark:border-neutral-800">
                       <div className="flex items-center gap-2">
-                        <span className="text-neutral-500 font-medium w-12">연락처</span>
+                        <span className="text-neutral-500 font-medium w-12">{t('연락처')}</span>
                         <span className="text-neutral-700 dark:text-neutral-300">{client.contact || "-"}</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="text-neutral-500 font-medium w-12">이메일</span>
+                        <span className="text-neutral-500 font-medium w-12">{t('이메일')}</span>
                         <span className="text-neutral-700 dark:text-neutral-300 truncate">{client.email || "-"}</span>
                       </div>
                     </div>

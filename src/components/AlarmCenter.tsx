@@ -7,6 +7,7 @@ import { db } from "@/lib/firebase"
 import { useAuth } from "@/contexts/AuthContext"
 import { Bell, X, AlertCircle, PackageX, CalendarX, CheckCircle2, ChevronRight } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface Alarm {
   id: string
@@ -19,6 +20,7 @@ interface Alarm {
 }
 
 export default function AlarmCenter() {
+    const { t } = useLanguage();
   const { appUser } = useAuth()
   const router = useRouter()
   const [isOpen, setIsOpen] = useState(false)
@@ -170,7 +172,7 @@ export default function AlarmCenter() {
             <div className="flex items-center justify-between p-4 border-b border-neutral-100 dark:border-neutral-800">
               <div className="flex items-center gap-2">
                 <Bell className="w-5 h-5 text-neutral-700 dark:text-neutral-300" />
-                <h2 className="font-bold text-lg">알람 센터</h2>
+                <h2 className="font-bold text-lg">{t('알람 센터')}</h2>
                 {unreadCount > 0 && (
                   <span className="bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400 text-xs font-bold px-2 py-0.5 rounded-full">
                     {unreadCount}
@@ -186,7 +188,7 @@ export default function AlarmCenter() {
               {alarms.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-full text-neutral-400 space-y-3">
                   <CheckCircle2 className="w-12 h-12 text-green-200 dark:text-green-900/50" />
-                  <p className="font-medium text-sm">새로운 알람이 없습니다.</p>
+                  <p className="font-medium text-sm">{t('새로운 알람이 없습니다.')}</p>
                 </div>
               ) : (
                 alarms.map(alarm => (
@@ -215,7 +217,7 @@ export default function AlarmCenter() {
                     <button 
                       onClick={(e) => handleDismissAlarm(e, alarm)}
                       className="shrink-0 p-2 text-neutral-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-md transition-colors"
-                      title="알람 지우기"
+                      title={t('알람 지우기')}
                     >
                       <X className="w-5 h-5" />
                     </button>
@@ -230,8 +232,7 @@ export default function AlarmCenter() {
                   onClick={handleClearAll}
                   className="w-full py-2 text-sm font-bold text-neutral-500 hover:text-neutral-900 dark:hover:text-white bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 rounded-lg transition-colors"
                 >
-                  모두 지우기
-                </button>
+                  {t('모두 지우기')}</button>
               </div>
             )}
           </div>

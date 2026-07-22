@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Search, Plus, Trash2, ChevronDown, ChevronUp, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { usePagination } from "@/hooks/usePagination";
 import Pagination from "@/components/common/Pagination";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface CollectionsTabProps {
   collections: any[];
@@ -20,6 +21,7 @@ export default function CollectionsTab({
   setShowCollectionForm,
   handleDeleteCollection,
 }: CollectionsTabProps) {
+    const { t } = useLanguage();
   const [receiveSearch, setReceiveSearch] = useState('');
   const [expandedClient, setExpandedClient] = useState<string | null>(null);
 
@@ -63,22 +65,22 @@ export default function CollectionsTab({
           return (
             <>
               <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 p-5 rounded-2xl shadow-sm">
-                <div className="text-xs font-bold text-gray-400">총 누적 매출액</div>
-                <div className="text-2xl font-extrabold text-blue-600 mt-1">{totalSales.toLocaleString()}원</div>
+                <div className="text-xs font-bold text-gray-400">{t('총 누적 매출액')}</div>
+                <div className="text-2xl font-extrabold text-blue-600 mt-1">{totalSales.toLocaleString()}{t('원')}</div>
               </div>
               <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 p-5 rounded-2xl shadow-sm">
                 <div className="flex items-center justify-between">
-                  <div className="text-xs font-bold text-gray-400">총 누적 수금액</div>
-                  <span className="text-xs font-bold text-green-600">수금율 {collectRate}%</span>
+                  <div className="text-xs font-bold text-gray-400">{t('총 누적 수금액')}</div>
+                  <span className="text-xs font-bold text-green-600">{t('수금율')}{collectRate}%</span>
                 </div>
-                <div className="text-2xl font-extrabold text-green-600 mt-1">{totalCollected.toLocaleString()}원</div>
+                <div className="text-2xl font-extrabold text-green-600 mt-1">{totalCollected.toLocaleString()}{t('원')}</div>
                 <div className="w-full bg-gray-100 dark:bg-neutral-800 h-1.5 rounded-full mt-2 overflow-hidden">
                   <div className="bg-green-500 h-full rounded-full transition-all" style={{ width: `${Math.min(100, collectRate)}%` }} />
                 </div>
               </div>
               <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 p-5 rounded-2xl shadow-sm">
-                <div className="text-xs font-bold text-gray-400">총 잔여 미수금</div>
-                <div className="text-2xl font-extrabold text-red-500 mt-1">{totalReceivables.toLocaleString()}원</div>
+                <div className="text-xs font-bold text-gray-400">{t('총 잔여 미수금')}</div>
+                <div className="text-2xl font-extrabold text-red-500 mt-1">{totalReceivables.toLocaleString()}{t('원')}</div>
               </div>
             </>
           );
@@ -90,12 +92,12 @@ export default function CollectionsTab({
         {/* Left: Client Receivables Analyzer */}
         <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 p-5 rounded-2xl shadow-sm space-y-4">
           <div className="flex items-center justify-between border-b dark:border-neutral-800 pb-3">
-            <h3 className="font-extrabold text-gray-800 dark:text-gray-100 text-sm">📊 거래처별 미수금 분석 (아코디언)</h3>
+            <h3 className="font-extrabold text-gray-800 dark:text-gray-100 text-sm">{t('📊 거래처별 미수금 분석 (아코디언)')}</h3>
             <div className="relative max-w-xs">
               <Search className="w-4 h-4 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
-                placeholder="거래처 검색..."
+                placeholder={t('거래처 검색...')}
                 value={receiveSearch}
                 onChange={e => setReceiveSearch(e.target.value)}
                 className="pl-8 pr-3 py-1 border border-gray-300 dark:border-neutral-700 bg-transparent rounded-lg text-xs"
@@ -105,7 +107,7 @@ export default function CollectionsTab({
 
           <div className="space-y-2">
             {filteredReceivables.length === 0 ? (
-              <div className="py-8 text-center text-xs text-gray-400">등록된 거래처 미수금 데이터가 없습니다.</div>
+              <div className="py-8 text-center text-xs text-gray-400">{t('등록된 거래처 미수금 데이터가 없습니다.')}</div>
             ) : (
               paginatedReceivables.map(c => {
                 const isExpanded = expandedClient === c.name;
@@ -119,16 +121,16 @@ export default function CollectionsTab({
                       <div className="flex items-center gap-2">
                         <span className="font-bold text-gray-900 dark:text-white">{c.name}</span>
                         {c.receivable > 0 ? (
-                          <span className="px-1.5 py-0.5 rounded text-[10px] bg-red-100 text-red-600 font-bold">미수금 보유</span>
+                          <span className="px-1.5 py-0.5 rounded text-[10px] bg-red-100 text-red-600 font-bold">{t('미수금 보유')}</span>
                         ) : (
-                          <span className="px-1.5 py-0.5 rounded text-[10px] bg-green-100 text-green-700 font-bold">완납</span>
+                          <span className="px-1.5 py-0.5 rounded text-[10px] bg-green-100 text-green-700 font-bold">{t('완납')}</span>
                         )}
                       </div>
 
                       <div className="flex items-center gap-3">
                         <div className="text-right">
-                          <span className="font-extrabold text-red-500">{c.receivable.toLocaleString()}원</span>
-                          <span className="text-[10px] text-gray-400 block">수금율 {rate}%</span>
+                          <span className="font-extrabold text-red-500">{c.receivable.toLocaleString()}{t('원')}</span>
+                          <span className="text-[10px] text-gray-400 block">{t('수금율')}{rate}%</span>
                         </div>
                         {isExpanded ? <ChevronUp className="w-4 h-4 text-gray-400" /> : <ChevronDown className="w-4 h-4 text-gray-400" />}
                       </div>
@@ -137,8 +139,8 @@ export default function CollectionsTab({
                     {isExpanded && (
                       <div className="p-3 bg-white dark:bg-neutral-900 border-t border-gray-100 dark:border-neutral-800 space-y-2 animate-in fade-in">
                         <div className="flex justify-between text-[11px] text-gray-500">
-                          <span>총 누적 매출: <strong>{c.totalSales.toLocaleString()}원</strong></span>
-                          <span>총 수금 완료: <strong className="text-green-600">{c.totalCollected.toLocaleString()}원</strong></span>
+                          <span>{t('총 누적 매출:')}<strong>{c.totalSales.toLocaleString()}{t('원')}</strong></span>
+                          <span>{t('총 수금 완료:')}<strong className="text-green-600">{c.totalCollected.toLocaleString()}{t('원')}</strong></span>
                         </div>
                         <div className="w-full bg-gray-100 dark:bg-neutral-800 h-2 rounded-full overflow-hidden">
                           <div className="bg-indigo-500 h-full rounded-full" style={{ width: `${Math.min(100, rate)}%` }} />
@@ -165,14 +167,13 @@ export default function CollectionsTab({
         {/* Right: Recent Collection Logs */}
         <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 p-5 rounded-2xl shadow-sm space-y-4">
           <div className="flex items-center justify-between border-b dark:border-neutral-800 pb-3">
-            <h3 className="font-extrabold text-gray-800 dark:text-gray-100 text-sm">💵 최근 수금 전표 내역</h3>
+            <h3 className="font-extrabold text-gray-800 dark:text-gray-100 text-sm">{t('💵 최근 수금 전표 내역')}</h3>
             {canWrite && (
               <button
                 onClick={() => setShowCollectionForm(true)}
                 className="px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white rounded-lg text-xs font-bold flex items-center gap-1 transition"
               >
-                <Plus className="w-3.5 h-3.5" /> 수금 등록
-              </button>
+                <Plus className="w-3.5 h-3.5" /> {t('수금 등록')}</button>
             )}
           </div>
 
@@ -180,17 +181,17 @@ export default function CollectionsTab({
             <table className="w-full text-left">
               <thead className="bg-gray-50 dark:bg-neutral-800 text-gray-500 font-bold uppercase border-b dark:border-neutral-800">
                 <tr>
-                  <th className="px-3 py-2.5">수금일</th>
-                  <th className="px-3 py-2.5">거래처</th>
-                  <th className="px-3 py-2.5 text-right">수금액</th>
-                  <th className="px-3 py-2.5 text-center">결제수단</th>
-                  {canWrite && <th className="px-3 py-2.5 text-center">삭제</th>}
+                  <th className="px-3 py-2.5">{t('수금일')}</th>
+                  <th className="px-3 py-2.5">{t('거래처')}</th>
+                  <th className="px-3 py-2.5 text-right">{t('수금액')}</th>
+                  <th className="px-3 py-2.5 text-center">{t('결제수단')}</th>
+                  {canWrite && <th className="px-3 py-2.5 text-center">{t('삭제')}</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 dark:divide-neutral-800 font-medium">
                 {paginatedCollections.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-8 text-center text-gray-400">등록된 수금 전표가 없습니다.</td>
+                    <td colSpan={5} className="py-8 text-center text-gray-400">{t('등록된 수금 전표가 없습니다.')}</td>
                   </tr>
                 ) : (
                   paginatedCollections.map(item => (

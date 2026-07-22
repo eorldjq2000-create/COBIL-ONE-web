@@ -6,8 +6,10 @@ import { collection, query, where, onSnapshot, addDoc, deleteDoc, doc, serverTim
 import { useAuth } from '@/contexts/AuthContext';
 import { HeadphonesIcon, Plus, Clock, CheckCircle, ChevronDown, ChevronUp, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function SupportPage() {
+    const { t } = useLanguage();
   const { appUser } = useAuth();
   const [tickets, setTickets] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -110,26 +112,23 @@ export default function SupportPage() {
         <div>
           <h1 className="text-3xl font-bold flex items-center gap-3 bg-gradient-to-br from-neutral-900 to-neutral-500 dark:from-white dark:to-neutral-400 bg-clip-text text-transparent">
             <HeadphonesIcon className="w-8 h-8 text-blue-600" />
-            고객센터
-          </h1>
-          <p className="text-neutral-500 mt-2 font-medium">1:1 문의사항을 남겨주시면 빠르고 정확하게 답변해 드립니다.</p>
+            {t('고객센터')}</h1>
+          <p className="text-neutral-500 mt-2 font-medium">{t('1:1 문의사항을 남겨주시면 빠르고 정확하게 답변해 드립니다.')}</p>
         </div>
         <button
           onClick={() => setIsModalOpen(true)}
           className="w-full sm:w-auto flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-5 py-3 rounded-xl font-bold transition-colors shadow-lg shadow-blue-500/20"
         >
           <Plus className="w-5 h-5" />
-          1:1 문의 접수
-        </button>
+          {t('1:1 문의 접수')}</button>
       </header>
 
       <div className="space-y-4">
         {isLoading ? (
-          <div className="p-8 text-center text-neutral-500 animate-pulse">문의 내역을 불러오는 중입니다...</div>
+          <div className="p-8 text-center text-neutral-500 animate-pulse">{t('문의 내역을 불러오는 중입니다...')}</div>
         ) : tickets.length === 0 ? (
           <div className="p-12 text-center bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl text-neutral-500">
-            아직 접수하신 문의 내역이 없습니다.
-          </div>
+            {t('아직 접수하신 문의 내역이 없습니다.')}</div>
         ) : (
           tickets.map((ticket) => (
             <div 
@@ -144,12 +143,10 @@ export default function SupportPage() {
                 <div className="flex items-center gap-3">
                   {ticket.status === 'open' ? (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400">
-                      <Clock className="w-3 h-3" /> 대기중
-                    </span>
+                      <Clock className="w-3 h-3" /> {t('대기중')}</span>
                   ) : (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">
-                      <CheckCircle className="w-3 h-3" /> 답변완료
-                    </span>
+                      <CheckCircle className="w-3 h-3" /> {t('답변완료')}</span>
                   )}
                   <h2 className="text-base font-bold text-neutral-900 dark:text-white">{ticket.title}</h2>
                 </div>
@@ -160,7 +157,7 @@ export default function SupportPage() {
                     <button
                       onClick={(e) => handleDelete(e, ticket.id)}
                       className="p-1.5 text-neutral-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
-                      title="삭제하기"
+                      title={t('삭제하기')}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -184,8 +181,7 @@ export default function SupportPage() {
                     <div className="border-t border-blue-100 dark:border-blue-900/30 bg-blue-50 dark:bg-blue-900/10 p-5">
                       <div className="flex items-center gap-2 mb-2 text-blue-700 dark:text-blue-400 font-bold text-sm">
                         <HeadphonesIcon className="w-4 h-4" />
-                        운영자 답변
-                      </div>
+                        {t('운영자 답변')}</div>
                       <div className="text-neutral-700 dark:text-neutral-300 whitespace-pre-wrap text-sm leading-relaxed">
                         {ticket.reply}
                       </div>
@@ -202,28 +198,28 @@ export default function SupportPage() {
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
           <div className="bg-white dark:bg-neutral-900 w-full max-w-xl rounded-2xl shadow-xl overflow-hidden animate-in zoom-in-95">
             <div className="p-6 border-b border-neutral-100 dark:border-neutral-800">
-              <h2 className="text-xl font-bold text-neutral-900 dark:text-white">1:1 문의 접수</h2>
-              <p className="text-sm text-neutral-500 mt-1">요금제 문의, 오류 신고, 기타 제안사항을 남겨주세요.</p>
+              <h2 className="text-xl font-bold text-neutral-900 dark:text-white">{t('1:1 문의 접수')}</h2>
+              <p className="text-sm text-neutral-500 mt-1">{t('요금제 문의, 오류 신고, 기타 제안사항을 남겨주세요.')}</p>
             </div>
             
             <div className="p-6 space-y-4">
               <div>
-                <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">제목</label>
+                <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">{t('제목')}</label>
                 <input
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="문의 제목을 입력하세요"
+                  placeholder={t('문의 제목을 입력하세요')}
                   className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-neutral-900 dark:text-white"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">문의 내용</label>
+                <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">{t('문의 내용')}</label>
                 <textarea
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
-                  placeholder="문의하실 내용을 상세히 적어주시면 더 빠르고 정확한 답변이 가능합니다."
+                  placeholder={t('문의하실 내용을 상세히 적어주시면 더 빠르고 정확한 답변이 가능합니다.')}
                   rows={8}
                   className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-neutral-900 dark:text-white resize-none"
                 />
@@ -235,8 +231,7 @@ export default function SupportPage() {
                 onClick={() => setIsModalOpen(false)}
                 className="px-4 py-2 font-medium text-neutral-700 dark:text-neutral-300 bg-white dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 rounded-xl hover:bg-neutral-50 dark:hover:bg-neutral-700 transition-colors"
               >
-                취소
-              </button>
+                {t('취소')}</button>
               <button
                 onClick={handleSubmit}
                 disabled={isSubmitting}

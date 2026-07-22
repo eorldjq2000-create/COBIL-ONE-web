@@ -54,7 +54,7 @@ export default function ExpiringItemsAlerts({ expiringItems, lists }: ExpiringIt
                     <span className="bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 px-2 py-0.5 rounded font-bold">
                       {locationName}
                     </span>
-                    <span className="font-medium">재고: {item.quantity}{item.unit}</span>
+                    <span className="font-medium">{t('재고:')}{item.quantity}{item.unit}</span>
                   </p>
                   <div className="mt-2 flex items-baseline gap-2">
                     <span className={`text-base font-black ${isExpired ? 'text-red-600 dark:text-red-400' : 'text-yellow-600 dark:text-yellow-400'}`}>
@@ -72,7 +72,7 @@ export default function ExpiringItemsAlerts({ expiringItems, lists }: ExpiringIt
                   </svg>
                   <div className="absolute inset-0 flex items-center justify-center">
                     {isExpired ? (
-                      <span className="text-[10px] font-black text-red-600 dark:text-red-400">만료</span>
+                      <span className="text-[10px] font-black text-red-600 dark:text-red-400">{t('만료')}</span>
                     ) : (
                       <span className="text-[10px] font-black text-yellow-600 dark:text-yellow-400">{Math.round(riskPercent)}%</span>
                     )}

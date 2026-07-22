@@ -5,6 +5,7 @@ import SubscriptionGuard from "@/components/SubscriptionGuard";
 import { ArrowLeft, Timer, MapPin, DollarSign, Activity, Settings2, PlayCircle, CheckCircle2, LocateFixed } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface TaskCard {
   id: string;
@@ -21,6 +22,7 @@ const INITIAL_TASKS: TaskCard[] = [
 ];
 
 export default function WbsTimesheetPage() {
+    const { t } = useLanguage();
   const { appUser } = useAuth();
   const [tasks, setTasks] = useState<TaskCard[]>(INITIAL_TASKS);
   const [activeTaskId, setActiveTaskId] = useState<string | null>('WBS-002');
@@ -34,8 +36,8 @@ export default function WbsTimesheetPage() {
     let interval: NodeJS.Timeout;
     if (activeTaskId) {
       interval = setInterval(() => {
-        setTasks(prev => prev.map(t => 
-          t.id === activeTaskId ? { ...t, elapsedSeconds: t.elapsedSeconds + 1 } : t
+        setTasks(prev => prev.map(tk => 
+          tk.id === activeTaskId ? { ...tk, elapsedSeconds: tk.elapsedSeconds + 1 } : tk
         ));
       }, 1000);
     }
@@ -43,7 +45,7 @@ export default function WbsTimesheetPage() {
   }, [activeTaskId]);
 
   const moveTask = (taskId: string, newStatus: TaskCard['status']) => {
-    setTasks(prev => prev.map(t => t.id === taskId ? { ...t, status: newStatus } : t));
+    setTasks(prev => prev.map(tk => tk.id === taskId ? { ...tk, status: newStatus } : tk));
     
     // Frictionless Embedding: 진행중으로 옮기면 자동 스톱워치 시작
     if (newStatus === 'IN_PROGRESS') {
@@ -79,8 +81,8 @@ export default function WbsTimesheetPage() {
               <ArrowLeft className="w-6 h-6 text-gray-500" />
             </Link>
             <div>
-              <h1 className="text-3xl font-bold text-gray-900 dark:text-white">WBS 실공수(Man-Hour) 연동망</h1>
-              <p className="text-sm text-gray-500 mt-1">마찰 제로(Frictionless) 타임시트 및 Point-in-time 근태 태깅</p>
+              <h1 className="text-3xl font-bold text-gray-900 dark:text-white">{t('WBS 실공수(Man-Hour) 연동망')}</h1>
+              <p className="text-sm text-gray-500 mt-1">{t('마찰 제로(Frictionless) 타임시트 및 Point-in-time 근태 태깅')}</p>
             </div>
           </div>
           
@@ -98,7 +100,7 @@ export default function WbsTimesheetPage() {
             <div className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400 font-semibold">
               <MapPin className="w-4 h-4" /> {clockInLocation}
             </div>
-            <span className="text-xs text-emerald-600 dark:text-emerald-500 font-mono">* 국내 위치정보법 및 근태 위법 방어 모드 적용 중 (단발성 태깅)</span>
+            <span className="text-xs text-emerald-600 dark:text-emerald-500 font-mono">{t('* 국내 위치정보법 및 근태 위법 방어 모드 적용 중 (단발성 태깅)')}</span>
           </div>
         )}
 
@@ -109,10 +111,10 @@ export default function WbsTimesheetPage() {
               <div key={status} className="bg-gray-50 dark:bg-neutral-800/50 rounded-2xl p-4 min-h-[500px] border border-gray-200 dark:border-neutral-800 flex flex-col gap-3">
                 <h3 className="font-bold text-gray-800 dark:text-gray-200 mb-2 px-2 uppercase tracking-wider text-sm flex items-center justify-between">
                   {status.replace('_', ' ')}
-                  <span className="text-xs bg-white dark:bg-neutral-800 px-2 py-1 rounded-full shadow-sm">{tasks.filter(t => t.status === status).length}</span>
+                  <span className="text-xs bg-white dark:bg-neutral-800 px-2 py-1 rounded-full shadow-sm">{tasks.filter(tk => tk.status === status).length}</span>
                 </h3>
 
-                {tasks.filter(t => t.status === status).map(task => (
+                {tasks.filter(tk => tk.status === status).map(task => (
                   <div key={task.id} className={`bg-white dark:bg-neutral-900 rounded-xl p-4 border shadow-sm transition-all relative overflow-hidden ${activeTaskId === task.id ? 'border-indigo-500 ring-2 ring-indigo-200 dark:ring-indigo-900' : 'border-gray-200 dark:border-neutral-800'}`}>
                     {activeTaskId === task.id && (
                       <div className="absolute top-0 left-0 w-full h-1 bg-indigo-500 animate-pulse" />
@@ -147,17 +149,16 @@ export default function WbsTimesheetPage() {
             <div className="bg-gradient-to-br from-indigo-600 to-blue-700 rounded-2xl p-6 text-white shadow-lg relative overflow-hidden">
               <div className="absolute top-0 right-0 p-4 opacity-20"><Activity className="w-24 h-24" /></div>
               <h3 className="font-bold text-indigo-100 mb-6 flex items-center gap-2">
-                <Settings2 className="w-5 h-5" /> 실시간 노무비 원가 투영
-              </h3>
+                <Settings2 className="w-5 h-5" /> {t('실시간 노무비 원가 투영')}</h3>
               
               <div className="space-y-4 relative z-10">
                 <div className="bg-white/10 p-4 rounded-xl backdrop-blur-sm border border-white/20">
-                  <span className="text-xs text-indigo-200 block mb-1">금일 총 투입 공수 (누적)</span>
+                  <span className="text-xs text-indigo-200 block mb-1">{t('금일 총 투입 공수 (누적)')}</span>
                   <span className="text-2xl font-black font-mono tracking-wider">{formatTime(totalSeconds)}</span>
                 </div>
                 
                 <div className="bg-white/10 p-4 rounded-xl backdrop-blur-sm border border-white/20">
-                  <span className="text-xs text-indigo-200 block mb-1">발생 간접 노무비 (시급 2.5만)</span>
+                  <span className="text-xs text-indigo-200 block mb-1">{t('발생 간접 노무비 (시급 2.5만)')}</span>
                   <div className="flex items-center gap-1 text-2xl font-black font-mono text-emerald-300">
                     <DollarSign className="w-5 h-5" />
                     {Math.round(totalLaborCost).toLocaleString()} <span className="text-sm">KRW</span>
@@ -167,8 +168,7 @@ export default function WbsTimesheetPage() {
               
               <div className="mt-6 pt-4 border-t border-indigo-400/30">
                 <p className="text-xs text-indigo-200 leading-relaxed">
-                  위 발생 노무비는 재무/회계 파트의 제조원가명세서(Cost of Goods Manufactured) 엔진으로 실시간 바인딩되어 프로젝트 마진율 연산에 사용됩니다.
-                </p>
+                  {t('위 발생 노무비는 재무/회계 파트의 제조원가명세서(Cost of Goods Manufactured) 엔진으로 실시간 바인딩되어 프로젝트 마진율 연산에 사용됩니다.')}</p>
               </div>
             </div>
           </div>

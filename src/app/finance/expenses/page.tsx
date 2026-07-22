@@ -238,9 +238,10 @@ function ExpensesContent() {
 }
 
 export default function ExpensesPage() {
+    const { t } = useLanguage();
   return (
     <SubscriptionGuard moduleId="finance">
-      <Suspense fallback={<div className="p-8 text-center text-gray-500">로딩 중...</div>}>
+      <Suspense fallback={<div className="p-8 text-center text-gray-500">{t('로딩 중...')}</div>}>
         <ExpensesContent />
       </Suspense>
     </SubscriptionGuard>

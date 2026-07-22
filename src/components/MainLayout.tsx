@@ -13,8 +13,10 @@ import { AlertTriangle, LogOut } from "lucide-react"
 import { signOut } from "firebase/auth"
 import { useCompanyLimitCheck } from "@/hooks/useCompanyLimitCheck"
 import TopNav from "./TopNav"
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
+    const { t } = useLanguage();
   const pathname = usePathname()
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
 
@@ -90,7 +92,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
           <div className="w-16 h-16 bg-red-500/10 text-red-500 rounded-full flex items-center justify-center mx-auto">
             <AlertTriangle className="w-8 h-8" />
           </div>
-          <h2 className="text-xl font-bold">서비스 이용이 일시 정지되었습니다</h2>
+          <h2 className="text-xl font-bold">{t('서비스 이용이 일시 정지되었습니다')}</h2>
           <p className="text-sm text-neutral-400 leading-relaxed">
             {blockReason || "기업 라이선스가 만료되었거나 인원 한도를 초과하였습니다. 관리자에게 문의하거나 요금제를 변경해주세요."}
           </p>
@@ -102,8 +104,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
             className="w-full py-3 bg-neutral-900 hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-black font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors"
           >
             <LogOut className="w-5 h-5" />
-            로그아웃
-          </button>
+            {t('로그아웃')}</button>
         </div>
       </div>
     )
@@ -119,7 +120,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
       
       {/* Mobile Header for Hamburger */}
       <div className="md:hidden fixed top-0 left-0 w-full h-14 bg-white/80 dark:bg-neutral-900/80 backdrop-blur-md z-40 border-b border-neutral-200 dark:border-neutral-800 flex items-center px-4 justify-between">
-        <span className="font-bold bg-gradient-to-br from-blue-600 to-blue-400 bg-clip-text text-transparent">코빌원</span>
+        <span className="font-bold bg-gradient-to-br from-blue-600 to-blue-400 bg-clip-text text-transparent">{t('코빌원')}</span>
         <button onClick={() => setIsSidebarOpen(true)} className="p-2">
           <svg className="w-6 h-6 text-neutral-800 dark:text-neutral-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />

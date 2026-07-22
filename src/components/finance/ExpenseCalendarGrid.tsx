@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { ExpenseItem } from '@/hooks/useExpenseDashboard';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface ExpenseCalendarGridProps {
   expenses: ExpenseItem[];
@@ -14,6 +15,7 @@ export default function ExpenseCalendarGrid({
   filterMonth,
   onDeleteExpense
 }: ExpenseCalendarGridProps) {
+    const { t } = useLanguage();
   // 년, 월 파싱
   const [yearStr, monthStr] = filterMonth.split('-');
   const year = Number(yearStr);
@@ -86,8 +88,7 @@ export default function ExpenseCalendarGrid({
                 </span>
                 {dayTotalAmount > 0 && (
                   <span className="text-[10px] text-gray-500 dark:text-gray-400 font-mono">
-                    {dayTotalAmount.toLocaleString()}원
-                  </span>
+                    {dayTotalAmount.toLocaleString()}{t('원')}</span>
                 )}
               </div>
 

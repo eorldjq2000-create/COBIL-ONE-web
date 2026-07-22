@@ -1,6 +1,7 @@
 "use client";
 
 import { FileSpreadsheet } from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface DownloadTriggers {
   warehouse: any;
@@ -51,6 +52,7 @@ export default function AiDownloadQuickAction({
   onDownloadBOM,
   onDownloadClients,
 }: AiDownloadQuickActionProps) {
+    const { t } = useLanguage();
   return (
     <div className="w-full mt-2 p-4 rounded-xl border border-blue-500/20 bg-blue-50/30 dark:bg-blue-950/20 backdrop-blur-md flex flex-col sm:flex-row justify-between items-center gap-3 animate-in fade-in slide-in-from-bottom-2 duration-300">
       <div className="flex items-center gap-3">
@@ -58,8 +60,8 @@ export default function AiDownloadQuickAction({
           <FileSpreadsheet className="w-4 h-4 text-blue-600 dark:text-blue-400" />
         </div>
         <div className="min-w-0">
-          <h4 className="text-xs font-bold text-neutral-800 dark:text-neutral-200">데이터 백업/다운로드 퀵 액션</h4>
-          <p className="text-[10px] text-neutral-400 dark:text-neutral-500 truncate mt-0.5">권한 등급에 부합하는 자료의 다운로드를 지원합니다.</p>
+          <h4 className="text-xs font-bold text-neutral-800 dark:text-neutral-200">{t('데이터 백업/다운로드 퀵 액션')}</h4>
+          <p className="text-[10px] text-neutral-400 dark:text-neutral-500 truncate mt-0.5">{t('권한 등급에 부합하는 자료의 다운로드를 지원합니다.')}</p>
         </div>
       </div>
 

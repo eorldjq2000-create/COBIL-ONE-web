@@ -1,6 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export type PolicyType = 'terms' | 'privacy' | 'marketing';
 
@@ -79,6 +80,7 @@ export const POLICY_CONTENTS = {
 };
 
 export default function PolicyModal({ isOpen, onClose, type }: PolicyModalProps) {
+    const { t } = useLanguage();
   if (!isOpen) return null;
 
   const titles = {
@@ -116,8 +118,7 @@ export default function PolicyModal({ isOpen, onClose, type }: PolicyModalProps)
             onClick={onClose}
             className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition-colors"
           >
-            확인
-          </button>
+            {t('확인')}</button>
         </div>
       </div>
     </div>

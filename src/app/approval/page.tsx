@@ -135,9 +135,10 @@ function ApprovalContent() {
 }
 
 export default function ApprovalPage() {
+    const { t } = useLanguage();
   return (
     <SubscriptionGuard moduleId="approval">
-      <Suspense fallback={<div className="p-8 text-center text-gray-500">결재 모듈 로딩 중...</div>}>
+      <Suspense fallback={<div className="p-8 text-center text-gray-500">{t('결재 모듈 로딩 중...')}</div>}>
         <ApprovalContent />
       </Suspense>
     </SubscriptionGuard>

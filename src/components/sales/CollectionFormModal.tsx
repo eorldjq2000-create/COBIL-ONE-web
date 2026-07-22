@@ -1,5 +1,6 @@
 import React from 'react';
 import { X, Save } from 'lucide-react';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface CollectionFormModalProps {
   colForm: any;
@@ -13,13 +14,14 @@ interface CollectionFormModalProps {
 export default function CollectionFormModal({
   colForm, setColForm, clients, onClose, onSubmit, isSubmitting
 }: CollectionFormModalProps) {
+    const { t } = useLanguage();
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
       <div className="bg-white dark:bg-neutral-900 rounded-xl shadow-xl w-full max-w-md overflow-hidden flex flex-col max-h-[90dvh]">
         
         {/* Header */}
         <div className="px-5 py-4 border-b border-gray-100 dark:border-neutral-800 flex justify-between items-center shrink-0">
-          <h2 className="text-lg font-bold text-gray-900 dark:text-white">수금 등록</h2>
+          <h2 className="text-lg font-bold text-gray-900 dark:text-white">{t('수금 등록')}</h2>
           <button onClick={onClose} className="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors">
             <X className="w-5 h-5" />
           </button>
@@ -28,14 +30,14 @@ export default function CollectionFormModal({
         {/* Body */}
         <form id="collection-form" onSubmit={onSubmit} className="p-5 overflow-y-auto flex-1 space-y-4">
           <div className="space-y-1">
-            <label className="text-xs font-bold text-gray-700 dark:text-gray-300">거래처 <span className="text-red-500">*</span></label>
+            <label className="text-xs font-bold text-gray-700 dark:text-gray-300">{t('거래처')}<span className="text-red-500">*</span></label>
             <select
               value={colForm.client}
               onChange={e => setColForm({ ...colForm, client: e.target.value })}
               className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-white dark:bg-neutral-800 focus:ring-2 focus:ring-blue-500 dark:text-white"
               required
             >
-              <option value="">선택하세요</option>
+              <option value="">{t('선택하세요')}</option>
               {clients.map(c => (
                 <option key={c.id || c.name} value={c.name}>{c.name}</option>
               ))}
@@ -43,7 +45,7 @@ export default function CollectionFormModal({
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-bold text-gray-700 dark:text-gray-300">수금일자 <span className="text-red-500">*</span></label>
+            <label className="text-xs font-bold text-gray-700 dark:text-gray-300">{t('수금일자')}<span className="text-red-500">*</span></label>
             <input
               type="date"
               value={colForm.date}
@@ -54,23 +56,23 @@ export default function CollectionFormModal({
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-bold text-gray-700 dark:text-gray-300">수단 <span className="text-red-500">*</span></label>
+            <label className="text-xs font-bold text-gray-700 dark:text-gray-300">{t('수단')}<span className="text-red-500">*</span></label>
             <select
               value={colForm.method}
               onChange={e => setColForm({ ...colForm, method: e.target.value })}
               className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-white dark:bg-neutral-800 focus:ring-2 focus:ring-blue-500 dark:text-white"
               required
             >
-              <option value="통장입금">통장입금</option>
-              <option value="어음">어음</option>
-              <option value="현금">현금</option>
-              <option value="카드">카드</option>
-              <option value="기타">기타</option>
+              <option value={t('통장입금')}>{t('통장입금')}</option>
+              <option value={t('어음')}>{t('어음')}</option>
+              <option value={t('현금')}>{t('현금')}</option>
+              <option value={t('카드')}>{t('카드')}</option>
+              <option value={t('기타')}>{t('기타')}</option>
             </select>
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-bold text-gray-700 dark:text-gray-300">금액 (원) <span className="text-red-500">*</span></label>
+            <label className="text-xs font-bold text-gray-700 dark:text-gray-300">{t('금액 (원)')}<span className="text-red-500">*</span></label>
             <input
               type="number"
               value={colForm.amount}
@@ -82,11 +84,11 @@ export default function CollectionFormModal({
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-bold text-gray-700 dark:text-gray-300">메모</label>
+            <label className="text-xs font-bold text-gray-700 dark:text-gray-300">{t('메모')}</label>
             <textarea
               value={colForm.memo}
               onChange={e => setColForm({ ...colForm, memo: e.target.value })}
-              placeholder="참고사항"
+              placeholder={t('참고사항')}
               className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-white dark:bg-neutral-800 min-h-[80px] focus:ring-2 focus:ring-blue-500 dark:text-white"
             />
           </div>
@@ -95,15 +97,14 @@ export default function CollectionFormModal({
         {/* Footer */}
         <div className="px-5 py-4 border-t border-gray-100 dark:border-neutral-800 bg-gray-50 dark:bg-neutral-900 flex justify-end gap-2 shrink-0">
           <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-300 bg-white dark:bg-neutral-800 border border-gray-300 dark:border-neutral-700 rounded-lg hover:bg-gray-50 dark:hover:bg-neutral-700 transition-colors">
-            취소
-          </button>
+            {t('취소')}</button>
           <button 
             type="submit" 
             form="collection-form"
             disabled={isSubmitting} 
             className="px-4 py-2 flex items-center gap-2 text-sm font-bold text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50"
           >
-            {isSubmitting ? '처리중...' : <><Save className="w-4 h-4" /> 등록하기</>}
+            {isSubmitting ? '처리중...' : <><Save className="w-4 h-4" /> {t('등록하기')}</>}
           </button>
         </div>
       </div>

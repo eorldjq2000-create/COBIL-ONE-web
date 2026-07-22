@@ -1,5 +1,7 @@
 import React from 'react';
 import { Search, Plus, Trash2, Camera } from 'lucide-react';
+import { useLanguage } from "@/contexts/LanguageContext";
+
 type OrderStatus = 'QUOTE' | 'ORDER' | 'SHIPPING' | 'DELIVERED' | 'CANCELED';
 const STATUS_LABELS: Record<OrderStatus, { label: string; color: string }> = {
   QUOTE:     { label: '견적',    color: 'bg-gray-100 text-gray-600' },
@@ -33,6 +35,7 @@ export default function SalesTab({
   setShowOcrModal,
   handleDeleteSalesOrder,
 }: SalesTabProps) {
+    const { t } = useLanguage();
   
   const filtered = salesOrders.filter(o => {
     const matchesSearch = 
@@ -52,7 +55,7 @@ export default function SalesTab({
             <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="거래처 또는 적요 검색..."
+              placeholder={t('거래처 또는 적요 검색...')}
               value={search}
               onChange={e => setSearch(e.target.value)}
               className="w-full pl-9 pr-4 py-2 border border-gray-300 dark:border-neutral-700 bg-transparent rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
@@ -66,12 +69,12 @@ export default function SalesTab({
             onChange={e => setFilterStatus(e.target.value)}
             className="px-3 py-2 border border-gray-300 dark:border-neutral-700 bg-transparent rounded-lg text-sm"
           >
-            <option value="ALL">전체 상태</option>
-            <option value="QUOTE">견적</option>
-            <option value="ORDER">주문확정</option>
-            <option value="SHIPPING">출하중</option>
-            <option value="DELIVERED">납품완료</option>
-            <option value="CANCELED">취소</option>
+            <option value="ALL">{t('전체 상태')}</option>
+            <option value="QUOTE">{t('견적')}</option>
+            <option value="ORDER">{t('주문확정')}</option>
+            <option value="SHIPPING">{t('출하중')}</option>
+            <option value="DELIVERED">{t('납품완료')}</option>
+            <option value="CANCELED">{t('취소')}</option>
           </select>
 
           {canWrite && (
@@ -81,15 +84,13 @@ export default function SalesTab({
                 className="px-4 py-2 border border-indigo-200 dark:border-indigo-800 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 rounded-lg text-xs font-bold shadow-sm flex items-center gap-1.5"
               >
                 <Camera className="w-4 h-4" />
-                OCR 영수증 분석
-              </button>
+                {t('OCR 영수증 분석')}</button>
               <button
                 onClick={() => setShowForm(true)}
                 className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold shadow-sm flex items-center gap-1"
               >
                 <Plus className="w-4 h-4" />
-                매출 등록
-              </button>
+                {t('매출 등록')}</button>
             </>
           )}
         </div>
@@ -100,23 +101,22 @@ export default function SalesTab({
         <table className="w-full text-left text-sm whitespace-nowrap">
           <thead className="bg-gray-50 dark:bg-neutral-800 text-xs font-bold text-gray-500 uppercase">
             <tr>
-              <th className="px-6 py-3">거래일시</th>
-              <th className="px-6 py-3">지점</th>
-              <th className="px-6 py-3">구분</th>
-              <th className="px-6 py-3">거래처</th>
-              <th className="px-6 py-3">적요</th>
-              <th className="px-6 py-3 text-right">금액</th>
-              <th className="px-6 py-3 text-center">상태</th>
-              <th className="px-6 py-3 text-center">작성자</th>
-              {canWrite && <th className="px-6 py-3 text-center w-10">액션</th>}
+              <th className="px-6 py-3">{t('거래일시')}</th>
+              <th className="px-6 py-3">{t('지점')}</th>
+              <th className="px-6 py-3">{t('구분')}</th>
+              <th className="px-6 py-3">{t('거래처')}</th>
+              <th className="px-6 py-3">{t('적요')}</th>
+              <th className="px-6 py-3 text-right">{t('금액')}</th>
+              <th className="px-6 py-3 text-center">{t('상태')}</th>
+              <th className="px-6 py-3 text-center">{t('작성자')}</th>
+              {canWrite && <th className="px-6 py-3 text-center w-10">{t('액션')}</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200 dark:divide-neutral-850 font-medium">
             {filtered.length === 0 ? (
               <tr>
                 <td colSpan={canWrite ? 9 : 8} className="py-10 text-center text-gray-500">
-                  표시할 매출 내역이 없습니다.
-                </td>
+                  {t('표시할 매출 내역이 없습니다.')}</td>
               </tr>
             ) : (
               filtered.map(order => {
@@ -140,8 +140,7 @@ export default function SalesTab({
                     <td className="px-6 py-4 font-bold">{order.client}</td>
                     <td className="px-6 py-4 truncate max-w-[200px]" title={order.title}>{order.title}</td>
                     <td className={`px-6 py-4 text-right font-extrabold ${isSale ? 'text-blue-600' : 'text-red-500'}`}>
-                      {isSale ? '+' : '-'}{order.amount?.toLocaleString()}원
-                    </td>
+                      {isSale ? '+' : '-'}{order.amount?.toLocaleString()}{t('원')}</td>
                     <td className="px-6 py-4 text-center">
                       <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${badge.color}`}>
                         {badge.label}

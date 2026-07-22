@@ -2,6 +2,7 @@
 
 import React from 'react'
 import { Lock, ChevronRight, X } from 'lucide-react'
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface UpgradePromptModalProps {
   upgradeFeature: string | null
@@ -14,6 +15,7 @@ export default function UpgradePromptModal({
   onClose,
   router
 }: UpgradePromptModalProps) {
+    const { t } = useLanguage();
   if (!upgradeFeature) return null
 
   return (
@@ -31,10 +33,9 @@ export default function UpgradePromptModal({
           </button>
         </div>
 
-        <h3 className="text-lg font-bold text-neutral-900 dark:text-white mb-2">기능 사용 제한</h3>
+        <h3 className="text-lg font-bold text-neutral-900 dark:text-white mb-2">{t('기능 사용 제한')}</h3>
         <p className="text-sm text-neutral-500 dark:text-neutral-400 mb-6 leading-relaxed">
-          선택하신 <strong className="text-neutral-800 dark:text-neutral-200">[{upgradeFeature}]</strong> 기능은 상위 요금제에서만 무제한 지원됩니다. 요금제를 업그레이드하고 기능을 바로 시작하세요.
-        </p>
+          {t('선택하신')}<strong className="text-neutral-800 dark:text-neutral-200">[{upgradeFeature}]</strong> {t('기능은 상위 요금제에서만 무제한 지원됩니다. 요금제를 업그레이드하고 기능을 바로 시작하세요.')}</p>
 
         <div className="flex flex-col gap-2">
           <button 
@@ -44,14 +45,13 @@ export default function UpgradePromptModal({
             }}
             className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition-colors flex items-center justify-center gap-1.5 shadow-md shadow-blue-500/10"
           >
-            요금제 보러가기 <ChevronRight className="w-4.5 h-4.5" />
+            {t('요금제 보러가기')}<ChevronRight className="w-4.5 h-4.5" />
           </button>
           <button 
             onClick={onClose}
             className="w-full py-3 bg-neutral-100 hover:bg-neutral-205 dark:bg-neutral-800 dark:hover:bg-neutral-750 text-neutral-700 dark:text-neutral-300 font-bold rounded-xl transition-colors text-sm"
           >
-            닫기
-          </button>
+            {t('닫기')}</button>
         </div>
       </div>
     </div>

@@ -2,6 +2,7 @@
 
 import React from 'react'
 import { Lock, Mail } from 'lucide-react'
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface SecuritySettingsSectionProps {
   currentPassword: string
@@ -34,12 +35,12 @@ export default function SecuritySettingsSection({
   isChangingEmail,
   handleChangeEmail
 }: SecuritySettingsSectionProps) {
+    const { t } = useLanguage();
   return (
     <section className="bg-white dark:bg-neutral-900 p-6 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm space-y-6">
       <h2 className="text-xl font-bold flex items-center gap-2 text-neutral-900 dark:text-white">
         <Lock className="w-5 h-5 text-neutral-600 dark:text-neutral-400" />
-        보안 및 개인 정보 설정
-      </h2>
+        {t('보안 및 개인 정보 설정')}</h2>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* 이메일 주소 변경 섹션 */}
@@ -47,23 +48,22 @@ export default function SecuritySettingsSection({
           <form onSubmit={handleChangeEmail} className="space-y-4">
             <h3 className="text-sm font-bold flex items-center gap-1.5 text-neutral-850 dark:text-neutral-100">
               <Mail className="w-4 h-4 text-blue-500" />
-              이메일 주소 변경
-            </h3>
+              {t('이메일 주소 변경')}</h3>
             
             <div>
-              <label className="text-xs font-bold text-neutral-500 dark:text-neutral-400 block mb-1">현재 로그인 비밀번호 (인증용)</label>
+              <label className="text-xs font-bold text-neutral-500 dark:text-neutral-400 block mb-1">{t('현재 로그인 비밀번호 (인증용)')}</label>
               <input 
                 type="password" 
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 required
-                placeholder="현재 비밀번호를 입력해 주세요."
+                placeholder={t('현재 비밀번호를 입력해 주세요.')}
                 className="w-full px-3 py-2 text-xs border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-black text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
 
             <div>
-              <label className="text-xs font-bold text-neutral-500 dark:text-neutral-400 block mb-1">변경할 새로운 이메일</label>
+              <label className="text-xs font-bold text-neutral-500 dark:text-neutral-400 block mb-1">{t('변경할 새로운 이메일')}</label>
               <input 
                 type="email" 
                 value={newEmail}
@@ -91,42 +91,41 @@ export default function SecuritySettingsSection({
           <form onSubmit={handleChangePassword} className="space-y-4">
             <h3 className="text-sm font-bold flex items-center gap-1.5 text-neutral-850 dark:text-neutral-100">
               <Lock className="w-4 h-4 text-blue-500" />
-              비밀번호 변경
-            </h3>
+              {t('비밀번호 변경')}</h3>
 
             <div>
-              <label className="text-xs font-bold text-neutral-500 dark:text-neutral-400 block mb-1">현재 로그인 비밀번호 (인증용)</label>
+              <label className="text-xs font-bold text-neutral-500 dark:text-neutral-400 block mb-1">{t('현재 로그인 비밀번호 (인증용)')}</label>
               <input 
                 type="password" 
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 required
-                placeholder="현재 비밀번호를 입력해 주세요."
+                placeholder={t('현재 비밀번호를 입력해 주세요.')}
                 className="w-full px-3 py-2 text-xs border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-black text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
 
             <div>
-              <label className="text-xs font-bold text-neutral-500 dark:text-neutral-400 block mb-1">변경할 새 비밀번호</label>
+              <label className="text-xs font-bold text-neutral-500 dark:text-neutral-400 block mb-1">{t('변경할 새 비밀번호')}</label>
               <input 
                 type="password" 
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 required
-                placeholder="새로운 비밀번호를 입력해 주세요."
+                placeholder={t('새로운 비밀번호를 입력해 주세요.')}
                 className="w-full px-3 py-2 text-xs border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-black text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
-              <p className="text-[10px] text-neutral-400 mt-1">* 특수문자(!@#$ 등) 최소 1개 포함 필수</p>
+              <p className="text-[10px] text-neutral-400 mt-1">{t('* 특수문자(!@#$ 등) 최소 1개 포함 필수')}</p>
             </div>
 
             <div>
-              <label className="text-xs font-bold text-neutral-500 dark:text-neutral-400 block mb-1">새 비밀번호 재확인</label>
+              <label className="text-xs font-bold text-neutral-500 dark:text-neutral-400 block mb-1">{t('새 비밀번호 재확인')}</label>
               <input 
                 type="password" 
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
-                placeholder="새 비밀번호를 한번 더 입력해 주세요."
+                placeholder={t('새 비밀번호를 한번 더 입력해 주세요.')}
                 className="w-full px-3 py-2 text-xs border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-black text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>

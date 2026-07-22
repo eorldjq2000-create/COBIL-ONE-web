@@ -188,12 +188,12 @@ export default function ApprovalDocTable({
 
             <div className="p-5 space-y-4 max-h-[60vh] overflow-y-auto custom-scrollbar">
               <div className="grid grid-cols-2 gap-3 text-xs bg-gray-50 dark:bg-neutral-950 p-3.5 rounded-xl border border-gray-150 dark:border-neutral-800 font-bold">
-                <div className="flex justify-between"><span className="text-gray-400">기안자:</span> <span className="text-gray-800 dark:text-white">{selectedDoc.requester_name}</span></div>
-                <div className="flex justify-between"><span className="text-gray-400">결재자:</span> <span className="text-gray-800 dark:text-white">{selectedDoc.approval_line?.length > 0 ? "다중 결재선 적용" : selectedDoc.approver_name}</span></div>
+                <div className="flex justify-between"><span className="text-gray-400">{t('기안자:')}</span> <span className="text-gray-800 dark:text-white">{selectedDoc.requester_name}</span></div>
+                <div className="flex justify-between"><span className="text-gray-400">{t('결재자:')}</span> <span className="text-gray-800 dark:text-white">{selectedDoc.approval_line?.length > 0 ? "다중 결재선 적용" : selectedDoc.approver_name}</span></div>
                 {selectedDoc.amount && (
                   <div className="col-span-2 flex justify-between border-t border-gray-200/50 dark:border-neutral-800 pt-2 mt-2">
-                    <span className="text-gray-400">청구 금액:</span> 
-                    <span className="font-mono text-sm text-indigo-600 dark:text-indigo-400">{selectedDoc.amount.toLocaleString()}원</span>
+                    <span className="text-gray-400">{t('청구 금액:')}</span> 
+                    <span className="font-mono text-sm text-indigo-600 dark:text-indigo-400">{selectedDoc.amount.toLocaleString()}{t('원')}</span>
                   </div>
                 )}
               </div>
@@ -201,7 +201,7 @@ export default function ApprovalDocTable({
               {/* 결재선 상세 */}
               {selectedDoc.approval_line && selectedDoc.approval_line.length > 0 && (
                 <div>
-                  <label className="text-xs text-gray-400 font-bold block mb-2">결재 라인 진행 현황</label>
+                  <label className="text-xs text-gray-400 font-bold block mb-2">{t('결재 라인 진행 현황')}</label>
                   <div className="flex flex-col gap-2 bg-gray-50 dark:bg-neutral-850 p-3 rounded-xl border border-gray-200 dark:border-neutral-700">
                     {selectedDoc.approval_line.map((step: any, idx: number) => (
                       <div key={idx} className="flex items-center justify-between text-xs">
@@ -210,13 +210,13 @@ export default function ApprovalDocTable({
                           <span className="font-bold text-gray-800 dark:text-gray-200">{step.name} {step.rank}</span>
                         </div>
                         <div className="text-[10px] font-bold">
-                          {step.status === 'APPROVED' && <span className="text-green-600 dark:text-green-400 flex items-center gap-1"><CheckCircle2 className="w-3 h-3"/>승인완료 ({step.actual_approver_name})</span>}
-                          {step.status === 'REJECTED' && <span className="text-red-600 dark:text-red-400 flex items-center gap-1"><XCircle className="w-3 h-3"/>반려됨 ({step.actual_approver_name})</span>}
-                          {step.status === 'SKIPPED' && <span className="text-purple-600 dark:text-purple-400 flex items-center gap-1"><UserCheck className="w-3 h-3"/>대리/직권 ({step.actual_approver_name})</span>}
-                          {step.status === 'PENDING' && step.is_auto_approved && <span className="text-blue-600 dark:text-blue-400 flex items-center gap-1"><FastForward className="w-3 h-3"/>승인 예약됨</span>}
+                          {step.status === 'APPROVED' && <span className="text-green-600 dark:text-green-400 flex items-center gap-1"><CheckCircle2 className="w-3 h-3"/>{t('승인완료 (')}{step.actual_approver_name})</span>}
+                          {step.status === 'REJECTED' && <span className="text-red-600 dark:text-red-400 flex items-center gap-1"><XCircle className="w-3 h-3"/>{t('반려됨 (')}{step.actual_approver_name})</span>}
+                          {step.status === 'SKIPPED' && <span className="text-purple-600 dark:text-purple-400 flex items-center gap-1"><UserCheck className="w-3 h-3"/>{t('대리/직권 (')}{step.actual_approver_name})</span>}
+                          {step.status === 'PENDING' && step.is_auto_approved && <span className="text-blue-600 dark:text-blue-400 flex items-center gap-1"><FastForward className="w-3 h-3"/>{t('승인 예약됨')}</span>}
                           {step.status === 'PENDING' && !step.is_auto_approved && (
                             idx === selectedDoc.current_step_index 
-                              ? <span className="text-yellow-600 dark:text-yellow-400 flex items-center gap-1"><Clock className="w-3 h-3"/>결재 대기 중</span>
+                              ? <span className="text-yellow-600 dark:text-yellow-400 flex items-center gap-1"><Clock className="w-3 h-3"/>{t('결재 대기 중')}</span>
                               : <span className="text-gray-400">-</span>
                           )}
                         </div>
@@ -227,7 +227,7 @@ export default function ApprovalDocTable({
               )}
 
               <div>
-                <label className="text-xs text-gray-400 font-bold block mb-1">기안 상세 내용</label>
+                <label className="text-xs text-gray-400 font-bold block mb-1">{t('기안 상세 내용')}</label>
                 <div className="p-3 bg-gray-50 dark:bg-neutral-950 rounded-xl text-xs text-gray-700 dark:text-neutral-300 leading-relaxed border border-gray-150 dark:border-neutral-800 whitespace-pre-wrap min-h-24">
                   {selectedDoc.content || "기재된 상세 내용이 없습니다."}
                 </div>
@@ -236,7 +236,7 @@ export default function ApprovalDocTable({
               {/* 결재 진행 댓글 내역 */}
               {selectedDoc.comments && selectedDoc.comments.length > 0 && (
                 <div className="space-y-2">
-                  <label className="text-xs text-gray-400 font-bold block">결재 처리 이력</label>
+                  <label className="text-xs text-gray-400 font-bold block">{t('결재 처리 이력')}</label>
                   <div className="space-y-1.5">
                     {selectedDoc.comments.map((c: any, idx: number) => (
                       <div key={idx} className="p-2.5 bg-neutral-50 dark:bg-neutral-850 rounded-lg text-xs leading-relaxed border border-neutral-200/50 dark:border-neutral-800">
@@ -261,9 +261,8 @@ export default function ApprovalDocTable({
                     }}
                     className="w-full py-2.5 bg-blue-50 hover:bg-blue-100 dark:bg-blue-900/20 dark:hover:bg-blue-900/40 text-blue-700 dark:text-blue-400 font-bold rounded-xl text-xs transition flex items-center justify-center gap-1.5 border border-blue-200 dark:border-blue-800"
                   >
-                    <FastForward className="w-4 h-4" /> 내 차례 도래 시 자동 결재 예약하기
-                  </button>
-                  <p className="text-[10px] text-gray-400 text-center mt-1">상급자가 미리 예약을 걸어두면 결재 지연을 막을 수 있습니다.</p>
+                    <FastForward className="w-4 h-4" /> {t('내 차례 도래 시 자동 결재 예약하기')}</button>
+                  <p className="text-[10px] text-gray-400 text-center mt-1">{t('상급자가 미리 예약을 걸어두면 결재 지연을 막을 수 있습니다.')}</p>
                 </div>
               )}
 
@@ -272,16 +271,15 @@ export default function ApprovalDocTable({
                 <div className="border-t dark:border-neutral-800 pt-4 space-y-3">
                   {!isMyTurn && (
                     <div className="p-2 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-700/50 rounded-lg text-xs font-bold text-yellow-700 dark:text-yellow-400">
-                      ⚠️ 본인 결재 차례가 아니지만 임원/지점장 직권 또는 24시간 타임아웃으로 인해 강제 대리 결재가 가능합니다. (로그 기록됨)
-                    </div>
+                      {t('⚠️ 본인 결재 차례가 아니지만 임원/지점장 직권 또는 24시간 타임아웃으로 인해 강제 대리 결재가 가능합니다. (로그 기록됨)')}</div>
                   )}
                   <div>
-                    <label className="text-xs text-gray-400 font-bold block mb-1">의견 기재 (반려 시 필수)</label>
+                    <label className="text-xs text-gray-400 font-bold block mb-1">{t('의견 기재 (반려 시 필수)')}</label>
                     <input 
                       type="text" 
                       value={comment}
                       onChange={e => setComment(e.target.value)}
-                      placeholder="의견을 입력하세요 (예: 영수증 누락으로 반려합니다)"
+                      placeholder={t('의견을 입력하세요 (예: 영수증 누락으로 반려합니다)')}
                       className="w-full px-3 py-2 text-xs border border-gray-300 dark:border-neutral-700 rounded-lg bg-transparent text-gray-800 dark:text-white focus:outline-none focus:border-indigo-500"
                     />
                   </div>
@@ -291,15 +289,13 @@ export default function ApprovalDocTable({
                       disabled={processing}
                       className="flex-1 py-2.5 bg-red-50 hover:bg-red-100 dark:bg-red-950/20 dark:hover:bg-red-950/40 text-red-650 font-bold rounded-xl text-xs transition disabled:opacity-50"
                     >
-                      🔴 반려 처리
-                    </button>
+                      {t('🔴 반려 처리')}</button>
                     <button 
                       onClick={() => handleAction('APPROVED')}
                       disabled={processing}
                       className="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs transition shadow-md shadow-indigo-500/20 disabled:opacity-50"
                     >
-                      🟢 승인 처리
-                    </button>
+                      {t('🟢 승인 처리')}</button>
                   </div>
                 </div>
               )}

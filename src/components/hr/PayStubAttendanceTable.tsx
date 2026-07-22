@@ -1,6 +1,7 @@
 "use client"
 
 import React from 'react'
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface PayStubAttendanceTableProps {
   isEditing: boolean
@@ -33,14 +34,15 @@ export default function PayStubAttendanceTable({
   currentHourlyWage,
   currentDependents
 }: PayStubAttendanceTableProps) {
+    const { t } = useLanguage();
   return (
     <table className="w-full border-collapse border border-black mb-6 text-sm text-center">
       <tbody>
         <tr>
-          <th className="border border-black bg-gray-100 p-2 w-[25%]">근로일수</th>
-          <th className="border border-black bg-gray-100 p-2 w-[25%]">총 근로시간</th>
-          <th className="border border-black bg-gray-100 p-2 w-[25%]">초과근로수당시간</th>
-          <th className="border border-black bg-gray-100 p-2 w-[25%]">연장근로수당시간</th>
+          <th className="border border-black bg-gray-100 p-2 w-[25%]">{t('근로일수')}</th>
+          <th className="border border-black bg-gray-100 p-2 w-[25%]">{t('총 근로시간')}</th>
+          <th className="border border-black bg-gray-100 p-2 w-[25%]">{t('초과근로수당시간')}</th>
+          <th className="border border-black bg-gray-100 p-2 w-[25%]">{t('연장근로수당시간')}</th>
         </tr>
         <tr>
           <td className={`border border-black p-2 ${isEditing ? 'bg-yellow-50' : ''}`}>
@@ -51,8 +53,7 @@ export default function PayStubAttendanceTable({
                   value={editValues.workingDays} 
                   onChange={e => setEditValues(p => ({ ...p, workingDays: Number(e.target.value) }))} 
                   className="w-16 text-center bg-transparent outline-none font-bold border-b border-gray-300" 
-                />일
-              </div>
+                />{t('일')}</div>
             ) : (
               `${currentWorkingDays}일`
             )}
@@ -66,8 +67,7 @@ export default function PayStubAttendanceTable({
                   value={editValues.totalWorkingHours} 
                   onChange={e => setEditValues(p => ({ ...p, totalWorkingHours: Number(e.target.value) }))} 
                   className="w-16 text-center bg-transparent outline-none font-bold border-b border-gray-300" 
-                />시간
-              </div>
+                />{t('시간')}</div>
             ) : (
               `${currentTotalWorkingHours}시간`
             )}
@@ -81,8 +81,7 @@ export default function PayStubAttendanceTable({
                   value={editValues.overtimeHours} 
                   onChange={e => handleHoursChange('overtimeHours', Number(e.target.value))} 
                   className="w-16 text-center bg-transparent outline-none font-bold border-b border-gray-300 text-indigo-600" 
-                />시간
-              </div>
+                />{t('시간')}</div>
             ) : (
               `${currentOvertimeHours}시간`
             )}
@@ -96,18 +95,17 @@ export default function PayStubAttendanceTable({
                   value={editValues.extendedHours} 
                   onChange={e => handleHoursChange('extendedHours', Number(e.target.value))} 
                   className="w-16 text-center bg-transparent outline-none font-bold border-b border-gray-300 text-indigo-600" 
-                />시간
-              </div>
+                />{t('시간')}</div>
             ) : (
               `${currentExtendedHours}시간`
             )}
           </td>
         </tr>
         <tr>
-          <th className="border border-black bg-gray-100 p-2">야간근로수당시간</th>
-          <th className="border border-black bg-gray-100 p-2">휴일근로수당시간</th>
-          <th className="border border-black bg-gray-100 p-2">통상시급</th>
-          <th className="border border-black bg-gray-100 p-2">부양가족 수</th>
+          <th className="border border-black bg-gray-100 p-2">{t('야간근로수당시간')}</th>
+          <th className="border border-black bg-gray-100 p-2">{t('휴일근로수당시간')}</th>
+          <th className="border border-black bg-gray-100 p-2">{t('통상시급')}</th>
+          <th className="border border-black bg-gray-100 p-2">{t('부양가족 수')}</th>
         </tr>
         <tr>
           <td className={`border border-black p-2 ${isEditing ? 'bg-yellow-50' : ''}`}>
@@ -119,8 +117,7 @@ export default function PayStubAttendanceTable({
                   value={editValues.nightHours} 
                   onChange={e => handleHoursChange('nightHours', Number(e.target.value))} 
                   className="w-16 text-center bg-transparent outline-none font-bold border-b border-gray-300 text-indigo-600" 
-                />시간
-              </div>
+                />{t('시간')}</div>
             ) : (
               `${currentNightHours}시간`
             )}
@@ -134,8 +131,7 @@ export default function PayStubAttendanceTable({
                   value={editValues.holidayHours} 
                   onChange={e => handleHoursChange('holidayHours', Number(e.target.value))} 
                   className="w-16 text-center bg-transparent outline-none font-bold border-b border-gray-300 text-indigo-600" 
-                />시간
-              </div>
+                />{t('시간')}</div>
             ) : (
               `${currentHolidayHours}시간`
             )}
@@ -148,8 +144,7 @@ export default function PayStubAttendanceTable({
                   value={editValues.hourlyWage} 
                   onChange={e => handleHourlyWageChange(Number(e.target.value))} 
                   className="w-20 text-center bg-transparent outline-none font-bold border-b border-gray-300 text-indigo-600" 
-                />원
-              </div>
+                />{t('원')}</div>
             ) : (
               `${Number(currentHourlyWage).toLocaleString()}원`
             )}
@@ -162,8 +157,7 @@ export default function PayStubAttendanceTable({
                   value={editValues.dependents} 
                   onChange={e => setEditValues(p => ({ ...p, dependents: Number(e.target.value) }))} 
                   className="w-12 text-center bg-transparent outline-none font-bold border-b border-gray-300" 
-                />명
-              </div>
+                />{t('명')}</div>
             ) : (
               `${currentDependents}명`
             )}

@@ -4,6 +4,7 @@ import React from 'react'
 import { X } from 'lucide-react'
 import Link from 'next/link'
 import Image from 'next/image'
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface SidebarMenuHeaderProps {
   appUser: any
@@ -14,6 +15,7 @@ export default function SidebarMenuHeader({
   appUser,
   onClose
 }: SidebarMenuHeaderProps) {
+    const { t } = useLanguage();
   return (
     <div className="px-6 py-4 flex items-center justify-between border-b-2 border-neutral-300 dark:border-neutral-700 shrink-0">
       <Link 
@@ -23,7 +25,7 @@ export default function SidebarMenuHeader({
       >
         <Image
           src="https://pub-c0ea6c312c9d4e518561e63f0d97b78b.r2.dev/%EC%BD%94%EB%B9%8C%EC%9B%90/public/logo_transparent.png"
-          alt="COBIL 로고"
+          alt={t('COBIL 로고')}
           width={150}
           height={40}
           className="h-10 w-auto object-contain dark:brightness-200 dark:contrast-125 dark:drop-shadow-[0_0_8px_rgba(59,130,246,0.5)]"

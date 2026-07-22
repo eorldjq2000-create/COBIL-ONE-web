@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Bot, ShieldAlert, Cpu, CheckCircle2, Lock, Unlock, Zap, FileSpreadsheet, Send } from 'lucide-react';
 import SliderLock from '@/components/common/SliderLock';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface AiActionProposal {
   id: string;
@@ -16,6 +17,7 @@ interface AiActionProposal {
 }
 
 export default function ValidationGuardConsole() {
+    const { t } = useLanguage();
   const [proposals, setProposals] = useState<AiActionProposal[]>([]);
   const [isSimulating, setIsSimulating] = useState(false);
   const [actionStatus, setActionStatus] = useState<Record<string, 'PENDING' | 'BLOCKED' | 'APPROVED' | 'EXECUTED'>>({});
@@ -72,11 +74,9 @@ export default function ValidationGuardConsole() {
       <div className="mb-8">
         <h2 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
           <ShieldAlert className="w-6 h-6 text-indigo-500" />
-          AI 자율 액션 거버넌스 샌드박스
-        </h2>
+          {t('AI 자율 액션 거버넌스 샌드박스')}</h2>
         <p className="text-sm text-gray-500 dark:text-neutral-400 mt-2">
-          단순 질의응답을 넘어 AI가 스스로 트랜잭션을 발생시키려 할 때의 <strong>다중 방어막(Layer 2 & 3)</strong>을 시뮬레이션합니다.
-        </p>
+          {t('단순 질의응답을 넘어 AI가 스스로 트랜잭션을 발생시키려 할 때의')}<strong>{t('다중 방어막(Layer 2 & 3)')}</strong>{t('을 시뮬레이션합니다.')}</p>
       </div>
 
       <div className="flex gap-4 mb-8">
@@ -86,23 +86,21 @@ export default function ValidationGuardConsole() {
           className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shadow-md font-bold transition-all disabled:opacity-50"
         >
           <Cpu className={`w-4 h-4 ${isSimulating ? 'animate-spin' : ''}`} />
-          AI 긴급 발주 제안 발생 (위험 스코어 85)
-        </button>
+          {t('AI 긴급 발주 제안 발생 (위험 스코어 85)')}</button>
         <button 
           onClick={simulateBadAiProposal}
           disabled={isSimulating}
           className="flex items-center gap-2 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg shadow-md font-bold transition-all disabled:opacity-50"
         >
           <ShieldAlert className={`w-4 h-4 ${isSimulating ? 'animate-bounce' : ''}`} />
-          AI 비정상 액션 발생 (규정 위반)
-        </button>
+          {t('AI 비정상 액션 발생 (규정 위반)')}</button>
       </div>
 
       <div className="space-y-6">
         {proposals.length === 0 ? (
           <div className="flex flex-col items-center justify-center p-12 bg-gray-50 dark:bg-neutral-900/50 border border-dashed border-gray-300 dark:border-neutral-700 rounded-2xl text-gray-400">
             <Bot className="w-12 h-12 mb-4 opacity-30" />
-            <p>현재 AI가 제안한 액션이 없습니다.</p>
+            <p>{t('현재 AI가 제안한 액션이 없습니다.')}</p>
           </div>
         ) : (
           proposals.map(proposal => (
@@ -124,7 +122,7 @@ export default function ValidationGuardConsole() {
                   </div>
                 </div>
                 <div className="text-right">
-                  <div className="text-xs text-gray-500 font-bold mb-1">AI 위험 스코어</div>
+                  <div className="text-xs text-gray-500 font-bold mb-1">{t('AI 위험 스코어')}</div>
                   <div className={`text-xl font-black font-mono ${proposal.riskScore > 90 ? 'text-rose-600' : 'text-amber-500'}`}>
                     {proposal.riskScore} <span className="text-sm font-normal text-gray-400">/ 100</span>
                   </div>
@@ -139,7 +137,7 @@ export default function ValidationGuardConsole() {
 
                 {/* Layer 2: Rule based Filter */}
                 <div className="mb-6">
-                  <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Layer 2: 비즈니스 룰 기반 가드레일</h4>
+                  <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">{t('Layer 2: 비즈니스 룰 기반 가드레일')}</h4>
                   <div className={`flex items-center gap-3 p-3 rounded-lg border ${
                     proposal.layer2Passed 
                       ? 'bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-900/10 dark:border-emerald-900/50 dark:text-emerald-400' 
@@ -153,16 +151,15 @@ export default function ValidationGuardConsole() {
                 {/* Layer 3: Human-in-the-Loop */}
                 {proposal.layer2Passed && actionStatus[proposal.id] !== 'EXECUTED' && (
                   <div>
-                    <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Layer 3: Human-in-the-Loop (고위험 액션)</h4>
+                    <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">{t('Layer 3: Human-in-the-Loop (고위험 액션)')}</h4>
                     <div className="p-4 bg-amber-50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-900/50 rounded-xl mb-4">
-                      <p className="text-sm text-amber-800 dark:text-amber-400 font-semibold mb-1">인간 승인 강제 루프 가동됨</p>
+                      <p className="text-sm text-amber-800 dark:text-amber-400 font-semibold mb-1">{t('인간 승인 강제 루프 가동됨')}</p>
                       <p className="text-xs text-amber-600 dark:text-amber-500">
-                        위험 스코어가 50을 초과하므로 AI가 단독으로 트랜잭션을 체결할 수 없습니다. 최고 관리자의 <strong>물리적 슬라이더 잠금 해제</strong>가 필요합니다.
-                      </p>
+                        {t('위험 스코어가 50을 초과하므로 AI가 단독으로 트랜잭션을 체결할 수 없습니다. 최고 관리자의')}<strong>{t('물리적 슬라이더 잠금 해제')}</strong>{t('가 필요합니다.')}</p>
                     </div>
                     
                     <SliderLock 
-                      actionText="밀어서 AI 트랜잭션 최종 승인" 
+                      actionText={t('밀어서 AI 트랜잭션 최종 승인')} 
                       dangerText={`결재 금액: ${proposal.data.amount?.toLocaleString()} 원. 슬라이더를 밀면 즉시 원장 DB에 반영되며 AI의 행위에 대해 관리자가 연대 책임을 집니다.`}
                       onUnlock={() => executeAction(proposal.id)}
                     />
@@ -176,8 +173,8 @@ export default function ValidationGuardConsole() {
                         <Unlock className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
                       </div>
                       <div>
-                        <p className="font-bold text-indigo-900 dark:text-indigo-100">서명 및 체결 완료</p>
-                        <p className="text-xs text-indigo-600 dark:text-indigo-400 mt-1">Human-in-the-Loop 승인이 확인되어 ERP 백엔드에 안전하게 반영되었습니다.</p>
+                        <p className="font-bold text-indigo-900 dark:text-indigo-100">{t('서명 및 체결 완료')}</p>
+                        <p className="text-xs text-indigo-600 dark:text-indigo-400 mt-1">{t('Human-in-the-Loop 승인이 확인되어 ERP 백엔드에 안전하게 반영되었습니다.')}</p>
                       </div>
                     </div>
                   </div>

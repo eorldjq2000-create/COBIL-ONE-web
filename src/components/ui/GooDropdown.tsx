@@ -3,6 +3,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { animate, useMotionValue, useMotionValueEvent } from "motion/react";
 import { ChevronDown } from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export type DropdownItem = {
   label: string;
@@ -72,6 +73,7 @@ export function GooDropdown({
   spring = DEFAULT_SPRING,
   className,
 }: GooDropdownProps) {
+    const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const filterId = useId().replace(/[:]/g, "");
 
@@ -135,7 +137,7 @@ export function GooDropdown({
         >
           <div className="max-h-56 overflow-y-auto no-scrollbar space-y-0.5">
             {resolvedItems.length === 0 ? (
-              <div className="px-3 py-2 text-gray-400 italic text-[11px]">옵션 없음</div>
+              <div className="px-3 py-2 text-gray-400 italic text-[11px]">{t('옵션 없음')}</div>
             ) : (
               resolvedItems.map((item, idx) => (
                 <button

@@ -4,6 +4,7 @@ import React, { Suspense } from "react"
 import SnapScrollContainer from "@/components/common/SnapScrollContainer"
 import DetailDashboardTemplate from "@/components/common/DetailDashboardTemplate"
 import { HeaderWidget, ProgressWidget, RelationWidget, AuditLogWidget } from "@/components/common/DetailWidgets"
+import { useLanguage } from "@/contexts/LanguageContext";
 
 // Mock Data for Warehouse Items
 const mockWarehouseItems = [
@@ -90,6 +91,7 @@ function ShortsDashboardContent() {
 }
 
 export default function WarehouseShortsDashboard() {
+    const { t } = useLanguage();
   return (
     <div className="relative w-full h-[100dvh] overflow-hidden bg-neutral-50 dark:bg-black">
       {/* Premium Background Effects */}
@@ -97,7 +99,7 @@ export default function WarehouseShortsDashboard() {
       <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-purple-500/20 dark:bg-purple-600/10 rounded-full blur-[120px] pointer-events-none" />
       
       <div className="relative z-10 w-full h-full">
-        <Suspense fallback={<div className="p-8 text-center text-neutral-500 font-medium">대시보드 로딩 중...</div>}>
+        <Suspense fallback={<div className="p-8 text-center text-neutral-500 font-medium">{t('대시보드 로딩 중...')}</div>}>
           <ShortsDashboardContent />
         </Suspense>
       </div>

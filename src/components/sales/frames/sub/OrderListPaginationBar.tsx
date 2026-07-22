@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface OrderListPaginationBarProps {
   currentPage: number;
@@ -20,6 +21,7 @@ export default function OrderListPaginationBar({
   onPageChange,
   onPageSizeChange,
 }: OrderListPaginationBarProps) {
+    const { t } = useLanguage();
   if (totalItems === 0) return null;
 
   const startItem = (currentPage - 1) * pageSize + 1;
@@ -28,7 +30,7 @@ export default function OrderListPaginationBar({
   return (
     <div className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-gray-200 dark:border-neutral-800 text-xs text-gray-500">
       <div className="flex items-center gap-2">
-        <span>페이지 당 항목:</span>
+        <span>{t('페이지 당 항목:')}</span>
         <select
           value={pageSize}
           onChange={(e) => {
@@ -37,13 +39,12 @@ export default function OrderListPaginationBar({
           }}
           className="px-2 py-1 border border-gray-300 dark:border-neutral-700 rounded-md bg-transparent font-medium"
         >
-          <option value={10}>10개씩</option>
-          <option value={20}>20개씩</option>
-          <option value={50}>50개씩</option>
+          <option value={10}>{t('10개씩')}</option>
+          <option value={20}>{t('20개씩')}</option>
+          <option value={50}>{t('50개씩')}</option>
         </select>
         <span className="ml-2 font-medium">
-          총 {totalItems}개 중 {startItem}-{endItem} 표시
-        </span>
+          {t('총')}{totalItems}{t('개 중')}{startItem}-{endItem} {t('표시')}</span>
       </div>
 
       <div className="flex items-center gap-1">

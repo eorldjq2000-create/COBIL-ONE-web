@@ -3,6 +3,7 @@
 import React from 'react'
 import { LayoutGrid, FolderClosed, Edit2, Trash2, Save, X, Plus } from 'lucide-react'
 import { Folder } from "@/hooks/useWarehouseDetail"
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface WarehouseFolderListProps {
   folders: Folder[]
@@ -51,6 +52,7 @@ export default function WarehouseFolderList({
   handleSaveFolderName,
   setDeletingFolder
 }: WarehouseFolderListProps) {
+    const { t } = useLanguage();
 
   const renderFolderItem = (folder: Folder) => (
     <div 
@@ -98,14 +100,14 @@ export default function WarehouseFolderList({
             <button 
               onClick={() => { setEditingFolderId(folder.folder_id); setEditingFolderName(folder.folder_name); }} 
               className="p-1.5 text-neutral-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-md transition-colors"
-              title="수정"
+              title={t('수정')}
             >
               <Edit2 className="w-4 h-4" />
             </button>
             <button 
               onClick={() => setDeletingFolder(folder)} 
               className="p-1.5 text-neutral-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-md transition-colors"
-              title="삭제"
+              title={t('삭제')}
             >
               <Trash2 className="w-4 h-4" />
             </button>
@@ -131,7 +133,7 @@ export default function WarehouseFolderList({
         }`}
       >
         <LayoutGrid className="w-4 h-4 md:w-5 md:h-5 shrink-0" />
-        <span className="whitespace-nowrap text-sm md:text-base">전체 자재 보기</span>
+        <span className="whitespace-nowrap text-sm md:text-base">{t('전체 자재 보기')}</span>
       </button>
 
       <div className="hidden md:block my-2 border-t border-neutral-200 dark:border-neutral-800"></div>
@@ -139,8 +141,7 @@ export default function WarehouseFolderList({
       <div className="flex flex-row md:flex-col gap-2 md:gap-4 md:space-y-4 shrink-0">
         <div className="flex flex-row md:flex-col gap-2 md:gap-0 items-center md:items-stretch">
           <div className="hidden md:flex text-xs font-semibold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider pl-3 mb-2 items-center justify-between">
-            일반 자재
-            <span className="bg-neutral-100 dark:bg-neutral-800 text-neutral-500 px-2 py-0.5 rounded-full text-[10px]">{generalFolders.length}</span>
+            {t('일반 자재')}<span className="bg-neutral-100 dark:bg-neutral-800 text-neutral-500 px-2 py-0.5 rounded-full text-[10px]">{generalFolders.length}</span>
           </div>
           <div className="flex flex-row md:flex-col gap-2 md:gap-1 md:space-y-1">
             {generalFolders.map(folder => (
@@ -149,15 +150,14 @@ export default function WarehouseFolderList({
               </div>
             ))}
             {generalFolders.length === 0 && (
-              <div className="hidden md:block px-3 py-2 text-sm text-neutral-400 dark:text-neutral-500 italic">폴더가 없습니다.</div>
+              <div className="hidden md:block px-3 py-2 text-sm text-neutral-400 dark:text-neutral-500 italic">{t('폴더가 없습니다.')}</div>
             )}
           </div>
         </div>
 
         <div className="flex flex-row md:flex-col gap-2 md:gap-0 items-center md:items-stretch">
           <div className="hidden md:flex text-xs font-semibold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider pl-3 mb-2 items-center justify-between">
-            소모품 (유통기한)
-            <span className="bg-neutral-100 dark:bg-neutral-800 text-neutral-500 px-2 py-0.5 rounded-full text-[10px]">{consumableFolders.length}</span>
+            {t('소모품 (유통기한)')}<span className="bg-neutral-100 dark:bg-neutral-800 text-neutral-500 px-2 py-0.5 rounded-full text-[10px]">{consumableFolders.length}</span>
           </div>
           <div className="flex flex-row md:flex-col gap-2 md:gap-1 md:space-y-1">
             {consumableFolders.map(folder => (
@@ -166,7 +166,7 @@ export default function WarehouseFolderList({
               </div>
             ))}
             {consumableFolders.length === 0 && (
-              <div className="hidden md:block px-3 py-2 text-sm text-neutral-400 dark:text-neutral-500 italic">폴더가 없습니다.</div>
+              <div className="hidden md:block px-3 py-2 text-sm text-neutral-400 dark:text-neutral-500 italic">{t('폴더가 없습니다.')}</div>
             )}
           </div>
         </div>
@@ -179,7 +179,7 @@ export default function WarehouseFolderList({
               value={newFolderName}
               onChange={e => setNewFolderName(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && handleAddFolder()}
-              placeholder="폴더 이름..."
+              placeholder={t('폴더 이름...')}
               className="w-full p-2 text-sm bg-white dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:border-blue-500 text-neutral-850 dark:text-white"
             />
             <select 
@@ -187,12 +187,12 @@ export default function WarehouseFolderList({
               onChange={e => setNewFolderType(e.target.value as "GENERAL" | "CONSUMABLE")}
               className="w-full p-2 text-sm bg-white dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:border-blue-500 text-neutral-850 dark:text-white"
             >
-              <option value="GENERAL">일반 자재</option>
-              <option value="CONSUMABLE">소모품</option>
+              <option value="GENERAL">{t('일반 자재')}</option>
+              <option value="CONSUMABLE">{t('소모품')}</option>
             </select>
             <div className="flex gap-2">
-              <button onClick={() => setIsAddingFolder(false)} className="flex-1 p-2 text-sm text-neutral-600 bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-300 rounded-lg hover:bg-neutral-300 dark:hover:bg-neutral-700">취소</button>
-              <button onClick={handleAddFolder} className="flex-1 p-2 text-sm text-white bg-blue-600 rounded-lg hover:bg-blue-700 font-medium">추가</button>
+              <button onClick={() => setIsAddingFolder(false)} className="flex-1 p-2 text-sm text-neutral-600 bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-300 rounded-lg hover:bg-neutral-300 dark:hover:bg-neutral-700">{t('취소')}</button>
+              <button onClick={handleAddFolder} className="flex-1 p-2 text-sm text-white bg-blue-600 rounded-lg hover:bg-blue-700 font-medium">{t('추가')}</button>
             </div>
           </div>
         ) : (
@@ -201,7 +201,7 @@ export default function WarehouseFolderList({
             className="flex items-center justify-center md:justify-start gap-2 md:gap-3 px-4 py-2 md:p-3 mt-0 md:mt-2 rounded-full md:rounded-xl border border-dashed border-neutral-300 dark:border-neutral-700 text-neutral-500 hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors shrink-0"
           >
             <Plus className="w-4 h-4 md:w-5 md:h-5" />
-            <span className="whitespace-nowrap text-sm md:text-base">새 폴더 추가</span>
+            <span className="whitespace-nowrap text-sm md:text-base">{t('새 폴더 추가')}</span>
           </button>
         )}
       </div>

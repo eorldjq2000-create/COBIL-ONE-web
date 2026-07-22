@@ -8,6 +8,7 @@ import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Plus, Trash2, X, P
 import { toast } from "sonner"
 import Link from "next/link"
 import { getPlanLimits } from "@/lib/planLimits"
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface AppEvent {
   id: string
@@ -29,6 +30,7 @@ const COLORS = [
 ]
 
 export default function DashboardCalendar() {
+    const { t } = useLanguage();
   const { appUser } = useAuth()
   const [currentDate, setCurrentDate] = useState(new Date())
   const [events, setEvents] = useState<AppEvent[]>([])
@@ -217,8 +219,7 @@ export default function DashboardCalendar() {
           onClick={() => setActiveTab('my')}
           className={`pb-3 text-sm font-bold border-b-2 transition-colors ${activeTab === 'my' ? 'border-blue-500 text-blue-600 dark:text-blue-400' : 'border-transparent text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300'}`}
         >
-          내 캘린더
-        </button>
+          {t('내 캘린더')}</button>
         <button 
           onClick={() => {
             if (canUseIntegrated) {
@@ -229,8 +230,7 @@ export default function DashboardCalendar() {
           }}
           className={`pb-3 text-sm font-bold border-b-2 transition-colors flex items-center gap-1 ${activeTab === 'all' ? 'border-blue-500 text-blue-600 dark:text-blue-400' : 'border-transparent text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300'}`}
         >
-          통합 캘린더
-          {!canUseIntegrated && <span className="ml-1 w-4 h-4 flex items-center justify-center bg-amber-100 text-amber-600 rounded-full text-[10px]">🔒</span>}
+          {t('통합 캘린더')}{!canUseIntegrated && <span className="ml-1 w-4 h-4 flex items-center justify-center bg-amber-100 text-amber-600 rounded-full text-[10px]">🔒</span>}
         </button>
       </div>
 
@@ -245,8 +245,7 @@ export default function DashboardCalendar() {
             <ChevronLeft className="w-5 h-5" />
           </button>
           <span className="text-lg font-bold min-w-[100px] text-center">
-            {year}년 {month + 1}월
-          </span>
+            {year}{t('년')}{month + 1}{t('월')}</span>
           <button onClick={nextMonth} className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-lg transition-colors">
             <ChevronRight className="w-5 h-5" />
           </button>
@@ -320,8 +319,7 @@ export default function DashboardCalendar() {
                       })}
                       {dayEvents.length > 3 && (
                         <div className="text-[10px] text-neutral-500 font-medium pl-1">
-                          +{dayEvents.length - 3}개 더보기
-                        </div>
+                          +{dayEvents.length - 3}{t('개 더보기')}</div>
                       )}
                     </div>
                   </div>
@@ -339,8 +337,7 @@ export default function DashboardCalendar() {
             <div className="p-4 border-b border-neutral-100 dark:border-neutral-800 flex items-center justify-between">
               <h3 className="text-lg font-bold flex items-center gap-2">
                 <CalendarIcon className="w-5 h-5 text-blue-500" />
-                {selectedDate} 일정
-              </h3>
+                {selectedDate} {t('일정')}</h3>
               <button onClick={() => setIsModalOpen(false)} className="p-2 text-neutral-400 hover:text-neutral-900 dark:hover:text-white rounded-lg">
                 <X className="w-5 h-5" />
               </button>
@@ -349,7 +346,7 @@ export default function DashboardCalendar() {
             <div className="p-4 flex-1 overflow-y-auto space-y-4 bg-neutral-50 dark:bg-neutral-950">
               {/* Existing Events */}
               {selectedDateEvents.length === 0 ? (
-                <div className="text-center py-8 text-neutral-400 text-sm">등록된 일정이 없습니다.</div>
+                <div className="text-center py-8 text-neutral-400 text-sm">{t('등록된 일정이 없습니다.')}</div>
               ) : (
                 <div className="space-y-2">
                   {selectedDateEvents.map(ev => {
@@ -363,20 +360,20 @@ export default function DashboardCalendar() {
                             {ev.date} {ev.end_date && ev.end_date !== ev.date && `~ ${ev.end_date}`}
                           </p>
                           {ev.description && <p className="text-xs text-neutral-500 mt-1">{ev.description}</p>}
-                          <p className="text-[10px] text-neutral-400 mt-2">작성자: {ev.created_by}</p>
+                          <p className="text-[10px] text-neutral-400 mt-2">{t('작성자:')}{ev.created_by}</p>
                         </div>
                         <div className="flex items-center gap-1">
                           <button 
                             onClick={() => handleEditClick(ev)}
                             className="p-1.5 text-neutral-400 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-md transition-colors"
-                            title="수정"
+                            title={t('수정')}
                           >
                             <Pencil className="w-4 h-4" />
                           </button>
                           <button 
                             onClick={() => handleDeleteEvent(ev.id)}
                             className="p-1.5 text-neutral-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md transition-colors"
-                            title="삭제"
+                            title={t('삭제')}
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -397,21 +394,21 @@ export default function DashboardCalendar() {
               <div className="space-y-3">
                 <input 
                   type="text" 
-                  placeholder="일정 제목" 
+                  placeholder={t('일정 제목')} 
                   value={newEventTitle}
                   onChange={e => setNewEventTitle(e.target.value)}
                   className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent focus:ring-2 focus:ring-blue-500 outline-none"
                 />
                 <input 
                   type="text" 
-                  placeholder="상세 내용 (선택)" 
+                  placeholder={t('상세 내용 (선택)')} 
                   value={newEventDesc}
                   onChange={e => setNewEventDesc(e.target.value)}
                   className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent focus:ring-2 focus:ring-blue-500 outline-none"
                 />
                 <div className="flex items-center gap-4">
                   <div className="flex-1 flex items-center gap-2">
-                    <span className="text-sm font-medium text-neutral-600 dark:text-neutral-400 shrink-0">시작일:</span>
+                    <span className="text-sm font-medium text-neutral-600 dark:text-neutral-400 shrink-0">{t('시작일:')}</span>
                     <input 
                       type="date" 
                       value={newEventStartDate}
@@ -423,7 +420,7 @@ export default function DashboardCalendar() {
                     />
                   </div>
                   <div className="flex-1 flex items-center gap-2">
-                    <span className="text-sm font-medium text-neutral-600 dark:text-neutral-400 shrink-0">종료일:</span>
+                    <span className="text-sm font-medium text-neutral-600 dark:text-neutral-400 shrink-0">{t('종료일:')}</span>
                     <input 
                       type="date" 
                       value={newEventEndDate}
@@ -448,8 +445,7 @@ export default function DashboardCalendar() {
                         onClick={handleCancelEdit}
                         className="px-3 py-2 rounded-lg text-sm font-medium text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
                       >
-                        취소
-                      </button>
+                        {t('취소')}</button>
                     )}
                     <button 
                       onClick={handleSaveEvent}
@@ -475,16 +471,14 @@ export default function DashboardCalendar() {
               <div className="absolute inset-0 opacity-20 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] mix-blend-overlay"></div>
               <Lock className="w-12 h-12 text-blue-200 mx-auto mb-4" />
               <h3 className="text-xl font-extrabold text-white mb-2 relative z-10">
-                회사 통합 캘린더 기능
-              </h3>
-              <p className="text-blue-100 text-sm relative z-10">이 기능은 상위 요금제 전용 프리미엄 기능입니다.</p>
+                {t('회사 통합 캘린더 기능')}</h3>
+              <p className="text-blue-100 text-sm relative z-10">{t('이 기능은 상위 요금제 전용 프리미엄 기능입니다.')}</p>
             </div>
             
             <div className="p-6 text-center">
               <p className="text-neutral-600 dark:text-neutral-400 mb-6 leading-relaxed text-sm">
-                코빌원(COBIL-ONE)을 업그레이드하고<br/>
-                제한 없이 모든 강력한 기능들을 마음껏 사용해 보세요!
-              </p>
+                {t('코빌원(COBIL-ONE)을 업그레이드하고')}<br/>
+                {t('제한 없이 모든 강력한 기능들을 마음껏 사용해 보세요!')}</p>
               
               <div className="flex flex-col gap-3">
                 <Link 
@@ -493,14 +487,12 @@ export default function DashboardCalendar() {
                   className="w-full py-3 px-4 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition-colors shadow-lg shadow-blue-600/30 flex items-center justify-center gap-2"
                 >
                   <CreditCard className="w-5 h-5" />
-                  요금제 업그레이드 하기
-                </Link>
+                  {t('요금제 업그레이드 하기')}</Link>
                 <button 
                   onClick={() => setShowUpgradeModal(false)} 
                   className="w-full py-3 px-4 text-neutral-500 font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl transition-colors"
                 >
-                  나중에 하기
-                </button>
+                  {t('나중에 하기')}</button>
               </div>
             </div>
             

@@ -4,8 +4,10 @@ import { useState, useEffect } from "react";
 import { useShipmentCreator } from "@/hooks/useShipmentCreator";
 import { ArrowLeft, Navigation, MapPin, Truck, ShieldAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function NewShipmentPage() {
+    const { t } = useLanguage();
   const router = useRouter();
   const {
     orders,
@@ -52,7 +54,7 @@ export default function NewShipmentPage() {
         <button onClick={() => router.back()} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full">
           <ArrowLeft className="w-5 h-5 text-slate-600 dark:text-slate-400" />
         </button>
-        <h2 className="text-2xl font-bold">신규 출하 지시 및 피킹 등록</h2>
+        <h2 className="text-2xl font-bold">{t('신규 출하 지시 및 피킹 등록')}</h2>
       </div>
 
       <div className="bg-white dark:bg-slate-900 rounded-[24px] border border-slate-100 dark:border-slate-800 p-6 shadow-sm space-y-6">
@@ -61,7 +63,7 @@ export default function NewShipmentPage() {
           <div className="p-4 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/50 rounded-2xl flex items-start gap-3">
             <ShieldAlert className="w-5 h-5 text-red-500 mt-0.5 flex-shrink-0" />
             <div>
-              <h4 className="text-sm font-bold text-red-650 dark:text-red-400">수출 대금 거절 리스크 감지로 인해 출하가 잠금되었습니다.</h4>
+              <h4 className="text-sm font-bold text-red-650 dark:text-red-400">{t('수출 대금 거절 리스크 감지로 인해 출하가 잠금되었습니다.')}</h4>
               <p className="text-xs text-red-500 dark:text-red-400/80 mt-1 leading-relaxed">{lcAlertDetails}</p>
             </div>
           </div>
@@ -69,13 +71,13 @@ export default function NewShipmentPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div>
-            <label className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">출하 대상 수주서 선택</label>
+            <label className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">{t('출하 대상 수주서 선택')}</label>
             <select
               value={selectedOrderId}
               onChange={(e) => handleOrderChange(e.target.value)}
               className="w-full border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-xl px-4 py-2.5 text-sm"
             >
-              <option value="">출고 대기 중인 수주서를 선택하세요</option>
+              <option value="">{t('출고 대기 중인 수주서를 선택하세요')}</option>
               {orders.map(o => (
                 <option key={o.id} value={o.id}>{o.client_name} ({o.order_number})</option>
               ))}
@@ -83,23 +85,23 @@ export default function NewShipmentPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">배송 택배사</label>
+            <label className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">{t('배송 택배사')}</label>
             <input
               type="text"
               value={carrier}
               onChange={(e) => setCarrier(e.target.value)}
-              placeholder="예: CJ대한통운, 우체국 등"
+              placeholder={t('예: CJ대한통운, 우체국 등')}
               className="w-full border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-xl px-4 py-2.5 text-sm"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">운송장 번호</label>
+            <label className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">{t('운송장 번호')}</label>
             <input
               type="text"
               value={invoiceNo}
               onChange={(e) => setInvoiceNo(e.target.value)}
-              placeholder="운송장 번호를 입력하세요"
+              placeholder={t('운송장 번호를 입력하세요')}
               className="w-full border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-xl px-4 py-2.5 text-sm"
             />
           </div>
@@ -110,20 +112,19 @@ export default function NewShipmentPage() {
           <div className="flex justify-between items-center mb-4">
             <div className="flex items-center space-x-2">
               <Navigation className="w-5 h-5 text-indigo-500 animate-bounce" />
-              <h3 className="text-lg font-bold">최적 동선 스마트 피킹 가이드 (Bin Sort)</h3>
+              <h3 className="text-lg font-bold">{t('최적 동선 스마트 피킹 가이드 (Bin Sort)')}</h3>
             </div>
             <span className="text-xs text-indigo-500 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/20 border border-indigo-100 dark:border-indigo-900/50 px-2.5 py-1 rounded-full font-semibold">
-              자재 창고 왕복 방지 동선 정렬 완료
-            </span>
+              {t('자재 창고 왕복 방지 동선 정렬 완료')}</span>
           </div>
 
           <table className="w-full text-left text-sm text-slate-600 dark:text-slate-300">
             <thead>
               <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-400 dark:text-slate-500 font-semibold">
-                <th className="py-2.5">피킹 순번</th>
-                <th className="py-2.5">자재 품목명</th>
-                <th className="py-2.5">출고 수량</th>
-                <th className="py-2.5">적치 위치 (Bin Location)</th>
+                <th className="py-2.5">{t('피킹 순번')}</th>
+                <th className="py-2.5">{t('자재 품목명')}</th>
+                <th className="py-2.5">{t('출고 수량')}</th>
+                <th className="py-2.5">{t('적치 위치 (Bin Location)')}</th>
               </tr>
             </thead>
             <tbody>
@@ -131,7 +132,7 @@ export default function NewShipmentPage() {
                 <tr key={idx} className="border-b border-slate-50 dark:border-slate-800/40 hover:bg-slate-50/50 dark:hover:bg-slate-800/20 transition-colors">
                   <td className="py-3 font-mono font-bold text-slate-400">{idx + 1}</td>
                   <td className="py-3 font-semibold text-slate-700 dark:text-slate-200">{item.item_name}</td>
-                  <td className="py-3 font-bold text-slate-800 dark:text-white font-mono">{item.qty}개</td>
+                  <td className="py-3 font-bold text-slate-800 dark:text-white font-mono">{item.qty}{t('개')}</td>
                   <td className="py-3 font-mono text-indigo-500 dark:text-indigo-400 flex items-center space-x-1">
                     <MapPin className="w-3.5 h-3.5 flex-shrink-0" />
                     <span>{item.bin_location_code}</span>
@@ -143,8 +144,7 @@ export default function NewShipmentPage() {
 
           {pickingList.length === 0 && (
             <div className="text-center py-16 text-slate-400">
-              출고 대기 품목이 없습니다. 상단에서 수주서를 선택해 주세요.
-            </div>
+              {t('출고 대기 품목이 없습니다. 상단에서 수주서를 선택해 주세요.')}</div>
           )}
         </div>
 
@@ -160,7 +160,7 @@ export default function NewShipmentPage() {
               }`}
             >
               <Truck className="w-5 h-5" />
-              <span>출하 지시 발행</span>
+              <span>{t('출하 지시 발행')}</span>
             </button>
           </div>
         )}

@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { AlertTriangle, Lock, Unlock, ShieldAlert } from 'lucide-react';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface SliderLockProps {
   onUnlock: () => void;
@@ -14,6 +15,7 @@ export default function SliderLock({
   actionText = '밀어서 승인 해제',
   dangerText = '이 작업은 영구적으로 원장을 수정/삭제합니다.',
 }: SliderLockProps) {
+    const { t } = useLanguage();
   const [sliderValue, setSliderValue] = useState(0);
   const [isUnlocked, setIsUnlocked] = useState(false);
   const sliderRef = useRef<HTMLInputElement>(null);
@@ -40,7 +42,7 @@ export default function SliderLock({
       <div className="flex items-start gap-3 mb-4">
         <ShieldAlert className="w-5 h-5 text-red-600 dark:text-red-400 mt-0.5 flex-shrink-0" />
         <div>
-          <h4 className="text-sm font-bold text-red-800 dark:text-red-300">파괴적 액션 록 (Slider Lock) 가동</h4>
+          <h4 className="text-sm font-bold text-red-800 dark:text-red-300">{t('파괴적 액션 록 (Slider Lock) 가동')}</h4>
           <p className="text-xs text-red-600 dark:text-red-400 mt-1">{dangerText}</p>
         </div>
       </div>

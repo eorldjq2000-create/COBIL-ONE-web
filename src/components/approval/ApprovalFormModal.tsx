@@ -7,6 +7,7 @@ import { db } from '@/lib/firebase';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { RankWeight } from '@/contexts/AuthContext';
 import { ApprovalStep } from '@/hooks/usePurchaseOrders';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface ApprovalFormModalProps {
   isOpen: boolean;
@@ -37,6 +38,7 @@ export default function ApprovalFormModal({
   onSubmit,
   appUser
 }: ApprovalFormModalProps) {
+    const { t } = useLanguage();
   const [docType, setDocType] = useState('기안서');
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
@@ -196,8 +198,7 @@ export default function ApprovalFormModal({
       <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-lg border border-gray-200 dark:border-neutral-800 overflow-hidden flex flex-col">
         <div className="flex items-center justify-between p-5 border-b dark:border-neutral-850">
           <h2 className="font-extrabold text-lg text-gray-900 dark:text-white flex items-center gap-2">
-            📝 신규 전자결재 기안 등록
-          </h2>
+            {t('📝 신규 전자결재 기안 등록')}</h2>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition">
             <X className="w-5 h-5" />
           </button>
@@ -206,36 +207,36 @@ export default function ApprovalFormModal({
         <form onSubmit={handleSubmit} className="p-5 flex-1 overflow-y-auto custom-scrollbar space-y-4 max-h-[75vh]">
           {/* 기안 종류 선택 */}
           <div>
-            <label className="text-xs text-gray-400 font-bold block mb-1">결재 문서 양식 *</label>
+            <label className="text-xs text-gray-400 font-bold block mb-1">{t('결재 문서 양식 *')}</label>
             <select
               value={docType}
               onChange={e => setDocType(e.target.value)}
               className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-white dark:bg-neutral-900 text-gray-800 dark:text-white"
             >
-              {DOC_TYPES.map(t => (
-                <option key={t} value={t}>{t}</option>
+              {DOC_TYPES.map(doc => (
+                <option key={doc} value={doc}>{t(doc)}</option>
               ))}
             </select>
           </div>
 
           {/* 다중 결재선 지정 UI */}
           <div className="border border-indigo-100 dark:border-indigo-900/30 rounded-2xl p-4 bg-indigo-50/50 dark:bg-indigo-900/10">
-            <label className="block text-xs font-bold text-indigo-700 dark:text-indigo-400 mb-2">다중 결재선 지정 (직급순 자동 정렬)</label>
+            <label className="block text-xs font-bold text-indigo-700 dark:text-indigo-400 mb-2">{t('다중 결재선 지정 (직급순 자동 정렬)')}</label>
             <div className="flex gap-2 flex-wrap items-center mb-3">
               {selectedApproverIds.map((uid, index) => {
                 const s = availableStaff.find(x => x.id === uid);
                 return (
                   <div key={uid} className="flex items-center gap-1.5 bg-indigo-100 dark:bg-indigo-800 text-indigo-800 dark:text-indigo-200 px-3 py-1.5 rounded-full text-xs font-bold border border-indigo-200 dark:border-indigo-700">
-                    <span className="opacity-50 text-[10px]">{index + 1}차</span>
+                    <span className="opacity-50 text-[10px]">{index + 1}{t('차')}</span>
                     {s?.user_name} {s?.rank}
                     <button type="button" onClick={() => setSelectedApproverIds(prev => prev.filter(id => id !== uid))} className="hover:text-red-500 ml-1"><X className="w-3 h-3"/></button>
                   </div>
                 );
               })}
-              {selectedApproverIds.length === 0 && <span className="text-xs text-red-500 font-bold">결재자를 1명 이상 추가해주세요.</span>}
+              {selectedApproverIds.length === 0 && <span className="text-xs text-red-500 font-bold">{t('결재자를 1명 이상 추가해주세요.')}</span>}
             </div>
             <select value="" onChange={e => handleApproverSelect(e.target.value)} className="w-full p-2 rounded-xl border border-gray-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-xs font-bold text-gray-700 dark:text-gray-300">
-              <option value="">+ 결재자 추가 (동일 지점 상급자 / 본사 임원)</option>
+              <option value="">{t('+ 결재자 추가 (동일 지점 상급자 / 본사 임원)')}</option>
               {availableStaff.filter(s => !selectedApproverIds.includes(s.id)).map(s => (
                 <option key={s.id} value={s.id}>{s.branch !== appUser?.branch ? `[${s.branch}] ` : ''}{s.user_name} {s.rank}</option>
               ))}
@@ -246,7 +247,7 @@ export default function ApprovalFormModal({
           {docType === '휴가신청서' ? (
             <div className="space-y-4 border-t dark:border-neutral-800 pt-4 animate-in slide-in-from-top-2">
               <div>
-                <label className="text-xs text-gray-400 font-bold block mb-1">휴가 종류 및 분류 *</label>
+                <label className="text-xs text-gray-400 font-bold block mb-1">{t('휴가 종류 및 분류 *')}</label>
                 <select
                   value={leaveType}
                   onChange={e => setLeaveType(e.target.value)}
@@ -262,15 +263,14 @@ export default function ApprovalFormModal({
               {leaveType === 'ANNUAL_HOUR' && (
                 <div className="animate-in slide-in-from-top-1">
                   <label className="text-xs text-indigo-650 dark:text-indigo-400 font-bold block mb-1">
-                    ⏱️ 연차 사용 시간 (시간 단위)
-                  </label>
+                    {t('⏱️ 연차 사용 시간 (시간 단위)')}</label>
                   <select
                     value={leaveHours}
                     onChange={e => setLeaveHours(e.target.value)}
                     className="w-full px-3 py-2 border border-indigo-300 dark:border-indigo-800 rounded-lg text-sm bg-white dark:bg-neutral-900 text-indigo-600 dark:text-indigo-400 font-black"
                   >
                     {[1, 2, 3, 4, 5, 6, 7, 8].map(h => (
-                      <option key={h} value={h}>{h}시간 사용</option>
+                      <option key={h} value={h}>{h}{t('시간 사용')}</option>
                     ))}
                   </select>
                 </div>
@@ -279,7 +279,7 @@ export default function ApprovalFormModal({
               {/* 시작일 및 종료일 */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs text-gray-400 font-bold block mb-1">시작일 *</label>
+                  <label className="text-xs text-gray-400 font-bold block mb-1">{t('시작일 *')}</label>
                   <input
                     required
                     type="date"
@@ -290,7 +290,7 @@ export default function ApprovalFormModal({
                 </div>
                 {leaveType !== 'ANNUAL_HOUR' && (
                   <div>
-                    <label className="text-xs text-gray-400 font-bold block mb-1">종료일</label>
+                    <label className="text-xs text-gray-400 font-bold block mb-1">{t('종료일')}</label>
                     <input
                       type="date"
                       value={endDate}
@@ -303,11 +303,11 @@ export default function ApprovalFormModal({
 
               {/* 사유 */}
               <div>
-                <label className="text-xs text-gray-400 font-bold block mb-1">휴가 사유</label>
+                <label className="text-xs text-gray-400 font-bold block mb-1">{t('휴가 사유')}</label>
                 <textarea
                   value={reason}
                   onChange={e => setReason(e.target.value)}
-                  placeholder="예: 개인 사정 및 가사로 인한 휴가 사용"
+                  placeholder={t('예: 개인 사정 및 가사로 인한 휴가 사용')}
                   className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-xs bg-transparent text-gray-800 dark:text-white focus:outline-none min-h-16"
                 />
               </div>
@@ -316,34 +316,34 @@ export default function ApprovalFormModal({
             // 일반 기안서 양식 입력 폼
             <div className="space-y-4 border-t dark:border-neutral-800 pt-4 animate-in slide-in-from-top-2">
               <div>
-                <label className="text-xs text-gray-400 font-bold block mb-1">기안 제목 *</label>
+                <label className="text-xs text-gray-400 font-bold block mb-1">{t('기안 제목 *')}</label>
                 <input
                   required
                   type="text"
                   value={title}
                   onChange={e => setTitle(e.target.value)}
-                  placeholder="예: 비품 구입에 따른 지출 청구"
+                  placeholder={t('예: 비품 구입에 따른 지출 청구')}
                   className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent text-gray-800 dark:text-white focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="text-xs text-gray-400 font-bold block mb-1">청구 금액 (선택 - 숫자만 기입)</label>
+                <label className="text-xs text-gray-400 font-bold block mb-1">{t('청구 금액 (선택 - 숫자만 기입)')}</label>
                 <input
                   type="number"
                   value={amount}
                   onChange={e => setAmount(e.target.value)}
-                  placeholder="예: 350000"
+                  placeholder={t('예: 350000')}
                   className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent text-gray-800 dark:text-white focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="text-xs text-gray-400 font-bold block mb-1">기안 상세 내용</label>
+                <label className="text-xs text-gray-400 font-bold block mb-1">{t('기안 상세 내용')}</label>
                 <textarea
                   value={content}
                   onChange={e => setContent(e.target.value)}
-                  placeholder="결재권자가 파악할 수 있도록 구체적인 용도 및 비즈니스 의도를 기재해 주세요."
+                  placeholder={t('결재권자가 파악할 수 있도록 구체적인 용도 및 비즈니스 의도를 기재해 주세요.')}
                   className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-xs bg-transparent text-gray-800 dark:text-white focus:outline-none min-h-28"
                 />
               </div>
@@ -356,8 +356,7 @@ export default function ApprovalFormModal({
               onClick={onClose}
               className="flex-1 py-2.5 border border-gray-300 dark:border-neutral-700 rounded-xl text-sm font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-neutral-800 transition"
             >
-              취소
-            </button>
+              {t('취소')}</button>
             <button
               type="submit"
               disabled={processing}

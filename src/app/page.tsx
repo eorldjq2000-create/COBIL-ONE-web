@@ -3,8 +3,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Footer from '@/components/Footer';
 import { Layers, Cpu, Truck, Globe, LineChart, RefreshCcw, Calendar, RotateCcw, FileSignature, Users, Network, Lock, BookOpen, Bot, FileSpreadsheet, Mic, LayoutDashboard, Headset } from 'lucide-react';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function CinematicLanding() {
+    const { t } = useLanguage();
   const [step, setStep] = useState<number>(0); // 0: 도시 비디오, 1: 사무실 비디오, 2: 모니터 HUD
   const [isAnimating, setIsAnimating] = useState<boolean>(false);
 
@@ -117,14 +119,12 @@ export default function CinematicLanding() {
         >
           <div className="w-full max-w-4xl">
             <h1 className="text-4xl sm:text-6xl md:text-7xl font-extrabold tracking-tight leading-none mb-6 drop-shadow-[0_4px_25px_rgba(0,0,0,0.9)]">
-              비즈니스의 모든 흐름이<br />
+              {t('비즈니스의 모든 흐름이')}<br />
               <span className="text-cyan-400 drop-shadow-[0_0_30px_rgba(34,211,238,0.5)]">
-                투명해지는 순간.
-              </span>
+                {t('투명해지는 순간.')}</span>
             </h1>
             <p className="text-lg md:text-2xl text-gray-200 font-light drop-shadow-md max-w-2xl leading-relaxed">
-              스크롤을 내려 글로벌 공급망 내부의 실시간 AI 모듈로 진입하세요.
-            </p>
+              {t('스크롤을 내려 글로벌 공급망 내부의 실시간 AI 모듈로 진입하세요.')}</p>
           </div>
         </div>
 
@@ -222,11 +222,9 @@ export default function CinematicLanding() {
       >
         <div className="text-center mb-24 px-4">
           <h1 className="text-4xl md:text-6xl font-bold text-white mb-6 tracking-tight leading-tight">
-            압도적인 비즈니스 효율,<br/>지금 경험할 차례입니다.
-          </h1>
+            {t('압도적인 비즈니스 효율,')}<br/>{t('지금 경험할 차례입니다.')}</h1>
           <p className="text-lg md:text-xl text-zinc-400 mb-10">
-            COBIL-ONE 플랫폼과 함께 당신의 업무를 한 차원 높이세요.
-          </p>
+            {t('COBIL-ONE 플랫폼과 함께 당신의 업무를 한 차원 높이세요.')}</p>
           
           {/* 14일 무료 체험 강조 뱃지 */}
           <div className="flex justify-center mb-8">
@@ -235,16 +233,14 @@ export default function CinematicLanding() {
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-cyan-500"></span>
               </span>
-              신규 가입 시 14일간 모든 모듈 무제한 무료 체험
-            </div>
+              {t('신규 가입 시 14일간 모든 모듈 무제한 무료 체험')}</div>
           </div>
 
           <a 
             href="/dashboard" 
             className="inline-flex items-center justify-center px-10 py-5 bg-white text-black rounded-full font-bold text-lg hover:bg-zinc-200 hover:scale-105 transition-all shadow-[0_0_40px_rgba(255,255,255,0.2)]"
           >
-            COBIL-ONE 시작하기
-          </a>
+            {t('COBIL-ONE 시작하기')}</a>
         </div>
       </div>
 

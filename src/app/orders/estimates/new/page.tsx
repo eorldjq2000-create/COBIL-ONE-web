@@ -7,6 +7,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2, Save, ArrowLeft } from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface Client {
   id: string;
@@ -28,6 +29,7 @@ interface SelectedItem {
 }
 
 export default function NewCustomerEstimatePage() {
+    const { t } = useLanguage();
   const { appUser } = useAuth();
   const router = useRouter();
 
@@ -167,13 +169,13 @@ export default function NewCustomerEstimatePage() {
         <button onClick={() => router.back()} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full">
           <ArrowLeft className="w-5 h-5 text-slate-600 dark:text-slate-400" />
         </button>
-        <h2 className="text-2xl font-bold text-slate-800 dark:text-white">신규 견적서 작성</h2>
+        <h2 className="text-2xl font-bold text-slate-800 dark:text-white">{t('신규 견적서 작성')}</h2>
       </div>
 
       <div className="bg-white dark:bg-slate-900 rounded-[24px] border border-slate-100 dark:border-slate-800 p-6 shadow-sm space-y-6">
         <div className="grid grid-cols-2 gap-6">
           <div>
-            <label className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">견적 번호</label>
+            <label className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">{t('견적 번호')}</label>
             <input 
               type="text" 
               value={estimateNo} 
@@ -182,20 +184,20 @@ export default function NewCustomerEstimatePage() {
             />
           </div>
           <div>
-            <label className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">거래처 선택</label>
+            <label className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">{t('거래처 선택')}</label>
             <select
               value={selectedClientId}
               onChange={(e) => setSelectedClientId(e.target.value)}
               className="w-full border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-xl px-4 py-2.5 text-sm"
             >
-              <option value="">거래처를 선택해 주세요</option>
+              <option value="">{t('거래처를 선택해 주세요')}</option>
               {clients.map(c => (
                 <option key={c.id} value={c.id}>{c.client_name}</option>
               ))}
             </select>
           </div>
           <div>
-            <label className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">만료 일자</label>
+            <label className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">{t('만료 일자')}</label>
             <input 
               type="date" 
               value={expiryDate} 
@@ -204,12 +206,12 @@ export default function NewCustomerEstimatePage() {
             />
           </div>
           <div>
-            <label className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">비고 (Memo)</label>
+            <label className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">{t('비고 (Memo)')}</label>
             <input 
               type="text" 
               value={memo} 
               onChange={(e) => setMemo(e.target.value)} 
-              placeholder="특이사항을 입력하세요"
+              placeholder={t('특이사항을 입력하세요')}
               className="w-full border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-xl px-4 py-2.5 text-sm"
             />
           </div>
@@ -218,23 +220,23 @@ export default function NewCustomerEstimatePage() {
         {/* 품목 입력 그리드 */}
         <div className="border-t border-slate-100 dark:border-slate-800 pt-6">
           <div className="flex justify-between items-center mb-4">
-            <h3 className="text-lg font-bold text-slate-800 dark:text-white">견적 대상 품목</h3>
+            <h3 className="text-lg font-bold text-slate-800 dark:text-white">{t('견적 대상 품목')}</h3>
             <button 
               onClick={handleAddItem}
               className="flex items-center space-x-1.5 px-3 py-1.5 bg-indigo-50 dark:bg-indigo-950/20 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900/50 rounded-xl text-xs font-semibold hover:bg-indigo-100 dark:hover:bg-indigo-950/40 transition-colors"
             >
               <Plus className="w-4 h-4" />
-              <span>품목 추가</span>
+              <span>{t('품목 추가')}</span>
             </button>
           </div>
 
           <table className="w-full text-left text-sm text-slate-600 dark:text-slate-300">
             <thead>
               <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-400 dark:text-slate-500 font-semibold">
-                <th className="py-2">품목명</th>
-                <th className="py-2 w-28">수량</th>
-                <th className="py-2 w-40">견적 단가</th>
-                <th className="py-2 w-40">합계</th>
+                <th className="py-2">{t('품목명')}</th>
+                <th className="py-2 w-28">{t('수량')}</th>
+                <th className="py-2 w-40">{t('견적 단가')}</th>
+                <th className="py-2 w-40">{t('합계')}</th>
                 <th className="py-2 w-16"></th>
               </tr>
             </thead>
@@ -247,9 +249,9 @@ export default function NewCustomerEstimatePage() {
                       onChange={(e) => handleItemChange(index, e.target.value)}
                       className="w-full border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-lg px-2 py-1.5 text-sm"
                     >
-                      <option value="">품목을 선택하세요</option>
+                      <option value="">{t('품목을 선택하세요')}</option>
                       {items.map(it => (
-                        <option key={it.id} value={it.id}>{it.item_name} (표준가: {(it.price || 0).toLocaleString()}원)</option>
+                        <option key={it.id} value={it.id}>{it.item_name} {t('(표준가:')}{(it.price || 0).toLocaleString()}{t('원)')}</option>
                       ))}
                     </select>
                   </td>
@@ -272,8 +274,7 @@ export default function NewCustomerEstimatePage() {
                     />
                   </td>
                   <td className="py-3 font-semibold text-slate-800 dark:text-white">
-                    {(item.qty * item.estimated_price).toLocaleString()}원
-                  </td>
+                    {(item.qty * item.estimated_price).toLocaleString()}{t('원')}</td>
                   <td className="py-3 text-center">
                     <button 
                       onClick={() => handleRemoveItem(index)}
@@ -289,24 +290,22 @@ export default function NewCustomerEstimatePage() {
 
           {selectedItems.length === 0 && (
             <div className="text-center py-12 text-slate-400">
-              추가된 견적 대상 품목이 없습니다. 우측 상단의 '품목 추가' 단추를 눌러주세요.
-            </div>
+              {t('추가된 견적 대상 품목이 없습니다. 우측 상단의 \'품목 추가\' 단추를 눌러주세요.')}</div>
           )}
         </div>
 
         <div className="flex justify-between items-center border-t border-slate-100 dark:border-slate-800 pt-6">
           <div>
-            <span className="text-sm text-slate-400">총 견적 금액</span>
+            <span className="text-sm text-slate-400">{t('총 견적 금액')}</span>
             <div className="text-2xl font-black text-indigo-600 dark:text-indigo-400">
-              {calculateTotal().toLocaleString()}원
-            </div>
+              {calculateTotal().toLocaleString()}{t('원')}</div>
           </div>
           <button 
             onClick={handleSubmit}
             className="flex items-center space-x-2 px-6 py-3 bg-indigo-600 text-white rounded-xl font-bold shadow-md shadow-indigo-600/10 hover:bg-indigo-700 transition-colors"
           >
             <Save className="w-5 h-5" />
-            <span>견적서 발행</span>
+            <span>{t('견적서 발행')}</span>
           </button>
         </div>
       </div>

@@ -12,10 +12,12 @@ import PayrollSettingsModal, { PayrollSettings, defaultPayrollSettings } from '@
 import PayStubViewer from '@/components/PayStubViewer';
 import { getDoc } from 'firebase/firestore';
 import { useSearchParams, useRouter } from 'next/navigation';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 const DEFAULT_BRANCH = '본사';
 
 function HRContent() {
+    const { t } = useLanguage();
   const { appUser, currentViewBranchId, setCurrentViewBranchId } = useAuth();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -23,7 +25,7 @@ function HRContent() {
   const hasCustomPermission = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewHR !== false;
 
   const tab = (searchParams.get('tab') as 'attendance' | 'payroll' | 'leave' | 'staff') || 'attendance';
-  const switchTab = (t: string) => router.push(`/hr?tab=${t}`, { scroll: false });
+  const switchTab = (tab: string) => router.push(`/hr?tab=${t}`, { scroll: false });
 
   const [attendances, setAttendances] = useState<any[]>([]);
   const [allStaff, setAllStaff] = useState<any[]>([]);
@@ -258,10 +260,9 @@ function HRContent() {
     return (
       <div className="flex flex-col items-center justify-center min-h-[50vh] p-8 text-center bg-gray-50 dark:bg-neutral-900 rounded-xl m-4">
         <Lock className="w-16 h-16 text-neutral-300 dark:text-neutral-700 mb-4" />
-        <h2 className="text-xl font-bold text-neutral-800 dark:text-white mb-2">접근 권한이 없습니다</h2>
+        <h2 className="text-xl font-bold text-neutral-800 dark:text-white mb-2">{t('접근 권한이 없습니다')}</h2>
         <p className="text-neutral-500 dark:text-neutral-400">
-          이 메뉴를 열람할 권한이 부여되지 않았습니다.<br />최고관리자 또는 부서장에게 권한 설정을 요청하세요.
-        </p>
+          {t('이 메뉴를 열람할 권한이 부여되지 않았습니다.')}<br />{t('최고관리자 또는 부서장에게 권한 설정을 요청하세요.')}</p>
       </div>
     );
   }
@@ -273,6 +274,7 @@ function HRContent() {
 
   // 지점별 섹션 헤더 공통 컴포넌트
   const BranchSection = ({ branch, count, children }: { branch: string, count: number, children: React.ReactNode }) => {
+      const { t } = useLanguage();
     const isExpanded = expandedBranches[branch] !== false;
     return (
       <div className="border border-gray-200 dark:border-neutral-800 rounded-xl overflow-hidden">
@@ -283,7 +285,7 @@ function HRContent() {
           <div className="flex items-center gap-3">
             <Building2 className="w-4 h-4 text-indigo-500" />
             <span className="font-bold text-gray-800 dark:text-gray-100">{branch}</span>
-            <span className="px-2 py-0.5 bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 text-xs font-semibold rounded-full">{count}건</span>
+            <span className="px-2 py-0.5 bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 text-xs font-semibold rounded-full">{count}{t('건')}</span>
           </div>
           {isExpanded ? <ChevronUp className="w-4 h-4 text-gray-400" /> : <ChevronDown className="w-4 h-4 text-gray-400" />}
         </button>
@@ -341,7 +343,7 @@ function HRContent() {
           <div className="flex-1">
             {isDirectorOrAbove && uniqueBranches.length > 1 && (
               <select value={branchFilter} onChange={e => setBranchFilter(e.target.value)} className="px-3 py-1.5 border border-gray-300 dark:border-neutral-700 rounded-md text-sm bg-transparent font-medium">
-                <option value="">전 지점 통합 (부서별)</option>
+                <option value="">{t('전 지점 통합 (부서별)')}</option>
                 {uniqueBranches.map(b => <option key={b} value={b}>{b}</option>)}
               </select>
             )}
@@ -354,7 +356,7 @@ function HRContent() {
                 type="button"
                 onClick={() => changeDateByDays(-1)}
                 className="p-1.5 rounded hover:bg-white dark:hover:bg-neutral-700 hover:shadow-sm text-gray-600 dark:text-gray-300 transition-all cursor-pointer"
-                title="이전 날짜"
+                title={t('이전 날짜')}
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
@@ -372,7 +374,7 @@ function HRContent() {
                 type="button"
                 onClick={() => changeDateByDays(1)}
                 className="p-1.5 rounded hover:bg-white dark:hover:bg-neutral-700 hover:shadow-sm text-gray-600 dark:text-gray-300 transition-all cursor-pointer"
-                title="다음 날짜"
+                title={t('다음 날짜')}
               >
                 <ChevronRight className="w-5 h-5" />
               </button>
@@ -386,13 +388,12 @@ function HRContent() {
               onClick={goToToday} 
               className="px-4 py-1.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 font-semibold text-sm rounded-md border border-indigo-100 dark:border-indigo-800/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors shadow-sm"
             >
-              오늘 (Today)
-            </button>
+              {t('오늘 (Today)')}</button>
           </div>
         </div>
 
         {loading ? (
-          <div className="py-12 text-center text-gray-400">로딩 중...</div>
+          <div className="py-12 text-center text-gray-400">{t('로딩 중...')}</div>
         ) : (
           <div className="space-y-3">
             {visibleBranches.map(branch => {
@@ -416,7 +417,7 @@ function HRContent() {
                 return (
                   <BranchSection key={branch} branch={branch} count={branchStaff.length}>
                     <div className="p-4 space-y-8">{branchStaff.length === 0 ? (
-                      <div className="py-6 text-center text-gray-400">이 지점에 등록된 직원이 없습니다.</div>
+                      <div className="py-6 text-center text-gray-400">{t('이 지점에 등록된 직원이 없습니다.')}</div>
                     ) : (
                         workTypes.map(wt => {
                           const typeStaff = branchStaff.filter(s => s.work_type === wt);
@@ -543,7 +544,7 @@ function HRContent() {
                                                 </div>
                                               ) : (
                                                 <div className="absolute h-10 flex items-center px-4 rounded-full bg-gray-50 dark:bg-neutral-800/50 border border-gray-100 dark:border-neutral-800" style={{ left: '0%', width: '100px' }}>
-                                                  <span className="text-xs text-gray-400">미출근</span>
+                                                  <span className="text-xs text-gray-400">{t('미출근')}</span>
                                                 </div>
                                               )}
                                             </div>
@@ -576,33 +577,33 @@ function HRContent() {
         {payday && new Date().getDate() === Number(payday) && (
           <div className="bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400 p-4 rounded-xl border border-blue-100 dark:border-blue-900 flex items-center gap-3">
             <span className="text-xl">🔔</span>
-            <span className="font-bold">오늘은 우리 회사 급여일({payday}일)입니다! 미지급 급여 명세를 확인하세요.</span>
+            <span className="font-bold">{t('오늘은 우리 회사 급여일(')}{payday}{t('일)입니다! 미지급 급여 명세를 확인하세요.')}</span>
           </div>
         )}
 
         <div className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 p-4 flex flex-wrap items-center gap-3">
           {isDirectorOrAbove && uniqueBranches.length > 1 && (
             <select value={branchFilter} onChange={e => setBranchFilter(e.target.value)} className="px-3 py-1.5 border border-gray-300 dark:border-neutral-700 rounded-md text-sm bg-transparent">
-              <option value="">전 지점 (섹션 분리)</option>
+              <option value="">{t('전 지점 (섹션 분리)')}</option>
               {uniqueBranches.map(b => <option key={b} value={b}>{b}</option>)}
             </select>
           )}
           <div className="flex items-center gap-2 ml-auto">
-            <label className="text-sm text-gray-500">귀속월:</label>
+            <label className="text-sm text-gray-500">{t('귀속월:')}</label>
             <input type="month" value={payrollFilterMonth} onChange={e => setPayrollFilterMonth(e.target.value)} className="px-3 py-1.5 border border-gray-300 dark:border-neutral-700 rounded-md text-sm bg-transparent" />
-            {payrollFilterMonth && <button onClick={() => setPayrollFilterMonth('')} className="text-xs text-indigo-500">초기화</button>}
+            {payrollFilterMonth && <button onClick={() => setPayrollFilterMonth('')} className="text-xs text-indigo-500">{t('초기화')}</button>}
           </div>
           {canViewAllPayroll && (
             <div className="flex items-center gap-2 text-sm text-gray-500 border-l dark:border-neutral-700 pl-3">
-              <span>급여일: 매월</span>
-              <input type="number" min="1" max="31" value={payday} onChange={e => setPayday(e.target.value)} onBlur={handleSavePayday} placeholder="일" className="w-14 px-2 py-1 border border-gray-300 dark:border-neutral-700 rounded bg-transparent text-center" />
-              <span>일</span>
+              <span>{t('급여일: 매월')}</span>
+              <input type="number" min="1" max="31" value={payday} onChange={e => setPayday(e.target.value)} onBlur={handleSavePayday} placeholder={t('일')} className="w-14 px-2 py-1 border border-gray-300 dark:border-neutral-700 rounded bg-transparent text-center" />
+              <span>{t('일')}</span>
             </div>
           )}
         </div>
 
         {loading ? (
-          <div className="py-12 text-center text-gray-400">로딩 중...</div>
+          <div className="py-12 text-center text-gray-400">{t('로딩 중...')}</div>
         ) : (
           visibleBranches.map(branch => {
             const rows = filtered.filter(p => p.branch === branch);
@@ -613,12 +614,11 @@ function HRContent() {
               <BranchSection key={branch} branch={branch} count={rows.length}>
                 {rows.length > 0 && totalNet > 0 && (
                   <div className="px-4 py-2 bg-indigo-50 dark:bg-indigo-900/10 border-b dark:border-neutral-800 text-sm text-indigo-700 dark:text-indigo-300 font-medium">
-                    이 지점 지급완료 합계: {totalNet.toLocaleString()}원
-                  </div>
+                    {t('이 지점 지급완료 합계:')}{totalNet.toLocaleString()}{t('원')}</div>
                 )}
                 <div className="p-4 space-y-6">
                   {rows.length === 0 ? (
-                    <div className="py-6 text-center text-gray-400">이 지점의 급여 기록이 없습니다.</div>
+                    <div className="py-6 text-center text-gray-400">{t('이 지점의 급여 기록이 없습니다.')}</div>
                   ) : (
                     workTypes.map(wt => {
                       const typeRows = rows.filter(r => r.work_type === wt);
@@ -632,21 +632,21 @@ function HRContent() {
                           <div className="border border-gray-100 dark:border-neutral-800 rounded-lg overflow-hidden">
                             <table className="w-full text-sm">
                               <thead className="bg-gray-50 dark:bg-neutral-800 text-xs uppercase text-gray-500">
-                                <tr><th className="px-4 py-2 text-left">이름</th><th className="px-4 py-2 text-center">귀속월</th><th className="px-4 py-2 text-right">기본급</th><th className="px-4 py-2 text-right">상여/공제</th><th className="px-4 py-2 text-right">실수령액</th><th className="px-4 py-2 text-center">메모</th><th className="px-4 py-2 text-center">상태</th></tr>
+                                <tr><th className="px-4 py-2 text-left">{t('이름')}</th><th className="px-4 py-2 text-center">{t('귀속월')}</th><th className="px-4 py-2 text-right">{t('기본급')}</th><th className="px-4 py-2 text-right">{t('상여/공제')}</th><th className="px-4 py-2 text-right">{t('실수령액')}</th><th className="px-4 py-2 text-center">{t('메모')}</th><th className="px-4 py-2 text-center">{t('상태')}</th></tr>
                               </thead>
                               <tbody className="divide-y divide-gray-100 dark:divide-neutral-800">
                                 {typeRows.map(p => (
                                   <tr key={p.id} className="hover:bg-gray-50 dark:hover:bg-neutral-800/50">
                                     <td className="px-4 py-2 font-medium">{p.employee_name} <span className="text-xs text-gray-400">{p.rank}</span></td>
                                     <td className="px-4 py-2 text-center text-gray-500">{p.month}</td>
-                                    <td className="px-4 py-2 text-right">{p.base_salary?.toLocaleString()}원</td>
+                                    <td className="px-4 py-2 text-right">{p.base_salary?.toLocaleString()}{t('원')}</td>
                                     <td className="px-4 py-2 text-right text-[11px]">
                                       <span className="text-blue-600">+{p.bonus?.toLocaleString()}</span> / <span className="text-red-500">-{p.deduction?.toLocaleString()}</span>
                                     </td>
-                                    <td className="px-4 py-2 text-right font-bold text-indigo-600">{p.net_pay?.toLocaleString()}원</td>
+                                    <td className="px-4 py-2 text-right font-bold text-indigo-600">{p.net_pay?.toLocaleString()}{t('원')}</td>
                                     <td className="px-4 py-2 text-center text-[11px] text-gray-500 truncate max-w-[80px]" title={p.memo}>{p.memo || '-'}</td>
                                     <td className="px-4 py-2 text-center">
-                                                                              <button onClick={() => { setSelectedPayroll(p); setShowPayStubViewer(true); }} className="px-2 py-1 bg-blue-50 text-blue-600 border border-blue-200 hover:bg-blue-100 rounded text-xs font-medium transition">명세서</button>
+                                                                              <button onClick={() => { setSelectedPayroll(p); setShowPayStubViewer(true); }} className="px-2 py-1 bg-blue-50 text-blue-600 border border-blue-200 hover:bg-blue-100 rounded text-xs font-medium transition">{t('명세서')}</button>
                                         {canViewAllPayroll
                                         ? <button onClick={() => handleTogglePaid(p.id, p.status)} className={`px-2 py-0.5 rounded-full text-[11px] font-semibold hover:opacity-80 transition ${p.status === 'PAID' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500 border border-gray-200'}`}>{p.status === 'PAID' ? '지급완료' : '미지급'}</button>
                                         : <span className={`px-2 py-0.5 rounded-full text-[11px] ${p.status === 'PAID' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>{p.status === 'PAID' ? '지급완료' : '미지급'}</span>
@@ -683,7 +683,7 @@ function HRContent() {
         <div className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 p-4 flex flex-wrap items-center gap-3">
           {isDirectorOrAbove && uniqueBranches.length > 1 && (
             <select value={branchFilter} onChange={e => setBranchFilter(e.target.value)} className="px-3 py-1.5 border border-gray-300 dark:border-neutral-700 rounded-md text-sm bg-transparent">
-              <option value="">전 지점 (달력 합산)</option>
+              <option value="">{t('전 지점 (달력 합산)')}</option>
               {uniqueBranches.map(b => <option key={b} value={b}>{b}</option>)}
             </select>
           )}
@@ -692,7 +692,7 @@ function HRContent() {
 
         {/* 달력 */}
         <div className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 p-4">
-          <h3 className="font-semibold text-gray-800 dark:text-gray-200 mb-3">휴가 일정 달력</h3>
+          <h3 className="font-semibold text-gray-800 dark:text-gray-200 mb-3">{t('휴가 일정 달력')}</h3>
           <div className="grid grid-cols-7 gap-px bg-gray-200 dark:bg-neutral-700 rounded-lg overflow-hidden">
             {['일', '월', '화', '수', '목', '금', '토'].map(d => (
               <div key={d} className="bg-white dark:bg-neutral-900 text-center py-2 text-xs font-medium text-gray-500">{d}</div>
@@ -722,14 +722,14 @@ function HRContent() {
 
         {/* 지점별 신청 내역 섹션 */}
         <div className="space-y-3">
-          <h3 className="font-semibold text-gray-800 dark:text-gray-200">이번 달 휴가 신청 내역 (지점별)</h3>
+          <h3 className="font-semibold text-gray-800 dark:text-gray-200">{t('이번 달 휴가 신청 내역 (지점별)')}</h3>
           {visibleBranches.map(branch => {
             const rows = leaves.filter(l => l.start_date.startsWith(leaveMonth) && l.branch === branch);
             return (
               <BranchSection key={branch} branch={branch} count={rows.length}>
                 <ul className="divide-y divide-gray-100 dark:divide-neutral-800">
                   {rows.length === 0
-                    ? <li className="py-4 text-center text-sm text-gray-400">이 지점의 신청 내역이 없습니다.</li>
+                    ? <li className="py-4 text-center text-sm text-gray-400">{t('이 지점의 신청 내역이 없습니다.')}</li>
                     : rows.map(l => (
                       <li key={l.id} className="flex items-center justify-between px-4 py-3 text-sm hover:bg-gray-50 dark:hover:bg-neutral-800/50">
                         <span><span className="font-medium">{l.employee_name}</span> <span className="text-xs text-gray-400">{l.rank}</span> · {l.type} ({l.start_date} ~ {l.end_date}) {l.reason && <span className="text-gray-400">- {l.reason}</span>}</span>
@@ -753,8 +753,7 @@ function HRContent() {
       <div className="p-6 max-w-7xl mx-auto space-y-6">
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-bold flex items-center gap-2 text-gray-900 dark:text-white">
-            <Users className="text-indigo-500" /> 인사 &amp; 급여 관리
-          </h1>
+            <Users className="text-indigo-500" /> {t('인사 &amp; 급여 관리')}</h1>
           <div className="flex gap-2">
             {tab === 'attendance' && (
               <button onClick={handleCheckIn} className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium ${isCheckedIn ? 'bg-orange-500 hover:bg-orange-600 text-white' : 'bg-green-500 hover:bg-green-600 text-white'}`}>
@@ -764,12 +763,11 @@ function HRContent() {
             {tab === 'payroll' && canViewAllPayroll && (
                 <>
                   <button onClick={() => setShowPayrollSettings(true)} className="flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 dark:bg-neutral-800 dark:text-gray-300 rounded-lg text-sm font-medium">
-                    ⚙️ 급여 설정
-                  </button>
-                  <button onClick={() => setShowPayrollForm(true)} className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium"><Plus className="w-4 h-4" />급여 등록</button>
+                    {t('⚙️ 급여 설정')}</button>
+                  <button onClick={() => setShowPayrollForm(true)} className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium"><Plus className="w-4 h-4" />{t('급여 등록')}</button>
                 </>
               )}
-            {tab === 'leave' && <button onClick={() => setShowLeaveForm(true)} className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium"><Plus className="w-4 h-4" />휴가 신청</button>}
+            {tab === 'leave' && <button onClick={() => setShowLeaveForm(true)} className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium"><Plus className="w-4 h-4" />{t('휴가 신청')}</button>}
           </div>
         </div>
 
@@ -780,10 +778,10 @@ function HRContent() {
               <Users className="w-5 h-5" />
             </div>
             <div>
-              <p className="text-xs text-gray-500 font-medium">오늘 출근율</p>
+              <p className="text-xs text-gray-500 font-medium">{t('오늘 출근율')}</p>
               <p className="text-lg font-bold text-gray-900 dark:text-white">
                 {allStaff.length > 0 ? Math.round((attendances.filter(a => a.date === todayKST && a.check_in).length / allStaff.length) * 100) : 0}%
-                <span className="text-xs text-gray-400 font-normal ml-1">({attendances.filter(a => a.date === todayKST && a.check_in).length}/{allStaff.length}명)</span>
+                <span className="text-xs text-gray-400 font-normal ml-1">({attendances.filter(a => a.date === todayKST && a.check_in).length}/{allStaff.length}{t('명)')}</span>
               </p>
             </div>
           </div>
@@ -793,10 +791,9 @@ function HRContent() {
               <Clock className="w-5 h-5" />
             </div>
             <div>
-              <p className="text-xs text-gray-500 font-medium">이번 달 휴가 승인</p>
+              <p className="text-xs text-gray-500 font-medium">{t('이번 달 휴가 승인')}</p>
               <p className="text-lg font-bold text-gray-900 dark:text-white">
-                {leaves.filter(l => l.start_date.startsWith(new Date().toISOString().slice(0, 7)) && l.status === 'APPROVED').length}건
-                <span className="text-xs text-amber-500 font-normal ml-1">(대기 {leaves.filter(l => l.status === 'PENDING').length}건)</span>
+                {leaves.filter(l => l.start_date.startsWith(new Date().toISOString().slice(0, 7)) && l.status === 'APPROVED').length}{t('건')}<span className="text-xs text-amber-500 font-normal ml-1">{t('(대기')}{leaves.filter(l => l.status === 'PENDING').length}{t('건)')}</span>
               </p>
             </div>
           </div>
@@ -806,7 +803,7 @@ function HRContent() {
               <Building2 className="w-5 h-5" />
             </div>
             <div>
-              <p className="text-xs text-gray-500 font-medium">급여일 디데이</p>
+              <p className="text-xs text-gray-500 font-medium">{t('급여일 디데이')}</p>
               <p className="text-lg font-bold text-gray-900 dark:text-white">
                 {payday ? `매월 ${payday}일` : '미설정'}
                 <span className="text-xs text-indigo-500 font-normal ml-1">({payday && new Date().getDate() === Number(payday) ? 'TODAY!' : payday ? `D-${(Number(payday) - new Date().getDate() + 31) % 31}` : '-'})</span>
@@ -819,10 +816,9 @@ function HRContent() {
               <Lock className="w-5 h-5" />
             </div>
             <div>
-              <p className="text-xs text-gray-500 font-medium">근태 예외 (미퇴근)</p>
+              <p className="text-xs text-gray-500 font-medium">{t('근태 예외 (미퇴근)')}</p>
               <p className="text-lg font-bold text-gray-900 dark:text-white">
-                {attendances.filter(a => a.check_in && !a.check_out && a.date !== todayKST).length}건
-              </p>
+                {attendances.filter(a => a.check_in && !a.check_out && a.date !== todayKST).length}{t('건')}</p>
             </div>
           </div>
         </div>
@@ -838,10 +834,10 @@ function HRContent() {
 
         {/* 탭 */}
         <div className="flex gap-1 bg-gray-100 dark:bg-neutral-800 p-1 rounded-lg w-fit flex-wrap">
-          {[{ key: 'attendance', label: '⏱ 근태 기록' }, { key: 'payroll', label: '💰 급여 명세' }, { key: 'leave', label: '🏖 휴가 관리' }, { key: 'staff', label: '👥 직원 관리' }].map(t => (
-            <button key={t.key} onClick={() => switchTab(t.key)}
-              className={`px-4 py-2 rounded-md text-sm font-medium transition ${tab === t.key ? 'bg-white dark:bg-neutral-900 shadow text-indigo-600' : 'text-gray-500'}`}>
-              {t.label}
+          {[{ key: 'attendance', label: '⏱ 근태 기록' }, { key: 'payroll', label: '💰 급여 명세' }, { key: 'leave', label: '🏖 휴가 관리' }, { key: 'staff', label: '👥 직원 관리' }].map(item => (
+            <button key={item.key} onClick={() => switchTab(item.key)}
+              className={`px-4 py-2 rounded-md text-sm font-medium transition ${tab === item.key ? 'bg-white dark:bg-neutral-900 shadow text-indigo-600' : 'text-gray-500'}`}>
+              {t(item.label)}
             </button>
           ))}
         </div>
@@ -860,7 +856,7 @@ function HRContent() {
         {showPayrollForm && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
             <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-md border border-gray-200 dark:border-neutral-800">
-              <div className="flex items-center justify-between p-5 border-b dark:border-neutral-800"><h2 className="font-bold dark:text-white">급여 명세 등록</h2><button onClick={() => setShowPayrollForm(false)}><X className="w-5 h-5 text-gray-400" /></button></div>
+              <div className="flex items-center justify-between p-5 border-b dark:border-neutral-800"><h2 className="font-bold dark:text-white">{t('급여 명세 등록')}</h2><button onClick={() => setShowPayrollForm(false)}><X className="w-5 h-5 text-gray-400" /></button></div>
               <form onSubmit={handlePayroll} className="p-5 space-y-4">
                 {[
                   { label: '직원명 *', key: 'employee_name', placeholder: '예: 홍길동', type: 'text' },
@@ -877,17 +873,17 @@ function HRContent() {
                   </div>
                 ))}
                 <div>
-                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">비고 (메모)</label>
-                  <input type="text" value={payrollForm.memo} onChange={e => setPayrollForm(prev => ({ ...prev, memo: e.target.value }))} className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent" placeholder="예: 야근 수당 포함" />
+                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('비고 (메모)')}</label>
+                  <input type="text" value={payrollForm.memo} onChange={e => setPayrollForm(prev => ({ ...prev, memo: e.target.value }))} className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent" placeholder={t('예: 야근 수당 포함')} />
                 </div>
                 {payrollForm.base_salary && (
                   <div className="bg-indigo-50 dark:bg-indigo-900/20 rounded-lg p-3 text-sm text-indigo-700">
-                    예상 실수령액: <b>{(Number(payrollForm.base_salary) + Number(payrollForm.bonus || 0) - Number(payrollForm.deduction || 0)).toLocaleString()}원</b>
+                    {t('예상 실수령액:')}<b>{(Number(payrollForm.base_salary) + Number(payrollForm.bonus || 0) - Number(payrollForm.deduction || 0)).toLocaleString()}{t('원')}</b>
                   </div>
                 )}
                 <div className="flex gap-3 pt-2">
-                  <button type="button" onClick={() => setShowPayrollForm(false)} className="flex-1 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm">취소</button>
-                  <button type="submit" className="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium">등록</button>
+                  <button type="button" onClick={() => setShowPayrollForm(false)} className="flex-1 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm">{t('취소')}</button>
+                  <button type="submit" className="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium">{t('등록')}</button>
                 </div>
               </form>
             </div>
@@ -898,22 +894,22 @@ function HRContent() {
         {showLeaveForm && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
             <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-md border border-gray-200 dark:border-neutral-800">
-              <div className="flex items-center justify-between p-5 border-b dark:border-neutral-800"><h2 className="font-bold dark:text-white">휴가 신청</h2><button onClick={() => setShowLeaveForm(false)}><X className="w-5 h-5 text-gray-400" /></button></div>
+              <div className="flex items-center justify-between p-5 border-b dark:border-neutral-800"><h2 className="font-bold dark:text-white">{t('휴가 신청')}</h2><button onClick={() => setShowLeaveForm(false)}><X className="w-5 h-5 text-gray-400" /></button></div>
               <form onSubmit={handleLeave} className="p-5 space-y-4">
-                <div><label className="text-sm font-medium text-gray-700 dark:text-gray-300">신청자명 *</label><input required value={leaveForm.employee_name} onChange={e => setLeaveForm(f => ({ ...f, employee_name: e.target.value }))} className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent" placeholder="본인 이름 입력" /></div>
-                <div><label className="text-sm font-medium text-gray-700 dark:text-gray-300">휴가 구분</label>
+                <div><label className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('신청자명 *')}</label><input required value={leaveForm.employee_name} onChange={e => setLeaveForm(f => ({ ...f, employee_name: e.target.value }))} className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent" placeholder={t('본인 이름 입력')} /></div>
+                <div><label className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('휴가 구분')}</label>
                   <select value={leaveForm.type} onChange={e => setLeaveForm(f => ({ ...f, type: e.target.value }))} className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-white dark:bg-neutral-900">
-                    {['연차', '반차(오전)', '반차(오후)', '병가', '경조사', '공가'].map(t => <option key={t}>{t}</option>)}
+                    {['연차', '반차(오전)', '반차(오후)', '병가', '경조사', '공가'].map(opt => <option key={opt}>{opt}</option>)}
                   </select>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
-                  <div><label className="text-sm font-medium text-gray-700 dark:text-gray-300">시작일 *</label><input required type="date" value={leaveForm.start_date} onChange={e => setLeaveForm(f => ({ ...f, start_date: e.target.value }))} className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent" /></div>
-                  <div><label className="text-sm font-medium text-gray-700 dark:text-gray-300">종료일</label><input type="date" value={leaveForm.end_date} onChange={e => setLeaveForm(f => ({ ...f, end_date: e.target.value }))} className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent" /></div>
+                  <div><label className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('시작일 *')}</label><input required type="date" value={leaveForm.start_date} onChange={e => setLeaveForm(f => ({ ...f, start_date: e.target.value }))} className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent" /></div>
+                  <div><label className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('종료일')}</label><input type="date" value={leaveForm.end_date} onChange={e => setLeaveForm(f => ({ ...f, end_date: e.target.value }))} className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent" /></div>
                 </div>
-                <div><label className="text-sm font-medium text-gray-700 dark:text-gray-300">사유</label><input value={leaveForm.reason} onChange={e => setLeaveForm(f => ({ ...f, reason: e.target.value }))} className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent" placeholder="선택 입력" /></div>
+                <div><label className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('사유')}</label><input value={leaveForm.reason} onChange={e => setLeaveForm(f => ({ ...f, reason: e.target.value }))} className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent" placeholder={t('선택 입력')} /></div>
                 <div className="flex gap-3">
-                  <button type="button" onClick={() => setShowLeaveForm(false)} className="flex-1 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm">취소</button>
-                  <button type="submit" className="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium">신청</button>
+                  <button type="button" onClick={() => setShowLeaveForm(false)} className="flex-1 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm">{t('취소')}</button>
+                  <button type="submit" className="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium">{t('신청')}</button>
                 </div>
               </form>
             </div>
@@ -941,8 +937,9 @@ function HRContent() {
 }
 
 export default function HRModule() {
+    const { t } = useLanguage();
   return (
-    <Suspense fallback={<div className="p-8 text-center text-gray-400">로딩 중...</div>}>
+    <Suspense fallback={<div className="p-8 text-center text-gray-400">{t('로딩 중...')}</div>}>
       <HRContent />
     </Suspense>
   );

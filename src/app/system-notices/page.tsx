@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { db } from '@/lib/firebase';
 import { collection, query, orderBy, onSnapshot } from 'firebase/firestore';
 import { Megaphone } from 'lucide-react';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface SystemNotice {
   id: string;
@@ -15,6 +16,7 @@ interface SystemNotice {
 }
 
 export default function SystemNoticesUserPage() {
+    const { t } = useLanguage();
   const [notices, setNotices] = useState<SystemNotice[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -54,19 +56,17 @@ export default function SystemNoticesUserPage() {
         <div>
           <h1 className="text-3xl font-bold flex items-center gap-3 bg-gradient-to-br from-neutral-900 to-neutral-500 dark:from-white dark:to-neutral-400 bg-clip-text text-transparent">
             <Megaphone className="w-8 h-8 text-blue-600" />
-            시스템 공지사항
-          </h1>
-          <p className="text-neutral-500 mt-2 font-medium">안티그래비티 시스템의 주요 업데이트 및 점검 안내를 확인하세요.</p>
+            {t('시스템 공지사항')}</h1>
+          <p className="text-neutral-500 mt-2 font-medium">{t('안티그래비티 시스템의 주요 업데이트 및 점검 안내를 확인하세요.')}</p>
         </div>
       </header>
 
       <div className="space-y-4">
         {isLoading ? (
-          <div className="p-8 text-center text-neutral-500 animate-pulse">공지사항을 불러오는 중입니다...</div>
+          <div className="p-8 text-center text-neutral-500 animate-pulse">{t('공지사항을 불러오는 중입니다...')}</div>
         ) : notices.length === 0 ? (
           <div className="p-12 text-center bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl text-neutral-500">
-            현재 등록된 시스템 공지사항이 없습니다.
-          </div>
+            {t('현재 등록된 시스템 공지사항이 없습니다.')}</div>
         ) : (
           notices.map((notice) => (
             <div 
@@ -77,7 +77,7 @@ export default function SystemNoticesUserPage() {
                 <div className="flex items-center justify-between gap-4">
                   <h2 className="text-lg font-bold text-neutral-900 dark:text-white flex items-center gap-2">
                     {notice.is_urgent && (
-                      <span className="px-2 py-0.5 text-xs font-bold bg-red-500 text-white rounded-md">긴급</span>
+                      <span className="px-2 py-0.5 text-xs font-bold bg-red-500 text-white rounded-md">{t('긴급')}</span>
                     )}
                     {notice.title}
                   </h2>

@@ -7,6 +7,7 @@ import { db } from "@/lib/firebase"
 import { useAuth } from "@/contexts/AuthContext"
 import { ClipboardList, Search, ArrowRightLeft, ArrowDownToLine, ArrowUpFromLine, Calendar, Package } from "lucide-react"
 import { useSearchParams, useRouter } from "next/navigation"
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface Transaction {
   id: string
@@ -26,11 +27,12 @@ interface Transaction {
 }
 
 function TransactionsContent() {
+    const { t } = useLanguage();
   const { appUser } = useAuth()
   const searchParams = useSearchParams()
   const router = useRouter()
   const highlightId = searchParams.get("highlight")
-  const t = searchParams.get("t")
+  const tParam = searchParams.get("t")
   const [activeHighlightId, setActiveHighlightId] = useState<string | null>(highlightId)
 
   const hasCustomPermission = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewTransactions !== false;
@@ -42,23 +44,21 @@ function TransactionsContent() {
         <div className="bg-neutral-100 dark:bg-neutral-800 rounded-full p-6 mb-6">
           <ClipboardList className="w-12 h-12 text-neutral-400" />
         </div>
-        <h2 className="text-2xl font-bold mb-4">접근 권한이 없습니다</h2>
+        <h2 className="text-2xl font-bold mb-4">{t('접근 권한이 없습니다')}</h2>
         <p className="text-neutral-500 mb-8 max-w-md">
-          이 메뉴에 접근할 수 있는 권한이 없습니다. 관리자에게 문의하세요.
-        </p>
+          {t('이 메뉴에 접근할 수 있는 권한이 없습니다. 관리자에게 문의하세요.')}</p>
         <button 
           onClick={() => router.push("/dashboard")}
           className="bg-blue-600 hover:bg-blue-700 text-white font-medium px-6 py-3 rounded-xl transition-colors"
         >
-          대시보드로 돌아가기
-        </button>
+          {t('대시보드로 돌아가기')}</button>
       </div>
     )
   }
   
   useEffect(() => {
     setActiveHighlightId(highlightId)
-  }, [highlightId, t])
+  }, [highlightId, tParam])
 
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [lists, setLists] = useState<{list_id: string, list_name: string}[]>([])
@@ -173,11 +173,9 @@ function TransactionsContent() {
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2 text-neutral-900 dark:text-white">
             <ClipboardList className="w-6 h-6 text-blue-500" />
-            입출고 내역
-          </h1>
+            {t('입출고 내역')}</h1>
           <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">
-            월별 및 창고별로 모든 자재의 입고 및 출고 기록을 조회합니다.
-          </p>
+            {t('월별 및 창고별로 모든 자재의 입고 및 출고 기록을 조회합니다.')}</p>
         </div>
       </header>
 
@@ -200,7 +198,7 @@ function TransactionsContent() {
                 onChange={e => setShowTodayOnly(e.target.checked)}
                 className="w-4 h-4 text-blue-600 rounded border-gray-300"
               />
-              <span className="text-sm font-medium text-neutral-700 dark:text-neutral-300 whitespace-nowrap">당일 보기</span>
+              <span className="text-sm font-medium text-neutral-700 dark:text-neutral-300 whitespace-nowrap">{t('당일 보기')}</span>
             </label>
           </div>
 
@@ -212,7 +210,7 @@ function TransactionsContent() {
               onChange={e => setSelectedListId(e.target.value)}
               className="px-3 py-2 bg-neutral-50 dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-lg text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 w-full appearance-none"
             >
-              <option value="all">전체 창고</option>
+              <option value="all">{t('전체 창고')}</option>
               {lists.map(list => (
                 <option key={list.list_id} value={list.list_id}>{list.list_name}</option>
               ))}
@@ -225,7 +223,7 @@ function TransactionsContent() {
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
           <input 
             type="text" 
-            placeholder="자재명, 현장명, 작업자 검색..." 
+            placeholder={t('자재명, 현장명, 작업자 검색...')} 
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-9 pr-4 py-2 bg-neutral-50 dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-shadow"
@@ -263,27 +261,27 @@ function TransactionsContent() {
                   onClick={() => setSortDirection(prev => prev === "desc" ? "asc" : "desc")}
                 >
                   <div className="flex items-center gap-1">
-                    일시 {sortDirection === "desc" ? "↓" : "↑"}
+                    {t('일시')}{sortDirection === "desc" ? "↓" : "↑"}
                   </div>
                 </th>
-                <th className="font-semibold py-4 px-6 text-neutral-500 dark:text-neutral-400">구분</th>
-                <th className="font-semibold py-4 px-6 text-neutral-500 dark:text-neutral-400 w-1/4">자재명</th>
-                <th className="font-semibold py-4 px-6 text-neutral-500 dark:text-neutral-400 text-right">수량</th>
-                <th className="font-semibold py-4 px-6 text-neutral-500 dark:text-neutral-400 w-1/4">입/출고처 (현장명)</th>
-                <th className="font-semibold py-4 px-6 text-neutral-500 dark:text-neutral-400">작업자</th>
-                <th className="font-semibold py-4 px-6 text-neutral-500 dark:text-neutral-400">메모</th>
+                <th className="font-semibold py-4 px-6 text-neutral-500 dark:text-neutral-400">{t('구분')}</th>
+                <th className="font-semibold py-4 px-6 text-neutral-500 dark:text-neutral-400 w-1/4">{t('자재명')}</th>
+                <th className="font-semibold py-4 px-6 text-neutral-500 dark:text-neutral-400 text-right">{t('수량')}</th>
+                <th className="font-semibold py-4 px-6 text-neutral-500 dark:text-neutral-400 w-1/4">{t('입/출고처 (현장명)')}</th>
+                <th className="font-semibold py-4 px-6 text-neutral-500 dark:text-neutral-400">{t('작업자')}</th>
+                <th className="font-semibold py-4 px-6 text-neutral-500 dark:text-neutral-400">{t('메모')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
               {loading ? (
-                <tr><td colSpan={7} className="py-12 text-center text-neutral-400">로딩 중...</td></tr>
+                <tr><td colSpan={7} className="py-12 text-center text-neutral-400">{t('로딩 중...')}</td></tr>
               ) : filteredData.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-16 text-center text-neutral-500 dark:text-neutral-400">
                     <div className="flex flex-col items-center gap-3">
                       <ArrowRightLeft className="w-10 h-10 text-neutral-300 dark:text-neutral-600" />
-                      <p className="text-lg font-medium">{selectedMonth} 기록이 없습니다.</p>
-                      <p className="text-sm">조건에 맞는 입출고 내역이 존재하지 않습니다.</p>
+                      <p className="text-lg font-medium">{selectedMonth} {t('기록이 없습니다.')}</p>
+                      <p className="text-sm">{t('조건에 맞는 입출고 내역이 존재하지 않습니다.')}</p>
                     </div>
                   </td>
                 </tr>
@@ -309,13 +307,11 @@ function TransactionsContent() {
                       {tx.type === "IN" ? (
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-400 text-xs font-bold border border-green-200 dark:border-green-800">
                           <ArrowDownToLine className="w-3.5 h-3.5" />
-                          입고
-                        </span>
+                          {t('입고')}</span>
                       ) : (
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-400 text-xs font-bold border border-red-200 dark:border-red-800">
                           <ArrowUpFromLine className="w-3.5 h-3.5" />
-                          출고
-                        </span>
+                          {t('출고')}</span>
                       )}
                     </td>
                     <td className="py-4 px-6 font-semibold text-neutral-900 dark:text-neutral-100">
@@ -338,12 +334,12 @@ function TransactionsContent() {
         {/* Mobile Card View */}
         <div className="block md:hidden p-4 space-y-3 bg-neutral-50/50 dark:bg-neutral-950/50 min-h-[400px]">
           {loading ? (
-            <div className="py-12 text-center text-neutral-400">로딩 중...</div>
+            <div className="py-12 text-center text-neutral-400">{t('로딩 중...')}</div>
           ) : filteredData.length === 0 ? (
             <div className="py-16 text-center text-neutral-500 dark:text-neutral-400 flex flex-col items-center gap-3">
               <ArrowRightLeft className="w-10 h-10 text-neutral-300 dark:text-neutral-600" />
-              <p className="text-lg font-medium">{selectedMonth} 기록이 없습니다.</p>
-              <p className="text-sm">조건에 맞는 입출고 내역이 존재하지 않습니다.</p>
+              <p className="text-lg font-medium">{selectedMonth} {t('기록이 없습니다.')}</p>
+              <p className="text-sm">{t('조건에 맞는 입출고 내역이 존재하지 않습니다.')}</p>
             </div>
           ) : (
             filteredData.map(tx => (
@@ -372,13 +368,11 @@ function TransactionsContent() {
                     {tx.type === "IN" ? (
                       <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-400 text-[10px] font-bold border border-green-200 dark:border-green-800">
                         <ArrowDownToLine className="w-3 h-3" />
-                        입고
-                      </span>
+                        {t('입고')}</span>
                     ) : (
                       <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-400 text-[10px] font-bold border border-red-200 dark:border-red-800">
                         <ArrowUpFromLine className="w-3 h-3" />
-                        출고
-                      </span>
+                        {t('출고')}</span>
                     )}
                     <span className={`font-black text-lg ${tx.type === 'IN' ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
                       {tx.type === 'IN' ? '+' : '-'}{tx.quantity}
@@ -392,12 +386,12 @@ function TransactionsContent() {
                     <span className="font-medium text-neutral-700 dark:text-neutral-300 truncate">{tx.target || "-"}</span>
                   </div>
                   <div className="flex flex-col">
-                    <span className="text-[10px] font-bold text-neutral-400 mb-0.5">작업자</span>
+                    <span className="text-[10px] font-bold text-neutral-400 mb-0.5">{t('작업자')}</span>
                     <span className="font-medium text-neutral-700 dark:text-neutral-300 truncate">{tx.user_name || "-"}</span>
                   </div>
                   {tx.memo && (
                     <div className="col-span-2 flex flex-col mt-1 pt-1 border-t border-neutral-200 dark:border-neutral-800">
-                      <span className="text-[10px] font-bold text-neutral-400 mb-0.5">메모</span>
+                      <span className="text-[10px] font-bold text-neutral-400 mb-0.5">{t('메모')}</span>
                       <span className="text-xs text-neutral-600 dark:text-neutral-400 break-words">{tx.memo}</span>
                     </div>
                   )}
@@ -412,8 +406,9 @@ function TransactionsContent() {
 }
 
 export default function TransactionsPage() {
+    const { t } = useLanguage();
   return (
-    <Suspense fallback={<div className="p-8 text-center text-neutral-500">로딩 중...</div>}>
+    <Suspense fallback={<div className="p-8 text-center text-neutral-500">{t('로딩 중...')}</div>}>
       <TransactionsContent />
     </Suspense>
   )

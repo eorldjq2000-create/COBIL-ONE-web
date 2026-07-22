@@ -5,6 +5,7 @@ import { collection, query, onSnapshot, where, orderBy, limit } from "firebase/f
 import { db } from "@/lib/firebase"
 import { useAuth } from "@/contexts/AuthContext"
 import { Megaphone, X } from "lucide-react"
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface Notice {
   id: string
@@ -15,6 +16,7 @@ interface Notice {
 }
 
 export default function NoticeBanner() {
+    const { t } = useLanguage();
   const { appUser } = useAuth()
   const [notice, setNotice] = useState<Notice | null>(null)
   const [isVisible, setIsVisible] = useState(true)
@@ -57,7 +59,7 @@ export default function NoticeBanner() {
     <div className="bg-red-600 text-white px-4 py-2 flex items-center justify-between shadow-md relative z-50">
       <div className="flex items-center gap-2 overflow-hidden w-full max-w-6xl mx-auto">
         <Megaphone className="w-5 h-5 shrink-0 animate-pulse" />
-        <span className="font-bold shrink-0">[전체공지]</span>
+        <span className="font-bold shrink-0">{t('[전체공지]')}</span>
         <span className="truncate font-medium">{notice.title}</span>
       </div>
       <button onClick={() => setIsVisible(false)} className="p-1 hover:bg-red-700 rounded-full transition-colors shrink-0">

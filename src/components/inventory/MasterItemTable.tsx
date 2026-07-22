@@ -1,6 +1,7 @@
 import React, { useState } from "react"
 import { Item, Warehouse } from "@/hooks/useMasterItems"
 import { Edit2, Trash2, Check, X, ArrowUp, ArrowDown, DollarSign } from "lucide-react"
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface MasterItemTableProps {
   items: Item[]
@@ -9,6 +10,7 @@ interface MasterItemTableProps {
 }
 
 export default function MasterItemTable({ items, onEdit, onDelete }: MasterItemTableProps) {
+    const { t } = useLanguage();
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editName, setEditName] = useState("")
   const [editSkuCode, setEditSkuCode] = useState("")
@@ -74,24 +76,24 @@ export default function MasterItemTable({ items, onEdit, onDelete }: MasterItemT
           <thead className="bg-neutral-50 dark:bg-neutral-800/50 text-neutral-500 font-semibold text-xs border-b border-neutral-200 dark:border-neutral-800">
             <tr>
               <th className="p-4 pl-6 cursor-pointer" onClick={() => handleSort("item_name")}>
-                <span className="flex items-center gap-1">품목명 <SortIndicator column="item_name" /></span>
+                <span className="flex items-center gap-1">{t('품목명')}<SortIndicator column="item_name" /></span>
               </th>
               <th className="p-4 cursor-pointer" onClick={() => handleSort("sku_code")}>
-                <span className="flex items-center gap-1">바코드 / SKU <SortIndicator column="sku_code" /></span>
+                <span className="flex items-center gap-1">{t('바코드 / SKU')}<SortIndicator column="sku_code" /></span>
               </th>
-              <th className="p-4">단위</th>
+              <th className="p-4">{t('단위')}</th>
               <th className="p-4 cursor-pointer text-right" onClick={() => handleSort("quantity")}>
-                <span className="flex items-center justify-end gap-1">현재고 수량 <SortIndicator column="quantity" /></span>
+                <span className="flex items-center justify-end gap-1">{t('현재고 수량')}<SortIndicator column="quantity" /></span>
               </th>
               <th className="p-4 cursor-pointer text-right" onClick={() => handleSort("safety_stock")}>
-                <span className="flex items-center justify-end gap-1">안전 재고 <SortIndicator column="safety_stock" /></span>
+                <span className="flex items-center justify-end gap-1">{t('안전 재고')}<SortIndicator column="safety_stock" /></span>
               </th>
               <th className="p-4 cursor-pointer text-right" onClick={() => handleSort("price")}>
-                <span className="flex items-center justify-end gap-1">단가 (₩) <SortIndicator column="price" /></span>
+                <span className="flex items-center justify-end gap-1">{t('단가 (₩)')}<SortIndicator column="price" /></span>
               </th>
-              <th className="p-4">재고 상태</th>
-              <th className="p-4">소속 창고</th>
-              <th className="p-4 pr-6 text-right">관리</th>
+              <th className="p-4">{t('재고 상태')}</th>
+              <th className="p-4">{t('소속 창고')}</th>
+              <th className="p-4 pr-6 text-right">{t('관리')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
@@ -107,7 +109,7 @@ export default function MasterItemTable({ items, onEdit, onDelete }: MasterItemT
                     </td>
                     <td className="p-4">
                       <select disabled={submitting} value={editUnit} onChange={e => setEditUnit(e.target.value)} className="p-1 text-xs border rounded w-16 dark:bg-neutral-850">
-                        <option value="개">개</option>
+                        <option value={t('개')}>{t('개')}</option>
                         <option value="BOX">BOX</option>
                         <option value="kg">kg</option>
                         <option value="g">g</option>
@@ -139,7 +141,7 @@ export default function MasterItemTable({ items, onEdit, onDelete }: MasterItemT
                     <td className="p-4 text-neutral-500">{item.unit}</td>
                     <td className="p-4 text-right font-mono font-bold text-neutral-800 dark:text-neutral-200">{item.quantity}</td>
                     <td className="p-4 text-right font-mono text-neutral-500">{item.safety_stock}</td>
-                    <td className="p-4 text-right font-mono font-bold text-neutral-800 dark:text-neutral-200">{item.price?.toLocaleString()}원</td>
+                    <td className="p-4 text-right font-mono font-bold text-neutral-800 dark:text-neutral-200">{item.price?.toLocaleString()}{t('원')}</td>
                     <td className="p-4">
                       <span className={`px-2.5 py-1 rounded-full text-xs font-extrabold ${
                         item.status === '정상' ? 'bg-green-100 text-green-700 dark:bg-green-950/30 dark:text-green-400' :

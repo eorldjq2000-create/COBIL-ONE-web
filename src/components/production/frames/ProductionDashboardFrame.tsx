@@ -5,6 +5,7 @@ import { Package, Activity, AlertCircle } from "lucide-react"
 import HeaderWidget from '@/components/dashboard/widgets/HeaderWidget'
 import DashboardPieChart from '@/components/DashboardPieChart'
 import RelationWidget from '@/components/dashboard/widgets/RelationWidget'
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface ProductionDashboardFrameProps {
   boms: any[]
@@ -12,6 +13,7 @@ interface ProductionDashboardFrameProps {
 }
 
 export default function ProductionDashboardFrame({ boms, orders }: ProductionDashboardFrameProps) {
+    const { t } = useLanguage();
   // 간단한 통계 계산
   const totalBoms = boms.length
   const activeOrders = orders.filter(o => o.status === 'IN_PROGRESS').length
@@ -38,8 +40,8 @@ export default function ProductionDashboardFrame({ boms, orders }: ProductionDas
                 <Package className="w-6 h-6" />
               </div>
               <div>
-                <h1 className="text-xl font-extrabold text-gray-900 dark:text-white">생산 대시보드</h1>
-                <p className="text-xs text-gray-400 mt-0.5">전사 생산 지시 및 BOM 레시피 종합 현황</p>
+                <h1 className="text-xl font-extrabold text-gray-900 dark:text-white">{t('생산 대시보드')}</h1>
+                <p className="text-xs text-gray-400 mt-0.5">{t('전사 생산 지시 및 BOM 레시피 종합 현황')}</p>
               </div>
             </div>
           </div>
@@ -50,8 +52,8 @@ export default function ProductionDashboardFrame({ boms, orders }: ProductionDas
             {/* Left: Pie Chart */}
             <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm flex flex-col justify-between h-full">
               <div>
-                <h2 className="text-lg font-bold text-neutral-900 dark:text-white">생산 지시 상태 비율</h2>
-                <p className="text-xs text-neutral-400">대기/진행/완료 상태 분석</p>
+                <h2 className="text-lg font-bold text-neutral-900 dark:text-white">{t('생산 지시 상태 비율')}</h2>
+                <p className="text-xs text-neutral-400">{t('대기/진행/완료 상태 분석')}</p>
               </div>
               <div className="mt-4 flex-grow flex items-center justify-center min-h-[300px]">
                 {(() => {
@@ -68,17 +70,17 @@ export default function ProductionDashboardFrame({ boms, orders }: ProductionDas
             {/* Right: KPI Summary Cards */}
             <div className="grid grid-rows-2 gap-6 flex-col">
               <HeaderWidget
-                title="총 BOM 레시피"
+                title={t('총 BOM 레시피')}
                 subtitle={`${totalBoms}종`}
                 icon={Package}
-                status="정상"
+                status={t('정상')}
                 statusColor="blue"
               />
               <HeaderWidget
-                title="대기 중인 지시"
+                title={t('대기 중인 지시')}
                 subtitle={`${pendingOrders}건`}
                 icon={AlertCircle}
-                status="대기"
+                status={t('대기')}
                 statusColor="yellow"
               />
             </div>
@@ -88,7 +90,7 @@ export default function ProductionDashboardFrame({ boms, orders }: ProductionDas
           {/* Bottom Bento */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pb-8">
             <RelationWidget 
-              title="최근 생산 지시" 
+              title={t('최근 생산 지시')} 
               items={recentOrders.map(o => ({
                 id: o.id,
                 title: o.order_number,
@@ -98,10 +100,9 @@ export default function ProductionDashboardFrame({ boms, orders }: ProductionDas
             />
             {/* AuditLogWidget Placeholder to match Warehouse layout */}
             <div className="w-full flex flex-col p-4 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-sm transition-opacity duration-300 hover:opacity-95">
-              <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100 mb-3">생산 활동 로그</h3>
+              <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100 mb-3">{t('생산 활동 로그')}</h3>
               <div className="flex flex-col gap-2 max-h-[250px] overflow-y-auto overscroll-contain custom-scrollbar pr-1 items-center justify-center text-neutral-400 text-sm">
-                활동 내역이 없습니다.
-              </div>
+                {t('활동 내역이 없습니다.')}</div>
             </div>
           </div>
 

@@ -3,8 +3,8 @@ service cloud.firestore {
   match /databases/{database}/documents {
     // 전역 또는 모든 비즈니스 컬렉션 공통 규칙
     match /Companies/{companyCode}/{document=**} {
-      // 읽기는 기존 Custom Claims 지점 권한 스파이로 허용하되,
-      allow read: if isAuthenticated() && request.auth.token.branch == resource.data.branch;
+      // 읽기는 소속 회사의 모든 문서에 대해 허용
+      allow read: if isAuthenticated() && belongsToCompany(companyCode);
       
       // 🚨 [API-First 핵심 쐐기] 클라이언트 앱에서의 직접적인 쓰기/수정/삭제는 무조건 원천 차단
       // 서버의 Admin SDK는 이 write: if false를 완벽하게 바이패스하므로 오직 서버만 쓸 수 있게 됨
@@ -83,37 +83,7 @@ service cloud.firestore {
       );
       
       // [FINAL PATCH] Perfect Create Validation -> ALL CREATIONS ARE NOW HANDLED BY ADMIN SDK API
-                    
-        isAdmin() || 
-        (isMaster() && resource.data.company_code == getUserCompanyCode()) ||
-        (request.auth.uid == userId && (
-           request.resource.data.get('role', resource.data.get('role', null)) == resource.data.get('role', null) &&
-           request.resource.data.get('rank', resource.data.get('rank', null)) == resource.data.get('rank', null) &&
-           request.resource.data.get('permission_level', resource.data.get('permission_level', null)) == resource.data.get('permission_level', null) &&
-           request.resource.data.get('company_code', resource.data.get('company_code', null)) == resource.data.get('company_code', null) &&
-           request.resource.data.get('planType', resource.data.get('planType', null)) == resource.data.get('planType', null) &&
-           request.resource.data.get('maxStaff', resource.data.get('maxStaff', null)) == resource.data.get('maxStaff', null) &&
-           request.resource.data.get('maxLists', resource.data.get('maxLists', null)) == resource.data.get('maxLists', null) &&
-           request.resource.data.get('is_blocked', resource.data.get('is_blocked', null)) == resource.data.get('is_blocked', null) &&
-           request.resource.data.get('subscriptionStatus', resource.data.get('subscriptionStatus', null)) == resource.data.get('subscriptionStatus', null) &&
-           request.resource.data.get('subscription_end_date', resource.data.get('subscription_end_date', null)) == resource.data.get('subscription_end_date', null) &&
-           request.resource.data.get('billingCycle', resource.data.get('billingCycle', null)) == resource.data.get('billingCycle', null) &&
-           request.resource.data.get('billingKey', resource.data.get('billingKey', null)) == resource.data.get('billingKey', null) &&
-           (
-             request.resource.data.get('role', null) != 'admin' ||
-             resource.data.get('role', null) == 'admin' ||
-             (
-               request.resource.data.get('migrated_from_uid', null) != null &&
-               get(/databases/$(database)/documents/Users/$(request.resource.data.migrated_from_uid)).data.email == request.auth.token.email &&
-               get(/databases/$(database)/documents/Users/$(request.resource.data.migrated_from_uid)).data.role == 'admin'
-             )
-           )
-        ))
-      );
-        isAdmin() || 
-        (isMaster() && resource.data.company_code == getUserCompanyCode()) ||
-        resource.data.email == request.auth.token.email
-      );
+      allow write: if false;
     }
 
     // Companies Collection

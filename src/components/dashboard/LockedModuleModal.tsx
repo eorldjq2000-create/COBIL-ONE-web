@@ -1,6 +1,7 @@
 "use client"
 
 import { Lock } from "lucide-react"
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface LockedModuleModalProps {
   lockedModule: { id: string; name: string } | null
@@ -13,6 +14,7 @@ export default function LockedModuleModal({
   onClose,
   routerPush
 }: LockedModuleModalProps) {
+    const { t } = useLanguage();
   if (!lockedModule) return null
 
   return (
@@ -23,8 +25,8 @@ export default function LockedModuleModal({
             <Lock className="w-8 h-8" />
           </div>
           <div className="space-y-1">
-            <h3 className="text-lg font-black text-neutral-950 dark:text-white">잠겨있는 모듈입니다</h3>
-            <p className="text-xs text-neutral-500">"{lockedModule.name}" 모듈은 현재 구독되지 않았습니다.</p>
+            <h3 className="text-lg font-black text-neutral-950 dark:text-white">{t('잠겨있는 모듈입니다')}</h3>
+            <p className="text-xs text-neutral-500">"{lockedModule.name}{t('" 모듈은 현재 구독되지 않았습니다.')}</p>
           </div>
           <div className="bg-neutral-50 dark:bg-neutral-950 p-4 rounded-xl text-left border border-neutral-100 dark:border-neutral-850">
             <p className="text-xs text-neutral-600 dark:text-neutral-400 leading-relaxed font-semibold">
@@ -41,8 +43,7 @@ export default function LockedModuleModal({
             onClick={onClose}
             className="flex-1 py-2.5 bg-white dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-50 dark:hover:bg-neutral-750 text-neutral-700 dark:text-neutral-300 font-bold rounded-xl text-xs transition-colors"
           >
-            닫기
-          </button>
+            {t('닫기')}</button>
           <button
             onClick={() => {
               onClose()
@@ -50,8 +51,7 @@ export default function LockedModuleModal({
             }}
             className="flex-1 py-2.5 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-xl text-xs transition-colors shadow-lg shadow-orange-500/20"
           >
-            구독 해제하러 가기
-          </button>
+            {t('구독 해제하러 가기')}</button>
         </div>
       </div>
     </div>

@@ -19,8 +19,10 @@ import {
   ShieldAlert,
   Boxes
 } from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 function ScmDashboardContent() {
+    const { t } = useLanguage();
   const { appUser } = useAuth();
   const router = useRouter();
   const [loading, setLoading] = useState(true);
@@ -119,8 +121,8 @@ function ScmDashboardContent() {
             <Package className="w-7 h-7" />
           </div>
           <div>
-            <h1 className="text-2xl font-extrabold text-gray-900 dark:text-white tracking-tight">스마트 SCM & 물류 메인 대시보드</h1>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">입고, 출하, 배송추적, 반품 및 재고실사 통합 관리 센터</p>
+            <h1 className="text-2xl font-extrabold text-gray-900 dark:text-white tracking-tight">{t('스마트 SCM & 물류 메인 대시보드')}</h1>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{t('입고, 출하, 배송추적, 반품 및 재고실사 통합 관리 센터')}</p>
           </div>
         </div>
 
@@ -129,14 +131,12 @@ function ScmDashboardContent() {
             onClick={() => router.push('/orders/inbound/inspect')}
             className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs shadow-sm flex items-center gap-1.5 transition"
           >
-            <CheckSquare className="w-4 h-4" /> 바코드 검수 실행
-          </button>
+            <CheckSquare className="w-4 h-4" /> {t('바코드 검수 실행')}</button>
           <button 
             onClick={() => router.push('/orders/shipments/new')}
             className="px-4 py-2.5 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl text-xs shadow-sm flex items-center gap-1.5 transition"
           >
-            <Truck className="w-4 h-4" /> 출하 지시서 작성
-          </button>
+            <Truck className="w-4 h-4" /> {t('출하 지시서 작성')}</button>
         </div>
       </div>
 
@@ -144,7 +144,7 @@ function ScmDashboardContent() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-5 shadow-sm">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-gray-500">출하 & 배송 진행</span>
+            <span className="text-xs font-semibold text-gray-500">{t('출하 & 배송 진행')}</span>
             <div className="p-2 bg-green-50 dark:bg-green-900/30 text-green-600 rounded-lg">
               <Truck className="w-4 h-4" />
             </div>
@@ -152,12 +152,12 @@ function ScmDashboardContent() {
           <p className="text-2xl font-extrabold text-gray-900 dark:text-white mt-3">
             {loading ? '-' : `${kpiData.shipmentsCount}건`}
           </p>
-          <span className="text-[11px] text-gray-400 mt-1 block">실시간 피킹 동선 추적</span>
+          <span className="text-[11px] text-gray-400 mt-1 block">{t('실시간 피킹 동선 추적')}</span>
         </div>
 
         <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-5 shadow-sm">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-gray-500">입고 검수 대기</span>
+            <span className="text-xs font-semibold text-gray-500">{t('입고 검수 대기')}</span>
             <div className="p-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 rounded-lg">
               <CheckSquare className="w-4 h-4" />
             </div>
@@ -165,12 +165,12 @@ function ScmDashboardContent() {
           <p className="text-2xl font-extrabold text-gray-900 dark:text-white mt-3">
             {loading ? '-' : `${kpiData.inboundPendingCount}건`}
           </p>
-          <span className="text-[11px] text-indigo-500 mt-1 block">모바일 검수 대기 중</span>
+          <span className="text-[11px] text-indigo-500 mt-1 block">{t('모바일 검수 대기 중')}</span>
         </div>
 
         <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-5 shadow-sm">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-gray-500">반품 / 회수 처리</span>
+            <span className="text-xs font-semibold text-gray-500">{t('반품 / 회수 처리')}</span>
             <div className="p-2 bg-amber-50 dark:bg-amber-900/30 text-amber-600 rounded-lg">
               <RotateCcw className="w-4 h-4" />
             </div>
@@ -178,12 +178,12 @@ function ScmDashboardContent() {
           <p className="text-2xl font-extrabold text-gray-900 dark:text-white mt-3">
             {loading ? '-' : `${kpiData.returnsCount}건`}
           </p>
-          <span className="text-[11px] text-amber-500 mt-1 block">회수 심사 대기 중</span>
+          <span className="text-[11px] text-amber-500 mt-1 block">{t('회수 심사 대기 중')}</span>
         </div>
 
         <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-5 shadow-sm">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-gray-500">품질 하자 클레임</span>
+            <span className="text-xs font-semibold text-gray-500">{t('품질 하자 클레임')}</span>
             <div className="p-2 bg-red-50 dark:bg-red-900/30 text-red-600 rounded-lg">
               <AlertTriangle className="w-4 h-4" />
             </div>
@@ -191,15 +191,14 @@ function ScmDashboardContent() {
           <p className="text-2xl font-extrabold text-gray-900 dark:text-white mt-3">
             {loading ? '-' : `${kpiData.qualityClaimsCount}건`}
           </p>
-          <span className="text-[11px] text-red-500 mt-1 block">결함 원자재 심사 중</span>
+          <span className="text-[11px] text-red-500 mt-1 block">{t('결함 원자재 심사 중')}</span>
         </div>
       </div>
 
       {/* SCM 물류 6대 핵심 모듈 그리드 */}
       <div className="space-y-3">
         <h2 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
-          <Boxes className="w-5 h-5 text-indigo-600" /> SCM 물류 관리 주요 하위 기능
-        </h2>
+          <Boxes className="w-5 h-5 text-indigo-600" /> {t('SCM 물류 관리 주요 하위 기능')}</h2>
         
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {scmModules.map((mod) => {
@@ -226,7 +225,7 @@ function ScmDashboardContent() {
                 </div>
 
                 <div className="mt-4 pt-3 border-t border-gray-100 dark:border-neutral-800 flex items-center justify-between text-xs font-semibold text-indigo-600 dark:text-indigo-400">
-                  <span>바로가기</span>
+                  <span>{t('바로가기')}</span>
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                 </div>
               </div>
@@ -239,9 +238,10 @@ function ScmDashboardContent() {
 }
 
 export default function ScmPage() {
+    const { t } = useLanguage();
   return (
     <SubscriptionGuard moduleId="scm">
-      <Suspense fallback={<div className="p-8 text-center text-gray-500">SCM 대시보드 로딩 중...</div>}>
+      <Suspense fallback={<div className="p-8 text-center text-gray-500">{t('SCM 대시보드 로딩 중...')}</div>}>
         <ScmDashboardContent />
       </Suspense>
     </SubscriptionGuard>

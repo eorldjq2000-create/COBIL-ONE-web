@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { ArrowLeft, ScanBarcode, Upload, Download } from 'lucide-react'
 import { toast } from 'sonner'
 import { exportToExcel, importFromExcel, downloadExcelTemplate } from '@/lib/excelUtils'
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface WarehouseHeaderProps {
   listName: string
@@ -27,6 +28,7 @@ export default function WarehouseHeader({
   canUseExcel,
   setIsScannerOpen
 }: WarehouseHeaderProps) {
+    const { t } = useLanguage();
   return (
     <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-neutral-200 dark:border-neutral-800 shrink-0">
       <div className="flex items-center gap-4">
@@ -39,7 +41,7 @@ export default function WarehouseHeader({
           <h1 className="text-xl md:text-2xl font-bold text-neutral-900 dark:text-white truncate">
             {listName}
           </h1>
-          <p className="text-xs md:text-sm text-neutral-500 dark:text-neutral-400">재고 관리 상세</p>
+          <p className="text-xs md:text-sm text-neutral-500 dark:text-neutral-400">{t('재고 관리 상세')}</p>
         </div>
       </div>
       
@@ -55,7 +57,7 @@ export default function WarehouseHeader({
           className="flex items-center justify-center gap-2 px-3 py-2 md:px-4 md:py-2 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-medium rounded-lg hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors shadow-sm text-sm md:text-base flex-1 md:flex-none whitespace-nowrap"
         >
           <ScanBarcode className="w-4 h-4 md:w-5 md:h-5" />
-          <span>바코드 스캔</span>
+          <span>{t('바코드 스캔')}</span>
         </button>
         
         <label 
@@ -68,7 +70,7 @@ export default function WarehouseHeader({
           }}
         >
           <Upload className="w-4 h-4 md:w-5 md:h-5 shrink-0" />
-          <span className="hidden md:inline whitespace-nowrap">엑셀 업로드</span>
+          <span className="hidden md:inline whitespace-nowrap">{t('엑셀 업로드')}</span>
           <input type="file" accept=".xlsx, .xls" className="hidden" disabled={!canUseExcel} onChange={(e) => {
             const fType = selectedFolderId === "all" ? "GENERAL" : (folders.find(f => f.folder_id === selectedFolderId)?.folder_type || "GENERAL")
             importFromExcel(e, listId, selectedFolderId, appUser?.company_code || null, fType)
@@ -85,10 +87,10 @@ export default function WarehouseHeader({
             downloadExcelTemplate(fType)
           }}
           className="flex items-center justify-center gap-2 px-3 py-2 md:px-4 md:py-2 bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 font-medium rounded-lg hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors border border-neutral-200 dark:border-neutral-700 text-sm md:text-base flex-1 md:flex-none"
-          title="업로드 양식 다운로드"
+          title={t('업로드 양식 다운로드')}
         >
           <Download className="w-4 h-4 md:w-5 md:h-5 shrink-0" />
-          <span className="hidden md:inline whitespace-nowrap">업로드 양식</span>
+          <span className="hidden md:inline whitespace-nowrap">{t('업로드 양식')}</span>
         </button>
         
         <button 
@@ -102,10 +104,10 @@ export default function WarehouseHeader({
             exportToExcel(listId, selectedFolderId, fName, fType, appUser?.company_code || null)
           }}
           className="flex items-center justify-center gap-2 px-3 py-2 md:px-4 md:py-2 bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 font-medium rounded-lg hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors border border-neutral-200 dark:border-neutral-700 text-sm md:text-base flex-1 md:flex-none"
-          title="엑셀 다운로드"
+          title={t('엑셀 다운로드')}
         >
           <Download className="w-4 h-4 md:w-5 md:h-5 shrink-0" />
-          <span className="hidden md:inline whitespace-nowrap">엑셀 다운로드</span>
+          <span className="hidden md:inline whitespace-nowrap">{t('엑셀 다운로드')}</span>
         </button>
       </div>
     </header>

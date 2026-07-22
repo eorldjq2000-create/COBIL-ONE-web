@@ -10,12 +10,14 @@ import { useSalesDashboard } from '@/hooks/useSalesDashboard';
 import { Lock, CreditCard } from 'lucide-react';
 import Footer from '@/components/Footer';
 import CollectionFormModal from '@/components/sales/CollectionFormModal';
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface SalesClientWrapperProps {
   initialSlug: string;
 }
 
 export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperProps) {
+    const { t } = useLanguage();
   const {
     salesOrders,
     inventoryOrders,
@@ -76,10 +78,9 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
     return (
       <div className="flex flex-col items-center justify-center min-h-[50vh] p-8 text-center bg-gray-50 dark:bg-neutral-900 rounded-xl m-4">
         <Lock className="w-16 h-16 text-neutral-300 dark:text-neutral-700 mb-4" />
-        <h2 className="text-xl font-bold text-neutral-800 dark:text-white mb-2">접근 권한이 없습니다</h2>
+        <h2 className="text-xl font-bold text-neutral-800 dark:text-white mb-2">{t('접근 권한이 없습니다')}</h2>
         <p className="text-neutral-500 dark:text-neutral-400">
-          이 메뉴를 열람할 권한이 부여되지 않았습니다.<br />최고관리자 또는 부서장에게 권한 설정을 요청하세요.
-        </p>
+          {t('이 메뉴를 열람할 권한이 부여되지 않았습니다.')}<br />{t('최고관리자 또는 부서장에게 권한 설정을 요청하세요.')}</p>
       </div>
     );
   }
