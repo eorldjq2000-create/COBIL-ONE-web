@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from 'react';
-import Footer from '@/components/Footer';
 import { Layers, Cpu, Truck, Globe, LineChart, RefreshCcw, Calendar, RotateCcw, FileSignature, Users, Network, Lock, BookOpen, Bot, FileSpreadsheet, Mic, LayoutDashboard, Headset } from 'lucide-react';
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -245,15 +244,8 @@ export default function CinematicLanding() {
       </div>
 
       {/* ============================================================ */}
-      {/* FOOTER (STEP 3에서만 등장) */}
+      {/* FOOTER (MainLayout에서 통합 제공) */}
       {/* ============================================================ */}
-      <div 
-        className={`absolute bottom-0 left-0 w-full z-40 transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-          step === 3 ? 'translate-y-0 opacity-100 pointer-events-auto' : 'translate-y-full opacity-0 pointer-events-none'
-        }`}
-      >
-        <Footer />
-      </div>
 
       <style>{`
         .custom-scrollbar::-webkit-scrollbar { width: 5px; }
