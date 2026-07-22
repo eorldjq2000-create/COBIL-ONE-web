@@ -16,30 +16,19 @@ interface DesignModeContextType {
 const DesignModeContext = createContext<DesignModeContextType | undefined>(undefined);
 
 export function DesignModeProvider({ children }: { children: React.ReactNode }) {
-  const [designMode, setDesignModeState] = useState<DesignMode>("classic-desktop");
+  const [designMode, setDesignModeState] = useState<DesignMode>("liquid-glass");
   const [isMobileDevice, setIsMobileDevice] = useState<boolean>(false);
   const [mounted, setMounted] = useState<boolean>(false);
 
   useEffect(() => {
-    // SSR Hydration Mismatch 방지: 클라이언트 마운트 후 감지
+    // SSR Hydration Mismatch 방지: 항상 Liquid Glass 모드로 고정
     setMounted(true);
-
-    const checkMobile = () => {
-      const isMobile = window.innerWidth < 768;
-      setIsMobileDevice(isMobile);
-
-      const savedMode = localStorage.getItem("cobil_design_mode") as DesignMode | null;
-      if (savedMode) {
-        setDesignModeState(savedMode);
-      } else if (isMobile) {
-        // 모바일 기기일 때는 기본적으로 Liquid Glass 모드로 자동 설정
-        setDesignModeState("liquid-glass");
-      }
-    };
-
-    checkMobile();
-    window.addEventListener("resize", checkMobile);
-    return () => window.removeEventListener("resize", checkMobile);
+    setDesignModeState("liquid-glass");
+    if (typeof window !== "undefined") {
+      localStorage.setItem("cobil_design_mode", "liquid-glass");
+      document.documentElement.classList.remove("classic-desktop");
+      document.documentElement.classList.add("liquid-glass");
+    }
   }, []);
 
   const setDesignMode = (mode: DesignMode) => {

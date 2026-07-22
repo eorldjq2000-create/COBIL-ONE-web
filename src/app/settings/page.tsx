@@ -5,7 +5,7 @@ import { useMydbSettings } from "@/hooks/useMydbSettings"
 
 import CompanyCodeSection from "@/components/settings/CompanyCodeSection"
 import SubscriptionSection from "@/components/settings/SubscriptionSection"
-import ThemeSettingsSection from "@/components/settings/ThemeSettingsSection"
+import AiGovernanceAccordionSection from "@/components/settings/AiGovernanceAccordionSection"
 import PwaInstallSection from "@/components/settings/PwaInstallSection"
 import AlarmCenterSection from "@/components/settings/AlarmCenterSection"
 import SecuritySettingsSection from "@/components/settings/SecuritySettingsSection"
@@ -14,7 +14,7 @@ import DangerZoneSection from "@/components/settings/DangerZoneSection"
 import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function SettingsPage() {
-    const { t } = useLanguage();
+  const { t } = useLanguage();
   const {
     theme,
     setTheme,
@@ -51,7 +51,6 @@ export default function SettingsPage() {
     handleDeleteClick,
     executeDeleteCompany,
     handleChangePassword,
-    // 신규 추가 목록
     newEmail,
     setNewEmail,
     isChangingEmail,
@@ -86,11 +85,8 @@ export default function SettingsPage() {
         router={router}
       />
 
-      {/* 테마 설정 섹션 */}
-      <ThemeSettingsSection
-        theme={theme}
-        setTheme={setTheme}
-      />
+      {/* 사장님 지시: AI 가버넌스 & 프롬프트 보안 드롭다운 섹션 통합 */}
+      <AiGovernanceAccordionSection />
 
       {/* PWA 바탕화면 앱 설치 섹션 */}
       <PwaInstallSection

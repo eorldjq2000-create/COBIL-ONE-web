@@ -13,7 +13,7 @@ interface LanguageContextType {
 
 const translations: Record<Language, Record<string, string>> = {
   KO: {
-    'nav.dashboard': '재고 대시보드',
+    'nav.dashboard': '메인 대시보드',
     'nav.transactions': '입출고 내역',
     'nav.transfer': '지점 간 재고이동',
     'nav.clients': '거래처 관리',

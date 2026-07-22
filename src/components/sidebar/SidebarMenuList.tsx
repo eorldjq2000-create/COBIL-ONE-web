@@ -215,7 +215,7 @@ export default function SidebarMenuList({
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
       {/* Scrollable Nav Area */}
       <nav className="flex-1 overflow-y-auto px-4 py-4 space-y-1.5 custom-scrollbar">
-        {/* 통합 대시보드 */}
+        {/* 1위치: 메인 대시보드 */}
         <NavItem 
           href="/dashboard" 
           icon={Home} 
@@ -224,9 +224,36 @@ export default function SidebarMenuList({
           onClose={onClose} 
         />
 
-        {/* ERP 확장 모듈 영역 (대분류 아코디언) */}
-        <div className="pt-4 pb-2 border-t border-neutral-200 dark:border-neutral-800">
+        {/* 2위치: BI 분석 & 관리자 리포트 (구분선 바로 위) */}
+        <NavItem 
+          href="/analytics" 
+          icon={BarChart} 
+          label={t('nav.analytics') || 'BI 분석 & 관리자 리포트'} 
+          pathname={pathname} 
+          onClose={onClose} 
+        />
+
+        {/* ERP 확장 모듈 영역 (사이드바 구분선 밑) */}
+        <div className="pt-4 pb-2 border-t border-neutral-200 dark:border-neutral-800 space-y-1">
           <span className="text-[10px] font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider pl-4 mb-2 block">{t('nav.erpModules')}</span>
+
+          {/* 3위치: 전사 협업 & 자산 관리 (구분선 밑, 온라인 회의 바로 위) */}
+          <NavItem 
+            href="/collaboration/assets" 
+            icon={Building2} 
+            label={t('nav.collaboration') || '전사 협업 & 자산 관리'} 
+            pathname={pathname} 
+            onClose={onClose} 
+          />
+
+          {/* 4위치: 온라인 회의 (캘린더 대시보드) */}
+          <NavItem 
+            href="/meetings" 
+            icon={MessageSquare} 
+            label={t('nav.meetings') || '온라인 회의 (AI 캘린더)'} 
+            pathname={pathname} 
+            onClose={onClose} 
+          />
           {erpModules.map((mod) => {
             if (globalMenus[mod.key] === false) {
               return null
