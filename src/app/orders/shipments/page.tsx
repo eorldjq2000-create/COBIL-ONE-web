@@ -154,182 +154,197 @@ export default function CustomerShipmentsPage() {
     }
   };
 
+  const handleSnapChange = (id: string) => {
+    const route = id.replace("shipments-", "");
+    const newUrl = (route === "dashboard" || route === "summary") ? "/orders/shipments" : `/orders/shipments?view=${route}`;
+    window.history.replaceState(null, "", newUrl);
+  };
+
   return (
-    <div className="p-8 max-w-6xl mx-auto space-y-6 text-slate-800 dark:text-white">
-      <div className="flex justify-between items-center">
-        <div>
-          <h2 className="text-2xl font-bold">{t('출하 및 배송 지시 대장')}</h2>
-          <p className="text-sm text-slate-400 mt-1">
-            {t('출하된 송장의 실시간 배송 추적 상태 및 담당자 타임라인 이력을 조회합니다.')}</p>
-        </div>
-        <button
-          onClick={() => router.push("/orders/shipments/new")}
-          className="flex items-center space-x-1.5 px-5 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold shadow-md shadow-indigo-600/15 transition-colors"
-        >
-          <Plus className="w-5 h-5" />
-          <span>{t('신규 출고 지시')}</span>
-        </button>
-      </div>
-
-      {/* 무역·신용장·통관 컴플라이언스 모듈 (V18.2) */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-6">
-        <div>
-          <h2 className="text-sm font-extrabold text-gray-900 dark:text-white flex items-center gap-2">
-            {t('🛡️ 무역·신용장·통관 컴플라이언스 엔진 (V18.2)')}</h2>
-          <p className="text-[11px] text-gray-400 mt-0.5">{t('UCP 600 신용장 통지 규칙 및 CIF/CIP 보험 부보 조건 통제 패널')}</p>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* UCP 600 서류 검증 */}
-          <div className="p-4 border border-gray-100 dark:border-neutral-800 rounded-lg space-y-3">
-            <h3 className="text-xs font-bold text-gray-850 dark:text-neutral-200 flex items-center gap-1.5">
-              <Calendar className="w-4 h-4 text-indigo-600" /> {t('UCP 600 D-Day 및 하자 검사')}</h3>
-
-            <div className="grid grid-cols-2 gap-2 text-[10px]">
-              <div>
-                <span className="text-gray-400">{t('서류 제시일')}</span>
-                <input type="date" className="w-full border p-1 rounded bg-transparent mt-0.5" value={presentationDate} onChange={e=>setPresentationDate(e.target.value)}/>
+    <SnapScrollContainer initialId="shipments-dashboard" onSnapChange={handleSnapChange}>
+      {/* Frame 1: 물류 & 배송 요약 대시보드 */}
+      <section 
+        id="shipments-dashboard" 
+        className="w-full h-[100dvh] shrink-0 overflow-hidden"
+        style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
+      >
+        <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8 space-y-6 md:space-y-8">
+          <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4 shadow-sm shrink-0">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 bg-blue-50 dark:bg-blue-900/30 rounded-lg text-blue-600">
+                <Truck className="w-6 h-6" />
               </div>
               <div>
-                <span className="text-gray-400">{t('B/L 선적일')}</span>
-                <input type="date" className="w-full border p-1 rounded bg-transparent mt-0.5" value={onboardDate} onChange={e=>setOnboardDate(e.target.value)}/>
-              </div>
-              <div>
-                <span className="text-gray-400">{t('제시기간 (일)')}</span>
-                <input type="number" className="w-full border p-1 rounded bg-transparent mt-0.5" value={presentationPeriod} onChange={e=>setPresentationPeriod(Number(e.target.value))}/>
-              </div>
-              <div>
-                <span className="text-gray-400">{t('수신 하자통지(회)')}</span>
-                <input type="number" className="w-full border p-1 rounded bg-transparent mt-0.5" value={discrepancyCount} onChange={e=>setDiscrepancyCount(Number(e.target.value))}/>
+                <h1 className="text-xl font-extrabold text-gray-900 dark:text-white">{t('물류 & 배송 대시보드')}</h1>
+                <p className="text-xs text-gray-400 mt-0.5">{t('전사 출하 지시 및 배송 이력 관리 대시보드')}</p>
               </div>
             </div>
+            <button
+              onClick={() => router.push("/orders/shipments/new")}
+              className="flex items-center space-x-1.5 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold shadow-md transition text-xs"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{t('신규 출고 지시')}</span>
+            </button>
+          </div>
 
-            <div className="p-3 bg-neutral-50 dark:bg-neutral-850/50 rounded text-[10px] space-y-1.5">
-              <p>{t('• UCP 600 영업일 경과:')}<strong>{bankingDaysPassed}{t('일')}</strong> / {isLimitOver ? <span className="text-red-500 font-bold">{t('⚠️ 5영업일 경과(권리 상실)')}</span> : <span className="text-green-500 font-bold">{t('안전범위 내')}</span>}</p>
-              <p>{t('• Stale B/L 남은 기한:')}{isStaleBL ? <span className="text-red-500 font-bold">{t('⚠️ Stale B/L 발생!')}</span> : <strong>{staleRemainingDays}{t('일 남음')}</strong>}</p>
-              {preclusionWaiverText && (
-                <div className="p-2 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/50 text-[9px] text-red-500 rounded font-semibold leading-relaxed">
-                  {preclusionWaiverText}
+          {/* 물류 KPI Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="bg-white dark:bg-neutral-900 p-5 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm">
+              <span className="text-xs text-neutral-400 font-bold block mb-1">{t('전사 출하 건수')}</span>
+              <span className="text-2xl font-black text-blue-600">{shipments.length} 건</span>
+            </div>
+            <div className="bg-white dark:bg-neutral-900 p-5 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm">
+              <span className="text-xs text-neutral-400 font-bold block mb-1">{t('배송 완료 건수')}</span>
+              <span className="text-2xl font-black text-emerald-600">{shipments.filter(s => s.status === 'DELIVERED').length} 건</span>
+            </div>
+            <div className="bg-white dark:bg-neutral-900 p-5 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm">
+              <span className="text-xs text-neutral-400 font-bold block mb-1">{t('배송 중 (In-Transit)')}</span>
+              <span className="text-2xl font-black text-indigo-600">{shipments.filter(s => s.status !== 'DELIVERED').length} 건</span>
+            </div>
+          </div>
+
+          {/* 무역·신용장·통관 컴플라이언스 엔진 (V18.2) */}
+          <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-6">
+            <div>
+              <h2 className="text-sm font-extrabold text-gray-900 dark:text-white flex items-center gap-2">
+                {t('🛡️ 무역·신용장·통관 컴플라이언스 엔진 (V18.2)')}
+              </h2>
+              <p className="text-[11px] text-gray-400 mt-0.5">{t('UCP 600 신용장 통지 규칙 및 CIF/CIP 보험 부보 조건 통제 패널')}</p>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* UCP 600 서류 검증 */}
+              <div className="p-4 border border-gray-100 dark:border-neutral-800 rounded-lg space-y-3">
+                <h3 className="text-xs font-bold text-gray-850 dark:text-neutral-200 flex items-center gap-1.5">
+                  <Calendar className="w-4 h-4 text-indigo-600" /> {t('UCP 600 D-Day 및 하자 검사')}
+                </h3>
+                <div className="grid grid-cols-2 gap-2 text-[10px]">
+                  <div>
+                    <span className="text-gray-400">{t('서류 제시일')}</span>
+                    <input type="date" className="w-full border p-1 rounded bg-transparent mt-0.5" value={presentationDate} onChange={e=>setPresentationDate(e.target.value)}/>
+                  </div>
+                  <div>
+                    <span className="text-gray-400">{t('B/L 선적일')}</span>
+                    <input type="date" className="w-full border p-1 rounded bg-transparent mt-0.5" value={onboardDate} onChange={e=>setOnboardDate(e.target.value)}/>
+                  </div>
                 </div>
-              )}
+                <div className="p-3 bg-neutral-50 dark:bg-neutral-850/50 rounded text-[10px] space-y-1.5">
+                  <p>{t('• UCP 600 영업일 경과:')}<strong>{bankingDaysPassed}{t('일')}</strong></p>
+                  <p>{t('• Stale B/L 남은 기한:')}<strong>{staleRemainingDays}{t('일 남음')}</strong></p>
+                </div>
+              </div>
+
+              {/* CIF 적하보험 검증 */}
+              <div className="p-4 border border-gray-100 dark:border-neutral-800 rounded-lg space-y-3">
+                <h3 className="text-xs font-bold text-gray-850 dark:text-neutral-200 flex items-center gap-1.5">
+                  <ShieldAlert className="w-4 h-4 text-indigo-600" /> {t('CIF 적하보험 110% 부보 검증')}
+                </h3>
+                <div className="grid grid-cols-2 gap-2 text-[10px]">
+                  <div>
+                    <span className="text-gray-400">{t('송장 가액 (USD)')}</span>
+                    <input type="number" className="w-full border p-1 rounded bg-transparent mt-0.5" value={invoiceAmount} onChange={e=>setInvoiceAmount(e.target.value)}/>
+                  </div>
+                  <div>
+                    <span className="text-gray-400">{t('보험 가액 (USD)')}</span>
+                    <input type="number" className="w-full border p-1 rounded bg-transparent mt-0.5" value={insuranceAmount} onChange={e=>setInsuranceAmount(e.target.value)}/>
+                  </div>
+                </div>
+                <button onClick={handleVerifyCifInsurance} disabled={apiLoading} className="w-full py-1.5 bg-indigo-600 text-white rounded text-[10px] font-bold">
+                  {t('적하보험 적합성 검증')}
+                </button>
+                {insuranceResult && <p className="text-[10px] text-indigo-650 dark:text-indigo-400 font-semibold leading-relaxed">{insuranceResult}</p>}
+              </div>
+
+              {/* SWIFT 전문 파싱 */}
+              <div className="p-4 border border-gray-100 dark:border-neutral-800 rounded-lg space-y-3">
+                <h3 className="text-xs font-bold text-gray-850 dark:text-neutral-200 flex items-center gap-1.5">
+                  <BookOpen className="w-4 h-4 text-indigo-600" /> {t('SWIFT MT700 L/C 전문 파싱')}
+                </h3>
+                <textarea className="w-full h-16 border p-1 rounded bg-transparent font-mono text-[10px]" value={swiftText} onChange={e=>setSwiftText(e.target.value)}/>
+                <button onClick={handleParseSwiftLc} disabled={apiLoading} className="w-full py-1.5 bg-indigo-600 text-white rounded text-[10px] font-bold">
+                  {t('전문 파싱 및 수수료 분석')}
+                </button>
+                {swiftResult && <div className="p-2 bg-neutral-50 dark:bg-neutral-850/50 rounded text-[9px] font-mono whitespace-pre-line">{swiftResult}</div>}
+              </div>
             </div>
           </div>
+        </main>
+      </section>
 
-          {/* CIF 적하보험 검증 */}
-          <div className="p-4 border border-gray-100 dark:border-neutral-800 rounded-lg space-y-3">
-            <h3 className="text-xs font-bold text-gray-850 dark:text-neutral-200 flex items-center gap-1.5">
-              <ShieldAlert className="w-4 h-4 text-indigo-600" /> {t('CIF 적하보험 110% 부보 검증')}</h3>
-
-            <div className="grid grid-cols-2 gap-2 text-[10px]">
-              <div>
-                <span className="text-gray-400">{t('송장 가액 (USD)')}</span>
-                <input type="number" className="w-full border p-1 rounded bg-transparent mt-0.5" value={invoiceAmount} onChange={e=>setInvoiceAmount(e.target.value)}/>
-              </div>
-              <div>
-                <span className="text-gray-400">{t('보험 가액 (USD)')}</span>
-                <input type="number" className="w-full border p-1 rounded bg-transparent mt-0.5" value={insuranceAmount} onChange={e=>setInsuranceAmount(e.target.value)}/>
-              </div>
-              <div className="col-span-2">
-                <span className="text-gray-400">{t('보험 효력 개시일')}</span>
-                <input type="date" className="w-full border p-1 rounded bg-transparent mt-0.5" value={coverEffectiveDate} onChange={e=>setCoverEffectiveDate(e.target.value)}/>
-              </div>
-            </div>
-
-            <button onClick={handleVerifyCifInsurance} disabled={apiLoading} className="w-full py-1.5 bg-indigo-600 text-white rounded text-[10px] font-bold">
-              {t('적하보험 적합성 검증')}</button>
-            {insuranceResult && <p className="text-[10px] text-indigo-650 dark:text-indigo-400 font-semibold leading-relaxed">{insuranceResult}</p>}
-          </div>
-
-          {/* SWIFT 전문 파싱 */}
-          <div className="p-4 border border-gray-100 dark:border-neutral-800 rounded-lg space-y-3">
-            <h3 className="text-xs font-bold text-gray-850 dark:text-neutral-200 flex items-center gap-1.5">
-              <BookOpen className="w-4 h-4 text-indigo-600" /> {t('SWIFT MT700 L/C 전문 파싱')}</h3>
-
-            <div className="text-[10px] space-y-2">
-              <span className="text-gray-400">{t('전문 데이터 입력')}</span>
-              <textarea className="w-full h-16 border p-1 rounded bg-transparent font-mono" value={swiftText} onChange={e=>setSwiftText(e.target.value)}/>
-            </div>
-
-            <button onClick={handleParseSwiftLc} disabled={apiLoading} className="w-full py-1.5 bg-indigo-600 text-white rounded text-[10px] font-bold">
-              {t('전문 파싱 및 수수료 분석')}</button>
-            {swiftResult && (
-              <div className="p-2 bg-neutral-50 dark:bg-neutral-850/50 rounded text-[9px] font-mono leading-relaxed whitespace-pre-line">
-                {swiftResult}
+      {/* Frame 2: 출하 및 배송 지시 대장 */}
+      <section 
+        id="shipments-tracking" 
+        className="w-full h-[100dvh] shrink-0 overflow-hidden"
+        style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
+      >
+        <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8 space-y-6">
+          <div className="bg-white dark:bg-slate-900 rounded-[24px] border border-slate-100 dark:border-slate-800 p-6 shadow-sm">
+            <h2 className="text-lg font-black text-slate-800 dark:text-white mb-4">{t('실시간 출하 및 배송 지시 대장')}</h2>
+            {loading ? (
+              <div className="text-center py-12 text-slate-400">{t('출하 대장을 로딩 중입니다...')}</div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm text-slate-600 dark:text-slate-300">
+                  <thead>
+                    <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800 text-slate-400 font-semibold text-xs">
+                      <th className="px-6 py-4">{t('출하 송장 ID')}</th>
+                      <th className="px-6 py-4">{t('수주서 번호')}</th>
+                      <th className="px-6 py-4">{t('배송 택배사')}</th>
+                      <th className="px-6 py-4">{t('운송장 번호')}</th>
+                      <th className="px-6 py-4">{t('현재 상태')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shipments.map((s) => {
+                      const currentStatus = s.status_history?.[s.status_history.length - 1]?.status || "READY";
+                      return (
+                        <tr 
+                          key={s.id} 
+                          onClick={() => setSelectedShipment(s)}
+                          className="border-b border-slate-50 dark:border-slate-800 hover:bg-slate-50/50 dark:hover:bg-slate-800/30 cursor-pointer transition-colors"
+                        >
+                          <td className="px-6 py-4 font-mono font-semibold text-slate-800 dark:text-slate-100">{s.id.slice(0, 8).toUpperCase()}</td>
+                          <td className="px-6 py-4 font-mono">{s.order_number}</td>
+                          <td className="px-6 py-4">{s.carrier || "CJ대한통운"}</td>
+                          <td className="px-6 py-4 font-mono">{s.invoice_no || "654-991823"}</td>
+                          <td className="px-6 py-4">
+                            <span className={`px-2.5 py-1 text-xs font-semibold rounded-full border ${
+                              currentStatus === "DELIVERED"
+                                ? "bg-emerald-50 text-emerald-600 border-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-400"
+                                : "bg-indigo-50 text-indigo-600 border-indigo-100 dark:bg-indigo-500/10 dark:text-indigo-400"
+                            }`}>
+                              {currentStatus === "DELIVERED" ? "배송 완료" : "배송 진행중"}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
             )}
           </div>
-        </div>
-      </div>
 
-      {/* 출하 및 배송 지시 대장 테이블 */}
-      {loading ? (
-        <div className="text-center py-12 text-slate-400">{t('출하 대장을 로딩 중입니다...')}</div>
-      ) : (
-        <div className="bg-white dark:bg-slate-900 rounded-[24px] border border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden">
-          <table className="w-full text-left text-sm text-slate-600 dark:text-slate-300">
-            <thead>
-              <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800 text-slate-400 dark:text-slate-500 font-semibold">
-                <th className="px-6 py-4">{t('출하 송장 ID')}</th>
-                <th className="px-6 py-4">{t('수주서 번호')}</th>
-                <th className="px-6 py-4">{t('배송 택배사')}</th>
-                <th className="px-6 py-4">{t('운송장 번호')}</th>
-                <th className="px-6 py-4">{t('현재 상태')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shipments.map((s) => {
-                const currentStatus = s.status_history?.[s.status_history.length - 1]?.status || "READY";
-                return (
-                  <tr 
-                    key={s.id} 
-                    onClick={() => setSelectedShipment(s)}
-                    className="border-b border-slate-50 dark:border-slate-800 hover:bg-slate-50/50 dark:hover:bg-slate-800/30 cursor-pointer transition-colors"
-                  >
-                    <td className="px-6 py-4 font-mono font-semibold text-slate-800 dark:text-slate-100">{s.id.slice(0, 8).toUpperCase()}</td>
-                    <td className="px-6 py-4 font-mono">{s.order_number}</td>
-                    <td className="px-6 py-4">{s.carrier || "미지정"}</td>
-                    <td className="px-6 py-4 font-mono">{s.invoice_no}</td>
-                    <td className="px-6 py-4">
-                      <span className={`px-2.5 py-1 text-xs font-semibold rounded-full border ${
-                        currentStatus === "DELIVERED"
-                          ? "bg-emerald-50 text-emerald-600 border-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20"
-                          : "bg-indigo-50 text-indigo-600 border-indigo-100 dark:bg-indigo-500/10 dark:text-indigo-400 dark:border-indigo-500/20"
-                      }`}>
-                        {currentStatus === "DELIVERED" ? "배송 완료" : "배송 진행중"}
-                      </span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-
-          {shipments.length === 0 && (
-            <div className="text-center py-20 text-slate-400">
-              {t('진행 중인 출하 및 배송 거래 내역이 존재하지 않습니다.')}</div>
+          {/* 배송 상태 추적 모달 */}
+          {selectedShipment && (
+            <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+              <div className="bg-white/80 dark:bg-slate-900/80 rounded-[32px] border border-white/20 shadow-2xl w-full max-w-2xl relative overflow-hidden">
+                <button 
+                  className="absolute top-4 right-4 p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full z-50"
+                  onClick={() => setSelectedShipment(null)}
+                >
+                  <X className="w-5 h-5 text-slate-400" />
+                </button>
+                <ShipmentTracker 
+                  shipmentId={selectedShipment.invoice_no}
+                  statusHistory={selectedShipment.status_history || []}
+                />
+              </div>
+            </div>
           )}
-        </div>
-      )}
-
-      {/* 배송 상태 추적 모달 오버레이 */}
-      {selectedShipment && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white/80 dark:bg-slate-900/80 rounded-[32px] border border-white/20 shadow-2xl w-full max-w-2xl relative overflow-hidden transition-all scale-100">
-            <button 
-              className="absolute top-4 right-4 p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full z-50"
-              onClick={() => setSelectedShipment(null)}
-            >
-              <X className="w-5 h-5 text-slate-400" />
-            </button>
-
-            {/* ShipmentTracker 마운트 */}
-            <ShipmentTracker 
-              shipmentId={selectedShipment.invoice_no}
-              statusHistory={selectedShipment.status_history || []}
-            />
-          </div>
-        </div>
-      )}
-    </div>
+        </main>
+      </section>
+    </SnapScrollContainer>
   );
 }

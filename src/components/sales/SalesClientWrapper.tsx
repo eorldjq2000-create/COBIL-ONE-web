@@ -12,12 +12,17 @@ import Footer from '@/components/Footer';
 import CollectionFormModal from '@/components/sales/CollectionFormModal';
 import { useLanguage } from "@/contexts/LanguageContext";
 
+import { useSearchParams } from 'next/navigation';
+
 interface SalesClientWrapperProps {
   initialSlug: string;
 }
 
 export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperProps) {
-    const { t } = useLanguage();
+  const { t } = useLanguage();
+  const searchParams = useSearchParams();
+  const tabParam = searchParams?.get('tab');
+
   const {
     salesOrders,
     inventoryOrders,
@@ -39,32 +44,40 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
     setShowCollectionForm,
     form, setForm,
     colForm, setColForm,
-    appUser // Assuming useSalesDashboard exports this, or we can just pass "본사" as fallback
-  } = useSalesDashboard() as any; // Cast to any to avoid type errors if appUser is not exported directly but we need it, though we can just use the branch from auth
+    appUser
+  } = useSalesDashboard() as any;
   
-  const initialId = `sales-${initialSlug}`;
+  // URL tabParam 또는 slug에 맞춰 initialId 계산
+  const activeSlug = tabParam || initialSlug || "dashboard";
+  const initialId = `sales-${activeSlug}`;
 
   const handleSnapChange = (id: string) => {
     const route = id.replace('sales-', '');
-    const newUrl = route === 'dashboard' ? '/sales' : `/sales/${route}`;
+    const newUrl = route === 'dashboard' ? '/sales' : `/sales?tab=${route}`;
     
-    if (window.location.pathname !== newUrl) {
+    if (window.location.pathname + window.location.search !== newUrl) {
       window.history.replaceState(null, '', newUrl);
-      // 사이드바 동기화를 위한 강제 popstate 이벤트 발송 (Next.js 라우터 노크)
-      window.dispatchEvent(new Event('popstate'));
     }
   };
 
   const handleMoveToFrame = (id: string) => {
     const el = document.getElementById(id);
     if (el) {
-      el.scrollIntoView({ behavior: 'auto' }); // 덜덜 떨림 방지를 위해 auto 즉시 점프 적용
+      el.scrollIntoView({ behavior: 'auto' });
       handleSnapChange(id);
     }
   };
 
+  // URL 탭 변경 시 자동 프레임 점프
   useEffect(() => {
-    // 숏츠 뷰 전용 글로벌 스크롤 및 외부 푸터 강제 비활성화 (스크롤 꼬임 방지)
+    const targetId = `sales-${activeSlug}`;
+    const el = document.getElementById(targetId);
+    if (el) {
+      el.scrollIntoView({ behavior: 'auto' });
+    }
+  }, [activeSlug]);
+
+  useEffect(() => {
     document.body.style.overflow = "hidden";
     const globalFooter = document.getElementById("global-footer");
     if (globalFooter) globalFooter.style.display = "none";
@@ -119,7 +132,7 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
       </section>
 
       {/* 3. 발주 결재함 */}
-      <section id="sales-order-approvals" className="w-full h-[100dvh] shrink-0 overflow-hidden" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
+      <section id="sales-approvals" className="w-full h-[100dvh] shrink-0 overflow-hidden" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
         <SalesApprovalsFrame 
            inventoryOrders={inventoryOrders}
            canApproveOrders={canApproveOrders}

@@ -20,7 +20,7 @@ import { HrLeaveTab } from "@/components/hr/HrLeaveTab";
 import { HrPayrollFormModal } from "@/components/hr/HrPayrollFormModal";
 import { HrLeaveFormModal } from "@/components/hr/HrLeaveFormModal";
 
-import { HrDashboardTab } from "@/components/hr/HrDashboardTab";
+import SnapScrollContainer from "@/components/common/SnapScrollContainer";
 
 function HRContent() {
   const { t } = useLanguage();
@@ -37,146 +37,181 @@ function HRContent() {
 
   const visibleBranches = hr.effectiveBranchFilter ? [hr.effectiveBranchFilter] : hr.uniqueBranches;
 
+  const handleSnapChange = (id: string) => {
+    const route = id.replace("hr-", "");
+    hr.switchTab(route);
+  };
+
   return (
     <SubscriptionGuard moduleId="hr">
-      <div className="p-6 max-w-7xl mx-auto space-y-6">
-        {/* 상단 타이틀 및 액션 헤더 */}
-        <HrHeader
-          tab={hr.tab}
-          isCheckedIn={isCheckedIn}
-          canViewAllPayroll={Boolean(hr.canViewAllPayroll)}
-          onCheckIn={hr.handleCheckIn}
-          onOpenPayrollSettings={() => hr.setShowPayrollSettings(true)}
-          onOpenPayrollForm={() => hr.setShowPayrollForm(true)}
-          onOpenLeaveForm={() => hr.setShowLeaveForm(true)}
-        />
+      <SnapScrollContainer initialId={`hr-${hr.tab || 'dashboard'}`} onSnapChange={handleSnapChange}>
+        {/* Frame 1: 인사 종합 대시보드 */}
+        <section 
+          id="hr-dashboard" 
+          className="w-full h-[100dvh] shrink-0 overflow-hidden"
+          style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
+        >
+          <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8 space-y-6">
+            <HrHeader
+              tab={hr.tab}
+              isCheckedIn={isCheckedIn}
+              canViewAllPayroll={Boolean(hr.canViewAllPayroll)}
+              onCheckIn={hr.handleCheckIn}
+              onOpenPayrollSettings={() => hr.setShowPayrollSettings(true)}
+              onOpenPayrollForm={() => hr.setShowPayrollForm(true)}
+              onOpenLeaveForm={() => hr.setShowLeaveForm(true)}
+            />
+            <HrKpiCards
+              allStaff={hr.allStaff}
+              attendances={hr.attendances}
+              leaves={hr.leaves}
+              payday={hr.payday}
+              todayKST={todayKST}
+            />
+            <HrAttendanceBanner todayAttendance={todayAttendance} isCheckedIn={isCheckedIn} />
+            <HrTabNavigation currentTab={hr.tab} onSwitchTab={hr.switchTab} />
+            <HrDashboardTab
+              allStaff={hr.allStaff}
+              attendances={hr.attendances}
+              leaves={hr.leaves}
+              payrolls={hr.payrolls}
+              todayKST={todayKST}
+              onSwitchTab={hr.switchTab}
+            />
+          </main>
+        </section>
 
-        {/* 대시보드 4종 KPI 카드 */}
-        <HrKpiCards
-          allStaff={hr.allStaff}
-          attendances={hr.attendances}
-          leaves={hr.leaves}
-          payday={hr.payday}
-          todayKST={todayKST}
-        />
+        {/* Frame 2: 근태 기록 */}
+        <section 
+          id="hr-attendance" 
+          className="w-full h-[100dvh] shrink-0 overflow-hidden"
+          style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
+        >
+          <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8 space-y-6">
+            <HrTabNavigation currentTab={hr.tab} onSwitchTab={hr.switchTab} />
+            <HrAttendanceTab
+              attendances={hr.attendances}
+              allStaff={hr.allStaff}
+              loading={hr.loading}
+              attendanceFilterDate={hr.attendanceFilterDate}
+              setAttendanceFilterDate={hr.setAttendanceFilterDate}
+              branchFilter={hr.branchFilter}
+              setBranchFilter={hr.setBranchFilter}
+              uniqueBranches={hr.uniqueBranches}
+              visibleBranches={visibleBranches}
+              expandedBranches={hr.expandedBranches}
+              toggleBranch={hr.toggleBranch}
+              isDirectorOrAbove={Boolean(hr.isDirectorOrAbove)}
+            />
+          </main>
+        </section>
 
-        {/* 오늘 출근 상태 실시간 배너 */}
-        <HrAttendanceBanner todayAttendance={todayAttendance} isCheckedIn={isCheckedIn} />
+        {/* Frame 3: 급여 관리 */}
+        <section 
+          id="hr-payroll" 
+          className="w-full h-[100dvh] shrink-0 overflow-hidden"
+          style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
+        >
+          <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8 space-y-6">
+            <HrTabNavigation currentTab={hr.tab} onSwitchTab={hr.switchTab} />
+            <HrPayrollTab
+              payrolls={hr.payrolls}
+              loading={hr.loading}
+              payday={hr.payday}
+              setPayday={hr.setPayday}
+              payrollFilterMonth={hr.payrollFilterMonth}
+              setPayrollFilterMonth={hr.setPayrollFilterMonth}
+              branchFilter={hr.branchFilter}
+              setBranchFilter={hr.setBranchFilter}
+              uniqueBranches={hr.uniqueBranches}
+              visibleBranches={visibleBranches}
+              expandedBranches={hr.expandedBranches}
+              toggleBranch={hr.toggleBranch}
+              canViewAllPayroll={Boolean(hr.canViewAllPayroll)}
+              isDirectorOrAbove={Boolean(hr.isDirectorOrAbove)}
+              onSelectPayroll={(p) => {
+                hr.setSelectedPayroll(p);
+                hr.setShowPayStubViewer(true);
+              }}
+              onTogglePaid={async (id, status) => {
+                await hr.loadAll();
+              }}
+              onSavePayday={() => {}}
+            />
+          </main>
+        </section>
 
-        {/* 근태/급여/휴가/직원 탭 네비게이션 */}
-        <HrTabNavigation currentTab={hr.tab} onSwitchTab={hr.switchTab} />
+        {/* Frame 4: 휴가 관리 */}
+        <section 
+          id="hr-leave" 
+          className="w-full h-[100dvh] shrink-0 overflow-hidden"
+          style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
+        >
+          <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8 space-y-6">
+            <HrTabNavigation currentTab={hr.tab} onSwitchTab={hr.switchTab} />
+            <HrLeaveTab
+              leaves={hr.leaves}
+              leaveMonth={hr.leaveMonth}
+              setLeaveMonth={hr.setLeaveMonth}
+              branchFilter={hr.branchFilter}
+              setBranchFilter={hr.setBranchFilter}
+              uniqueBranches={hr.uniqueBranches}
+              visibleBranches={visibleBranches}
+              effectiveBranchFilter={hr.effectiveBranchFilter}
+              expandedBranches={hr.expandedBranches}
+              toggleBranch={hr.toggleBranch}
+              isDirectorOrAbove={Boolean(hr.isDirectorOrAbove)}
+            />
+          </main>
+        </section>
 
-        {/* 탭 본문 컨텐츠 분리 렌더링 */}
-        {(hr.tab === "dashboard" || !hr.tab) && (
-          <HrDashboardTab
-            allStaff={hr.allStaff}
-            attendances={hr.attendances}
-            leaves={hr.leaves}
-            payrolls={hr.payrolls}
-            todayKST={todayKST}
-            onSwitchTab={hr.switchTab}
-          />
-        )}
+        {/* Frame 5: 직원 관리 */}
+        <section 
+          id="hr-staff" 
+          className="w-full h-[100dvh] shrink-0 overflow-hidden"
+          style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
+        >
+          <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8 space-y-6">
+            <HrTabNavigation currentTab={hr.tab} onSwitchTab={hr.switchTab} />
+            <div className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 p-2 shadow-sm">
+              <StaffManagement />
+            </div>
+          </main>
+        </section>
+      </SnapScrollContainer>
 
-        {hr.tab === "attendance" && (
-          <HrAttendanceTab
-            attendances={hr.attendances}
-            allStaff={hr.allStaff}
-            loading={hr.loading}
-            attendanceFilterDate={hr.attendanceFilterDate}
-            setAttendanceFilterDate={hr.setAttendanceFilterDate}
-            branchFilter={hr.branchFilter}
-            setBranchFilter={hr.setBranchFilter}
-            uniqueBranches={hr.uniqueBranches}
-            visibleBranches={visibleBranches}
-            expandedBranches={hr.expandedBranches}
-            toggleBranch={hr.toggleBranch}
-            isDirectorOrAbove={Boolean(hr.isDirectorOrAbove)}
-          />
-        )}
+      {/* 팝업 모달 분리 */}
+      <HrPayrollFormModal
+        isOpen={hr.showPayrollForm}
+        onClose={() => hr.setShowPayrollForm(false)}
+        onSubmit={hr.handlePayroll}
+        payrollForm={hr.payrollForm}
+        setPayrollForm={hr.setPayrollForm}
+      />
 
-        {hr.tab === "payroll" && (
-          <HrPayrollTab
-            payrolls={hr.payrolls}
-            loading={hr.loading}
-            payday={hr.payday}
-            setPayday={hr.setPayday}
-            payrollFilterMonth={hr.payrollFilterMonth}
-            setPayrollFilterMonth={hr.setPayrollFilterMonth}
-            branchFilter={hr.branchFilter}
-            setBranchFilter={hr.setBranchFilter}
-            uniqueBranches={hr.uniqueBranches}
-            visibleBranches={visibleBranches}
-            expandedBranches={hr.expandedBranches}
-            toggleBranch={hr.toggleBranch}
-            canViewAllPayroll={Boolean(hr.canViewAllPayroll)}
-            isDirectorOrAbove={Boolean(hr.isDirectorOrAbove)}
-            onSelectPayroll={(p) => {
-              hr.setSelectedPayroll(p);
-              hr.setShowPayStubViewer(true);
-            }}
-            onTogglePaid={async (id, status) => {
-              await hr.loadAll();
-            }}
-            onSavePayday={() => {}}
-          />
-        )}
+      <HrLeaveFormModal
+        isOpen={hr.showLeaveForm}
+        onClose={() => hr.setShowLeaveForm(false)}
+        onSubmit={hr.handleLeave}
+        leaveForm={hr.leaveForm}
+        setLeaveForm={hr.setLeaveForm}
+      />
 
-        {hr.tab === "leave" && (
-          <HrLeaveTab
-            leaves={hr.leaves}
-            leaveMonth={hr.leaveMonth}
-            setLeaveMonth={hr.setLeaveMonth}
-            branchFilter={hr.branchFilter}
-            setBranchFilter={hr.setBranchFilter}
-            uniqueBranches={hr.uniqueBranches}
-            visibleBranches={visibleBranches}
-            effectiveBranchFilter={hr.effectiveBranchFilter}
-            expandedBranches={hr.expandedBranches}
-            toggleBranch={hr.toggleBranch}
-            isDirectorOrAbove={Boolean(hr.isDirectorOrAbove)}
-          />
-        )}
+      <PayrollSettingsModal
+        companyCode={appUser?.company_code || ""}
+        isOpen={hr.showPayrollSettings}
+        onClose={() => hr.setShowPayrollSettings(false)}
+        onSaved={hr.setPayrollSettings}
+      />
 
-        {hr.tab === "staff" && (
-          <div className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 p-2 shadow-sm">
-            <StaffManagement />
-          </div>
-        )}
-
-        {/* 팝업 모달 분리 */}
-        <HrPayrollFormModal
-          isOpen={hr.showPayrollForm}
-          onClose={() => hr.setShowPayrollForm(false)}
-          onSubmit={hr.handlePayroll}
-          payrollForm={hr.payrollForm}
-          setPayrollForm={hr.setPayrollForm}
-        />
-
-        <HrLeaveFormModal
-          isOpen={hr.showLeaveForm}
-          onClose={() => hr.setShowLeaveForm(false)}
-          onSubmit={hr.handleLeave}
-          leaveForm={hr.leaveForm}
-          setLeaveForm={hr.setLeaveForm}
-        />
-
-        <PayrollSettingsModal
-          companyCode={appUser?.company_code || ""}
-          isOpen={hr.showPayrollSettings}
-          onClose={() => hr.setShowPayrollSettings(false)}
-          onSaved={hr.setPayrollSettings}
-        />
-
-        <PayStubViewer
-          companyCode={appUser?.company_code || ""}
-          payroll={hr.selectedPayroll}
-          settings={hr.payrollSettings}
-          isOpen={hr.showPayStubViewer}
-          onClose={() => hr.setShowPayStubViewer(false)}
-          companyName={appUser?.company_name || "우리회사"}
-        />
-      </div>
+      <PayStubViewer
+        companyCode={appUser?.company_code || ""}
+        payroll={hr.selectedPayroll}
+        settings={hr.payrollSettings}
+        isOpen={hr.showPayStubViewer}
+        onClose={() => hr.setShowPayStubViewer(false)}
+        companyName={appUser?.company_name || "우리회사"}
+      />
     </SubscriptionGuard>
   );
 }
