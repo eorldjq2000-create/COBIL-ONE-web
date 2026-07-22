@@ -32,6 +32,11 @@ export default function OrderForm({
   handleCreateSalesOrder,
   onClose
 }: OrderFormProps) {
+  const clientOptions = [
+    { label: '거래처 선택...', value: '' },
+    ...clients.map(c => ({ label: c.name, value: c.name }))
+  ];
+
   return (
     <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm w-full max-w-xl mx-auto flex flex-col max-h-[85vh] md:max-h-full">
       <div className="flex justify-between items-center mb-4">
@@ -52,15 +57,12 @@ export default function OrderForm({
           </div>
           <div>
             <label className="block text-xs font-bold text-neutral-500 mb-1.5">거래처 *</label>
-            <select
-              required
+            <GooDropdown 
+              options={clientOptions}
               value={form.client}
-              onChange={e => setForm(p => ({ ...p, client: e.target.value }))}
-              className="w-full p-2.5 bg-neutral-50 dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/50 text-neutral-800 dark:text-neutral-200"
-            >
-              <option value="">거래처 선택...</option>
-              {clients.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
-            </select>
+              onChange={(val) => setForm(p => ({ ...p, client: val }))}
+              placeholder="거래처를 선택하세요"
+            />
           </div>
           <div>
             <label className="block text-xs font-bold text-neutral-500 mb-1.5">적요 *</label>
