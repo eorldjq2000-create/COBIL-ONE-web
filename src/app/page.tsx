@@ -154,7 +154,7 @@ export default function CinematicLanding() {
                 { title: "SCM 배송 피킹 트래킹", desc: "물류 이동 경로 및 배송 상태 1초 단위 투명 제공\n도착 예정 시간(ETA) 계산 및 지연 알림 자동 발송", icon: Truck },
                 { title: "글로벌 영업/발주 통합", desc: "전 세계 지사 및 협력사 발주 데이터 중앙 일원화\n환율 자동 적용 및 국가별 맞춤형 인보이스 발행", icon: Globe },
                 { title: "자동화 회계/자금 흐름", desc: "재고 입출고 및 영업 데이터 기반 회계 장부 연동\n실시간 현금 흐름 모니터링 및 재무제표 자동 생성", icon: LineChart },
-                { title: "B2B 구독 및 자동 과금", desc: "포트원 및 토스페이먼츠 연동 정기 결제 인보이스\n고객 등급별 과금 플랜 및 미납 내역 자동 팔로업", icon: RefreshCcw },
+                { title: "B2B 구독 및 자동 과금", desc: "포트원 연동 정기 결제 인보이스\n고객 등급별 과금 플랜 및 미납 내역 자동 팔로업", icon: RefreshCcw },
                 { title: "지출 캘린더/예산 통제", desc: "부서별, 프로젝트별 예산 통제 및 지출 내역 시각화\n초과 지출 알림 및 분기별 재무 건전성 리포트 제공", icon: Calendar },
                 { title: "반품/클레임 프로세스", desc: "고객 클레임 접수부터 환불까지의 원클릭 간소화\n불량 유형 데이터화를 통한 품질 개선 인사이트 도출", icon: RotateCcw },
                 { title: "다국어 모바일 전자결재", desc: "언어 장벽 없는 지사 간 실시간 결재 라인 구축\n모바일 알림 기반의 신속한 의사결정 프로세스 지원", icon: FileSignature },
