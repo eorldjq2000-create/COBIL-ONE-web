@@ -33,23 +33,8 @@ export default function BillingHistoryPage() {
       setHistory(docs);
       setLoading(false);
     }, (error) => {
-      console.warn("BillingHistory query fallback:", error);
-      // Fallback sample mock data for initial preview
-      setHistory([
-        {
-          id: "HIST-2026-0701",
-          paymentId: "sub_1784708814278",
-          orderName: "코빌원 통합 ERP 모듈 월 정기 구독",
-          totalAmount: 45000,
-          usedCredits: 10000,
-          finalPaid: 35000,
-          payMethod: "CARD",
-          cardNumber: "****-****-****-4242",
-          status: "SUCCESS",
-          createdAt: "2026-07-01T09:00:00Z",
-          modules: ["창고", "스마트 SCM & 물류", "영업 & 구매 사이클"]
-        }
-      ]);
+      console.warn("BillingHistory query sync error:", error);
+      setHistory([]);
       setLoading(false);
     });
 

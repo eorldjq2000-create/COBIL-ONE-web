@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useState, useRef } from "react";
-import { FileText, Lock, ToggleLeft, ToggleRight, Sparkles, Calendar, Download } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { FileText, Lock, ToggleLeft, ToggleRight, Sparkles, Calendar, Download, AlertCircle } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from "sonner";
-import { doc, updateDoc } from "firebase/firestore";
+import { doc, updateDoc, collection, query, onSnapshot, orderBy } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
 interface AiReportTabProps {
@@ -24,26 +24,35 @@ export default function AiReportTab({ appUser }: AiReportTabProps) {
   const { t } = useLanguage();
   const [isAutoReportEnabled, setIsAutoReportEnabled] = useState(true);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [reports, setReports] = useState<Report[]>([]);
+  const [loading, setLoading] = useState(true);
+
   const isMaster = appUser?.role === "master";
 
-  const reports: Report[] = [
-    {
-      id: "rep-20260722",
-      date: "2026-07-22 (수) 아침 08:00 정기 브리핑",
-      sales: "₩124,500,000 (전주 대비 +14.2%)",
-      topExpense: "B자재 구매 (₩32,000,000)",
-      pendingApprovals: "3건 (결재 대기 중)",
-      tokensDeducted: 10
-    },
-    {
-      id: "rep-20260721",
-      date: "2026-07-21 (화) 아침 08:00 정기 브리핑",
-      sales: "₩98,200,000 (전주 대비 +8.1%)",
-      topExpense: "스마트 SCM 물류 운송비 (₩12,500,000)",
-      pendingApprovals: "1건 (결재 완료)",
-      tokensDeducted: 10
+  useEffect(() => {
+    if (!appUser?.company_code) {
+      setLoading(false);
+      return;
     }
-  ];
+    const q = query(
+      collection(db, "Companies", appUser.company_code, "AiReports"),
+      orderBy("created_at", "desc")
+    );
+
+    const unsubscribe = onSnapshot(q, (snap) => {
+      const docs = snap.docs.map(d => ({
+        id: d.id,
+        ...d.data()
+      } as Report));
+      setReports(docs);
+      setLoading(false);
+    }, (err) => {
+      console.error("AiReports sync error:", err);
+      setLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, [appUser?.company_code]);
 
   const handleToggleAutoReport = async () => {
     const nextState = !isAutoReportEnabled;
@@ -60,7 +69,6 @@ export default function AiReportTab({ appUser }: AiReportTabProps) {
     }
   };
 
-  // PDF 다운로드: 브라우저 내장 Print API를 사용하여 해당 리포트만 새 창에서 PDF 저장
   const handleDownloadPdf = (rep: Report) => {
     setDownloadingId(rep.id);
     const companyName = appUser?.company_name || "코빌원";
@@ -99,20 +107,20 @@ export default function AiReportTab({ appUser }: AiReportTabProps) {
   </div>
   <div class="meta">
     <span>📅 <strong>${rep.date}</strong></span>
-    <span>토큰 차감: <strong>-${rep.tokensDeducted} Tokens</strong></span>
+    <span>토큰 차감: <strong>-${rep.tokensDeducted || 10} Tokens</strong></span>
   </div>
   <div class="grid">
     <div class="card">
       <label>당일 매출 합계</label>
-      <span>${rep.sales}</span>
+      <span>${rep.sales || "-"}</span>
     </div>
     <div class="card">
       <label>최다 지출 항목</label>
-      <span>${rep.topExpense}</span>
+      <span>${rep.topExpense || "-"}</span>
     </div>
     <div class="card">
       <label>결재 대기 현황</label>
-      <span>${rep.pendingApprovals}</span>
+      <span>${rep.pendingApprovals || "-"}</span>
     </div>
   </div>
   <div class="footer">
@@ -131,7 +139,6 @@ export default function AiReportTab({ appUser }: AiReportTabProps) {
     printWindow.document.write(htmlContent);
     printWindow.document.close();
 
-    // 렌더링 완료 후 인쇄 대화상자 자동 실행
     printWindow.onload = () => {
       printWindow.focus();
       printWindow.print();
@@ -189,36 +196,53 @@ export default function AiReportTab({ appUser }: AiReportTabProps) {
       </div>
 
       <div className="space-y-4">
-        {reports.map((rep) => (
-          <div key={rep.id} className="p-4 bg-purple-50/40 dark:bg-purple-950/20 rounded-xl border border-purple-100 dark:border-purple-900/30 space-y-2 text-xs">
-            <div className="flex items-center justify-between font-bold text-neutral-800 dark:text-neutral-200 border-b border-purple-100 dark:border-purple-900/20 pb-2">
-              <span className="flex items-center gap-1.5 font-extrabold text-purple-900 dark:text-purple-300">
-                <Calendar className="w-4 h-4 text-purple-600" />
-                {rep.date}
-              </span>
-              <div className="flex items-center gap-3">
-                <span className="text-[11px] font-mono text-purple-600 dark:text-purple-400">
-                  -{rep.tokensDeducted} Tokens
+        {loading ? (
+          <div className="h-24 bg-neutral-100 dark:bg-neutral-800 rounded-xl animate-pulse" />
+        ) : reports.length === 0 ? (
+          <div className="p-8 text-center bg-purple-50/20 dark:bg-purple-950/10 rounded-2xl border border-dashed border-purple-200 dark:border-purple-900/30 space-y-2">
+            <AlertCircle className="w-8 h-8 text-purple-400 mx-auto" />
+            <p className="text-sm font-bold text-neutral-700 dark:text-neutral-300">{t('아직 생성된 AI 경영진 브리핑 리포트가 없습니다.')}</p>
+            <p className="text-xs text-neutral-400">{t('매일 아침 8시 시점 ERP 실적이 자동으로 집계되어 표시됩니다.')}</p>
+          </div>
+        ) : (
+          reports.map((rep) => (
+            <div key={rep.id} className="p-4 bg-purple-50/40 dark:bg-purple-950/20 rounded-xl border border-purple-100 dark:border-purple-900/30 space-y-2 text-xs">
+              <div className="flex items-center justify-between font-bold text-neutral-800 dark:text-neutral-200 border-b border-purple-100 dark:border-purple-900/20 pb-2">
+                <span className="flex items-center gap-1.5 font-extrabold text-purple-900 dark:text-purple-300">
+                  <Calendar className="w-4 h-4 text-purple-600" />
+                  {rep.date}
                 </span>
-                {/* PDF 다운로드 버튼 */}
-                <button
-                  onClick={() => handleDownloadPdf(rep)}
-                  disabled={downloadingId === rep.id}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white rounded-lg text-[11px] font-bold transition-all shadow-sm"
-                  title="PDF로 저장"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  {downloadingId === rep.id ? "생성 중..." : "PDF 저장"}
-                </button>
+                <div className="flex items-center gap-3">
+                  <span className="text-[11px] font-mono text-purple-600 dark:text-purple-400">
+                    -{rep.tokensDeducted || 10} Tokens
+                  </span>
+                  <button
+                    onClick={() => handleDownloadPdf(rep)}
+                    disabled={downloadingId === rep.id}
+                    className="flex items-center gap-1 px-3 py-1 bg-white dark:bg-neutral-900 border border-purple-200 dark:border-purple-800 rounded-lg text-purple-700 dark:text-purple-300 font-bold hover:bg-purple-50 transition"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    {downloadingId === rep.id ? t('PDF 저장중...') : t('PDF 다운로드')}
+                  </button>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2 pt-1 font-mono">
+                <div>
+                  <span className="text-neutral-400 text-[10px] block">{t('당일 매출 합계')}</span>
+                  <span className="font-bold text-blue-600 dark:text-blue-400">{rep.sales}</span>
+                </div>
+                <div>
+                  <span className="text-neutral-400 text-[10px] block">{t('최다 지출 항목')}</span>
+                  <span className="font-bold text-rose-600 dark:text-rose-400">{rep.topExpense}</span>
+                </div>
+                <div>
+                  <span className="text-neutral-400 text-[10px] block">{t('결재 대기 현황')}</span>
+                  <span className="font-bold text-amber-600 dark:text-amber-400">{rep.pendingApprovals}</span>
+                </div>
               </div>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-neutral-600 dark:text-neutral-300 font-medium">
-              <div>• <strong>{t('당일 매출 합계:')}</strong> {rep.sales}</div>
-              <div>• <strong>{t('최다 지출 항목:')}</strong> {rep.topExpense}</div>
-              <div>• <strong>{t('결재 대기 현황:')}</strong> {rep.pendingApprovals}</div>
-            </div>
-          </div>
-        ))}
+          ))
+        )}
       </div>
     </div>
   );

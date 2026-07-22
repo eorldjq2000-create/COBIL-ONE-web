@@ -83,14 +83,6 @@ export default function AnalyticsPage() {
           });
         }
 
-        // Standard fallback if both empty for immediate visual validation
-        if (totalValue === 0) {
-          totalValue = 48500000;
-          branchTotals["본사 1번 창고"] = 24500000;
-          branchTotals["강남 지점 창고"] = 14000000;
-          branchTotals["부산 지점 창고"] = 10000000;
-        }
-
         setTotalAssetValue(totalValue);
         setBranchAssetDistribution(
           Object.keys(branchTotals).map((branch) => ({
@@ -180,24 +172,12 @@ export default function AnalyticsPage() {
                 <PieChart className="w-5 h-5 text-blue-500" />
                 {t('지점별 자산 보유 분포 비율')}
               </h3>
-              <div className="h-64">
-                {(branchAssetDistribution.length > 0 ? branchAssetDistribution : [
-                  { name: "본사 1번 창고", value: 24500000 },
-                  { name: "강남 지점 창고", value: 14000000 },
-                  { name: "부산 지점 창고", value: 10000000 }
-                ]).length > 0 && (
+              <div className="h-64 flex items-center justify-center">
+                {branchAssetDistribution.length > 0 ? (
                   <ResponsiveContainer width="100%" height="100%">
                     <RechartsPie>
-                      <Pie data={branchAssetDistribution.length > 0 ? branchAssetDistribution : [
-                        { name: "본사 1번 창고", value: 24500000 },
-                        { name: "강남 지점 창고", value: 14000000 },
-                        { name: "부산 지점 창고", value: 10000000 }
-                      ]} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} label>
-                        {(branchAssetDistribution.length > 0 ? branchAssetDistribution : [
-                          { name: "본사 1번 창고", value: 24500000 },
-                          { name: "강남 지점 창고", value: 14000000 },
-                          { name: "부산 지점 창고", value: 10000000 }
-                        ]).map((entry, index) => (
+                      <Pie data={branchAssetDistribution} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} label>
+                        {branchAssetDistribution.map((entry, index) => (
                           <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                         ))}
                       </Pie>
@@ -205,6 +185,12 @@ export default function AnalyticsPage() {
                       <Legend />
                     </RechartsPie>
                   </ResponsiveContainer>
+                ) : (
+                  <div className="text-center p-6 space-y-2">
+                    <PieChart className="w-8 h-8 text-neutral-300 mx-auto" />
+                    <p className="text-sm font-bold text-neutral-500 dark:text-neutral-400">{t('지점별 자산 보유 분포 데이터가 없습니다.')}</p>
+                    <p className="text-xs text-neutral-400">{t('재고 자산 등록 시 자동으로 차트가 집계됩니다.')}</p>
+                  </div>
                 )}
               </div>
             </div>
