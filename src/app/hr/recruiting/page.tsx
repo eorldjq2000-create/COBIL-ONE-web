@@ -10,23 +10,19 @@ interface Candidate {
   id: string;
   name: string;
   position: string;
+interface Candidate {
+  id: string;
+  name: string;
+  position: string;
   stage: 'APPLIED' | 'SCREENING' | 'INTERVIEW' | 'REJECTED';
   dataRetentionDaysLeft: number; // GDPR 보존 기간 타이머
   aiScore?: number;
   aiDecisionLog?: string; // EU AI Act 설명 가능한 AI 로깅
 }
 
-const INITIAL_CANDIDATES: Candidate[] = [
-  { id: 'CAN-001', name: '이프론트', position: '시니어 프론트엔드', stage: 'INTERVIEW', dataRetentionDaysLeft: 365, aiScore: 92, aiDecisionLog: 'React/Next.js 생태계 경험 7년(가중치 40%), 아키텍처 설계 역량 우수(가중치 30%) 기반 긍정적 편향 없는 순수 역량 평가 도출.' },
-  { id: 'CAN-002', name: '김백엔드', position: '백엔드 엔지니어', stage: 'SCREENING', dataRetentionDaysLeft: 360, aiScore: 88, aiDecisionLog: 'Spring Boot 5년(가중치 35%), MSA 전환 경험 보유. 단, 대규모 트래픽 튜닝 경험 부족으로 88점 산정.' },
-  { id: 'CAN-003', name: '박기획', position: '프로덕트 매니저', stage: 'REJECTED', dataRetentionDaysLeft: 2, aiScore: 65, aiDecisionLog: 'JD(직무기술서) 상의 B2B SaaS 기획 경험 불일치. AI 편향성 심사 결과 성별/연령에 따른 감점 없음 검증 완료.' },
-];
+const INITIAL_CANDIDATES: Candidate[] = [];
 
 export default function RecruitingAtsPage() {
-    const { t } = useLanguage();
-  const [candidates, setCandidates] = useState<Candidate[]>(INITIAL_CANDIDATES);
-  const [showJobModal, setShowJobModal] = useState(false);
-  const [showSarModal, setShowSarModal] = useState<Candidate | null>(null);
 
   // 새로운 채용 공고 개설 (EU 임금 투명성 지침 하드 게이트 적용)
   const handleCreateJob = (e: React.FormEvent) => {

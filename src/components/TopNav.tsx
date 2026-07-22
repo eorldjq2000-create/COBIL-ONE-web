@@ -25,6 +25,13 @@ export default function TopNav({ onOpenSearch, isSidebarOpen = true }: TopNavPro
 
   const getBreadcrumb = (path: string) => {
     if (path.startsWith('/scm')) return [t('mod.scm'), t('sub.scm.dashboard')];
+    if (path.startsWith('/orders/estimates')) return [t('mod.scm'), t('sub.scm.estimates')];
+    if (path.startsWith('/orders/inbound')) return [t('mod.scm'), t('sub.scm.inbound')];
+    if (path.startsWith('/orders/shipments')) return [t('mod.scm'), t('sub.scm.shipments')];
+    if (path.startsWith('/orders/returns')) return [t('mod.scm'), t('sub.scm.returns')];
+    if (path.startsWith('/orders/inventory-audit')) return [t('mod.scm'), t('sub.scm.audit')];
+    if (path.startsWith('/orders/quality-claims')) return [t('mod.scm'), t('sub.scm.claims')];
+    if (path.startsWith('/orders')) return [t('mod.scm'), t('sub.scm.dashboard')];
     if (path.startsWith('/sales')) return [t('mod.sales'), t('sub.sales.orders')];
     if (path.startsWith('/production')) return [t('mod.production'), t('sub.production.dashboard')];
     if (path.startsWith('/hr')) return [t('mod.hr'), t('sub.hr.dashboard')];
@@ -47,7 +54,7 @@ export default function TopNav({ onOpenSearch, isSidebarOpen = true }: TopNavPro
   };
 
   return (
-    <header className="w-full h-16 bg-white/80 dark:bg-neutral-900/80 backdrop-blur-md border-b border-gray-200 dark:border-neutral-800 px-4 md:px-6 flex items-center justify-between gap-4 sticky top-0 z-30 shrink-0">
+    <header className="w-full h-16 bg-white dark:bg-neutral-900 border-b border-gray-200 dark:border-neutral-800 px-4 md:px-6 flex items-center justify-between gap-4 sticky top-0 z-30 shrink-0">
       {/* Left: Breadcrumbs */}
       <div className={`flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 font-semibold overflow-hidden transition-all duration-300 pl-12 ${!isSidebarOpen ? 'md:pl-12' : 'md:pl-0'}`}>
         <span className="font-bold text-base text-gray-900 dark:text-white truncate">{breadcrumbs[0]}</span>
