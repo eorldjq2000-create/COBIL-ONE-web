@@ -174,7 +174,7 @@ export default function Dashboard() {
     }
 
     if (result.length < 3) {
-      const priorityFallbacks = ["대시보드 홈 / AI 검색", "일정 / 캘린더", "재고 대시보드"]
+      const priorityFallbacks = ["대시보드 홈 / AI 검색", "일정 / 캘린더"]
       const fallbacks = allShortcuts.filter(s => !result.some(r => r.name === s.name))
       
       fallbacks.sort((a, b) => {
@@ -417,7 +417,6 @@ export default function Dashboard() {
           {[
             { id: 'ai', label: `🔍 ${t('tab.aiSearch') || 'AI 검색 홈'}`, icon: Sparkles },
             { id: 'calendar', label: `📅 ${t('tab.calendar') || '일정/캘린더'}`, icon: CalendarIcon },
-            { id: 'inventory', label: `📦 ${t('tab.inventory') || '재고 대시보드'}`, icon: LayoutDashboard },
           ].map(tabItem => {
             const Icon = tabItem.icon
             const active = dashboardTab === tabItem.id
@@ -469,23 +468,10 @@ export default function Dashboard() {
       )}
 
       {dashboardTab === 'calendar' && (
-        <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-6 shadow-sm animate-in fade-in duration-300">
-          <DashboardCalendar />
-        </div>
+        <DashboardCalendar />
       )}
 
-      {dashboardTab === 'inventory' && (
-        <InventoryTab
-          isCEO={isCEO}
-          greetingMessage={greetingMessage}
-          lists={lists}
-          listCounts={listCounts}
-          allItems={allItems}
-          isDownloading={isDownloading}
-          setIsPrintModalOpen={setIsPrintModalOpen}
-          handleDownloadBackup={handleDownloadBackup}
-        />
-      )}
+
 
 
 

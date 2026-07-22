@@ -211,7 +211,7 @@ export default function DashboardCalendar() {
   })
 
   return (
-    <section className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm">
+    <section className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm overflow-y-auto" style={{ maxHeight: 'calc(100vh - 220px)' }}>
       
       {/* Tabs */}
       <div className="flex border-b border-neutral-200 dark:border-neutral-800 mb-6 gap-6">
@@ -230,7 +230,7 @@ export default function DashboardCalendar() {
           }}
           className={`pb-3 text-sm font-bold border-b-2 transition-colors flex items-center gap-1 ${activeTab === 'all' ? 'border-blue-500 text-blue-600 dark:text-blue-400' : 'border-transparent text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300'}`}
         >
-          {t('통합 캘린더')}{!canUseIntegrated && <span className="ml-1 w-4 h-4 flex items-center justify-center bg-amber-100 text-amber-600 rounded-full text-[10px]">🔒</span>}
+          {t('지점 캘린더')}{!canUseIntegrated && <span className="ml-1 w-4 h-4 flex items-center justify-center bg-amber-100 text-amber-600 rounded-full text-[10px]">🔒</span>}
         </button>
       </div>
 
@@ -238,7 +238,7 @@ export default function DashboardCalendar() {
       <div className="flex items-center justify-between mb-6">
         <h2 className="text-xl font-bold flex items-center gap-2 text-neutral-900 dark:text-neutral-100">
           <CalendarIcon className="w-6 h-6 text-blue-500" />
-          {activeTab === 'my' ? '내 캘린더' : '통합 캘린더'}
+          {activeTab === 'my' ? '내 캘린더' : '지점 캘린더'}
         </h2>
         <div className="flex items-center gap-4">
           <button onClick={prevMonth} className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-lg transition-colors">
@@ -471,7 +471,7 @@ export default function DashboardCalendar() {
               <div className="absolute inset-0 opacity-20 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] mix-blend-overlay"></div>
               <Lock className="w-12 h-12 text-blue-200 mx-auto mb-4" />
               <h3 className="text-xl font-extrabold text-white mb-2 relative z-10">
-                {t('회사 통합 캘린더 기능')}</h3>
+                {t('지점 캘린더 기능')}</h3>
               <p className="text-blue-100 text-sm relative z-10">{t('이 기능은 상위 요금제 전용 프리미엄 기능입니다.')}</p>
             </div>
             
