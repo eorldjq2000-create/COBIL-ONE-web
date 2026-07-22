@@ -214,7 +214,7 @@ export default function BillingSettingsPage() {
           </div>
         </div>
         <div className="text-right">
-          <div className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">{t('AI RAG 토큰 잔여')}</div>
+          <div className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">{t('AI RAG 잔여 토큰 (AI 회의 & 사내 지식검색 전용)')}</div>
           <div className="text-base font-extrabold text-purple-600 dark:text-purple-400">
             {((appUser as any)?.ai_token_balance ?? 10000).toLocaleString()} Tokens
           </div>
