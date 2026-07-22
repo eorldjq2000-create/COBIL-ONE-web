@@ -129,6 +129,11 @@ export default function SnapScrollContainer({ children, onSnapChange, initialId,
       }
 
       if (scrollable && scrollable !== container) {
+        const hasOverflow = scrollable.scrollHeight > scrollable.clientHeight + 10;
+        if (!hasOverflow) {
+          return;
+        }
+
         const isAtBottom = scrollable.scrollTop + scrollable.clientHeight >= scrollable.scrollHeight - 2 // 오차 보정
         const isAtTop = scrollable.scrollTop <= 2
 

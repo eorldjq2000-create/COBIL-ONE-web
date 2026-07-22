@@ -47,7 +47,7 @@ export default function ListDetailPage({ params }: { params: Promise<{ id: strin
   } = useWarehouseDetail(params)
 
   return (
-    <main className="w-full max-w-[95%] mx-auto p-4 md:p-8 flex flex-col min-h-screen md:h-screen md:overflow-hidden">
+    <main className="w-full max-w-[95%] mx-auto p-4 md:p-8 flex flex-col min-h-screen">
       {/* Header */}
       <WarehouseHeader
         listName={listName}

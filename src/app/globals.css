@@ -227,7 +227,7 @@ body {
 }
 
 /* ??뀛由??≪껜 ?좊━(Liquid Glass) ?④낵 */
-.liquid-glass {
+:not(html).liquid-glass {
   background: rgba(0, 0, 0, 0.4);
   background-blend-mode: luminosity;
   backdrop-filter: blur(4px);
@@ -238,7 +238,7 @@ body {
   overflow: hidden;
 }
 
-.liquid-glass::before {
+:not(html).liquid-glass::before {
   content: '';
   position: absolute;
   inset: 0;
