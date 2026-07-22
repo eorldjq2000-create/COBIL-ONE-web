@@ -81,6 +81,21 @@ export default function TermsPage() {
               <li>회사는 단순 '개인정보 수탁자(Processor)'로서 보안 인프라 유지 의무만을 부담합니다. 회사가 제공하는 회계/재무 대시보드 데이터는 참고용이며, 최종 세무 신고 및 법적 회계 처리의 책임은 고객사에게 있습니다.</li>
             </ul>
           </section>
+
+          <section>
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">제9조 (SLA 장애 및 다운타임 정의)</h2>
+            <ul className="list-decimal pl-5 space-y-2">
+              <li><strong>"가용성(Availability)"</strong>이란 고객사가 당사의 인증 시스템을 통해 코빌원 서비스에 정상적으로 로그인할 수 있고, 핵심 데이터베이스에 접근이 가능한 상태를 의미합니다.</li>
+              <li><strong>"장애(Downtime)"</strong>란 가용성 상태가 완전히 박탈된 상태를 말하며, 시스템에 대한 모든 접속 시도가 전면 실패하는 상태를 의미합니다. 단, 다음 각 호의 사유는 장애 시간 산정에서 엄격히 제외됩니다.
+                <ul className="list-[lower-alpha] pl-5 mt-2 space-y-1">
+                  <li>가. 서비스 내 일부 개별 기능의 오류 및 오작동(부분 오류)</li>
+                  <li>나. 사전 공지된 인프라 정기 점검 및 유지보수 시간</li>
+                  <li>다. 고객사의 귀책사유(계정 관리 소홀, 필수 프로그램 임의 삭제, 사내 네트워크 장애 등)</li>
+                  <li>라. 제3자의 불법 침입(DDoS 등 해킹) 또는 클라우드 인프라 제공사(AWS, NCP 등)의 광역적 장애</li>
+                </ul>
+              </li>
+            </ul>
+          </section>
         </div>
       </div>
     </div>
