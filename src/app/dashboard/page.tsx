@@ -22,11 +22,13 @@ import WeatherParticles from "@/components/dashboard/WeatherParticles"
 import InventoryTab from "@/components/dashboard/InventoryTab"
 
 import { MascotMood } from "@/components/dashboard/Mascot3D"
+import { useLanguage } from "@/contexts/LanguageContext"
 
 export default function Dashboard() {
   const router = useRouter()
   const { appUser } = useAuth()
   const localAi = useLocalAi()
+  const { t } = useLanguage()
   
   const {
     lists,
@@ -415,9 +417,9 @@ export default function Dashboard() {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div className="flex gap-1.5 bg-neutral-100 dark:bg-neutral-950 p-1.5 rounded-xl border border-neutral-200 dark:border-neutral-800">
           {[
-            { id: 'ai', label: '🔍 AI 검색 홈', icon: Sparkles },
-            { id: 'calendar', label: '📅 일정/캘린더', icon: CalendarIcon },
-            { id: 'inventory', label: '📦 재고 대시보드', icon: LayoutDashboard },
+            { id: 'ai', label: `🔍 ${t('tab.aiSearch') || 'AI 검색 홈'}`, icon: Sparkles },
+            { id: 'calendar', label: `📅 ${t('tab.calendar') || '일정/캘린더'}`, icon: CalendarIcon },
+            { id: 'inventory', label: `📦 ${t('tab.inventory') || '재고 대시보드'}`, icon: LayoutDashboard },
           ].map(tabItem => {
             const Icon = tabItem.icon
             const active = dashboardTab === tabItem.id

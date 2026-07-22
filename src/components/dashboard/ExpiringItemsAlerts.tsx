@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { AlertTriangle, ShieldAlert } from 'lucide-react';
 import { Item, InventoryList } from '@/hooks/useMydbDashboard';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface ExpiringItemsAlertsProps {
   expiringItems: Item[];
@@ -8,11 +9,13 @@ interface ExpiringItemsAlertsProps {
 }
 
 export default function ExpiringItemsAlerts({ expiringItems, lists }: ExpiringItemsAlertsProps) {
+  const { t } = useLanguage();
+
   if (expiringItems.length === 0) {
     return (
       <section className="flex flex-col items-center justify-center p-8 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl h-full min-h-[220px]">
         <ShieldAlert className="w-12 h-12 text-neutral-300 dark:text-neutral-600 mb-3" />
-        <h3 className="text-base font-bold text-neutral-600 dark:text-neutral-400">유통기한 위험 없음</h3>
+        <h3 className="text-base font-bold text-neutral-600 dark:text-neutral-400">{t('alert.noExpiringRisk') || "유통기한 위험 없음"}</h3>
       </section>
     );
   }
@@ -26,10 +29,10 @@ export default function ExpiringItemsAlerts({ expiringItems, lists }: ExpiringIt
             <AlertTriangle className="w-6 h-6 text-red-600 dark:text-red-400" />
           </div>
           <h2 className="text-lg font-black text-red-800 dark:text-red-300">
-            유통기한 임박/만료
+            {t('alert.expiringTitle') || "유통기한 임박/만료"}
           </h2>
           <span className="ml-auto px-3 py-1 bg-red-600 text-white text-xs font-bold rounded-full shadow-sm">
-            총 {expiringItems.length}개
+            {t('tbl.totalTypes') || "총"} {expiringItems.length}{t('wh.unitCount') || "개"}
           </span>
         </div>
         <div className="flex flex-col gap-3 max-h-[380px] overflow-y-auto pr-2 custom-scrollbar">

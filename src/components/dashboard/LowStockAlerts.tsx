@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { AlertTriangle, Package } from 'lucide-react';
 import { Item, InventoryList } from '@/hooks/useMydbDashboard';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface LowStockAlertsProps {
   lowStockItems: Item[];
@@ -8,11 +9,13 @@ interface LowStockAlertsProps {
 }
 
 export default function LowStockAlerts({ lowStockItems, lists }: LowStockAlertsProps) {
+  const { t } = useLanguage();
+
   if (lowStockItems.length === 0) {
     return (
       <section className="flex flex-col items-center justify-center p-8 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl h-full min-h-[220px]">
         <Package className="w-12 h-12 text-neutral-300 dark:text-neutral-600 mb-3" />
-        <h3 className="text-base font-bold text-neutral-600 dark:text-neutral-400">부족한 자재 없음</h3>
+        <h3 className="text-base font-bold text-neutral-600 dark:text-neutral-400">{t('alert.noLowStock') || "부족한 자재 없음"}</h3>
       </section>
     );
   }
@@ -26,10 +29,10 @@ export default function LowStockAlerts({ lowStockItems, lists }: LowStockAlertsP
             <AlertTriangle className="w-6 h-6 text-orange-600 dark:text-orange-400" />
           </div>
           <h2 className="text-lg font-black text-orange-800 dark:text-orange-300">
-            재고 부족 알림
+            {t('alert.lowStockTitle') || "재고 부족 알림"}
           </h2>
           <span className="ml-auto px-3 py-1 bg-orange-600 text-white text-xs font-bold rounded-full shadow-sm">
-            총 {lowStockItems.length}개
+            {t('tbl.totalTypes') || "총"} {lowStockItems.length}{t('wh.unitCount') || "개"}
           </span>
         </div>
         

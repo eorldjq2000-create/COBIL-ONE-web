@@ -113,6 +113,16 @@ const translations: Record<Language, Record<string, string>> = {
     'tbl.safetyStock': '안전재고',
     'tbl.warehouse': '창고',
     'tbl.noItems': '자재가 없습니다.',
+
+    'alert.noLowStock': '부족한 자재 없음',
+    'alert.lowStockTitle': '재고 부족 알림',
+    'alert.noExpiringRisk': '유통기한 위험 없음',
+    'alert.expiringTitle': '유통기한 임박/만료',
+
+    'tab.aiSearch': 'AI 검색 홈',
+    'tab.calendar': '일정/캘린더',
+    'tab.inventory': '재고 대시보드',
+    'dash.headerSuffix': '대시보드',
   },
   EN: {
     'nav.dashboard': 'Inventory Dashboard',
@@ -216,6 +226,16 @@ const translations: Record<Language, Record<string, string>> = {
     'tbl.safetyStock': 'Safety Stock',
     'tbl.warehouse': 'Warehouse',
     'tbl.noItems': 'No materials found.',
+
+    'alert.noLowStock': 'No Low Stock Items',
+    'alert.lowStockTitle': 'Low Stock Alert',
+    'alert.noExpiringRisk': 'No Expiration Risk',
+    'alert.expiringTitle': 'Expiring / Expired Alert',
+
+    'tab.aiSearch': 'AI Search Home',
+    'tab.calendar': 'Schedule / Calendar',
+    'tab.inventory': 'Inventory Dashboard',
+    'dash.headerSuffix': 'Dashboard',
   },
   JP: {
     'nav.dashboard': '在庫ダッシュボード',
