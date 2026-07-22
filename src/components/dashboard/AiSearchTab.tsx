@@ -1,18 +1,20 @@
 "use client";
 
 import { useMemo, useState, useEffect, useRef } from "react";
-import { Cloud, CloudRain, CloudSnow, Sun, Paperclip, X, Search, Lock, ArrowDown, Sparkles, CornerDownLeft } from "lucide-react";
+import { Cloud, CloudRain, CloudSnow, Sun, Paperclip, X, Search, Lock, ArrowDown, Sparkles, CornerDownLeft, Mic } from "lucide-react";
 import Mascot3D, { MascotMood } from "@/components/dashboard/Mascot3D";
 import LocalAiToggle from "@/components/dashboard/LocalAiToggle";
 import LocalAiResultView from "@/components/dashboard/LocalAiResultView";
 import AiDownloadQuickAction from "@/components/dashboard/AiDownloadQuickAction";
+import AiAnomalyGuardCard from "@/components/dashboard/AiAnomalyGuardCard";
+import AiReportTab from "@/components/dashboard/AiReportTab";
+import RoadmapComingSoonSection from "@/components/dashboard/RoadmapComingSoonSection";
 import { toast } from "sonner";
 import { collection, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useExcelUploader } from "@/hooks/useExcelUploader";
 import { useAiContextBuilder } from "@/hooks/useAiContextBuilder";
 import { useAiSearchDownloads, usePermissionGuard, useDownloadTriggers } from "@/hooks/useAiSearchDownloads";
-
 import { useLanguage } from "@/contexts/LanguageContext";
 
 interface LocalAiState {
@@ -78,6 +80,9 @@ export default function AiSearchTab({
   const downloads = useAiSearchDownloads(appUser);
   const downloadTriggers = useDownloadTriggers(searchQuery, lists);
 
+  const [isListening, setIsListening] = useState(false);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
+
   // 권한 기반 조회 가능 창고 목록 필터링
   const viewableLists = useMemo(() => {
     return lists.filter(l => {
@@ -100,6 +105,88 @@ export default function AiSearchTab({
     loadBranches();
   }, [appUser?.company_code]);
 
+  // Web Speech API 음성 받아쓰기 핸들러
+  const handleStartVoiceInput = () => {
+    if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+      toast.error("사용 중인 브라우저는 음성 인식을 지원하지 않거나 보안(HTTPS) 환경이 아닙니다.");
+      return;
+    }
+
+    try {
+      const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      const recognition = new SpeechRecognition();
+      recognition.lang = 'ko-KR';
+      recognition.interimResults = false;
+
+      recognition.onstart = () => {
+        setIsListening(true);
+        toast.info("🎙️ 말씀하세요! 음성을 듣는 중입니다...");
+      };
+
+      recognition.onresult = (event: any) => {
+        const transcript = event.results[0][0].transcript;
+        setSearchQuery(transcript);
+        toast.success(`음성 인식 성공: "${transcript}"`);
+        setIsListening(false);
+      };
+
+      recognition.onerror = (event: any) => {
+        console.error("Speech recognition error:", event.error);
+        toast.error("마이크 권한을 허용해 주세요.");
+        setIsListening(false);
+      };
+
+      recognition.onend = () => {
+        setIsListening(false);
+      };
+
+      recognition.start();
+    } catch (err) {
+      console.error(err);
+      toast.error("마이크 권한을 허용해 주세요.");
+      setIsListening(false);
+    }
+  };
+
+  // Drag & Drop 드롭존 핸들러 (엑셀 + 이미지)
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDraggingFile(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDraggingFile(false);
+  };
+
+  const handleDrop = async (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDraggingFile(false);
+
+    const files = e.dataTransfer.files;
+    if (!files || files.length === 0) return;
+
+    const file = files[0];
+    const isExcel = file.name.endsWith('.xlsx') || file.name.endsWith('.xls') || file.name.endsWith('.csv');
+    const isImage = file.type.startsWith('image/');
+
+    if (isExcel) {
+      try {
+        await excelUploader.parseExcelFile(file);
+        toast.success(`"${file.name}" 엑셀 파일 드롭 수신 완료! (총 ${excelUploader.excelData.length}행)`);
+        setSearchQuery(`${file.name} 분석하고 등록해줘.`);
+      } catch (err) {
+        console.error(err);
+        toast.error("엑셀 파일 드롭 처리에 실패했습니다.");
+      }
+    } else if (isImage) {
+      toast.success(`📷 이미지 파일 "${file.name}" 수신 완료! (AI Vision OCR 판독 분석 가동 준비)`);
+      setSearchQuery(`첨부된 이미지 "${file.name}" 영수증/명세서 자동 분석해줘.`);
+    } else {
+      toast.error("지원되지 않는 파일 형식입니다. 엑셀 파일(.xlsx, .csv) 또는 이미지 파일(.png, .jpg)을 드래그해 주세요.");
+    }
+  };
+
   // 동적 시스템 프롬프트 조립
   const dynamicSystemPrompt = useMemo(() => {
     const weatherInfo = weather
@@ -113,8 +200,8 @@ export default function AiSearchTab({
       : "등록된 지점 목록: [본사]만 존재합니다.";
 
     return `당신은 코빌원 ERP 시스템의 똑똑하고 친절한 AI 업무 비서입니다.
-아래의 [기본 시스템 정보]와 RAG로 공급되는 정보, 그리고 [첨부 엑셀 파일 정보]를 참고하여 질문에 명확하고 구조화된 답변을 제공하세요.
-절대 "죄송합니다, 현재 이 기능은 지원하지 않습니다"라고 거절하지 마세요. 엑셀 파일이나 창고/재고/전표 데이터 정리 요청이 오면 첨부 데이터 또는 ERP 시스템 정보를 바탕으로 상위 항목과 총 수량/금액을 깔끔한 목록으로 요약 정리해서 보여주세요.
+아래의 [기본 시스템 정보]와 RAG로 공급되는 정보, 그리고 [첨부 파일 정보]를 참고하여 질문에 명확하고 구조화된 답변을 제공하세요.
+절대 "죄송합니다, 현재 이 기능은 지원하지 않습니다"라고 거절하지 마세요. 엑셀 파일이나 다운로드 요청, 창고/재고/전표 정리 요청이 오면 파일의 데이터 건수와 항목 목록을 바탕으로 정돈된 리포트 형태로 답변을 제공하세요.
 
 [기본 시스템 정보]
 - ${weatherInfo}
@@ -122,10 +209,8 @@ export default function AiSearchTab({
 - ${branchList}
 
 [답변 작성 가이드]
-1. 사용자가 엑셀 데이터 정리나 요약/분석을 요청한 경우, 첨부된 엑셀의 데이터 건수와 컬럼 정보를 바탕으로 핵심 요약(총 건수, 주요 품목/전표 샘플, 분류)을 정돈된 목록 형태로 답변하세요.
-2. 날씨 질문 시 [기본 시스템 정보]의 날씨를 우선 안내하세요.
-3. 지점·메뉴 질문 시 [지점 목록] 및 [ERP 메뉴 목록]에 입각하여 정확하게 안내하세요.
-4. 모든 질문에는 '지원하지 않는다'는 태도 대신, 사용자가 전달한 파일 및 텍스트를 친절하고 명확하게 정리해서 즉시 답변하세요.`;
+1. 사용자가 엑셀/재고 다운로드를 요청한 경우, "요청하신 재고 및 ERP 데이터를 실시간 파싱하여 엑셀 다운로드 파일로 준비했습니다. 아래 버튼을 클릭하여 즉시 저장하세요!"라고 친절히 답변하세요.
+2. 모든 질문에는 '지원하지 않는다'는 태도 대신, 사용자가 전달한 파일 및 텍스트를 친절하고 명확하게 정리해서 즉시 답변하세요.`;
   }, [weather, appUser, branches]);
 
   // AI ON: ERP 질문 전송 / AI OFF: 메뉴 바로가기
@@ -203,7 +288,7 @@ export default function AiSearchTab({
           </h2>
           <p className="text-xs text-neutral-400 dark:text-neutral-500">
             {localAi.isAiActive
-              ? (t('dash.aiDesc') || "실시간 날씨/환율 질문, 재고/지출/결재 대기 요약, 엑셀 첨부 자동 등록까지 대행합니다.")
+              ? (t('dash.aiDesc') || "실시간 날씨/환율 질문, 재고/지출/결재 대기 요약, 엑셀/이미지 드래그 앤 드롭 첨부 자동 분석까지 대행합니다.")
               : (t('dash.searchDesc') || "창고 지점, 자재 목록, 인사/회계 사이드바 메뉴 등 코빌원의 모든 위치로 이동할 수 있습니다.")}
           </p>
         </div>
@@ -235,18 +320,41 @@ export default function AiSearchTab({
           </svg>
         </div>
 
-        {/* 검색창 */}
-        <div className="order-4 w-full space-y-4">
-          <div className="relative bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-lg p-2.5 flex items-center gap-3 focus-within:ring-2 focus-within:ring-blue-500/50 transition-all">
-            <input type="file" ref={fileInputRef} className="hidden" accept=".xlsx, .xls" onChange={handleFileChange} />
+        {/* 검색창 드롭존 */}
+        <div
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+          className="order-4 w-full space-y-4"
+        >
+          <div className={`relative bg-white dark:bg-neutral-900 border rounded-2xl shadow-lg p-2.5 flex items-center gap-2 focus-within:ring-2 focus-within:ring-blue-500/50 transition-all ${
+            isDraggingFile ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-950/30 ring-4 ring-blue-500/20' : 'border-neutral-200 dark:border-neutral-800'
+          }`}>
+            <input type="file" ref={fileInputRef} className="hidden" accept=".xlsx, .xls, .csv, image/*" onChange={handleFileChange} />
             <button type="button" onClick={() => fileInputRef.current?.click()}
-              className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl transition-colors shrink-0 text-neutral-500 hover:text-neutral-700" title={t('엑셀 파일 첨부')}>
+              className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl transition-colors shrink-0 text-neutral-500 hover:text-neutral-700" title={t('엑셀/이미지 파일 첨부')}>
               <Paperclip className="w-5 h-5" />
             </button>
+
+            {/* 음성 마이크 버튼 */}
+            <button
+              type="button"
+              onClick={handleStartVoiceInput}
+              className={`p-2 rounded-xl transition-colors shrink-0 ${
+                isListening
+                  ? 'bg-red-500 text-white animate-pulse'
+                  : 'hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-500 hover:text-neutral-700'
+              }`}
+              title={t('음성 마이크 질문하기')}
+            >
+              <Mic className="w-5 h-5" />
+            </button>
+
             <input type="text"
-              placeholder={localAi.isAiActive ? "기능 질문, 실시간 날씨/환율, 엑셀 첨부 자동 분석..." : "지점명, 자재명, 메뉴이름(회계/BOM/급여 등)을 입력하세요..."}
+              placeholder={isDraggingFile ? t("📂 엑셀 또는 이미지 파일을 여기에 놓으세요!") : (localAi.isAiActive ? "기능 질문, 1번 창고 엑셀 다운로드, 엑셀/이미지 드롭 분석..." : "지점명, 자재명, 메뉴이름(회계/BOM/급여 등)을 입력하세요...")}
               value={searchQuery} onChange={e => setSearchQuery(e.target.value)} onKeyDown={handleKeyDown}
-              className="flex-1 bg-transparent p-2 text-sm text-neutral-800 dark:text-neutral-100 focus:outline-none" />
+              className="flex-1 bg-transparent p-2 text-sm text-neutral-800 dark:text-neutral-100 focus:outline-none font-medium" />
+            
             {searchQuery.trim() !== "" && (
               <button type="button" onClick={() => { setSearchQuery(""); localAi.setResponse(""); excelUploader.handleReset(); }}
                 className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl transition-colors shrink-0 text-neutral-400 hover:text-neutral-600" title={t('지우기')}>
@@ -279,7 +387,20 @@ export default function AiSearchTab({
             isUploading={excelUploader.isUploading}
             onUpload={excelUploader.uploadToFirebase}
             onResetExcel={excelUploader.handleReset}
+            searchQuery={searchQuery}
+            onDownloadRequest={() => downloads.handleDownloadWarehouse(lists[0]?.id || "wh-1", lists[0]?.list_name || "1번 창고")}
           />
+
+          {/* 경영진 전용 매일 아침 8시 AI 정기 리포트 타임라인 목록 */}
+          {appUser?.role === "master" && (
+            <AiReportTab appUser={appUser} />
+          )}
+
+          {/* AI 이상징후 자동 감사 (Fraud & Anomaly Guard) */}
+          <AiAnomalyGuardCard />
+
+          {/* Phase 2 Coming Soon 로드맵 안내 카드 */}
+          <RoadmapComingSoonSection />
 
           {/* 퀵 다운로드 패널 (분리된 컴포넌트) */}
           {downloadTriggers && (

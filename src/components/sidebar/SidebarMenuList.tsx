@@ -130,7 +130,7 @@ export default function SidebarMenuList({
         { key: "dashboard", href: "/warehouse", label: t('sub.warehouse.dashboard') },
         { key: "transactions", href: "/warehouse?tab=transactions", label: t('sub.warehouse.transactions') },
         { key: "transfer", href: "/warehouse?tab=transfer", label: t('sub.warehouse.transfer') },
-        { key: "clients", href: "/orders/clients", label: t('sub.warehouse.clients') }
+        { key: "clients", href: "/warehouse?tab=clients", label: t('sub.warehouse.clients') }
       ]
     },
     {

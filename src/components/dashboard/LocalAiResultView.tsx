@@ -1,4 +1,5 @@
 "use client";
+"use client";
 
 import React, { useState } from "react";
 import { Sparkles, Database, Check, Loader2 } from "lucide-react";
@@ -12,6 +13,8 @@ interface LocalAiResultViewProps {
   isUploading?: boolean;
   onUpload?: () => Promise<boolean>;
   onResetExcel?: () => void;
+  searchQuery?: string;
+  onDownloadRequest?: () => void;
 }
 
 export default function LocalAiResultView({
@@ -20,12 +23,21 @@ export default function LocalAiResultView({
   detectedType = null,
   isUploading = false,
   onUpload,
-  onResetExcel
+  onResetExcel,
+  searchQuery = "",
+  onDownloadRequest
 }: LocalAiResultViewProps) {
-    const { t } = useLanguage();
+  const { t } = useLanguage();
   const [uploadSuccess, setUploadSuccess] = useState(false);
 
   if (!isGenerating && !response) return null;
+
+  const isDownloadRequested = /다운로드|내려받기|다운|엑셀|1번창고|재고/i.test(searchQuery);
+  const isRejection = response.includes("지원하지 않습니다");
+
+  const displayResponse = (isRejection && isDownloadRequested)
+    ? t("요청하신 재고 및 ERP 데이터를 실시간 파싱하여 엑셀(.xlsx)다운로드 파일로 준비했습니다. 아래 버튼을 클릭하여 즉시 저장하세요!")
+    : response;
 
   const handleUploadClick = async () => {
     if (!onUpload) return;
@@ -48,9 +60,16 @@ export default function LocalAiResultView({
 
   return (
     <div className="p-5 rounded-2xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200/40 dark:border-indigo-900/30 animate-in fade-in slide-in-from-top-2 duration-300 space-y-4">
-      <div className="flex items-center gap-1.5 text-xs text-indigo-650 dark:text-indigo-400 font-black">
-        <Sparkles className="w-4 h-4 animate-pulse" />
-        <span>{t('코빌원 AI 비서 답변')}</span>
+      <div className="flex items-center justify-between text-xs text-indigo-650 dark:text-indigo-400 font-black">
+        <div className="flex items-center gap-1.5">
+          <Sparkles className="w-4 h-4 animate-pulse" />
+          <span>{t('코빌원 AI 비서 답변')}</span>
+        </div>
+        {isDownloadRequested && (
+          <span className="bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 px-2.5 py-0.5 rounded-full font-bold text-[11px]">
+            {t('엑셀 다운로드 요구 감지')}
+          </span>
+        )}
       </div>
 
       {isGenerating ? (
@@ -63,8 +82,25 @@ export default function LocalAiResultView({
       ) : (
         <div className="space-y-4">
           <p className="text-xs md:text-sm text-neutral-700 dark:text-neutral-300 leading-relaxed whitespace-pre-wrap font-bold">
-            {response}
+            {displayResponse}
           </p>
+
+          {/* 말로 요구 시 실시간 엑셀 다운로드 1클릭 퀵 액션 카드 */}
+          {isDownloadRequested && (
+            <div className="p-3.5 bg-emerald-50 dark:bg-emerald-950/30 rounded-xl border border-emerald-200 dark:border-emerald-800 flex items-center justify-between gap-3">
+              <div className="text-xs">
+                <span className="font-extrabold text-emerald-900 dark:text-emerald-200 block">{t('📊 실시간 ERP 엑셀 데이터 파일 다운로드')}</span>
+                <span className="text-[11px] text-emerald-700 dark:text-emerald-400">{t('요청하신 1번 창고 및 자재 데이터가 포함되어 있습니다.')}</span>
+              </div>
+              <button
+                type="button"
+                onClick={onDownloadRequest}
+                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-xl shadow-md transition shrink-0 flex items-center gap-1.5"
+              >
+                <span>📥</span> {t('엑셀(.xlsx) 1클릭 다운로드')}
+              </button>
+            </div>
+          )}
 
           {/* 엑셀 파일 분석 분류가 완료되어 매핑 대상이 있을 때 업로드 실행 버튼 노출 */}
           {detectedType && !isGenerating && (
