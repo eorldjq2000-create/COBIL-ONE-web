@@ -15,7 +15,7 @@ export default function SidebarMenuHeader({
   onClose
 }: SidebarMenuHeaderProps) {
   return (
-    <div className="px-6 py-4 flex items-center justify-between border-b border-neutral-200 dark:border-neutral-800 shrink-0">
+    <div className="px-6 py-4 flex items-center justify-between border-b-2 border-neutral-300 dark:border-neutral-700 shrink-0">
       <Link 
         href={appUser ? "/dashboard" : "/"} 
         className="flex items-center gap-2" 

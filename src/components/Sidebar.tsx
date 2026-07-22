@@ -66,7 +66,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
 
       {/* Sidebar Container */}
       <aside className={`
-        fixed top-0 left-0 h-screen w-80 bg-white dark:bg-neutral-900 border-r border-neutral-200 dark:border-neutral-800 
+        fixed top-0 left-0 h-screen w-80 bg-white dark:bg-neutral-900 border-r-2 border-neutral-300 dark:border-neutral-750 
         flex flex-col z-40 transition-transform duration-300 ease-in-out
         ${isOpen ? "translate-x-0" : "-translate-x-full"}
       `}>
@@ -77,7 +77,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
         />
 
         {/* 사용자 프로필 카드 + 알람 센터 */}
-        <div className="px-6 py-4 border-b border-neutral-100 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-950/50 flex justify-between items-center shrink-0">
+        <div className="px-6 py-4 border-b-2 border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-950/50 flex justify-between items-center shrink-0">
           <div className="flex flex-col min-w-0 pr-2">
             {!appUser ? (
               <>
@@ -106,7 +106,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
 
         {/* 본사/마스터 전용: 데이터 조회 지점 선택 드롭다운 */}
         {appUser && (appUser.role === 'master' || appUser.custom_permissions?.canViewAllBranches) && (
-          <div className="px-6 py-3 border-b border-neutral-100 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-950/50 shrink-0">
+          <div className="px-6 py-3 border-b-2 border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-950/50 shrink-0">
             <label className="block text-xs font-bold text-neutral-500 mb-1">데이터 조회 지점 선택</label>
             <select
               value={currentViewBranchId || ''}
