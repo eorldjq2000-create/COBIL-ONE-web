@@ -26,7 +26,9 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     if (window.innerWidth >= 768) {
       setIsSidebarOpen(true)
     }
-  }, [])
+    // 페이지 이동 시 body 스크롤 잠금 버그(SnapScrollContainer/모달 등) 강제 해제
+    document.body.style.overflow = '';
+  }, [pathname])
 
   // Don't show sidebar on auth pages or public pages
   const isAuthPage = pathname.startsWith("/login") || pathname.startsWith("/register") || pathname.startsWith("/join-company") || pathname.startsWith("/forgot-password") || pathname.startsWith("/verify-email")
@@ -140,7 +142,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
       </button>
 
       {/* Main Content Area */}
-      <div className={`flex-1 transition-all duration-300 w-full overflow-x-clip min-h-screen flex flex-col relative z-0 ${isSidebarOpen ? 'md:ml-80' : 'md:ml-0'}`}>
+      <div className={`flex-1 transition-all duration-300 min-w-0 overflow-x-clip min-h-screen flex flex-col relative z-0 ${isSidebarOpen ? 'md:ml-80' : 'md:ml-0'}`}>
         <TopNav isSidebarOpen={isSidebarOpen} />
         <div className="flex-grow flex flex-col bg-neutral-50 dark:bg-neutral-950 z-10 shadow-[0_20px_50px_rgba(0,0,0,0.3)] min-w-0">
           <NoticeBanner />
