@@ -14,7 +14,7 @@ export function useHrDashboard() {
   const searchParams = useSearchParams();
   const { appUser, currentViewBranchId, setCurrentViewBranchId } = useAuth();
 
-  const tab = (searchParams.get("tab") as "attendance" | "payroll" | "leave" | "staff" | "compliance") || "attendance";
+  const tab = (searchParams.get("tab") as "dashboard" | "attendance" | "payroll" | "leave" | "staff" | "compliance") || "dashboard";
   const switchTab = (t: string) => router.push(`/hr?tab=${t}`, { scroll: false });
 
   const [attendances, setAttendances] = useState<any[]>([]);

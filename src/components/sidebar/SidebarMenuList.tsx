@@ -208,6 +208,17 @@ export default function SidebarMenuList({
         { key: "mine", href: "/approval?tab=mine", label: t('sub.approval.mine') },
         { key: "pending", href: "/approval?tab=pending", label: t('sub.approval.pending') }
       ]
+    },
+    {
+      key: "collaboration",
+      label: t('nav.collaboration') || '협업목록',
+      icon: Building2,
+      enabled: true,
+      subItems: [
+        { key: "dashboard", href: "/collaboration", label: t('팀 협업 대시보드') },
+        { key: "meetings", href: "/meetings", label: '온라인 회의 (AI)' },
+        { key: "notice", href: "/collaboration?tab=notice", label: t('전사 공통 캘린더 & 공지') }
+      ]
     }
   ]
 
@@ -236,24 +247,6 @@ export default function SidebarMenuList({
         {/* ERP 확장 모듈 영역 (사이드바 구분선 밑) */}
         <div className="pt-4 pb-2 border-t border-neutral-200 dark:border-neutral-800 space-y-1">
           <span className="text-[10px] font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider pl-4 mb-2 block">{t('nav.erpModules')}</span>
-
-          {/* 3위치: 전사 협업 & 자산 관리 (구분선 밑, 온라인 회의 바로 위) */}
-          <NavItem 
-            href="/collaboration/assets" 
-            icon={Building2} 
-            label={t('nav.collaboration') || '전사 협업 & 자산 관리'} 
-            pathname={pathname} 
-            onClose={onClose} 
-          />
-
-          {/* 4위치: 온라인 회의 (캘린더 대시보드) */}
-          <NavItem 
-            href="/meetings" 
-            icon={MessageSquare} 
-            label={t('nav.meetings') || '온라인 회의 (AI 캘린더)'} 
-            pathname={pathname} 
-            onClose={onClose} 
-          />
           {erpModules.map((mod) => {
             if (globalMenus[mod.key] === false) {
               return null
@@ -412,13 +405,6 @@ export default function SidebarMenuList({
 
       {/* Sticky Bottom Footer: 슬림 패딩(p-2.5) 적용으로 메인 메뉴 가림 현상 원천 방어 */}
       <div className="shrink-0 p-2.5 border-t-2 border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 space-y-0.5 shadow-lg">
-        <NavItem 
-          href="/meetings" 
-          icon={HeadphonesIcon} 
-          label={t('nav.meetings')} 
-          pathname={pathname} 
-          onClose={onClose} 
-        />
         <NavItem 
           href="/board/notice" 
           icon={MessageSquare} 

@@ -25,6 +25,8 @@ const translations: Record<Language, Record<string, string>> = {
     'nav.guest': '게스트님',
     'nav.admin': '관리자',
     'nav.erpModules': 'ERP 확장 모듈',
+    'nav.analytics': 'BI 분석 & 관리자 리포트',
+    'nav.collaboration': '협업목록',
     
     // Modules
     'mod.warehouse': '스마트 창고 & 재고',
@@ -235,6 +237,8 @@ const translations: Record<Language, Record<string, string>> = {
     'nav.guest': 'Guest',
     'nav.admin': 'Administrator',
     'nav.erpModules': 'ERP Modules',
+    'nav.analytics': 'BI Analytics & Reports',
+    'nav.collaboration': 'Collaboration',
 
     // Modules
     'mod.warehouse': 'Smart Warehouse & Inventory',

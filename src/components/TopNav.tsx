@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { Search, Command, ChevronRight } from 'lucide-react';
 import ThemeSegmentToggle from './topnav/ThemeSegmentToggle';
 import LanguageSwitcher from './topnav/LanguageSwitcher';
+import GoogleDesignSwitch from './common/GoogleDesignSwitch';
 import { useLanguage } from '@/contexts/LanguageContext';
 
 interface TopNavProps {
@@ -81,6 +82,9 @@ export default function TopNav({ onOpenSearch, isSidebarOpen = true }: TopNavPro
             )}
           </span>
         </button>
+
+        {/* Google Design Mode Switcher */}
+        <GoogleDesignSwitch />
 
         {/* Theme Segment Switcher */}
         <ThemeSegmentToggle />

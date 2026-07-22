@@ -12,6 +12,7 @@ export function HrTabNavigation({ currentTab, onSwitchTab }: HrTabNavigationProp
   const { t } = useLanguage();
 
   const tabs = [
+    { key: "dashboard", label: "인사 대시보드", icon: "📊" },
     { key: "attendance", label: "근태 기록", icon: "⏱" },
     { key: "payroll", label: "급여 명세", icon: "💰" },
     { key: "leave", label: "휴가 관리", icon: "🏖" },

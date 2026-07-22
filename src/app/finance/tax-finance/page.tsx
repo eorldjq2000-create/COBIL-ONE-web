@@ -344,10 +344,6 @@ export default function TaxFinancePage() {
 
       {/* 탭 스위치단 - 데모 모드이면 전체 탭 표시 */}
       <div className="flex gap-2 border-b overflow-x-auto pb-1 shrink-0">
-        {(isDemoMode || apiSettings?.weather_api?.enabled) && (
-          <button onClick={() => setActiveTab("weather")} className={`px-5 py-3 rounded-t-xl font-bold text-sm transition-all whitespace-nowrap ${activeTab === "weather" ? "border-b-2 border-blue-600 text-blue-600" : "text-neutral-500 hover:text-neutral-800"}`}>
-            {t('☀️ 실시간 지점 날씨')}</button>
-        )}
         {(isDemoMode || apiSettings?.tax_invoice_api?.enabled) && (
           <button onClick={() => setActiveTab("invoice")} className={`px-5 py-3 rounded-t-xl font-bold text-sm transition-all whitespace-nowrap ${activeTab === "invoice" ? "border-b-2 border-blue-600 text-blue-600" : "text-neutral-500 hover:text-neutral-800"}`}>
             {t('📄 세금계산서/현금영수증')}</button>
@@ -363,56 +359,6 @@ export default function TaxFinancePage() {
       </div>
 
       <div className="mt-4">
-        {/* --- Tab 1: Weather --- */}
-        {activeTab === "weather" && (isDemoMode || apiSettings?.weather_api?.enabled) && (
-          <div className="grid md:grid-cols-3 gap-6">
-            <div className="md:col-span-1 bg-gradient-to-br from-blue-500 to-indigo-600 p-6 rounded-3xl text-white shadow-lg relative overflow-hidden flex flex-col justify-between min-h-[220px]">
-              <div className="absolute right-0 top-0 opacity-15">
-                <Sun className="w-40 h-40" />
-              </div>
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="font-extrabold text-lg text-blue-100">{weather?.cityName || '조회 중'}</h3>
-                  <p className="text-xs text-blue-200 mt-0.5">{t('실시간 기상청 좌표 기준 예보')}</p>
-                </div>
-                {!apiSettings.weather_api.api_key && (
-                  <span className="bg-yellow-400 text-neutral-900 text-[10px] font-bold px-2 py-0.5 rounded-full">{t('데모 데이터')}</span>
-                )}
-              </div>
-              {weatherLoading ? (
-                <div className="flex justify-center my-6">
-                  <RefreshCw className="w-10 h-10 animate-spin text-white" />
-                </div>
-              ) : (
-                <div className="flex items-center justify-between my-4">
-                  <div>
-                    <div className="text-5xl font-black">{weather?.temp}°C</div>
-                    <div className="text-sm font-semibold opacity-90 mt-1">{getWeatherText(weather?.condition ?? 'Clear')}</div>
-                  </div>
-                  <div>
-                    {getWeatherIcon(weather?.condition ?? 'Clear')}
-                  </div>
-                </div>
-              )}
-              <div className="grid grid-cols-2 gap-2 text-xs border-t border-white/20 pt-4 opacity-90">
-                <div>{t('습도:')}<strong>{weather?.humidity}%</strong></div>
-                <div>{t('풍속:')}<strong>{weather?.windSpeed} m/s</strong></div>
-              </div>
-            </div>
-
-            <div className="md:col-span-2 bg-white dark:bg-neutral-900 p-6 border rounded-3xl shadow-sm space-y-4">
-              <h3 className="font-black text-lg text-neutral-950 dark:text-white">{t('실시간 기상청 연동 정보')}</h3>
-              <p className="text-sm text-neutral-500 leading-relaxed">
-                {t('관리자 페이지에 등록된')}<strong>OpenWeatherMap API Key</strong>{t('를 활용해 물류 창고 및 지점 좌표(서울 기준 nx=60, ny=127)의 날씨를 매시간 실시간 조회합니다.')}<br />
-                {t('날씨 데이터는 근태 달력 및 배송 물류 예측 캘린더와 즉각 연계하여 외부 기후 변화에 민감한 납품 일정을 통제하는 데 사용됩니다.')}</p>
-              <div className="flex gap-2">
-                <button onClick={loadWeather} className="flex items-center gap-1.5 px-4 py-2 border rounded-xl hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-bold transition">
-                  <RefreshCw className="w-3.5 h-3.5" /> {t('기상 정보 새로고침')}</button>
-              </div>
-            </div>
-          </div>
-        )}
-
         {/* --- Tab 2: Tax Invoice --- */}
         {activeTab === "invoice" && apiSettings?.tax_invoice_api?.enabled && (
           <div className="grid md:grid-cols-3 gap-6">

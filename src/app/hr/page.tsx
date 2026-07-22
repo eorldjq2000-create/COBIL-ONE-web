@@ -20,6 +20,8 @@ import { HrLeaveTab } from "@/components/hr/HrLeaveTab";
 import { HrPayrollFormModal } from "@/components/hr/HrPayrollFormModal";
 import { HrLeaveFormModal } from "@/components/hr/HrLeaveFormModal";
 
+import { HrDashboardTab } from "@/components/hr/HrDashboardTab";
+
 function HRContent() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
@@ -65,6 +67,17 @@ function HRContent() {
         <HrTabNavigation currentTab={hr.tab} onSwitchTab={hr.switchTab} />
 
         {/* 탭 본문 컨텐츠 분리 렌더링 */}
+        {(hr.tab === "dashboard" || !hr.tab) && (
+          <HrDashboardTab
+            allStaff={hr.allStaff}
+            attendances={hr.attendances}
+            leaves={hr.leaves}
+            payrolls={hr.payrolls}
+            todayKST={todayKST}
+            onSwitchTab={hr.switchTab}
+          />
+        )}
+
         {hr.tab === "attendance" && (
           <HrAttendanceTab
             attendances={hr.attendances}

@@ -395,7 +395,18 @@ export default function AiSearchTab({
           {/* 경영진 전용 매일 아침 8시 AI 정기 리포트 타임라인 목록 */}
           {appUser?.role === "master" && (
             <>
-              <MasterSecurityControlCard userRole={appUser?.role} appUser={appUser} />
+              <div className="bg-gradient-to-r from-neutral-900 to-neutral-800 border border-neutral-700 p-4 rounded-xl shadow-sm flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-amber-500/20 text-amber-400 rounded-lg font-bold text-xs">MASTER ONLY</div>
+                  <div>
+                    <h4 className="font-extrabold text-sm text-white">사장님(Master) 전용 대표 보안 & RBAC 통제 센터</h4>
+                    <p className="text-xs text-neutral-400">전사 AI 토큰 잔여량, 직원 세부 보안 권한 및 결재 승인 통제</p>
+                  </div>
+                </div>
+                <a href="/dashboard/security" className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-neutral-950 text-xs font-black rounded-lg transition shrink-0">
+                  🔒 보안 통제 센터 이동 ➔
+                </a>
+              </div>
               <AiReportTab appUser={appUser} />
             </>
           )}
