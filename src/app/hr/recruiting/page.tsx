@@ -1,15 +1,13 @@
 'use client';
 
+'use client';
+
 import React, { useState } from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
 import { ArrowLeft, UserPlus, Database, AlertOctagon, Euro, FileText, BrainCircuit, Eye, Download, Search } from "lucide-react";
 import Link from "next/link";
 import { useLanguage } from "@/contexts/LanguageContext";
 
-interface Candidate {
-  id: string;
-  name: string;
-  position: string;
 interface Candidate {
   id: string;
   name: string;
