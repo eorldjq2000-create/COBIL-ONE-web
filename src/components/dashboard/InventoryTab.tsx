@@ -66,30 +66,30 @@ export default function InventoryTab({
         <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm flex flex-col justify-between space-y-6">
             <div>
-              <h2 className="text-lg font-bold text-neutral-900 dark:text-white">실시간 창고 데이터 종합</h2>
-              <p className="text-xs text-neutral-400">지점별 인벤토리 및 모니터링 현황</p>
+              <h2 className="text-lg font-bold text-neutral-900 dark:text-white">{t('wh.statTitle') || "실시간 창고 데이터 종합"}</h2>
+              <p className="text-xs text-neutral-400">{t('wh.statDesc') || "지점별 인벤토리 및 모니터링 현황"}</p>
             </div>
             
             <div className="grid grid-cols-2 gap-4">
               <div className="bg-neutral-50 dark:bg-neutral-950 p-4 rounded-xl border border-neutral-200/50 dark:border-neutral-850">
-                <span className="text-xs text-neutral-400 block mb-1">총 창고 수</span>
-                <span className="text-2xl font-black text-neutral-800 dark:text-white">{lists.length}개</span>
+                <span className="text-xs text-neutral-400 block mb-1">{t('wh.totalWarehouses') || "총 창고 수"}</span>
+                <span className="text-2xl font-black text-neutral-800 dark:text-white">{lists.length}{t('wh.unitCount') || "개"}</span>
               </div>
               <div className="bg-neutral-50 dark:bg-neutral-950 p-4 rounded-xl border border-neutral-200/50 dark:border-neutral-850">
-                <span className="text-xs text-neutral-400 block mb-1">총 자재 종류</span>
-                <span className="text-2xl font-black text-neutral-800 dark:text-white">{allItems.length}종</span>
+                <span className="text-xs text-neutral-400 block mb-1">{t('wh.totalItems') || "총 자재 종류"}</span>
+                <span className="text-2xl font-black text-neutral-800 dark:text-white">{allItems.length}{t('wh.unitTypes') || "종"}</span>
               </div>
             </div>
 
             <div className="space-y-3">
-              <label className="text-xs font-bold text-neutral-400 block uppercase">보유 자재 수량 분포</label>
+              <label className="text-xs font-bold text-neutral-400 block uppercase">{t('wh.distribution') || "보유 자재 수량 분포"}</label>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {lists.map(list => {
                   const count = listCounts[list.list_id] || 0
                   return (
                     <div key={list.list_id} className="p-3 bg-neutral-50 dark:bg-neutral-950/50 rounded-lg border border-neutral-100 dark:border-neutral-850 flex items-center justify-between text-xs">
                       <span className="font-semibold text-neutral-600 dark:text-neutral-400 truncate max-w-[80px]">{list.list_name}</span>
-                      <span className="font-mono text-neutral-800 dark:text-white font-bold">{count}종</span>
+                      <span className="font-mono text-neutral-800 dark:text-white font-bold">{count}{t('wh.unitTypes') || "종"}</span>
                     </div>
                   )
                 })}
@@ -99,8 +99,8 @@ export default function InventoryTab({
 
           <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm flex flex-col justify-between">
             <div>
-              <h2 className="text-lg font-bold text-neutral-900 dark:text-white">자재 재고 상태 비율</h2>
-              <p className="text-xs text-neutral-400">품절/부족/유통기한 상태 분석</p>
+              <h2 className="text-lg font-bold text-neutral-900 dark:text-white">{t('wh.ratioTitle') || "자재 재고 상태 비율"}</h2>
+              <p className="text-xs text-neutral-400">{t('wh.ratioDesc') || "품절/부족/유통기한 상태 분석"}</p>
             </div>
             {(() => {
               const today = new Date(); today.setHours(0,0,0,0)
@@ -123,11 +123,11 @@ export default function InventoryTab({
               })
 
               const chartData = [
-                { name: '정상 재고', value: normalCount, color: '#3b82f6' },
-                { name: '재고 부족', value: lowOnlyCount, color: '#f97316' },
-                { name: '유통기한 임박', value: expOnlyCount, color: '#ef4444' },
-                { name: '부족 및 임박', value: overlapCount, color: '#9333ea' },
-                { name: '유통기한 만료', value: expiredCount, color: '#374151' },
+                { name: t('wh.statusNormal') || '정상 재고', value: normalCount, color: '#3b82f6' },
+                { name: t('wh.statusLow') || '재고 부족', value: lowOnlyCount, color: '#f97316' },
+                { name: t('wh.statusExpiring') || '유통기한 임박', value: expOnlyCount, color: '#ef4444' },
+                { name: t('wh.statusOverlap') || '부족 및 임박', value: overlapCount, color: '#9333ea' },
+                { name: t('wh.statusExpired') || '유통기한 만료', value: expiredCount, color: '#374151' },
               ]
 
               return <DashboardPieChart data={chartData} total={allItems.length} />

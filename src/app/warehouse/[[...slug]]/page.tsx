@@ -67,12 +67,10 @@ function WarehouseFeed() {
   const showClients = planLimits.canUseClients && canViewClients;
 
   useEffect(() => {
-    // 숏츠 뷰 전용 글로벌 스크롤 및 외부 푸터 강제 비활성화 (스크롤 꼬임 방지)
-    document.body.style.overflow = "hidden"
+    // 푸터 숨김 처리
     const globalFooter = document.getElementById("global-footer")
     if (globalFooter) globalFooter.style.display = "none"
     return () => {
-      document.body.style.overflow = ""
       if (globalFooter) globalFooter.style.display = ""
     }
   }, [])
