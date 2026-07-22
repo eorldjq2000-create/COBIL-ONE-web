@@ -2,6 +2,7 @@
 
 import React from 'react'
 import { Plus, X, ArrowRightLeft } from "lucide-react"
+import GooDropdown from "@/components/ui/GooDropdown"
 import { OrderFormType } from "@/hooks/useProduction"
 
 interface OrderFormProps {
@@ -29,6 +30,16 @@ export default function OrderForm({
   setShowOrderMoveModal,
   handleOrderMove
 }: OrderFormProps) {
+  const warehouseOptions = [
+    { label: '-- 창고 선택 --', value: '' },
+    ...warehouses.map(w => ({ label: w.name, value: w.id }))
+  ]
+
+  const bomOptions = [
+    { label: 'BOM을 선택하세요', value: '' },
+    ...boms.map(b => ({ label: `[${b.warehouse_name || '미지정'}] ${b.product_name}`, value: b.id }))
+  ]
+
   return (
     <>
       {/* 생산지시 발령 모달 */}
@@ -42,23 +53,25 @@ export default function OrderForm({
             <form onSubmit={handleOrderCreate} className="p-5 space-y-4">
               <div>
                 <label className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1 block">대상 창고 지정 *</label>
-                <select required value={orderForm.warehouse_id} onChange={e => setOrderForm(f => ({ ...f, warehouse_id: e.target.value }))} className="w-full px-3 py-2.5 border rounded-xl text-sm bg-gray-50 dark:bg-neutral-800 outline-none">
-                  <option value="">-- 창고 선택 --</option>
-                  {warehouses.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
-                </select>
+                <GooDropdown 
+                  options={warehouseOptions}
+                  value={orderForm.warehouse_id}
+                  onChange={(val) => setOrderForm(f => ({ ...f, warehouse_id: val }))}
+                  placeholder="창고 선택..."
+                />
                 <p className="text-xs text-gray-500 mt-1 pl-1">* 이 창고에서 자재가 출고되고 완성품이 입고됩니다.</p>
               </div>
               <div>
                 <label className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1 block">생산할 제품 (BOM 선택) *</label>
-                <select required value={orderForm.bom_id} 
-                  onChange={e => {
-                    const selBom = boms.find(b => b.id === e.target.value)
-                    setOrderForm(f => ({ ...f, bom_id: e.target.value, warehouse_id: f.warehouse_id || selBom?.warehouse_id || "" }))
+                <GooDropdown 
+                  options={bomOptions}
+                  value={orderForm.bom_id}
+                  onChange={(val) => {
+                    const selBom = boms.find(b => b.id === val)
+                    setOrderForm(f => ({ ...f, bom_id: val, warehouse_id: f.warehouse_id || selBom?.warehouse_id || "" }))
                   }}
-                  className="w-full px-3 py-2.5 border rounded-xl text-sm outline-none bg-transparent">
-                  <option value="">BOM을 선택하세요</option>
-                  {boms.map(b => <option key={b.id} value={b.id}>[{b.warehouse_name || '미지정'}] {b.product_name}</option>)}
-                </select>
+                  placeholder="BOM을 선택하세요"
+                />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
