@@ -1,3 +1,5 @@
+"use client";
+
 import React from 'react';
 import { Package, ClipboardList, CheckCircle2, XCircle } from 'lucide-react';
 import { updateDoc, doc } from 'firebase/firestore';

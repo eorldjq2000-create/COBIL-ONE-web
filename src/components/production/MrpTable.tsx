@@ -1,3 +1,5 @@
+"use client";
+
 import React from 'react'
 import { FileWarning, Zap, RefreshCw, Send } from 'lucide-react'
 import { usePagination } from "@/hooks/usePagination"

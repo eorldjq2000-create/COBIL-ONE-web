@@ -1,3 +1,5 @@
+"use client";
+
 import Link from 'next/link';
 import { AlertTriangle, Package } from 'lucide-react';
 import { Item, InventoryList } from '@/hooks/useMydbDashboard';

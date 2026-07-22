@@ -1,3 +1,5 @@
+"use client";
+
 import React from 'react';
 import { Building2, ChevronUp, ChevronDown } from 'lucide-react';
 import { DEFAULT_BRANCH } from '@/hooks/useHrDashboard';

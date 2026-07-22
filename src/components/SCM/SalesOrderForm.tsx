@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useState } from "react"
 import { Client, Estimate, OrderItem } from "@/hooks/useSalesOrders"
 import { db } from "@/lib/firebase"

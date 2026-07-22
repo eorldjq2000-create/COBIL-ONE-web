@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useState } from "react"
 import { Warehouse } from "@/hooks/useMasterItems"
 import { X } from "lucide-react"

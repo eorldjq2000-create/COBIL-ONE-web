@@ -319,14 +319,14 @@ export function usePayStub({
   const currentTotalDeduction = currentPension + currentHealth + currentLongTermCare + currentEmployment + currentIncomeTax + currentLocalTax + currentOtherDeduction
   const currentNetPay = currentTotalPay - currentTotalDeduction
 
-  const currentWorkingDays = isEditing ? editValues.workingDays : (payroll.working_days !== undefined ? Number(payroll.working_days) : attStats.workingDays)
-  const currentTotalWorkingHours = isEditing ? editValues.totalWorkingHours : (payroll.total_working_hours !== undefined ? Number(payroll.total_working_hours) : attStats.totalWorkingHours)
-  const currentOvertimeHours = isEditing ? editValues.overtimeHours : (payroll.overtime_hours !== undefined ? Number(payroll.overtime_hours) : attStats.overtimeHours)
-  const currentExtendedHours = isEditing ? editValues.extendedHours : (payroll.extended_hours !== undefined ? Number(payroll.extended_hours) : attStats.extendedHours)
-  const currentNightHours = isEditing ? editValues.nightHours : (payroll.night_hours !== undefined ? Number(payroll.night_hours) : attStats.nightHours)
-  const currentHolidayHours = isEditing ? editValues.holidayHours : (payroll.holiday_hours !== undefined ? Number(payroll.holiday_hours) : attStats.holidayHours)
-  const currentHourlyWage = isEditing ? editValues.hourlyWage : (payroll.hourly_wage !== undefined ? Number(payroll.hourly_wage) : Math.floor(currentTaxable / 209))
-  const currentDependents = isEditing ? editValues.dependents : (payroll.dependents !== undefined ? Number(payroll.dependents) : 1)
+  const currentWorkingDays = isEditing ? editValues.workingDays : (payroll?.working_days !== undefined ? Number(payroll?.working_days) : attStats.workingDays)
+  const currentTotalWorkingHours = isEditing ? editValues.totalWorkingHours : (payroll?.total_working_hours !== undefined ? Number(payroll?.total_working_hours) : attStats.totalWorkingHours)
+  const currentOvertimeHours = isEditing ? editValues.overtimeHours : (payroll?.overtime_hours !== undefined ? Number(payroll?.overtime_hours) : attStats.overtimeHours)
+  const currentExtendedHours = isEditing ? editValues.extendedHours : (payroll?.extended_hours !== undefined ? Number(payroll?.extended_hours) : attStats.extendedHours)
+  const currentNightHours = isEditing ? editValues.nightHours : (payroll?.night_hours !== undefined ? Number(payroll?.night_hours) : attStats.nightHours)
+  const currentHolidayHours = isEditing ? editValues.holidayHours : (payroll?.holiday_hours !== undefined ? Number(payroll?.holiday_hours) : attStats.holidayHours)
+  const currentHourlyWage = isEditing ? editValues.hourlyWage : (payroll?.hourly_wage !== undefined ? Number(payroll?.hourly_wage) : Math.floor(currentTaxable / 209))
+  const currentDependents = isEditing ? editValues.dependents : (payroll?.dependents !== undefined ? Number(payroll?.dependents) : 1)
 
   const handleSave = async () => {
     try {

@@ -1,3 +1,5 @@
+"use client";
+
 import React from 'react';
 import { Search, Plus, Trash2, Camera } from 'lucide-react';
 import { useLanguage } from "@/contexts/LanguageContext";

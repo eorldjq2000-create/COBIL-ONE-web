@@ -1,3 +1,5 @@
+"use client";
+
 import React from "react"
 import { Calendar, User, CheckCircle2, AlertCircle, Clock, Link as LinkIcon, FileText, MessageSquare, Activity, ChevronRight } from "lucide-react"
 import { useLanguage } from "@/contexts/LanguageContext";

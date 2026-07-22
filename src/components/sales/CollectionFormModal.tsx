@@ -1,3 +1,5 @@
+"use client";
+
 import React from 'react';
 import { X, Save } from 'lucide-react';
 import { useLanguage } from "@/contexts/LanguageContext";

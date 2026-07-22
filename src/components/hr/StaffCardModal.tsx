@@ -1,3 +1,5 @@
+"use client";
+
 import React from 'react';
 import { X, ShieldCheck, UserCog, Settings2, Bell, Package, FileCheck } from 'lucide-react';
 import { StaffUser, PermTab } from '@/hooks/useStaffManagement';

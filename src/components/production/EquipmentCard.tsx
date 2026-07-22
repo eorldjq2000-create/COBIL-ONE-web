@@ -1,3 +1,5 @@
+"use client";
+
 import React from 'react'
 import { Activity, Settings, AlertOctagon, Wrench } from 'lucide-react'
 import { useLanguage } from "@/contexts/LanguageContext";

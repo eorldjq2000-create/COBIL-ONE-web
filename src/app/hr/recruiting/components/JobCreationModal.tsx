@@ -1,3 +1,5 @@
+"use client";
+
 import React from 'react';
 import { Euro, AlertOctagon } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";

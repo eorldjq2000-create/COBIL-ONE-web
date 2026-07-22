@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useState } from 'react'
 import { AlertTriangle, CheckCircle, Clock, ShieldCheck, Lock } from 'lucide-react'
 import toast from 'react-hot-toast'

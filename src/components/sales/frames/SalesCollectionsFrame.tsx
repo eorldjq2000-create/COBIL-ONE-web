@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useEffect, useState } from 'react';
 import { CreditCard } from "lucide-react";
 import CollectionsTab from '@/components/sales/CollectionsTab';

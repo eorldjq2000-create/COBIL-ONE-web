@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useState } from "react"
 import { SalesOrder, OrderItem } from "@/hooks/useSalesOrders"
 import { Eye, X, FileText } from "lucide-react"

@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useState } from "react"
 import { PurchaseOrder, POItem, ApprovalStep } from "@/hooks/usePurchaseOrders"
 import { Eye, X, FileText, Check, Clock } from "lucide-react"

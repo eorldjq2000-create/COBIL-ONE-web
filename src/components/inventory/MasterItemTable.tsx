@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useState } from "react"
 import { Item, Warehouse } from "@/hooks/useMasterItems"
 import { Edit2, Trash2, Check, X, ArrowUp, ArrowDown, DollarSign } from "lucide-react"

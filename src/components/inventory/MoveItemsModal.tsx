@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useState } from "react";
 import { FolderClosed, X } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";

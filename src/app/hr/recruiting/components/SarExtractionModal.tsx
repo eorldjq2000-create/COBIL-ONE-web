@@ -1,3 +1,5 @@
+"use client";
+
 import React from 'react';
 import { Search, FileText, BrainCircuit, Download } from "lucide-react";
 import { Candidate } from '../types';
