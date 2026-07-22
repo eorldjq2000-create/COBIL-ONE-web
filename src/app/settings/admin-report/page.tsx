@@ -95,7 +95,7 @@ export default function AdminReportPage() {
         </button>
       </div>
 
-      {report && <AdminReportMetricsCard report={report} />}
+      {report && <AdminReportMetricsCard report={report} onCreditUpdated={fetchReport} />}
     </div>
   );
 }

@@ -54,3 +54,44 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: '서버 내부 오류' }, { status: 500 });
   }
 }
+
+export async function POST(request: NextRequest) {
+  try {
+    const authResult = await verifyUser(request);
+    if (authResult.error || !authResult.userData) {
+      return NextResponse.json({ error: authResult.error || '인증 실패' }, { status: authResult.status || 401 });
+    }
+
+    const userData = authResult.userData;
+    const role = userData?.role;
+
+    if (role !== 'master' && role !== 'admin') {
+      return NextResponse.json({ error: '[보안 거부] 최고 관리자만 크레딧을 변경할 수 있습니다.' }, { status: 403 });
+    }
+
+    const body = await request.json();
+    const { creditAmount, companyCode } = body;
+
+    const targetCompany = companyCode || userData?.company_code || 'COBIL_CORP';
+    const amount = Number(creditAmount);
+
+    if (isNaN(amount) || amount < 0) {
+      return NextResponse.json({ error: '유효한 크레딧 숫자를 입력해주세요.' }, { status: 400 });
+    }
+
+    const adminDb = getAdminDb();
+    await adminDb.collection('Companies').doc(targetCompany).set({
+      ai_token_balance: amount,
+      serviceCredits: amount,
+      updated_at: new Date().toISOString()
+    }, { merge: true });
+
+    return NextResponse.json({
+      success: true,
+      message: `키패드로 지정한 ${amount.toLocaleString()} 크레딧이 성공적으로 부여되었습니다.`,
+      creditAmount: amount
+    });
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message || '서버 오류' }, { status: 500 });
+  }
+}

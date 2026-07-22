@@ -159,6 +159,25 @@ export default function BillingSettingsPage() {
       <p className="text-neutral-600 dark:text-neutral-400 mb-6">
         {t('회사에 꼭 필요한 모듈만 선택하여 스마트하게 결제하세요. 3개 이상 선택 시 10%, 전체 선택 시 25% 할인 혜택이 적용됩니다.')}</p>
 
+      {/* 보유 크레딧 및 AI 토큰 실시간 배지 */}
+      <div className="mb-4 p-4 rounded-2xl bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-emerald-500/10 border border-emerald-200 dark:border-emerald-800 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 bg-emerald-600 text-white rounded-xl font-bold">
+            💳
+          </div>
+          <div>
+            <div className="text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">{t('보유 서비스 크레딧 & AI 잔여 토큰')}</div>
+            <div className="text-lg font-black text-neutral-900 dark:text-white">
+              ₩{(appUser?.serviceCredits || 0).toLocaleString()} <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">({t('SLA 보상 & 보유 크레딧')})</span>
+            </div>
+          </div>
+        </div>
+        <div className="text-right">
+          <div className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">{t('AI RAG 토큰 잔여')}</div>
+          <div className="text-base font-extrabold text-purple-600 dark:text-purple-400">
+            {((appUser as any)?.ai_token_balance ?? 10000).toLocaleString()} Tokens
+          </div>
+        </div>
       {/* Real-time Staff Limit Info Banner */}
       <div className="mb-8 p-4 rounded-2xl bg-gradient-to-r from-blue-500/10 via-indigo-500/10 to-purple-500/10 border border-blue-200 dark:border-blue-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -176,7 +195,8 @@ export default function BillingSettingsPage() {
           </div>
         </div>
         <div className="text-xs text-neutral-500 dark:text-neutral-400 bg-white/80 dark:bg-neutral-900/80 px-3 py-2 rounded-xl border border-neutral-200 dark:border-neutral-800">
-          💡 <strong>{t('기본 5명')}</strong> {t('+ 선택 모듈당')}<strong>{t('+5명씩 실시간 자동 추가')}</strong>{t('됩니다!')}</div>
+          💡 <strong>{t('기본 5명')}</strong> {t('+ 선택 모듈당')}<strong>{t('+5명씩 실시간 자동 추가')}</strong>{t('됩니다!')}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -185,7 +205,7 @@ export default function BillingSettingsPage() {
           {[...modules].sort((a, b) => {
             if (a.id === 'core') return -1;
             if (b.id === 'core') return 1;
-            return b.price - a.price; // Descending order
+            return b.price - a.price;
           }).map(mod => {
             const isSelected = selectedModules[mod.id];
             return (
@@ -193,23 +213,32 @@ export default function BillingSettingsPage() {
                 key={mod.id}
                 onClick={() => toggleModule(mod.id)}
                 className={`p-5 border-2 rounded-2xl transition-all flex items-start gap-4 ${
-                  mod.required ? 'opacity-80 bg-neutral-50 dark:bg-neutral-900/50 cursor-default' : 'cursor-pointer'
+                  mod.required ? 'opacity-90 bg-neutral-50 dark:bg-neutral-900/50 cursor-default' : 'cursor-pointer hover:border-blue-400'
                 } ${
                   isSelected 
                     ? 'border-blue-600 bg-blue-50/50 dark:bg-blue-900/10 shadow-sm' 
-                    : 'border-neutral-200 dark:border-neutral-800 hover:border-blue-300'
+                    : 'border-neutral-200 dark:border-neutral-800'
                 }`}
               >
-                <div className={`mt-1 flex-shrink-0 w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors ${
-                  isSelected ? 'border-blue-600 bg-blue-600' : 'border-neutral-300 dark:border-neutral-700'
+                {/* 시인성 높은 사각형 모듈 선택 체크박스 UI */}
+                <div className={`mt-1 w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 transition-colors ${
+                  isSelected 
+                    ? 'bg-blue-600 border-blue-600 text-white shadow-sm' 
+                    : 'border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900'
                 }`}>
-                  {isSelected && <Check className="w-4 h-4 text-white" />}
+                  {isSelected && <Check className="w-4 h-4 stroke-[3]" />}
                 </div>
+
                 <div className="flex-1">
                   <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center mb-1 gap-2">
                     <div className="flex items-center gap-2">
                       <div className="text-blue-600 dark:text-blue-400">{mod.icon}</div>
                       <h3 className="font-bold text-lg">{mod.name}</h3>
+                      {isSelected && (
+                        <span className="px-2 py-0.5 bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 rounded-md text-xs font-bold">
+                          ✓ {t('선택됨')}
+                        </span>
+                      )}
                     </div>
                     <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                       {mod.discountRate > 0 && (
@@ -231,8 +260,6 @@ export default function BillingSettingsPage() {
         <div>
           <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-6 sticky top-24 shadow-md">
             <h2 className="text-xl font-bold mb-6">{t('월 결제 예정액')}</h2>
-            
-            <div className="space-y-4 mb-6 pb-6 border-b border-neutral-100 dark:border-neutral-800 text-sm">
               <div className="flex justify-between text-neutral-600 dark:text-neutral-400 font-medium">
                 <span>{t('선택된 모듈 금액')}</span>
                 <span>₩{basePrice.toLocaleString()}</span>
