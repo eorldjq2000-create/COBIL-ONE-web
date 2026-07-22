@@ -65,6 +65,7 @@ export interface AppUser {
   custom_permissions?: UserPermissions;
   is_approved?: boolean;
   activeModules?: Record<string, { status: 'ACTIVE' | 'EXPIRED' | 'INACTIVE', expiresAt?: any }>;
+  serviceCredits?: number;
 }
 
 interface AuthContextType {
