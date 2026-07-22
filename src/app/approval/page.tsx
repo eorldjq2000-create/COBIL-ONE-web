@@ -7,6 +7,8 @@ import { useApprovalDashboard } from '@/hooks/useApprovalDashboard';
 import ApprovalSidebar from '@/components/approval/ApprovalSidebar';
 import ApprovalDocTable from '@/components/approval/ApprovalDocTable';
 import ApprovalFormModal from '@/components/approval/ApprovalFormModal';
+import ApprovalAiBriefingCard from '@/components/approval/ApprovalAiBriefingCard';
+import ApprovalTimelineWidget from '@/components/approval/ApprovalTimelineWidget';
 import { FileText, Plus } from "lucide-react";
 import { useLanguage } from '@/contexts/LanguageContext';
 
@@ -30,6 +32,8 @@ function ApprovalContent() {
     handleReserveDocument
   } = useApprovalDashboard();
 
+  const pendingTargetDoc = filteredDocs.find(d => d.status === "PENDING");
+
   return (
     <div className="p-4 md:p-6 w-full max-w-7xl mx-auto space-y-6">
       {/* 상단 헤더 */}
@@ -51,6 +55,22 @@ function ApprovalContent() {
           <Plus className="w-4 h-4" /> {t('app.createDraft') || "결재 기안서 작성"}
         </button>
       </div>
+
+      {/* 수신함 AI 결재 브리핑 카드 */}
+      {pendingTargetDoc && (
+        <ApprovalAiBriefingCard
+          docTitle={pendingTargetDoc.title}
+          drafterName={pendingTargetDoc.requester_name || pendingTargetDoc.employee_name}
+          category={pendingTargetDoc.doc_type || "결재기안"}
+          amount={pendingTargetDoc.amount}
+          aiSummary={pendingTargetDoc.ai_summary || pendingTargetDoc.content}
+          onQuickApprove={
+            (pendingTargetDoc.approver_name === appUser?.user_name || pendingTargetDoc.approver_name === (appUser as any)?.name)
+              ? () => handleProcessDocument(pendingTargetDoc.id, "APPROVED")
+              : undefined
+          }
+        />
+      )}
 
       {/* 결재 현황 요약 KPI 카드 4종 */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -103,6 +123,30 @@ function ApprovalContent() {
         </div>
       </div>
 
+      {/* 선택된 기안서 실시간 수직 타임라인 뷰 */}
+      {selectedDoc && (
+        <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-4 shadow-sm">
+          <ApprovalTimelineWidget
+            steps={
+              Array.isArray(selectedDoc.approval_line) && selectedDoc.approval_line.length > 0
+                ? selectedDoc.approval_line
+                : [
+                    {
+                      step: 1,
+                      approver_name: selectedDoc.approver_name || "최고관리자",
+                      status: selectedDoc.status === "APPROVED" ? "APPROVED" : selectedDoc.status === "REJECTED" ? "REJECTED" : "PENDING",
+                      processed_at: selectedDoc.processed_at,
+                      comment: selectedDoc.approver_comment
+                    }
+                  ]
+            }
+            currentStepIndex={selectedDoc.current_step_index || 0}
+            drafterName={selectedDoc.requester_name || selectedDoc.employee_name || selectedDoc.drafter_name}
+            createdAt={selectedDoc.created_at}
+          />
+        </div>
+      )}
+
       {/* 본문 레이아웃 (사이드바 + 메인 테이블 이원화) */}
       <div className="flex flex-col md:flex-row gap-6 items-start">
         <ApprovalSidebar
@@ -135,7 +179,7 @@ function ApprovalContent() {
 }
 
 export default function ApprovalPage() {
-    const { t } = useLanguage();
+  const { t } = useLanguage();
   return (
     <SubscriptionGuard moduleId="approval">
       <Suspense fallback={<div className="p-8 text-center text-gray-500">{t('결재 모듈 로딩 중...')}</div>}>

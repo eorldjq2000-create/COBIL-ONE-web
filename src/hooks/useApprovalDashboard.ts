@@ -29,6 +29,21 @@ export function useApprovalDashboard() {
   const [selectedDoc, setSelectedDoc] = useState<any | null>(null);
   const [comment, setComment] = useState("");
 
+  // 과제 1: popstate 브라우저 뒤로가기/앞으로가기 실시간 탭 동기화
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handlePopState = () => {
+      const urlParams = new URLSearchParams(window.location.search);
+      const tab = urlParams.get("tab");
+      if (tab) {
+        if (tab === "mine") setActiveCategory("my_drafts");
+        else if (tab === "pending") setActiveCategory("pending");
+      }
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
   const loadAll = useCallback(async () => {
     if (!appUser?.company_code) return;
     setLoading(true);
@@ -73,7 +88,21 @@ export function useApprovalDashboard() {
 
       const combined = [...approvals, ...leaves];
       combined.sort((a, b) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0));
-      setAllDocs(combined);
+
+      const isMasterOrAdmin = appUser?.role === "master" || appUser?.role === "admin";
+      const isManager = appUser?.custom_permissions?.canViewHR === true || (appUser?.permission_level || 1) >= 7;
+
+      // 타 부서 민감 결재 문서 원천 격리 보안 필터링 (Security Access Isolation)
+      const securedDocs = combined.filter((doc: any) => {
+        if (isMasterOrAdmin || isManager) return true;
+        
+        const isDrafter = doc.drafter_uid === appUser.uid || doc.requester_uid === appUser.uid || doc.requester_name === appUser.user_name;
+        const isApprover = doc.approver_name === appUser.user_name || doc.approver_uid === appUser.uid || (Array.isArray(doc.approval_line) && doc.approval_line.some((a: any) => a.approver_name === appUser.user_name || a.approver_uid === appUser.uid));
+
+        return isDrafter || isApprover;
+      });
+
+      setAllDocs(securedDocs);
     } catch (e) {
       console.error(e);
       toast.error("결재 데이터 로드에 실패했습니다.");
@@ -267,7 +296,23 @@ export function useApprovalDashboard() {
         }] : target.comments,
         updated_at: serverTimestamp()
       });
-      toast.success(isFinished ? "✅ 최종 승인 완료" : "✅ 승인 완료 (다음 결재자에게 전달됨)");
+
+      // 다음 결재자 실시간 자동 노티(Notification) 전표 전송 파이프라인
+      if (!isFinished && line[currentIndex]) {
+        const nextApprover = line[currentIndex];
+        await addDoc(collection(db, "Companies", cc, "Notifications"), {
+          recipient_uid: nextApprover.uid || null,
+          recipient_name: nextApprover.approver_name || nextApprover.name || "",
+          title: "📌 전자결재 대기 알림",
+          message: `[${target.title || target.doc_type || '결재기안'}] 결재 문서가 내 차례에 도착했습니다. 승인을 진행해 주세요.`,
+          doc_id: id,
+          module: "approval",
+          is_read: false,
+          created_at: serverTimestamp()
+        }).catch(() => {});
+      }
+
+      toast.success(isFinished ? "✅ 최종 승인 완료" : "✅ 승인 완료 (다음 결재자에게 알림 발송됨)");
       setSelectedDoc(null);
       setComment("");
       loadAll();

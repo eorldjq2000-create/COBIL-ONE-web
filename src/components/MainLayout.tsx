@@ -8,6 +8,7 @@ import LimitWarningBanner from "./LimitWarningBanner"
 import MessengerWidget from "./MessengerWidget"
 import Footer from "./Footer"
 import CommandPalette from "./CommandPalette"
+import MobileSwipeDrawer from "./common/MobileSwipeDrawer"
 import { auth } from "@/lib/firebase"
 import { AlertTriangle, LogOut } from "lucide-react"
 import { signOut } from "firebase/auth"
@@ -155,6 +156,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
       
       <MessengerWidget />
       <CommandPalette />
+      <MobileSwipeDrawer />
     </div>
   )
 }

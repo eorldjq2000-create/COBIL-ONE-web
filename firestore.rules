@@ -240,19 +240,22 @@ service cloud.firestore {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
       }
 
-      // 근태
+      // 근태 (본인 또는 HR 관리자)
       match /Attendance/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) &&
+          (resource.data.uid == request.auth.uid || isMaster() || isAdmin() || getPermissionLevel() >= 7);
       }
 
-      // 급여
+      // 급여 (본인 또는 HR 관리자)
       match /Payrolls/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 3;
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) &&
+          (resource.data.employee_uid == request.auth.uid || isMaster() || isAdmin() || getPermissionLevel() >= 7);
       }
 
-      // 휴가 신청
+      // 휴가 신청 (본인 또는 HR 관리자)
       match /LeaveRequests/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) &&
+          (resource.data.uid == request.auth.uid || isMaster() || isAdmin() || getPermissionLevel() >= 7);
       }
 
       // 전자결재

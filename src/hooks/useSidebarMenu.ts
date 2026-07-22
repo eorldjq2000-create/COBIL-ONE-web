@@ -84,8 +84,24 @@ export function useSidebarMenu(onClose: () => void) {
   const [isOrdersExpanded, setIsOrdersExpanded] = useState(false)
   const [expandedErpModule, setExpandedErpModule] = useState<string | null>(null)
 
-  const toggleErpModule = (key: string) =>
-    setExpandedErpModule(prev => (prev === key ? null : key))
+  // Hydration Mismatch 방지: useEffect 내부에서 localStorage 읽기
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const saved = localStorage.getItem("cobil_expanded_erp_module")
+      if (saved) setExpandedErpModule(saved)
+    }
+  }, [])
+
+  const toggleErpModule = (key: string) => {
+    setExpandedErpModule(prev => {
+      const next = prev === key ? null : key
+      if (typeof window !== "undefined") {
+        if (next) localStorage.setItem("cobil_expanded_erp_module", next)
+        else localStorage.removeItem("cobil_expanded_erp_module")
+      }
+      return next
+    })
+  }
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   const [newListName, setNewListName] = useState("")

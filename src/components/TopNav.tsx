@@ -55,8 +55,8 @@ export default function TopNav({ onOpenSearch, isSidebarOpen = true }: TopNavPro
 
   return (
     <header className="w-full h-16 bg-white dark:bg-neutral-900 border-b border-gray-200 dark:border-neutral-800 px-4 md:px-6 flex items-center justify-between gap-4 sticky top-0 z-30 shrink-0">
-      {/* Left: Breadcrumbs */}
-      <div className={`flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 font-semibold overflow-hidden transition-all duration-300 pl-12 ${!isSidebarOpen ? 'md:pl-12' : 'md:pl-0'}`}>
+      {/* Left: Breadcrumbs (햄버거 버튼과 겹침 방지 pl-14 반응형 패딩 적용) */}
+      <div className={`flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 font-semibold overflow-hidden transition-all duration-300 pl-14 ${!isSidebarOpen ? 'md:pl-14' : 'md:pl-0'}`}>
         <span className="font-bold text-base text-gray-900 dark:text-white truncate">{breadcrumbs[0]}</span>
         <ChevronRight className="w-4 h-4 text-gray-400 shrink-0" />
         <span className="text-gray-600 dark:text-gray-300 truncate">{breadcrumbs[1]}</span>

@@ -1,7 +1,5 @@
 'use client';
 
-'use client';
-
 import React, { useState } from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
 import { ArrowLeft, UserPlus, Database, AlertOctagon, Euro, FileText, BrainCircuit, Eye, Download, Search } from "lucide-react";

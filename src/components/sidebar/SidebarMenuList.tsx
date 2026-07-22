@@ -119,7 +119,7 @@ export default function SidebarMenuList({
     setUpgradeFeature(featureName)
   }
 
-  // ERP 모듈별 메뉴 구성
+  // ERP 모듈별 메뉴 구성 (7대 모듈 정합 라우팅 맵)
   const erpModules = [
     {
       key: "warehouse",
@@ -128,9 +128,9 @@ export default function SidebarMenuList({
       enabled: true,
       subItems: [
         { key: "dashboard", href: "/warehouse", label: t('sub.warehouse.dashboard') },
-        { key: "transactions", href: "/warehouse/transactions", label: t('sub.warehouse.transactions') },
-        { key: "transfer", href: "/warehouse/branch-transfer", label: t('sub.warehouse.transfer') },
-        { key: "clients", href: "/warehouse/clients", label: t('sub.warehouse.clients') }
+        { key: "transactions", href: "/warehouse?tab=transactions", label: t('sub.warehouse.transactions') },
+        { key: "transfer", href: "/warehouse?tab=transfer", label: t('sub.warehouse.transfer') },
+        { key: "clients", href: "/orders/clients", label: t('sub.warehouse.clients') }
       ]
     },
     {
@@ -140,9 +140,9 @@ export default function SidebarMenuList({
       enabled: hasModule("sales"),
       subItems: [
         { key: "dashboard", href: "/sales", label: t('sub.sales.dashboard') },
-        { key: "orders", href: "/sales/orders", label: t('sub.sales.orders') },
-        { key: "approvals", href: "/sales/order-approvals", label: t('sub.sales.approvals') },
-        { key: "collections", href: "/sales/collections", label: t('sub.sales.collections') }
+        { key: "orders", href: "/sales?tab=orders", label: t('sub.sales.orders') },
+        { key: "approvals", href: "/sales?tab=approvals", label: t('sub.sales.approvals') },
+        { key: "collections", href: "/sales?tab=collections", label: t('sub.sales.collections') }
       ]
     },
     {
@@ -384,8 +384,8 @@ export default function SidebarMenuList({
 
       </nav>
 
-      {/* Sticky Bottom Footer: 온라인 회의, 공지사항, 시스템 설정 & 로그아웃 */}
-      <div className="shrink-0 p-4 border-t-2 border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 space-y-1 shadow-lg">
+      {/* Sticky Bottom Footer: 슬림 패딩(p-2.5) 적용으로 메인 메뉴 가림 현상 원천 방어 */}
+      <div className="shrink-0 p-2.5 border-t-2 border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 space-y-0.5 shadow-lg">
         <NavItem 
           href="/meetings" 
           icon={HeadphonesIcon} 
@@ -400,7 +400,7 @@ export default function SidebarMenuList({
           pathname={pathname} 
           onClose={onClose} 
         />
-        <div className="my-2 border-t-2 border-neutral-300 dark:border-neutral-700" />
+        <div className="my-1 border-t border-neutral-200 dark:border-neutral-800" />
         <NavItem 
           href="/settings/billing" 
           icon={CreditCard} 
@@ -417,9 +417,9 @@ export default function SidebarMenuList({
         />
         <button 
           onClick={handleLogout}
-          className="w-full flex items-center gap-3.5 px-4 py-3 rounded-xl font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors text-base"
+          className="w-full flex items-center gap-3.5 px-3 py-2 rounded-xl font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors text-sm"
         >
-          <LogOut className="w-5.5 h-5.5 shrink-0" />
+          <LogOut className="w-4.5 h-4.5 shrink-0" />
           <span>{t('nav.logout')}</span>
         </button>
       </div>

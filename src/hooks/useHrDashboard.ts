@@ -71,8 +71,9 @@ export function useHrDashboard() {
   const [uniqueBranches, setUniqueBranches] = useState<string[]>([]);
   const [expandedBranches, setExpandedBranches] = useState<Record<string, boolean>>({});
 
-  const canViewHR = appUser?.role === "master" || appUser?.role === "admin" || appUser?.custom_permissions?.canViewHR !== false;
-  const canViewAllPayroll = appUser?.role === "master" || appUser?.rank === "대표" || appUser?.custom_permissions?.canViewAllPayroll;
+  // 명시적 권한 검사 (Strict === true Validation)
+  const canViewHR = appUser?.role === "master" || appUser?.role === "admin" || appUser?.custom_permissions?.canViewHR === true;
+  const canViewAllPayroll = appUser?.role === "master" || appUser?.rank === "대표" || appUser?.custom_permissions?.canViewAllPayroll === true;
   const isDirectorOrAbove = appUser?.role === "master" || appUser?.rank === "대표" || appUser?.rank === "이사";
   const myBranch = appUser?.branch || DEFAULT_BRANCH;
   const effectiveBranchFilter = isDirectorOrAbove ? branchFilter : myBranch;
@@ -92,7 +93,7 @@ export function useHrDashboard() {
   }, [appUser?.company_code]);
 
   const loadAll = useCallback(async () => {
-    if (!appUser?.company_code) return;
+    if (!appUser?.company_code || !appUser?.uid) return;
     setLoading(true);
     try {
       const cc = appUser.company_code;
@@ -118,10 +119,19 @@ export function useHrDashboard() {
         return { hrSettingsData: {}, usersData: [] };
       })();
 
+      // 권한 여부에 따른 1차 Firestore DB 쿼리 원천 격리 (Security Query Isolation)
+      const payQuery = canViewAllPayroll
+        ? collection(db, "Companies", cc, "Payrolls")
+        : query(collection(db, "Companies", cc, "Payrolls"), where("employee_uid", "==", appUser.uid));
+
+      const leaveQuery = canViewHR
+        ? collection(db, "Companies", cc, "LeaveRequests")
+        : query(collection(db, "Companies", cc, "LeaveRequests"), where("uid", "==", appUser.uid));
+
       const [attSnap, paySnap, leaveSnap, apiResult] = await Promise.all([
         getDocs(query(collection(db, "Companies", cc, "Attendance"), where("date", ">=", startDay), where("date", "<=", endDay))),
-        getDocs(collection(db, "Companies", cc, "Payrolls")),
-        getDocs(collection(db, "Companies", cc, "LeaveRequests")),
+        getDocs(payQuery),
+        getDocs(leaveQuery),
         apiPromise
       ]);
 
