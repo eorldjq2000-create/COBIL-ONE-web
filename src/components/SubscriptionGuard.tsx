@@ -7,7 +7,7 @@ import Link from "next/link";
 
 interface SubscriptionGuardProps {
   children: React.ReactNode;
-  moduleId: 'core' | 'finance' | 'sales' | 'production' | 'hr' | 'approval';
+  moduleId: 'core' | 'finance' | 'sales' | 'production' | 'hr' | 'approval' | 'scm';
   fallback?: React.ReactNode;
 }
 
@@ -22,6 +22,7 @@ export default function SubscriptionGuard({ children, moduleId, fallback }: Subs
       production: '생산 & 다단계 BOM',
       hr: '인사 & 급여',
       approval: '전자결재 & 통제',
+      scm: '스마트 SCM & 물류',
       core: '기본 플랫폼'
     };
     return names[id] || id;
