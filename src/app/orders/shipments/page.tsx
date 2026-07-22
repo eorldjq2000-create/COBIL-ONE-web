@@ -9,6 +9,7 @@ import { Plus, X, Truck, Calendar, ShieldAlert, BookOpen, FileCheck } from "luci
 import { useRouter } from "next/navigation";
 import { useTradeLcInfo } from "@/hooks/useTradeLcInfo";
 import { useLanguage } from "@/contexts/LanguageContext";
+import SnapScrollContainer from "@/components/common/SnapScrollContainer";
 
 interface StatusHistoryEntry {
   status: string;
