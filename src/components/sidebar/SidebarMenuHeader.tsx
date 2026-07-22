@@ -26,7 +26,7 @@ export default function SidebarMenuHeader({
           alt="COBIL 로고"
           width={120}
           height={32}
-          className="h-8 w-auto object-contain"
+          className="h-8 w-auto object-contain dark:brightness-200 dark:contrast-125 dark:drop-shadow-[0_0_8px_rgba(59,130,246,0.5)]"
           priority
         />
       </Link>

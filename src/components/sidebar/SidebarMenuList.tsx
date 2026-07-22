@@ -215,15 +215,6 @@ export default function SidebarMenuList({
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
       {/* Scrollable Nav Area */}
       <nav className="flex-1 overflow-y-auto px-4 py-4 space-y-1.5 custom-scrollbar">
-        {/* 구독 & 결제 바로가기 */}
-        <NavItem 
-          href="/settings/billing" 
-          icon={CreditCard} 
-          label={t('nav.billing')} 
-          pathname={pathname} 
-          onClose={onClose} 
-        />
-
         {/* 통합 대시보드 */}
         <NavItem 
           href="/dashboard" 
@@ -410,6 +401,13 @@ export default function SidebarMenuList({
           onClose={onClose} 
         />
         <div className="pt-1 border-t border-neutral-100 dark:border-neutral-800/60 my-1" />
+        <NavItem 
+          href="/settings/billing" 
+          icon={CreditCard} 
+          label={t('nav.billing')} 
+          pathname={pathname} 
+          onClose={onClose} 
+        />
         <NavItem 
           href="/settings" 
           icon={Settings} 
