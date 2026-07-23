@@ -13,6 +13,8 @@ import ExpenseCalendarTab from "@/components/finance/ExpenseCalendarTab"
 import TaxRuleEngine from "@/components/finance/TaxRuleEngine"
 import { LineChart, Line, ResponsiveContainer, Tooltip } from 'recharts'
 
+import { useFinanceDashboard } from "@/hooks/useFinanceDashboard"
+
 function FinanceSkeleton() {
   return (
     <div className="p-4 md:p-6 w-full max-w-7xl mx-auto space-y-6 animate-pulse">
@@ -29,7 +31,8 @@ function FinanceSkeleton() {
 function FinanceDashboardContent() {
   const { t, formatCurrency } = useLanguage()
   const { appUser } = useAuth()
-  const { expenses, loading } = useExpenseDashboard()
+  const { expenses, loading: expLoading } = useExpenseDashboard()
+  const { marginData, expectedReceivables, accumRevenue, loading: dashLoading } = useFinanceDashboard()
   const searchParams = useSearchParams()
   const tabParam = searchParams?.get('tab') || 'dashboard'
   const [mounted, setMounted] = useState(false)
@@ -57,7 +60,7 @@ function FinanceDashboardContent() {
     }
   }
 
-  if (!appUser?.company_code || loading) {
+  if (!appUser?.company_code || expLoading || dashLoading) {
     return <FinanceSkeleton />
   }
 
@@ -65,18 +68,7 @@ function FinanceDashboardContent() {
   const fixedExpense = expenses.filter(e => e.category === 'FIXED').reduce((acc, curr) => acc + (curr.amount ?? 0), 0)
   const initialCapital = 0
   const realCashAssets = Math.max(0, initialCapital - totalExpense)
-  const expectedReceivables = 0
-  const accumRevenue = 0
   const cogs = totalExpense
-
-  const marginData = [
-    { month: t('date.month.2') || '2월', margin: 38 },
-    { month: t('date.month.3') || '3월', margin: 40 },
-    { month: t('date.month.4') || '4월', margin: 39 },
-    { month: t('date.month.5') || '5월', margin: 41 },
-    { month: t('date.month.6') || '6월', margin: 41.5 },
-    { month: t('date.month.7') || '7월', margin: accumRevenue > 0 ? Number(((accumRevenue - cogs) / accumRevenue * 100).toFixed(1)) : 0 }
-  ];
 
   return (
     <SnapScrollContainer initialId={initialId} onSnapChange={handleSnapChange}>
