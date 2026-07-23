@@ -70,12 +70,12 @@ function FinanceDashboardContent() {
   const cogs = totalExpense
 
   const marginData = [
-    { month: '2월', margin: 38 },
-    { month: '3월', margin: 40 },
-    { month: '4월', margin: 39 },
-    { month: '5월', margin: 41 },
-    { month: '6월', margin: 41.5 },
-    { month: '7월', margin: accumRevenue > 0 ? Number(((accumRevenue - cogs) / accumRevenue * 100).toFixed(1)) : 0 }
+    { month: t('date.month.2') || '2월', margin: 38 },
+    { month: t('date.month.3') || '3월', margin: 40 },
+    { month: t('date.month.4') || '4월', margin: 39 },
+    { month: t('date.month.5') || '5월', margin: 41 },
+    { month: t('date.month.6') || '6월', margin: 41.5 },
+    { month: t('date.month.7') || '7월', margin: accumRevenue > 0 ? Number(((accumRevenue - cogs) / accumRevenue * 100).toFixed(1)) : 0 }
   ];
 
   return (
