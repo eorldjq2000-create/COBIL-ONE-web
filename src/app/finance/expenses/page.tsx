@@ -158,7 +158,7 @@ function ExpensesContent() {
           <div className="p-4 bg-indigo-50/50 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/50 rounded-xl flex items-center justify-between">
             <div>
               <span className="text-[11px] text-indigo-600 dark:text-indigo-400 font-bold block">{t('당월 예상 부가가치세 (VAT)')}</span>
-              <span className="text-xl font-black text-neutral-900 dark:text-white mt-1 block">1,450,000원</span>
+              <span className="text-xl font-black text-neutral-900 dark:text-white mt-1 block">0원</span>
             </div>
             <Receipt className="w-6 h-6 text-indigo-500" />
           </div>
@@ -166,7 +166,7 @@ function ExpensesContent() {
           <div className="p-4 bg-emerald-50/50 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/50 rounded-xl flex items-center justify-between">
             <div>
               <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold block">{t('원천세 신고 대상 총액')}</span>
-              <span className="text-xl font-black text-neutral-900 dark:text-white mt-1 block">8,200,000원</span>
+              <span className="text-xl font-black text-neutral-900 dark:text-white mt-1 block">0원</span>
             </div>
             <FileText className="w-6 h-6 text-emerald-500" />
           </div>
@@ -174,7 +174,7 @@ function ExpensesContent() {
           <div className="p-4 bg-purple-50/50 dark:bg-purple-950/30 border border-purple-100 dark:border-purple-900/50 rounded-xl flex items-center justify-between">
             <div>
               <span className="text-[11px] text-purple-600 dark:text-purple-400 font-bold block">{t('세무 가산세 리스크')}</span>
-              <span className="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-1 block">정상 (LOW)</span>
+              <span className="text-xl font-black text-neutral-500 dark:text-neutral-400 mt-1 block">-</span>
             </div>
             <CheckCircle2 className="w-6 h-6 text-purple-500" />
           </div>

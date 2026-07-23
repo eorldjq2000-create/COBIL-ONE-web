@@ -76,8 +76,8 @@ function FinanceDashboardContent() {
                 <Calculator className="w-6 h-6" />
               </div>
               <div>
-                <h1 className="text-xl font-extrabold text-gray-900 dark:text-white">{t('fin.title') || "회계 및 재무 대시보드"}</h1>
-                <p className="text-xs text-gray-400 mt-0.5">{t('fin.subtitle') || "실시간 현금 흐름 및 매출 총이익률 요약"}</p>
+                <h1 className="text-xl font-extrabold text-gray-900 dark:text-white">{t('fin.title') || "회계 및 세무 대시보드"}</h1>
+                <p className="text-xs text-gray-400 mt-0.5">{t('fin.subtitle') || "실시간 현금 흐름 및 세무/지출 통합 요약"}</p>
               </div>
             </div>
           </div>
@@ -126,10 +126,11 @@ function FinanceDashboardContent() {
               
               <div className="mb-6">
                 <div className="flex items-end gap-3 mb-2">
-                  <span className="text-5xl font-black text-neutral-900 dark:text-white font-mono">42.8%</span>
+                  <span className="text-5xl font-black text-neutral-900 dark:text-white font-mono">
+                    {accumRevenue > 0 ? ((accumRevenue - cogs) / accumRevenue * 100).toFixed(1) : '0'}%
+                  </span>
                 </div>
-                <div className="flex items-center gap-1.5 text-emerald-500 font-bold text-sm">
-                  <ArrowUpRight className="w-4 h-4" />
+                <div className="flex items-center gap-1.5 text-neutral-500 font-bold text-sm">
                   <span>{t('fin.aboveAvg') || "업계 평균(35%) 상회"}</span>
                 </div>
               </div>
