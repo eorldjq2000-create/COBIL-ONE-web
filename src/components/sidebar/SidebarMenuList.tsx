@@ -198,7 +198,7 @@ export default function SidebarMenuList({
       enabled: hasModule("finance"),
       subItems: [
         { key: "dashboard", href: "/finance", label: t('sub.finance.dashboard') },
-        { key: "expenses", href: "/finance/expenses", label: t('sub.finance.expenses') },
+        { key: "expenses", href: "/finance?tab=expenses", label: t('sub.finance.expenses') },
         { key: "ledger", href: "/finance/general-ledger", label: t('sub.finance.ledger') },
         { key: "journal", href: "/finance/journal-entries", label: t('sub.finance.journal') },
         { key: "tax", href: "/finance/tax-finance", label: t('sub.finance.tax') },

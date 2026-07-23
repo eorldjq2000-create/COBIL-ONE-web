@@ -1,6 +1,6 @@
 "use client"
 
-import React, { Suspense, useEffect } from 'react'
+import React, { Suspense, useEffect, useState } from 'react'
 import SubscriptionGuard from "@/components/SubscriptionGuard"
 import { Calculator, TrendingUp, DollarSign, Wallet, ArrowUpRight, ArrowDownRight, PieChart, FileText, Calendar, Receipt, ShieldCheck } from "lucide-react"
 import Footer from '@/components/Footer'
@@ -9,6 +9,9 @@ import { useExpenseDashboard } from "@/hooks/useExpenseDashboard"
 import { useAuth } from "@/contexts/AuthContext"
 import SnapScrollContainer from "@/components/common/SnapScrollContainer"
 import { useSearchParams } from 'next/navigation'
+import ExpenseCalendarTab from "@/components/finance/ExpenseCalendarTab"
+import TaxRuleEngine from "@/components/finance/TaxRuleEngine"
+import { LineChart, Line, ResponsiveContainer, Tooltip } from 'recharts'
 
 function FinanceSkeleton() {
   return (
@@ -29,8 +32,13 @@ function FinanceDashboardContent() {
   const { expenses, loading } = useExpenseDashboard()
   const searchParams = useSearchParams()
   const tabParam = searchParams?.get('tab') || 'dashboard'
+  const [mounted, setMounted] = useState(false)
 
   const initialId = `finance-${tabParam}`
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
 
   // URL 탭 파라미터 변경 시 해당 스냅 섹션으로 즉시 점프
   useEffect(() => {
@@ -60,6 +68,15 @@ function FinanceDashboardContent() {
   const expectedReceivables = 0
   const accumRevenue = 0
   const cogs = totalExpense
+
+  const marginData = [
+    { month: '2월', margin: 38 },
+    { month: '3월', margin: 40 },
+    { month: '4월', margin: 39 },
+    { month: '5월', margin: 41 },
+    { month: '6월', margin: 41.5 },
+    { month: '7월', margin: accumRevenue > 0 ? Number(((accumRevenue - cogs) / accumRevenue * 100).toFixed(1)) : 0 }
+  ];
 
   return (
     <SnapScrollContainer initialId={initialId} onSnapChange={handleSnapChange}>
@@ -116,34 +133,40 @@ function FinanceDashboardContent() {
               </div>
             </div>
 
-            <div className="md:col-span-4 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-3xl p-8 shadow-sm flex flex-col justify-center min-h-[280px]">
-              <div className="flex items-center justify-between mb-6">
-                <h3 className="text-sm font-bold text-neutral-500 dark:text-neutral-400">{t('fin.grossMargin') || "매출 총이익률"}</h3>
-                <div className="p-2 bg-emerald-50 dark:bg-emerald-900/30 rounded-lg text-emerald-600">
-                  <PieChart className="w-5 h-5" />
+            <div className="md:col-span-4 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-3xl p-8 shadow-sm flex flex-col justify-between min-h-[280px]">
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-sm font-bold text-neutral-500 dark:text-neutral-400">{t('fin.grossMargin') || "매출 총이익률"}</h3>
+                  <div className="p-2 bg-emerald-50 dark:bg-emerald-900/30 rounded-lg text-emerald-600">
+                    <PieChart className="w-5 h-5" />
+                  </div>
                 </div>
-              </div>
-              
-              <div className="mb-6">
-                <div className="flex items-end gap-3 mb-2">
-                  <span className="text-5xl font-black text-neutral-900 dark:text-white font-mono">
-                    {accumRevenue > 0 ? ((accumRevenue - cogs) / accumRevenue * 100).toFixed(1) : '0'}%
-                  </span>
-                </div>
-                <div className="flex items-center gap-1.5 text-neutral-500 font-bold text-sm">
-                  <span>{t('fin.aboveAvg') || "업계 평균(35%) 상회"}</span>
+                
+                <div className="mb-2">
+                  <div className="flex items-end gap-3 mb-1">
+                    <span className="text-4xl font-black text-neutral-900 dark:text-white font-mono">
+                      {accumRevenue > 0 ? ((accumRevenue - cogs) / accumRevenue * 100).toFixed(1) : '0'}%
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-neutral-500 font-bold text-xs">
+                    <span>{t('fin.aboveAvg') || "업계 평균(35%) 상회"}</span>
+                  </div>
                 </div>
               </div>
 
-              <div className="space-y-3">
-                <div className="flex justify-between items-center text-xs">
-                  <span className="text-neutral-500">{t('fin.accumRevenue') || "누적 매출액"}</span>
-                  <span className="font-bold text-neutral-800 dark:text-neutral-200 font-mono">{formatCurrency(accumRevenue)}</span>
-                </div>
-                <div className="flex justify-between items-center text-xs">
-                  <span className="text-neutral-500">{t('fin.cogs') || "매출원가(COGS)"}</span>
-                  <span className="font-bold text-neutral-800 dark:text-neutral-200 font-mono">{formatCurrency(cogs)}</span>
-                </div>
+              <div className="w-full h-[80px] -ml-2">
+                {mounted && (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={marginData}>
+                      <Tooltip 
+                        contentStyle={{ backgroundColor: 'rgba(255,255,255,0.9)', borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)' }}
+                        itemStyle={{ color: '#059669', fontWeight: 'bold' }}
+                        labelStyle={{ display: 'none' }}
+                      />
+                      <Line type="monotone" dataKey="margin" stroke="#10b981" strokeWidth={3} dot={{ r: 3, fill: '#10b981', strokeWidth: 2, stroke: '#fff' }} activeDot={{ r: 5 }} />
+                    </LineChart>
+                  </ResponsiveContainer>
+                )}
               </div>
             </div>
           </div>
@@ -163,15 +186,8 @@ function FinanceDashboardContent() {
               {t('지출 현황 및 증빙 캘린더')}
             </h3>
             <p className="text-xs text-neutral-400">{t('지속 발생 지출 항목 및 세무 가산세 룰 엔진이 바인딩된 월별 증빙 현황')}</p>
-            <div className="p-4 bg-neutral-50 dark:bg-neutral-950 rounded-2xl border border-neutral-200 dark:border-neutral-800">
-              <div className="flex justify-between items-center mb-4">
-                <span className="font-bold text-sm">{t('2026년 7월 지출 총액')}</span>
-                <span className="text-xl font-black text-blue-600 font-mono">₩{totalExpense.toLocaleString()}</span>
-              </div>
-              <div className="text-xs text-neutral-500 space-y-1">
-                <p>• 고정 지출: ₩{fixedExpense.toLocaleString()} (임차료, 급여, 보험료)</p>
-                <p>• 변동 지출: ₩{(totalExpense - fixedExpense).toLocaleString()} (소모품비, 접대비, 여비교통비)</p>
-              </div>
+            <div className="mt-4">
+              <ExpenseCalendarTab />
             </div>
           </div>
         </main>
@@ -238,13 +254,7 @@ function FinanceDashboardContent() {
         style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
       >
         <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8 space-y-6">
-          <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-3xl p-6 shadow-sm space-y-4">
-            <h3 className="text-lg font-black text-neutral-900 dark:text-white flex items-center gap-2">
-              <ShieldCheck className="w-6 h-6 text-emerald-600" />
-              {t('금융 & 세무 통합 통제 센서 (부가세/원천세)')}
-            </h3>
-            <p className="text-xs text-neutral-400">{t('2026년도 부가가치세 신고 및 원천징수 세액 자동 연산 모듈')}</p>
-          </div>
+          <TaxRuleEngine />
           <div className="h-[200px] shrink-0 w-full" />
         </main>
       </section>
