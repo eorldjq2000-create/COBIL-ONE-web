@@ -1,13 +1,13 @@
-import { NextResponse } from 'next/server';
-import { adminDb } from '@/lib/firebase-admin';
+import { NextResponse, NextRequest } from 'next/server';
+import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
-import { verifyAuth } from '@/lib/auth-server';
+import { verifyUser } from '@/lib/api-auth';
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
-    const authResult = await verifyAuth(request);
-    if (!authResult.success || !authResult.uid) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const authResult = await verifyUser(request);
+    if (authResult.status !== 200 || !authResult.uid) {
+      return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
     }
     const { uid } = authResult;
 
@@ -18,6 +18,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
+    const adminDb = getAdminDb();
+    
     // 회사 코드에 세금계산서 등록
     const invoiceRef = adminDb.collection('Companies').doc(cc).collection('TaxInvoices').doc();
     
