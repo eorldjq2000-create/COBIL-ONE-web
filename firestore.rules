@@ -309,20 +309,21 @@ service cloud.firestore {
         }
       }
 
-      // [신설] 지출/카드전표
+      // [신설] 지출/카드전표 (본인이 작성했거나 관리자 이상만 열람)
       match /Expenses/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) &&
+          (resource.data.uid == request.auth.uid || isMaster() || isAdmin() || getPermissionLevel() >= 7);
       }
       
-      // [신설] 예산관리, 세금계산서, 카드거래내역
+      // [신설] 예산관리, 세금계산서, 카드거래내역 (재무 민감 정보: 관리자 이상만 열람)
       match /Budgets/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && (isMaster() || isAdmin() || getPermissionLevel() >= 7);
       }
       match /TaxInvoices/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && (isMaster() || isAdmin() || getPermissionLevel() >= 7);
       }
       match /CardTransactions/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && (isMaster() || isAdmin() || getPermissionLevel() >= 7);
       }
 
       // [신설] 미수금 원장
