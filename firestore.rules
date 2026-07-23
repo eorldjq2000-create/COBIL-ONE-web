@@ -143,6 +143,7 @@ service cloud.firestore {
       match /Messenger/{msgId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
         // [FINAL PATCH] Sender Immutability Check & ReadBy Update
+        allow update: if isAuthenticated() && belongsToCompany(companyCode) &&
                       (
                         // Sender updating their own message
                         (
@@ -154,36 +155,37 @@ service cloud.firestore {
                           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy'])
                         )
                       );
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) &&
                       (resource.data.get('sender_uid', null) == request.auth.uid || resource.data.get('uid', null) == request.auth.uid);
-                      (request.resource.data.sender_uid == request.auth.uid || request.resource.data.get('uid', null) == request.auth.uid) &&
+        allow create: if isAuthenticated() && belongsToCompany(companyCode) &&
+                      (request.resource.data.get('sender_uid', null) == request.auth.uid || request.resource.data.get('uid', null) == request.auth.uid) &&
                       (request.resource.data.get('content', '') == null || request.resource.data.get('content', '').size() <= 2000);
       }
       
       match /Meetings/{meetingId} {
         allow read, create: if isAuthenticated() && belongsToCompany(companyCode);
-                              (resource.data.host_uid == request.auth.uid || resource.data.uid == request.auth.uid || getPermissionLevel() >= 6);
+        allow update, delete: if isAuthenticated() && belongsToCompany(companyCode) &&
+                              (resource.data.get('host_uid', null) == request.auth.uid || resource.data.get('uid', null) == request.auth.uid || getPermissionLevel() >= 6);
         
         match /Messages/{messageId} {
           allow read: if isAuthenticated() && belongsToCompany(companyCode);
-                        (request.resource.data.sender_uid == request.auth.uid || request.resource.data.uid == request.auth.uid);
+          allow create: if isAuthenticated() && belongsToCompany(companyCode) &&
+                        (request.resource.data.get('sender_uid', null) == request.auth.uid || request.resource.data.get('uid', null) == request.auth.uid);
           // [FINAL PATCH] Sender Immutability Check
-                                (resource.data.sender_uid == request.auth.uid || resource.data.uid == request.auth.uid) &&
+          allow update, delete: if isAuthenticated() && belongsToCompany(companyCode) &&
+                                (resource.data.get('sender_uid', null) == request.auth.uid || resource.data.get('uid', null) == request.auth.uid) &&
                                 request.resource.data.get('sender_uid', resource.data.get('sender_uid', null)) == resource.data.get('sender_uid', null);
         }
       }
       
       match /Notices/{noticeId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow create, update: if isAuthenticated() && belongsToCompany(companyCode) &&
                       canWriteNotice() &&
                       request.resource.data.title.size() <= 100 &&
                       request.resource.data.content.size() <= 5000 &&
-                      (request.resource.data.is_global == false || getPermissionLevel() >= 6);
-        
-                      canWriteNotice() &&
-                      request.resource.data.title.size() <= 100 &&
-                      request.resource.data.content.size() <= 5000 &&
-                      (request.resource.data.is_global == false || resource.data.is_global == true || getPermissionLevel() >= 6);
-                      
+                      (request.resource.data.get('is_global', false) == false || getPermissionLevel() >= 6);
+        allow delete: if isAuthenticated() && belongsToCompany(companyCode) && canWriteNotice();
       }
 
       match /Transfer_Logs/{logId} {
