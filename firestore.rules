@@ -309,8 +309,19 @@ service cloud.firestore {
         }
       }
 
-      // [신설] 지출 및 카드전표
+      // [신설] 지출/카드전표
       match /Expenses/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+      }
+      
+      // [신설] 예산관리, 세금계산서, 카드거래내역
+      match /Budgets/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+      }
+      match /TaxInvoices/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+      }
+      match /CardTransactions/{docId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
       }
 

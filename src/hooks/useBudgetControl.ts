@@ -107,20 +107,21 @@ export function useBudgetControl() {
 
     setIsSubmitting(true);
     try {
-      const batch = writeBatch(db);
-      const newRef = doc(collection(db, "Companies", appUser.company_code, "Budgets"));
-      const amount = Number(newAlloc.amount);
-
-      batch.set(newRef, {
-        department: newAlloc.department.trim(),
-        total_allocated: amount,
-        spent: 0,
-        year: year,
-        created_at: serverTimestamp(),
-        created_by: appUser.user_name || "관리자",
+      const response = await fetch('/api/finance/budget', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'ALLOCATION',
+          department: newAlloc.department.trim(),
+          amount: Number(newAlloc.amount),
+          year: year
+        })
       });
+      const result = await response.json();
+      if (!response.ok || result.error) {
+        throw new Error(result.error || 'Failed to allocate budget');
+      }
 
-      await batch.commit();
       toast.success(t('신규 예산이 정상 할당되었습니다.'));
       setNewAlloc({ department: '', amount: '' });
       setShowAllocateModal(false);

@@ -76,11 +76,12 @@ export async function POST(req: NextRequest) {
     
     if (type === 'ALLOCATION') {
       // 관리자의 부서 예산 할당
-      const allocRef = db.collection('Companies').doc(cc).collection('BudgetAllocations').doc();
+      const allocRef = db.collection('Companies').doc(cc).collection('Budgets').doc();
       await allocRef.set({
         department,
         year: year || new Date().getFullYear().toString(),
-        amount: Number(amount),
+        total_allocated: Number(amount),
+        spent: 0,
         created_at: FieldValue.serverTimestamp(),
         created_by: uid
       });
