@@ -112,16 +112,24 @@ export function useTaxFinance() {
       const dateStr = new Date().toISOString().split("T")[0];
       const appNo = `${dateStr.replace(/-/g, "")}-410000${Math.floor(Math.random()*900+100)}`;
 
-      await addDoc(collection(db, "Companies", appUser.company_code, "TaxInvoices"), {
-        type: invoiceType,
-        client: client.trim(),
-        supply_amount: sup,
-        tax_amount: tax,
-        date: dateStr,
-        status: "SUCCESS",
-        app_no: appNo,
-        created_at: serverTimestamp()
+      const response = await fetch('/api/finance/tax', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          cc: appUser.company_code,
+          type: invoiceType,
+          client: client.trim(),
+          supply_amount: sup,
+          tax_amount: tax,
+          date: dateStr,
+          app_no: appNo
+        })
       });
+
+      const result = await response.json();
+      if (!response.ok || result.error) {
+        throw new Error(result.error || 'Failed to create tax invoice');
+      }
 
       toast.success(t('전자세금계산서가 승인 발급되었습니다.'));
       setClient("");
