@@ -201,7 +201,10 @@ export default function SidebarMenuList({
         { key: "expenses", href: "/finance/expenses", label: t('sub.finance.expenses') },
         { key: "ledger", href: "/finance/general-ledger", label: t('sub.finance.ledger') },
         { key: "journal", href: "/finance/journal-entries", label: t('sub.finance.journal') },
-        { key: "tax", href: "/finance/tax-finance", label: t('sub.finance.tax') }
+        { key: "tax", href: "/finance/tax-finance", label: t('sub.finance.tax') },
+        { key: "budget", href: "/finance/budget", label: t('sub.finance.budget') },
+        { key: "cards", href: "/finance/cards", label: t('sub.finance.cards') },
+        { key: "vat", href: "/finance/vat", label: t('sub.finance.vat'), restricted: true, requiredRole: ["master", "admin"] }
       ]
     },
     {
@@ -215,7 +218,10 @@ export default function SidebarMenuList({
         { key: "payroll", href: "/hr?tab=payroll", label: t('sub.hr.payroll') },
         { key: "leave", href: "/hr?tab=leave", label: t('sub.hr.leave') },
         { key: "staff", href: "/hr?tab=staff", label: t('sub.hr.staff') },
-        { key: "recruiting", href: "/hr/recruiting", label: t('sub.hr.recruiting') }
+        { key: "recruiting", href: "/hr/recruiting", label: t('sub.hr.recruiting') },
+        { key: "contracts", href: "/hr/contracts", label: t('sub.hr.contracts'), restricted: true, requiredRole: ["master", "admin", "hr_manager"] },
+        { key: "evaluation", href: "/hr/evaluation", label: t('sub.hr.evaluation'), restricted: true, requiredRole: ["master", "admin", "director"] },
+        { key: "insurances", href: "/hr/insurances", label: t('sub.hr.insurances') }
       ]
     },
     {
@@ -277,7 +283,16 @@ export default function SidebarMenuList({
             const Icon = mod.icon
 
             const visibleSubItems = mod.subItems.filter(sub => {
-              return globalMenus[mod.key + "_" + sub.key] !== false
+              if (globalMenus[mod.key + "_" + sub.key] === false) return false;
+              
+              if ((sub as any).restricted) {
+                const reqRoles = (sub as any).requiredRole || [];
+                const userRole = appUser?.role || "staff";
+                if (!reqRoles.includes(userRole)) {
+                  return false;
+                }
+              }
+              return true;
             })
 
             if (visibleSubItems.length === 0) {

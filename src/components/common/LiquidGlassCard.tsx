@@ -9,6 +9,8 @@ interface LiquidGlassCardProps {
   action?: React.ReactNode;
   className?: string;
   onClick?: () => void;
+  bgImage?: string;
+  bgClassName?: string;
 }
 
 export default function LiquidGlassCard({
@@ -18,6 +20,8 @@ export default function LiquidGlassCard({
   action,
   className = "",
   onClick,
+  bgImage,
+  bgClassName = "",
 }: LiquidGlassCardProps) {
   return (
     <div
@@ -28,6 +32,18 @@ export default function LiquidGlassCard({
     >
       {/* Top Liquid Reflection Highlight */}
       <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-white/50 dark:via-blue-500/30 to-transparent pointer-events-none" />
+
+      {/* Optional Background Image */}
+      {bgImage && (
+        <div 
+          className={`absolute inset-0 pointer-events-none ${bgClassName}`}
+          style={{
+            backgroundImage: `url('${bgImage}')`,
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+          }}
+        />
+      )}
 
       {/* Card Header if title or badge exists */}
       {(title || badge || action) && (
@@ -41,7 +57,7 @@ export default function LiquidGlassCard({
       )}
 
       {/* Card Content */}
-      <div className="relative z-10">{children}</div>
+      <div className="relative z-10 h-full">{children}</div>
     </div>
   );
 }

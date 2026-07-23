@@ -40,8 +40,7 @@ html.dark.liquid-glass .dark\:bg-neutral-900 {
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
-  overflow-y: scroll; /* ??긽 ?ㅽ겕濡ㅻ컮瑜??꾩썙??醫뚯슦 源쒕묀??諛⑹? */
+  overflow-y: scroll; /* 스크롤바 공간 확보 (좌우 깜빡임 방지) */
   transition: background 0.4s ease, color 0.4s ease;
 }
 
@@ -295,3 +294,55 @@ body {
   pointer-events: none;
 }
 
+/* Landing Page Premium Animations */
+@keyframes slowZoom {
+  0% { transform: scale(1); }
+  100% { transform: scale(1.15); }
+}
+
+.animate-slow-zoom {
+  animation: slowZoom 20s ease-out forwards;
+}
+
+.module-glow-hover {
+  position: relative;
+}
+
+.module-glow-hover::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  background: linear-gradient(135deg, rgba(34, 211, 238, 0.4), rgba(168, 85, 247, 0.4), transparent);
+  filter: blur(8px);
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.module-glow-hover:hover::before {
+  opacity: 1;
+}
+
+@keyframes marquee {
+  0% { transform: translateX(0%); }
+  100% { transform: translateX(-50%); }
+}
+
+@keyframes marquee-reverse {
+  0% { transform: translateX(-50%); }
+  100% { transform: translateX(0%); }
+}
+
+.animate-marquee {
+  animation: marquee 30s linear infinite;
+  display: flex;
+  width: max-content;
+}
+
+.animate-marquee-reverse {
+  animation: marquee-reverse 30s linear infinite;
+  display: flex;
+  width: max-content;
+}

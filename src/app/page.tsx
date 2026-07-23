@@ -1,13 +1,54 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Layers, Cpu, Truck, Globe, LineChart, RefreshCcw, Calendar, RotateCcw, FileSignature, Users, Network, Lock, BookOpen, Bot, FileSpreadsheet, Mic, LayoutDashboard, Headset } from 'lucide-react';
+import { Globe, Plus, Check, Users, Database, Layers } from 'lucide-react';
 import { useLanguage } from "@/contexts/LanguageContext";
+import Footer from '@/components/Footer';
+import { MODULE_DATA } from '@/data/landingModules';
+import { db } from "@/lib/firebase";
+import { doc, onSnapshot } from "firebase/firestore";
+import LiquidGlassCard from "@/components/common/LiquidGlassCard";
 
 export default function CinematicLanding() {
-    const { t } = useLanguage();
-  const [step, setStep] = useState<number>(0); // 0: 도시 비디오, 1: 사무실 비디오, 2: 모니터 HUD
+  const { t, lang, setLang } = useLanguage();
+  const [step, setStep] = useState<number>(0); // 0: 도시 비디오, 1: 사무실 비디오, 2: 모니터 HUD, 3: 가격 및 연동, 4: CTA, 5: 푸터
   const [isAnimating, setIsAnimating] = useState<boolean>(false);
+  const [selectedModuleIdx, setSelectedModuleIdx] = useState<number | null>(null);
+  const [selectedCoreStrengthIdx, setSelectedCoreStrengthIdx] = useState<number | null>(null);
+  
+  const [basePrice, setBasePrice] = useState<number>(10000);
+
+  useEffect(() => {
+    const unsubscribe = onSnapshot(doc(db, "SystemConfig", "Pricing"), (docSnap) => {
+      if (docSnap.exists()) {
+        const data = docSnap.data();
+        const price = data.priceCore ?? 10000;
+        const discount = data.discountCore ?? 0;
+        setBasePrice(Math.floor(price * (1 - discount / 100)));
+      } else {
+        setBasePrice(10000);
+      }
+    });
+    return () => unsubscribe();
+  }, []);
+
+  // 모달 제어용 Esc 키 및 body 스크롤 방지
+  useEffect(() => {
+    if (selectedModuleIdx !== null || selectedCoreStrengthIdx !== null) {
+      const handleEsc = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') {
+          setSelectedModuleIdx(null);
+          setSelectedCoreStrengthIdx(null);
+        }
+      };
+      window.addEventListener('keydown', handleEsc);
+      document.body.style.overflow = 'hidden';
+      return () => {
+        window.removeEventListener('keydown', handleEsc);
+        document.body.style.overflow = '';
+      };
+    }
+  }, [selectedModuleIdx, selectedCoreStrengthIdx]);
 
   const innerScrollRef = useRef<HTMLDivElement>(null);
   const accumulator = useRef<number>(0);
@@ -44,8 +85,12 @@ export default function CinematicLanding() {
           if (step === 0) setStep(1);
           else if (step === 1) setStep(2);
           else if (step === 2) setStep(3);
+          else if (step === 3) setStep(4);
+          else if (step === 4) setStep(5);
         } else {
-          if (step === 3) setStep(2);
+          if (step === 5) setStep(4);
+          else if (step === 4) setStep(3);
+          else if (step === 3) setStep(2);
           else if (step === 2) setStep(1);
           else if (step === 1) setStep(0);
         }
@@ -67,7 +112,7 @@ export default function CinematicLanding() {
       if (Math.abs(deltaY) > 50) {
         if (deltaY > 0) {
           // 스와이프 업 (다음 단계)
-          setStep(prev => Math.min(3, prev + 1));
+          setStep(prev => Math.min(5, prev + 1));
         } else {
           // 스와이프 다운 (이전 단계)
           setStep(prev => Math.max(0, prev - 1));
@@ -90,6 +135,22 @@ export default function CinematicLanding() {
     <div 
       className="relative w-screen h-screen bg-black text-white font-sans overflow-hidden select-none cursor-default"
     >
+      {/* 글로벌 다국어 선택 드롭다운 (우측 상단 고정) */}
+      <div className="absolute top-6 right-6 z-[200] flex items-center gap-2 pointer-events-auto">
+        <Globe className="w-4 h-4 text-white/80" />
+        <select
+          value={lang}
+          onChange={(e) => setLang(e.target.value as any)}
+          className="bg-black/40 border border-white/20 text-white text-xs pl-3 pr-7 py-1.5 rounded-lg backdrop-blur-md outline-none cursor-pointer hover:bg-black/60 transition-colors appearance-none"
+          style={{ backgroundImage: "url(\"data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E\")", backgroundRepeat: 'no-repeat', backgroundPosition: 'right 6px center', backgroundSize: '12px' }}
+        >
+          <option value="KO" className="bg-zinc-900 text-white">KR - 한국어</option>
+          <option value="EN" className="bg-zinc-900 text-white">EN - English</option>
+          <option value="JP" className="bg-zinc-900 text-white">JP - 日本語</option>
+          <option value="ZH" className="bg-zinc-900 text-white">ZH - 中文</option>
+        </select>
+      </div>
+
       {/* 2D 일반 전체화면 캔버스 */}
       <div className="relative w-full h-full overflow-hidden">
 
@@ -142,18 +203,18 @@ export default function CinematicLanding() {
         {/* STEP 0 타이틀 오버레이 (절대 안 잘리는 좌측 안전 패딩) */}
         {/* ============================================================ */}
         <div 
-          className={`absolute inset-0 z-20 flex flex-col justify-center p-8 md:p-16 lg:p-20 transition-all duration-500 ${
+          className={`absolute inset-0 z-20 flex flex-col justify-center p-8 md:p-16 lg:p-20 transition-all duration-500 bg-gradient-to-r from-black/90 via-black/50 to-transparent ${
             step === 0 ? 'opacity-100' : 'opacity-0 pointer-events-none'
           }`}
         >
           <div className="w-full max-w-4xl">
-            <h1 className="text-4xl sm:text-6xl md:text-7xl font-extrabold tracking-tight leading-none mb-6 drop-shadow-[0_4px_25px_rgba(0,0,0,0.9)]">
-              {t('비즈니스의 모든 흐름이')}<br />
-              <span className="text-cyan-400 drop-shadow-[0_0_30px_rgba(34,211,238,0.5)]">
-                {t('투명해지는 순간.')}</span>
+            <h1 className="text-4xl sm:text-6xl md:text-7xl font-extrabold tracking-tight leading-none mb-6 drop-shadow-[0_4px_30px_rgba(0,0,0,1)]">
+              {t('landing.step0.title1')}<br />
+              <span className="text-cyan-400 drop-shadow-[0_0_40px_rgba(34,211,238,0.8)]">
+                {t('landing.step0.title2')}</span>
             </h1>
-            <p className="text-lg md:text-2xl text-gray-200 font-light drop-shadow-md max-w-2xl leading-relaxed">
-              {t('스크롤을 내려 글로벌 공급망 내부의 실시간 AI 모듈로 진입하세요.')}</p>
+            <p className="text-lg md:text-2xl text-gray-100 font-light drop-shadow-[0_2px_10px_rgba(0,0,0,1)] max-w-2xl leading-relaxed">
+              {t('landing.step0.desc')}</p>
           </div>
         </div>
 
@@ -170,38 +231,22 @@ export default function CinematicLanding() {
             <div className="relative z-10 flex items-center justify-between border-b border-zinc-800/80 pb-5 mb-6">
               <div className="flex items-center gap-3">
                 <span className="w-2 h-2 rounded-full bg-zinc-500 animate-pulse" />
-                <h2 className="text-lg font-semibold text-zinc-100 tracking-wide">COBILONE CORE MODULES</h2>
+                <h2 className="text-lg font-semibold text-zinc-100 tracking-wide">{t('landing.step2.hud1')}</h2>
               </div>
-              <span className="text-[11px] text-zinc-500 font-mono tracking-widest">18 FACT-BASED MODULES</span>
+              <span className="text-[11px] text-zinc-500 font-mono tracking-widest">{t('landing.step2.hud2')}</span>
             </div>
 
-            {/* 18개 모듈 목록 */}
-            <div ref={innerScrollRef} className="relative z-10 flex-1 overflow-y-auto pr-4 custom-scrollbar grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {[
-                { title: "스마트 재고/창고 관리", desc: "글로벌 거점 재고 실시간 파악 및 입출고 자동화\n바코드 스캔 연동 및 다중 창고 재고 이동 추적", icon: Layers },
-                { title: "AI 자원 BOM 산출", desc: "부품 및 원자재 결품 리스크 사전 예측 및 차단\n과거 생산 데이터 분석을 통한 최적 발주 수량 제안", icon: Cpu },
-                { title: "SCM 배송 피킹 트래킹", desc: "물류 이동 경로 및 배송 상태 1초 단위 투명 제공\n도착 예정 시간(ETA) 계산 및 지연 알림 자동 발송", icon: Truck },
-                { title: "글로벌 영업/발주 통합", desc: "전 세계 지사 및 협력사 발주 데이터 중앙 일원화\n환율 자동 적용 및 국가별 맞춤형 인보이스 발행", icon: Globe },
-                { title: "자동화 회계/자금 흐름", desc: "재고 입출고 및 영업 데이터 기반 회계 장부 연동\n실시간 현금 흐름 모니터링 및 재무제표 자동 생성", icon: LineChart },
-                { title: "B2B 구독 및 자동 과금", desc: "포트원 연동 정기 결제 인보이스\n고객 등급별 과금 플랜 및 미납 내역 자동 팔로업", icon: RefreshCcw },
-                { title: "지출 캘린더/예산 통제", desc: "부서별, 프로젝트별 예산 통제 및 지출 내역 시각화\n초과 지출 알림 및 분기별 재무 건전성 리포트 제공", icon: Calendar },
-                { title: "반품/클레임 프로세스", desc: "고객 클레임 접수부터 환불까지의 원클릭 간소화\n불량 유형 데이터화를 통한 품질 개선 인사이트 도출", icon: RotateCcw },
-                { title: "다국어 모바일 전자결재", desc: "언어 장벽 없는 지사 간 실시간 결재 라인 구축\n모바일 알림 기반의 신속한 의사결정 프로세스 지원", icon: FileSignature },
-                { title: "글로벌 HR/직원 관리", desc: "지사별 임직원 근무 스케줄링 및 근태 통합 관리\n조직도 연동 및 부서별 업무 리소스 효율성 분석", icon: Users },
-                { title: "협력사 통합 CRM", desc: "수백 개 거래처의 커뮤니케이션 히스토리 중앙 보존\n미팅 내역, 계약서, 발주 이력의 단일 창구화(SSOT)", icon: Network },
-                { title: "실시간 보안 메신저", desc: "사내 주요 데이터 유출 방지용 폐쇄형 워크스페이스\nERP 데이터 딥링크 공유 및 업무 스레드 분리 지원", icon: Lock },
-                { title: "전사 지식 커뮤니티", desc: "사내 노하우 및 업무 매뉴얼의 자산화 게시판 운영\n권한별 열람 통제 및 부서 간 문서 공동 편집 기능", icon: BookOpen },
-                { title: "AI 사내 RAG 비서", desc: "로컬 LLM 기반의 보안 철저 대화형 데이터 분석 비서\n자연어 질의로 재고 수량 및 매출 지표 즉각 답변", icon: Bot },
-                { title: "AI 엑셀 대량 업로드", desc: "복잡한 레거시 엑셀 양식을 AI가 인지하여 자동 매핑\n대규모 데이터 마이그레이션 시 수작업 오류 원천 차단", icon: FileSpreadsheet },
-                { title: "AI 회의록 요약", desc: "화상 회의 음성 텍스트 변환 및 핵심 안건 자동 요약\n회의 결론 기반의 실무자용 To-Do 리스트 자동 생성", icon: Mic },
-                { title: "경영진 AI 대시보드", desc: "CEO 및 임원진을 위한 핵심 경영 지표 통합 시각화\n시장 트렌드 및 재무 리스크 사전 감지 알림 제공", icon: LayoutDashboard },
-                { title: "시스템 공지 & 지원", desc: "전사 긴급 공지망 및 24시간 장애 접수 헬프데스크\n버전 업데이트 노트 및 실시간 사용자 피드백 수집", icon: Headset },
-              ].map((item, idx) => {
+            {/* 18개 모듈 목록 (Bento-Box 구조 적용) */}
+            <div ref={innerScrollRef} className="relative z-10 flex-1 overflow-y-auto pr-4 custom-scrollbar grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 auto-rows-max">
+              {MODULE_DATA.map((item, idx) => {
                 const IconComponent = item.icon;
+                // Bento-box layout: 0, 3번 인덱스를 크고 화려하게 배치
+                const isLarge = idx === 0 || idx === 3;
+                
                 return (
                   <div 
                     key={idx}
-                    className="transition-all ease-[cubic-bezier(0.16,1,0.3,1)]"
+                    className={`transition-all ease-[cubic-bezier(0.16,1,0.3,1)] ${isLarge ? 'md:col-span-2 lg:col-span-2 row-span-2' : 'col-span-1'}`}
                     style={{
                       transitionDuration: '800ms',
                       transitionDelay: `${step === 2 ? idx * 0.05 : 0}s`,
@@ -209,31 +254,37 @@ export default function CinematicLanding() {
                       transform: step === 2 ? 'translateY(0) scale(1)' : 'translateY(60px) scale(0.9)',
                     }}
                   >
-                    <div className="h-full group relative rounded-xl border border-zinc-800 bg-zinc-950 p-6 shadow-sm transition-all duration-300 ease-in-out hover:-translate-y-1 hover:border-zinc-600 hover:bg-zinc-900/50 hover:shadow-lg">
+                    <LiquidGlassCard
+                      onClick={() => setSelectedModuleIdx(idx)}
+                      className="h-full group !p-6 transition-all duration-300 ease-in-out hover:-translate-y-1 !border-zinc-800/80 hover:!border-zinc-500/50 !bg-zinc-950/80 hover:!bg-zinc-900/90 cursor-pointer"
+                      bgImage={isLarge ? "/cybernetic_dashboard_bg.png" : undefined}
+                      bgClassName="opacity-20 transition-opacity group-hover:opacity-30"
+                    >
+
                       {/* 모듈 번호 */}
-                      <div className="absolute top-6 right-6 text-[10px] font-mono text-zinc-600 opacity-60">MODULE {(idx + 1).toString().padStart(2, '0')}</div>
+                      <div className="absolute top-0 right-0 text-[10px] font-mono text-zinc-500 opacity-60 group-hover:text-cyan-400 group-hover:opacity-100 transition-colors">MODULE {(idx + 1).toString().padStart(2, '0')}</div>
 
                       {/* 아이콘 컨테이너 */}
-                      <div className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-lg bg-zinc-900 text-zinc-400 border border-zinc-800 transition-colors duration-300 group-hover:border-zinc-500 group-hover:bg-zinc-800 group-hover:text-zinc-100 group-hover:shadow-[0_0_15px_rgba(255,255,255,0.1)]">
-                        <IconComponent className="h-5 w-5 stroke-[1.5]" />
+                      <div className={`relative mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-zinc-900 border border-zinc-800 transition-all duration-300 group-hover:bg-zinc-800/80 group-hover:scale-110 ${isLarge ? 'text-cyan-400 border-cyan-900/50 group-hover:shadow-[0_0_20px_rgba(34,211,238,0.4)]' : 'text-zinc-400 group-hover:text-zinc-100 group-hover:border-zinc-600'}`}>
+                        <IconComponent className="h-6 w-6 stroke-[1.5]" />
                       </div>
 
                       {/* 타이틀 & 설명 */}
-                      <h3 className="text-base font-semibold text-zinc-100 transition-colors">
-                        {item.title}
+                      <h3 className={`relative text-base font-bold transition-colors ${isLarge ? 'text-white text-lg' : 'text-zinc-200 group-hover:text-white'}`}>
+                        {t(item.titleKey)}
                       </h3>
-                      <p className="mt-2 text-sm text-zinc-400 leading-relaxed whitespace-pre-line">
-                        {item.desc}
+                      <p className={`relative mt-2 text-sm leading-relaxed whitespace-pre-line ${isLarge ? 'text-zinc-300 mt-3' : 'text-zinc-400'}`}>
+                        {t(item.descKey)}
                       </p>
-                    </div>
+                    </LiquidGlassCard>
                   </div>
                 );
               })}
             </div>
 
             <div className="relative z-10 pt-5 border-t border-zinc-800/80 flex items-center justify-between text-[11px] text-zinc-500 font-mono">
-              <span>SCROLL TO BOTTOM & WHEEL DOWN TO EXIT</span>
-              <span>STEP 2 / 2</span>
+              <span>{t('landing.step2.hud3')}</span>
+              <span>{t('landing.step2.hud4')}</span>
             </div>
 
           </div>
@@ -242,50 +293,410 @@ export default function CinematicLanding() {
       </div>
 
       {/* ============================================================ */}
-      {/* STEP 3: 최종 진입 CTA 화면 */}
+      {/* STEP 3: 가격 및 연동 시너지 화면 (신규) */}
       {/* ============================================================ */}
       <div 
-        className={`absolute inset-0 z-30 flex flex-col items-center justify-center transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-          step === 3 ? 'opacity-100 scale-100 pointer-events-auto' : 'opacity-0 scale-95 pointer-events-none'
-        }`}
+        className={`absolute inset-0 z-30 flex items-center justify-center transition-all duration-1000 ease-[cubic-bezier(0.16,1,0.3,1)] overflow-hidden ${
+          step >= 3 ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        } ${step >= 4 ? '-translate-y-full opacity-0' : 'translate-y-0'}`}
       >
-        <div className="text-center mb-24 px-4">
-          <h1 className="text-4xl md:text-6xl font-bold text-white mb-6 tracking-tight leading-tight">
-            {t('압도적인 비즈니스 효율,')}<br/>{t('지금 경험할 차례입니다.')}</h1>
-          <p className="text-lg md:text-xl text-zinc-400 mb-10">
-            {t('COBIL-ONE 플랫폼과 함께 당신의 업무를 한 차원 높이세요.')}</p>
+        <div className="absolute inset-0 bg-zinc-950">
+          {/* Animated SVG Data Flow Background */}
+          {/* Animated SVG Data Flow Background (High-tech Multi-layer) */}
+          <svg className="absolute inset-0 w-full h-full opacity-30" style={{ willChange: 'transform', transform: 'translateZ(0)' }} xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="stream-cyan" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="rgba(34, 211, 238, 0)" />
+                <stop offset="50%" stopColor="rgba(34, 211, 238, 0.8)" />
+                <stop offset="100%" stopColor="rgba(34, 211, 238, 0)" />
+              </linearGradient>
+              <linearGradient id="stream-purple" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="rgba(168, 85, 247, 0)" />
+                <stop offset="50%" stopColor="rgba(168, 85, 247, 0.8)" />
+                <stop offset="100%" stopColor="rgba(168, 85, 247, 0)" />
+              </linearGradient>
+              <linearGradient id="stream-blue" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="rgba(59, 130, 246, 0)" />
+                <stop offset="50%" stopColor="rgba(59, 130, 246, 0.8)" />
+                <stop offset="100%" stopColor="rgba(59, 130, 246, 0)" />
+              </linearGradient>
+            </defs>
+            {Array.from({ length: 15 }).map((_, i) => {
+              const startY = 100 + (i * 70);
+              const cpY1 = startY - 150 + (i % 3) * 100;
+              const cpY2 = startY - 150 + (i % 4) * 100;
+              const dur = 3 + (i % 5);
+              const dash = 50 + (i * 10);
+              const colors = ['url(#stream-cyan)', 'url(#stream-purple)', 'url(#stream-blue)'];
+              const strokeColor = colors[i % 3];
+              return (
+                <path 
+                  key={i} 
+                  d={`M-200 ${startY} C 400 ${cpY1}, 800 ${cpY2}, 2000 ${startY + 200}`} 
+                  fill="transparent" 
+                  stroke={strokeColor} 
+                  strokeWidth={1 + (i % 2)} 
+                  strokeDasharray={`${dash} ${dash}`} 
+                  strokeDashoffset="0"
+                >
+                  <animate attributeName="stroke-dashoffset" values={`${dash * 2};0`} dur={`${dur}s`} repeatCount="indefinite" />
+                </path>
+              );
+            })}
+          </svg>
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-cyan-900/10 via-zinc-950/80 to-zinc-950"></div>
+        </div>
+
+        <div className="relative z-10 w-full max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
+          {/* Left: Module Assembly UI */}
+          <div className="flex flex-col items-center justify-center gap-6">
+            <div className="text-center mb-4">
+              <h2 className="text-3xl md:text-5xl font-black text-white mb-4 tracking-tight drop-shadow-md break-keep whitespace-pre-line">
+                {t('landing.step3.title1')}
+              </h2>
+              <p className="text-zinc-400 text-lg max-w-lg mx-auto break-keep">
+                {t('landing.step3.desc')}
+              </p>
+            </div>
+            
+            <div className="relative flex flex-col items-center w-full max-w-xl">
+              <LiquidGlassCard className="w-full mb-4 !p-6 !bg-cyan-950/30 !border-cyan-500/30 shadow-[0_0_30px_rgba(34,211,238,0.15)] transition-all duration-300 hover:-translate-y-1 hover:!border-cyan-400/60">
+                <div className="flex items-center justify-between w-full">
+                  <div className="flex items-center gap-4">
+                    <div className="w-12 h-12 rounded-xl bg-cyan-900/50 flex items-center justify-center text-cyan-400">
+                      <Database className="w-6 h-6" />
+                    </div>
+                    <div>
+                      <div className="text-white font-bold">{t('landing.step3.base_platform')}</div>
+                      <div className="text-xs text-cyan-400">{t('landing.step3.core_module')}</div>
+                    </div>
+                  </div>
+                  <div className="text-lg font-black text-white">₩{basePrice.toLocaleString('ko-KR')}</div>
+                </div>
+              </LiquidGlassCard>
+              <Plus className="text-zinc-600 mb-4 w-6 h-6" />
+              <LiquidGlassCard className="w-full mb-4 !p-6 !bg-zinc-900/80 !border-cyan-500/40 shadow-[0_0_30px_rgba(34,211,238,0.05)] transition-all duration-300 hover:-translate-y-1 hover:!border-cyan-400/50">
+                <div className="flex flex-col gap-4 relative">
+                {/* 14일 무료 체험 배지 (Neon Pulse) */}
+                <div className="relative -mt-3 mb-4 mx-auto px-4 py-1 bg-cyan-500/20 border border-cyan-400 rounded-full text-cyan-300 text-xs font-bold whitespace-nowrap shadow-[0_0_15px_rgba(34,211,238,0.5)] flex items-center gap-2 z-10 backdrop-blur-sm w-max">
+                  <span className="flex h-2 w-2 relative">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-cyan-500"></span>
+                  </span>
+                  {t('landing.step3.free_trial')}
+                </div>
+
+                <div className="text-center text-zinc-400 font-semibold mb-2">{t('landing.step3.assemble_module')}</div>
+                
+                {/* Marquee Row 1 */}
+                <div className="animate-marquee gap-3">
+                  {[...MODULE_DATA.slice(0, 9), ...MODULE_DATA.slice(0, 9)].map((mod, i) => (
+                    <div key={`row1-${i}`} className="flex flex-col items-center justify-center min-w-[110px] shrink-0 gap-2 opacity-60 hover:opacity-100 transition-opacity">
+                      <div className="w-12 h-12 rounded-xl bg-zinc-800 border border-zinc-700 flex items-center justify-center text-zinc-300 shadow-[0_0_10px_rgba(255,255,255,0.05)]">
+                        <mod.icon className="w-6 h-6" />
+                      </div>
+                      <div className="whitespace-nowrap text-xs text-gray-200 font-medium w-full text-center">{t(mod.titleKey)}</div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Marquee Row 2 (Reverse) */}
+                <div className="animate-marquee-reverse gap-3">
+                  {[...MODULE_DATA.slice(9, 18), ...MODULE_DATA.slice(9, 18)].map((mod, i) => (
+                    <div key={`row2-${i}`} className="flex flex-col items-center justify-center min-w-[110px] shrink-0 gap-2 opacity-60 hover:opacity-100 transition-opacity">
+                      <div className="w-12 h-12 rounded-xl bg-zinc-800 border border-zinc-700 flex items-center justify-center text-zinc-300 shadow-[0_0_10px_rgba(255,255,255,0.05)]">
+                        <mod.icon className="w-6 h-6" />
+                      </div>
+                      <div className="whitespace-nowrap text-xs text-gray-200 font-medium w-full text-center">{t(mod.titleKey)}</div>
+                    </div>
+                  ))}
+                </div>
+                </div>
+              </LiquidGlassCard>
+            </div>
+          </div>
+
+          {/* Right: 3 Core Strengths */}
+          <div className="flex flex-col gap-4">
+            <LiquidGlassCard 
+              onClick={() => setSelectedCoreStrengthIdx(0)}
+              className="!p-6 !bg-zinc-900/40 !border-zinc-800 transition-all duration-300 ease-in-out hover:-translate-y-1 hover:!border-blue-400/50 cursor-pointer"
+            >
+              <div className="flex items-start gap-4">
+                <div className="mt-1 bg-blue-500/20 text-blue-400 p-2 rounded-lg"><Database className="w-5 h-5" /></div>
+                <div>
+                  <h3 className="text-lg font-bold text-white mb-1">{t('landing.step3.card1.title')}</h3>
+                  <div className="text-blue-400 font-black mb-2">{t('landing.step3.card1.price').replace('{price}', basePrice.toLocaleString('ko-KR'))}</div>
+                  <p className="text-sm text-zinc-400">{t('landing.step3.card1.desc')}</p>
+                </div>
+              </div>
+            </LiquidGlassCard>
+            
+            <LiquidGlassCard 
+              onClick={() => setSelectedCoreStrengthIdx(1)}
+              className="!p-6 !bg-zinc-900/40 !border-zinc-800 transition-all duration-300 ease-in-out hover:-translate-y-1 hover:!border-purple-400/50 cursor-pointer"
+            >
+              <div className="flex items-start gap-4">
+                <div className="mt-1 bg-purple-500/20 text-purple-400 p-2 rounded-lg"><Users className="w-5 h-5" /></div>
+                <div>
+                  <h3 className="text-lg font-bold text-white mb-1">{t('landing.step3.card2.title')}</h3>
+                  <p className="text-sm text-zinc-400 leading-relaxed">{t('landing.step3.card2.desc')}</p>
+                </div>
+              </div>
+            </LiquidGlassCard>
+
+            <LiquidGlassCard 
+              onClick={() => setSelectedCoreStrengthIdx(2)}
+              className="!p-6 !bg-zinc-900/40 !border-zinc-800 transition-all duration-300 ease-in-out hover:-translate-y-1 hover:!border-cyan-400/50 cursor-pointer"
+            >
+              <div className="flex items-start gap-4">
+                <div className="mt-1 bg-cyan-500/20 text-cyan-400 p-2 rounded-lg"><Layers className="w-5 h-5" /></div>
+                <div>
+                  <h3 className="text-lg font-bold text-white mb-1">{t('landing.step3.card3.title')}</h3>
+                  <p className="text-sm text-zinc-400 leading-relaxed">{t('landing.step3.card3.desc')}</p>
+                </div>
+              </div>
+            </LiquidGlassCard>
+          </div>
+        </div>
+      </div>
+
+      {/* ============================================================ */}
+      {/* STEP 4: 최종 진입 CTA 화면 (마지막 랜딩 이미지 배경) */}
+      {/* ============================================================ */}
+      <div 
+        className={`absolute inset-0 z-30 flex flex-col items-center justify-center transition-all duration-1000 ease-[cubic-bezier(0.16,1,0.3,1)] overflow-hidden ${
+          step >= 4 ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        } ${step === 5 ? '-translate-y-20 scale-95 opacity-50' : 'translate-y-0 scale-100'}`}
+      >
+        {/* CSS Background Image with slow zoom animation */}
+        <div 
+          className={`absolute inset-0 w-full h-full bg-cover bg-center ${step === 4 ? 'animate-slow-zoom' : ''}`} 
+          style={{ backgroundImage: "url('https://pub-c0ea6c312c9d4e518561e63f0d97b78b.r2.dev/%EC%BD%94%EB%B9%8C%EC%9B%90/public/landing_final_bg.jpg.jpeg')" }}
+        />
+        
+        {/* Dark Gradient Overlay */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-transparent" />
+
+        {/* CTA Content (Glassmorphism + Fade Up) */}
+        <div 
+          className={`relative z-10 text-center mb-24 px-8 py-14 max-w-4xl mx-4 rounded-3xl border border-white/10 bg-white/5 backdrop-blur-md shadow-2xl transition-all duration-1000 delay-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+            step === 4 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-16'
+          }`}
+        >
+          <h1 className="text-4xl md:text-6xl font-extrabold text-white mb-6 tracking-tight leading-tight drop-shadow-md">
+            {t('landing.step4.title1')}<br/>
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500">
+              {t('landing.step4.title2')}
+            </span>
+          </h1>
+          <p className="text-lg md:text-xl text-zinc-300 mb-10 drop-shadow-sm font-medium">
+            {t('landing.step4.desc')}
+          </p>
           
           {/* 14일 무료 체험 강조 뱃지 */}
-          <div className="flex justify-center mb-8">
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-cyan-950/30 border border-cyan-500/30 text-cyan-400 text-sm font-medium">
-              <span className="flex h-2 w-2 relative">
+          <div className="flex justify-center mb-10">
+            <div className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-cyan-950/40 border border-cyan-500/40 text-cyan-300 text-sm font-bold shadow-[0_0_15px_rgba(34,211,238,0.2)]">
+              <span className="flex h-2.5 w-2.5 relative">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-cyan-500"></span>
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-cyan-500"></span>
               </span>
-              {t('신규 가입 시 14일간 모든 모듈 무제한 무료 체험')}</div>
+              {t('landing.step4.badge')}
+            </div>
           </div>
 
           <a 
             href="/dashboard" 
-            className="inline-flex items-center justify-center px-10 py-5 bg-white text-black rounded-full font-bold text-lg hover:bg-zinc-200 hover:scale-105 transition-all shadow-[0_0_40px_rgba(255,255,255,0.2)]"
+            className="inline-flex items-center justify-center px-10 py-5 bg-white text-black rounded-full font-black text-lg hover:bg-zinc-200 hover:scale-105 hover:shadow-[0_0_40px_rgba(255,255,255,0.4)] transition-all duration-300 shadow-[0_0_20px_rgba(255,255,255,0.15)]"
           >
-            {t('COBIL-ONE 시작하기')}</a>
+            {t('landing.step4.cta')}
+          </a>
         </div>
+      </div>
+
+      {/* ============================================================ */}
+      {/* STEP 5: 숨겨진 하단 푸터 (마지막 스크롤 시 슬라이드 업) */}
+      {/* ============================================================ */}
+      <div 
+        className={`absolute bottom-0 w-full z-40 transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] bg-black ${
+          step === 5 ? 'translate-y-0' : 'translate-y-full'
+        }`}
+      >
+        <Footer />
       </div>
 
       {/* 모바일 전용 하단 고정 진입 CTA 바 (휴대폰 진입 가로막힘 원천 차단) */}
       <div className="md:hidden fixed bottom-4 left-4 right-4 z-50 p-2 bg-black/80 backdrop-blur-md rounded-2xl border border-white/20 shadow-2xl flex items-center justify-between">
         <div className="pl-2">
-          <span className="text-xs font-black text-white block">{t('COBIL-ONE ERP')}</span>
-          <span className="text-[10px] text-cyan-400 font-bold">{t('14일 무상 무제한 체험')}</span>
+          <span className="text-xs font-black text-white block">{t('landing.mobile.title')}</span>
+          <span className="text-[10px] text-cyan-400 font-bold">{t('landing.mobile.badge')}</span>
         </div>
         <a
           href="/dashboard"
           className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-extrabold text-xs rounded-xl shadow-md active:scale-95 transition-transform"
         >
-          {t('지금 시작하기')}
+          {t('landing.mobile.cta')}
         </a>
       </div>
+
+      {/* ============================================================ */}
+      {/* 프리미엄 모듈 상세 뷰 (Glassmorphism Modal) */}
+      {/* ============================================================ */}
+      {selectedModuleIdx !== null && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+          {/* Backdrop */}
+          <div 
+            className="absolute inset-0 bg-black/60 backdrop-blur-md cursor-pointer transition-opacity duration-300"
+            onClick={() => setSelectedModuleIdx(null)}
+          />
+          {/* Modal Content */}
+          <div className="relative w-full max-w-2xl bg-zinc-950/80 backdrop-blur-2xl border border-zinc-800/80 rounded-2xl p-6 md:p-8 shadow-[0_0_50px_rgba(0,0,0,0.8)] animate-in fade-in zoom-in-95 duration-300">
+            <button 
+              onClick={() => setSelectedModuleIdx(null)}
+              className="absolute top-6 right-6 text-zinc-400 hover:text-white transition-colors"
+            >
+              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+
+            {(() => {
+              const mod = MODULE_DATA[selectedModuleIdx];
+              const IconComp = mod.icon;
+              return (
+                <div className="flex flex-col gap-6">
+                  <div className="flex items-center gap-4">
+                    <div className="flex items-center justify-center w-14 h-14 rounded-xl bg-zinc-900 border border-zinc-800 text-cyan-400 shadow-[0_0_20px_rgba(34,211,238,0.2)]">
+                      <IconComp className="w-7 h-7" />
+                    </div>
+                    <div>
+                      <h2 className="text-2xl font-bold text-white">{t(mod.titleKey)}</h2>
+                      <p className="text-sm text-cyan-400 font-mono mt-1">MODULE {(selectedModuleIdx + 1).toString().padStart(2, '0')}</p>
+                    </div>
+                  </div>
+                  
+                  <div className="space-y-4 text-zinc-300 leading-relaxed whitespace-pre-line text-sm md:text-base border-t border-zinc-800/80 pt-6">
+                    <p className="font-semibold text-white mb-2">{t('landing.modal.features')}</p>
+                    <ul className="space-y-3">
+                      {mod.features.map((feat, i) => (
+                        <li key={i} className="flex items-start gap-3">
+                          <svg className="w-5 h-5 text-cyan-500 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
+                          <span>{t(feat)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="mt-4 p-4 rounded-xl bg-cyan-950/30 border border-cyan-900/50">
+                    <p className="text-xs font-bold text-cyan-400 uppercase tracking-wider mb-1">{t('landing.modal.benefits')}</p>
+                    <p className="text-sm text-cyan-100 font-medium">{t(mod.benefitKey)}</p>
+                  </div>
+
+                  <div className="mt-4 flex justify-end">
+                    <a 
+                      href="/dashboard"
+                      className="px-6 py-3 bg-white text-black font-bold rounded-xl hover:bg-zinc-200 transition-colors shadow-lg active:scale-95"
+                    >
+                      {t('landing.modal.cta')}
+                    </a>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================ */}
+      {/* 3대 핵심 강점 상세 뷰 (Glassmorphism Modal) */}
+      {/* ============================================================ */}
+      {selectedCoreStrengthIdx !== null && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+          <div 
+            className="absolute inset-0 bg-black/60 backdrop-blur-md cursor-pointer transition-opacity duration-300"
+            onClick={() => setSelectedCoreStrengthIdx(null)}
+          />
+          <div className="relative w-full max-w-2xl bg-zinc-950/80 backdrop-blur-2xl border border-zinc-800/80 rounded-2xl p-6 md:p-8 shadow-[0_0_50px_rgba(0,0,0,0.8)] animate-in fade-in zoom-in-95 duration-300">
+            <button 
+              onClick={() => setSelectedCoreStrengthIdx(null)}
+              className="absolute top-6 right-6 text-zinc-400 hover:text-white transition-colors"
+            >
+              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+
+            {(() => {
+              const coreStrengths = [
+                {
+                  id: 1,
+                  titleKey: 'landing.step3.card1.title',
+                  icon: Database,
+                  colorClass: 'text-blue-400',
+                  bgClass: 'bg-blue-900/20 border-blue-500/30',
+                  features: ['landing.step3.card1.f1', 'landing.step3.card1.f2', 'landing.step3.card1.f3'],
+                  benefitKey: 'landing.step3.card1.benefit'
+                },
+                {
+                  id: 2,
+                  titleKey: 'landing.step3.card2.title',
+                  icon: Users,
+                  colorClass: 'text-purple-400',
+                  bgClass: 'bg-purple-900/20 border-purple-500/30',
+                  features: ['landing.step3.card2.f1', 'landing.step3.card2.f2', 'landing.step3.card2.f3'],
+                  benefitKey: 'landing.step3.card2.benefit'
+                },
+                {
+                  id: 3,
+                  titleKey: 'landing.step3.card3.title',
+                  icon: Layers,
+                  colorClass: 'text-cyan-400',
+                  bgClass: 'bg-cyan-900/20 border-cyan-500/30',
+                  features: ['landing.step3.card3.f1', 'landing.step3.card3.f2', 'landing.step3.card3.f3'],
+                  benefitKey: 'landing.step3.card3.benefit'
+                }
+              ];
+              const core = coreStrengths[selectedCoreStrengthIdx];
+              const IconComp = core.icon;
+              return (
+                <div className="flex flex-col gap-6">
+                  <div className="flex items-center gap-4">
+                    <div className={`flex items-center justify-center w-14 h-14 rounded-xl border ${core.bgClass} ${core.colorClass}`}>
+                      <IconComp className="w-7 h-7" />
+                    </div>
+                    <div>
+                      <h2 className="text-2xl font-bold text-white">{t(core.titleKey)}</h2>
+                      <p className={`text-sm font-mono mt-1 ${core.colorClass}`}>CORE STRENGTH 0{core.id}</p>
+                    </div>
+                  </div>
+                  
+                  <div className="space-y-4 text-zinc-300 leading-relaxed whitespace-pre-line text-sm md:text-base border-t border-zinc-800/80 pt-6">
+                    <p className="font-semibold text-white mb-2">{t('landing.modal.features')}</p>
+                    <ul className="space-y-3">
+                      {core.features.map((feat, i) => (
+                        <li key={i} className="flex items-start gap-3">
+                          <svg className={`w-5 h-5 mt-0.5 shrink-0 ${core.colorClass}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
+                          <span>{t(feat)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className={`mt-4 p-4 rounded-xl border ${core.bgClass}`}>
+                    <p className={`text-xs font-bold uppercase tracking-wider mb-1 ${core.colorClass}`}>{t('landing.modal.benefits')}</p>
+                    <p className="text-sm text-white font-medium">{t(core.benefitKey)}</p>
+                  </div>
+
+                  <div className="mt-4 flex justify-end">
+                    <a 
+                      href="/dashboard"
+                      className="px-6 py-3 bg-white text-black font-bold rounded-xl hover:bg-zinc-200 transition-colors shadow-lg active:scale-95"
+                    >
+                      {t('landing.step4.cta')}
+                    </a>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        </div>
+      )}
 
       <style>{`
         .custom-scrollbar::-webkit-scrollbar { width: 5px; }

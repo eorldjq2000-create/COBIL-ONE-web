@@ -81,9 +81,9 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
 
   if (isNoSidebarPage) {
     return (
-      <div className="min-h-screen bg-neutral-50 dark:bg-neutral-950 flex flex-col justify-between">
-        <main className="flex-grow">{children}</main>
-        <Footer />
+      <div className={`min-h-screen bg-neutral-50 dark:bg-neutral-950 flex flex-col justify-between ${pathname === '/' ? 'h-screen overflow-hidden' : ''}`}>
+        <main className="flex-grow h-full">{children}</main>
+        {pathname !== '/' && <Footer />}
       </div>
     )
   }

@@ -173,7 +173,7 @@ export default function AiReportTab({ appUser }: AiReportTabProps) {
       return;
     }
     setDownloadingId("current-report");
-    const companyName = appUser?.company_name || "코빌원";
+    const companyName = appUser?.company_name || t("코빌원");
     const dateStr = new Date().toLocaleDateString("ko-KR", { year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short' });
 
     const htmlContent = `
@@ -181,7 +181,7 @@ export default function AiReportTab({ appUser }: AiReportTabProps) {
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <title>경영진 브리핑 리포트 - ${dateStr}</title>
+  <title>${t('경영진 브리핑 리포트')} - ${dateStr}</title>
   <style>
     @page { size: A4; margin: 15mm; }
     * { box-sizing: border-box; font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
@@ -205,57 +205,57 @@ export default function AiReportTab({ appUser }: AiReportTabProps) {
 </head>
 <body>
   <div class="header">
-    <h1>AI 경영진 정기 브리핑 리포트</h1>
-    <p>${companyName} - COBIL-ONE ERP 7대 대시보드 실시간 DB 자동 집계</p>
-    <div class="badge">MASTER ONLY / Real-time Live DB Summary</div>
+    <h1>${t('AI 경영진 정기 브리핑 리포트')}</h1>
+    <p>${companyName} - ${t('COBIL-ONE ERP 7대 대시보드 실시간 DB 자동 집계')}</p>
+    <div class="badge">${t('MASTER ONLY / Real-time Live DB Summary')}</div>
   </div>
   <div class="meta">
-    <span>기준 일시: <strong>${dateStr} 08:00 정기 브리핑</strong></span>
-    <span>소진 토큰: <strong>-10 Tokens</strong></span>
+    <span>${t('기준 일시')}: <strong>${dateStr} ${t('08:00 정기 브리핑')}</strong></span>
+    <span>${t('소진 토큰')}: <strong>-10 ${t('Tokens')}</strong></span>
   </div>
 
-  <div class="section-title">전사 7대 핵심 모듈 대시보드 실시간 실데이터 현황</div>
+  <div class="section-title">${t('전사 7대 핵심 모듈 대시보드 실시간 실데이터 현황')}</div>
   <div class="grid">
     <div class="card">
-      <label>1. 재고 & 창고 (Warehouse)</label>
-      <span>총 재고 자산: ₩${metrics.warehouse.totalVal.toLocaleString()} (안전재고 미달: ${metrics.warehouse.lowStockCnt}건)</span>
+      <label>${t('1. 재고 & 창고 (Warehouse)')}</label>
+      <span>${t('총 재고 자산')}: ${formatCurrency ? formatCurrency(metrics.warehouse.totalVal) : `₩${metrics.warehouse.totalVal.toLocaleString()}`} (${t('안전재고 미달')}: ${metrics.warehouse.lowStockCnt}${t('건')})</span>
     </div>
     <div class="card">
-      <label>2. 영업 & 수주 (Sales)</label>
-      <span>수주 총액: ₩${metrics.sales.totalSales.toLocaleString()} (미수금 잔액: ₩${metrics.sales.unpaidAR.toLocaleString()})</span>
+      <label>${t('2. 영업 & 수주 (Sales)')}</label>
+      <span>${t('수주 총액')}: ${formatCurrency ? formatCurrency(metrics.sales.totalSales) : `₩${metrics.sales.totalSales.toLocaleString()}`} (${t('미수금 잔액')}: ${formatCurrency ? formatCurrency(metrics.sales.unpaidAR) : `₩${metrics.sales.unpaidAR.toLocaleString()}`})</span>
     </div>
     <div class="card">
-      <label>3. 생산 & MPS (Production)</label>
-      <span>MPS 계획 수량: ${metrics.production.mpsQty.toLocaleString()} EA (진행 공정 오더: ${metrics.production.activeOrders}건)</span>
+      <label>${t('3. 생산 & MPS (Production)')}</label>
+      <span>${t('MPS 계획 수량')}: ${metrics.production.mpsQty.toLocaleString()} ${t('EA')} (${t('진행 공정 오더')}: ${metrics.production.activeOrders}${t('건')})</span>
     </div>
     <div class="card">
-      <label>4. 구매 & SCM (SCM)</label>
-      <span>원자재 발주 체결: ${metrics.scm.poCnt}건 (미입고 지연 리스크: ${metrics.scm.delayedPoCnt}건)</span>
+      <label>${t('4. 구매 & SCM (SCM)')}</label>
+      <span>${t('원자재 발주 체결')}: ${metrics.scm.poCnt}${t('건')} (${t('미입고 지연 리스크')}: ${metrics.scm.delayedPoCnt}${t('건')})</span>
     </div>
     <div class="card">
-      <label>5. 회계 & 자금 (Finance)</label>
-      <span>현재 총 가용 자금: ₩${metrics.finance.balance.toLocaleString()} (추정 부가가치세: ₩${metrics.finance.estTax.toLocaleString()})</span>
+      <label>${t('5. 회계 & 자금 (Finance)')}</label>
+      <span>${t('현재 총 가용 자금')}: ${formatCurrency ? formatCurrency(metrics.finance.balance) : `₩${metrics.finance.balance.toLocaleString()}`} (${t('추정 부가가치세')}: ${formatCurrency ? formatCurrency(metrics.finance.estTax) : `₩${metrics.finance.estTax.toLocaleString()}`})</span>
     </div>
     <div class="card">
-      <label>6. 인사 & 근태 (HR)</label>
-      <span>WBS 실공수: ${metrics.hr.manHours} 시간 (산정 인건비: ₩${metrics.hr.laborCost.toLocaleString()})</span>
+      <label>${t('6. 인사 & 근태 (HR)')}</label>
+      <span>${t('WBS 실공수')}: ${metrics.hr.manHours} ${t('시간')} (${t('산정 인건비')}: ${formatCurrency ? formatCurrency(metrics.hr.laborCost) : `₩${metrics.hr.laborCost.toLocaleString()}`})</span>
     </div>
     <div class="card" style="grid-column: span 2;">
-      <label>7. 팀 협업 & 결재 (Collaboration)</label>
-      <span>진행 중인 팀 Task: ${metrics.collaboration.activeTasks}건 (결재 대기: ${metrics.collaboration.pendingApprovals}건)</span>
+      <label>${t('7. 팀 협업 & 결재 (Collaboration)')}</label>
+      <span>${t('진행 중인 팀 Task')}: ${metrics.collaboration.activeTasks}${t('건')} (${t('결재 대기')}: ${metrics.collaboration.pendingApprovals}${t('건')})</span>
     </div>
   </div>
 
   <div class="footer">
-    <span>본 리포트는 COBIL-ONE ERP AI가 자동 생성한 기밀 문서입니다. 무단 배포를 금합니다.</span>
-    <span>출력 일자: ${new Date().toLocaleDateString("ko-KR")}</span>
+    <span>${t('본 리포트는 COBIL-ONE ERP AI가 자동 생성한 기밀 문서입니다. 무단 배포를 금합니다.')}</span>
+    <span>${t('출력 일자')}: ${new Date().toLocaleDateString("ko-KR")}</span>
   </div>
 </body>
 </html>`;
 
     const printWindow = window.open("", "_blank", "width=800,height=700");
     if (!printWindow) {
-      toast.error("팝업이 차단되었습니다. 브라우저 팝업 허용 후 다시 시도해 주세요.");
+      toast.error(t("팝업이 차단되었습니다. 브라우저 팝업 허용 후 다시 시도해 주세요."));
       setDownloadingId(null);
       return;
     }
@@ -286,7 +286,7 @@ export default function AiReportTab({ appUser }: AiReportTabProps) {
   const currentDateStr = new Date().toLocaleDateString("ko-KR", { year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short' });
 
   return (
-    <div className="p-6 bg-white dark:bg-neutral-900 rounded-2xl border border-purple-200 dark:border-purple-900/40 space-y-6 shadow-sm">
+    <div className="p-6 bg-white dark:bg-neutral-900 rounded-2xl border border-purple-200 dark:border-purple-900/40 space-y-6 shadow-sm" style={{ fontFamily: 'var(--font-chosungu), sans-serif' }}>
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-purple-100 dark:border-purple-900/40 pb-4">
         <div className="flex items-center gap-3">
           <div className="p-3 bg-purple-600 text-white rounded-xl shadow-md">
@@ -341,96 +341,96 @@ export default function AiReportTab({ appUser }: AiReportTabProps) {
           </div>
         ) : (
           /* 구동 상태 일 때의 7대 모듈 실시간 DB 집계 그리드 리포트 */
-          <div className="p-5 bg-purple-50/40 dark:bg-purple-950/20 rounded-2xl border border-purple-100 dark:border-purple-900/30 space-y-4 text-xs">
+          <div className="p-5 bg-purple-50/40 dark:bg-purple-950/20 rounded-2xl border border-purple-100 dark:border-purple-900/30 space-y-4 text-sm">
             <div className="flex items-center justify-between font-bold text-neutral-800 dark:text-neutral-200 border-b border-purple-100 dark:border-purple-900/20 pb-3">
-              <span className="flex items-center gap-1.5 font-extrabold text-purple-900 dark:text-purple-300">
-                <Calendar className="w-4 h-4 text-purple-600" />
+              <span className="flex items-center gap-1.5 font-extrabold text-purple-900 dark:text-purple-300 text-base">
+                <Calendar className="w-5 h-5 text-purple-600" />
                 {currentDateStr} {t('아침 08:00 정기 브리핑 (실시간 DB 집계 구동 중)')}
               </span>
               <div className="flex items-center gap-3">
-                <span className="text-[11px] font-mono text-purple-600 dark:text-purple-400">
+                <span className="text-sm font-mono text-purple-600 dark:text-purple-400">
                   -10 Tokens
                 </span>
                 <button
                   onClick={handleDownloadPdf}
                   disabled={downloadingId === "current-report"}
-                  className="flex items-center gap-1 px-3 py-1 bg-white dark:bg-neutral-900 border border-purple-200 dark:border-purple-800 rounded-lg text-purple-700 dark:text-purple-300 font-bold hover:bg-purple-50 transition shadow-sm"
+                  className="flex items-center gap-1 px-4 py-2 bg-white dark:bg-neutral-900 border border-purple-200 dark:border-purple-800 rounded-lg text-purple-700 dark:text-purple-300 text-sm font-bold hover:bg-purple-50 transition shadow-sm"
                 >
-                  <Download className="w-3.5 h-3.5" />
+                  <Download className="w-4 h-4" />
                   {downloadingId === "current-report" ? t('PDF 저장중...') : t('PDF 다운로드')}
                 </button>
               </div>
             </div>
 
             {/* 7대 핵심 모듈 대시보드 실시간 DB 집계 그리드 */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 font-mono">
-              <div className="p-3 bg-white dark:bg-neutral-900 rounded-xl border border-neutral-100 dark:border-neutral-800 space-y-1">
-                <span className="text-neutral-400 text-[10px] font-bold block flex items-center gap-1">
-                  <Package className="w-3.5 h-3.5 text-blue-500" /> {t('1. 재고 & 창고 (Warehouse)')}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 font-mono break-keep">
+              <div className="p-4 md:p-5 bg-white dark:bg-neutral-900 rounded-xl border border-neutral-100 dark:border-neutral-800 space-y-2">
+                <span className="text-sm font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-1.5 truncate">
+                  <Package className="w-5 h-5 text-blue-500" /> {t('1. 재고 & 창고 (Warehouse)')}
                 </span>
-                <span className="font-bold text-neutral-900 dark:text-white text-xs">
+                <span className="font-bold text-gray-900 dark:text-white text-lg md:text-xl block truncate">
                   {formatCurrency ? formatCurrency(metrics.warehouse.totalVal) : `₩${metrics.warehouse.totalVal.toLocaleString()}`} 
-                  <span className="text-[11px] text-red-500 ml-1">({t('미달')} {metrics.warehouse.lowStockCnt}{t('건')})</span>
+                  <span className="text-sm font-medium text-red-500 ml-1.5">({t('미달')} {metrics.warehouse.lowStockCnt}{t('건')})</span>
                 </span>
               </div>
 
-              <div className="p-3 bg-white dark:bg-neutral-900 rounded-xl border border-neutral-100 dark:border-neutral-800 space-y-1">
-                <span className="text-neutral-400 text-[10px] font-bold block flex items-center gap-1">
-                  <ShoppingBag className="w-3.5 h-3.5 text-emerald-500" /> {t('2. 영업 & 수주 (Sales)')}
+              <div className="p-4 md:p-5 bg-white dark:bg-neutral-900 rounded-xl border border-neutral-100 dark:border-neutral-800 space-y-2">
+                <span className="text-sm font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-1.5 truncate">
+                  <ShoppingBag className="w-5 h-5 text-emerald-500" /> {t('2. 영업 & 수주 (Sales)')}
                 </span>
-                <span className="font-bold text-neutral-900 dark:text-white text-xs">
+                <span className="font-bold text-gray-900 dark:text-white text-lg md:text-xl block truncate">
                   {formatCurrency ? formatCurrency(metrics.sales.totalSales) : `₩${metrics.sales.totalSales.toLocaleString()}`}
-                  <span className="text-[11px] text-neutral-400 ml-1">({t('미수')} {formatCurrency ? formatCurrency(metrics.sales.unpaidAR) : `₩${metrics.sales.unpaidAR.toLocaleString()}`})</span>
+                  <span className="text-sm font-medium text-neutral-500 dark:text-neutral-400 ml-1.5">({t('미수')} {formatCurrency ? formatCurrency(metrics.sales.unpaidAR) : `₩${metrics.sales.unpaidAR.toLocaleString()}`})</span>
                 </span>
               </div>
 
-              <div className="p-3 bg-white dark:bg-neutral-900 rounded-xl border border-neutral-100 dark:border-neutral-800 space-y-1">
-                <span className="text-neutral-400 text-[10px] font-bold block flex items-center gap-1">
-                  <Factory className="w-3.5 h-3.5 text-purple-500" /> {t('3. 생산 & MPS (Production)')}
+              <div className="p-4 md:p-5 bg-white dark:bg-neutral-900 rounded-xl border border-neutral-100 dark:border-neutral-800 space-y-2">
+                <span className="text-sm font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-1.5 truncate">
+                  <Factory className="w-5 h-5 text-purple-500" /> {t('3. 생산 & MPS (Production)')}
                 </span>
-                <span className="font-bold text-neutral-900 dark:text-white text-xs">
-                  {metrics.production.mpsQty.toLocaleString()} EA
-                  <span className="text-[11px] text-purple-500 ml-1">({t('진행')} {metrics.production.activeOrders}{t('건')})</span>
+                <span className="font-bold text-gray-900 dark:text-white text-lg md:text-xl block truncate">
+                  {metrics.production.mpsQty.toLocaleString()} {t('EA')}
+                  <span className="text-sm font-medium text-purple-500 ml-1.5">({t('진행')} {metrics.production.activeOrders}{t('건')})</span>
                 </span>
               </div>
 
-              <div className="p-3 bg-white dark:bg-neutral-900 rounded-xl border border-neutral-100 dark:border-neutral-800 space-y-1">
-                <span className="text-neutral-400 text-[10px] font-bold block flex items-center gap-1">
-                  <Truck className="w-3.5 h-3.5 text-amber-500" /> {t('4. 구매 & SCM (SCM)')}
+              <div className="p-4 md:p-5 bg-white dark:bg-neutral-900 rounded-xl border border-neutral-100 dark:border-neutral-800 space-y-2">
+                <span className="text-sm font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-1.5 truncate">
+                  <Truck className="w-5 h-5 text-amber-500" /> {t('4. 구매 & SCM (SCM)')}
                 </span>
-                <span className="font-bold text-neutral-900 dark:text-white text-xs">
+                <span className="font-bold text-gray-900 dark:text-white text-lg md:text-xl block truncate">
                   {metrics.scm.poCnt}{t('건 발주 완료')}
-                  <span className="text-[11px] text-rose-500 ml-1">({t('지연')} {metrics.scm.delayedPoCnt}{t('건')})</span>
+                  <span className="text-sm font-medium text-rose-500 ml-1.5">({t('지연')} {metrics.scm.delayedPoCnt}{t('건')})</span>
                 </span>
               </div>
 
-              <div className="p-3 bg-white dark:bg-neutral-900 rounded-xl border border-neutral-100 dark:border-neutral-800 space-y-1">
-                <span className="text-neutral-400 text-[10px] font-bold block flex items-center gap-1">
-                  <DollarSign className="w-3.5 h-3.5 text-green-500" /> {t('5. 회계 & 자금 (Finance)')}
+              <div className="p-4 md:p-5 bg-white dark:bg-neutral-900 rounded-xl border border-neutral-100 dark:border-neutral-800 space-y-2">
+                <span className="text-sm font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-1.5 truncate">
+                  <DollarSign className="w-5 h-5 text-green-500" /> {t('5. 회계 & 자금 (Finance)')}
                 </span>
-                <span className="font-bold text-emerald-600 dark:text-emerald-400 text-xs">
+                <span className="font-bold text-emerald-600 dark:text-emerald-400 text-lg md:text-xl block truncate">
                   {formatCurrency ? formatCurrency(metrics.finance.balance) : `₩${metrics.finance.balance.toLocaleString()}`}
-                  <span className="text-[11px] text-neutral-400 ml-1">({t('부세')} {formatCurrency ? formatCurrency(metrics.finance.estTax) : `₩${metrics.finance.estTax.toLocaleString()}`})</span>
+                  <span className="text-sm font-medium text-neutral-500 dark:text-neutral-400 ml-1.5">({t('부세')} {formatCurrency ? formatCurrency(metrics.finance.estTax) : `₩${metrics.finance.estTax.toLocaleString()}`})</span>
                 </span>
               </div>
 
-              <div className="p-3 bg-white dark:bg-neutral-900 rounded-xl border border-neutral-100 dark:border-neutral-800 space-y-1">
-                <span className="text-neutral-400 text-[10px] font-bold block flex items-center gap-1">
-                  <Users className="w-3.5 h-3.5 text-indigo-500" /> {t('6. 인사 & 근태 (HR)')}
+              <div className="p-4 md:p-5 bg-white dark:bg-neutral-900 rounded-xl border border-neutral-100 dark:border-neutral-800 space-y-2">
+                <span className="text-sm font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-1.5 truncate">
+                  <Users className="w-5 h-5 text-indigo-500" /> {t('6. 인사 & 근태 (HR)')}
                 </span>
-                <span className="font-bold text-neutral-900 dark:text-white text-xs">
-                  {metrics.hr.manHours} Hrs
-                  <span className="text-[11px] text-indigo-500 ml-1">({formatCurrency ? formatCurrency(metrics.hr.laborCost) : `₩${metrics.hr.laborCost.toLocaleString()}`})</span>
+                <span className="font-bold text-gray-900 dark:text-white text-lg md:text-xl block truncate">
+                  {metrics.hr.manHours} {t('Hrs')}
+                  <span className="text-sm font-medium text-indigo-500 ml-1.5">({formatCurrency ? formatCurrency(metrics.hr.laborCost) : `₩${metrics.hr.laborCost.toLocaleString()}`})</span>
                 </span>
               </div>
 
-              <div className="p-3 bg-white dark:bg-neutral-900 rounded-xl border border-neutral-100 dark:border-neutral-800 space-y-1 md:col-span-2 lg:col-span-3">
-                <span className="text-neutral-400 text-[10px] font-bold block flex items-center gap-1">
-                  <Building2 className="w-3.5 h-3.5 text-sky-500" /> {t('7. 팀 협업 & 전자결재 (Collaboration)')}
+              <div className="p-4 md:p-5 bg-white dark:bg-neutral-900 rounded-xl border border-neutral-100 dark:border-neutral-800 space-y-2 md:col-span-2 lg:col-span-3">
+                <span className="text-sm font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-1.5 truncate">
+                  <Building2 className="w-5 h-5 text-sky-500" /> {t('7. 팀 협업 & 전자결재 (Collaboration)')}
                 </span>
-                <span className="font-bold text-neutral-900 dark:text-white text-xs">
+                <span className="font-bold text-gray-900 dark:text-white text-lg md:text-xl block truncate">
                   {t('진행 Task')}: {metrics.collaboration.activeTasks}{t('건')}
-                  <span className="text-[11px] text-neutral-400 ml-2">({t('전자결재 대기')}: {metrics.collaboration.pendingApprovals}{t('건')})</span>
+                  <span className="text-sm font-medium text-neutral-500 dark:text-neutral-400 ml-2">({t('전자결재 대기')}: {metrics.collaboration.pendingApprovals}{t('건')})</span>
                 </span>
               </div>
             </div>
