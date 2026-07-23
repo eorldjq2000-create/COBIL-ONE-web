@@ -55,10 +55,10 @@ function FinanceDashboardContent() {
 
   const totalExpense = expenses.reduce((acc, curr) => acc + (curr.amount ?? 0), 0)
   const fixedExpense = expenses.filter(e => e.category === 'FIXED').reduce((acc, curr) => acc + (curr.amount ?? 0), 0)
-  const initialCapital = 500000000
+  const initialCapital = 0
   const realCashAssets = Math.max(0, initialCapital - totalExpense)
-  const expectedReceivables = Math.round(totalExpense * 0.3)
-  const accumRevenue = initialCapital + Math.round(totalExpense * 1.4)
+  const expectedReceivables = 0
+  const accumRevenue = 0
   const cogs = totalExpense
 
   return (
@@ -107,7 +107,7 @@ function FinanceDashboardContent() {
                 </div>
                 <div className="bg-white/10 p-4 rounded-2xl backdrop-blur-sm border border-white/10">
                   <p className="text-xs text-blue-200 mb-1">{t('fin.fixedExpenses') || "이번 달 확정 지출"}</p>
-                  <p className="text-xl font-bold font-mono">{formatCurrency(fixedExpense > 0 ? fixedExpense : 32150000)}</p>
+                  <p className="text-xl font-bold font-mono">{formatCurrency(fixedExpense)}</p>
                 </div>
               </div>
 
@@ -202,18 +202,9 @@ function FinanceDashboardContent() {
                 </thead>
                 <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800 font-mono">
                   <tr>
-                    <td className="py-3 px-3 font-bold text-neutral-900 dark:text-white">101. 보통예금 (국민은행)</td>
-                    <td className="py-3 px-3 text-right">₩450,000,000</td>
-                    <td className="py-3 px-3 text-right text-emerald-600">₩85,000,000</td>
-                    <td className="py-3 px-3 text-right text-rose-600">₩32,150,000</td>
-                    <td className="py-3 px-3 text-right font-black text-blue-600">₩502,850,000</td>
-                  </tr>
-                  <tr>
-                    <td className="py-3 px-3 font-bold text-neutral-900 dark:text-white">108. 외상매출금</td>
-                    <td className="py-3 px-3 text-right">₩120,000,000</td>
-                    <td className="py-3 px-3 text-right text-emerald-600">₩45,000,000</td>
-                    <td className="py-3 px-3 text-right text-rose-600">₩30,000,000</td>
-                    <td className="py-3 px-3 text-right font-black text-blue-600">₩135,000,000</td>
+                    <td colSpan={5} className="py-8 text-center text-neutral-500 font-sans">
+                      {t('아직 등록된 장부 내역이 없습니다.')}
+                    </td>
                   </tr>
                 </tbody>
               </table>
