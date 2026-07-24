@@ -541,10 +541,10 @@ export default function RecruitingAtsPage() {
         {/* 칸반 보드 영역 */}
         {selectedPostingId ? (
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-            {renderKanbanColumn('APPLIED', '서류 접수')}
-            {renderKanbanColumn('SCREENING', 'AI 평가 (고영향 AI 로깅)')}
-            {renderKanbanColumn('INTERVIEW', '면접 진행')}
-            {renderKanbanColumn('REJECTED', '불합격 (파기 대기열)')}
+            {renderKanbanColumn('APPLIED', t('서류 접수'))}
+            {renderKanbanColumn('INTERVIEW', t('면접 진행'))}
+            {renderKanbanColumn('HIRED', t('최종 합격'))}
+            {renderKanbanColumn('REJECTED', t('불합격 (파기 대기열)'))}
           </div>
         ) : (
           <div className="text-center py-20 bg-gray-50 dark:bg-neutral-800/50 rounded-2xl border border-dashed border-gray-300 dark:border-neutral-700">

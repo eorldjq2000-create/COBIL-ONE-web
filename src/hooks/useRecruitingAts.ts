@@ -40,7 +40,7 @@ export interface Candidate {
   name: string;
   email: string;
   phone: string;
-  stage: 'APPLIED' | 'SCREENING' | 'INTERVIEW' | 'REJECTED';
+  stage: 'APPLIED' | 'SCREENING' | 'INTERVIEW' | 'HIRED' | 'REJECTED';
   talentPoolConsent: boolean;
   aiScore?: number;
   aiDecisionLog?: string;
