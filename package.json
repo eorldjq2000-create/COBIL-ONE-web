@@ -25,6 +25,7 @@
     "dexie": "^3.2.2",
     "dexie-react-hooks": "^4.4.0",
     "dotenv": "^17.4.2",
+    "file-saver": "^2.0.5",
     "firebase": "^11.1.0",
     "firebase-admin": "^14.1.0",
     "fuse.js": "^7.5.0",
@@ -32,6 +33,7 @@
     "html2canvas": "^1.4.1",
     "html5-qrcode": "^2.3.8",
     "jspdf": "^4.2.1",
+    "jszip": "^3.10.1",
     "lucide-react": "^0.470.0",
     "motion": "^12.42.2",
     "next": "16.2.9",
@@ -53,6 +55,7 @@
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.13",
+    "@types/file-saver": "^2.0.7",
     "@types/node": "^20",
     "@types/pg": "^8.20.0",
     "@types/react": "^19",

@@ -119,15 +119,21 @@ export async function POST(request: NextRequest) {
     }
 
     if (action === 'UPDATE_CANDIDATE_STAGE') {
-      const { postingId, candidateId, stage } = payload;
+      const { postingId, candidateId, stage, aiDecisionLog } = payload;
       const ref = adminDb.collection('Companies').doc(companyCode)
         .collection('JobPostings').doc(postingId)
         .collection('Candidates').doc(candidateId);
       
-      await ref.update({
+      const updateData: any = {
         stage,
         updatedAt: FieldValue.serverTimestamp()
-      });
+      };
+      
+      if (aiDecisionLog) {
+        updateData.aiDecisionLog = aiDecisionLog;
+      }
+      
+      await ref.update(updateData);
       return NextResponse.json({ success: true });
     }
 

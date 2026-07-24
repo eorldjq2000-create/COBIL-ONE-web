@@ -8,6 +8,9 @@ import { toast } from 'react-hot-toast';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useRecruitingAts, Candidate, JobTemplate, JobPosting } from '@/hooks/useRecruitingAts';
 import { useAuth } from '@/contexts/AuthContext';
+import JSZip from 'jszip';
+import { saveAs } from 'file-saver';
+import { LocalAiManager } from '@/lib/webllm';
 
 export default function RecruitingAtsPage() {
   const { t } = useLanguage();
@@ -112,16 +115,51 @@ export default function RecruitingAtsPage() {
     }]);
   };
 
-  const extractSarData = (candidate: Candidate) => {
-    alert(`[고영향 AI 및 개인정보 열람청구]\n지원자 ${candidate.name}님의 식별 데이터, 제출한 커스텀 답변, AI 의사결정 로그가 통합 ZIP 패키지로 추출되었습니다.`);
-    setShowSarModal(null);
+  const extractSarData = async (candidate: Candidate) => {
+    try {
+      const zip = new JSZip();
+      
+      let infoText = `[지원자 정보]\n이름: ${candidate.name}\n이메일: ${candidate.email}\n전화번호: ${candidate.phone}\n\n`;
+      
+      if (candidate.customAnswers) {
+        infoText += `[지원서 커스텀 문항 답변]\n`;
+        Object.entries(candidate.customAnswers).forEach(([q, a]) => {
+          infoText += `Q: ${q}\nA: ${a}\n\n`;
+        });
+      }
+      
+      infoText += `[EU AI Act 고영향 AI 평가 원장]\n${candidate.aiDecisionLog || 'AI 평가 기록이 없습니다.'}\n`;
+      
+      zip.file(`${candidate.name}_식별데이터_원장.txt`, infoText);
+
+      if (candidate.resumeUrl) {
+        const resumeRes = await fetch(candidate.resumeUrl);
+        const resumeBlob = await resumeRes.blob();
+        zip.file(`${candidate.name}_이력서.pdf`, resumeBlob);
+      }
+      
+      if (candidate.photoUrl) {
+        const photoRes = await fetch(candidate.photoUrl);
+        const photoBlob = await photoRes.blob();
+        zip.file(`${candidate.name}_증명사진.jpg`, photoBlob);
+      }
+      
+      const content = await zip.generateAsync({ type: 'blob' });
+      saveAs(content, `${candidate.name}_SAR_패키지.zip`);
+      
+      toast.success(t('통합 규제 패키지가 ZIP으로 추출되었습니다.'));
+      setShowSarModal(null);
+    } catch (e) {
+      console.error('SAR extraction error:', e);
+      toast.error(t('ZIP 파일 생성 중 오류가 발생했습니다. (CORS 문제일 수 있습니다)'));
+    }
   };
 
   const copyPublicLink = () => {
     if (!companyCode || !selectedPostingId) return;
     const url = `https://cobilone.cobil.kr/apply/${companyCode}/${selectedPostingId}`;
     navigator.clipboard.writeText(url);
-    alert(t('🔗 배포용 지원서 고유 링크가 복사되었습니다. 사람인/블라인드 등에 붙여넣기 하세요.'));
+    toast.success(t('🔗 배포용 지원서 고유 링크가 복사되었습니다.'));
   };
 
   const handleDragStart = (e: React.DragEvent, candidateId: string) => {
@@ -135,7 +173,40 @@ export default function RecruitingAtsPage() {
   const handleDrop = async (e: React.DragEvent, newStage: Candidate['stage']) => {
     e.preventDefault();
     if (draggedCandidateId) {
-      await updateCandidateStage(draggedCandidateId, newStage);
+      const candidateToUpdate = candidates.find(c => c.id === draggedCandidateId);
+      
+      if (newStage === 'SCREENING' && candidateToUpdate && !candidateToUpdate.aiDecisionLog) {
+        toast.loading(t('Web-LLM 모델 로딩 및 AI 평가 진행 중... (최초 로딩 시 수십 초가 소요될 수 있습니다)'), { id: 'ai-eval' });
+        
+        try {
+          const aiManager = LocalAiManager.getInstance();
+          const engine = await aiManager.initEngine();
+          
+          let prompt = `지원자 이름: ${candidateToUpdate.name}\n`;
+          if (candidateToUpdate.customAnswers) {
+            prompt += `[커스텀 답변]\n`;
+            Object.entries(candidateToUpdate.customAnswers).forEach(([q, a]) => {
+              prompt += `Q: ${q}\nA: ${a}\n`;
+            });
+          }
+          prompt += `\n위 채용 지원자의 커스텀 질문 답변을 분석하여 긍정적 요소와 리스크 요소를 객관적으로 평가하고, EU AI Act를 준수하여 왜 이러한 결론을 내렸는지 설명 가능한 형태로 2~3문장으로 논리를 서술하라. (마크다운 포맷 없이 평문 텍스트로만 작성)`;
+          
+          const replyMsg = await engine.chat.completions.create({
+            messages: [{ role: "user", content: prompt }]
+          });
+          const reply = replyMsg.choices[0].message.content || "평가 내용을 생성하지 못했습니다.";
+          
+          await updateCandidateStage(draggedCandidateId, newStage, reply);
+          toast.success(t('AI 평가가 완료되었습니다.'), { id: 'ai-eval' });
+        } catch (e: any) {
+          console.error('AI eval error:', e);
+          toast.error(`AI 평가 실패: ${e.message}`, { id: 'ai-eval' });
+          await updateCandidateStage(draggedCandidateId, newStage);
+        }
+      } else {
+        await updateCandidateStage(draggedCandidateId, newStage);
+      }
+      
       setDraggedCandidateId(null);
     }
   };

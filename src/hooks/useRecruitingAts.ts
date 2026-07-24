@@ -172,7 +172,7 @@ export function useRecruitingAts() {
     }
   };
 
-  const updateCandidateStage = async (candidateId: string, newStage: Candidate['stage']) => {
+  const updateCandidateStage = async (candidateId: string, newStage: Candidate['stage'], aiLog?: string) => {
     if (!companyCode || !selectedPostingId) return;
     try {
       const res = await fetch('/api/hr/recruiting', {
@@ -180,7 +180,7 @@ export function useRecruitingAts() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'UPDATE_CANDIDATE_STAGE',
-          payload: { postingId: selectedPostingId, candidateId, stage: newStage }
+          payload: { postingId: selectedPostingId, candidateId, stage: newStage, aiDecisionLog: aiLog }
         })
       });
       if (!res.ok) throw new Error('Failed to update stage');
