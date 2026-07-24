@@ -26,6 +26,12 @@ export interface JobPosting {
   publicToken?: string;
   formSnapshot?: any[];
   status: 'ACTIVE' | 'CLOSED';
+  deadline: string | null;
+  experienceLevel: string[];
+  education: string;
+  employmentType: string;
+  salaryDesc: string;
+  location: string;
   createdAt: any;
 }
 
@@ -207,6 +213,24 @@ export function useRecruitingAts() {
     }
   };
 
+  const updatePosting = async (postingId: string, data: any, publicToken?: string) => {
+    if (!companyCode) return;
+    try {
+      const res = await fetch('/api/hr/recruiting', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'UPDATE_POSTING',
+          payload: { postingId, data, token: publicToken }
+        })
+      });
+      if (!res.ok) throw new Error('Failed to update posting');
+    } catch (err) {
+      console.error(err);
+      alert('공고 수정 실패');
+    }
+  };
+
   return {
     templates,
     postings,
@@ -216,6 +240,7 @@ export function useRecruitingAts() {
     loading,
     createTemplate,
     createPosting,
+    updatePosting,
     closePosting,
     updateCandidateStage
   };

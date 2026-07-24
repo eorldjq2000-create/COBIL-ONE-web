@@ -51,6 +51,12 @@ export async function POST(request: NextRequest) {
         companyCode,
         jobId: postingRef.id,
         title: payload.data.title || '채용 공고',
+        deadline: payload.data.deadline || null,
+        experienceLevel: payload.data.experienceLevel || [],
+        education: payload.data.education || '',
+        employmentType: payload.data.employmentType || '',
+        salaryDesc: payload.data.salaryDesc || '',
+        location: payload.data.location || '',
         isClosed: false,
         updatedAt: FieldValue.serverTimestamp()
       });
@@ -58,6 +64,36 @@ export async function POST(request: NextRequest) {
       await batch.commit();
 
       return NextResponse.json({ success: true, id: postingRef.id });
+    }
+
+    if (action === 'UPDATE_POSTING') {
+      const { postingId, data, token } = payload;
+      const postingRef = adminDb.collection('Companies').doc(companyCode).collection('JobPostings').doc(postingId);
+      
+      const batch = adminDb.batch();
+      batch.update(postingRef, {
+        ...data,
+        updatedAt: FieldValue.serverTimestamp()
+      });
+
+      if (token) {
+        const publicRef = adminDb.collection('PublicJobs').doc(token);
+        const publicUpdate: any = { updatedAt: FieldValue.serverTimestamp() };
+        
+        if (data.title !== undefined) publicUpdate.title = data.title;
+        if (data.deadline !== undefined) publicUpdate.deadline = data.deadline;
+        if (data.experienceLevel !== undefined) publicUpdate.experienceLevel = data.experienceLevel;
+        if (data.education !== undefined) publicUpdate.education = data.education;
+        if (data.employmentType !== undefined) publicUpdate.employmentType = data.employmentType;
+        if (data.salaryDesc !== undefined) publicUpdate.salaryDesc = data.salaryDesc;
+        if (data.location !== undefined) publicUpdate.location = data.location;
+        if (data.isClosed !== undefined) publicUpdate.isClosed = data.isClosed;
+
+        batch.update(publicRef, publicUpdate);
+      }
+
+      await batch.commit();
+      return NextResponse.json({ success: true });
     }
 
     if (action === 'CLOSE_POSTING') {
