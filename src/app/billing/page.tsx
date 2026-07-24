@@ -34,6 +34,14 @@ export default function BillingSettingsPage() {
   const [agreePenalty, setAgreePenalty] = useState(false);
   const serviceCredits = appUser?.serviceCredits ?? (appUser as any)?.companyCredits ?? 0;
 
+  let trialDaysLeft = 14;
+  if (appUser?.subscription_end_date) {
+    const expireDate = appUser.subscription_end_date.toDate ? appUser.subscription_end_date.toDate() : new Date(appUser.subscription_end_date.seconds ? appUser.subscription_end_date.seconds * 1000 : appUser.subscription_end_date);
+    const now = new Date();
+    const diffTime = expireDate.getTime() - now.getTime();
+    trialDaysLeft = Math.max(0, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));
+  }
+
   useEffect(() => {
     const unsubscribe = onSnapshot(doc(db, "SystemConfig", "Pricing"), (docSnap) => {
       if (docSnap.exists()) {
@@ -183,16 +191,18 @@ export default function BillingSettingsPage() {
   return (
     <div className="p-6 md:p-10 max-w-7xl mx-auto">
         <h1 className="text-3xl font-black mb-2">{t('구독 및 빌링 설정')}</h1>
+      {trialDaysLeft > 0 && (
         <div className="mb-6 p-4 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 text-white shadow-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="text-2xl">🎉</span>
             <div>
-              <div className="font-extrabold text-base">{t('신규 및 체험 고객 14일 무상 전 모듈 100% 무제한 무료 제공!')}</div>
-              <div className="text-xs text-blue-100 mt-0.5">{t('가입 후 14일 동안은 별도 결제 없이 전 메뉴(창고, SCM, 회계, 영업, 생산, 인사, 결재)를 자유롭게 이용하실 수 있습니다.')}</div>
+              <div className="font-extrabold text-base">{t('신규 및 체험 고객 무상 전 모듈 100% 무제한 무료 제공!')}</div>
+              <div className="text-xs text-blue-100 mt-0.5">{t(`체험 기간 동안은 별도 결제 없이 전 메뉴(창고, SCM, 회계, 영업, 생산, 인사, 결재)를 자유롭게 이용하실 수 있습니다.`)}</div>
             </div>
           </div>
-          <span className="px-3 py-1 bg-white/20 backdrop-blur-md rounded-full text-xs font-bold shrink-0">{t('14일 무료 체험 중')}</span>
+          <span className="px-3 py-1 bg-white/20 backdrop-blur-md rounded-full text-xs font-bold shrink-0">{trialDaysLeft}{t('일 남음')}</span>
         </div>
+      )}
 
       {/* 보유 크레딧 및 AI 토큰 실시간 배지 */}
       <div className="mb-4 p-4 rounded-2xl bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-emerald-500/10 border border-emerald-200 dark:border-emerald-800 flex items-center justify-between">
