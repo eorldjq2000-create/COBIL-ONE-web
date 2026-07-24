@@ -99,6 +99,17 @@ export function useFinanceDashboard() {
         };
       });
 
+      // 5. Mock Data Fallback (데이터가 없을 경우 난수 발생)
+      if (expSnap.empty && revSnap.empty) {
+        chartData.forEach(m => {
+          m.revenue = Math.floor(Math.random() * 50000000) + 20000000; // 2,000만 ~ 7,000만
+          m.cogs = Math.floor(Math.random() * 20000000) + 10000000; // 1,000만 ~ 3,000만
+          m.margin = Number(((m.revenue - m.cogs) / m.revenue * 100).toFixed(1));
+        });
+        currentMonthExpected = Math.floor(Math.random() * 30000000) + 10000000;
+        monthlyRev[months[5].str] = chartData[5].revenue;
+      }
+
       setMarginData(chartData);
       setExpectedReceivables(currentMonthExpected);
       setAccumRevenue(monthlyRev[months[5].str]); // Current month total revenue
