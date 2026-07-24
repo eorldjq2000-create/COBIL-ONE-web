@@ -12,9 +12,10 @@ export async function POST(request: Request) {
     const phone = formData.get('phone') as string;
     const talentPoolConsent = formData.get('talentPoolConsent') === 'true';
     const customAnswersStr = formData.get('customAnswers') as string;
-    const resumeFile = formData.get('resume') as File | null;
+    const resumeUrl = formData.get('resumeUrl') as string;
+    const candidateIdFromClient = formData.get('candidateId') as string;
 
-    if (!companyCode || !jobId || !name || !email) {
+    if (!companyCode || !jobId || !name || !email || !resumeUrl || !candidateIdFromClient) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
@@ -27,33 +28,8 @@ export async function POST(request: Request) {
       }
     }
 
-    const candidateRef = adminDb.collection('Companies').doc(companyCode).collection('JobPostings').doc(jobId).collection('Candidates').doc();
+    const candidateRef = adminDb.collection('Companies').doc(companyCode).collection('JobPostings').doc(jobId).collection('Candidates').doc(candidateIdFromClient);
     const candidateId = candidateRef.id;
-
-    let resumeUrl = '';
-
-    if (resumeFile && resumeFile.size > 0) {
-      const buffer = Buffer.from(await resumeFile.arrayBuffer());
-      let bucketName = process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || process.env.FIREBASE_STORAGE_BUCKET;
-      
-      if (bucketName && bucketName.includes('.firebasestorage.app')) {
-        bucketName = bucketName.replace('.firebasestorage.app', '.appspot.com');
-      }
-      
-      const bucket = adminStorage.bucket(bucketName);
-      const fileName = `resumes/${companyCode}/${jobId}/${candidateId}_${resumeFile.name}`;
-      const file = bucket.file(fileName);
-      
-      await file.save(buffer, {
-        contentType: resumeFile.type,
-      });
-
-      const [url] = await file.getSignedUrl({
-        action: 'read',
-        expires: '01-01-2099',
-      });
-      resumeUrl = url;
-    }
 
     await candidateRef.set({
       name,

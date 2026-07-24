@@ -34,10 +34,44 @@ export default function ApplyForm({ companyCode, jobId, questions }: ApplyFormPr
     setSubmitting(true);
     
     try {
+      // 1. Get signed URL for direct upload
+      const urlRes = await fetch('/api/apply/upload-url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fileName: resumeFile.name,
+          contentType: resumeFile.type,
+          companyCode,
+          jobId
+        })
+      });
+
+      if (!urlRes.ok) {
+        const errorData = await urlRes.text();
+        throw new Error('Upload URL generation failed: ' + errorData);
+      }
+
+      const { uploadUrl, readUrl, candidateId } = await urlRes.json();
+
+      // 2. Upload file directly to GCP bucket
+      const uploadRes = await fetch(uploadUrl, {
+        method: 'PUT',
+        body: resumeFile,
+        headers: {
+          'Content-Type': resumeFile.type
+        }
+      });
+
+      if (!uploadRes.ok) {
+        throw new Error('Failed to upload file to storage');
+      }
+
+      // 3. Submit application data
       const fd = new FormData(e.target as HTMLFormElement);
       fd.append('companyCode', companyCode);
       fd.append('jobId', jobId);
-      fd.set('resume', resumeFile);
+      fd.append('resumeUrl', readUrl);
+      fd.append('candidateId', candidateId);
 
       // Collect custom answers
       const customAnswers: Record<string, string> = {};
