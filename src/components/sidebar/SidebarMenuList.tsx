@@ -271,7 +271,7 @@ export default function SidebarMenuList({
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
       {/* Scrollable Nav Area */}
-      <nav className="flex-1 overflow-y-auto px-4 py-4 space-y-1.5 custom-scrollbar">
+      <nav className="flex-1 overflow-y-auto px-4 pt-4 pb-32 space-y-1.5 custom-scrollbar">
         {/* 1위치: 메인 대시보드 */}
         <NavItem 
           href="/dashboard" 

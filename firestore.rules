@@ -11,6 +11,12 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // [FINAL PATCH] CollectionGroup 쿼리용 규칙 (LowStock, Expiring Items Dashboard)
+    match /{path=**}/Items/{itemId} {
+      // Items 내부의 company_code와 로그인한 유저의 company_code가 일치할 때만 읽기 허용
+      allow read: if isAuthenticated() && resource.data.company_code == getUserCompanyCode();
+    }
+
     
     function isAuthenticated() { return request.auth != null; }
     function hasUserProfile() { return exists(/databases/$(database)/documents/Users/$(request.auth.uid)); }
