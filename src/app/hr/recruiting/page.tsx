@@ -10,7 +10,8 @@ import { useAuth } from '@/contexts/AuthContext';
 
 export default function RecruitingAtsPage() {
   const { t } = useLanguage();
-  const { companyCode } = useAuth();
+  const { appUser } = useAuth();
+  const companyCode = appUser?.company_code;
   
   const {
     templates,

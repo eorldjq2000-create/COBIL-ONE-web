@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { adminDb, adminStorage } from '@/lib/firebase-admin';
-import * as admin from 'firebase-admin';
+import { FieldValue } from 'firebase-admin/firestore';
 
 export async function POST(request: Request) {
   try {
@@ -60,7 +60,7 @@ export async function POST(request: Request) {
       resumeUrl,
       aiScore: 0,
       aiDecisionLog: '',
-      appliedAt: admin.firestore.FieldValue.serverTimestamp(),
+      appliedAt: FieldValue.serverTimestamp(),
     });
 
     return NextResponse.json({ success: true, candidateId });

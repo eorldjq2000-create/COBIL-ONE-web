@@ -44,7 +44,8 @@ export interface Candidate {
 }
 
 export function useRecruitingAts() {
-  const { user, companyCode } = useAuth();
+  const { appUser } = useAuth();
+  const companyCode = appUser?.company_code;
   
   const [templates, setTemplates] = useState<JobTemplate[]>([]);
   const [postings, setPostings] = useState<JobPosting[]>([]);
