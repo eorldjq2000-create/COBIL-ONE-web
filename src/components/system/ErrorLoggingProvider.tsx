@@ -71,7 +71,7 @@ export default function ErrorLoggingProvider({
             url: window.location.href,
             userAgent: window.navigator.userAgent,
             userId: currentUser?.uid || "anonymous",
-            companyCode: appUser?.companyCode || "anonymous",
+            companyCode: appUser?.company_code || "anonymous",
           }),
         });
       } catch (e) {
