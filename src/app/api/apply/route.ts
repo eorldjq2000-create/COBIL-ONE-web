@@ -13,6 +13,7 @@ export async function POST(request: Request) {
     const talentPoolConsent = formData.get('talentPoolConsent') === 'true';
     const customAnswersStr = formData.get('customAnswers') as string;
     const resumeUrl = formData.get('resumeUrl') as string;
+    const photoUrl = formData.get('photoUrl') as string;
     const candidateIdFromClient = formData.get('candidateId') as string;
 
     if (!companyCode || !jobId || !name || !email || !resumeUrl || !candidateIdFromClient) {
@@ -45,6 +46,7 @@ export async function POST(request: Request) {
       talentPoolConsent,
       customAnswers,
       resumeUrl,
+      photoUrl,
       aiScore: 0,
       aiDecisionLog: '',
       appliedAt: FieldValue.serverTimestamp(),
