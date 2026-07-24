@@ -144,15 +144,23 @@ export async function POST(request: NextRequest) {
       const success = await adminDb.runTransaction(async (transaction) => {
         const companyDoc = await transaction.get(companyRef);
         if (!companyDoc.exists) return false;
-        const currentBalance = companyDoc.data()?.ai_token_balance || 0;
+        const data = companyDoc.data();
+        let currentBalance = data?.ai_token_balance;
         
-        if (currentBalance < COIN_COST) {
-          throw new Error('NOT_ENOUGH_COIN');
+        if (currentBalance === undefined) {
+          // Field does not exist, assume default 10000 tokens
+          currentBalance = 10000;
+          transaction.update(companyRef, {
+            ai_token_balance: 10000 - COIN_COST
+          });
+        } else {
+          if (currentBalance < COIN_COST) {
+            throw new Error('NOT_ENOUGH_COIN');
+          }
+          transaction.update(companyRef, {
+            ai_token_balance: FieldValue.increment(-COIN_COST)
+          });
         }
-        
-        transaction.update(companyRef, {
-          ai_token_balance: FieldValue.increment(-COIN_COST)
-        });
         return true;
       });
       

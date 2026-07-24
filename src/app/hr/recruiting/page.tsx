@@ -135,15 +135,23 @@ export default function RecruitingAtsPage() {
       zip.file(`${candidate.name}_식별데이터_원장.txt`, infoText);
 
       if (candidate.resumeUrl) {
-        const resumeRes = await fetch(candidate.resumeUrl);
-        const resumeBlob = await resumeRes.blob();
-        zip.file(`${candidate.name}_이력서.pdf`, resumeBlob);
+        try {
+          const resumeRes = await fetch(candidate.resumeUrl);
+          const resumeBlob = await resumeRes.blob();
+          zip.file(`${candidate.name}_이력서.pdf`, resumeBlob);
+        } catch (err) {
+          zip.file(`${candidate.name}_이력서_다운로드_실패.txt`, `보안(CORS) 정책으로 인해 파일을 직접 압축하지 못했습니다.\n아래 원본 링크에서 확인해주세요:\n${candidate.resumeUrl}`);
+        }
       }
       
       if (candidate.photoUrl) {
-        const photoRes = await fetch(candidate.photoUrl);
-        const photoBlob = await photoRes.blob();
-        zip.file(`${candidate.name}_증명사진.jpg`, photoBlob);
+        try {
+          const photoRes = await fetch(candidate.photoUrl);
+          const photoBlob = await photoRes.blob();
+          zip.file(`${candidate.name}_증명사진.jpg`, photoBlob);
+        } catch (err) {
+          zip.file(`${candidate.name}_증명사진_다운로드_실패.txt`, `보안(CORS) 정책으로 인해 파일을 직접 압축하지 못했습니다.\n아래 원본 링크에서 확인해주세요:\n${candidate.photoUrl}`);
+        }
       }
       
       const content = await zip.generateAsync({ type: 'blob' });
