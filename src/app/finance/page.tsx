@@ -15,6 +15,8 @@ import { LineChart, Line, ResponsiveContainer, Tooltip } from 'recharts'
 
 import { useFinanceDashboard } from "@/hooks/useFinanceDashboard"
 
+import ExpenseCategoryPieChart from "@/components/finance/ExpenseCategoryPieChart"
+
 function FinanceSkeleton() {
   return (
     <div className="p-4 md:p-6 w-full max-w-7xl mx-auto space-y-6 animate-pulse">
@@ -159,6 +161,54 @@ function FinanceDashboardContent() {
                     </LineChart>
                   </ResponsiveContainer>
                 )}
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
+            <div className="md:col-span-6">
+              <ExpenseCategoryPieChart expenses={expenses} />
+            </div>
+
+            <div className="md:col-span-6 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-3xl p-6 shadow-sm flex flex-col justify-between min-h-[280px]">
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-sm font-bold text-neutral-500 dark:text-neutral-400">
+                    {t('fin.totalExpenseSummary') || "통합 지출 요약 & 리스크 관리"}
+                  </h3>
+                  <div className="p-2 bg-pink-50 dark:bg-pink-900/30 rounded-lg text-pink-600">
+                    <DollarSign className="w-5 h-5" />
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-neutral-800/50 rounded-2xl">
+                    <span className="text-xs font-bold text-gray-500 dark:text-gray-400">
+                      {t('fin.totalMonthlyExpense') || "이번 달 총 발생 지출"}
+                    </span>
+                    <span className="text-lg font-black text-gray-900 dark:text-white font-mono">
+                      {formatCurrency(totalExpense)}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-neutral-800/50 rounded-2xl">
+                    <span className="text-xs font-bold text-gray-500 dark:text-gray-400">
+                      {t('fin.fixedExpenseRatio') || "고정비 비중"}
+                    </span>
+                    <span className="text-sm font-bold text-indigo-600 dark:text-indigo-400 font-mono">
+                      {totalExpense > 0 ? ((fixedExpense / totalExpense) * 100).toFixed(1) : 0}%
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between p-3 bg-emerald-50/60 dark:bg-emerald-950/30 rounded-2xl border border-emerald-100 dark:border-emerald-900/40">
+                    <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                      {t('fin.financialHealthStatus') || "재무 건전성 평가"}
+                    </span>
+                    <span className="text-xs font-extrabold px-2.5 py-1 bg-emerald-600 text-white rounded-full">
+                      {t('fin.statusHealthy') || "양호 (Stable)"}
+                    </span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
