@@ -40,10 +40,29 @@ export function useTaxFinance() {
 
   // 모달 상태
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isManualCardModalOpen, setIsManualCardModalOpen] = useState(false);
   const [invoiceType, setInvoiceType] = useState<"매출" | "매입">("매출");
   const [client, setClient] = useState("");
   const [supplyAmount, setSupplyAmount] = useState<number | "">("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // 글로벌 API 연동 상태
+  const [isPopbillEnabled, setIsPopbillEnabled] = useState(false);
+  const [isCodefCardEnabled, setIsCodefCardEnabled] = useState(false);
+
+  // 0. API 글로벌 상태 구독
+  useEffect(() => {
+    import("firebase/firestore").then(({ doc, onSnapshot }) => {
+      const unsub = onSnapshot(doc(db, "system_config", "global_apis"), (snapshot) => {
+        if (snapshot.exists()) {
+          const data = snapshot.data();
+          setIsPopbillEnabled(data.tax_invoice_enabled ?? false);
+          setIsCodefCardEnabled(data.card_enabled ?? false);
+        }
+      }, (err) => console.error("Global APIs config error:", err));
+      return () => unsub();
+    });
+  }, []);
 
   // 1. TaxInvoices 실시간 구독
   useEffect(() => {
@@ -148,11 +167,15 @@ export function useTaxFinance() {
     setTimeout(() => {
       setIsScraping(false);
       toast.success(t('국세청 Hometax & 카드사 수집이 완료되었습니다.'));
-    }, 1200);
+    }, 2000);
   };
 
-  const salesTax = taxInvoices.filter(tItem => tItem.type === '매출').reduce((acc, curr) => acc + curr.tax_amount, 0);
-  const purchaseTax = taxInvoices.filter(tItem => tItem.type === '매입').reduce((acc, curr) => acc + curr.tax_amount, 0);
+  const handleOpenCardManual = () => {
+    setIsManualCardModalOpen(true);
+  };
+
+  const salesTax = taxInvoices.filter(i => i.type === '매출').reduce((acc, curr) => acc + curr.tax_amount, 0);
+  const purchaseTax = taxInvoices.filter(i => i.type === '매입').reduce((acc, curr) => acc + curr.tax_amount, 0);
   const estimatedVatPayable = salesTax - purchaseTax;
 
   return {
@@ -164,6 +187,10 @@ export function useTaxFinance() {
     isScraping,
     isModalOpen,
     setIsModalOpen,
+    isManualCardModalOpen,
+    setIsManualCardModalOpen,
+    isPopbillEnabled,
+    isCodefCardEnabled,
     invoiceType,
     setInvoiceType,
     client,
@@ -173,6 +200,7 @@ export function useTaxFinance() {
     isSubmitting,
     handleCreateTaxInvoice,
     handleRunScraping,
+    handleOpenCardManual,
     salesTax,
     purchaseTax,
     estimatedVatPayable

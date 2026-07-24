@@ -2,11 +2,12 @@
 
 import React from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
-import { ArrowLeft, Landmark, RefreshCw, FileText, Plus, AlertCircle } from "lucide-react";
+import { ArrowLeft, Landmark, RefreshCw, FileText, Plus, AlertCircle, Sparkles, PencilLine } from "lucide-react";
 import Link from "next/link";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useTaxFinance } from '@/hooks/useTaxFinance';
 import TaxModal from '@/components/finance/TaxModal';
+import ManualCardModal from '@/components/finance/ManualCardModal';
 
 export default function TaxFinancePage() {
   const { t, formatCurrency } = useLanguage();
@@ -19,6 +20,10 @@ export default function TaxFinancePage() {
     isScraping,
     isModalOpen,
     setIsModalOpen,
+    isManualCardModalOpen,
+    setIsManualCardModalOpen,
+    isPopbillEnabled,
+    isCodefCardEnabled,
     invoiceType,
     setInvoiceType,
     client,
@@ -28,6 +33,7 @@ export default function TaxFinancePage() {
     isSubmitting,
     handleCreateTaxInvoice,
     handleRunScraping,
+    handleOpenCardManual,
     salesTax,
     purchaseTax,
     estimatedVatPayable
@@ -48,11 +54,34 @@ export default function TaxFinancePage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <button onClick={() => setIsModalOpen(true)} className="flex items-center gap-1.5 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs shadow transition">
-              <Plus className="w-4 h-4" />{t('세금계산서 발급')}
+            <button 
+              onClick={() => setIsModalOpen(true)} 
+              className={`flex items-center gap-1.5 px-4 py-2.5 rounded-xl font-bold text-xs shadow transition ${
+                isPopbillEnabled 
+                  ? 'bg-blue-600 hover:bg-blue-700 text-white' 
+                  : 'bg-neutral-800 hover:bg-neutral-900 dark:bg-neutral-100 dark:hover:bg-white text-white dark:text-neutral-900'
+              }`}
+            >
+              {isPopbillEnabled ? (
+                <><Sparkles className="w-4 h-4 text-yellow-300" />{t('Popbill 연동 발급')}</>
+              ) : (
+                <><PencilLine className="w-4 h-4" />{t('수동 세금계산서 기장')}</>
+              )}
             </button>
-            <button onClick={handleRunScraping} disabled={isScraping} className="flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs shadow transition disabled:opacity-50">
-              <RefreshCw className={`w-4 h-4 ${isScraping ? 'animate-spin' : ''}`} />{t('홈택스/카드 Scraping')}
+            <button 
+              onClick={isCodefCardEnabled ? handleRunScraping : handleOpenCardManual} 
+              disabled={isScraping} 
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs shadow transition disabled:opacity-50 ${
+                isCodefCardEnabled
+                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                  : 'bg-neutral-800 hover:bg-neutral-900 dark:bg-neutral-100 dark:hover:bg-white text-white dark:text-neutral-900'
+              }`}
+            >
+              {isCodefCardEnabled ? (
+                <><RefreshCw className={`w-4 h-4 ${isScraping ? 'animate-spin' : ''}`} />{t('CODEF 실시간 스크래핑')}</>
+              ) : (
+                <><PencilLine className="w-4 h-4" />{t('법인카드 내역 수동 등록')}</>
+              )}
             </button>
           </div>
         </div>
@@ -158,6 +187,11 @@ export default function TaxFinancePage() {
         supplyAmount={supplyAmount}
         setSupplyAmount={setSupplyAmount}
         isSubmitting={isSubmitting}
+      />
+      
+      <ManualCardModal
+        isOpen={isManualCardModalOpen}
+        onClose={() => setIsManualCardModalOpen(false)}
       />
     </SubscriptionGuard>
   );
