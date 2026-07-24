@@ -43,5 +43,9 @@ export function getAdminApp() {
   }
 }
 
+import { getStorage } from 'firebase-admin/storage';
+
 export const adminApp = getAdminApp();
 export const getAdminDb = () => getFirestore(adminApp);
+export const adminDb = getFirestore(adminApp);
+export const adminStorage = getStorage(adminApp);

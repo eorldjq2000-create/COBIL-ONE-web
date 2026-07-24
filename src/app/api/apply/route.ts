@@ -34,7 +34,8 @@ export async function POST(request: Request) {
 
     if (resumeFile && resumeFile.size > 0) {
       const buffer = Buffer.from(await resumeFile.arrayBuffer());
-      const bucket = adminStorage.bucket();
+      const bucketName = process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || process.env.FIREBASE_STORAGE_BUCKET;
+      const bucket = adminStorage.bucket(bucketName);
       const fileName = `resumes/${companyCode}/${jobId}/${candidateId}_${resumeFile.name}`;
       const file = bucket.file(fileName);
       
