@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
-import { ArrowLeft, UserPlus, Database, AlertOctagon, BrainCircuit, Download, Search, FileText, Settings, Copy, CheckCircle2, ChevronDown, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, UserPlus, Database, AlertOctagon, BrainCircuit, Download, Search, FileText, Settings, Copy, CheckCircle2, ChevronDown, Plus, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { toast } from 'react-hot-toast';
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -23,6 +23,7 @@ export default function RecruitingAtsPage() {
     loading,
     createTemplate,
     createPosting,
+    closePosting,
     updateCandidateStage
   } = useRecruitingAts();
 
@@ -220,21 +221,45 @@ export default function RecruitingAtsPage() {
             <div className="flex items-center gap-3">
               <Link className="w-5 h-5 text-indigo-600 dark:text-indigo-400" href={`/apply/${postings.find(p => p.id === selectedPostingId)?.publicToken || `${companyCode}/${selectedPostingId}`}`} />
               <div>
-                <h4 className="font-bold text-indigo-900 dark:text-indigo-200">{t('외부 배포용 Public 링크')}</h4>
+                <h4 className="font-bold text-indigo-900 dark:text-indigo-200 flex items-center gap-2">
+                  {t('외부 배포용 Public 링크')}
+                  {postings.find(p => p.id === selectedPostingId)?.status === 'CLOSED' && (
+                    <span className="text-xs bg-gray-500 text-white px-2 py-0.5 rounded-full">{t('마감됨')}</span>
+                  )}
+                </h4>
                 <p className="text-sm text-indigo-600 dark:text-indigo-400">cobilone.cobil.kr/apply/{postings.find(p => p.id === selectedPostingId)?.publicToken || `${companyCode}/${selectedPostingId}`}</p>
               </div>
             </div>
-            <button 
-              onClick={() => {
-                const token = postings.find(p => p.id === selectedPostingId)?.publicToken;
-                const link = `https://cobilone.cobil.kr/apply/${token || `${companyCode}/${selectedPostingId}`}`;
-                navigator.clipboard.writeText(link);
-                toast.success(t('공고 링크가 복사되었습니다.'));
-              }} 
-              className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-neutral-900 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/30 rounded-lg font-bold border border-indigo-200 dark:border-indigo-800 transition-colors"
-            >
-              <Copy className="w-4 h-4" /> {t('링크 복사')}
-            </button>
+            <div className="flex items-center gap-2">
+              <button 
+                onClick={() => {
+                  const token = postings.find(p => p.id === selectedPostingId)?.publicToken;
+                  const link = `https://cobilone.cobil.kr/apply/${token || `${companyCode}/${selectedPostingId}`}`;
+                  navigator.clipboard.writeText(link);
+                  toast.success(t('공고 링크가 복사되었습니다.'));
+                }} 
+                className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-neutral-900 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/30 rounded-lg font-bold border border-indigo-200 dark:border-indigo-800 transition-colors"
+              >
+                <Copy className="w-4 h-4" /> {t('링크 복사')}
+              </button>
+              
+              {postings.find(p => p.id === selectedPostingId)?.status !== 'CLOSED' && (
+                <button
+                  onClick={async () => {
+                    if (confirm(t('이 채용 공고를 마감하시겠습니까? 더 이상 지원을 받을 수 없으며 복구할 수 없습니다.'))) {
+                      const post = postings.find(p => p.id === selectedPostingId);
+                      if (post) {
+                        await closePosting(post.id, post.publicToken);
+                        toast.success(t('공고가 마감되었습니다.'));
+                      }
+                    }
+                  }}
+                  className="flex items-center gap-2 px-4 py-2 bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-900/20 dark:text-rose-400 dark:hover:bg-rose-900/40 rounded-lg font-bold border border-rose-200 dark:border-rose-800 transition-colors"
+                >
+                  <X className="w-4 h-4" /> {t('공고 마감')}
+                </button>
+              )}
+            </div>
           </div>
         )}
 
