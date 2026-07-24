@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
 import { ArrowLeft, UserPlus, Database, AlertOctagon, BrainCircuit, Download, Search, FileText, Settings, Copy, CheckCircle2, ChevronDown, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
+import { toast } from 'react-hot-toast';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useRecruitingAts, Candidate, JobTemplate } from '@/hooks/useRecruitingAts';
 import { useAuth } from '@/contexts/AuthContext';
@@ -214,16 +215,24 @@ export default function RecruitingAtsPage() {
         )}
 
         {/* 선택된 공고의 URL 배포 패널 */}
-        {selectedPostingId && (
+        {selectedPostingId && postings.find(p => p.id === selectedPostingId) && (
           <div className="mb-6 p-4 bg-indigo-50 dark:bg-indigo-900/10 border border-indigo-200 dark:border-indigo-800/50 rounded-xl flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <Link className="w-5 h-5 text-indigo-600 dark:text-indigo-400" href={`/apply/${companyCode}/${selectedPostingId}`} />
+              <Link className="w-5 h-5 text-indigo-600 dark:text-indigo-400" href={`/apply/${postings.find(p => p.id === selectedPostingId)?.publicToken || `${companyCode}/${selectedPostingId}`}`} />
               <div>
                 <h4 className="font-bold text-indigo-900 dark:text-indigo-200">{t('외부 배포용 Public 링크')}</h4>
-                <p className="text-sm text-indigo-600 dark:text-indigo-400">cobilone.cobil.kr/apply/{companyCode}/{selectedPostingId}</p>
+                <p className="text-sm text-indigo-600 dark:text-indigo-400">cobilone.cobil.kr/apply/{postings.find(p => p.id === selectedPostingId)?.publicToken || `${companyCode}/${selectedPostingId}`}</p>
               </div>
             </div>
-            <button onClick={copyPublicLink} className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-neutral-900 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/30 rounded-lg font-bold border border-indigo-200 dark:border-indigo-800 transition-colors">
+            <button 
+              onClick={() => {
+                const token = postings.find(p => p.id === selectedPostingId)?.publicToken;
+                const link = `https://cobilone.cobil.kr/apply/${token || `${companyCode}/${selectedPostingId}`}`;
+                navigator.clipboard.writeText(link);
+                toast.success(t('공고 링크가 복사되었습니다.'));
+              }} 
+              className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-neutral-900 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/30 rounded-lg font-bold border border-indigo-200 dark:border-indigo-800 transition-colors"
+            >
               <Copy className="w-4 h-4" /> {t('링크 복사')}
             </button>
           </div>

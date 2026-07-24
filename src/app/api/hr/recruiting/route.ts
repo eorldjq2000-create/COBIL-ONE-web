@@ -33,13 +33,53 @@ export async function POST(request: NextRequest) {
     }
 
     if (action === 'CREATE_POSTING') {
-      const ref = adminDb.collection('Companies').doc(companyCode).collection('JobPostings').doc();
-      await ref.set({
+      const token = Math.random().toString(36).substring(2, 13);
+      const postingRef = adminDb.collection('Companies').doc(companyCode).collection('JobPostings').doc();
+      const publicRef = adminDb.collection('PublicJobs').doc(token);
+
+      const batch = adminDb.batch();
+
+      batch.set(postingRef, {
         ...payload.data,
+        publicToken: token,
         status: 'ACTIVE',
         createdAt: FieldValue.serverTimestamp()
       });
-      return NextResponse.json({ success: true, id: ref.id });
+
+      batch.set(publicRef, {
+        token,
+        companyCode,
+        jobId: postingRef.id,
+        title: payload.data.title || '채용 공고',
+        isClosed: false,
+        updatedAt: FieldValue.serverTimestamp()
+      });
+
+      await batch.commit();
+
+      return NextResponse.json({ success: true, id: postingRef.id });
+    }
+
+    if (action === 'CLOSE_POSTING') {
+      const { postingId, token } = payload;
+      const postingRef = adminDb.collection('Companies').doc(companyCode).collection('JobPostings').doc(postingId);
+      
+      const batch = adminDb.batch();
+      batch.update(postingRef, {
+        status: 'CLOSED',
+        updatedAt: FieldValue.serverTimestamp()
+      });
+
+      if (token) {
+        const publicRef = adminDb.collection('PublicJobs').doc(token);
+        batch.update(publicRef, {
+          isClosed: true,
+          updatedAt: FieldValue.serverTimestamp()
+        });
+      }
+
+      await batch.commit();
+      return NextResponse.json({ success: true });
     }
 
     if (action === 'UPDATE_CANDIDATE_STAGE') {

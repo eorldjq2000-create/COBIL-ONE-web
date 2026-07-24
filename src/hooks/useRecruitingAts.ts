@@ -23,6 +23,7 @@ export interface JobPosting {
   maxPay?: number;
   isComplianceChecked: boolean;
   templateId?: string;
+  publicToken?: string;
   formSnapshot?: any[];
   status: 'ACTIVE' | 'CLOSED';
   createdAt: any;
@@ -188,6 +189,24 @@ export function useRecruitingAts() {
     }
   };
 
+  const closePosting = async (postingId: string, publicToken?: string) => {
+    if (!companyCode) return;
+    try {
+      const res = await fetch('/api/hr/recruiting', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'CLOSE_POSTING',
+          payload: { postingId, token: publicToken }
+        })
+      });
+      if (!res.ok) throw new Error('Failed to close posting');
+    } catch (err) {
+      console.error(err);
+      alert('공고 마감 실패');
+    }
+  };
+
   return {
     templates,
     postings,
@@ -197,6 +216,7 @@ export function useRecruitingAts() {
     loading,
     createTemplate,
     createPosting,
+    closePosting,
     updateCandidateStage
   };
 }
