@@ -107,7 +107,7 @@ export default function ErrorLoggingProvider({
       window.removeEventListener("error", onWindowError);
       window.removeEventListener("unhandledrejection", onUnhandledRejection);
     };
-  }, [user]);
+  }, [appUser, currentUser]);
 
   return <>{children}</>;
 }
