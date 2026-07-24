@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { db } from "@/lib/firebase";
@@ -46,23 +46,52 @@ export function useTaxFinance() {
   const [supplyAmount, setSupplyAmount] = useState<number | "">("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // 글로벌 API 연동 상태
+  // 글로벌 & 테넌트 API 연동 상태
   const [isPopbillEnabled, setIsPopbillEnabled] = useState(false);
   const [isCodefCardEnabled, setIsCodefCardEnabled] = useState(false);
 
-  // 0. API 글로벌 상태 구독
+  // 0. API 글로벌/테넌트 상태 구독 (Fallback 구조)
   useEffect(() => {
+    let globalUnsub = () => {};
+    let tenantUnsub = () => {};
+
     import("firebase/firestore").then(({ doc, onSnapshot }) => {
-      const unsub = onSnapshot(doc(db, "system_config", "global_apis"), (snapshot) => {
+      let globalPopbill = false;
+      let globalCodef = false;
+
+      // 1. 글로벌 설정 감시
+      globalUnsub = onSnapshot(doc(db, "system_config", "global_apis"), (snapshot) => {
         if (snapshot.exists()) {
           const data = snapshot.data();
-          setIsPopbillEnabled(data.tax_invoice_enabled ?? false);
-          setIsCodefCardEnabled(data.card_enabled ?? false);
+          globalPopbill = data.tax_invoice_enabled ?? false;
+          globalCodef = data.card_enabled ?? false;
+          setIsPopbillEnabled(globalPopbill);
+          setIsCodefCardEnabled(globalCodef);
         }
-      }, (err) => console.error("Global APIs config error:", err));
-      return () => unsub();
+      });
+
+      // 2. 테넌트(회사)별 설정 감시 (있으면 글로벌 설정 덮어쓰기)
+      if (appUser?.company_code) {
+        tenantUnsub = onSnapshot(doc(db, "Companies", appUser.company_code, "config", "apis"), (snapshot) => {
+          if (snapshot.exists()) {
+            const data = snapshot.data();
+            // 테넌트 설정이 우선 (만약 값이 없다면 글로벌 Fallback)
+            setIsPopbillEnabled(data.tax_invoice_enabled ?? globalPopbill);
+            setIsCodefCardEnabled(data.card_enabled ?? globalCodef);
+          } else {
+            // 테넌트 설정 문서가 아예 없으면 글로벌 설정 따름
+            setIsPopbillEnabled(globalPopbill);
+            setIsCodefCardEnabled(globalCodef);
+          }
+        });
+      }
     });
-  }, []);
+
+    return () => {
+      globalUnsub();
+      tenantUnsub();
+    };
+  }, [appUser?.company_code]);
 
   // 1. TaxInvoices 실시간 구독
   useEffect(() => {
@@ -162,12 +191,34 @@ export function useTaxFinance() {
     }
   };
 
-  const handleRunScraping = () => {
+  const handleRunScraping = async () => {
     setIsScraping(true);
-    setTimeout(() => {
+    try {
+      // 향후 실제 API 호출 로직으로 교체될 부분 (현재는 고의로 에러 발생 시뮬레이션)
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      
+      // 임시로 무조건 에러를 뿜어서 수동 유도 팝업을 테스트하도록 함
+      throw new Error("Scraping API not fully implemented yet");
+      
+      // setIsScraping(false);
+      // toast.success(t('국세청 Hometax & 카드사 수집이 완료되었습니다.'));
+    } catch (error) {
       setIsScraping(false);
-      toast.success(t('국세청 Hometax & 카드사 수집이 완료되었습니다.'));
-    }, 2000);
+      toast((toastInstance) => (
+        <div className="flex flex-col gap-3">
+          <p className="font-bold text-sm">{t('스크래핑 연동 중 오류가 발생했습니다.')}</p>
+          <button 
+            onClick={() => {
+              toast.dismiss(toastInstance.id);
+              handleOpenCardManual();
+            }}
+            className="px-3 py-2 bg-neutral-900 text-white rounded-lg text-xs font-bold w-full"
+          >
+            {t('법인카드 수동 등록하기')}
+          </button>
+        </div>
+      ), { duration: 5000, icon: '⚠️' });
+    }
   };
 
   const handleOpenCardManual = () => {

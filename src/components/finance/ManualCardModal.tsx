@@ -18,10 +18,30 @@ export default function ManualCardModal({ isOpen, onClose }: ManualCardModalProp
   const [cardNo, setCardNo] = useState('');
   const [approvedAt, setApprovedAt] = useState(new Date().toISOString().slice(0, 16));
   const [merchantName, setMerchantName] = useState('');
+  
   const [amount, setAmount] = useState<number | ''>('');
+  const [supplyValue, setSupplyValue] = useState<number>(0);
+  const [taxValue, setTaxValue] = useState<number>(0);
+  
+  const [deductibleStatus, setDeductibleStatus] = useState<'DEDUCTIBLE' | 'NON_DEDUCTIBLE'>('DEDUCTIBLE');
+  const [categoryRecommendation, setCategoryRecommendation] = useState('복리후생비');
+  
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!isOpen) return null;
+
+  const handleAmountChange = (val: number) => {
+    setAmount(val || '');
+    if (val) {
+      const supply = Math.round(val / 1.1);
+      const tax = val - supply;
+      setSupplyValue(supply);
+      setTaxValue(tax);
+    } else {
+      setSupplyValue(0);
+      setTaxValue(0);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -39,6 +59,12 @@ export default function ManualCardModal({ isOpen, onClose }: ManualCardModalProp
         approved_at: formattedDate,
         merchant_name: merchantName.trim(),
         amount: Number(amount),
+        supply_value: supplyValue,
+        tax_value: taxValue,
+        deductibleStatus,
+        categoryRecommendation,
+        entryType: "MANUAL",
+        isScrapped: false,
         created_at: serverTimestamp()
       });
 
@@ -46,7 +72,11 @@ export default function ManualCardModal({ isOpen, onClose }: ManualCardModalProp
       setCardNo('');
       setMerchantName('');
       setAmount('');
+      setSupplyValue(0);
+      setTaxValue(0);
       setApprovedAt(new Date().toISOString().slice(0, 16));
+      setDeductibleStatus('DEDUCTIBLE');
+      setCategoryRecommendation('복리후생비');
       onClose();
     } catch (error) {
       console.error('Error adding manual card log:', error);
@@ -94,13 +124,64 @@ export default function ManualCardModal({ isOpen, onClose }: ManualCardModalProp
               <input 
                 type="number" 
                 value={amount} 
-                onChange={(e) => setAmount(Number(e.target.value) || '')} 
+                onChange={(e) => handleAmountChange(Number(e.target.value))} 
                 required 
                 placeholder="0"
                 min="1"
                 className="w-full bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl px-4 py-2.5 text-sm font-bold font-mono focus:ring-2 focus:ring-blue-500 outline-none transition" 
               />
             </div>
+            
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('공급가액')}</label>
+                <input 
+                  type="number" 
+                  value={supplyValue} 
+                  onChange={(e) => setSupplyValue(Number(e.target.value) || 0)} 
+                  className="w-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl px-4 py-2 text-sm font-mono focus:ring-2 focus:ring-blue-500 outline-none transition" 
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('부가세')}</label>
+                <input 
+                  type="number" 
+                  value={taxValue} 
+                  onChange={(e) => setTaxValue(Number(e.target.value) || 0)} 
+                  className="w-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl px-4 py-2 text-sm font-mono focus:ring-2 focus:ring-blue-500 outline-none transition" 
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('매입세액 공제')}</label>
+                <select 
+                  value={deductibleStatus}
+                  onChange={(e) => setDeductibleStatus(e.target.value as 'DEDUCTIBLE' | 'NON_DEDUCTIBLE')}
+                  className="w-full bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl px-4 py-2.5 text-sm font-medium focus:ring-2 focus:ring-blue-500 outline-none transition appearance-none"
+                >
+                  <option value="DEDUCTIBLE">{t('공제 대상')}</option>
+                  <option value="NON_DEDUCTIBLE">{t('불공제 대상')}</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('계정과목')}</label>
+                <select 
+                  value={categoryRecommendation}
+                  onChange={(e) => setCategoryRecommendation(e.target.value)}
+                  className="w-full bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl px-4 py-2.5 text-sm font-medium focus:ring-2 focus:ring-blue-500 outline-none transition appearance-none"
+                >
+                  <option value="복리후생비">{t('복리후생비 (식대 등)')}</option>
+                  <option value="여비교통비">{t('여비교통비 (택시 등)')}</option>
+                  <option value="소모품비">{t('소모품비 (비품 등)')}</option>
+                  <option value="접대비">{t('접대비 (거래처 등)')}</option>
+                  <option value="지급수수료">{t('지급수수료 (서비스비 등)')}</option>
+                  <option value="기타">{t('기타 지출')}</option>
+                </select>
+              </div>
+            </div>
+
             <div>
               <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('카드 번호 (선택)')}</label>
               <input 
@@ -119,7 +200,7 @@ export default function ManualCardModal({ isOpen, onClose }: ManualCardModalProp
               disabled={isSubmitting} 
               className="w-full py-3 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-bold rounded-xl hover:bg-neutral-800 dark:hover:bg-neutral-100 transition-colors disabled:opacity-50"
             >
-              {isSubmitting ? t('저장 중...') : t('지출 내역 저장')}
+              {isSubmitting ? t('저장 중...') : t('지출 내역 수동 저장')}
             </button>
           </div>
         </form>
