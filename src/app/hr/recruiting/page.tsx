@@ -296,6 +296,46 @@ export default function RecruitingAtsPage() {
     }
   };
 
+  const renderAiDecision = (logStr: string) => {
+    try {
+      const data = JSON.parse(logStr);
+      if (data && typeof data.total_score !== 'undefined') {
+        return (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between bg-white dark:bg-neutral-900 p-3 rounded-lg border border-indigo-100 dark:border-indigo-900/30 shadow-sm">
+              <div className="flex items-center gap-3">
+                <div className="text-3xl font-black text-indigo-600 dark:text-indigo-400">{data.total_score}{t('점')}</div>
+                <div className={`px-3 py-1 rounded-full text-xs font-bold ${
+                  data.decision === 'PASS' ? 'bg-emerald-100 text-emerald-700' :
+                  data.decision === 'HOLD' ? 'bg-amber-100 text-amber-700' :
+                  'bg-red-100 text-red-700'
+                }`}>{data.decision}</div>
+              </div>
+            </div>
+            
+            <div className="space-y-2 bg-white dark:bg-neutral-900 p-3 rounded-lg border border-indigo-100 dark:border-indigo-900/30 shadow-sm">
+              <div className="text-xs font-bold text-gray-500 mb-2">{t('세부 평가 항목')}</div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-2 text-xs">
+                <div className="flex justify-between items-center"><span className="text-gray-600 dark:text-gray-400">{t('필수 요건')} (30)</span><span className="font-bold dark:text-gray-200">{data.scores?.requirements || 0}</span></div>
+                <div className="flex justify-between items-center"><span className="text-gray-600 dark:text-gray-400">{t('직무 경험')} (30)</span><span className="font-bold dark:text-gray-200">{data.scores?.experience || 0}</span></div>
+                <div className="flex justify-between items-center"><span className="text-gray-600 dark:text-gray-400">{t('기술 숙련')} (20)</span><span className="font-bold dark:text-gray-200">{data.scores?.skills || 0}</span></div>
+                <div className="flex justify-between items-center"><span className="text-gray-600 dark:text-gray-400">{t('조직 적합')} (10)</span><span className="font-bold dark:text-gray-200">{data.scores?.fit || 0}</span></div>
+                <div className="flex justify-between items-center"><span className="text-gray-600 dark:text-gray-400">{t('문서 작성')} (10)</span><span className="font-bold dark:text-gray-200">{data.scores?.documentation || 0}</span></div>
+              </div>
+            </div>
+
+            <div className="bg-white dark:bg-neutral-900 p-3 rounded-lg border border-indigo-100 dark:border-indigo-900/30 shadow-sm text-sm text-indigo-900 dark:text-indigo-200 leading-relaxed">
+              <div className="font-bold mb-1 text-indigo-700 dark:text-indigo-300">{t('평가 요약')}</div>
+              {data.reasoning}
+            </div>
+          </div>
+        );
+      }
+    } catch(e) {}
+    
+    return <p className="text-sm text-indigo-900 dark:text-indigo-200 leading-relaxed font-mono bg-white/50 dark:bg-neutral-950/50 p-3 rounded-lg border border-indigo-100 dark:border-indigo-900/30 whitespace-pre-wrap">{logStr}</p>;
+  };
+
   const renderKanbanColumn = (stage: Candidate['stage'], title: string) => {
     const list = candidates.filter(c => c.stage === stage);
     
@@ -785,16 +825,22 @@ export default function RecruitingAtsPage() {
                       )}
                     </button>
                   </div>
-                  <p className="text-sm text-indigo-900 dark:text-indigo-200 leading-relaxed font-mono bg-white/50 dark:bg-neutral-950/50 p-3 rounded-lg border border-indigo-100 dark:border-indigo-900/30 whitespace-pre-wrap">
+                  <div className="mt-4">
                     {isAiEvaluating ? (
-                      <span className="flex items-center gap-2 text-indigo-600 dark:text-indigo-400">
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        {t('브라우저 전용 로컬 AI(Web-LLM) 모델을 로드하고 심사평을 작성하고 있습니다... (최초 로딩 시 수십 초가 소요될 수 있습니다)')}
-                      </span>
+                      <p className="text-sm text-indigo-900 dark:text-indigo-200 leading-relaxed font-mono bg-white/50 dark:bg-neutral-950/50 p-3 rounded-lg border border-indigo-100 dark:border-indigo-900/30">
+                        <span className="flex items-center gap-2 text-indigo-600 dark:text-indigo-400">
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          {t('브라우저 전용 로컬 AI(Web-LLM) 모델을 로드하고 심사평을 작성하고 있습니다... (최초 로딩 시 수십 초가 소요될 수 있습니다)')}
+                        </span>
+                      </p>
+                    ) : showSarModal.aiDecisionLog ? (
+                      renderAiDecision(showSarModal.aiDecisionLog)
                     ) : (
-                      showSarModal.aiDecisionLog || t('AI 심사를 실행하여 지원서의 객관적인 강점과 리스크를 분석해보세요.')
+                      <p className="text-sm text-indigo-900 dark:text-indigo-200 leading-relaxed font-mono bg-white/50 dark:bg-neutral-950/50 p-3 rounded-lg border border-indigo-100 dark:border-indigo-900/30">
+                        {t('AI 심사를 실행하여 지원서의 객관적인 강점과 리스크를 분석해보세요.')}
+                      </p>
                     )}
-                  </p>
+                  </div>
                 </div>
               </div>
 
