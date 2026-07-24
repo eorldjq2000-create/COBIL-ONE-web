@@ -123,48 +123,46 @@ export default function RecruitingAtsPage() {
 
   const extractSarData = async (candidate: Candidate) => {
     try {
-      const zip = new JSZip();
-      
-      let infoText = `[지원자 정보]\n이름: ${candidate.name}\n이메일: ${candidate.email}\n전화번호: ${candidate.phone}\n\n`;
-      
-      if (candidate.customAnswers) {
-        infoText += `[지원서 커스텀 문항 답변]\n`;
-        Object.entries(candidate.customAnswers).forEach(([q, a]) => {
-          infoText += `Q: ${q}\nA: ${a}\n\n`;
-        });
-      }
-      infoText += `[AI 평가 원장 (Explainable AI)]\n${candidate.aiDecisionLog || 'AI 평가 기록이 없습니다.'}\n`;
-      
-      zip.file(`${candidate.name}_식별데이터_원장.txt`, infoText);
+      const res = await fetch('/api/hr/recruiting/download-sar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          applicantId: candidate.id,
+          companyCode,
+          requestedByUid: appUser?.uid
+        })
+      });
 
-      if (candidate.resumeUrl) {
+      if (!res.ok) {
+        let errMsg = 'ZIP 파일 생성 중 오류가 발생했습니다.';
         try {
-          const resumeRes = await fetch(candidate.resumeUrl);
-          const resumeBlob = await resumeRes.blob();
-          zip.file(`${candidate.name}_이력서.pdf`, resumeBlob);
-        } catch (err) {
-          zip.file(`${candidate.name}_이력서_다운로드_실패.txt`, `보안(CORS) 정책으로 인해 파일을 직접 압축하지 못했습니다.\n아래 원본 링크에서 확인해주세요:\n${candidate.resumeUrl}`);
+          const errorData = await res.json();
+          if (errorData.error) errMsg = errorData.error;
+        } catch(e) {}
+        
+        if (res.status === 403) {
+          alert(`[다운로드 차단] ${errMsg}`);
+        } else {
+          toast.error(t(errMsg));
         }
+        return;
       }
-      
-      if (candidate.photoUrl) {
-        try {
-          const photoRes = await fetch(candidate.photoUrl);
-          const photoBlob = await photoRes.blob();
-          zip.file(`${candidate.name}_증명사진.jpg`, photoBlob);
-        } catch (err) {
-          zip.file(`${candidate.name}_증명사진_다운로드_실패.txt`, `보안(CORS) 정책으로 인해 파일을 직접 압축하지 못했습니다.\n아래 원본 링크에서 확인해주세요:\n${candidate.photoUrl}`);
-        }
-      }
-      
-      const content = await zip.generateAsync({ type: 'blob' });
-      saveAs(content, `${candidate.name}_SAR_패키지.zip`);
+
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${candidate.name}_SAR_패키지.zip`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
       
       toast.success(t('통합 규제 패키지가 ZIP으로 추출되었습니다.'));
       setShowSarModal(null);
     } catch (e) {
       console.error('SAR extraction error:', e);
-      toast.error(t('ZIP 파일 생성 중 오류가 발생했습니다. (CORS 문제일 수 있습니다)'));
+      toast.error(t('ZIP 파일 생성 중 오류가 발생했습니다.'));
     }
   };
 

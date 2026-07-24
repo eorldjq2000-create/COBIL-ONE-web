@@ -10,7 +10,7 @@ export async function POST(request: Request) {
     const name = formData.get('name') as string;
     const email = formData.get('email') as string;
     const phone = formData.get('phone') as string;
-    const talentPoolConsent = formData.get('talentPoolConsent') === 'true';
+    const talentPoolAgreed = formData.get('talentPoolAgreed') === 'true';
     const customAnswersStr = formData.get('customAnswers') as string;
     const resumeUrl = formData.get('resumeUrl') as string;
     const photoUrl = formData.get('photoUrl') as string;
@@ -43,7 +43,7 @@ export async function POST(request: Request) {
       email,
       phone,
       stage: 'APPLIED',
-      talentPoolConsent,
+      talentPoolAgreed,
       customAnswers,
       resumeUrl,
       photoUrl,

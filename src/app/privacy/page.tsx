@@ -75,7 +75,23 @@ export default function PrivacyPage() {
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">{t('제5조 (동의 거부 권리 고지)')}</h2>
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">{t('제5조 (채용 지원자 개인정보 처리 및 파기)')}</h2>
+            <p className="mb-4">{t('본 플랫폼을 통해 입사 지원을 하는 구직자(지원자)의 개인정보는 다음의 정책에 따라 엄격히 관리 및 파기됩니다.')}</p>
+            <ul className="list-disc pl-5 mt-2 space-y-2">
+              <li><strong>{t('1. 수집 목적:')}</strong> {t('[필수] 채용 전형 진행, 본인 확인 / [선택] 향후 상시 채용(인재풀) 인력 검토')}</li>
+              <li><strong>{t('2. 수집 항목:')}</strong> {t('성명, 연락처, 이메일, 이력서 및 기타 지원서 기재 항목')}</li>
+              <li><strong>{t('3. 보유 및 파기 기간:')}</strong>
+                <ul className="list-circle pl-5 mt-1 space-y-1 text-sm text-gray-600 dark:text-gray-400">
+                  <li>{t('[필수 동의자] 불합격 확정 등 채용 전형 종료 후 5일 이내 영구 파기')}</li>
+                  <li>{t('[선택 동의자] 인재풀 활용 동의 시, 불합격 확정일로부터 6개월(180일)간 보관 후 영구 파기')}</li>
+                </ul>
+              </li>
+              <li><strong>{t('4. 동의 거부 권리:')}</strong> {t('지원자는 필수 요건 외 선택 항목의 수집을 거부할 권리가 있으며, 거부 시에도 채용상의 불이익은 발생하지 않습니다.')}</li>
+            </ul>
+          </section>
+
+          <section>
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">{t('제6조 (동의 거부 권리 고지)')}</h2>
             <p>
               {t('귀사(고객사)는 본 개인정보 수집 및 위탁 처리 방침에 대한 동의를 거부할 권리가 있습니다. 다만, 필수 동의를 거부하실 경우 ERP 서비스 가입 및 기능 이용이 불가능합니다.')}</p>
           </section>
