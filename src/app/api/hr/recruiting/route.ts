@@ -89,7 +89,7 @@ export async function POST(request: NextRequest) {
         if (data.location !== undefined) publicUpdate.location = data.location;
         if (data.isClosed !== undefined) publicUpdate.isClosed = data.isClosed;
 
-        batch.update(publicRef, publicUpdate);
+        batch.set(publicRef, publicUpdate, { merge: true });
       }
 
       await batch.commit();
@@ -108,10 +108,10 @@ export async function POST(request: NextRequest) {
 
       if (token) {
         const publicRef = adminDb.collection('PublicJobs').doc(token);
-        batch.update(publicRef, {
+        batch.set(publicRef, {
           isClosed: true,
           updatedAt: FieldValue.serverTimestamp()
-        });
+        }, { merge: true });
       }
 
       await batch.commit();
