@@ -1,7 +1,7 @@
 "use client";
 
 import React from 'react';
-import { DollarSign, Repeat, TrendingUp } from 'lucide-react';
+import { Coins, Repeat, TrendingUp } from 'lucide-react';
 import { useLanguage } from "@/contexts/LanguageContext";
 
 interface ExpenseSummaryCardsProps {
@@ -34,7 +34,7 @@ export default function ExpenseSummaryCards({
           <p className="text-[10px] text-gray-400 font-bold">{t('고정비 + 변동비 합산')}</p>
         </div>
         <div className="p-3 bg-indigo-50 dark:bg-indigo-950/30 rounded-2xl text-indigo-650 dark:text-indigo-400">
-          <DollarSign className="w-6 h-6" />
+          <Coins className="w-6 h-6" />
         </div>
       </div>
 

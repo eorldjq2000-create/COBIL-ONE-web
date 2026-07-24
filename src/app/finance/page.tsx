@@ -2,7 +2,7 @@
 
 import React, { Suspense, useEffect, useState } from 'react'
 import SubscriptionGuard from "@/components/SubscriptionGuard"
-import { Calculator, TrendingUp, DollarSign, Wallet, ArrowUpRight, ArrowDownRight, PieChart, FileText, Calendar, Receipt, ShieldCheck } from "lucide-react"
+import { Calculator, TrendingUp, Coins, Wallet, ArrowUpRight, ArrowDownRight, PieChart, FileText, Calendar, Receipt, ShieldCheck } from "lucide-react"
 import Footer from '@/components/Footer'
 import { useLanguage } from "@/contexts/LanguageContext"
 import { useExpenseDashboard } from "@/hooks/useExpenseDashboard"
@@ -16,6 +16,7 @@ import { LineChart, Line, ResponsiveContainer, Tooltip } from 'recharts'
 import { useFinanceDashboard } from "@/hooks/useFinanceDashboard"
 
 import ExpenseCategoryPieChart from "@/components/finance/ExpenseCategoryPieChart"
+import ExpenseSummaryCards from "@/components/finance/ExpenseSummaryCards"
 
 function FinanceSkeleton() {
   return (
@@ -68,9 +69,19 @@ function FinanceDashboardContent() {
 
   const totalExpense = expenses.reduce((acc, curr) => acc + (curr.amount ?? 0), 0)
   const fixedExpense = expenses.filter(e => e.category === 'FIXED').reduce((acc, curr) => acc + (curr.amount ?? 0), 0)
+  const variableExpense = expenses.filter(e => e.category === 'VARIABLE').reduce((acc, curr) => acc + (curr.amount ?? 0), 0)
   const initialCapital = 0
   const realCashAssets = Math.max(0, initialCapital - totalExpense)
   const cogs = totalExpense
+
+  const expenseSummary = {
+    grandTotal: totalExpense,
+    fixedTotal: fixedExpense,
+    fixedCount: expenses.filter(e => e.category === 'FIXED').length,
+    variableTotal: variableExpense,
+    variableCount: expenses.filter(e => e.category === 'VARIABLE').length,
+  };
+  const currentMonthLabel = new Date().toISOString().slice(0, 7);
 
   return (
     <SnapScrollContainer initialId={initialId} onSnapChange={handleSnapChange}>
@@ -139,7 +150,7 @@ function FinanceDashboardContent() {
                 <div className="mb-2">
                   <div className="flex items-end gap-3 mb-1">
                     <span className="text-4xl font-black text-neutral-900 dark:text-white font-mono">
-                      {accumRevenue > 0 ? ((accumRevenue - cogs) / accumRevenue * 100).toFixed(1) : '0'}%
+                      {marginData.length > 0 ? marginData[marginData.length - 1].margin : 0}%
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5 text-neutral-500 font-bold text-xs">
@@ -165,6 +176,8 @@ function FinanceDashboardContent() {
             </div>
           </div>
 
+          <ExpenseSummaryCards summary={expenseSummary} monthLabel={currentMonthLabel} />
+
           <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
             <div className="md:col-span-6">
               <ExpenseCategoryPieChart expenses={expenses} />
@@ -177,7 +190,7 @@ function FinanceDashboardContent() {
                     {t('fin.totalExpenseSummary') || "통합 지출 요약 & 리스크 관리"}
                   </h3>
                   <div className="p-2 bg-pink-50 dark:bg-pink-900/30 rounded-lg text-pink-600">
-                    <DollarSign className="w-5 h-5" />
+                    <Coins className="w-5 h-5" />
                   </div>
                 </div>
 
