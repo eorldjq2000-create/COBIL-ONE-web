@@ -102,6 +102,7 @@ export default function DetailDashboardTemplate({
       </div>
 
       {/* 바닥 여유 스페이서 */}
+      <div className="h-[200px] shrink-0 w-full" />
     </section>
   );
 }
