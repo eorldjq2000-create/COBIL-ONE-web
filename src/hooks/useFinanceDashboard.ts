@@ -96,6 +96,9 @@ export function useFinanceDashboard() {
           revenue: rev,
           cogs: cog,
           margin: margin
+        };
+      });
+
       setMarginData(chartData);
       setExpectedReceivables(currentMonthExpected);
       setAccumRevenue(monthlyRev[months[5].str]); // Current month total revenue
