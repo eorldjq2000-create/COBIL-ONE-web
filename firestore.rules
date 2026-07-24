@@ -78,6 +78,15 @@ service cloud.firestore {
       );
     }
 
+    // SystemLogs Collection (클라이언트 에러 로그 모니터링 등)
+    match /SystemLogs/{document=**} {
+      // 시스템 관리자(Admin) 또는 최고 관리자(Master)만 에러 로그 조회 가능
+      allow read: if isAuthenticated() && (isAdmin() || isMaster());
+      
+      // 쓰기는 Next.js 서버(firebase-admin SDK)에서만 가능하도록 차단
+      allow write: if false;
+    }
+
     // Admins Collection
     match /Admins/{userId} {
       allow read: if isAuthenticated() && (request.auth.uid == userId || isAdmin());

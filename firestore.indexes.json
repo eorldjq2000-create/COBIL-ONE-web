@@ -1,6 +1,20 @@
 {
   "indexes": [
     {
+      "collectionGroup": "SystemLogs",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "type",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "lastSeenAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
       "collectionGroup": "Items",
       "queryScope": "COLLECTION_GROUP",
       "fields": [
