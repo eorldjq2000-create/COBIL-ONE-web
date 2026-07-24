@@ -89,12 +89,7 @@ export function useRecruitingAts() {
     };
   }, [companyCode]); 
 
-  // Fix: handle selectedPostingId in a separate effect so it doesn't cause loops
-  useEffect(() => {
-    if (postings.length > 0 && !selectedPostingId) {
-      setSelectedPostingId(postings[0].id);
-    }
-  }, [postings, selectedPostingId]);
+
 
   // 2. Fetch Candidates for Selected Posting
   useEffect(() => {
