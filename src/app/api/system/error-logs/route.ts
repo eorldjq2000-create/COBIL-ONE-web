@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
     const { message, stack, source, lineno, colno, url, userAgent, userId, companyCode } = body;
 
     // 1. IP 및 기본 정보 추출
-    const ip = req.headers.get("x-forwarded-for") || req.ip || "unknown";
+    const ip = req.headers.get("x-forwarded-for") || "unknown";
 
     // 2. Server-side 2차 PII Sanitization
     const sanitizedMessage = sanitizeError(message || "");
