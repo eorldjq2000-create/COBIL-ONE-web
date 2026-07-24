@@ -16,7 +16,7 @@ export default function ErrorLoggingProvider({
 }: {
   children: React.ReactNode;
 }) {
-  const { user } = useAuth();
+  const { appUser, currentUser } = useAuth();
   const errorMapRef = useRef<Map<string, { count: number; firstSeen: number }>>(new Map());
 
   useEffect(() => {
@@ -70,8 +70,8 @@ export default function ErrorLoggingProvider({
             colno,
             url: window.location.href,
             userAgent: window.navigator.userAgent,
-            userId: user?.uid || "anonymous",
-            companyCode: user?.companyCode || "anonymous",
+            userId: currentUser?.uid || "anonymous",
+            companyCode: appUser?.companyCode || "anonymous",
           }),
         });
       } catch (e) {
