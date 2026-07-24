@@ -2,8 +2,8 @@ import { adminDb } from '@/lib/firebase-admin';
 import ApplyForm from './ApplyForm';
 import { notFound } from 'next/navigation';
 
-export default async function JobApplyPage({ params }: { params: { companyCode: string, jobId: string } }) {
-  const { companyCode, jobId } = params;
+export default async function JobApplyPage({ params }: { params: Promise<{ companyCode: string, jobId: string }> }) {
+  const { companyCode, jobId } = await params;
 
   // Fetch Job Posting
   const jobDoc = await adminDb.collection('Companies').doc(companyCode).collection('JobPostings').doc(jobId).get();
