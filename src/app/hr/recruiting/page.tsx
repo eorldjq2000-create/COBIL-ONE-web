@@ -28,7 +28,8 @@ export default function RecruitingAtsPage() {
     createPosting,
     updatePosting,
     closePosting,
-    updateCandidateStage
+    updateCandidateStage,
+    aiTokenBalance
   } = useRecruitingAts();
 
   const [showJobModal, setShowJobModal] = useState<JobPosting | 'NEW' | null>(null);
@@ -403,8 +404,8 @@ export default function RecruitingAtsPage() {
               <p className="text-sm text-gray-500 mt-1">{t('채용절차법, 개인정보 파기 5일 룰, 고영향 AI 투명성 검증 모드 작동 중')}</p>
             </div>
           </div>
-          <div className="flex items-center gap-3">
-            <div className="relative group flex items-center">
+          <div className="flex items-end gap-3">
+            <div className="relative group flex items-center mb-1">
               <div className="p-2 text-gray-400 hover:text-indigo-500 cursor-help transition-colors">
                 <HelpCircle className="w-5 h-5" />
               </div>
@@ -417,16 +418,23 @@ export default function RecruitingAtsPage() {
             </div>
             <button 
               onClick={() => setShowTemplateModal(true)}
-              className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-neutral-800 rounded-xl font-bold transition-all"
+              className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-neutral-800 rounded-xl font-bold transition-all mb-0.5"
             >
               <Settings className="w-4 h-4" /> {t('공고 양식 빌더')}
             </button>
-            <button 
-              onClick={() => setShowJobModal('NEW')}
-              className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 text-white hover:bg-indigo-700 rounded-xl font-bold shadow-md transition-all"
-            >
-              <UserPlus className="w-5 h-5" /> {t('신규 채용 공고 개설')}
-            </button>
+            <div className="flex flex-col items-end gap-1.5">
+              {aiTokenBalance !== null && (
+                <div className="text-xs font-bold text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5 px-2 bg-indigo-50 dark:bg-indigo-900/30 rounded-full py-0.5">
+                  <BrainCircuit className="w-3 h-3" /> {t('AI 코인 잔여량:')} <span className="text-indigo-700 dark:text-indigo-300">{aiTokenBalance.toLocaleString()}</span>
+                </div>
+              )}
+              <button 
+                onClick={() => setShowJobModal('NEW')}
+                className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 text-white hover:bg-indigo-700 rounded-xl font-bold shadow-md transition-all"
+              >
+                <UserPlus className="w-5 h-5" /> {t('신규 채용 공고 개설')}
+              </button>
+            </div>
           </div>
         </div>
 

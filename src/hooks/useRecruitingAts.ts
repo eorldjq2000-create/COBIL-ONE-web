@@ -60,13 +60,21 @@ export function useRecruitingAts() {
   const [selectedPostingId, setSelectedPostingId] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [loading, setLoading] = useState(true);
+  const [aiTokenBalance, setAiTokenBalance] = useState<number | null>(null);
 
-  // 1. Fetch Templates & Postings
+  // 1. Fetch Templates & Postings & Company Settings
   useEffect(() => {
     if (!companyCode) {
       setLoading(false);
       return;
     }
+
+    const companyRef = doc(db, 'Companies', companyCode);
+    const unsubCompany = onSnapshot(companyRef, (docSnap) => {
+      if (docSnap.exists()) {
+        setAiTokenBalance(docSnap.data().ai_token_balance ?? 10000);
+      }
+    });
 
     const templatesRef = collection(db, 'Companies', companyCode, 'JobTemplates');
     const qTemplates = query(templatesRef, orderBy('createdAt', 'desc'));
@@ -87,6 +95,7 @@ export function useRecruitingAts() {
     return () => {
       unsubTemplates();
       unsubPostings();
+      unsubCompany();
     };
   }, [companyCode]); 
 
@@ -238,6 +247,7 @@ export function useRecruitingAts() {
     createPosting,
     updatePosting,
     closePosting,
-    updateCandidateStage
+    updateCandidateStage,
+    aiTokenBalance
   };
 }
