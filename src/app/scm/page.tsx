@@ -249,12 +249,97 @@ function ScmDashboardContent() {
   );
 }
 
+// 릴스형 스크롤에 통합될 SCM 하위 모듈들 임포트
+import SnapScrollContainer from "@/components/common/SnapScrollContainer";
+import ScmClientWrapper from "./ScmClientWrapper";
+import EstimatesContent from "@/app/orders/estimates/page";
+import InboundContent from "@/app/orders/inbound/page";
+import ShipmentsContent from "@/app/orders/shipments/page";
+import ReturnsContent from "@/app/orders/returns/page";
+import AuditContent from "@/app/orders/inventory-audit/page";
+import ClaimsContent from "@/app/orders/quality-claims/page";
+import { useSearchParams } from "next/navigation";
+
+function ScmFeed() {
+  const { t } = useLanguage();
+  const searchParams = useSearchParams();
+  const tabParam = searchParams.get("tab");
+
+  const TAB_TO_FRAME: Record<string, string> = {
+    estimates: "scm-estimates",
+    inbound: "scm-inbound",
+    shipments: "scm-shipments",
+    returns: "scm-returns",
+    "inventory-audit": "scm-audit",
+    "quality-claims": "scm-claims"
+  };
+
+  const initialId = tabParam ? (TAB_TO_FRAME[tabParam] || "scm-dashboard") : "scm-dashboard";
+
+  const scmItems = [
+    {
+      id: "scm-dashboard",
+      path: "/scm",
+      content: <ScmDashboardContent />
+    },
+    {
+      id: "scm-estimates",
+      path: "/scm?tab=estimates",
+      content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><EstimatesContent /></div>
+    },
+    {
+      id: "scm-inbound",
+      path: "/scm?tab=inbound",
+      content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><InboundContent /></div>
+    },
+    {
+      id: "scm-shipments",
+      path: "/scm?tab=shipments",
+      content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><ShipmentsContent /></div>
+    },
+    {
+      id: "scm-returns",
+      path: "/scm?tab=returns",
+      content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><ReturnsContent /></div>
+    },
+    {
+      id: "scm-audit",
+      path: "/scm?tab=inventory-audit",
+      content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><AuditContent /></div>
+    },
+    {
+      id: "scm-claims",
+      path: "/scm?tab=quality-claims",
+      content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><ClaimsContent /></div>
+    }
+  ];
+
+  const targetIndex = Math.max(0, scmItems.findIndex(item => item.id === initialId));
+
+  return (
+    <ScmClientWrapper targetIndex={targetIndex} items={scmItems}>
+      <SnapScrollContainer initialId={initialId} className="w-full">
+        {scmItems.map(item => (
+          <section
+            key={item.id}
+            id={item.id}
+            style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
+            className="w-full min-h-[100dvh] relative snap-start"
+          >
+            {item.content}
+          </section>
+        ))}
+      </SnapScrollContainer>
+    </ScmClientWrapper>
+  );
+}
+
 export default function ScmPage() {
-    const { t } = useLanguage();
+  const { t } = useLanguage();
   return (
     <SubscriptionGuard moduleId="scm">
       <Suspense fallback={<div className="p-8 text-center text-gray-500">{t('SCM 대시보드 로딩 중...')}</div>}>
-        <ScmDashboardContent />
+        <ScmFeed />
       </Suspense>
     </SubscriptionGuard>
   );

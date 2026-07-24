@@ -1,6 +1,6 @@
 "use client"
 
-import React from 'react'
+import React, { useState, useEffect } from 'react'
 import { 
   Home, ClipboardList, Package, FolderTree, Settings, 
   HelpCircle, MessageSquare, HeadphonesIcon, LogOut, ChevronDown, 
@@ -116,10 +116,30 @@ export default function SidebarMenuList({
 }: SidebarMenuListProps) {
   const { t } = useLanguage()
   const searchParams = useSearchParams()
+  const [activeTab, setActiveTab] = useState<string | null>(searchParams ? searchParams.get('tab') : null)
+
+  useEffect(() => {
+    // URL이 변경될 때마다 activeTab 상태 업데이트
+    const handleRouteChange = () => {
+      const url = new URL(window.location.href)
+      setActiveTab(url.searchParams.get('tab'))
+    }
+    
+    // 초기 마운트 시 한 번 동기화
+    handleRouteChange()
+    
+    // 커스텀 이벤트 리스닝 (SnapScroll 등에서 호출)
+    window.addEventListener('snap-route-changed', handleRouteChange)
+    window.addEventListener('popstate', handleRouteChange)
+    
+    return () => {
+      window.removeEventListener('snap-route-changed', handleRouteChange)
+      window.removeEventListener('popstate', handleRouteChange)
+    }
+  }, [searchParams, pathname])
 
   // 7대 ERP 모듈 전역 서브메뉴 Active 정밀 감지 헬퍼
   const isSubItemActive = (subHref: string) => {
-    const currentTab = searchParams ? searchParams.get('tab') : null
     const [basePath, targetQuery] = subHref.split('?')
 
     if (pathname !== basePath && !pathname.startsWith(basePath + '/')) {
@@ -127,12 +147,12 @@ export default function SidebarMenuList({
     }
 
     if (!targetQuery) {
-      return !currentTab || currentTab === 'dashboard'
+      return !activeTab || activeTab === 'dashboard'
     }
 
     const params = new URLSearchParams(targetQuery)
     const targetTab = params.get('tab')
-    return currentTab === targetTab
+    return activeTab === targetTab
   }
 
   const onLockClick = (featureName: string) => {
@@ -160,12 +180,12 @@ export default function SidebarMenuList({
       enabled: hasModule("scm"),
       subItems: [
         { key: "dashboard", href: "/scm", label: t('sub.scm.dashboard') },
-        { key: "estimates", href: "/orders/estimates", label: t('sub.scm.estimates') },
-        { key: "inbound", href: "/orders/inbound", label: t('sub.scm.inbound') },
-        { key: "shipments", href: "/orders/shipments", label: t('sub.scm.shipments') },
-        { key: "returns", href: "/orders/returns", label: t('sub.scm.returns') },
-        { key: "inventory-audit", href: "/orders/inventory-audit", label: t('sub.scm.audit') },
-        { key: "quality-claims", href: "/orders/quality-claims", label: t('sub.scm.claims') }
+        { key: "estimates", href: "/scm?tab=estimates", label: t('sub.scm.estimates') },
+        { key: "inbound", href: "/scm?tab=inbound", label: t('sub.scm.inbound') },
+        { key: "shipments", href: "/scm?tab=shipments", label: t('sub.scm.shipments') },
+        { key: "returns", href: "/scm?tab=returns", label: t('sub.scm.returns') },
+        { key: "inventory-audit", href: "/scm?tab=inventory-audit", label: t('sub.scm.audit') },
+        { key: "quality-claims", href: "/scm?tab=quality-claims", label: t('sub.scm.claims') }
       ]
     },
     {

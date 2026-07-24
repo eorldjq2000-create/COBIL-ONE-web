@@ -40,6 +40,7 @@ export default function DetailDashboardTemplate({
                 const url = new URL(window.location.href);
                 url.searchParams.set("detail", id);
                 window.history.replaceState({}, "", url.toString());
+                window.dispatchEvent(new CustomEvent('snap-route-changed'));
               }
               onViewed?.();
             }, 50);

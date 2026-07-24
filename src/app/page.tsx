@@ -169,7 +169,8 @@ export default function CinematicLanding() {
             autoPlay 
             loop 
             muted 
-            playsInline 
+            playsInline
+            poster="/images/city-skyline.jpg"
             className="w-full h-full object-cover scale-[1.15] origin-left"
           >
             <source src="/images/City_skyline_above_lake_ocean_202607211812.mp4" type="video/mp4" />
@@ -190,7 +191,8 @@ export default function CinematicLanding() {
             autoPlay 
             loop 
             muted 
-            playsInline 
+            playsInline
+            poster="/images/Office_worker_looking_at_monitor_202607211742.jpeg"
             className="w-full h-full object-cover scale-[1.15] origin-right"
           >
             <source src="/images/Employees_working_in_modern_office_202607211736.mp4" type="video/mp4" />
@@ -390,8 +392,12 @@ export default function CinematicLanding() {
                 
                 {/* Marquee Row 1 */}
                 <div className="animate-marquee gap-3">
-                  {[...MODULE_DATA.slice(0, 9), ...MODULE_DATA.slice(0, 9)].map((mod, i) => (
-                    <div key={`row1-${i}`} className="flex flex-col items-center justify-center min-w-[110px] shrink-0 gap-2 opacity-60 hover:opacity-100 transition-opacity">
+                  {[...MODULE_DATA.slice(0, 4), ...MODULE_DATA.slice(0, 4)].map((mod, i) => (
+                    <div 
+                      key={`row1-${i}`} 
+                      onClick={() => setSelectedModuleIdx(i % 4)}
+                      className="flex flex-col items-center justify-center min-w-[110px] shrink-0 gap-2 opacity-60 hover:opacity-100 transition-opacity cursor-pointer"
+                    >
                       <div className="w-12 h-12 rounded-xl bg-zinc-800 border border-zinc-700 flex items-center justify-center text-zinc-300 shadow-[0_0_10px_rgba(255,255,255,0.05)]">
                         <mod.icon className="w-6 h-6" />
                       </div>
@@ -402,8 +408,12 @@ export default function CinematicLanding() {
 
                 {/* Marquee Row 2 (Reverse) */}
                 <div className="animate-marquee-reverse gap-3">
-                  {[...MODULE_DATA.slice(9, 18), ...MODULE_DATA.slice(9, 18)].map((mod, i) => (
-                    <div key={`row2-${i}`} className="flex flex-col items-center justify-center min-w-[110px] shrink-0 gap-2 opacity-60 hover:opacity-100 transition-opacity">
+                  {[...MODULE_DATA.slice(4, 8), ...MODULE_DATA.slice(4, 8)].map((mod, i) => (
+                    <div 
+                      key={`row2-${i}`} 
+                      onClick={() => setSelectedModuleIdx((i % 4) + 4)}
+                      className="flex flex-col items-center justify-center min-w-[110px] shrink-0 gap-2 opacity-60 hover:opacity-100 transition-opacity cursor-pointer"
+                    >
                       <div className="w-12 h-12 rounded-xl bg-zinc-800 border border-zinc-700 flex items-center justify-center text-zinc-300 shadow-[0_0_10px_rgba(255,255,255,0.05)]">
                         <mod.icon className="w-6 h-6" />
                       </div>
@@ -577,9 +587,16 @@ export default function CinematicLanding() {
                     <p className="font-semibold text-white mb-2">{t('landing.modal.features')}</p>
                     <ul className="space-y-3">
                       {mod.features.map((feat, i) => (
-                        <li key={i} className="flex items-start gap-3">
-                          <svg className="w-5 h-5 text-cyan-500 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
-                          <span>{t(feat)}</span>
+                        <li key={i} className="flex flex-col gap-1 w-full bg-zinc-900/40 rounded-lg p-3 border border-zinc-800/60 hover:bg-zinc-800/50 transition-colors">
+                          <details className="group">
+                            <summary className="flex items-center gap-3 cursor-pointer select-none text-white hover:text-cyan-400 transition-colors list-none outline-none">
+                              <svg className="w-5 h-5 text-cyan-500 shrink-0 group-open:rotate-90 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
+                              <span className="font-semibold text-sm">{t(feat.key)}</span>
+                            </summary>
+                            <p className="mt-3 text-[13px] text-zinc-400 pl-8 leading-relaxed">
+                              {t(`${feat.key}.desc`)}
+                            </p>
+                          </details>
                         </li>
                       ))}
                     </ul>
