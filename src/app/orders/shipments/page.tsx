@@ -158,6 +158,7 @@ export default function CustomerShipmentsPage() {
   const handleSnapChange = (id: string) => {
     const route = id.replace("shipments-", "");
     const newUrl = (route === "dashboard" || route === "summary") ? "/orders/shipments" : `/orders/shipments?view=${route}`;
+    if (window.location.pathname + window.location.search === newUrl) return;
     window.history.replaceState(null, "", newUrl);
   };
 

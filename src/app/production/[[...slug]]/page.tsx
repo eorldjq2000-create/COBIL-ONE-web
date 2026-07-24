@@ -39,7 +39,8 @@ function ProductionContent() {
 
   const handleSnapChange = (id: string) => {
     const route = id.replace('prod-', '')
-    const newUrl = (route === 'dashboard') ? '/production' : `/production/${route}`
+    const newUrl = route === 'dashboard' ? '/production' : `/production?tab=${route}`
+    if (window.location.pathname + window.location.search === newUrl) return
     window.history.replaceState(null, '', newUrl)
   }
 

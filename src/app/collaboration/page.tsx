@@ -39,6 +39,7 @@ function CollaborationContent() {
   const handleSnapChange = (id: string) => {
     const route = id.replace("collab-", "");
     const newUrl = route === "dashboard" ? "/collaboration" : `/collaboration?tab=${route}`;
+    if (window.location.pathname + window.location.search === newUrl) return;
     window.history.replaceState(null, "", newUrl);
   };
 

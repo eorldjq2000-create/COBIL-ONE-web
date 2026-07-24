@@ -89,3 +89,5 @@ This version has breaking changes — APIs, conventions, and file structure may 
   3. 모든 JSX 텍스트 및 라벨/플레이스홀더를 하드코딩하지 않고 `{t('한국어 텍스트')}` 형태로 작성
   4. 매핑/콜백 함수 인수로 `t` 변수명 사용 금지 (`doc`, `item`, `tr` 등 섀도잉 방지 변수명 사용)
 
+## 대화 기록 폴더링 보관 규칙 (Conversation Log Archiving Rule)
+- **원칙**: 미래의 에이전트 참조를 위해 개별 대화 내역이나 코딩 고민 흔적을 옵시디언 금고에 저장할 때는, 프로젝트 루트 경로나 다이어리 폴더에 흩뿌리지 말고 **반드시 해당 프로젝트 디렉토리 내의 `대화기록_보관소` (또는 `Archive`) 폴더**를 생성(또는 확인)하여 그 안에 정리해야 합니다.
