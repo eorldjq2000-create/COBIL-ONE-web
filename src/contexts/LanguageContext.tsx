@@ -323,61 +323,7 @@ const translations: Record<Language, Record<string, string>> = {
     'landing.core.m8.f1.desc': '사내 데이터를 기반으로 질문에 답변하거나 데이터를 요약해주는 AI 에이전트 모니터링 화면입니다.',
     'landing.core.m8.f2': 'RAG 기반 경영진 리포트',
     'landing.core.m8.f2.desc': '매일 아침 재고, 매출, 지출 요약 리포트를 경영진에게 자연어로 브리핑하는 차세대 AI 분석기입니다.',
-    'landing.core.m8.benefit': '데이터 기반의 의사결정(Data-Driven) 최적화 및 AI 전환(AX) 달성',
-    'landing.step2.hud2': '8 FACT-BASED MODULES',
-    'landing.step2.hud3': 'SCROLL TO BOTTOM & WHEEL DOWN TO EXIT',
-    'landing.step2.hud4': 'STEP 2 / 2',
-
-    // 8대 코어 모듈
-    'landing.core.m1.title': '1. 스마트 창고 & 실시간 재고 관리',
-    'landing.core.m1.desc': '다중 창고의 실시간 재고를 파악하고 자동 입출고 바코드 스캔과 재고 실사를 단일화합니다.',
-    'landing.core.m1.f1': '실시간 입출고 트래킹 및 대시보드',
-    'landing.core.m1.f2': '다중 창고 지점 간 안전 재고 자동 이동',
-    'landing.core.m1.benefit': '재고 오차율 0% 유지 및 결품(Shortage) 사전 방지',
-
-    'landing.core.m2.title': '2. 스마트 SCM (물류/공급망)',
-    'landing.core.m2.desc': '견적부터 발주, 출하, 반품, 그리고 협력사 포털까지 공급망 전체를 원스톱으로 제어합니다.',
-    'landing.core.m2.f1': '공급사 ↔ 본사 간 실시간 협업 포털 (SCM)',
-    'landing.core.m2.f2': '출하 및 반품/클레임 통합 트래킹 (TMS)',
-    'landing.core.m2.benefit': '공급망 리드타임 30% 단축 및 발주 오류 원천 차단',
-
-    'landing.core.m3.title': '3. MES (제조실행시스템)',
-    'landing.core.m3.desc': '다단계 BOM 구성과 공정 라우팅, 설비 가동률, 그리고 불량률(QC)을 실시간으로 추적합니다.',
-    'landing.core.m3.f1': 'BOM 전개 및 다단계 공정 라우팅 추적',
-    'landing.core.m3.f2': '공정별 설비 가동 상태 및 품질 검사(QC) 연동',
-    'landing.core.m3.benefit': '제조 원가 가시성 확보 및 실시간 불량률(Yield) 통제',
-
-    'landing.core.m4.title': '4. 스마트 영업 & 수주',
-    'landing.core.m4.desc': '영업 파이프라인부터 수주/발주, 수금(AR) 내역까지 영업 사원의 모든 궤적을 자산화합니다.',
-    'landing.core.m4.f1': '영업 파이프라인 및 수금(AR) 현황 대시보드',
-    'landing.core.m4.f2': 'B2B 거래처 모바일 수주/발주 시스템 연동',
-    'landing.core.m4.benefit': '영업 주도권 강화 및 미수금(Bad Debt) 리스크 최소화',
-
-    'landing.core.m5.title': '5. 스마트 회계 & 재무',
-    'landing.core.m5.desc': '수금/지급 전표의 자동 붕개(분개), IFRS 18 대응 및 경영진을 위한 실시간 캘린더 지출 현황을 제공합니다.',
-    'landing.core.m5.f1': '기업 지출 및 법인카드 연동 캘린더 (비용 통제)',
-    'landing.core.m5.f2': 'IFRS 18 대비 AI 전표 자동 붕개 및 부가세 신고',
-    'landing.core.m5.benefit': '월결산 소요 시간 70% 단축 및 세무 컴플라이언스 완벽 방어',
-
-    'landing.core.m6.title': '6. 인사 마스터 & 급여',
-    'landing.core.m6.desc': '출퇴근/연차 관리, 전자 근로계약서, 다면 평가, 4대 보험 및 급여 대장을 자동화하여 HR 업무를 혁신합니다.',
-    'landing.core.m6.f1': '출퇴근/연차/급여명세서 실시간 자동 산출',
-    'landing.core.m6.f2': '전자 근로계약서 및 직원 다면 평가(KPI) 통합',
-    'landing.core.m6.benefit': '인사 행정(HR Admin) 비용 절감 및 공정한 보상 체계 확립',
-
-    'landing.core.m7.title': '7. 전자결재 & 그룹웨어',
-    'landing.core.m7.desc': 'BPM 기반의 유연한 결재선과 법인카드/연차/기안 문서 연동으로 투명하고 빠른 의사결정을 돕습니다.',
-    'landing.core.m7.f1': '동적(Dynamic) 결재선 기반의 지출/기안 전자결재',
-    'landing.core.m7.f2': '사내 톡(Chat) 및 전사 공지/협업 프로젝트 보드',
-    'landing.core.m7.benefit': '페이퍼리스(Paperless) 실현 및 의사결정 속도 50% 향상',
-
-    'landing.core.m8.title': '8. 경영 분석 & AI 에이전트',
-    'landing.core.m8.desc': '사내 모든 데이터를 학습한 RAG 기반의 AI 비서가 보고서를 요약하고 경영진에게 차세대 인사이트를 제공합니다.',
-    'landing.core.m8.f1': '사내 문서 기반 AI 챗봇 (RAG) 업무 대행',
-    'landing.core.m8.f2': '경영진 전용 360도 재무/실적 통합 리포트 시각화',
-    'landing.core.m8.benefit': '데이터 기반의 의사결정(Data-Driven) 최적화 및 AI 전환(AX) 달성',
-
-    
+    'landing.core.m8.benefit': '데이터 기반의 의사결정(Data-Driven) 최적화 및 AI 전환(AX) 달성',    
     'landing.step3.title1': '필요한 모듈만 담아,\n유기적으로 연결하세요.',
     'landing.step3.desc': '수천만 원의 고가 ERP 대신, 코빌원은 정찰제 모듈 조립형입니다. 선택한 모듈 간 100% 실시간 데이터 연동 시너지를 경험하세요.',
     'landing.step3.card1.title': '맞춤형 모듈 플랜',
