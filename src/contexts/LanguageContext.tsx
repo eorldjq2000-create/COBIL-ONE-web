@@ -785,11 +785,6 @@ const translations: Record<Language, Record<string, string>> = {
     'landing.step0.title2': 'Become Transparent.',
     'landing.step0.desc': 'Scroll down to enter the real-time AI modules within the global supply chain.',
     
-    'landing.step2.hud1': 'COBILONE CORE MODULES',
-    'landing.step2.hud2': '18 FACT-BASED MODULES',
-    'landing.step2.hud3': 'SCROLL TO BOTTOM & WHEEL DOWN TO EXIT',
-    'landing.step2.hud4': 'STEP 2 / 2',
-    
     'landing.step3.title1': 'Pick only the modules you need, organically connected.',
     'landing.step3.desc': 'Instead of an expensive ERP, COBIL-ONE offers a fixed-price modular assembly. Experience 100% real-time data synergy between your chosen modules.',
     'landing.step3.free_trial': '14 Days Free Trial Provided',
@@ -1308,11 +1303,6 @@ const translations: Record<Language, Record<string, string>> = {
     'landing.step0.title2': '透明になる瞬間。',
     'landing.step0.desc': 'スクロールして、グローバルサプライチェーン内部のリアルタイムAIモジュールにアクセスしてください。',
     
-    'landing.step2.hud1': 'COBILONE CORE MODULES',
-    'landing.step2.hud2': '18 FACT-BASED MODULES',
-    'landing.step2.hud3': 'SCROLL TO BOTTOM & WHEEL DOWN TO EXIT',
-    'landing.step2.hud4': 'STEP 2 / 2',
-    
     'landing.step3.title1': '必要なモジュールだけを選んで、有機的に連携。',
     'landing.step3.desc': '高価なERPの代わりに、COBIL-ONEは定額制のモジュール組み立て型です。選択したモジュール間で100%リアルタイムのデータ連携シナジーを体験してください。',
     'landing.step3.card1.title': 'カスタムモジュールプラン',
@@ -1688,11 +1678,6 @@ const translations: Record<Language, Record<string, string>> = {
     'landing.step0.title1': '当商业的每一个流程',
     'landing.step0.title2': '变得透明的瞬间。',
     'landing.step0.desc': '向下滚动，进入全球供应链内部的实时 AI 模块。',
-    
-    'landing.step2.hud1': 'COBILONE 核心模块',
-    'landing.step2.hud2': '18个基于事实的模块',
-    'landing.step2.hud3': '滚动至底部并向下滚动以退出',
-    'landing.step2.hud4': '步骤 2 / 2',
     
     'landing.step3.title1': '只挑选需要的模块，实现有机连接。',
     'landing.step3.desc': '与昂贵的传统ERP不同，COBIL-ONE采用明码标价的模块化拼装。体验所选模块间100%的实时数据协同效应。',
