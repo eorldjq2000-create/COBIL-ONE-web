@@ -70,7 +70,7 @@ service cloud.firestore {
 
     // Admins Collection
     match /Admins/{userId} {
-      allow read: if isAuthenticated() && (isAdmin() || request.auth.uid == userId);
+      allow read: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
     }
 
     // BranchCodes Collection
@@ -81,11 +81,11 @@ service cloud.firestore {
     // Users Collection
     match /Users/{userId} {
       allow read: if isAuthenticated() && (
+        request.auth.uid == userId || 
+        resource.data.email == request.auth.token.email ||
         isAdmin() || 
         isMaster() || 
-        request.auth.uid == userId || 
-        (getUserCompanyCode() != null && getUserCompanyCode() == resource.data.company_code) ||
-        resource.data.email == request.auth.token.email
+        (getUserCompanyCode() != null && getUserCompanyCode() == resource.data.company_code)
       );
       
       // [FINAL PATCH] Perfect Create Validation -> ALL CREATIONS ARE NOW HANDLED BY ADMIN SDK API
