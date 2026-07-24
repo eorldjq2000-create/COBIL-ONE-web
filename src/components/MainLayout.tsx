@@ -15,6 +15,7 @@ import { signOut } from "firebase/auth"
 import { useCompanyLimitCheck } from "@/hooks/useCompanyLimitCheck"
 import TopNav from "./TopNav"
 import { useLanguage } from "@/contexts/LanguageContext";
+import ModuleAccessGuard from "./common/ModuleAccessGuard";
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
     const { t } = useLanguage();
@@ -148,7 +149,9 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
           <NoticeBanner />
           <LimitWarningBanner />
           <main className="flex-grow min-h-[calc(100vh-3.5rem)] md:min-h-[calc(100vh-4rem)] p-2 sm:p-4 md:p-6">
-            {children}
+            <ModuleAccessGuard>
+              {children}
+            </ModuleAccessGuard>
           </main>
         </div>
         <div id="global-footer" className="sticky bottom-0 -z-10 w-full">
