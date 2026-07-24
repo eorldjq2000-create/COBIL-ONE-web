@@ -54,10 +54,13 @@ export default function ApplyForm({ companyCode, jobId, questions }: ApplyFormPr
         body: fd
       });
 
-      if (!res.ok) throw new Error('Failed to submit');
+      if (!res.ok) {
+        const errorData = await res.text();
+        throw new Error(errorData);
+      }
       setSubmitted(true);
-    } catch (err) {
-      alert('지원서 제출에 실패했습니다. 다시 시도해주세요.');
+    } catch (err: any) {
+      alert(`지원서 제출에 실패했습니다: ${err.message}`);
       console.error(err);
     } finally {
       setSubmitting(false);

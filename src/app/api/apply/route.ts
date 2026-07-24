@@ -34,7 +34,12 @@ export async function POST(request: Request) {
 
     if (resumeFile && resumeFile.size > 0) {
       const buffer = Buffer.from(await resumeFile.arrayBuffer());
-      const bucketName = process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || process.env.FIREBASE_STORAGE_BUCKET;
+      let bucketName = process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || process.env.FIREBASE_STORAGE_BUCKET;
+      
+      if (bucketName && bucketName.includes('.firebasestorage.app')) {
+        bucketName = bucketName.replace('.firebasestorage.app', '.appspot.com');
+      }
+      
       const bucket = adminStorage.bucket(bucketName);
       const fileName = `resumes/${companyCode}/${jobId}/${candidateId}_${resumeFile.name}`;
       const file = bucket.file(fileName);
@@ -64,8 +69,8 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json({ success: true, candidateId });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Failed to submit application:', error);
-    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
   }
 }
