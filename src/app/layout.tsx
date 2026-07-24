@@ -10,6 +10,7 @@ import { DesignModeProvider } from "@/contexts/DesignModeContext";
 import MainLayout from "@/components/MainLayout";
 import SecurityWrapper from "@/components/SecurityWrapper";
 import PrototypeFreeze from "@/components/PrototypeFreeze";
+import ErrorLoggingProvider from "@/components/system/ErrorLoggingProvider";
 import localFont from 'next/font/local';
 
 const chosunGu = localFont({
@@ -57,7 +58,8 @@ export default function RootLayout({
         <Script src="https://cdn.portone.io/v2/browser-sdk.js" strategy="beforeInteractive" />
       </head>
       <body className={`notranslate font-sans min-h-screen bg-neutral-50 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-50 antialiased ${chosunGu.variable}`}>
-        <ThemeProvider
+        <ErrorLoggingProvider>
+          <ThemeProvider
           attribute="class"
           defaultTheme="system"
           enableSystem
@@ -79,6 +81,7 @@ export default function RootLayout({
           </AuthProvider>
           <Toaster richColors position="bottom-right" />
         </ThemeProvider>
+        </ErrorLoggingProvider>
       </body>
     </html>
   );

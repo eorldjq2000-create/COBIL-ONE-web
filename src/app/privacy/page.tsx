@@ -91,7 +91,17 @@ export default function PrivacyPage() {
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">{t('제6조 (동의 거부 권리 고지)')}</h2>
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">{t('제6조 (자동으로 생성·수집되는 개인정보 항목)')}</h2>
+            <p className="mb-4">{t('서비스 이용 과정에서 시스템 장애 추적, 서비스 안정성 확보 및 버그 수정을 목적으로 아래와 같은 정보가 자동으로 생성되어 수집될 수 있습니다.')}</p>
+            <ul className="list-disc pl-5 mt-2 space-y-2">
+              <li><strong>{t('수집 항목:')}</strong> {t('접속 IP 주소, 브라우저 및 OS 정보, 오류 발생 기록(Error Stack)')}</li>
+              <li><strong>{t('수집 목적:')}</strong> {t('시스템 장애 추적, 서비스 안정성 확보 및 버그 수정')}</li>
+              <li><strong>{t('보유 기간:')}</strong> {t('발생일로부터 30일 후 자동 영구 파기')}</li>
+            </ul>
+          </section>
+
+          <section>
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">{t('제7조 (동의 거부 권리 고지)')}</h2>
             <p>
               {t('귀사(고객사)는 본 개인정보 수집 및 위탁 처리 방침에 대한 동의를 거부할 권리가 있습니다. 다만, 필수 동의를 거부하실 경우 ERP 서비스 가입 및 기능 이용이 불가능합니다.')}</p>
           </section>
