@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
-import { ArrowLeft, UserPlus, Database, AlertOctagon, BrainCircuit, Download, Search, FileText, Settings, Copy, CheckCircle2, ChevronDown, Plus, Trash2, X, Edit2, Calendar } from "lucide-react";
+import { ArrowLeft, UserPlus, Database, AlertOctagon, BrainCircuit, Download, Search, FileText, Settings, Copy, CheckCircle2, ChevronDown, Plus, Trash2, X, Edit2, Calendar, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { toast } from 'react-hot-toast';
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -42,6 +42,9 @@ export default function RecruitingAtsPage() {
 
   // Drag & Drop State
   const [draggedCandidateId, setDraggedCandidateId] = useState<string | null>(null);
+
+  // AI Evaluation State
+  const [isAiEvaluating, setIsAiEvaluating] = useState(false);
 
   const handleSaveJob = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -178,6 +181,7 @@ export default function RecruitingAtsPage() {
   };
 
   const handleAiEvaluation = async (candidate: Candidate) => {
+    setIsAiEvaluating(true);
     toast.loading(t('AI 코인 결제 및 심사 준비 중...'), { id: 'ai-eval' });
     try {
       const res = await fetch('/api/hr/recruiting', {
@@ -216,6 +220,8 @@ export default function RecruitingAtsPage() {
     } catch (e: any) {
       console.error('AI eval error:', e);
       toast.error(`AI 심사 실패: ${e.message}`, { id: 'ai-eval' });
+    } finally {
+      setIsAiEvaluating(false);
     }
   };
 
@@ -677,14 +683,26 @@ export default function RecruitingAtsPage() {
                     {!showSarModal.aiDecisionLog && (
                       <button 
                         onClick={() => handleAiEvaluation(showSarModal)}
-                        className="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-full transition-colors flex items-center gap-1 shadow-sm"
+                        disabled={isAiEvaluating}
+                        className={`px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-full transition-colors flex items-center gap-1 shadow-sm ${isAiEvaluating ? 'opacity-50 cursor-not-allowed' : ''}`}
                       >
-                        <BrainCircuit className="w-3 h-3" /> {t('AI 심사 실행 (-100 코인)')}
+                        {isAiEvaluating ? (
+                          <><Loader2 className="w-3 h-3 animate-spin" /> {t('심사 중...')}</>
+                        ) : (
+                          <><BrainCircuit className="w-3 h-3" /> {t('AI 심사 실행 (-100 코인)')}</>
+                        )}
                       </button>
                     )}
                   </div>
                   <p className="text-sm text-indigo-900 dark:text-indigo-200 leading-relaxed font-mono bg-white/50 dark:bg-neutral-950/50 p-3 rounded-lg border border-indigo-100 dark:border-indigo-900/30 whitespace-pre-wrap">
-                    {showSarModal.aiDecisionLog || t('AI 심사를 실행하여 지원서의 객관적인 강점과 리스크를 분석해보세요.')}
+                    {isAiEvaluating ? (
+                      <span className="flex items-center gap-2 text-indigo-600 dark:text-indigo-400">
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        {t('브라우저 전용 로컬 AI(Web-LLM) 모델을 로드하고 심사평을 작성하고 있습니다... (최초 로딩 시 수십 초가 소요될 수 있습니다)')}
+                      </span>
+                    ) : (
+                      showSarModal.aiDecisionLog || t('AI 심사를 실행하여 지원서의 객관적인 강점과 리스크를 분석해보세요.')
+                    )}
                   </p>
                 </div>
               </div>
