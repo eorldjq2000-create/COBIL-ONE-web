@@ -21,7 +21,7 @@ export default function SubscriptionGuard({ children, moduleId, fallback }: Subs
     const names: Record<string, string> = {
       finance: '스마트 회계 & 세무',
       sales: '영업 & 구매 사이클',
-      production: '생산 & 다단계 BOM',
+      production: 'MES 생산 & 다단계 BOM',
       hr: '인사 & 급여',
       approval: '전자결재 & 통제',
       scm: '스마트 SCM & 물류',

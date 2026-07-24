@@ -32,7 +32,7 @@ export default function LockedModuleModal({
             <p className="text-xs text-neutral-600 dark:text-neutral-400 leading-relaxed font-semibold">
               {lockedModule.id === "finance" && "스마트 회계 & 자금: 실시간 전표 등록, 대부/차입금 상환 분개 통제, 세무 통계 자동 추출 시스템"}
               {lockedModule.id === "sales" && "영업 & 구매 사이클: 거래처 수금 관리, 외상매출금/미수금 자동 정산, 확정 발주 이메일 일괄 전송"}
-              {lockedModule.id === "production" && "생산 & 다단계 BOM: 자재 명세서(BOM) 설계 및 1-2단계 가공 공정 제어, 공정 완료 실시간 보고"}
+              {lockedModule.id === "production" && "MES 생산 & 다단계 BOM: 자재 명세서(BOM) 설계 및 1-2단계 가공 공정 제어, 공정 완료 실시간 보고"}
               {lockedModule.id === "hr" && "인사 & 급여 관리: 소속 직원 인사 대장, 급여 대장 명세표 자동 생성 및 4대보험 원천징수 계산기"}
               {lockedModule.id === "approval" && "다목적 전자결재: 기안 상신서 등록, 다자간 승인/반려 제어, 전 지점별 결재 이력 모니터링"}
             </p>

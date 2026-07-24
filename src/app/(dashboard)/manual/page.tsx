@@ -175,7 +175,7 @@ const SECTIONS = [
     id: 'production',
     icon: Box,
     color: 'text-orange-500 bg-orange-50 dark:bg-orange-900/20',
-    title: 'ERP - 생산 & 다단계 BOM',
+    title: 'ERP - MES 생산 & 다단계 BOM',
     items: [
       {
         title: 'BOM(자재명세서) 등록',

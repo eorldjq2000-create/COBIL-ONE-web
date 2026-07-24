@@ -32,7 +32,7 @@ const translations: Record<Language, Record<string, string>> = {
     'mod.warehouse': '스마트 창고 & 재고',
     'mod.sales': '스마트 영업 & 수주',
     'mod.finance': '스마트 회계 & 세무',
-    'mod.production': '생산 & 다단계 BOM',
+    'mod.production': 'MES 생산 & 다단계 BOM',
     'mod.hr': '인사 마스터 & 급여대장',
     'mod.approval': '스마트 결재 라인',
     'mod.scm': '스마트 SCM & 물류',
@@ -79,7 +79,7 @@ const translations: Record<Language, Record<string, string>> = {
     'fin.exp.btnIfrs': 'IFRS 18 계정 분류 판별',
     'fin.exp.loading': '지출 현황 데이터 로딩 중...',
 
-    'sub.production.dashboard': '생산 대시보드',
+    'sub.production.dashboard': 'MES 생산 대시보드',
     'sub.production.bom': 'BOM 목록',
     'sub.production.orders': '생산지시 현황',
 
@@ -612,7 +612,7 @@ const translations: Record<Language, Record<string, string>> = {
     'mod.warehouse': 'Smart Warehouse & Inventory',
     'mod.sales': 'Smart Sales & Orders',
     'mod.finance': 'Smart Finance & Tax',
-    'mod.production': 'Production & Multi-BOM',
+    'mod.production': 'MES Production & Multi-BOM',
     'mod.hr': 'HR Master & Payroll',
     'mod.approval': 'Smart Approval Line',
     'mod.scm': 'Smart SCM & Logistics',
@@ -637,7 +637,7 @@ const translations: Record<Language, Record<string, string>> = {
     'sub.finance.cards': 'Corporate Cards',
     'sub.finance.vat': 'VAT Return',
 
-    'sub.production.dashboard': 'Production Dashboard',
+    'sub.production.dashboard': 'MES Production Dashboard',
     'sub.production.bom': 'BOM List',
     'sub.production.orders': 'Work Orders',
 
@@ -1212,7 +1212,7 @@ const translations: Record<Language, Record<string, string>> = {
     'mod.warehouse': 'スマート倉庫＆在庫',
     'mod.sales': 'スマート営業＆受注',
     'mod.finance': 'スマート会計＆税務',
-    'mod.production': '生産＆多段階BOM',
+    'mod.production': 'MES 生産＆多段階BOM',
     'mod.hr': '人事マスター＆給与台帳',
     'mod.approval': 'スマート決済ライン',
     'mod.scm': 'スマートSCM＆物流',
@@ -1237,7 +1237,7 @@ const translations: Record<Language, Record<string, string>> = {
     'sub.finance.cards': '法人カード',
     'sub.finance.vat': 'VAT 申告',
 
-    'sub.production.dashboard': '生産ダッシュボード',
+    'sub.production.dashboard': 'MES 生産ダッシュボード',
     'sub.production.bom': 'BOMリスト',
     'sub.production.orders': '生産指示現況',
 
@@ -1589,7 +1589,7 @@ const translations: Record<Language, Record<string, string>> = {
     'mod.warehouse': '智能仓库与库存',
     'mod.sales': '智能销售与订单',
     'mod.finance': '智能财务与税务',
-    'mod.production': '生产与多级 BOM',
+    'mod.production': 'MES 生产与多级 BOM',
     'mod.hr': '人事主数据与薪酬',
     'mod.approval': '智能审批流',
     'mod.scm': '智能 SCM 与物流',
@@ -1614,7 +1614,7 @@ const translations: Record<Language, Record<string, string>> = {
     'sub.finance.cards': '企业卡',
     'sub.finance.vat': '增值税申报',
 
-    'sub.production.dashboard': '生产仪表板',
+    'sub.production.dashboard': 'MES 生产仪表板',
     'sub.production.bom': 'BOM 清单',
     'sub.production.orders': '生产派工单',
 

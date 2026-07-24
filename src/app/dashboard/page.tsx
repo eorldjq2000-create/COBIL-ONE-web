@@ -109,7 +109,7 @@ export default function Dashboard() {
       { name: "주문서 현황", path: "/sales?tab=orders", desc: "영업 주문서 조회 및 진행 상태 확인", moduleId: "sales", keywords: ["주문서", "현황", "주문현황", "오더", "조회"] },
       { name: "발주 결재함", path: "/sales?tab=order-approvals", desc: "직원이 신청한 구매 발주서 승인/반려", moduleId: "sales", keywords: ["결재", "승인", "반려", "발주결재", "결재함"] },
       { name: "확정 발주 관리", path: "/sales?tab=approved-orders", desc: "결재가 승인 완료된 확정 발주 목록 관리", moduleId: "sales", keywords: ["확정", "발주", "관리", "확정발주"] },
-      { name: "생산 & 다단계 BOM", path: "/production", desc: "자재 명세서 및 공정 제어", moduleId: "production", keywords: ["생산", "공정", "BOM", "자재명세서", "제조"] },
+      { name: "MES 생산 & 다단계 BOM", path: "/production", desc: "자재 명세서 및 공정 제어", moduleId: "production", keywords: ["생산", "공정", "BOM", "자재명세서", "제조"] },
       { name: "BOM 목록", path: "/production?tab=bom", desc: "다단계 자재 명세서(Bill of Materials) 설정", moduleId: "production", keywords: ["BOM", "봄", "명세서", "자재명세서", "목록"] },
       { name: "생산지시 현황", path: "/production?tab=orders", desc: "공정 지시 등록 및 실시간 진행률 관리", moduleId: "production", keywords: ["지시", "생산지시", "현황", "공정지시"] },
       { name: "인사 & 급여 관리", path: "/hr", desc: "직원 급여 및 인사 정보 관리", moduleId: "hr", keywords: ["인사", "급여", "월급", "직원", "사람", "인적"] },

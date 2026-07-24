@@ -17,7 +17,7 @@ declare global {
 const MODULES = [
   { id: 'core', nameKey: 'mod.core', name: '기본 플랫폼 (필수)', price: 10000, required: true, icon: <Box className="w-5 h-5" />, descKey: 'mod.core.desc', desc: '창고, 재고 입출고, 사내 캘린더, 사내톡' },
   { id: 'scm', nameKey: 'mod.scm', name: '스마트 SCM & 물류', price: 20000, required: false, icon: <Truck className="w-5 h-5" />, descKey: 'mod.scm.desc', desc: 'B2B 숏츠형 물류 뷰어, 수불 관리, 타임라인' },
-  { id: 'production', nameKey: 'mod.production', name: '생산 & 다단계 BOM', price: 25000, required: false, icon: <Box className="w-5 h-5" />, descKey: 'mod.production.desc', desc: 'BOM 등록, 백플러시 자동 역산' },
+  { id: 'production', nameKey: 'mod.production', name: 'MES 생산 & 다단계 BOM', price: 25000, required: false, icon: <Box className="w-5 h-5" />, descKey: 'mod.production.desc', desc: 'BOM 등록, 백플러시 자동 역산' },
   { id: 'sales', nameKey: 'mod.sales', name: '영업 & 구매 사이클', price: 20000, required: false, icon: <CreditCard className="w-5 h-5" />, descKey: 'mod.sales.desc', desc: '견적-주문-출하 연계, 단가표, 포털' },
   { id: 'finance', nameKey: 'mod.finance', name: '스마트 회계 & 세무', price: 30000, required: false, icon: <Calculator className="w-5 h-5" />, descKey: 'mod.finance.desc', desc: '자동 전표, 통장 스크래핑, 세금계산서' },
   { id: 'hr', nameKey: 'mod.hr', name: '인사 & 급여', price: 20000, required: false, icon: <Users className="w-5 h-5" />, descKey: 'mod.hr.desc', desc: '스마트 근태, 각종 수당 계산, 급여 명세서' },
