@@ -298,7 +298,8 @@ export default function RecruitingAtsPage() {
                       </div>
                       <div className="flex items-center gap-2">
                         <button 
-                          onClick={() => {
+                          onClick={(e) => {
+                            e.stopPropagation();
                             const link = `https://cobilone.cobil.kr/apply/${post.publicToken || `${companyCode}/${post.id}`}`;
                             navigator.clipboard.writeText(link);
                             toast.success(t('공고 링크가 복사되었습니다.'));
@@ -309,7 +310,10 @@ export default function RecruitingAtsPage() {
                         </button>
                         
                         <button
-                          onClick={() => setShowJobModal(post)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setShowJobModal(post);
+                          }}
                           className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-neutral-900 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-neutral-800 rounded-lg font-bold border border-gray-200 dark:border-neutral-700 transition-colors"
                         >
                           <Edit2 className="w-4 h-4" /> {t('수정')}
@@ -317,7 +321,8 @@ export default function RecruitingAtsPage() {
                         
                         {post.status !== 'CLOSED' && (
                           <button
-                            onClick={async () => {
+                            onClick={async (e) => {
+                              e.stopPropagation();
                               if (confirm(t('이 채용 공고를 즉시 마감하시겠습니까?'))) {
                                 await closePosting(post.id, post.publicToken);
                                 toast.success(t('공고가 마감되었습니다.'));
