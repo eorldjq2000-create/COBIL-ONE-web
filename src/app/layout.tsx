@@ -4,6 +4,7 @@ import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { Toaster } from "sonner";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { FeatureFlagProvider } from "@/contexts/FeatureFlagContext";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { DesignModeProvider } from "@/contexts/DesignModeContext";
 import MainLayout from "@/components/MainLayout";
@@ -63,16 +64,18 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <AuthProvider>
-            <LanguageProvider>
-              <DesignModeProvider>
-                <SecurityWrapper>
-                  <PrototypeFreeze />
-                  <MainLayout>
-                    {children}
-                  </MainLayout>
-                </SecurityWrapper>
-              </DesignModeProvider>
-            </LanguageProvider>
+            <FeatureFlagProvider>
+              <LanguageProvider>
+                <DesignModeProvider>
+                  <SecurityWrapper>
+                    <PrototypeFreeze />
+                    <MainLayout>
+                      {children}
+                    </MainLayout>
+                  </SecurityWrapper>
+                </DesignModeProvider>
+              </LanguageProvider>
+            </FeatureFlagProvider>
           </AuthProvider>
           <Toaster richColors position="bottom-right" />
         </ThemeProvider>

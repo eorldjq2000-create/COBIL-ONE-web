@@ -7,6 +7,7 @@ import { Check, CreditCard, Box, Calculator, Users, FileText, CheckCircle2, Truc
 import { db, auth } from "@/lib/firebase";
 import { doc, onSnapshot } from "firebase/firestore";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
 
 declare global {
   interface Window {
@@ -26,6 +27,7 @@ const MODULES = [
 
 export default function BillingSettingsPage() {
   const { t } = useLanguage();
+  const { isAutoScrapingReady } = useFeatureFlags();
   const { appUser } = useAuth();
   const [modules, setModules] = useState<any[]>(MODULES);
   const [selectedModules, setSelectedModules] = useState<Record<string, boolean>>({
@@ -46,22 +48,26 @@ export default function BillingSettingsPage() {
     const unsubscribe = onSnapshot(doc(db, "SystemConfig", "Pricing"), (docSnap) => {
       if (docSnap.exists()) {
         const data = docSnap.data();
-        setModules(prev => prev.map(mod => {
+        setModules(MODULES.map(mod => {
+          let updatedDesc = mod.desc;
+          if (mod.id === 'finance') {
+            updatedDesc = isAutoScrapingReady ? '자동 전표, 통장 스크래핑, 세금계산서' : '수동 장부 및 엑셀 내역 관리 (자동 스크래핑 API 연동 대기중)';
+          }
           switch(mod.id) {
-            case 'core': return { ...mod, price: (data.priceCore ?? 10000) * (1 - (data.discountCore ?? 0) / 100), originalPrice: data.priceCore ?? 10000, discountRate: data.discountCore ?? 0 };
-            case 'scm': return { ...mod, price: (data.priceScm ?? 20000) * (1 - (data.discountScm ?? 0) / 100), originalPrice: data.priceScm ?? 20000, discountRate: data.discountScm ?? 0 };
-            case 'finance': return { ...mod, price: (data.priceFinance ?? 30000) * (1 - (data.discountFinance ?? 0) / 100), originalPrice: data.priceFinance ?? 30000, discountRate: data.discountFinance ?? 0 };
-            case 'sales': return { ...mod, price: (data.priceSales ?? 20000) * (1 - (data.discountSales ?? 0) / 100), originalPrice: data.priceSales ?? 20000, discountRate: data.discountSales ?? 0 };
-            case 'production': return { ...mod, price: (data.priceProduction ?? 25000) * (1 - (data.discountProduction ?? 0) / 100), originalPrice: data.priceProduction ?? 25000, discountRate: data.discountProduction ?? 0 };
-            case 'hr': return { ...mod, price: (data.priceHr ?? 20000) * (1 - (data.discountHr ?? 0) / 100), originalPrice: data.priceHr ?? 20000, discountRate: data.discountHr ?? 0 };
-            case 'approval': return { ...mod, price: (data.priceApproval ?? 15000) * (1 - (data.discountApproval ?? 0) / 100), originalPrice: data.priceApproval ?? 15000, discountRate: data.discountApproval ?? 0 };
-            default: return mod;
+            case 'core': return { ...mod, price: (data.priceCore ?? 10000) * (1 - (data.discountCore ?? 0) / 100), originalPrice: data.priceCore ?? 10000, discountRate: data.discountCore ?? 0, desc: updatedDesc };
+            case 'scm': return { ...mod, price: (data.priceScm ?? 20000) * (1 - (data.discountScm ?? 0) / 100), originalPrice: data.priceScm ?? 20000, discountRate: data.discountScm ?? 0, desc: updatedDesc };
+            case 'finance': return { ...mod, price: (data.priceFinance ?? 30000) * (1 - (data.discountFinance ?? 0) / 100), originalPrice: data.priceFinance ?? 30000, discountRate: data.discountFinance ?? 0, desc: updatedDesc };
+            case 'sales': return { ...mod, price: (data.priceSales ?? 20000) * (1 - (data.discountSales ?? 0) / 100), originalPrice: data.priceSales ?? 20000, discountRate: data.discountSales ?? 0, desc: updatedDesc };
+            case 'production': return { ...mod, price: (data.priceProduction ?? 25000) * (1 - (data.discountProduction ?? 0) / 100), originalPrice: data.priceProduction ?? 25000, discountRate: data.discountProduction ?? 0, desc: updatedDesc };
+            case 'hr': return { ...mod, price: (data.priceHr ?? 20000) * (1 - (data.discountHr ?? 0) / 100), originalPrice: data.priceHr ?? 20000, discountRate: data.discountHr ?? 0, desc: updatedDesc };
+            case 'approval': return { ...mod, price: (data.priceApproval ?? 15000) * (1 - (data.discountApproval ?? 0) / 100), originalPrice: data.priceApproval ?? 15000, discountRate: data.discountApproval ?? 0, desc: updatedDesc };
+            default: return { ...mod, desc: updatedDesc };
           }
         }));
       }
     });
     return () => unsubscribe();
-  }, []);
+  }, [isAutoScrapingReady]);
 
   useEffect(() => {
     if (appUser?.activeModules) {

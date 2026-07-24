@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Globe, Plus, Check, Users, Database, Layers } from 'lucide-react';
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
 import Footer from '@/components/Footer';
 import { MODULE_DATA } from '@/data/landingModules';
 import { db } from "@/lib/firebase";
@@ -11,6 +12,7 @@ import LiquidGlassCard from "@/components/common/LiquidGlassCard";
 
 export default function CinematicLanding() {
   const { t, lang, setLang } = useLanguage();
+  const { isAutoScrapingReady } = useFeatureFlags();
   const [step, setStep] = useState<number>(0); // 0: 도시 비디오, 1: 사무실 비디오, 2: 모니터 HUD, 3: 가격 및 연동, 4: CTA, 5: 푸터
   const [isAnimating, setIsAnimating] = useState<boolean>(false);
   const [selectedModuleIdx, setSelectedModuleIdx] = useState<number | null>(null);
@@ -594,7 +596,9 @@ export default function CinematicLanding() {
                               <span className="font-semibold text-sm">{t(feat.key)}</span>
                             </summary>
                             <p className="mt-3 text-[13px] text-zinc-400 pl-8 leading-relaxed">
-                              {t(`${feat.key}.desc`)}
+                              {feat.key === 'landing.core.m5.f3'
+                                ? t(isAutoScrapingReady ? 'landing.core.m5.f3.desc_auto' : 'landing.core.m5.f3.desc_manual')
+                                : t(`${feat.key}.desc`)}
                             </p>
                           </details>
                         </li>
