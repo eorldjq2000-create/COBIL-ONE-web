@@ -36,7 +36,7 @@ export async function POST(request: Request) {
       Key: resumePath,
       ContentType: resumeContentType,
     }), { expiresIn: 900 });
-    result.resumeReadUrl = `${publicDomain}/${resumePath}`;
+    result.resumeReadUrl = resumePath;
 
     // Photo URL (Optional)
     if (photoFileName && photoContentType) {
@@ -46,7 +46,7 @@ export async function POST(request: Request) {
         Key: photoPath,
         ContentType: photoContentType,
       }), { expiresIn: 900 });
-      result.photoReadUrl = `${publicDomain}/${photoPath}`;
+      result.photoReadUrl = photoPath;
     }
 
     return NextResponse.json(result);

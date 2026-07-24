@@ -239,6 +239,7 @@ export default function SidebarMenuList({
         { key: "leave", href: "/hr?tab=leave", label: t('sub.hr.leave') },
         { key: "staff", href: "/hr?tab=staff", label: t('sub.hr.staff') },
         { key: "recruiting", href: "/hr/recruiting", label: t('sub.hr.recruiting') },
+        { key: "recruiting-logs", href: "/hr/recruiting/logs", label: t('감사 로그'), restricted: true, requiredRole: ["master", "admin"] },
         { key: "contracts", href: "/hr/contracts", label: t('sub.hr.contracts'), restricted: true, requiredRole: ["master", "admin", "hr_manager"] },
         { key: "evaluation", href: "/hr/evaluation", label: t('sub.hr.evaluation'), restricted: true, requiredRole: ["master", "admin", "director"] },
         { key: "insurances", href: "/hr/insurances", label: t('sub.hr.insurances') }
