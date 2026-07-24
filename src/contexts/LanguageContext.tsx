@@ -325,6 +325,8 @@ const translations: Record<Language, Record<string, string>> = {
     'landing.core.m8.f1.desc': '사내 데이터를 기반으로 질문에 답변하거나 데이터를 요약해주는 AI 에이전트 모니터링 화면입니다.',
     'landing.core.m8.f2': 'RAG 기반 경영진 리포트',
     'landing.core.m8.f2.desc': '매일 아침 재고, 매출, 지출 요약 리포트를 경영진에게 자연어로 브리핑하는 차세대 AI 분석기입니다.',
+    'landing.core.m8.f3': '엑셀 대량 업로드 AI 파싱',
+    'landing.core.m8.f3.desc': '다양한 양식의 비정형 엑셀 데이터를 업로드하면 AI가 자동으로 규칙을 인식하여 시스템에 일괄 등록합니다.',
     'landing.core.m8.benefit': '데이터 기반의 의사결정(Data-Driven) 최적화 및 AI 전환(AX) 달성',    
     'landing.step3.title1': '필요한 모듈만 담아,\n유기적으로 연결하세요.',
     'landing.step3.desc': '수천만 원의 고가 ERP 대신, 코빌원은 정찰제 모듈 조립형입니다. 선택한 모듈 간 100% 실시간 데이터 연동 시너지를 경험하세요.',
@@ -594,6 +596,8 @@ const translations: Record<Language, Record<string, string>> = {
     'landing.core.m8.f1.desc': 'A monitoring screen for the AI agent that answers questions or summarizes data based on internal company data.',
     'landing.core.m8.f2': 'RAG-based Executive Reports',
     'landing.core.m8.f2.desc': 'A next-generation AI analyzer that briefs management on daily inventory, sales, and expense summaries.',
+    'landing.core.m8.f3': 'AI Parsing for Bulk Excel Uploads',
+    'landing.core.m8.f3.desc': 'Upload unstructured Excel data in various formats, and the AI automatically recognizes patterns for bulk registration.',
     'landing.core.m8.benefit': 'Optimizes Data-Driven decision-making and achieves AI Transformation (AX).',
 
     'nav.dashboard': 'Inventory Dashboard',
@@ -1198,6 +1202,8 @@ const translations: Record<Language, Record<string, string>> = {
     'landing.core.m8.f1.desc': '社内データに基づき質問に答えたり、データを要約するAIエージェントのモニタリング画面です。',
     'landing.core.m8.f2': 'RAGベース経営陣レポート',
     'landing.core.m8.f2.desc': '毎朝、在庫、売上、支出の要約レポートを経営陣に自然言語でブリーフィングするAI分析器です。',
+    'landing.core.m8.f3': 'Excel一括アップロードAI解析',
+    'landing.core.m8.f3.desc': '様々な形式の非定型Excelデータをアップロードすると、AIが自動的にパターンを認識してシステムに一括登録します。',
     'landing.core.m8.benefit': 'データ駆動(Data-Driven)の意思決定を最適化し、AIトランスフォーメーション(AX)を達成します。',
 
     'nav.dashboard': '在庫ダッシュボード',
@@ -1577,6 +1583,8 @@ const translations: Record<Language, Record<string, string>> = {
     'landing.core.m8.f1.desc': '基于内部数据回答问题或进行数据摘要的AI代理监控画面。',
     'landing.core.m8.f2': '基于RAG的管理层报告',
     'landing.core.m8.f2.desc': '每天早晨以自然语言向管理层简报库存、销售和支出摘要的AI分析器。',
+    'landing.core.m8.f3': 'Excel批量上传AI解析',
+    'landing.core.m8.f3.desc': '上传各种格式的非结构化Excel数据时，AI会自动识别模式并将其批量注册到系统中。',
     'landing.core.m8.benefit': '优化数据驱动(Data-Driven)决策，实现AI转型(AX)。',
 
     'nav.dashboard': '库存仪表板',
