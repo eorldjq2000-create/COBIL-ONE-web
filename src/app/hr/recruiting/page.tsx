@@ -202,6 +202,9 @@ export default function RecruitingAtsPage() {
         throw new Error('코인 차감 서버 오류');
       }
       
+      toast.success(t('100 코인 결제가 완료되었습니다.'), { id: 'ai-eval' });
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      
       toast.loading(t('Web-LLM 모델 로딩 및 AI 이력서 심사 진행 중... (최초 로딩 시 수십 초가 소요될 수 있습니다)'), { id: 'ai-eval' });
       const aiManager = LocalAiManager.getInstance();
       const engine = await aiManager.initEngine();
@@ -229,7 +232,7 @@ export default function RecruitingAtsPage() {
       const reply = replyMsg.choices[0].message.content || "평가 내용을 생성하지 못했습니다.";
       
       await updateCandidateStage(candidate.id, candidate.stage, reply);
-      toast.success(t('AI 이력서 심사가 완료되었습니다.'), { id: 'ai-eval' });
+      toast.success(t('AI 이력서 심사가 완료되었습니다. (100 코인 사용)'), { id: 'ai-eval' });
       
       setShowSarModal({ ...candidate, aiDecisionLog: reply });
       
