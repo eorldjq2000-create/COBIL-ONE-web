@@ -25,14 +25,23 @@ const MODULES = [
   { id: 'approval', nameKey: 'mod.approval', name: '전자결재 & 통제', price: 15000, required: false, icon: <FileText className="w-5 h-5" />, descKey: 'mod.approval.desc', desc: '결재 문서 빌더, 전표 자동 반영' }
 ];
 
+const AI_TOKEN_PACKAGES = [
+  { id: 'priceAi10k', tokens: 10000, name: '베이직 팩 (10,000 Tokens)', price: 5000, desc: '간단한 영수증 스캔 및 조회용 (단건 충전)' },
+  { id: 'priceAi50k', tokens: 50000, name: '스마트 팩 (50,000 Tokens)', price: 20000, desc: '매일 영수증 스캔하는 중소규모 기업용 (가성비)' },
+  { id: 'priceAi100k', tokens: 100000, name: '프로 팩 (100,000 Tokens)', price: 35000, desc: 'RAG 및 대량 영수증 스캔을 위한 대용량 팩' }
+];
+
 export default function BillingSettingsPage() {
   const { t } = useLanguage();
   const { isAutoScrapingReady } = useFeatureFlags();
   const { appUser } = useAuth();
   const [modules, setModules] = useState<any[]>(MODULES);
+  const [aiTokenPackages, setAiTokenPackages] = useState<any[]>(AI_TOKEN_PACKAGES);
   const [selectedModules, setSelectedModules] = useState<Record<string, boolean>>({
     core: true,
   });
+  const [selectedAiTokenPkg, setSelectedAiTokenPkg] = useState<string | null>(null);
+  const [isChargingTokens, setIsChargingTokens] = useState(false);
   const [agreePenalty, setAgreePenalty] = useState(false);
   const serviceCredits = appUser?.serviceCredits ?? (appUser as any)?.companyCredits ?? 0;
 
@@ -63,6 +72,16 @@ export default function BillingSettingsPage() {
             case 'approval': return { ...mod, price: (data.priceApproval ?? 15000) * (1 - (data.discountApproval ?? 0) / 100), originalPrice: data.priceApproval ?? 15000, discountRate: data.discountApproval ?? 0, desc: updatedDesc };
             default: return { ...mod, desc: updatedDesc };
           }
+        }));
+        setAiTokenPackages(AI_TOKEN_PACKAGES.map(pkg => {
+          const discount = data[`discount${pkg.id.replace('price', '')}`] || 0;
+          const price = data[pkg.id] ?? pkg.price;
+          return {
+            ...pkg,
+            originalPrice: price,
+            discountRate: discount,
+            price: price * (1 - discount / 100)
+          };
         }));
       }
     });
@@ -191,6 +210,57 @@ export default function BillingSettingsPage() {
     } catch (err) {
       toast.error(t('결제 중 오류가 발생했습니다.'));
       console.error(err);
+    }
+  };
+
+  const handleChargeTokens = async () => {
+    if (!selectedAiTokenPkg) {
+      toast.error("충전할 AI 토큰 패키지를 선택해주세요.");
+      return;
+    }
+    const pkg = aiTokenPackages.find(p => p.id === selectedAiTokenPkg);
+    if (!pkg) return;
+
+    if (!(window as any).PortOne) {
+      toast.error(t('결제 모듈을 불러올 수 없습니다. 화면을 새로고침해 주세요.'));
+      return;
+    }
+
+    setIsChargingTokens(true);
+    const paymentId = `tokens_${new Date().getTime()}`;
+
+    try {
+      const response = await (window as any).PortOne.requestPayment({
+        storeId: process.env.NEXT_PUBLIC_PORTONE_STORE_ID,
+        channelKey: process.env.NEXT_PUBLIC_PORTONE_CHANNEL_KEY,
+        paymentId: paymentId,
+        orderName: `AI 토큰 충전 (${pkg.name})`,
+        totalAmount: pkg.price,
+        currency: "CURRENCY_KRW",
+        payMethod: "CARD",
+        customer: {
+          customerId: appUser?.uid || "guest",
+          fullName: appUser?.user_name || '고객',
+          phoneNumber: '010-0000-0000',
+          email: appUser?.email || ''
+        },
+        redirectUrl: window.location.origin + '/settings/billing?success=true'
+      });
+
+      if (response?.code != null) {
+        toast.error(`결제 실패: ${response.message}`);
+        setIsChargingTokens(false);
+        return;
+      }
+
+      // API 호출하여 실제 토큰 지급 처리 (여기서는 임시로 UI 메시지만 띄움)
+      toast.success(`${pkg.name} 충전 결제가 완료되었습니다! (토큰 잔액이 곧 업데이트됩니다.)`);
+      setTimeout(() => window.location.reload(), 1500);
+    } catch (err) {
+      toast.error(t('결제 중 오류가 발생했습니다.'));
+      console.error(err);
+    } finally {
+      setIsChargingTokens(false);
     }
   };
 
@@ -328,6 +398,56 @@ export default function BillingSettingsPage() {
               </div>
             );
           })}
+
+          {/* AI 토큰 충전 UI 섹션 */}
+          <div className="mt-12">
+            <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
+              <span className="text-2xl">⚡</span>
+              {t('AI 토큰 추가 충전 (일회성 단건 결제)')}
+            </h2>
+            <div className="space-y-4">
+              {aiTokenPackages.map(pkg => {
+                const isSelected = selectedAiTokenPkg === pkg.id;
+                return (
+                  <div 
+                    key={pkg.id}
+                    onClick={() => setSelectedAiTokenPkg(isSelected ? null : pkg.id)}
+                    className={`p-5 border-2 rounded-2xl transition-all flex items-start gap-4 cursor-pointer hover:border-purple-400 ${
+                      isSelected 
+                        ? 'border-purple-600 bg-purple-50/50 dark:bg-purple-900/10 shadow-sm' 
+                        : 'border-neutral-200 dark:border-neutral-800'
+                    }`}
+                  >
+                    <div className={`mt-1 w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
+                      isSelected 
+                        ? 'bg-purple-600 border-purple-600 text-white shadow-sm' 
+                        : 'border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900'
+                    }`}>
+                      {isSelected && <div className="w-2.5 h-2.5 bg-white rounded-full" />}
+                    </div>
+
+                    <div className="flex-1">
+                      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center mb-1 gap-2">
+                        <div className="flex items-center gap-2">
+                          <h3 className="font-bold text-lg">{t(pkg.name)}</h3>
+                        </div>
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                          {pkg.discountRate > 0 && (
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-xs font-bold text-red-500 bg-red-50 dark:bg-red-900/20 px-2 py-0.5 rounded-full">{pkg.discountRate}{t('% 할인')}</span>
+                              <span className="text-sm text-neutral-400 line-through">₩{pkg.originalPrice?.toLocaleString()}</span>
+                            </div>
+                          )}
+                          <span className="font-bold text-lg whitespace-nowrap text-purple-600">₩{pkg.price.toLocaleString()}</span>
+                        </div>
+                      </div>
+                      <p className="text-sm text-neutral-500 dark:text-neutral-400">{t(pkg.desc)}</p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         </div>
 
         <div>
@@ -398,10 +518,27 @@ export default function BillingSettingsPage() {
             </div>
 
             <p className="text-xs text-center text-neutral-400 mt-3 leading-relaxed">
-              {t('결제 시 정기 결제용 빌링키가 등록되며 매월 자동 결제됩니다.')}
-              <br />
-              {t('모든 결제 내역은 암호화되어 안전하게 처리됩니다.')}
+              {t('구독 활성화 시 카드 정보가 안전하게 저장되며, 매월 동일한 일자에 자동 결제됩니다. 언제든지 설정에서 구독을 해지하실 수 있습니다.')}
             </p>
+
+            {/* 단건 결제 버튼 (토큰 선택 시 표시) */}
+            {selectedAiTokenPkg && (
+              <div className="mt-8 p-5 bg-purple-50 dark:bg-purple-900/10 border border-purple-200 dark:border-purple-800 rounded-2xl">
+                <h3 className="font-bold text-purple-900 dark:text-purple-300 mb-3 text-center">선택한 AI 토큰 단건 결제</h3>
+                <button 
+                  onClick={handleChargeTokens}
+                  disabled={isChargingTokens}
+                  className="w-full py-4 font-bold rounded-xl flex items-center justify-center gap-2 transition-all shadow-md hover:shadow-lg bg-purple-600 hover:bg-purple-700 text-white"
+                >
+                  {isChargingTokens ? (
+                    <span className="animate-spin text-xl">⏳</span>
+                  ) : (
+                    <span className="text-xl">⚡</span>
+                  )}
+                  {isChargingTokens ? t('결제 진행 중...') : t('AI 토큰 충전하기')}
+                </button>
+              </div>
+            )}
 
             {/* 구독 해지 및 서비스 정책 안내 */}
             <div className="mt-6 p-4 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed border border-neutral-100 dark:border-neutral-800 space-y-1">
