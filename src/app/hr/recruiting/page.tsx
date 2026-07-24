@@ -223,7 +223,8 @@ export default function RecruitingAtsPage() {
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt }
-        ]
+        ],
+        temperature: 0.1
       });
       const reply = replyMsg.choices[0].message.content || "평가 내용을 생성하지 못했습니다.";
       
@@ -717,19 +718,17 @@ export default function RecruitingAtsPage() {
                     <h4 className="text-xs font-bold text-indigo-400 uppercase tracking-wider flex items-center gap-1">
                       <BrainCircuit className="w-3 h-3" /> {t('AI 이력서 심사')}
                     </h4>
-                    {!showSarModal.aiDecisionLog && (
-                      <button 
-                        onClick={() => handleAiEvaluation(showSarModal)}
-                        disabled={isAiEvaluating}
-                        className={`px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-full transition-colors flex items-center gap-1 shadow-sm ${isAiEvaluating ? 'opacity-50 cursor-not-allowed' : ''}`}
-                      >
-                        {isAiEvaluating ? (
-                          <><Loader2 className="w-3 h-3 animate-spin" /> {t('심사 중...')}</>
-                        ) : (
-                          <><BrainCircuit className="w-3 h-3" /> {t('AI 심사 실행 (-100 코인)')}</>
-                        )}
-                      </button>
-                    )}
+                    <button 
+                      onClick={() => handleAiEvaluation(showSarModal)}
+                      disabled={isAiEvaluating}
+                      className={`px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-full transition-colors flex items-center gap-1 shadow-sm ${isAiEvaluating ? 'opacity-50 cursor-not-allowed' : ''}`}
+                    >
+                      {isAiEvaluating ? (
+                        <><Loader2 className="w-3 h-3 animate-spin" /> {t('심사 중...')}</>
+                      ) : (
+                        <><BrainCircuit className="w-3 h-3" /> {showSarModal.aiDecisionLog ? t('AI 심사 재실행 (-100 코인)') : t('AI 심사 실행 (-100 코인)')}</>
+                      )}
+                    </button>
                   </div>
                   <p className="text-sm text-indigo-900 dark:text-indigo-200 leading-relaxed font-mono bg-white/50 dark:bg-neutral-950/50 p-3 rounded-lg border border-indigo-100 dark:border-indigo-900/30 whitespace-pre-wrap">
                     {isAiEvaluating ? (
