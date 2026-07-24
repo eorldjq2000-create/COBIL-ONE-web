@@ -537,9 +537,7 @@ export default function BillingSettingsPage() {
                 </button>
               </div>
             )}
-          </div>
-        </div>
-      </div>
+
 
             {/* 구독 해지 및 서비스 정책 안내 */}
             <div className="mt-6 p-4 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed border border-neutral-100 dark:border-neutral-800 space-y-1">
