@@ -206,17 +206,24 @@ export default function RecruitingAtsPage() {
       const aiManager = LocalAiManager.getInstance();
       const engine = await aiManager.initEngine();
       
-      let prompt = `지원자 이름: ${candidate.name}\n`;
-      if (candidate.customAnswers) {
-        prompt += `[커스텀 답변]\n`;
+      const systemPrompt = "당신은 기업의 채용을 돕는 전문 HR AI 어시스턴트입니다. 주어진 지원자의 답변을 바탕으로 객관적인 장점과 우려되는 점(리스크)을 분석하여 채용 담당자에게 조언해야 합니다. 답변 내용이 매우 짧거나 무의미하더라도 거절하지 말고, 주어진 텍스트 내용만을 바탕으로 평가 의견을 2~3문장 이내의 평문으로 작성하세요.";
+      
+      let userPrompt = `지원자 이름: ${candidate.name}\n`;
+      if (candidate.customAnswers && Object.keys(candidate.customAnswers).length > 0) {
+        userPrompt += `[커스텀 답변]\n`;
         Object.entries(candidate.customAnswers).forEach(([q, a]) => {
-          prompt += `Q: ${q}\nA: ${a}\n`;
+          userPrompt += `Q: ${q}\nA: ${a}\n`;
         });
+      } else {
+        userPrompt += `[커스텀 답변 없음]\n`;
       }
-      prompt += `\n위 채용 지원자의 커스텀 질문 답변을 분석하여 긍정적 요소와 리스크 요소를 객관적으로 평가하고, 왜 이러한 결론을 내렸는지 설명 가능한 형태로 2~3문장으로 논리를 서술하라. (마크다운 포맷 없이 평문 텍스트로만 작성)`;
+      userPrompt += `\n위 채용 지원자의 답변을 분석하여 채용 관점에서의 긍정적 요소와 리스크 요소를 객관적으로 평가해주세요.`;
       
       const replyMsg = await engine.chat.completions.create({
-        messages: [{ role: "user", content: prompt }]
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt }
+        ]
       });
       const reply = replyMsg.choices[0].message.content || "평가 내용을 생성하지 못했습니다.";
       
@@ -679,7 +686,10 @@ export default function RecruitingAtsPage() {
                         <img 
                           src={showSarModal.photoUrl} 
                           alt={showSarModal.name} 
-                          className="w-full aspect-[3/4] object-cover rounded-lg shadow-sm border border-gray-200 dark:border-neutral-700" 
+                          className="w-full aspect-[3/4] object-cover rounded-lg shadow-sm border border-gray-200 dark:border-neutral-700"
+                          onError={(e) => {
+                            (e.currentTarget.parentElement as HTMLDivElement).style.display = 'none';
+                          }}
                         />
                       </div>
                     )}
