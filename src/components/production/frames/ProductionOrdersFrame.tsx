@@ -18,7 +18,6 @@ export default function ProductionOrdersFrame(props: any) {
             <OrderForm {...props} />
             
             {/* Spacer for bottom scroll padding (Epic rule) */}
-            <div className="h-[200px] shrink-0 w-full" />
           </div>
         </div>
       </div>

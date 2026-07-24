@@ -48,7 +48,6 @@ export default function SalesCollectionsFrame({
       </div>
       
       {/* Spacer for bottom scroll padding (Epic rule) */}
-      <div className="h-[200px] shrink-0 w-full" />
     </div>
   );
 }

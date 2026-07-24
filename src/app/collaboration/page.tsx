@@ -91,7 +91,6 @@ function CollaborationContent() {
                 </div>
               </div>
             </div>
-            <div className="h-[200px] shrink-0 w-full" />
           </main>
         </section>
 
@@ -134,7 +133,6 @@ function CollaborationContent() {
                 </div>
               )}
             </div>
-            <div className="h-[200px] shrink-0 w-full" />
           </main>
         </section>
 
@@ -154,7 +152,6 @@ function CollaborationContent() {
                 ))}
               </div>
             </div>
-            <div className="h-[200px] shrink-0 w-full" />
           </main>
         </section>
 

@@ -82,7 +82,6 @@ export default function BranchTransferContent() {
       />
       </div>
       {/* Spacer for bottom scroll padding */}
-      <div className="h-[200px] shrink-0 w-full" />
     </main>
   )
 }
