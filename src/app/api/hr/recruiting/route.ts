@@ -1,16 +1,16 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, NextRequest } from 'next/server';
 import { adminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
-import { verifyAuth } from '@/lib/api-auth';
+import { verifyUser } from '@/lib/api-auth';
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
-    const user = await verifyAuth(request);
-    if (!user) {
+    const { userData, status } = await verifyUser(request);
+    if (status !== 200 || !userData) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const companyCode = user.company_code;
+    const companyCode = userData.company_code;
     if (!companyCode) {
       return NextResponse.json({ error: 'No company code found' }, { status: 400 });
     }
