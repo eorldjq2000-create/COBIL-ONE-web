@@ -66,6 +66,7 @@ export interface AppUser {
   is_approved?: boolean;
   activeModules?: Record<string, { status: 'ACTIVE' | 'EXPIRED' | 'INACTIVE' | 'TRIAL', expiresAt?: any }>;
   serviceCredits?: number;
+  ai_token_balance?: number;
 }
 
 interface AuthContextType {
@@ -175,6 +176,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               baseUserData.maxLists = companyDataCache.maxLists;
               baseUserData.activeModules = companyDataCache.activeModules;
               baseUserData.serviceCredits = companyDataCache.serviceCredits ?? baseUserData.serviceCredits;
+              baseUserData.ai_token_balance = companyDataCache.ai_token_balance ?? baseUserData.ai_token_balance;
             }
 
             // Expiration check logic
@@ -206,6 +208,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               maxStaff: baseUserData.maxStaff || 0,
               maxLists: baseUserData.maxLists || 0,
               serviceCredits: Number(baseUserData.serviceCredits || 0),
+              ai_token_balance: Number(baseUserData.ai_token_balance ?? 10000),
               is_blocked: baseUserData.is_blocked || false,
               is_approved: baseUserData.is_approved !== false,
               custom_permissions: baseUserData.custom_permissions || null,
@@ -233,7 +236,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               },
               maxStaff: 9999,
               maxLists: 9999,
+              serviceCredits: 999999,
+              ai_token_balance: 999999,
               is_blocked: false,
+              is_approved: true,
+              custom_permissions: null,
             });
           }
         };

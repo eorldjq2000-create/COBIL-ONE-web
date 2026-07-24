@@ -116,7 +116,7 @@ export async function POST(request: Request) {
     const infoText = `지원자: ${candidateData.name}\n이메일: ${candidateData.email}\n연락처: ${candidateData.phone}\n지원일시: ${candidateData.appliedAt?.toDate?.()?.toLocaleString() || 'N/A'}`;
     zip.file(`${candidateData.name}_기본정보.txt`, infoText);
 
-    const zipContent = await zip.generateAsync({ type: 'uint8array' });
+    const zipContent = await zip.generateAsync({ type: 'nodebuffer' });
 
     if (requestedByUid) {
       await adminDb.collection('download_logs').add({
@@ -127,7 +127,7 @@ export async function POST(request: Request) {
       });
     }
 
-    return new Response(zipContent, {
+    return new Response(zipContent as any, {
       headers: {
         'Content-Type': 'application/zip',
         'Content-Disposition': `attachment; filename="${encodeURIComponent(candidateData.name)}_SAR.zip"`

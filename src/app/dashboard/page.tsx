@@ -409,7 +409,7 @@ export default function Dashboard() {
       {weather && <WeatherParticles status={weather.status} />}
 
       {/* Header controls and Tab Switcher */}
-      <DashboardHeader companyName={appUser?.company_name || ""} weather={weather} aiTokens={(appUser as any)?.ai_token_balance ?? 10000} />
+      <DashboardHeader companyName={appUser?.company_name || ""} weather={weather} aiTokens={appUser?.ai_token_balance ?? 10000} />
       
       {/* Modern Tabs */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
