@@ -171,6 +171,13 @@ const translations: Record<Language, Record<string, string>> = {
     'fin.past30': '과거 30일 (Historical)',
     'fin.today': '현재 (Today)',
     'fin.next30': '향후 30일 예측 (Predicted)',
+    'fin.categoryBreakdown': '지출 카테고리 비율',
+    'fin.variableExpenses': '변동 지출 (Variable Expenses)',
+    'fin.totalExpenseSummary': '통합 지출 요약 & 리스크 관리',
+    'fin.totalMonthlyExpense': '이번 달 총 발생 지출',
+    'fin.fixedExpenseRatio': '고정비 비중',
+    'fin.financialHealthStatus': '재무 건전성 평가',
+    'fin.statusHealthy': '양호 (Stable)',
 
     // Approval Module
     'app.title': '다목적 전자결재 시스템',
