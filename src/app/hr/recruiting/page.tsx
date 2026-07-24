@@ -392,20 +392,21 @@ export default function RecruitingAtsPage() {
   };
 
   const filteredPostings = postings.filter(p => {
-    if (listFilter === 'ACTIVE') {
-      return p.status !== 'CLOSED';
-    } else {
-      if (p.status !== 'CLOSED') return false;
-      if (startMonth || endMonth) {
-        if (!p.createdAt) return false;
-        const d = p.createdAt.toDate ? p.createdAt.toDate() : new Date(p.createdAt);
-        const pMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-        
-        if (startMonth && pMonth < startMonth) return false;
-        if (endMonth && pMonth > endMonth) return false;
-      }
-      return true;
+    // 1. 상태 필터
+    const isStatusMatch = listFilter === 'ACTIVE' ? p.status !== 'CLOSED' : p.status === 'CLOSED';
+    if (!isStatusMatch) return false;
+
+    // 2. 날짜 필터
+    if (startMonth || endMonth) {
+      if (!p.createdAt) return false;
+      const d = p.createdAt.toDate ? p.createdAt.toDate() : new Date(p.createdAt);
+      const pMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      
+      if (startMonth && pMonth < startMonth) return false;
+      if (endMonth && pMonth > endMonth) return false;
     }
+
+    return true;
   });
 
   if (loading) return <div className="p-8 text-center text-gray-500">{t('로딩 중...')}</div>;
@@ -473,32 +474,30 @@ export default function RecruitingAtsPage() {
               {t('마감된 공고')}
             </button>
             
-            {listFilter === 'CLOSED' && (
-              <div className="ml-4 flex items-center gap-2 bg-gray-50 dark:bg-neutral-800 p-1.5 rounded-lg border border-gray-200 dark:border-neutral-700">
-                <input 
-                  type="month" 
-                  value={startMonth}
-                  onChange={e => setStartMonth(e.target.value)}
-                  className="px-2 py-1 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-700 rounded text-sm text-gray-700 dark:text-gray-300 outline-none focus:border-indigo-500 transition-colors"
-                />
-                <span className="text-gray-400 text-sm font-medium">~</span>
-                <input 
-                  type="month" 
-                  value={endMonth}
-                  onChange={e => setEndMonth(e.target.value)}
-                  className="px-2 py-1 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-700 rounded text-sm text-gray-700 dark:text-gray-300 outline-none focus:border-indigo-500 transition-colors"
-                />
-                {(startMonth || endMonth) && (
-                  <button 
-                    onClick={() => { setStartMonth(''); setEndMonth(''); }} 
-                    className="p-1 hover:bg-gray-200 dark:hover:bg-neutral-700 rounded-full text-gray-500 transition-colors"
-                    title={t('초기화')}
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-            )}
+            <div className="ml-4 flex items-center gap-2 bg-gray-50 dark:bg-neutral-800 p-1.5 rounded-lg border border-gray-200 dark:border-neutral-700">
+              <input 
+                type="month" 
+                value={startMonth}
+                onChange={e => setStartMonth(e.target.value)}
+                className="px-2 py-1 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-700 rounded text-sm text-gray-700 dark:text-gray-300 outline-none focus:border-indigo-500 transition-colors"
+              />
+              <span className="text-gray-400 text-sm font-medium">~</span>
+              <input 
+                type="month" 
+                value={endMonth}
+                onChange={e => setEndMonth(e.target.value)}
+                className="px-2 py-1 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-700 rounded text-sm text-gray-700 dark:text-gray-300 outline-none focus:border-indigo-500 transition-colors"
+              />
+              {(startMonth || endMonth) && (
+                <button 
+                  onClick={() => { setStartMonth(''); setEndMonth(''); }} 
+                  className="p-1 hover:bg-gray-200 dark:hover:bg-neutral-700 rounded-full text-gray-500 transition-colors"
+                  title={t('초기화')}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl overflow-hidden shadow-sm">
