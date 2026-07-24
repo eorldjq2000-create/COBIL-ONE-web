@@ -147,11 +147,18 @@ export default function SidebarMenuList({
     }
 
     if (!targetQuery) {
+      if (pathname !== basePath) return false;
       return !activeTab || activeTab === 'dashboard'
     }
 
     const params = new URLSearchParams(targetQuery)
     const targetTab = params.get('tab')
+
+    // pathname이 정확히 /warehouse/transactions 와 같이 하위 폴더 라우팅인 경우 대응
+    if (pathname === `${basePath}/${targetTab}`) {
+      return true;
+    }
+
     return activeTab === targetTab
   }
 

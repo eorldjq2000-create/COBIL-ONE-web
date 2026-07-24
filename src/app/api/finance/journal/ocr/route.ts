@@ -1,0 +1,315 @@
+import { NextResponse } from 'next/server';
+import { getAdminDb } from '@/lib/firebase-admin';
+import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
+import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
+import { FieldValue } from 'firebase-admin/firestore';
+import { v4 as uuidv4 } from 'uuid';
+
+export const maxDuration = 60;
+
+export async function POST(req: Request) {
+  try {
+    const authHeader = req.headers.get('authorization');
+    if (!authHeader?.startsWith('Bearer ')) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    const token = authHeader.split('Bearer ')[1];
+    const decoded = await verifyFirebaseIdToken(token, process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || 'cobilone');
+    if (!decoded) {
+      return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
+    }
+
+    const idempotencyKey = req.headers.get('Idempotency-Key');
+    if (!idempotencyKey) {
+      return NextResponse.json({ error: 'Idempotency-Key header is required' }, { status: 400 });
+    }
+
+    const formData = await req.formData();
+    const file = formData.get('file') as File;
+    const companyCode = formData.get('companyCode') as string;
+
+    if (!file || !companyCode) {
+      return NextResponse.json({ error: 'Missing file or companyCode' }, { status: 400 });
+    }
+
+    // Phase 1: Validation
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!allowedTypes.includes(file.type)) {
+      return NextResponse.json({ error: 'Unsupported file type. Only JPEG, PNG, WEBP are allowed.' }, { status: 400 });
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      return NextResponse.json({ error: 'File size exceeds 5MB limit.' }, { status: 400 });
+    }
+
+    const adminDb = getAdminDb();
+    
+    // Phase 2: Pre-check (Idempotency and Coins)
+    const idempotencyRef = adminDb.collection('IdempotencyKeys').doc(idempotencyKey);
+    const companyRef = adminDb.collection('Companies').doc(companyCode);
+
+    // Run a read-only check first to reject early
+    const [idempotencyDoc, companyDoc, apiKeyDoc] = await Promise.all([
+      idempotencyRef.get(),
+      companyRef.get(),
+      adminDb.collection('SystemSettings').doc('ApiKeys').get()
+    ]);
+
+    if (idempotencyDoc.exists) {
+      return NextResponse.json({ error: 'Duplicate request detected' }, { status: 409 });
+    }
+    
+    if (!companyDoc.exists) {
+      return NextResponse.json({ error: 'Company not found' }, { status: 404 });
+    }
+    
+    const companyCoins = companyDoc.data()?.account_coins || 0;
+    if (companyCoins < 100) {
+      return NextResponse.json({ error: 'Insufficient coins. 100 coins required.' }, { status: 402 });
+    }
+
+    if (!apiKeyDoc.exists) {
+      return NextResponse.json({ error: 'OCR API keys not configured in Admin' }, { status: 500 });
+    }
+    const apiKeys = apiKeyDoc.data();
+    const activeProvider = apiKeys?.active_provider || 'openai';
+
+    // Phase 3: External API Call
+    let ocrData: any = null;
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const base64Image = buffer.toString('base64');
+
+    if (activeProvider === 'openai') {
+      const openAiKey = apiKeys?.openai_api_key;
+      if (!openAiKey) throw new Error('OpenAI key missing');
+
+      const response = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${openAiKey}`
+        },
+        body: JSON.stringify({
+          model: 'gpt-4o-mini',
+          response_format: { type: "json_object" },
+          messages: [
+            {
+              role: 'system',
+              content: `You are an expert accounting OCR model that extracts data from Korean receipts and business vouchers.
+Analyze the provided receipt image and extract structured receipt data into a single valid JSON object.
+
+[Extraction Rules]
+1. Read Korean and English text verbatim. DO NOT infer or invent any information not present in the image.
+2. If a field is unreadable, cut off, or missing, set its value to null.
+3. Clean numeric fields: Strip currency symbols (₩, 원), commas (,), and text. Convert total_amount, supply_amount, and vat_amount to purely numbers (e.g., 15000).
+4. Business Number format: Keep hyphens if present, or format as 10 digits (e.g., "123-45-67890").
+5. Date format: Standardize approved_at to "YYYY-MM-DD HH:mm:ss". If time is missing, default to "YYYY-MM-DD 00:00:00".
+6. Account Mapping Rule: Recommend the most appropriate Korean accounting category (recommended_account_category) based on the store name and business type:
+   - Restaurants, Cafes, Bakeries -> "복리후생비"
+   - Taxis, Gas Stations, Parking, Trains, Flights -> "여비교통비"
+   - Office supplies, Couriers, Printing -> "소모품비"
+   - Marts, Convenience Stores (General items) -> "잡비"
+   - Gift items, High-end restaurants -> "접대비"
+
+[Output JSON Format]
+{
+  "store_name": "상호명 (e.g., 스타벅스 강남점)",
+  "business_number": "사업자등록번호 (e.g., 201-81-21515)",
+  "approved_at": "결제일시 (e.g., 2026-07-21 14:30:00)",
+  "total_amount": 15000,
+  "supply_amount": 13636,
+  "vat_amount": 1364,
+  "approval_number": "승인번호 (e.g., 12345678)",
+  "recommended_account_category": "추천 계정과목 (e.g., 복리후생비)"
+}`
+            },
+            {
+              role: 'user',
+              content: [
+                {
+                  type: 'image_url',
+                  image_url: { url: `data:${file.type};base64,${base64Image}` }
+                }
+              ]
+            }
+          ]
+        })
+      });
+
+      if (!response.ok) {
+        const errTxt = await response.text();
+        throw new Error(`OpenAI error: ${errTxt}`);
+      }
+      
+      const jsonRes = await response.json();
+      ocrData = JSON.parse(jsonRes.choices[0].message.content);
+
+    } else if (activeProvider === 'upstage') {
+      const upstageKey = apiKeys?.upstage_api_key;
+      if (!upstageKey) throw new Error('Upstage key missing');
+
+      const upData = new FormData();
+      upData.append('document', file as any);
+
+      const response = await fetch('https://api.upstage.ai/v1/document-ai/ocr', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${upstageKey}`
+        },
+        body: upData as any
+      });
+
+      if (!response.ok) throw new Error('Upstage OCR failed');
+      const jsonRes = await response.json();
+      
+      const text = jsonRes.text || "";
+      
+      // 금액 파싱 (합계, 결제금액, 받은금액 등)
+      const totalAmountMatch = text.match(/(?:합계|결제금액|총액|받을금액|판매총액|승인금액)[\s:]*([0-9,]+)/);
+      const totalAmount = totalAmountMatch ? parseInt(totalAmountMatch[1].replace(/,/g, '')) : 0;
+      
+      // 공급가액, 부가세 파싱
+      const supplyAmountMatch = text.match(/(?:과세물품|공급가액|과세금액|공급단가)[\s:]*([0-9,]+)/);
+      const supplyAmount = supplyAmountMatch ? parseInt(supplyAmountMatch[1].replace(/,/g, '')) : Math.floor(totalAmount / 1.1);
+      
+      const vatAmountMatch = text.match(/(?:부가세|부가가치세|세액)[\s:]*([0-9,]+)/);
+      const vatAmount = vatAmountMatch ? parseInt(vatAmountMatch[1].replace(/,/g, '')) : (totalAmount - supplyAmount);
+      
+      // 사업자번호 파싱 (XXX-XX-XXXXX 형식)
+      const bizNumMatch = text.match(/([0-9]{3}[-.\s]?[0-9]{2}[-.\s]?[0-9]{5})/);
+      let businessNumber = bizNumMatch ? bizNumMatch[1].replace(/[-.\s]/g, '') : "";
+      if (businessNumber.length === 10) {
+        businessNumber = `${businessNumber.substring(0,3)}-${businessNumber.substring(3,5)}-${businessNumber.substring(5)}`;
+      }
+      
+      // 승인번호 파싱
+      const approvalNumMatch = text.match(/(?:승인번호|승인NO|승인번호:)[\s]*([a-zA-Z0-9]+)/);
+      const approvalNumber = approvalNumMatch ? approvalNumMatch[1] : `AUTH-${Date.now()}`;
+      
+      // 날짜 파싱 (YYYY-MM-DD HH:mm:ss 형식 등)
+      const dateMatch = text.match(/(20[0-9]{2})[-./\s]*([0-1][0-9])[-./\s]*([0-3][0-9])(?:\s*([0-2][0-9])[:\s]*([0-5][0-9])(?:[:\s]*([0-5][0-9]))?)?/);
+      let approvedAt = new Date().toISOString().replace('T', ' ').substring(0, 19);
+      if (dateMatch) {
+        const y = dateMatch[1];
+        const m = dateMatch[2];
+        const d = dateMatch[3];
+        const h = dateMatch[4] || "00";
+        const min = dateMatch[5] || "00";
+        const sec = dateMatch[6] || "00";
+        approvedAt = `${y}-${m}-${d} ${h}:${min}:${sec}`;
+      }
+      
+      // 상호명 (텍스트 맨 앞부분 1~2줄을 상호명으로 추정)
+      const lines = text.split('\n').map((l: string) => l.trim()).filter((l: string) => l.length > 0);
+      let storeName = lines.length > 0 ? lines[0].substring(0, 30) : "상호미상";
+      // 상호명이 특정 단어("영수증", "카드명세서")이면 다음 줄 사용
+      if (/영수증|신용카드|매출전표|취소/.test(storeName) && lines.length > 1) {
+        storeName = lines[1].substring(0, 30);
+      }
+
+      ocrData = {
+        store_name: storeName,
+        business_number: businessNumber,
+        approved_at: approvedAt,
+        total_amount: totalAmount,
+        supply_amount: supplyAmount,
+        vat_amount: vatAmount,
+        approval_number: approvalNumber,
+        recommended_account_category: "소모품비" // 기본 폴백
+      };
+    }
+
+    if (!ocrData || typeof ocrData.total_amount !== 'number') {
+      return NextResponse.json({ error: 'OCR failed to extract amount' }, { status: 400 });
+    }
+
+    const journalRef = adminDb.collection('Companies').doc(companyCode).collection('JournalEntries');
+    const dateOnly = ocrData.approved_at ? ocrData.approved_at.split(' ')[0] : new Date().toISOString().split('T')[0];
+    
+    // Deduplication check via content just in case
+    const existing = await journalRef
+      .where('approval_no', '==', ocrData.approval_number)
+      .where('date', '==', dateOnly)
+      .where('total_amount', '==', ocrData.total_amount)
+      .limit(1).get();
+
+    if (!existing.empty && ocrData.approval_number && ocrData.approval_number.length > 5) {
+      return NextResponse.json({ error: '이미 등록된 영수증입니다.' }, { status: 409 });
+    }
+
+    // Phase 4: Storage Upload
+    const R2_ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID || 'dummy';
+    const s3Client = new S3Client({
+      region: 'auto',
+      endpoint: `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+      credentials: {
+        accessKeyId: process.env.R2_ACCESS_KEY_ID || 'dummy',
+        secretAccessKey: process.env.R2_SECRET_ACCESS_KEY || 'dummy',
+      },
+    });
+
+    const journalId = uuidv4();
+    const now = new Date();
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const objectKey = `${companyCode}/receipts/${yyyy}/${mm}/${journalId}.jpg`;
+
+    await s3Client.send(new PutObjectCommand({
+      Bucket: process.env.R2_BUCKET_NAME || 'cobil-receipts',
+      Key: objectKey,
+      Body: buffer,
+      ContentType: file.type // keep original mime type
+    }));
+
+    // Phase 5: Atomic Transaction
+    const newDocRef = journalRef.doc(journalId);
+
+    await adminDb.runTransaction(async (t) => {
+      // Re-read coins within transaction to ensure strict atomicity
+      const currentCompanyDoc = await t.get(companyRef);
+      const currentCoins = currentCompanyDoc.data()?.account_coins || 0;
+      
+      if (currentCoins < 100) {
+        throw new Error('Insufficient coins during transaction');
+      }
+
+      t.update(companyRef, {
+        account_coins: FieldValue.increment(-100)
+      });
+
+      t.set(newDocRef, {
+        id: journalId,
+        date: dateOnly,
+        company_name: ocrData.store_name || "미상",
+        business_no: ocrData.business_number || "",
+        supply_amount: ocrData.supply_amount || 0,
+        vat: ocrData.vat_amount || 0,
+        total_amount: ocrData.total_amount || 0,
+        approval_no: ocrData.approval_number || "",
+        suggested_account: ocrData.recommended_account_category || "잡비",
+        r2_object_key: objectKey,
+        status: 'pending',
+        created_at: FieldValue.serverTimestamp(),
+        created_by: decoded.uid
+      });
+
+      // TTL for Idempotency: 7 days
+      const expireAt = new Date();
+      expireAt.setDate(expireAt.getDate() + 7);
+
+      t.set(idempotencyRef, {
+        created_at: FieldValue.serverTimestamp(),
+        expireAt: expireAt,
+        journalId: journalId,
+        companyCode: companyCode
+      });
+    });
+
+    return NextResponse.json({ success: true, journalId });
+  } catch (error: any) {
+    console.error('OCR API Error:', error);
+    if (error.message === 'Insufficient coins during transaction') {
+       return NextResponse.json({ error: 'Insufficient coins. 100 coins required.' }, { status: 402 });
+    }
+    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+  }
+}

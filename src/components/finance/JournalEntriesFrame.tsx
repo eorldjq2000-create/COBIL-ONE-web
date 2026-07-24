@@ -1,0 +1,86 @@
+"use client";
+
+import React, { useState } from 'react';
+import { Receipt, Upload, Info } from 'lucide-react';
+import { useLanguage } from "@/contexts/LanguageContext";
+import { useJournalEntries } from "@/hooks/finance/useJournalEntries";
+import JournalEntriesTable from "./journal/JournalEntriesTable";
+import JournalEntryImageModal from "./journal/JournalEntryImageModal";
+import JournalEntryExtensionModal from "./journal/JournalEntryExtensionModal";
+
+export default function JournalEntriesFrame() {
+  const { t } = useLanguage();
+  const { entries, isUploading, handleFileUpload, handleStatusChange } = useJournalEntries();
+  
+  const [viewImage, setViewImage] = useState<string | null>(null);
+  const [showExtensionModal, setShowExtensionModal] = useState(false);
+  const [authToken, setAuthToken] = useState<string>('');
+
+  React.useEffect(() => {
+    import('@/lib/firebase').then(({ auth }) => {
+      auth.currentUser?.getIdToken().then(setAuthToken);
+    });
+  }, []);
+
+  const handleBulkExtension = (count: number) => {
+    // 실제 결제 로직 연동 필요
+    alert(t('보관 기한 연장이 완료되었습니다.'));
+    setShowExtensionModal(false);
+  };
+
+  return (
+    <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-3xl p-6 shadow-sm space-y-6">
+      
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h3 className="text-lg font-black text-neutral-900 dark:text-white flex items-center gap-2">
+            <Receipt className="w-6 h-6 text-amber-500" />
+            {t('일반전표 관리 & 차변/대변 검인')}
+          </h3>
+          <p className="text-xs text-neutral-400 mt-1 flex items-center gap-1">
+            <Info className="w-4 h-4" />
+            {t('국세기본법 제85조의3에 의거하여 전자증빙 영수증은 5년간 보존 의무가 있습니다.')}
+          </p>
+        </div>
+        
+        <div className="flex items-center gap-3">
+          <button 
+            onClick={() => setShowExtensionModal(true)}
+            className="px-4 py-2 text-sm font-bold bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400 rounded-lg hover:bg-indigo-100 transition"
+          >
+            {t('보관 기한 연장 (할인)')}
+          </button>
+          
+          <label className={`relative flex items-center gap-2 px-4 py-2 text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg cursor-pointer transition ${isUploading ? 'opacity-50 pointer-events-none' : ''}`}>
+            <Upload className="w-4 h-4" />
+            {isUploading 
+              ? t('서버 AI 분석 중...')
+              : t('영수증 스캔 (AI)')}
+            <input type="file" accept="image/*" className="hidden" onChange={handleFileUpload} />
+          </label>
+        </div>
+      </div>
+
+      <JournalEntriesTable 
+        entries={entries} 
+        onStatusChange={handleStatusChange} 
+        onViewImage={setViewImage} 
+        authToken={authToken}
+      />
+
+      {viewImage && (
+        <JournalEntryImageModal 
+          viewImage={viewImage} 
+          onClose={() => setViewImage(null)} 
+        />
+      )}
+      
+      {showExtensionModal && (
+        <JournalEntryExtensionModal 
+          onClose={() => setShowExtensionModal(false)}
+          onConfirm={handleBulkExtension}
+        />
+      )}
+    </div>
+  );
+}

@@ -24,22 +24,6 @@ export default function JournalEntryForm({ onSuccess, onCancel }: JournalEntryFo
           {t('간편 전표 입력')}<span className="text-xs font-normal px-2 py-1 bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 rounded-full">{t('단식부기 지원')}</span>
         </h2>
         <div className="flex items-center gap-2">
-          <input 
-            type="file" 
-            accept="image/*" 
-            className="hidden" 
-            ref={refs.fileInputRef} 
-            onChange={actions.handleOcrUpload}
-          />
-          <button 
-            type="button" 
-            onClick={() => refs.fileInputRef.current?.click()}
-            disabled={state.isProcessing}
-            className="flex items-center gap-2 px-4 py-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 font-medium rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors disabled:opacity-50"
-          >
-            {state.isProcessing ? <Loader2 className="w-5 h-5 animate-spin" /> : <ScanText className="w-5 h-5" />}
-            {state.isProcessing ? `${Math.round(state.ocrProgress)}%` : '영수증 스캔'}
-          </button>
         </div>
       </div>
 
@@ -48,9 +32,8 @@ export default function JournalEntryForm({ onSuccess, onCancel }: JournalEntryFo
           <div className="col-span-1">
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('발생일자')}</label>
             <input 
-              type="date" required value={state.date} onChange={(e) => { actions.setDate(e.target.value); actions.setIsOcrFilled(false); }}
-              className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 bg-transparent transition-colors ${state.isOcrFilled ? 'border-yellow-400 bg-yellow-50 dark:bg-yellow-900/20 ring-1 ring-yellow-400' : 'border-gray-300 dark:border-neutral-700'}`}
-            />
+              type="date" required value={state.date} onChange={(e) => actions.setDate(e.target.value)}
+              className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 bg-transparent transition-colors border-gray-300 dark:border-neutral-700" />
           </div>
 
           <div className="col-span-1">
@@ -102,9 +85,8 @@ export default function JournalEntryForm({ onSuccess, onCancel }: JournalEntryFo
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('금액 (원)')}</label>
             <input 
               type="number" required min="1" placeholder="0"
-              value={state.amount} onChange={(e) => { actions.setAmount(Number(e.target.value)); actions.setIsOcrFilled(false); }}
-              className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 font-bold text-right text-lg transition-colors ${state.isOcrFilled ? 'border-yellow-400 bg-yellow-50 dark:bg-yellow-900/20 text-yellow-700 ring-1 ring-yellow-400' : 'border-gray-300 dark:border-neutral-700 bg-transparent text-indigo-600 dark:text-indigo-400'}`}
-            />
+              value={state.amount} onChange={(e) => actions.setAmount(Number(e.target.value))}
+              className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 font-bold text-right text-lg transition-colors border-gray-300 dark:border-neutral-700" />
           </div>
 
           <div className="col-span-1 lg:col-span-2">
@@ -137,9 +119,8 @@ export default function JournalEntryForm({ onSuccess, onCancel }: JournalEntryFo
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('적요 / 상세 내용')}</label>
             <input 
               type="text" required placeholder={t('무엇에 대한 입출금인가요?')}
-              value={state.description} onChange={(e) => { actions.setDescription(e.target.value); actions.setIsOcrFilled(false); }}
-              className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 transition-colors ${state.isOcrFilled ? 'border-yellow-400 bg-yellow-50 dark:bg-yellow-900/20 ring-1 ring-yellow-400' : 'border-gray-300 dark:border-neutral-700 bg-transparent'}`}
-            />
+              value={state.description} onChange={(e) => actions.setDescription(e.target.value)}
+              className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 transition-colors border-gray-300 dark:border-neutral-700" />
           </div>
         </div>
 

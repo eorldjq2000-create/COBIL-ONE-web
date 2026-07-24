@@ -87,6 +87,15 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // SystemSettings Collection (Feature Flags, etc.)
+    match /SystemSettings/ApiKeys {
+      allow read, write: if false; // Only accessible via Firebase Admin SDK
+    }
+    match /SystemSettings/{document=**} {
+      allow read: if document != 'ApiKeys';
+      allow write: if false;
+    }
+
     // Admins Collection
     match /Admins/{userId} {
       allow read: if isAuthenticated() && (request.auth.uid == userId || isAdmin());

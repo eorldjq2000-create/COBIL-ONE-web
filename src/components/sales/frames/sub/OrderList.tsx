@@ -21,73 +21,9 @@ export default function OrderList({
   const [pageSize, setPageSize] = useState<number>(10);
   const [currentPage, setCurrentPage] = useState<number>(1);
 
-  // If salesOrders is empty, use realistic sales & purchase orders sample data
+  // 빈 화면 처리를 위해 실제 데이터만 사용
   const effectiveOrders = useMemo(() => {
-    if (salesOrders && salesOrders.length > 0) return salesOrders;
-    return [
-      {
-        id: "ord-101",
-        title: "[수주] 스마트 제어 메인 기판 모듈 120세트",
-        order_number: "PO-2026-8801",
-        client_name: "(주)한성정밀",
-        client: "(주)한성정밀",
-        warehouse_name: "인천 메인 창고 (LOC-A1)",
-        status: "APPROVED",
-        total_amount: 15000000,
-        amount: 15000000,
-        created_at: "2026-07-22",
-        items: [
-          { name: "스마트 제어 메인 기판", qty: 120, unit_price: 100000, total: 12000000 },
-          { name: "고속 통신 하네스 케이블", qty: 240, unit_price: 12500, total: 3000000 }
-        ]
-      },
-      {
-        id: "ord-102",
-        title: "[발주] 고강도 알루미늄 프레임 세트 300조",
-        order_number: "PO-2026-8802",
-        client_name: "(주)대성기계",
-        client: "(주)대성기계",
-        warehouse_name: "울산 제2공장 랙 (LOC-B3)",
-        status: "PENDING",
-        total_amount: 8500000,
-        amount: 8500000,
-        created_at: "2026-07-21",
-        items: [
-          { name: "알루미늄 프로파일 4040", qty: 300, unit_price: 25000, total: 7500000 },
-          { name: "체결용 스테인리스 코너 브라켓", qty: 1000, unit_price: 1000, total: 1000000 }
-        ]
-      },
-      {
-        id: "ord-103",
-        title: "[수주] 고용량 리튬이온 배터리 팩 80개",
-        order_number: "PO-2026-8803",
-        client_name: "삼우전자 주식회사",
-        client: "삼우전자 주식회사",
-        warehouse_name: "수원 배터리 전용 자재창고",
-        status: "COMPLETED",
-        total_amount: 24000000,
-        amount: 24000000,
-        created_at: "2026-07-20",
-        items: [
-          { name: "리튬이온 배터리 모듈 (48V 100Ah)", qty: 80, unit_price: 300000, total: 24000000 }
-        ]
-      },
-      {
-        id: "ord-104",
-        title: "[발주] 친환경 방수 실리콘 마감링 2,000개",
-        order_number: "PO-2026-8804",
-        client_name: "동아케미칼",
-        client: "동아케미칼",
-        warehouse_name: "안산 자재 보관소",
-        status: "PENDING",
-        total_amount: 3200000,
-        amount: 3200000,
-        created_at: "2026-07-19",
-        items: [
-          { name: "실리콘 링 패킹 O-Ring A급", qty: 2000, unit_price: 1600, total: 3200000 }
-        ]
-      }
-    ];
+    return salesOrders || [];
   }, [salesOrders]);
 
   const filteredOrders = useMemo(() => {

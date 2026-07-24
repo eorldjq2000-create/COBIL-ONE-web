@@ -86,13 +86,20 @@ export function useSidebarMenu(onClose: () => void) {
   const [isOrdersExpanded, setIsOrdersExpanded] = useState(false)
   const [expandedErpModule, setExpandedErpModule] = useState<string | null>(null)
 
-  // Hydration Mismatch 방지: useEffect 내부에서 localStorage 읽기
+  // Hydration Mismatch 방지 및 현재 경로 기반 자동 펼침
   useEffect(() => {
     if (typeof window !== "undefined") {
-      const saved = localStorage.getItem("cobil_expanded_erp_module")
-      if (saved) setExpandedErpModule(saved)
+      const currentModule = pathname.split('/')[1];
+      const validModules = ["warehouse", "scm", "production", "sales", "finance", "hr", "approval", "collaboration"];
+      
+      if (validModules.includes(currentModule)) {
+        setExpandedErpModule(currentModule);
+      } else {
+        const saved = localStorage.getItem("cobil_expanded_erp_module");
+        if (saved) setExpandedErpModule(saved);
+      }
     }
-  }, [])
+  }, [pathname])
 
   const toggleErpModule = (key: string) => {
     setExpandedErpModule(prev => {

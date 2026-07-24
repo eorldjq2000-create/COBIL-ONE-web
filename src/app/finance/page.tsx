@@ -11,6 +11,8 @@ import SnapScrollContainer from "@/components/common/SnapScrollContainer"
 import { useSearchParams } from 'next/navigation'
 import ExpenseCalendarTab from "@/components/finance/ExpenseCalendarTab"
 import TaxRuleEngine from "@/components/finance/TaxRuleEngine"
+import GeneralLedgerFrame from "@/components/finance/GeneralLedgerFrame"
+import JournalEntriesFrame from "@/components/finance/JournalEntriesFrame"
 import { LineChart, Line, ResponsiveContainer, Tooltip } from 'recharts'
 
 import { useFinanceDashboard } from "@/hooks/useFinanceDashboard"
@@ -257,33 +259,7 @@ function FinanceDashboardContent() {
         style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
       >
         <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8 space-y-6">
-          <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-3xl p-6 shadow-sm space-y-4">
-            <h3 className="text-lg font-black text-neutral-900 dark:text-white flex items-center gap-2">
-              <FileText className="w-6 h-6 text-emerald-600" />
-              {t('총계정원장 (복식부기 장부)')}
-            </h3>
-            <p className="text-xs text-neutral-400">{t('전사 계정과목별 잔액 및 기말 이월 금액을 실시간 조회합니다.')}</p>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-neutral-200 dark:border-neutral-800 text-neutral-400 font-extrabold uppercase py-2">
-                    <th className="py-2.5 px-3">{t('계정과목')}</th>
-                    <th className="py-2.5 px-3 text-right">{t('전월이월')}</th>
-                    <th className="py-2.5 px-3 text-right">{t('당월차변(입금)')}</th>
-                    <th className="py-2.5 px-3 text-right">{t('당월대변(출금)')}</th>
-                    <th className="py-2.5 px-3 text-right">{t('현재잔액')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800 font-mono">
-                  <tr>
-                    <td colSpan={5} className="py-8 text-center text-neutral-500 font-sans">
-                      {t('아직 등록된 장부 내역이 없습니다.')}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <GeneralLedgerFrame />
           <div className="h-[200px] shrink-0 w-full" />
         </main>
       </section>
@@ -295,13 +271,7 @@ function FinanceDashboardContent() {
         style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
       >
         <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8 space-y-6">
-          <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-3xl p-6 shadow-sm space-y-4">
-            <h3 className="text-lg font-black text-neutral-900 dark:text-white flex items-center gap-2">
-              <Receipt className="w-6 h-6 text-amber-500" />
-              {t('일반전표 관리 & 차변/대변 검인')}
-            </h3>
-            <p className="text-xs text-neutral-400">{t('발행된 전표 승인 및 전자증빙 영수증 결재 관리')}</p>
-          </div>
+          <JournalEntriesFrame />
           <div className="h-[200px] shrink-0 w-full" />
         </main>
       </section>
