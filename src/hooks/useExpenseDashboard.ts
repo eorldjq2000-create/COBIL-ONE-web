@@ -56,25 +56,10 @@ export function useExpenseDashboard() {
       );
       const snap = await getDocs(q);
 
-      let items = snap.docs.map(d => ({
+      const items = snap.docs.map(d => ({
         id: d.id,
         ...d.data()
       })) as ExpenseItem[];
-
-      if (items.length === 0) {
-        // 난수 내부 설정 (Mock Data Fallback)
-        const categories: ("FIXED"|"VARIABLE")[] = ["FIXED", "VARIABLE"];
-        for(let i=0; i<6; i++) {
-          items.push({
-            id: `mock-${i}`,
-            title: `(샘플) 자동 발생 지출 내역 ${i+1}`,
-            category: categories[Math.floor(Math.random() * 2)],
-            amount: Math.floor(Math.random() * 3000000) + 100000,
-            date: `${filterMonth}-${String(Math.floor(Math.random() * 28) + 1).padStart(2, '0')}`,
-            branch: "본사"
-          });
-        }
-      }
 
       items.sort((a, b) => a.date.localeCompare(b.date));
       setExpenses(items);

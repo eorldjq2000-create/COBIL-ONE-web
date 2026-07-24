@@ -741,7 +741,22 @@ const translations: Record<Language, Record<string, string>> = {
     'fin.past30': 'Historical (30 Days)',
     'fin.today': 'Today',
     'fin.next30': 'Predicted (30 Days)',
-
+    'fin.totalExpenseSummary': 'Total Expense & Risk Management',
+    'fin.totalMonthlyExpense': 'Total Expense This Month',
+    'fin.fixedRatio': 'Fixed Expense Ratio',
+    'fin.financialHealth': 'Financial Health Score',
+    'fin.stable': 'Stable',
+    'fin.needsAttention': 'Needs Attention',
+    'fin.variableExpenses': 'Variable Expenses',
+    'fin.categoryBreakdown': 'Expense Category Breakdown',
+    '총 지출 (회사)': 'Total Expense (Company)',
+    '원': '',
+    '고정비 + 변동비 합산': 'Fixed + Variable Combined',
+    '월 고정 지출': 'Monthly Fixed Expense',
+    '건 · 매월 동일 자동 발생': ' cases · Recurring monthly',
+    '변동 지출': 'Variable Expense',
+    '건 · 기안 승인 및 영수증 연동': ' cases · Drafts & Receipts',
+    
     // Approval Module
     'app.title': 'E-Approval System',
     'app.subtitle': 'Document draft, leave requests & line approval management',
