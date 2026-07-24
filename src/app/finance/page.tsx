@@ -225,6 +225,7 @@ function FinanceDashboardContent() {
               </div>
             </div>
           </div>
+          <div className="h-[200px] shrink-0 w-full" />
         </main>
       </section>
 
@@ -245,6 +246,7 @@ function FinanceDashboardContent() {
               <ExpenseCalendarTab />
             </div>
           </div>
+          <div className="h-[200px] shrink-0 w-full" />
         </main>
       </section>
 
@@ -282,6 +284,7 @@ function FinanceDashboardContent() {
               </table>
             </div>
           </div>
+          <div className="h-[200px] shrink-0 w-full" />
         </main>
       </section>
 
@@ -299,6 +302,7 @@ function FinanceDashboardContent() {
             </h3>
             <p className="text-xs text-neutral-400">{t('발행된 전표 승인 및 전자증빙 영수증 결재 관리')}</p>
           </div>
+          <div className="h-[200px] shrink-0 w-full" />
         </main>
       </section>
 

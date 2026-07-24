@@ -271,6 +271,7 @@ export default function CustomerShipmentsPage() {
               </div>
             </div>
           </div>
+          <div className="h-[200px] shrink-0 w-full" />
         </main>
       </section>
 
@@ -345,6 +346,7 @@ export default function CustomerShipmentsPage() {
               </div>
             </div>
           )}
+          <div className="h-[200px] shrink-0 w-full" />
         </main>
       </section>
     </SnapScrollContainer>

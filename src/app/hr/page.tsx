@@ -79,7 +79,8 @@ function HRContent() {
               todayKST={todayKST}
               onSwitchTab={hr.switchTab}
             />
-          </main>
+            <div className="h-[200px] shrink-0 w-full" />
+        </main>
         </section>
 
         {/* Frame 2: 근태 기록 */}
@@ -104,7 +105,8 @@ function HRContent() {
               toggleBranch={hr.toggleBranch}
               isDirectorOrAbove={Boolean(hr.isDirectorOrAbove)}
             />
-          </main>
+            <div className="h-[200px] shrink-0 w-full" />
+        </main>
         </section>
 
         {/* Frame 3: 급여 관리 */}
@@ -139,7 +141,8 @@ function HRContent() {
               }}
               onSavePayday={() => {}}
             />
-          </main>
+            <div className="h-[200px] shrink-0 w-full" />
+        </main>
         </section>
 
         {/* Frame 4: 휴가 관리 */}
@@ -163,7 +166,8 @@ function HRContent() {
               toggleBranch={hr.toggleBranch}
               isDirectorOrAbove={Boolean(hr.isDirectorOrAbove)}
             />
-          </main>
+            <div className="h-[200px] shrink-0 w-full" />
+        </main>
         </section>
 
         {/* Frame 5: 직원 관리 */}
@@ -177,7 +181,8 @@ function HRContent() {
             <div className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 p-2 shadow-sm">
               <StaffManagement />
             </div>
-          </main>
+            <div className="h-[200px] shrink-0 w-full" />
+        </main>
         </section>
       </SnapScrollContainer>
 
