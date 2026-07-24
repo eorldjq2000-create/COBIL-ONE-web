@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
-import { ArrowLeft, UserPlus, Database, AlertOctagon, BrainCircuit, Download, Search, FileText, Settings, Copy, CheckCircle2, ChevronDown, Plus, Trash2, X, Edit2, Calendar, Loader2 } from "lucide-react";
+import { ArrowLeft, UserPlus, Database, AlertOctagon, BrainCircuit, Download, Search, FileText, Settings, Copy, CheckCircle2, ChevronDown, Plus, Trash2, X, Edit2, Calendar, Loader2, HelpCircle } from "lucide-react";
 import Link from "next/link";
 import { toast } from 'react-hot-toast';
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -404,6 +404,17 @@ export default function RecruitingAtsPage() {
             </div>
           </div>
           <div className="flex items-center gap-3">
+            <div className="relative group flex items-center">
+              <div className="p-2 text-gray-400 hover:text-indigo-500 cursor-help transition-colors">
+                <HelpCircle className="w-5 h-5" />
+              </div>
+              <div className="absolute right-0 top-full mt-2 w-72 p-4 bg-gray-800 dark:bg-black border border-gray-700 text-white text-sm rounded-xl shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50 pointer-events-none">
+                <p className="font-bold mb-1">{t('💡 드래그 앤 드롭 이동 안내')}</p>
+                <p className="text-gray-300 leading-relaxed">
+                  {t('지원자 카드를 마우스로 꾹 누른 상태에서 옆 칸(면접 진행, 합격 등)으로 드래그 앤 드롭(끌어다 놓기)하시면 지원자의 심사 상태를 즉시 변경할 수 있습니다.')}
+                </p>
+              </div>
+            </div>
             <button 
               onClick={() => setShowTemplateModal(true)}
               className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-neutral-800 rounded-xl font-bold transition-all"
