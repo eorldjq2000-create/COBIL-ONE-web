@@ -46,6 +46,7 @@ export interface Candidate {
   aiDecisionLog?: string;
   customAnswers?: Record<string, string>;
   resumeUrl?: string;
+  photoUrl?: string;
   appliedAt: any;
   dataRetentionDaysLeft?: number;
 }
