@@ -82,6 +82,7 @@ const translations: Record<Language, Record<string, string>> = {
     'sub.production.dashboard': 'MES 생산 대시보드',
     'sub.production.bom': 'BOM 목록',
     'sub.production.orders': '생산지시 현황',
+    'sub.production.shadow': '그림자 장부 검증',
 
     'sub.hr.dashboard': '인사 대시보드',
     'sub.hr.attendance': '근태 기록',
@@ -640,6 +641,7 @@ const translations: Record<Language, Record<string, string>> = {
     'sub.production.dashboard': 'MES Production Dashboard',
     'sub.production.bom': 'BOM List',
     'sub.production.orders': 'Work Orders',
+    'sub.production.shadow': 'Shadow Tracker',
 
     'sub.hr.dashboard': 'HR Dashboard',
     'sub.hr.attendance': 'Attendance Log',
@@ -1240,6 +1242,7 @@ const translations: Record<Language, Record<string, string>> = {
     'sub.production.dashboard': 'MES 生産ダッシュボード',
     'sub.production.bom': 'BOMリスト',
     'sub.production.orders': '生産指示現況',
+    'sub.production.shadow': 'シャドウトラッカー',
 
     'sub.hr.dashboard': '人事ダッシュボード',
     'sub.hr.attendance': '勤怠記録',
@@ -1617,6 +1620,7 @@ const translations: Record<Language, Record<string, string>> = {
     'sub.production.dashboard': 'MES 生产仪表板',
     'sub.production.bom': 'BOM 清单',
     'sub.production.orders': '生产派工单',
+    'sub.production.shadow': '影子账本验证',
 
     'sub.hr.dashboard': '人事仪表板',
     'sub.hr.attendance': '考勤打卡记录',

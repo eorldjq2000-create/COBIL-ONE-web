@@ -196,7 +196,8 @@ export default function SidebarMenuList({
       subItems: [
         { key: "dashboard", href: "/production", label: t('sub.production.dashboard') },
         { key: "bom", href: "/production?tab=bom", label: t('sub.production.bom') },
-        { key: "orders", href: "/production?tab=orders", label: t('sub.production.orders') }
+        { key: "orders", href: "/production?tab=orders", label: t('sub.production.orders') },
+        { key: "shadow-tracker", href: "/production/shadow-tracker", label: t('sub.production.shadow') }
       ]
     },
     {
