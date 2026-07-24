@@ -18,12 +18,22 @@ service cloud.firestore {
     }
 
     
+    // 🚀 [NEXT-GEN ARCHITECTURE] Custom Claims 기반 권한 검증 (DB Read 0회 - 점진적 마이그레이션용 뼈대)
+    // 추후 서버 단에서 발행된 토큰의 claim 값을 우선 사용하여 get() 횟수를 획기적으로 줄입니다.
     function isAuthenticated() { return request.auth != null; }
+    function getClaimCompanyCode() { return ('company_code' in request.auth.token) ? request.auth.token.company_code : null; }
+    function isClaimMaster() { return ('role' in request.auth.token) && request.auth.token.role == 'master'; }
+    function isClaimAdmin() { return ('role' in request.auth.token) && request.auth.token.role == 'admin'; }
+
     function hasUserProfile() { return exists(/databases/$(database)/documents/Users/$(request.auth.uid)); }
     function getUserProfile() { return hasUserProfile() ? get(/databases/$(database)/documents/Users/$(request.auth.uid)).data : null; }
+    
     function getUserCompanyCode() {
-      let profile = getUserProfile();
-      return profile == null ? null : profile.get('company_code', null);
+      // 1. 토큰에 company_code claim이 있으면 DB Read 없이 즉시 반환
+      // 2. 없으면 기존처럼 Users 콜렉션 1회 조회 (Fallback)
+      return ('company_code' in request.auth.token) 
+        ? request.auth.token.company_code 
+        : (getUserProfile() == null ? null : getUserProfile().get('company_code', null));
     }
     function getUserBranchId() {
       let profile = getUserProfile();
@@ -89,7 +99,13 @@ service cloud.firestore {
       );
       
       // [FINAL PATCH] Perfect Create Validation -> ALL CREATIONS ARE NOW HANDLED BY ADMIN SDK API
-      allow write: if false;
+      allow create, delete: if false;
+      
+      // [SECURITY] 자기 권한 승격(Privilege Escalation) 차단
+      allow update: if request.auth.uid == userId
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+          'role', 'isMaster', 'company_code', 'permission_level', 'permissions', 'planType', 'subscriptionStatus', 'rank', 'maxStaff', 'maxLists', 'activeModules'
+        ]);
     }
 
     // Companies Collection
