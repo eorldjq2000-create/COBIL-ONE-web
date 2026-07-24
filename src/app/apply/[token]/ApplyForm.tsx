@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Upload, CheckCircle } from 'lucide-react';
+import React, { useState, useRef } from 'react';
+import { Upload, CheckCircle, FileText, X } from 'lucide-react';
 
 interface Question {
   id: string;
@@ -19,15 +19,25 @@ interface ApplyFormProps {
 export default function ApplyForm({ companyCode, jobId, questions }: ApplyFormProps) {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  
+  const [isDragging, setIsDragging] = useState(false);
+  const [resumeFile, setResumeFile] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!resumeFile) {
+      alert('이력서 파일(PDF)을 첨부해주세요.');
+      return;
+    }
+
     setSubmitting(true);
     
     try {
       const fd = new FormData(e.target as HTMLFormElement);
       fd.append('companyCode', companyCode);
       fd.append('jobId', jobId);
+      fd.set('resume', resumeFile);
 
       // Collect custom answers
       const customAnswers: Record<string, string> = {};
@@ -119,18 +129,70 @@ export default function ApplyForm({ companyCode, jobId, questions }: ApplyFormPr
       {/* 이력서 첨부 */}
       <div>
         <label className="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-1">이력서 첨부 (PDF) *</label>
-        <div className="border-2 border-dashed border-gray-300 dark:border-neutral-700 rounded-xl p-8 text-center bg-gray-50 dark:bg-neutral-900/50 hover:bg-gray-100 dark:hover:bg-neutral-900 transition-colors">
-          <input type="file" name="resume" accept=".pdf" required className="hidden" id="resume-upload" />
-          <label htmlFor="resume-upload" className="cursor-pointer flex flex-col items-center">
-            <Upload className="w-8 h-8 text-gray-400 mb-2" />
-            <span className="text-sm text-gray-600 dark:text-gray-400">클릭하여 이력서 파일(PDF)을 업로드하세요</span>
-          </label>
-        </div>
+        
+        {!resumeFile ? (
+          <div 
+            className={`border-2 border-dashed rounded-xl p-8 text-center transition-colors ${isDragging ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20' : 'border-gray-300 dark:border-neutral-700 bg-gray-50 dark:bg-neutral-900/50 hover:bg-gray-100 dark:hover:bg-neutral-900'}`}
+            onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setIsDragging(false);
+              if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                const file = e.dataTransfer.files[0];
+                if (file.type === 'application/pdf' || file.name.endsWith('.pdf')) {
+                  setResumeFile(file);
+                } else {
+                  alert('PDF 파일만 업로드 가능합니다.');
+                }
+              }
+            }}
+          >
+            <input 
+              type="file" 
+              name="resume_dummy" 
+              accept=".pdf" 
+              className="hidden" 
+              id="resume-upload" 
+              ref={fileInputRef}
+              onChange={(e) => {
+                if (e.target.files && e.target.files[0]) {
+                  setResumeFile(e.target.files[0]);
+                }
+              }}
+            />
+            <label htmlFor="resume-upload" className="cursor-pointer flex flex-col items-center w-full h-full">
+              <Upload className={`w-8 h-8 mb-2 ${isDragging ? 'text-indigo-500' : 'text-gray-400'}`} />
+              <span className={`text-sm font-semibold ${isDragging ? 'text-indigo-600' : 'text-gray-600 dark:text-gray-400'}`}>
+                {isDragging ? '여기에 파일을 놓으세요' : '클릭하거나 파일을 드래그하여 업로드하세요 (PDF)'}
+              </span>
+            </label>
+          </div>
+        ) : (
+          <div className="border border-gray-200 dark:border-neutral-700 rounded-xl p-4 flex items-center justify-between bg-white dark:bg-neutral-800">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-lg flex items-center justify-center">
+                <FileText className="w-5 h-5" />
+              </div>
+              <div className="overflow-hidden">
+                <p className="text-sm font-bold text-gray-900 dark:text-white truncate max-w-[200px] sm:max-w-[300px]">{resumeFile.name}</p>
+                <p className="text-xs text-gray-500">{(resumeFile.size / 1024 / 1024).toFixed(2)} MB</p>
+              </div>
+            </div>
+            <button 
+              type="button" 
+              onClick={() => setResumeFile(null)}
+              className="p-2 text-gray-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-lg transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        )}
       </div>
 
       <button 
         type="submit" 
-        disabled={submitting}
+        disabled={submitting || !resumeFile}
         className="w-full bg-indigo-600 text-white font-bold py-3 px-4 rounded-xl hover:bg-indigo-700 transition-colors disabled:opacity-50"
       >
         {submitting ? '제출 중...' : '지원하기'}
