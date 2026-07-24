@@ -24,16 +24,31 @@ export default function ApplyForm({ companyCode, jobId, questions }: ApplyFormPr
   const [resumeFile, setResumeFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const idempotencyKeyRef = useRef<string>('');
+
+  // Generate idempotency key on mount
+  React.useEffect(() => {
+    idempotencyKeyRef.current = 'cand_' + Date.now() + Math.random().toString(36).substring(2, 7);
+  }, []);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return; // double-click prevention
     if (!resumeFile) {
       alert('이력서 파일(PDF)을 첨부해주세요.');
+      return;
+    }
+    
+    if (resumeFile.size > 20 * 1024 * 1024) {
+      alert('이력서 파일은 20MB 이하만 업로드 가능합니다.');
       return;
     }
 
     setSubmitting(true);
     
     try {
+      const idempotencyKey = idempotencyKeyRef.current;
+      
       // 1. Get signed URL for direct upload
       const urlRes = await fetch('/api/apply/upload-url', {
         method: 'POST',
@@ -42,7 +57,8 @@ export default function ApplyForm({ companyCode, jobId, questions }: ApplyFormPr
           fileName: resumeFile.name,
           contentType: resumeFile.type,
           companyCode,
-          jobId
+          jobId,
+          idempotencyKey
         })
       });
 

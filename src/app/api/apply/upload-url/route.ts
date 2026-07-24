@@ -3,13 +3,13 @@ import { adminStorage } from '@/lib/firebase-admin';
 
 export async function POST(request: Request) {
   try {
-    const { fileName, contentType, companyCode, jobId } = await request.json();
+    const { fileName, contentType, companyCode, jobId, idempotencyKey } = await request.json();
     
     if (!companyCode || !jobId || !fileName) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    const candidateId = 'cand_' + Date.now() + Math.random().toString(36).substring(2, 7);
+    const candidateId = idempotencyKey || ('cand_' + Date.now() + Math.random().toString(36).substring(2, 7));
     
     let bucketName = process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || process.env.FIREBASE_STORAGE_BUCKET;
     if (bucketName && bucketName.includes('.firebasestorage.app')) {

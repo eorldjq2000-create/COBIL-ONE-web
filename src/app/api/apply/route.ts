@@ -29,7 +29,13 @@ export async function POST(request: Request) {
     }
 
     const candidateRef = adminDb.collection('Companies').doc(companyCode).collection('JobPostings').doc(jobId).collection('Candidates').doc(candidateIdFromClient);
-    const candidateId = candidateRef.id;
+    
+    // 멱등성 검증 (Idempotency Check)
+    const docSnapshot = await candidateRef.get();
+    if (docSnapshot.exists) {
+      console.log(`Idempotency: Candidate ${candidateIdFromClient} already processed. Bypassing.`);
+      return NextResponse.json({ success: true, candidateId: candidateIdFromClient, message: 'Already processed' });
+    }
 
     await candidateRef.set({
       name,
@@ -44,7 +50,7 @@ export async function POST(request: Request) {
       appliedAt: FieldValue.serverTimestamp(),
     });
 
-    return NextResponse.json({ success: true, candidateId });
+    return NextResponse.json({ success: true, candidateId: candidateIdFromClient });
   } catch (error: any) {
     console.error('Failed to submit application:', error);
     return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
