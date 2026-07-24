@@ -645,16 +645,35 @@ export default function RecruitingAtsPage() {
               <div className="space-y-4 mb-6">
                 <div className="p-4 bg-gray-50 dark:bg-neutral-800/50 rounded-xl border border-gray-200 dark:border-neutral-700">
                   <h4 className="text-xs font-bold text-gray-400 mb-3 uppercase tracking-wider">{t('기본 정보 및 첨부파일')}</h4>
-                  <div className="grid grid-cols-2 gap-4 text-sm text-gray-700 dark:text-gray-300 mb-4">
-                    <div><span className="text-gray-500 mr-2">Email:</span>{showSarModal.email}</div>
-                    <div><span className="text-gray-500 mr-2">Phone:</span>{showSarModal.phone}</div>
-                  </div>
-                  <div className="flex items-center justify-between text-sm text-gray-700 dark:text-gray-300 bg-white dark:bg-neutral-900 p-2 rounded border border-gray-100 dark:border-neutral-800">
-                    <span className="flex items-center gap-2"><FileText className="w-4 h-4 text-blue-500" /> {t('이력서 첨부파일 (PDF)')}</span>
-                    {showSarModal.resumeUrl ? (
-                      <a href={showSarModal.resumeUrl} target="_blank" className="text-xs text-indigo-600 bg-indigo-50 hover:bg-indigo-100 px-3 py-1 rounded-full font-bold">{t('다운로드')}</a>
-                    ) : (
-                      <span className="text-xs text-gray-400 font-bold">{t('미첨부')}</span>
+                  <div className="flex gap-4">
+                    <div className="flex-1 space-y-4">
+                      <div className="text-sm text-gray-700 dark:text-gray-300 space-y-2">
+                        <div className="font-bold text-base text-gray-900 dark:text-white mb-2">{showSarModal.name} {t('지원자')}</div>
+                        <div className="flex items-center gap-4">
+                          <div><span className="text-gray-500 mr-1">Email:</span>{showSarModal.email}</div>
+                          <div><span className="text-gray-500 mr-1">Phone:</span>{showSarModal.phone}</div>
+                        </div>
+                      </div>
+                      
+                      <div className="flex items-center justify-between text-sm text-gray-700 dark:text-gray-300 bg-white dark:bg-neutral-900 p-2 rounded border border-gray-100 dark:border-neutral-800">
+                        <span className="flex items-center gap-2"><FileText className="w-4 h-4 text-blue-500" /> {t('이력서 첨부파일 (PDF)')}</span>
+                        {showSarModal.resumeUrl ? (
+                          <a href={showSarModal.resumeUrl} target="_blank" className="text-xs text-indigo-600 bg-indigo-50 hover:bg-indigo-100 px-3 py-1 rounded-full font-bold">{t('다운로드')}</a>
+                        ) : (
+                          <span className="text-xs text-gray-400 font-bold">{t('미첨부')}</span>
+                        )}
+                      </div>
+                    </div>
+
+                    {showSarModal.photoUrl && (
+                      <div className="w-24 md:w-32 flex-shrink-0">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img 
+                          src={showSarModal.photoUrl} 
+                          alt={showSarModal.name} 
+                          className="w-full aspect-[3/4] object-cover rounded-lg shadow-sm border border-gray-200 dark:border-neutral-700" 
+                        />
+                      </div>
                     )}
                   </div>
                 </div>
