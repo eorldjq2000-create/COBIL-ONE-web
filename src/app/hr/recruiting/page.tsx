@@ -469,7 +469,14 @@ export default function RecruitingAtsPage() {
                     <span className="font-bold text-gray-900 dark:text-gray-100">{post.title}</span>
                     <span className="text-sm text-gray-500">{post.position}</span>
                   </div>
-                  <ChevronDown className={`w-5 h-5 text-gray-400 transition-transform ${selectedPostingId === post.id ? 'rotate-180' : ''}`} />
+                  <div className="flex items-center gap-4">
+                    {post.createdAt && (
+                      <span className="text-xs text-gray-400 font-medium">
+                        {post.createdAt.toDate ? post.createdAt.toDate().toLocaleDateString() : new Date(post.createdAt).toLocaleDateString()} {t('개설')}
+                      </span>
+                    )}
+                    <ChevronDown className={`w-5 h-5 text-gray-400 transition-transform ${selectedPostingId === post.id ? 'rotate-180' : ''}`} />
+                  </div>
                 </div>
                 
                 {selectedPostingId === post.id && (
