@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Search, FileText, BrainCircuit, Download } from "lucide-react";
-import { Candidate } from '../types';
+import { Candidate } from '@/hooks/useRecruitingAts';
 import { useLanguage } from "@/contexts/LanguageContext";
 
 export function SarExtractionModal({ 
@@ -14,7 +14,7 @@ export function SarExtractionModal({
   onClose: () => void; 
   onExtract: (cand: Candidate) => void; 
 }) {
-    const { t } = useLanguage();
+  const { t } = useLanguage();
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in">
       <div className="bg-white dark:bg-neutral-900 rounded-2xl p-6 md:p-8 max-w-xl w-full shadow-2xl relative">
@@ -35,14 +35,13 @@ export function SarExtractionModal({
             </div>
           </div>
 
-          {/* EU AI Act Explainable AI Log */}
           <div className="p-4 bg-indigo-50 dark:bg-indigo-900/10 rounded-xl border border-indigo-200 dark:border-indigo-800/50">
             <h4 className="text-xs font-bold text-indigo-400 mb-2 uppercase tracking-wider flex items-center gap-1">
-              <BrainCircuit className="w-3 h-3" /> {t('Explainable AI (의사결정 논리 로깅)')}</h4>
+              <BrainCircuit className="w-3 h-3" /> {t('AI 평가 원장 (설명 가능한 AI)')}</h4>
             <p className="text-sm text-indigo-900 dark:text-indigo-200 leading-relaxed font-mono bg-white/50 dark:bg-neutral-950/50 p-3 rounded-lg border border-indigo-100 dark:border-indigo-900/30">
               {candidate.aiDecisionLog || 'AI 평가 기록이 없습니다.'}
             </p>
-            <p className="text-xs text-indigo-500 mt-2">{t('* EU AI Act에 의거하여 지원자가 점수의 근거를 요구할 때 즉각 소명할 수 있는 백업 원장입니다.')}</p>
+            <p className="text-xs text-indigo-500 mt-2">{t('* 지원자가 AI 평가 결과에 대한 근거를 요구할 때 즉각 소명할 수 있는 백업 원장입니다.')}</p>
           </div>
         </div>
 

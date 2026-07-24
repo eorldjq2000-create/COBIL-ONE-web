@@ -127,8 +127,7 @@ export default function RecruitingAtsPage() {
           infoText += `Q: ${q}\nA: ${a}\n\n`;
         });
       }
-      
-      infoText += `[EU AI Act 고영향 AI 평가 원장]\n${candidate.aiDecisionLog || 'AI 평가 기록이 없습니다.'}\n`;
+      infoText += `[AI 평가 원장 (Explainable AI)]\n${candidate.aiDecisionLog || 'AI 평가 기록이 없습니다.'}\n`;
       
       zip.file(`${candidate.name}_식별데이터_원장.txt`, infoText);
 
@@ -189,7 +188,7 @@ export default function RecruitingAtsPage() {
               prompt += `Q: ${q}\nA: ${a}\n`;
             });
           }
-          prompt += `\n위 채용 지원자의 커스텀 질문 답변을 분석하여 긍정적 요소와 리스크 요소를 객관적으로 평가하고, EU AI Act를 준수하여 왜 이러한 결론을 내렸는지 설명 가능한 형태로 2~3문장으로 논리를 서술하라. (마크다운 포맷 없이 평문 텍스트로만 작성)`;
+          prompt += `\n위 채용 지원자의 커스텀 질문 답변을 분석하여 긍정적 요소와 리스크 요소를 객관적으로 평가하고, 왜 이러한 결론을 내렸는지 설명 가능한 형태로 2~3문장으로 논리를 서술하라. (마크다운 포맷 없이 평문 텍스트로만 작성)`;
           
           const replyMsg = await engine.chat.completions.create({
             messages: [{ role: "user", content: prompt }]
