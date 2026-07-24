@@ -183,7 +183,7 @@ export default function RecruitingAtsPage() {
       const res = await fetch('/api/hr/recruiting', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'DEDUCT_AI_COIN' })
+        body: JSON.stringify({ action: 'DEDUCT_AI_COIN', payload: {} })
       });
       if (!res.ok) {
         if (res.status === 402) throw new Error('AI 코인이 부족합니다. 결제 설정에서 충전해주세요.');
