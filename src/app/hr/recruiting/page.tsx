@@ -209,18 +209,61 @@ export default function RecruitingAtsPage() {
       const aiManager = LocalAiManager.getInstance();
       const engine = await aiManager.initEngine();
       
-      const systemPrompt = "당신은 기업의 채용을 돕는 전문 HR AI 어시스턴트입니다. 주어진 지원자의 답변을 바탕으로 객관적인 장점과 우려되는 점(리스크)을 분석하여 채용 담당자에게 조언해야 합니다. 답변 내용이 매우 짧거나 무의미하더라도 거절하지 말고, 주어진 텍스트 내용만을 바탕으로 평가 의견을 2~3문장 이내의 평문으로 작성하세요.";
+      const activePosting = postings.find(p => p.id === selectedPostingId);
+      const jdText = activePosting ? `
+[채용 공고 (Job Description)]
+- 공고명: ${activePosting.title}
+- 모집 직무: ${activePosting.position}
+- 요구 경력: ${Array.isArray(activePosting.experienceLevel) ? activePosting.experienceLevel.join(', ') : activePosting.experienceLevel}
+- 요구 학력: ${activePosting.education}
+- 고용 형태: ${activePosting.employmentType}
+` : '';
+
+      const systemPrompt = `[역할 정의]
+당신은 15년 차 전문 HR 채용 매니저이자 데이터 기반의 객관적인 이력서 평가 AI입니다.
+전달받은 [채용 공고(Job Description)]와 [지원자 이력서]를 엄격히 대조하여 공정하고 일관성 있게 심사합니다.
+
+[평가 원칙]
+1. 오직 채용 공고에 명시된 요구사항과 지원자가 이력서에 기술한 '사실(Fact)'만을 바탕으로 평가하세요.
+2. 추측이나 과장된 해석은 배제하며, 지원자가 언급하지 않은 역량은 '미확인/부족'으로 처리합니다.
+3. 성별, 나이, 출신지, 사진 등 직무와 무관한 요소는 평가에 일절 반영하지 않습니다.
+4. 점수는 반드시 지정된 가중치에 따라 계산하며, 평가 근거는 이력서 내부 문장을 인용하여 제시합니다.
+
+[평가 루브릭 (총점 100점)]
+1. 필수 자격요건 충족도 (30점): JD의 필수 우대/자격 조건과의 직접적인 일치 여부
+2. 직무 경력 및 성과 연관성 (30점): 이전 역할과의 정합성 및 수치화된 성과(KPI) 기여도
+3. 전문 기술 및 도구 숙련도 (20점): 요구되는 기술 스택/툴 사용 경험의 깊이
+4. 조직 적합성 및 성장 가능성 (10점): 프로젝트 수행 방식 및 직무에 대한 이해도
+5. 문서 전달력 및 구체성 (10점): 경험 기술의 구체성 및 정갈함
+
+[합격 판정 기준]
+- 80점 이상: PASS (면접 추천)
+- 65점 이상 ~ 79점: HOLD (재검토/비교 필요)
+- 64점 이하: REJECT (불합격)
+
+[출력 형식 제약]
+반드시 아래의 JSON 포맷으로만 응답하세요. 다른 설명이나 인사말, 마크다운 블록 기호는 절대 포함하지 마세요.
+{
+  "total_score": 0,
+  "decision": "PASS | HOLD | REJECT",
+  "scores": {
+    "requirements": 0,
+    "experience": 0,
+    "skills": 0,
+    "fit": 0,
+    "documentation": 0
+  },
+  "reasoning": "평가 근거 문장..."
+}`;
       
-      let userPrompt = `지원자 이름: ${candidate.name}\n`;
+      let userPrompt = `${jdText}\n[지원자 답변 정보]\n지원자 이름: ${candidate.name}\n`;
       if (candidate.customAnswers && Object.keys(candidate.customAnswers).length > 0) {
-        userPrompt += `[커스텀 답변]\n`;
         Object.entries(candidate.customAnswers).forEach(([q, a]) => {
           userPrompt += `Q: ${q}\nA: ${a}\n`;
         });
       } else {
-        userPrompt += `[커스텀 답변 없음]\n`;
+        userPrompt += `커스텀 답변 없음\n`;
       }
-      userPrompt += `\n위 채용 지원자의 답변을 분석하여 채용 관점에서의 긍정적 요소와 리스크 요소를 객관적으로 평가해주세요.`;
       
       const replyMsg = await engine.chat.completions.create({
         messages: [
@@ -229,12 +272,21 @@ export default function RecruitingAtsPage() {
         ],
         temperature: 0.1
       });
-      const reply = replyMsg.choices[0].message.content || "평가 내용을 생성하지 못했습니다.";
       
-      await updateCandidateStage(candidate.id, candidate.stage, reply);
+      let rawReply = replyMsg.choices[0].message.content || "{}";
+      rawReply = rawReply.replace(/```json/gi, '').replace(/```/g, '').trim();
+      let formattedReply = rawReply;
+      try {
+        const parsed = JSON.parse(rawReply);
+        formattedReply = JSON.stringify(parsed, null, 2);
+      } catch (e) {
+        console.warn('Failed to parse AI JSON reply:', rawReply);
+      }
+      
+      await updateCandidateStage(candidate.id, candidate.stage, formattedReply);
       toast.success(t('AI 이력서 심사가 완료되었습니다. (100 코인 사용)'), { id: 'ai-eval' });
       
-      setShowSarModal({ ...candidate, aiDecisionLog: reply });
+      setShowSarModal({ ...candidate, aiDecisionLog: formattedReply });
       
     } catch (e: any) {
       console.error('AI eval error:', e);
