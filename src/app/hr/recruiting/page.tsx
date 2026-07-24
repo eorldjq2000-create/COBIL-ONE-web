@@ -172,41 +172,50 @@ export default function RecruitingAtsPage() {
   const handleDrop = async (e: React.DragEvent, newStage: Candidate['stage']) => {
     e.preventDefault();
     if (draggedCandidateId) {
-      const candidateToUpdate = candidates.find(c => c.id === draggedCandidateId);
-      
-      if (newStage === 'SCREENING' && candidateToUpdate && !candidateToUpdate.aiDecisionLog) {
-        toast.loading(t('Web-LLM 모델 로딩 및 AI 평가 진행 중... (최초 로딩 시 수십 초가 소요될 수 있습니다)'), { id: 'ai-eval' });
-        
-        try {
-          const aiManager = LocalAiManager.getInstance();
-          const engine = await aiManager.initEngine();
-          
-          let prompt = `지원자 이름: ${candidateToUpdate.name}\n`;
-          if (candidateToUpdate.customAnswers) {
-            prompt += `[커스텀 답변]\n`;
-            Object.entries(candidateToUpdate.customAnswers).forEach(([q, a]) => {
-              prompt += `Q: ${q}\nA: ${a}\n`;
-            });
-          }
-          prompt += `\n위 채용 지원자의 커스텀 질문 답변을 분석하여 긍정적 요소와 리스크 요소를 객관적으로 평가하고, 왜 이러한 결론을 내렸는지 설명 가능한 형태로 2~3문장으로 논리를 서술하라. (마크다운 포맷 없이 평문 텍스트로만 작성)`;
-          
-          const replyMsg = await engine.chat.completions.create({
-            messages: [{ role: "user", content: prompt }]
-          });
-          const reply = replyMsg.choices[0].message.content || "평가 내용을 생성하지 못했습니다.";
-          
-          await updateCandidateStage(draggedCandidateId, newStage, reply);
-          toast.success(t('AI 평가가 완료되었습니다.'), { id: 'ai-eval' });
-        } catch (e: any) {
-          console.error('AI eval error:', e);
-          toast.error(`AI 평가 실패: ${e.message}`, { id: 'ai-eval' });
-          await updateCandidateStage(draggedCandidateId, newStage);
-        }
-      } else {
-        await updateCandidateStage(draggedCandidateId, newStage);
+      await updateCandidateStage(draggedCandidateId, newStage);
+      setDraggedCandidateId(null);
+    }
+  };
+
+  const handleAiEvaluation = async (candidate: Candidate) => {
+    toast.loading(t('AI 코인 결제 및 심사 준비 중...'), { id: 'ai-eval' });
+    try {
+      const res = await fetch('/api/hr/recruiting', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'DEDUCT_AI_COIN' })
+      });
+      if (!res.ok) {
+        if (res.status === 402) throw new Error('AI 코인이 부족합니다. 결제 설정에서 충전해주세요.');
+        throw new Error('코인 차감 서버 오류');
       }
       
-      setDraggedCandidateId(null);
+      toast.loading(t('Web-LLM 모델 로딩 및 AI 이력서 심사 진행 중... (최초 로딩 시 수십 초가 소요될 수 있습니다)'), { id: 'ai-eval' });
+      const aiManager = LocalAiManager.getInstance();
+      const engine = await aiManager.initEngine();
+      
+      let prompt = `지원자 이름: ${candidate.name}\n`;
+      if (candidate.customAnswers) {
+        prompt += `[커스텀 답변]\n`;
+        Object.entries(candidate.customAnswers).forEach(([q, a]) => {
+          prompt += `Q: ${q}\nA: ${a}\n`;
+        });
+      }
+      prompt += `\n위 채용 지원자의 커스텀 질문 답변을 분석하여 긍정적 요소와 리스크 요소를 객관적으로 평가하고, 왜 이러한 결론을 내렸는지 설명 가능한 형태로 2~3문장으로 논리를 서술하라. (마크다운 포맷 없이 평문 텍스트로만 작성)`;
+      
+      const replyMsg = await engine.chat.completions.create({
+        messages: [{ role: "user", content: prompt }]
+      });
+      const reply = replyMsg.choices[0].message.content || "평가 내용을 생성하지 못했습니다.";
+      
+      await updateCandidateStage(candidate.id, candidate.stage, reply);
+      toast.success(t('AI 이력서 심사가 완료되었습니다.'), { id: 'ai-eval' });
+      
+      setShowSarModal({ ...candidate, aiDecisionLog: reply });
+      
+    } catch (e: any) {
+      console.error('AI eval error:', e);
+      toast.error(`AI 심사 실패: ${e.message}`, { id: 'ai-eval' });
     }
   };
 
@@ -659,14 +668,24 @@ export default function RecruitingAtsPage() {
                   </div>
                 )}
 
-                {/* AI 기본법 의사결정 로깅 */}
+                {/* AI 이력서 심사 */}
                 <div className="p-4 bg-indigo-50 dark:bg-indigo-900/10 rounded-xl border border-indigo-200 dark:border-indigo-800/50">
-                  <h4 className="text-xs font-bold text-indigo-400 mb-2 uppercase tracking-wider flex items-center gap-1">
-                    <BrainCircuit className="w-3 h-3" /> {t('고영향 AI 평가 원장 (AI 기본법 대비)')}</h4>
-                  <p className="text-sm text-indigo-900 dark:text-indigo-200 leading-relaxed font-mono bg-white/50 dark:bg-neutral-950/50 p-3 rounded-lg border border-indigo-100 dark:border-indigo-900/30">
-                    {showSarModal.aiDecisionLog || 'AI 평가 기록이 없습니다.'}
+                  <div className="flex justify-between items-center mb-2">
+                    <h4 className="text-xs font-bold text-indigo-400 uppercase tracking-wider flex items-center gap-1">
+                      <BrainCircuit className="w-3 h-3" /> {t('AI 이력서 심사')}
+                    </h4>
+                    {!showSarModal.aiDecisionLog && (
+                      <button 
+                        onClick={() => handleAiEvaluation(showSarModal)}
+                        className="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-full transition-colors flex items-center gap-1 shadow-sm"
+                      >
+                        <BrainCircuit className="w-3 h-3" /> {t('AI 심사 실행 (-100 코인)')}
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-sm text-indigo-900 dark:text-indigo-200 leading-relaxed font-mono bg-white/50 dark:bg-neutral-950/50 p-3 rounded-lg border border-indigo-100 dark:border-indigo-900/30 whitespace-pre-wrap">
+                    {showSarModal.aiDecisionLog || t('AI 심사를 실행하여 지원서의 객관적인 강점과 리스크를 분석해보세요.')}
                   </p>
-                  <p className="text-xs text-indigo-500 mt-2">{t('* 구직자가 AI 평가 기준에 대한 설명을 요구할 때 즉각 소명할 수 있는 백업 원장입니다.')}</p>
                 </div>
               </div>
 

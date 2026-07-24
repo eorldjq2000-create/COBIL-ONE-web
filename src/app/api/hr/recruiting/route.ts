@@ -137,10 +137,38 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true });
     }
 
+    if (action === 'DEDUCT_AI_COIN') {
+      const companyRef = adminDb.collection('Companies').doc(companyCode);
+      const COIN_COST = 100;
+      
+      const success = await adminDb.runTransaction(async (transaction) => {
+        const companyDoc = await transaction.get(companyRef);
+        if (!companyDoc.exists) return false;
+        const currentBalance = companyDoc.data()?.ai_token_balance || 0;
+        
+        if (currentBalance < COIN_COST) {
+          throw new Error('NOT_ENOUGH_COIN');
+        }
+        
+        transaction.update(companyRef, {
+          ai_token_balance: FieldValue.increment(-COIN_COST)
+        });
+        return true;
+      });
+      
+      if (!success) {
+        return NextResponse.json({ error: 'Company not found' }, { status: 404 });
+      }
+      return NextResponse.json({ success: true, deducted: COIN_COST });
+    }
+
     return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
 
-  } catch (error) {
+  } catch (error: any) {
     console.error('HR ATS API Error:', error);
+    if (error.message === 'NOT_ENOUGH_COIN') {
+      return NextResponse.json({ error: 'Not enough AI coins' }, { status: 402 });
+    }
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }
