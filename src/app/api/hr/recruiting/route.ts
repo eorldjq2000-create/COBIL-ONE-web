@@ -1,0 +1,64 @@
+import { NextResponse } from 'next/server';
+import { adminDb } from '@/lib/firebase-admin';
+import { FieldValue } from 'firebase-admin/firestore';
+import { verifyAuth } from '@/lib/api-auth';
+
+export async function POST(request: Request) {
+  try {
+    const user = await verifyAuth(request);
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const companyCode = user.company_code;
+    if (!companyCode) {
+      return NextResponse.json({ error: 'No company code found' }, { status: 400 });
+    }
+
+    const body = await request.json();
+    const { action, payload } = body;
+
+    if (!action || !payload) {
+      return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
+    }
+
+    if (action === 'CREATE_TEMPLATE') {
+      const ref = adminDb.collection('Companies').doc(companyCode).collection('JobTemplates').doc();
+      await ref.set({
+        name: payload.templateName,
+        questions: payload.questions,
+        createdAt: FieldValue.serverTimestamp()
+      });
+      return NextResponse.json({ success: true, id: ref.id });
+    }
+
+    if (action === 'CREATE_POSTING') {
+      const ref = adminDb.collection('Companies').doc(companyCode).collection('JobPostings').doc();
+      await ref.set({
+        ...payload.data,
+        status: 'ACTIVE',
+        createdAt: FieldValue.serverTimestamp()
+      });
+      return NextResponse.json({ success: true, id: ref.id });
+    }
+
+    if (action === 'UPDATE_CANDIDATE_STAGE') {
+      const { postingId, candidateId, stage } = payload;
+      const ref = adminDb.collection('Companies').doc(companyCode)
+        .collection('JobPostings').doc(postingId)
+        .collection('Candidates').doc(candidateId);
+      
+      await ref.update({
+        stage,
+        updatedAt: FieldValue.serverTimestamp()
+      });
+      return NextResponse.json({ success: true });
+    }
+
+    return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
+
+  } catch (error) {
+    console.error('HR ATS API Error:', error);
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+  }
+}

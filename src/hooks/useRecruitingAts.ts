@@ -124,44 +124,68 @@ export function useRecruitingAts() {
     return () => unsubCandidates();
   }, [companyCode, selectedPostingId]);
 
-  // Actions
+  // Actions via Serverless API (Zero-Trust)
   const createTemplate = async (templateName: string, questions: JobTemplate['questions']) => {
     if (!companyCode) return;
-    const ref = doc(collection(db, 'Companies', companyCode, 'JobTemplates'));
-    await setDoc(ref, {
-      name: templateName,
-      questions,
-      createdAt: Timestamp.now()
-    });
+    try {
+      const res = await fetch('/api/hr/recruiting', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'CREATE_TEMPLATE',
+          payload: { templateName, questions }
+        })
+      });
+      if (!res.ok) throw new Error('Failed to create template');
+    } catch (err) {
+      console.error(err);
+      alert('템플릿 생성 실패');
+    }
   };
 
   const createPosting = async (data: Partial<JobPosting>) => {
     if (!companyCode) return;
-    const ref = doc(collection(db, 'Companies', companyCode, 'JobPostings'));
     
-    // Find template snapshot
     let formSnapshot = [];
     if (data.templateId) {
       const tpl = templates.find(t => t.id === data.templateId);
       if (tpl) formSnapshot = tpl.questions;
     }
 
-    await setDoc(ref, {
-      ...data,
-      formSnapshot,
-      status: 'ACTIVE',
-      createdAt: Timestamp.now()
-    });
-    setSelectedPostingId(ref.id);
+    try {
+      const res = await fetch('/api/hr/recruiting', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'CREATE_POSTING',
+          payload: { data: { ...data, formSnapshot } }
+        })
+      });
+      if (!res.ok) throw new Error('Failed to create posting');
+      const json = await res.json();
+      if (json.id) setSelectedPostingId(json.id);
+    } catch (err) {
+      console.error(err);
+      alert('채용 공고 생성 실패');
+    }
   };
 
   const updateCandidateStage = async (candidateId: string, newStage: Candidate['stage']) => {
     if (!companyCode || !selectedPostingId) return;
-    const ref = doc(db, 'Companies', companyCode, 'JobPostings', selectedPostingId, 'Candidates', candidateId);
-    await updateDoc(ref, {
-      stage: newStage,
-      updatedAt: Timestamp.now()
-    });
+    try {
+      const res = await fetch('/api/hr/recruiting', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'UPDATE_CANDIDATE_STAGE',
+          payload: { postingId: selectedPostingId, candidateId, stage: newStage }
+        })
+      });
+      if (!res.ok) throw new Error('Failed to update stage');
+    } catch (err) {
+      console.error(err);
+      alert('상태 변경 실패');
+    }
   };
 
   return {
