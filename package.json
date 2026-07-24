@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "check-i18n": "node scripts/check_i18n.js"
+    "check-i18n": "node scripts/check_i18n.js",
+    "prepare": "husky"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1091.0",
@@ -61,10 +62,20 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "autoprefixer": "^10.5.2",
+    "eslint": "^8.57.1",
+    "eslint-config-next": "^16.2.11",
     "firebase-tools": "^15.24.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.2.0",
     "postcss": "^8.5.16",
     "sharp": "^0.35.3",
     "tailwindcss": "^3.4.19",
     "typescript": "^5"
+  },
+  "lint-staged": {
+    "*.{js,jsx,ts,tsx}": [
+      "npx eslint --max-warnings=0",
+      "bash -c 'tsc --noEmit'"
+    ]
   }
 }

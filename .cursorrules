@@ -1,0 +1,22 @@
+# COBIL-ONE AI Coding Rules
+
+You are acting as an AI assistant for the COBIL-ONE project.
+You MUST strictly follow these rules when editing or creating code.
+
+## 1. Naming Convention (CRITICAL)
+When dealing with Data Layer items such as Firestore Document fields, API payloads, or TypeScript Interfaces representing database entities:
+- **ALWAYS use snake_case.**
+- DO NOT use camelCase for these fields.
+- Examples of REQUIRED names: `company_code`, `user_id`, `created_at`, `updated_at`, `is_deleted`.
+- Examples of FORBIDDEN names: `companyCode`, `userId`, `createdAt`, `updatedAt`, `isDeleted`.
+
+*Why?* The entire Firestore database is structured with snake_case. Mixing camelCase introduces mapping overhead and severe runtime bugs. ESLint and Husky are configured to block commits containing forbidden camelCase data fields.
+
+## 2. React UI State
+- For purely UI-related state (e.g., `isModalOpen`), use standard `camelCase`.
+
+## 3. General Architecture
+- Strictly follow the separation of concerns.
+- Do not bypass API routes for sensitive Firestore writes.
+
+By adhering to this, you will prevent build failures and rejected commits.
