@@ -65,8 +65,23 @@ export async function POST(req: Request) {
     const base64Image = buffer.toString('base64');
 
     const systemPrompt = `You are an expert financial ledger OCR parser for South Korea enterprise ERPs.
-Analyze the raw OCR text and extract structured JSON matching the following schema EXACTLY:
+Analyze the raw OCR text and extract structured JSON matching the following schema EXACTLY.
 
+[Extraction Rules]
+1. Read Korean and English text verbatim. DO NOT infer or invent any information not present in the image.
+2. If a field is unreadable, cut off, or missing, set its value to null.
+3. Clean numeric fields: Strip currency symbols (₩, 원), commas (,), and text. Convert total_amount, supply_amount, and vat_amount to purely numbers (e.g., 15000). For bank deposit/withdrawal slips (입출금전표), extract the main transaction amount as total_amount.
+4. Business Number format: Keep hyphens if present, or format as 10 digits (e.g., "123-45-67890").
+5. Date format: Standardize approved_at to "YYYY-MM-DD HH:mm:ss". If time is missing, default to "YYYY-MM-DD 00:00:00".
+6. Account Mapping Rule: Recommend the most appropriate Korean accounting category (recommended_account_category) based on the store name and business type:
+   - Restaurants, Cafes, Bakeries -> "복리후생비"
+   - Taxis, Gas Stations, Parking, Trains, Flights -> "여비교통비"
+   - Office supplies, Couriers, Printing -> "소모품비"
+   - Marts, Convenience Stores (General items) -> "잡비"
+   - Gift items, High-end restaurants -> "접대비"
+7. For Bank Slips (입금/출금전표): Use the Bank Name (e.g., IBK기업은행, KB국민은행) as the \`store_name\`.
+
+[Output JSON Format]
 {
   "store_name": "상호명 또는 은행명 (e.g., 스타벅스 강남점, IBK기업은행, 없으면 null)",
   "business_number": "사업자등록번호 10자리 (없으면 null)",
