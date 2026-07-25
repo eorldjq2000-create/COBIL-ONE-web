@@ -229,7 +229,13 @@ Analyze the provided receipt image text and extract structured receipt data into
       ocrData = JSON.parse(text);
     }
 
-    if (!ocrData || typeof ocrData.total_amount !== 'number') {
+    if (ocrData) {
+      if (typeof ocrData.total_amount === 'string') ocrData.total_amount = Number(ocrData.total_amount.replace(/[^0-9.-]+/g, "")) || 0;
+      if (typeof ocrData.supply_amount === 'string') ocrData.supply_amount = Number(ocrData.supply_amount.replace(/[^0-9.-]+/g, "")) || 0;
+      if (typeof ocrData.vat_amount === 'string') ocrData.vat_amount = Number(ocrData.vat_amount.replace(/[^0-9.-]+/g, "")) || 0;
+    }
+
+    if (!ocrData || typeof ocrData.total_amount !== 'number' || isNaN(ocrData.total_amount) || ocrData.total_amount === 0) {
       return NextResponse.json({ error: 'OCR failed to extract amount' }, { status: 400 });
     }
 
