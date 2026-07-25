@@ -75,6 +75,7 @@ export async function POST(req: Request) {
 
     // Phase 3: External API Call
     let ocrData: any = null;
+    let ocrRawText = '';
     const buffer = Buffer.from(await file.arrayBuffer());
     const base64Image = buffer.toString('base64');
 
@@ -141,7 +142,8 @@ Analyze the provided receipt image and extract structured receipt data into a si
       }
       
       const jsonRes = await response.json();
-      ocrData = JSON.parse(jsonRes.choices[0].message.content);
+      ocrRawText = jsonRes.choices[0].message.content;
+      ocrData = JSON.parse(ocrRawText);
 
     } else if (activeProvider === 'upstage') {
       const upstageKey = apiKeys?.upstage_key;
@@ -172,6 +174,8 @@ Analyze the provided receipt image and extract structured receipt data into a si
       }
 
       if (!extractedText) throw new Error('Upstage extracted text is empty. Response: ' + JSON.stringify(parseJson).substring(0, 500));
+      
+      ocrRawText = extractedText;
 
       // 2. Extract JSON using Solar
       const solarRes = await fetch('https://api.upstage.ai/v1/solar/chat/completions', {
@@ -309,7 +313,7 @@ Analyze the provided receipt image text and extract structured receipt data into
         suggested_account: ocrData.recommended_account_category || "잡비",
         r2_object_key: objectKey,
         status: (!ocrData.total_amount || ocrData.total_amount === 0) ? 'PENDING' : 'COMPLETED',
-        ocr_raw_text: extractedText,
+        ocr_raw_text: ocrRawText,
         created_at: FieldValue.serverTimestamp(),
         created_by: decoded.uid
       });
