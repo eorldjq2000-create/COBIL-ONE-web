@@ -3,7 +3,7 @@ import { toast } from 'sonner';
 
 import React, { useState, useEffect } from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
-import { Plus, ArrowLeft, Lock, Search, Filter, Calendar, ArrowDownUp, Download, Printer, Upload } from "lucide-react";
+import { Plus, ArrowLeft, Lock, Search, Filter, Calendar, ArrowDownUp, Download, Printer, Upload, ScanText } from "lucide-react";
 import Link from "next/link";
 import JournalEntryForm from "@/components/finance/JournalEntryForm";
 import { useAuth } from '@/contexts/AuthContext';
@@ -272,6 +272,44 @@ export default function JournalEntriesPage() {
             <button onClick={() => window.print()}
               className="px-3 py-2 border border-gray-400 text-gray-600 hover:bg-gray-50 font-medium rounded-lg flex items-center gap-2">
               {t('프린트')}</button>
+            <label className="px-4 py-2 bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-400 border border-blue-200 dark:border-blue-800 rounded-lg text-sm font-bold flex items-center gap-2 cursor-pointer transition-colors shadow-sm">
+              <ScanText className="w-4 h-4" />
+              {t('영수증 스캔 (OCR)')}
+              <input 
+                type="file" 
+                accept="image/*" 
+                capture="environment" 
+                className="hidden" 
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  const loadingToast = toast.loading('영수증을 스캔하는 중입니다...', { id: 'ocr-loading' });
+                  try {
+                    const token = await auth.currentUser?.getIdToken();
+                    const formData = new FormData();
+                    formData.append('file', file);
+                    formData.append('companyCode', appUser?.company_code || '');
+                    const res = await fetch('/api/finance/journal/ocr', {
+                      method: 'POST',
+                      headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Idempotency-Key': crypto.randomUUID()
+                      },
+                      body: formData
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.error || 'OCR failed');
+                    toast.success('영수증 스캔이 완료되어 전표가 자동 등록되었습니다.', { id: 'ocr-loading' });
+                    loadEntries();
+                  } catch (err: any) {
+                    console.error(err);
+                    toast.error(err.message || '영수증 스캔 중 오류가 발생했습니다.', { id: 'ocr-loading' });
+                  } finally {
+                    if (e.target) e.target.value = '';
+                  }
+                }} 
+              />
+            </label>
             {!showForm && (
               <button
                 onClick={() => setShowForm(true)}

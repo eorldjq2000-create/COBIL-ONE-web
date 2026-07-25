@@ -57,8 +57,8 @@ export async function POST(req: Request) {
     }
     
     const companyCoins = companyDoc.data()?.account_coins || 0;
-    if (companyCoins < 100) {
-      return NextResponse.json({ error: 'Insufficient coins. 100 coins required.' }, { status: 402 });
+    if (companyCoins < 10) {
+      return NextResponse.json({ error: 'Insufficient coins. 10 coins required.' }, { status: 402 });
     }
 
     if (!apiKeyDoc.exists) {
@@ -130,8 +130,68 @@ If a field is missing, set to null.`
       text = text.replace(/```json/g, '').replace(/```/g, '').trim();
       ocrData = JSON.parse(text);
 
+    } else if (activeProvider === 'upstage') {
+      const upstageKey = apiKeys?.upstage_api_key;
+      if (!upstageKey) throw new Error('Upstage key missing');
+
+      // 1. Document Digitization
+      const formData = new FormData();
+      formData.append('document', file);
+      formData.append('ocr', 'force');
+      formData.append('base64_encoding', "['table']");
+      formData.append('model', 'document-parse');
+
+      const parseRes = await fetch('https://api.upstage.ai/v1/document-digitization', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${upstageKey}`
+        },
+        body: formData
+      });
+
+      if (!parseRes.ok) throw new Error(`Upstage document-digitization error: ${await parseRes.text()}`);
+      const parseJson = await parseRes.json();
+      const extractedText = parseJson.content?.text || '';
+
+      if (!extractedText) throw new Error('Upstage extracted text is empty');
+
+      // 2. Extract JSON using Solar
+      const solarRes = await fetch('https://api.upstage.ai/v1/solar/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${upstageKey}`
+        },
+        body: JSON.stringify({
+          model: 'solar-1-mini-chat',
+          response_format: { type: "json_object" },
+          messages: [
+            {
+              role: 'system',
+              content: `You are an expert OCR model extracting data from business cards. Extract into JSON:
+{
+  "client_name": "Company Name",
+  "contact": "Person Name",
+  "email": "Email address"
+}
+If a field is missing, set to null. Only output valid JSON without markdown.`
+            },
+            {
+              role: 'user',
+              content: `Extract the requested JSON from this text:\n\n${extractedText}`
+            }
+          ]
+        })
+      });
+
+      if (!solarRes.ok) throw new Error(`Upstage solar error: ${await solarRes.text()}`);
+      const solarJson = await solarRes.json();
+      let text = solarJson.choices[0].message.content;
+      text = text.replace(/```json/g, '').replace(/```/g, '').trim();
+      ocrData = JSON.parse(text);
+
     } else {
-      throw new Error('Only OpenAI and Gemini are supported for Business Card OCR currently');
+      throw new Error('Only OpenAI, Gemini, and Upstage are supported for Business Card OCR currently');
     }
 
     if (!ocrData) {
@@ -142,9 +202,9 @@ If a field is missing, set to null.`
     await adminDb.runTransaction(async (t) => {
       const currentCompanyDoc = await t.get(companyRef);
       const currentCoins = currentCompanyDoc.data()?.account_coins || 0;
-      if (currentCoins < 100) throw new Error('Insufficient coins during transaction');
+      if (currentCoins < 10) throw new Error('Insufficient coins during transaction');
 
-      t.update(companyRef, { account_coins: FieldValue.increment(-100) });
+      t.update(companyRef, { account_coins: FieldValue.increment(-10) });
 
       const expireAt = new Date();
       expireAt.setDate(expireAt.getDate() + 1);
@@ -160,7 +220,7 @@ If a field is missing, set to null.`
   } catch (error: any) {
     console.error('Business Card OCR API Error:', error);
     if (error.message === 'Insufficient coins during transaction') {
-       return NextResponse.json({ error: 'Insufficient coins. 100 coins required.' }, { status: 402 });
+       return NextResponse.json({ error: 'Insufficient coins. 10 coins required.' }, { status: 402 });
     }
     return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
   }

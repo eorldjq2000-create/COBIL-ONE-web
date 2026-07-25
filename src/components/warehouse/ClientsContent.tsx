@@ -2,15 +2,16 @@
 
 import { useState, useEffect } from "react"
 import { useAuth } from "@/contexts/AuthContext"
-import { db } from "@/lib/firebase"
+import { db, auth } from "@/lib/firebase"
 import { collection, query, where, onSnapshot, addDoc, serverTimestamp, deleteDoc, doc, updateDoc } from "firebase/firestore"
 import { toast } from "sonner"
-import { Building2, Plus, Search, Trash2, Edit2, X, Check, ArrowUp, ArrowDown } from "lucide-react"
+import { Building2, Plus, Search, Trash2, Edit2, X, Check, ArrowUp, ArrowDown, ScanText, HelpCircle, ZoomIn, ZoomOut, RotateCw } from "lucide-react"
 import { getPlanLimits } from "@/lib/planLimits"
 import Link from "next/link"
 import { usePagination } from "@/hooks/usePagination"
 import Pagination from "@/components/common/Pagination"
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useOcrPreview } from "@/hooks/useOcrPreview";
 
 interface Client {
   id: string
@@ -30,6 +31,8 @@ export default function ClientsContent() {
   
   const [sortColumn, setSortColumn] = useState<"client_name" | "contact" | "email">("client_name")
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc")
+  
+  const { previewUrl, fileType, zoomLevel, rotation, createPreview, clearPreview, handleZoomIn, handleZoomOut, handleRotate } = useOcrPreview()
   
   const planLimits = getPlanLimits(appUser)
   const hasCustomPermission = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewClients !== false;
@@ -136,10 +139,16 @@ export default function ClientsContent() {
       setNewContact("")
       setNewEmail("")
       setNewWarehouseIds(['ALL'])
+      clearPreview()
     } catch (error) {
       console.error(error)
       toast.error("거래처 추가에 실패했습니다.")
     }
+  }
+
+  const handleToggleAdding = () => {
+    if (isAdding) clearPreview();
+    setIsAdding(!isAdding);
   }
 
   const handleDeleteClient = async (id: string, name: string) => {
@@ -238,52 +247,129 @@ export default function ClientsContent() {
             {t('발주 및 입출고에 사용할 거래처(공급사, 고객사 등) 목록을 관리합니다.')}</p>
         </div>
         <button
-          onClick={() => setIsAdding(!isAdding)}
+          onClick={handleToggleAdding}
           className="flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold transition-all active:scale-95 shadow-sm shadow-blue-600/20"
         >
           {isAdding ? <X className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
-          {isAdding ? "취소" : "새 거래처 등록"}
+          {isAdding ? t('취소') : t('새 거래처 등록')}
         </button>
       </header>
 
-      {/* Add Client Form */}
       {isAdding && (
         <form onSubmit={handleAddClient} className="bg-white dark:bg-neutral-900 p-5 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm animate-in slide-in-from-top-4 duration-300">
-          <h3 className="font-bold text-neutral-900 dark:text-white mb-4">{t('새 거래처 정보 입력')}</h3>
-          <div className="grid md:grid-cols-3 gap-4 mb-4">
-            <div>
-              <label className="block text-sm font-medium text-neutral-500 dark:text-neutral-400 mb-1">{t('회사명 *')}</label>
-              <input
-                type="text"
-                required
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                placeholder={t('예: 대한물류')}
-                className="w-full p-2.5 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-neutral-500 dark:text-neutral-400 mb-1">{t('연락처')}</label>
-              <input
-                type="text"
-                value={newContact}
-                onChange={(e) => setNewContact(e.target.value)}
-                placeholder={t('예: 02-1234-5678')}
-                className="w-full p-2.5 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-neutral-500 dark:text-neutral-400 mb-1">{t('이메일')}</label>
-              <input
-                type="email"
-                value={newEmail}
-                onChange={(e) => setNewEmail(e.target.value)}
-                placeholder={t('예: contact@company.com')}
-                className="w-full p-2.5 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow"
-              />
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="font-bold text-neutral-900 dark:text-white">{t('새 거래처 정보 입력')}</h3>
+            <div className="flex items-center gap-1">
+              <label className="px-3 py-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-400 border border-blue-200 dark:border-blue-800 rounded-lg text-sm font-bold flex items-center gap-2 cursor-pointer transition-colors shadow-sm">
+                <ScanText className="w-4 h-4" />
+                {t('명함 스캔 (OCR)')}
+                <input 
+                  type="file" 
+                  accept="image/*" 
+                  capture="environment" 
+                  className="hidden" 
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    
+                    createPreview(file);
+                    
+                    const loadingToast = toast.loading('명함을 스캔하는 중입니다...', { id: 'ocr-loading' });
+                    try {
+                      const token = await auth.currentUser?.getIdToken();
+                      const formData = new FormData();
+                      formData.append('file', file);
+                      formData.append('companyCode', appUser?.company_code || '');
+                      const res = await fetch('/api/crm/ocr/business-card', {
+                        method: 'POST',
+                        headers: {
+                          'Authorization': `Bearer ${token}`,
+                          'Idempotency-Key': crypto.randomUUID()
+                        },
+                        body: formData
+                      });
+                      const data = await res.json();
+                      if (!res.ok) throw new Error(data.error || 'OCR failed');
+                      if (data.data?.client_name) setNewName(data.data.client_name);
+                      if (data.data?.contact) setNewContact(data.data.contact);
+                      if (data.data?.email) setNewEmail(data.data.email);
+                      toast.success('명함 스캔이 완료되었습니다.', { id: 'ocr-loading' });
+                    } catch (err: any) {
+                      console.error(err);
+                      toast.error(err.message || '명함 스캔 중 오류가 발생했습니다.', { id: 'ocr-loading' });
+                    } finally {
+                      if (e.target) e.target.value = '';
+                    }
+                  }} 
+                />
+              </label>
+              <div className="group relative">
+                <HelpCircle className="w-4 h-4 text-neutral-400 cursor-help" />
+                <div className="absolute right-0 top-full mt-2 w-48 bg-neutral-900 text-white text-xs p-2 rounded-lg opacity-0 group-hover:opacity-100 transition pointer-events-none z-10 text-center font-normal">
+                  {t('단순 스캔 및 텍스트 분석은 1회당 10코인이 차감됩니다. (이미지 미저장)')}
+                </div>
+              </div>
             </div>
           </div>
-          <div className="mb-6">
+          
+          <div className={`flex flex-col ${previewUrl ? 'md:flex-row gap-6' : ''}`}>
+            {previewUrl && (
+              <div className="w-full md:w-[30%] flex flex-col gap-2 max-h-[250px] md:max-h-[400px] rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-100 dark:bg-neutral-950 relative overflow-hidden group">
+                <div className="absolute top-2 right-2 z-10 flex items-center gap-1 bg-white/90 dark:bg-neutral-900/90 backdrop-blur-sm p-1 rounded-lg shadow-sm opacity-0 group-hover:opacity-100 transition-opacity">
+                  <button type="button" onClick={handleZoomIn} className="p-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-md text-neutral-600 dark:text-neutral-300"><ZoomIn className="w-4 h-4" /></button>
+                  <button type="button" onClick={handleZoomOut} className="p-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-md text-neutral-600 dark:text-neutral-300"><ZoomOut className="w-4 h-4" /></button>
+                  <button type="button" onClick={handleRotate} className="p-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-md text-neutral-600 dark:text-neutral-300"><RotateCw className="w-4 h-4" /></button>
+                </div>
+                <div className="w-full h-full overflow-auto flex items-center justify-center custom-scrollbar">
+                  {fileType === 'pdf' ? (
+                    <iframe src={previewUrl} className="w-full h-[400px] border-0" />
+                  ) : (
+                    <img 
+                      src={previewUrl} 
+                      alt="Preview" 
+                      style={{ transform: `scale(${zoomLevel}) rotate(${rotation}deg)`, transformOrigin: 'center' }} 
+                      className="max-w-none transition-transform duration-200"
+                    />
+                  )}
+                </div>
+              </div>
+            )}
+            
+            <div className={`w-full ${previewUrl ? 'md:w-[70%]' : ''}`}>
+              <div className="grid md:grid-cols-3 gap-4 mb-4">
+                <div>
+                  <label className="block text-sm font-medium text-neutral-500 dark:text-neutral-400 mb-1">{t('회사명 *')}</label>
+                  <input
+                    type="text"
+                    required
+                    value={newName}
+                    onChange={(e) => setNewName(e.target.value)}
+                    placeholder={t('예: 대한물류')}
+                    className="w-full p-2.5 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-neutral-500 dark:text-neutral-400 mb-1">{t('연락처')}</label>
+                  <input
+                    type="text"
+                    value={newContact}
+                    onChange={(e) => setNewContact(e.target.value)}
+                    placeholder={t('예: 02-1234-5678')}
+                    className="w-full p-2.5 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-neutral-500 dark:text-neutral-400 mb-1">{t('이메일')}</label>
+                  <input
+                    type="email"
+                    value={newEmail}
+                    onChange={(e) => setNewEmail(e.target.value)}
+                    placeholder={t('예: contact@company.com')}
+                    className="w-full p-2.5 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-shadow"
+                  />
+                </div>
+              </div>
+              <div className="mb-6">
             <label className="block text-sm font-medium text-neutral-500 dark:text-neutral-400 mb-2">{t('소속 창고 지정 (중복 선택 가능)')}</label>
             <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto p-1">
               <label className={`flex items-center gap-2 px-3 py-2 rounded-lg border cursor-pointer transition-colors ${newWarehouseIds.includes('ALL') ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/30' : 'border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-950'}`}>
@@ -312,11 +398,14 @@ export default function ClientsContent() {
                 </label>
               ))}
             </div>
-            {newWarehouseIds.length === 0 && <p className="text-xs text-red-500 mt-1">{t('* 1개 이상의 창고를 선택하거나 전체 공용을 선택하세요.')}</p>}
-          </div>
-          <div className="flex justify-end">
-            <button type="submit" className="px-5 py-2.5 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-bold rounded-xl hover:bg-neutral-800 dark:hover:bg-neutral-100 transition-colors">
-              {t('등록하기')}</button>
+              {newWarehouseIds.length === 0 && <p className="text-xs text-red-500 mt-1">{t('* 1개 이상의 창고를 선택하거나 전체 공용을 선택하세요.')}</p>}
+            </div>
+            <div className="flex justify-end gap-2 mt-4">
+              <button type="button" onClick={handleToggleAdding} className="px-5 py-2.5 bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 font-bold rounded-xl hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors">
+                {t('취소')}</button>
+              <button type="submit" className="px-5 py-2.5 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-bold rounded-xl hover:bg-neutral-800 dark:hover:bg-neutral-100 transition-colors">
+                {t('등록하기')}</button>
+            </div>
           </div>
         </form>
       )}
