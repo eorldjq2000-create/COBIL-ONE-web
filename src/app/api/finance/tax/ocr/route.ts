@@ -45,7 +45,7 @@ export async function POST(req: Request) {
     const [idempotencyDoc, companyDoc, apiKeyDoc] = await Promise.all([
       idempotencyRef.get(),
       companyRef.get(),
-      adminDb.collection('SystemSettings').doc('ApiKeys').get()
+      adminDb.collection('system_config').doc('global_apis').get()
     ]);
 
     if (idempotencyDoc.exists) {
@@ -65,14 +65,14 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'OCR API keys not configured in Admin' }, { status: 500 });
     }
     const apiKeys = apiKeyDoc.data();
-    const activeProvider = apiKeys?.active_provider || 'openai';
+    const activeProvider = apiKeys?.active_ocr_provider || 'openai';
 
     let ocrData: any = null;
     const buffer = Buffer.from(await file.arrayBuffer());
     const base64Image = buffer.toString('base64');
 
     if (activeProvider === 'openai') {
-      const openAiKey = apiKeys?.openai_api_key;
+      const openAiKey = apiKeys?.openai_key;
       if (!openAiKey) throw new Error('OpenAI key missing');
 
       const response = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -131,7 +131,7 @@ Strip all commas and currency symbols from the amount and return as an integer. 
       ocrData = JSON.parse(text);
 
     } else if (activeProvider === 'upstage') {
-      const upstageKey = apiKeys?.upstage_api_key;
+      const upstageKey = apiKeys?.upstage_key;
       if (!upstageKey) throw new Error('Upstage key missing');
 
       // 1. Document Digitization
