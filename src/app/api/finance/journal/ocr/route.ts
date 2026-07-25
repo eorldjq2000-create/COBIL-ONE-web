@@ -226,18 +226,22 @@ Analyze the provided receipt image text and extract structured receipt data into
       const solarJson = await solarRes.json();
       let text = solarJson.choices[0].message.content;
       text = text.replace(/```json/g, '').replace(/```/g, '').trim();
-      ocrData = JSON.parse(text);
+      try {
+        ocrData = JSON.parse(text);
+      } catch (e) {
+        ocrData = {};
+      }
     }
 
     if (ocrData) {
       if (typeof ocrData.total_amount === 'string') ocrData.total_amount = Number(ocrData.total_amount.replace(/[^0-9.-]+/g, "")) || 0;
       if (typeof ocrData.supply_amount === 'string') ocrData.supply_amount = Number(ocrData.supply_amount.replace(/[^0-9.-]+/g, "")) || 0;
       if (typeof ocrData.vat_amount === 'string') ocrData.vat_amount = Number(ocrData.vat_amount.replace(/[^0-9.-]+/g, "")) || 0;
+    } else {
+      ocrData = {};
     }
 
-    if (!ocrData || typeof ocrData.total_amount !== 'number' || isNaN(ocrData.total_amount) || ocrData.total_amount === 0) {
-      return NextResponse.json({ error: 'OCR failed to extract amount' }, { status: 400 });
-    }
+    if (isNaN(ocrData.total_amount)) ocrData.total_amount = 0;
 
     const journalRef = adminDb.collection('Companies').doc(companyCode).collection('JournalEntries');
     const dateOnly = ocrData.approved_at ? ocrData.approved_at.split(' ')[0] : new Date().toISOString().split('T')[0];
@@ -296,7 +300,7 @@ Analyze the provided receipt image text and extract structured receipt data into
       t.set(newDocRef, {
         id: journalId,
         date: dateOnly,
-        company_name: ocrData.store_name || "미상",
+        company_name: ocrData.store_name || "상호명 미인식",
         business_no: ocrData.business_number || "",
         supply_amount: ocrData.supply_amount || 0,
         vat: ocrData.vat_amount || 0,
@@ -304,7 +308,8 @@ Analyze the provided receipt image text and extract structured receipt data into
         approval_no: ocrData.approval_number || "",
         suggested_account: ocrData.recommended_account_category || "잡비",
         r2_object_key: objectKey,
-        status: 'pending',
+        status: (!ocrData.total_amount || ocrData.total_amount === 0) ? 'PENDING' : 'COMPLETED',
+        ocr_raw_text: extractedText,
         created_at: FieldValue.serverTimestamp(),
         created_by: decoded.uid
       });

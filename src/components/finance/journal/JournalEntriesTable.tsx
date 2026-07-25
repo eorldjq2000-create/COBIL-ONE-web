@@ -42,7 +42,9 @@ export default function JournalEntriesTable({ entries, onStatusChange, onViewIma
                   <div className="text-xs text-gray-400">{entry.client_name}</div>
                 </td>
                 <td className="px-4 py-3 text-right font-bold text-gray-900 dark:text-white">
-                  {entry.total_amount?.toLocaleString()} {t('원')}
+                  {(!entry.total_amount || entry.total_amount === 0) 
+                    ? <span className="text-red-500 font-bold text-xs">{t('입력 필요')}</span> 
+                    : `${entry.total_amount.toLocaleString()} ${t('원')}`}
                 </td>
                 <td className="px-4 py-3 text-center">
                   {entry.status === 'APPROVED' && <span className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-emerald-700 bg-emerald-100 rounded-full"><CheckCircle className="w-3 h-3"/> {t('승인됨')}</span>}
@@ -70,14 +72,23 @@ export default function JournalEntriesTable({ entries, onStatusChange, onViewIma
                 <tr className="bg-gray-50/50 dark:bg-neutral-800/30">
                   <td colSpan={6} className="px-4 py-6 border-b border-gray-200 dark:border-neutral-700">
                     <div className="max-w-2xl mx-auto flex flex-col md:flex-row gap-6 items-start">
-                      <div 
-                        className="relative cursor-zoom-in rounded-xl overflow-hidden border border-gray-200 shadow-sm group w-full md:w-1/2 bg-white"
-                        onClick={() => onViewImage(`/api/finance/journal/receipt-proxy?key=${entry.receipt_key || entry.r2_object_key}&token=${authToken}`)}
-                      >
-                        <img src={`/api/finance/journal/receipt-proxy?key=${entry.receipt_key || entry.r2_object_key}&token=${authToken}`} alt="Receipt" className="w-full h-auto object-contain max-h-[300px]" />
-                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-white font-bold gap-2">
-                          <ZoomIn className="w-6 h-6" /> {t('크게 보기')}
-                        </div>
+                      <div className="w-full md:w-1/2 flex flex-col gap-3">
+                        <button 
+                          onClick={() => onViewImage(`/api/finance/journal/receipt-proxy?key=${entry.receipt_key || entry.r2_object_key}&token=${authToken}`)}
+                          className="px-4 py-3 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-700 rounded-xl shadow-sm text-sm font-bold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-neutral-800 transition flex items-center justify-center gap-2"
+                        >
+                          <FileText className="w-5 h-5 text-blue-500" />
+                          {t('📄 영수증 이미지 보기')}
+                        </button>
+                        
+                        {entry.ocr_raw_text && (
+                          <div className="p-3 bg-slate-900 text-slate-200 rounded-xl text-xs font-mono overflow-x-auto max-h-48 whitespace-pre-wrap shadow-inner">
+                            <div className="text-slate-400 font-bold mb-2 border-b border-slate-700 pb-2 flex items-center gap-2">
+                              🤖 {t('AI OCR 추출 원문 (Raw Text)')}
+                            </div>
+                            {entry.ocr_raw_text}
+                          </div>
+                        )}
                       </div>
                       <div className="w-full md:w-1/2 space-y-3">
                         <h4 className="font-bold text-gray-900 dark:text-white border-b pb-2">{t('전표 차변/대변 내역')}</h4>
