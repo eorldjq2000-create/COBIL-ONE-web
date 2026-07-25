@@ -67,7 +67,7 @@ export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null
       } else if (initialData.payment_method === 'BANK') {
         setPaymentMethod('102');
       } else if (initialData.payment_method === 'CARD') {
-        setPaymentMethod('253');
+        setPaymentMethod('204'); // 미지급금 (신용카드)
       }
 
       if (initialData.recommended_account_category) {
