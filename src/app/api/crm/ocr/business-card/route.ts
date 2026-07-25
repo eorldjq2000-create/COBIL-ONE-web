@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
 import { FieldValue } from 'firebase-admin/firestore';
+import FormData from 'form-data';
+import { fetchWithRetry } from '@/utils/upstageClient';
 
 export const maxDuration = 60;
 
@@ -134,23 +136,32 @@ If a field is missing, set to null.`
       const upstageKey = apiKeys?.upstage_key;
       if (!upstageKey) throw new Error('Upstage key missing');
 
-      // 1. Document Digitization
+      // 1. File 객체를 Node.js Buffer로 변환
+      const arrayBuffer = await file.arrayBuffer();
+      const buffer = Buffer.from(arrayBuffer);
+
+      // 2. form-data 패키지 인스턴스 생성
       const formData = new FormData();
-      formData.append('document', file);
+      formData.append('document', buffer, {
+        filename: file.name || 'document.png',
+        contentType: file.type || 'image/png',
+      });
+      formData.append('model', 'document-parse');
       formData.append('ocr', 'force');
       formData.append('base64_encoding', "['table']");
-      formData.append('model', 'document-parse');
 
-      const parseRes = await fetch('https://api.upstage.ai/v1/document-digitization', {
+      // 3. [1단계] Upstage Document Digitization API 호출 (Axios Retry)
+      const parseRes = await fetchWithRetry({
         method: 'POST',
+        url: 'https://api.upstage.ai/v1/document-digitization',
+        data: formData,
         headers: {
-          'Authorization': `Bearer ${upstageKey}`
+          'Authorization': `Bearer ${upstageKey}`,
+          ...formData.getHeaders(),
         },
-        body: formData
       });
 
-      if (!parseRes.ok) throw new Error(`Upstage document-digitization error: ${await parseRes.text()}`);
-      const parseJson = await parseRes.json();
+      const parseJson = parseRes.data;
       let extractedText = typeof parseJson.content === 'string' ? parseJson.content : (parseJson.content?.text || parseJson.text || parseJson.html || '');
 
       if (!extractedText && parseJson.elements) {
@@ -159,14 +170,15 @@ If a field is missing, set to null.`
 
       if (!extractedText) throw new Error('Upstage extracted text is empty');
 
-      // 2. Extract JSON using Solar
-      const solarRes = await fetch('https://api.upstage.ai/v1/solar/chat/completions', {
+      // 4. [2단계] Solar LLM JSON 구조화 API 호출 (Axios Retry)
+      const solarRes = await fetchWithRetry({
         method: 'POST',
+        url: 'https://api.upstage.ai/v1/solar/chat/completions',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${upstageKey}`
         },
-        body: JSON.stringify({
+        data: {
           model: 'solar-1-mini-chat',
           response_format: { type: "json_object" },
           messages: [
@@ -185,12 +197,10 @@ If a field is missing, set to null. Only output valid JSON without markdown.`
               content: `Extract the requested JSON from this text:\n\n${extractedText}`
             }
           ]
-        })
+        }
       });
 
-      if (!solarRes.ok) throw new Error(`Upstage solar error: ${await solarRes.text()}`);
-      const solarJson = await solarRes.json();
-      let text = solarJson.choices[0].message.content;
+      let text = solarRes.data.choices[0].message.content;
       text = text.replace(/```json/g, '').replace(/```/g, '').trim();
       ocrData = JSON.parse(text);
 
