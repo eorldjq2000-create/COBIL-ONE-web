@@ -214,5 +214,6 @@ export default function TaxModal({
         </div>
       </div>
     </div>
+  </div>
   );
 }

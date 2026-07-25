@@ -407,6 +407,7 @@ export default function ClientsContent() {
                 {t('등록하기')}</button>
             </div>
           </div>
+          </div>
         </form>
       )}
 
