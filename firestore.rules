@@ -313,6 +313,7 @@ service cloud.firestore {
       // 일반전표
       match /JournalEntries/{docId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow write: if isAuthenticated() && belongsToCompany(companyCode);
       }
 
       // [신설] 반품

@@ -51,13 +51,21 @@ export default function JournalEntriesFrame() {
             {t('보관 기한 연장 (할인)')}
           </button>
           
-          <label className={`relative flex items-center gap-2 px-4 py-2 text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg cursor-pointer transition ${isUploading ? 'opacity-50 pointer-events-none' : ''}`}>
-            <Upload className="w-4 h-4" />
-            {isUploading 
-              ? t('서버 AI 분석 중...')
-              : t('영수증 스캔 (AI)')}
-            <input type="file" accept="image/*" className="hidden" onChange={handleFileUpload} />
-          </label>
+          <div className="flex items-center gap-2">
+            <label className={`relative flex items-center gap-2 px-4 py-2 text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg cursor-pointer transition ${isUploading ? 'opacity-50 pointer-events-none' : ''}`}>
+              <Upload className="w-4 h-4" />
+              {isUploading 
+                ? t('서버 AI 분석 중...')
+                : t('영수증 스캔 (AI)')}
+              <input type="file" accept="image/*" className="hidden" onChange={handleFileUpload} />
+            </label>
+            <div className="group relative">
+              <Info className="w-4 h-4 text-gray-400 cursor-help" />
+              <div className="absolute right-0 top-full mt-2 w-64 p-2 bg-gray-900 text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition pointer-events-none z-10 shadow-lg">
+                {t('영수증을 스캔하면 AI가 금액, 상호명 등을 추출합니다. (10 토큰 차감)')}
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 

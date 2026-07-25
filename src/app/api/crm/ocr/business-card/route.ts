@@ -56,7 +56,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Company not found' }, { status: 404 });
     }
     
-    const companyCoins = companyDoc.data()?.account_coins || 0;
+    const companyCoins = companyDoc.data()?.ai_token_balance ?? 10000;
     if (companyCoins < 10) {
       return NextResponse.json({ error: 'Insufficient coins. 10 coins required.' }, { status: 402 });
     }
@@ -201,10 +201,10 @@ If a field is missing, set to null. Only output valid JSON without markdown.`
     // Deduct coins & set idempotency
     await adminDb.runTransaction(async (t) => {
       const currentCompanyDoc = await t.get(companyRef);
-      const currentCoins = currentCompanyDoc.data()?.account_coins || 0;
+      const currentCoins = currentCompanyDoc.data()?.ai_token_balance ?? 10000;
       if (currentCoins < 10) throw new Error('Insufficient coins during transaction');
 
-      t.update(companyRef, { account_coins: FieldValue.increment(-10) });
+      t.update(companyRef, { ai_token_balance: FieldValue.increment(-10) });
 
       const expireAt = new Date();
       expireAt.setDate(expireAt.getDate() + 1);

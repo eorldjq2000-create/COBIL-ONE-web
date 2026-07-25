@@ -62,9 +62,9 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Company not found' }, { status: 404 });
     }
     
-    const companyCoins = companyDoc.data()?.account_coins || 0;
-    if (companyCoins < 100) {
-      return NextResponse.json({ error: 'Insufficient coins. 100 coins required.' }, { status: 402 });
+    const companyCoins = companyDoc.data()?.ai_token_balance ?? 10000;
+    if (companyCoins < 10) {
+      return NextResponse.json({ error: 'Insufficient coins. 10 coins required.' }, { status: 402 });
     }
 
     if (!apiKeyDoc.exists) {
@@ -266,14 +266,14 @@ Analyze the provided receipt image and extract structured receipt data into a si
     await adminDb.runTransaction(async (t) => {
       // Re-read coins within transaction to ensure strict atomicity
       const currentCompanyDoc = await t.get(companyRef);
-      const currentCoins = currentCompanyDoc.data()?.account_coins || 0;
+      const currentCoins = currentCompanyDoc.data()?.ai_token_balance ?? 10000;
       
-      if (currentCoins < 100) {
+      if (currentCoins < 10) {
         throw new Error('Insufficient coins during transaction');
       }
 
       t.update(companyRef, {
-        account_coins: FieldValue.increment(-100)
+        ai_token_balance: FieldValue.increment(-10)
       });
 
       t.set(newDocRef, {
@@ -308,7 +308,7 @@ Analyze the provided receipt image and extract structured receipt data into a si
   } catch (error: any) {
     console.error('OCR API Error:', error);
     if (error.message === 'Insufficient coins during transaction') {
-       return NextResponse.json({ error: 'Insufficient coins. 100 coins required.' }, { status: 402 });
+       return NextResponse.json({ error: 'Insufficient coins. 10 coins required.' }, { status: 402 });
     }
     return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
   }

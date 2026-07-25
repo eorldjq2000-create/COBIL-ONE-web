@@ -4,6 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { db, auth } from '@/lib/firebase';
 import { collection, query, orderBy, onSnapshot, doc, updateDoc } from 'firebase/firestore';
 import toast from 'react-hot-toast';
+import { reportError } from '@/lib/logger';
 
 const compressImage = (file: File): Promise<Blob> => {
   return new Promise((resolve, reject) => {
@@ -105,6 +106,7 @@ export const useJournalEntries = () => {
       toast.success(t('영수증 스캔 및 전표 등록 완료!'), { id: loadingToast });
     } catch (err: any) {
       console.error(err);
+      reportError(err, { action: 'journal_receipt_scan', severity: 'WARN' });
       toast.error(err.message || t('영수증 처리 중 오류가 발생했습니다.'), { id: loadingToast });
     } finally {
       setIsUploading(false);
@@ -120,6 +122,7 @@ export const useJournalEntries = () => {
       });
     } catch (err) {
       console.error(err);
+      reportError(err, { action: 'journal_status_change', severity: 'ERROR' });
       toast.error(t('상태 변경에 실패했습니다.'));
     }
   };
