@@ -147,75 +147,81 @@ Analyze the provided receipt image and extract structured receipt data into a si
       const upstageKey = apiKeys?.upstage_key;
       if (!upstageKey) throw new Error('Upstage key missing');
 
-      const upData = new FormData();
-      upData.append('document', file as any);
+      // 1. Document Digitization
+      const formData = new FormData();
+      formData.append('document', file);
+      formData.append('ocr', 'force');
+      formData.append('base64_encoding', "['table']");
+      formData.append('model', 'document-parse');
 
-      const response = await fetch('https://api.upstage.ai/v1/document-ai/ocr', {
+      const parseRes = await fetch('https://api.upstage.ai/v1/document-digitization', {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${upstageKey}`
         },
-        body: upData as any
+        body: formData
       });
 
-      if (!response.ok) throw new Error('Upstage OCR failed');
-      const jsonRes = await response.json();
-      
-      const text = jsonRes.text || "";
-      
-      // 금액 파싱 (합계, 결제금액, 받은금액 등)
-      const totalAmountMatch = text.match(/(?:합계|결제금액|총액|받을금액|판매총액|승인금액)[\s:]*([0-9,]+)/);
-      const totalAmount = totalAmountMatch ? parseInt(totalAmountMatch[1].replace(/,/g, '')) : 0;
-      
-      // 공급가액, 부가세 파싱
-      const supplyAmountMatch = text.match(/(?:과세물품|공급가액|과세금액|공급단가)[\s:]*([0-9,]+)/);
-      const supplyAmount = supplyAmountMatch ? parseInt(supplyAmountMatch[1].replace(/,/g, '')) : Math.floor(totalAmount / 1.1);
-      
-      const vatAmountMatch = text.match(/(?:부가세|부가가치세|세액)[\s:]*([0-9,]+)/);
-      const vatAmount = vatAmountMatch ? parseInt(vatAmountMatch[1].replace(/,/g, '')) : (totalAmount - supplyAmount);
-      
-      // 사업자번호 파싱 (XXX-XX-XXXXX 형식)
-      const bizNumMatch = text.match(/([0-9]{3}[-.\s]?[0-9]{2}[-.\s]?[0-9]{5})/);
-      let businessNumber = bizNumMatch ? bizNumMatch[1].replace(/[-.\s]/g, '') : "";
-      if (businessNumber.length === 10) {
-        businessNumber = `${businessNumber.substring(0,3)}-${businessNumber.substring(3,5)}-${businessNumber.substring(5)}`;
-      }
-      
-      // 승인번호 파싱
-      const approvalNumMatch = text.match(/(?:승인번호|승인NO|승인번호:)[\s]*([a-zA-Z0-9]+)/);
-      const approvalNumber = approvalNumMatch ? approvalNumMatch[1] : `AUTH-${Date.now()}`;
-      
-      // 날짜 파싱 (YYYY-MM-DD HH:mm:ss 형식 등)
-      const dateMatch = text.match(/(20[0-9]{2})[-./\s]*([0-1][0-9])[-./\s]*([0-3][0-9])(?:\s*([0-2][0-9])[:\s]*([0-5][0-9])(?:[:\s]*([0-5][0-9]))?)?/);
-      let approvedAt = new Date().toISOString().replace('T', ' ').substring(0, 19);
-      if (dateMatch) {
-        const y = dateMatch[1];
-        const m = dateMatch[2];
-        const d = dateMatch[3];
-        const h = dateMatch[4] || "00";
-        const min = dateMatch[5] || "00";
-        const sec = dateMatch[6] || "00";
-        approvedAt = `${y}-${m}-${d} ${h}:${min}:${sec}`;
-      }
-      
-      // 상호명 (텍스트 맨 앞부분 1~2줄을 상호명으로 추정)
-      const lines = text.split('\n').map((l: string) => l.trim()).filter((l: string) => l.length > 0);
-      let storeName = lines.length > 0 ? lines[0].substring(0, 30) : "상호미상";
-      // 상호명이 특정 단어("영수증", "카드명세서")이면 다음 줄 사용
-      if (/영수증|신용카드|매출전표|취소/.test(storeName) && lines.length > 1) {
-        storeName = lines[1].substring(0, 30);
-      }
+      if (!parseRes.ok) throw new Error(`Upstage document-digitization error: ${await parseRes.text()}`);
+      const parseJson = await parseRes.json();
+      const extractedText = parseJson.content?.text || '';
 
-      ocrData = {
-        store_name: storeName,
-        business_number: businessNumber,
-        approved_at: approvedAt,
-        total_amount: totalAmount,
-        supply_amount: supplyAmount,
-        vat_amount: vatAmount,
-        approval_number: approvalNumber,
-        recommended_account_category: "소모품비" // 기본 폴백
-      };
+      if (!extractedText) throw new Error('Upstage extracted text is empty');
+
+      // 2. Extract JSON using Solar
+      const solarRes = await fetch('https://api.upstage.ai/v1/solar/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${upstageKey}`
+        },
+        body: JSON.stringify({
+          model: 'solar-pro',
+          response_format: { type: "json_object" },
+          messages: [
+            {
+              role: 'system',
+              content: `You are an expert accounting OCR model that extracts data from Korean receipts and business vouchers.
+Analyze the provided receipt image text and extract structured receipt data into a single valid JSON object.
+
+[Extraction Rules]
+1. Read Korean and English text verbatim. DO NOT infer or invent any information not present.
+2. If a field is unreadable, cut off, or missing, set its value to null.
+3. Clean numeric fields: Strip currency symbols (₩, 원), commas (,), and text. Convert total_amount, supply_amount, and vat_amount to purely numbers (e.g., 15000).
+4. Business Number format: Keep hyphens if present, or format as 10 digits (e.g., "123-45-67890").
+5. Date format: Standardize approved_at to "YYYY-MM-DD HH:mm:ss". If time is missing, default to "YYYY-MM-DD 00:00:00".
+6. Account Mapping Rule: Recommend the most appropriate Korean accounting category (recommended_account_category) based on the store name and business type:
+   - Restaurants, Cafes, Bakeries -> "복리후생비"
+   - Taxis, Gas Stations, Parking, Trains, Flights -> "여비교통비"
+   - Office supplies, Couriers, Printing -> "소모품비"
+   - Marts, Convenience Stores (General items) -> "잡비"
+   - Gift items, High-end restaurants -> "접대비"
+
+[Output JSON Format]
+{
+  "store_name": "상호명 (e.g., 스타벅스 강남점)",
+  "business_number": "사업자등록번호 (e.g., 201-81-21515)",
+  "approved_at": "결제일시 (e.g., 2026-07-21 14:30:00)",
+  "total_amount": 15000,
+  "supply_amount": 13636,
+  "vat_amount": 1364,
+  "approval_number": "승인번호 (e.g., 12345678)",
+  "recommended_account_category": "추천 계정과목 (e.g., 복리후생비)"
+}`
+            },
+            {
+              role: 'user',
+              content: `Extract the requested JSON from this text:\n\n${extractedText}`
+            }
+          ]
+        })
+      });
+
+      if (!solarRes.ok) throw new Error(`Upstage solar error: ${await solarRes.text()}`);
+      const solarJson = await solarRes.json();
+      let text = solarJson.choices[0].message.content;
+      text = text.replace(/```json/g, '').replace(/```/g, '').trim();
+      ocrData = JSON.parse(text);
     }
 
     if (!ocrData || typeof ocrData.total_amount !== 'number') {
