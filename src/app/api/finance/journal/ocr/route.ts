@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
+import { NodeHttpHandler } from '@smithy/node-http-handler';
+import https from 'https';
 import { v4 as uuidv4 } from 'uuid';
 import { FieldValue } from 'firebase-admin/firestore';
 import FormData from 'form-data';
@@ -280,6 +282,12 @@ Analyze the provided receipt image text and extract structured receipt data into
         accessKeyId: process.env.R2_ACCESS_KEY_ID || 'dummy',
         secretAccessKey: process.env.R2_SECRET_ACCESS_KEY || 'dummy',
       },
+      requestHandler: new NodeHttpHandler({
+        httpsAgent: new https.Agent({
+          keepAlive: false,
+          rejectUnauthorized: false
+        })
+      }),
     });
 
     const journalId = uuidv4();
@@ -288,12 +296,22 @@ Analyze the provided receipt image text and extract structured receipt data into
     const mm = String(now.getMonth() + 1).padStart(2, '0');
     const objectKey = `${companyCode}/receipts/${yyyy}/${mm}/${journalId}.jpg`;
 
-    await s3Client.send(new PutObjectCommand({
-      Bucket: process.env.R2_BUCKET_NAME || 'cobil-receipts',
-      Key: objectKey,
-      Body: buffer,
-      ContentType: file.type // keep original mime type
-    }));
+    let s3Retries = 3;
+    while (s3Retries > 0) {
+      try {
+        await s3Client.send(new PutObjectCommand({
+          Bucket: process.env.R2_BUCKET_NAME || 'cobil-receipts',
+          Key: objectKey,
+          Body: buffer,
+          ContentType: file.type // keep original mime type
+        }));
+        break;
+      } catch (uploadError: any) {
+        s3Retries--;
+        if (s3Retries === 0) throw new Error(`R2 Upload failed after retries: ${uploadError.message}`);
+        await new Promise(r => setTimeout(r, 1000));
+      }
+    }
 
     // Phase 5: Atomic Transaction
     const newDocRef = journalRef.doc(journalId);
