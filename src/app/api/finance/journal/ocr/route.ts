@@ -156,15 +156,26 @@ Analyze the provided receipt image and extract structured receipt data into a si
       formData.append('base64_encoding', "['table']");
       formData.append('model', 'document-parse');
 
-      const parseRes = await fetch('https://api.upstage.ai/v1/document-digitization', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${upstageKey}`
-        },
-        body: formData
-      });
+      let parseRes;
+      let retries = 3;
+      while (retries > 0) {
+        try {
+          parseRes = await fetch('https://api.upstage.ai/v1/document-digitization', {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${upstageKey}`
+            },
+            body: formData
+          });
+          break;
+        } catch (err: any) {
+          retries--;
+          if (retries === 0) throw new Error(`Upstage fetch failed after retries: ${err.message}`);
+          await new Promise(r => setTimeout(r, 800)); // Wait 800ms before retry
+        }
+      }
 
-      if (!parseRes.ok) throw new Error(`Upstage document-digitization error: ${await parseRes.text()}`);
+      if (!parseRes || !parseRes.ok) throw new Error(`Upstage document-digitization error: ${parseRes ? await parseRes.text() : 'No response'}`);
       const parseJson = await parseRes.json();
       let extractedText = typeof parseJson.content === 'string' ? parseJson.content : (parseJson.content?.text || parseJson.text || parseJson.html || '');
       
