@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+﻿import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { auth } from '@/lib/firebase';
 import { AccountModel } from '@/lib/defaultAccounts';
@@ -14,7 +14,7 @@ interface ProjectModel {
   project_name: string;
 }
 
-export function useJournalEntryForm(onSuccess: () => void) {
+export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null, initialData?: any) {
   const { appUser } = useAuth();
   
   const [isInitializing, setIsInitializing] = useState(true);
@@ -24,17 +24,15 @@ export function useJournalEntryForm(onSuccess: () => void) {
   const [clients, setClients] = useState<ClientModel[]>([]);
   const [projects, setProjects] = useState<ProjectModel[]>([]);
 
-  // 폼 상태 (단식부기)
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [type, setType] = useState<'IN' | 'OUT'>('OUT');
   const [amount, setAmount] = useState<number | ''>('');
-  const [paymentMethod, setPaymentMethod] = useState('101'); // 101: 현금, 102: 보통예금
+  const [paymentMethod, setPaymentMethod] = useState('101'); 
   const [accountCode, setAccountCode] = useState('');
   const [clientId, setClientId] = useState('');
   const [projectId, setProjectId] = useState('');
   const [description, setDescription] = useState('');
 
-  // OCR 기능은 useJournalEntries에서 중앙 처리됨 (여기서는 수동 입력만 지원)
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -42,6 +40,29 @@ export function useJournalEntryForm(onSuccess: () => void) {
       loadInitialData();
     }
   }, [appUser]);
+
+  useEffect(() => {
+    if (initialData && !isInitializing) {
+      if (initialData.approved_at) {
+        setDate(initialData.approved_at.split(' ')[0]);
+      }
+      if (initialData.total_amount) {
+        setAmount(Number(initialData.total_amount));
+      }
+      if (initialData.store_name) {
+        setDescription(initialData.store_name);
+      }
+      if (initialData.recommended_account_category) {
+        // Find matching account by name
+        const match = accounts.find(a => a.name.includes(initialData.recommended_account_category));
+        if (match) {
+          setAccountCode(match.code);
+        }
+      }
+      // OCR usually means expense
+      setType('OUT');
+    }
+  }, [initialData, isInitializing, accounts]);
 
   const loadInitialData = async () => {
     if (!appUser?.company_code) return;
@@ -111,19 +132,39 @@ export function useJournalEntryForm(onSuccess: () => void) {
       };
 
       const token = await auth.currentUser?.getIdToken();
-      const res = await fetch('/api/finance/journal-entries', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify(payload)
-      });
+      
+      if (ocrFile) {
+        // OCR 최종 서브밋 로직 (이미지 + 데이터)
+        const formData = new FormData();
+        formData.append('file', ocrFile);
+        formData.append('companyCode', appUser?.company_code || '');
+        formData.append('journalData', JSON.stringify(payload));
 
-      if (!res.ok) throw new Error('Failed to save journal entry');
+        const res = await fetch('/api/finance/journal/ocr-submit', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${token}`
+          },
+          body: formData
+        });
+
+        if (!res.ok) throw new Error('Failed to save journal entry with image');
+      } else {
+        // 일반 전표 로직
+        const res = await fetch('/api/finance/journal-entries', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify(payload)
+        });
+
+        if (!res.ok) throw new Error('Failed to save journal entry');
+      }
       
       toast.success('전표가 성공적으로 저장되었습니다.');
-            onSuccess();
+      onSuccess();
     } catch (error) {
       console.error(error);
       toast.error('전표 저장에 실패했습니다.');
@@ -147,7 +188,7 @@ export function useJournalEntryForm(onSuccess: () => void) {
       clientId,
       projectId,
       description,
-                      },
+    },
     actions: {
       setDate,
       setType,
@@ -157,7 +198,7 @@ export function useJournalEntryForm(onSuccess: () => void) {
       setClientId,
       setProjectId,
       setDescription,
-                  handleSubmit
+      handleSubmit
     },
     refs: {
       fileInputRef

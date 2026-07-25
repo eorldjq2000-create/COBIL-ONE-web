@@ -21,6 +21,9 @@ export default function JournalEntriesPage() {
   const [allEntries, setAllEntries] = useState<any[]>([]);
   const [filteredEntries, setFilteredEntries] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  
+  const [ocrFile, setOcrFile] = useState<File | null>(null);
+  const [ocrInitialData, setOcrInitialData] = useState<any>(null);
 
   // 필터 상태
   const today = new Date().toISOString().split('T')[0];
@@ -304,8 +307,13 @@ export default function JournalEntriesPage() {
                     });
                     const data = await res.json();
                     if (!res.ok) throw new Error(data.error || 'OCR failed');
-                    toast.success('영수증 스캔이 완료되어 전표가 자동 등록되었습니다.', { id: 'ocr-loading' });
-                    loadEntries();
+                    
+                    toast.dismiss('ocr-loading');
+                    toast.success('스캔 성공! 내용을 확인 후 등록해주세요.');
+                    
+                    setOcrFile(file);
+                    setOcrInitialData(data.ocrData);
+                    setShowForm(true);
                   } catch (err: any) {
                     console.error(err);
                     toast.error(err.message || '영수증 스캔 중 오류가 발생했습니다.', { id: 'ocr-loading' });
@@ -324,7 +332,11 @@ export default function JournalEntriesPage() {
             </div>
             {!showForm && (
               <button
-                onClick={() => setShowForm(true)}
+                onClick={() => {
+                  setOcrFile(null);
+                  setOcrInitialData(null);
+                  setShowForm(true);
+                }}
                 className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg flex items-center gap-2 shadow-sm"
               >
                 <Plus className="w-4 h-4" />
@@ -336,11 +348,19 @@ export default function JournalEntriesPage() {
         {showForm ? (
           <div className="mb-8">
             <JournalEntryForm 
+              ocrFile={ocrFile}
+              initialData={ocrInitialData}
               onSuccess={() => {
                 setShowForm(false);
+                setOcrFile(null);
+                setOcrInitialData(null);
                 loadEntries();
               }}
-              onCancel={() => setShowForm(false)}
+              onCancel={() => {
+                setShowForm(false);
+                setOcrFile(null);
+                setOcrInitialData(null);
+              }}
             />
           </div>
         ) : (

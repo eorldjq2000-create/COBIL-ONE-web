@@ -1,10 +1,6 @@
-import { NextResponse } from 'next/server';
+﻿import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
-import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
-import { NodeHttpHandler } from '@smithy/node-http-handler';
-import https from 'https';
-import { v4 as uuidv4 } from 'uuid';
 import { FieldValue } from 'firebase-admin/firestore';
 import FormData from 'form-data';
 import { fetchWithRetry } from '@/utils/upstageClient';
@@ -23,11 +19,6 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
     }
 
-    const idempotencyKey = req.headers.get('Idempotency-Key');
-    if (!idempotencyKey) {
-      return NextResponse.json({ error: 'Idempotency-Key header is required' }, { status: 400 });
-    }
-
     const formData = await req.formData();
     const file = formData.get('file') as File;
     const companyCode = formData.get('companyCode') as string;
@@ -36,7 +27,6 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Missing file or companyCode' }, { status: 400 });
     }
 
-    // Phase 1: Validation
     const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
     if (!allowedTypes.includes(file.type)) {
       return NextResponse.json({ error: 'Unsupported file type. Only JPEG, PNG, WEBP are allowed.' }, { status: 400 });
@@ -47,21 +37,13 @@ export async function POST(req: Request) {
 
     const adminDb = getAdminDb();
     
-    // Phase 2: Pre-check (Idempotency and Coins)
-    const idempotencyRef = adminDb.collection('IdempotencyKeys').doc(idempotencyKey);
+    // Check Coins
     const companyRef = adminDb.collection('Companies').doc(companyCode);
-
-    // Run a read-only check first to reject early
-    const [idempotencyDoc, companyDoc, apiKeyDoc] = await Promise.all([
-      idempotencyRef.get(),
+    const [companyDoc, apiKeyDoc] = await Promise.all([
       companyRef.get(),
       adminDb.collection('system_config').doc('global_apis').get()
     ]);
 
-    if (idempotencyDoc.exists) {
-      return NextResponse.json({ error: 'Duplicate request detected' }, { status: 409 });
-    }
-    
     if (!companyDoc.exists) {
       return NextResponse.json({ error: 'Company not found' }, { status: 404 });
     }
@@ -77,7 +59,6 @@ export async function POST(req: Request) {
     const apiKeys = apiKeyDoc.data();
     const activeProvider = apiKeys?.active_ocr_provider || 'openai';
 
-    // Phase 3: External API Call
     let ocrData: any = null;
     let ocrRawText = '';
     const buffer = Buffer.from(await file.arrayBuffer());
@@ -153,11 +134,6 @@ Analyze the provided receipt image and extract structured receipt data into a si
       const upstageKey = apiKeys?.upstage_key;
       if (!upstageKey) throw new Error('Upstage key missing');
 
-      // 1. File 객체를 Node.js Buffer로 변환
-      const arrayBuffer = await file.arrayBuffer();
-      const buffer = Buffer.from(arrayBuffer);
-
-      // 2. form-data 패키지 인스턴스 생성
       const formData = new FormData();
       formData.append('document', buffer, {
         filename: file.name || 'document.png',
@@ -167,7 +143,6 @@ Analyze the provided receipt image and extract structured receipt data into a si
       formData.append('ocr', 'force');
       formData.append('base64_encoding', "['table']");
 
-      // 3. [1단계] Upstage Document Digitization API 호출 (Axios Retry)
       const parseRes = await fetchWithRetry({
         method: 'POST',
         url: 'https://api.upstage.ai/v1/document-digitization',
@@ -181,16 +156,13 @@ Analyze the provided receipt image and extract structured receipt data into a si
       const parseJson = parseRes.data;
       let extractedText = typeof parseJson.content === 'string' ? parseJson.content : (parseJson.content?.text || parseJson.text || parseJson.html || '');
       
-      // Fallback for document-digitization which usually returns elements
       if (!extractedText && parseJson.elements) {
         extractedText = parseJson.elements.map((e: any) => e.content?.text || e.text || e.html || '').join('\n');
       }
 
-      if (!extractedText) throw new Error('Upstage extracted text is empty. Response: ' + JSON.stringify(parseJson).substring(0, 500));
-      
+      if (!extractedText) throw new Error('Upstage extracted text is empty.');
       ocrRawText = extractedText;
 
-      // 4. [2단계] Solar LLM JSON 구조화 API 호출 (Axios Retry)
       const solarRes = await fetchWithRetry({
         method: 'POST',
         url: 'https://api.upstage.ai/v1/solar/chat/completions',
@@ -256,115 +228,16 @@ Analyze the provided receipt image text and extract structured receipt data into
     } else {
       ocrData = {};
     }
-
     if (isNaN(ocrData.total_amount)) ocrData.total_amount = 0;
 
-    const journalRef = adminDb.collection('Companies').doc(companyCode).collection('JournalEntries');
-    const dateOnly = ocrData.approved_at ? ocrData.approved_at.split(' ')[0] : new Date().toISOString().split('T')[0];
-    
-    // Deduplication check via content just in case
-    const existing = await journalRef
-      .where('approval_no', '==', ocrData.approval_number)
-      .where('date', '==', dateOnly)
-      .where('total_amount', '==', ocrData.total_amount)
-      .limit(1).get();
-
-    if (!existing.empty && ocrData.approval_number && ocrData.approval_number.length > 5) {
-      return NextResponse.json({ error: '이미 등록된 영수증입니다.' }, { status: 409 });
-    }
-
-    // Phase 4: Storage Upload
-    const R2_ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID || 'dummy';
-    const s3Client = new S3Client({
-      region: 'auto',
-      endpoint: `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
-      credentials: {
-        accessKeyId: process.env.R2_ACCESS_KEY_ID || 'dummy',
-        secretAccessKey: process.env.R2_SECRET_ACCESS_KEY || 'dummy',
-      },
-      requestHandler: new NodeHttpHandler({
-        httpsAgent: new https.Agent({
-          keepAlive: false,
-          rejectUnauthorized: false
-        })
-      }),
+    // Deduct coins
+    await companyRef.update({
+      ai_token_balance: FieldValue.increment(-10)
     });
 
-    const journalId = uuidv4();
-    const now = new Date();
-    const yyyy = now.getFullYear();
-    const mm = String(now.getMonth() + 1).padStart(2, '0');
-    const objectKey = `${companyCode}/receipts/${yyyy}/${mm}/${journalId}.jpg`;
-
-    let s3Retries = 3;
-    while (s3Retries > 0) {
-      try {
-        await s3Client.send(new PutObjectCommand({
-          Bucket: process.env.R2_BUCKET_NAME || 'cobil-receipts',
-          Key: objectKey,
-          Body: buffer,
-          ContentLength: buffer.length,
-          ContentType: file.type // keep original mime type
-        }));
-        break;
-      } catch (uploadError: any) {
-        s3Retries--;
-        if (s3Retries === 0) throw new Error(`R2 Upload failed after retries: ${uploadError.message}`);
-        await new Promise(r => setTimeout(r, 1000));
-      }
-    }
-
-    // Phase 5: Atomic Transaction
-    const newDocRef = journalRef.doc(journalId);
-
-    await adminDb.runTransaction(async (t) => {
-      // Re-read coins within transaction to ensure strict atomicity
-      const currentCompanyDoc = await t.get(companyRef);
-      const currentCoins = currentCompanyDoc.data()?.ai_token_balance ?? 10000;
-      
-      if (currentCoins < 10) {
-        throw new Error('Insufficient coins during transaction');
-      }
-
-      t.update(companyRef, {
-        ai_token_balance: FieldValue.increment(-10)
-      });
-
-      t.set(newDocRef, {
-        id: journalId,
-        date: dateOnly,
-        company_name: ocrData.store_name || "상호명 미인식",
-        business_no: ocrData.business_number || "",
-        supply_amount: ocrData.supply_amount || 0,
-        vat: ocrData.vat_amount || 0,
-        total_amount: ocrData.total_amount || 0,
-        approval_no: ocrData.approval_number || "",
-        suggested_account: ocrData.recommended_account_category || "잡비",
-        r2_object_key: objectKey,
-        status: (!ocrData.total_amount || ocrData.total_amount === 0) ? 'PENDING' : 'COMPLETED',
-        ocr_raw_text: ocrRawText,
-        created_at: FieldValue.serverTimestamp(),
-        created_by: decoded.uid
-      });
-
-      // TTL for Idempotency: 7 days
-      const expireAt = new Date();
-      expireAt.setDate(expireAt.getDate() + 7);
-
-      t.set(idempotencyRef, {
-        created_at: FieldValue.serverTimestamp(),
-        expireAt: expireAt,
-        journalId: journalId,
-        companyCode: companyCode
-      });
-    });
-
-    return NextResponse.json({ success: true, journalId });
+    return NextResponse.json({ success: true, ocrData, ocrRawText });
   } catch (error: any) {
     console.error('OCR API Error:', error);
-    if (error.message === 'Insufficient coins during transaction') {
-       return NextResponse.json({ error: 'Insufficient coins. 10 coins required.' }, { status: 402 });
-    }
     return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
   }
 }
