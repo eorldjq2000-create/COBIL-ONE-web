@@ -151,7 +151,11 @@ Strip all commas and currency symbols from the amount and return as an integer. 
 
       if (!parseRes.ok) throw new Error(`Upstage document-digitization error: ${await parseRes.text()}`);
       const parseJson = await parseRes.json();
-      const extractedText = parseJson.content?.text || '';
+      let extractedText = parseJson.content?.text || parseJson.text || parseJson.html || '';
+
+      if (!extractedText && parseJson.elements) {
+        extractedText = parseJson.elements.map((e: any) => e.content?.text || e.text || e.html || '').join('\n');
+      }
 
       if (!extractedText) throw new Error('Upstage extracted text is empty');
 

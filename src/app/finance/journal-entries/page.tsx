@@ -3,7 +3,7 @@ import { toast } from 'sonner';
 
 import React, { useState, useEffect } from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
-import { Plus, ArrowLeft, Lock, Search, Filter, Calendar, ArrowDownUp, Download, Printer, Upload, ScanText } from "lucide-react";
+import { Plus, ArrowLeft, Lock, Search, Filter, Calendar, ArrowDownUp, Download, Printer, Upload, ScanText, Info } from "lucide-react";
 import Link from "next/link";
 import JournalEntryForm from "@/components/finance/JournalEntryForm";
 import { useAuth } from '@/contexts/AuthContext';
@@ -272,15 +272,20 @@ export default function JournalEntriesPage() {
             <button onClick={() => window.print()}
               className="px-3 py-2 border border-gray-400 text-gray-600 hover:bg-gray-50 font-medium rounded-lg flex items-center gap-2">
               {t('프린트')}</button>
-            <label className="px-4 py-2 bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-400 border border-blue-200 dark:border-blue-800 rounded-lg text-sm font-bold flex items-center gap-2 cursor-pointer transition-colors shadow-sm">
-              <ScanText className="w-4 h-4" />
-              {t('영수증 스캔 (OCR)')}
-              <input 
-                type="file" 
-                accept="image/*" 
-                capture="environment" 
-                className="hidden" 
-                onChange={async (e) => {
+            <div className="flex items-center gap-2">
+              <div className="flex flex-col items-end mr-2">
+                <span className="text-[10px] text-gray-500 font-bold uppercase">{t('잔여 토큰')}</span>
+                <span className="text-sm font-black text-amber-500">{appUser?.ai_token_balance?.toLocaleString() || 0}</span>
+              </div>
+              <label className="px-4 py-2 bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-400 border border-blue-200 dark:border-blue-800 rounded-lg text-sm font-bold flex items-center gap-2 cursor-pointer transition-colors shadow-sm">
+                <ScanText className="w-4 h-4" />
+                {t('영수증 스캔 (OCR)')}
+                <input 
+                  type="file" 
+                  accept="image/*" 
+                  capture="environment" 
+                  className="hidden" 
+                  onChange={async (e) => {
                   const file = e.target.files?.[0];
                   if (!file) return;
                   const loadingToast = toast.loading('영수증을 스캔하는 중입니다...', { id: 'ocr-loading' });
@@ -309,7 +314,14 @@ export default function JournalEntriesPage() {
                   }
                 }} 
               />
-            </label>
+              </label>
+              <div className="group relative">
+                <Info className="w-4 h-4 text-gray-400 cursor-help" />
+                <div className="absolute right-0 top-full mt-2 w-64 p-2 bg-gray-900 text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition pointer-events-none z-10 shadow-lg">
+                  {t('영수증을 스캔하면 AI가 금액, 상호명 등을 추출합니다. (10 토큰 차감)')}
+                </div>
+              </div>
+            </div>
             {!showForm && (
               <button
                 onClick={() => setShowForm(true)}

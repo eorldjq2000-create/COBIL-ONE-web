@@ -164,7 +164,12 @@ Analyze the provided receipt image and extract structured receipt data into a si
 
       if (!parseRes.ok) throw new Error(`Upstage document-digitization error: ${await parseRes.text()}`);
       const parseJson = await parseRes.json();
-      const extractedText = parseJson.content?.text || '';
+      let extractedText = parseJson.content?.text || parseJson.text || parseJson.html || '';
+      
+      // Fallback for document-digitization which usually returns elements
+      if (!extractedText && parseJson.elements) {
+        extractedText = parseJson.elements.map((e: any) => e.content?.text || e.text || e.html || '').join('\n');
+      }
 
       if (!extractedText) throw new Error('Upstage extracted text is empty');
 
