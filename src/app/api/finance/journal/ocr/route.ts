@@ -303,6 +303,7 @@ Analyze the provided receipt image text and extract structured receipt data into
           Bucket: process.env.R2_BUCKET_NAME || 'cobil-receipts',
           Key: objectKey,
           Body: buffer,
+          ContentLength: buffer.length,
           ContentType: file.type // keep original mime type
         }));
         break;
