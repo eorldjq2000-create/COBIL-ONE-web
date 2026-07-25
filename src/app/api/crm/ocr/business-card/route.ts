@@ -151,7 +151,7 @@ If a field is missing, set to null.`
 
       if (!parseRes.ok) throw new Error(`Upstage document-digitization error: ${await parseRes.text()}`);
       const parseJson = await parseRes.json();
-      let extractedText = parseJson.content?.text || parseJson.text || parseJson.html || '';
+      let extractedText = typeof parseJson.content === 'string' ? parseJson.content : (parseJson.content?.text || parseJson.text || parseJson.html || '');
 
       if (!extractedText && parseJson.elements) {
         extractedText = parseJson.elements.map((e: any) => e.content?.text || e.text || e.html || '').join('\n');
