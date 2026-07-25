@@ -1,4 +1,4 @@
-﻿import { NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -83,16 +83,16 @@ Analyze the raw OCR text and extract structured JSON matching the following sche
 
 [Output JSON Format]
 {
-  "store_name": "상호명 또는 은행명 (e.g., 스타벅스 강남점, IBK기업은행, 없으면 null)",
+  "store_name": "상호명 또는 은행명 (e.g., 스타벅스 강남점, 없으면 null)",
   "business_number": "사업자등록번호 10자리 (없으면 null)",
   "approved_at": "결제일시 (YYYY-MM-DD HH:mm:ss, 없으면 null)",
-  "total_amount": 숫자 (총 결제금액, 없으면 0),
-  "supply_amount": 숫자 (공급가액, 없으면 0),
-  "vat_amount": 숫자 (부가세, 없으면 0),
+  "total_amount": "숫자 (총 결제금액, 없으면 0. 예: 8000)",
+  "supply_amount": "숫자 (공급가액, 없으면 0)",
+  "vat_amount": "숫자 (부가세, 없으면 0)",
   "approval_number": "승인번호 (없으면 null)",
   "transaction_type": "IN 또는 OUT (입금/통장입금/돈받은내역은 'IN', 일반 영수증/출금/지출은 'OUT')",
   "payment_method": "CASH 또는 BANK 또는 CARD (현금/현금영수증은 'CASH', 계좌이체/통장거래는 'BANK', 신용/체크/법인카드는 'CARD')",
-  "recommended_account_category": "추천 계정과목 (e.g., 복리후생비, 여비교통비, 소모품비, 접대비, 지급수수료 등)",
+  "recommended_account_category": "추천 계정과목 (e.g., 복리후생비, 여비교통비, 소모품비, 잡비, 미지급금 등. 없으면 null)",
   "summary_report": "장부 적요 요약문 (작성 공식: [상호명/은행명] 결제수단 금액원 거래유형 처리건, 예: '[IBK기업은행] 보통예금 100,000원 입금 처리건'. 단, 금액이 0원인 경우 '[상호명] 금액 확인 필요 (검수대기)'로 작성)"
 }
 
