@@ -64,6 +64,25 @@ export async function POST(req: Request) {
     const buffer = Buffer.from(await file.arrayBuffer());
     const base64Image = buffer.toString('base64');
 
+    const systemPrompt = `You are an expert financial ledger OCR parser for South Korea enterprise ERPs.
+Analyze the raw OCR text and extract structured JSON matching the following schema EXACTLY:
+
+{
+  "store_name": "상호명 또는 은행명 (e.g., 스타벅스 강남점, IBK기업은행, 없으면 null)",
+  "business_number": "사업자등록번호 10자리 (없으면 null)",
+  "approved_at": "결제일시 (YYYY-MM-DD HH:mm:ss, 없으면 null)",
+  "total_amount": 숫자 (총 결제금액, 없으면 0),
+  "supply_amount": 숫자 (공급가액, 없으면 0),
+  "vat_amount": 숫자 (부가세, 없으면 0),
+  "approval_number": "승인번호 (없으면 null)",
+  "transaction_type": "IN 또는 OUT (입금/통장입금/돈받은내역은 'IN', 일반 영수증/출금/지출은 'OUT')",
+  "payment_method": "CASH 또는 BANK 또는 CARD (현금/현금영수증은 'CASH', 계좌이체/통장거래는 'BANK', 신용/체크/법인카드는 'CARD')",
+  "recommended_account_category": "추천 계정과목 (e.g., 복리후생비, 여비교통비, 소모품비, 접대비, 지급수수료 등)",
+  "summary_report": "장부 적요 요약문 (작성 공식: [상호명/은행명] 결제수단 금액원 거래유형 처리건, 예: '[IBK기업은행] 보통예금 100,000원 입금 처리건'. 단, 금액이 0원인 경우 '[상호명] 금액 확인 필요 (검수대기)'로 작성)"
+}
+
+Do not include any conversational text or markdown code blocks outside the JSON object.`;
+
     if (activeProvider === 'openai') {
       const openAiKey = apiKeys?.openai_key;
       if (!openAiKey) throw new Error('OpenAI key missing');
@@ -80,33 +99,7 @@ export async function POST(req: Request) {
           messages: [
             {
               role: 'system',
-              content: `You are an expert accounting OCR model that extracts data from Korean receipts and business vouchers.
-Analyze the provided receipt image and extract structured receipt data into a single valid JSON object.
-
-[Extraction Rules]
-1. Read Korean and English text verbatim. DO NOT infer or invent any information not present in the image.
-2. If a field is unreadable, cut off, or missing, set its value to null.
-3. Clean numeric fields: Strip currency symbols (₩, 원), commas (,), and text. Convert total_amount, supply_amount, and vat_amount to purely numbers (e.g., 15000).
-4. Business Number format: Keep hyphens if present, or format as 10 digits (e.g., "123-45-67890").
-5. Date format: Standardize approved_at to "YYYY-MM-DD HH:mm:ss". If time is missing, default to "YYYY-MM-DD 00:00:00".
-6. Account Mapping Rule: Recommend the most appropriate Korean accounting category (recommended_account_category) based on the store name and business type:
-   - Restaurants, Cafes, Bakeries -> "복리후생비"
-   - Taxis, Gas Stations, Parking, Trains, Flights -> "여비교통비"
-   - Office supplies, Couriers, Printing -> "소모품비"
-   - Marts, Convenience Stores (General items) -> "잡비"
-   - Gift items, High-end restaurants -> "접대비"
-
-[Output JSON Format]
-{
-  "store_name": "상호명 (e.g., 스타벅스 강남점)",
-  "business_number": "사업자등록번호 (e.g., 201-81-21515)",
-  "approved_at": "결제일시 (e.g., 2026-07-21 14:30:00)",
-  "total_amount": 15000,
-  "supply_amount": 13636,
-  "vat_amount": 1364,
-  "approval_number": "승인번호 (e.g., 12345678)",
-  "recommended_account_category": "추천 계정과목 (e.g., 복리후생비)"
-}`
+              content: systemPrompt
             },
             {
               role: 'user',
@@ -176,33 +169,7 @@ Analyze the provided receipt image and extract structured receipt data into a si
           messages: [
             {
               role: 'system',
-              content: `You are an expert accounting OCR model that extracts data from Korean receipts and business vouchers.
-Analyze the provided receipt image text and extract structured receipt data into a single valid JSON object.
-
-[Extraction Rules]
-1. Read Korean and English text verbatim. DO NOT infer or invent any information not present.
-2. If a field is unreadable, cut off, or missing, set its value to null.
-3. Clean numeric fields: Strip currency symbols (₩, 원), commas (,), and text. Convert total_amount, supply_amount, and vat_amount to purely numbers (e.g., 15000).
-4. Business Number format: Keep hyphens if present, or format as 10 digits (e.g., "123-45-67890").
-5. Date format: Standardize approved_at to "YYYY-MM-DD HH:mm:ss". If time is missing, default to "YYYY-MM-DD 00:00:00".
-6. Account Mapping Rule: Recommend the most appropriate Korean accounting category (recommended_account_category) based on the store name and business type:
-   - Restaurants, Cafes, Bakeries -> "복리후생비"
-   - Taxis, Gas Stations, Parking, Trains, Flights -> "여비교통비"
-   - Office supplies, Couriers, Printing -> "소모품비"
-   - Marts, Convenience Stores (General items) -> "잡비"
-   - Gift items, High-end restaurants -> "접대비"
-
-[Output JSON Format]
-{
-  "store_name": "상호명 (e.g., 스타벅스 강남점)",
-  "business_number": "사업자등록번호 (e.g., 201-81-21515)",
-  "approved_at": "결제일시 (e.g., 2026-07-21 14:30:00)",
-  "total_amount": 15000,
-  "supply_amount": 13636,
-  "vat_amount": 1364,
-  "approval_number": "승인번호 (e.g., 12345678)",
-  "recommended_account_category": "추천 계정과목 (e.g., 복리후생비)"
-}`
+              content: systemPrompt
             },
             {
               role: 'user',

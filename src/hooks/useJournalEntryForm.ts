@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { auth } from '@/lib/firebase';
 import { AccountModel } from '@/lib/defaultAccounts';
@@ -49,20 +49,62 @@ export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null
       if (initialData.total_amount) {
         setAmount(Number(initialData.total_amount));
       }
-      if (initialData.store_name) {
+      
+      if (initialData.summary_report) {
+        setDescription(initialData.summary_report);
+      } else if (initialData.store_name) {
         setDescription(initialData.store_name);
       }
+
+      if (initialData.transaction_type === 'IN') {
+        setType('IN');
+      } else {
+        setType('OUT');
+      }
+
+      if (initialData.payment_method === 'CASH') {
+        setPaymentMethod('101');
+      } else if (initialData.payment_method === 'BANK') {
+        setPaymentMethod('102');
+      } else if (initialData.payment_method === 'CARD') {
+        setPaymentMethod('253');
+      }
+
       if (initialData.recommended_account_category) {
-        // Find matching account by name
-        const match = accounts.find(a => a.name.includes(initialData.recommended_account_category));
-        if (match) {
-          setAccountCode(match.code);
+        const bestAccount = selectBestAccountCategory(initialData.recommended_account_category, accounts);
+        if (bestAccount) {
+          setAccountCode(bestAccount.code);
         }
       }
-      // OCR usually means expense
-      setType('OUT');
     }
   }, [initialData, isInitializing, accounts]);
+
+  const selectBestAccountCategory = (recommendedName: string, categoryList: AccountModel[]) => {
+    if (!recommendedName || !categoryList.length) return getFallbackCategory(categoryList);
+
+    const cleanTarget = recommendedName.trim().toLowerCase();
+
+    // 1단계: 완전 일치 (Exact Match)
+    const exactMatch = categoryList.find(c => c.name.trim().toLowerCase() === cleanTarget);
+    if (exactMatch) return exactMatch;
+
+    // 2단계: 부분 포함 일치 (Partial Match - 양측 소문자 및 공백 제거 비교)
+    const partialMatch = categoryList.find(c => {
+      const cleanName = c.name.trim().toLowerCase();
+      return cleanName.includes(cleanTarget) || cleanTarget.includes(cleanName);
+    });
+    if (partialMatch) return partialMatch;
+
+    // 3단계: Fallback 안전장치 ('잡비', '기타', '미분류' 검색)
+    return getFallbackCategory(categoryList);
+  };
+
+  const getFallbackCategory = (categoryList: AccountModel[]) => {
+    const fallback = categoryList.find(c => 
+      c.name.includes('잡비') || c.name.includes('기타') || c.name.includes('미분류')
+    );
+    return fallback || categoryList[0] || null;
+  };
 
   const loadInitialData = async () => {
     if (!appUser?.company_code) return;
