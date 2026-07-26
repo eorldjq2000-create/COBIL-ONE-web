@@ -52,25 +52,29 @@ export const POLICY_CONTENTS = {
 제3조 (개인정보 처리위탁 및 국외 이전)
 회사는 원활한 서비스 제공 및 AI 기반 지능형 데이터 분석(RAG)을 위하여 아래와 같이 개인정보 처리를 외부 전문업체에 위탁 및 국외 이전하고 있습니다.
 
-1. Cloudflare Inc. (국외 처리위탁 및 보관 / 미국)
+1. Cloudflare Inc. (국외 처리위탁 및 보관 / 미국 / privacy@cloudflare.com)
 - 위탁 내용: 파일 암호화 저장 및 프록시 스트리밍
 - 이전 항목: 업로드된 영수증 및 증빙 파일 (HTTPS 전송)
 - 보유 기간: 회원 탈퇴 또는 계약 종료 시 파기
+- 거부 방법 및 효과: 고객센터를 통해 서비스 해지 신청 시 국외 이전이 중단되며, 이 경우 서비스 이용이 제한됩니다.
 
-2. 포트원 주식회사 (국내 처리위탁)
+2. 포트원 주식회사 (국내 처리위탁 / support@portone.io)
 - 위탁 내용: 구독 결제 승인 및 정산 처리
 - 이전 항목: 결제 거래 정보, 정산 데이터
 - 보유 기간: 전자상거래법상 5년
+- 거부 방법 및 효과: 결제 기능 미사용 시 위탁이 발생하지 않으나, 이 경우 구독 서비스 이용이 불가능합니다.
 
-3. OpenAI, LLC / Google LLC (국외 처리위탁 / 미국)
+3. OpenAI, LLC / Google LLC (국외 처리위탁 / 미국 / privacy@openai.com)
 - 위탁 내용: AI 챗봇 응대 및 RAG 분석
 - 이전 항목: AI 분석용 입력 질의문, 영수증 텍스트
-- 보유 기간: 실시간 추론 후 즉시 파기 (ZDR)
+- 보유 기간: 실시간 추론 후 즉시 파기 (Zero Data Retention)
+- 거부 방법 및 효과: AI 분석 기능 미사용 시 이전이 발생하지 않으나, 이 경우 AI 기반 지능형 분석 서비스 이용이 불가능합니다.
 
-4. 주식회사 업스테이지 (국내 처리위탁)
+4. 주식회사 업스테이지 (국내 처리위탁 / privacy@upstage.ai)
 - 위탁 내용: 문서 OCR 및 지능형 데이터 분석
 - 이전 항목: AI 분석용 입력 질의문, 영수증 텍스트
 - 보유 기간: 실시간 추론 후 즉시 파기
+- 거부 방법 및 효과: AI 분석 기능 미사용 시 위탁이 발생하지 않으나, 이 경우 AI 기반 지능형 분석 서비스 이용이 불가능합니다.
 
 [AI 데이터 보호 및 학습 제외 방어 조항]
 OpenAI, Google, Upstage 등 AI 모델 제공업체로 전송되는 모든 데이터는 일회성 추론(Inference) 목적으로만 암호화되어 전송·사용되며, 해당 AI 파운데이션 모델의 학습(Fine-tuning / Training) 목적으로 활용되지 않습니다. 모든 분석 데이터는 세션 완료 및 응답 제공 즉시 파기(Zero Data Retention)됩니다.
@@ -87,18 +91,19 @@ OpenAI, Google, Upstage 등 AI 모델 제공업체로 전송되는 모든 데이
 
 제6조 (정보주체 및 법정대리인의 권리·의무와 행사 방법)
 - 정보주체(또는 고객사)는 언제든지 개인정보 열람, 정정, 삭제, 처리정지 요구 권리를 행사할 수 있습니다.
-- 권리 행사는 개인정보 보호책임자에게 이메일(support@cobil.kr)을 통해 신청할 수 있으며, 회사는 요구를 받은 날로부터 10일 이내에 조치하고 결과를 회신합니다.
+- 권리 행사는 개인정보 보호책임자에게 이메일(eorldjq2000@gmail.com)을 통해 신청할 수 있으며, 회사는 요구를 받은 날로부터 10일 이내에 조치하고 결과를 회신합니다.
 - 정보주체가 개인정보의 오류에 대한 정정 및 삭제를 요구한 경우 회사는 정정 또는 삭제를 완료할 때까지 당해 개인정보를 이용하거나 제공하지 않습니다.
 
 제7조 (개인정보 보호책임자 및 권익침해 구제방법)
-- 성명: 홍길동 (최고정보보호책임자)
-- 직책: CPO / 이사
-- 이메일: support@cobil.kr
+- 성명: 정지우 (최고정보보호책임자)
+- 직책: CEO / 대표
+- 이메일: eorldjq2000@gmail.com
+- 연락처: 010-5635-7776
 - 권익침해 구제방법 (피해구제, 상담 신청):
-  * 개인정보분쟁조정위원회: (국번없이) 1833-6972
-  * 개인정보침해신고센터: (국번없이) 118
-  * 대검찰청 사이버수사과: (국번없이) 1301
-  * 경찰청 사이버수사국: (국번없이) 182
+  * 개인정보분쟁조정위원회: (국번없이) 1833-6972 (www.kopico.go.kr)
+  * 개인정보침해신고센터: (국번없이) 118 (privacy.kisa.or.kr)
+  * 대검찰청 사이버수사과: (국번없이) 1301 (www.spo.go.kr)
+  * 경찰청 사이버수사국: (국번없이) 182 (ecrm.police.go.kr)
 
 제8조 (개인정보 처리방침의 변경 및 고지 의무)
 본 개인정보 처리방침은 2026년 7월 26일부터 적용됩니다.
@@ -127,7 +132,7 @@ export default function PolicyModal({ isOpen, onClose, type }: PolicyModalProps)
 
   const titles = {
     terms: "서비스 이용약관",
-    privacy: "개인정보 수집 및 이용 동의",
+    privacy: "개인정보 처리방침",
     marketing: "마케팅 정보 수신 동의"
   };
 
@@ -135,7 +140,7 @@ export default function PolicyModal({ isOpen, onClose, type }: PolicyModalProps)
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
-      <div 
+      <div
         className="bg-white dark:bg-neutral-900 rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col shadow-2xl animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
@@ -143,14 +148,14 @@ export default function PolicyModal({ isOpen, onClose, type }: PolicyModalProps)
           <h2 className="text-xl font-bold text-neutral-900 dark:text-white">
             {t(titles[type])}
           </h2>
-          <button 
+          <button
             onClick={onClose}
             className="p-2 text-neutral-500 hover:text-neutral-700 dark:text-neutral-400 dark:hover:text-neutral-200 rounded-full hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
-        
+
         <div className="p-5 md:p-6 overflow-y-auto whitespace-pre-wrap text-sm md:text-base text-neutral-700 dark:text-neutral-300 leading-relaxed font-mono">
           {content}
         </div>
