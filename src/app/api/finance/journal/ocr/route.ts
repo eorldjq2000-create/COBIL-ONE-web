@@ -1,11 +1,63 @@
-import { NextResponse } from 'next/server';
+﻿import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
 import { FieldValue } from 'firebase-admin/firestore';
 import FormData from 'form-data';
 import { fetchWithRetry } from '@/utils/upstageClient';
+import { generateObject } from 'ai';
+import { createOpenAI } from '@ai-sdk/openai';
+import { createGoogleGenerativeAI } from '@ai-sdk/google';
+import { z } from 'zod';
 
 export const maxDuration = 60;
+
+const ocrSchema = z.object({
+  document_type: z.enum(['영수증', '세금계산서']).nullable().describe('영수증 또는 세금계산서'),
+  business_number: z.string().nullable().describe('사업자등록번호 10자리 (예: 123-45-67890)'),
+  company_name: z.string().nullable().describe('상호명 또는 가맹점명'),
+  issue_date: z.string().nullable().describe('발행/승인 일자 (YYYY-MM-DD HH:mm:ss, 없으면 YYYY-MM-DD 00:00:00)'),
+  supply_amount: z.number().describe('공급가액, 없으면 0'),
+  tax_amount: z.number().describe('부가세, 없으면 0'),
+  total_amount: z.number().describe('총합계, 없으면 0'),
+  account_code: z.string().nullable().describe('추천 계정과목 코드 (예: 502, 503 등)'),
+  account_name: z.string().nullable().describe('추천 계정과목명 (예: 복리후생비)'),
+  transaction_type: z.enum(['IN', 'OUT']).describe("입금/통장입금/돈받은내역은 'IN', 일반 영수증/출금/지출은 'OUT'"),
+  payment_method: z.enum(['CASH', 'BANK', 'CARD']).nullable().describe("현금/현금영수증은 'CASH', 계좌이체/통장거래는 'BANK', 신용/체크/법인카드는 'CARD'"),
+  summary_report: z.string().describe("장부 적요 요약문 (작성 공식: [상호명/은행명] 결제수단 금액원 거래유형 처리건, 예: '[IBK기업은행] 보통예금 100,000원 입금 처리건'. 단, 금액이 0원인 경우 '[상호명] 금액 확인 필요 (검수대기)'로 작성)"),
+  reasoning: z.string().describe('분류 사유 (예: 스타벅스 음료 결제 건으로 직원 복지 및 간식비로 판단하여 [502] 복리후생비로 분류함.)')
+});
+
+const systemPrompt = `당신은 한국어 영수증 및 세금계산서의 OCR 텍스트를 분석하여, 불완전한 텍스트를 복원하고 회계 데이터 규격에 맞게 정제하는 전문 AI 회계 분석 에이전트입니다.
+
+[OCR 오탈자 보정 규칙]
+1. 라벨 텍스트 복원:
+   - 사엽자, 사업지, 사업자등록 -> 사업자등록번호 라벨로 인식
+   - 공급가악, 공급가격, 공금 -> 공급가액 라벨로 인식
+   - 부과세, 부기세, 세액 -> 부가세 라벨로 인식
+   - 승안, 승인번호 -> 승인번호 라벨로 인식
+2. 숫자 오인식 교정:
+   - 금액/사업자번호 숫자 중간에 영문 O, o가 끼어 있다면 숫자 0으로 일괄 변환 (예: 1O,000 -> 10000)
+   - l 또는 I가 숫자 사이에 있는 경우 숫자 1로 치환
+3. 포맷 강제:
+   - 사업자등록번호: 하이픈(-) 포함 10자리 (XXX-XX-XXXXX)
+   - 날짜: YYYY-MM-DD HH:mm:ss (연도가 없으면 올해 기준 적용)
+   - 모든 금액: 통화기호(원, ₩) 및 쉼표(,)를 제거한 정수(Integer)
+
+[계정과목 매핑 가이드라인]
+문서 내 상호명, 품목, 거래 맥락에 맞춰 아래 목록 중 가장 적합한 계정과목 코드 및 이름을 자동 할당하십시오.
+- [101] 현금 / [102] 보통예금: 수납/입출금 수단 명시 시
+- [103] 외상매출금 / [104] 받을어음 / [105] 상품 / [106] 비품: 사무기기, PC, 가구, 기계 등 자산성 구입
+- [201] 외상매입금 / [202] 지급어음 / [203] 단기차입금 / [204] 미지급금: 미지급 대금
+- [301] 자본금 / [401] 상품매출 / [402] 이자수익: 매출 및 이자 수입
+- [501] 급여: 임직원 인건비 관련
+- [502] 복리후생비: 식당, 카페, 음료, 회식, 임직원 식대 및 간식
+- [503] 여비교통비: 택시(카카오T), 버스, 지하철, KTX, 주차장, 주유소, 출장비
+- [504] 통신비: 통신사(SKT/KT/LGU+), 인터넷, 전화요금, 우체국 등기/우편
+- [505] 소모품비: 알파문구, 다이소, 사무용품, 잡화, 소모성 물품 구입
+
+[수치 검증 및 자동 보정]
+- 공급가액 + 부가세 == 총합계 공식을 검증하십시오.
+- 만약 부가세가 0원으로 추출되었으나 합계 금액이 존재하는 경우, 일반 과세 거래로 추론하여 합계 / 1.1로 공급가액과 부가세(10%)를 역산하여 보정하십시오.`;
 
 export async function POST(req: Request) {
   try {
@@ -36,8 +88,6 @@ export async function POST(req: Request) {
     }
 
     const adminDb = getAdminDb();
-    
-    // Check Coins
     const companyRef = adminDb.collection('Companies').doc(companyCode);
     const [companyDoc, apiKeyDoc] = await Promise.all([
       companyRef.get(),
@@ -59,160 +109,118 @@ export async function POST(req: Request) {
     const apiKeys = apiKeyDoc.data();
     const activeProvider = apiKeys?.active_ocr_provider || 'openai';
 
+    const buffer = Buffer.from(await file.arrayBuffer());
     let ocrData: any = null;
     let ocrRawText = '';
-    const buffer = Buffer.from(await file.arrayBuffer());
-    const base64Image = buffer.toString('base64');
 
-    const systemPrompt = `You are an expert financial ledger OCR parser for South Korea enterprise ERPs.
-Analyze the raw OCR text and extract structured JSON matching the following schema EXACTLY.
-
-[Extraction Rules]
-1. Read Korean and English text verbatim. DO NOT infer or invent any information not present in the image.
-2. If a field is unreadable, cut off, or missing, set its value to null.
-3. Clean numeric fields: Strip currency symbols (₩, 원), commas (,), and text. Convert total_amount, supply_amount, and vat_amount to purely numbers (e.g., 15000). For bank deposit/withdrawal slips (입출금전표), extract the main transaction amount as total_amount.
-4. Business Number format: Keep hyphens if present, or format as 10 digits (e.g., "123-45-67890").
-5. Date format: Standardize approved_at to "YYYY-MM-DD HH:mm:ss". If time is missing, default to "YYYY-MM-DD 00:00:00".
-6. Account Mapping Rule: Recommend the most appropriate Korean accounting category (recommended_account_category) based on the store name and business type:
-   - Restaurants, Cafes, Bakeries -> "복리후생비"
-   - Taxis, Gas Stations, Parking, Trains, Flights -> "여비교통비"
-   - Office supplies, Couriers, Printing -> "소모품비"
-   - Marts, Convenience Stores (General items) -> "잡비"
-   - Gift items, High-end restaurants -> "접대비"
-7. For Bank Slips (입금/출금전표): Use the Bank Name (e.g., IBK기업은행, KB국민은행) as the \`store_name\`.
-
-[Output JSON Format]
-{
-  "store_name": "상호명 또는 은행명 (e.g., 스타벅스 강남점, 없으면 null)",
-  "business_number": "사업자등록번호 10자리 (없으면 null)",
-  "approved_at": "결제일시 (YYYY-MM-DD HH:mm:ss, 없으면 null)",
-  "total_amount": "숫자 (총 결제금액, 없으면 0. 예: 8000)",
-  "supply_amount": "숫자 (공급가액, 없으면 0)",
-  "vat_amount": "숫자 (부가세, 없으면 0)",
-  "approval_number": "승인번호 (없으면 null)",
-  "transaction_type": "IN 또는 OUT (입금/통장입금/돈받은내역은 'IN', 일반 영수증/출금/지출은 'OUT')",
-  "payment_method": "CASH 또는 BANK 또는 CARD (현금/현금영수증은 'CASH', 계좌이체/통장거래는 'BANK', 신용/체크/법인카드는 'CARD')",
-  "recommended_account_category": "추천 계정과목 (e.g., 복리후생비, 여비교통비, 소모품비, 잡비, 미지급금 등. 없으면 null)",
-  "summary_report": "장부 적요 요약문 (작성 공식: [상호명/은행명] 결제수단 금액원 거래유형 처리건, 예: '[IBK기업은행] 보통예금 100,000원 입금 처리건'. 단, 금액이 0원인 경우 '[상호명] 금액 확인 필요 (검수대기)'로 작성)"
-}
-
-Do not include any conversational text or markdown code blocks outside the JSON object.`;
-
-    if (activeProvider === 'openai') {
-      const openAiKey = apiKeys?.openai_key;
-      if (!openAiKey) throw new Error('OpenAI key missing');
-
-      const response = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${openAiKey}`
-        },
-        body: JSON.stringify({
-          model: 'gpt-4o-mini',
-          response_format: { type: "json_object" },
-          messages: [
-            {
-              role: 'system',
-              content: systemPrompt
-            },
-            {
-              role: 'user',
-              content: [
-                {
-                  type: 'image_url',
-                  image_url: { url: `data:${file.type};base64,${base64Image}` }
-                }
-              ]
-            }
-          ]
-        })
-      });
-
-      if (!response.ok) {
-        const errTxt = await response.text();
-        throw new Error(`OpenAI error: ${errTxt}`);
-      }
-      
-      const jsonRes = await response.json();
-      ocrRawText = jsonRes.choices[0].message.content;
-      ocrData = JSON.parse(ocrRawText);
-
-    } else if (activeProvider === 'upstage') {
+    if (activeProvider === 'upstage') {
       const upstageKey = apiKeys?.upstage_key;
       if (!upstageKey) throw new Error('Upstage key missing');
 
-      const formData = new FormData();
-      formData.append('document', buffer, {
+      // 1. Upstage Document Digitization
+      const upstageFormData = new FormData();
+      upstageFormData.append('document', buffer, {
         filename: file.name || 'document.png',
         contentType: file.type || 'image/png',
       });
-      formData.append('model', 'document-parse');
-      formData.append('ocr', 'force');
-      formData.append('base64_encoding', "['table']");
+      upstageFormData.append('model', 'document-parse');
+      upstageFormData.append('ocr', 'force');
+      upstageFormData.append('base64_encoding', "['table']");
 
       const parseRes = await fetchWithRetry({
         method: 'POST',
         url: 'https://api.upstage.ai/v1/document-digitization',
-        data: formData,
+        data: upstageFormData,
         headers: {
           'Authorization': `Bearer ${upstageKey}`,
-          ...formData.getHeaders(),
+          ...upstageFormData.getHeaders(),
         },
       });
 
       const parseJson = parseRes.data;
       let extractedText = typeof parseJson.content === 'string' ? parseJson.content : (parseJson.content?.text || parseJson.text || parseJson.html || '');
-      
       if (!extractedText && parseJson.elements) {
         extractedText = parseJson.elements.map((e: any) => e.content?.text || e.text || e.html || '').join('\n');
       }
-
       if (!extractedText) throw new Error('Upstage extracted text is empty.');
       ocrRawText = extractedText;
 
-      const solarRes = await fetchWithRetry({
-        method: 'POST',
-        url: 'https://api.upstage.ai/v1/solar/chat/completions',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${upstageKey}`
-        },
-        data: {
-          model: 'solar-pro',
-          response_format: { type: "json_object" },
-          messages: [
-            {
-              role: 'system',
-              content: systemPrompt
-            },
-            {
-              role: 'user',
-              content: `Extract the requested JSON from this text:\n\n${extractedText}`
-            }
-          ]
-        }
+      // 2. Vercel AI SDK with Solar Pro (OpenAI Compatible)
+      const upstageAI = createOpenAI({
+        apiKey: upstageKey,
+        baseURL: 'https://api.upstage.ai/v1/solar',
       });
 
-      let text = solarRes.data.choices[0].message.content;
-      text = text.replace(/```json/g, '').replace(/```/g, '').trim();
-      try {
-        ocrData = JSON.parse(text);
-      } catch (e) {
-        ocrData = {};
-      }
+      const { object } = await generateObject({
+        model: upstageAI('solar-pro'),
+        schema: ocrSchema,
+        system: systemPrompt,
+        prompt: `Extract the requested JSON from this text:\n\n${extractedText}`,
+      });
+      ocrData = object;
+
+    } else if (activeProvider === 'openai') {
+      const openAiKey = apiKeys?.openai_key;
+      if (!openAiKey) throw new Error('OpenAI key missing');
+
+      const openaiAI = createOpenAI({
+        apiKey: openAiKey,
+      });
+
+      const { object } = await generateObject({
+        model: openaiAI('gpt-4o-mini'),
+        schema: ocrSchema,
+        system: systemPrompt,
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: 'Extract data from this receipt.' },
+              { type: 'image', image: buffer }
+            ]
+          }
+        ],
+      });
+      ocrData = object;
+      ocrRawText = 'Extracted directly from image via OpenAI Vision';
+
+    } else if (activeProvider === 'gemini') {
+      const geminiKey = apiKeys?.gemini_key;
+      if (!geminiKey) throw new Error('Gemini key missing');
+
+      const googleAI = createGoogleGenerativeAI({
+        apiKey: geminiKey,
+      });
+
+      const { object } = await generateObject({
+        model: googleAI('models/gemini-1.5-flash'),
+        schema: ocrSchema,
+        system: systemPrompt,
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: 'Extract data from this receipt.' },
+              { type: 'image', image: buffer }
+            ]
+          }
+        ],
+      });
+      ocrData = object;
+      ocrRawText = 'Extracted directly from image via Gemini Vision';
+    } else {
+      throw new Error(`Unsupported OCR provider: ${activeProvider}`);
     }
 
     if (ocrData) {
-      if (typeof ocrData.total_amount === 'string') ocrData.total_amount = Number(ocrData.total_amount.replace(/[^0-9.-]+/g, "")) || 0;
-      if (typeof ocrData.supply_amount === 'string') ocrData.supply_amount = Number(ocrData.supply_amount.replace(/[^0-9.-]+/g, "")) || 0;
-      if (typeof ocrData.vat_amount === 'string') ocrData.vat_amount = Number(ocrData.vat_amount.replace(/[^0-9.-]+/g, "")) || 0;
+      if (typeof ocrData.total_amount === 'string') ocrData.total_amount = Number(String(ocrData.total_amount).replace(/[^0-9.-]+/g, "")) || 0;
+      if (typeof ocrData.supply_amount === 'string') ocrData.supply_amount = Number(String(ocrData.supply_amount).replace(/[^0-9.-]+/g, "")) || 0;
+      if (typeof ocrData.vat_amount === 'string') ocrData.vat_amount = Number(String(ocrData.tax_amount).replace(/[^0-9.-]+/g, "")) || 0;
     } else {
       ocrData = {};
     }
     if (isNaN(ocrData.total_amount)) ocrData.total_amount = 0;
 
-    // Deduct coins
     await companyRef.update({
       ai_token_balance: FieldValue.increment(-10)
     });

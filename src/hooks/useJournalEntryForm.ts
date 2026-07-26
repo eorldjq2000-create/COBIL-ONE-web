@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+﻿import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { auth } from '@/lib/firebase';
 import { AccountModel } from '@/lib/defaultAccounts';
@@ -43,8 +43,8 @@ export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null
 
   useEffect(() => {
     if (initialData && !isInitializing) {
-      if (initialData.approved_at) {
-        setDate(initialData.approved_at.split(' ')[0]);
+      if (initialData.issue_date) {
+        setDate(initialData.issue_date.split(' ')[0]);
       }
       if (initialData.total_amount) {
         setAmount(Number(initialData.total_amount));
@@ -52,8 +52,8 @@ export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null
       
       if (initialData.summary_report) {
         setDescription(initialData.summary_report);
-      } else if (initialData.store_name) {
-        setDescription(initialData.store_name);
+      } else if (initialData.company_name) {
+        setDescription(initialData.company_name);
       }
 
       if (initialData.transaction_type === 'IN') {
@@ -67,10 +67,10 @@ export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null
       } else if (initialData.payment_method === 'BANK') {
         setPaymentMethod('102');
       } else if (initialData.payment_method === 'CARD') {
-        setPaymentMethod('204'); // 미지급금 (신용카드)
+        setPaymentMethod('204'); // 誘몄?湲됯툑 (?좎슜移대뱶)
       }
 
-      if (initialData.recommended_account_category) {
+      if (initialData.account_code) { setAccountCode(initialData.account_code); } else if (initialData.recommended_account_category) {
         const bestAccount = selectBestAccountCategory(initialData.recommended_account_category, accounts);
         if (bestAccount) {
           setAccountCode(bestAccount.code);
@@ -84,24 +84,24 @@ export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null
 
     const cleanTarget = recommendedName.trim().toLowerCase();
 
-    // 1단계: 완전 일치 (Exact Match)
+    // 1?④퀎: ?꾩쟾 ?쇱튂 (Exact Match)
     const exactMatch = categoryList.find(c => c.name.trim().toLowerCase() === cleanTarget);
     if (exactMatch) return exactMatch;
 
-    // 2단계: 부분 포함 일치 (Partial Match - 양측 소문자 및 공백 제거 비교)
+    // 2?④퀎: 遺遺??ы븿 ?쇱튂 (Partial Match - ?묒륫 ?뚮Ц??諛?怨듬갚 ?쒓굅 鍮꾧탳)
     const partialMatch = categoryList.find(c => {
       const cleanName = c.name.trim().toLowerCase();
       return cleanName.includes(cleanTarget) || cleanTarget.includes(cleanName);
     });
     if (partialMatch) return partialMatch;
 
-    // 3단계: Fallback 안전장치 ('잡비', '기타', '미분류' 검색)
+    // 3?④퀎: Fallback ?덉쟾?μ튂 ('?〓퉬', '湲고?', '誘몃텇瑜? 寃??
     return getFallbackCategory(categoryList);
   };
 
   const getFallbackCategory = (categoryList: AccountModel[]) => {
     const fallback = categoryList.find(c => 
-      c.name.includes('잡비') || c.name.includes('기타') || c.name.includes('미분류')
+      c.name.includes('?〓퉬') || c.name.includes('湲고?') || c.name.includes('誘몃텇瑜?)
     );
     return fallback || categoryList[0] || null;
   };
@@ -124,7 +124,7 @@ export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null
 
     } catch (error) {
       console.error(error);
-      toast.error('기초 데이터를 불러오는 중 오류가 발생했습니다.');
+      toast.error('湲곗큹 ?곗씠?곕? 遺덈윭?ㅻ뒗 以??ㅻ쪟媛 諛쒖깮?덉뒿?덈떎.');
     } finally {
       setIsInitializing(false);
     }
@@ -133,11 +133,11 @@ export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!amount || amount <= 0) {
-      toast.error('금액을 입력해주세요.');
+      toast.error('湲덉븸???낅젰?댁＜?몄슂.');
       return;
     }
     if (!accountCode) {
-      toast.error('분류(계정과목)를 선택해주세요.');
+      toast.error('遺꾨쪟(怨꾩젙怨쇰ぉ)瑜??좏깮?댁＜?몄슂.');
       return;
     }
 
@@ -176,7 +176,7 @@ export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null
       const token = await auth.currentUser?.getIdToken();
       
       if (ocrFile) {
-        // OCR 최종 서브밋 로직 (이미지 + 데이터)
+        // OCR 理쒖쥌 ?쒕툕諛?濡쒖쭅 (?대?吏 + ?곗씠??
         const formData = new FormData();
         formData.append('file', ocrFile);
         formData.append('companyCode', appUser?.company_code || '');
@@ -192,7 +192,7 @@ export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null
 
         if (!res.ok) throw new Error('Failed to save journal entry with image');
       } else {
-        // 일반 전표 로직
+        // ?쇰컲 ?꾪몴 濡쒖쭅
         const res = await fetch('/api/finance/journal-entries', {
           method: 'POST',
           headers: {
@@ -205,11 +205,11 @@ export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null
         if (!res.ok) throw new Error('Failed to save journal entry');
       }
       
-      toast.success('전표가 성공적으로 저장되었습니다.');
+      toast.success('?꾪몴媛 ?깃났?곸쑝濡???λ릺?덉뒿?덈떎.');
       onSuccess();
     } catch (error) {
       console.error(error);
-      toast.error('전표 저장에 실패했습니다.');
+      toast.error('?꾪몴 ??μ뿉 ?ㅽ뙣?덉뒿?덈떎.');
     } finally {
       setIsLoading(false);
     }
@@ -247,3 +247,5 @@ export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null
     }
   };
 }
+
+
