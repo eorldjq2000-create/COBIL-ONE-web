@@ -6,6 +6,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { auth } from "@/lib/firebase";
 import { toast } from "sonner";
 import { useOcrPreview } from "@/hooks/useOcrPreview";
+import { useCoinConfirm } from "@/contexts/CoinConfirmContext";
 
 interface TaxModalProps {
   isOpen: boolean;
@@ -34,6 +35,7 @@ export default function TaxModal({
 }: TaxModalProps) {
   const { t } = useLanguage();
   const { previewUrl, fileType, zoomLevel, rotation, createPreview, clearPreview, handleZoomIn, handleZoomOut, handleRotate } = useOcrPreview();
+  const { requestPayment } = useCoinConfirm();
 
   const handleClose = () => {
     clearPreview();
@@ -65,8 +67,15 @@ export default function TaxModal({
                   capture="environment" 
                   className="hidden" 
                   onChange={async (e) => {
-                    const file = e.target.files?.[0];
+                    const inputElement = e.target;
+                    const file = inputElement.files?.[0];
                     if (!file) return;
+                    
+                    const isConfirmed = await requestPayment(10, '세금계산서 OCR 스캔');
+                    if (!isConfirmed) {
+                      inputElement.value = '';
+                      return;
+                    }
                     
                     createPreview(file);
                     
@@ -94,7 +103,7 @@ export default function TaxModal({
                       console.error(err);
                       toast.error(err.message || '스캔 중 오류가 발생했습니다.', { id: 'tax-ocr-loading' });
                     } finally {
-                      if (e.target) e.target.value = '';
+                      inputElement.value = '';
                     }
                   }} 
                 />

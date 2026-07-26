@@ -5,6 +5,7 @@ import { db, auth } from '@/lib/firebase';
 import { collection, query, orderBy, onSnapshot, doc, updateDoc } from 'firebase/firestore';
 import toast from 'react-hot-toast';
 import { reportError } from '@/lib/logger';
+import { useCoinConfirm } from '@/contexts/CoinConfirmContext';
 
 const compressImage = (file: File): Promise<Blob> => {
   return new Promise((resolve, reject) => {
@@ -45,6 +46,7 @@ const compressImage = (file: File): Promise<Blob> => {
 export const useJournalEntries = () => {
   const { t } = useLanguage();
   const { appUser } = useAuth();
+  const { requestPayment } = useCoinConfirm();
   
   const [entries, setEntries] = useState<any[]>([]);
   const [isUploading, setIsUploading] = useState(false);
@@ -66,8 +68,15 @@ export const useJournalEntries = () => {
   }, [appUser]);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const inputElement = e.target;
+    const file = inputElement.files?.[0];
     if (!file || !appUser?.company_code) return;
+    
+    const isConfirmed = await requestPayment(10, '영수증 AI 스캔 및 분석');
+    if (!isConfirmed) {
+      inputElement.value = '';
+      return;
+    }
     
     setIsUploading(true);
     const loadingToast = toast.loading(t('서버 AI 분석 중...'));
@@ -110,7 +119,7 @@ export const useJournalEntries = () => {
       toast.error(err.message || t('영수증 처리 중 오류가 발생했습니다.'), { id: loadingToast });
     } finally {
       setIsUploading(false);
-      if (e.target) e.target.value = '';
+      inputElement.value = '';
     }
   };
 

@@ -11,6 +11,7 @@ import MainLayout from "@/components/MainLayout";
 import SecurityWrapper from "@/components/SecurityWrapper";
 import PrototypeFreeze from "@/components/PrototypeFreeze";
 import ErrorLoggingProvider from "@/components/system/ErrorLoggingProvider";
+import { CoinConfirmProvider } from "@/contexts/CoinConfirmContext";
 import localFont from 'next/font/local';
 
 const chosunGu = localFont({
@@ -69,12 +70,14 @@ export default function RootLayout({
             <FeatureFlagProvider>
               <LanguageProvider>
                 <DesignModeProvider>
-                  <SecurityWrapper>
-                    <PrototypeFreeze />
-                    <MainLayout>
-                      {children}
-                    </MainLayout>
-                  </SecurityWrapper>
+                  <CoinConfirmProvider>
+                    <SecurityWrapper>
+                      <PrototypeFreeze />
+                      <MainLayout>
+                        {children}
+                      </MainLayout>
+                    </SecurityWrapper>
+                  </CoinConfirmProvider>
                 </DesignModeProvider>
               </LanguageProvider>
             </FeatureFlagProvider>

@@ -1,6 +1,7 @@
  "use client";
 
 import { useState, useEffect } from "react";
+import { useCoinConfirm } from "@/contexts/CoinConfirmContext";
 
 export interface Employee {
   id: string;
@@ -10,6 +11,7 @@ export interface Employee {
 }
 
 export function useEducationCompliances(employeeCount: number, employees: Employee[]) {
+  const { requestPayment } = useCoinConfirm();
   const [requiredCourses, setRequiredCourses] = useState<string[]>([]);
   const [safetyAlerts, setSafetyAlerts] = useState<string[]>([]);
 
@@ -90,6 +92,9 @@ export function useEducationCompliances(employeeCount: number, employees: Employ
     if (file.size > 2 * 1024 * 1024) {
       throw new Error("Payload Too Large: 업로드 파일 크기는 최대 2MB 이하로 제한됩니다.");
     }
+
+    const isConfirmed = await requestPayment(10, '교육 수료증 OCR 검증');
+    if (!isConfirmed) return false;
 
     setIsSubmitting(true);
     setError(null);

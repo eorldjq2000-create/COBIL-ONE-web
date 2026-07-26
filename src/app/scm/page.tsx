@@ -258,6 +258,7 @@ import ShipmentsContent from "@/app/orders/shipments/page";
 import ReturnsContent from "@/app/orders/returns/page";
 import AuditContent from "@/app/orders/inventory-audit/page";
 import ClaimsContent from "@/app/orders/quality-claims/page";
+import LogisticsPipelineBoard from "@/components/logistics/LogisticsPipelineBoard";
 import { useSearchParams } from "next/navigation";
 
 function ScmFeed() {
@@ -271,7 +272,8 @@ function ScmFeed() {
     shipments: "scm-shipments",
     returns: "scm-returns",
     "inventory-audit": "scm-audit",
-    "quality-claims": "scm-claims"
+    "quality-claims": "scm-claims",
+    pipeline: "scm-pipeline"
   };
 
   const initialId = tabParam ? (TAB_TO_FRAME[tabParam] || "scm-dashboard") : "scm-dashboard";
@@ -311,6 +313,11 @@ function ScmFeed() {
       id: "scm-claims",
       path: "/scm?tab=quality-claims",
       content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><ClaimsContent /></div>
+    },
+    {
+      id: "scm-pipeline",
+      path: "/scm?tab=pipeline",
+      content: <div className="h-[100dvh] w-full bg-gray-50 dark:bg-neutral-950 p-6 overflow-y-auto"><LogisticsPipelineBoard /></div>
     }
   ];
 

@@ -186,6 +186,7 @@ export default function SidebarMenuList({
       icon: Package,
       enabled: hasModule("scm"),
       subItems: [
+        { key: "pipeline", href: "/scm?tab=pipeline", label: "물류 파이프라인" },
         { key: "dashboard", href: "/scm", label: t('sub.scm.dashboard') },
         { key: "estimates", href: "/scm?tab=estimates", label: t('sub.scm.estimates') },
         { key: "inbound", href: "/scm?tab=inbound", label: t('sub.scm.inbound') },
