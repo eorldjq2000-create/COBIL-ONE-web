@@ -312,18 +312,19 @@ export default function SidebarMenuList({
             const isExpanded = expandedErpModule === mod.key
             const Icon = mod.icon
 
-            const visibleSubItems = mod.subItems.filter(sub => {
-              if (globalMenus[mod.key + "_" + sub.key] === false) return false;
+            const visibleSubItems = mod.subItems.map(sub => {
+              let isLocked = false;
+              if (globalMenus[mod.key + "_" + sub.key] === false) return { ...sub, hidden: true };
               
               if ((sub as any).restricted) {
                 const reqRoles = (sub as any).requiredRole || [];
                 const userRole = appUser?.role || "staff";
                 if (!reqRoles.includes(userRole)) {
-                  return false;
+                  isLocked = true;
                 }
               }
-              return true;
-            })
+              return { ...sub, hidden: false, isLocked };
+            }).filter(sub => !sub.hidden);
 
             if (visibleSubItems.length === 0) {
               return null
@@ -358,18 +359,29 @@ export default function SidebarMenuList({
                   <div className="pl-4 pr-1 space-y-1 py-1 border-l-2 border-neutral-200 dark:border-neutral-800 ml-6">
                     {visibleSubItems.map((sub, sIdx) => {
                       const isActive = isSubItemActive(sub.href)
+                      
+                      const handleSubClick = (e: React.MouseEvent) => {
+                        if ((sub as any).isLocked) {
+                          e.preventDefault()
+                          toast.error(t('해당 메뉴에 접근할 수 있는 권한이 없습니다.'))
+                          return
+                        }
+                        onClose()
+                      }
+
                       return (
                         <Link 
                           key={sIdx}
                           href={sub.href}
-                          onClick={onClose}
-                          className={`block text-sm py-2 px-3.5 rounded-lg truncate transition-colors ${
+                          onClick={handleSubClick}
+                          className={`flex items-center justify-between text-sm py-2 px-3.5 rounded-lg truncate transition-colors ${
                             isActive
                               ? "bg-blue-50/70 text-blue-600 dark:bg-blue-900/10 font-bold text-base shadow-xs" 
                               : "text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100 font-medium"
-                          }`}
+                          } ${(sub as any).isLocked ? "opacity-50" : ""}`}
                         >
-                          {sub.label}
+                          <span>{sub.label}</span>
+                          {(sub as any).isLocked && <Lock className="w-3.5 h-3.5 text-neutral-400 shrink-0 ml-2" />}
                         </Link>
                       )
                     })}
