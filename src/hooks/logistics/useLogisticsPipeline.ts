@@ -5,6 +5,7 @@ import { collection, query, onSnapshot, doc, updateDoc, increment, runTransactio
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 export interface PipelineOrder {
   id: string;
@@ -29,6 +30,7 @@ export interface PipelinePurchaseOrder {
 
 export function useLogisticsPipeline() {
   const { appUser } = useAuth();
+  const { t } = useLanguage();
   
   const [pendingShipments, setPendingShipments] = useState<PipelineOrder[]>([]);
   const [pendingReceipts, setPendingReceipts] = useState<PipelinePurchaseOrder[]>([]);
@@ -72,10 +74,10 @@ export function useLogisticsPipeline() {
     try {
       const orderRef = doc(db, 'Companies', appUser.company_code, 'Orders', orderId);
       await updateDoc(orderRef, { status: 'SHIPPED', shipped_at: new Date() });
-      toast.success("출하 완료 처리되었습니다.");
+      toast.success(t("출하 완료 처리되었습니다."));
     } catch (error: any) {
       console.error(error);
-      toast.error("출하 처리에 실패했습니다.");
+      toast.error(t("출하 처리에 실패했습니다."));
     }
   };
 
@@ -101,10 +103,10 @@ export function useLogisticsPipeline() {
           defect_quantity: increment(failedQty)
         });
       });
-      toast.success("입고 및 검수가 성공적으로 재고에 반영되었습니다.");
+      toast.success(t("입고 및 검수가 성공적으로 재고에 반영되었습니다."));
     } catch (error: any) {
       console.error(error);
-      toast.error("검수 처리 중 트랜잭션 오류가 발생했습니다.");
+      toast.error(t("검수 처리 중 트랜잭션 오류가 발생했습니다."));
     }
   };
 

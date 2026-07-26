@@ -186,7 +186,7 @@ export default function SidebarMenuList({
       icon: Package,
       enabled: hasModule("scm"),
       subItems: [
-        { key: "pipeline", href: "/scm?tab=pipeline", label: "물류 파이프라인" },
+        { key: "pipeline", href: "/scm?tab=pipeline", label: t('통합 물류 파이프라인') },
         { key: "dashboard", href: "/scm", label: t('sub.scm.dashboard') },
         { key: "estimates", href: "/scm?tab=estimates", label: t('sub.scm.estimates') },
         { key: "inbound", href: "/scm?tab=inbound", label: t('sub.scm.inbound') },
@@ -272,7 +272,7 @@ export default function SidebarMenuList({
       enabled: true,
       subItems: [
         { key: "dashboard", href: "/collaboration", label: t('팀 협업 대시보드') },
-        { key: "meetings", href: "/meetings", label: '온라인 회의 (AI)' },
+        { key: "meetings", href: "/meetings", label: t('nav.meetings') },
         { key: "notice", href: "/collaboration?tab=notice", label: t('전사 공통 캘린더 & 공지') }
       ]
     }

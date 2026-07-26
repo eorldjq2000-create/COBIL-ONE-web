@@ -4,7 +4,6 @@ import React, { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { PipelinePurchaseOrder, useLogisticsPipeline } from "@/hooks/logistics/useLogisticsPipeline";
 import { ClipboardCheck, CheckCircle2, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
@@ -67,9 +66,9 @@ export default function ReceiptInspectionModal({ isOpen, onClose, po }: Props) {
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label className="flex items-center gap-1 text-emerald-600">
+              <label className="flex items-center gap-1 text-emerald-600 font-medium text-sm">
                 <CheckCircle2 className="w-4 h-4" /> {t('양품 (합격)')}
-              </Label>
+              </label>
               <Input 
                 type="number" 
                 min={0} 
@@ -83,9 +82,9 @@ export default function ReceiptInspectionModal({ isOpen, onClose, po }: Props) {
               />
             </div>
             <div className="space-y-2">
-              <Label className="flex items-center gap-1 text-red-500">
+              <label className="flex items-center gap-1 text-red-500 font-medium text-sm">
                 <AlertTriangle className="w-4 h-4" /> {t('불량 (반품대기)')}
-              </Label>
+              </label>
               <Input 
                 type="number" 
                 min={0} 
