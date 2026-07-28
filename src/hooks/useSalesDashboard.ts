@@ -4,11 +4,16 @@ import { collection, query, where, getDocs, addDoc, updateDoc, doc, deleteDoc, s
 import { auth, db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
+import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
+import { DEMO_SALES_ORDERS, DEMO_COLLECTIONS } from "@/lib/demoData";
+
 
 export function useSalesDashboard() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { appUser, currentViewBranchId } = useAuth();
+  const { isDemoMode } = useFeatureFlags();
+
 
   const hasCustomPermission = appUser?.role === "master" || appUser?.role === "admin" || appUser?.custom_permissions?.canViewSales !== false;
   const canWrite = appUser?.role === "master" || appUser?.role === "admin" || appUser?.custom_permissions?.canWriteSales !== false;
@@ -322,13 +327,15 @@ export function useSalesDashboard() {
   return {
     tab,
     switchTab,
-    salesOrders,
+    salesOrders: isDemoMode ? [...DEMO_SALES_ORDERS, ...salesOrders] : salesOrders,
+
     inventoryOrders,
     inventoryAlarms,
     allItems,
     clients,
-    collections,
+    collections: isDemoMode ? [...DEMO_COLLECTIONS, ...collections] : collections,
     loading,
+
     showForm,
     setShowForm,
     showCollectionForm,

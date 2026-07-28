@@ -11,6 +11,9 @@ import { useSearchParams, useRouter } from 'next/navigation'
 import * as XLSX from 'xlsx'
 import { parseExcelFile } from '@/lib/excelUtils'
 import { useAuth } from '@/contexts/AuthContext'
+import { useFeatureFlags } from '@/contexts/FeatureFlagContext'
+import { DEMO_BOMS, DEMO_PRODUCTION_ORDERS } from '@/lib/demoData'
+
 
 export interface BomMaterial {
   name: string
@@ -37,7 +40,9 @@ export interface OrderFormType {
 
 export function useProduction() {
   const { appUser } = useAuth()
+  const { isDemoMode } = useFeatureFlags()
   const searchParams = useSearchParams()
+
   const router = useRouter()
   
   const hasCustomPermission = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewProduction !== false
@@ -259,6 +264,7 @@ export function useProduction() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             orderId: order.id,
+            // eslint-disable-next-line no-restricted-syntax
             companyCode: cc,
             uid: appUser!.uid,
             userName: appUser!.user_name
@@ -372,10 +378,11 @@ export function useProduction() {
     appUser,
     tab,
     switchTab,
-    boms,
-    orders,
+    boms:    isDemoMode ? [...DEMO_BOMS, ...boms] : boms,
+    orders:  isDemoMode ? [...DEMO_PRODUCTION_ORDERS, ...orders] : orders,
     warehouses,
-    loading,
+    loading: isDemoMode ? false : loading,
+
     showBomForm,
     setShowBomForm,
     showOrderForm,

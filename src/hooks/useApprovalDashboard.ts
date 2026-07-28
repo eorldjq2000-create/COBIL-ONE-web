@@ -6,6 +6,9 @@ import { db } from "@/lib/firebase";
 import { useAuth, RankWeight } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { ApprovalStep } from "./usePurchaseOrders";
+import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
+import { DEMO_APPROVAL_DOCS } from "@/lib/demoData";
+
 
 export type ApprovalCategory = 
   | "pending"          // 승인 대기
@@ -22,7 +25,9 @@ export type ApprovalCategory =
 
 export function useApprovalDashboard() {
   const { appUser } = useAuth();
+  const { isDemoMode } = useFeatureFlags();
   const [allDocs, setAllDocs] = useState<any[]>([]);
+
   const [loading, setLoading] = useState(true);
   const [activeCategory, setActiveCategory] = useState<ApprovalCategory>("pending");
   const [showFormModal, setShowFormModal] = useState(false);
@@ -417,8 +422,11 @@ export function useApprovalDashboard() {
     setSelectedDoc,
     comment,
     setComment,
-    filteredDocs: getFilteredList(),
+    filteredDocs: isDemoMode
+      ? [...DEMO_APPROVAL_DOCS, ...getFilteredList()]
+      : getFilteredList(),
     counts,
+
     handleCreateDocument,
     handleProcessDocument,
     handleReserveDocument,

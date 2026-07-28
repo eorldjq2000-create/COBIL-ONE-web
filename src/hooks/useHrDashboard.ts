@@ -6,6 +6,9 @@ import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import * as XLSX from "xlsx";
 import { PayrollSettings, defaultPayrollSettings } from "@/components/PayrollSettingsModal";
+import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
+import { DEMO_STAFF, DEMO_PAYROLLS } from "@/lib/demoData";
+
 
 export const DEFAULT_BRANCH = "본사";
 
@@ -13,6 +16,8 @@ export function useHrDashboard() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { appUser, currentViewBranchId, setCurrentViewBranchId } = useAuth();
+  const { isDemoMode } = useFeatureFlags();
+
 
   const tab = (searchParams.get("tab") as "dashboard" | "attendance" | "payroll" | "leave" | "staff" | "compliance") || "dashboard";
   const switchTab = (t: string) => router.push(`/hr?tab=${t}`, { scroll: false });
@@ -424,11 +429,12 @@ export function useHrDashboard() {
     tab,
     switchTab,
     attendances,
-    allStaff,
-    payrolls,
+    allStaff:  isDemoMode ? [...DEMO_STAFF, ...allStaff] : allStaff,
+    payrolls:  isDemoMode ? [...DEMO_PAYROLLS, ...payrolls] : payrolls,
     employeeAttStats,
     leaves,
-    loading,
+    loading: isDemoMode ? false : loading,
+
     checkedBranches,
     setCheckedBranches,
     attendanceFilterDate,

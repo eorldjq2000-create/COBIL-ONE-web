@@ -5,6 +5,9 @@ import { collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
+import { DEMO_MARGIN_DATA, DEMO_ACCUM_REVENUE, DEMO_EXPECTED_RECEIVABLES } from "@/lib/demoData";
+
 
 export interface MonthlyMargin {
   monthStr: string; // "YYYY-MM"
@@ -17,7 +20,9 @@ export interface MonthlyMargin {
 export function useFinanceDashboard() {
   const { appUser } = useAuth();
   const { t } = useLanguage();
+  const { isDemoMode } = useFeatureFlags();
   const [loading, setLoading] = useState(true);
+
   
   const [marginData, setMarginData] = useState<MonthlyMargin[]>([]);
   const [expectedReceivables, setExpectedReceivables] = useState(0);
@@ -115,9 +120,10 @@ export function useFinanceDashboard() {
   }, [loadDashboardData]);
 
   return {
-    marginData,
-    expectedReceivables,
-    accumRevenue,
-    loading
+    marginData:          isDemoMode ? DEMO_MARGIN_DATA : marginData,
+    expectedReceivables: isDemoMode ? DEMO_EXPECTED_RECEIVABLES : expectedReceivables,
+    accumRevenue:        isDemoMode ? DEMO_ACCUM_REVENUE : accumRevenue,
+    loading:             isDemoMode ? false : loading,
   };
 }
+

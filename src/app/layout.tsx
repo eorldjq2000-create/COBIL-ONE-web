@@ -12,7 +12,9 @@ import SecurityWrapper from "@/components/SecurityWrapper";
 import PrototypeFreeze from "@/components/PrototypeFreeze";
 import ErrorLoggingProvider from "@/components/system/ErrorLoggingProvider";
 import { CoinConfirmProvider } from "@/contexts/CoinConfirmContext";
+import DemoBadge from "@/components/common/DemoBadge";
 import localFont from 'next/font/local';
+
 
 const chosunGu = localFont({
   src: '../../public/fonts/ChosunGu/ChosunGu.ttf',
@@ -74,6 +76,7 @@ export default function RootLayout({
                   <CoinConfirmProvider>
                     <SecurityWrapper>
                       <PrototypeFreeze />
+                      <DemoBadge />
                       <MainLayout>
                         {children}
                       </MainLayout>
