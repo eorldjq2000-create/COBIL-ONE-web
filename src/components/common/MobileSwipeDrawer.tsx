@@ -79,7 +79,7 @@ export default function MobileSwipeDrawer() {
               className="flex flex-col items-center justify-center p-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-100 dark:border-amber-900/50 hover:bg-amber-100 transition-colors"
             >
               <MessageSquare className="w-5 h-5 text-amber-600 dark:text-amber-400 mb-1" />
-              <span className="text-xs font-bold text-amber-900 dark:text-amber-200">{t('nav.notice')}</span>
+              <span className="text-xs font-bold text-amber-900 dark:text-amber-200">{t('nav.companyNotice')}</span>
             </Link>
           </div>
         </div>

@@ -31,6 +31,7 @@ const WarehouseLocationRackView = dynamic(
 );
 
 function WarehouseFeed() {
+  const router = useRouter();
   const { t } = useLanguage();
   const params = useParams();
   const searchParams = useSearchParams();
@@ -136,7 +137,7 @@ function WarehouseFeed() {
     const route = id.replace("warehouse-", "");
     const newUrl = (route === "dashboard" || route === "summary") ? "/warehouse" : `/warehouse/${route}`;
     if (window.location.pathname === newUrl) return; // Prevent interrupting Next.js navigation
-    window.history.replaceState(null, "", newUrl);
+    router.replace(newUrl, { scroll: false });
   };
 
   return (

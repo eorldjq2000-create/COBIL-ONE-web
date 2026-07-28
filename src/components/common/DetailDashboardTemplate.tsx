@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 interface DetailDashboardTemplateProps {
@@ -22,6 +23,7 @@ export default function DetailDashboardTemplate({
   children,
   onViewed
 }: DetailDashboardTemplateProps) {
+  const router = useRouter();
   const { t } = useLanguage();
   const sectionRef = useRef<HTMLElement>(null);
 
@@ -39,7 +41,7 @@ export default function DetailDashboardTemplate({
               if (typeof window !== "undefined") {
                 const url = new URL(window.location.href);
                 url.searchParams.set("detail", id);
-                window.history.replaceState({}, "", url.toString());
+                router.replace(url.toString(), { scroll: false });
                 window.dispatchEvent(new CustomEvent('snap-route-changed'));
               }
               onViewed?.();

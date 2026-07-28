@@ -36,43 +36,7 @@ export default function ScmClientWrapper({ targetIndex, items, children }: ScmCl
     }
   }, [targetIndex, items.length])
 
-  // 2. Scrollend 이벤트를 통한 Shallow Routing 동기화 (Layout Thrashing 방지)
-  useEffect(() => {
-    let scrollTimeout: NodeJS.Timeout
-
-    const handleScroll = () => {
-      clearTimeout(scrollTimeout)
-      
-      // scrollend 폴리필/대안 (스크롤이 멈추고 150ms 후)
-      scrollTimeout = setTimeout(() => {
-        // 현재 스크롤 위치를 기반으로 활성화된 인덱스 계산
-        const currentIndex = Math.round(window.scrollY / window.innerHeight)
-        
-        if (currentIndex >= 0 && currentIndex < items.length) {
-          const targetPath = items[currentIndex].path
-          // 현재 주소와 다를 때만 Shallow Replace State 실행
-          if (window.location.search !== targetPath.substring(targetPath.indexOf('?')) && window.location.pathname === targetPath.split('?')[0]) {
-            // 세부내역 모달 등이 열려있어 URL에 detail 쿼리가 있는 경우, 
-            // 스크롤 이벤트로 인해 URL이 초기화되어 모달이 닫히는 현상(SCM 대시보드로 튕김) 방지
-            if (window.location.search.includes('detail=')) {
-              return;
-            }
-            
-            // Next.js 라우터를 우회하여 브라우저 히스토리만 살짝 변경 (리렌더링 방지)
-            window.history.replaceState(null, "", targetPath)
-            // 사이드바 등 전역 UI 동기화를 위한 이벤트 브로드캐스트
-            window.dispatchEvent(new CustomEvent('snap-route-changed'))
-          }
-        }
-      }, 150)
-    }
-
-    window.addEventListener("scroll", handleScroll, { passive: true })
-    return () => {
-      window.removeEventListener("scroll", handleScroll)
-      clearTimeout(scrollTimeout)
-    }
-  }, [items, pathname])
+  
 
   return (
     <div ref={containerRef} className="w-full relative">

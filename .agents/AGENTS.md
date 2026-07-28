@@ -95,3 +95,17 @@ This version has breaking changes — APIs, conventions, and file structure may 
 ## 기능 플래그(Feature Flag) 통제 및 Fallback UI 원칙 (Feature Flag Control Rule)
 - **원칙**: 앞으로 백엔드 API 연동이 완전히 끝나지 않은 기능(예: 서드파티 스크래핑, 준비 중인 모듈 등)을 프론트엔드나 랜딩페이지에 구현할 때는 절대로 하드코딩된 완성형 문구를 노출해서는 안 됩니다.
 - **구현 표준**: 반드시 Firestore SystemSettings/FeatureFlags 문서를 구독(또는 API 폴링)하여, 해당 플래그 값이 켜져 있을 때만 완성형 문구를 노출하고, 꺼져 있을 때(alse 또는 누락 시)는 수동 대체재(Fallback)가 있음을 명확히 안내하는 우회 문구(예: 수동 엑셀 업로드 지원, API 준비 중)가 렌더링되도록 동적 아키텍처(Dynamic Text Switching)를 구현해야 합니다.
+
+## COBIL-ONE 모바일 ERP 대시보드 UI 고정 프롬프트 규격 (Mobile UI Standard Prompt)
+- **원칙**: COBIL-ONE의 모바일 ERP 대시보드(또는 관련 뷰)를 스티치(Stitch)나 코드 기반으로 새로 생성/디자인할 때, 아래의 고정 프롬프트를 기본 뼈대로 사용해야 합니다.
+- **폰트 조건**: 본 프롬프트 원본의 폰트 지정과 무관하게, 폰트는 반드시 **'코빌원 기본 폰트(우리 기본 폰트)'**를 적용해야 합니다.
+- **고정 프롬프트 원문**:
+> A mobile ERP dashboard for 'COBIL-ONE'. Title: '경영자 리포트' (Executive Management Report). Extremely High Fidelity, premium Apple glassmorphism aesthetic. Bright off-white background, frosted white glass cards with heavy background blur.
+> 
+> Top bar: Hamburger menu on left, 'COBIL-ONE' logo in center.
+> Header area: 'DASHBOARD' subtitle and '경영자 리포트' title. To the right of the '경영자 리포트' title, place a sleek Branch Selection Dropdown (e.g., '본사 (Headquarters) ▼').
+> Hero card: '스마트 회계 & 세무' showing '당월 누적 매출액 1,245,000,000 원'. (NEVER use '₩', always use '원').
+> Grid cards: 1. 스마트 영업 & 수주, 2. 스마트 창고 & 재고, 3. MES 생산 & BOM, 4. 스마트 결재 라인.
+> Real-time Production Status: '실시간 생산 현황' section with a factory image and progress bar.
+> Bottom Content Section (Above nav): Add a beautifully styled frosted glass section with ONLY the text '설정에서 넣고싶은 경영자리포트를 세팅해보세요' (Customize your executive widgets) and a text link '상세 설정 바로가기'. Do NOT include any toggle switches.
+> Bottom nav: 홈(Active), 검색, 알림, 설정. Floating pill shape for bottom nav. No profile pics. VERY IMPORTANT: Use '원' for currency suffix, NEVER use '₩'.

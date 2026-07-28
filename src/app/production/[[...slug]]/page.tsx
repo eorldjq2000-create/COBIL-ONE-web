@@ -1,7 +1,7 @@
 "use client"
 
 import React, { Suspense } from 'react'
-import { useParams, useSearchParams } from 'next/navigation'
+import { useParams, useSearchParams, useRouter } from 'next/navigation'
 import SubscriptionGuard from "@/components/SubscriptionGuard"
 import { useProduction } from '@/hooks/useProduction'
 import { Lock } from "lucide-react"
@@ -13,6 +13,7 @@ import Footer from '@/components/Footer'
 import { useLanguage } from "@/contexts/LanguageContext";
 
 function ProductionContent() {
+    const router = useRouter();
     const { t } = useLanguage();
   const productionState = useProduction()
   const { appUser, hasCustomPermission } = productionState
@@ -41,7 +42,7 @@ function ProductionContent() {
     const route = id.replace('prod-', '')
     const newUrl = route === 'dashboard' ? '/production' : `/production?tab=${route}`
     if (window.location.pathname + window.location.search === newUrl) return
-    window.history.replaceState(null, '', newUrl)
+    router.replace(newUrl, { scroll: false });
   }
 
   React.useEffect(() => {

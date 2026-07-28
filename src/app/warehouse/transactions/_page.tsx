@@ -293,7 +293,7 @@ function TransactionsContent() {
                       onClick={() => {
                         if (activeHighlightId === tx.id) {
                           setActiveHighlightId(null)
-                          window.history.replaceState(null, '', '/transactions')
+                          router.replace('/transactions', { scroll: false });
                         }
                       }}
                       className={`transition-colors cursor-pointer ${
@@ -349,7 +349,7 @@ function TransactionsContent() {
                   onClick={() => {
                     if (activeHighlightId === tx.id) {
                       setActiveHighlightId(null)
-                      window.history.replaceState(null, '', '/transactions')
+                      router.replace('/transactions', { scroll: false });
                     }
                   }}
                   className={`p-4 rounded-xl border cursor-pointer transition-colors ${

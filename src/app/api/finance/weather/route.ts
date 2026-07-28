@@ -64,63 +64,55 @@ export async function GET(req: NextRequest) {
     }
 
     // KST calculation (UTC + 9 hours)
-    // 15 minutes buffer to ensure data publication on KMA servers
     const kstOffset = 9 * 60 * 60 * 1000;
-    const buffer = 15 * 60 * 1000;
-    const nowKst = new Date(Date.now() + kstOffset - buffer);
+    const nowKst = new Date(Date.now() + kstOffset);
+    
+    // 초단기실황(getUltraSrtNcst)은 매시간 40분에 업데이트 됨.
+    // 현재 분(minute)이 40분 미만이면 이전 시간대 정각 데이터를 요청.
+    if (nowKst.getUTCMinutes() < 40) {
+      nowKst.setUTCHours(nowKst.getUTCHours() - 1);
+    }
 
-    const yyyy = nowKst.getFullYear();
-    const mm = String(nowKst.getMonth() + 1).padStart(2, '0');
-    const dd = String(nowKst.getDate()).padStart(2, '0');
-    const hh = String(nowKst.getHours()).padStart(2, '0');
-    const minVal = nowKst.getMinutes();
-    const roundedMin = String(Math.floor(minVal / 10) * 10).padStart(2, '0');
-    const tmfc = `${yyyy}${mm}${dd}${hh}${roundedMin}`;
+    const yyyy = nowKst.getUTCFullYear();
+    const mm = String(nowKst.getUTCMonth() + 1).padStart(2, '0');
+    const dd = String(nowKst.getUTCDate()).padStart(2, '0');
+    const base_date = `${yyyy}${mm}${dd}`;
+    const base_time = `${String(nowKst.getUTCHours()).padStart(2, '0')}00`;
 
-    const tmefKst = new Date(nowKst.getTime() + 1 * 60 * 60 * 1000);
-    const tmefYyyy = tmefKst.getFullYear();
-    const tmefMm = String(tmefKst.getMonth() + 1).padStart(2, '0');
-    const tmefDd = String(tmefKst.getDate()).padStart(2, '0');
-    const tmefHh = String(tmefKst.getHours()).padStart(2, '0');
-    const tmef = `${tmefYyyy}${tmefMm}${tmefDd}${tmefHh}00`;
-
-    const fetchVar = async (variable: string) => {
-      const url = `https://apihub.kma.go.kr/api/typ01/cgi-bin/url/nph-dfs_vsrt_grd?tmfc=${tmfc}&tmef=${tmef}&vars=${variable}&authKey=${authKey}`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`KMA fetch failed for ${variable}`);
-      const text = await res.text();
-      
-      const lines = text.split('\n');
-      for (const line of lines) {
-        if (line.startsWith('#') || !line.trim()) continue;
-        const parts = line.split(',');
-        if (parts.length >= 3) {
-          const curNx = parseInt(parts[0], 10);
-          const curNy = parseInt(parts[1], 10);
-          const val = parseFloat(parts[2]);
-          if (curNx === nx && curNy === ny) {
-            return val;
-          }
-        }
-      }
-      return null;
-    };
-
-    // Parallel fetch for weather variables
-    const [temp, pty, sky] = await Promise.all([
-      fetchVar('T1H').catch(() => null),
-      fetchVar('PTY').catch(() => null),
-      fetchVar('SKY').catch(() => null)
-    ]);
-
-    let finalTemp = temp;
+    const url = `https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getUltraSrtNcst?serviceKey=${authKey}&pageNo=1&numOfRows=100&dataType=JSON&base_date=${base_date}&base_time=${base_time}&nx=${nx}&ny=${ny}`;
+    
+    let finalTemp: number | null = null;
     let status = '맑음';
 
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(3000) });
+      if (!res.ok) throw new Error(`KMA fetch failed: ${res.statusText}`);
+      
+      const json = await res.json();
+      const items = json?.response?.body?.items?.item;
+
+      if (items && Array.isArray(items)) {
+        let pty = 0; // 강수형태
+        for (const item of items) {
+          if (item.category === 'T1H') finalTemp = parseFloat(item.obsrValue);
+          if (item.category === 'PTY') pty = parseInt(item.obsrValue, 10);
+        }
+
+        // PTY (강수형태): 0(없음), 1(비), 2(비/눈), 3(눈), 5(빗방울), 6(빗방울눈날림), 7(눈날림)
+        if (pty > 0) {
+          if (pty === 1 || pty === 5 || pty === 6) status = '비';
+          else if (pty === 2 || pty === 3 || pty === 7) status = '눈';
+        }
+      }
+    } catch (err) {
+      console.warn('KMA JSON parse or fetch failed:', err);
+    }
+
+    // Fallback to Open-Meteo if KMA fails or is invalid
     if (finalTemp === null) {
-      console.log('KMA fetch failed or returned null, falling back to Open-Meteo...');
-      // Fallback to Open-Meteo
+      console.log('Falling back to Open-Meteo...');
       const meteoUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true`;
-      const meteoRes = await fetch(meteoUrl);
+      const meteoRes = await fetch(meteoUrl, { signal: AbortSignal.timeout(3000) });
       if (meteoRes.ok) {
         const meteoData = await meteoRes.json();
         if (meteoData && meteoData.current_weather) {
@@ -132,23 +124,10 @@ export async function GET(req: NextRequest) {
           else status = '맑음';
         }
       }
-    } else {
-      // Map weather status from KMA variables
-      if (pty !== null && pty > 0) {
-        if (pty === 1 || pty === 5 || pty === 6) {
-          status = '비';
-        } else if (pty === 2 || pty === 3 || pty === 7) {
-          status = '눈';
-        }
-      } else if (sky !== null) {
-        if (sky === 3 || sky === 4) {
-          status = '흐림';
-        }
-      }
     }
 
     if (finalTemp === null) {
-      return NextResponse.json({ error: 'Failed to retrieve grid weather information from both KMA and fallback' }, { status: 404 });
+      return NextResponse.json({ error: 'Failed to retrieve weather info' }, { status: 404 });
     }
 
     return NextResponse.json({
@@ -156,7 +135,7 @@ export async function GET(req: NextRequest) {
       status,
       nx,
       ny,
-      tmfc
+      tmfc: `${base_date}${base_time}`
     });
   } catch (error: any) {
     console.error('GET weather API error:', error);

@@ -5,7 +5,7 @@ import {
   Home, ClipboardList, Package, FolderTree, Settings, 
   HelpCircle, MessageSquare, HeadphonesIcon, LogOut, ChevronDown, 
   ChevronRight, Plus, Edit2, Trash2, Lock, Building2, Briefcase, 
-  BarChart, Calculator, FileText, FileCheck, Users, CreditCard 
+  BarChart, Calculator, FileText, FileCheck, Users, CreditCard, Bell
 } from 'lucide-react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
@@ -488,7 +488,14 @@ export default function SidebarMenuList({
         <NavItem 
           href="/board/notice" 
           icon={MessageSquare} 
-          label={t('nav.notice')} 
+          label={t('nav.companyNotice')} 
+          pathname={pathname} 
+          onClose={onClose} 
+        />
+        <NavItem 
+          href="/system-notices" 
+          icon={Bell} 
+          label={t('nav.systemNotice')} 
           pathname={pathname} 
           onClose={onClose} 
         />

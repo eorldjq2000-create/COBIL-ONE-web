@@ -3,6 +3,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { auth } from '@/lib/firebase';
 import { AccountModel } from '@/lib/defaultAccounts';
 import { toast } from 'sonner';
+import { useOfflineSyncQueue } from './useOfflineSyncQueue';
 
 interface ClientModel {
   id: string;
@@ -16,6 +17,7 @@ interface ProjectModel {
 
 export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null, initialData?: any) {
   const { appUser } = useAuth();
+  const { enqueueAction } = useOfflineSyncQueue();
   
   const [isInitializing, setIsInitializing] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
@@ -32,6 +34,9 @@ export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null
   const [clientId, setClientId] = useState('');
   const [projectId, setProjectId] = useState('');
   const [description, setDescription] = useState('');
+  
+  // [Phase 13.0] 영수증 원본 보관 여부 토글 (기본값 true: 옵션 B)
+  const [isReceiptStored, setIsReceiptStored] = useState(true);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -177,8 +182,11 @@ export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null
 
       const token = await auth.currentUser?.getIdToken();
       
-      if (ocrFile) {
-        // OCR 최종 서브밋 로직 (이미지 + 데이터)
+      // 오프라인 상태일 때는 이미지를 버리고 Option A(텍스트 전표) 큐로 강제 전환
+      const finalIsReceiptStored = navigator.onLine ? isReceiptStored : false;
+      
+      if (ocrFile && finalIsReceiptStored) {
+        // [옵션 B] OCR 텍스트 + 영수증 원본 이미지 저장 (100코인 과금 API 호출)
         const formData = new FormData();
         formData.append('file', ocrFile);
         formData.append('companyCode', appUser?.company_code || '');
@@ -192,19 +200,34 @@ export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null
           body: formData
         });
 
-        if (!res.ok) throw new Error('Failed to save journal entry with image');
+        if (!res.ok) {
+          const errData = await res.json().catch(()=>({}));
+          throw new Error(errData.error || 'Failed to save journal entry with image');
+        }
       } else {
-        // 일반 전표 로직
-        const res = await fetch('/api/finance/journal-entries', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          },
-          body: JSON.stringify(payload)
-        });
+        // [옵션 A] 일반 전표 로직 (이미지 버림, 0코인)
+        if (!navigator.onLine) {
+           // 오프라인 큐 워커에 위임
+           await enqueueAction({
+             type: 'CREATE',
+             collectionName: 'JournalEntries',
+             data: payload
+           });
+        } else {
+          const res = await fetch('/api/finance/journal-entries', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify(payload)
+          });
 
-        if (!res.ok) throw new Error('Failed to save journal entry');
+          if (!res.ok) {
+            const errData = await res.json().catch(()=>({}));
+            throw new Error(errData.error || 'Failed to save journal entry');
+          }
+        }
       }
       
       toast.success('전표가 성공적으로 저장되었습니다.');
@@ -232,6 +255,7 @@ export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null
       clientId,
       projectId,
       description,
+      isReceiptStored,
     },
     actions: {
       setDate,
@@ -242,6 +266,7 @@ export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null
       setClientId,
       setProjectId,
       setDescription,
+      setIsReceiptStored,
       handleSubmit
     },
     refs: {

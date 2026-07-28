@@ -16,6 +16,7 @@ import { useCompanyLimitCheck } from "@/hooks/useCompanyLimitCheck"
 import TopNav from "./TopNav"
 import { useLanguage } from "@/contexts/LanguageContext";
 import ModuleAccessGuard from "./common/ModuleAccessGuard";
+import PwaInstallPrompt from "./PwaInstallPrompt";
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
     const { t } = useLanguage();
@@ -101,8 +102,19 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
             {blockReason || "기업 라이선스가 만료되었거나 인원 한도를 초과하였습니다. 관리자에게 문의하거나 요금제를 변경해주세요."}
           </p>
           <button 
-            onClick={() => {
-              signOut(auth)
+            onClick={async () => {
+              try {
+                const token = localStorage.getItem('cobil_fcm_token');
+                if (token && auth.currentUser) {
+                  const { deleteDoc, doc } = await import("firebase/firestore");
+                  const { db } = await import("@/lib/firebase");
+                  await deleteDoc(doc(db, "Users", auth.currentUser.uid, "fcmTokens", token));
+                  localStorage.removeItem('cobil_fcm_token');
+                }
+              } catch (e) {
+                console.error("Token cleansing failed:", e);
+              }
+              await signOut(auth)
               window.location.href = "/"
             }}
             className="w-full py-3 bg-neutral-900 hover:bg-neutral-800 dark:bg-white dark:hover:bg-neutral-200 text-white dark:text-black font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors"
@@ -162,6 +174,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
       <MessengerWidget />
       <CommandPalette />
       <MobileSwipeDrawer />
+      <PwaInstallPrompt />
     </div>
   )
 }

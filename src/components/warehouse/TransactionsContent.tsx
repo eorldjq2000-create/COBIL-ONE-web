@@ -339,7 +339,7 @@ export default function TransactionsContent() {
                       onClick={() => {
                         if (activeHighlightId === tx.id) {
                           setActiveHighlightId(null)
-                          window.history.replaceState(null, '', '/warehouse/transactions')
+                          router.replace('/warehouse/transactions', { scroll: false });
                         }
                         setSelectedDetailTx(tx)
                       }}
@@ -402,7 +402,7 @@ export default function TransactionsContent() {
                   onClick={() => {
                     if (activeHighlightId === tx.id) {
                       setActiveHighlightId(null)
-                      window.history.replaceState(null, '', '/warehouse/transactions')
+                      router.replace('/warehouse/transactions', { scroll: false });
                     }
                     setSelectedDetailTx(tx)
                   }}

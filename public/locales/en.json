@@ -41,7 +41,8 @@
   "nav.dashboard": "Integrated Dashboard",
   "nav.erpModules": "ERP Modules",
   "nav.meetings": "Online Meetings (AI)",
-  "nav.notice": "Notices",
+  "nav.companyNotice": "Company Notices",
+  "nav.systemNotice": "System Notices",
   "nav.billing": "Billing & Subscription",
   "nav.settings": "Settings",
   "nav.logout": "Secure Logout"

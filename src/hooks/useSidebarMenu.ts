@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import { collection, query, onSnapshot, where, addDoc, serverTimestamp, updateDoc, doc } from "firebase/firestore"
 import { db, auth } from "@/lib/firebase"
 import { signOut } from "firebase/auth"
@@ -8,6 +8,8 @@ import { useAuth } from "@/contexts/AuthContext"
 import { getPlanLimits } from "@/lib/planLimits"
 import { usePathname, useRouter } from "next/navigation"
 import { toast } from "sonner"
+import { useOfflineSyncQueue } from "./useOfflineSyncQueue"
+
 
 export interface InventoryList {
   list_id: string
@@ -23,6 +25,8 @@ export function useSidebarMenu(onClose: () => void) {
   const [folders, setFolders] = useState<any[]>([])
   const [branches, setBranches] = useState<{id: string, name: string}[]>([])
   const [apiSettings, setApiSettings] = useState<any>(null)
+  
+  const { pendingQueue } = useOfflineSyncQueue()
 
   useEffect(() => {
     if (!appUser?.company_code) return
@@ -281,9 +285,45 @@ export function useSidebarMenu(onClose: () => void) {
   }
 
   const handleLogout = async () => {
+    try {
+      const token = localStorage.getItem('cobil_fcm_token');
+      if (token && appUser?.uid) {
+        const { deleteDoc, doc } = await import("firebase/firestore");
+        await deleteDoc(doc(db, "Users", appUser.uid, "fcmTokens", token));
+        localStorage.removeItem('cobil_fcm_token');
+      }
+    } catch (e) {
+      console.error("Token cleansing failed:", e);
+    }
     await signOut(auth)
     window.location.href = "/"
   }
+
+  // [Phase 8.0] 로컬-퍼스트 옵티미스틱 UI 병합 (Local-First Optimistic UI)
+  const optimisticLists = useMemo(() => {
+    let result = [...lists];
+    
+    const relevantPending = pendingQueue.filter(a => a.collectionName === 'Inventory_Lists');
+    relevantPending.forEach(action => {
+       if (action.type === 'CREATE') {
+         result.push({
+           list_id: `temp_${action.id}`,
+           list_name: action.data.list_name || '',
+           branch_id: action.data.branch_id || null,
+           is_deleted: action.data.is_deleted || false
+         });
+       } else if ((action.type === 'UPDATE' || action.type === 'SET') && action.docId) {
+         const idx = result.findIndex(r => r.list_id === action.docId);
+         if (idx !== -1) {
+           result[idx] = { ...result[idx], ...action.data };
+         }
+       }
+    });
+    
+    // Sort again by list_name
+    result.sort((a, b) => (a.list_name || '').localeCompare(b.list_name || ''));
+    return result;
+  }, [lists, pendingQueue]);
 
   return {
     appUser,
@@ -291,7 +331,7 @@ export function useSidebarMenu(onClose: () => void) {
     setCurrentViewBranchId,
     pathname,
     router,
-    lists,
+    lists: optimisticLists,
     folders,
     branches,
     apiSettings,

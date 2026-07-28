@@ -6,10 +6,12 @@ import { doc, onSnapshot } from 'firebase/firestore';
 
 interface FeatureFlagState {
   isAutoScrapingReady: boolean;
+  isDemoMode: boolean;
 }
 
 const defaultState: FeatureFlagState = {
   isAutoScrapingReady: false,
+  isDemoMode: false,
 };
 
 const FeatureFlagContext = createContext<FeatureFlagState>(defaultState);
@@ -27,6 +29,7 @@ export function FeatureFlagProvider({ children }: { children: React.ReactNode })
         const data = snapshot.data();
         setFlags({
           isAutoScrapingReady: !!data.isAutoScrapingReady,
+          isDemoMode: !!data.isDemoMode,
         });
       } else {
         setFlags(defaultState);

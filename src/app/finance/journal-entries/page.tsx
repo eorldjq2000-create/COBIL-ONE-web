@@ -291,7 +291,27 @@ export default function JournalEntriesPage() {
                   onChange={async (e) => {
                   const file = e.target.files?.[0];
                   if (!file) return;
+
+                  // [Phase 13.0] 오프라인 10코인 방어 (OCR Bypass)
+                  if (!navigator.onLine) {
+                    toast.warning('현재 오프라인 상태이므로 AI 자동 인식이 불가능합니다. 수기로 금액을 입력해주세요.', { duration: 5000 });
+                    setOcrFile(file);
+                    setOcrInitialData(null);
+                    setShowForm(true);
+                    e.target.value = '';
+                    return;
+                  }
+
                   const loadingToast = toast.loading('영수증을 스캔하는 중입니다...', { id: 'ocr-loading' });
+                  let smartLoadingInterval: NodeJS.Timeout;
+                  const loadingTexts = ["서버와 통신 중입니다...", "AI 분석 결과를 기다리고 있습니다...", "거의 다 되었습니다..."];
+                  let textIndex = 0;
+                  
+                  smartLoadingInterval = setInterval(() => {
+                    textIndex = (textIndex + 1) % loadingTexts.length;
+                    toast.loading(loadingTexts[textIndex], { id: 'ocr-loading' });
+                  }, 2500);
+
                   try {
                     const token = await auth.currentUser?.getIdToken();
                     const formData = new FormData();
@@ -309,6 +329,7 @@ export default function JournalEntriesPage() {
                     if (!res.ok) throw new Error(data.error || 'OCR failed');
                     
                     toast.dismiss('ocr-loading');
+                    clearInterval(smartLoadingInterval);
                     toast.success('스캔 성공! 내용을 확인 후 등록해주세요.');
                     
                     setOcrFile(file);
@@ -316,6 +337,7 @@ export default function JournalEntriesPage() {
                     setShowForm(true);
                   } catch (err: any) {
                     console.error(err);
+                    clearInterval(smartLoadingInterval);
                     toast.error(err.message || '영수증 스캔 중 오류가 발생했습니다.', { id: 'ocr-loading' });
                   } finally {
                     if (e.target) e.target.value = '';

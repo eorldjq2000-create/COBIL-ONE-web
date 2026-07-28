@@ -78,6 +78,12 @@ service cloud.firestore {
       );
     }
 
+    // 🚀 [Phase 9.0] System_DLQ (독성 큐 어드민 관제)
+    match /System_DLQ/{docId} {
+      allow create: if request.auth != null;
+      allow read, update, delete: if request.auth.token.role in ['admin', 'master', 'ADMIN', 'MASTER'];
+    }
+
     // SystemLogs Collection (클라이언트 에러 로그 모니터링 등)
     match /SystemLogs/{document=**} {
       // 시스템 관리자(Admin) 또는 최고 관리자(Master)만 에러 로그 조회 가능

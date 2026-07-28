@@ -12,13 +12,14 @@ import Footer from '@/components/Footer';
 import CollectionFormModal from '@/components/sales/CollectionFormModal';
 import { useLanguage } from "@/contexts/LanguageContext";
 
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation';
 
 interface SalesClientWrapperProps {
   initialSlug: string;
 }
 
 export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperProps) {
+  const router = useRouter();
   const { t } = useLanguage();
   const searchParams = useSearchParams();
   const tabParam = searchParams?.get('tab');
@@ -56,7 +57,7 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
     const newUrl = route === 'dashboard' ? '/sales' : `/sales?tab=${route}`;
     
     if (window.location.pathname + window.location.search !== newUrl) {
-      window.history.replaceState(null, '', newUrl);
+      router.replace(newUrl, { scroll: false });
     }
   };
 

@@ -3,6 +3,7 @@
 import React from 'react'
 import { useSidebarMenu } from "@/hooks/useSidebarMenu"
 import AlarmCenter from "./AlarmCenter"
+import NotificationPermissionTrigger from "./NotificationPermissionTrigger"
 
 import SidebarMenuHeader from "./sidebar/SidebarMenuHeader"
 import SidebarMenuList from "./sidebar/SidebarMenuList"
@@ -104,6 +105,11 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
             )}
           </div>
           {appUser && <AlarmCenter />}
+        </div>
+        
+        {/* 🚀 [Phase 12.0] 오프라인 PWA 알림 권한 획득 버튼 (User Gesture 제약 대응) */}
+        <div className="px-6 pb-2 bg-neutral-50/50 dark:bg-neutral-950/50 shrink-0">
+          <NotificationPermissionTrigger />
         </div>
 
         {/* 본사/마스터 전용: 데이터 조회 지점 선택 드롭다운 */}

@@ -1,26 +1,12 @@
-# 외부 OCR 연동 및 전표 관리 시스템 작업 리스트
+# [Phase 6] 코빌원 모바일 인프라 고도화 작업
 
-## 1. 보안 및 정책
-- [x] `firestore.rules`: `SystemSettings/ApiKeys` 클라이언트 접근 차단
-- [x] `src/app/privacy/page.tsx`: 수탁자 명시 및 5년 보관 정책 추가 개정
-
-## 2. 모듈 정리 및 최적화
-- [x] `package.json`: `tesseract.js` 제거
-- [x] `src/hooks/useOcrProcessor.ts`: 삭제
-- [x] `src/hooks/finance/useJournalEntries.ts`: HTML5 Canvas 기반 ImageCompressor(최대 1200px, 0.8 JPEG) 구현 및 POST 연동
-
-## 3. 백엔드 API (OCR 파이프라인 & Proxy)
-- [x] `src/app/api/finance/journal/ocr/route.ts`:
-  - Firebase Admin `SystemSettings/ApiKeys` 조회
-  - `active_provider` 분기 (OpenAI `gpt-4o-mini` JSON 모드 / Upstage Document AI)
-  - 중복 차단 로직 (승인번호+날짜+금액)
-  - Cloudflare R2 프라이빗 월별 저장
-  - AI 코인 100원 차감 트랜잭션 및 전표 생성
-- [x] `src/app/api/finance/journal/receipt-proxy/route.ts`: R2 파일 프록시 스트리밍 구현
-
-## 4. 프론트엔드 UI 연동
-- [x] `JournalEntriesFrame.tsx` / `JournalEntriesTable.tsx`: 프록시 스트리밍 URL 적용, 줌/회전 미리보기 모달 연동
-
-## 5. 검증 및 마무리
-- [ ] 빌드 검증 (`tsc --noEmit`, `npm run build`)
-- [ ] V4 옵시디언 추출 규칙에 따른 대화 기록 저장
+- [x] 로컬 큐 스토리지 엔진 교체 (idb-keyval)
+  - [x] `idb-keyval` 패키지 설치
+  - [x] `src/hooks/useOfflineSyncQueue.ts` 파일의 localStorage를 비동기 idb-keyval 로직으로 리팩토링
+- [x] 백엔드 서버리스 FCM 발송 트리거
+  - [x] `firebase-admin` 패키지 설치
+  - [x] `src/lib/firebaseAdmin.ts` 신규 생성
+  - [x] `src/app/api/notifications/send/route.ts` API 라우트 생성 (Node.js 런타임 & sendEachForMulticast 적용)
+- [x] iOS 전용 PWA 유도 UX (Apple 정책 우회)
+  - [x] `src/components/PwaInstallPrompt.tsx` 컴포넌트 신규 제작 (iPadOS MacIntel 감지 포함)
+  - [x] `src/components/MainLayout.tsx` (또는 대시보드)에 PwaInstallPrompt 주입

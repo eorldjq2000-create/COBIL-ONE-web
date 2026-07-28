@@ -21,11 +21,12 @@ const chosunGu = localFont({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#3b82f6",
-  width: "device-width",
+  themeColor: '#030304',
+  width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
-  userScalable: false,
+  userScalable: false, // 앱 느낌을 주기 위해 확대/축소 방지
+  viewportFit: 'cover', // 노치 영역까지 화면 채우기 핵심!
 };
 
 export const metadata: Metadata = {
@@ -34,8 +35,8 @@ export const metadata: Metadata = {
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
-    statusBarStyle: "default",
-    title: "코빌원",
+    statusBarStyle: 'black-translucent',
+    title: '코빌원',
   },
   icons: {
     icon: '/favicon.ico',

@@ -11,6 +11,7 @@ import AlarmCenterSection from "@/components/settings/AlarmCenterSection"
 import SecuritySettingsSection from "@/components/settings/SecuritySettingsSection"
 import GestureSettingsSection from "@/components/settings/GestureSettingsSection"
 import DangerZoneSection from "@/components/settings/DangerZoneSection"
+import DemoModeSection from "@/components/settings/DemoModeSection"
 import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function SettingsPage() {
@@ -60,7 +61,9 @@ export default function SettingsPage() {
     withdrawPassword,
     setWithdrawPassword,
     isWithdrawing,
-    executeWithdraw
+    executeWithdraw,
+    isDemoMode,
+    handleToggleDemoMode
   } = useMydbSettings()
 
   return (
@@ -93,6 +96,12 @@ export default function SettingsPage() {
         isInstallModalOpen={isInstallModalOpen}
         setIsInstallModalOpen={setIsInstallModalOpen}
         handleInstallClick={handleInstallClick}
+      />
+
+      {/* 데모 모드 설정 섹션 */}
+      <DemoModeSection
+        isDemoMode={isDemoMode}
+        handleToggleDemoMode={handleToggleDemoMode}
       />
 
       {/* 알람 센터 설정 섹션 */}

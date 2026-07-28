@@ -86,3 +86,34 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
+// 🚀 [Phase 12.0] Notification Click Event (스마트 바톤 터치)
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  
+  const urlToOpen = event.notification.data?.url || '/';
+
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+      // 1. 이미 열려있는 동일 URL의 코빌원 탭이 있다면 포커스
+      for (let i = 0; i < windowClients.length; i++) {
+        const client = windowClients[i];
+        if (client.url.includes(urlToOpen) && 'focus' in client) {
+          return client.focus();
+        }
+      }
+      // 2. 열려있는 탭 중 포커스 가능한 아무 탭이나 잡아서 url 덮어쓰기 및 포커스
+      for (let i = 0; i < windowClients.length; i++) {
+         const client = windowClients[i];
+         if ('focus' in client) {
+             client.navigate(urlToOpen);
+             return client.focus();
+         }
+      }
+      // 3. 열려있는 탭이 아예 없으면 새 창 띄우기
+      if (clients.openWindow) {
+        return clients.openWindow(urlToOpen);
+      }
+    })
+  );
+});
+

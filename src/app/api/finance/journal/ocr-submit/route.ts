@@ -1,4 +1,4 @@
-﻿import { NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
 import { PutObjectCommand } from '@aws-sdk/client-s3';
@@ -29,11 +29,23 @@ export async function POST(req: Request) {
 
     const journalData = JSON.parse(journalDataStr);
     const adminDb = getAdminDb();
+    
+    // [Phase 13.0] 원본 6개월 보관 요금(100코인) 차감 및 잔고 체크
+    const companyRef = adminDb.collection('Companies').doc(companyCode);
     const journalId = uuidv4();
     let objectKey = '';
 
     // Upload to R2 if file exists
     if (file) {
+      // 파일이 존재하면(원본 보관 옵션 B 선택 시) 100코인이 요구됨
+      const companyDoc = await companyRef.get();
+      if (!companyDoc.exists) {
+        return NextResponse.json({ error: 'Company not found' }, { status: 404 });
+      }
+      const companyCoins = companyDoc.data()?.ai_token_balance ?? 0;
+      if (companyCoins < 100) {
+        return NextResponse.json({ error: '영수증 원본 보관을 위한 잔여 코인(100코인)이 부족합니다.' }, { status: 402 });
+      }
       const buffer = Buffer.from(await file.arrayBuffer());
       const now = new Date();
       const yyyy = now.getFullYear();
@@ -57,10 +69,15 @@ export async function POST(req: Request) {
           await new Promise(r => setTimeout(r, 1000));
         }
       }
+      
+      // 스토리지 업로드 성공 시 100코인 즉각 차감
+      await companyRef.update({
+        ai_token_balance: FieldValue.increment(-100)
+      });
     }
 
     // Save to Firestore
-    const newEntryRef = adminDb.collection('Companies').doc(companyCode).collection('JournalEntries').doc(journalId);
+    const newEntryRef = companyRef.collection('JournalEntries').doc(journalId);
     
     // Check user data for creator_name
     const userDoc = await adminDb.collection('Users').doc(decoded.uid).get();

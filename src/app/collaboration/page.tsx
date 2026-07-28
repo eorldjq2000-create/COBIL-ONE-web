@@ -9,11 +9,12 @@ import {
   Building2, Users, CheckCircle2, Clock, FileText, 
   Calendar as CalendarIcon, UserCheck, Bell, Plus
 } from "lucide-react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import { useCollaborationTasks } from "@/hooks/useCollaborationTasks";
 import TaskModal from "@/components/collaboration/TaskModal";
 
 function CollaborationContent() {
+  const router = useRouter();
   const { t } = useLanguage();
   const searchParams = useSearchParams();
   const tabParam = searchParams?.get("tab") || "dashboard";
@@ -40,7 +41,7 @@ function CollaborationContent() {
     const route = id.replace("collab-", "");
     const newUrl = route === "dashboard" ? "/collaboration" : `/collaboration?tab=${route}`;
     if (window.location.pathname + window.location.search === newUrl) return;
-    window.history.replaceState(null, "", newUrl);
+    router.replace(newUrl, { scroll: false });
   };
 
   return (

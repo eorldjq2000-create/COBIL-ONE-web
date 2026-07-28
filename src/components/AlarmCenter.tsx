@@ -8,6 +8,7 @@ import { useAuth } from "@/contexts/AuthContext"
 import { Bell, X, AlertCircle, PackageX, CalendarX, CheckCircle2, ChevronRight } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useLanguage } from "@/contexts/LanguageContext";
+import DiffViewerModal from "./finance/DiffViewerModal";
 
 interface Alarm {
   id: string
@@ -25,6 +26,8 @@ export default function AlarmCenter() {
   const router = useRouter()
   const [isOpen, setIsOpen] = useState(false)
   const [alarms, setAlarms] = useState<Alarm[]>([])
+  const [dlqAlarms, setDlqAlarms] = useState<Alarm[]>([]) // DLQ state
+  const [selectedDlq, setSelectedDlq] = useState<any>(null) // To open DiffViewer
   const [mounted, setMounted] = useState(false)
 
   // 권한 체크: 대표, 이사, 부장만 접근 가능 (master 포함)
@@ -69,12 +72,40 @@ export default function AlarmCenter() {
       console.error("Failed to fetch alarms:", error)
     })
 
-    return () => unsubscribe()
+    // DLQ Query
+    const dlqRef = collection(db, "Companies", companyCode, "System_DLQ")
+    const dlqQ = query(dlqRef, where("resolved", "==", false))
+    const unsubscribeDlq = onSnapshot(dlqQ, (snapshot) => {
+      const data = snapshot.docs.map(d => {
+        const docData = d.data();
+        return {
+          id: d.id,
+          type: "DLQ_ALERT",
+          message: `동기화 실패: ${docData.error_reason}`,
+          item_id: docData.original_action?.id,
+          is_read: false,
+          created_at: docData.created_at,
+          raw_dlq: docData // Store raw data for the modal
+        } as Alarm & { raw_dlq: any }
+      });
+      setDlqAlarms(data);
+    }, (err) => console.error(err));
+
+    return () => {
+      unsubscribe();
+      unsubscribeDlq();
+    }
   }, [appUser?.company_code])
 
-  const handleReadAlarm = async (alarm: Alarm) => {
+  const handleReadAlarm = async (alarm: Alarm & { raw_dlq?: any }) => {
     const companyCode = appUser?.company_code
     if (!companyCode) return
+
+    if (alarm.type === "DLQ_ALERT") {
+      // Open Diff Viewer Modal
+      setSelectedDlq({ id: alarm.id, ...alarm.raw_dlq });
+      return;
+    }
     
     // Navigate first
     if (alarm.tx_id) {
@@ -142,7 +173,13 @@ export default function AlarmCenter() {
 
   if (!mounted || !hasPermission) return null
 
-  const unreadCount = alarms.filter(a => !a.is_read).length
+  const allAlarms = [...dlqAlarms, ...alarms].sort((a, b) => {
+    const timeA = a.created_at?.toMillis?.() || 0;
+    const timeB = b.created_at?.toMillis?.() || 0;
+    return timeB - timeA;
+  });
+
+  const unreadCount = allAlarms.filter(a => !a.is_read).length
 
   return (
     <>
@@ -185,13 +222,13 @@ export default function AlarmCenter() {
             </div>
 
             <div className="flex-1 overflow-y-auto p-4 space-y-3 custom-scrollbar">
-              {alarms.length === 0 ? (
+              {allAlarms.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-full text-neutral-400 space-y-3">
                   <CheckCircle2 className="w-12 h-12 text-green-200 dark:text-green-900/50" />
                   <p className="font-medium text-sm">{t('새로운 알람이 없습니다.')}</p>
                 </div>
               ) : (
-                alarms.map(alarm => (
+                allAlarms.map(alarm => (
                   <div 
                     key={alarm.id}
                     onClick={() => handleReadAlarm(alarm)}
@@ -205,6 +242,7 @@ export default function AlarmCenter() {
                       {alarm.type === "ABNORMAL_QTY" && <AlertCircle className={`w-5 h-5 ${alarm.is_read ? 'text-neutral-400' : 'text-orange-500'}`} />}
                       {alarm.type === "LOW_STOCK" && <PackageX className={`w-5 h-5 ${alarm.is_read ? 'text-neutral-400' : 'text-yellow-500'}`} />}
                       {alarm.type === "EXPIRED" && <CalendarX className={`w-5 h-5 ${alarm.is_read ? 'text-neutral-400' : 'text-red-500'}`} />}
+                      {alarm.type === "DLQ_ALERT" && <AlertCircle className={`w-5 h-5 text-red-600 animate-pulse`} />}
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className={`text-sm leading-tight ${alarm.is_read ? 'font-normal text-neutral-600 dark:text-neutral-400' : 'font-medium text-neutral-900 dark:text-neutral-100'}`}>
@@ -236,6 +274,14 @@ export default function AlarmCenter() {
               </div>
             )}
           </div>
+          
+          {selectedDlq && (
+            <DiffViewerModal 
+              dlqItem={selectedDlq} 
+              onClose={() => setSelectedDlq(null)} 
+              onResolved={() => setSelectedDlq(null)} 
+            />
+          )}
         </>,
         document.body
       )}

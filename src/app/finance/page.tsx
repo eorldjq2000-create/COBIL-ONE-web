@@ -8,7 +8,7 @@ import { useLanguage } from "@/contexts/LanguageContext"
 import { useExpenseDashboard } from "@/hooks/useExpenseDashboard"
 import { useAuth } from "@/contexts/AuthContext"
 import SnapScrollContainer from "@/components/common/SnapScrollContainer"
-import { useSearchParams } from 'next/navigation'
+import { useSearchParams, useRouter } from 'next/navigation'
 import ExpenseCalendarTab from "@/components/finance/ExpenseCalendarTab"
 import TaxRuleEngine from "@/components/finance/TaxRuleEngine"
 import GeneralLedgerFrame from "@/components/finance/GeneralLedgerFrame"
@@ -34,6 +34,7 @@ function FinanceSkeleton() {
 }
 
 function FinanceDashboardContent() {
+  const router = useRouter()
   const { t, formatCurrency } = useLanguage()
   const { appUser } = useAuth()
   const { expenses, loading: expLoading } = useExpenseDashboard()
@@ -61,7 +62,7 @@ function FinanceDashboardContent() {
     const route = id.replace('finance-', '')
     const newUrl = route === 'dashboard' ? '/finance' : `/finance?tab=${route}`
     if (window.location.pathname + window.location.search !== newUrl) {
-      window.history.replaceState(null, '', newUrl)
+      router.replace(newUrl, { scroll: false });
     }
   }
 

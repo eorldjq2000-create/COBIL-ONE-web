@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import React, { useState, useEffect } from 'react';
 import { ScanText, Loader2 } from 'lucide-react';
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -33,10 +33,35 @@ export default function JournalEntryForm({ onSuccess, onCancel, ocrFile, initial
       
       {/* OCR 이미지 미리보기 영역 */}
       {previewUrl && (
-        <div className="w-full lg:w-1/3 flex flex-col gap-2 border-r border-gray-100 dark:border-neutral-800 pr-0 lg:pr-6">
+        <div className="w-full lg:w-1/3 flex flex-col gap-4 border-r border-gray-100 dark:border-neutral-800 pr-0 lg:pr-6">
           <h3 className="font-bold text-gray-800 dark:text-gray-200 text-sm">{t('영수증 원본')}</h3>
           <div className="relative w-full h-[400px] lg:h-[600px] bg-gray-50 dark:bg-neutral-800 rounded-lg overflow-hidden border border-gray-200 dark:border-neutral-700">
             <img src={previewUrl} alt="Receipt preview" className="w-full h-full object-contain" />
+          </div>
+          
+          {/* [Phase 13.0] 영수증 원본 보관 선택 UI */}
+          <div className="p-4 bg-gray-50 dark:bg-neutral-800/50 rounded-xl border border-gray-200 dark:border-neutral-700 mt-2">
+            <label className="flex items-center cursor-pointer justify-between">
+              <div className="flex flex-col">
+                <span className="text-sm font-bold text-gray-900 dark:text-white">원본 증빙 6개월 보관</span>
+                <span className="text-xs text-gray-500 dark:text-gray-400 mt-1">100코인 과금 (옵션 B)</span>
+              </div>
+              <div className="relative">
+                <input 
+                  type="checkbox" 
+                  className="sr-only" 
+                  checked={state.isReceiptStored}
+                  onChange={(e) => actions.setIsReceiptStored(e.target.checked)}
+                />
+                <div className={`block w-10 h-6 rounded-full transition-colors ${state.isReceiptStored ? 'bg-indigo-600' : 'bg-gray-300 dark:bg-gray-600'}`}></div>
+                <div className={`dot absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition-transform ${state.isReceiptStored ? 'transform translate-x-4' : ''}`}></div>
+              </div>
+            </label>
+            {!state.isReceiptStored && (
+              <p className="mt-3 text-xs text-red-500 dark:text-red-400 bg-red-50 dark:bg-red-900/20 p-2 rounded-lg">
+                💡 옵션 A 선택됨: 원본 이미지는 폐기되며 추출된 텍스트만 0코인으로 등록됩니다.
+              </p>
+            )}
           </div>
         </div>
       )}
