@@ -331,7 +331,7 @@ export function useOfflineSyncQueue() {
         if (action.docId && action.type !== "CREATE") {
           const snap = await getDoc(ref as any);
           if (snap.exists()) {
-            const serverData = snap.data();
+            const serverData = snap.data() as any;
             let serverTs = 0;
             if (serverData.updatedAt?.toMillis) serverTs = serverData.updatedAt.toMillis();
             else if (typeof serverData.updatedAt === 'string') serverTs = new Date(serverData.updatedAt).getTime();
@@ -431,7 +431,7 @@ export function useOfflineSyncQueue() {
               tag: "cobil-offline-sync", // 알림 폭탄 방어: 기존 알림 덮어쓰기
               renotify: true,
               data: { url: "/" } // 알림 클릭 시 라우팅될 주소
-            });
+            } as any);
           }).catch(err => console.error("SW 알림 실패:", err));
         }
       }

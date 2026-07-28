@@ -1,3 +1,5 @@
+"use client";
+
 import React from 'react';
 import MobileTabBar from '@/components/mobile/MobileTabBar';
 import { useLanguage } from '@/contexts/LanguageContext';

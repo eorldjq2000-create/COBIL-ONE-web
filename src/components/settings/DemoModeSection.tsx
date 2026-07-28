@@ -1,5 +1,4 @@
 import React from 'react'
-import { Switch } from "@/components/ui/switch"
 import { Building2, Info } from 'lucide-react'
 import { useLanguage } from "@/contexts/LanguageContext"
 
@@ -32,9 +31,11 @@ export default function DemoModeSection({ isDemoMode, handleToggleDemoMode }: De
               {t('스위치를 켜면 PC와 모바일 화면에 가상의 데모 데이터가 채워집니다. 발표나 시연 시 유용합니다.')}
             </span>
           </div>
-          <Switch
+          <input 
+            type="checkbox"
             checked={isDemoMode}
-            onCheckedChange={handleToggleDemoMode}
+            onChange={(e) => handleToggleDemoMode(e.target.checked)}
+            className="w-11 h-6 bg-neutral-200 dark:bg-neutral-700 rounded-full appearance-none cursor-pointer checked:bg-indigo-500 relative transition-colors duration-200 ease-in-out after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-transform after:duration-200 checked:after:translate-x-5"
           />
         </div>
         

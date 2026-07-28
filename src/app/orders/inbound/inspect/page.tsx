@@ -30,7 +30,7 @@ export default function InboundInspectPage() {
     const { t } = useLanguage();
   const { appUser } = useAuth();
   const router = useRouter();
-  const { isOnline, queueLength, enqueueRequest } = useOfflineSyncQueue();
+  const { isOnline, pendingQueueCount, enqueueAction } = useOfflineSyncQueue();
 
   const [orders, setOrders] = useState<PurchaseOrder[]>([]);
   const [selectedOrderId, setSelectedOrderId] = useState("");
@@ -118,7 +118,7 @@ export default function InboundInspectPage() {
 
     // [오프라인 가드]: 네트워크 단절 상태일 시 Local Sync Queue에 적치
     if (!isOnline) {
-      enqueueRequest("INBOUND_CHECK", payload);
+      enqueueAction({ type: "CREATE", collectionName: "PendingInbound", data: payload } as any);
       router.push("/orders/inbound");
       return;
     }
@@ -175,7 +175,7 @@ export default function InboundInspectPage() {
           ) : (
             <>
               <WifiOff className="w-3.5 h-3.5" />
-              <span>{t('오프라인 단독 보존 모드 (')}{queueLength}{t('건 대기)')}</span>
+              <span>{t('오프라인 단독 보존 모드 (')}{pendingQueueCount}{t('건 대기)')}</span>
             </>
           )}
         </div>
