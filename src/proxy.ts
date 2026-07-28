@@ -1,53 +1,40 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
+// 인증 관련, 모바일 전용 경로는 리다이렉트 로직에서 제외
+const AUTH_PATHS = ['/login', '/register', '/register-staff', '/auth', '/pending-approval', '/join-company', '/forgot-password', '/verify-email', '/apply'];
+
 export default function proxy(request: NextRequest) {
   const url = request.nextUrl.clone();
   
-  // Exclude static files, API routes, Next.js internals, and already mobile paths
+  // 정적 파일, API, Next.js 내부 경로, 이미 모바일 경로인 경우 패스
   if (
     url.pathname.startsWith('/_next') ||
     url.pathname.startsWith('/api') ||
     url.pathname.startsWith('/mobile') ||
-    url.pathname.includes('.')
+    url.pathname.includes('.') ||
+    AUTH_PATHS.some(p => url.pathname.startsWith(p))
   ) {
     return NextResponse.next();
   }
 
-  // Basic mobile device detection via User-Agent
+  // 모바일 UA 감지
   const userAgent = request.headers.get('user-agent') || '';
   const isMobile = /Mobile|Android|iP(hone|od|ad)|IEMobile|BlackBerry|Kindle|Silk-Accelerated|(hpw|web)OS|Opera M(obi|ini)/i.test(userAgent);
 
   if (isMobile) {
-    // Rewrite root path to /mobile/dashboard
-    if (url.pathname === '/') {
-      const session = request.cookies.get('session_token')?.value;
-      if (!session) {
-        // 인증되지 않은 유저는 로그인으로 튕겨냄 (Zero-Trust)
-        url.pathname = '/login';
-        return NextResponse.redirect(url);
-      }
-      url.pathname = '/mobile/dashboard';
-      const response = NextResponse.rewrite(url);
-      // 보안 및 엣지 캐시(Edge Cache) 꼬임 방지: 디바이스 식별별로 분리 캐싱
-      response.headers.set('Vary', 'User-Agent');
-      return response;
+    const session = request.cookies.get('session_token')?.value;
+    if (!session) {
+      // 미인증 모바일 유저 → 로그인 페이지로 튕겨냄 (Zero-Trust)
+      url.pathname = '/login';
+      return NextResponse.redirect(url);
     }
-    
-    // For other paths, we can optionally rewrite them to their /mobile/ equivalents
-    // But since Next.js app router doesn't allow easy wildcard rewrites for client components without losing the URL,
-    // we might just let them access the desktop versions, or redirect them.
-    // For now, if they access /mobile/* paths directly, ensure they are logged in:
-    if (url.pathname.startsWith('/mobile')) {
-      const session = request.cookies.get('session_token')?.value;
-      if (!session) {
-        url.pathname = '/login';
-        return NextResponse.redirect(url);
-      }
-    }
-    // if we plan to create mobile-specific views for everything.
-    // For now, we rewrite specific known paths or just the dashboard.
-    // To support the Bento grid and bottom tabs across all modules, we might route them all to /mobile/...
+    // 인증된 모바일 유저라면 어떤 경로든 모바일 대시보드로 리다이렉트
+    url.pathname = '/mobile/dashboard';
+    const response = NextResponse.redirect(url);
+    // 디바이스 식별별 분리 캐싱 (엣지 캐시 꼬임 방지)
+    response.headers.set('Vary', 'User-Agent');
+    return response;
   }
 
   return NextResponse.next();
