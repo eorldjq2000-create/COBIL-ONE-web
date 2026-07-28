@@ -208,6 +208,13 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
               <span className="text-xs font-bold text-blue-600 dark:text-blue-400 px-2.5 py-1.5 bg-blue-50 dark:bg-blue-900/30 rounded-xl shadow-inner">
                 {selectedItemIds.size}{t('개 선택됨')}</span>
               <button
+                onClick={() => printItems('선택 자재 목록', items.filter(i => selectedItemIds.has(i.item_id)))}
+                className="px-3.5 py-2 border border-blue-200 text-blue-600 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-400 rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5"
+              >
+                <Printer className="w-4 h-4" />
+                {t('바코드 인쇄')}
+              </button>
+              <button
                 onClick={() => setIsMoveModalOpen(true)}
                 className="px-3.5 py-2 border border-blue-200 text-blue-600 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-400 rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5"
               >
@@ -279,6 +286,18 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                     <span className="font-semibold">{item.target_client}</span>
                   </div>
                 )}
+              </div>
+
+              {/* 모바일 액션 바 */}
+              <div className="mt-4 pt-3 border-t border-neutral-100 dark:border-neutral-800 flex justify-between items-center">
+                <div className="flex items-center gap-2">
+                  <button onClick={(e) => { e.stopPropagation(); setTransactionItem(item); setTransactionType("OUT"); setTxQty(""); setTxMemo(""); }} className="px-3 py-1.5 bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-400 hover:bg-red-100 transition-colors rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-sm"><Minus className="w-3.5 h-3.5"/> {t('출고')}</button>
+                  <button onClick={(e) => { e.stopPropagation(); setTransactionItem(item); setTransactionType("IN"); setTxQty(""); setTxMemo(""); }} className="px-3 py-1.5 bg-green-50 text-green-600 dark:bg-green-900/30 dark:text-green-400 hover:bg-green-100 transition-colors rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-sm"><Plus className="w-3.5 h-3.5"/> {t('입고')}</button>
+                </div>
+                <div className="flex items-center gap-1">
+                  <button onClick={(e) => { e.stopPropagation(); setOrderItem(item); setOrderQty(""); setOrderClient(item.target_client || ""); }} className="p-2 text-neutral-400 hover:text-blue-500 transition-colors"><FileCheck className="w-4.5 h-4.5" /></button>
+                  <button onClick={(e) => { e.stopPropagation(); setItemToDelete(item); }} className="p-2 text-neutral-400 hover:text-red-500 transition-colors"><Trash2 className="w-4.5 h-4.5" /></button>
+                </div>
               </div>
             </LiquidGlassCard>
           ))}
@@ -481,7 +500,8 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                                 }}
                                 className="w-12 text-center bg-transparent focus:outline-none"
                               />
-                              <select
+                              <input
+                                list="unit-options"
                                 value={editUnitValue}
                                 onChange={e => setEditUnitValue(e.target.value)}
                                 onKeyDown={e => {
@@ -492,10 +512,12 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                                     setEditField(null)
                                   }
                                 }}
-                                className="w-14 text-xs bg-transparent focus:outline-none cursor-pointer"
-                              >
-                                {['개', 'BOX', 'kg', 'g', 'L', 'ml', 'm', 'cm', 'set'].map(u => <option key={u} value={u}>{u}</option>)}
-                              </select>
+                                placeholder={t('단위')}
+                                className="w-14 text-xs bg-transparent focus:outline-none"
+                              />
+                              <datalist id="unit-options">
+                                {['개', 'BOX', 'kg', 'g', 'L', 'ml', 'm', 'cm', 'set'].map(u => <option key={u} value={u} />)}
+                              </datalist>
                             </div>
                             <button
                               onClick={() => handleSaveQuantityAndUnit(item, Number(editValue), editUnitValue)}
@@ -515,6 +537,13 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                         className="p-1 rounded bg-green-50 text-green-600 hover:bg-green-100 transition-colors"
                       >
                         <Plus className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => { setOrderItem(item); setOrderQty(""); setOrderClient(item.target_client || ""); }}
+                        className="p-1 rounded bg-blue-50 text-blue-600 hover:bg-blue-100 transition-colors ml-1"
+                        title={t('발주 상신')}
+                      >
+                        <FileCheck className="w-4 h-4" />
                       </button>
                     </div>
                   </td>
@@ -554,6 +583,50 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
           </tbody>
         </table>
       </div>
+      )}
+
+      {/* Pagination Controls */}
+      {!isLiquidGlassActive && totalPages > 1 && (
+        <div className="flex justify-between items-center px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-sm mt-4">
+          <button 
+            onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+            disabled={currentPage === 1}
+            className="px-4 py-2 text-sm font-bold bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-600 dark:text-neutral-300 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          >
+            {t('이전')}
+          </button>
+          <span className="text-sm font-bold text-neutral-500">
+            {currentPage} / {totalPages}
+          </span>
+          <button 
+            onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+            disabled={currentPage === totalPages}
+            className="px-4 py-2 text-sm font-bold bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-600 dark:text-neutral-300 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          >
+            {t('다음')}
+          </button>
+        </div>
+      )}
+      {isLiquidGlassActive && totalPages > 1 && (
+        <div className="flex justify-between items-center px-4 py-3 mt-4 bg-transparent border border-white/20 dark:border-neutral-800/50 backdrop-blur-md rounded-2xl shadow-lg">
+          <button 
+            onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+            disabled={currentPage === 1}
+            className="px-4 py-2 text-sm font-bold bg-white/50 hover:bg-white/70 dark:bg-neutral-800/50 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+          >
+            {t('이전')}
+          </button>
+          <span className="text-sm font-extrabold text-neutral-700 dark:text-neutral-300">
+            {currentPage} / {totalPages}
+          </span>
+          <button 
+            onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+            disabled={currentPage === totalPages}
+            className="px-4 py-2 text-sm font-bold bg-white/50 hover:bg-white/70 dark:bg-neutral-800/50 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+          >
+            {t('다음')}
+          </button>
+        </div>
       )}
 
       <MoveItemsModal
@@ -627,6 +700,63 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
             <div className="flex gap-3">
               <button onClick={() => setItemToDelete(null)} className="flex-1 py-2.5 bg-neutral-100 hover:bg-neutral-200 rounded-xl text-xs font-bold">{t('취소')}</button>
               <button onClick={() => handleDeleteItem(itemToDelete)} className="flex-1 py-2.5 bg-red-600 hover:bg-red-750 text-white rounded-xl text-xs font-bold shadow-lg">{t('삭제')}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Order Modal */}
+      {orderItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-white dark:bg-neutral-900 w-full max-w-sm rounded-2xl shadow-xl overflow-hidden animate-in zoom-in-95 border border-neutral-200 dark:border-neutral-800">
+            <div className="p-5 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800/30 flex justify-between items-center">
+              <h3 className="text-lg font-bold text-neutral-900 dark:text-white flex items-center gap-2">
+                <FileCheck className="w-5 h-5 text-blue-500"/> {t('발주 상신')}
+              </h3>
+              <button onClick={() => setOrderItem(null)} className="p-1 hover:bg-neutral-200 dark:hover:bg-neutral-800 rounded-lg text-neutral-400">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('발주 품목')}</label>
+                <div className="text-sm font-bold text-neutral-800 dark:text-neutral-200">{orderItem.item_name}</div>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('발주 수량 *')}</label>
+                <input
+                  type="number"
+                  placeholder={t('발주할 수량 입력')}
+                  value={orderQty}
+                  onChange={e => setOrderQty(e.target.value)}
+                  className="w-full p-2.5 bg-white dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl text-sm focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('수신 거래처')}</label>
+                <select
+                  value={orderClient}
+                  onChange={e => setOrderClient(e.target.value)}
+                  className="w-full p-2.5 bg-white dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl text-sm focus:outline-none"
+                >
+                  <option value="">{t('거래처 선택 (없음)')}</option>
+                  {clients.map(c => (
+                    <option key={c.id} value={c.name}>{c.name}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="p-4 bg-neutral-50 dark:bg-neutral-900/50 border-t border-neutral-200 dark:border-neutral-800 flex gap-3">
+              <button onClick={() => setOrderItem(null)} className="flex-1 py-2.5 bg-white dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 rounded-xl text-xs font-bold">{t('취소')}</button>
+              <button
+                onClick={() => {
+                  handleOrderSubmit(orderItem, orderQty, orderClient, appUser?.user_name || "")
+                  setOrderItem(null)
+                }}
+                disabled={isSubmittingOrder}
+                className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-lg disabled:opacity-50"
+              >
+                {isSubmittingOrder ? t('처리 중...') : t('상신 완료')}</button>
             </div>
           </div>
         </div>
