@@ -2,11 +2,11 @@
   "crons": [
     {
       "path": "/api/cron/minutely-dispatcher",
-      "schedule": "* * * * *"
+      "schedule": "0 4 * * *"
     },
     {
       "path": "/api/cron/hourly-dispatcher",
-      "schedule": "0 * * * *"
+      "schedule": "0 18 * * *"
     }
   ]
 }
