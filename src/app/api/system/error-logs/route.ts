@@ -33,22 +33,24 @@ export async function POST(req: NextRequest) {
     const db = getAdminDb();
     const errorLogsRef = db.collection("SystemLogs");
 
-    // 4. Firestore 쿼리 (최근 24시간 내 동일 에러 찾기)
-    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    const existingSnapshot = await errorLogsRef
-      .where("errorHash", "==", errorHash)
-      .where("lastSeenAt", ">", twentyFourHoursAgo)
-      .limit(1)
-      .get();
-
+    // 4. No-index Architecture: Create a document ID based on hash + KST Date
     const now = new Date();
+    // KST 시간 기준 Date 객체 생성
+    const kstOffset = 9 * 60 * 60 * 1000;
+    const kstDate = new Date(now.getTime() + kstOffset);
+    const dateString = kstDate.toISOString().split("T")[0]; // YYYY-MM-DD in KST
+    
+    const docId = `${errorHash}_${dateString}`;
+    const docRef = errorLogsRef.doc(docId);
+    
     // 30일 후 파기(TTL)
     const ttlDate = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
 
-    if (!existingSnapshot.empty) {
+    const docSnap = await docRef.get();
+
+    if (docSnap.exists) {
       // 5-1. 동일 에러 존재 시 count 갱신 (Error Grouping)
-      const doc = existingSnapshot.docs[0];
-      await doc.ref.update({
+      await docRef.update({
         count: FieldValue.increment(1),
         lastSeenAt: now,
         recentIp: ip,
@@ -57,18 +59,18 @@ export async function POST(req: NextRequest) {
       });
     } else {
       // 5-2. 신규 에러 기록 생성
-      await errorLogsRef.add({
+      await docRef.set({
         type: "client_error",
         errorHash,
         message: sanitizedMessage,
         stack: sanitizedStack,
         url: safeUrl,
-        lineno,
-        colno,
-        userAgent,
-        ip,
-        userId,
-        companyCode,
+        lineno: lineno ?? null,
+        colno: colno ?? null,
+        userAgent: userAgent ?? null,
+        ip: ip ?? null,
+        userId: userId ?? null,
+        companyCode: companyCode ?? null,
         count: 1,
         createdAt: now,
         lastSeenAt: now,
