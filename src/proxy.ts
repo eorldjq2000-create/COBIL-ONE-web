@@ -1,54 +1,81 @@
-import { NextResponse } from 'next/server';
-import type { NextRequest } from 'next/server';
+import { NextResponse } from 'next/server'
+import type { NextRequest } from 'next/server'
+
+const locales = ['ko', 'en', 'ja', 'zh']
+const defaultLocale = 'ko'
 
 // 인증 관련, 모바일 전용 경로는 리다이렉트 로직에서 제외
 const AUTH_PATHS = ['/login', '/register', '/register-staff', '/auth', '/pending-approval', '/join-company', '/forgot-password', '/verify-email', '/apply'];
 
-export default function proxy(request: NextRequest) {
-  const url = request.nextUrl.clone();
-  
-  // 정적 파일, API, Next.js 내부 경로, 이미 모바일 경로인 경우 패스
-  if (
-    url.pathname.startsWith('/_next') ||
-    url.pathname.startsWith('/api') ||
-    url.pathname.startsWith('/mobile') ||
-    url.pathname.includes('.') ||
-    AUTH_PATHS.some(p => url.pathname.startsWith(p))
-  ) {
-    return NextResponse.next();
+function getLocale(request: NextRequest): string {
+  // Check cookie first
+  const cookieLocale = request.cookies.get('NEXT_LOCALE')?.value
+  if (cookieLocale && locales.includes(cookieLocale)) {
+    return cookieLocale
   }
 
-  // 모바일 UA 감지
-  const userAgent = request.headers.get('user-agent') || '';
-  const isMobile = /Mobile|Android|iP(hone|od|ad)|IEMobile|BlackBerry|Kindle|Silk-Accelerated|(hpw|web)OS|Opera M(obi|ini)/i.test(userAgent);
-
-  if (isMobile) {
-    const session = request.cookies.get('session_token')?.value;
-    if (!session) {
-      // 미인증 모바일 유저 → 로그인 페이지로 튕겨냄 (Zero-Trust)
-      url.pathname = '/login';
-      return NextResponse.redirect(url);
+  // Very basic accept-language parse
+  const acceptLang = request.headers.get('accept-language')
+  if (acceptLang) {
+    const preferred = acceptLang.split(',')[0].split('-')[0]
+    if (locales.includes(preferred)) {
+      return preferred
     }
-    // 인증된 모바일 유저라면 어떤 경로든 모바일 대시보드로 리다이렉트
-    url.pathname = '/mobile/dashboard';
-    const response = NextResponse.redirect(url);
-    // 디바이스 식별별 분리 캐싱 (엣지 캐시 꼬임 방지)
-    response.headers.set('Vary', 'User-Agent');
-    return response;
   }
 
-  return NextResponse.next();
+  return defaultLocale
+}
+
+export function proxy(request: NextRequest) {
+  const url = request.nextUrl.clone();
+  const { pathname } = request.nextUrl
+
+  // Ignore /api, /_next, /static, public files, etc.
+  if (
+    pathname.startsWith('/_next') ||
+    pathname.startsWith('/api') ||
+    pathname.startsWith('/mobile') ||
+    pathname.includes('.')
+  ) {
+    return NextResponse.next()
+  }
+
+  const isAuthPath = AUTH_PATHS.some(p => pathname.startsWith(p) || pathname.startsWith(`/${defaultLocale}${p}`));
+  
+  // 모바일 UA 감지 로직 (proxy.ts에서 통합)
+  if (!isAuthPath) {
+    const userAgent = request.headers.get('user-agent') || '';
+    const isMobile = /Mobile|Android|iP(hone|od|ad)|IEMobile|BlackBerry|Kindle|Silk-Accelerated|(hpw|web)OS|Opera M(obi|ini)/i.test(userAgent);
+
+    if (isMobile) {
+      const session = request.cookies.get('session_token')?.value;
+      if (!session) {
+        url.pathname = '/login';
+        return NextResponse.redirect(url);
+      }
+      url.pathname = '/mobile/dashboard';
+      const response = NextResponse.redirect(url);
+      response.headers.set('Vary', 'User-Agent');
+      return response;
+    }
+  }
+
+  const pathnameHasLocale = locales.some(
+    (locale) => pathname.startsWith(`/${locale}/`) || pathname === `/${locale}`
+  )
+
+  if (pathnameHasLocale) {
+    return NextResponse.next()
+  }
+
+  const locale = getLocale(request)
+  request.nextUrl.pathname = `/${locale}${pathname}`
+  return NextResponse.redirect(request.nextUrl)
 }
 
 export const config = {
   matcher: [
-    /*
-     * Match all request paths except for the ones starting with:
-     * - api (API routes)
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     */
-    '/((?!api|_next/static|_next/image|favicon.ico).*)',
+    // Skip all internal paths (_next, api, static files)
+    '/((?!_next|api|.*\\.).*)',
   ],
-};
+}
