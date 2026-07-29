@@ -65,17 +65,13 @@ service cloud.firestore {
 
     function canManageWarehouse() {
       let profile = getUserProfile();
-      if (profile == null) return false;
-      if (profile.get('role', null) == 'master' || profile.get('role', null) == 'admin') return true;
-      
-      let perms = profile.get('custom_permissions', {});
+      let perms = profile != null ? profile.get('custom_permissions', {}) : {};
       let hasExplicitPerm = perms.get('canManageWarehouse', null);
       
-      // 명시적으로 부여된 경우(true) 또는 회수된 경우(false) 우선 처리
-      if (hasExplicitPerm != null) return hasExplicitPerm == true;
-      
-      // 미지정 상태일 경우, 기본적으로 부장(6) 이상에게만 기본 허용 (과장 이하는 상세권한 필요)
-      return getPermissionLevel() >= 6;
+      return profile == null ? false :
+             (profile.get('role', null) == 'master' || profile.get('role', null) == 'admin') ? true :
+             (hasExplicitPerm != null) ? (hasExplicitPerm == true) :
+             (getPermissionLevel() >= 6);
     }
     function isMaster() {
       let profile = getUserProfile();
