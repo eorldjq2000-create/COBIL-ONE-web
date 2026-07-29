@@ -18,6 +18,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
     }
 
+    const idempotencyKey = req.headers.get('Idempotency-Key');
+    if (!idempotencyKey) {
+      return NextResponse.json({ error: 'Idempotency-Key header is required' }, { status: 400 });
+    }
+
     const formData = await req.formData();
     const file = formData.get('file') as File | null;
     const companyCode = formData.get('companyCode') as string;
@@ -32,8 +37,14 @@ export async function POST(req: Request) {
     
     // [Phase 13.0] 원본 6개월 보관 요금(100코인) 차감 및 잔고 체크
     const companyRef = adminDb.collection('Companies').doc(companyCode);
+    const idempotencyRef = adminDb.collection('IdempotencyKeys').doc(idempotencyKey);
     const journalId = uuidv4();
     let objectKey = '';
+
+    const idempotencyDoc = await idempotencyRef.get();
+    if (idempotencyDoc.exists) {
+      return NextResponse.json({ error: 'Duplicate request detected' }, { status: 409 });
+    }
 
     // Upload to R2 if file exists
     if (file) {
@@ -70,9 +81,24 @@ export async function POST(req: Request) {
         }
       }
       
-      // 스토리지 업로드 성공 시 100코인 즉각 차감
-      await companyRef.update({
-        ai_token_balance: FieldValue.increment(-100)
+      // 스토리지 업로드 성공 시 100코인 트랜잭션 차감 및 멱등성 락 설정
+      await adminDb.runTransaction(async (t) => {
+        const currentCompanyDoc = await t.get(companyRef);
+        const currentCoins = currentCompanyDoc.data()?.ai_token_balance ?? 0;
+        if (currentCoins < 100) throw new Error('Insufficient coins during transaction');
+
+        const currentIdem = await t.get(idempotencyRef);
+        if (currentIdem.exists) throw new Error('Duplicate request detected during transaction');
+
+        t.update(companyRef, { ai_token_balance: FieldValue.increment(-100) });
+        
+        const expireAt = new Date();
+        expireAt.setDate(expireAt.getDate() + 1);
+        t.set(idempotencyRef, {
+          created_at: FieldValue.serverTimestamp(),
+          expireAt: expireAt,
+          companyCode: companyCode
+        });
       });
     }
 
@@ -95,6 +121,12 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: true, id: journalId });
   } catch (error: any) {
     console.error('OCR Submit Error:', error);
+    if (error.message === 'Insufficient coins during transaction') {
+       return NextResponse.json({ error: '영수증 원본 보관을 위한 잔여 코인(100코인)이 부족합니다.' }, { status: 402 });
+    }
+    if (error.message === 'Duplicate request detected during transaction') {
+       return NextResponse.json({ error: 'Duplicate request detected' }, { status: 409 });
+    }
     return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
   }
 }

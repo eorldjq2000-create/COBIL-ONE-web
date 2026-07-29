@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from '@/contexts/AuthContext';
 import { db, auth } from '@/lib/firebase';
-import { collection, query, orderBy, onSnapshot, doc, updateDoc } from 'firebase/firestore';
+import { collection, query, orderBy, onSnapshot, doc, limit, startAfter } from 'firebase/firestore';
 import toast from 'react-hot-toast';
 import { reportError } from '@/lib/logger';
 import { useCoinConfirm } from '@/contexts/CoinConfirmContext';
@@ -50,22 +50,70 @@ export const useJournalEntries = () => {
   
   const [entries, setEntries] = useState<any[]>([]);
   const [isUploading, setIsUploading] = useState(false);
+  const [lastVisible, setLastVisible] = useState<any>(null);
+  const [hasMore, setHasMore] = useState(true);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
 
+  // 🚀 [Phase 6] 100건 제한 룰에 맞춘 limit(50) 쿼리 및 최초 구독
   useEffect(() => {
     if (!appUser?.company_code) return;
     
     const q = query(
       collection(db, 'Companies', appUser.company_code, 'JournalEntries'),
-      orderBy('created_at', 'desc')
+      orderBy('created_at', 'desc'),
+      limit(50)
     );
     
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
       setEntries(data);
+      if (snapshot.docs.length > 0) {
+        setLastVisible(snapshot.docs[snapshot.docs.length - 1]);
+      }
+      setHasMore(snapshot.docs.length === 50);
     });
     
     return () => unsubscribe();
   }, [appUser]);
+
+  // 🚀 [Phase 6] 무한 스크롤 / Load More 커서 페이지네이션
+  const loadMore = async () => {
+    if (!appUser?.company_code || !lastVisible || !hasMore || isLoadingMore) return;
+    
+    setIsLoadingMore(true);
+    try {
+      const { getDocs } = await import('firebase/firestore');
+      const nextQ = query(
+        collection(db, 'Companies', appUser.company_code, 'JournalEntries'),
+        orderBy('created_at', 'desc'),
+        startAfter(lastVisible),
+        limit(50)
+      );
+      
+      const snapshot = await getDocs(nextQ);
+      const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      
+      setEntries(prev => {
+        // 기존 데이터와 병합하되 중복 제거 (방어 코드)
+        const newEntries = [...prev];
+        data.forEach(item => {
+          if (!newEntries.some(e => e.id === item.id)) {
+            newEntries.push(item);
+          }
+        });
+        return newEntries;
+      });
+      
+      if (snapshot.docs.length > 0) {
+        setLastVisible(snapshot.docs[snapshot.docs.length - 1]);
+      }
+      setHasMore(snapshot.docs.length === 50);
+    } catch (err) {
+      console.error("Load more failed", err);
+    } finally {
+      setIsLoadingMore(false);
+    }
+  };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const inputElement = e.target;
@@ -155,6 +203,9 @@ export const useJournalEntries = () => {
   return {
     entries,
     isUploading,
+    hasMore,
+    isLoadingMore,
+    loadMore,
     handleFileUpload,
     handleStatusChange,
     appUser

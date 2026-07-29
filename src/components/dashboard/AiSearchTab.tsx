@@ -15,6 +15,7 @@ import { useExcelUploader } from "@/hooks/useExcelUploader";
 import { useAiContextBuilder } from "@/hooks/useAiContextBuilder";
 import { useAiSearchDownloads, usePermissionGuard, useDownloadTriggers } from "@/hooks/useAiSearchDownloads";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { hasPermission } from "@/utils/permissions";
 
 interface LocalAiState {
   isAiActive: boolean;
@@ -418,10 +419,13 @@ export default function AiSearchTab({
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 w-full">
               {matchedShortcuts.slice(0, 6).map(shortcut => {
-                const isLocked = shortcut.moduleId !== "core" && !(appUser?.activeModules?.[shortcut.moduleId]?.status === "ACTIVE");
+                const isSubLocked = shortcut.moduleId !== "core" && !(appUser?.activeModules?.[shortcut.moduleId]?.status === "ACTIVE");
+                const isPermLocked = shortcut.permissionKey ? !hasPermission(appUser as any, shortcut.permissionKey) : false;
+                const isLocked = isSubLocked || isPermLocked;
+                
                 return (
                   <button key={shortcut.name} onClick={() => handleShortcutClick(shortcut)}
-                    className="bg-white/80 dark:bg-neutral-900/60 hover:bg-white dark:hover:bg-neutral-900 border border-neutral-200/60 dark:border-neutral-800 p-3 rounded-xl text-left transition-all hover:scale-[1.02] flex items-center justify-between gap-2 shadow-sm">
+                    className={`bg-white/80 dark:bg-neutral-900/60 hover:bg-white dark:hover:bg-neutral-900 border border-neutral-200/60 dark:border-neutral-800 p-3 rounded-xl text-left transition-all hover:scale-[1.02] flex items-center justify-between gap-2 shadow-sm ${isLocked ? 'opacity-60' : ''}`}>
                     <div className="min-w-0">
                       <span className="text-xs font-bold text-neutral-800 dark:text-neutral-200 truncate block">{shortcut.name}</span>
                       <span className="text-[10px] text-neutral-400 dark:text-neutral-500 truncate block mt-0.5">{shortcut.desc}</span>

@@ -3,6 +3,7 @@
 import React, { Suspense } from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
 import { useAuth } from '@/contexts/AuthContext';
+import PermissionGuard from '@/components/PermissionGuard';
 import { useApprovalDashboard } from '@/hooks/useApprovalDashboard';
 import ApprovalSidebar from '@/components/approval/ApprovalSidebar';
 import ApprovalDocTable from '@/components/approval/ApprovalDocTable';
@@ -187,9 +188,11 @@ export default function ApprovalPage() {
   const { t } = useLanguage();
   return (
     <SubscriptionGuard moduleId="approval">
-      <Suspense fallback={<div className="p-8 text-center text-gray-500">{t('결재 모듈 로딩 중...')}</div>}>
-        <ApprovalContent />
-      </Suspense>
+      <PermissionGuard permissionKey="canViewApproval">
+        <Suspense fallback={<div className="p-8 text-center text-gray-500">{t('결재 모듈 로딩 중...')}</div>}>
+          <ApprovalContent />
+        </Suspense>
+      </PermissionGuard>
     </SubscriptionGuard>
   );
 }

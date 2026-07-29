@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { FolderClosed, X } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -19,11 +20,16 @@ export default function MoveItemsModal({
 }: MoveItemsModalProps) {
     const { t } = useLanguage();
   const [selectedFolder, setSelectedFolder] = useState("");
+  const [mounted, setMounted] = useState(false);
 
-  if (!isOpen) return null;
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
+  if (!isOpen || !mounted) return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
       <div className="bg-white dark:bg-neutral-900 w-full max-w-md rounded-2xl shadow-xl overflow-hidden border border-neutral-200 dark:border-neutral-800 animate-in zoom-in-95 duration-200">
         <div className="p-5 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800/30 flex items-center justify-between">
           <h3 className="text-lg font-bold text-neutral-900 dark:text-white flex items-center gap-2">
@@ -69,6 +75,7 @@ export default function MoveItemsModal({
             {t('이동 실행')}</button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

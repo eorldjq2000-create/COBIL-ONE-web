@@ -11,6 +11,7 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { toast } from 'sonner'
 import { useLanguage } from '@/contexts/LanguageContext'
+import { useDynamicMenu } from '@/hooks/useDynamicMenu'
 
 interface NavItemProps {
   href: string
@@ -115,6 +116,9 @@ export default function SidebarMenuList({
   handleLogout
 }: SidebarMenuListProps) {
   const { t } = useLanguage()
+  const { menus: dynamicMenus, isLoading: dynamicMenuLoading } = useDynamicMenu()
+
+  // Use this to check active state based on search params
   const searchParams = useSearchParams()
   const [activeTab, setActiveTab] = useState<string | null>(searchParams ? searchParams.get('tab') : null)
 
@@ -166,10 +170,15 @@ export default function SidebarMenuList({
     setUpgradeFeature(featureName)
   }
 
+  const handleLockedMenuClick = (menuName: string) => {
+    toast.error(t('해당 메뉴에 대한 접근 권한이 없습니다.'))
+  }
+
   // ERP 모듈별 메뉴 구성 (7대 모듈 정합 라우팅 맵)
   const erpModules = [
     {
       key: "warehouse",
+      permissionKey: "canViewWarehouse",
       label: t('mod.warehouse'),
       icon: Package,
       enabled: true,
@@ -182,6 +191,7 @@ export default function SidebarMenuList({
     },
     {
       key: "scm",
+      permissionKey: "canViewLogistics",
       label: t('mod.scm'),
       icon: Package,
       enabled: hasModule("scm"),
@@ -198,6 +208,7 @@ export default function SidebarMenuList({
     },
     {
       key: "production",
+      permissionKey: "canViewProduction",
       label: t('mod.production'),
       icon: FolderTree,
       enabled: hasModule("production"),
@@ -210,6 +221,7 @@ export default function SidebarMenuList({
     },
     {
       key: "sales",
+      permissionKey: "canViewSales",
       label: t('mod.sales'),
       icon: Briefcase,
       enabled: hasModule("sales"),
@@ -222,6 +234,7 @@ export default function SidebarMenuList({
     },
     {
       key: "finance",
+      permissionKey: "canViewFinance",
       label: t('mod.finance'),
       icon: Calculator,
       enabled: hasModule("finance"),
@@ -238,6 +251,7 @@ export default function SidebarMenuList({
     },
     {
       key: "hr",
+      permissionKey: "canViewHR",
       label: t('mod.hr'),
       icon: Users,
       enabled: hasModule("hr"),
@@ -256,6 +270,7 @@ export default function SidebarMenuList({
     },
     {
       key: "approval",
+      permissionKey: "canViewApproval",
       label: t('mod.approval'),
       icon: FileCheck,
       enabled: hasModule("approval"),
@@ -304,7 +319,10 @@ export default function SidebarMenuList({
               return null
             }
 
-            const isModuleActive = mod.enabled
+            // 모듈 접근 권한 검사 (permissionKey가 지정된 경우만 검사)
+            const hasModulePermission = (mod as any).permissionKey ? hasPermission(appUser, (mod as any).permissionKey as any) : true;
+
+            const isModuleActive = mod.enabled && hasModulePermission;
             const isExpanded = expandedErpModule === mod.key
             const Icon = mod.icon
 
@@ -329,9 +347,14 @@ export default function SidebarMenuList({
                   <Link 
                     href={mod.href}
                     onClick={(e) => {
-                      if (!isModuleActive) {
+                      if (!mod.enabled) {
                         e.preventDefault()
                         onLockClick(mod.label)
+                        return
+                      }
+                      if (!hasModulePermission) {
+                        e.preventDefault()
+                        handleLockedMenuClick(mod.label)
                         return
                       }
                       onClose()
@@ -360,8 +383,12 @@ export default function SidebarMenuList({
               <div key={mod.key} className="space-y-1">
                 <button 
                   onClick={() => {
-                    if (!isModuleActive) {
+                    if (!mod.enabled) {
                       onLockClick(mod.label)
+                      return
+                    }
+                    if (!hasModulePermission) {
+                      handleLockedMenuClick(mod.label)
                       return
                     }
                     toggleErpModule(mod.key)
@@ -390,6 +417,11 @@ export default function SidebarMenuList({
                         if ((sub as any).isLocked) {
                           e.preventDefault()
                           toast.error(t('해당 메뉴에 접근할 수 있는 권한이 없습니다.'))
+                          return
+                        }
+                        if (!hasModulePermission) {
+                          e.preventDefault()
+                          handleLockedMenuClick(sub.label)
                           return
                         }
                         onClose()

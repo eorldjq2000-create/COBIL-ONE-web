@@ -1,8 +1,8 @@
 import { useState, useEffect, useDeferredValue, useMemo, useRef } from "react";
-import { collection, query, onSnapshot, doc, runTransaction, where, addDoc, updateDoc, serverTimestamp, writeBatch, deleteDoc, getDocs } from "firebase/firestore";
-import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
+import { useItemPagination } from "./useItemPagination";
+import { useOfflineDispatcher } from "./useOfflineDispatcher";
 
 export interface Item {
   item_id: string;
@@ -24,10 +24,10 @@ export function useItemTable(listId: string, folderId: string) {
   const { appUser } = useAuth();
   const companyCode = appUser?.company_code;
 
-  const [items, setItems] = useState<Item[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { items, loading, loadingMore, hasMore, indexError, loadMore, refresh, setItems } = useItemPagination(companyCode, listId, folderId);
+  const { dispatchApi } = useOfflineDispatcher();
+
   const [searchQuery, setSearchQuery] = useState("");
-  const [indexError, setIndexError] = useState<string | null>(null);
 
   // Inline Edit
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -63,51 +63,14 @@ export function useItemTable(listId: string, folderId: string) {
   const [selectedItemIds, setSelectedItemIds] = useState<Set<string>>(new Set());
   const [lastSelectedId, setLastSelectedId] = useState<string | null>(null);
 
-  // Pagination
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 50;
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchQuery]);
+  // Pagination is handled by useItemPagination, so no fetch logic here.
 
   // Sort
   const [sortColumn, setSortColumn] = useState<"item_name" | "sku_code" | "quantity" | "safety_stock" | "status" | "expiration_date" | "target_client" | "price">("item_name");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
 
-  // Fetch Items
-  useEffect(() => {
-    if (!companyCode || !listId || !folderId) return;
-    setLoading(true);
-    setIndexError(null);
+  // Pagination is handled by useItemPagination, so no fetch logic here.
 
-    let itemsQuery: any;
-    if (folderId === "all") {
-      itemsQuery = query(collection(db, "Companies", companyCode, "Lists", listId, "Items"));
-    } else {
-      itemsQuery = query(
-        collection(db, "Companies", companyCode, "Lists", listId, "Items"),
-        where("folder_id", "==", folderId)
-      );
-    }
-
-    const unsubscribe = onSnapshot(itemsQuery, (snapshot: any) => {
-      const data = snapshot.docs.map(doc => ({
-        item_id: doc.id,
-        ...doc.data()
-      })) as Item[];
-      setItems(data);
-      setLoading(false);
-    }, (error: any) => {
-      console.error(error);
-      setLoading(false);
-      if (error.message && error.message.includes("indexes?create")) {
-        setIndexError(error.message);
-      }
-    });
-
-    return () => unsubscribe();
-  }, [companyCode, listId, folderId]);
 
   const handleSort = (col: typeof sortColumn) => {
     if (sortColumn === col) {
@@ -128,26 +91,20 @@ export function useItemTable(listId: string, folderId: string) {
     }
 
     try {
-      const docRef = doc(db, "Companies", companyCode, "Lists", listId, "Items", item.item_id);
-      let updatePayload: any = {};
+      await dispatchApi("/api/inventory/items", "PUT", {
+        companyCode,
+        listId,
+        itemId: item.item_id,
+        updateData: updatePayload
+      });
 
-      if (field === "quantity" || field === "safety_stock" || field === "max_stock" || field === "price") {
-        const num = Number(cleanVal);
-        if (isNaN(num)) {
-          toast.error("숫자 형식으로 입력해주세요.");
-          return;
-        }
-        updatePayload[field] = num;
-      } else {
-        updatePayload[field!] = cleanVal;
-      }
+      setItems(prev => prev.map(p => p.item_id === item.item_id ? { ...p, ...updatePayload } : p));
 
-      updatePayload.updated_at = serverTimestamp();
-      await updateDoc(docRef, updatePayload);
+
       toast.success("수정 사항이 저장되었습니다.");
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
-      toast.error("저장 중 오류가 발생했습니다.");
+      toast.error(e.message || "저장 중 오류가 발생했습니다.");
     } finally {
       setEditingId(null);
       setEditField(null);
@@ -161,51 +118,25 @@ export function useItemTable(listId: string, folderId: string) {
       return;
     }
     try {
-      const docRef = doc(db, "Companies", companyCode, "Lists", listId, "Items", item.item_id);
+      const idempotencyKey = crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substring(2);
       
-      const safetyStock = item.safety_stock || 0;
-      const status = qty <= safetyStock ? (qty === 0 ? "품절" : "부족") : "정상";
-      
-      await runTransaction(db, async (transaction) => {
-        const itemDoc = await transaction.get(docRef);
-        if (!itemDoc.exists()) throw new Error("Document does not exist!");
-        
-        const currentQty = itemDoc.data().quantity || 0;
-        
-        transaction.update(docRef, {
-          quantity: qty,
-          unit: unit,
-          status: status,
-          updated_at: serverTimestamp()
-        });
-
-        // Add history log only if quantity actually changed
-        if (currentQty !== qty) {
-          const type = qty > currentQty ? "IN" : "OUT";
-          const diff = Math.abs(qty - currentQty);
-          const txLogRef = doc(collection(db, "Companies", companyCode, "Inventory_Transactions"));
-          transaction.set(txLogRef, {
-            company_code: companyCode,
-            list_id: listId,
-            item_id: item.item_id,
-            item_name: item.item_name,
-            sku_code: item.sku_code || null,
-            type,
-            quantity: diff,
-            prev_quantity: currentQty,
-            next_quantity: qty,
-            memo: "관리자 직접 재고수정",
-            created_at: serverTimestamp(),
-            created_by: appUser?.uid || null,
-            manager_name: appUser?.user_name || null
-          });
-        }
+      await dispatchApi("/api/inventory/transactions", "POST", {
+        companyCode,
+        listId,
+        item,
+        qty,
+        newUnit: unit,
+        memo: "관리자 직접 재고수정",
+        idempotencyKey
       });
+
+      setItems(prev => prev.map(p => p.item_id === item.item_id ? { ...p, quantity: qty, unit: unit || p.unit } : p));
+
       
       toast.success("수량 및 단위가 저장되었습니다.");
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
-      toast.error("저장 중 오류가 발생했습니다.");
+      toast.error(e.message || "저장 중 오류가 발생했습니다.");
     } finally {
       setEditingId(null);
       setEditField(null);
@@ -222,9 +153,11 @@ export function useItemTable(listId: string, folderId: string) {
 
     setIsAddingItem(true);
     try {
-      await addDoc(collection(db, "Companies", companyCode, "Lists", listId, "Items"), {
-        folder_id: folderId,
-        company_code: companyCode,
+      const status = newItem.quantity <= newItem.safety_stock ? (newItem.quantity === 0 ? "품절" : "부족") : "정상";
+      const payload = {
+        companyCode,
+        listId,
+        folderId,
         item_name: newItem.item_name.trim(),
         sku_code: newItem.sku_code.trim(),
         quantity: newItem.quantity,
@@ -234,10 +167,15 @@ export function useItemTable(listId: string, folderId: string) {
         max_stock: newItem.max_stock,
         expiration_date: newItem.expiration_date || null,
         target_client: newItem.target_client || null,
-        status: newItem.quantity <= newItem.safety_stock ? (newItem.quantity === 0 ? "품절" : "부족") : "정상",
-        created_at: serverTimestamp(),
-        updated_at: serverTimestamp()
-      });
+        status
+      };
+
+      const res = await dispatchApi("/api/inventory/items", "POST", payload);
+
+      if (res.id) {
+        setItems(prev => [{ ...payload, item_id: res.id, updated_at: new Date() } as Item, ...prev]);
+      }
+
       toast.success("신규 자재가 성공적으로 등록되었습니다.");
       setIsAdding(false);
       setNewItem({
@@ -251,9 +189,9 @@ export function useItemTable(listId: string, folderId: string) {
         expiration_date: "",
         target_client: ""
       });
-    } catch (error) {
+    } catch (error: any) {
       console.error(error);
-      toast.error("자재 등록 실패");
+      toast.error(error.message || "자재 등록 실패");
     } finally {
       setIsAddingItem(false);
     }
@@ -262,15 +200,22 @@ export function useItemTable(listId: string, folderId: string) {
   const handleDeleteItem = async (item: Item) => {
     if (!companyCode || !listId) return;
     try {
-      await deleteDoc(doc(db, "Companies", companyCode, "Lists", listId, "Items", item.item_id));
+      await dispatchApi("/api/inventory/items", "DELETE", {
+        companyCode,
+        listId,
+        itemId: item.item_id
+      });
+      
+      setItems(prev => prev.filter(p => p.item_id !== item.item_id));
+
       toast.success(`"${item.item_name}" 자재가 삭제되었습니다.`);
       
       const newSelected = new Set(selectedItemIds);
       newSelected.delete(item.item_id);
       setSelectedItemIds(newSelected);
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
-      toast.error("삭제 실패");
+      toast.error(e.message || "삭제 실패");
     } finally {
       setItemToDelete(null);
     }
@@ -279,21 +224,22 @@ export function useItemTable(listId: string, folderId: string) {
   const handleMoveItems = async (targetFolderId: string) => {
     if (!companyCode || !listId || selectedItemIds.size === 0) return;
     try {
-      const batch = writeBatch(db);
-      selectedItemIds.forEach(id => {
-        const ref = doc(db, "Companies", companyCode, "Lists", listId, "Items", id);
-        batch.update(ref, {
-          folder_id: targetFolderId,
-          updated_at: serverTimestamp()
-        });
+      await dispatchApi("/api/inventory/items", "PUT", {
+        companyCode,
+        listId,
+        isMultiMove: true,
+        itemIds: Array.from(selectedItemIds),
+        folderId: targetFolderId
       });
-      await batch.commit();
+      
+      refresh(); // Reload to apply folder changes
+
       toast.success(`${selectedItemIds.size}개 자재가 이동되었습니다.`);
       setSelectedItemIds(new Set());
       setIsMoveModalOpen(false);
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
-      toast.error("이동 중 오류 발생");
+      toast.error(e.message || "이동 중 오류 발생");
     }
   };
 
@@ -307,48 +253,28 @@ export function useItemTable(listId: string, folderId: string) {
 
     setIsSubmittingTx(true);
     try {
-      const itemRef = doc(db, "Companies", companyCode, "Lists", listId, "Items", item.item_id);
+      const idempotencyKey = crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substring(2);
       
-      await runTransaction(db, async (transaction) => {
-        const itemDoc = await transaction.get(itemRef);
-        if (!itemDoc.exists()) throw new Error("Document does not exist!");
-        
-        const currentQty = itemDoc.data().quantity || 0;
-        let newQty = currentQty;
-        if (type === "IN") {
-          newQty += qty;
-        } else {
-          if (currentQty < qty) throw new Error("재고가 부족합니다.");
-          newQty -= qty;
-        }
-
-        const safetyStock = itemDoc.data().safety_stock || 0;
-        const status = newQty <= safetyStock ? (newQty === 0 ? "품절" : "부족") : "정상";
-
-        transaction.update(itemRef, {
-          quantity: newQty,
-          status,
-          updated_at: serverTimestamp()
-        });
-
-        // Add history log
-        const txLogRef = doc(collection(db, "Companies", companyCode, "Inventory_Transactions"));
-        transaction.set(txLogRef, {
-          company_code: companyCode,
-          list_id: listId,
-          item_id: item.item_id,
-          item_name: item.item_name,
-          sku_code: item.sku_code || null,
-          type,
-          quantity: qty,
-          prev_quantity: currentQty,
-          next_quantity: newQty,
-          memo: memo.trim() || null,
-          created_at: serverTimestamp(),
-          created_by: appUser?.uid || null,
-          manager_name: appUser?.user_name || null
-        });
+      await dispatchApi("/api/inventory/transactions", "POST", {
+        companyCode,
+        listId,
+        item,
+        type,
+        qty,
+        memo: memo.trim() || null,
+        idempotencyKey
       });
+
+      // Optimistic update
+      setItems(prev => prev.map(p => {
+        if (p.item_id === item.item_id) {
+          let newQty = p.quantity;
+          if (type === "IN") newQty += qty;
+          else newQty -= qty;
+          return { ...p, quantity: newQty };
+        }
+        return p;
+      }));
 
       toast.success(`${type === "IN" ? "입고" : "출고"} 처리가 완료되었습니다.`);
     } catch (error: any) {
@@ -369,23 +295,18 @@ export function useItemTable(listId: string, folderId: string) {
 
     setIsSubmittingOrder(true);
     try {
-      await addDoc(collection(db, "Companies", companyCode, "OrderRequests"), {
-        company_code: companyCode,
-        item_id: item.item_id,
-        item_name: item.item_name,
-        sku_code: item.sku_code || null,
-        quantity: qty,
-        unit: item.unit || "개",
-        client_name: orderClient || null,
-        manager_name: managerName || null,
-        status: "PENDING",
-        created_at: serverTimestamp(),
-        created_by: appUser?.uid || null
+      await dispatchApi("/api/inventory/orders", "POST", {
+        companyCode,
+        item,
+        qty,
+        orderClient: orderClient || null,
+        managerName: managerName || null
       });
+
       toast.success("발주 요청 상신이 완료되었습니다.");
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
-      toast.error("발주 요청 실패");
+      toast.error(e.message || "발주 요청 실패");
     } finally {
       setIsSubmittingOrder(false);
     }
@@ -425,12 +346,6 @@ export function useItemTable(listId: string, folderId: string) {
     });
   }, [filteredItems, sortColumn, sortDirection]);
 
-  const paginatedItems = useMemo(() => {
-    return sortedItems.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
-  }, [sortedItems, currentPage]);
-
-  const totalPages = Math.max(1, Math.ceil(sortedItems.length / itemsPerPage));
-
   return {
     items,
     loading,
@@ -462,13 +377,13 @@ export function useItemTable(listId: string, folderId: string) {
     setSelectedItemIds,
     lastSelectedId,
     setLastSelectedId,
-    currentPage,
-    setCurrentPage,
     sortColumn,
     sortDirection,
     handleSort,
-    paginatedItems,
-    totalPages,
+    sortedItems, // Use this instead of paginatedItems
+    loadingMore,
+    hasMore,
+    loadMore,
     companyCode,
     handleSaveEdit,
     handleSaveQuantityAndUnit,

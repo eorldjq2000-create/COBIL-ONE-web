@@ -2,6 +2,26 @@ import { NextResponse, NextRequest } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { FieldValue } from 'firebase-admin/firestore';
+import { z } from 'zod';
+import { logAuditAction } from '@/utils/auditLogger';
+
+// 🚀 [Phase 5] 클라이언트 변조 방어 Zod 스키마 (엄격한 타입 검증)
+const JournalEntrySchema = z.object({
+  type: z.enum(['income', 'expense', 'transfer']),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)'),
+  total_amount: z.number().int().nonnegative('Amount must be a positive integer or 0'),
+  client_id: z.string().optional().nullable(),
+  project_id: z.string().optional().nullable(),
+  description: z.string().min(1, 'Description is required'),
+  receipt_url: z.string().url().optional().nullable(),
+  method: z.string().optional().nullable(),
+  tax_amount: z.number().optional().nullable(),
+  supply_amount: z.number().optional().nullable(),
+  category: z.string().optional().nullable(),
+  notes: z.string().optional().nullable()
+}).passthrough(); // 허용되지 않은 추가 필드에 대해서는 통과시키되 필수 필드는 검증 (유연성 확보)
+
+const PayloadSchema = z.union([JournalEntrySchema, z.array(JournalEntrySchema)]);
 
 export async function GET(req: NextRequest) {
   try {
@@ -52,21 +72,32 @@ export async function POST(req: NextRequest) {
 
     const idempotencyRef = db.collection('Companies').doc(cc).collection('IdempotentKeys').doc(idempotencyKey);
     
-    const body = await req.json();
+    let body = await req.json();
+    
+    // 🚀 [Phase 5] 페이로드 Zod 검증 (오프라인 큐 변조 차단)
+    const validationResult = PayloadSchema.safeParse(body);
+    if (!validationResult.success) {
+      console.warn('Zod validation failed:', validationResult.error.format());
+      return NextResponse.json({ 
+        error: 'Invalid payload: Data tampering detected or incorrect format',
+        details: validationResult.error.format()
+      }, { status: 400 });
+    }
+    
+    // 검증된 깨끗한 데이터로 치환 (정제)
+    body = validationResult.data;
 
     const result = await db.runTransaction(async (transaction) => {
       // 1. 중복 요청 확인
       const ikeyDoc = await transaction.get(idempotencyRef);
       if (ikeyDoc.exists) {
-        throw new Error('Already processed (idempotency hit)');
+        const data = ikeyDoc.data();
+        throw new Error(JSON.stringify({ 
+          message: 'Already processed (idempotency hit)', 
+          ids: data?.ids || [], 
+          isArray: data?.isArray || false 
+        }));
       }
-
-      // 2. 키 잠금(등록)
-      transaction.set(idempotencyRef, {
-        createdAt: FieldValue.serverTimestamp(),
-        api: 'journal-entries',
-        uid
-      });
 
       const newIds: string[] = [];
 
@@ -81,6 +112,18 @@ export async function POST(req: NextRequest) {
             creator_name: userData.name || (userData as any).user_name || '관리자'
           });
           newIds.push(newEntryRef.id);
+          
+          logAuditAction(transaction, db, {
+            companyCode: cc,
+            branchCode: userData.branch_code || 'HQ',
+            uid,
+            name: userData.name || 'Unknown',
+            rank: userData.position_name || '사원',
+            module: 'JournalEntries',
+            action: 'CREATE',
+            documentId: newEntryRef.id,
+            afterData: entry
+          });
         });
       } else {
         // Single insert
@@ -92,7 +135,28 @@ export async function POST(req: NextRequest) {
           creator_name: userData.name || (userData as any).user_name || '관리자'
         });
         newIds.push(newEntryRef.id);
+        
+        logAuditAction(transaction, db, {
+          companyCode: cc,
+          branchCode: userData.branch_code || 'HQ',
+          uid,
+          name: userData.name || 'Unknown',
+          rank: userData.position_name || '사원',
+          module: 'JournalEntries',
+          action: 'CREATE',
+          documentId: newEntryRef.id,
+          afterData: body
+        });
       }
+
+      // 2. 키 잠금(등록) - ID가 생성된 후 등록
+      transaction.set(idempotencyRef, {
+        createdAt: FieldValue.serverTimestamp(),
+        api: 'journal-entries',
+        uid,
+        ids: newIds,
+        isArray: Array.isArray(body)
+      });
 
       return { success: true, count: newIds.length, ids: newIds, isArray: Array.isArray(body) };
     });
@@ -105,8 +169,16 @@ export async function POST(req: NextRequest) {
 
   } catch (error: any) {
     console.error('POST journal-entries API error:', error);
+    if (error.message.startsWith('{') && error.message.includes('Already processed')) {
+      const parsed = JSON.parse(error.message);
+      if (parsed.isArray) {
+        return NextResponse.json({ success: true, bypassed: true, count: parsed.ids.length, ids: parsed.ids }, { status: 200 });
+      } else {
+        return NextResponse.json({ success: true, bypassed: true, id: parsed.ids[0] }, { status: 200 });
+      }
+    }
     if (error.message === 'Already processed (idempotency hit)') {
-      return NextResponse.json({ success: true, message: error.message }, { status: 200 });
+      return NextResponse.json({ success: true, bypassed: true, message: error.message }, { status: 200 });
     }
     return NextResponse.json({ error: error.message }, { status: 500 });
   }

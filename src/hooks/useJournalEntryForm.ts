@@ -4,6 +4,7 @@ import { auth } from '@/lib/firebase';
 import { AccountModel } from '@/lib/defaultAccounts';
 import { toast } from 'sonner';
 import { useOfflineSyncQueue } from './useOfflineSyncQueue';
+import { v4 as uuidv4 } from 'uuid';
 
 interface ClientModel {
   id: string;
@@ -195,7 +196,8 @@ export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null
         const res = await fetch('/api/finance/journal/ocr-submit', {
           method: 'POST',
           headers: {
-            'Authorization': `Bearer ${token}`
+            'Authorization': `Bearer ${token}`,
+            'Idempotency-Key': uuidv4()
           },
           body: formData
         });
@@ -218,7 +220,8 @@ export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              'Authorization': `Bearer ${token}`
+              'Authorization': `Bearer ${token}`,
+              'Idempotency-Key': uuidv4()
             },
             body: JSON.stringify(payload)
           });

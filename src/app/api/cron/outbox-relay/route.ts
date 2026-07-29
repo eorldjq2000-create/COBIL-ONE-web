@@ -83,13 +83,14 @@ export async function GET(request: NextRequest) {
     const staleTime = new Date(Date.now() - 30 * 60 * 1000).toISOString();
     const reservationsSnap = await adminDb.collectionGroup("InventoryReservations")
       .where("status", "==", "RESERVED")
-      .where("created_at", "<", staleTime)
-      .limit(CLEANUP_LIMIT)
+      .limit(500)
       .get();
 
     for (const doc of reservationsSnap.docs) {
-      bulkWriter.update(doc.ref, { status: "RELEASED", released_at: new Date().toISOString() });
-      fsProcessedCount++;
+      if (doc.data().created_at < staleTime) {
+        bulkWriter.update(doc.ref, { status: "RELEASED", released_at: new Date().toISOString() });
+        fsProcessedCount++;
+      }
     }
 
     // 3-2. Firestore TransactionalOutbox PENDING 이벤트 발송 및 처리 완료 (Collection Group)

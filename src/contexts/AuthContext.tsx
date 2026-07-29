@@ -67,6 +67,7 @@ export interface AppUser {
   activeModules?: Record<string, { status: 'ACTIVE' | 'EXPIRED' | 'INACTIVE' | 'TRIAL', expiresAt?: any }>;
   serviceCredits?: number;
   ai_token_balance?: number;
+  companyDefaultWriteRank?: number;
 }
 
 interface AuthContextType {
@@ -212,6 +213,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               is_blocked: baseUserData.is_blocked || false,
               is_approved: baseUserData.is_approved !== false,
               custom_permissions: baseUserData.custom_permissions || null,
+              companyDefaultWriteRank: companyDataCache?.permissionSettings?.defaultWriteRankLevel ?? 4,
             });
           } else if (isAdminFlag) {
              setAppUser({
@@ -241,6 +243,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               is_blocked: false,
               is_approved: true,
               custom_permissions: null,
+              companyDefaultWriteRank: 1, // 마스터는 가장 낮은 기준치
             });
           }
         };
@@ -259,12 +262,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         let unsubscribeCompany: (() => void) | null = null;
 
+        let prevRole: string | undefined = undefined;
+        let prevPermLevel: number | undefined = undefined;
+
         const unsubscribeAppUser = onSnapshot(doc(db, "Users", user.uid), (docSnap) => {
           if (offlineTimeout) clearTimeout(offlineTimeout);
           if (docSnap.exists()) {
             baseUserData = docSnap.data();
             
-            // 회원 탈퇴 여부 검증 가드
             if (baseUserData && baseUserData.is_withdrawn === true) {
               signOut(auth).then(() => {
                 toast.error("탈퇴 처리된 계정입니다. 고객센터로 문의해 주세요.");
@@ -272,6 +277,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               });
               return;
             }
+            
+            // Check for stale token condition
+            const currentRole = baseUserData?.role;
+            const currentPermLevel = baseUserData?.permission_level;
+            
+            if (prevRole !== undefined && prevPermLevel !== undefined) {
+              if (prevRole !== currentRole || prevPermLevel !== currentPermLevel) {
+                console.log("권한 변경 감지. 토큰 강제 갱신(Force Refresh) 실행...");
+                user.getIdToken(true).catch(console.error);
+              }
+            }
+            
+            prevRole = currentRole;
+            prevPermLevel = currentPermLevel;
             
             // Concurrent Login Check
             if (typeof window !== "undefined") {

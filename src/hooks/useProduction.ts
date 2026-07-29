@@ -9,9 +9,9 @@ import {
 import { toast } from 'sonner'
 import { useSearchParams, useRouter } from 'next/navigation'
 import * as XLSX from 'xlsx'
-import { parseExcelFile } from '@/lib/excelUtils'
 import { useAuth } from '@/contexts/AuthContext'
 import { useFeatureFlags } from '@/contexts/FeatureFlagContext'
+import { hasPermission } from '@/utils/permissions'
 import { DEMO_BOMS, DEMO_PRODUCTION_ORDERS } from '@/lib/demoData'
 
 
@@ -43,9 +43,8 @@ export function useProduction() {
   const { isDemoMode } = useFeatureFlags()
   const searchParams = useSearchParams()
 
-  const router = useRouter()
-  
-  const hasCustomPermission = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewProduction !== false
+  const hasCustomPermission = hasPermission(appUser, 'canViewProduction', appUser?.companyDefaultWriteRank)
+  const canWriteProduction = hasPermission(appUser, 'canWriteProduction', appUser?.companyDefaultWriteRank)
   const isDirectorOrAbove = appUser?.role === 'master' || appUser?.rank === '대표' || appUser?.rank === '이사'
   const myBranch = (appUser as any)?.branch || '본사'
 
@@ -409,17 +408,18 @@ export function useProduction() {
     setBomForm,
     orderForm,
     setOrderForm,
-    loadAll,
+    hasCustomPermission,
+    canWriteProduction,
+    isDirectorOrAbove,
     handleBomAdd,
     handleOrderCreate,
     handleBomMove,
     handleOrderMove,
     handleStatusChange,
     handleProductionExcelUpload,
+    loadAll,
     downloadOrdersExcel,
     filteredBoms,
-    hasCustomPermission,
-    isDirectorOrAbove,
     myBranch
   }
 }

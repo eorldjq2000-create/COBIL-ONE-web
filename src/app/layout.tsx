@@ -14,6 +14,7 @@ import ErrorLoggingProvider from "@/components/system/ErrorLoggingProvider";
 import { CoinConfirmProvider } from "@/contexts/CoinConfirmContext";
 import DemoBadge from "@/components/common/DemoBadge";
 import localFont from 'next/font/local';
+import QueryProvider from "@/lib/providers/QueryProvider";
 
 
 const chosunGu = localFont({
@@ -71,7 +72,8 @@ export default function RootLayout({
         <Script src="https://cdn.portone.io/v2/browser-sdk.js" strategy="beforeInteractive" />
       </head>
       <body className={`notranslate font-sans min-h-screen bg-neutral-50 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-50 antialiased ${chosunGu.variable}`}>
-        <ErrorLoggingProvider>
+        <QueryProvider>
+          <ErrorLoggingProvider>
           <ThemeProvider
           attribute="class"
           defaultTheme="system"
@@ -98,6 +100,7 @@ export default function RootLayout({
           <Toaster richColors position="bottom-right" />
         </ThemeProvider>
         </ErrorLoggingProvider>
+        </QueryProvider>
       </body>
     </html>
   );

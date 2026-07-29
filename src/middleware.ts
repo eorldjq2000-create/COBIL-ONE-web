@@ -26,7 +26,7 @@ function getLocale(request: NextRequest): string {
   return defaultLocale
 }
 
-export function proxy(request: NextRequest) {
+export function middleware(request: NextRequest) {
   const url = request.nextUrl.clone();
   const { pathname } = request.nextUrl
 
@@ -41,19 +41,22 @@ export function proxy(request: NextRequest) {
   }
 
   const isAuthPath = AUTH_PATHS.some(p => pathname.startsWith(p) || pathname.startsWith(`/${defaultLocale}${p}`));
+  const isMobilePath = pathname.includes('/mobile');
   
   // 모바일 UA 감지 로직 (proxy.ts에서 통합)
-  if (!isAuthPath) {
+  if (!isAuthPath && !isMobilePath) {
     const userAgent = request.headers.get('user-agent') || '';
     const isMobile = /Mobile|Android|iP(hone|od|ad)|IEMobile|BlackBerry|Kindle|Silk-Accelerated|(hpw|web)OS|Opera M(obi|ini)/i.test(userAgent);
 
     if (isMobile) {
       const session = request.cookies.get('session_token')?.value;
+      const locale = getLocale(request);
+      
       if (!session) {
-        url.pathname = '/login';
+        url.pathname = `/${locale}/login`;
         return NextResponse.redirect(url);
       }
-      url.pathname = '/mobile/dashboard';
+      url.pathname = `/${locale}/mobile/dashboard`;
       const response = NextResponse.redirect(url);
       response.headers.set('Vary', 'User-Agent');
       return response;

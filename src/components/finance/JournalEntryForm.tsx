@@ -3,6 +3,8 @@ import React, { useState, useEffect } from 'react';
 import { ScanText, Loader2 } from 'lucide-react';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useJournalEntryForm } from '@/hooks/useJournalEntryForm';
+import { useAuth } from '@/contexts/AuthContext';
+import PermissionGuard from '@/components/PermissionGuard';
 
 interface JournalEntryFormProps {
   onSuccess: () => void;
@@ -13,6 +15,7 @@ interface JournalEntryFormProps {
 
 export default function JournalEntryForm({ onSuccess, onCancel, ocrFile, initialData }: JournalEntryFormProps) {
   const { t } = useLanguage();
+  const { appUser } = useAuth();
   const { state, actions, refs } = useJournalEntryForm(onSuccess, ocrFile, initialData);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
@@ -173,9 +176,11 @@ export default function JournalEntryForm({ onSuccess, onCancel, ocrFile, initial
           <div className="flex gap-3 justify-end pt-6 border-t border-gray-100 dark:border-neutral-800">
             <button type="button" onClick={onCancel} className="px-6 py-2 border border-gray-300 dark:border-neutral-700 text-gray-700 dark:text-gray-300 font-medium rounded-lg hover:bg-gray-50 dark:hover:bg-neutral-800">
               {t('취소')}</button>
-            <button type="submit" disabled={state.isLoading} className="px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2">
-              {state.isLoading ? '저장 중...' : (ocrFile ? '검수 완료 및 등록' : '전표 발행하기')}
-            </button>
+            <PermissionGuard permissionKey="canWriteFinance">
+              <button type="submit" disabled={state.isLoading} className="px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2">
+                {state.isLoading ? '저장 중...' : (ocrFile ? '검수 완료 및 등록' : '전표 발행하기')}
+              </button>
+            </PermissionGuard>
           </div>
         </form>
       </div>

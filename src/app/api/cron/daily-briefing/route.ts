@@ -19,7 +19,6 @@ export async function GET(req: Request) {
 
     const feedbacksSnap = await adminDb.collection('AiFeedbacks')
       .where('created_at', '>=', yesterday)
-      .where('created_at', '<', today)
       .get();
 
     let positiveCount = 0;
@@ -28,6 +27,9 @@ export async function GET(req: Request) {
 
     feedbacksSnap.forEach(doc => {
       const data = doc.data();
+      // In-memory filter for upper bound
+      if (data.created_at && data.created_at.toDate() >= today) return;
+
       if (data.type === 'positive') positiveCount++;
       if (data.type === 'negative') {
         negativeCount++;

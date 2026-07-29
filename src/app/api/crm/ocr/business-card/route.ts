@@ -4,6 +4,8 @@ import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
 import { FieldValue } from 'firebase-admin/firestore';
 import FormData from 'form-data';
 import { fetchWithRetry } from '@/utils/upstageClient';
+import { validateFileMagicNumber } from '@/utils/fileValidator';
+import { sanitizeOcrData, BusinessCardSchema } from '@/utils/ocrSchemas';
 
 export const maxDuration = 60;
 
@@ -44,25 +46,7 @@ export async function POST(req: Request) {
     const idempotencyRef = adminDb.collection('IdempotencyKeys').doc(idempotencyKey);
     const companyRef = adminDb.collection('Companies').doc(companyCode);
 
-    const [idempotencyDoc, companyDoc, apiKeyDoc] = await Promise.all([
-      idempotencyRef.get(),
-      companyRef.get(),
-      adminDb.collection('system_config').doc('global_apis').get()
-    ]);
-
-    if (idempotencyDoc.exists) {
-      return NextResponse.json({ error: 'Duplicate request detected' }, { status: 409 });
-    }
-    
-    if (!companyDoc.exists) {
-      return NextResponse.json({ error: 'Company not found' }, { status: 404 });
-    }
-    
-    const companyCoins = companyDoc.data()?.ai_token_balance ?? 10000;
-    if (companyCoins < 10) {
-      return NextResponse.json({ error: 'Insufficient coins. 10 coins required.' }, { status: 402 });
-    }
-
+    const apiKeyDoc = await adminDb.collection('system_config').doc('global_apis').get();
     if (!apiKeyDoc.exists) {
       return NextResponse.json({ error: 'OCR API keys not configured in Admin' }, { status: 500 });
     }
@@ -71,7 +55,72 @@ export async function POST(req: Request) {
 
     let ocrData: any = null;
     const buffer = Buffer.from(await file.arrayBuffer());
+    
+    // [SECURITY PATCH] 1. Magic Number 검증
+    if (!validateFileMagicNumber(buffer, file.type)) {
+      return NextResponse.json({ error: '파일 위변조가 감지되었습니다. (Err-400)' }, { status: 400 });
+    }
+
+    let lockAcquired = false;
+    let coinLogId = '';
+    try {
+      await adminDb.runTransaction(async (t) => {
+        // 🚀 [Phase 6] OCR Rate Limiting (Token Bucket 방어)
+        const rateLimitRef = adminDb.collection('Companies').doc(companyCode).collection('RateLimits').doc(decoded.uid);
+        const rateLimitDoc = await t.get(rateLimitRef);
+        const now = Date.now();
+        
+        if (rateLimitDoc.exists) {
+          const lastRequestTime = rateLimitDoc.data()?.lastRequestTime?.toMillis ? rateLimitDoc.data().lastRequestTime.toMillis() : 0;
+          if (now - lastRequestTime < 10000) {
+            // 10초 이내 중복 요청 차단
+            throw new Error('RATE_LIMIT_EXCEEDED');
+          }
+        }
+        
+        t.set(rateLimitRef, { lastRequestTime: FieldValue.serverTimestamp() }, { merge: true });
+
+        const companyDoc = await t.get(companyRef);
+        if (!companyDoc.exists) throw new Error('Company not found');
+        const currentCoins = companyDoc.data()?.ai_token_balance ?? 10000;
+        if (currentCoins < 10) throw new Error('Insufficient coins');
+
+        t.create(idempotencyRef, {
+          status: 'PROCESSING',
+          created_at: FieldValue.serverTimestamp(),
+          companyCode: companyCode
+        });
+
+        t.update(companyRef, { ai_token_balance: FieldValue.increment(-10) });
+
+        const coinLogRef = adminDb.collection('CoinTransactions').doc();
+        coinLogId = coinLogRef.id;
+        t.set(coinLogRef, {
+          status: 'PROCESSING',
+          companyCode: companyCode,
+          amount: -10,
+          type: 'USAGE',
+          description: '명함 OCR 분석',
+          createdAt: FieldValue.serverTimestamp(),
+          idempotencyKey: idempotencyKey
+        });
+      });
+      lockAcquired = true;
+    } catch (e: any) {
+      if (e.message === 'RATE_LIMIT_EXCEEDED') {
+        return NextResponse.json({ error: '요청이 너무 많습니다. 10초 후에 다시 시도해주세요. (DDoS 방어)' }, { status: 429 });
+      }
+      if (e.code === 6 || e.message?.includes('ALREADY_EXISTS') || e.message?.includes('Duplicate')) {
+        return NextResponse.json({ error: '이미 진행 중인 작업입니다. 잠시 후 다시 확인해주세요.' }, { status: 409 });
+      }
+      if (e.message === 'Company not found') return NextResponse.json({ error: 'Company not found' }, { status: 404 });
+      if (e.message === 'Insufficient coins') return NextResponse.json({ error: 'Insufficient coins. 10 coins required.' }, { status: 402 });
+      throw e;
+    }
+
     const base64Image = buffer.toString('base64');
+    
+    try {
 
     if (activeProvider === 'openai') {
       const openAiKey = apiKeys?.openai_key;
@@ -212,30 +261,54 @@ If a field is missing, set to null. Only output valid JSON without markdown.`
       return NextResponse.json({ error: 'OCR failed to extract data' }, { status: 400 });
     }
 
-    // Deduct coins & set idempotency
+    // [SECURITY PATCH] 2. Zod 데이터 정제 및 검증
+    ocrData = sanitizeOcrData(BusinessCardSchema, ocrData);
+
     await adminDb.runTransaction(async (t) => {
-      const currentCompanyDoc = await t.get(companyRef);
-      const currentCoins = currentCompanyDoc.data()?.ai_token_balance ?? 10000;
-      if (currentCoins < 10) throw new Error('Insufficient coins during transaction');
-
-      t.update(companyRef, { ai_token_balance: FieldValue.increment(-10) });
-
-      const expireAt = new Date();
-      expireAt.setDate(expireAt.getDate() + 1);
-
-      t.set(idempotencyRef, {
-        created_at: FieldValue.serverTimestamp(),
-        expireAt: expireAt,
-        companyCode: companyCode
-      });
+      const doc = await t.get(idempotencyRef);
+      if (doc.exists && doc.data()?.status === 'PROCESSING') {
+        t.update(idempotencyRef, { status: 'COMPLETED' });
+        if (coinLogId) {
+          t.update(adminDb.collection('CoinTransactions').doc(coinLogId), { status: 'COMPLETED' });
+        }
+      }
     });
 
     return NextResponse.json({ success: true, data: ocrData });
+    } catch (aiError: any) {
+      console.error('Business Card OCR AI Error:', aiError);
+      
+      if (lockAcquired) {
+        try {
+          await adminDb.runTransaction(async (t) => {
+            const doc = await t.get(idempotencyRef);
+            if (doc.exists && doc.data()?.status === 'PROCESSING') {
+              t.update(idempotencyRef, { status: 'FAILED' });
+              t.update(companyRef, { ai_token_balance: FieldValue.increment(10) });
+              if (coinLogId) {
+                t.update(adminDb.collection('CoinTransactions').doc(coinLogId), { status: 'FAILED' });
+              }
+              
+              const coinLogRef = adminDb.collection('CoinTransactions').doc();
+              t.set(coinLogRef, {
+                companyCode: companyCode,
+                amount: 10,
+                type: 'REFUND',
+                description: '명함 분석 시스템 오류 환불',
+                createdAt: FieldValue.serverTimestamp(),
+                idempotencyKey: idempotencyKey
+              });
+            }
+          });
+        } catch (refundError) {
+          console.error('Failed to refund OCR coins:', refundError);
+        }
+      }
+
+      return NextResponse.json({ error: '문서 분석에 실패하여 10코인이 안전하게 환불되었습니다.' }, { status: 500 });
+    }
   } catch (error: any) {
     console.error('Business Card OCR API Error:', error);
-    if (error.message === 'Insufficient coins during transaction') {
-       return NextResponse.json({ error: 'Insufficient coins. 10 coins required.' }, { status: 402 });
-    }
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+    return NextResponse.json({ error: '시스템 처리 중 오류가 발생했습니다. (Err-500)' }, { status: 500 });
   }
 }

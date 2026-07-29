@@ -2,9 +2,10 @@ import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { db, auth } from '@/lib/firebase';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'react-hot-toast';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 interface ManualCardModalProps {
   isOpen: boolean;
@@ -43,32 +44,48 @@ export default function ManualCardModal({ isOpen, onClose }: ManualCardModalProp
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!appUser?.company_code || !merchantName.trim() || !amount || Number(amount) <= 0) {
-      toast.error(t('가맹점명과 승인금액을 정확히 입력해 주세요.'));
-      return;
-    }
+  const queryClient = useQueryClient();
 
-    setIsSubmitting(true);
-    try {
-      const formattedDate = approvedAt.replace('T', ' ') + ':00';
-      
-      await addDoc(collection(db, 'Companies', appUser.company_code, 'CardTransactions'), {
-        card_no: cardNo || '수동입력-법인카드',
-        approved_at: formattedDate,
-        merchant_name: merchantName.trim(),
-        amount: Number(amount),
-        supply_value: supplyValue,
-        tax_value: taxValue,
-        deductibleStatus,
-        categoryRecommendation,
-        entryType: "MANUAL",
-        isScrapped: false,
-        created_at: serverTimestamp()
+  const mutation = useMutation({
+    mutationFn: async (payload: any) => {
+      const token = await auth.currentUser?.getIdToken();
+      if (!token) throw new Error("로그인이 필요합니다.");
+
+      const res = await fetch("/api/finance/cards/manual", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
+        },
+        body: JSON.stringify(payload)
       });
 
-      toast.success(t('수동 카드 내역이 성공적으로 등록되었습니다.'));
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || 'API Error');
+      }
+      return res.json();
+    },
+    onMutate: async (newCard) => {
+      // 낙관적 업데이트 시작 전 모달 즉시 닫기
+      onClose();
+      
+      // 사용자에게 시각적 임시 상태 알림
+      toast.loading(t('저장 중... (임시 상태)'), { id: 'card-save-toast' });
+      
+      // 필요 시 기존 캐시 스냅샷 저장
+      return { previousCardNo: cardNo };
+    },
+    onError: (err, newCard, context) => {
+      // 롤백 및 에러 표출
+      toast.error(t('저장 중 오류가 발생했습니다. 다시 시도해주세요.'), { id: 'card-save-toast' });
+      console.error('Error adding manual card log:', err);
+    },
+    onSuccess: () => {
+      toast.success(t('수동 카드 내역이 성공적으로 등록되었습니다.'), { id: 'card-save-toast' });
+      // 강제 갱신
+      queryClient.invalidateQueries({ queryKey: ['corporate-cards'] });
+      
       setCardNo('');
       setMerchantName('');
       setAmount('');
@@ -77,13 +94,31 @@ export default function ManualCardModal({ isOpen, onClose }: ManualCardModalProp
       setApprovedAt(new Date().toISOString().slice(0, 16));
       setDeductibleStatus('DEDUCTIBLE');
       setCategoryRecommendation('복리후생비');
-      onClose();
-    } catch (error) {
-      console.error('Error adding manual card log:', error);
-      toast.error(t('저장 중 오류가 발생했습니다.'));
-    } finally {
-      setIsSubmitting(false);
     }
+  });
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!appUser?.company_code || !merchantName.trim() || !amount || Number(amount) <= 0) {
+      toast.error(t('가맹점명과 승인금액을 정확히 입력해 주세요.'));
+      return;
+    }
+
+    const formattedDate = approvedAt.replace('T', ' ') + ':00';
+    const idempotencyKey = crypto.randomUUID();
+
+    mutation.mutate({
+      companyCode: appUser.company_code,
+      cardNo,
+      approvedAt: formattedDate,
+      merchantName: merchantName.trim(),
+      amount,
+      supplyValue,
+      taxValue,
+      deductibleStatus,
+      categoryRecommendation,
+      idempotencyKey
+    });
   };
 
   return (
@@ -197,10 +232,15 @@ export default function ManualCardModal({ isOpen, onClose }: ManualCardModalProp
           <div className="pt-2">
             <button 
               type="submit" 
-              disabled={isSubmitting} 
-              className="w-full py-3 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-bold rounded-xl hover:bg-neutral-800 dark:hover:bg-neutral-100 transition-colors disabled:opacity-50"
+              disabled={mutation.isPending} 
+              className="w-full py-3 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-bold rounded-xl hover:bg-neutral-800 dark:hover:bg-neutral-100 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
             >
-              {isSubmitting ? t('저장 중...') : t('지출 내역 수동 저장')}
+              {mutation.isPending ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-white/30 dark:border-neutral-900/30 border-t-white dark:border-t-neutral-900 rounded-full animate-spin" />
+                  <span>{t('저장 중...')}</span>
+                </>
+              ) : t('지출 내역 수동 저장')}
             </button>
           </div>
         </form>

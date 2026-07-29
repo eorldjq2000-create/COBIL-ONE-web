@@ -15,6 +15,7 @@ export interface PendingAction {
   data: any;
   timestamp: number;
   app_schema_version?: number; // 🚀 [Phase 11.0] 큐 버전 각인
+  offline_files?: { keyPath: string, base64: string }[]; // 🚀 [Phase 7] 오프라인 바이너리 보존
 }
 
 // 🚀 [Phase 11.0 - 1. 스키마 업데이트 충돌 방어 (Migration Registry)]
@@ -189,23 +190,57 @@ export function useOfflineSyncQueue() {
       }
     }
 
-    // 🚀 [Phase 9.0] 스마트폰 시간 조작 방어용 단조시계 적용
-    let secureTimestamp = Date.now();
-    if (timeSync) {
-      secureTimestamp = timeSync.baseServerTime + (performance.now() - timeSync.basePerfTime);
-    } else {
-      const lastKnown = localStorage.getItem("lastKnownServerTime");
-      if (lastKnown && Date.now() < parseInt(lastKnown)) {
-        toast.error("🚨 시스템 시간 조작 감지! 오프라인 기입이 차단되었습니다.");
-        return;
-      }
+    // 🚀 [Phase 7] Base64 이미지 강제 압축 (5MB 제한 & Canvas Resize)
+    let compressedFiles: { keyPath: string, base64: string }[] = [];
+    if ((action as any).filesToCompress && Array.isArray((action as any).filesToCompress)) {
+      compressedFiles = await Promise.all((action as any).filesToCompress.map(async (fObj: {keyPath: string, file: File}) => {
+        if (!fObj.file.type.startsWith('image/')) {
+          // 이미지가 아니면 단순 Base64 변환 (용량 초과 위험)
+          const b64 = await new Promise<string>((resolve) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(reader.result as string);
+            reader.readAsDataURL(fObj.file);
+          });
+          return { keyPath: fObj.keyPath, base64: b64 };
+        }
+        
+        // 이미지 Canvas WebP 압축
+        const b64 = await new Promise<string>((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => {
+             const canvas = document.createElement('canvas');
+             let w = img.width;
+             let h = img.height;
+             const MAX_DIM = 1920;
+             if (w > MAX_DIM || h > MAX_DIM) {
+               if (w > h) { h = Math.round(h * (MAX_DIM/w)); w = MAX_DIM; }
+               else { w = Math.round(w * (MAX_DIM/h)); h = MAX_DIM; }
+             }
+             canvas.width = w; canvas.height = h;
+             const ctx = canvas.getContext('2d');
+             ctx?.drawImage(img, 0, 0, w, h);
+             // WebP로 용량 최적화 (Quality 0.7)
+             let dataUrl = canvas.toDataURL('image/webp', 0.7);
+             
+             // 5MB(Base64 인코딩 고려 약 6.5MB 문자열 길이) 제한 방어
+             if (dataUrl.length > 6.5 * 1024 * 1024) {
+               dataUrl = canvas.toDataURL('image/webp', 0.4); // 더 강한 압축
+             }
+             resolve(dataUrl);
+          };
+          img.onerror = reject;
+          img.src = URL.createObjectURL(fObj.file);
+        });
+        return { keyPath: fObj.keyPath, base64: b64 };
+      }));
     }
 
     const item: PendingAction = {
       ...action,
-      id: Math.random().toString(36).substring(2, 9),
+      id: Math.random().toString(36).substring(2, 9), // Idempotency-Key 역할
       timestamp: secureTimestamp,
-      app_schema_version: APP_SCHEMA_VERSION // 🚀 [Phase 11.0] 버전 각인
+      app_schema_version: APP_SCHEMA_VERSION, // 🚀 [Phase 11.0] 버전 각인
+      offline_files: compressedFiles
     };
 
     const updated = [...pendingQueue, item];
@@ -351,19 +386,71 @@ export function useOfflineSyncQueue() {
         }
 
         if (action.type === "CREATE") {
-          // 🚀 [Phase 10.0 - 1. Idempotency 멱등성 보장]
-          // addDoc 대신 action.id를 그대로 doc ID로 사용하여 덮어쓰기 (중복 생성 원천 차단)
-          const targetId = `offline_tx_${action.id}`;
-          const newDocRef = doc(ref as any, targetId);
-          await setDoc(newDocRef, {
-            ...migratedData, // 💡 마이그레이션이 적용된 최신 규격 데이터 사용
-            offline_tx_id: targetId,
-            created_at: serverTimestamp(),
-            synced_at: new Date().toISOString()
-          });
+          // 🚀 [Phase 7] 고아 파일 방지 및 오프라인 Base64 Storage 업로드
+          let uploadedUrls: string[] = [];
+          if (action.offline_files && action.offline_files.length > 0) {
+            try {
+              const { getStorage, ref, uploadString, getDownloadURL } = await import('firebase/storage');
+              const storage = getStorage();
+              for (const fObj of action.offline_files) {
+                 const fileRef = ref(storage, `offline_uploads/${action.companyCode}/${action.id}_${fObj.keyPath}`);
+                 await uploadString(fileRef, fObj.base64, 'data_url');
+                 const url = await getDownloadURL(fileRef);
+                 uploadedUrls.push(url);
+                 // 데이터 페이로드 객체의 특정 경로에 URL 삽입 (예: data[keyPath] = url)
+                 if (migratedData) migratedData[fObj.keyPath] = url;
+              }
+            } catch (storageErr) {
+               console.error("Storage upload failed", storageErr);
+               throw new Error('STORAGE_UPLOAD_FAILED');
+            }
+          }
+
+          // 🚀 [Phase 5 & 7] 범용 동기화 라우터(Universal Sync)로 통일
+          let newDocId = `offline_tx_${action.id}`;
+          
+          if (action.collectionName === 'JournalEntries') {
+             // 기존 JournalEntries 전용 라우터 유지 (또는 Universal 사용 가능)
+             const token = auth.currentUser ? await auth.currentUser.getIdToken() : '';
+             const res = await fetch('/api/finance/journal-entries', {
+               method: 'POST',
+               headers: {
+                 'Content-Type': 'application/json',
+                 'Authorization': `Bearer ${token}`,
+                 'Idempotency-Key': action.id,
+                 'X-Offline-Sync': 'true'
+               },
+               body: JSON.stringify(migratedData)
+             });
+             const result = await res.json();
+             if (!res.ok) throw new Error(result.error || 'REST API 큐 플러시 에러');
+             newDocId = result.id || result.recordId || result.journalEntryId || newDocId;
+          } else {
+             // 🚀 [Phase 7] 타 컬렉션 범용 유니버설 라우트 호출 (Client SDK fallback 제거)
+             const token = auth.currentUser ? await auth.currentUser.getIdToken() : '';
+             const res = await fetch('/api/sync/universal', {
+               method: 'POST',
+               headers: {
+                 'Content-Type': 'application/json',
+                 'Authorization': `Bearer ${token}`,
+                 'Idempotency-Key': action.id,
+                 'X-Offline-Sync': 'true'
+               },
+               body: JSON.stringify({
+                 actionType: action.type,
+                 targetCollection: action.collectionName,
+                 docId: action.docId,
+                 data: migratedData,
+                 storageUrls: uploadedUrls // 고아 방어용
+               })
+             });
+             const result = await res.json();
+             if (!res.ok) throw new Error(result.error || 'Universal Sync API 에러');
+             newDocId = result.id || newDocId;
+          }
           
           // 🚀 [Phase 9.0] Temp-ID ➔ 실제 서버 ID 실시간 매핑 (Reconciliation)
-          const realId = newDocRef.id;
+          const realId = newDocId;
           const tempId = `temp_${action.id}`;
           
           if (typeof window !== "undefined") {

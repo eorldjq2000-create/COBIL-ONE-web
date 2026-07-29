@@ -8,7 +8,7 @@ export default function MobileLayout({ children }: { children: React.ReactNode }
   const { t } = useLanguage(); // Required by rule: 신규 UI 다국어 자동 적용
 
   return (
-    <div className="flex flex-col h-screen bg-[#030304] text-[#e1e2ec] font-pretendard overflow-hidden">
+    <div className="flex flex-col h-screen bg-[#030304] text-[#e1e2ec] font-sans overflow-hidden">
       {/* 
         This is the main mobile layout wrapper. 
         It has a deep-abyss background (#030304) and cinematic dark mode aesthetics.

@@ -11,8 +11,10 @@ import PwaInstallSection from "@/components/settings/PwaInstallSection"
 import AlarmCenterSection from "@/components/settings/AlarmCenterSection"
 import SecuritySettingsSection from "@/components/settings/SecuritySettingsSection"
 import GestureSettingsSection from "@/components/settings/GestureSettingsSection"
-import DangerZoneSection from "@/components/settings/DangerZoneSection"
+import ThemeSettingsSection from "@/components/settings/ThemeSettingsSection"
 import DemoModeSection from "@/components/settings/DemoModeSection"
+import PermissionPolicySection from "@/components/settings/PermissionPolicySection"
+import AiCoinHistorySection from "@/components/settings/AiCoinHistorySection"
 import { useLanguage } from "@/contexts/LanguageContext";
 
 function SettingsContent() {
@@ -133,11 +135,13 @@ function SettingsContent() {
           {currentTab === 'ai' && (
             <div className="space-y-8 animate-in fade-in duration-300">
               <AiGovernanceAccordionSection />
+              <AiCoinHistorySection appUser={appUser} />
             </div>
           )}
 
           {currentTab === 'security' && (
             <div className="space-y-8 animate-in fade-in duration-300">
+              <PermissionPolicySection appUser={appUser} />
               <AlarmCenterSection
                 appUser={appUser}
                 enableAbnormalQty={enableAbnormalQty}

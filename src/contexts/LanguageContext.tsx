@@ -597,6 +597,29 @@ export const translations: Record<Language, Record<string, string>> = {
   },
   EN: {
 
+    // Offline Warning Banner
+    '오프라인 데이터 동기화 경고': 'Offline Data Sync Warning',
+    '7일이 지난 오프라인 재고 기록이': 'There are',
+    '건 있습니다. 확인 후 수동으로 동기화하거나 폐기해주세요.': 'offline inventory records older than 7 days. Please manually sync or discard them.',
+    '수동 검토하기': 'Review Manually',
+    '오프라인 데이터 수동 검토': 'Manual Offline Data Review',
+    '로딩 중...': 'Loading...',
+    '검토할 데이터가 없습니다.': 'No data to review.',
+    '알 수 없는 엔드포인트': 'Unknown Endpoint',
+    '폐기': 'Discard',
+    '강제 동기화': 'Force Sync',
+    '닫기': 'Close',
+    '오류가 발생했습니다.': 'An error occurred.',
+    '동기화 완료': 'Sync Complete',
+    '동기화 실패': 'Sync Failed',
+
+    // Demo Mode Section
+    '투자 발표용 데모 모드 (Demo Mode)': 'Demo Mode for Pitch',
+    '가상 데이터 채우기': 'Fill with Virtual Data',
+    '스위치를 켜면 PC와 모바일 화면에 가상의 데모 데이터가 채워집니다. 발표나 시연 시 유용합니다.': 'Turning on this switch will fill the PC and mobile screens with virtual demo data. Useful for presentations or demos.',
+    '데모 모드가 켜져 있더라도 사용자가 실제로 입력하거나 변경한 실데이터는 정상적으로 저장되며 시스템 무결성은 유지됩니다.': 'Even if Demo Mode is turned on, the actual data entered or changed by the user will be saved normally, and system integrity is maintained.',
+
+
     // 8 Core Modules
     'landing.step2.hud1': 'COBILONE CORE MODULES',
     'landing.step2.hud2': '8 FACT-BASED MODULES',
@@ -1291,6 +1314,29 @@ export const translations: Record<Language, Record<string, string>> = {
   },
   JP: {
 
+    // Offline Warning Banner
+    '오프라인 데이터 동기화 경고': 'オフラインデータ同期警告',
+    '7일이 지난 오프라인 재고 기록이': '7日以上経過したオフライン在庫記録が',
+    '건 있습니다. 확인 후 수동으로 동기화하거나 폐기해주세요.': '件あります。確認後、手動で同期するか破棄してください。',
+    '수동 검토하기': '手動でレビュー',
+    '오프라인 데이터 수동 검토': 'オフラインデータ手動レビュー',
+    '로딩 중...': '読み込み中...',
+    '검토할 데이터가 없습니다.': 'レビューするデータがありません。',
+    '알 수 없는 엔드포인트': '不明なエンドポイント',
+    '폐기': '破棄',
+    '강제 동기화': '強制同期',
+    '닫기': '閉じる',
+    '오류가 발생했습니다.': 'エラーが発生しました。',
+    '동기화 완료': '同期完了',
+    '동기화 실패': '同期失敗',
+
+    // Demo Mode Section
+    '투자 발표용 데모 모드 (Demo Mode)': '投資発表用デモモード (Demo Mode)',
+    '가상 데이터 채우기': '仮想データを埋める',
+    '스위치를 켜면 PC와 모바일 화면에 가상의 데모 데이터가 채워집니다. 발표나 시연 시 유용합니다.': 'このスイッチをオンにすると、PCとモバイル画面に仮想のデモデータが埋め込まれます。プレゼンやデモに便利です。',
+    '데모 모드가 켜져 있더라도 사용자가 실제로 입력하거나 변경한 실데이터는 정상적으로 저장되며 시스템 무결성은 유지됩니다.': 'デモモードがオンになっていても、ユーザーが実際に入力または変更した実データは正常に保存され、システムの整合性は維持されます。',
+
+
     // 8 Core Modules
     'landing.step2.hud1': 'COBILONE CORE MODULES',
     'landing.step2.hud2': '8 FACT-BASED MODULES',
@@ -1733,6 +1779,29 @@ export const translations: Record<Language, Record<string, string>> = {
     'mod.feat.18.benefit': '透明なシステム運営およびITヘルプデスクの対応時間を50%短縮',
   },
   ZH: {
+
+    // Offline Warning Banner
+    '오프라인 데이터 동기화 경고': '离线数据同步警告',
+    '7일이 지난 오프라인 재고 기록이': '有',
+    '건 있습니다. 확인 후 수동으로 동기화하거나 폐기해주세요.': '条超过7天的离线库存记录。请手动同步或废弃。',
+    '수동 검토하기': '手动审核',
+    '오프라인 데이터 수동 검토': '离线数据手动审核',
+    '로딩 중...': '加载中...',
+    '검토할 데이터가 없습니다.': '没有要审核的数据。',
+    '알 수 없는 엔드포인트': '未知端点',
+    '폐기': '废弃',
+    '강제 동기화': '强制同步',
+    '닫기': '关闭',
+    '오류가 발생했습니다.': '发生错误。',
+    '동기화 완료': '同步完成',
+    '동기화 실패': '同步失败',
+
+    // Demo Mode Section
+    '투자 발표용 데모 모드 (Demo Mode)': '演示模式 (Demo Mode)',
+    '가상 데이터 채우기': '填充虚拟数据',
+    '스위치를 켜면 PC와 모바일 화면에 가상의 데모 데이터가 채워집니다. 발표나 시연 시 유용합니다.': '打开此开关将在PC和移动屏幕上填充虚拟演示数据。这在演示时非常有用。',
+    '데모 모드가 켜져 있더라도 사용자가 실제로 입력하거나 변경한 실데이터는 정상적으로 저장되며 시스템 무결성은 유지됩니다.': '即使开启了演示模式，用户实际输入或更改的真实数据也将正常保存，并保持系统完整性。',
+
 
     // 8 Core Modules
     'landing.step2.hud1': 'COBILONE CORE MODULES',

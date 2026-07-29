@@ -4,6 +4,7 @@ import { useEffect, useState, useMemo, Suspense } from "react";
 import { useRouter, useParams, useSearchParams } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMydbDashboard } from "@/hooks/useMydbDashboard";
+import { hasPermission } from "@/utils/permissions";
 import SubscriptionGuard from "@/components/SubscriptionGuard";
 import SnapScrollContainer from "@/components/common/SnapScrollContainer";
 import InventoryTab from "@/components/dashboard/InventoryTab";
@@ -83,8 +84,8 @@ function WarehouseFeed() {
   const [mounted, setMounted] = useState(false);
   const isCEO = appUser?.rank === "대표";
 
-  const canViewTransactions = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewTransactions !== false;
-  const canViewClients = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewClients !== false;
+  const canViewTransactions = hasPermission(appUser, 'canViewTransactions', appUser?.companyDefaultWriteRank);
+  const canViewClients = hasPermission(appUser, 'canViewClients', appUser?.companyDefaultWriteRank);
   const planLimits = getPlanLimits(appUser?.planType);
   const showClients = planLimits.canUseClients && canViewClients;
 

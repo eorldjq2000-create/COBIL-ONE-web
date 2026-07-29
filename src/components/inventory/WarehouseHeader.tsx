@@ -52,6 +52,10 @@ export default function WarehouseHeader({
               toast.error("스마트 스캐너 기능은 프로 요금제 이상에서 제공됩니다. 요금제를 업그레이드해주세요.")
               return
             }
+            if (typeof navigator !== 'undefined' && !navigator.onLine) {
+              toast.error(t('오프라인 상태에서는 실시간 카메라 스캐너를 사용할 수 없습니다. 인터넷 연결을 확인해 주세요.'));
+              return;
+            }
             setIsScannerOpen(true)
           }}
           className="flex items-center justify-center gap-2 px-3 py-2 md:px-4 md:py-2 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-medium rounded-lg hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors shadow-sm text-sm md:text-base flex-1 md:flex-none whitespace-nowrap"

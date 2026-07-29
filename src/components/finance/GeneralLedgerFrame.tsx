@@ -4,12 +4,14 @@ import { Lock, Calendar, FileText } from "lucide-react";
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/lib/firebase';
 import { collection, getDocs } from 'firebase/firestore';
+import { collection, getDocs } from 'firebase/firestore';
 import { useLanguage } from "@/contexts/LanguageContext";
+import { hasPermission } from '@/utils/permissions';
 
 export default function GeneralLedgerFrame() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
-  const hasCustomPermission = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewFinance !== false;
+  const hasCustomPermission = hasPermission(appUser, 'canViewFinance', appUser?.companyDefaultWriteRank);
   
   const [isLoading, setIsLoading] = useState(true);
   const [accounts, setAccounts] = useState<any[]>([]);

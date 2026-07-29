@@ -3,6 +3,19 @@ import { adminDb } from '@/lib/firebase-admin';
 import JSZip from 'jszip';
 import { FieldValue } from 'firebase-admin/firestore';
 import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
+import { z } from 'zod';
+
+const CandidateSchema = z.object({
+  name: z.coerce.string().default('이름 없음'),
+  email: z.coerce.string().optional().catch(undefined),
+  phone: z.coerce.string().optional().catch(undefined),
+  appliedAt: z.any().optional(),
+  stage: z.coerce.string().default('UNKNOWN'),
+  talentPoolAgreed: z.coerce.boolean().default(false),
+  rejectedAt: z.any().optional(),
+  resumeUrl: z.coerce.string().optional().catch(undefined),
+  photoUrl: z.coerce.string().optional().catch(undefined),
+});
 
 const s3Client = new S3Client({
   region: 'auto',
@@ -45,27 +58,24 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Missing required parameters' }, { status: 400 });
     }
 
-    const snapshot = await adminDb.collectionGroup('Candidates')
-      .where('__name__', '>=', `Companies/${companyCode}/`)
-      .where('__name__', '<', `Companies/${companyCode}0`)
-      .get();
-      
-    let candidateDoc: any = null;
-    let candidateData: any = null;
-    let candidateRef: any = null;
-
-    for (const doc of snapshot.docs) {
-      if (doc.id === applicantId) {
-        candidateDoc = doc;
-        candidateData = doc.data();
-        candidateRef = doc.ref;
-        break;
-      }
-    }
-
-    if (!candidateData) {
+    const candidateRef = adminDb.collection('Companies').doc(companyCode).collection('Candidates').doc(applicantId);
+    const candidateDoc = await candidateRef.get();
+    
+    if (!candidateDoc.exists) {
       return NextResponse.json({ error: 'Candidate not found' }, { status: 404 });
     }
+    
+    // Zod 기반 런타임 팩트체크 및 형변환 정제 (Sanitization)
+    const parseResult = CandidateSchema.safeParse(candidateDoc.data());
+    
+    if (!parseResult.success) {
+      return NextResponse.json({ 
+        error: '데이터 무결성 검증 실패: 손상된 지원자 데이터입니다.', 
+        details: parseResult.error.issues 
+      }, { status: 422 });
+    }
+    
+    const candidateData = parseResult.data;
 
     if (candidateData.stage === 'REJECTED' && candidateData.rejectedAt) {
       const rejectedAtDate = candidateData.rejectedAt.toDate();

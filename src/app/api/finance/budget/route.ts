@@ -2,6 +2,7 @@ import { NextResponse, NextRequest } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { FieldValue } from 'firebase-admin/firestore';
+import { hasPermission } from '@/utils/permissions';
 
 // GET: 부서별 연간/월간 통합 예산 현황 조회 (실시간 롤링 합산 적용)
 export async function GET(req: NextRequest) {
@@ -74,7 +75,20 @@ export async function POST(req: NextRequest) {
 
     const { type, department, year, amount, reason, ref_id } = body;
     
+    // 유저 권한 검증 (Users 컬렉션에서 데이터 패치)
+    const userDoc = await db.collection('Users').doc(uid).get();
+    const serverUser = userDoc.data() as any;
+    
+    // 회사 기본 권한 설정 패치 (옵션, 기본값 4)
+    const companyDoc = await db.collection('Companies').doc(cc).get();
+    const defaultWriteRank = companyDoc.data()?.permissionSettings?.defaultWriteRankLevel ?? 4;
+    
     if (type === 'ALLOCATION') {
+      // 권한 검증: 재무 모듈 쓰기 권한이 있어야 예산 할당 가능
+      if (!hasPermission(serverUser, 'canWriteFinance', defaultWriteRank)) {
+        return NextResponse.json({ error: 'Permission denied. You do not have write access to Finance module.' }, { status: 403 });
+      }
+
       // 관리자의 부서 예산 할당
       const allocRef = db.collection('Companies').doc(cc).collection('Budgets').doc();
       await allocRef.set({

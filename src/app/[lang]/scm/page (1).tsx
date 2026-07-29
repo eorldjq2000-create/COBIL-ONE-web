@@ -1,0 +1,353 @@
+"use client";
+
+import React, { useState, useEffect, Suspense } from 'react';
+import SubscriptionGuard from "@/components/SubscriptionGuard";
+import { useAuth } from '@/contexts/AuthContext';
+import { db } from '@/lib/firebase';
+import { collection, query, getDocs, limit } from 'firebase/firestore';
+import { useRouter } from 'next/navigation';
+import { 
+  Package, 
+  Truck, 
+  RotateCcw, 
+  AlertTriangle, 
+  FileText, 
+  CheckSquare, 
+  ArrowRight, 
+  Layers, 
+  ClipboardCheck, 
+  ShieldAlert,
+  Boxes
+} from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
+
+function ScmDashboardContent() {
+    const { t } = useLanguage();
+  const { appUser } = useAuth();
+  const router = useRouter();
+  const [loading, setLoading] = useState(true);
+  const [kpiData, setKpiData] = useState({
+    shipmentsCount: 0,
+    inboundPendingCount: 0,
+    returnsCount: 0,
+    qualityClaimsCount: 0,
+  });
+
+  useEffect(() => {
+    if (!appUser?.company_code) return;
+    const fetchKpi = async () => {
+      setLoading(true);
+      try {
+        const cc = appUser.company_code;
+        const [shipSnap, inSnap, retSnap, claimSnap] = await Promise.all([
+          getDocs(query(collection(db, 'Companies', cc, 'Shipments'), limit(50))),
+          getDocs(query(collection(db, 'Companies', cc, 'InboundOrders'), limit(50))),
+          getDocs(query(collection(db, 'Companies', cc, 'Returns'), limit(50))),
+          getDocs(query(collection(db, 'Companies', cc, 'QualityClaims'), limit(50))),
+        ]);
+
+        setKpiData({
+          shipmentsCount: shipSnap.size,
+          inboundPendingCount: inSnap.docs.filter(d => d.data().status === 'PENDING').length,
+          returnsCount: retSnap.docs.filter(d => d.data().status === 'PENDING_RETURN').length,
+          qualityClaimsCount: claimSnap.docs.filter(d => d.data().status === 'SUBMITTED').length,
+        });
+      } catch (err) {
+        console.error("SCM KPI Fetch error:", err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchKpi();
+  }, [appUser?.company_code]);
+
+  const scmModules = [
+    {
+      title: "견적서 관리",
+      desc: "거래처 수신 견적 검토 및 승인 수주 연동",
+      icon: FileText,
+      href: "/orders/estimates",
+      badge: "견적",
+      color: "bg-blue-50 text-blue-600 border-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-800"
+    },
+    {
+      title: "입고 및 검수",
+      desc: "모바일 바코드 스캔 검수 및 입고 대장 가산",
+      icon: CheckSquare,
+      href: "/orders/inbound",
+      badge: "입고",
+      color: "bg-indigo-50 text-indigo-600 border-indigo-200 dark:bg-indigo-900/30 dark:text-indigo-400 dark:border-indigo-800"
+    },
+    {
+      title: "출하 및 배송추적",
+      desc: "Zone/Col 피킹 동선 최적화 및 타임라인 추적",
+      icon: Truck,
+      href: "/orders/shipments",
+      badge: "출하",
+      color: "bg-green-50 text-green-600 border-green-200 dark:bg-green-900/30 dark:text-green-400 dark:border-green-800"
+    },
+    {
+      title: "반품 / 회수 심사",
+      desc: "불량품 회수 상태 제어 및 환불 회계 승인",
+      icon: RotateCcw,
+      href: "/orders/returns",
+      badge: "반품",
+      color: "bg-amber-50 text-amber-600 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800"
+    },
+    {
+      title: "재고 실사 / 조정",
+      desc: "전산 실재고 차이분 잉여/감모 조정 전표",
+      icon: ClipboardCheck,
+      href: "/orders/inventory-audit",
+      badge: "실사",
+      color: "bg-purple-50 text-purple-600 border-purple-200 dark:bg-purple-900/30 dark:text-purple-400 dark:border-purple-800"
+    },
+    {
+      title: "품질 하자 클레임",
+      desc: "부품 결함 심사 및 원천 제조사 클레임",
+      icon: ShieldAlert,
+      href: "/orders/quality-claims",
+      badge: "품질",
+      color: "bg-red-50 text-red-600 border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800"
+    }
+  ];
+
+  return (
+    <div className="p-4 md:p-6 w-full max-w-7xl mx-auto space-y-6">
+      {/* 상단 타이틀 헤더 */}
+      <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4 shadow-sm">
+        <div className="flex items-center gap-3">
+          <div className="p-3 bg-indigo-50 dark:bg-indigo-900/30 rounded-xl text-indigo-600">
+            <Package className="w-7 h-7" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-extrabold text-gray-900 dark:text-white tracking-tight">{t('스마트 SCM & 물류 메인 대시보드')}</h1>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{t('입고, 출하, 배송추적, 반품 및 재고실사 통합 관리 센터')}</p>
+          </div>
+        </div>
+
+        <div className="flex gap-2">
+          <button 
+            onClick={() => router.push('/orders/inbound/inspect')}
+            className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs shadow-sm flex items-center gap-1.5 transition"
+          >
+            <CheckSquare className="w-4 h-4" /> {t('바코드 검수 실행')}</button>
+          <button 
+            onClick={() => router.push('/orders/shipments/new')}
+            className="px-4 py-2.5 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl text-xs shadow-sm flex items-center gap-1.5 transition"
+          >
+            <Truck className="w-4 h-4" /> {t('출하 지시서 작성')}</button>
+        </div>
+      </div>
+
+      {/* 물류 현황 KPI 요약 카드 4종 */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div 
+          onClick={() => router.push('/orders/shipments')}
+          className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 hover:border-green-400 rounded-2xl p-5 shadow-sm hover:shadow-md cursor-pointer transition-all"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-gray-500">{t('출하 & 배송 진행')}</span>
+            <div className="p-2 bg-green-50 dark:bg-green-900/30 text-green-600 rounded-lg">
+              <Truck className="w-4 h-4" />
+            </div>
+          </div>
+          <p className="text-2xl font-extrabold text-gray-900 dark:text-white mt-3">
+            {loading ? '-' : `${kpiData.shipmentsCount}건`}
+          </p>
+          <span className="text-[11px] text-gray-400 mt-1 block">{t('실시간 피킹 동선 추적')}</span>
+        </div>
+
+        <div 
+          onClick={() => router.push('/orders/inbound')}
+          className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 hover:border-indigo-400 rounded-2xl p-5 shadow-sm hover:shadow-md cursor-pointer transition-all"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-gray-500">{t('입고 검수 대기')}</span>
+            <div className="p-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 rounded-lg">
+              <CheckSquare className="w-4 h-4" />
+            </div>
+          </div>
+          <p className="text-2xl font-extrabold text-gray-900 dark:text-white mt-3">
+            {loading ? '-' : `${kpiData.inboundPendingCount}건`}
+          </p>
+          <span className="text-[11px] text-indigo-500 mt-1 block">{t('모바일 검수 대기 중')}</span>
+        </div>
+
+        <div 
+          onClick={() => router.push('/orders/returns')}
+          className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 hover:border-amber-400 rounded-2xl p-5 shadow-sm hover:shadow-md cursor-pointer transition-all"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-gray-500">{t('반품 / 회수 처리')}</span>
+            <div className="p-2 bg-amber-50 dark:bg-amber-900/30 text-amber-600 rounded-lg">
+              <RotateCcw className="w-4 h-4" />
+            </div>
+          </div>
+          <p className="text-2xl font-extrabold text-gray-900 dark:text-white mt-3">
+            {loading ? '-' : `${kpiData.returnsCount}건`}
+          </p>
+          <span className="text-[11px] text-amber-500 mt-1 block">{t('회수 심사 대기 중')}</span>
+        </div>
+
+        <div 
+          onClick={() => router.push('/orders/quality-claims')}
+          className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 hover:border-red-400 rounded-2xl p-5 shadow-sm hover:shadow-md cursor-pointer transition-all"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-gray-500">{t('품질 하자 클레임')}</span>
+            <div className="p-2 bg-red-50 dark:bg-red-900/30 text-red-600 rounded-lg">
+              <AlertTriangle className="w-4 h-4" />
+            </div>
+          </div>
+          <p className="text-2xl font-extrabold text-gray-900 dark:text-white mt-3">
+            {loading ? '-' : `${kpiData.qualityClaimsCount}건`}
+          </p>
+          <span className="text-[11px] text-red-500 mt-1 block">{t('결함 원자재 심사 중')}</span>
+        </div>
+      </div>
+
+      {/* SCM 물류 6대 핵심 모듈 그리드 */}
+      <div className="space-y-3">
+        <h2 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
+          <Boxes className="w-5 h-5 text-indigo-600" /> {t('SCM 물류 관리 주요 하위 기능')}</h2>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {scmModules.map((mod) => {
+            const IconComp = mod.icon;
+            return (
+              <div 
+                key={mod.href}
+                onClick={() => router.push(mod.href)}
+                className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 hover:border-indigo-400 dark:hover:border-indigo-600 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all cursor-pointer group flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-center justify-between mb-3">
+                    <span className={`text-xs px-2.5 py-1 rounded-full font-bold border ${mod.color}`}>
+                      {mod.badge}
+                    </span>
+                    <IconComp className="w-5 h-5 text-gray-400 group-hover:text-indigo-600 transition-colors" />
+                  </div>
+                  <h3 className="text-base font-bold text-gray-900 dark:text-white group-hover:text-indigo-600 transition-colors">
+                    {mod.title}
+                  </h3>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 leading-relaxed">
+                    {mod.desc}
+                  </p>
+                </div>
+
+                <div className="mt-4 pt-3 border-t border-gray-100 dark:border-neutral-800 flex items-center justify-between text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+                  <span>{t('바로가기')}</span>
+                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// 릴스형 스크롤에 통합될 SCM 하위 모듈들 임포트
+import SnapScrollContainer from "@/components/common/SnapScrollContainer";
+import ScmClientWrapper from "./ScmClientWrapper";
+import EstimatesContent from "@/app/orders/estimates/page";
+import InboundContent from "@/app/orders/inbound/page";
+import ShipmentsContent from "@/app/orders/shipments/page";
+import ReturnsContent from "@/app/orders/returns/page";
+import AuditContent from "@/app/orders/inventory-audit/page";
+import ClaimsContent from "@/app/orders/quality-claims/page";
+import LogisticsPipelineBoard from "@/components/logistics/LogisticsPipelineBoard";
+import { useSearchParams } from "next/navigation";
+
+function ScmFeed() {
+  const { t } = useLanguage();
+  const searchParams = useSearchParams();
+  const tabParam = searchParams.get("tab");
+
+  const TAB_TO_FRAME: Record<string, string> = {
+    estimates: "scm-estimates",
+    inbound: "scm-inbound",
+    shipments: "scm-shipments",
+    returns: "scm-returns",
+    "inventory-audit": "scm-audit",
+    "quality-claims": "scm-claims",
+    pipeline: "scm-pipeline"
+  };
+
+  const initialId = tabParam ? (TAB_TO_FRAME[tabParam] || "scm-dashboard") : "scm-dashboard";
+
+  const scmItems = [
+    {
+      id: "scm-dashboard",
+      path: "/scm",
+      content: <ScmDashboardContent />
+    },
+    {
+      id: "scm-estimates",
+      path: "/scm?tab=estimates",
+      content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><EstimatesContent /></div>
+    },
+    {
+      id: "scm-inbound",
+      path: "/scm?tab=inbound",
+      content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><InboundContent /></div>
+    },
+    {
+      id: "scm-shipments",
+      path: "/scm?tab=shipments",
+      content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><ShipmentsContent /></div>
+    },
+    {
+      id: "scm-returns",
+      path: "/scm?tab=returns",
+      content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><ReturnsContent /></div>
+    },
+    {
+      id: "scm-audit",
+      path: "/scm?tab=inventory-audit",
+      content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><AuditContent /></div>
+    },
+    {
+      id: "scm-claims",
+      path: "/scm?tab=quality-claims",
+      content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><ClaimsContent /></div>
+    },
+    {
+      id: "scm-pipeline",
+      path: "/scm?tab=pipeline",
+      content: <div className="h-[100dvh] w-full bg-gray-50 dark:bg-neutral-950 p-6 overflow-y-auto"><LogisticsPipelineBoard /></div>
+    }
+  ];
+
+  const targetIndex = Math.max(0, scmItems.findIndex(item => item.id === initialId));
+
+  return (
+    <ScmClientWrapper targetIndex={targetIndex} items={scmItems}>
+      <SnapScrollContainer initialId={initialId} className="w-full">
+        {scmItems.map(item => (
+          <section
+            key={item.id}
+            id={item.id}
+            style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
+            className="w-full min-h-[100dvh] relative snap-start"
+          >
+            {item.content}
+          </section>
+        ))}
+      </SnapScrollContainer>
+    </ScmClientWrapper>
+  );
+}
+
+export default function ScmPage() {
+  const { t } = useLanguage();
+  return (
+    <SubscriptionGuard moduleId="scm">
+      <Suspense fallback={<div className="p-8 text-center text-gray-500">{t('SCM 대시보드 로딩 중...')}</div>}>
+        <ScmFeed />
+      </Suspense>
+    </SubscriptionGuard>
+  );
+}

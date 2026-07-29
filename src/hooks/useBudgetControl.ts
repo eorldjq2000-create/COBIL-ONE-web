@@ -6,6 +6,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { db } from "@/lib/firebase";
 import { collection, query, onSnapshot, orderBy, doc, writeBatch, serverTimestamp } from "firebase/firestore";
 import toast from 'react-hot-toast';
+import { hasPermission } from '@/utils/permissions';
 
 export interface Budget {
   id: string;
@@ -133,7 +134,8 @@ export function useBudgetControl() {
     }
   };
 
-  const hasCustomPermission = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewFinance !== false;
+  const hasCustomPermission = hasPermission(appUser, 'canViewFinance', appUser?.companyDefaultWriteRank);
+  const canAllocate = hasPermission(appUser, 'canWriteFinance', appUser?.companyDefaultWriteRank);
 
   return {
     budgets,
@@ -148,5 +150,6 @@ export function useBudgetControl() {
     isSubmitting,
     handleAllocate,
     hasCustomPermission,
+    canAllocate,
   };
 }

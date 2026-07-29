@@ -80,8 +80,8 @@ service cloud.firestore {
 
     // 🚀 [Phase 9.0] System_DLQ (독성 큐 어드민 관제)
     match /System_DLQ/{docId} {
-      allow create: if request.auth != null;
-      allow read, update, delete: if request.auth.token.role in ['admin', 'master', 'ADMIN', 'MASTER'];
+      allow read: if request.auth.token.role in ['admin', 'master', 'ADMIN', 'MASTER'];
+      allow write: if false; // 🔒 백엔드 Admin SDK만 작성 가능
     }
 
     // SystemLogs Collection (클라이언트 에러 로그 모니터링 등)
@@ -178,8 +178,8 @@ service cloud.firestore {
 
       }
       match /Clients/{clientId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
-
+        allow get: if isAuthenticated() && belongsToCompany(companyCode);
+        allow list: if isAuthenticated() && belongsToCompany(companyCode) && request.query.limit <= 100;
       }
       match /Events/{eventId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
@@ -249,7 +249,8 @@ service cloud.firestore {
 
       // 영업 & 구매 주문
       match /SalesOrders/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow get: if isAuthenticated() && belongsToCompany(companyCode);
+        allow list: if isAuthenticated() && belongsToCompany(companyCode) && request.query.limit <= 100;
         // 쓰기는 API에서 처리 (API-First Rule)
       }
 
@@ -318,7 +319,8 @@ service cloud.firestore {
 
       // 일반전표
       match /JournalEntries/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow get: if isAuthenticated() && belongsToCompany(companyCode);
+        allow list: if isAuthenticated() && belongsToCompany(companyCode) && request.query.limit <= 100;
         allow write: if isAuthenticated() && belongsToCompany(companyCode);
       }
 
@@ -373,6 +375,7 @@ service cloud.firestore {
       }
       match /CardTransactions/{docId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode) && (isMaster() || isAdmin() || getPermissionLevel() >= 7);
+        allow write: if false; // 🔒 백엔드 Admin SDK만 작성 가능
       }
 
       // [신설] 미수금 원장
@@ -393,6 +396,12 @@ service cloud.firestore {
       // 감사 추적 로그 WORM(Write Once, Read Many) 불변 처리
       match /AuditTrailLogs/{logId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
+      }
+      
+      // [Phase 8] 전방위 감사 로그 (CCTV)
+      match /AuditLogs/{logId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && (isMaster() || isAdmin());
+        allow write: if false; // 백엔드 Admin SDK 전용
       }
 
       // AI 비전 MLOps 피드백 로그 WORM 처리

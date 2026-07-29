@@ -1,4 +1,4 @@
-﻿import { NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -8,6 +8,7 @@ import { generateObject } from 'ai';
 import { createOpenAI } from '@ai-sdk/openai';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { z } from 'zod';
+import { validateImageMagicNumber } from '@/utils/fileValidator';
 
 export const maxDuration = 60;
 
@@ -71,6 +72,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
     }
 
+    const idempotencyKey = req.headers.get('Idempotency-Key');
+    if (!idempotencyKey) {
+      return NextResponse.json({ error: 'Idempotency-Key header is required' }, { status: 400 });
+    }
+
     const formData = await req.formData();
     const file = formData.get('file') as File;
     const companyCode = formData.get('companyCode') as string;
@@ -88,21 +94,10 @@ export async function POST(req: Request) {
     }
 
     const adminDb = getAdminDb();
+    const idempotencyRef = adminDb.collection('IdempotencyKeys').doc(idempotencyKey);
     const companyRef = adminDb.collection('Companies').doc(companyCode);
-    const [companyDoc, apiKeyDoc] = await Promise.all([
-      companyRef.get(),
-      adminDb.collection('system_config').doc('global_apis').get()
-    ]);
 
-    if (!companyDoc.exists) {
-      return NextResponse.json({ error: 'Company not found' }, { status: 404 });
-    }
-    
-    const companyCoins = companyDoc.data()?.ai_token_balance ?? 10000;
-    if (companyCoins < 10) {
-      return NextResponse.json({ error: 'Insufficient coins. 10 coins required.' }, { status: 402 });
-    }
-
+    const apiKeyDoc = await adminDb.collection('system_config').doc('global_apis').get();
     if (!apiKeyDoc.exists) {
       return NextResponse.json({ error: 'OCR API keys not configured in Admin' }, { status: 500 });
     }
@@ -110,8 +105,55 @@ export async function POST(req: Request) {
     const activeProvider = apiKeys?.active_ocr_provider || 'openai';
 
     const buffer = Buffer.from(await file.arrayBuffer());
+    
+    // [SECURITY PATCH] 1. Magic Number 검증
+    if (!validateImageMagicNumber(buffer, file.type)) {
+      return NextResponse.json({ error: '파일 위변조가 감지되었습니다. (Err-400)' }, { status: 400 });
+    }
+
+    let lockAcquired = false;
+    let coinLogId = '';
+    try {
+      await adminDb.runTransaction(async (t) => {
+        const companyDoc = await t.get(companyRef);
+        if (!companyDoc.exists) throw new Error('Company not found');
+        const currentCoins = companyDoc.data()?.ai_token_balance ?? 10000;
+        if (currentCoins < 10) throw new Error('Insufficient coins');
+
+        t.create(idempotencyRef, {
+          status: 'PROCESSING',
+          created_at: FieldValue.serverTimestamp(),
+          companyCode: companyCode
+        });
+
+        t.update(companyRef, { ai_token_balance: FieldValue.increment(-10) });
+
+        const coinLogRef = adminDb.collection('CoinTransactions').doc();
+        coinLogId = coinLogRef.id;
+        t.set(coinLogRef, {
+          status: 'PROCESSING',
+          companyCode: companyCode,
+          amount: -10,
+          type: 'USAGE',
+          description: '영수증 OCR 분석',
+          createdAt: FieldValue.serverTimestamp(),
+          idempotencyKey: idempotencyKey
+        });
+      });
+      lockAcquired = true;
+    } catch (e: any) {
+      if (e.code === 6 || e.message?.includes('ALREADY_EXISTS') || e.message?.includes('Duplicate')) {
+        return NextResponse.json({ error: '이미 진행 중인 작업입니다. 잠시 후 다시 확인해주세요.' }, { status: 409 });
+      }
+      if (e.message === 'Company not found') return NextResponse.json({ error: 'Company not found' }, { status: 404 });
+      if (e.message === 'Insufficient coins') return NextResponse.json({ error: 'Insufficient coins. 10 coins required.' }, { status: 402 });
+      throw e;
+    }
+
     let ocrData: any = null;
     let ocrRawText = '';
+
+    try {
 
     if (activeProvider === 'upstage') {
       const upstageKey = apiKeys?.upstage_key;
@@ -221,13 +263,51 @@ export async function POST(req: Request) {
     }
     if (isNaN(ocrData.total_amount)) ocrData.total_amount = 0;
 
-    await companyRef.update({
-      ai_token_balance: FieldValue.increment(-10)
+    await adminDb.runTransaction(async (t) => {
+      const doc = await t.get(idempotencyRef);
+      if (doc.exists && doc.data()?.status === 'PROCESSING') {
+        t.update(idempotencyRef, { status: 'COMPLETED' });
+        if (coinLogId) {
+          t.update(adminDb.collection('CoinTransactions').doc(coinLogId), { status: 'COMPLETED' });
+        }
+      }
     });
 
     return NextResponse.json({ success: true, ocrData, ocrRawText });
+    } catch (aiError: any) {
+      console.error('OCR AI Error:', aiError);
+      
+      if (lockAcquired) {
+        try {
+          await adminDb.runTransaction(async (t) => {
+            const doc = await t.get(idempotencyRef);
+            if (doc.exists && doc.data()?.status === 'PROCESSING') {
+              t.update(idempotencyRef, { status: 'FAILED' });
+              t.update(companyRef, { ai_token_balance: FieldValue.increment(10) });
+              if (coinLogId) {
+                t.update(adminDb.collection('CoinTransactions').doc(coinLogId), { status: 'FAILED' });
+              }
+              
+              const coinLogRef = adminDb.collection('CoinTransactions').doc();
+              t.set(coinLogRef, {
+                companyCode: companyCode,
+                amount: 10,
+                type: 'REFUND',
+                description: '문서 분석 시스템 오류 환불',
+                createdAt: FieldValue.serverTimestamp(),
+                idempotencyKey: idempotencyKey
+              });
+            }
+          });
+        } catch (refundError) {
+          console.error('Failed to refund OCR coins:', refundError);
+        }
+      }
+
+      return NextResponse.json({ error: '문서 분석에 실패하여 10코인이 안전하게 환불되었습니다.' }, { status: 500 });
+    }
   } catch (error: any) {
     console.error('OCR API Error:', error);
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+    return NextResponse.json({ error: '시스템 처리 중 오류가 발생했습니다. (Err-500)' }, { status: 500 });
   }
 }

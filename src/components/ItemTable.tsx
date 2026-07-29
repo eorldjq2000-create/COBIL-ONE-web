@@ -1,6 +1,7 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, useRef, useCallback } from "react"
+import { createPortal } from "react-dom"
 import { useItemTable, Item } from "@/hooks/useItemTable"
 import AddItemForm from "./inventory/AddItemForm"
 import MoveItemsModal from "./inventory/MoveItemsModal"
@@ -55,13 +56,13 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
     setSelectedItemIds,
     lastSelectedId,
     setLastSelectedId,
-    currentPage,
-    setCurrentPage,
     sortColumn,
     sortDirection,
     handleSort,
-    paginatedItems,
-    totalPages,
+    sortedItems,
+    loadingMore,
+    hasMore,
+    loadMore,
     companyCode,
     handleSaveEdit,
     handleSaveQuantityAndUnit,
@@ -73,8 +74,25 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
   } = useItemTable(listId, folderId)
 
   // Local state for modals in UI
+  const [mounted, setMounted] = useState(false)
   const [clients, setClients] = useState<{ id: string; name: string }[]>([])
   const [editUnitValue, setEditUnitValue] = useState<string>("")
+  
+  useEffect(() => {
+    setMounted(true)
+  }, [])
+  
+  const observer = useRef<IntersectionObserver | null>(null);
+  const lastItemElementRef = useCallback((node: HTMLTableRowElement | HTMLDivElement | null) => {
+    if (loadingMore) return;
+    if (observer.current) observer.current.disconnect();
+    observer.current = new IntersectionObserver(entries => {
+      if (entries[0].isIntersecting && hasMore) {
+        loadMore();
+      }
+    });
+    if (node) observer.current.observe(node);
+  }, [loadingMore, hasMore, loadMore]);
   
   // Transaction Modal state
   const [transactionItem, setTransactionItem] = useState<Item | null>(null)
@@ -120,7 +138,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
   const handleRowClick = (e: React.MouseEvent, itemId: string) => {
     if (e.shiftKey && lastSelectedId) {
       e.preventDefault()
-      const ids = paginatedItems.map(i => i.item_id)
+      const ids = sortedItems.map(i => i.item_id)
       const startIdx = ids.indexOf(lastSelectedId)
       const endIdx = ids.indexOf(itemId)
       if (startIdx !== -1 && endIdx !== -1) {
@@ -146,7 +164,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
       case "부족":
         return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-yellow-50 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400 animate-pulse">{t('재고 부족')}</span>
       case "품절":
-        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-400">{t('품절')}</span>
+        return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-400 animate-pulse">{t('품절')}</span>
       case "임박":
         return <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-orange-50 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400 animate-pulse">{t('유통기한 임박')}</span>
       case "만료됨":
@@ -255,9 +273,11 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
       {/* Mobile Liquid Glass Card View */}
       {isLiquidGlassActive ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-4">
-          {paginatedItems.map((item) => (
+          {sortedItems.map((item, index) => {
+            const isLast = index === sortedItems.length - 1;
+            return (
+            <div key={item.item_id} ref={isLast ? lastItemElementRef as any : undefined}>
             <LiquidGlassCard
-              key={item.item_id}
               title={item.item_name}
               badge={
                 <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
@@ -300,7 +320,9 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                 </div>
               </div>
             </LiquidGlassCard>
-          ))}
+            </div>
+            )
+          })}
         </div>
       ) : (
         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-sm overflow-hidden">
@@ -310,10 +332,10 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
               <th className="w-10 px-4 py-3 text-center">
                 <input
                   type="checkbox"
-                  checked={paginatedItems.length > 0 && paginatedItems.every(i => selectedItemIds.has(i.item_id))}
+                  checked={sortedItems.length > 0 && sortedItems.every(i => selectedItemIds.has(i.item_id))}
                   onChange={(e) => {
                     const newSelected = new Set(selectedItemIds)
-                    paginatedItems.forEach(i => {
+                    sortedItems.forEach(i => {
                       if (e.target.checked) newSelected.add(i.item_id)
                       else newSelected.delete(i.item_id)
                     })
@@ -336,7 +358,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
-            {paginatedItems.length === 0 ? (
+            {sortedItems.length === 0 ? (
               <tr>
                 <td colSpan={(folderType === "CONSUMABLE" || folderId === "all") ? 10 : 9} className="py-12 text-center text-neutral-500 dark:text-neutral-400">
                   <div className="flex flex-col items-center gap-2">
@@ -346,9 +368,12 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                 </td>
               </tr>
             ) : (
-              paginatedItems.map(item => (
+              sortedItems.map((item, index) => {
+                const isLast = index === sortedItems.length - 1;
+                return (
                 <tr
                   key={item.item_id}
+                  ref={isLast ? lastItemElementRef as any : undefined}
                   onClick={(e) => handleRowClick(e, item.item_id)}
                   className={`transition-colors group cursor-grab active:cursor-grabbing ${
                     selectedItemIds.has(item.item_id) 
@@ -578,54 +603,17 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                     </button>
                   </td>
                 </tr>
-              ))
+              )})
             )}
           </tbody>
         </table>
       </div>
       )}
 
-      {/* Pagination Controls */}
-      {!isLiquidGlassActive && totalPages > 1 && (
-        <div className="flex justify-between items-center px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-sm mt-4">
-          <button 
-            onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-            disabled={currentPage === 1}
-            className="px-4 py-2 text-sm font-bold bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-600 dark:text-neutral-300 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          >
-            {t('이전')}
-          </button>
-          <span className="text-sm font-bold text-neutral-500">
-            {currentPage} / {totalPages}
-          </span>
-          <button 
-            onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-            disabled={currentPage === totalPages}
-            className="px-4 py-2 text-sm font-bold bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-600 dark:text-neutral-300 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          >
-            {t('다음')}
-          </button>
-        </div>
-      )}
-      {isLiquidGlassActive && totalPages > 1 && (
-        <div className="flex justify-between items-center px-4 py-3 mt-4 bg-transparent border border-white/20 dark:border-neutral-800/50 backdrop-blur-md rounded-2xl shadow-lg">
-          <button 
-            onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-            disabled={currentPage === 1}
-            className="px-4 py-2 text-sm font-bold bg-white/50 hover:bg-white/70 dark:bg-neutral-800/50 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed transition-all"
-          >
-            {t('이전')}
-          </button>
-          <span className="text-sm font-extrabold text-neutral-700 dark:text-neutral-300">
-            {currentPage} / {totalPages}
-          </span>
-          <button 
-            onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-            disabled={currentPage === totalPages}
-            className="px-4 py-2 text-sm font-bold bg-white/50 hover:bg-white/70 dark:bg-neutral-800/50 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed transition-all"
-          >
-            {t('다음')}
-          </button>
+      {loadingMore && (
+        <div className="py-6 text-center text-neutral-500 text-sm font-bold flex items-center justify-center gap-2">
+          <div className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+          {t('더 불러오는 중...')}
         </div>
       )}
 
@@ -637,8 +625,8 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
       />
 
       {/* Transaction Modal */}
-      {transactionItem && transactionType && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
+      {mounted && transactionItem && transactionType && createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
           <div className="bg-white dark:bg-neutral-900 w-full max-w-sm rounded-2xl shadow-xl overflow-hidden animate-in zoom-in-95 border border-neutral-200 dark:border-neutral-800">
             <div className="p-5 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800/30 flex justify-between items-center">
               <h3 className="text-lg font-bold text-neutral-900 dark:text-white">
@@ -686,12 +674,13 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                 {t('처리 완료')}</button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Delete Confirmation */}
-      {itemToDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
+      {mounted && itemToDelete && createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
           <div className="bg-white dark:bg-neutral-900 w-full max-w-sm rounded-2xl shadow-xl overflow-hidden border border-neutral-200 dark:border-neutral-800 p-5 space-y-4">
             <h3 className="text-lg font-bold text-neutral-900 dark:text-white">{t('자재 삭제')}</h3>
             <p className="text-sm text-neutral-500 leading-relaxed">
@@ -702,12 +691,13 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
               <button onClick={() => handleDeleteItem(itemToDelete)} className="flex-1 py-2.5 bg-red-600 hover:bg-red-750 text-white rounded-xl text-xs font-bold shadow-lg">{t('삭제')}</button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Order Modal */}
-      {orderItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
+      {mounted && orderItem && createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
           <div className="bg-white dark:bg-neutral-900 w-full max-w-sm rounded-2xl shadow-xl overflow-hidden animate-in zoom-in-95 border border-neutral-200 dark:border-neutral-800">
             <div className="p-5 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800/30 flex justify-between items-center">
               <h3 className="text-lg font-bold text-neutral-900 dark:text-white flex items-center gap-2">
@@ -759,7 +749,8 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                 {isSubmittingOrder ? t('처리 중...') : t('상신 완료')}</button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   )

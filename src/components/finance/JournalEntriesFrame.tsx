@@ -3,6 +3,8 @@
 import React, { useState } from 'react';
 import { Receipt, Upload, Info } from 'lucide-react';
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useAuth } from "@/contexts/AuthContext";
+import { hasPermission } from "@/utils/permissions";
 import { useJournalEntries } from "@/hooks/finance/useJournalEntries";
 import JournalEntriesTable from "./journal/JournalEntriesTable";
 import JournalEntryImageModal from "./journal/JournalEntryImageModal";
@@ -10,6 +12,8 @@ import JournalEntryExtensionModal from "./journal/JournalEntryExtensionModal";
 
 export default function JournalEntriesFrame() {
   const { t } = useLanguage();
+  const { appUser } = useAuth();
+  const hasWritePermission = hasPermission(appUser, 'canWriteFinance');
   const { entries, isUploading, handleFileUpload, handleStatusChange } = useJournalEntries();
   
   const [viewImage, setViewImage] = useState<string | null>(null);
@@ -45,19 +49,20 @@ export default function JournalEntriesFrame() {
         
         <div className="flex items-center gap-3">
           <button 
+            disabled={!hasWritePermission}
             onClick={() => setShowExtensionModal(true)}
-            className="px-4 py-2 text-sm font-bold bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400 rounded-lg hover:bg-indigo-100 transition"
+            className="px-4 py-2 text-sm font-bold bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400 rounded-lg hover:bg-indigo-100 transition disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {t('보관 기한 연장 (할인)')}
           </button>
           
           <div className="flex items-center gap-2">
-            <label className={`relative flex items-center gap-2 px-4 py-2 text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg cursor-pointer transition ${isUploading ? 'opacity-50 pointer-events-none' : ''}`}>
+            <label className={`relative flex items-center gap-2 px-4 py-2 text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition ${isUploading || !hasWritePermission ? 'opacity-50 pointer-events-none' : 'cursor-pointer'}`}>
               <Upload className="w-4 h-4" />
               {isUploading 
                 ? t('서버 AI 분석 중...')
                 : t('영수증 스캔 (AI)')}
-              <input type="file" accept="image/*" className="hidden" onChange={handleFileUpload} />
+              <input type="file" accept="image/*" className="hidden" disabled={!hasWritePermission} onChange={handleFileUpload} />
             </label>
             <div className="group relative">
               <Info className="w-4 h-4 text-gray-400 cursor-help" />

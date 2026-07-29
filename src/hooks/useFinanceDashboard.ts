@@ -7,6 +7,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
 import { DEMO_MARGIN_DATA, DEMO_ACCUM_REVENUE, DEMO_EXPECTED_RECEIVABLES } from "@/lib/demoData";
+import { hasPermission } from "@/utils/permissions";
 
 
 export interface MonthlyMargin {
@@ -124,6 +125,7 @@ export function useFinanceDashboard() {
     expectedReceivables: isDemoMode ? DEMO_EXPECTED_RECEIVABLES : expectedReceivables,
     accumRevenue:        isDemoMode ? DEMO_ACCUM_REVENUE : accumRevenue,
     loading:             isDemoMode ? false : loading,
+    canWriteFinance:     hasPermission(appUser, 'canWriteFinance', appUser?.companyDefaultWriteRank),
   };
 }
 

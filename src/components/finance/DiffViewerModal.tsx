@@ -1,8 +1,8 @@
 "use client";
 import React, { useState, useEffect } from "react";
 import { X, Check, RefreshCw, AlertTriangle, Trash2 } from "lucide-react";
-import { doc, getDoc, updateDoc, deleteDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { doc, getDoc } from "firebase/firestore";
+import { db, auth } from "@/lib/firebase";
 import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -44,13 +44,28 @@ export default function DiffViewerModal({ dlqItem, onClose, onResolved }: DiffVi
   const handleForceOverwrite = async () => {
     if (!appUser?.company_code) return;
     try {
-      const { collectionName, documentId, data } = dlqItem.original_action;
-      const docRef = doc(db, "Companies", appUser.company_code, collectionName, documentId);
-      await updateDoc(docRef, data);
+      const token = await auth.currentUser?.getIdToken();
+      if (!token) throw new Error("로그인이 필요합니다.");
       
-      // 마크 애즈 리졸브드
-      const dlqRef = doc(db, "Companies", appUser.company_code, "System_DLQ", dlqItem.id);
-      await updateDoc(dlqRef, { resolved: true });
+      const idempotencyKey = crypto.randomUUID();
+      const res = await fetch("/api/system/dlq/resolve", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          companyCode: appUser.company_code,
+          dlqItemId: dlqItem.id,
+          originalAction: dlqItem.original_action,
+          idempotencyKey
+        })
+      });
+
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || 'API Error');
+      }
       
       toast.success(t('데이터가 강제 덮어쓰기 되었습니다.'));
       onResolved();
@@ -62,13 +77,43 @@ export default function DiffViewerModal({ dlqItem, onClose, onResolved }: DiffVi
   const handleDiscard = async () => {
     if (!appUser?.company_code) return;
     try {
-      const dlqRef = doc(db, "Companies", appUser.company_code, "System_DLQ", dlqItem.id);
-      await updateDoc(dlqRef, { resolved: true });
+      const token = await auth.currentUser?.getIdToken();
+      if (!token) throw new Error("로그인이 필요합니다.");
+      
+      const idempotencyKey = crypto.randomUUID();
+      const res = await fetch("/api/system/dlq/resolve", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          companyCode: appUser.company_code,
+          dlqItemId: dlqItem.id,
+          discard: true,
+          idempotencyKey
+        })
+      });
+
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || 'API Error');
+      }
+
       toast.success(t('보관함에서 삭제되었습니다.'));
       onResolved();
     } catch (e: any) {
       toast.error(t('오류 발생') + ": " + e.message);
     }
+  };
+
+  const localData = dlqItem.original_action?.data || {};
+  const allKeys = Array.from(new Set([...Object.keys(localData), ...Object.keys(serverData || {})])).sort();
+
+  const renderValue = (val: any) => {
+    if (val === undefined || val === null) return <span className="text-gray-400 italic">null</span>;
+    if (typeof val === 'object') return JSON.stringify(val);
+    return String(val);
   };
 
   return (
@@ -104,33 +149,66 @@ export default function DiffViewerModal({ dlqItem, onClose, onResolved }: DiffVi
             </p>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* 로컬 데이터 (내 기기) */}
-            <div className="flex flex-col border border-indigo-200 dark:border-indigo-800 rounded-xl overflow-hidden bg-white dark:bg-neutral-900">
-              <div className="bg-indigo-50 dark:bg-indigo-900/30 p-3 border-b border-indigo-200 dark:border-indigo-800 flex justify-between items-center">
-                <span className="font-bold text-indigo-700 dark:text-indigo-400">{t('내 기기 데이터')} (Local)</span>
-                <span className="text-xs text-indigo-500 bg-indigo-100 dark:bg-indigo-900/50 px-2 py-1 rounded-full">Pending</span>
-              </div>
-              <div className="p-4 overflow-x-auto text-sm font-mono text-gray-700 dark:text-gray-300">
-                <pre>{JSON.stringify(dlqItem.original_action.data, null, 2)}</pre>
-              </div>
-            </div>
-
-            {/* 서버 데이터 (최신) */}
-            <div className="flex flex-col border border-emerald-200 dark:border-emerald-800 rounded-xl overflow-hidden bg-white dark:bg-neutral-900">
-              <div className="bg-emerald-50 dark:bg-emerald-900/30 p-3 border-b border-emerald-200 dark:border-emerald-800 flex justify-between items-center">
-                <span className="font-bold text-emerald-700 dark:text-emerald-400">{t('서버 최신 데이터')} (Server)</span>
-                <span className="text-xs text-emerald-500 bg-emerald-100 dark:bg-emerald-900/50 px-2 py-1 rounded-full">Current</span>
-              </div>
-              <div className="p-4 overflow-x-auto text-sm font-mono text-gray-700 dark:text-gray-300">
-                {isLoading ? (
-                  <div className="flex items-center gap-2 text-gray-400"><RefreshCw className="w-4 h-4 animate-spin" /> 불러오는 중...</div>
-                ) : serverData ? (
-                  <pre>{JSON.stringify(serverData, null, 2)}</pre>
-                ) : (
-                  <div className="text-gray-400 italic">서버에 해당 문서가 존재하지 않습니다. (새로 생성됨)</div>
-                )}
-              </div>
+          <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl overflow-hidden shadow-sm">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm border-collapse">
+                <thead>
+                  <tr className="bg-gray-50 dark:bg-neutral-800/50 border-b border-gray-200 dark:border-neutral-800">
+                    <th className="px-4 py-3 font-semibold text-gray-700 dark:text-gray-300 w-1/4">{t('필드명 (항목)')}</th>
+                    <th className="px-4 py-3 font-semibold text-indigo-700 dark:text-indigo-400 w-3/8">
+                      <div className="flex items-center gap-2">
+                        {t('내 기기 데이터')} <span className="text-[10px] bg-indigo-100 dark:bg-indigo-900/50 px-1.5 py-0.5 rounded-full text-indigo-600 dark:text-indigo-300">Local</span>
+                      </div>
+                    </th>
+                    <th className="px-4 py-3 font-semibold text-emerald-700 dark:text-emerald-400 w-3/8">
+                      <div className="flex items-center gap-2">
+                        {t('서버 최신 데이터')} <span className="text-[10px] bg-emerald-100 dark:bg-emerald-900/50 px-1.5 py-0.5 rounded-full text-emerald-600 dark:text-emerald-300">Server</span>
+                      </div>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-neutral-800">
+                  {isLoading ? (
+                    <tr>
+                      <td colSpan={3} className="px-4 py-8 text-center text-gray-500">
+                        <div className="flex items-center justify-center gap-2">
+                          <RefreshCw className="w-4 h-4 animate-spin" /> {t('불러오는 중...')}
+                        </div>
+                      </td>
+                    </tr>
+                  ) : (
+                    allKeys.map(key => {
+                      const localVal = localData[key];
+                      const serverVal = serverData ? serverData[key] : undefined;
+                      
+                      // 객체인 경우 문자열로 변환 후 비교
+                      const localStr = typeof localVal === 'object' && localVal !== null ? JSON.stringify(localVal) : String(localVal);
+                      const serverStr = typeof serverVal === 'object' && serverVal !== null ? JSON.stringify(serverVal) : String(serverVal);
+                      
+                      const isDiff = localVal !== undefined && serverVal !== undefined && localStr !== serverStr;
+                      
+                      return (
+                        <tr key={key} className={`transition-colors ${isDiff ? 'bg-red-50/50 dark:bg-red-900/10' : 'hover:bg-gray-50 dark:hover:bg-neutral-800/30'}`}>
+                          <td className="px-4 py-3 font-mono text-xs text-gray-600 dark:text-gray-400">{key}</td>
+                          <td className={`px-4 py-3 break-all ${isDiff ? 'font-bold text-red-600 dark:text-red-400' : 'text-gray-700 dark:text-gray-300'}`}>
+                            {renderValue(localVal)}
+                          </td>
+                          <td className={`px-4 py-3 break-all ${isDiff ? 'font-bold text-emerald-600 dark:text-emerald-400' : 'text-gray-700 dark:text-gray-300'}`}>
+                            {renderValue(serverVal)}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                  {!isLoading && !serverData && (
+                    <tr>
+                      <td colSpan={3} className="px-4 py-4 text-center text-sm text-gray-400 italic">
+                        {t('서버에 해당 문서가 존재하지 않습니다. (새로 생성됨)')}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
