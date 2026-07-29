@@ -4,6 +4,21 @@ import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 
+let cachedGeminiKey: string | null = null;
+let lastFetchTime = 0;
+
+async function getGeminiApiKey(adminDb: any) {
+  const now = Date.now();
+  // 5분(300초)간 DB Read 스킵 및 캐시 반환 ($0 과금, 0ms 지연)
+  if (cachedGeminiKey && now - lastFetchTime < 5 * 60 * 1000) {
+    return cachedGeminiKey;
+  }
+  const snap = await adminDb.collection("system_config").doc("global_apis").get();
+  cachedGeminiKey = snap.data()?.gemini_api_key || null;
+  lastFetchTime = now;
+  return cachedGeminiKey;
+}
+
 export async function POST(req: NextRequest) {
   try {
     const authResult = await verifyUser(req);
@@ -31,9 +46,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Missing or invalid contents parameter" }, { status: 400 })
     }
 
-    const apiKey = process.env.GEMINI_API_KEY
+    const apiKey = await getGeminiApiKey(adminDb);
     if (!apiKey) {
-      return NextResponse.json({ error: "Gemini API Key is not configured." }, { status: 500 })
+      return NextResponse.json({ error: "Gemini API Key is not configured in Admin." }, { status: 500 })
     }
 
     const genAI = new GoogleGenerativeAI(apiKey)
