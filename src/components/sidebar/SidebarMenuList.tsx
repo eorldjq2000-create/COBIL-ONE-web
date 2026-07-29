@@ -487,7 +487,7 @@ export default function SidebarMenuList({
                                       }`}
                                     >
                                       <span className="text-xs opacity-70 font-normal mr-1.5 shrink-0">
-                                        [{list.branch_id === '본사' ? t('본사') : list.branch_id || t('공용')}]
+                                        [{(list.branch_id === '본사' || list.branch_id === 'HQ') ? t('본사') : list.branch_id || t('공용')}]
                                       </span>
                                       <span className="truncate">{list.list_name}</span>
                                     </Link>
