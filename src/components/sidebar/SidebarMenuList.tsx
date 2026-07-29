@@ -12,6 +12,7 @@ import { useSearchParams } from 'next/navigation'
 import { toast } from 'sonner'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useDynamicMenu } from '@/hooks/useDynamicMenu'
+import { hasPermission } from '@/utils/permissions'
 
 interface NavItemProps {
   href: string
