@@ -314,7 +314,7 @@ export default function SidebarMenuList({
 
         {/* ERP 확장 모듈 영역 (사이드바 구분선 밑) */}
         <div className="pt-4 pb-2 border-t border-neutral-200 dark:border-neutral-800 space-y-1">
-          <span className="text-[10px] font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider pl-4 mb-2 block">{t('nav.erpModules')}</span>
+          <span className="text-xs font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider pl-4 mb-2 block">{t('nav.erpModules')}</span>
           {erpModules.map((mod) => {
             if (globalMenus[mod.key] === false) {
               return null
@@ -453,9 +453,9 @@ export default function SidebarMenuList({
                             e.stopPropagation();
                             setIsListsExpanded(!isListsExpanded);
                           }}
-                          className="flex items-center justify-between w-full px-3 py-1.5 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 transition-colors"
+                          className="flex items-center justify-between w-full px-3 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 transition-colors"
                         >
-                          <span className="text-[10px] font-bold uppercase tracking-wider">{t('개별 창고 목록')}</span>
+                          <span className="text-xs font-bold tracking-wider">{t('개별 창고 목록')}</span>
                           {isListsExpanded ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
                         </button>
 
@@ -471,22 +471,22 @@ export default function SidebarMenuList({
                                       value={editingListName}
                                       onChange={e => setEditingListName(e.target.value)}
                                       onKeyDown={e => e.key === 'Enter' && handleSaveListName(list.list_id)}
-                                      className="flex-1 px-2 py-1 text-[10px] border rounded focus:outline-none text-neutral-850 dark:text-white"
+                                      className="flex-1 px-2 py-1 text-xs border rounded focus:outline-none text-neutral-850 dark:text-white"
                                     />
-                                    <button onClick={() => handleSaveListName(list.list_id)} className="p-1 text-blue-600 hover:bg-blue-100 rounded text-[10px] font-bold">{t('변경')}</button>
+                                    <button onClick={() => handleSaveListName(list.list_id)} className="p-1 text-blue-600 hover:bg-blue-100 rounded text-xs font-bold">{t('변경')}</button>
                                   </div>
                                 ) : (
                                   <>
                                     <Link 
                                       href={`/warehouse/lists/${list.list_id}`}
                                       onClick={onClose}
-                                      className={`flex-1 flex items-center text-xs py-1.5 px-3 rounded-lg truncate transition-colors ${
+                                      className={`flex-1 flex items-center text-sm py-1.5 px-3 rounded-lg truncate transition-colors ${
                                         pathname === `/warehouse/lists/${list.list_id}` 
                                           ? "bg-blue-50/70 text-blue-600 dark:bg-blue-900/10 font-bold" 
                                           : "text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200"
                                       }`}
                                     >
-                                      <span className="text-[10px] opacity-70 font-normal mr-1.5 shrink-0">
+                                      <span className="text-xs opacity-70 font-normal mr-1.5 shrink-0">
                                         [{list.branch_id === '본사' ? t('본사') : list.branch_id || t('공용')}]
                                       </span>
                                       <span className="truncate">{list.list_name}</span>
@@ -520,13 +520,13 @@ export default function SidebarMenuList({
                             ))}
                             
                             {lists.length === 0 && (
-                              <p className="text-[10px] text-neutral-400 italic py-1 pl-3">{t('생성된 창고가 없습니다.')}</p>
+                              <p className="text-xs text-neutral-400 italic py-1 pl-3">{t('생성된 창고가 없습니다.')}</p>
                             )}
 
                             {hasListPermission && (
                               <button 
                                 onClick={() => setIsCreateModalOpen(true)}
-                                className="flex items-center gap-1.5 w-full pl-3 py-1.5 mt-1 text-[10px] font-bold text-blue-600 hover:text-blue-700 transition-colors"
+                                className="flex items-center gap-1.5 w-full pl-3 py-1.5 mt-1 text-xs font-bold text-blue-600 hover:text-blue-700 transition-colors"
                               >
                                 <Plus className="w-3 h-3" />
                                 <span>{t('새 창고 추가')}</span>
