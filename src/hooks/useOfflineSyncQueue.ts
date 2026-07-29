@@ -46,11 +46,12 @@ export function useOfflineSyncQueue() {
     // BroadcastChannel for Leader Election
     const channel = new BroadcastChannel('offline_sync_channel');
     let leaderHeartbeat: NodeJS.Timeout;
+    let electTimeout: NodeJS.Timeout;
 
     // Elect leader randomly if no heartbeat
     const electLeader = () => {
       const waitTime = Math.random() * 1000;
-      setTimeout(() => {
+      electTimeout = setTimeout(() => {
         setIsLeader(true);
         channel.postMessage({ type: 'HEARTBEAT' });
       }, waitTime);
@@ -60,6 +61,7 @@ export function useOfflineSyncQueue() {
       if (event.data.type === 'HEARTBEAT') {
         setIsLeader(false);
         clearTimeout(leaderHeartbeat);
+        clearTimeout(electTimeout);
         leaderHeartbeat = setTimeout(electLeader, 3000); // 3 sec timeout
       }
     };
@@ -141,6 +143,7 @@ export function useOfflineSyncQueue() {
         window.removeEventListener('visibilitychange', handleVisibilityChange);
         channel.close();
       clearTimeout(leaderHeartbeat);
+      clearTimeout(electTimeout);
     };
   }, [isLeader]);
 
