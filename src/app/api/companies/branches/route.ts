@@ -213,11 +213,17 @@ export async function POST(request: Request) {
         t.update(hrRef, { branches, branch_codes: branchCodes });
       });
 
-      // 해당 지점 소속 직원 branch 필드 일괄 업데이트
-      const usersSnap = await adminDb.collection("Users").where("company_code", "==", companyCode).where("branch", "==", finalOld).get();
+      // 해당 지점 소속 직원 branch 필드 일괄 업데이트 (복합 인덱스 회피)
+      const usersSnap = await adminDb.collection("Users").where("company_code", "==", companyCode).get();
       const batch = adminDb.batch();
-      usersSnap.docs.forEach(d => batch.update(d.ref, { branch: finalNew }));
-      if (usersSnap.size > 0) await batch.commit();
+      let updatedCount = 0;
+      usersSnap.docs.forEach(d => {
+        if (d.data().branch === finalOld) {
+          batch.update(d.ref, { branch: finalNew });
+          updatedCount++;
+        }
+      });
+      if (updatedCount > 0) await batch.commit();
 
       return NextResponse.json({ success: true, updatedStaff: usersSnap.size });
     } else {

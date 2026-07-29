@@ -472,7 +472,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             로그아웃
           </button>
         </div>
-      ) : isMaintenance && appUser?.role !== 'admin' && pathname !== '/login' ? (
+      ) : isMaintenance && appUser?.role !== 'admin' && !pathname.endsWith('/login') ? (
         <div className="min-h-screen flex flex-col items-center justify-center bg-neutral-50 dark:bg-black p-4 text-center">
           <AlertTriangle className="w-16 h-16 text-red-500 mb-4" />
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">서버 점검 중입니다</h1>

@@ -126,9 +126,25 @@ export const useJournalEntries = () => {
   const handleStatusChange = async (id: string, newStatus: string) => {
     if (!appUser?.company_code) return;
     try {
-      await updateDoc(doc(db, 'Companies', appUser.company_code, 'JournalEntries', id), {
-        status: newStatus
+      const token = await auth.currentUser?.getIdToken();
+      const idempotencyKey = crypto.randomUUID();
+      const res = await fetch('/api/finance/journal/status', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          companyCode: appUser.company_code,
+          id,
+          status: newStatus,
+          idempotencyKey
+        })
       });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || 'API Error');
+      }
     } catch (err) {
       console.error(err);
       reportError(err, { action: 'journal_status_change', severity: 'ERROR' });
