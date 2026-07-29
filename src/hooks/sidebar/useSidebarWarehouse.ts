@@ -35,7 +35,26 @@ export function useSidebarWarehouse(appUser: any) {
     
     const unsubscribe = onSnapshot(listsQuery, (snapshot) => {
       const data = snapshot.docs.map(doc => ({ list_id: doc.id, ...doc.data() })) as any[]
-      data.sort((a, b) => a.list_name.localeCompare(b.list_name))
+      const getPriority = (branchId: string | null | undefined) => {
+        if (!branchId || branchId === '공용') return 1;
+        if (branchId === '본사' || branchId === 'HQ') return 2;
+        return 3;
+      };
+
+      data.sort((a, b) => {
+        const priorityA = getPriority(a.branch_id);
+        const priorityB = getPriority(b.branch_id);
+
+        if (priorityA !== priorityB) {
+          return priorityA - priorityB;
+        }
+
+        if (priorityA === 3 && a.branch_id !== b.branch_id) {
+          return (a.branch_id || '').localeCompare(b.branch_id || '');
+        }
+
+        return a.list_name.localeCompare(b.list_name);
+      });
       
       const isHQAuth = appUser.role === 'master' || appUser.role === 'admin' || appUser.branch === 'HQ' || appUser.branch === '본사' || appUser.custom_permissions?.canViewAllBranches
       const filteredData = data.filter(item => {
