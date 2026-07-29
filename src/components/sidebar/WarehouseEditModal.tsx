@@ -66,6 +66,7 @@ export default function WarehouseEditModal({
                 className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-sm bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
               >
                 <option value="">{t('-- 없음 (공용 창고) --')}</option>
+                <option value="본사">{t('본사 (본사 전용)')}</option>
                 {branches.map(b => (
                   <option key={b.id} value={b.id}>{b.name}</option>
                 ))}
