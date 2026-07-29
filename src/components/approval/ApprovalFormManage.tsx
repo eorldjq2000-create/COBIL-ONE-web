@@ -13,6 +13,7 @@ const FORMS_DATA = [
 
 export default function ApprovalFormManage() {
   const { t } = useLanguage();
+  const [previewForm, setPreviewForm] = React.useState<any>(null);
 
   return (
     <div className="flex-1 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm flex flex-col h-fit">
@@ -48,7 +49,7 @@ export default function ApprovalFormManage() {
               <p className="text-xs text-gray-500 line-clamp-2 min-h-[32px]">{t(form.desc)}</p>
               
               <div className="mt-4 pt-4 border-t border-gray-100 dark:border-neutral-800 flex justify-between">
-                <button className="text-xs font-bold text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition">
+                <button onClick={() => setPreviewForm(form)} className="text-xs font-bold text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition">
                   {t('미리보기')}
                 </button>
                 <button className="text-xs font-bold text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition">
@@ -59,6 +60,38 @@ export default function ApprovalFormManage() {
           );
         })}
       </div>
+
+      {previewForm && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 animate-in fade-in">
+          <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-lg border border-gray-200 dark:border-neutral-800 overflow-hidden">
+            <div className="flex items-center justify-between p-5 border-b dark:border-neutral-850">
+              <h3 className="font-extrabold text-base text-gray-900 dark:text-white">
+                {t(previewForm.title)} {t('미리보기')}
+              </h3>
+              <button 
+                onClick={() => setPreviewForm(null)} 
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+              </button>
+            </div>
+            <div className="p-5 space-y-4">
+              <p className="text-xs text-gray-500">{t('이 양식을 사용하여 결재를 기안할 때 보여지는 화면의 예시입니다.')}</p>
+              <div className="h-48 bg-gray-50 dark:bg-neutral-800 rounded-lg border border-dashed border-gray-300 dark:border-neutral-700 flex items-center justify-center">
+                <span className="text-sm text-gray-400 font-bold">{t('결재 양식 에디터 또는 입력 폼 영역')}</span>
+              </div>
+            </div>
+            <div className="p-4 border-t border-gray-200 dark:border-neutral-800 flex justify-end">
+              <button 
+                onClick={() => setPreviewForm(null)}
+                className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 dark:bg-neutral-800 dark:hover:bg-neutral-700 dark:text-gray-300 rounded-lg text-xs font-bold transition"
+              >
+                {t('닫기')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

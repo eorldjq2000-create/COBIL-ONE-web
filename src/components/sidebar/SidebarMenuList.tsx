@@ -308,7 +308,7 @@ export default function SidebarMenuList({
             const isExpanded = expandedErpModule === mod.key
             const Icon = mod.icon
 
-            const visibleSubItems = mod.subItems.map(sub => {
+            const visibleSubItems = mod.subItems ? mod.subItems.map(sub => {
               let isLocked = false;
               if (globalMenus[mod.key + "_" + sub.key] === false) return { ...sub, hidden: true };
               
@@ -320,7 +320,37 @@ export default function SidebarMenuList({
                 }
               }
               return { ...sub, hidden: false, isLocked };
-            }).filter(sub => !sub.hidden);
+            }).filter(sub => !sub.hidden) : [];
+
+            if (!mod.subItems && mod.href) {
+              const isActive = pathname === mod.href || pathname.startsWith(mod.href + '/');
+              return (
+                <div key={mod.key} className="space-y-1">
+                  <Link 
+                    href={mod.href}
+                    onClick={(e) => {
+                      if (!isModuleActive) {
+                        e.preventDefault()
+                        onLockClick(mod.label)
+                        return
+                      }
+                      onClose()
+                    }}
+                    className={`flex items-center justify-between w-full px-4 py-3 rounded-xl transition-colors ${
+                      isActive 
+                        ? 'bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400 font-bold'
+                        : 'hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300 font-bold'
+                    } ${!isModuleActive ? 'opacity-50' : ''}`}
+                  >
+                    <div className="flex items-center gap-3.5">
+                      <Icon className="w-5.5 h-5.5 shrink-0" />
+                      <span className="flex-1 text-left">{mod.label}</span>
+                    </div>
+                    {!isModuleActive && <Lock className="w-4 h-4 text-neutral-400" />}
+                  </Link>
+                </div>
+              )
+            }
 
             if (visibleSubItems.length === 0) {
               return null
