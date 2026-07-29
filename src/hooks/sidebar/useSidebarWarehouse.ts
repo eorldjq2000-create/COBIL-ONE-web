@@ -14,7 +14,7 @@ export const warehouseQueryKeys = {
 
 const ListSchema = z.object({
   list_name: z.coerce.string().min(1, "창고 이름을 입력해주세요."),
-  branch_id: z.coerce.string().nullable().catch(null)
+  branch_id: z.string().nullish().catch(null)
 })
 
 export function useSidebarWarehouse(appUser: any) {
@@ -132,11 +132,17 @@ export function useSidebarWarehouse(appUser: any) {
       }
 
       const { updateDoc, increment } = await import("firebase/firestore")
-      return updateDoc(doc(db, "Companies", payload.companyCode, "Inventory_Lists", payload.listId), {
+      const updateData: any = {
         list_name: parseResult.data.list_name,
-        branch_id: parseResult.data.branch_id || null,
-        version: increment(1) // Optimistic Lock 기반 마련
-      })
+        version: increment(1)
+      }
+      
+      // branch_id가 명시적으로 전달된 경우에만 업데이트에 포함
+      if (payload.branch_id !== undefined) {
+        updateData.branch_id = payload.branch_id || null;
+      }
+      
+      return updateDoc(doc(db, "Companies", payload.companyCode, "Inventory_Lists", payload.listId), updateData)
     },
     onMutate: async (variables) => {
       toast.loading("창고 수정 중...", { id: 'update-list-toast' })
@@ -146,7 +152,11 @@ export function useSidebarWarehouse(appUser: any) {
       
       queryClient.setQueryData(queryKey, (old: any) => {
         if (!old) return []
-        return old.map((item: any) => item.list_id === variables.listId ? { ...item, list_name: variables.list_name, branch_id: variables.branch_id } : item)
+        return old.map((item: any) => item.list_id === variables.listId ? { 
+          ...item, 
+          list_name: variables.list_name, 
+          ...(variables.branch_id !== undefined ? { branch_id: variables.branch_id || null } : {}) 
+        } : item)
       })
       return { previous }
     },
