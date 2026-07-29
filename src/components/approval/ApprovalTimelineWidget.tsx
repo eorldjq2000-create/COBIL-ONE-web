@@ -36,7 +36,7 @@ export default function ApprovalTimelineWidget({
           {t('app.approvalTimelineTitle') || "결재 실시간 진행 위치 타임라인"}
         </h4>
         <span className="text-xs text-gray-400">
-          {t('app.drafter') || "기안자"}: {drafterName || t('미지정')} ({createdAt?.slice(0, 10) || "-"})
+          {t('app.drafter') || "기안자"}: {drafterName || t('미지정')} ({typeof createdAt === 'string' ? createdAt.slice(0, 10) : (createdAt && typeof (createdAt as any).toDate === 'function') ? (createdAt as any).toDate().toISOString().slice(0, 10) : "-"})
         </span>
       </div>
 
