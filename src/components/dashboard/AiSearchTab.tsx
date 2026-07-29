@@ -309,13 +309,16 @@ export default function AiSearchTab({
             className="absolute z-20 cursor-grab active:cursor-grabbing pointer-events-auto">
             <Mascot3D mascotMood={mascotMood} isDraggingMascot={isDraggingMascot} isSearching={isSearching} mascotDrag={mascotDrag} isAiActive={localAi?.isAiActive} />
           </div>
-          <div className="absolute top-0 z-10 bg-white/95 dark:bg-neutral-900/95 border border-neutral-200 dark:border-neutral-800 px-5 py-3 rounded-2xl shadow-lg max-w-[280px] pointer-events-none text-center">
+          <div 
+            style={{ transform: `translate(${mascotDrag.x}px, ${mascotDrag.y}px)` }}
+            className="absolute top-0 z-10 bg-white/95 dark:bg-neutral-900/95 border border-neutral-200 dark:border-neutral-800 px-5 py-3 rounded-2xl shadow-lg max-w-[280px] pointer-events-none text-center transition-transform duration-75"
+          >
             <p className="text-[11px] font-extrabold text-neutral-800 dark:text-neutral-200 leading-normal whitespace-pre-line">{mascotBubble}</p>
             <div className="absolute bottom-[-6px] left-1/2 -translate-x-1/2 w-3 h-3 bg-white dark:bg-neutral-900 border-r border-b border-neutral-200 dark:border-neutral-800 rotate-45" />
           </div>
           <svg className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-40 h-40 pointer-events-none overflow-visible">
             {(mascotDrag.x !== 0 || mascotDrag.y !== 0) && (
-              <line x1="0" y1="0" x2={-mascotDrag.x} y2={-mascotDrag.y} stroke="#3b82f6" strokeWidth="2.5" strokeDasharray="5 5" opacity="0.65" />
+              <line x1="0" y1="0" x2={mascotDrag.x} y2={mascotDrag.y} stroke="#3b82f6" strokeWidth="2.5" strokeDasharray="5 5" opacity="0.65" />
             )}
           </svg>
         </div>
