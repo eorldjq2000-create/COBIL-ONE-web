@@ -95,7 +95,7 @@ export default function ApprovalDocTable({
   const { paginatedData, currentPage, totalPages, totalCount, itemsPerPage, setCurrentPage } = usePagination(filteredDocs, 20);
 
   return (
-    <div className="flex-1 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-4 shadow-sm overflow-hidden flex flex-col h-fit">
+    <div className="flex-1 min-w-0 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-4 shadow-sm overflow-hidden flex flex-col h-fit">
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-gray-50 dark:bg-neutral-850 text-xs uppercase text-gray-500 font-bold border-b border-gray-150 dark:border-neutral-800">

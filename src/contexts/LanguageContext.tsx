@@ -2241,7 +2241,15 @@ export const LanguageProvider = ({ children }: { children: React.ReactNode }) =>
   };
 
   const t = (key: string): string => {
-    return translations[lang]?.[key] || translations['KO']?.[key] || key;
+    const translated = translations[lang]?.[key] || translations['KO']?.[key];
+    if (translated) return translated;
+    
+    // 구조화된 다국어 키(예: app.title, nav.dashboard)인 경우 fallback( || )이 작동하도록 빈 문자열 반환
+    if (/^[a-zA-Z0-9_-]+(\.[a-zA-Z0-9_-]+)+$/.test(key)) {
+      return "";
+    }
+    
+    return key;
   };
 
   const formatCurrency = (amount: number): string => {

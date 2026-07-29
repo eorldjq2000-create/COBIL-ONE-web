@@ -16,7 +16,7 @@ export default function ApprovalFormManage() {
   const [previewForm, setPreviewForm] = React.useState<any>(null);
 
   return (
-    <div className="flex-1 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm flex flex-col h-fit">
+    <div className="flex-1 min-w-0 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm flex flex-col h-fit">
       <div className="flex items-center justify-between mb-6">
         <div>
           <h2 className="text-lg font-extrabold text-gray-900 dark:text-white flex items-center gap-2">
