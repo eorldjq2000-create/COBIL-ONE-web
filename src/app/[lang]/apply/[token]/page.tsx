@@ -2,9 +2,11 @@ import { adminDb } from '@/lib/firebase-admin';
 import ApplyForm from './ApplyForm';
 import { notFound } from 'next/navigation';
 import { Calendar, Briefcase, GraduationCap, Clock, DollarSign, MapPin } from 'lucide-react';
+import { getDictionary } from '@/lib/i18n/getDictionary';
 
-export default async function JobApplyPage({ params }: { params: Promise<{ token: string }> }) {
-  const { token } = await params;
+export default async function JobApplyPage({ params }: { params: Promise<{ token: string, lang: string }> }) {
+  const { token, lang } = await params;
+  const t = getDictionary(lang || 'ko');
   
   if (!token) return notFound();
 
@@ -65,42 +67,42 @@ export default async function JobApplyPage({ params }: { params: Promise<{ token
             <div className="flex items-start gap-3">
               <Calendar className="w-5 h-5 text-gray-400 mt-0.5" />
               <div>
-                <div className="text-xs text-gray-500 mb-0.5">마감일</div>
+                <div className="text-xs text-gray-500 mb-0.5">{t('apply.deadline')}</div>
                 <div className="text-sm font-bold text-gray-900 dark:text-white">{deadline ? new Date(deadline).toLocaleString() : '상시 채용'}</div>
               </div>
             </div>
             <div className="flex items-start gap-3">
               <Briefcase className="w-5 h-5 text-gray-400 mt-0.5" />
               <div>
-                <div className="text-xs text-gray-500 mb-0.5">경력</div>
+                <div className="text-xs text-gray-500 mb-0.5">{t('apply.experience')}</div>
                 <div className="text-sm font-bold text-gray-900 dark:text-white">{expLevel}</div>
               </div>
             </div>
             <div className="flex items-start gap-3">
               <GraduationCap className="w-5 h-5 text-gray-400 mt-0.5" />
               <div>
-                <div className="text-xs text-gray-500 mb-0.5">학력</div>
+                <div className="text-xs text-gray-500 mb-0.5">{t('apply.education')}</div>
                 <div className="text-sm font-bold text-gray-900 dark:text-white">{education}</div>
               </div>
             </div>
             <div className="flex items-start gap-3">
               <Clock className="w-5 h-5 text-gray-400 mt-0.5" />
               <div>
-                <div className="text-xs text-gray-500 mb-0.5">근무형태</div>
+                <div className="text-xs text-gray-500 mb-0.5">{t('apply.jobType')}</div>
                 <div className="text-sm font-bold text-gray-900 dark:text-white">{empType}</div>
               </div>
             </div>
             <div className="flex items-start gap-3">
               <DollarSign className="w-5 h-5 text-gray-400 mt-0.5" />
               <div>
-                <div className="text-xs text-gray-500 mb-0.5">급여</div>
+                <div className="text-xs text-gray-500 mb-0.5">{t('apply.salary')}</div>
                 <div className="text-sm font-bold text-gray-900 dark:text-white">{salary}</div>
               </div>
             </div>
             <div className="flex items-start gap-3">
               <MapPin className="w-5 h-5 text-gray-400 mt-0.5" />
               <div>
-                <div className="text-xs text-gray-500 mb-0.5">근무지역</div>
+                <div className="text-xs text-gray-500 mb-0.5">{t('apply.location')}</div>
                 <div className="text-sm font-bold text-gray-900 dark:text-white">{location}</div>
               </div>
             </div>

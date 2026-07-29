@@ -44,39 +44,70 @@ export async function POST(req: NextRequest) {
     const userData = authResult.userData;
     const db = getAdminDb();
     
+    // [멱등성 가드레일]: Idempotency-Key 확인
+    const idempotencyKey = req.headers.get('Idempotency-Key');
+    if (!idempotencyKey) {
+      return NextResponse.json({ error: 'Idempotency-Key header is required' }, { status: 400 });
+    }
+
+    const idempotencyRef = db.collection('Companies').doc(cc).collection('IdempotentKeys').doc(idempotencyKey);
+    
     const body = await req.json();
 
-    if (Array.isArray(body)) {
-      // Bulk insert
-      const batch = db.batch();
+    const result = await db.runTransaction(async (transaction) => {
+      // 1. 중복 요청 확인
+      const ikeyDoc = await transaction.get(idempotencyRef);
+      if (ikeyDoc.exists) {
+        throw new Error('Already processed (idempotency hit)');
+      }
+
+      // 2. 키 잠금(등록)
+      transaction.set(idempotencyRef, {
+        createdAt: FieldValue.serverTimestamp(),
+        api: 'journal-entries',
+        uid
+      });
+
       const newIds: string[] = [];
-      body.forEach((entry) => {
+
+      if (Array.isArray(body)) {
+        // Bulk insert
+        body.forEach((entry) => {
+          const newEntryRef = db.collection('Companies').doc(cc).collection('JournalEntries').doc();
+          transaction.set(newEntryRef, {
+            ...entry,
+            created_at: FieldValue.serverTimestamp(),
+            created_by: uid,
+            creator_name: userData.name || (userData as any).user_name || '관리자'
+          });
+          newIds.push(newEntryRef.id);
+        });
+      } else {
+        // Single insert
         const newEntryRef = db.collection('Companies').doc(cc).collection('JournalEntries').doc();
-        batch.set(newEntryRef, {
-          ...entry,
+        transaction.set(newEntryRef, {
+          ...body,
           created_at: FieldValue.serverTimestamp(),
           created_by: uid,
           creator_name: userData.name || (userData as any).user_name || '관리자'
         });
         newIds.push(newEntryRef.id);
-      });
-      await batch.commit();
-      return NextResponse.json({ success: true, count: newIds.length, ids: newIds });
-    } else {
-      // Single insert
-      const newEntryRef = db.collection('Companies').doc(cc).collection('JournalEntries').doc();
-      
-      await newEntryRef.set({
-        ...body,
-        created_at: FieldValue.serverTimestamp(),
-        created_by: uid,
-        creator_name: userData.name || (userData as any).user_name || '관리자'
-      });
+      }
 
-      return NextResponse.json({ success: true, id: newEntryRef.id });
+      return { success: true, count: newIds.length, ids: newIds, isArray: Array.isArray(body) };
+    });
+
+    if (result.isArray) {
+      return NextResponse.json({ success: true, count: result.count, ids: result.ids });
+    } else {
+      return NextResponse.json({ success: true, id: result.ids[0] });
     }
+
   } catch (error: any) {
     console.error('POST journal-entries API error:', error);
+    if (error.message === 'Already processed (idempotency hit)') {
+      return NextResponse.json({ success: true, message: error.message }, { status: 200 });
+    }
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

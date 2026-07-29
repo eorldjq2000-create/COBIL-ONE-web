@@ -7,6 +7,8 @@ import { useAuth, RankWeight } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { ApprovalStep } from "./usePurchaseOrders";
 import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
+import { useSearchParams } from "next/navigation";
+import { useLocalizedRouter } from "@/hooks/useLocalizedRouter";
 import { DEMO_APPROVAL_DOCS } from "@/lib/demoData";
 
 
@@ -29,25 +31,20 @@ export function useApprovalDashboard() {
   const [allDocs, setAllDocs] = useState<any[]>([]);
 
   const [loading, setLoading] = useState(true);
-  const [activeCategory, setActiveCategory] = useState<ApprovalCategory>("pending");
+  const searchParams = useSearchParams();
+  const router = useLocalizedRouter();
+
+  const [activeCategory, setActiveCategory] = useState<ApprovalCategory>(
+    (searchParams?.get("tab") as ApprovalCategory) || "pending"
+  );
   const [showFormModal, setShowFormModal] = useState(false);
   const [selectedDoc, setSelectedDoc] = useState<any | null>(null);
   const [comment, setComment] = useState("");
 
-  // 과제 1: popstate 브라우저 뒤로가기/앞으로가기 실시간 탭 동기화
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const handlePopState = () => {
-      const urlParams = new URLSearchParams(window.location.search);
-      const tab = urlParams.get("tab");
-      if (tab) {
-        if (tab === "mine") setActiveCategory("my_drafts");
-        else if (tab === "pending") setActiveCategory("pending");
-      }
-    };
-    window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
-  }, []);
+  const handleCategoryChange = useCallback((cat: ApprovalCategory) => {
+    setActiveCategory(cat);
+    router.push(`/approval?tab=${cat}`);
+  }, [router]);
 
   const loadAll = useCallback(async () => {
     if (!appUser?.company_code) return;
@@ -415,7 +412,7 @@ export function useApprovalDashboard() {
   return {
     loading,
     activeCategory,
-    setActiveCategory,
+    setActiveCategory: handleCategoryChange,
     showFormModal,
     setShowFormModal,
     selectedDoc,

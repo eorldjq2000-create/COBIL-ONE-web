@@ -115,7 +115,7 @@ function MeetingsContent() {
             {t('일정 선택 캘린더')}
           </h3>
           <div className="grid grid-cols-7 gap-2 text-center text-xs font-bold text-neutral-400 pt-2 border-t border-neutral-200 dark:border-neutral-800">
-            <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
+            <span>{t('meetings.sun')}</span><span>{t('meetings.mon')}</span><span>{t('meetings.tue')}</span><span>{t('meetings.wed')}</span><span>{t('meetings.thu')}</span><span>{t('meetings.fri')}</span><span>{t('meetings.sat')}</span>
           </div>
           <div className="grid grid-cols-7 gap-1 text-center text-xs font-bold">
             {Array.from({ length: 31 }, (_, i) => i + 1).map((day) => {

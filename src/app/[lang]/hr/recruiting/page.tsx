@@ -650,8 +650,8 @@ export default function RecruitingAtsPage() {
                   <div className="flex items-center justify-between mb-4">
                     <h4 className="font-bold text-gray-900 dark:text-white">{t('커스텀 질문 목록')}</h4>
                     <div className="flex gap-2">
-                      <button onClick={() => addQuestion('text')} className="text-xs bg-indigo-50 text-indigo-600 px-2 py-1 rounded hover:bg-indigo-100 flex items-center gap-1"><Plus className="w-3 h-3" />단답형</button>
-                      <button onClick={() => addQuestion('longtext')} className="text-xs bg-indigo-50 text-indigo-600 px-2 py-1 rounded hover:bg-indigo-100 flex items-center gap-1"><Plus className="w-3 h-3" />장문형</button>
+                      <button onClick={() => addQuestion('text')} className="text-xs bg-indigo-50 text-indigo-600 px-2 py-1 rounded hover:bg-indigo-100 flex items-center gap-1"><Plus className="w-3 h-3" />{t('hr.shortText')}</button>
+                      <button onClick={() => addQuestion('longtext')} className="text-xs bg-indigo-50 text-indigo-600 px-2 py-1 rounded hover:bg-indigo-100 flex items-center gap-1"><Plus className="w-3 h-3" />{t('hr.longText')}</button>
                     </div>
                   </div>
                   

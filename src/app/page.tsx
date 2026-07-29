@@ -153,6 +153,27 @@ export default function CinematicLanding() {
         </select>
       </div>
 
+      {/* AEO: JSON-LD Structured Data */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "SoftwareApplication",
+            "name": "COBIL-ONE",
+            "applicationCategory": "BusinessApplication",
+            "operatingSystem": "Web, iOS, Android PWA",
+            "offers": {
+              "@type": "Offer",
+              "price": "10000",
+              "priceCurrency": "KRW"
+            },
+            "description": "다국어 지원 글로벌 B2B SaaS ERP. 재고 오차율 0%, 월결산 70% 단축, IFRS 18 회계 기준 지원."
+          })
+        }}
+      />
+
+
       {/* 2D 일반 전체화면 캔버스 */}
       <div className="relative w-full h-full overflow-hidden">
 

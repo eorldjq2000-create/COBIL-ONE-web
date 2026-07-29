@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation"
 import Sidebar from "./Sidebar"
 import { useState, useEffect } from "react"
 import NoticeBanner from "./NoticeBanner"
+import SyncCenterBanner from "./common/SyncCenterBanner"
 import LimitWarningBanner from "./LimitWarningBanner"
 import MessengerWidget from "./MessengerWidget"
 import Footer from "./Footer"
@@ -159,6 +160,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
         <TopNav isSidebarOpen={isSidebarOpen} />
         <div className="flex-grow flex flex-col bg-neutral-50 dark:bg-neutral-950 z-10 shadow-[0_20px_50px_rgba(0,0,0,0.3)] min-w-0">
           <NoticeBanner />
+          <SyncCenterBanner />
           <LimitWarningBanner />
           <main className="flex-grow min-h-[calc(100vh-3.5rem)] md:min-h-[calc(100vh-4rem)] p-2 sm:p-4 md:p-6">
             <ModuleAccessGuard>

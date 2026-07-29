@@ -33,26 +33,56 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "No company associated" }, { status: 400 });
     }
 
+    const idempotencyKey = request.headers.get("Idempotency-Key");
+    if (!idempotencyKey) {
+      return NextResponse.json({ error: "Idempotency-Key header is required for this transaction" }, { status: 400 });
+    }
+
     const body = await request.json();
     const { payload } = body;
 
     const companyRef = adminDb.collection("Companies").doc(companyCode);
+    const idempotencyRef = companyRef.collection("IdempotentKeys").doc(idempotencyKey);
+    let newDocId = "";
 
-    const salesOrderRef = companyRef.collection("SalesOrders").doc();
-    await salesOrderRef.set({
-      client: payload.client,
-      title: payload.title,
-      amount: Number(payload.amount),
-      memo: payload.memo,
-      type: payload.type,
-      branch_id: payload.branch_id || "본사",
-      status: "ORDER",
-      created_by: uid,
-      creator_name: userData.user_name || "직원",
-      created_at: new Date().toISOString()
-    });
+    try {
+      await adminDb.runTransaction(async (transaction) => {
+        const keyDoc = await transaction.get(idempotencyRef);
+        if (keyDoc.exists) {
+          throw new Error("ALREADY_PROCESSED");
+        }
 
-    return NextResponse.json({ success: true, docId: salesOrderRef.id });
+        const salesOrderRef = companyRef.collection("SalesOrders").doc();
+        newDocId = salesOrderRef.id;
+
+        transaction.set(salesOrderRef, {
+          client: payload.client,
+          title: payload.title,
+          amount: Number(payload.amount),
+          memo: payload.memo,
+          type: payload.type,
+          branch_id: payload.branch_id || "본사",
+          status: "ORDER",
+          created_by: uid,
+          creator_name: userData.user_name || "직원",
+          created_at: new Date().toISOString()
+        });
+
+        transaction.set(idempotencyRef, {
+          processedAt: new Date().toISOString(),
+          path: "/api/trade/sales-orders",
+          method: "POST"
+        });
+      });
+    } catch (err: any) {
+      if (err.message === "ALREADY_PROCESSED") {
+        return NextResponse.json({ success: true, message: "Already processed" }, { status: 200 });
+      }
+      throw err;
+    }
+
+    return NextResponse.json({ success: true, docId: newDocId });
+
 
   } catch (error: any) {
     console.error("SalesOrders API error:", error);

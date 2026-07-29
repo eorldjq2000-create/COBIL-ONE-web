@@ -45,6 +45,15 @@ export const metadata: Metadata = {
     shortcut: '/favicon.ico',
     apple: '/icon-192x192.png',
   },
+  alternates: {
+    canonical: 'https://cobil-one.com',
+    languages: {
+      'ko-KR': 'https://cobil-one.com/ko',
+      'en-US': 'https://cobil-one.com/en',
+      'ja-JP': 'https://cobil-one.com/ja',
+      'zh-CN': 'https://cobil-one.com/zh',
+    },
+  },
   other: {
     google: "notranslate"
   }

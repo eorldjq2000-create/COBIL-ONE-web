@@ -5,7 +5,7 @@ import SubscriptionGuard from "@/components/SubscriptionGuard";
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/lib/firebase';
 import { collection, query, getDocs, limit } from 'firebase/firestore';
-import { useRouter } from 'next/navigation';
+import { useLocalizedRouter } from '@/hooks/useLocalizedRouter';
 import { 
   Package, 
   Truck, 
@@ -24,7 +24,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 function ScmDashboardContent() {
     const { t } = useLanguage();
   const { appUser } = useAuth();
-  const router = useRouter();
+  const router = useLocalizedRouter();
   const [loading, setLoading] = useState(true);
   const [kpiData, setKpiData] = useState({
     shipmentsCount: 0,
@@ -252,12 +252,12 @@ function ScmDashboardContent() {
 // 릴스형 스크롤에 통합될 SCM 하위 모듈들 임포트
 import SnapScrollContainer from "@/components/common/SnapScrollContainer";
 import ScmClientWrapper from "./ScmClientWrapper";
-import EstimatesContent from "@/app/orders/estimates/page";
-import InboundContent from "@/app/orders/inbound/page";
-import ShipmentsContent from "@/app/orders/shipments/page";
-import ReturnsContent from "@/app/orders/returns/page";
-import AuditContent from "@/app/orders/inventory-audit/page";
-import ClaimsContent from "@/app/orders/quality-claims/page";
+import EstimatesContent from "@/app/[lang]/orders/estimates/page";
+import InboundContent from "@/app/[lang]/orders/inbound/page";
+import ShipmentsContent from "@/app/[lang]/orders/shipments/page";
+import ReturnsContent from "@/app/[lang]/orders/returns/page";
+import AuditContent from "@/app/[lang]/orders/inventory-audit/page";
+import ClaimsContent from "@/app/[lang]/orders/quality-claims/page";
 import LogisticsPipelineBoard from "@/components/logistics/LogisticsPipelineBoard";
 import { useSearchParams } from "next/navigation";
 

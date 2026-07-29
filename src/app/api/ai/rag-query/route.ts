@@ -18,17 +18,22 @@ export async function POST(req: NextRequest) {
       try {
         const adminDb = getAdminDb();
         const compRef = adminDb.collection("Companies").doc(companyId);
-        const compSnap = await compRef.get();
-        if (compSnap.exists) {
-          const currentTokens = compSnap.data()?.ai_token_balance ?? 10000;
-          if (currentTokens > 0) {
-            await compRef.update({
-              ai_token_balance: Math.max(0, currentTokens - 5)
-            });
+        await adminDb.runTransaction(async (transaction) => {
+          const compSnap = await transaction.get(compRef);
+          if (compSnap.exists) {
+            const currentTokens = compSnap.data()?.ai_token_balance ?? 10000;
+            if (currentTokens >= 5) {
+              transaction.update(compRef, {
+                ai_token_balance: currentTokens - 5
+              });
+            } else {
+              throw new Error("잔여 토큰이 부족합니다.");
+            }
           }
-        }
+        });
       } catch (dbErr) {
         console.warn("[AI RAG] Token deduction skipped due to DB update error:", dbErr);
+        // Optionally fail the request if tokens are insufficient
       }
     }
 

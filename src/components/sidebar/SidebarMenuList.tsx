@@ -259,11 +259,7 @@ export default function SidebarMenuList({
       label: t('mod.approval'),
       icon: FileCheck,
       enabled: hasModule("approval"),
-      subItems: [
-        { key: "dashboard", href: "/approval", label: t('sub.approval.dashboard') },
-        { key: "mine", href: "/approval?tab=mine", label: t('sub.approval.mine') },
-        { key: "pending", href: "/approval?tab=pending", label: t('sub.approval.pending') }
-      ]
+      href: "/approval"
     },
     {
       key: "collaboration",

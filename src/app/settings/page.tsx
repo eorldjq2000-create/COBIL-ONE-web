@@ -1,6 +1,7 @@
 "use client"
 
-import React from 'react'
+import React, { Suspense } from 'react'
+import { useSearchParams, useRouter } from 'next/navigation'
 import { useMydbSettings } from "@/hooks/useMydbSettings"
 
 import CompanyCodeSection from "@/components/settings/CompanyCodeSection"
@@ -14,8 +15,17 @@ import DangerZoneSection from "@/components/settings/DangerZoneSection"
 import DemoModeSection from "@/components/settings/DemoModeSection"
 import { useLanguage } from "@/contexts/LanguageContext";
 
-export default function SettingsPage() {
+function SettingsContent() {
   const { t } = useLanguage();
+  const searchParams = useSearchParams();
+  const nextRouter = useRouter();
+  
+  const currentTab = searchParams.get('tab') || 'workspace';
+
+  const handleTabChange = (tabId: string) => {
+    nextRouter.push(`/settings?tab=${tabId}`);
+  };
+
   const {
     theme,
     setTheme,
@@ -66,96 +76,150 @@ export default function SettingsPage() {
     handleToggleDemoMode
   } = useMydbSettings()
 
+  const TABS = [
+    { id: "workspace", label: t("내 워크스페이스") },
+    { id: "ai", label: t("AI 가버넌스") },
+    { id: "security", label: t("알림 및 보안") },
+    { id: "device", label: t("기기 설정") },
+    { id: "danger", label: t("위험 구역") },
+  ];
+
   return (
-    <div className="w-full max-w-[95%] mx-auto p-4 md:p-8 space-y-8 pb-20">
-      <header className="mb-8">
+    <div className="w-full max-w-[95%] mx-auto p-4 md:p-8 pb-20">
+      <header className="mb-6 md:mb-8">
         <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-br from-neutral-900 to-neutral-500 dark:from-white dark:to-neutral-400 bg-clip-text text-transparent">
-          {t('설정')}</h1>
+          {t('설정')}
+        </h1>
       </header>
 
-      {/* 회사 식별 코드 섹션 */}
-      <CompanyCodeSection
-        appUser={appUser}
-        copied={copied}
-        handleCopyCode={handleCopyCode}
-        router={router}
-      />
+      <div className="flex flex-col md:flex-row gap-8">
+        {/* LNB Sidebar / Top Tab Bar for Mobile */}
+        <div className="md:w-64 flex-shrink-0">
+          <div className="flex overflow-x-auto whitespace-nowrap md:flex-col gap-2 pb-2 md:pb-0 scrollbar-hide">
+            {TABS.map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => handleTabChange(tab.id)}
+                className={`text-left px-4 py-3 rounded-xl transition-all duration-200 font-medium ${
+                  currentTab === tab.id
+                    ? "bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400"
+                    : "text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
 
-      {/* 결제 및 구독 관리 섹션 */}
-      <SubscriptionSection
-        appUser={appUser}
-        scheduledPlan={scheduledPlan}
-        router={router}
-      />
+        {/* Content Area */}
+        <div className="flex-1 space-y-8 max-w-4xl">
+          {currentTab === 'workspace' && (
+            <div className="space-y-8 animate-in fade-in duration-300">
+              <CompanyCodeSection
+                appUser={appUser}
+                copied={copied}
+                handleCopyCode={handleCopyCode}
+                router={router}
+              />
+              <SubscriptionSection
+                appUser={appUser}
+                scheduledPlan={scheduledPlan}
+                router={router}
+              />
+            </div>
+          )}
 
-      {/* 사장님 지시: AI 가버넌스 & 프롬프트 보안 드롭다운 섹션 통합 */}
-      <AiGovernanceAccordionSection />
+          {currentTab === 'ai' && (
+            <div className="space-y-8 animate-in fade-in duration-300">
+              <AiGovernanceAccordionSection />
+            </div>
+          )}
 
-      {/* PWA 바탕화면 앱 설치 섹션 */}
-      <PwaInstallSection
-        isInstallModalOpen={isInstallModalOpen}
-        setIsInstallModalOpen={setIsInstallModalOpen}
-        handleInstallClick={handleInstallClick}
-      />
+          {currentTab === 'security' && (
+            <div className="space-y-8 animate-in fade-in duration-300">
+              <AlarmCenterSection
+                appUser={appUser}
+                enableAbnormalQty={enableAbnormalQty}
+                setEnableAbnormalQty={setEnableAbnormalQty}
+                abnormalQtyThreshold={abnormalQtyThreshold}
+                setAbnormalQtyThreshold={setAbnormalQtyThreshold}
+                isSavingAlarms={isSavingAlarms}
+                handleSaveAlarmSettings={handleSaveAlarmSettings}
+              />
+              <SecuritySettingsSection
+                currentPassword={currentPassword}
+                setCurrentPassword={setCurrentPassword}
+                newPassword={newPassword}
+                setNewPassword={setNewPassword}
+                confirmPassword={confirmPassword}
+                setConfirmPassword={setConfirmPassword}
+                isChangingPassword={isChangingPassword}
+                handleChangePassword={handleChangePassword}
+                newEmail={newEmail}
+                setNewEmail={setNewEmail}
+                isChangingEmail={isChangingEmail}
+                handleChangeEmail={handleChangeEmail}
+              />
+            </div>
+          )}
 
-      {/* 데모 모드 설정 섹션 */}
-      <DemoModeSection
-        isDemoMode={isDemoMode}
-        handleToggleDemoMode={handleToggleDemoMode}
-      />
+          {currentTab === 'device' && (
+            <div className="space-y-8 animate-in fade-in duration-300">
+              <PwaInstallSection
+                isInstallModalOpen={isInstallModalOpen}
+                setIsInstallModalOpen={setIsInstallModalOpen}
+                handleInstallClick={handleInstallClick}
+              />
+              <DemoModeSection
+                isDemoMode={isDemoMode}
+                handleToggleDemoMode={handleToggleDemoMode}
+              />
+              <div className="block md:hidden">
+                <GestureSettingsSection
+                  swipeSensitivity={swipeSensitivity}
+                  handleSaveSwipeSensitivity={handleSaveSwipeSensitivity}
+                  enableScrollSnap={enableScrollSnap}
+                  handleToggleScrollSnap={handleToggleScrollSnap}
+                />
+              </div>
+            </div>
+          )}
 
-      {/* 알람 센터 설정 섹션 */}
-      <AlarmCenterSection
-        appUser={appUser}
-        enableAbnormalQty={enableAbnormalQty}
-        setEnableAbnormalQty={setEnableAbnormalQty}
-        abnormalQtyThreshold={abnormalQtyThreshold}
-        setAbnormalQtyThreshold={setAbnormalQtyThreshold}
-        isSavingAlarms={isSavingAlarms}
-        handleSaveAlarmSettings={handleSaveAlarmSettings}
-      />
-
-      {/* 비밀번호 및 이메일 변경 보안 섹션 */}
-      <SecuritySettingsSection
-        currentPassword={currentPassword}
-        setCurrentPassword={setCurrentPassword}
-        newPassword={newPassword}
-        setNewPassword={setNewPassword}
-        confirmPassword={confirmPassword}
-        setConfirmPassword={setConfirmPassword}
-        isChangingPassword={isChangingPassword}
-        handleChangePassword={handleChangePassword}
-        newEmail={newEmail}
-        setNewEmail={setNewEmail}
-        isChangingEmail={isChangingEmail}
-        handleChangeEmail={handleChangeEmail}
-      />
-
-      {/* 모바일 사이드바 제스처 감도 설정 섹션 */}
-      <GestureSettingsSection
-        swipeSensitivity={swipeSensitivity}
-        handleSaveSwipeSensitivity={handleSaveSwipeSensitivity}
-        enableScrollSnap={enableScrollSnap}
-        handleToggleScrollSnap={handleToggleScrollSnap}
-      />
-
-      {/* 위험 구역 섹션 */}
-      <DangerZoneSection
-        appUser={appUser}
-        isDeleting={isDeleting}
-        isDeleteModalOpen={isDeleteModalOpen}
-        setIsDeleteModalOpen={setIsDeleteModalOpen}
-        deleteConfirmText={deleteConfirmText}
-        setDeleteConfirmText={setDeleteConfirmText}
-        handleDeleteClick={handleDeleteClick}
-        executeDeleteCompany={executeDeleteCompany}
-        isWithdrawModalOpen={isWithdrawModalOpen}
-        setIsWithdrawModalOpen={setIsWithdrawModalOpen}
-        withdrawPassword={withdrawPassword}
-        setWithdrawPassword={setWithdrawPassword}
-        isWithdrawing={isWithdrawing}
-        executeWithdraw={executeWithdraw}
-      />
+          {currentTab === 'danger' && (
+            <div className="space-y-8 animate-in fade-in duration-300">
+              <DangerZoneSection
+                appUser={appUser}
+                isDeleting={isDeleting}
+                isDeleteModalOpen={isDeleteModalOpen}
+                setIsDeleteModalOpen={setIsDeleteModalOpen}
+                deleteConfirmText={deleteConfirmText}
+                setDeleteConfirmText={setDeleteConfirmText}
+                handleDeleteClick={handleDeleteClick}
+                executeDeleteCompany={executeDeleteCompany}
+                isWithdrawModalOpen={isWithdrawModalOpen}
+                setIsWithdrawModalOpen={setIsWithdrawModalOpen}
+                withdrawPassword={withdrawPassword}
+                setWithdrawPassword={setWithdrawPassword}
+                isWithdrawing={isWithdrawing}
+                executeWithdraw={executeWithdraw}
+              />
+            </div>
+          )}
+        </div>
+      </div>
     </div>
+  )
+}
+
+export default function SettingsPage() {
+  return (
+    <Suspense fallback={
+      <div className="w-full flex items-center justify-center p-20 text-neutral-500">
+        <div className="animate-pulse">Loading settings...</div>
+      </div>
+    }>
+      <SettingsContent />
+    </Suspense>
   )
 }

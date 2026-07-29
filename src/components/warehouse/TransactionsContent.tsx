@@ -11,6 +11,7 @@ import { useSearchParams, useRouter } from "next/navigation"
 import { usePagination } from "@/hooks/usePagination"
 import Pagination from "@/components/common/Pagination"
 import { useLanguage } from "@/contexts/LanguageContext";
+import OfflineWarningBanner from "./OfflineWarningBanner";
 
 interface Transaction {
   id: string
@@ -210,6 +211,8 @@ export default function TransactionsContent() {
             {t('월별 및 창고별로 모든 자재의 입고 및 출고 기록을 조회합니다.')}</p>
         </div>
       </header>
+
+      <OfflineWarningBanner />
 
       {/* Filters Toolbar */}
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-4 flex flex-col md:flex-row gap-4 items-center justify-between shadow-sm">

@@ -11,7 +11,7 @@ interface LanguageContextType {
   formatCurrency: (amount: number) => string;
 }
 
-const translations: Record<Language, Record<string, string>> = {
+export const translations: Record<Language, Record<string, string>> = {
   KO: {
     // SCM 물류 파이프라인 번역
     '팀 협업 대시보드': '팀 협업 대시보드',
@@ -559,6 +559,41 @@ const translations: Record<Language, Record<string, string>> = {
     'mod.feat.18.f3': '신규 기능 출시를 안내하는 시각화된 버전 릴리즈 노트 보드',
     'mod.feat.18.f4': '고객사별 문의 처리 현황(Ticket Status) 실시간 트래킹',
     'mod.feat.18.benefit': '투명한 시스템 운영 및 IT 헬프데스크 응대 시간 50% 단축',
+
+    // Missing UI Translations
+    'orders.title': '스마트 영업 & 수주',
+    'orders.subtitle': 'SCM Sales & Orders',
+    'orders.totalAmount': '당월 수주 총액',
+    'orders.newCount': '신규 수주 건수',
+    'orders.newClients': '신규 거래처',
+    'orders.pending': '출고 대기 건수',
+    'orders.noData': '아직 등록된 수주 내역이 없습니다.',
+    'orders.noDataDesc': '첫 수주를 등록하고 영업 관리를 시작해보세요.',
+    'orders.create': '+ 수주서 작성',
+    'orders.clientTrend': '최근 거래처 동향',
+    'orders.viewAll': '전체보기',
+    'orders.noActivity': '최근 30일 이내에 활동이 없습니다.',
+    'meetings.sun': '일',
+    'meetings.mon': '월',
+    'meetings.tue': '화',
+    'meetings.wed': '수',
+    'meetings.thu': '목',
+    'meetings.fri': '금',
+    'meetings.sat': '토',
+    'hr.shortText': '단답형',
+    'hr.longText': '장문형',
+    'assets.billingDate': '청구예정일',
+    'assets.carNumber': '차량번호',
+    'apply.deadline': '마감일',
+    'apply.experience': '경력',
+    'apply.education': '학력',
+    'apply.jobType': '근무형태',
+    'apply.salary': '급여',
+    'apply.location': '근무지역',
+    'analytics.krw': '원',
+    'analytics.operationRate': '가동률',
+    'analytics.pendingIssue': '미결함',
+
   },
   EN: {
 
@@ -1217,7 +1252,42 @@ const translations: Record<Language, Record<string, string>> = {
     '총': 'Total ',
     '개 중': ' of ',
     '이전': 'Prev',
-    '다음': 'Next'
+    '다음': 'Next',
+
+    // Missing UI Translations
+    'orders.title': 'Smart Sales & Orders',
+    'orders.subtitle': 'SCM Sales & Orders',
+    'orders.totalAmount': 'Monthly Total',
+    'orders.newCount': 'New Orders',
+    'orders.newClients': 'New Clients',
+    'orders.pending': 'Pending Shipments',
+    'orders.noData': 'No orders registered yet.',
+    'orders.noDataDesc': 'Register your first order and start managing sales.',
+    'orders.create': '+ Create Order',
+    'orders.clientTrend': 'Client Trends',
+    'orders.viewAll': 'View All',
+    'orders.noActivity': 'No activity in the last 30 days.',
+    'meetings.sun': 'Sun',
+    'meetings.mon': 'Mon',
+    'meetings.tue': 'Tue',
+    'meetings.wed': 'Wed',
+    'meetings.thu': 'Thu',
+    'meetings.fri': 'Fri',
+    'meetings.sat': 'Sat',
+    'hr.shortText': 'Short Text',
+    'hr.longText': 'Long Text',
+    'assets.billingDate': 'Expected Billing Date',
+    'assets.carNumber': 'License Plate',
+    'apply.deadline': 'Deadline',
+    'apply.experience': 'Experience',
+    'apply.education': 'Education',
+    'apply.jobType': 'Job Type',
+    'apply.salary': 'Salary',
+    'apply.location': 'Location',
+    'analytics.krw': 'KRW',
+    'analytics.operationRate': 'Operation Rate',
+    'analytics.pendingIssue': 'Pending Issues',
+
   },
   JP: {
 
@@ -2109,7 +2179,42 @@ const translations: Record<Language, Record<string, string>> = {
     'mod.feat.18.f2': '用户可附带屏幕截图即刻报错的应用内服务台',
     'mod.feat.18.f3': '案内新功能上线的可视化的版本发布说明面板',
     'mod.feat.18.f4': '实时追踪各个客户的咨询处理进度 (Ticket Status)',
-    'mod.feat.18.benefit': '透明的系统运营，并将 IT 服务台响应时间缩短 50%'
+    'mod.feat.18.benefit': '透明的系统运营，并将 IT 服务台响应时间缩短 50%',
+
+    // Missing UI Translations
+    'orders.title': '智能销售与订单',
+    'orders.subtitle': 'SCM 销售与订单',
+    'orders.totalAmount': '当月总计',
+    'orders.newCount': '新订单数量',
+    'orders.newClients': '新客户',
+    'orders.pending': '待出货数量',
+    'orders.noData': '暂无订单',
+    'orders.noDataDesc': '注册第一份订单并开始管理销售。',
+    'orders.create': '+ 创建订单',
+    'orders.clientTrend': '客户动态',
+    'orders.viewAll': '查看全部',
+    'orders.noActivity': '最近30天无活动。',
+    'meetings.sun': '日',
+    'meetings.mon': '一',
+    'meetings.tue': '二',
+    'meetings.wed': '三',
+    'meetings.thu': '四',
+    'meetings.fri': '五',
+    'meetings.sat': '六',
+    'hr.shortText': '简答',
+    'hr.longText': '长文',
+    'assets.billingDate': '预计开票日',
+    'assets.carNumber': '车牌号',
+    'apply.deadline': '截止日期',
+    'apply.experience': '经验',
+    'apply.education': '学历',
+    'apply.jobType': '工作类型',
+    'apply.salary': '薪水',
+    'apply.location': '工作地点',
+    'analytics.krw': '韩元',
+    'analytics.operationRate': '开工率',
+    'analytics.pendingIssue': '待解决问题',
+
   }
 };
 

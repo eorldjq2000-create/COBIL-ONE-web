@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Bot, Send, User, Sparkles, ShieldCheck } from 'lucide-react';
+import { Bot, Send, User, Sparkles, ShieldCheck, ThumbsUp, ThumbsDown } from 'lucide-react';
 import TraceableValue, { GroundingMetadata } from './TraceableValue';
+import { toast } from 'sonner';
 import { useLanguage } from "@/contexts/LanguageContext";
 
 interface ChatMessage {
@@ -23,6 +24,38 @@ export default function AiAgentConsole() {
   ]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [feedbackPromptId, setFeedbackPromptId] = useState<string | null>(null);
+  const [negativeReason, setNegativeReason] = useState('');
+
+  const handleFeedback = async (msgId: string, type: 'positive' | 'negative', reason?: string) => {
+    const aiMsg = messages.find(m => m.id === msgId);
+    if (!aiMsg) return;
+    const aiIndex = messages.findIndex(m => m.id === msgId);
+    const userMsg = messages[aiIndex - 1]; // Assume user msg is right before ai msg
+    
+    try {
+      await fetch('/api/ai/feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type,
+          query: userMsg?.content || '',
+          response: aiMsg.content,
+          reason,
+          user_id: 'current_user' // You can get this from AuthContext if needed
+        })
+      });
+      if (type === 'positive') {
+        toast.success(t('피드백이 반영되었습니다. 감사합니다!'));
+      } else {
+        toast.success(t('문제가 보고되었습니다. AI 학습 데이터셋에 즉시 반영됩니다.'));
+        setFeedbackPromptId(null);
+        setNegativeReason('');
+      }
+    } catch (e) {
+      toast.error(t('피드백 전송에 실패했습니다.'));
+    }
+  };
 
   const handleSend = async () => {
     if (!input.trim()) return;
@@ -104,6 +137,33 @@ export default function AiAgentConsole() {
               </div>
               <div className={`px-4 py-2.5 rounded-2xl text-sm ${msg.role === 'user' ? 'bg-indigo-600 text-white' : 'bg-neutral-50 dark:bg-neutral-800/80 border border-neutral-100 dark:border-neutral-800 text-neutral-800 dark:text-neutral-200'}`}>
                 {msg.role === 'ai' ? renderContentWithTracing(msg.content) : msg.content}
+                
+                {msg.role === 'ai' && msg.id !== '1' && (
+                  <div className="mt-3 flex items-center justify-end gap-2 border-t border-neutral-200 dark:border-neutral-700 pt-2">
+                    <button onClick={() => handleFeedback(msg.id, 'positive')} className="text-neutral-400 hover:text-indigo-600 transition-colors" title={t("정확한 답변")}>
+                      <ThumbsUp className="w-4 h-4" />
+                    </button>
+                    <button onClick={() => setFeedbackPromptId(msg.id)} className="text-neutral-400 hover:text-red-500 transition-colors" title={t("잘못된 답변")}>
+                      <ThumbsDown className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+                
+                {feedbackPromptId === msg.id && (
+                  <div className="mt-2 flex flex-col gap-2">
+                    <input
+                      type="text"
+                      value={negativeReason}
+                      onChange={(e) => setNegativeReason(e.target.value)}
+                      placeholder={t("어떤 부분이 잘못되었나요? (AI 학습에 반영됩니다)")}
+                      className="w-full text-xs p-2 rounded-lg border border-red-200 dark:border-red-900/50 bg-white dark:bg-neutral-900 focus:outline-none focus:ring-1 focus:ring-red-500 text-black dark:text-white"
+                    />
+                    <div className="flex justify-end gap-2">
+                      <button onClick={() => setFeedbackPromptId(null)} className="text-xs px-2 py-1 text-neutral-500 hover:text-neutral-700">{t("취소")}</button>
+                      <button onClick={() => handleFeedback(msg.id, 'negative', negativeReason)} disabled={!negativeReason.trim()} className="text-xs px-2 py-1 bg-red-500 text-white rounded hover:bg-red-600 disabled:opacity-50">{t("제출 및 학습")}</button>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>

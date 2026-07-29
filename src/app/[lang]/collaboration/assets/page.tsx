@@ -4,8 +4,11 @@ import React, { useState, Suspense } from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
 import { useRentalAging, ContractType } from "@/hooks/useRentalAging";
 import { Car, ShieldAlert, ArrowRightLeft, UserMinus, Wrench } from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 function AssetsContent() {
+  const { t } = useLanguage();
+
   // Rental Aging 훅 인풋 상태
   const [billingDate, setBillingDate] = useState("2025-01-15");
   const [contractType, setContractType] = useState<ContractType>("PeriodicRent");
@@ -156,7 +159,7 @@ function AssetsContent() {
           
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
             <div>
-              <span className="text-gray-400">청구예정일</span>
+              <span className="text-gray-400">{t('assets.billingDate')}</span>
               <input type="date" className="w-full border p-2 rounded bg-transparent mt-1" value={billingDate} onChange={e=>setBillingDate(e.target.value)}/>
             </div>
             <div>
@@ -195,7 +198,7 @@ function AssetsContent() {
           
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-[10px]">
             <div>
-              <span className="text-gray-400">차량번호</span>
+              <span className="text-gray-400">{t('assets.carNumber')}</span>
               <input type="text" className="w-full border p-1 rounded bg-transparent mt-0.5" value={vehicleId} onChange={e=>setVehicleId(e.target.value)}/>
             </div>
             <div>

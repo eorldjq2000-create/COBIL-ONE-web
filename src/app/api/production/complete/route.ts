@@ -4,6 +4,11 @@ import { FieldValue } from 'firebase-admin/firestore';
 
 export async function POST(request: Request) {
   try {
+    const idempotencyKey = request.headers.get("Idempotency-Key");
+    if (!idempotencyKey) {
+      return NextResponse.json({ error: "Idempotency-Key header is required for this transaction" }, { status: 400 });
+    }
+
     const body = await request.json();
     const { orderId, companyCode, uid, userName } = body;
 
@@ -14,7 +19,9 @@ export async function POST(request: Request) {
     const db = getAdminDb();
     
     // 1. 오더 정보 조회
-    const orderRef = db.collection('Companies').doc(companyCode).collection('ProductionOrders').doc(orderId);
+    const companyRef = db.collection('Companies').doc(companyCode);
+    const idempotencyRef = companyRef.collection('IdempotentKeys').doc(idempotencyKey);
+    const orderRef = companyRef.collection('ProductionOrders').doc(orderId);
     const orderSnap = await orderRef.get();
     
     if (!orderSnap.exists) {
@@ -34,13 +41,20 @@ export async function POST(request: Request) {
     }
 
     // 트랜잭션 실행
-    await db.runTransaction(async (transaction) => {
-      // 2. 창고 인벤토리(기존 ERP 구조: Lists/{whId}/Items) 로드
-      const invQuery = db.collection('Companies').doc(companyCode).collection('Lists').doc(whId).collection('Items');
-      const invSnap = await transaction.get(invQuery);
-      
-      const inventoryDocs: any[] = invSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-      const requiredMats = orderData.required_materials || [];
+    try {
+      await db.runTransaction(async (transaction) => {
+        const keyDoc = await transaction.get(idempotencyRef);
+        if (keyDoc.exists) {
+          throw new Error("ALREADY_PROCESSED");
+        }
+
+        // 2. 창고 인벤토리(기존 ERP 구조: Lists/{whId}/Items) 로드
+        const invQuery = companyRef.collection('Lists').doc(whId).collection('Items');
+        const invSnap = await transaction.get(invQuery);
+        
+        const inventoryDocs: any[] = invSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+        const requiredMats = orderData.required_materials || [];
+
       
       const materialRefs: any[] = [];
       let errorMessage = null;
@@ -152,11 +166,23 @@ export async function POST(request: Request) {
       }
 
       // 오더 상태 변경
-      transaction.update(orderRef, {
-        status: 'COMPLETED',
-        updated_at: FieldValue.serverTimestamp()
+        transaction.update(orderRef, {
+          status: 'COMPLETED',
+          updated_at: FieldValue.serverTimestamp()
+        });
+
+        transaction.set(idempotencyRef, {
+          processedAt: new Date().toISOString(),
+          path: "/api/production/complete",
+          method: "POST"
+        });
       });
-    });
+    } catch (err: any) {
+      if (err.message === "ALREADY_PROCESSED") {
+        return NextResponse.json({ success: true, message: 'Already processed' }, { status: 200 });
+      }
+      throw err;
+    }
 
     return NextResponse.json({ success: true, message: '생산 처리가 성공적으로 완료되었습니다.' }, { status: 200 });
 

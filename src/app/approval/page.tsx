@@ -9,6 +9,7 @@ import ApprovalDocTable from '@/components/approval/ApprovalDocTable';
 import ApprovalFormModal from '@/components/approval/ApprovalFormModal';
 import ApprovalAiBriefingCard from '@/components/approval/ApprovalAiBriefingCard';
 import ApprovalTimelineWidget from '@/components/approval/ApprovalTimelineWidget';
+import ApprovalFormManage from '@/components/approval/ApprovalFormManage';
 import { FileText, Plus } from "lucide-react";
 import { useLanguage } from '@/contexts/LanguageContext';
 
@@ -154,17 +155,21 @@ function ApprovalContent() {
           onSelectCategory={setActiveCategory}
           counts={counts}
         />
-        <ApprovalDocTable
-          filteredDocs={filteredDocs}
-          loading={loading}
-          selectedDoc={selectedDoc}
-          setSelectedDoc={setSelectedDoc}
-          comment={comment}
-          setComment={setComment}
-          onProcess={handleProcessDocument}
-          onReserve={handleReserveDocument}
-          appUser={appUser}
-        />
+        {activeCategory === 'form_manage' ? (
+          <ApprovalFormManage />
+        ) : (
+          <ApprovalDocTable
+            filteredDocs={filteredDocs}
+            loading={loading}
+            selectedDoc={selectedDoc}
+            setSelectedDoc={setSelectedDoc}
+            comment={comment}
+            setComment={setComment}
+            onProcess={handleProcessDocument}
+            onReserve={handleReserveDocument}
+            appUser={appUser}
+          />
+        )}
       </div>
 
       {/* 기안서 작성 모달 팝업 */}

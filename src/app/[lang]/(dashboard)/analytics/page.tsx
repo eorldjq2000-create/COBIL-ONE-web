@@ -133,7 +133,7 @@ export default function AnalyticsPage() {
           </div>
           <p className="text-sm text-neutral-500 dark:text-neutral-400 font-medium mb-1">당월 누적 자산가치</p>
           <p className="text-4xl md:text-5xl font-black text-neutral-900 dark:text-white tracking-tighter">
-            {totalAssetValue.toLocaleString()} <span className="text-2xl md:text-3xl text-neutral-400 font-bold">원</span>
+            {totalAssetValue.toLocaleString()} <span className="text-2xl md:text-3xl text-neutral-400 font-bold">{t('analytics.krw')}</span>
           </p>
           
           {/* Decorative Chart Bars */}
@@ -178,7 +178,7 @@ export default function AnalyticsPage() {
             </div>
             <div>
               <h3 className="font-bold text-neutral-900 dark:text-white text-sm">MES 생산 & BOM</h3>
-              <p className="text-[11px] text-neutral-500 mt-1">가동률</p>
+              <p className="text-[11px] text-neutral-500 mt-1">{t('analytics.operationRate')}</p>
               <p className="text-neutral-900 dark:text-white font-bold mt-2">88% 달성</p>
             </div>
           </div>
@@ -189,7 +189,7 @@ export default function AnalyticsPage() {
             </div>
             <div>
               <h3 className="font-bold text-neutral-900 dark:text-white text-sm">스마트 결재 라인</h3>
-              <p className="text-[11px] text-neutral-500 mt-1">미결함</p>
+              <p className="text-[11px] text-neutral-500 mt-1">{t('analytics.pendingIssue')}</p>
               <p className="text-red-500 font-bold mt-2">3건 확인 필요</p>
             </div>
           </div>
