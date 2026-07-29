@@ -26,9 +26,9 @@ const MODULES = [
 ];
 
 const AI_TOKEN_PACKAGES = [
-  { id: 'priceAi10k', tokens: 10000, name: '베이직 팩 (10,000 Tokens)', price: 5000, desc: '간단한 영수증 스캔 및 조회용 (단건 충전)' },
-  { id: 'priceAi50k', tokens: 50000, name: '스마트 팩 (50,000 Tokens)', price: 20000, desc: '매일 영수증 스캔하는 중소규모 기업용 (가성비)' },
-  { id: 'priceAi100k', tokens: 100000, name: '프로 팩 (100,000 Tokens)', price: 35000, desc: 'RAG 및 대량 영수증 스캔을 위한 대용량 팩' }
+  { id: 'priceAi10k', tokens: 10000, name: '베이직 팩 (10,000 Tokens)', price: 15000, desc: '간단한 영수증 스캔 및 조회용 (단건 충전)' },
+  { id: 'priceAi50k', tokens: 50000, name: '스마트 팩 (50,000 Tokens)', price: 60000, desc: '매일 영수증 스캔하는 중소규모 기업용 (가성비)' },
+  { id: 'priceAi100k', tokens: 100000, name: '프로 팩 (100,000 Tokens)', price: 105000, desc: 'RAG 및 대량 영수증 스캔을 위한 대용량 팩' }
 ];
 
 export default function BillingSettingsPage() {
