@@ -4,7 +4,7 @@ import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
 import { FieldValue } from 'firebase-admin/firestore';
 import FormData from 'form-data';
 import { fetchWithRetry } from '@/utils/upstageClient';
-import { validateImageMagicNumber } from '@/utils/fileValidator';
+import { validateFileMagicNumber } from '@/utils/fileValidator';
 import { sanitizeOcrData, TaxInvoiceSchema } from '@/utils/ocrSchemas';
 
 export const maxDuration = 60;

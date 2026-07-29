@@ -4,7 +4,6 @@ import { Lock, Calendar, FileText } from "lucide-react";
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/lib/firebase';
 import { collection, getDocs } from 'firebase/firestore';
-import { collection, getDocs } from 'firebase/firestore';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { hasPermission } from '@/utils/permissions';
 

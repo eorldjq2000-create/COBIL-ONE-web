@@ -5,7 +5,6 @@ import { db } from '@/lib/firebase'
 import { collection, query, orderBy, limit, startAfter, getDocs, where } from 'firebase/firestore'
 import toast from 'react-hot-toast'
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
 
 interface AuditLog {
   id: string
@@ -167,9 +166,9 @@ export default function AuditLogsPage() {
                     <td className="px-4 py-3">{log.branch_code}</td>
                     <td className="px-4 py-3">{log.module}</td>
                     <td className="px-4 py-3">
-                      <Badge variant={log.action === 'DELETE' ? 'destructive' : log.action === 'CREATE' ? 'default' : 'secondary'}>
+                      <span className={`px-2 py-1 rounded-full text-xs font-semibold ${log.action === 'DELETE' ? 'bg-red-100 text-red-800' : log.action === 'CREATE' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}`}>
                         {log.action}
-                      </Badge>
+                      </span>
                     </td>
                     <td className="px-4 py-3 font-mono text-xs">{log.document_id}</td>
                   </tr>

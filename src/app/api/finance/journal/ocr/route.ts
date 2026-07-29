@@ -8,7 +8,7 @@ import { generateObject } from 'ai';
 import { createOpenAI } from '@ai-sdk/openai';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { z } from 'zod';
-import { validateImageMagicNumber } from '@/utils/fileValidator';
+import { validateFileMagicNumber } from '@/utils/fileValidator';
 
 export const maxDuration = 60;
 
