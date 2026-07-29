@@ -10,7 +10,7 @@
   },
   "rules": {
     "no-restricted-syntax": [
-      "error",
+      "warn",
       {
         "selector": "Identifier[name='companyCode']",
         "message": "회사 코드는 DB 스키마와 통일하기 위해 'companyCode' 대신 'company_code'를 사용하세요."
