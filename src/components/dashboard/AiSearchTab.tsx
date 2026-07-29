@@ -15,7 +15,7 @@ import { useExcelUploader } from "@/hooks/useExcelUploader";
 import { useAiContextBuilder } from "@/hooks/useAiContextBuilder";
 import { useAiSearchDownloads, usePermissionGuard, useDownloadTriggers } from "@/hooks/useAiSearchDownloads";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { hasPermission } from "@/utils/permissions";
+import { hasPermission as globalHasPermission } from "@/utils/permissions";
 
 interface LocalAiState {
   isAiActive: boolean;
@@ -420,7 +420,7 @@ export default function AiSearchTab({
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 w-full">
               {matchedShortcuts.slice(0, 6).map(shortcut => {
                 const isSubLocked = shortcut.moduleId !== "core" && !(appUser?.activeModules?.[shortcut.moduleId]?.status === "ACTIVE");
-                const isPermLocked = shortcut.permissionKey ? !hasPermission(appUser as any, shortcut.permissionKey) : false;
+                const isPermLocked = shortcut.permissionKey ? !globalHasPermission(appUser as any, shortcut.permissionKey as any) : false;
                 const isLocked = isSubLocked || isPermLocked;
                 
                 return (
