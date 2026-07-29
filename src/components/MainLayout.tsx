@@ -33,9 +33,12 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     document.body.style.overflow = '';
   }, [pathname])
 
+  // i18n 대응: /ko, /en 등의 언어 접두사를 제거하여 라우트 체크
+  const cleanPath = pathname.replace(/^\/[a-zA-Z]{2}(\/|$)/, '/');
+
   // Don't show sidebar on auth pages or public pages
-  const isAuthPage = pathname.startsWith("/login") || pathname.startsWith("/register") || pathname.startsWith("/join-company") || pathname.startsWith("/forgot-password") || pathname.startsWith("/verify-email")
-  const isPublicRoute = pathname === "/" || pathname === "/terms" || pathname === "/privacy" || pathname === "/refund" || pathname === "/pricing" || pathname === "/hero-test" || pathname.startsWith("/apply")
+  const isAuthPage = cleanPath.startsWith("/login") || cleanPath.startsWith("/register") || cleanPath.startsWith("/join-company") || cleanPath.startsWith("/forgot-password") || cleanPath.startsWith("/verify-email")
+  const isPublicRoute = cleanPath === "/" || cleanPath === "/terms" || cleanPath === "/privacy" || cleanPath === "/refund" || cleanPath === "/pricing" || cleanPath === "/hero-test" || cleanPath.startsWith("/apply")
   
   const isNoSidebarPage = isAuthPage || isPublicRoute
   const { isBlocked, blockReason } = useCompanyLimitCheck(isAuthPage)
@@ -84,9 +87,9 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
 
   if (isNoSidebarPage) {
     return (
-      <div className={`min-h-screen bg-neutral-50 dark:bg-neutral-950 flex flex-col justify-between ${pathname === '/' ? 'h-screen overflow-hidden' : ''}`}>
+      <div className={`min-h-screen bg-neutral-50 dark:bg-neutral-950 flex flex-col justify-between ${cleanPath === '/' ? 'h-screen overflow-hidden' : ''}`}>
         <main className="flex-grow h-full">{children}</main>
-        {pathname !== '/' && <Footer />}
+        {cleanPath !== '/' && <Footer />}
       </div>
     )
   }
