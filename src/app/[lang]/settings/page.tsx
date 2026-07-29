@@ -15,6 +15,7 @@ import ThemeSettingsSection from "@/components/settings/ThemeSettingsSection"
 import DemoModeSection from "@/components/settings/DemoModeSection"
 import PermissionPolicySection from "@/components/settings/PermissionPolicySection"
 import AiCoinHistorySection from "@/components/settings/AiCoinHistorySection"
+import DangerZoneSection from "@/components/settings/DangerZoneSection"
 import { useLanguage } from "@/contexts/LanguageContext";
 
 function SettingsContent() {
