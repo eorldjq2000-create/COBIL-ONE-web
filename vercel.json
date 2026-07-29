@@ -7,10 +7,6 @@
     {
       "path": "/api/cron/daily-briefing",
       "schedule": "0 23 * * *"
-    },
-    {
-      "path": "/api/cron/sweep-ocr-jobs",
-      "schedule": "* * * * *"
     }
   ]
 }
