@@ -7,6 +7,14 @@
     {
       "path": "/api/cron/daily-briefing",
       "schedule": "0 23 * * *"
+    },
+    {
+      "path": "/api/cron/sweep-ocr-jobs",
+      "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/cron/sweep-audit-logs",
+      "schedule": "0 2 * * *"
     }
   ]
 }
