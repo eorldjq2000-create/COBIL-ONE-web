@@ -3,7 +3,7 @@ const path = require('path');
 const matter = require('gray-matter');
 
 // 1. 영업_모듈.md 덧붙이기
-const docPath = 'C:\\Users\\cs376\\안티그래비티\\제2의뇌\\Works\\COBIL\\코빌원\\01_시스템_모듈\\영업_모듈.md';
+const docPath = 'C:\\Users\\cs376\\안티그래비티\\second-brain\\Works\\COBIL\\코빌원\\01_시스템_모듈\\영업_모듈.md';
 const docContent = fs.readFileSync(docPath, 'utf8');
 
 const newContent = `
@@ -23,8 +23,8 @@ if (!docContent.includes("사이드바 동기화 트랩 방어")) {
 }
 
 // 2. 작업 상태 동기화 (Task State Sync)
-const todoPath = 'C:\\Users\\cs376\\안티그래비티\\제2의뇌\\Works\\COBIL\\코빌원\\04_작업_스케줄러\\다음작업일정.md';
-const donePath = 'C:\\Users\\cs376\\안티그래비티\\제2의뇌\\Works\\COBIL\\코빌원\\04_작업_스케줄러\\작업완료목록.md';
+const todoPath = 'C:\\Users\\cs376\\안티그래비티\\second-brain\\Works\\COBIL\\코빌원\\04_작업_스케줄러\\다음작업일정.md';
+const donePath = 'C:\\Users\\cs376\\안티그래비티\\second-brain\\Works\\COBIL\\코빌원\\04_작업_스케줄러\\작업완료목록.md';
 
 let todoContent = fs.readFileSync(todoPath, 'utf8');
 let doneContent = fs.readFileSync(donePath, 'utf8');

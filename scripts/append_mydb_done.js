@@ -12,7 +12,7 @@ const doneContent = `
   2. **4개국어(KO, EN, JP, ZH) i18n 내부 텍스트 완전 확장**: \`nav.searchPlaceholder\`(전역 기능/메뉴 검색), 메인 대시보드 AI 비서 타이틀(\`COBIL AI Assistant\` / \`Search Anything\`), 안내문, 창고 백업 및 인쇄 버튼 등 하드코딩되어 있던 모든 내부 텍스트에 \`t()\` 번역 키를 추가하여 완전한 언어 전환 보장.
   3. **UI 폰트 및 사이드바 110% 이상 대폭 확대**: 사장님 가시성 피드백을 반영하여 사이드바 폭(\`w-72\` ➔ \`w-80\`), 상단바 높이(\`h-14\` ➔ \`h-16\`), 메뉴 글자 크기(\`text-xs/sm\` ➔ \`text-base font-bold\`), 서브메뉴 글자(\`text-sm font-semibold\`), 로고 스케일(\`h-8\` ➔ \`h-10\`)을 시원하게 스케일업.
   4. **사이드바 및 헤더 경계선(Divider) 200% 진하게 조율**: 흐릿하던 섹션 구분선을 2px 실선(\`border-2\`, \`border-neutral-300\` / 다크모드 \`border-neutral-700\`)으로 변경하여 명확한 섹션 구분이 가능하도록 시인성 극대화.
-  5. **V4 옵시디언 추출 및 작업 상태 최신화**: 대화 내용 및 문제점/의사결정 배경을 요약하여 \`작업완료목록.md\`에 덧붙이고(Append), \`다음작업일정.md\` 상태 최신화 및 제2의뇌 금고 대화기록 문서 생성.
+  5. **V4 옵시디언 추출 및 작업 상태 최신화**: 대화 내용 및 문제점/의사결정 배경을 요약하여 \`작업완료목록.md\`에 덧붙이고(Append), \`다음작업일정.md\` 상태 최신화 및 second-brain 금고 대화기록 문서 생성.
 - **의사결정 이유**: 사장님의 시인성/가시성 피드백을 실시간 반영하고, 다국어 및 반응형 디바이스별 UX 결함을 원천 해결하여 코빌원 ERP의 시각적 완성도와 시스템 안정성을 확보함.
 
 🔗 **Related**: [[00. COBIL 마스터 허브|마스터 허브]] | [[MY-DB]] | [[COBIL-admin]] | [[대화기록_UI가시성확대_및_i18n완전연동]]
@@ -24,7 +24,7 @@ if (fs.existsSync(doneListPath)) {
   console.log('Appended to 작업완료목록.md successfully');
 }
 
-// 2. 대화기록 문서 생성 (제2의뇌 Obsidian Vault)
+// 2. 대화기록 문서 생성 (second-brain Obsidian Vault)
 const convDir = 'C:\\Users\\cs376\\안티그래비티\\second-brain\\Works\\COBIL\\코빌원\\MY-DB';
 if (!fs.existsSync(convDir)) {
   fs.mkdirSync(convDir, { recursive: true });
@@ -58,7 +58,7 @@ tags: ["MY-DB", "UI Scaling", "i18n", "TopNav Fix", "Divider Contrast", "V4 Obsi
 4. **2px 진한 실선 구분선 적용**:
    - 구분선을 \`border-2\` / \`border-neutral-300\`(다크모드 \`border-neutral-700\`)으로 교체하여 시인성을 200% 이상 끌어올림.
 5. **V4 옵시디언 규격 덧붙이기 (Append) 최신화**:
-   - 대화 내역 및 핵심 문제 해결 이유를 요약 기록하여 제2의뇌 금고의 \`작업완료목록.md\` 및 \`MY-DB/대화기록_UI가시성확대_및_i18n완전연동.md\` 문서로 백업 완료.
+   - 대화 내역 및 핵심 문제 해결 이유를 요약 기록하여 second-brain 금고의 \`작업완료목록.md\` 및 \`MY-DB/대화기록_UI가시성확대_및_i18n완전연동.md\` 문서로 백업 완료.
 
 🔗 **Related**: [[00. COBIL 마스터 허브|마스터 허브]] | [[MY-DB]] | [[COBIL-admin]]
 `;

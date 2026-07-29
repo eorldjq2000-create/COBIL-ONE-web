@@ -8,5 +8,5 @@ const text = `
 - **결과**: \`api/finance/journal/ocr/route.ts\`에 해당 방식 적용 완료. (명함 OCR은 이미 적용되어 있었음)
 `;
 
-fs.appendFileSync('C:\\Users\\황령산PC-04\\안티그래비티 폴더\\제2의뇌\\MY-DB-Diary.md', text);
+fs.appendFileSync('C:\\Users\\황령산PC-04\\안티그래비티 폴더\\second-brain\\MY-DB-Diary.md', text);
 console.log('Appended to Diary successfully!');

@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const matter = require('gray-matter');
 
-const brainPath = 'C:\\Users\\cs376\\안티그래비티\\제2의뇌';
+const brainPath = 'C:\\Users\\cs376\\안티그래비티\\second-brain';
 
 // 1. 대화내역 지식화
 function updateConversationLog() {

@@ -1,5 +1,5 @@
 const fs = require('fs'); 
-const path = 'C:\\Users\\cs376\\안티그래비티\\제2의뇌\\Works\\COBIL\\코빌원\\00_대시보드.md'; 
+const path = 'C:\\Users\\cs376\\안티그래비티\\second-brain\\Works\\COBIL\\코빌원\\00_대시보드.md'; 
 let content = fs.readFileSync(path, 'utf8'); 
 const summary = `
 

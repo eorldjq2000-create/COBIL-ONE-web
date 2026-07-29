@@ -7,7 +7,7 @@ const text = `
 - **결과**: \`api/finance/journal/ocr/route.ts\` 엄격한 검증 로직 폐기 및 \`ocr_raw_text\` 추출 기능 추가 완료. 프론트엔드 \`JournalEntriesTable.tsx\`에 원문 Text 출력 패널 및 [이미지 보기] 모달 호출 버튼 연동 완료.
 `;
 
-const targetPath = 'C:\\\\Users\\\\황령산PC-04\\\\안티그래비티 폴더\\\\제2의뇌\\\\02. 진행중\\\\MY-DB.md';
+const targetPath = 'C:\\\\Users\\\\황령산PC-04\\\\안티그래비티 폴더\\\\second-brain\\\\02. 진행중\\\\MY-DB.md';
 try {
   fs.appendFileSync(targetPath, text, 'utf8');
   console.log('Appended to Obsidian doc successfully!');

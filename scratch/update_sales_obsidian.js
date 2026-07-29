@@ -11,8 +11,8 @@ function appendWithIdempotency(filePath, newText) {
   }
 }
 
-const donePath = 'C:\\Users\\cs376\\안티그래비티\\제2의뇌\\Works\\COBIL\\코빌원\\03_로드맵_및_일정\\작업완료목록.md';
-const nextPath = 'C:\\Users\\cs376\\안티그래비티\\제2의뇌\\Works\\COBIL\\코빌원\\03_로드맵_및_일정\\다음작업일정.md';
+const donePath = 'C:\\Users\\cs376\\안티그래비티\\second-brain\\Works\\COBIL\\코빌원\\03_로드맵_및_일정\\작업완료목록.md';
+const nextPath = 'C:\\Users\\cs376\\안티그래비티\\second-brain\\Works\\COBIL\\코빌원\\03_로드맵_및_일정\\다음작업일정.md';
 
 let nextContent = fs.existsSync(nextPath) ? fs.readFileSync(nextPath, 'utf8') : '';
 nextContent = nextContent.replace(/- \[ \] 영업 대시보드 하단 여백.*/g, '');
@@ -25,7 +25,7 @@ const doneUpdate = `
 `;
 appendWithIdempotency(donePath, doneUpdate);
 
-const salesPath = 'C:\\Users\\cs376\\안티그래비티\\제2의뇌\\Works\\COBIL\\코빌원\\01_시스템_모듈\\영업_모듈.md';
+const salesPath = 'C:\\Users\\cs376\\안티그래비티\\second-brain\\Works\\COBIL\\코빌원\\01_시스템_모듈\\영업_모듈.md';
 const salesUpdate = `
 ### [Update: 2026-07-20] 사이드바 메뉴 동기화 및 레이아웃 바닥 여백(pb-32) 추가
 - **배경**: 영업 하위 메뉴(수주/발주 등록, 수금 관리 등) 클릭 시 화면이 전환되지 않는 버그 및 대시보드 하단 스크롤 여백 부족 피드백 접수.

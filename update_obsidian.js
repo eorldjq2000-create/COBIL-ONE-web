@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const worksPath = 'C:\\Users\\cs376\\안티그래비티\\제2의뇌\\Works';
+const worksPath = 'C:\\Users\\cs376\\안티그래비티\\second-brain\\Works';
 const cobilPath = path.join(worksPath, 'COBIL');
 
 const findFile = (dir, name) => {

@@ -13,8 +13,8 @@ function appendWithIdempotency(filePath, newText) {
 }
 
 // 1. Update 작업완료목록.md
-const donePath = 'C:\\Users\\cs376\\안티그래비티\\제2의뇌\\Works\\COBIL\\코빌원\\03_로드맵_및_일정\\작업완료목록.md';
-const nextPath = 'C:\\Users\\cs376\\안티그래비티\\제2의뇌\\Works\\COBIL\\코빌원\\03_로드맵_및_일정\\다음작업일정.md';
+const donePath = 'C:\\Users\\cs376\\안티그래비티\\second-brain\\Works\\COBIL\\코빌원\\03_로드맵_및_일정\\작업완료목록.md';
+const nextPath = 'C:\\Users\\cs376\\안티그래비티\\second-brain\\Works\\COBIL\\코빌원\\03_로드맵_및_일정\\다음작업일정.md';
 
 let nextContent = fs.existsSync(nextPath) ? fs.readFileSync(nextPath, 'utf8') : '';
 // Remove related lines (naive implementation for kanban cut)
@@ -32,8 +32,8 @@ const doneUpdate = `
 appendWithIdempotency(donePath, doneUpdate);
 
 // 2. Update 생산_모듈.md & 창고_모듈.md
-const prodPath = 'C:\\Users\\cs376\\안티그래비티\\제2의뇌\\Works\\COBIL\\코빌원\\01_시스템_모듈\\생산_모듈.md';
-const warehousePath = 'C:\\Users\\cs376\\안티그래비티\\제2의뇌\\Works\\COBIL\\코빌원\\01_시스템_모듈\\창고_모듈.md';
+const prodPath = 'C:\\Users\\cs376\\안티그래비티\\second-brain\\Works\\COBIL\\코빌원\\01_시스템_모듈\\생산_모듈.md';
+const warehousePath = 'C:\\Users\\cs376\\안티그래비티\\second-brain\\Works\\COBIL\\코빌원\\01_시스템_모듈\\창고_모듈.md';
 
 const prodUpdate = `
 ### [Update: 2026-07-20] 생산 대시보드 상태값 및 차트 연동 버그 픽스

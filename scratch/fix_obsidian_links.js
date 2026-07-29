@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const targetDir = 'C:\\Users\\cs376\\안티그래비티\\제2의뇌';
+const targetDir = 'C:\\Users\\cs376\\안티그래비티\\second-brain';
 
 function walkAndReplace(dir) {
   const files = fs.readdirSync(dir);

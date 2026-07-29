@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const worksPath = 'C:\\Users\\cs376\\안티그래비티\\제2의뇌\\Works';
+const worksPath = 'C:\\Users\\cs376\\안티그래비티\\second-brain\\Works';
 const cobilPath = path.join(worksPath, 'COBIL');
 
 const logPath = path.join(cobilPath, '코빌원', '대화기록_보관소', '대화기록_회계전표_OCR_에러해결.md');

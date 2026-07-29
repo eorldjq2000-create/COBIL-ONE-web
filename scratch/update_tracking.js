@@ -1,6 +1,6 @@
 const fs = require('fs');
 
-const completedPath = 'C:\\\\Users\\\\cs376\\\\안티그래비티\\\\제2의뇌\\\\Works\\\\COBIL\\\\코빌원\\\\03_로드맵_및_일정\\\\작업완료목록.md';
+const completedPath = 'C:\\\\Users\\\\cs376\\\\안티그래비티\\\\second-brain\\\\Works\\\\COBIL\\\\코빌원\\\\03_로드맵_및_일정\\\\작업완료목록.md';
 let completedContent = fs.readFileSync(completedPath, 'utf8');
 
 // Modify the incorrect claim
@@ -13,7 +13,7 @@ if (completedContent.includes('- [x] **[UI/UX] 스마트 영업 & 수주 메인 
     console.log('작업완료목록.md 수정 완료');
 }
 
-const nextSchedulePath = 'C:\\\\Users\\\\cs376\\\\안티그래비티\\\\제2의뇌\\\\Works\\\\COBIL\\\\코빌원\\\\03_로드맵_및_일정\\\\다음작업일정.md';
+const nextSchedulePath = 'C:\\\\Users\\\\cs376\\\\안티그래비티\\\\second-brain\\\\Works\\\\COBIL\\\\코빌원\\\\03_로드맵_및_일정\\\\다음작업일정.md';
 let nextScheduleContent = fs.readFileSync(nextSchedulePath, 'utf8');
 
 const newEpic = `

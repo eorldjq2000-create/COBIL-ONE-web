@@ -5,7 +5,7 @@ const dateStr = new Date().toISOString().split('T')[0];
 
 const targetPaths = [
   'C:\\Users\\cs376\\안티그래비티\\second-brain\\Works\\COBIL\\코빌원\\03_로드맵_및_일정\\작업완료목록.md',
-  'C:\\Users\\cs376\\안티그래비티\\제2의뇌\\Works\\COBIL\\코빌원\\03_로드맵_및_일정\\작업완료목록.md',
+  'C:\\Users\\cs376\\안티그래비티\\second-brain\\Works\\COBIL\\코빌원\\03_로드맵_및_일정\\작업완료목록.md',
 ];
 
 const appendContent = `

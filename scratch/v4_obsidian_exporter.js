@@ -72,13 +72,13 @@ function processFolder(dirPath) {
 
 // 1. Process specific files
 const filesToProcess = [
-    'C:\\\\Users\\\\cs376\\\\안티그래비티\\\\제2의뇌\\\\00. 시스템 및 동기화 가이드.md',
-    'C:\\\\Users\\\\cs376\\\\안티그래비티\\\\제2의뇌\\\\Works\\\\COBIL\\\\코빌원\\\\03_로드맵_및_일정\\\\다음작업일정.md',
-    'C:\\\\Users\\\\cs376\\\\안티그래비티\\\\제2의뇌\\\\Works\\\\COBIL\\\\코빌원\\\\03_로드맵_및_일정\\\\작업완료목록.md',
-    'C:\\\\Users\\\\cs376\\\\안티그래비티\\\\제2의뇌\\\\Works\\\\COBIL\\\\코빌원\\\\01_시스템_모듈\\\\창고_모듈.md'
+    'C:\\\\Users\\\\cs376\\\\안티그래비티\\\\second-brain\\\\00. 시스템 및 동기화 가이드.md',
+    'C:\\\\Users\\\\cs376\\\\안티그래비티\\\\second-brain\\\\Works\\\\COBIL\\\\코빌원\\\\03_로드맵_및_일정\\\\다음작업일정.md',
+    'C:\\\\Users\\\\cs376\\\\안티그래비티\\\\second-brain\\\\Works\\\\COBIL\\\\코빌원\\\\03_로드맵_및_일정\\\\작업완료목록.md',
+    'C:\\\\Users\\\\cs376\\\\안티그래비티\\\\second-brain\\\\Works\\\\COBIL\\\\코빌원\\\\01_시스템_모듈\\\\창고_모듈.md'
 ];
 
 filesToProcess.forEach(processFile);
 
 // 2. Process Skills backup folder
-processFolder('C:\\\\Users\\\\cs376\\\\안티그래비티\\\\제2의뇌\\\\도움되는것들\\\\AI_글로벌_스킬_백업');
+processFolder('C:\\\\Users\\\\cs376\\\\안티그래비티\\\\second-brain\\\\도움되는것들\\\\AI_글로벌_스킬_백업');

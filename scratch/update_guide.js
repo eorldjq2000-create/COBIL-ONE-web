@@ -1,6 +1,6 @@
 const fs = require('fs');
 
-const path = 'C:\\\\Users\\\\cs376\\\\안티그래비티\\\\제2의뇌\\\\00. 시스템 및 동기화 가이드.md';
+const path = 'C:\\\\Users\\\\cs376\\\\안티그래비티\\\\second-brain\\\\00. 시스템 및 동기화 가이드.md';
 let content = fs.readFileSync(path, 'utf8');
 
 const newSection = `

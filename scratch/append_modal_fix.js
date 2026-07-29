@@ -1,5 +1,5 @@
 const fs = require('fs');
-const filePath = 'C:\\\\Users\\\\cs376\\\\안티그래비티\\\\제2의뇌\\\\Works\\\\COBIL\\\\코빌원\\\\03_로드맵_및_일정\\\\작업완료목록.md';
+const filePath = 'C:\\\\Users\\\\cs376\\\\안티그래비티\\\\second-brain\\\\Works\\\\COBIL\\\\코빌원\\\\03_로드맵_및_일정\\\\작업완료목록.md';
 let content = fs.readFileSync(filePath, 'utf8');
 
 const newLog = `\n\n### 2026-07-20: 수금 관리 모달 팝업 복구 및 스크롤 뷰포트 가드 적용

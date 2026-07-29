@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const diaryPath = 'C:\\Users\\cs376\\안티그래비티\\제2의뇌\\Diary\\2026\\07\\2026-07-20.md';
+const diaryPath = 'C:\\Users\\cs376\\안티그래비티\\second-brain\\Diary\\2026\\07\\2026-07-20.md';
 
 let content = fs.existsSync(diaryPath) ? fs.readFileSync(diaryPath, 'utf8') : '# 2026-07-20 작업 일지\n';
 

@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const targetDir = 'C:\\\\Users\\\\cs376\\\\안티그래비티\\\\제2의뇌\\\\도움되는것들\\\\AI_글로벌_스킬_백업';
+const targetDir = 'C:\\\\Users\\\\cs376\\\\안티그래비티\\\\second-brain\\\\도움되는것들\\\\AI_글로벌_스킬_백업';
 const backlinkText = '\\n\\n🔗 **Related**: [[00. COBIL 마스터 허브|마스터 허브]] | [[COBIL-ONE]]';
 
 function injectBacklinks(dir) {

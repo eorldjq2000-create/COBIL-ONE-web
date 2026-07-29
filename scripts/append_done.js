@@ -9,5 +9,5 @@ const content = `
 
 🔗 **Related**: [[00. COBIL 마스터 허브|마스터 허브]] | [[MY-DB]]
 `;
-fs.appendFileSync('C:\\\\Users\\\\cs376\\\\안티그래비티\\\\제2의뇌\\\\Works\\\\COBIL\\\\코빌원\\\\03_로드맵_및_일정\\\\작업완료목록.md', content, 'utf8');
+fs.appendFileSync('C:\\\\Users\\\\cs376\\\\안티그래비티\\\\second-brain\\\\Works\\\\COBIL\\\\코빌원\\\\03_로드맵_및_일정\\\\작업완료목록.md', content, 'utf8');
 console.log('Appended successfully');

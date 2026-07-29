@@ -1,9 +1,9 @@
 const fs = require('fs');
 const matter = require('gray-matter');
 
-const salesModulePath = 'C:\\Users\\cs376\\안티그래비티\\제2의뇌\\Works\\COBIL\\코빌원\\01_시스템_모듈\\영업_모듈.md';
-const todoPath = 'C:\\Users\\cs376\\안티그래비티\\제2의뇌\\Works\\COBIL\\코빌원\\03_로드맵_및_일정\\다음작업일정.md';
-const donePath = 'C:\\Users\\cs376\\안티그래비티\\제2의뇌\\Works\\COBIL\\코빌원\\03_로드맵_및_일정\\작업완료목록.md';
+const salesModulePath = 'C:\\Users\\cs376\\안티그래비티\\second-brain\\Works\\COBIL\\코빌원\\01_시스템_모듈\\영업_모듈.md';
+const todoPath = 'C:\\Users\\cs376\\안티그래비티\\second-brain\\Works\\COBIL\\코빌원\\03_로드맵_및_일정\\다음작업일정.md';
+const donePath = 'C:\\Users\\cs376\\안티그래비티\\second-brain\\Works\\COBIL\\코빌원\\03_로드맵_및_일정\\작업완료목록.md';
 
 const logContent = "\n### [2026-07-20] 영업 모듈 스크롤 및 목록 가림 버그 픽스 (V4 룰 적용)\n" +
 "- **증상 (문제점)**: 영업 모듈(SalesOrdersFrame 등)에서 200px Spacer 추가 후 `flex-col`과 `h-full`의 간섭으로 인해 내부 콘텐츠 영역이 찌그러지고 주문 목록이 상단 헤더를 가리는 UI 버그 발생. 또한 Spacer 여유 공간이 스크롤 없이 기본 공간을 차지해버리는 문제.\n" +
