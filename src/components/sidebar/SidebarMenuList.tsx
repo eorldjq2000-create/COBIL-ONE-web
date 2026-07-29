@@ -480,13 +480,16 @@ export default function SidebarMenuList({
                                     <Link 
                                       href={`/warehouse/lists/${list.list_id}`}
                                       onClick={onClose}
-                                      className={`flex-1 text-xs py-1.5 px-3 rounded-lg truncate transition-colors ${
+                                      className={`flex-1 flex items-center text-xs py-1.5 px-3 rounded-lg truncate transition-colors ${
                                         pathname === `/warehouse/lists/${list.list_id}` 
                                           ? "bg-blue-50/70 text-blue-600 dark:bg-blue-900/10 font-bold" 
                                           : "text-neutral-500 hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200"
                                       }`}
                                     >
-                                      {list.list_name}
+                                      <span className="text-[10px] opacity-70 font-normal mr-1.5 shrink-0">
+                                        [{list.branch_id === '본사' ? t('본사') : list.branch_id || t('공용')}]
+                                      </span>
+                                      <span className="truncate">{list.list_name}</span>
                                     </Link>
                                     {hasListPermission && (
                                       <div className="flex gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity pr-1">
