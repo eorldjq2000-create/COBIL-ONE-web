@@ -7,6 +7,9 @@ import { useAuth } from "@/contexts/AuthContext";
 import { usePermissionGuard } from "./useAiSearchDownloads";
 import { getPlanLimits } from "@/lib/planLimits";
 
+const formatCurrency = (val: any) => Number(val || 0).toLocaleString();
+
+
 // 타 지역 위경도 매핑 딕셔너리 (기상청 API 연계용)
 const LOCATION_COORDS: Record<string, { lat: number; lon: number }> = {
   서울: { lat: 37.5665, lon: 126.9780 },

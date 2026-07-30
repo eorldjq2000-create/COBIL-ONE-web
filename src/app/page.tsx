@@ -10,6 +10,9 @@ import { db } from "@/lib/firebase";
 import { doc, onSnapshot } from "firebase/firestore";
 import LiquidGlassCard from "@/components/common/LiquidGlassCard";
 
+const formatCurrency = (val: any) => Number(val || 0).toLocaleString();
+
+
 export default function CinematicLanding() {
   const { t, lang, setLang } = useLanguage();
   const { isAutoScrapingReady } = useFeatureFlags();

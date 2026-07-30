@@ -4,6 +4,9 @@ import { useState, useEffect } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { useLanguage } from "@/contexts/LanguageContext";
 
+const formatCurrency = (val: any) => Number(val || 0).toLocaleString();
+
+
 interface SolvencyData {
   cashAvailable: number;
   expectedReceivables: number;

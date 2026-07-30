@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 
+const formatCurrency = (val: any) => Number(val || 0).toLocaleString();
+
+
 export async function POST(request: NextRequest) {
   try {
     const authResult = await verifyUser(request);

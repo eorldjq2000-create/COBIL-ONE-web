@@ -13,7 +13,7 @@ interface DashboardHeaderProps {
 
 export default function DashboardHeader({ companyName, weather, aiTokens = 10000 }: DashboardHeaderProps) {
   const { t, formatCurrency } = useLanguage()
-  const { handleClockIn, handleClockOut } = useHrDashboard()
+  const { handleCheckIn } = useHrDashboard()
 
   const [mounted, setMounted] = useState(false)
   const [kstTime, setKstTime] = useState("")
@@ -65,18 +65,11 @@ export default function DashboardHeader({ companyName, weather, aiTokens = 10000
           </span>
           <div className="w-px h-4 bg-neutral-300 dark:bg-neutral-700 mx-1"></div>
           <button 
-            onClick={handleClockIn}
+            onClick={handleCheckIn}
             className="flex items-center gap-1 text-xs font-bold text-green-600 dark:text-green-400 hover:text-green-700 transition-colors"
           >
             <LogIn className="w-3.5 h-3.5" />
-            {t('출근')}
-          </button>
-          <button 
-            onClick={handleClockOut}
-            className="flex items-center gap-1 text-xs font-bold text-red-600 dark:text-red-400 hover:text-red-700 transition-colors ml-1"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            {t('퇴근')}
+            {t('출퇴근')}
           </button>
         </div>
 

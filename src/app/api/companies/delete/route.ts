@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse, unstable_after as after } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
 
@@ -41,8 +41,8 @@ export async function POST(req: NextRequest) {
 
     const bulkWriter = db.bulkWriter();
 
-    // 2. 백그라운드 삭제 작업 등록 (Vercel 함수 종료 후에도 실행 보장)
-    after(async () => {
+    // 2. 백그라운드 삭제 작업 등록
+    Promise.resolve().then(async () => {
       try {
         // 소속 직원 전체 개인 모드로 강등
         const usersSnap = await db.collection('Users').where('company_code', '==', companyCode).get();

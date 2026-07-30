@@ -5,6 +5,9 @@ import { Item, Warehouse } from "@/hooks/useMasterItems"
 import { Edit2, Trash2, Check, X, ArrowUp, ArrowDown, DollarSign } from "lucide-react"
 import { useLanguage } from "@/contexts/LanguageContext";
 
+const formatCurrency = (val: any) => Number(val || 0).toLocaleString();
+
+
 interface MasterItemTableProps {
   items: Item[]
   onEdit: (item: Item, name: string, sku: string, unit: string, safetyStock: number, price: number) => Promise<boolean>
