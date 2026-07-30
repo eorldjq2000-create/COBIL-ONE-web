@@ -33,12 +33,11 @@ export default function PermissionGuard({ permissionKey, children, fallback, sho
 
   // 텍스트 노드이거나 단일 엘리먼트가 아닌 경우 span으로 감싸서 안전하게 처리
   const content = React.isValidElement(children) 
-    ? React.cloneElement(children as React.ReactElement, {
+    ? React.cloneElement(children as React.ReactElement<any>, {
         "aria-disabled": true,
         tabIndex: -1,
-        // @ts-ignore
-        disabled: true, // 버튼/입력필드 속성
-        className: `${(children as React.ReactElement).props.className || ''} opacity-50 pointer-events-none`.trim()
+        disabled: true,
+        className: `${(children as React.ReactElement<any>).props.className || ''} opacity-50 pointer-events-none`.trim()
       })
     : (
       <span aria-disabled="true" tabIndex={-1} className="opacity-50 pointer-events-none inline-block">

@@ -41,7 +41,9 @@ export interface UserPermissions {
   payrollAlertEnabled?: boolean; // 급여명세 알림 수신 (신규)
   canViewAllBranches?: boolean;  // 전 지점 데이터 조회 (본사 전용)
   canManageWarehouse?: boolean;  // 창고 개설 및 수정 (본사/지점장 등은 기본, 외엔 권한 부여)
+  canViewWarehouse?: boolean;
   receiveStockAlerts?: boolean;  // 재고 부족 알림 메일 수신
+  canManageSettings?: boolean;
 }
 
 export interface AppUser {
@@ -76,12 +78,14 @@ interface AuthContextType {
   loading: boolean;
   currentViewBranchId: string | null;
   setCurrentViewBranchId: (branchId: string | null) => void;
+  isLoading: boolean;
 }
 
 const AuthContext = createContext<AuthContextType>({
   currentUser: null,
   appUser: null,
   loading: true,
+  isLoading: true,
   currentViewBranchId: null,
   setCurrentViewBranchId: () => {},
 });
@@ -381,16 +385,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Route protection
   useEffect(() => {
     if (!loading) {
-      const isAuthRoute = pathname === "/login" || pathname === "/register" || pathname === "/register-staff" || pathname === "/register-personal" || pathname === "/forgot-password" || pathname === "/signup";
-      const isJoinRoute = pathname === "/join-company";
-      const isVerifyRoute = pathname === "/verify-email";
-      const isPublicRoute = pathname === "/" || pathname === "/terms" || pathname === "/privacy" || pathname === "/refund" || pathname === "/pricing" || pathname === "/hero-test" || pathname.startsWith("/apply");
+      // Strip language prefix (e.g., /ko, /en) for route matching
+      let cleanPath = pathname || '/';
+      const langMatch = cleanPath.match(/^\/([a-z]{2})(?:\/|$)/);
+      const langPrefix = langMatch ? `/${langMatch[1]}` : '';
+      if (langMatch) {
+        cleanPath = cleanPath.replace(new RegExp(`^/${langMatch[1]}`), '') || '/';
+      }
+
+      const isAuthRoute = cleanPath === "/login" || cleanPath === "/register" || cleanPath === "/register-staff" || cleanPath === "/register-personal" || cleanPath === "/forgot-password" || cleanPath === "/signup";
+      const isJoinRoute = cleanPath === "/join-company";
+      const isVerifyRoute = cleanPath === "/verify-email";
+      const isPublicRoute = cleanPath === "/" || cleanPath === "/terms" || cleanPath === "/privacy" || cleanPath === "/refund" || cleanPath === "/pricing" || cleanPath === "/hero-test" || cleanPath.startsWith("/apply");
       
-      const isPendingRoute = pathname === "/pending-approval";
+      const isPendingRoute = cleanPath === "/pending-approval";
       
       // Not logged in -> go to login
       if (!currentUser && !isAuthRoute && !isPublicRoute && !isPendingRoute) {
-        router.push("/login");
+        router.push(`${langPrefix}/login`);
         return;
       }
       
@@ -474,7 +486,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [currentUser, appUser, loading, pathname, router]);
 
   return (
-    <AuthContext.Provider value={{ currentUser, appUser, loading, currentViewBranchId, setCurrentViewBranchId }}>
+    <AuthContext.Provider value={{ currentUser, appUser, loading, isLoading: loading, currentViewBranchId, setCurrentViewBranchId }}>
       {loading ? (
         <div className="min-h-screen flex flex-col items-center justify-center bg-neutral-50 dark:bg-black">
           <Package className="w-12 h-12 text-blue-500 animate-bounce mb-4" />

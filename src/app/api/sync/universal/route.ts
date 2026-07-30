@@ -1,7 +1,7 @@
 import { NextResponse, NextRequest } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
-import { FieldValue } from 'firebase-admin/firestore';
+import { FieldValue, DocumentReference } from 'firebase-admin/firestore';
 import { logAuditAction } from '@/utils/auditLogger';
 
 // 🚀 [Phase 7] 서버 사이드 화이트리스트 (클라이언트 임의 컬렉션 접근 원천 차단)
@@ -102,7 +102,7 @@ export async function POST(req: NextRequest) {
         uid
       });
 
-      let targetRef;
+      let targetRef: DocumentReference;
       let finalDocId = docId;
 
       if (actionType === 'CREATE') {

@@ -107,7 +107,7 @@ export async function POST(req: Request) {
     const buffer = Buffer.from(await file.arrayBuffer());
     
     // [SECURITY PATCH] 1. Magic Number 검증
-    if (!validateImageMagicNumber(buffer, file.type)) {
+    if (!validateFileMagicNumber(buffer, file.type)) {
       return NextResponse.json({ error: '파일 위변조가 감지되었습니다. (Err-400)' }, { status: 400 });
     }
 

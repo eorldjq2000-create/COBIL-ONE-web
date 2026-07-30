@@ -90,6 +90,10 @@ export function useItemTable(listId: string, folderId: string) {
       return;
     }
 
+    const updatePayload = { 
+      [field as string]: ['quantity', 'price', 'safety_stock', 'max_stock'].includes(field as string) ? Number(cleanVal) || 0 : cleanVal 
+    };
+
     try {
       await dispatchApi("/api/inventory/items", "PUT", {
         companyCode,
@@ -173,7 +177,7 @@ export function useItemTable(listId: string, folderId: string) {
       const res = await dispatchApi("/api/inventory/items", "POST", payload);
 
       if (res.id) {
-        setItems(prev => [{ ...payload, item_id: res.id, updated_at: new Date() } as Item, ...prev]);
+        setItems(prev => [{ ...payload, item_id: res.id, updated_at: new Date() } as unknown as Item, ...prev]);
       }
 
       toast.success("신규 자재가 성공적으로 등록되었습니다.");

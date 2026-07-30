@@ -96,7 +96,8 @@ export default function Dashboard() {
 
   // 2. Shortcuts list & fuzzy matching (Local fallback)
   const allShortcuts = useMemo(() => {
-    const defaultShortcuts = [
+    type ShortcutItem = { name: string; path: string; desc: string; moduleId: string; keywords: string[]; permissionKey?: string };
+    const defaultShortcuts: ShortcutItem[] = [
       { name: "대시보드 홈 / AI 검색", path: "/dashboard?tab=ai", desc: "메인 대시보드 홈 및 AI 검색", moduleId: "core", keywords: ["홈", "메인", "home", "main"] },
       { name: "일정 / 캘린더", path: "/dashboard?tab=calendar", desc: "회사 일정 및 캘린더", moduleId: "core", keywords: ["달력", "스케줄", "스케쥴", "일정", "약속", "calendar", "schedule"] },
       { name: "재고 대시보드", path: "/dashboard?tab=inventory", desc: "자재 총괄 현황 및 요약 대시보드", moduleId: "core", keywords: ["재고", "수량", "자재현황", "현황판", "대시보드", "요약"] },
@@ -134,7 +135,7 @@ export default function Dashboard() {
       { name: "채용교육 컴플라이언스", path: "/hr/recruiting", desc: "채용, 교육 및 규정 준수 관리", moduleId: "hr", keywords: ["채용", "교육", "컴플라이언스", "규정"] }
     ]
 
-    const listShortcuts = lists.map(l => ({
+    const listShortcuts: ShortcutItem[] = lists.map(l => ({
       name: `[창고] ${l.list_name}`,
       path: `/warehouse/lists/${l.list_id}`,
       desc: "실시간 자재 내역 및 재고 등록",

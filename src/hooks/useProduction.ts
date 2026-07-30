@@ -13,6 +13,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useFeatureFlags } from '@/contexts/FeatureFlagContext'
 import { hasPermission } from '@/utils/permissions'
 import { DEMO_BOMS, DEMO_PRODUCTION_ORDERS } from '@/lib/demoData'
+import { parseExcelFile } from '@/lib/excelUtils'
 
 
 export interface BomMaterial {
@@ -42,6 +43,7 @@ export function useProduction() {
   const { appUser } = useAuth()
   const { isDemoMode } = useFeatureFlags()
   const searchParams = useSearchParams()
+  const router = useRouter()
 
   const hasCustomPermission = hasPermission(appUser, 'canViewProduction', appUser?.companyDefaultWriteRank)
   const canWriteProduction = hasPermission(appUser, 'canWriteProduction', appUser?.companyDefaultWriteRank)

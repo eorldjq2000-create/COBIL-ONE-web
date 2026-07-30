@@ -238,7 +238,7 @@ export function useOfflineSyncQueue() {
     const item: PendingAction = {
       ...action,
       id: Math.random().toString(36).substring(2, 9), // Idempotency-Key 역할
-      timestamp: secureTimestamp,
+      timestamp: Date.now(),
       app_schema_version: APP_SCHEMA_VERSION, // 🚀 [Phase 11.0] 버전 각인
       offline_files: compressedFiles
     };
