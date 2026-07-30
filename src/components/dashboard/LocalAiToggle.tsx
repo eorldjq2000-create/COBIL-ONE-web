@@ -14,6 +14,8 @@ interface LocalAiToggleProps {
   progress: number
   statusText: string
   toggleAi: () => void
+  aiMode: 'off' | 'basic' | 'advanced'
+  setAiMode: (mode: 'off' | 'basic' | 'advanced') => void
 }
 
 export default function LocalAiToggle({
@@ -23,11 +25,11 @@ export default function LocalAiToggle({
   progress,
   statusText,
   toggleAi,
+  aiMode,
+  setAiMode,
 }: LocalAiToggleProps) {
   const { t } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
-  // 추후 전역 상태로 분리할 AI 모드 (임시 로컬 상태)
-  const [aiMode, setAiMode] = useState<'off' | 'basic' | 'advanced'>(isAiActive ? 'basic' : 'off');
   const [hasGeminiKey, setHasGeminiKey] = useState<boolean>(true);
   
   const dropdownRef = useRef<HTMLDivElement>(null);

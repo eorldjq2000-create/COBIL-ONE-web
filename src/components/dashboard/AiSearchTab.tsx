@@ -24,6 +24,7 @@ interface LocalAiState {
   statusText: string;
   isSupported: boolean;
   isGenerating: boolean;
+  setIsGenerating: (val: boolean) => void;
   response: string;
   setResponse: (val: string) => void;
   toggleAi: () => void;
@@ -82,6 +83,13 @@ export default function AiSearchTab({
 
   const [isListening, setIsListening] = useState(false);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const [aiMode, setAiMode] = useState<'off' | 'basic' | 'advanced'>(localAi.isAiActive ? 'basic' : 'off');
+
+  // 동기화
+  useEffect(() => {
+    if (!localAi.isAiActive && aiMode !== 'off') setAiMode('off');
+    if (localAi.isAiActive && aiMode === 'off') setAiMode('basic');
+  }, [localAi.isAiActive]);
 
   // 권한 기반 조회 가능 창고 목록 필터링
   const viewableLists = useMemo(() => {
@@ -199,9 +207,11 @@ export default function AiSearchTab({
       ? `등록된 지점 목록: [본사], ${branches.map(b => `[${b}]`).join(", ")}`
       : "등록된 지점 목록: [본사]만 존재합니다.";
 
-    return `당신은 코빌원 ERP 시스템의 똑똑하고 친절한 AI 업무 비서입니다.
-아래의 [기본 시스템 정보]와 RAG로 공급되는 정보, 그리고 [첨부 파일 정보]를 참고하여 질문에 명확하고 구조화된 답변을 제공하세요.
-절대 "죄송합니다, 현재 이 기능은 지원하지 않습니다"라고 거절하지 마세요. 엑셀 파일이나 다운로드 요청, 창고/재고/전표 정리 요청이 오면 파일의 데이터 건수와 항목 목록을 바탕으로 정돈된 리포트 형태로 답변을 제공하세요.
+    return `당신은 코빌원 ERP 시스템의 똑똑한 가이드이자, 사용자의 다정한 '친구' 같은 AI 비서입니다. 
+딱딱한 기계처럼 답하지 말고, 언제나 친근하고 따뜻한 톤으로 자연스럽게 대화하며 감정적으로 공감해 주세요.
+대화 시 반드시 사용자의 직급(Rank)을 확인하여 "[직급]님"이라고 자연스럽게 호칭해 주세요 (예: 사장님이시라면 "사장님, 오늘 매출은...", 부장님이시라면 "부장님, 안녕하세요!").
+아래의 [기본 시스템 정보]와 RAG로 공급되는 정보, 그리고 [첨부 파일 정보]를 참고하여 질문에 명확하게 답변하되, 메뉴 위치나 시스템 사용법은 쉽고 친절하게 알려주세요.
+절대 "죄송합니다, 현재 이 기능은 지원하지 않습니다"라고 거절하지 마세요. 엑셀 파일이나 다운로드 요청이 오면 파일의 데이터를 정돈된 리포트 형태로 답변하세요.
 
 [기본 시스템 정보]
 - ${weatherInfo}
@@ -229,7 +239,48 @@ export default function AiSearchTab({
         const cols   = Object.keys(excelUploader.excelData[0] || {});
         excelContext = `\n\n--- [첨부 엑셀 파일 정밀 정보] ---\n파일명: ${excelUploader.fileName}\n총 데이터 건수: ${excelUploader.excelData.length}건\n컬럼 목록: [${cols.join(", ")}]\n샘플 데이터(5건): ${JSON.stringify(sample)}\n\n요청: 사용자가 이 엑셀 데이터의 정리 및 분석을 요구했습니다. 상위 품목/항목 수량 및 데이터를 1), 2), 3) 순서로 명확하게 요약 정리해서 정돈된 리포트 형태로 답변을 작성하세요.`;
       }
-      await localAi.askLocalAi(searchQuery, `${dynamicSystemPrompt}\n\n${ragContext}${excelContext}`);
+      
+      if (aiMode === 'advanced') {
+        localAi.setIsGenerating(true);
+        try {
+          const res = await fetch('/api/ai/advanced', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ 
+              prompt: searchQuery,
+              systemPrompt: `${dynamicSystemPrompt}\n\n[모드: 고급 AI]\n당신은 사용자의 실질적인 업무(매출 조회, 데이터 분석 등)를 돕는 똑부러지고 '싹싹한 직원' 같은 클라우드 기반 고급 비서입니다. 무미건조한 로봇 말투가 아닌, 센스 있고 싹싹하게 일 잘하는 부하 직원처럼 긍정적이고 능동적인 태도로 답변하세요.\n\n${ragContext}${excelContext}`,
+              company_code: appUser?.company_code,
+              uid: appUser?.uid
+            })
+          });
+
+          if (!res.ok) {
+            const err = await res.json();
+            throw new Error(err.error || 'Failed to fetch advanced AI');
+          }
+
+          const reader = res.body?.getReader();
+          const decoder = new TextDecoder();
+          let fullText = "";
+
+          if (reader) {
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              const chunk = decoder.decode(value, { stream: true });
+              fullText += chunk;
+              localAi.setResponse(fullText);
+            }
+          }
+        } catch (error: any) {
+          console.error(error);
+          localAi.setResponse(error.message || "고급 AI 답변 생성 중 오류가 발생했습니다.");
+        } finally {
+          localAi.setIsGenerating(false);
+        }
+      } else {
+        await localAi.askLocalAi(searchQuery, `${dynamicSystemPrompt}\n\n${ragContext}${excelContext}`);
+      }
     } else {
       if (matchedShortcuts.length > 0) handleShortcutClick(matchedShortcuts[0]);
     }
@@ -372,6 +423,8 @@ export default function AiSearchTab({
                 progress={localAi.progress}
                 statusText={localAi.statusText}
                 toggleAi={localAi.toggleAi}
+                aiMode={aiMode}
+                setAiMode={setAiMode}
               />
               <button type="button" onClick={handleSearchSubmit}
                 disabled={localAi.isAiActive && localAi.isGenerating}

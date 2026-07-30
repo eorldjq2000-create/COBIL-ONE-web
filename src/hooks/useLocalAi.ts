@@ -116,6 +116,7 @@ export function useLocalAi() {
     statusText,
     isSupported,
     isGenerating,
+    setIsGenerating,
     response,
     setResponse,
     toggleAi,
