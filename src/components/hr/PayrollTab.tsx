@@ -307,10 +307,10 @@ export default function PayrollTab({
                                         <span className="px-1.5 py-0.5 bg-blue-100 text-blue-800 text-[10px] rounded font-semibold font-bold">{t('저장됨')}</span>
                                       )}
                                     </td>
-                                    <td className="px-4 py-2 text-right">{formatCurrency(p.base_salary?)}</td>
-                                    <td className="px-4 py-2 text-right text-blue-600 font-semibold font-bold">+{formatCurrency(p.bonus?)}</td>
-                                    <td className="px-4 py-2 text-right text-red-500">-{formatCurrency(p.deduction?)}</td>
-                                    <td className="px-4 py-2 text-right font-bold text-indigo-600 font-bold">{formatCurrency(p.net_pay?)}</td>
+                                    <td className="px-4 py-2 text-right">{p.base_salary ? formatCurrency(p.base_salary) : "" }</td>
+                                    <td className="px-4 py-2 text-right text-blue-600 font-semibold font-bold">+{p.bonus ? formatCurrency(p.bonus) : ""}</td>
+                                    <td className="px-4 py-2 text-right text-red-500">-{p.deduction ? formatCurrency(p.deduction) : ""}</td>
+                                    <td className="px-4 py-2 text-right font-bold text-indigo-600 font-bold">{p.net_pay ? formatCurrency(p.net_pay) : ""}</td>
                                     <td className="px-4 py-2 text-center text-xs text-gray-400 truncate max-w-[120px]" title={p.memo}>{p.memo}</td>
                                     <td className="px-4 py-2 text-center flex items-center justify-center gap-1.5">
                                       <button onClick={() => { setSelectedPayroll(p); setPayStubInitialEdit(false); setShowPayStubViewer(true); }} className="px-2.5 py-1 bg-blue-50 text-blue-600 border border-blue-200 hover:bg-blue-100 rounded text-xs font-semibold transition shadow-sm font-semibold">{t('명세서')}</button>

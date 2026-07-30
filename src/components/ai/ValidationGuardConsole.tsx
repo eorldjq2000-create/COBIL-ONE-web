@@ -160,7 +160,7 @@ export default function ValidationGuardConsole() {
                     
                     <SliderLock 
                       actionText={t('밀어서 AI 트랜잭션 최종 승인')} 
-                      dangerText={formatCurrency(`결재 금액: ${proposal.data.amount?)}. 슬라이더를 밀면 즉시 원장 DB에 반영되며 AI의 행위에 대해 관리자가 연대 책임을 집니다.`}
+                      dangerText={`결재 금액: ${formatCurrency(proposal.data.amount || 0)}. 슬라이더를 밀면 즉시 원장 DB에 반영되며 AI의 행위에 대해 관리자가 연대 책임을 집니다.`}
                       onUnlock={() => executeAction(proposal.id)}
                     />
                   </div>

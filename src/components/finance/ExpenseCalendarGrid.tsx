@@ -86,9 +86,9 @@ export default function ExpenseCalendarGrid({
                 <span className={`text-xs ${idx % 7 === 0 ? "text-red-500" : idx % 7 === 6 ? "text-blue-500" : "text-gray-800 dark:text-gray-200"}`}>
                   {day}
                 </span>
-                {formatCurrency(dayTotalAmount > 0 && (
+                {dayTotalAmount > 0 && (
                   <span className="text-[10px] text-gray-500 dark:text-gray-400 font-mono">
-                    {dayTotalAmount)}</span>
+                    {formatCurrency(dayTotalAmount)}</span>
                 )}
               </div>
 

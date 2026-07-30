@@ -390,7 +390,7 @@ export default function BillingSettingsPage() {
                       {mod.discountRate > 0 && (
                         <div className="flex items-center gap-1.5">
                           <span className="text-xs font-bold text-red-500 bg-red-50 dark:bg-red-900/20 px-2 py-0.5 rounded-full">{mod.discountRate}{t('% 할인')}</span>
-                          <span className="text-sm text-neutral-400 line-through">{formatCurrency(mod.originalPrice?)}</span>
+                          <span className="text-sm text-neutral-400 line-through">{mod.originalPrice ? formatCurrency(mod.originalPrice) : ""}</span>
                         </div>
                       )}
                       <span className="font-bold text-lg whitespace-nowrap">{formatCurrency(mod.price)}<span className="text-sm text-neutral-500 font-normal">{t('/월')}</span></span>

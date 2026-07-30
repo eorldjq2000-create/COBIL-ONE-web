@@ -136,7 +136,7 @@ export default function ApprovalDocTable({
                         : <span className="text-xs text-gray-500">{item.approver_name}</span>}
                     </td>
                     <td className="px-4 py-3 text-right text-gray-600 dark:text-gray-300 font-mono text-xs">
-                      {formatCurrency(item.amount ? `${item.amount)}` : '-'}
+                      {item.amount ? formatCurrency(item.amount) : '-'}
                     </td>
                     <td className="px-4 py-3 text-center">
                       <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${st.color}`}>

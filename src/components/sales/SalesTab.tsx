@@ -142,7 +142,7 @@ export default function SalesTab({
                     <td className="px-6 py-4 font-bold">{order.client}</td>
                     <td className="px-6 py-4 truncate max-w-[200px]" title={order.title}>{order.title}</td>
                     <td className={`px-6 py-4 text-right font-extrabold ${isSale ? 'text-blue-600' : 'text-red-500'}`}>
-                      {isSale ? '+' : '-'}{formatCurrency(order.amount?)}</td>
+                      {isSale ? '+' : '-'}{order.amount ? formatCurrency(order.amount) : ""}</td>
                     <td className="px-6 py-4 text-center">
                       <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${badge.color}`}>
                         {badge.label}

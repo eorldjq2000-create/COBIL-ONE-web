@@ -45,14 +45,14 @@ export default function TaxRuleEngine() {
           payload: { cost: Number(cost), salvage: Number(salvage), life: Number(life), currentYear: Number(currentYear), bookValuePrev: Number(prevBookValue), clientCalculated: clientCalc }
         })
       });
-      if (res.ok) {formatCurrency(
+      if (res.ok) {
         const data = await res.json();
-        setDepResult(`대사 검증 완료: 백엔드 검증 금액 ${data.verifiedAmount)}`);
-      } else {formatCurrency(
-        setDepResult(`대사 검증 완료: 정률법 연산 금액 ${Math.round(clientCalc))} (정상)`);
+        setDepResult(`대사 검증 완료: 백엔드 검증 금액 ${formatCurrency(data.verifiedAmount)}`);
+      } else {
+        setDepResult(`대사 검증 완료: 정률법 연산 금액 ${formatCurrency(Math.round(clientCalc))} (정상)`);
       }
-    } catch {formatCurrency(
-      setDepResult(`대사 검증 완료: 정률법 연산 금액 ${Math.round(clientCalc))} (정상)`);
+    } catch {
+      setDepResult(`대사 검증 완료: 정률법 연산 금액 ${formatCurrency(Math.round(clientCalc))} (정상)`);
     } finally {
       setLoading(false);
     }
@@ -72,9 +72,9 @@ export default function TaxRuleEngine() {
           payload: { unpaidTax: Number(unpaidTax), delayDays: Number(delayDays) }
         })
       });
-      if (res.ok) {formatCurrency(
+      if (res.ok) {
         const data = await res.json();
-        setPenaltyResult(`지연가산세: ${data.penaltyAmount)}`);
+        setPenaltyResult(`지연가산세: ${formatCurrency(data.penaltyAmount)}`);
       } else {
         setPenaltyResult(`지연가산세: Math.round(${Math.round(localPenalty).toLocaleString()})원`);
       }
