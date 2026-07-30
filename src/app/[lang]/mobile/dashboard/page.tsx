@@ -1,285 +1,205 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { Menu, Edit3, Check, Lock, ChevronRight, LayoutDashboard, Package, Truck, Factory, Briefcase, Users, FileSignature, Layers } from 'lucide-react';
+import { Menu, Search, Bell, Settings, Home, Factory, Briefcase, Package, LayoutDashboard, FileSignature, ChevronDown } from 'lucide-react';
 import Link from 'next/link';
-import { auth, db } from '@/lib/firebase';
-import { doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
+import Image from 'next/image';
+import { useParams } from 'next/navigation';
 import { useMobileDashboardStats } from '@/hooks/useMobileDashboardStats';
-import { useOfflineSyncQueue } from '@/hooks/useOfflineSyncQueue';
-import { onAuthStateChanged } from 'firebase/auth';
-import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd';
-
-// Dummy subscription data (in reality, fetched from user context/company doc)
-const MOCK_SUBSCRIBED_MODULES = ['finance', 'sales', 'warehouse', 'production', 'approval'];
-
-// Definition of all 8 core modules
-const MODULES_DEF = [
-  { id: 'finance', icon: Briefcase, titleKey: '스마트 회계 & 자금', value: '₩1,245,000,000', labelKey: '당월 누적 매출액', color: 'from-blue-500/20 to-blue-600/10' },
-  { id: 'sales', icon: LayoutDashboard, titleKey: '영업 및 수주', value: '24', labelKey: '진행중인 건', color: 'from-emerald-500/20 to-emerald-600/10' },
-  { id: 'warehouse', icon: Package, titleKey: '창고 및 재고', value: '12', labelKey: '부족 알림', color: 'from-orange-500/20 to-orange-600/10' },
-  { id: 'production', icon: Factory, titleKey: 'MES 공정제어', value: '98%', labelKey: '가동률', color: 'from-purple-500/20 to-purple-600/10' },
-  { id: 'scm', icon: Truck, titleKey: '스마트 SCM & 물류', value: '4', labelKey: '배송 중', color: 'from-cyan-500/20 to-cyan-600/10' },
-  { id: 'hr', icon: Users, titleKey: '인사 & 급여대장', value: '3', labelKey: '연차 결재', color: 'from-rose-500/20 to-rose-600/10' },
-  { id: 'approval', icon: FileSignature, titleKey: '스마트 결재 라인', value: '7', labelKey: '승인 대기', color: 'from-indigo-500/20 to-indigo-600/10' },
-  { id: 'collab', icon: Layers, titleKey: '협업 목록', value: '2', labelKey: '신규 메시지', color: 'from-pink-500/20 to-pink-600/10' },
-];
+import KstClockWidget from '@/components/dashboard/KstClockWidget';
 
 export default function MobileDashboard() {
-  const { t } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
+  const params = useParams();
+  const lang = params?.lang || 'ko';
   
-  // State for Jiggle Edit Mode
-  const [isEditing, setIsEditing] = useState(false);
-  
-  // State for Layout Preferences
-  const [layoutOrder, setLayoutOrder] = useState<string[]>([]);
-  const [hiddenModules, setHiddenModules] = useState<Record<string, boolean>>({});
-  
-  const { enqueueAction, isOnline } = useOfflineSyncQueue();
+  const { value: financeVal, isLoading: finLoading } = useMobileDashboardStats('finance');
+  const { value: salesVal, isLoading: salesLoading } = useMobileDashboardStats('sales');
+  const { value: warehouseVal, isLoading: whLoading } = useMobileDashboardStats('warehouse');
+  const { value: productionVal, isLoading: prodLoading } = useMobileDashboardStats('production');
+  const { value: approvalVal, isLoading: appLoading } = useMobileDashboardStats('approval');
+
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    // Load preferences from localStorage first (0ms render)
-    const savedOrder = localStorage.getItem('cobil_mobile_layout_order');
-    const savedHidden = localStorage.getItem('cobil_mobile_layout_hidden');
-    
-    const subscribed = MODULES_DEF.filter(m => MOCK_SUBSCRIBED_MODULES.includes(m.id)).map(m => m.id);
-    
-    if (savedOrder) {
-      setLayoutOrder(JSON.parse(savedOrder));
-    } else {
-      setLayoutOrder(subscribed);
-    }
-    if (savedHidden) {
-      setHiddenModules(JSON.parse(savedHidden));
-    }
-
-    // Then sync with Firestore if logged in
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (user) {
-        try {
-          const docRef = doc(db, 'Users', user.uid, 'preferences', 'mobileLayout');
-          const snap = await getDoc(docRef);
-          if (snap.exists()) {
-            const data = snap.data();
-            // In a real app, compare updated timestamps to decide whether to use local or remote.
-            // For now, we sync remote to local.
-            if (data.layoutOrder) {
-              setLayoutOrder(data.layoutOrder);
-              localStorage.setItem('cobil_mobile_layout_order', JSON.stringify(data.layoutOrder));
-            }
-            if (data.hiddenModules) {
-              setHiddenModules(data.hiddenModules);
-              localStorage.setItem('cobil_mobile_layout_hidden', JSON.stringify(data.hiddenModules));
-            }
-          }
-        } catch (error) {
-          console.error("Firestore sync error:", error);
-        }
-      }
-    });
-    return () => unsubscribe();
+    setMounted(true);
   }, []);
 
-  const savePreferences = async (newOrder: string[], newHidden: Record<string, boolean>) => {
-    localStorage.setItem('cobil_mobile_layout_order', JSON.stringify(newOrder));
-    localStorage.setItem('cobil_mobile_layout_hidden', JSON.stringify(newHidden));
-    setLayoutOrder(newOrder);
-    setHiddenModules(newHidden);
-
-    if (auth.currentUser) {
-      const data = {
-        layoutOrder: newOrder,
-        hiddenModules: newHidden,
-      };
-
-      if (!isOnline) {
-        // 네트워크가 끊겼을 때 로컬 IndexedDB 큐에 오프라인 트랜잭션 적재 (마인드맵 아키텍처)
-        await enqueueAction({
-          type: "SET",
-          collectionName: `Users/${auth.currentUser.uid}/preferences`,
-          docId: "mobileLayout",
-          data: data
-        });
-      } else {
-        try {
-          const docRef = doc(db, 'Users', auth.currentUser.uid, 'preferences', 'mobileLayout');
-          await setDoc(docRef, { ...data, updatedAt: serverTimestamp() }, { merge: true });
-        } catch (error) {
-          console.error("Firestore save error:", error);
-        }
-      }
-    }
-  };
-
-  const toggleHide = (id: string) => {
-    const newHidden = { ...hiddenModules, [id]: !hiddenModules[id] };
-    savePreferences(layoutOrder, newHidden);
-  };
-
-  const onDragEnd = (result: DropResult) => {
-    if (!result.destination) return;
-    const items = Array.from(layoutOrder);
-    // Adjust logic if missing modules are inserted dynamically, but layoutOrder is our source of truth
-    // Here we just reorder layoutOrder directly
-    const [reorderedItem] = items.splice(result.source.index, 1);
-    items.splice(result.destination.index, 0, reorderedItem);
-    savePreferences(items, hiddenModules);
-  };
-
-  // Ensure we only render modules that are both SUBSCRIBED and NOT HIDDEN (unless in edit mode)
-  const renderableModules = layoutOrder
-    .map(id => MODULES_DEF.find(m => m.id === id)!)
-    .filter(Boolean)
-    .filter(m => MOCK_SUBSCRIBED_MODULES.includes(m.id));
-
-  // Also gather subscribed modules that are missing from layoutOrder (in case of new subscriptions)
-  const missingModules = MODULES_DEF
-    .filter(m => MOCK_SUBSCRIBED_MODULES.includes(m.id) && !layoutOrder.includes(m.id));
-  
-  const allActiveModules = [...renderableModules, ...missingModules];
+  if (!mounted) return null;
 
   return (
-    <div className="min-h-full pb-8">
-      {/* Top Header */}
-      <header className="sticky top-0 z-40 bg-[#030304]/80 backdrop-blur-md px-5 py-4 flex items-center justify-between border-b border-white/5">
-        <Menu className="w-6 h-6 text-gray-300" />
-        <h1 className="text-xl font-bold font-jakarta tracking-tight text-white">COBIL-ONE</h1>
-        <button 
-          onClick={() => setIsEditing(!isEditing)}
-          className="p-2 -mr-2 bg-white/5 rounded-full hover:bg-white/10 transition-colors"
-        >
-          {isEditing ? <Check className="w-5 h-5 text-blue-400" /> : <Edit3 className="w-5 h-5 text-gray-400" />}
+    <div className="min-h-screen bg-[#F8F9FB] text-neutral-900 pb-24 font-jakarta selection:bg-blue-200">
+      
+      {/* Top Bar */}
+      <header className="sticky top-0 z-40 bg-[#F8F9FB]/80 backdrop-blur-xl px-5 py-4 flex items-center justify-between border-b border-neutral-200/50">
+        <button className="p-2 -ml-2 rounded-full hover:bg-neutral-100 transition-colors">
+          <Menu className="w-6 h-6 text-neutral-800" />
         </button>
+        <h1 className="text-xl font-extrabold tracking-tight text-neutral-900">COBIL-ONE</h1>
+        <div className="w-10" /> {/* Spacer for centering */}
       </header>
 
-      {/* Main Content (SnapScroll / Bento Grid) */}
-      <div className="p-5 space-y-4">
+      <main className="p-5 space-y-6">
         
-        {/* Dynamic Bento Cards */}
-        <DragDropContext onDragEnd={onDragEnd}>
-          <Droppable droppableId="mobile-dashboard">
-            {(provided) => (
-              <div 
-                className="grid grid-cols-2 gap-4"
-                {...provided.droppableProps}
-                ref={provided.innerRef}
-              >
-                {allActiveModules.map((mod, index) => {
-                  const isHidden = hiddenModules[mod.id];
-                  if (isHidden && !isEditing) return null; // Hide in view mode if hidden
-
-                  // First item (Finance usually) gets full width hero treatment
-                  const isHero = index === 0 && !isEditing;
-
-                  return (
-                    <Draggable key={mod.id} draggableId={mod.id} index={index} isDragDisabled={!isEditing}>
-                      {(providedDraggable) => (
-                        <div
-                          ref={providedDraggable.innerRef}
-                          {...providedDraggable.draggableProps}
-                          {...providedDraggable.dragHandleProps}
-                          className={`${isHero ? 'col-span-2' : 'col-span-1'}`}
-                          style={{
-                            ...providedDraggable.draggableProps.style,
-                            // Ensure grid spans work during drag (dnd can sometimes mess up grid sizing)
-                          }}
-                        >
-                          <ModuleCard 
-                            mod={mod} 
-                            isHero={isHero} 
-                            isEditing={isEditing} 
-                            isHidden={isHidden} 
-                            toggleHide={toggleHide} 
-                          />
-                        </div>
-                      )}
-                    </Draggable>
-                  );
-                })}
-                {provided.placeholder}
-              </div>
-            )}
-          </Droppable>
-        </DragDropContext>
-
-      </div>
-    </div>
-  );
-}
-
-// Separate component for Intersection Observer & SWR Lazy Fetching
-function ModuleCard({ mod, isHero, isEditing, isHidden, toggleHide }: { mod: any, isHero: boolean, isEditing: boolean, isHidden: boolean, toggleHide: (id: string) => void }) {
-  const { t } = useLanguage();
-  const cardRef = useRef<HTMLDivElement>(null);
-  const [inView, setInView] = useState(false);
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setInView(true);
-        } else {
-          setInView(false); // Suspend fetching when out of view
-        }
-      },
-      { threshold: 0.1 }
-    );
-    if (cardRef.current) observer.observe(cardRef.current);
-    return () => observer.disconnect();
-  }, []);
-
-  // Use SWR Hook only if in view
-  const { value, isLoading } = useMobileDashboardStats(mod.id, inView);
-  const Icon = mod.icon;
-
-  return (
-    <div 
-      ref={cardRef}
-      className={`relative group rounded-3xl p-5 border border-white/10 overflow-hidden transition-all duration-300 h-full
-        ${isEditing ? 'animate-pulse ring-2 ring-blue-500/50 scale-[0.98] cursor-grab active:cursor-grabbing' : ''}
-        ${isHidden ? 'opacity-40 grayscale' : ''}
-      `}
-      style={{
-        background: 'rgba(255, 255, 255, 0.05)',
-        backdropFilter: 'blur(12px)',
-      }}
-    >
-      <div className={`absolute inset-0 bg-gradient-to-br ${mod.color} opacity-30`} />
-
-      <div className="relative z-10 flex flex-col h-full justify-between gap-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="p-2 bg-white/10 rounded-xl">
-              <Icon className="w-5 h-5 text-white" />
-            </div>
-            <span className="font-medium text-sm text-gray-200">{t(mod.titleKey)}</span>
+        {/* Header Area */}
+        <section className="flex justify-between items-end">
+          <div>
+            <div className="text-xs font-bold text-neutral-400 tracking-widest mb-1">DASHBOARD</div>
+            <h2 className="text-2xl font-black text-neutral-900">{t('경영자 리포트')}</h2>
           </div>
-          {isHero && <ChevronRight className="w-5 h-5 text-gray-500" />}
-        </div>
-
-        <div>
-          <div className="text-gray-400 text-xs font-geist mb-1">{t(mod.labelKey)}</div>
-          <div className={`font-jakarta font-bold text-white ${isHero ? 'text-4xl' : 'text-2xl'}`}>
-            {isLoading ? (
-              <div className={`bg-white/20 rounded animate-pulse w-3/4 ${isHero ? 'h-10' : 'h-8'}`} />
-            ) : (
-              value || mod.value
-            )}
-          </div>
-        </div>
-      </div>
-
-      {isEditing && (
-        <div className="absolute inset-0 z-20 bg-black/40 flex items-center justify-center">
-          <button 
-            onClick={() => toggleHide(mod.id)}
-            className="px-4 py-2 bg-white/10 rounded-full text-white text-sm font-medium backdrop-blur-md border border-white/20"
-          >
-            {isHidden ? t('보이기') : t('숨기기')}
+          <button className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-neutral-200 shadow-sm rounded-full text-xs font-bold text-neutral-700 hover:bg-neutral-50 transition-colors">
+            {t('본사 (Headquarters)')} <ChevronDown className="w-3.5 h-3.5" />
           </button>
-        </div>
-      )}
+        </section>
+
+        {/* KST Clock Widget */}
+        <section>
+          <KstClockWidget />
+        </section>
+
+        {/* Hero Card: 스마트 회계 & 세무 */}
+        <section>
+          <div className="relative overflow-hidden rounded-3xl p-6 border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] bg-white/70 backdrop-blur-2xl">
+            <div className="absolute top-0 right-0 p-6 opacity-10">
+              <Briefcase className="w-24 h-24 text-blue-600" />
+            </div>
+            <div className="relative z-10 flex flex-col gap-1">
+              <div className="flex items-center gap-2 mb-2">
+                <div className="p-1.5 bg-blue-50 rounded-xl">
+                  <Briefcase className="w-5 h-5 text-blue-600" />
+                </div>
+                <span className="font-bold text-sm text-neutral-600">{t('스마트 회계 & 세무')}</span>
+              </div>
+              <div className="text-neutral-500 text-xs font-medium">{t('당월 누적 매출액')}</div>
+              <div className="font-black text-3xl text-neutral-900 tracking-tight mt-1">
+                {finLoading ? '...' : financeVal}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Grid Cards */}
+        <section className="grid grid-cols-2 gap-4">
+          {/* 1. 스마트 영업 & 수주 */}
+          <div className="rounded-3xl p-5 border border-white/60 shadow-[0_4px_20px_rgb(0,0,0,0.03)] bg-white/60 backdrop-blur-xl flex flex-col gap-3">
+            <div className="flex items-center gap-2">
+              <div className="p-1.5 bg-emerald-50 rounded-xl">
+                <LayoutDashboard className="w-4 h-4 text-emerald-600" />
+              </div>
+              <span className="font-bold text-xs text-neutral-600">{t('스마트 영업 & 수주')}</span>
+            </div>
+            <div>
+              <div className="text-[10px] text-neutral-400 font-medium mb-0.5">{t('신규 수주 (당월)')}</div>
+              <div className="font-extrabold text-lg text-neutral-900">{salesLoading ? '...' : salesVal}{salesVal !== '—' && !salesLoading && t('건')}</div>
+            </div>
+          </div>
+
+          {/* 2. 스마트 창고 & 재고 */}
+          <div className="rounded-3xl p-5 border border-white/60 shadow-[0_4px_20px_rgb(0,0,0,0.03)] bg-white/60 backdrop-blur-xl flex flex-col gap-3">
+            <div className="flex items-center gap-2">
+              <div className="p-1.5 bg-orange-50 rounded-xl">
+                <Package className="w-4 h-4 text-orange-600" />
+              </div>
+              <span className="font-bold text-xs text-neutral-600">{t('스마트 창고 & 재고')}</span>
+            </div>
+            <div>
+              <div className="text-[10px] text-neutral-400 font-medium mb-0.5">{t('부족 자재 알림')}</div>
+              <div className="font-extrabold text-lg text-red-500">{whLoading ? '...' : warehouseVal}{warehouseVal !== '—' && !whLoading && t('건')}</div>
+            </div>
+          </div>
+
+          {/* 3. MES 생산 & BOM */}
+          <div className="rounded-3xl p-5 border border-white/60 shadow-[0_4px_20px_rgb(0,0,0,0.03)] bg-white/60 backdrop-blur-xl flex flex-col gap-3">
+            <div className="flex items-center gap-2">
+              <div className="p-1.5 bg-purple-50 rounded-xl">
+                <Factory className="w-4 h-4 text-purple-600" />
+              </div>
+              <span className="font-bold text-xs text-neutral-600">{t('MES 생산 & BOM')}</span>
+            </div>
+            <div>
+              <div className="text-[10px] text-neutral-400 font-medium mb-0.5">{t('금일 목표 달성률')}</div>
+              <div className="font-extrabold text-lg text-neutral-900">{prodLoading ? '...' : productionVal}</div>
+            </div>
+          </div>
+
+          {/* 4. 스마트 결재 라인 */}
+          <div className="rounded-3xl p-5 border border-white/60 shadow-[0_4px_20px_rgb(0,0,0,0.03)] bg-white/60 backdrop-blur-xl flex flex-col gap-3">
+            <div className="flex items-center gap-2">
+              <div className="p-1.5 bg-indigo-50 rounded-xl">
+                <FileSignature className="w-4 h-4 text-indigo-600" />
+              </div>
+              <span className="font-bold text-xs text-neutral-600">{t('스마트 결재 라인')}</span>
+            </div>
+            <div>
+              <div className="text-[10px] text-neutral-400 font-medium mb-0.5">{t('승인 대기 문서')}</div>
+              <div className="font-extrabold text-lg text-indigo-600">{appLoading ? '...' : approvalVal}{approvalVal !== '—' && !appLoading && t('건')}</div>
+            </div>
+          </div>
+        </section>
+
+        {/* Real-time Production Status */}
+        <section className="rounded-3xl overflow-hidden border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] bg-white/70 backdrop-blur-2xl">
+          <div className="p-5 border-b border-neutral-100">
+            <div className="flex justify-between items-center mb-1">
+              <h3 className="font-bold text-sm text-neutral-800">{t('실시간 생산 현황')}</h3>
+              <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">Operating</span>
+            </div>
+            <div className="text-xs text-neutral-400">{t('제 1공장 조립 라인')}</div>
+          </div>
+          <div className="relative h-32 w-full bg-neutral-100">
+            {/* Fallback pattern if no image */}
+            <div className="absolute inset-0 opacity-20 bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] [background-size:16px_16px]"></div>
+            <div className="absolute inset-0 flex items-center justify-center">
+               <Factory className="w-12 h-12 text-neutral-300" />
+            </div>
+          </div>
+          <div className="p-5">
+            <div className="flex justify-between text-xs font-bold mb-2">
+              <span className="text-neutral-500">{t('진행률')}</span>
+              <span className="text-neutral-900">{prodLoading ? '...' : productionVal}</span>
+            </div>
+            <div className="h-2 w-full bg-neutral-100 rounded-full overflow-hidden">
+              <div className="h-full bg-neutral-900 rounded-full transition-all duration-1000" style={{ width: prodLoading || productionVal === '—' ? '0%' : productionVal }}></div>
+            </div>
+          </div>
+        </section>
+
+        {/* Bottom Content Section (Customize) */}
+        <section className="rounded-3xl p-6 border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.03)] bg-white/50 backdrop-blur-2xl flex flex-col items-center justify-center text-center gap-3">
+          <p className="text-sm font-bold text-neutral-600">
+            {t('설정에서 넣고싶은 경영자리포트를 세팅해보세요')}
+          </p>
+          <button className="text-blue-600 hover:text-blue-700 font-bold text-xs underline underline-offset-4 decoration-blue-200 transition-colors">
+            {t('상세 설정 바로가기')}
+          </button>
+        </section>
+
+      </main>
+
+      {/* Floating Pill Bottom Nav */}
+      <div className="fixed bottom-6 left-0 right-0 flex justify-center z-50 pointer-events-none px-4">
+        <nav className="pointer-events-auto flex items-center justify-around w-full max-w-sm bg-white/80 backdrop-blur-3xl border border-white/60 shadow-[0_8px_40px_rgb(0,0,0,0.08)] rounded-full px-2 py-2">
+          <Link href={`/${lang}/mobile`} className="flex flex-col items-center justify-center w-14 h-14 bg-neutral-900 text-white rounded-full shadow-md">
+            <Home className="w-5 h-5 mb-0.5" />
+            <span className="text-[9px] font-bold">{t('홈')}</span>
+          </Link>
+          <Link href={`/${lang}/mobile/search`} className="flex flex-col items-center justify-center w-14 h-14 text-neutral-400 hover:text-neutral-900 transition-colors">
+            <Search className="w-5 h-5 mb-0.5" />
+            <span className="text-[9px] font-bold">{t('검색')}</span>
+          </Link>
+          <Link href={`/${lang}/mobile/notifications`} className="flex flex-col items-center justify-center w-14 h-14 text-neutral-400 hover:text-neutral-900 transition-colors relative">
+            <Bell className="w-5 h-5 mb-0.5" />
+            <span className="absolute top-2 right-3.5 w-2 h-2 bg-red-500 rounded-full border border-white"></span>
+            <span className="text-[9px] font-bold">{t('알림')}</span>
+          </Link>
+          <Link href={`/${lang}/mobile/settings`} className="flex flex-col items-center justify-center w-14 h-14 text-neutral-400 hover:text-neutral-900 transition-colors">
+            <Settings className="w-5 h-5 mb-0.5" />
+            <span className="text-[9px] font-bold">{t('설정')}</span>
+          </Link>
+        </nav>
+      </div>
+
     </div>
   );
 }

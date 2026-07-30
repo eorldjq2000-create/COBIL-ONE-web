@@ -24,7 +24,7 @@ interface ItemTableProps {
 }
 
 export default function ItemTable({ listId, folderId, folderType = "GENERAL", folders }: ItemTableProps) {
-  const { t } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
   const { appUser } = useAuth();
   const { isLiquidGlassActive } = useDesignMode();
   
@@ -298,7 +298,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                 </div>
                 <div className="flex justify-between items-center text-neutral-500 text-xs">
                   <span>{t('단가')}</span>
-                  <span className="font-bold font-mono">₩{(item.price || 0).toLocaleString()}</span>
+                  <span className="font-bold font-mono">{formatCurrency((item.price || 0))}</span>
                 </div>
                 {item.target_client && (
                   <div className="flex justify-between items-center text-neutral-500 text-xs pt-1 border-t border-neutral-100 dark:border-neutral-800">
@@ -416,7 +416,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                     ) : (
                       <div className="flex items-center justify-end gap-1 text-neutral-600 dark:text-neutral-400 group-hover:text-blue-500">
                         <span className="text-xs text-neutral-400 group-hover:opacity-100 opacity-0 transition-opacity"><Edit2 className="w-3 h-3" /></span>
-                        {item.price ? `₩${item.price.toLocaleString()}` : "-"}
+                        {item.price ? `${formatCurrency(item.price)}` : "-"}
                       </div>
                     )}
                   </td>

@@ -1,44 +1,26 @@
 import { MetadataRoute } from 'next'
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = 'https://cobil-one.com'
-  const languages = ['ko', 'en', 'ja', 'zh']
+  const baseUrl = 'https://cobil-one.com';
   
-  // COBIL-ONE 8 Core Modules
-  const coreModules = [
-    '', // Root (Landing)
-    '/scm',
-    '/production',
-    '/warehouse',
-    '/finance',
-    '/crm',
-    '/hr',
-    '/collaboration'
-  ]
-
-  const sitemapEntries: MetadataRoute.Sitemap = []
-
-  coreModules.forEach(module => {
-    const url = `${baseUrl}${module}`
-    
-    // Add default URL
-    sitemapEntries.push({
-      url,
+  return [
+    {
+      url: baseUrl,
+      lastModified: new Date(),
+      changeFrequency: 'daily',
+      priority: 1,
+    },
+    {
+      url: `${baseUrl}/ko/login`,
+      lastModified: new Date(),
+      changeFrequency: 'monthly',
+      priority: 0.8,
+    },
+    {
+      url: `${baseUrl}/ko/settings/billing`,
       lastModified: new Date(),
       changeFrequency: 'weekly',
-      priority: module === '' ? 1 : 0.8,
-    })
-
-    // Add localized URLs
-    languages.forEach(lang => {
-      sitemapEntries.push({
-        url: `${baseUrl}/${lang}${module}`,
-        lastModified: new Date(),
-        changeFrequency: 'weekly',
-        priority: module === '' ? 0.9 : 0.7,
-      })
-    })
-  })
-
-  return sitemapEntries
+      priority: 0.7,
+    },
+  ]
 }

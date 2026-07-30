@@ -9,7 +9,7 @@ import { collection, getDocs } from 'firebase/firestore';
 import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function GeneralLedgerPage() {
-    const { t } = useLanguage();
+    const { t, formatCurrency } = useLanguage();
   const { appUser } = useAuth();
   const hasCustomPermission = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewFinance !== false;
   
@@ -291,11 +291,11 @@ export default function GeneralLedgerPage() {
               <div className="flex gap-4">
                 <div className="text-right">
                   <div className="text-xs text-gray-500 font-medium">{t('전기(조회시작전) 이월잔액')}</div>
-                  <div className="font-bold text-gray-700 dark:text-gray-300">{ledgerData.carriedForwardBalance.toLocaleString()} {t('원')}</div>
+                  <div className="font-bold text-gray-700 dark:text-gray-300">{formatCurrency(ledgerData.carriedForwardBalance)}</div>
                 </div>
                 <div className="text-right border-l border-gray-300 dark:border-neutral-700 pl-4">
                   <div className="text-xs text-indigo-600 dark:text-indigo-400 font-medium">{t('조회 종료일 최종잔액')}</div>
-                  <div className="font-bold text-lg text-indigo-700 dark:text-indigo-300">{ledgerData.finalBalance.toLocaleString()} {t('원')}</div>
+                  <div className="font-bold text-lg text-indigo-700 dark:text-indigo-300">{formatCurrency(ledgerData.finalBalance)}</div>
                 </div>
               </div>
             </div>

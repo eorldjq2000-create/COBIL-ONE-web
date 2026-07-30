@@ -24,7 +24,7 @@ export function HrDashboardTab({
   todayKST,
   onSwitchTab
 }: HrDashboardTabProps) {
-  const { t } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
 
   // 총원 계장 집계 연산
   const totalStaffCount = allStaff.length;
@@ -113,7 +113,7 @@ export function HrDashboardTab({
           <div>
             <p className="text-xs text-neutral-400 font-bold">{t('당월 총 지급 급여액')}</p>
             <h3 className="text-xl font-black text-indigo-600 dark:text-indigo-400 mt-1">
-              {totalPayrollAmount.toLocaleString()}원
+              {formatCurrency(totalPayrollAmount)}
             </h3>
           </div>
           <div className="p-3 bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 rounded-xl">

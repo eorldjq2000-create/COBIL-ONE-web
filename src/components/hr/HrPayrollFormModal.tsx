@@ -19,7 +19,7 @@ export function HrPayrollFormModal({
   payrollForm,
   setPayrollForm,
 }: HrPayrollFormModalProps) {
-  const { t } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
 
   if (!isOpen) return null;
 
@@ -105,12 +105,11 @@ export function HrPayrollFormModal({
             <div className="bg-indigo-50 dark:bg-indigo-900/20 rounded-lg p-3 text-sm text-indigo-700 dark:text-indigo-300">
               {t('예상 실수령액:')}{" "}
               <b>
-                {(
+                {formatCurrency((
                   Number(payrollForm.base_salary) +
                   Number(payrollForm.bonus || 0) -
                   Number(payrollForm.deduction || 0)
-                ).toLocaleString()}
-                {t('원')}
+                ))}
               </b>
             </div>
           )}

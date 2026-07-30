@@ -13,7 +13,7 @@ import { saveAs } from 'file-saver';
 import { LocalAiManager } from '@/lib/webllm';
 
 export default function RecruitingAtsPage() {
-  const { t } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
   const { appUser } = useAuth();
   const companyCode = appUser?.company_code;
   

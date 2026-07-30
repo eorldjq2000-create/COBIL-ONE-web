@@ -10,7 +10,7 @@ interface JournalEntriesTableProps {
 }
 
 export default function JournalEntriesTable({ entries, onStatusChange, onViewImage, authToken = '' }: JournalEntriesTableProps) {
-  const { t } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   return (

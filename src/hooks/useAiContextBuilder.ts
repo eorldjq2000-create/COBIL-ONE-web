@@ -115,7 +115,7 @@ export function useAiContextBuilder() {
               const myPendingLeaves = myLeaves.filter((l: any) => l.status === "PENDING");
               
               const recentPay = myPayrolls.sort((a: any, b: any) => (b.month || "").localeCompare(a.month || ""))[0];
-              const payInfo = recentPay ? `최근 월급(${recentPay.month}): 기본급 ${Number(recentPay.base_salary || 0).toLocaleString()}원` : '정보 없음';
+              const payInfo = recentPay ? `최근 월급(${recentPay.month}): 기본급 ${formatCurrency(Number(recentPay.base_salary || 0))}` : '정보 없음';
               
               internalContext += `* [인사/급여] 내 급여 요약: ${payInfo}\n`;
               internalContext += `* [인사/연차] 내 휴가 신청 대기 건수: ${myPendingLeaves.length}건\n`;
@@ -173,7 +173,7 @@ export function useAiContextBuilder() {
             const expenses = snap.docs.map(d => d.data());
             const fixedTotal = expenses.filter((e: any) => e.category === "FIXED").reduce((sum, e: any) => sum + Number(e.amount || 0), 0);
             const varTotal = expenses.filter((e: any) => e.category === "VARIABLE").reduce((sum, e: any) => sum + Number(e.amount || 0), 0);
-            internalContext += `* [ERP 지출 요약] ${Number(filterMonth.split('-')[1])}월 총 지출: ${(fixedTotal + varTotal).toLocaleString()}원 (고정: ${fixedTotal.toLocaleString()}원, 변동: ${varTotal.toLocaleString()}원)\n`;
+            internalContext += `* [ERP 지출 요약] ${Number(filterMonth.split('-')[1])}월 총 지출: ${formatCurrency((fixedTotal + varTotal))} (고정: ${formatCurrency(fixedTotal)}, 변동: ${formatCurrency(varTotal)})\n`;
           } catch (e) {
             console.error("ERP 지출 RAG 실패:", e);
           }
@@ -260,7 +260,7 @@ export function useAiContextBuilder() {
             const snap = await getDocs(q);
             const sales = snap.docs.map(doc => doc.data());
             const total = sales.reduce((sum, s: any) => sum + Number(s.amount || 0), 0);
-            internalContext += `* [ERP 영업/매출] 이번 달 전체 매출액: ${total.toLocaleString()}원\n`;
+            internalContext += `* [ERP 영업/매출] 이번 달 전체 매출액: ${formatCurrency(total)}\n`;
           } catch (e) {
             console.error("ERP 영업 RAG 실패:", e);
           }

@@ -79,8 +79,8 @@ export default function BudgetControlPage() {
                     <div className={`h-full transition-all ${usagePercent >= 90 ? "bg-rose-500" : "bg-indigo-600"}`} style={{ width: `${Math.min(usagePercent, 100)}%` }} />
                   </div>
                   <div className="grid grid-cols-2 gap-2 text-xs font-mono">
-                    <div><p className="text-neutral-400">{t('총 할당액')}</p><p className="font-bold text-neutral-800 dark:text-neutral-200">{formatCurrency ? formatCurrency(b.total_allocated) : `₩${b.total_allocated.toLocaleString()}`}</p></div>
-                    <div className="text-right"><p className="text-neutral-400">{t('잔여 가용 예산')}</p><p className={`font-bold ${b.remaining < 0 ? "text-rose-600" : "text-emerald-600"}`}>{formatCurrency ? formatCurrency(b.remaining) : `₩${b.remaining.toLocaleString()}`}</p></div>
+                    <div><p className="text-neutral-400">{t('총 할당액')}</p><p className="font-bold text-neutral-800 dark:text-neutral-200">{formatCurrency ? formatCurrency(b.total_allocated) : `${formatCurrency(b.total_allocated)}`}</p></div>
+                    <div className="text-right"><p className="text-neutral-400">{t('잔여 가용 예산')}</p><p className={`font-bold ${b.remaining < 0 ? "text-rose-600" : "text-emerald-600"}`}>{formatCurrency ? formatCurrency(b.remaining) : `${formatCurrency(b.remaining)}`}</p></div>
                   </div>
                 </div>
               );
@@ -109,7 +109,7 @@ export default function BudgetControlPage() {
                       <td className="py-3 px-3 text-neutral-500">{log.date}</td>
                       <td className="py-3 px-3 font-bold text-neutral-900 dark:text-white">{log.department}</td>
                       <td className="py-3 px-3 text-neutral-600 dark:text-neutral-400">{log.desc}</td>
-                      <td className="py-3 px-3 text-right font-black text-rose-600">{formatCurrency ? formatCurrency(log.amount) : `₩${log.amount.toLocaleString()}`}</td>
+                      <td className="py-3 px-3 text-right font-black text-rose-600">{formatCurrency ? formatCurrency(log.amount) : `${formatCurrency(log.amount)}`}</td>
                     </tr>
                   ))}
                 </tbody>

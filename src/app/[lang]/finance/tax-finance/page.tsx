@@ -89,15 +89,15 @@ export default function TaxFinancePage() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="p-5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-sm">
             <p className="text-xs text-neutral-400 font-bold">{t('매출 세액 (예상 수금)')}</p>
-            <h3 className="text-2xl font-black text-blue-600 font-mono mt-1">{formatCurrency ? formatCurrency(salesTax) : `₩${salesTax.toLocaleString()}`}</h3>
+            <h3 className="text-2xl font-black text-blue-600 font-mono mt-1">{formatCurrency ? formatCurrency(salesTax) : `${formatCurrency(salesTax)}`}</h3>
           </div>
           <div className="p-5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-sm">
             <p className="text-xs text-neutral-400 font-bold">{t('매입 세액 (공제 대상)')}</p>
-            <h3 className="text-2xl font-black text-purple-600 font-mono mt-1">{formatCurrency ? formatCurrency(purchaseTax) : `₩${purchaseTax.toLocaleString()}`}</h3>
+            <h3 className="text-2xl font-black text-purple-600 font-mono mt-1">{formatCurrency ? formatCurrency(purchaseTax) : `${formatCurrency(purchaseTax)}`}</h3>
           </div>
           <div className="p-5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-sm">
             <p className="text-xs text-neutral-400 font-bold">{t('추정 납부 부가가치세')}</p>
-            <h3 className="text-2xl font-black text-emerald-600 font-mono mt-1">{formatCurrency ? formatCurrency(estimatedVatPayable) : `₩${estimatedVatPayable.toLocaleString()}`}</h3>
+            <h3 className="text-2xl font-black text-emerald-600 font-mono mt-1">{formatCurrency ? formatCurrency(estimatedVatPayable) : `${formatCurrency(estimatedVatPayable)}`}</h3>
           </div>
         </div>
 
@@ -135,8 +135,8 @@ export default function TaxFinancePage() {
                         <td className="py-3 px-3 font-bold text-neutral-900 dark:text-white">{inv.app_no}</td>
                         <td className="py-3 px-3"><span className={`px-2 py-0.5 rounded text-[11px] font-black ${inv.type === '매출' ? 'bg-blue-100 text-blue-700' : 'bg-purple-100 text-purple-700'}`}>{inv.type}</span></td>
                         <td className="py-3 px-3 font-bold">{inv.client}</td>
-                        <td className="py-3 px-3 text-right">₩{inv.supply_amount.toLocaleString()}</td>
-                        <td className="py-3 px-3 text-right font-bold text-blue-600">₩{inv.tax_amount.toLocaleString()}</td>
+                        <td className="py-3 px-3 text-right">{formatCurrency(inv.supply_amount)}</td>
+                        <td className="py-3 px-3 text-right font-bold text-blue-600">{formatCurrency(inv.tax_amount)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -161,7 +161,7 @@ export default function TaxFinancePage() {
                     <tr key={card.id} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/50">
                       <td className="py-3 px-3 text-neutral-500">{card.approved_at}</td>
                       <td className="py-3 px-3 font-bold text-neutral-900 dark:text-white">{card.merchant_name}</td>
-                      <td className="py-3 px-3 text-right font-bold">₩{card.amount.toLocaleString()}</td>
+                      <td className="py-3 px-3 text-right font-bold">{formatCurrency(card.amount)}</td>
                       <td className="py-3 px-3 text-center">
                         <span className={`px-2 py-0.5 rounded text-[11px] font-black ${card.deductibleStatus === 'DEDUCTIBLE' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
                           {card.categoryRecommendation}

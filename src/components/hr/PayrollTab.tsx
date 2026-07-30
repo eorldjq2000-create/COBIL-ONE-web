@@ -52,7 +52,7 @@ export default function PayrollTab({
   setPayStubInitialEdit,
   setShowPayStubViewer,
 }: PayrollTabProps) {
-    const { t } = useLanguage();
+    const { t, formatCurrency } = useLanguage();
   const targetMonth = payrollFilterMonth || new Date().toISOString().slice(0, 7);
   const [year, month] = targetMonth.split('-').map(Number);
   const daysInMonth = new Date(year, month, 0).getDate();
@@ -265,7 +265,7 @@ export default function PayrollTab({
               <div>
                 {branchStaffRows.length > 0 && totalPaidNet > 0 && (
                   <div className="px-4 py-2 bg-indigo-50 dark:bg-indigo-900/10 border-b dark:border-neutral-800 text-sm text-indigo-700 dark:text-indigo-300 font-semibold">
-                    {t('이 지점 지급완료 합계:')}{totalPaidNet.toLocaleString()}{t('원')}</div>
+                    {t('이 지점 지급완료 합계:')}{formatCurrency(totalPaidNet)}</div>
                 )}
                 <div className="p-4 space-y-6">
                   {branchStaffRows.length === 0 ? (
@@ -307,10 +307,10 @@ export default function PayrollTab({
                                         <span className="px-1.5 py-0.5 bg-blue-100 text-blue-800 text-[10px] rounded font-semibold font-bold">{t('저장됨')}</span>
                                       )}
                                     </td>
-                                    <td className="px-4 py-2 text-right">{p.base_salary?.toLocaleString()}{t('원')}</td>
-                                    <td className="px-4 py-2 text-right text-blue-600 font-semibold font-bold">+{p.bonus?.toLocaleString()}{t('원')}</td>
-                                    <td className="px-4 py-2 text-right text-red-500">-{p.deduction?.toLocaleString()}{t('원')}</td>
-                                    <td className="px-4 py-2 text-right font-bold text-indigo-600 font-bold">{p.net_pay?.toLocaleString()}{t('원')}</td>
+                                    <td className="px-4 py-2 text-right">{formatCurrency(p.base_salary?)}</td>
+                                    <td className="px-4 py-2 text-right text-blue-600 font-semibold font-bold">+{formatCurrency(p.bonus?)}</td>
+                                    <td className="px-4 py-2 text-right text-red-500">-{formatCurrency(p.deduction?)}</td>
+                                    <td className="px-4 py-2 text-right font-bold text-indigo-600 font-bold">{formatCurrency(p.net_pay?)}</td>
                                     <td className="px-4 py-2 text-center text-xs text-gray-400 truncate max-w-[120px]" title={p.memo}>{p.memo}</td>
                                     <td className="px-4 py-2 text-center flex items-center justify-center gap-1.5">
                                       <button onClick={() => { setSelectedPayroll(p); setPayStubInitialEdit(false); setShowPayStubViewer(true); }} className="px-2.5 py-1 bg-blue-50 text-blue-600 border border-blue-200 hover:bg-blue-100 rounded text-xs font-semibold transition shadow-sm font-semibold">{t('명세서')}</button>

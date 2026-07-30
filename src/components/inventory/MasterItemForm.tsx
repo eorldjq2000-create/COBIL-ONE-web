@@ -12,7 +12,7 @@ interface MasterItemFormProps {
 }
 
 export default function MasterItemForm({ warehouses, onAdd, onClose }: MasterItemFormProps) {
-    const { t } = useLanguage();
+    const { t, formatCurrency } = useLanguage();
   const [name, setName] = useState("")
   const [sku, setSku] = useState("")
   const [unit, setUnit] = useState("개")
@@ -106,7 +106,7 @@ export default function MasterItemForm({ warehouses, onAdd, onClose }: MasterIte
 
       <div className="flex justify-between items-center pt-2 border-t border-neutral-100 dark:border-neutral-800">
         <div>
-          <label className="block text-xs font-semibold text-neutral-500 mb-0.5">{t('기초 기준 단가 (₩)')}</label>
+          <label className="block text-xs font-semibold text-neutral-500 mb-0.5">{t('기초 기준 단가 (원)')}</label>
           <input
             type="number"
             min={0}

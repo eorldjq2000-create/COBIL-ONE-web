@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { getAdminDb } from '@/lib/firebase-admin'
 import crypto from 'crypto'
 import { FieldValue } from 'firebase-admin/firestore'
+import { verifyUser } from '@/lib/api-auth'
 
 // 보안: AuditTrailLogs WORM (Write-Once-Read-Many) 하드코딩 검증 미들웨어 래퍼 역할
 const checkWormPolicy = (action: string, targetCollection: string) => {
@@ -18,16 +19,32 @@ const hashPin = (pin: string) => {
 export async function POST(req: Request) {
   try {
     const adminDb = getAdminDb()
-    const { companyCode, managerId, plainPin, actionContext } = await req.json()
+    const { companyCode: rawCompanyCode, managerId, plainPin, actionContext } = await req.json()
     
     // WORM 검증 (예시: 이 엔드포인트 내에서 로그를 수정/삭제하려고 하는지 검사)
     if (actionContext?.type === 'update_audit' || actionContext?.type === 'delete_audit') {
       checkWormPolicy(actionContext.type.split('_')[0], 'AuditTrailLogs')
     }
 
-    if (!companyCode || !managerId || !plainPin) {
-      return NextResponse.json({ error: "Missing parameters" }, { status: 400 })
+    // BOLA (Broken Object Level Authorization) 방어: 서버에서 직접 JWT 토큰 검증
+    const { uid, userData, status, error } = await verifyUser(req as any);
+    if (status !== 200 || !userData) {
+      return NextResponse.json({ error: error || "Unauthorized" }, { status: 401 });
     }
+    
+    // 페이로드의 companyCode를 맹신하지 않고, 서버 측 토큰/유저 프로필의 company_code를 강제로 사용
+    const companyCode = userData.company_code;
+
+    if (!companyCode || !managerId || !plainPin) {
+      return NextResponse.json({ error: "Missing parameters or no company_code" }, { status: 400 })
+    }
+
+    // BOLA 검증: 자기가 속한 회사의 매니저 핀만 검증할 수 있음
+    if (rawCompanyCode && rawCompanyCode !== companyCode) {
+      console.warn(`[SECURITY] BOLA Attack detected: User ${uid} tried to verify PIN for company ${rawCompanyCode} but belongs to ${companyCode}`);
+    }
+
+
 
     // 관리자 마스터 프로필 조회
     const managerRef = adminDb.collection("Companies").doc(companyCode).collection("Users").doc(managerId)

@@ -18,7 +18,7 @@ export default function SubscriptionSection({
   scheduledPlan,
   router
 }: SubscriptionSectionProps) {
-    const { t } = useLanguage();
+    const { t, formatCurrency } = useLanguage();
   if (appUser?.role !== "master" || appUser?.planType === "PERSONAL") return null
 
   const handleCancelSubscription = async () => {
@@ -162,7 +162,7 @@ export default function SubscriptionSection({
           {appUser?.serviceCredits > 0 && (
             <div className="flex items-center justify-between md:justify-start gap-2 px-4 py-2 bg-green-50 dark:bg-green-900/10 border border-green-200 dark:border-green-900/30 rounded-lg">
               <span className="text-sm font-medium text-green-700 dark:text-green-400">{t('보유 크레딧')}</span>
-              <span className="text-sm font-bold text-green-700 dark:text-green-400">₩{appUser.serviceCredits.toLocaleString()}</span>
+              <span className="text-sm font-bold text-green-700 dark:text-green-400">{formatCurrency(appUser.serviceCredits)}</span>
             </div>
           )}
           <div className="flex gap-3 w-full md:w-auto">

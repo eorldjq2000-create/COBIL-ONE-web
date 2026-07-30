@@ -4,20 +4,24 @@ import { doc, getDoc } from 'firebase/firestore';
 import { useFeatureFlags } from '@/contexts/FeatureFlagContext';
 import { DEMO_STATS } from '@/lib/demoData';
 
-// 실 Firestore에서 대시보드 통계를 가져오는 fetcher
-// 현재는 추후 회사 코드별 집계 API로 교체 예정
-const realFetcher = async (_key: string) => {
-  // TODO: 실제 Firestore 집계 또는 API 엔드포인트로 교체
-  return {
-    finance:    "—",
-    sales:      "—",
-    warehouse:  "—",
-    production: "—",
-    scm:        "—",
-    hr:         "—",
-    approval:   "—",
-    collab:     "—",
-  };
+const realFetcher = async () => {
+  const token = await auth.currentUser?.getIdToken();
+  if (!token) throw new Error("Unauthorized");
+
+  const res = await fetch('/api/dashboard/stats', {
+    headers: {
+      Authorization: `Bearer ${token}`
+    }
+  });
+
+  if (!res.ok) {
+    throw new Error("Failed to fetch dashboard stats");
+  }
+
+  const json = await res.json();
+  if (!json.success) throw new Error(json.error);
+  
+  return json.stats;
 };
 
 export function useMobileDashboardStats(moduleId: string, inView: boolean = true) {

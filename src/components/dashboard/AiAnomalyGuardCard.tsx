@@ -17,7 +17,7 @@ interface AnomalyItem {
 }
 
 export default function AiAnomalyGuardCard() {
-  const { t } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
   const { appUser } = useAuth();
   const [liveAnomalies, setLiveAnomalies] = useState<AnomalyItem[]>([]);
 
@@ -59,7 +59,7 @@ export default function AiAnomalyGuardCard() {
             id: `exp-${d.id}`,
             type: "expense",
             title: "고액 지출 이상 감지",
-            desc: `${data.date || '최근'} ₩${Number(data.amount).toLocaleString()} 대규모 지출 승인 건 발견`,
+            desc: `${data.date || '최근'} ${formatCurrency(Number(data.amount))} 대규모 지출 승인 건 발견`,
             severity: "high",
             timestamp: "실시간 감지"
           });

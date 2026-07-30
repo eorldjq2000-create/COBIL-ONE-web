@@ -21,7 +21,7 @@ export default function CollectionsTab({
   setShowCollectionForm,
   handleDeleteCollection,
 }: CollectionsTabProps) {
-    const { t } = useLanguage();
+    const { t, formatCurrency } = useLanguage();
   const [receiveSearch, setReceiveSearch] = useState('');
   const [expandedClient, setExpandedClient] = useState<string | null>(null);
 
@@ -66,21 +66,21 @@ export default function CollectionsTab({
             <>
               <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 p-5 rounded-2xl shadow-sm">
                 <div className="text-xs font-bold text-gray-400">{t('총 누적 매출액')}</div>
-                <div className="text-2xl font-extrabold text-blue-600 mt-1">{totalSales.toLocaleString()}{t('원')}</div>
+                <div className="text-2xl font-extrabold text-blue-600 mt-1">{formatCurrency(totalSales)}</div>
               </div>
               <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 p-5 rounded-2xl shadow-sm">
                 <div className="flex items-center justify-between">
                   <div className="text-xs font-bold text-gray-400">{t('총 누적 수금액')}</div>
                   <span className="text-xs font-bold text-green-600">{t('수금율')}{collectRate}%</span>
                 </div>
-                <div className="text-2xl font-extrabold text-green-600 mt-1">{totalCollected.toLocaleString()}{t('원')}</div>
+                <div className="text-2xl font-extrabold text-green-600 mt-1">{formatCurrency(totalCollected)}</div>
                 <div className="w-full bg-gray-100 dark:bg-neutral-800 h-1.5 rounded-full mt-2 overflow-hidden">
                   <div className="bg-green-500 h-full rounded-full transition-all" style={{ width: `${Math.min(100, collectRate)}%` }} />
                 </div>
               </div>
               <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 p-5 rounded-2xl shadow-sm">
                 <div className="text-xs font-bold text-gray-400">{t('총 잔여 미수금')}</div>
-                <div className="text-2xl font-extrabold text-red-500 mt-1">{totalReceivables.toLocaleString()}{t('원')}</div>
+                <div className="text-2xl font-extrabold text-red-500 mt-1">{formatCurrency(totalReceivables)}</div>
               </div>
             </>
           );
@@ -129,7 +129,7 @@ export default function CollectionsTab({
 
                       <div className="flex items-center gap-3">
                         <div className="text-right">
-                          <span className="font-extrabold text-red-500">{c.receivable.toLocaleString()}{t('원')}</span>
+                          <span className="font-extrabold text-red-500">{formatCurrency(c.receivable)}</span>
                           <span className="text-[10px] text-gray-400 block">{t('수금율')}{rate}%</span>
                         </div>
                         {isExpanded ? <ChevronUp className="w-4 h-4 text-gray-400" /> : <ChevronDown className="w-4 h-4 text-gray-400" />}
@@ -139,8 +139,8 @@ export default function CollectionsTab({
                     {isExpanded && (
                       <div className="p-3 bg-white dark:bg-neutral-900 border-t border-gray-100 dark:border-neutral-800 space-y-2 animate-in fade-in">
                         <div className="flex justify-between text-[11px] text-gray-500">
-                          <span>{t('총 누적 매출:')}<strong>{c.totalSales.toLocaleString()}{t('원')}</strong></span>
-                          <span>{t('총 수금 완료:')}<strong className="text-green-600">{c.totalCollected.toLocaleString()}{t('원')}</strong></span>
+                          <span>{t('총 누적 매출:')}<strong>{formatCurrency(c.totalSales)}</strong></span>
+                          <span>{t('총 수금 완료:')}<strong className="text-green-600">{formatCurrency(c.totalCollected)}</strong></span>
                         </div>
                         <div className="w-full bg-gray-100 dark:bg-neutral-800 h-2 rounded-full overflow-hidden">
                           <div className="bg-indigo-500 h-full rounded-full" style={{ width: `${Math.min(100, rate)}%` }} />
@@ -198,7 +198,7 @@ export default function CollectionsTab({
                     <tr key={item.id} className="hover:bg-gray-50 dark:hover:bg-neutral-800/50">
                       <td className="px-3 py-2.5 text-gray-500">{item.date || item.created_at?.slice(0, 10)}</td>
                       <td className="px-3 py-2.5 font-bold text-gray-900 dark:text-white">{item.client_name || item.client}</td>
-                      <td className="px-3 py-2.5 text-right font-extrabold text-green-600">₩{(item.amount || 0).toLocaleString()}</td>
+                      <td className="px-3 py-2.5 text-right font-extrabold text-green-600">{formatCurrency((item.amount || 0))}</td>
                       <td className="px-3 py-2.5 text-center">
                         <span className="px-2 py-0.5 bg-gray-100 dark:bg-neutral-800 text-gray-600 dark:text-gray-300 rounded text-[10px]">
                           {item.payment_method || '계좌이체'}

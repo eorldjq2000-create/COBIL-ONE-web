@@ -8,12 +8,10 @@ import { doc, updateDoc, serverTimestamp, getDoc } from "firebase/firestore"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { useAuth } from "@/contexts/AuthContext"
-import { useFeatureFlags } from "@/contexts/FeatureFlagContext"
 
 export function useMydbSettings() {
   const { theme, setTheme } = useTheme()
   const { appUser } = useAuth()
-  const { isDemoMode } = useFeatureFlags()
   const router = useRouter()
   const [copied, setCopied] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
@@ -73,17 +71,7 @@ export function useMydbSettings() {
     }
   }
 
-  const handleToggleDemoMode = async (value: boolean) => {
-    try {
-      await updateDoc(doc(db, "SystemSettings", "FeatureFlags"), {
-        isDemoMode: value
-      })
-      toast.success(value ? "투자 발표용 데모 데이터 모드가 켜졌습니다." : "데모 데이터 모드가 꺼졌습니다.")
-    } catch (e) {
-      console.error(e)
-      toast.error("데모 데이터 모드 설정에 실패했습니다.")
-    }
-  }
+
 
   // Scroll Snap Feature
   const [enableScrollSnap, setEnableScrollSnap] = useState(true)
@@ -395,8 +383,6 @@ export function useMydbSettings() {
     setWithdrawPassword,
     isWithdrawing,
     executeWithdraw,
-    isDemoMode,
-    handleToggleDemoMode,
     enableScrollSnap,
     handleToggleScrollSnap
   }

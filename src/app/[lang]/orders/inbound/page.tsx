@@ -24,7 +24,7 @@ interface ItemSummary {
 }
 
 export default function CustomerInboundPage() {
-    const { t } = useLanguage();
+    const { t, formatCurrency } = useLanguage();
   const { appUser } = useAuth();
   const router = useRouter();
 

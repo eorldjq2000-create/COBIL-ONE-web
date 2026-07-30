@@ -23,7 +23,7 @@ export default function ApprovalAiBriefingCard({
   urgency = "NORMAL",
   onQuickApprove
 }: ApprovalAiBriefingCardProps) {
-  const { t } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
 
   return (
     <div className="bg-gradient-to-br from-indigo-50/80 via-white to-purple-50/50 dark:from-indigo-950/30 dark:via-neutral-900 dark:to-purple-950/20 border border-indigo-100 dark:border-indigo-900/40 rounded-xl p-4 shadow-sm relative overflow-hidden">

@@ -91,7 +91,7 @@ export default function MasterItemTable({ items, onEdit, onDelete }: MasterItemT
                 <span className="flex items-center justify-end gap-1">{t('안전 재고')}<SortIndicator column="safety_stock" /></span>
               </th>
               <th className="p-4 cursor-pointer text-right" onClick={() => handleSort("price")}>
-                <span className="flex items-center justify-end gap-1">{t('단가 (₩)')}<SortIndicator column="price" /></span>
+                <span className="flex items-center justify-end gap-1">{t('단가 (원)')}<SortIndicator column="price" /></span>
               </th>
               <th className="p-4">{t('재고 상태')}</th>
               <th className="p-4">{t('소속 창고')}</th>
@@ -143,7 +143,7 @@ export default function MasterItemTable({ items, onEdit, onDelete }: MasterItemT
                     <td className="p-4 text-neutral-500">{item.unit}</td>
                     <td className="p-4 text-right font-mono font-bold text-neutral-800 dark:text-neutral-200">{item.quantity}</td>
                     <td className="p-4 text-right font-mono text-neutral-500">{item.safety_stock}</td>
-                    <td className="p-4 text-right font-mono font-bold text-neutral-800 dark:text-neutral-200">{item.price?.toLocaleString()}{t('원')}</td>
+                    <td className="p-4 text-right font-mono font-bold text-neutral-800 dark:text-neutral-200">{formatCurrency(item.price || 0)}</td>
                     <td className="p-4">
                       <span className={`px-2.5 py-1 rounded-full text-xs font-extrabold ${
                         item.status === '정상' ? 'bg-green-100 text-green-700 dark:bg-green-950/30 dark:text-green-400' :

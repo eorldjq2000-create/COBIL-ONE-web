@@ -21,7 +21,7 @@ export default function AlbaFreePayrollModal({
   payrollSettings,
   onSubmit,
 }: AlbaFreePayrollModalProps) {
-    const { t } = useLanguage();
+    const { t, formatCurrency } = useLanguage();
   const [employeeUid, setEmployeeUid] = useState("");
   const [employeeName, setEmployeeName] = useState("");
   const [jobStartDate, setJobStartDate] = useState("");
@@ -272,12 +272,12 @@ export default function AlbaFreePayrollModal({
             <div>
               <span className="text-xs text-gray-500">{t('총 지급액 (세전):')}</span>
               <div className="text-base font-black text-gray-800 dark:text-gray-200 mt-0.5">
-                {(Number(baseSalary) + Number(bonus || 0)).toLocaleString()}{t('원')}</div>
+                {formatCurrency((Number(baseSalary) + Number(bonus || 0)))}</div>
             </div>
             <div>
               <span className="text-xs text-gray-500">{t('원천징수 공제액:')}</span>
               <div className="text-base font-black text-red-500 mt-0.5">
-                -{Number(deduction || 0).toLocaleString()}{t('원')}</div>
+                -{formatCurrency(Number(deduction || 0))}</div>
             </div>
           </div>
 
@@ -296,7 +296,7 @@ export default function AlbaFreePayrollModal({
             <div className="bg-indigo-50 dark:bg-indigo-950/40 rounded-xl p-4 text-center">
               <span className="text-xs text-indigo-700 dark:text-indigo-300 block mb-1">{t('실수령액 합계 (차인지급액)')}</span>
               <span className="text-xl font-black text-indigo-600 dark:text-indigo-400">
-                {(Number(baseSalary) + Number(bonus || 0) - Number(deduction || 0)).toLocaleString()}{t('원')}</span>
+                {formatCurrency((Number(baseSalary) + Number(bonus || 0) - Number(deduction || 0)))}</span>
             </div>
           )}
 

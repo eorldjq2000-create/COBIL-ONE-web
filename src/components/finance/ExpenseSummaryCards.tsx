@@ -19,7 +19,7 @@ export default function ExpenseSummaryCards({
   summary,
   monthLabel
 }: ExpenseSummaryCardsProps) {
-    const { t } = useLanguage();
+    const { t, formatCurrency } = useLanguage();
   // 월 라벨 가공 (예: "2026-07" -> "7월")
   const formattedMonth = monthLabel ? `${Number(monthLabel.split('-')[1])}월` : '';
 
@@ -30,7 +30,7 @@ export default function ExpenseSummaryCards({
         <div className="space-y-1">
           <span className="text-xs font-bold text-gray-400 dark:text-neutral-500">{formattedMonth} {t('총 지출 (회사)')}</span>
           <h2 className="text-xl font-extrabold text-neutral-950 dark:text-white font-mono">
-            {summary.grandTotal.toLocaleString()}{t('원')}</h2>
+            {formatCurrency(summary.grandTotal)}</h2>
           <p className="text-[10px] text-gray-400 font-bold">{t('고정비 + 변동비 합산')}</p>
         </div>
         <div className="p-3 bg-indigo-50 dark:bg-indigo-950/30 rounded-2xl text-indigo-650 dark:text-indigo-400">
@@ -43,7 +43,7 @@ export default function ExpenseSummaryCards({
         <div className="space-y-1">
           <span className="text-xs font-bold text-gray-400 dark:text-neutral-500">{t('월 고정 지출')}</span>
           <h2 className="text-xl font-extrabold text-neutral-950 dark:text-white font-mono">
-            {summary.fixedTotal.toLocaleString()}{t('원')}</h2>
+            {formatCurrency(summary.fixedTotal)}</h2>
           <p className="text-[10px] text-indigo-600 dark:text-indigo-400 font-bold">
             {summary.fixedCount}{t('건 · 매월 동일 자동 발생')}</p>
         </div>
@@ -57,7 +57,7 @@ export default function ExpenseSummaryCards({
         <div className="space-y-1">
           <span className="text-xs font-bold text-gray-400 dark:text-neutral-500">{formattedMonth} {t('변동 지출')}</span>
           <h2 className="text-xl font-extrabold text-neutral-950 dark:text-white font-mono">
-            {summary.variableTotal.toLocaleString()}{t('원')}</h2>
+            {formatCurrency(summary.variableTotal)}</h2>
           <p className="text-[10px] text-rose-500 dark:text-rose-400 font-bold">
             {summary.variableCount}{t('건 · 기안 승인 및 영수증 연동')}</p>
         </div>

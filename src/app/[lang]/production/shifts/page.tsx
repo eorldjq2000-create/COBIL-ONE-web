@@ -24,7 +24,7 @@ const PAY_RATES = {
 };
 
 export default function ShiftManagementPage() {
-    const { t } = useLanguage();
+    const { t, formatCurrency } = useLanguage();
   const { appUser } = useAuth();
   
   // 3조 2교대 기본 패턴: 주-주-야-야-휴-휴 (6일 주기)
@@ -131,17 +131,17 @@ export default function ShiftManagementPage() {
                 <div className="border-t border-indigo-200/50 dark:border-indigo-800/50 pt-4 mt-4 space-y-2">
                   <div className="flex justify-between items-center">
                     <span className="text-xs text-gray-500 dark:text-gray-400">{t('기본급 (시급 9,860원 * 8h)')}</span>
-                    <span className="text-sm font-mono text-gray-700 dark:text-gray-300">{payrollEstimate.basePay.toLocaleString()} {t('원')}</span>
+                    <span className="text-sm font-mono text-gray-700 dark:text-gray-300">{formatCurrency(payrollEstimate.basePay)}</span>
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-xs text-indigo-500 font-bold">{t('야간 수당 (통상임금 50% 가산)')}</span>
-                    <span className="text-sm font-mono font-bold text-indigo-600 dark:text-indigo-400">+{payrollEstimate.nightBonus.toLocaleString()} {t('원')}</span>
+                    <span className="text-sm font-mono font-bold text-indigo-600 dark:text-indigo-400">+{formatCurrency(payrollEstimate.nightBonus)}</span>
                   </div>
                 </div>
 
                 <div className="bg-indigo-600 dark:bg-indigo-500 text-white p-4 rounded-xl mt-4 flex items-center justify-between shadow-md">
                   <span className="font-bold text-sm flex items-center gap-1"><DollarSign className="w-4 h-4" />{t('예상 총액')}</span>
-                  <span className="text-xl font-black font-mono">{payrollEstimate.totalPay.toLocaleString()} {t('원')}</span>
+                  <span className="text-xl font-black font-mono">{formatCurrency(payrollEstimate.totalPay)}</span>
                 </div>
 
                 <button onClick={() => alert('인사/급여(HR) 모듈의 시간외수당 DB로 연산 결과가 전송되었습니다.')} className="w-full mt-4 py-2 bg-white dark:bg-neutral-800 text-indigo-600 dark:text-indigo-400 font-bold rounded-lg border border-indigo-200 dark:border-indigo-700 shadow-sm hover:bg-indigo-50 dark:hover:bg-neutral-700 transition">

@@ -63,9 +63,9 @@ export function TreasuryAlert() {
           <div className="mt-2 text-sm text-red-700 dark:text-red-400">
             <p>{t('자금 건전성 점수(CS Score)가')}<strong>{solvency.csScore.toFixed(2)}</strong>{t('로 1.0 미만입니다.')}</p>
             <ul className="list-disc pl-5 mt-1 space-y-1">
-              <li>{t('가용 잔액: ₩')}{solvency.cashAvailable.toLocaleString()}</li>
-              <li>{t('14일 내 수금 예정: ₩')}{solvency.expectedReceivables.toLocaleString()}</li>
-              <li>{t('14일 내 지출 예정(고정비 포함): ₩')}{solvency.expectedPayables.toLocaleString()}</li>
+              <li>{t('가용 잔액: ')}{formatCurrency(solvency.cashAvailable)}</li>
+              <li>{t('14일 내 수금 예정: ')}{formatCurrency(solvency.expectedReceivables)}</li>
+              <li>{t('14일 내 지출 예정(고정비 포함): ')}{formatCurrency(solvency.expectedPayables)}</li>
             </ul>
             <p className="mt-2 font-semibold">{t('※ CEO 모바일 기기로 긴급 푸시 알람이 발송되었습니다.')}</p>
           </div>

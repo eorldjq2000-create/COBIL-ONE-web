@@ -11,7 +11,7 @@ interface AiCoinHistorySectionProps {
 }
 
 export default function AiCoinHistorySection({ appUser }: AiCoinHistorySectionProps) {
-  const { t } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
   const [history, setHistory] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
 

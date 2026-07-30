@@ -218,11 +218,11 @@ export default function AiReportTab({ appUser }: AiReportTabProps) {
   <div class="grid">
     <div class="card">
       <label>${t('1. 재고 & 창고 (Warehouse)')}</label>
-      <span>${t('총 재고 자산')}: ${formatCurrency ? formatCurrency(metrics.warehouse.totalVal) : `₩${metrics.warehouse.totalVal.toLocaleString()}`} (${t('안전재고 미달')}: ${metrics.warehouse.lowStockCnt}${t('건')})</span>
+      <span>${t('총 재고 자산')}: ${formatCurrency ? formatCurrency(metrics.warehouse.totalVal) : `${formatCurrency(metrics.warehouse.totalVal)}`} (${t('안전재고 미달')}: ${metrics.warehouse.lowStockCnt}${t('건')})</span>
     </div>
     <div class="card">
       <label>${t('2. 영업 & 수주 (Sales)')}</label>
-      <span>${t('수주 총액')}: ${formatCurrency ? formatCurrency(metrics.sales.totalSales) : `₩${metrics.sales.totalSales.toLocaleString()}`} (${t('미수금 잔액')}: ${formatCurrency ? formatCurrency(metrics.sales.unpaidAR) : `₩${metrics.sales.unpaidAR.toLocaleString()}`})</span>
+      <span>${t('수주 총액')}: ${formatCurrency ? formatCurrency(metrics.sales.totalSales) : `${formatCurrency(metrics.sales.totalSales)}`} (${t('미수금 잔액')}: ${formatCurrency ? formatCurrency(metrics.sales.unpaidAR) : `${formatCurrency(metrics.sales.unpaidAR)}`})</span>
     </div>
     <div class="card">
       <label>${t('3. 생산 & MPS (Production)')}</label>
@@ -234,11 +234,11 @@ export default function AiReportTab({ appUser }: AiReportTabProps) {
     </div>
     <div class="card">
       <label>${t('5. 회계 & 자금 (Finance)')}</label>
-      <span>${t('현재 총 가용 자금')}: ${formatCurrency ? formatCurrency(metrics.finance.balance) : `₩${metrics.finance.balance.toLocaleString()}`} (${t('추정 부가가치세')}: ${formatCurrency ? formatCurrency(metrics.finance.estTax) : `₩${metrics.finance.estTax.toLocaleString()}`})</span>
+      <span>${t('현재 총 가용 자금')}: ${formatCurrency ? formatCurrency(metrics.finance.balance) : `${formatCurrency(metrics.finance.balance)}`} (${t('추정 부가가치세')}: ${formatCurrency ? formatCurrency(metrics.finance.estTax) : `${formatCurrency(metrics.finance.estTax)}`})</span>
     </div>
     <div class="card">
       <label>${t('6. 인사 & 근태 (HR)')}</label>
-      <span>${t('WBS 실공수')}: ${metrics.hr.manHours} ${t('시간')} (${t('산정 인건비')}: ${formatCurrency ? formatCurrency(metrics.hr.laborCost) : `₩${metrics.hr.laborCost.toLocaleString()}`})</span>
+      <span>${t('WBS 실공수')}: ${metrics.hr.manHours} ${t('시간')} (${t('산정 인건비')}: ${formatCurrency ? formatCurrency(metrics.hr.laborCost) : `${formatCurrency(metrics.hr.laborCost)}`})</span>
     </div>
     <div class="card" style="grid-column: span 2;">
       <label>${t('7. 팀 협업 & 결재 (Collaboration)')}</label>
@@ -369,7 +369,7 @@ export default function AiReportTab({ appUser }: AiReportTabProps) {
                   <Package className="w-5 h-5 text-blue-500" /> {t('1. 재고 & 창고 (Warehouse)')}
                 </span>
                 <span className="font-bold text-gray-900 dark:text-white text-lg md:text-xl block truncate">
-                  {formatCurrency ? formatCurrency(metrics.warehouse.totalVal) : `₩${metrics.warehouse.totalVal.toLocaleString()}`} 
+                  {formatCurrency ? formatCurrency(metrics.warehouse.totalVal) : `${formatCurrency(metrics.warehouse.totalVal)}`} 
                   <span className="text-sm font-medium text-red-500 ml-1.5">({t('미달')} {metrics.warehouse.lowStockCnt}{t('건')})</span>
                 </span>
               </div>
@@ -379,8 +379,8 @@ export default function AiReportTab({ appUser }: AiReportTabProps) {
                   <ShoppingBag className="w-5 h-5 text-emerald-500" /> {t('2. 영업 & 수주 (Sales)')}
                 </span>
                 <span className="font-bold text-gray-900 dark:text-white text-lg md:text-xl block truncate">
-                  {formatCurrency ? formatCurrency(metrics.sales.totalSales) : `₩${metrics.sales.totalSales.toLocaleString()}`}
-                  <span className="text-sm font-medium text-neutral-500 dark:text-neutral-400 ml-1.5">({t('미수')} {formatCurrency ? formatCurrency(metrics.sales.unpaidAR) : `₩${metrics.sales.unpaidAR.toLocaleString()}`})</span>
+                  {formatCurrency ? formatCurrency(metrics.sales.totalSales) : `${formatCurrency(metrics.sales.totalSales)}`}
+                  <span className="text-sm font-medium text-neutral-500 dark:text-neutral-400 ml-1.5">({t('미수')} {formatCurrency ? formatCurrency(metrics.sales.unpaidAR) : `${formatCurrency(metrics.sales.unpaidAR)}`})</span>
                 </span>
               </div>
 
@@ -409,8 +409,8 @@ export default function AiReportTab({ appUser }: AiReportTabProps) {
                   <DollarSign className="w-5 h-5 text-green-500" /> {t('5. 회계 & 자금 (Finance)')}
                 </span>
                 <span className="font-bold text-emerald-600 dark:text-emerald-400 text-lg md:text-xl block truncate">
-                  {formatCurrency ? formatCurrency(metrics.finance.balance) : `₩${metrics.finance.balance.toLocaleString()}`}
-                  <span className="text-sm font-medium text-neutral-500 dark:text-neutral-400 ml-1.5">({t('부세')} {formatCurrency ? formatCurrency(metrics.finance.estTax) : `₩${metrics.finance.estTax.toLocaleString()}`})</span>
+                  {formatCurrency ? formatCurrency(metrics.finance.balance) : `${formatCurrency(metrics.finance.balance)}`}
+                  <span className="text-sm font-medium text-neutral-500 dark:text-neutral-400 ml-1.5">({t('부세')} {formatCurrency ? formatCurrency(metrics.finance.estTax) : `${formatCurrency(metrics.finance.estTax)}`})</span>
                 </span>
               </div>
 
@@ -420,7 +420,7 @@ export default function AiReportTab({ appUser }: AiReportTabProps) {
                 </span>
                 <span className="font-bold text-gray-900 dark:text-white text-lg md:text-xl block truncate">
                   {metrics.hr.manHours} {t('Hrs')}
-                  <span className="text-sm font-medium text-indigo-500 ml-1.5">({formatCurrency ? formatCurrency(metrics.hr.laborCost) : `₩${metrics.hr.laborCost.toLocaleString()}`})</span>
+                  <span className="text-sm font-medium text-indigo-500 ml-1.5">({formatCurrency ? formatCurrency(metrics.hr.laborCost) : `${formatCurrency(metrics.hr.laborCost)}`})</span>
                 </span>
               </div>
 

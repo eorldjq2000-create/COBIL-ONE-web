@@ -34,15 +34,15 @@ export default function AgingChartPage() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-gray-500">{t('총 미수금 잔액')}</CardTitle></CardHeader>
-          <CardContent><div className="text-3xl font-bold text-gray-900 dark:text-white font-mono">{formatCurrency ? formatCurrency(totalAR) : `₩${totalAR.toLocaleString()}`}</div></CardContent>
+          <CardContent><div className="text-3xl font-bold text-gray-900 dark:text-white font-mono">{formatCurrency ? formatCurrency(totalAR) : `${formatCurrency(totalAR)}`}</div></CardContent>
         </Card>
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-red-500 flex items-center gap-1"><AlertCircle className="h-4 w-4" />{t('추정 대손충당금 설정액')}</CardTitle></CardHeader>
-          <CardContent><div className="text-3xl font-bold text-red-600 font-mono">{formatCurrency ? formatCurrency(totalAllowance) : `₩${totalAllowance.toLocaleString()}`}</div></CardContent>
+          <CardContent><div className="text-3xl font-bold text-red-600 font-mono">{formatCurrency ? formatCurrency(totalAllowance) : `${formatCurrency(totalAllowance)}`}</div></CardContent>
         </Card>
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-blue-500 flex items-center gap-1"><CheckCircle2 className="h-4 w-4" />{t('정상 회수 예정 잔액')}</CardTitle></CardHeader>
-          <CardContent><div className="text-3xl font-bold text-blue-600 font-mono">{formatCurrency ? formatCurrency(buckets[0].amount) : `₩${buckets[0].amount.toLocaleString()}`}</div></CardContent>
+          <CardContent><div className="text-3xl font-bold text-blue-600 font-mono">{formatCurrency ? formatCurrency(buckets[0].amount) : `${formatCurrency(buckets[0].amount)}`}</div></CardContent>
         </Card>
       </div>
 
@@ -70,9 +70,9 @@ export default function AgingChartPage() {
                 {buckets.map((b, i) => (
                   <tr key={i} className="hover:bg-neutral-50 dark:hover:bg-neutral-800/50">
                     <td className="py-3 px-3 font-bold text-neutral-900 dark:text-white">{b.period}</td>
-                    <td className="py-3 px-3 text-right text-neutral-700 dark:text-neutral-300">{formatCurrency ? formatCurrency(b.amount) : `₩${b.amount.toLocaleString()}`}</td>
+                    <td className="py-3 px-3 text-right text-neutral-700 dark:text-neutral-300">{formatCurrency ? formatCurrency(b.amount) : `${formatCurrency(b.amount)}`}</td>
                     <td className="py-3 px-3 text-right font-bold text-blue-600">{(b.allowanceRate * 100).toFixed(0)}%</td>
-                    <td className="py-3 px-3 text-right font-black text-rose-600">{formatCurrency ? formatCurrency(b.amount * b.allowanceRate) : `₩${(b.amount * b.allowanceRate).toLocaleString()}`}</td>
+                    <td className="py-3 px-3 text-right font-black text-rose-600">{formatCurrency ? formatCurrency(b.amount * b.allowanceRate) : `${formatCurrency((b.amount * b.allowanceRate))}`}</td>
                   </tr>
                 ))}
               </tbody>

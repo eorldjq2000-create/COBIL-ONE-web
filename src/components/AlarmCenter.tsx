@@ -21,7 +21,7 @@ interface Alarm {
 }
 
 export default function AlarmCenter() {
-    const { t } = useLanguage();
+    const { t, formatCurrency } = useLanguage();
   const { appUser } = useAuth()
   const router = useRouter()
   const [isOpen, setIsOpen] = useState(false)

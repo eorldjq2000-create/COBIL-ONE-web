@@ -46,7 +46,7 @@ export default function PayStubDetailTable({
   currentNetPay,
   updateCalculatedTaxes
 }: PayStubDetailTableProps) {
-    const { t } = useLanguage();
+    const { t, formatCurrency } = useLanguage();
   return (
     <table className="w-full border-collapse border border-black mb-6 text-sm text-center">
       <thead>
@@ -73,7 +73,7 @@ export default function PayStubDetailTable({
                 className="w-full text-right bg-transparent outline-none font-bold" 
               />
             ) : (
-              `${Number(currentBase).toLocaleString()}원`
+              `${formatCurrency(Number(currentBase))}`
             )}
           </td>
           <td className="border border-black p-2 font-medium">{t('건강보험')}</td>
@@ -86,7 +86,7 @@ export default function PayStubDetailTable({
                 className="w-full text-right bg-transparent outline-none font-bold" 
               />
             ) : (
-              `${Number(currentHealth).toLocaleString()}원`
+              `${formatCurrency(Number(currentHealth))}`
             )}
           </td>
         </tr>
@@ -101,7 +101,7 @@ export default function PayStubDetailTable({
                 className="w-full text-right bg-transparent outline-none font-bold text-indigo-600" 
               />
             ) : (
-              `${Number(currentBonus).toLocaleString()}원`
+              `${formatCurrency(Number(currentBonus))}`
             )}
           </td>
           <td className="border border-black p-2 font-medium">{t('장기요양보험')}</td>
@@ -114,7 +114,7 @@ export default function PayStubDetailTable({
                 className="w-full text-right bg-transparent outline-none font-bold" 
               />
             ) : (
-              `${Number(currentLongTermCare).toLocaleString()}원`
+              `${formatCurrency(Number(currentLongTermCare))}`
             )}
           </td>
         </tr>
@@ -129,7 +129,7 @@ export default function PayStubDetailTable({
                 className="w-full text-right bg-transparent outline-none font-bold" 
               />
             ) : (
-              `${Number(currentMeals).toLocaleString()}원`
+              `${formatCurrency(Number(currentMeals))}`
             )}
           </td>
           <td className="border border-black p-2 font-medium">{t('국민연금')}</td>
@@ -142,7 +142,7 @@ export default function PayStubDetailTable({
                 className="w-full text-right bg-transparent outline-none font-bold" 
               />
             ) : (
-              `${Number(currentPension).toLocaleString()}원`
+              `${formatCurrency(Number(currentPension))}`
             )}
           </td>
         </tr>
@@ -159,7 +159,7 @@ export default function PayStubDetailTable({
                 className="w-full text-right bg-transparent outline-none font-bold" 
               />
             ) : (
-              `${Number(currentEmployment).toLocaleString()}원`
+              `${formatCurrency(Number(currentEmployment))}`
             )}
           </td>
         </tr>
@@ -176,7 +176,7 @@ export default function PayStubDetailTable({
                 className="w-full text-right bg-transparent outline-none font-bold" 
               />
             ) : (
-              `${Number(currentIncomeTax).toLocaleString()}원`
+              `${formatCurrency(Number(currentIncomeTax))}`
             )}
           </td>
         </tr>
@@ -193,7 +193,7 @@ export default function PayStubDetailTable({
                 className="w-full text-right bg-transparent outline-none font-bold" 
               />
             ) : (
-              `${Number(currentLocalTax).toLocaleString()}원`
+              `${formatCurrency(Number(currentLocalTax))}`
             )}
           </td>
         </tr>
@@ -211,27 +211,27 @@ export default function PayStubDetailTable({
                   className="w-full text-right bg-transparent outline-none font-bold" 
                 />
               ) : (
-                `${Number(currentOtherDeduction).toLocaleString()}원`
+                `${formatCurrency(Number(currentOtherDeduction))}`
               )}
             </td>
           </tr>
         )}
         <tr>
           <th className="border border-black bg-gray-50 p-2 font-bold">{t('과세합계')}</th>
-          <td className="border border-black p-2 text-right pr-4 font-bold">{Number(currentTaxable).toLocaleString()}{t('원')}</td>
+          <td className="border border-black p-2 text-right pr-4 font-bold">{formatCurrency(Number(currentTaxable))}</td>
           <th className="border border-black bg-gray-50 p-2 font-bold">{t('비과세합계')}</th>
-          <td className="border border-black p-2 text-right pr-4 font-bold">{Number(currentMeals).toLocaleString()}{t('원')}</td>
+          <td className="border border-black p-2 text-right pr-4 font-bold">{formatCurrency(Number(currentMeals))}</td>
         </tr>
         <tr>
           <th className="border border-black bg-gray-100 p-2 font-bold">{t('지급합계')}</th>
-          <td className="border border-black p-2 text-right pr-4 font-bold text-blue-700">{Number(currentTotalPay).toLocaleString()}{t('원')}</td>
+          <td className="border border-black p-2 text-right pr-4 font-bold text-blue-700">{formatCurrency(Number(currentTotalPay))}</td>
           <th className="border border-black bg-gray-100 p-2 font-bold">{t('공제합계')}</th>
-          <td className="border border-black p-2 text-right pr-4 font-bold text-red-600">{Number(currentTotalDeduction).toLocaleString()}{t('원')}</td>
+          <td className="border border-black p-2 text-right pr-4 font-bold text-red-600">{formatCurrency(Number(currentTotalDeduction))}</td>
         </tr>
         <tr>
           <th className="border border-black bg-gray-200 p-3 font-bold" colSpan={2}>{t('실지급액')}</th>
           <td className="border border-black p-3 text-right pr-4 font-bold text-lg text-indigo-700" colSpan={2}>
-            {Number(currentNetPay).toLocaleString()}{t('원')}</td>
+            {formatCurrency(Number(currentNetPay))}</td>
         </tr>
       </tbody>
     </table>

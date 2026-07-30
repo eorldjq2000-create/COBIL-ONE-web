@@ -98,7 +98,7 @@ export default function AddItemForm({
           />
         </div>
         <div>
-          <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('단가 (₩)')}</label>
+          <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('단가 (원)')}</label>
           <input
             type="number"
             min="0"

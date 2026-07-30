@@ -29,7 +29,7 @@ const INITIAL_LOTS: QCLot[] = [
 ];
 
 export default function QualityControlPage() {
-    const { t } = useLanguage();
+    const { t, formatCurrency } = useLanguage();
   const { appUser } = useAuth();
   const [lots, setLots] = useState<QCLot[]>(INITIAL_LOTS);
   const [showCoaModal, setShowCoaModal] = useState<string | null>(null);

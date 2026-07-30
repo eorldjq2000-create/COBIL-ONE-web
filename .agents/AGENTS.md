@@ -109,3 +109,13 @@ This version has breaking changes — APIs, conventions, and file structure may 
 > Real-time Production Status: '실시간 생산 현황' section with a factory image and progress bar.
 > Bottom Content Section (Above nav): Add a beautifully styled frosted glass section with ONLY the text '설정에서 넣고싶은 경영자리포트를 세팅해보세요' (Customize your executive widgets) and a text link '상세 설정 바로가기'. Do NOT include any toggle switches.
 > Bottom nav: 홈(Active), 검색, 알림, 설정. Floating pill shape for bottom nav. No profile pics. VERY IMPORTANT: Use '원' for currency suffix, NEVER use '₩'.
+
+## [Anti-Evasion Rule] 회피 및 작업 떠넘기기 엄격 금지
+
+1. **사용자에게 작업 떠넘기기 금지:**
+   - "사용자가 수동으로 파일 드래그 앤 드롭", "직접 브라우저에서 실행", "직접 파일 분할" 등의 요청을 절대로 하지 마십시오.
+   - 문제 발생 시 사용자의 행동을 요구하지 말고, 스스로 실행 가능한 우회책(Alternative CLI Script, API, Python 자동화)을 먼저 실행하십시오.
+
+2. **오류 시 즉시 행동 방침:**
+   - MCP/CLI 명령어 오류 발생 시 "포기"하지 말고 **최대 3회까지 스스로 디버깅**하거나 스크립트를 작성하여 해결하십시오.
+   - 도저히 자동화가 불가능한 물리적 이유가 있을 때만 오류 원인 로그(Error Log)와 함께 사용자에게 확인을 요청하십시오.

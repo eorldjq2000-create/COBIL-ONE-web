@@ -9,7 +9,7 @@ interface SalesRevenueChartProps {
 }
 
 export default function SalesRevenueChart({ salesOrders }: SalesRevenueChartProps) {
-    const { t } = useLanguage();
+    const { t, formatCurrency } = useLanguage();
   const chartData = useMemo(() => {
     // 1. Calculate dates (last 7 days)
     const data = [];
@@ -73,7 +73,7 @@ export default function SalesRevenueChart({ salesOrders }: SalesRevenueChartProp
           <p className="font-bold text-xs text-neutral-800 dark:text-neutral-200 mb-2">{label}</p>
           <div className="space-y-1">
             <p className="text-[11px] font-bold" style={{ color: payload[0].color }}>
-              {t('매출액:')}{payload[0].value.toLocaleString()}{t('원')}</p>
+              {t('매출액:')}{formatCurrency(payload[0].value)}</p>
             <p className="text-[11px] font-bold" style={{ color: payload[1].color }}>
               {t('신규고객 확보:')}{payload[1].value}{t('건')}</p>
           </div>

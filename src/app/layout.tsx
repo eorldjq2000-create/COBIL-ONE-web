@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import Script from "next/script";
+import { GoogleAnalytics } from "@next/third-parties/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { Toaster } from "sonner";
@@ -97,10 +97,13 @@ export default function RootLayout({
               </LanguageProvider>
             </FeatureFlagProvider>
           </AuthProvider>
-          <Toaster richColors position="bottom-right" />
+          <Toaster richColors position="top-right" />
         </ThemeProvider>
         </ErrorLoggingProvider>
         </QueryProvider>
+        
+        {/* GA4 Script Optimization (Conditional Rendering) */}
+        {process.env.NEXT_PUBLIC_GA_ID && <GoogleAnalytics gaId={process.env.NEXT_PUBLIC_GA_ID} />}
       </body>
     </html>
   );

@@ -45,10 +45,35 @@ export async function GET(request: NextRequest) {
     const dispatchedIds: string[] = [];
     for (const event of pendingEvents) {
       try {
-        // [비동기 이송 모사]: 카프카 또는 외부 메시지 버스 전송 성공 가정
+        // [보완] 실제 Firestore 비즈니스 로직 갱신 시도
+        // TODO: 향후 event.event_type에 따른 분기(Inventory, Sales 등) 파싱 및 Firestore 문서 갱신 로직 구현
+        if (!event.payload) throw new Error("Empty payload in outbox event");
+        
+        // 비즈니스 로직 성공 가정 시
         dispatchedIds.push(event.outbox_id);
-      } catch (dispatchError) {
+      } catch (dispatchError: any) {
         console.error(`[Outbox Relay Failure] Event ID #${event.outbox_id} failed to dispatch: `, dispatchError);
+        
+        // [보완] 에러 발생 시 무한 루프를 막고 System_DLQ 컬렉션에 독약 메시지(Poison Message) 적재 (최종 안전망)
+        try {
+          await adminDb.collection("System_DLQ").add({
+            original_action: {
+              source: "PostgreSQL_Outbox",
+              event_type: event.event_type,
+              aggregate_id: event.aggregate_id,
+              data: typeof event.payload === 'string' ? JSON.parse(event.payload) : event.payload
+            },
+            error_reason: dispatchError.message || String(dispatchError),
+            timestamp: new Date().toISOString(),
+            resolved: false,
+            type: "dlq_alert"
+          });
+          
+          // DLQ 적재 완료 시, 원본 Outbox에서도 무한 재시도 방지를 위해 처리 완료(또는 Fail) 마킹 목록에 포함
+          dispatchedIds.push(event.outbox_id);
+        } catch (dlqError) {
+          console.error("[Fatal Error] Failed to write to System_DLQ:", dlqError);
+        }
       }
     }
 

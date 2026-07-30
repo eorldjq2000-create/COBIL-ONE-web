@@ -27,7 +27,7 @@ const MODULES = [
 
 
 export default function BillingSettingsPage() {
-  const { t } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
   const { isAutoScrapingReady } = useFeatureFlags();
   const { appUser } = useAuth();
   const [modules, setModules] = useState<any[]>(MODULES);
@@ -293,7 +293,7 @@ export default function BillingSettingsPage() {
           <div>
             <div className="text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">{t('보유 서비스 크레딧 & AI 잔여 토큰')}</div>
             <div className="text-lg font-black text-neutral-900 dark:text-white">
-              ₩{serviceCredits.toLocaleString()} <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">({t('SLA 보상 & 보유 크레딧')})</span>
+              {formatCurrency(serviceCredits)} <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">({t('SLA 보상 & 보유 크레딧')})</span>
             </div>
           </div>
         </div>
@@ -390,10 +390,10 @@ export default function BillingSettingsPage() {
                       {mod.discountRate > 0 && (
                         <div className="flex items-center gap-1.5">
                           <span className="text-xs font-bold text-red-500 bg-red-50 dark:bg-red-900/20 px-2 py-0.5 rounded-full">{mod.discountRate}{t('% 할인')}</span>
-                          <span className="text-sm text-neutral-400 line-through">₩{mod.originalPrice?.toLocaleString()}</span>
+                          <span className="text-sm text-neutral-400 line-through">{formatCurrency(mod.originalPrice?)}</span>
                         </div>
                       )}
-                      <span className="font-bold text-lg whitespace-nowrap">₩{mod.price.toLocaleString()}<span className="text-sm text-neutral-500 font-normal">{t('/월')}</span></span>
+                      <span className="font-bold text-lg whitespace-nowrap">{formatCurrency(mod.price)}<span className="text-sm text-neutral-500 font-normal">{t('/월')}</span></span>
                     </div>
                   </div>
                   <p className="text-sm text-neutral-500 dark:text-neutral-400">{mod.descKey && t(mod.descKey) !== mod.descKey ? t(mod.descKey) : t(mod.desc)}</p>
@@ -463,8 +463,8 @@ export default function BillingSettingsPage() {
             {/* 실시간 단가 및 할인율 정보 */}
             <div className="bg-white dark:bg-neutral-900 p-5 rounded-2xl border border-purple-100 dark:border-purple-900/30">
               <div className="flex justify-between items-center mb-3 text-sm text-neutral-500">
-                <span>{t('총 상품 금액')} (₩{aiPricingConfig.pricePerToken}{t('/개')})</span>
-                <span className="line-through">₩{calculateAiTokenPrice(aiTokenAmount).originalPrice.toLocaleString()}</span>
+                <span>{t('총 상품 금액')} ({formatCurrency(aiPricingConfig.pricePerToken)}{t('/개')})</span>
+                <span className="line-through">{formatCurrency(calculateAiTokenPrice(aiTokenAmount).originalPrice)}</span>
               </div>
               <div className="flex justify-between items-center mb-4 font-bold text-purple-600">
                 <div className="flex items-center gap-2">
@@ -476,13 +476,13 @@ export default function BillingSettingsPage() {
                   )}
                 </div>
                 <span>
-                  - ₩{(calculateAiTokenPrice(aiTokenAmount).originalPrice - calculateAiTokenPrice(aiTokenAmount).finalPrice).toLocaleString()}
+                  - {formatCurrency((calculateAiTokenPrice(aiTokenAmount).originalPrice - calculateAiTokenPrice(aiTokenAmount).finalPrice))}
                 </span>
               </div>
               <div className="border-t border-dashed border-purple-200 dark:border-purple-800 pt-4 flex justify-between items-end">
                 <span className="font-bold text-neutral-900 dark:text-white">{t('결제 금액')}</span>
                 <span className="text-3xl font-black text-purple-600">
-                  ₩{calculateAiTokenPrice(aiTokenAmount).finalPrice.toLocaleString()}
+                  {formatCurrency(calculateAiTokenPrice(aiTokenAmount).finalPrice)}
                 </span>
               </div>
             </div>
@@ -495,18 +495,18 @@ export default function BillingSettingsPage() {
             <div className="space-y-3 mb-6">
               <div className="flex justify-between text-neutral-600 dark:text-neutral-400 font-medium">
                 <span>{t('선택된 모듈 금액')}</span>
-                <span>₩{basePrice.toLocaleString()}</span>
+                <span>{formatCurrency(basePrice)}</span>
               </div>
               {discountAmount > 0 && (
                 <div className="flex justify-between text-blue-600 font-bold bg-blue-50 dark:bg-blue-900/20 p-3 rounded-xl">
                   <span>{t('다중 모듈 할인 (')}{discountRate * 100}%)</span>
-                  <span>- ₩{discountAmount.toLocaleString()}</span>
+                  <span>- {formatCurrency(discountAmount)}</span>
                 </div>
               )}
               {serviceCredits > 0 && (
                 <div className="flex justify-between text-green-600 font-bold bg-green-50 dark:bg-green-900/20 p-3 rounded-xl">
                   <span>{t('SLA 서비스 크레딧 적용')}</span>
-                  <span>- ₩{appliedCredits.toLocaleString()}</span>
+                  <span>- {formatCurrency(appliedCredits)}</span>
                 </div>
               )}
             </div>
@@ -514,7 +514,7 @@ export default function BillingSettingsPage() {
             <div className="flex justify-between items-end mb-6">
               <span className="text-lg font-bold">{t('최종 결제 금액')}</span>
               <div className="text-right">
-                <span className="text-3xl font-extrabold text-blue-600 tracking-tight">₩{finalPrice.toLocaleString()}</span>
+                <span className="text-3xl font-extrabold text-blue-600 tracking-tight">{formatCurrency(finalPrice)}</span>
                 <span className="text-sm text-neutral-500 block mt-1">{t('/ 월 (VAT 포함)')}</span>
               </div>
             </div>
@@ -552,7 +552,7 @@ export default function BillingSettingsPage() {
                 💳 {t('보유 SLA 크레딧')}
               </span>
               <span className="font-extrabold text-emerald-600 dark:text-emerald-400 font-mono text-sm">
-                ₩{serviceCredits.toLocaleString()}{t('원')}
+                {formatCurrency(serviceCredits)}{t('원')}
               </span>
             </div>
 

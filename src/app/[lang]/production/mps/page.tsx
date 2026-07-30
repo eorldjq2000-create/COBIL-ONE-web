@@ -7,7 +7,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useMpsOrders } from '@/hooks/useMpsOrders';
 
 export default function MpsDashboardPage() {
-  const { t } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
   const { orders, loading, handleCreateRouting } = useMpsOrders();
 
   return (

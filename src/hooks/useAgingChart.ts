@@ -21,7 +21,7 @@ export interface Receivable {
 }
 
 export function useAgingChart() {
-  const { t } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
   const { appUser } = useAuth();
 
   const [receivables, setReceivables] = useState<Receivable[]>([]);
@@ -119,7 +119,7 @@ export function useAgingChart() {
       });
 
       await batch.commit();
-      toast.success(t(`[결산 전표 발행 완료] 대손충당금 ₩${totalAllowance.toLocaleString()} 분개가 기안되었습니다.`));
+      toast.success(t(`[결산 전표 발행 완료] 대손충당금 ${formatCurrency(totalAllowance)} 분개가 기안되었습니다.`));
     } catch (err: any) {
       console.error("Failed to commit journal entry batch:", err);
       toast.error(t('전표 발행 중 오류가 발생했습니다.'));

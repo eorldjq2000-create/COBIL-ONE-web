@@ -8,7 +8,7 @@ interface LanguageContextType {
   lang: Language;
   setLang: (lang: Language) => void;
   t: (key: string) => string;
-  formatCurrency: (amount: number) => string;
+  formatCurrency: (amount: unknown) => string;
 }
 
 export const translations: Record<Language, Record<string, string>> = {
@@ -378,7 +378,7 @@ export const translations: Record<Language, Record<string, string>> = {
     'landing.step3.title1': '필요한 모듈만 담아,\n유기적으로 연결하세요.',
     'landing.step3.desc': '수천만 원의 고가 ERP 대신, 코빌원은 정찰제 모듈 조립형입니다. 선택한 모듈 간 100% 실시간 데이터 연동 시너지를 경험하세요.',
     'landing.step3.card1.title': '맞춤형 모듈 플랜',
-    'landing.step3.card1.price': '월 ₩{price} 부터',
+    'landing.step3.card1.price': '월 {formatCurrency(price)} 부터',
     'landing.step3.card1.desc': '기본 플랫폼(재고/캘린더/메신저)에 회계, SCM 등 원하는 모듈만 골라서 결제',
     'landing.step3.card2.title': '모듈 제한 없는 전사원 공유 인원',
     'landing.step3.card2.desc': '기본 5명 제공 및 모듈 추가 시 5명씩 자동 인원 추가',
@@ -959,7 +959,7 @@ export const translations: Record<Language, Record<string, string>> = {
     'landing.step3.base_platform': 'Base Platform',
     'landing.step3.core_module': 'Core Module',
     'landing.step3.card1.title': 'Custom Module Plan',
-    'landing.step3.card1.price': 'From ₩{price} / month',
+    'landing.step3.card1.price': 'From {formatCurrency(price)} / month',
     'landing.step3.card1.desc': 'Base platform (Inventory/Calendar/Messenger) + choose only the modules you want like Accounting, SCM.',
     'landing.step3.card2.title': 'Unlimited Module Shared Users',
     'landing.step3.card2.desc': 'Base 5 users + 5 additional free users per added module',
@@ -1596,7 +1596,7 @@ export const translations: Record<Language, Record<string, string>> = {
     'landing.step3.title1': '必要なモジュールだけを選んで、有機的に連携。',
     'landing.step3.desc': '高価なERPの代わりに、COBIL-ONEは定額制のモジュール組み立て型です。選択したモジュール間で100%リアルタイムのデータ連携シナジーを体験してください。',
     'landing.step3.card1.title': 'カスタムモジュールプラン',
-    'landing.step3.card1.price': '月額 ₩{price} から',
+    'landing.step3.card1.price': '月額 {formatCurrency(price)} から',
     'landing.step3.card1.desc': '基本プラットフォーム（在庫/カレンダー/メッセンジャー）に、会計やSCMなど必要なモジュールだけを選択して決済。',
     'landing.step3.card2.title': 'モジュール制限なしの全社員共有人数',
     'landing.step3.card2.desc': '基本5名提供およびモジュール追加ごとに5名自動追加',
@@ -2068,7 +2068,7 @@ export const translations: Record<Language, Record<string, string>> = {
     'landing.step3.title1': '只挑选需要的模块，实现有机连接。',
     'landing.step3.desc': '与昂贵的传统ERP不同，COBIL-ONE采用明码标价的模块化拼装。体验所选模块间100%的实时数据协同效应。',
     'landing.step3.card1.title': '定制化模块计划',
-    'landing.step3.card1.price': '每月 ₩{price} 起',
+    'landing.step3.card1.price': '每月 {formatCurrency(price)} 起',
     'landing.step3.card1.desc': '在基础平台（库存/日历/即时通讯）上，仅选择并支付您需要的模块（如财务、SCM等）。',
     'landing.step3.card2.title': '无模块限制的全员共享名额',
     'landing.step3.card2.desc': '基础包含 5 人，每增加 1 个模块自动增加 5 人',
@@ -2321,16 +2321,29 @@ export const LanguageProvider = ({ children }: { children: React.ReactNode }) =>
     return key;
   };
 
-  const formatCurrency = (amount: number): string => {
-    const safeAmount = amount ?? 0;
-    const config: Record<Language, { locale: string; currency: string }> = {
-      KO: { locale: 'ko-KR', currency: 'KRW' },
-      EN: { locale: 'en-US', currency: 'USD' },
-      JP: { locale: 'ja-JP', currency: 'JPY' },
-      ZH: { locale: 'zh-CN', currency: 'CNY' },
+  const formatCurrency = (amount: unknown): string => {
+    let numericAmount: number;
+
+    if (typeof amount === 'number') {
+      numericAmount = amount;
+    } else if (typeof amount === 'string') {
+      const sanitized = amount.replace(/[^0-9.-]+/g, '');
+      numericAmount = Number(sanitized);
+    } else {
+      numericAmount = 0;
+    }
+
+    const safeAmount = Number.isNaN(numericAmount) ? 0 : numericAmount;
+
+    const config: Record<Language, { suffix: string }> = {
+      KO: { suffix: ' 원' },
+      EN: { suffix: ' Won' },
+      JP: { suffix: ' ウォン' },
+      ZH: { suffix: ' 韩元' },
     };
-    const { locale, currency } = config[lang] || config.KO;
-    return new Intl.NumberFormat(locale, { style: 'currency', currency, maximumFractionDigits: 0 }).format(safeAmount);
+    const { suffix } = config[lang] || config.KO;
+    const formattedNum = new Intl.NumberFormat('en-US', { style: 'decimal', maximumFractionDigits: 0 }).format(safeAmount);
+    return `${formattedNum}${suffix}`;
   };
 
   return (

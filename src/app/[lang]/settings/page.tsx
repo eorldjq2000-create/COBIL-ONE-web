@@ -12,7 +12,6 @@ import AlarmCenterSection from "@/components/settings/AlarmCenterSection"
 import SecuritySettingsSection from "@/components/settings/SecuritySettingsSection"
 import GestureSettingsSection from "@/components/settings/GestureSettingsSection"
 import ThemeSettingsSection from "@/components/settings/ThemeSettingsSection"
-import DemoModeSection from "@/components/settings/DemoModeSection"
 import PermissionPolicySection from "@/components/settings/PermissionPolicySection"
 import AiCoinHistorySection from "@/components/settings/AiCoinHistorySection"
 import DangerZoneSection from "@/components/settings/DangerZoneSection"
@@ -74,9 +73,7 @@ function SettingsContent() {
     withdrawPassword,
     setWithdrawPassword,
     isWithdrawing,
-    executeWithdraw,
-    isDemoMode,
-    handleToggleDemoMode
+    executeWithdraw
   } = useMydbSettings()
 
   const TABS = [
@@ -175,10 +172,6 @@ function SettingsContent() {
                 isInstallModalOpen={isInstallModalOpen}
                 setIsInstallModalOpen={setIsInstallModalOpen}
                 handleInstallClick={handleInstallClick}
-              />
-              <DemoModeSection
-                isDemoMode={isDemoMode}
-                handleToggleDemoMode={handleToggleDemoMode}
               />
               <div className="block md:hidden">
                 <GestureSettingsSection

@@ -16,7 +16,7 @@ interface BackupRecord {
 }
 
 export default function BackupsPage() {
-    const { t } = useLanguage();
+    const { t, formatCurrency } = useLanguage();
   const { appUser } = { appUser: null, ...useAuth() }
   const [backups, setBackups] = useState<BackupRecord[]>([])
   const [loading, setLoading] = useState(true)

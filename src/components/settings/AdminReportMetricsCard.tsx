@@ -21,7 +21,7 @@ interface AdminReportMetricsCardProps {
 }
 
 export default function AdminReportMetricsCard({ report, onCreditUpdated }: AdminReportMetricsCardProps) {
-  const { t } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [customCredit, setCustomCredit] = useState<string>("10000");
   const [loading, setLoading] = useState(false);

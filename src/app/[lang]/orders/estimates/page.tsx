@@ -27,7 +27,7 @@ interface EstimateItem {
 }
 
 export default function CustomerEstimatesPage() {
-    const { t } = useLanguage();
+    const { t, formatCurrency } = useLanguage();
   const { appUser } = useAuth();
   const [estimates, setEstimates] = useState<Estimate[]>([]);
   const [loading, setLoading] = useState(true);
@@ -135,7 +135,7 @@ export default function CustomerEstimatesPage() {
                 >
                   <td className="px-6 py-4 font-mono font-semibold text-slate-800 dark:text-slate-100">{est.estimate_number}</td>
                   <td className="px-6 py-4">{est.client_name}</td>
-                  <td className="px-6 py-4 font-bold text-indigo-600 dark:text-indigo-400">{(est.total_amount || 0).toLocaleString()}{t('원')}</td>
+                  <td className="px-6 py-4 font-bold text-indigo-600 dark:text-indigo-400">{formatCurrency((est.total_amount || 0))}</td>
                   <td className="px-6 py-4">{est.expiry_date}</td>
                   <td className="px-6 py-4">
                     <span className={`px-2.5 py-1 text-xs font-semibold rounded-full border ${
@@ -181,7 +181,7 @@ export default function CustomerEstimatesPage() {
               <div className="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-2xl">
                 <span className="text-xs text-slate-400 block mb-1">{t('총 견적 금액')}</span>
                 <span className="font-bold text-lg text-indigo-600 dark:text-indigo-400">
-                  {selectedEstimate.total_amount.toLocaleString()}{t('원')}</span>
+                  {formatCurrency(selectedEstimate.total_amount)}</span>
               </div>
               <div className="p-3 bg-slate-50 dark:bg-slate-800/40 rounded-2xl">
                 <span className="text-xs text-slate-400 block mb-1">{t('만료 기한')}</span>
@@ -205,8 +205,8 @@ export default function CustomerEstimatesPage() {
                         <div className="text-xs text-slate-400">{t('수량:')}{item.qty}{t('개')}</div>
                       </div>
                       <div className="text-right">
-                        <div className="font-bold text-slate-800 dark:text-slate-100">{(item.qty * item.estimated_price).toLocaleString()}{t('원')}</div>
-                        <div className="text-[10px] text-slate-400">{t('단가:')}{item.estimated_price.toLocaleString()}{t('원')}</div>
+                        <div className="font-bold text-slate-800 dark:text-slate-100">{formatCurrency((item.qty * item.estimated_price))}</div>
+                        <div className="text-[10px] text-slate-400">{t('단가:')}{formatCurrency(item.estimated_price)}</div>
                       </div>
                     </div>
                   ))}

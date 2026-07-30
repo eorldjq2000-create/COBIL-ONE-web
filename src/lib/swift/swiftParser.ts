@@ -57,3 +57,29 @@ export function parseSwiftTag57Secure(swiftMessage: string): ParsedBankDetails {
     return { tag: "57", bankDetails: "", isVerified: false };
   }
 }
+
+/**
+ * 정규식을 사용하지 않고 단일 라인 SWIFT 태그(예: 20, 31D, 44C, 48, 71B) 값을 추출합니다.
+ */
+export function parseSwiftTagsSecure(swiftMessage: string, tags: string[]): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const tag of tags) {
+    result[tag] = "N/A";
+  }
+  
+  if (!swiftMessage) return result;
+
+  const lines = swiftMessage.split(/\r?\n/);
+  for (const line of lines) {
+    const trimmedLine = line.trim();
+    for (const tag of tags) {
+      const tagPrefix = `:${tag}:`;
+      if (trimmedLine.startsWith(tagPrefix)) {
+        const content = trimmedLine.substring(tagPrefix.length).trim();
+        result[tag] = content || "N/A";
+      }
+    }
+  }
+  
+  return result;
+}

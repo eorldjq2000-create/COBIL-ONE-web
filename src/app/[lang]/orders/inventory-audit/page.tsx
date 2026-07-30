@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function CustomerInventoryAuditPage() {
-    const { t } = useLanguage();
+    const { t, formatCurrency } = useLanguage();
   const router = useRouter();
   const { auditInputs, drafts, loading, handleQtyChange, handleAuditSubmit, handleCfoApprove } = useInventoryAudit();
 
@@ -101,7 +101,7 @@ export default function CustomerInventoryAuditPage() {
                   <div>
                     <span className="text-xs text-slate-400">{t('오차 총 손실액')}</span>
                     <div className="text-lg font-black text-rose-500 font-mono">
-                      {draft.total_loss.toLocaleString()}{t('원')}</div>
+                      {formatCurrency(draft.total_loss)}</div>
                   </div>
                   <div className="text-xs space-y-1">
                     {draft.items.map((it, idx) => (

@@ -22,7 +22,7 @@ export default function OrderApprovalsTab({
   companyCode,
   loadSalesOrders,
 }: OrderApprovalsTabProps) {
-    const { t } = useLanguage();
+    const { t, formatCurrency } = useLanguage();
 
   const handleApprove = async (id: string, approve: boolean) => {
     if (!canApproveOrders) {

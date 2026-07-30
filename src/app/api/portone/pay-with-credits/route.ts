@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
 
     if (userCredits < amountToDeduct) {
       return NextResponse.json({
-        error: `보유 크레딧(₩${userCredits.toLocaleString()})이 결제 금액(₩${amountToDeduct.toLocaleString()})보다 부족합니다.`
+        error: `보유 크레딧(${formatCurrency(userCredits)})이 결제 금액(${formatCurrency(amountToDeduct)})보다 부족합니다.`
       }, { status: 400 });
     }
 
@@ -87,7 +87,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: `보유 크레딧 ₩${amountToDeduct.toLocaleString()}이 차감되어 모듈 구독이 100% 완료되었습니다!`,
+      message: `보유 크레딧 ${formatCurrency(amountToDeduct)}이 차감되어 모듈 구독이 100% 완료되었습니다!`,
       remainingCredits
     });
   } catch (error: any) {

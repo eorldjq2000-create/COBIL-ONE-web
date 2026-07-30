@@ -22,7 +22,7 @@ interface WarehouseShortsItem {
 }
 
 function ShortsDashboardContent() {
-  const { t } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
   const { appUser } = useAuth();
   const [items, setItems] = useState<WarehouseShortsItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -59,7 +59,7 @@ function ShortsDashboardContent() {
           relations: [
             { id: "r1", name: t("소속 창고"), detail: data.list_name || data.location || t("본사 메인 창고") },
             { id: "r2", name: t("현재 수량 / 안전 재고"), detail: `${qty.toLocaleString()} EA / ${safeQty.toLocaleString()} EA` },
-            { id: "r3", name: t("단가 / 잔액"), detail: `₩${Number(data.unit_price || 0).toLocaleString()} (합계: ₩${(qty * Number(data.unit_price || 0)).toLocaleString()})` },
+            { id: "r3", name: t("단가 / 잔액"), detail: `${formatCurrency(Number(data.unit_price || 0))} (합계: ${formatCurrency((qty * Number(data.unit_price || 0)))})` },
           ],
           logs: [
             { id: "l1", timestamp: new Date().toISOString().replace("T", " ").substring(0, 16), user: appUser.user_name || "시스템", action: t("실시간 재고 상태 트래킹 동기화") }

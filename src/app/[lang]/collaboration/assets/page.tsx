@@ -7,7 +7,7 @@ import { Car, ShieldAlert, ArrowRightLeft, UserMinus, Wrench } from "lucide-reac
 import { useLanguage } from "@/contexts/LanguageContext";
 
 function AssetsContent() {
-  const { t } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
 
   // Rental Aging 훅 인풋 상태
   const [billingDate, setBillingDate] = useState("2025-01-15");
@@ -68,8 +68,8 @@ function AssetsContent() {
       if (!res.ok) throw new Error(data.error || "차량 한도 조회에 실패했습니다.");
 
       setVehicleResult(
-        `누적비용: ${data.accumulated_cost.toLocaleString()}원 (${data.isCostWarning ? "🚨 1,200만 원 초과 경보!" : "정상"}) \n` +
-        `감가상각 상당액: ${data.calculated_depreciation_equivalent.toLocaleString()}원 (${data.isDepLimitWarning ? "🚨 800만 한도 초과!" : "정상"}) \n` +
+        `누적비용: ${formatCurrency(data.accumulated_cost)} (${data.isCostWarning ? "🚨 1,200만 원 초과 경보!" : "정상"}) \n` +
+        `감가상각 상당액: ${formatCurrency(data.calculated_depreciation_equivalent)} (${data.isDepLimitWarning ? "🚨 800만 한도 초과!" : "정상"}) \n` +
         `상세: ${data.notice}`
       );
     } catch (e: any) {

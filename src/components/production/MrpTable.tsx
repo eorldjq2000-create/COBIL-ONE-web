@@ -14,7 +14,7 @@ interface MrpTableProps {
 }
 
 export default function MrpTable({ summaries, loading, onGeneratePR, onTriggerFaaS }: MrpTableProps) {
-    const { t } = useLanguage();
+    const { t, formatCurrency } = useLanguage();
   if (loading) {
     return <div className="p-8 text-center text-gray-500 animate-pulse">{t('MRP 데이터를 불러오는 중입니다...')}</div>
   }

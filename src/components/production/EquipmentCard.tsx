@@ -10,7 +10,7 @@ interface EquipmentCardProps {
 }
 
 export default function EquipmentCard({ equipment, onSimulateShot }: EquipmentCardProps) {
-    const { t } = useLanguage();
+    const { t, formatCurrency } = useLanguage();
   const currentShots = equipment.current_shots || 0
   const maxShots = equipment.max_shots || 100000
   const ratio = (currentShots / maxShots) * 100

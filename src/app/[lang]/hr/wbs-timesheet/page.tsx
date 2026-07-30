@@ -71,7 +71,7 @@ export default function WbsTimesheetPage() {
           <div className="p-5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-sm flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="p-3 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 rounded-xl"><DollarSign className="w-6 h-6" /></div>
-              <div><p className="text-xs text-neutral-400 font-bold">{t('산정 인건비 금액')}</p><h3 className="text-2xl font-black text-emerald-600 font-mono mt-0.5">{formatCurrency ? formatCurrency(Math.round(totalLaborCost)) : `₩${Math.round(totalLaborCost).toLocaleString()}`}</h3></div>
+              <div><p className="text-xs text-neutral-400 font-bold">{t('산정 인건비 금액')}</p><h3 className="text-2xl font-black text-emerald-600 font-mono mt-0.5">{formatCurrency ? formatCurrency(Math.round(totalLaborCost)) : `${formatCurrency(Math.round(totalLaborCost))}`}</h3></div>
             </div>
           </div>
         </div>
@@ -105,7 +105,7 @@ export default function WbsTimesheetPage() {
                       <h4 className="font-bold text-sm text-neutral-900 dark:text-white">{task.title}</h4>
                       <div className="flex justify-between items-center pt-2 border-t border-neutral-100 dark:border-neutral-900 text-xs">
                         <span className="font-mono font-bold text-neutral-600 dark:text-neutral-400 flex items-center gap-1"><Timer className="w-3.5 h-3.5" />{formatTime(task.elapsedSeconds)}</span>
-                        <span className="font-mono text-neutral-400">{formatCurrency ? formatCurrency(Math.round((task.elapsedSeconds / 3600) * HOURLY_RATE)) : `₩${Math.round((task.elapsedSeconds / 3600) * HOURLY_RATE).toLocaleString()}`}</span>
+                        <span className="font-mono text-neutral-400">{formatCurrency ? formatCurrency(Math.round((task.elapsedSeconds / 3600) * HOURLY_RATE)) : `${formatCurrency(Math.round((task.elapsedSeconds / 3600) * HOURLY_RATE))}`}</span>
                       </div>
                     </div>
                   ))

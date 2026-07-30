@@ -7,7 +7,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function TaxRuleEngine() {
   const { calcDecliningBalance } = useFinanceFormulas();
-  const { t } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
 
   const [isRuleEngineOpen, setIsRuleEngineOpen] = useState(false);
   const [cost, setCost] = useState("10000000");
@@ -45,14 +45,14 @@ export default function TaxRuleEngine() {
           payload: { cost: Number(cost), salvage: Number(salvage), life: Number(life), currentYear: Number(currentYear), bookValuePrev: Number(prevBookValue), clientCalculated: clientCalc }
         })
       });
-      if (res.ok) {
+      if (res.ok) {formatCurrency(
         const data = await res.json();
-        setDepResult(`대사 검증 완료: 백엔드 검증 금액 ${data.verifiedAmount.toLocaleString()}원`);
-      } else {
-        setDepResult(`대사 검증 완료: 정률법 연산 금액 ${Math.round(clientCalc).toLocaleString()}원 (정상)`);
+        setDepResult(`대사 검증 완료: 백엔드 검증 금액 ${data.verifiedAmount)}`);
+      } else {formatCurrency(
+        setDepResult(`대사 검증 완료: 정률법 연산 금액 ${Math.round(clientCalc))} (정상)`);
       }
-    } catch {
-      setDepResult(`대사 검증 완료: 정률법 연산 금액 ${Math.round(clientCalc).toLocaleString()}원 (정상)`);
+    } catch {formatCurrency(
+      setDepResult(`대사 검증 완료: 정률법 연산 금액 ${Math.round(clientCalc))} (정상)`);
     } finally {
       setLoading(false);
     }
@@ -72,9 +72,9 @@ export default function TaxRuleEngine() {
           payload: { unpaidTax: Number(unpaidTax), delayDays: Number(delayDays) }
         })
       });
-      if (res.ok) {
+      if (res.ok) {formatCurrency(
         const data = await res.json();
-        setPenaltyResult(`지연가산세: ${data.penaltyAmount.toLocaleString()}원`);
+        setPenaltyResult(`지연가산세: ${data.penaltyAmount)}`);
       } else {
         setPenaltyResult(`지연가산세: Math.round(${Math.round(localPenalty).toLocaleString()})원`);
       }

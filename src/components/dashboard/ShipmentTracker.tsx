@@ -25,7 +25,7 @@ const STEPS = [
 ];
 
 export const ShipmentTracker: React.FC<ShipmentTrackerProps> = ({ shipmentId, statusHistory }) => {
-    const { t } = useLanguage();
+    const { t, formatCurrency } = useLanguage();
   const getStepIndex = (status: string) => {
     return STEPS.findIndex(step => step.key === status);
   };

@@ -4,7 +4,7 @@ import { Package, TrendingUp, Users, Calendar, ArrowRight } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function OrdersDashboardPage() {
-  const { t } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
 
   return (
     <SubscriptionGuard moduleId="scm">
@@ -28,7 +28,7 @@ export default function OrdersDashboardPage() {
               </div>
             </div>
             <h3 className="text-sm font-medium text-neutral-500 dark:text-neutral-400 mb-1">{t('orders.totalAmount')}</h3>
-            <div className="text-2xl font-bold text-neutral-900 dark:text-white">₩ 0</div>
+            <div className="text-2xl font-bold text-neutral-900 dark:text-white">{formatCurrency(0)}</div>
           </div>
           
           <div className="bg-white/80 dark:bg-neutral-900/80 backdrop-blur-md p-6 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm hover:shadow-md transition-shadow">

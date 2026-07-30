@@ -30,7 +30,7 @@ export default function ApprovalDocTable({
   onReserve,
   appUser
 }: ApprovalDocTableProps) {
-  const { t } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
   const [processing, setProcessing] = useState(false);
 
   const STATUS_CONF: Record<string, { label: string; color: string; icon: any }> = {
@@ -136,7 +136,7 @@ export default function ApprovalDocTable({
                         : <span className="text-xs text-gray-500">{item.approver_name}</span>}
                     </td>
                     <td className="px-4 py-3 text-right text-gray-600 dark:text-gray-300 font-mono text-xs">
-                      {item.amount ? `${item.amount.toLocaleString()}원` : '-'}
+                      {formatCurrency(item.amount ? `${item.amount)}` : '-'}
                     </td>
                     <td className="px-4 py-3 text-center">
                       <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${st.color}`}>
@@ -193,7 +193,7 @@ export default function ApprovalDocTable({
                 {selectedDoc.amount && (
                   <div className="col-span-2 flex justify-between border-t border-gray-200/50 dark:border-neutral-800 pt-2 mt-2">
                     <span className="text-gray-400">{t('청구 금액:')}</span> 
-                    <span className="font-mono text-sm text-indigo-600 dark:text-indigo-400">{selectedDoc.amount.toLocaleString()}{t('원')}</span>
+                    <span className="font-mono text-sm text-indigo-600 dark:text-indigo-400">{formatCurrency(selectedDoc.amount)}</span>
                   </div>
                 )}
               </div>

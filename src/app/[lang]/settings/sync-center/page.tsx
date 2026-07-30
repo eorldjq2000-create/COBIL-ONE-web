@@ -7,7 +7,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function SyncCenterPage() {
   const { pendingQueue, pendingQueueCount, isOnline, flushQueue } = useOfflineSyncQueue();
-  const { t } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">

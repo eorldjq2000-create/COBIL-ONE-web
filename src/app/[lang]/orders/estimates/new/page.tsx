@@ -29,7 +29,7 @@ interface SelectedItem {
 }
 
 export default function NewCustomerEstimatePage() {
-    const { t } = useLanguage();
+    const { t, formatCurrency } = useLanguage();
   const { appUser } = useAuth();
   const router = useRouter();
 
@@ -274,7 +274,7 @@ export default function NewCustomerEstimatePage() {
                     />
                   </td>
                   <td className="py-3 font-semibold text-slate-800 dark:text-white">
-                    {(item.qty * item.estimated_price).toLocaleString()}{t('원')}</td>
+                    {formatCurrency((item.qty * item.estimated_price))}</td>
                   <td className="py-3 text-center">
                     <button 
                       onClick={() => handleRemoveItem(index)}
@@ -298,7 +298,7 @@ export default function NewCustomerEstimatePage() {
           <div>
             <span className="text-sm text-slate-400">{t('총 견적 금액')}</span>
             <div className="text-2xl font-black text-indigo-600 dark:text-indigo-400">
-              {calculateTotal().toLocaleString()}{t('원')}</div>
+              {formatCurrency(calculateTotal())}</div>
           </div>
           <button 
             onClick={handleSubmit}

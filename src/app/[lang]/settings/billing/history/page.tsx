@@ -9,7 +9,7 @@ import { db } from "@/lib/firebase";
 
 export default function BillingHistoryPage() {
   const { appUser } = useAuth();
-  const { t } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
   const [history, setHistory] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedReceipt, setSelectedReceipt] = useState<any | null>(null);
@@ -101,10 +101,10 @@ export default function BillingHistoryPage() {
                       {item.payMethod === "CARD" ? t('신용/체크카드') : t('크레딧 100% 차감')}
                     </td>
                     <td className="p-4 font-extrabold text-blue-600 dark:text-blue-400 whitespace-nowrap">
-                      ₩{(item.finalPaid ?? item.totalAmount ?? 0).toLocaleString()}
+                      {formatCurrency((item.finalPaid ?? item.totalAmount ?? 0))}
                       {item.usedCredits > 0 && (
                         <span className="block text-xs font-normal text-emerald-600">
-                          ({t('크레딧')} -₩{item.usedCredits.toLocaleString()} {t('차감')})
+                          ({t('크레딧')} -{formatCurrency(item.usedCredits)} {t('차감')})
                         </span>
                       )}
                     </td>
@@ -147,11 +147,11 @@ export default function BillingHistoryPage() {
               <div className="flex justify-between"><span className="text-neutral-400">{t('주문 번호')}</span><span className="font-mono text-xs">{selectedReceipt.paymentId}</span></div>
               <div className="flex justify-between"><span className="text-neutral-400">{t('결제 승인일')}</span><span>{new Date(selectedReceipt.createdAt).toLocaleString()}</span></div>
               <div className="flex justify-between"><span className="text-neutral-400">{t('상호명')}</span><span>(주)코빌원 ERP</span></div>
-              <div className="flex justify-between border-t border-neutral-100 dark:border-neutral-800 pt-3"><span className="text-neutral-400">{t('공급 가액')}</span><span>₩{Math.round((selectedReceipt.finalPaid ?? 0) / 1.1).toLocaleString()}</span></div>
-              <div className="flex justify-between"><span className="text-neutral-400">{t('부가가치세 (VAT)')}</span><span>₩{(selectedReceipt.finalPaid - Math.round((selectedReceipt.finalPaid ?? 0) / 1.1)).toLocaleString()}</span></div>
+              <div className="flex justify-between border-t border-neutral-100 dark:border-neutral-800 pt-3"><span className="text-neutral-400">{t('공급 가액')}</span><span>{formatCurrency(Math.round((selectedReceipt.finalPaid ?? 0) / 1.1))}</span></div>
+              <div className="flex justify-between"><span className="text-neutral-400">{t('부가가치세 (VAT)')}</span><span>{formatCurrency((selectedReceipt.finalPaid - Math.round((selectedReceipt.finalPaid ?? 0) / 1.1)))}</span></div>
               <div className="flex justify-between text-base font-black border-t border-neutral-100 dark:border-neutral-800 pt-3 text-blue-600 dark:text-blue-400">
                 <span>{t('최종 승인 금액')}</span>
-                <span>₩{(selectedReceipt.finalPaid ?? 0).toLocaleString()}</span>
+                <span>{formatCurrency((selectedReceipt.finalPaid ?? 0))}</span>
               </div>
             </div>
 

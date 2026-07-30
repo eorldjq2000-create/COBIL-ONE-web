@@ -16,7 +16,7 @@ interface SalesOrderTableProps {
 }
 
 export default function SalesOrderTable({ orders, searchTerm, onGetItems }: SalesOrderTableProps) {
-  const { t } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
   const { isLiquidGlassActive } = useDesignMode();
   const [selectedOrder, setSelectedOrder] = useState<SalesOrder | null>(null)
   const [items, setItems] = useState<OrderItem[]>([])
@@ -72,7 +72,7 @@ export default function SalesOrderTable({ orders, searchTerm, onGetItems }: Sale
                 </div>
                 <div className="flex justify-between items-center text-neutral-500 text-xs">
                   <span>{t('총액')}</span>
-                  <span className="font-extrabold text-blue-600 dark:text-blue-400 font-mono text-base">₩{order.total_amount.toLocaleString()}</span>
+                  <span className="font-extrabold text-blue-600 dark:text-blue-400 font-mono text-base">{formatCurrency(order.total_amount)}</span>
                 </div>
                 <div className="flex justify-between items-center text-neutral-400 text-xs pt-1 border-t border-neutral-100 dark:border-neutral-800">
                   <span>{t('납기 기한')}</span>
@@ -104,7 +104,7 @@ export default function SalesOrderTable({ orders, searchTerm, onGetItems }: Sale
                 <td className="p-4">{order.client_name}</td>
                 <td className="p-4 font-mono text-neutral-500">{order.estimate_number || "-"}</td>
                 <td className="p-4 text-right font-black text-blue-600 dark:text-blue-400 font-mono">
-                  {order.total_amount.toLocaleString()}{t('원')}</td>
+                  {formatCurrency(order.total_amount)}</td>
                 <td className="p-4 font-medium text-neutral-600 dark:text-neutral-400">{order.delivery_date}</td>
                 <td className="p-4 text-center">
                   <span className={`px-2.5 py-1 rounded-full text-xs font-extrabold ${
@@ -172,8 +172,8 @@ export default function SalesOrderTable({ orders, searchTerm, onGetItems }: Sale
                         <div className="text-xs text-neutral-400">{t('수량:')}{item.qty}{t('개')}</div>
                       </div>
                       <div className="text-right">
-                        <div className="font-bold text-neutral-900 dark:text-white font-mono">{(item.qty * item.unit_price).toLocaleString()}{t('원')}</div>
-                        <div className="text-[10px] text-neutral-400 font-mono">{t('단가:')}{item.unit_price.toLocaleString()}{t('원')}</div>
+                        <div className="font-bold text-neutral-900 dark:text-white font-mono">{formatCurrency((item.qty * item.unit_price))}</div>
+                        <div className="text-[10px] text-neutral-400 font-mono">{t('단가:')}{formatCurrency(item.unit_price)}</div>
                       </div>
                     </div>
                   ))}
@@ -190,7 +190,7 @@ export default function SalesOrderTable({ orders, searchTerm, onGetItems }: Sale
             <div className="flex justify-between items-center border-t border-neutral-200 dark:border-neutral-800 pt-4">
               <div>
                 <span className="text-xs text-neutral-400 block">{t('총액')}</span>
-                <span className="font-bold text-xl text-blue-600 dark:text-blue-400 font-mono">{selectedOrder.total_amount.toLocaleString()}{t('원')}</span>
+                <span className="font-bold text-xl text-blue-600 dark:text-blue-400 font-mono">{formatCurrency(selectedOrder.total_amount)}</span>
               </div>
               <button onClick={() => setSelectedOrder(null)} className="py-3 px-6 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 rounded-xl font-bold transition-colors text-sm">{t('닫기')}</button>
             </div>

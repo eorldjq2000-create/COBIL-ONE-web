@@ -20,7 +20,7 @@ export interface RbacPermissions {
 }
 
 export default function MasterSecurityControlCard({ userRole = "staff", appUser }: MasterSecurityControlCardProps) {
-  const { t } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
 
   // Master 권한 가드
   const isMaster = userRole === "master" || appUser?.role === "master";

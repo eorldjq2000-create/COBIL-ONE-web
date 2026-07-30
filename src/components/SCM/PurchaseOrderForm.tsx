@@ -15,7 +15,7 @@ interface PurchaseOrderFormProps {
 }
 
 export default function PurchaseOrderForm({ suppliers, onCreate, onClose }: PurchaseOrderFormProps) {
-    const { t } = useLanguage();
+    const { t, formatCurrency } = useLanguage();
   const { appUser } = { appUser: null, ...useAuth() }
   const [selectedSupplierId, setSelectedSupplierId] = useState("")
   const [requestDate, setRequestDate] = useState("")
@@ -160,7 +160,7 @@ export default function PurchaseOrderForm({ suppliers, onCreate, onClose }: Purc
                 <input type="number" required min={0} disabled={submitting} value={item.unit_price} onChange={e => handleItemChange(idx, "unit_price", e.target.value)} className="w-full p-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm font-bold text-right" />
               </div>
               <div className="w-full md:w-40 p-2.5 bg-neutral-50 dark:bg-neutral-800/40 rounded-xl text-right text-sm font-mono font-bold text-neutral-700 dark:text-neutral-300">
-                {(item.qty * item.unit_price).toLocaleString()}{t('원')}</div>
+                {formatCurrency((item.qty * item.unit_price))}</div>
               {items.length > 1 && (
                 <button type="button" disabled={submitting} onClick={() => setItems(items.filter((_, i) => i !== idx))} className="p-3 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-xl"><Trash2 className="w-4.5 h-4.5" /></button>
               )}
@@ -174,7 +174,7 @@ export default function PurchaseOrderForm({ suppliers, onCreate, onClose }: Purc
       <div className="flex justify-between items-center border-t border-neutral-200 dark:border-neutral-800 pt-4">
         <div>
           <span className="text-xs text-neutral-400 block">{t('총 예상 구매 예산')}</span>
-          <span className="text-xl font-black text-blue-600 dark:text-blue-400 font-mono">{totalAmount.toLocaleString()}{t('원')}</span>
+          <span className="text-xl font-black text-blue-600 dark:text-blue-400 font-mono">{formatCurrency(totalAmount)}</span>
         </div>
         <div className="flex gap-2">
           <button type="button" onClick={onClose} className="px-5 py-3 bg-neutral-100 dark:bg-neutral-800 rounded-xl text-sm font-bold">{t('취소')}</button>

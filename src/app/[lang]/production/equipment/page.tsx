@@ -25,7 +25,7 @@ const INITIAL_MOLDS: MoldEquipment[] = [
 ];
 
 export default function PredictiveMaintenancePage() {
-    const { t } = useLanguage();
+    const { t, formatCurrency } = useLanguage();
   const { appUser } = useAuth();
   const [molds, setMolds] = useState<MoldEquipment[]>(INITIAL_MOLDS);
   const [plcActive, setPlcActive] = useState(false);

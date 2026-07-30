@@ -11,14 +11,14 @@ interface SalesCopilotSectionProps {
 }
 
 export default function SalesCopilotSection({ salesOrders, clientReceivables, branch }: SalesCopilotSectionProps) {
-    const { t } = useLanguage();
+    const { t, formatCurrency } = useLanguage();
   const insights = useMemo(() => {
     const results: string[] = [];
     
     if (clientReceivables.length > 0) {
       const topReceivable = clientReceivables[0];
       if (topReceivable.receivable > 0) {
-        results.push(`⚠️ ${topReceivable.name}의 미수금이 ${topReceivable.receivable.toLocaleString()}원으로 누적되었습니다. 우선 수금 안내를 권장합니다.`);
+        results.push(`⚠️ ${topReceivable.name}의 미수금이 ${formatCurrency(topReceivable.receivable)}으로 누적되었습니다. 우선 수금 안내를 권장합니다.`);
       }
     }
 

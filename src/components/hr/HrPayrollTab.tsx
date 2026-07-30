@@ -43,7 +43,7 @@ export function HrPayrollTab({
   onTogglePaid,
   onSavePayday,
 }: HrPayrollTabProps) {
-  const { t } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
 
   const filtered = payrolls.filter((p) => !payrollFilterMonth || p.month === payrollFilterMonth);
   const workTypes = ["근무자", "알바", "프리랜서", "퇴직자"];
@@ -133,7 +133,7 @@ export function HrPayrollTab({
                 <div>
                   {rows.length > 0 && totalNet > 0 && (
                     <div className="px-4 py-2 bg-indigo-50 dark:bg-indigo-900/10 border-b dark:border-neutral-800 text-sm text-indigo-700 dark:text-indigo-300 font-medium">
-                      {t('이 지점 지급완료 합계:')} {totalNet.toLocaleString()}{t('원')}
+                      {t('이 지점 지급완료 합계:')} {formatCurrency(totalNet)}
                     </div>
                   )}
                   <div className="p-4 space-y-6">
@@ -167,11 +167,11 @@ export function HrPayrollTab({
                                     <tr key={p.id} className="hover:bg-gray-50 dark:hover:bg-neutral-800/50">
                                       <td className="px-4 py-2 font-medium">{p.employee_name} <span className="text-xs text-gray-400">{p.rank}</span></td>
                                       <td className="px-4 py-2 text-center text-gray-500">{p.month}</td>
-                                      <td className="px-4 py-2 text-right">{p.base_salary?.toLocaleString()}{t('원')}</td>
+                                      <td className="px-4 py-2 text-right">{formatCurrency(p.base_salary?)}</td>
                                       <td className="px-4 py-2 text-right text-[11px]">
                                         <span className="text-blue-600">+{p.bonus?.toLocaleString()}</span> / <span className="text-red-500">-{p.deduction?.toLocaleString()}</span>
                                       </td>
-                                      <td className="px-4 py-2 text-right font-bold text-indigo-600">{p.net_pay?.toLocaleString()}{t('원')}</td>
+                                      <td className="px-4 py-2 text-right font-bold text-indigo-600">{formatCurrency(p.net_pay?)}</td>
                                       <td className="px-4 py-2 text-center text-[11px] text-gray-500 truncate max-w-[80px]" title={p.memo}>{p.memo || "-"}</td>
                                       <td className="px-4 py-2 text-center flex items-center justify-center gap-1">
                                         <button onClick={() => onSelectPayroll(p)} className="px-2 py-1 bg-blue-50 text-blue-600 border border-blue-200 hover:bg-blue-100 rounded text-xs font-medium transition cursor-pointer">{t('명세서')}</button>

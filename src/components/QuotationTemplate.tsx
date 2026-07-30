@@ -12,7 +12,7 @@ interface QuotationProps {
 }
 
 export function QuotationTemplate({ companyName, selectedModules, basePrice, discountAmount, finalPrice }: QuotationProps) {
-    const { t } = useLanguage();
+    const { t, formatCurrency } = useLanguage();
   const today = new Date().toLocaleDateString('ko-KR');
 
   return (
@@ -33,7 +33,7 @@ export function QuotationTemplate({ companyName, selectedModules, basePrice, dis
       </div>
 
       <div className="mb-8">
-        <p className="text-lg font-bold mb-2">{t('총 견적 금액:')}<span className="text-2xl text-blue-600">₩{finalPrice.toLocaleString()}</span> {t('(VAT 별도/월)')}</p>
+        <p className="text-lg font-bold mb-2">{t('총 견적 금액:')}<span className="text-2xl text-blue-600">{formatCurrency(finalPrice)}</span> {t('(VAT 별도/월)')}</p>
         <p className="text-sm text-neutral-500">{t('아래와 같이 COBIL ERP 구독 서비스에 대한 견적을 제출합니다.')}</p>
       </div>
 
@@ -50,20 +50,20 @@ export function QuotationTemplate({ companyName, selectedModules, basePrice, dis
             <tr key={i}>
               <td className="border border-neutral-300 p-3">{mod.name}</td>
               <td className="border border-neutral-300 p-3 text-center">{t('1식')}</td>
-              <td className="border border-neutral-300 p-3 text-right">₩{mod.price.toLocaleString()}</td>
+              <td className="border border-neutral-300 p-3 text-right">{formatCurrency(mod.price)}</td>
             </tr>
           ))}
           {discountAmount > 0 && (
             <tr className="text-red-600">
               <td className="border border-neutral-300 p-3" colSpan={2}>{t('다중 모듈 패키지 할인')}</td>
-              <td className="border border-neutral-300 p-3 text-right">- ₩{discountAmount.toLocaleString()}</td>
+              <td className="border border-neutral-300 p-3 text-right">- {formatCurrency(discountAmount)}</td>
             </tr>
           )}
         </tbody>
         <tfoot>
           <tr className="bg-neutral-50 font-bold">
             <td className="border border-neutral-300 p-3 text-center" colSpan={2}>{t('합 계')}</td>
-            <td className="border border-neutral-300 p-3 text-right">₩{finalPrice.toLocaleString()}</td>
+            <td className="border border-neutral-300 p-3 text-right">{formatCurrency(finalPrice)}</td>
           </tr>
         </tfoot>
       </table>

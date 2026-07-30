@@ -13,7 +13,7 @@ import { parseExcelFile, downloadModuleExcelTemplate } from '@/lib/excelUtils';
 import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function JournalEntriesPage() {
-    const { t } = useLanguage();
+    const { t, formatCurrency } = useLanguage();
   const { appUser } = useAuth();
   const hasCustomPermission = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewFinance !== false;
   

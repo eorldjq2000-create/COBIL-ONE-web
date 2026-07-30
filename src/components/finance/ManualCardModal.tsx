@@ -13,7 +13,7 @@ interface ManualCardModalProps {
 }
 
 export default function ManualCardModal({ isOpen, onClose }: ManualCardModalProps) {
-  const { t } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
   const { appUser } = useAuth();
   
   const [cardNo, setCardNo] = useState('');
@@ -155,7 +155,7 @@ export default function ManualCardModal({ isOpen, onClose }: ManualCardModalProp
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('승인 금액 (₩)')}</label>
+              <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('승인 금액 (원)')}</label>
               <input 
                 type="number" 
                 value={amount} 

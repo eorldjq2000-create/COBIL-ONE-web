@@ -10,7 +10,7 @@ interface OfflineReviewModalProps {
 }
 
 export default function OfflineReviewModal({ onClose }: OfflineReviewModalProps) {
-  const { t } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 

@@ -10,7 +10,7 @@ interface OrderListItemAccordionProps {
 }
 
 export default function OrderListItemAccordion({ order, clientName }: OrderListItemAccordionProps) {
-    const { t } = useLanguage();
+    const { t, formatCurrency } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
 
   const getStatusBadge = (status: string) => {
@@ -63,7 +63,7 @@ export default function OrderListItemAccordion({ order, clientName }: OrderListI
 
         <div className="flex items-center gap-4 ml-auto">
           <span className="font-extrabold text-sm text-indigo-600 dark:text-indigo-400">
-            ₩{(order.total_amount || order.amount || 0).toLocaleString()}
+            {formatCurrency((order.total_amount || order.amount || 0))}
           </span>
           <button className="text-gray-400 hover:text-gray-600 p-1">
             {isOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
@@ -101,8 +101,8 @@ export default function OrderListItemAccordion({ order, clientName }: OrderListI
                         <tr key={idx} className="hover:bg-neutral-50 dark:hover:bg-neutral-850">
                           <td className="p-2.5 font-medium text-gray-800 dark:text-gray-200">{item.item_name || item.name}</td>
                           <td className="p-2.5 text-right font-mono">{qty}{t('개')}</td>
-                          <td className="p-2.5 text-right font-mono">₩{Math.round(price).toLocaleString()}</td>
-                          <td className="p-2.5 text-right font-mono font-bold text-indigo-600 dark:text-indigo-400">₩{Math.round(item.total || (qty * price)).toLocaleString()}</td>
+                          <td className="p-2.5 text-right font-mono">{formatCurrency(Math.round(price))}</td>
+                          <td className="p-2.5 text-right font-mono font-bold text-indigo-600 dark:text-indigo-400">{formatCurrency(Math.round(item.total || (qty * price)))}</td>
                         </tr>
                       );
                     })}

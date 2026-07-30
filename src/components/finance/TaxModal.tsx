@@ -33,7 +33,7 @@ export default function TaxModal({
   setSupplyAmount,
   isSubmitting,
 }: TaxModalProps) {
-  const { t } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
   const { previewUrl, fileType, zoomLevel, rotation, createPreview, clearPreview, handleZoomIn, handleZoomOut, handleRotate } = useOcrPreview();
   const { requestPayment } = useCoinConfirm();
 
@@ -198,7 +198,7 @@ export default function TaxModal({
             />
             {supplyAmount && Number(supplyAmount) > 0 && (
               <p className="text-xs text-neutral-500 mt-1">
-                {t('부가세(10%)')}: ₩{Math.round(Number(supplyAmount) * 0.1).toLocaleString()} / {t('합계')}: ₩{Math.round(Number(supplyAmount) * 1.1).toLocaleString()}
+                {t('부가세(10%)')}: {formatCurrency(Math.round(Number(supplyAmount) * 0.1))} / {t('합계')}: {formatCurrency(Math.round(Number(supplyAmount) * 1.1))}
               </p>
             )}
           </div>

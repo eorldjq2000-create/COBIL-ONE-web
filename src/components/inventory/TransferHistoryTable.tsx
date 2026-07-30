@@ -32,7 +32,7 @@ export default function TransferHistoryTable({
   setLogSortDir,
   branches
 }: TransferHistoryTableProps) {
-    const { t } = useLanguage();
+    const { t, formatCurrency } = useLanguage();
   const processedLogs = React.useMemo(() => {
     return logs
       .filter(log => logSearch === "" || log.product_name.includes(logSearch) || log.barcode.includes(logSearch))

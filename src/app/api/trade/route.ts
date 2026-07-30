@@ -1,7 +1,7 @@
  import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { verifyFirebaseIdToken } from "@/lib/verify-firebase-token";
-import { parseSwiftTag57Secure } from "@/lib/swift/swiftParser";
+import { parseSwiftTag57Secure, parseSwiftTagsSecure } from "@/lib/swift/swiftParser";
 
 export async function POST(request: Request) {
   try {
@@ -43,12 +43,13 @@ export async function POST(request: Request) {
         // [① SWIFT MT700/707 전문 파싱 및 57A/71B 중개수수료 교차 분석]
         const { swiftText } = payload;
         
-        // 정규식 기반 SWIFT 주요 필드 검출
-        const tag20 = swiftText.match(/:20:([^\n]+)/)?.[1]?.trim() || "N/A";
-        const tag31D = swiftText.match(/:31D:([^\n]+)/)?.[1]?.trim() || "N/A";
-        const tag44C = swiftText.match(/:44C:([^\n]+)/)?.[1]?.trim() || "N/A";
-        const tag48 = swiftText.match(/:48:([^\n]+)/)?.[1]?.trim() || "N/A";
-        const tag71B = swiftText.match(/:71B:([^\n]+)/)?.[1]?.trim() || "N/A";
+        // [보완 2] ReDoS 방지를 위해 정규식을 버리고 순수 JS 문자열 파서 적용
+        const tags = parseSwiftTagsSecure(swiftText, ["20", "31D", "44C", "48", "71B"]);
+        const tag20 = tags["20"];
+        const tag31D = tags["31D"];
+        const tag44C = tags["44C"];
+        const tag48 = tags["48"];
+        const tag71B = tags["71B"];
 
         // [보완 2] ReDoS 방지를 위해 57A/D 태그는 안전한 커스텀 라인 파서 적용
         const parsedBank = parseSwiftTag57Secure(swiftText);

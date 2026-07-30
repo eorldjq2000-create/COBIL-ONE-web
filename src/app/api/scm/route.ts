@@ -435,10 +435,10 @@ export async function POST(request: Request) {
         const itemDetails = [];
 
         for (const it of items) {
-          // 단가 하드코딩 탈피: Items 컬렉션에서 단가 동적 조회
+          // 단가 하드코딩 탈피: Items 컬렉션에서 단가 동적 조회 (재고 실사 오차 계산)
           const itemRef = companyRef.collection("Items").doc(it.item_id);
           const itemSnap = await itemRef.get();
-          const unitCost = itemSnap.exists ? Number(itemSnap.data()?.price || 10000) : 10000;
+          const unitCost = itemSnap.exists ? Number(itemSnap.data()?.price || 0) : 0;
           
           const loss = Math.abs(it.system_qty - it.physical_qty) * unitCost;
           totalLossAmount += loss;

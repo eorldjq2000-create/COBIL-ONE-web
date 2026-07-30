@@ -21,7 +21,7 @@ export default function SalesDashboardFrame({
   onMoveToOrders,
   branch = "본사"
 }: SalesDashboardFrameProps) {
-    const { t } = useLanguage();
+    const { t, formatCurrency } = useLanguage();
   // 이번 달 통계 계산
   const { currentMonthRevenue, orderCount, newClientRate, rateChange } = useMemo(() => {
     const now = new Date();
@@ -81,7 +81,7 @@ export default function SalesDashboardFrame({
           <div>
             <p className="text-sm font-bold opacity-90">{t('이번 달 누적 수주액')}</p>
             <h2 className="text-3xl md:text-4xl font-extrabold mt-1 tracking-tight">
-              ₩{currentMonthRevenue.toLocaleString()}
+              {formatCurrency(currentMonthRevenue)}
             </h2>
           </div>
           <div className="flex gap-3">
@@ -130,7 +130,7 @@ export default function SalesDashboardFrame({
                    <span className="text-xs font-bold text-neutral-800 dark:text-neutral-200">{client.name}</span>
                  </div>
                  <span className="text-xs font-bold text-orange-600 dark:text-orange-400">
-                   {client.receivable.toLocaleString()}{t('원')}</span>
+                   {formatCurrency(client.receivable)}</span>
                </div>
              ))}
              {clientReceivables.filter(c => c.receivable > 0).length === 0 && (

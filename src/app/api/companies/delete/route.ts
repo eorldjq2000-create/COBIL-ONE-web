@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, unstable_after as after } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
 
@@ -39,31 +39,35 @@ export async function POST(req: NextRequest) {
       deleted_at: new Date()
     });
 
-    // 2. 소속 직원 전체 개인 모드로 강등 (Admin SDK batch)
-    const usersSnap = await db.collection('Users').where('company_code', '==', companyCode).get();
-    
-    // Admin SDK는 batch 500개 제한
-    const chunks = [];
-    const allDocs = usersSnap.docs;
-    for (let i = 0; i < allDocs.length; i += 450) {
-      chunks.push(allDocs.slice(i, i + 450));
-    }
+    const bulkWriter = db.bulkWriter();
 
-    for (const chunk of chunks) {
-      const batch = db.batch();
-      chunk.forEach(userDoc => {
-        batch.update(userDoc.ref, {
-          company_code: null,
-          company_name: null,
-          role: 'personal',
-          planType: 'PERSONAL',
-          permission_level: 0
+    // 2. 백그라운드 삭제 작업 등록 (Vercel 함수 종료 후에도 실행 보장)
+    after(async () => {
+      try {
+        // 소속 직원 전체 개인 모드로 강등
+        const usersSnap = await db.collection('Users').where('company_code', '==', companyCode).get();
+        usersSnap.docs.forEach(userDoc => {
+          bulkWriter.update(userDoc.ref, {
+            company_code: null,
+            company_name: null,
+            role: 'personal',
+            planType: 'PERSONAL',
+            permission_level: 0
+          });
         });
-      });
-      await batch.commit();
-    }
 
-    return NextResponse.json({ success: true });
+        // Companies/{companyCode} 이하의 모든 하위 컬렉션 O(N) 병렬 삭제
+        const companyRef = db.collection('Companies').doc(companyCode);
+        await db.recursiveDelete(companyRef, bulkWriter);
+
+        await bulkWriter.close();
+        console.log(`[BACKGROUND TASK] Company ${companyCode} deleted successfully.`);
+      } catch (error) {
+        console.error(`[BACKGROUND TASK] Error deleting company ${companyCode}:`, error);
+      }
+    });
+
+    return NextResponse.json({ success: true, message: '폐업 처리가 시작되었습니다. 백그라운드에서 모든 데이터가 영구 삭제됩니다.' });
 
   } catch (error: any) {
     console.error('company delete error:', error);

@@ -375,7 +375,7 @@ export default function CinematicLanding() {
                       <div className="text-xs text-cyan-400">{t('landing.step3.core_module')}</div>
                     </div>
                   </div>
-                  <div className="text-lg font-black text-white">₩{basePrice.toLocaleString('ko-KR')}</div>
+                  <div className="text-lg font-black text-white">{formatCurrency(basePrice)}</div>
                 </div>
               </LiquidGlassCard>
               <Plus className="text-zinc-600 mb-4 w-6 h-6" />

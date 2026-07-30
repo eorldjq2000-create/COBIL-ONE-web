@@ -1,12 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebaseAdmin";
+import { verifyUser } from "@/lib/api-auth";
 
 export async function POST(req: NextRequest) {
   try {
-    const { companyCode, id, payload, idempotencyKey } = await req.json();
+    const { companyCode: rawCompanyCode, id, payload, idempotencyKey } = await req.json();
+
+    const { uid, userData, status, error } = await verifyUser(req);
+    if (status !== 200 || !userData) {
+      return NextResponse.json({ error: error || "Unauthorized" }, { status: 401 });
+    }
+    
+    const companyCode = userData.company_code;
 
     if (!companyCode || !id || !payload) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+    }
+    
+    if (rawCompanyCode && rawCompanyCode !== companyCode) {
+      console.warn(`[SECURITY] BOLA Attack detected: User ${uid} tried to update journal for company ${rawCompanyCode} but belongs to ${companyCode}`);
     }
 
     // [멱등성 검증 - idempotencyKey가 전달된 경우]

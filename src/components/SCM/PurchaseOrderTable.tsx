@@ -17,7 +17,7 @@ interface PurchaseOrderTableProps {
 }
 
 export default function PurchaseOrderTable({ orders, searchTerm, onGetItems, onApprove, onReserve }: PurchaseOrderTableProps) {
-    const { t } = useLanguage();
+    const { t, formatCurrency } = useLanguage();
   const { appUser } = { appUser: null, ...useAuth() }
   const [selectedPO, setSelectedPO] = useState<PurchaseOrder | null>(null)
   const [items, setItems] = useState<POItem[]>([])
@@ -144,7 +144,7 @@ export default function PurchaseOrderTable({ orders, searchTerm, onGetItems, onA
                   <div className="text-[10px] text-neutral-400">{t('기안자 UID:')}{po.created_by.substring(0,6)}</div>
                 </td>
                 <td className="p-4 text-right font-black text-blue-600 dark:text-blue-400 font-mono">
-                  {po.total_amount.toLocaleString()}{t('원')}</td>
+                  {formatCurrency(po.total_amount)}</td>
                 <td className="p-4 text-center">
                   {renderStatusBadge(po)}
                 </td>
@@ -226,8 +226,8 @@ export default function PurchaseOrderTable({ orders, searchTerm, onGetItems, onA
                         <div className="text-xs text-neutral-400">{t('수량:')}{item.qty}{t('개')}</div>
                       </div>
                       <div className="text-right">
-                        <div className="font-bold text-neutral-900 dark:text-white font-mono">{(item.qty * item.unit_price).toLocaleString()}{t('원')}</div>
-                        <div className="text-[10px] text-neutral-400 font-mono">{t('단가:')}{item.unit_price.toLocaleString()}{t('원')}</div>
+                        <div className="font-bold text-neutral-900 dark:text-white font-mono">{formatCurrency((item.qty * item.unit_price))}</div>
+                        <div className="text-[10px] text-neutral-400 font-mono">{t('단가:')}{formatCurrency(item.unit_price)}</div>
                       </div>
                     </div>
                   ))}
@@ -244,7 +244,7 @@ export default function PurchaseOrderTable({ orders, searchTerm, onGetItems, onA
             <div className="flex justify-between items-center border-t border-neutral-200 dark:border-neutral-800 pt-4">
               <div>
                 <span className="text-xs text-neutral-400 block">{t('총 구매액')}</span>
-                <span className="font-bold text-xl text-blue-600 dark:text-blue-400 font-mono">{selectedPO.total_amount.toLocaleString()}{t('원')}</span>
+                <span className="font-bold text-xl text-blue-600 dark:text-blue-400 font-mono">{formatCurrency(selectedPO.total_amount)}</span>
               </div>
               <button onClick={() => setSelectedPO(null)} className="py-3 px-6 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 rounded-xl font-bold transition-colors text-sm">{t('닫기')}</button>
             </div>

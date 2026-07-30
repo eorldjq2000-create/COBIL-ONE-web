@@ -34,7 +34,7 @@ export default function PayStubAttendanceTable({
   currentHourlyWage,
   currentDependents
 }: PayStubAttendanceTableProps) {
-    const { t } = useLanguage();
+    const { t, formatCurrency } = useLanguage();
   return (
     <table className="w-full border-collapse border border-black mb-6 text-sm text-center">
       <tbody>
@@ -146,7 +146,7 @@ export default function PayStubAttendanceTable({
                   className="w-20 text-center bg-transparent outline-none font-bold border-b border-gray-300 text-indigo-600" 
                 />{t('원')}</div>
             ) : (
-              `${Number(currentHourlyWage).toLocaleString()}원`
+              `${formatCurrency(Number(currentHourlyWage))}`
             )}
           </td>
           <td className={`border border-black p-2 ${isEditing ? 'bg-yellow-50' : ''}`}>

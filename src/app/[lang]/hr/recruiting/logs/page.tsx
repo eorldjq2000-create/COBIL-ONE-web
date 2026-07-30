@@ -17,7 +17,7 @@ interface AuditLog {
 }
 
 export default function AuditLogsPage() {
-  const { t } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
   const { appUser } = useAuth();
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [loading, setLoading] = useState(true);

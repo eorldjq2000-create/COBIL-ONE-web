@@ -15,7 +15,7 @@ export default function ExpenseCalendarGrid({
   filterMonth,
   onDeleteExpense
 }: ExpenseCalendarGridProps) {
-    const { t } = useLanguage();
+    const { t, formatCurrency } = useLanguage();
   // 년, 월 파싱
   const [yearStr, monthStr] = filterMonth.split('-');
   const year = Number(yearStr);
@@ -86,9 +86,9 @@ export default function ExpenseCalendarGrid({
                 <span className={`text-xs ${idx % 7 === 0 ? "text-red-500" : idx % 7 === 6 ? "text-blue-500" : "text-gray-800 dark:text-gray-200"}`}>
                   {day}
                 </span>
-                {dayTotalAmount > 0 && (
+                {formatCurrency(dayTotalAmount > 0 && (
                   <span className="text-[10px] text-gray-500 dark:text-gray-400 font-mono">
-                    {dayTotalAmount.toLocaleString()}{t('원')}</span>
+                    {dayTotalAmount)}</span>
                 )}
               </div>
 
@@ -105,11 +105,11 @@ export default function ExpenseCalendarGrid({
                           ? "bg-red-50 hover:bg-red-100/80 dark:bg-red-950/20 text-red-650 dark:text-red-400 border border-red-100/50 dark:border-red-900/30"
                           : "bg-indigo-50/70 hover:bg-indigo-100/80 dark:bg-indigo-950/20 text-indigo-650 dark:text-indigo-400 border border-indigo-100/50 dark:border-indigo-900/30"
                       }`}
-                      title={`${exp.title}: ${exp.amount.toLocaleString()}원 (${exp.branch}) - 클릭하여 삭제`}
+                      title={`${exp.title}: ${formatCurrency(exp.amount)} (${exp.branch}) - 클릭하여 삭제`}
                     >
                       <div className="flex justify-between items-center">
                         <span className="truncate">{exp.title}</span>
-                        <span className="font-mono ml-0.5">{exp.amount >= 10000 ? `${Math.round(exp.amount / 10000)}만` : `${exp.amount.toLocaleString()}원`}</span>
+                        <span className="font-mono ml-0.5">{exp.amount >= 10000 ? `${Math.round(exp.amount / 10000)}만` : `${formatCurrency(exp.amount)}`}</span>
                       </div>
                     </div>
                   );

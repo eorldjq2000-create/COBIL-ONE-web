@@ -20,6 +20,20 @@ export default function ErrorLoggingProvider({
   const errorMapRef = useRef<Map<string, { count: number; firstSeen: number }>>(new Map());
 
   useEffect(() => {
+    // F12 콘솔 에러 마스킹 (Production 환경)
+    if (process.env.NODE_ENV === 'production') {
+      const originalConsoleError = console.error;
+      console.error = (...args: any[]) => {
+        // 내부 릴레이 API 전송용으로만 남기고 F12 콘솔 표출 차단 또는 난독화
+        originalConsoleError('[ERR_AUTH_401] or [ERR_SYSTEM] - See system logs for details.');
+      };
+      
+      const originalConsoleWarn = console.warn;
+      console.warn = (...args: any[]) => {
+        originalConsoleWarn('[WARN] - See system logs for details.');
+      };
+    }
+
     const handleError = async (
       message: string,
       source?: string,

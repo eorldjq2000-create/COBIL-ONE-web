@@ -72,7 +72,13 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { creditAmount, companyCode } = body;
 
-    const targetCompany = companyCode || userData?.company_code || 'COBIL_CORP';
+    let targetCompany = userData?.company_code || 'COBIL_CORP';
+    if (role === 'master' && companyCode) {
+      targetCompany = companyCode;
+    } else if (companyCode && companyCode !== targetCompany) {
+      return NextResponse.json({ error: '[보안 경고] 타 회사의 크레딧을 변경할 권한이 없습니다.', code: 'BOLA_DETECTED' }, { status: 403 });
+    }
+
     const amount = Number(creditAmount);
 
     if (isNaN(amount) || amount < 0) {

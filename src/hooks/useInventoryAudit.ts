@@ -112,7 +112,7 @@ export function useInventoryAudit() {
       if (res.ok) {
         const data = await res.json();
         if (data.status === "PENDING_CFO") {
-          toast.warning(`[오차 한도 초과] 총 손실 ${data.totalLossAmount.toLocaleString()}원이 발생하여 CFO 승인 결재선으로 상신되었습니다.`);
+          toast.warning(`[오차 한도 초과] 총 손실 ${data.totalLossAmount}이 발생하여 CFO 승인 결재선으로 상신되었습니다.`);
         } else {
           toast.success("재고 실사 수량이 성공적으로 강제 조정 갱신되었습니다.");
         }
