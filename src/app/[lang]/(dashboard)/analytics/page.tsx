@@ -169,9 +169,7 @@ export default function AnalyticsPage() {
         {/* Hero Card */}
         <div className="relative bg-white/70 dark:bg-neutral-900/70 backdrop-blur-2xl p-6 md:p-8 rounded-[24px] border-[0.5px] border-white/60 dark:border-white/10 shadow-[0_30px_60px_-15px_rgba(0,0,0,0.05)] overflow-hidden">
           <div className="absolute top-0 right-0 p-6">
-            <span className="text-emerald-500 font-bold text-sm flex items-center gap-1">
-              <TrendingUp className="w-4 h-4" /> +12.4%
-            </span>
+            {/* API 연동 시 실제 등락률 표시 예정 */}
           </div>
           <div className="inline-flex items-center gap-2 bg-blue-100/50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-3 py-1.5 rounded-full text-xs font-bold mb-4">
             <PieChart className="w-4 h-4" />
@@ -206,8 +204,11 @@ export default function AnalyticsPage() {
             </div>
             <div>
               <h3 className="font-bold text-neutral-900 dark:text-white text-sm">스마트 영업 & 수주</h3>
-              <p className="text-[11px] text-neutral-500 mt-1">대기 중 12건</p>
-              <p className="text-blue-600 font-bold mt-2">{salesLoading ? '...' : salesVal}{salesVal !== '—' && !salesLoading && t('건')}</p>
+              <p className="text-[11px] text-neutral-500 mt-1">{t('analytics.pendingIssue')}</p>
+              <p className="text-blue-600 font-bold mt-2">
+                {salesLoading || salesVal === '...' ? '...' : salesVal}
+                {salesVal !== '—' && salesVal !== '...' && !salesLoading && t('건')}
+              </p>
             </div>
           </div>
           
@@ -218,7 +219,10 @@ export default function AnalyticsPage() {
             <div>
               <h3 className="font-bold text-neutral-900 dark:text-white text-sm">스마트 창고 & 재고</h3>
               <p className="text-[11px] text-neutral-500 mt-1">재고 부족 {isDemoMode ? DEMO_STATS.warehouse : lowStockItems.length}종</p>
-              <p className="text-neutral-900 dark:text-white font-bold mt-2">{whLoading ? '...' : warehouseVal}{warehouseVal !== '—' && !whLoading && t('건')}</p>
+              <p className="text-neutral-900 dark:text-white font-bold mt-2">
+                {whLoading || warehouseVal === '...' ? '...' : warehouseVal}
+                {warehouseVal !== '—' && warehouseVal !== '...' && !whLoading && t('건')}
+              </p>
             </div>
           </div>
 
@@ -229,7 +233,9 @@ export default function AnalyticsPage() {
             <div>
               <h3 className="font-bold text-neutral-900 dark:text-white text-sm">MES 생산 & BOM</h3>
               <p className="text-[11px] text-neutral-500 mt-1">{t('analytics.operationRate')}</p>
-              <p className="text-neutral-900 dark:text-white font-bold mt-2">{prodLoading ? '...' : productionVal}</p>
+              <p className="text-neutral-900 dark:text-white font-bold mt-2">
+                {prodLoading || productionVal === '...' ? '...' : productionVal}
+              </p>
             </div>
           </div>
 
@@ -240,30 +246,21 @@ export default function AnalyticsPage() {
             <div>
               <h3 className="font-bold text-neutral-900 dark:text-white text-sm">스마트 결재 라인</h3>
               <p className="text-[11px] text-neutral-500 mt-1">{t('analytics.pendingIssue')}</p>
-              <p className="text-red-500 font-bold mt-2">{appLoading ? '...' : approvalVal}{approvalVal !== '—' && !appLoading && t('건')}</p>
+              <p className="text-red-500 font-bold mt-2">
+                {appLoading || approvalVal === '...' ? '...' : approvalVal}
+                {approvalVal !== '—' && approvalVal !== '...' && !appLoading && t('건')}
+              </p>
             </div>
           </div>
         </div>
 
-        {/* Real-time Production Status (Skeleton) */}
+        {/* Real-time Production Status */}
         <div className="mt-8">
           <h2 className="text-sm font-bold text-neutral-900 dark:text-white mb-4">실시간 생산 현황</h2>
-          <div className="bg-white/70 dark:bg-neutral-900/70 backdrop-blur-xl p-4 rounded-full border-[0.5px] border-white/60 shadow-sm flex items-center gap-4">
-            <div className="w-12 h-12 bg-neutral-200 rounded-full flex-shrink-0 overflow-hidden">
-              <img src="https://images.unsplash.com/photo-1565514120036-c656c3271d60?q=80&w=200&auto=format&fit=crop" alt="Factory" className="w-full h-full object-cover" />
-            </div>
-            <div className="flex-1">
-              <div className="flex justify-between items-end mb-2">
-                <span className="font-bold text-sm text-neutral-900 dark:text-white">라인 A-102 공정</span>
-                <span className="text-[10px] text-neutral-400">방금 전</span>
-              </div>
-              <div className="w-full bg-neutral-200 h-1.5 rounded-full overflow-hidden">
-                <div 
-                  className="bg-blue-600 h-full rounded-full transition-all duration-1000" 
-                  style={{ width: prodLoading || productionVal === '—' ? '0%' : productionVal }}
-                />
-              </div>
-            </div>
+          <div className="bg-white/70 dark:bg-neutral-900/70 backdrop-blur-xl p-6 rounded-2xl border-[0.5px] border-white/60 shadow-sm flex flex-col items-center justify-center text-center gap-2">
+            <AlertCircle className="w-8 h-8 text-neutral-300 dark:text-neutral-600 mb-1" />
+            <span className="font-bold text-sm text-neutral-700 dark:text-neutral-300">실시간 모니터링 API 준비 중</span>
+            <span className="text-xs text-neutral-400">현재 MES 설비 데이터 연동을 위한 백엔드 작업이 진행 중입니다.</span>
           </div>
         </div>
 
@@ -275,9 +272,9 @@ export default function AnalyticsPage() {
         {/* Settings CTA */}
         <div className="mt-12 text-center pb-8">
           <p className="text-xs text-neutral-500 mb-2">설정에서 넣고싶은 경영자리포트를 세팅해보세요</p>
-          <a href="/settings" className="inline-flex items-center gap-1 text-sm font-bold text-blue-600 hover:text-blue-700 hover:underline transition-all">
-            상세 설정 바로가기 <TrendingUp className="w-4 h-4 ml-1" />
-          </a>
+          <span className="inline-flex items-center gap-1 text-sm font-bold text-neutral-400 cursor-not-allowed">
+            상세 설정 바로가기 (준비 중) <TrendingUp className="w-4 h-4 ml-1" />
+          </span>
         </div>
 
       </div>
