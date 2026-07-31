@@ -8,31 +8,58 @@ import { toast } from "sonner";
 import { BarChart as BarChartIcon, TrendingUp, AlertCircle, PackageX, Calendar, FileText, PieChart, ShieldCheck } from "lucide-react";
 import { PieChart as RechartsPie, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip, Legend, BarChart, Bar, XAxis, YAxis, CartesianGrid } from "recharts";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
+import { useMobileDashboardStats } from "@/hooks/useMobileDashboardStats";
+import { DEMO_STATS } from "@/lib/demoData";
 
 import AiAnomalyGuardCard from "@/components/dashboard/AiAnomalyGuardCard";
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#6366f1', '#ec4899'];
 
 export default function AnalyticsPage() {
-  const { t, formatCurrency } = useLanguage();
+  const { t } = useLanguage();
   const { appUser } = useAuth();
+  const { isDemoMode } = useFeatureFlags();
   const [loading, setLoading] = useState(true);
 
+  const { value: salesVal, isLoading: salesLoading } = useMobileDashboardStats('sales', true);
+  const { value: warehouseVal, isLoading: whLoading } = useMobileDashboardStats('warehouse', true);
+  const { value: productionVal, isLoading: prodLoading } = useMobileDashboardStats('production', true);
+  const { value: approvalVal, isLoading: appLoading } = useMobileDashboardStats('approval', true);
 
   // Data states
   const [totalAssetValue, setTotalAssetValue] = useState(0);
   const [branchAssetDistribution, setBranchAssetDistribution] = useState<any[]>([]);
   const [lowStockItems, setLowStockItems] = useState<any[]>([]);
   const [deadStockItems, setDeadStockItems] = useState<any[]>([]);
+  const [selectedBranch, setSelectedBranch] = useState<string>("본사 (Headquarters)");
+
+  const isExecutive = appUser?.rank === '대표' || appUser?.rank === '이사';
+  const isBranchManager = appUser?.rank === '지점장';
 
   useEffect(() => {
     async function fetchAnalyticsData() {
       if (!appUser?.company_code) return;
       try {
         setLoading(true);
-        // Fetch warehouse items for asset valuation and low stock
         const itemsRef = collectionGroup(db, "items");
-        const q = query(itemsRef, where("company_code", "==", appUser.company_code));
+        
+        let q;
+        if (isExecutive) {
+          if (selectedBranch === "본사 (Headquarters)") {
+             q = query(itemsRef, where("company_code", "==", appUser.company_code), where("branch_id", "==", "본사"));
+          } else if (selectedBranch === "전체") {
+             q = query(itemsRef, where("company_code", "==", appUser.company_code));
+          } else {
+             q = query(itemsRef, where("company_code", "==", appUser.company_code), where("branch_name", "==", selectedBranch));
+          }
+        } else if (isBranchManager) {
+           q = query(itemsRef, where("company_code", "==", appUser.company_code), where("branch_id", "==", appUser.branch || ""));
+        } else {
+           // 다른 직급은 아무 데이터도 안 보이게 처리 (보안)
+           q = query(itemsRef, where("company_code", "==", "BLOCK_ACCESS"));
+        }
+
         const snapshot = await getDocs(q);
 
         let totalValue = 0;
@@ -42,7 +69,7 @@ export default function AnalyticsPage() {
         const now = Date.now();
 
         snapshot.docs.forEach((docSnap) => {
-          const data = docSnap.data();
+          const data = docSnap.data() as any;
           const qty = Number(data.quantity || 0);
           const price = Number(data.price || 0);
           const itemVal = qty * price;
@@ -56,8 +83,8 @@ export default function AnalyticsPage() {
             lowStock.push({ id: docSnap.id, ...data });
           }
 
-          const updatedAt = data.updated_at ? (data.updated_at as Timestamp).toMillis() : now;
-          const daysInactive = Math.floor((now - updatedAt) / (1000 * 60 * 60 * 24));
+          const updatedTime = data.updated_at ? (data.updated_at as Timestamp).toMillis() : now;
+          const daysInactive = Math.floor((now - updatedTime) / (1000 * 60 * 60 * 24));
           if (daysInactive >= 60) {
             deadStock.push({ id: docSnap.id, ...data, daysInactive });
           }
@@ -68,7 +95,7 @@ export default function AnalyticsPage() {
           const invRef = collection(db, "companies", appUser.company_code, "inventory");
           const invSnap = await getDocs(invRef);
           invSnap.docs.forEach((docSnap) => {
-            const data = docSnap.data();
+            const data = docSnap.data() as any;
             const qty = Number(data.quantity || data.stock || 120);
             const price = Number(data.price || data.unit_price || 25000);
             const itemVal = qty * price;
@@ -98,7 +125,15 @@ export default function AnalyticsPage() {
     }
 
     fetchAnalyticsData();
-  }, [appUser?.company_code]);
+  }, [appUser?.company_code, selectedBranch, appUser?.rank, appUser?.branch, isExecutive, isBranchManager]);
+
+  if (!isExecutive && !isBranchManager) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <p className="text-neutral-500 font-bold">{t('권한이 없습니다. (대표, 이사, 지점장 전용 메뉴)')}</p>
+      </div>
+    );
+  }
 
   return (
     <main className="w-full max-w-7xl mx-auto p-4 md:p-8 space-y-6 pb-32 bg-[#FBFBFD] min-h-screen">
@@ -110,11 +145,22 @@ export default function AnalyticsPage() {
             <h1 className="text-2xl md:text-3xl font-black text-neutral-900 dark:text-white tracking-tight">
               경영자 리포트
             </h1>
-            <select className="bg-white/60 backdrop-blur-md border border-white/40 shadow-sm text-sm font-semibold rounded-full px-4 py-1.5 text-neutral-700 focus:outline-none focus:ring-2 focus:ring-blue-500 appearance-none cursor-pointer">
-              <option>본사 (Headquarters)</option>
-              <option>강남 지점</option>
-              <option>부산 지점</option>
-            </select>
+            {isExecutive ? (
+              <select 
+                value={selectedBranch}
+                onChange={(e) => setSelectedBranch(e.target.value)}
+                className="bg-white/60 backdrop-blur-md border border-white/40 shadow-sm text-sm font-semibold rounded-full px-4 py-1.5 text-neutral-700 focus:outline-none focus:ring-2 focus:ring-blue-500 appearance-none cursor-pointer"
+              >
+                <option value="전체">전체 (All Branches)</option>
+                <option value="본사 (Headquarters)">본사 (Headquarters)</option>
+                <option value="강남 지점">강남 지점</option>
+                <option value="부산 지점">부산 지점</option>
+              </select>
+            ) : (
+              <div className="bg-white/60 backdrop-blur-md border border-white/40 shadow-sm text-sm font-semibold rounded-full px-4 py-1.5 text-neutral-700">
+                {appUser?.branch || "소속 지점 없음"}
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -133,7 +179,11 @@ export default function AnalyticsPage() {
           </div>
           <p className="text-sm text-neutral-500 dark:text-neutral-400 font-medium mb-1">당월 누적 자산가치</p>
           <p className="text-4xl md:text-5xl font-black text-neutral-900 dark:text-white tracking-tighter">
-            {totalAssetValue.toLocaleString()} <span className="text-2xl md:text-3xl text-neutral-400 font-bold">{t('analytics.krw')}</span>
+            {isDemoMode ? DEMO_STATS.finance : (
+              <>
+                {totalAssetValue.toLocaleString()} <span className="text-2xl md:text-3xl text-neutral-400 font-bold">{t('analytics.krw')}</span>
+              </>
+            )}
           </p>
           
           {/* Decorative Chart Bars */}
@@ -157,7 +207,7 @@ export default function AnalyticsPage() {
             <div>
               <h3 className="font-bold text-neutral-900 dark:text-white text-sm">스마트 영업 & 수주</h3>
               <p className="text-[11px] text-neutral-500 mt-1">대기 중 12건</p>
-              <p className="text-blue-600 font-bold mt-2">850,200,000 원</p>
+              <p className="text-blue-600 font-bold mt-2">{salesLoading ? '...' : salesVal}{salesVal !== '—' && !salesLoading && t('건')}</p>
             </div>
           </div>
           
@@ -167,8 +217,8 @@ export default function AnalyticsPage() {
             </div>
             <div>
               <h3 className="font-bold text-neutral-900 dark:text-white text-sm">스마트 창고 & 재고</h3>
-              <p className="text-[11px] text-neutral-500 mt-1">재고 부족 {lowStockItems.length}종</p>
-              <p className="text-neutral-900 dark:text-white font-bold mt-2">94.2% 최적화</p>
+              <p className="text-[11px] text-neutral-500 mt-1">재고 부족 {isDemoMode ? DEMO_STATS.warehouse : lowStockItems.length}종</p>
+              <p className="text-neutral-900 dark:text-white font-bold mt-2">{whLoading ? '...' : warehouseVal}{warehouseVal !== '—' && !whLoading && t('건')}</p>
             </div>
           </div>
 
@@ -179,7 +229,7 @@ export default function AnalyticsPage() {
             <div>
               <h3 className="font-bold text-neutral-900 dark:text-white text-sm">MES 생산 & BOM</h3>
               <p className="text-[11px] text-neutral-500 mt-1">{t('analytics.operationRate')}</p>
-              <p className="text-neutral-900 dark:text-white font-bold mt-2">88% 달성</p>
+              <p className="text-neutral-900 dark:text-white font-bold mt-2">{prodLoading ? '...' : productionVal}</p>
             </div>
           </div>
 
@@ -190,7 +240,7 @@ export default function AnalyticsPage() {
             <div>
               <h3 className="font-bold text-neutral-900 dark:text-white text-sm">스마트 결재 라인</h3>
               <p className="text-[11px] text-neutral-500 mt-1">{t('analytics.pendingIssue')}</p>
-              <p className="text-red-500 font-bold mt-2">3건 확인 필요</p>
+              <p className="text-red-500 font-bold mt-2">{appLoading ? '...' : approvalVal}{approvalVal !== '—' && !appLoading && t('건')}</p>
             </div>
           </div>
         </div>
@@ -208,7 +258,10 @@ export default function AnalyticsPage() {
                 <span className="text-[10px] text-neutral-400">방금 전</span>
               </div>
               <div className="w-full bg-neutral-200 h-1.5 rounded-full overflow-hidden">
-                <div className="bg-blue-600 h-full w-3/4 rounded-full" />
+                <div 
+                  className="bg-blue-600 h-full rounded-full transition-all duration-1000" 
+                  style={{ width: prodLoading || productionVal === '—' ? '0%' : productionVal }}
+                />
               </div>
             </div>
           </div>
