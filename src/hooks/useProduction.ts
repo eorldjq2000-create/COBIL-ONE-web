@@ -124,7 +124,23 @@ export function useProduction() {
         );
       }
 
-      fetchedWarehouses.sort((a, b) => a.name.localeCompare(b.name))
+      const getPriority = (branchId: string) => {
+        if (branchId === '공통' || branchId === '공용') return 1;
+        if (branchId === '본사' || branchId === 'HQ') return 2;
+        return 3;
+      };
+
+      fetchedWarehouses.sort((a, b) => {
+        const pA = getPriority(a.branch_id);
+        const pB = getPriority(b.branch_id);
+        if (pA !== pB) return pA - pB;
+        if (pA === 3 && a.branch_id !== b.branch_id) {
+          return a.branch_id.localeCompare(b.branch_id);
+        }
+        const aName = a.name.split('] ')[1] || a.name;
+        const bName = b.name.split('] ')[1] || b.name;
+        return aName.localeCompare(bName);
+      });
       setWarehouses(fetchedWarehouses)
 
       const bomsData = bomSnap.docs.map(d => ({ id: d.id, ...d.data() }))

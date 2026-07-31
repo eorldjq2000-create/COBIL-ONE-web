@@ -154,6 +154,26 @@ export function useSalesDashboard() {
         });
       }
 
+      const getPriority = (branchId: string) => {
+        if (branchId === '공통' || branchId === '공용') return 1;
+        if (branchId === '본사' || branchId === 'HQ') return 2;
+        return 3;
+      };
+
+      listsDocs.sort((a, b) => {
+        const dataA = a.data();
+        const dataB = b.data();
+        const bA = dataA.branch_id || '공통';
+        const bB = dataB.branch_id || '공통';
+        const pA = getPriority(bA);
+        const pB = getPriority(bB);
+        if (pA !== pB) return pA - pB;
+        if (pA === 3 && bA !== bB) {
+          return bA.localeCompare(bB);
+        }
+        return dataA.list_name.localeCompare(dataB.list_name);
+      });
+
       const itemSnaps = await Promise.all(
         listsDocs.map(ld => getDocs(collection(db, "Companies", cc, "Lists", ld.id, "Items")))
       );
