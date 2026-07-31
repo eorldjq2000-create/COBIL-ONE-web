@@ -197,13 +197,13 @@ export default function SidebarMenuList({
       icon: Package,
       enabled: hasModule("scm"),
       subItems: [
-        { key: "pipeline", href: "/scm?tab=pipeline", label: t('통합 물류 파이프라인') },
         { key: "dashboard", href: "/scm", label: t('sub.scm.dashboard') },
         { key: "estimates", href: "/scm?tab=estimates", label: t('sub.scm.estimates') },
         { key: "inbound", href: "/scm?tab=inbound", label: t('sub.scm.inbound') },
+        { key: "inventory-audit", href: "/scm?tab=inventory-audit", label: t('sub.scm.audit') },
+        { key: "pipeline", href: "/scm?tab=pipeline", label: t('통합 물류 파이프라인') },
         { key: "shipments", href: "/scm?tab=shipments", label: t('sub.scm.shipments') },
         { key: "returns", href: "/scm?tab=returns", label: t('sub.scm.returns') },
-        { key: "inventory-audit", href: "/scm?tab=inventory-audit", label: t('sub.scm.audit') },
         { key: "quality-claims", href: "/scm?tab=quality-claims", label: t('sub.scm.claims') }
       ]
     },
