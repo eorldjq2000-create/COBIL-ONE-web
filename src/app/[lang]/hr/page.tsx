@@ -14,7 +14,7 @@ import { HrHeader } from "@/components/hr/HrHeader";
 import { HrKpiCards } from "@/components/hr/HrKpiCards";
 import { HrAttendanceBanner } from "@/components/hr/HrAttendanceBanner";
 import { HrTabNavigation } from "@/components/hr/HrTabNavigation";
-import { HrAttendanceTab } from "@/components/hr/HrAttendanceTab";
+import AttendanceTab from "@/components/hr/AttendanceTab";
 import { HrPayrollTab } from "@/components/hr/HrPayrollTab";
 import { HrLeaveTab } from "@/components/hr/HrLeaveTab";
 import { HrPayrollFormModal } from "@/components/hr/HrPayrollFormModal";
@@ -91,7 +91,7 @@ function HRContent() {
         >
           <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8 space-y-6">
             <HrTabNavigation currentTab={hr.tab} onSwitchTab={hr.switchTab} />
-            <HrAttendanceTab
+            <AttendanceTab
               attendances={hr.attendances}
               allStaff={hr.allStaff}
               loading={hr.loading}
