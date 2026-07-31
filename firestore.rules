@@ -404,6 +404,17 @@ service cloud.firestore {
         allow create, update: if isAuthenticated() && belongsToCompany(companyCode) && canManageWarehouse() && request.resource.data.get('company_code', null) == getUserCompanyCode() && hasBranchAccess(request.resource.data.get('branch_id', null));
       }
 
+      // [신설] 협업 타스크 및 기타 컬렉션
+      match /Tasks/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+      }
+      match /Equipments/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
+      }
+      match /SystemSettings/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+      }
+
       // 감사 추적 로그 WORM(Write Once, Read Many) 불변 처리
       match /AuditTrailLogs/{logId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
