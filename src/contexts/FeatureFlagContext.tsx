@@ -30,27 +30,36 @@ export function FeatureFlagProvider({ children }: { children: React.ReactNode })
       return;
     }
 
-    let flagDocRef = doc(db, 'SystemSettings', 'FeatureFlags'); // Fallback
+    const globalFlagRef = doc(db, 'SystemSettings', 'FeatureFlags');
+    let unsubscribeCompany = () => {};
 
-    if (appUser?.company_code) {
-      flagDocRef = doc(db, 'Companies', appUser.company_code, 'Settings', 'FeatureFlags');
-    }
-    
-    const unsubscribe = onSnapshot(flagDocRef, (snapshot) => {
-      if (snapshot.exists()) {
-        const data = snapshot.data();
-        setFlags({
-          isAutoScrapingReady: !!data.isAutoScrapingReady,
-          isDemoMode: !!data.isDemoMode,
+    const unsubscribeGlobal = onSnapshot(globalFlagRef, (globalSnap) => {
+      const globalData = globalSnap.exists() ? globalSnap.data() : {};
+      
+      if (appUser?.company_code) {
+        const companyFlagRef = doc(db, 'Companies', appUser.company_code, 'Settings', 'FeatureFlags');
+        unsubscribeCompany(); // Clean up previous listener
+        unsubscribeCompany = onSnapshot(companyFlagRef, (companySnap) => {
+          const companyData = companySnap.exists() ? companySnap.data() : {};
+          setFlags({
+            isAutoScrapingReady: !!(globalData.isAutoScrapingReady || companyData.isAutoScrapingReady),
+            isDemoMode: !!(globalData.isDemoMode || companyData.isDemoMode),
+          });
         });
       } else {
-        setFlags(defaultState);
+        setFlags({
+          isAutoScrapingReady: !!globalData.isAutoScrapingReady,
+          isDemoMode: !!globalData.isDemoMode,
+        });
       }
     }, (error) => {
       console.error('Feature Flag subscription error:', error);
     });
 
-    return () => unsubscribe();
+    return () => {
+      unsubscribeGlobal();
+      unsubscribeCompany();
+    };
   }, [appUser?.company_code, isLoading]);
 
   return (
