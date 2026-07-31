@@ -170,34 +170,50 @@ export function useProduction() {
     }
     
     const bom = boms.find(b => b.id === orderForm.bom_id)
-    const whName = warehouses.find(w => w.id === orderForm.warehouse_id)?.name || ''
-    
-    // 소요량 자동 역산
     const requiredMaterials = bom?.materials?.map((m: any) => ({
-      ...m, required_qty: m.qty * Number(orderForm.qty)
+      raw_material_id: m.name, // using name as id since original didn't have explicit material id
+      raw_material_name: m.name,
+      required_quantity: Number(m.qty)
     }))
     
     try {
-      const cc = appUser!.company_code
-      await addDoc(collection(db, 'Companies', cc, 'ProductionOrders'), {
-        bom_id: orderForm.bom_id,
-        product_name: bom?.product_name,
-        planned_qty: Number(orderForm.qty),
-        planned_date: orderForm.planned_date,
-        warehouse_id: orderForm.warehouse_id,
-        warehouse_name: whName,
-        memo: orderForm.memo,
-        required_materials: requiredMaterials,
-        status: 'PLANNED',
-        created_at: serverTimestamp(),
-        created_by: appUser!.uid,
-        creator_name: appUser!.user_name || '관리자',
-      })
-      toast.success('생산지시가 창고와 함께 등록되었습니다.')
+      const { auth } = await import('@/lib/firebase');
+      const token = await auth.currentUser?.getIdToken();
+      const idempotency_key = crypto.randomUUID();
+
+      const response = await fetch('/api/trade/production-orders', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          idempotency_key,
+          product_id: orderForm.bom_id,
+          product_name: bom?.product_name || "Unknown",
+          branch_id: orderForm.warehouse_id, // Map warehouse to branch id for now to pass schema
+          quantity: Number(orderForm.qty),
+          due_date: orderForm.planned_date,
+          bom_items: requiredMaterials || []
+        })
+      });
+
+      if (!response.ok) {
+        if (response.status === 409) {
+           toast.error("이미 처리중인 요청입니다. (중복 방지)");
+           return;
+        }
+        throw new Error('API Request Failed');
+      }
+
+      toast.success('생산지시가 성공적으로 등록되었습니다.')
       setShowOrderForm(false)
       setOrderForm({ bom_id: '', bom_name: '', qty: '', planned_date: '', warehouse_id: '', memo: '' })
       loadAll()
-    } catch (e) { console.error(e); toast.error('등록 실패') }
+    } catch (e) { 
+      console.error(e); 
+      toast.error('생산지시 등록 중 오류가 발생했습니다.') 
+    }
   }
 
   const handleBomMove = async (bomId: string, targetWarehouseIds: string[]) => {

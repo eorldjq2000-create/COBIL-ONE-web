@@ -75,17 +75,37 @@ export function useExpenseDashboard() {
     loadExpenses();
   }, [loadExpenses]);
 
-  // 지출 등록 핸들러
+  // 지출 등록 핸들러 (API-First Migration)
   const handleAddExpense = async (data: Omit<ExpenseItem, "id">) => {
     if (!appUser?.company_code) return;
-    const cc = appUser.company_code;
 
     try {
-      await addDoc(collection(db, "Companies", cc, "Expenses"), {
-        ...data,
-        amount: Number(data.amount),
-        created_at: serverTimestamp()
+      const { auth } = await import('@/lib/firebase');
+      const token = await auth.currentUser?.getIdToken();
+      
+      // 멱등성 키 발급 (더블 클릭 방지)
+      const idempotency_key = crypto.randomUUID();
+
+      const response = await fetch('/api/finance/expenses', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          ...data,
+          idempotency_key
+        })
       });
+
+      if (!response.ok) {
+        if (response.status === 409) {
+           toast.error("이미 처리중인 요청입니다. (중복 방지)");
+           return;
+        }
+        throw new Error('API Request Failed');
+      }
+
       toast.success(`${data.category === "FIXED" ? "고정" : "변동"} 지출이 성공적으로 등록되었습니다.`);
       loadExpenses();
     } catch (err) {
@@ -94,18 +114,34 @@ export function useExpenseDashboard() {
     }
   };
 
-  // 지출 삭제 핸들러
+  // 지출 내역 삭제 핸들러 (API-First Migration)
   const handleDeleteExpense = async (id: string) => {
     if (!confirm("해당 지출 내역을 삭제하시겠습니까?") || !appUser?.company_code) return;
-    const cc = appUser.company_code;
 
     try {
-      await deleteDoc(doc(db, "Companies", cc, "Expenses", id));
+      const { auth } = await import('@/lib/firebase');
+      const token = await auth.currentUser?.getIdToken();
+
+      const response = await fetch(`/api/finance/expenses?id=${id}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+
+      if (!response.ok) {
+        if (response.status === 403) {
+           toast.error("삭제 권한이 없습니다.");
+           return;
+        }
+        throw new Error('API Request Failed');
+      }
+
       toast.success("지출 내역 삭제 완료");
       loadExpenses();
     } catch (err) {
       console.error(err);
-      toast.error("지출 삭제 실패");
+      toast.error("지출 내역 삭제 실패");
     }
   };
 

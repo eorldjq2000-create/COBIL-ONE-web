@@ -163,7 +163,7 @@ service cloud.firestore {
 
       match /Inventory_Lists/{listId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
-        allow create, update: if isAuthenticated() && belongsToCompany(companyCode) && canManageWarehouse();
+        allow create, update: if isAuthenticated() && belongsToCompany(companyCode) && canManageWarehouse() && request.resource.data.get('company_code', null) == getUserCompanyCode() && hasBranchAccess(request.resource.data.get('branch_id', null));
       }
       
 
@@ -254,13 +254,13 @@ service cloud.firestore {
       // [LEGACY DEBT] 하단 신형 포맷 고도화 예정 (Phase 4 대상)
       // ==========================================
       match /Projects/{projectId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
       }
 
       // 영업 & 구매 주문
       match /SalesOrders/{docId} {
-        allow get: if isAuthenticated() && belongsToCompany(companyCode);
-        allow list: if isAuthenticated() && belongsToCompany(companyCode) && request.query.limit <= 100;
+        allow get: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
+        allow list: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null)) && request.query.limit <= 100;
         // 쓰기는 API에서 처리 (API-First Rule)
       }
 
@@ -271,32 +271,32 @@ service cloud.firestore {
           (request.auth.token.rankWeight != null && request.auth.token.rankWeight >= 50) || 
           isMaster() || isAdmin() ||
           // 동일 지점 소속인 경우만 열람 허용 (비용 Zero 검증)
-          resource.data.branch == request.auth.token.branch
+          hasBranchAccess(resource.data.get('branch_id', null))
         );
         
         match /Items/{itemId} {
-          allow read: if isAuthenticated() && belongsToCompany(companyCode);
+          allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
         }
       }
 
       // 생산 BOM
       match /BOM/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
       }
 
       // 생산지시
       match /ProductionOrders/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
       }
 
       // 재고 (Inventory - 생산 연동 신규)
       match /Inventory/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
       }
 
       // 입출고 내역 (InventoryTransactions - 신규 트랜잭션용)
       match /Inventory_Transactions/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
       }
 
       // 근태 (본인 또는 HR 관리자)
@@ -319,54 +319,54 @@ service cloud.firestore {
 
       // 전자결재
       match /Approvals/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
       }
 
       // 회계 계정과목
       match /Accounts/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
       }
 
       // 일반전표
       match /JournalEntries/{docId} {
-        allow get: if isAuthenticated() && belongsToCompany(companyCode);
-        allow list: if isAuthenticated() && belongsToCompany(companyCode) && request.query.limit <= 100;
-        allow write: if isAuthenticated() && belongsToCompany(companyCode);
+        allow get: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
+        allow list: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null)) && request.query.limit <= 100;
+        allow write: if isAuthenticated() && belongsToCompany(companyCode) && request.resource.data.get('company_code', null) == getUserCompanyCode() && hasBranchAccess(request.resource.data.get('branch_id', null));
       }
 
       // [신설] 반품
       match /Returns/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
       }
 
       // [신설] 출하
       match /Shipments/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
       }
 
       match /PurchaseRequests/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
       }
       match /WorkOrders/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
       }
       match /OrderRequests/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
       }
       match /MrpSummaries/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
       }
 
       // [신설] 품질 클레임
       match /QualityClaims/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
       }
 
       // [신설] 견적
       match /Estimates/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
         match /Items/{itemId} {
-          allow read: if isAuthenticated() && belongsToCompany(companyCode);
+          allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
         }
       }
 
@@ -390,23 +390,23 @@ service cloud.firestore {
 
       // [신설] 미수금 원장
       match /clientReceivables/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
       }
 
       // [신설] 컬렉션
       match /Collections/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
       }
 
       // [신설] 재고폴더
       match /Inventory_Folders/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
-        allow create, update: if isAuthenticated() && belongsToCompany(companyCode) && canManageWarehouse();
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
+        allow create, update: if isAuthenticated() && belongsToCompany(companyCode) && canManageWarehouse() && request.resource.data.get('company_code', null) == getUserCompanyCode() && hasBranchAccess(request.resource.data.get('branch_id', null));
       }
 
       // 감사 추적 로그 WORM(Write Once, Read Many) 불변 처리
       match /AuditTrailLogs/{logId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
       }
       
       // [Phase 8] 전방위 감사 로그 (CCTV)

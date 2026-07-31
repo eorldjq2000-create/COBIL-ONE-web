@@ -111,47 +111,55 @@ export function useSalesOrders() {
 
   const createOrder = async (clientId: string, estimateId: string, deliveryDate: string, memo: string, items: OrderItem[]) => {
     if (!appUser?.company_code || !clientId || !deliveryDate) {
-      toast.error("필수 정보를 입력해 주세요.")
+      toast.error("필수 정보를 입력해주세요")
       return false
     }
 
     const companyCode = appUser.company_code
     const client = clients.find(c => c.id === clientId)
     const estimate = estimates.find(e => e.id === estimateId)
-    const total = items.reduce((sum, item) => sum + (item.qty * item.unit_price), 0)
-    const orderNum = `SO-${Date.now().toString().substring(6)}`
+    
+    const mappedItems = items.map((item, index) => ({
+      item_id: `item_${index}`,
+      item_name: item.item_name,
+      quantity: item.qty,
+      price: item.unit_price
+    }));
 
     try {
-      const orderRef = await addDoc(collection(db, "Companies", companyCode, "SalesOrders"), {
-        order_number: orderNum,
-        client_id: clientId,
-        client_name: client?.client_name || "Unknown",
-        estimate_id: estimateId === "NONE" ? null : estimateId,
-        estimate_number: estimateId === "NONE" ? null : estimate?.estimate_number,
-        total_amount: total,
-        delivery_date: deliveryDate,
-        status: "PENDING",
-        memo: memo.trim(),
-        created_at: serverTimestamp(),
-        created_by: appUser.uid
-      })
+      const { auth } = await import('@/lib/firebase');
+      const token = await auth.currentUser?.getIdToken();
+      const idempotency_key = crypto.randomUUID();
 
-      await Promise.all(
-        items.map(item =>
-          addDoc(collection(db, "Companies", companyCode, "SalesOrders", orderRef.id, "Items"), {
-            item_name: item.item_name,
-            qty: item.qty,
-            unit_price: item.unit_price,
-            created_at: serverTimestamp()
-          })
-        )
-      )
+      const response = await fetch('/api/trade/sales-orders', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          idempotency_key,
+          client_id: clientId,
+          client_name: client?.client_name || "Unknown",
+          branch_id: appUser.branch || "본사",
+          delivery_date: deliveryDate,
+          items: mappedItems
+        })
+      });
 
-      toast.success(`수주 번호 ${orderNum} 건 등록이 완수되었습니다.`)
+      if (!response.ok) {
+        if (response.status === 409) {
+           toast.error("이미 처리중인 요청입니다. (중복 방지)");
+           return false;
+        }
+        throw new Error('API Request Failed');
+      }
+
+      toast.success("영업 수주가 성공적으로 등록되었습니다.")
       return true
     } catch (err) {
       console.error(err)
-      toast.error("수주 등록 도중 오류가 발생했습니다.")
+      toast.error("수주 등록 중 오류가 발생했습니다.")
       return false
     }
   }

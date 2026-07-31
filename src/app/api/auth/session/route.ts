@@ -1,33 +1,43 @@
 import { NextRequest, NextResponse } from "next/server";
+import { authService } from "@/services/auth.service";
+import { z } from "zod";
+
+const sessionSchema = z.object({
+  idToken: z.string().min(1)
+});
 
 export async function POST(request: NextRequest) {
   try {
-    const { token } = await request.json();
-    if (!token) {
-      return NextResponse.json({ error: "Missing token" }, { status: 400 });
+    const origin = request.headers.get("origin") || request.headers.get("referer");
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+    
+    // CSRF Protection
+    if (origin && !origin.startsWith(siteUrl) && !origin.includes("cobil.kr") && !origin.includes("localhost")) {
+      console.warn(`CSRF blocked from origin: ${origin}`);
+      return NextResponse.json({ error: "CSRF Token missing or invalid origin" }, { status: 403 });
     }
 
-    const response = NextResponse.json({ success: true });
-    
-    // Set HTTP-Only Cookie with Strict SameSite and Secure flag
-    response.cookies.set({
-      name: "session_token",
-      value: token,
+    const body = await request.json();
+    const { idToken } = sessionSchema.parse(body);
+
+    const { sessionCookie, expiresIn } = await authService.createSessionCookie(idToken);
+
+    const response = NextResponse.json({ success: true }, { status: 200 });
+
+    response.cookies.set("session", sessionCookie, {
+      maxAge: expiresIn / 1000, 
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
-      sameSite: "strict", // Strict sameSite setting for XSS/CSRF defense
       path: "/",
-      maxAge: 60 * 60 * 24 * 7 // 7 days
+      sameSite: "lax", 
     });
 
     return response;
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return NextResponse.json({ error: "잘못된 입력입니다." }, { status: 400 });
+    }
+    console.error("Session creation error:", error);
+    return NextResponse.json({ error: "시스템 처리 중 오류가 발생했습니다. (Err-500)" }, { status: 500 });
   }
-}
-
-export async function DELETE() {
-  const response = NextResponse.json({ success: true });
-  response.cookies.delete("session_token");
-  return response;
 }

@@ -103,35 +103,46 @@ export function usePurchaseOrders() {
 
   const createPO = async (supplierId: string, requestDate: string, memo: string, items: POItem[], approvalLine: ApprovalStep[]) => {
     if (!appUser?.company_code || !supplierId || !requestDate) return false
-    const total = items.reduce((sum, item) => sum + (item.qty * item.unit_price), 0)
+    
     const supplier = suppliers.find(s => s.id === supplierId)
-    const poNum = `PO-${Date.now().toString().substring(6)}`
+    
+    const mappedItems = items.map((item, index) => ({
+      item_id: `po_item_${index}`, 
+      item_name: item.item_name,
+      quantity: item.qty,
+      price: item.unit_price
+    }));
 
     try {
-      const poRef = await addDoc(collection(db, "Companies", appUser.company_code, "PurchaseOrders"), {
-        po_number: poNum,
-        supplier_id: supplierId,
-        supplier_name: supplier?.client_name || "Unknown",
-        total_amount: total,
-        request_date: requestDate,
-        status: approvalLine.length === 0 ? "PENDING_INBOUND" : "PENDING_APPROVAL",
-        memo: memo.trim(),
-        branch: appUser.branch || 'HQ',
-        created_by: appUser.uid,
-        created_at: serverTimestamp(),
-        pending_since: serverTimestamp(),
-        approval_line: approvalLine,
-        current_step_index: 0
-      })
+      const { auth } = await import('@/lib/firebase');
+      const token = await auth.currentUser?.getIdToken();
+      const idempotency_key = crypto.randomUUID();
 
-      const batchPromises = items.map(item =>
-        addDoc(collection(db, "Companies", appUser.company_code!, "PurchaseOrders", poRef.id, "Items"), {
-          ...item, created_at: serverTimestamp()
+      const response = await fetch('/api/trade/purchase-orders', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          idempotency_key,
+          vendor_id: supplierId,
+          vendor_name: supplier?.client_name || "Unknown",
+          branch_id: appUser.branch || 'HQ',
+          expected_date: requestDate,
+          items: mappedItems
         })
-      )
-      await Promise.all(batchPromises)
+      });
+
+      if (!response.ok) {
+        if (response.status === 409) {
+           toast.error("이미 처리중인 요청입니다. (중복 방지)");
+           return false;
+        }
+        throw new Error('API Request Failed');
+      }
       
-      toast.success(`발주 기안 번호 ${poNum} 건이 상신되었습니다.`)
+      toast.success("발주 기안이 성공적으로 상신되었습니다.")
       return true
     } catch (err) {
       console.error(err)

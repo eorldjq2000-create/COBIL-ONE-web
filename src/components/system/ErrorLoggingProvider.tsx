@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 
-// 마스킹할 민감 키워드 정규식
+// 4. 로그 내 민감 정보(PII/Token) 자동 정제 (Sanitization)
 const PII_REGEX = /(password|token|secret|auth|rrn|jumin|social|key|credential)["'\s:=]+([^"'\s,&}]+)/gi;
 
 function sanitizeError(errorString: string): string {
@@ -20,19 +20,9 @@ export default function ErrorLoggingProvider({
   const errorMapRef = useRef<Map<string, { count: number; firstSeen: number }>>(new Map());
 
   useEffect(() => {
-    // F12 콘솔 에러 마스킹 (Production 환경)
-    if (process.env.NODE_ENV === 'production') {
-      const originalConsoleError = console.error;
-      console.error = (...args: any[]) => {
-        // 내부 릴레이 API 전송용으로만 남기고 F12 콘솔 표출 차단 또는 난독화
-        originalConsoleError('[ERR_AUTH_401] or [ERR_SYSTEM] - See system logs for details.');
-      };
-      
-      const originalConsoleWarn = console.warn;
-      console.warn = (...args: any[]) => {
-        originalConsoleWarn('[WARN] - See system logs for details.');
-      };
-    }
+    const originalConsoleError = console.error;
+    const originalConsoleWarn = console.warn;
+    let isHandlingError = false; // 1. 재귀 호출 원천 차단 플래그
 
     const handleError = async (
       message: string,
@@ -41,36 +31,37 @@ export default function ErrorLoggingProvider({
       colno?: number,
       errorObj?: Error | null
     ) => {
-      // 1. 무시할 에러 필터링
-      if (!window.navigator.onLine) return; // 오프라인 네트워크 에러 무시
-      if (message.includes("ChunkLoadError")) return; // 배포 시 청크 로드 에러 무시
-
-      const errorMsg = errorObj?.message || message;
-      const stack = errorObj?.stack || "";
+      if (isHandlingError) return;
       
-      // 2. Client-side PII 마스킹
-      const sanitizedMessage = sanitizeError(errorMsg);
-      const sanitizedStack = sanitizeError(stack);
+      // 무시할 에러 필터링
+      if (!window.navigator.onLine) return; 
+      if (message.includes("ChunkLoadError")) return;
 
-      const errorKey = sanitizedMessage + (source || window.location.href);
-      const now = Date.now();
-      const currentMap = errorMapRef.current;
-
-      // 3. Log Flooding 방지 (Throttling: 1분당 최대 5회)
-      let record = currentMap.get(errorKey);
-      if (!record || now - record.firstSeen > 60000) {
-        // 1분이 지나면 리셋
-        record = { count: 0, firstSeen: now };
-        currentMap.set(errorKey, record);
-      }
-      record.count++;
-      
-      if (record.count > 5) {
-        return; // 1분에 5번을 초과하는 동일 에러는 전송 거부
-      }
-
-      // 4. 백엔드로 에러 전송
+      isHandlingError = true;
       try {
+        const errorMsg = errorObj?.message || message;
+        const stack = errorObj?.stack || "";
+        
+        // PII 마스킹
+        const sanitizedMessage = sanitizeError(errorMsg);
+        const sanitizedStack = sanitizeError(stack);
+
+        const errorKey = sanitizedMessage + (source || window.location.href);
+        const now = Date.now();
+        const currentMap = errorMapRef.current;
+
+        // 3. 네트워크 마비 방지 (Rate Limiting) - 1분에 5회까지만
+        let record = currentMap.get(errorKey);
+        if (!record || now - record.firstSeen > 60000) {
+          record = { count: 0, firstSeen: now };
+          currentMap.set(errorKey, record);
+        }
+        record.count++;
+        
+        if (record.count > 5) {
+          return; // Throttling 캡 초과 시 드랍
+        }
+
         await fetch("/api/system/error-logs", {
           method: "POST",
           headers: {
@@ -89,10 +80,38 @@ export default function ErrorLoggingProvider({
           }),
         });
       } catch (e) {
-        // 에러 전송 실패 시 무시 (무한 루프 방지)
-        console.error("Failed to send error log", e);
+        // 전송 실패 시 originalConsoleError 만 사용하여 재귀 루프 차단
+        originalConsoleError("Failed to relay error:", e);
+      } finally {
+        isHandlingError = false;
       }
     };
+
+    // 2. 개발(Dev) 환경과 운영(Prod) 환경의 명확한 분리
+    if (process.env.NODE_ENV === 'production') {
+      console.error = (...args: any[]) => {
+        // 백그라운드 릴레이는 원본 정보로 진행
+        const strArgs = args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ');
+        handleError(strArgs);
+
+        // F12 콘솔 표출은 카테고리화된 마스킹 문자열로 오버라이딩
+        let maskCode = "[ERR_SYS_999]";
+        const lowerStr = strArgs.toLowerCase();
+        if (lowerStr.includes('permission') || lowerStr.includes('auth') || lowerStr.includes('unauthorized')) {
+          maskCode = "[ERR_AUTH_403]";
+        } else if (lowerStr.includes('fetch') || lowerStr.includes('network') || lowerStr.includes('failed to fetch')) {
+          maskCode = "[ERR_NET_500]";
+        } else if (lowerStr.includes('firebase') || lowerStr.includes('firestore')) {
+          maskCode = "[ERR_DB_500]";
+        }
+        
+        originalConsoleError(`${maskCode} - 관리자에게 문의하세요.`);
+      };
+      
+      console.warn = (...args: any[]) => {
+        originalConsoleWarn('[WARN_SYS] - 관리자에게 문의하세요.');
+      };
+    }
 
     const onWindowError = (event: ErrorEvent) => {
       handleError(event.message, event.filename, event.lineno, event.colno, event.error);
@@ -118,6 +137,10 @@ export default function ErrorLoggingProvider({
     window.addEventListener("unhandledrejection", onUnhandledRejection);
 
     return () => {
+      if (process.env.NODE_ENV === 'production') {
+        console.error = originalConsoleError;
+        console.warn = originalConsoleWarn;
+      }
       window.removeEventListener("error", onWindowError);
       window.removeEventListener("unhandledrejection", onUnhandledRejection);
     };
