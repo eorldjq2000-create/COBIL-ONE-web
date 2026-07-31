@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { adminDb, adminAuth } from "@/lib/firebaseAdmin";
+import { adminDb } from "@/lib/firebaseAdmin";
 import { FieldValue } from 'firebase-admin/firestore';
+
+import { verifyFirebaseIdToken } from "@/lib/verify-firebase-token";
 
 async function verifyAuth(req: NextRequest) {
   const authHeader = req.headers.get("Authorization");
@@ -8,7 +10,9 @@ async function verifyAuth(req: NextRequest) {
     throw new Error("Unauthorized");
   }
   const token = authHeader.split("Bearer ")[1];
-  return await adminAuth.verifyIdToken(token);
+  const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+  if (!projectId) throw new Error("Project ID missing");
+  return await verifyFirebaseIdToken(token, projectId);
 }
 
 export async function POST(req: NextRequest) {

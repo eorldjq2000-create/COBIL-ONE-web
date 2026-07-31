@@ -1,4 +1,5 @@
-import { adminAuth, adminDb } from '@/lib/firebaseAdmin';
+import { adminDb } from '@/lib/firebaseAdmin';
+import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
 import { NextResponse } from 'next/server';
 import { UserPermissions, AppUser } from '@/contexts/AuthContext';
 import { hasPermission } from './permissions';
@@ -15,7 +16,9 @@ export async function withApiAuth(
     }
 
     const token = authHeader.split('Bearer ')[1];
-    const decodedToken = await adminAuth.verifyIdToken(token);
+    const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+    if (!projectId) throw new Error("Project ID missing");
+    const decodedToken = await verifyFirebaseIdToken(token, projectId);
 
     // [Idempotency Check] 5분 논리적 대조 방어 (오프라인 큐 예외 처리)
     const idempotencyKey = req.headers.get('Idempotency-Key');
