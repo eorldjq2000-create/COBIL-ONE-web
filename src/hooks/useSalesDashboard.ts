@@ -140,7 +140,10 @@ export function useSalesDashboard() {
     });
 
     try {
-      const listsSnap = await getDocs(query(collection(db, "Companies", cc, "Inventory_Lists")));
+      const listsSnap = await getDocs(query(
+        collection(db, "Companies", cc, "Inventory_Lists"),
+        where("is_deleted", "==", false)
+      ));
       const listsDocs = listsSnap.docs;
 
       const itemSnaps = await Promise.all(

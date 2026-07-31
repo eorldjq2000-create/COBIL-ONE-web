@@ -222,7 +222,10 @@ export function useMydbDashboard() {
   // Fetch lists
   useEffect(() => {
     if (!db || !appUser?.company_code) return;
-    const listsQuery = query(collection(db, "Companies", appUser.company_code, "Inventory_Lists"));
+    const listsQuery = query(
+      collection(db, "Companies", appUser.company_code, "Inventory_Lists"),
+      where("is_deleted", "==", false)
+    );
 
     const unsubscribeLists = onSnapshot(listsQuery, (snapshot) => {
       const fetchedLists = snapshot.docs.map(doc => ({ list_id: doc.id, list_name: doc.data().list_name }));

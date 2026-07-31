@@ -75,8 +75,11 @@ function TransactionsContent() {
   // Fetch Lists
   useEffect(() => {
     if (!db || !appUser?.company_code) return
-    const companyCode = appUser.company_code
-    const listsQuery = query(collection(db, "Companies", companyCode, "Inventory_Lists"))
+    const company_code = appUser.company_code
+    const listsQuery = query(
+      collection(db, "Companies", company_code, "Inventory_Lists"),
+      where("is_deleted", "==", false)
+    )
     const unsubLists = onSnapshot(listsQuery, snap => {
       const fetchedLists = snap.docs.map(doc => ({ list_id: doc.id, list_name: doc.data().list_name || "이름 없음" }));
       fetchedLists.sort((a, b) => a.list_name.localeCompare(b.list_name));
@@ -88,18 +91,18 @@ function TransactionsContent() {
   // Fetch Transactions
   useEffect(() => {
     if (!db || !appUser?.company_code || !selectedMonth) return
-    const companyCode = appUser.company_code
+    const company_code = appUser.company_code
     setLoading(true)
 
     const q = query(
-      collection(db, "Companies", companyCode, "Inventory_Transactions"),
+      collection(db, "Companies", company_code, "Transactions"),
       where("date", ">=", `${selectedMonth}-01`),
       where("date", "<=", `${selectedMonth}-31`)
     )
     
     // 호환성을 위해 구버전 Inventory_Transactions 도 같이 가져옴
     const oldQ = query(
-      collection(db, "Companies", companyCode, "Inventory_Transactions"),
+      collection(db, "Companies", company_code, "Inventory_Transactions"),
       where("month", "==", selectedMonth)
     )
 

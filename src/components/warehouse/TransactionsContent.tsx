@@ -3,7 +3,7 @@ import React from "react";
 import { Suspense } from "react"
 
 import { useEffect, useState } from "react"
-import { collection, query, onSnapshot } from "firebase/firestore"
+import { collection, query, onSnapshot, where } from "firebase/firestore"
 import { db } from "@/lib/firebase"
 import { useAuth } from "@/contexts/AuthContext"
 import { ClipboardList, Search, ArrowRightLeft, ArrowDownToLine, ArrowUpFromLine, Calendar, Package, X, Building } from "lucide-react"
@@ -65,8 +65,11 @@ export default function TransactionsContent() {
   // Fetch Warehouse Lists
   useEffect(() => {
     if (!db || !appUser?.company_code) return
-    const companyCode = appUser.company_code
-    const listsQuery = query(collection(db, "Companies", companyCode, "Inventory_Lists"))
+    const company_code = appUser.company_code
+    const listsQuery = query(
+      collection(db, "Companies", company_code, "Inventory_Lists"),
+      where("is_deleted", "==", false)
+    )
     const unsubLists = onSnapshot(listsQuery, snap => {
       const fetchedLists = snap.docs.map(doc => ({ list_id: doc.id, list_name: doc.data().list_name || "이름 없음" }));
       fetchedLists.sort((a, b) => a.list_name.localeCompare(b.list_name));
@@ -85,10 +88,10 @@ export default function TransactionsContent() {
   // Fetch Transactions — company_code 기준 전체 조회 후 클라이언트에서 월 필터링 (all이면 전체)
   useEffect(() => {
     if (!db || !appUser?.company_code) return
-    const companyCode = appUser.company_code
+    const company_code = appUser.company_code
     setLoading(true)
 
-    const q = query(collection(db, "Companies", companyCode, "Inventory_Transactions"))
+    const q = query(collection(db, "Companies", company_code, "Inventory_Transactions"))
 
     const unsub = onSnapshot(q, (snapshot) => {
       const allData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as any[];

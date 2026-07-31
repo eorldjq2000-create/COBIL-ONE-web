@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react'
 import { db } from '@/lib/firebase'
 import { 
   collection, getDocs, addDoc, updateDoc, doc, 
-  serverTimestamp, writeBatch 
+  serverTimestamp, writeBatch, query, where 
 } from 'firebase/firestore'
 import { toast } from 'sonner'
 import { useSearchParams, useRouter } from 'next/navigation'
@@ -104,12 +104,15 @@ export function useProduction() {
     const cc = appUser.company_code
     try {
       const [whSnap, bomSnap, orderSnap] = await Promise.all([
-        getDocs(collection(db, 'Companies', cc, 'Inventory_Lists')),
+        getDocs(query(collection(db, 'Companies', cc, 'Inventory_Lists'), where("is_deleted", "==", false))),
         getDocs(collection(db, 'Companies', cc, 'BOM')),
         getDocs(collection(db, 'Companies', cc, 'ProductionOrders'))
       ])
 
-      const fetchedWarehouses: any[] = whSnap.docs.map(d => ({ id: d.id, name: d.data().list_name || '이름 없음', ...d.data() }))
+      const fetchedWarehouses: any[] = whSnap.docs.map(d => {
+        const data = d.data() as any;
+        return { id: d.id, name: data.list_name || '이름 없음', ...data }
+      })
       fetchedWarehouses.sort((a, b) => a.name.localeCompare(b.name))
       setWarehouses(fetchedWarehouses)
 

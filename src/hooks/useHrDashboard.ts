@@ -102,7 +102,8 @@ export function useHrDashboard() {
     setLoading(true);
     try {
       const cc = appUser.company_code;
-      const targetMonth = payrollFilterMonth || new Date().toISOString().slice(0, 7);
+      const kst = new Date(new Date().getTime() + 9 * 60 * 60 * 1000);
+      const targetMonth = payrollFilterMonth || kst.toISOString().slice(0, 7);
       const startDay = targetMonth + "-01";
       const endDay = targetMonth + "-31";
       
@@ -289,7 +290,12 @@ export function useHrDashboard() {
     }
   }, [appUser?.company_code, appUser?.uid, appUser?.user_name, (appUser as any)?.name, canViewAllPayroll, payrollFilterMonth]);
 
-  useEffect(() => { loadAll(); }, [loadAll]);
+  useEffect(() => { 
+    loadAll(); 
+    const handleUpdate = () => loadAll();
+    window.addEventListener('hr_attendance_updated', handleUpdate);
+    return () => window.removeEventListener('hr_attendance_updated', handleUpdate);
+  }, [loadAll]);
 
   const toggleBranch = (branch: string) => setExpandedBranches(prev => ({ ...prev, [branch]: prev[branch] !== false ? false : true }));
 
@@ -307,6 +313,7 @@ export function useHrDashboard() {
       if (!window.confirm("퇴근 처리하시겠습니까?")) return;
       await updateDoc(doc(db, "Companies", cc, "Attendance", existing.id), { check_out: currentTime, updated_at: serverTimestamp() });
       toast.success("퇴근 처리 완료");
+      window.dispatchEvent(new Event('hr_attendance_updated'));
     } else {
       if (!window.confirm("출근 처리하시겠습니까?")) return;
       await addDoc(collection(db, "Companies", cc, "Attendance"), {
@@ -316,12 +323,14 @@ export function useHrDashboard() {
         created_at: serverTimestamp(),
       });
       toast.success("출근 처리 완료");
+      window.dispatchEvent(new Event('hr_attendance_updated'));
     }
     loadAll();
   };
 
   const handleDownloadPayrollLedger = () => {
-    const targetMonth = payrollFilterMonth || new Date().toISOString().slice(0, 7);
+    const kst = new Date(new Date().getTime() + 9 * 60 * 60 * 1000);
+    const targetMonth = payrollFilterMonth || kst.toISOString().slice(0, 7);
     const ledgerData: any[] = [];
     ledgerData.push([targetMonth + " 귀속 급여대장 (지점 통합)"]);
     ledgerData.push([]);
