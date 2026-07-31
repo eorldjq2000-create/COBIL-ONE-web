@@ -71,7 +71,23 @@ export default function TransactionsContent() {
       where("is_deleted", "==", false)
     )
     const unsubLists = onSnapshot(listsQuery, snap => {
-      const fetchedLists = snap.docs.map(doc => ({ list_id: doc.id, list_name: doc.data().list_name || "이름 없음" }));
+      let fetchedLists = snap.docs.map(doc => {
+        const data = doc.data()
+        const b = data.branch_id || "공통"
+        return { 
+          list_id: doc.id, 
+          list_name: `[${b}] ${data.list_name || "이름 없음"}`,
+          branch_id: b
+        }
+      });
+      
+      if (appUser?.rank !== "대표" && appUser?.role !== "master") {
+        const userBranch = appUser?.branch || "공통";
+        fetchedLists = fetchedLists.filter(list => 
+          list.branch_id === "공통" || list.branch_id === userBranch
+        );
+      }
+
       fetchedLists.sort((a, b) => a.list_name.localeCompare(b.list_name));
       setLists(fetchedLists);
     })

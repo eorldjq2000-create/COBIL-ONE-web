@@ -63,22 +63,26 @@ export function useBranchTransfer() {
           where("is_deleted", "==", false)
         )
         const snap = await getDocs(q)
-        const fetched = snap.docs.map(doc => ({
-          list_id: doc.id,
-          list_name: doc.data().list_name,
-          branch_id: doc.data().branch_id || null
-        }))
-        fetched.sort((a, b) => a.list_name.localeCompare(b.list_name))
-
-        const isHQAuth = appUser.role === 'master' || appUser.role === 'admin' || appUser.branch === 'HQ' || appUser.branch === '본사' || appUser.custom_permissions?.canViewAllBranches
-        const filteredBranches = fetched.filter(item => {
-          // 1. 매핑 지점이 없으면 공용 창고 -> 모든 직원이 다 조회 가능
-          if (!item.branch_id) return true
-          // 2. 본사 소속 및 대표/마스터 권한은 전부 조회 가능
-          if (isHQAuth) return true
-          // 3. 지사 사용자는 자기 지점과 매핑된 창고만 조회 가능
-          return item.branch_id === appUser.branch || item.list_name === appUser.branch
+        const fetched = snap.docs.map(doc => {
+          const data = doc.data()
+          const b = data.branch_id || "공통"
+          const displayName = `[${b}] ${data.list_name}`
+          return {
+            list_id: doc.id,
+            list_name: displayName,
+            branch_id: b
+          }
         })
+
+        let filteredBranches = fetched
+        if (appUser?.rank !== "대표" && appUser?.role !== "master") {
+          const userBranch = appUser?.branch || "공통"
+          filteredBranches = fetched.filter(item => 
+            item.branch_id === "공통" || item.branch_id === userBranch
+          )
+        }
+        
+        filteredBranches.sort((a, b) => a.list_name.localeCompare(b.list_name))
 
         setBranches(filteredBranches)
       } catch (error) {

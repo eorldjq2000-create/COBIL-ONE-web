@@ -26,6 +26,7 @@ export interface Item {
 export interface InventoryList {
   list_id: string;
   list_name: string;
+  branch_id?: string;
 }
 
 export type DashboardTabType = 'ai' | 'calendar' | 'inventory';
@@ -228,14 +229,32 @@ export function useMydbDashboard() {
     );
 
     const unsubscribeLists = onSnapshot(listsQuery, (snapshot) => {
-      const fetchedLists = snapshot.docs.map(doc => ({ list_id: doc.id, list_name: doc.data().list_name }));
+      let fetchedLists = snapshot.docs.map(doc => {
+        const data = doc.data();
+        const branchId = data.branch_id || "공통";
+        const displayName = `[${branchId}] ${data.list_name}`;
+        return { 
+          list_id: doc.id, 
+          list_name: displayName,
+          branch_id: data.branch_id || "공통"
+        };
+      });
+
+      // 지점에 있는 사람은 공통, 자기지점만. 본점(대표/master)은 전부 다.
+      if (appUser?.rank !== "대표" && appUser?.role !== "master") {
+        const userBranch = appUser?.branch || "공통";
+        fetchedLists = fetchedLists.filter(list => 
+          list.branch_id === "공통" || list.branch_id === userBranch
+        );
+      }
+
       fetchedLists.sort((a, b) => a.list_name.localeCompare(b.list_name));
       setLists(fetchedLists);
     }, (error) => {
       console.error("Lists load error:", error);
     });
     return () => unsubscribeLists();
-  }, [appUser?.company_code]);
+  }, [appUser?.company_code, appUser?.rank, appUser?.role, appUser?.branch]);
 
   // Fetch all items count for all employees to enable global inventory search
   useEffect(() => {

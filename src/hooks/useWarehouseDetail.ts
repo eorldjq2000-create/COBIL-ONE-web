@@ -55,7 +55,9 @@ export function useWarehouseDetail(paramsPromise: Promise<{ id: string }>) {
         const listRef = doc(db, "Companies", companyCode, "Inventory_Lists", list_id)
         const listSnap = await getDoc(listRef)
         if (listSnap.exists()) {
-          setListName(listSnap.data().list_name)
+          const data = listSnap.data()
+          const b = data.branch_id || "공통"
+          setListName(`[${b}] ${data.list_name}`)
         } else {
           setListName("알 수 없는 목록")
         }

@@ -109,10 +109,21 @@ export function useProduction() {
         getDocs(collection(db, 'Companies', cc, 'ProductionOrders'))
       ])
 
-      const fetchedWarehouses: any[] = whSnap.docs.map(d => {
+      let fetchedWarehouses: any[] = whSnap.docs.map(d => {
         const data = d.data() as any;
-        return { id: d.id, name: data.list_name || '이름 없음', ...data }
+        const branchId = data.branch_id || "공통";
+        const displayName = `[${branchId}] ${data.list_name}`;
+        return { id: d.id, name: displayName, ...data, branch_id: branchId }
       })
+      
+      // 지점에 있는 사람은 공통, 자기지점만. 본점(대표/master)은 전부 다.
+      if (appUser?.rank !== "대표" && appUser?.role !== "master") {
+        const userBranch = appUser?.branch || "공통";
+        fetchedWarehouses = fetchedWarehouses.filter(w => 
+          w.branch_id === "공통" || w.branch_id === userBranch
+        );
+      }
+
       fetchedWarehouses.sort((a, b) => a.name.localeCompare(b.name))
       setWarehouses(fetchedWarehouses)
 

@@ -144,7 +144,15 @@ export function useSalesDashboard() {
         collection(db, "Companies", cc, "Inventory_Lists"),
         where("is_deleted", "==", false)
       ));
-      const listsDocs = listsSnap.docs;
+      let listsDocs = listsSnap.docs;
+
+      if (appUser?.rank !== "대표" && appUser?.role !== "master") {
+        const userBranch = appUser?.branch || "공통";
+        listsDocs = listsDocs.filter(d => {
+          const b = d.data().branch_id || "공통";
+          return b === "공통" || b === userBranch;
+        });
+      }
 
       const itemSnaps = await Promise.all(
         listsDocs.map(ld => getDocs(collection(db, "Companies", cc, "Lists", ld.id, "Items")))
@@ -153,11 +161,14 @@ export function useSalesDashboard() {
       const items: any[] = [];
       listsDocs.forEach((ld, idx) => {
         const snap = itemSnaps[idx];
+        const b = ld.data().branch_id || "공통";
+        const displayName = `[${b}] ${ld.data().list_name}`;
+        
         snap.forEach(d => {
           items.push({
             id: d.id,
             list_id: ld.id,
-            list_name: ld.data().list_name,
+            list_name: displayName,
             ...d.data()
           });
         });

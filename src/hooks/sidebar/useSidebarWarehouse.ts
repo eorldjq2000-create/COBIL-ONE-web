@@ -34,7 +34,16 @@ export function useSidebarWarehouse(appUser: any) {
     )
     
     const unsubscribe = onSnapshot(listsQuery, (snapshot) => {
-      const data = snapshot.docs.map(doc => ({ list_id: doc.id, ...doc.data() })) as any[]
+      const data = snapshot.docs.map(doc => {
+        const d = doc.data()
+        const b = d.branch_id || "공통"
+        return { 
+          list_id: doc.id, 
+          ...d,
+          branch_id: b,
+          list_name: `[${b}] ${d.list_name}`
+        }
+      }) as any[]
       const getPriority = (branchId: string | null | undefined) => {
         if (!branchId || branchId === '공용') return 1;
         if (branchId === '본사' || branchId === 'HQ') return 2;

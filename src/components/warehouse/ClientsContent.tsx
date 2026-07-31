@@ -110,7 +110,25 @@ export default function ClientsContent() {
     // Fetch Warehouses
     const listsQuery = query(collection(db, "Companies", companyCode, "Inventory_Lists"), where("is_deleted", "==", false))
     const unsubLists = onSnapshot(listsQuery, snap => {
-      setWarehouses(snap.docs.map(doc => ({ id: doc.id, name: doc.data().list_name })).sort((a,b) => a.name.localeCompare(b.name)))
+      let fetched = snap.docs.map(doc => {
+        const data = doc.data()
+        const b = data.branch_id || "공통"
+        return { 
+          id: doc.id, 
+          name: `[${b}] ${data.list_name || "이름 없음"}`,
+          branch_id: b
+        }
+      })
+      
+      if (appUser?.rank !== "대표" && appUser?.role !== "master") {
+        const userBranch = appUser?.branch || "공통";
+        fetched = fetched.filter(list => 
+          list.branch_id === "공통" || list.branch_id === userBranch
+        );
+      }
+      
+      fetched.sort((a,b) => a.name.localeCompare(b.name))
+      setWarehouses(fetched)
     })
 
     return () => {
