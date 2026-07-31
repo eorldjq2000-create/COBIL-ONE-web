@@ -182,8 +182,8 @@ function WarehouseFeed() {
               handleDownloadBackup={handleDownloadBackup}
             />
 
-            {/* 3D/Isometric 랙 위치 트래킹 조감도 마운트 */}
-            <WarehouseLocationRackView />
+            {/* 3D/Isometric 랙 위치 트래킹 조감도 마운트 (개발 예정으로 숨김 처리) */}
+            {/* <WarehouseLocationRackView /> */}
 
             {/* Data Table */}
             <div className="space-y-4">
