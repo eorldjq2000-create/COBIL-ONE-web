@@ -1,6 +1,6 @@
 import useSWR from 'swr';
 import { db, auth } from '@/lib/firebase';
-import { doc, getDoc } from 'firebase/firestore';
+import { useAuth } from '@/contexts/AuthContext';
 import { useFeatureFlags } from '@/contexts/FeatureFlagContext';
 import { DEMO_STATS } from '@/lib/demoData';
 
@@ -26,23 +26,28 @@ const realFetcher = async () => {
 
 export function useMobileDashboardStats(moduleId: string, inView: boolean = true) {
   const { isDemoMode } = useFeatureFlags();
+  const { appUser } = useAuth();
 
-  // isDemoMode=true 이면 SWR key를 null로 설정 → fetch 자체를 스킵
-  // 훅 규칙상 조건부 훅 호출이 불가하기 때문에 key로 분기하는 패턴 사용
-  const swrKey = !isDemoMode && inView ? 'mobile-dashboard-stats' : null;
+  // Auth 토큰 및 회소 코드가 준비 완료되었을 때만 SWR 렌더링 키 설정
+  const isAuthReady = !!auth.currentUser && !!appUser?.company_code;
+  const swrKey = !isDemoMode && inView && isAuthReady ? ['mobile-dashboard-stats', appUser.company_code] : null;
 
   const { data, isLoading } = useSWR(swrKey, realFetcher, {
     refreshInterval:   30000,
     dedupingInterval:  10000,
   });
 
-  // 데모 모드 ON → DEMO_STATS 즉시 반환 (로딩 없음)
+  // 데모 모드 ON → DEMO_STATS 즉시 반환
   if (isDemoMode) {
-    return { value: DEMO_STATS[moduleId] ?? '—', isLoading: false, isError: false };
+    return { value: DEMO_STATS[moduleId] ?? '0', isLoading: false, isError: false };
   }
 
+  const defaultValue = moduleId === 'production' ? '0%' : '0';
+
   return {
-    value:   data ? (data as Record<string, string>)[moduleId] : '...',
+    value:   data && (data as Record<string, string>)[moduleId] !== undefined 
+      ? (data as Record<string, string>)[moduleId] 
+      : (isLoading ? '...' : defaultValue),
     isLoading,
     isError: false,
   };

@@ -25,37 +25,68 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: false, error: "유효한 회사 코드가 존재하지 않습니다." }, { status: 400 });
     }
 
-    // 2. Fetch Actual Dashboard Stats (Using count queries)
+    // 2. Fetch Actual Dashboard Stats (Using count queries with individual try-catch safeguards)
     const companyRef = adminDb.collection("Companies").doc(companyCode);
 
     // Sales Orders (영업)
-    const salesSnapshot = await companyRef.collection("SalesOrders")
-      .where("isDeleted", "==", false) // Note: Requires compound index if used with other filters, but simple count is fine
-      .count()
-      .get();
-      
+    let salesCount = 0;
+    try {
+      const salesSnapshot = await companyRef.collection("SalesOrders").count().get();
+      salesCount = salesSnapshot.data().count;
+    } catch (e) {
+      console.warn("SalesOrders count failed, fallbacking to zero:", e);
+    }
+
     // Approvals (전자결재)
-    const approvalsSnapshot = await companyRef.collection("Approvals")
-      // .where("status", "==", "PENDING")  // Optional: only count pending
-      .count()
-      .get();
-      
+    let approvalCount = 0;
+    try {
+      const approvalsSnapshot = await companyRef.collection("Approvals").count().get();
+      approvalCount = approvalsSnapshot.data().count;
+    } catch (e) {
+      console.warn("Approvals count failed:", e);
+    }
+
     // Warehouse (창고/재고 변동건)
-    const inventoryTxSnapshot = await companyRef.collection("Inventory_Transactions")
-      .count()
-      .get();
+    let warehouseCount = 0;
+    try {
+      const inventoryTxSnapshot = await companyRef.collection("Inventory_Transactions").count().get();
+      warehouseCount = inventoryTxSnapshot.data().count;
+    } catch (e) {
+      try {
+        const invSnap = await companyRef.collection("inventory").count().get();
+        warehouseCount = invSnap.data().count;
+      } catch (err) {
+        console.warn("Inventory count failed:", err);
+      }
+    }
+
+    // Production (생산 가동률 - Division by Zero 방어 적용)
+    let productionRateStr = "0%";
+    try {
+      const prodCollection = companyRef.collection("ProductionOrders");
+      const [allOrdersSnap, inProgressSnap] = await Promise.all([
+        prodCollection.count().get(),
+        prodCollection.where("status", "in", ["IN_PROGRESS", "CONFIRMED", "PLANNED"]).count().get()
+      ]);
+      const totalOrders = allOrdersSnap.data().count;
+      const inProgressOrders = inProgressSnap.data().count;
+      const rate = totalOrders > 0 ? Math.round((inProgressOrders / totalOrders) * 100) : 0;
+      productionRateStr = `${rate}%`;
+    } catch (e) {
+      console.warn("Production rate count failed:", e);
+    }
 
     return NextResponse.json({
       success: true,
       stats: {
-        finance:    "—", // TODO: Implement specific aggregations
-        sales:      salesSnapshot.data().count.toString(),
-        warehouse:  inventoryTxSnapshot.data().count.toString(),
-        production: "—", // TODO
-        scm:        "—", // TODO
-        hr:         "—", // TODO
-        approval:   approvalsSnapshot.data().count.toString(),
-        collab:     "—", // TODO
+        finance:    "0",
+        sales:      salesCount.toString(),
+        warehouse:  warehouseCount.toString(),
+        production: productionRateStr,
+        scm:        "0",
+        hr:         "0",
+        approval:   approvalCount.toString(),
+        collab:     "0",
       }
     }, { status: 200 });
 

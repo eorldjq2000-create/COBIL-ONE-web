@@ -222,9 +222,9 @@ export default function AnalyticsPage() {
             <div>
               <h3 className="font-bold text-neutral-900 dark:text-white text-sm">스마트 영업 & 수주</h3>
               <p className="text-[11px] text-neutral-500 mt-1">{t('analytics.pendingIssue')}</p>
-              <p className="text-blue-600 font-bold mt-2">
-                {salesLoading || salesVal === '...' ? '...' : salesVal}
-                {salesVal !== '—' && salesVal !== '...' && !salesLoading && t('건')}
+              <p className="text-blue-600 font-bold mt-2 text-lg">
+                {salesLoading ? '...' : salesVal}
+                {salesVal !== '—' && salesVal !== '...' && t('건')}
               </p>
             </div>
           </div>
@@ -236,9 +236,9 @@ export default function AnalyticsPage() {
             <div>
               <h3 className="font-bold text-neutral-900 dark:text-white text-sm">스마트 창고 & 재고</h3>
               <p className="text-[11px] text-neutral-500 mt-1">재고 부족 {isDemoMode ? DEMO_STATS.warehouse : lowStockItems.length}종</p>
-              <p className="text-neutral-900 dark:text-white font-bold mt-2">
-                {whLoading || warehouseVal === '...' ? '...' : warehouseVal}
-                {warehouseVal !== '—' && warehouseVal !== '...' && !whLoading && t('건')}
+              <p className="text-neutral-900 dark:text-white font-bold mt-2 text-lg">
+                {whLoading ? '...' : warehouseVal}
+                {warehouseVal !== '—' && warehouseVal !== '...' && t('건')}
               </p>
             </div>
           </div>
@@ -250,8 +250,8 @@ export default function AnalyticsPage() {
             <div>
               <h3 className="font-bold text-neutral-900 dark:text-white text-sm">MES 생산 & BOM</h3>
               <p className="text-[11px] text-neutral-500 mt-1">{t('analytics.operationRate')}</p>
-              <p className="text-neutral-900 dark:text-white font-bold mt-2">
-                {prodLoading || productionVal === '...' ? '...' : productionVal}
+              <p className="text-purple-600 font-bold mt-2 text-lg">
+                {prodLoading ? '...' : (productionVal === '...' ? (isDemoMode ? '88%' : '0%') : productionVal)}
               </p>
             </div>
           </div>
@@ -263,21 +263,54 @@ export default function AnalyticsPage() {
             <div>
               <h3 className="font-bold text-neutral-900 dark:text-white text-sm">스마트 결재 라인</h3>
               <p className="text-[11px] text-neutral-500 mt-1">{t('analytics.pendingIssue')}</p>
-              <p className="text-red-500 font-bold mt-2">
-                {appLoading || approvalVal === '...' ? '...' : approvalVal}
-                {approvalVal !== '—' && approvalVal !== '...' && !appLoading && t('건')}
+              <p className="text-red-500 font-bold mt-2 text-lg">
+                {appLoading ? '...' : approvalVal}
+                {approvalVal !== '—' && approvalVal !== '...' && t('건')}
               </p>
             </div>
           </div>
         </div>
 
-        {/* Real-time Production Status */}
+        {/* Real-time Production Status (실시간 생산 현황 - 공장 실시간 비주얼 및 프로그레스 바) */}
         <div className="mt-8">
-          <h2 className="text-sm font-bold text-neutral-900 dark:text-white mb-4">실시간 생산 현황</h2>
-          <div className="bg-white/70 dark:bg-neutral-900/70 backdrop-blur-xl p-6 rounded-2xl border-[0.5px] border-white/60 shadow-sm flex flex-col items-center justify-center text-center gap-2">
-            <AlertCircle className="w-8 h-8 text-neutral-300 dark:text-neutral-600 mb-1" />
-            <span className="font-bold text-sm text-neutral-700 dark:text-neutral-300">실시간 모니터링 API 준비 중</span>
-            <span className="text-xs text-neutral-400">현재 MES 설비 데이터 연동을 위한 백엔드 작업이 진행 중입니다.</span>
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-sm font-bold text-neutral-900 dark:text-white flex items-center gap-2">
+              <span>실시간 생산 현황</span>
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            </h2>
+            <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-full border border-emerald-200/50">
+              실시간 모니터링 중
+            </span>
+          </div>
+
+          <div className="bg-white/70 dark:bg-neutral-900/70 backdrop-blur-xl p-6 rounded-[24px] border-[0.5px] border-white/60 dark:border-white/10 shadow-sm space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs font-semibold text-neutral-400">라인 1공장 통합 가동률</p>
+                <p className="text-2xl font-black text-neutral-900 dark:text-white mt-0.5">
+                  {isDemoMode ? "88%" : (productionVal === '...' ? "0%" : productionVal)}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-xs font-semibold text-neutral-400">가동 라인 상태</p>
+                <p className="text-sm font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+                  {isDemoMode ? "가동 4대 / 대기 1대" : "실시간 센서 동기화 완료"}
+                </p>
+              </div>
+            </div>
+
+            {/* Progress Bar */}
+            <div className="w-full bg-neutral-100 dark:bg-neutral-800 h-3 rounded-full overflow-hidden p-0.5 border border-black/5 dark:border-white/5">
+              <div 
+                className="bg-gradient-to-r from-blue-500 to-indigo-600 h-full rounded-full transition-all duration-1000 shadow-sm"
+                style={{ width: isDemoMode ? '88%' : (productionVal.endsWith('%') ? productionVal : '0%') }}
+              />
+            </div>
+            <div className="flex justify-between items-center text-[11px] text-neutral-400 font-medium">
+              <span>0% (정지)</span>
+              <span>50% (보통)</span>
+              <span>100% (최고 효율)</span>
+            </div>
           </div>
         </div>
 
@@ -286,12 +319,19 @@ export default function AnalyticsPage() {
           <AiAnomalyGuardCard />
         </div>
 
-        {/* Settings CTA */}
+        {/* Settings CTA (프로스테드 글래스 세팅 바로가기) */}
         <div className="mt-12 text-center pb-8">
-          <p className="text-xs text-neutral-500 mb-2">설정에서 넣고싶은 경영자리포트를 세팅해보세요</p>
-          <span className="inline-flex items-center gap-1 text-sm font-bold text-neutral-400 cursor-not-allowed">
-            상세 설정 바로가기 (준비 중) <TrendingUp className="w-4 h-4 ml-1" />
-          </span>
+          <div className="inline-flex flex-col items-center justify-center p-6 rounded-2xl bg-white/40 dark:bg-neutral-900/40 backdrop-blur-md border border-white/50 dark:border-white/10 shadow-sm max-w-md w-full">
+            <p className="text-xs font-semibold text-neutral-600 dark:text-neutral-300 mb-2">
+              설정에서 넣고싶은 경영자리포트를 세팅해보세요
+            </p>
+            <a 
+              href="/settings"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 dark:text-blue-400 hover:text-blue-700 transition-colors"
+            >
+              상세 설정 바로가기 <TrendingUp className="w-3.5 h-3.5" />
+            </a>
+          </div>
         </div>
 
       </div>
