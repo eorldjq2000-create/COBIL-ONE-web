@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { collection, query, onSnapshot, doc, updateDoc, increment, runTransaction } from "firebase/firestore";
+import { collection, query, onSnapshot, doc, updateDoc, increment, runTransaction, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
@@ -47,19 +47,47 @@ export function useLogisticsPipeline() {
 
     const companyCode = appUser.company_code;
 
-    // 1. 출하 대기열 (수주 확정건)
+    // 1. 출하 대기열 (수주 확정 및 진행 건)
     const ordersRef = collection(db, 'Companies', companyCode, 'Orders');
-    const unsubscribeOrders = onSnapshot(query(ordersRef), (snapshot) => {
+    const ordersQuery = query(
+      ordersRef, 
+      where("company_code", "==", companyCode),
+      where("status", "in", ["CONFIRMED", "PROCESSING", "PICKING"])
+    );
+    
+    const unsubscribeOrders = onSnapshot(ordersQuery, (snapshot) => {
       const orders = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as PipelineOrder));
-      setPendingShipments(orders.filter(o => o.status === "CONFIRMED"));
-      setIsLoading(false); // At least one query returned
+      // 복합 인덱스 생성을 우회하기 위해 클라이언트 단에서 생성일 기준 최신순 정렬
+      orders.sort((a, b) => {
+        const timeA = a.created_at?.toMillis ? a.created_at.toMillis() : 0;
+        const timeB = b.created_at?.toMillis ? b.created_at.toMillis() : 0;
+        return timeB - timeA;
+      });
+      setPendingShipments(orders);
+      setIsLoading(false); 
+    }, (error) => {
+      console.error("Firestore sync error (Orders):", error);
     });
 
-    // 2. 입고 대기열 (발주 확정건 및 가입고건)
+    // 2. 입고 대기열 (발주 확정, 진행 및 가입고건)
     const posRef = collection(db, 'Companies', companyCode, 'PurchaseOrders');
-    const unsubscribePos = onSnapshot(query(posRef), (snapshot) => {
+    const posQuery = query(
+      posRef,
+      where("company_code", "==", companyCode),
+      where("status", "in", ["CONFIRMED", "RECEIVED", "PROCESSING"])
+    );
+
+    const unsubscribePos = onSnapshot(posQuery, (snapshot) => {
       const pos = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as PipelinePurchaseOrder));
-      setPendingReceipts(pos.filter(p => p.status === "CONFIRMED" || p.status === "RECEIVED"));
+      // 메모리 정렬
+      pos.sort((a, b) => {
+        const timeA = a.created_at?.toMillis ? a.created_at.toMillis() : 0;
+        const timeB = b.created_at?.toMillis ? b.created_at.toMillis() : 0;
+        return timeB - timeA;
+      });
+      setPendingReceipts(pos);
+    }, (error) => {
+      console.error("Firestore sync error (PurchaseOrders):", error);
     });
 
     return () => {

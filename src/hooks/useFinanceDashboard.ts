@@ -1,13 +1,14 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import { collection, query, where, getDocs } from "firebase/firestore";
+import { useState, useEffect, useCallback, useMemo } from "react";
+import { collection, query, where, getDocs, doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
 import { DEMO_MARGIN_DATA, DEMO_ACCUM_REVENUE, DEMO_EXPECTED_RECEIVABLES } from "@/lib/demoData";
 import { hasPermission } from "@/utils/permissions";
+import { useQuery } from "@tanstack/react-query";
 
 
 export interface MonthlyMargin {
@@ -22,20 +23,13 @@ export function useFinanceDashboard() {
   const { appUser } = useAuth();
   const { t } = useLanguage();
   const { isDemoMode } = useFeatureFlags();
-  const [loading, setLoading] = useState(true);
+  const { data, isLoading: queryLoading } = useQuery({
+    queryKey: ["financeDashboard", appUser?.company_code],
+    queryFn: async () => {
+      if (!appUser?.company_code) return null;
+      const cc = appUser.company_code;
 
-  
-  const [marginData, setMarginData] = useState<MonthlyMargin[]>([]);
-  const [expectedReceivables, setExpectedReceivables] = useState(0);
-  const [accumRevenue, setAccumRevenue] = useState(0);
-  
-  const loadDashboardData = useCallback(async () => {
-    if (!appUser?.company_code) return;
-    setLoading(true);
-    const cc = appUser.company_code;
-
-    try {
-      // 1. Calculate the past 6 months
+      // 1. Calculate the past 6 months (5 past + 1 current)
       const months: { year: number, month: number, str: string }[] = [];
       const today = new Date();
       for (let i = 5; i >= 0; i--) {
@@ -45,56 +39,51 @@ export function useFinanceDashboard() {
         months.push({ year: yyyy, month: d.getMonth() + 1, str: `${yyyy}-${mm}` });
       }
 
-      const startDate = `${months[0].str}-01`;
-      const endDate = `${months[5].str}-31`;
+      const pastMonths = months.slice(0, 5);
+      const currentMonth = months[5];
 
-      // 2. Fetch Expenses for the past 6 months
-      const expQuery = query(
-        collection(db, "Companies", cc, "Expenses"),
-        where("date", ">=", startDate),
-        where("date", "<=", endDate)
-      );
-      const expSnap = await getDocs(expQuery);
-      
-      const monthlyCogs: Record<string, number> = {};
-      months.forEach(m => monthlyCogs[m.str] = 0);
-      
-      expSnap.docs.forEach(doc => {
-        const data = doc.data();
-        const ym = data.date.slice(0, 7);
-        if (monthlyCogs[ym] !== undefined) {
-          monthlyCogs[ym] += Number(data.amount || 0);
+      // 2. Fetch past 5 months from finance_snapshots (Hybrid Read - 5 documents only)
+      const snapshotPromises = pastMonths.map(async (m) => {
+        const snapRef = doc(db, `Companies/${cc}/finance_snapshots`, m.str);
+        const snap = await getDoc(snapRef);
+        if (snap.exists()) {
+          return { ...snap.data(), str: m.str };
         }
+        return { revenue: 0, expenses: 0, str: m.str };
+      });
+      const snapshots = await Promise.all(snapshotPromises);
+      
+      const monthlyData: Record<string, { rev: number, cog: number }> = {};
+      snapshots.forEach(s => {
+        monthlyData[s.str] = { rev: s.revenue || 0, cog: s.expenses || 0 };
       });
 
-      // 3. Fetch Revenue (using clientReceivables)
-      const revQuery = query(
-        collection(db, "Companies", cc, "clientReceivables"),
-        where("dueDate", ">=", startDate),
-        where("dueDate", "<=", endDate)
-      );
-      const revSnap = await getDocs(revQuery);
+      // 3. Fetch ONLY current month's transactions in real-time
+      const startDay = `${currentMonth.str}-01`;
+      const endDay = `${currentMonth.str}-31`;
 
-      const monthlyRev: Record<string, number> = {};
-      months.forEach(m => monthlyRev[m.str] = 0);
+      const expQuery = query(collection(db, "Companies", cc, "Expenses"), where("date", ">=", startDay), where("date", "<=", endDay));
+      const revQuery = query(collection(db, "Companies", cc, "clientReceivables"), where("dueDate", ">=", startDay), where("dueDate", "<=", endDay));
+      
+      const [expSnap, revSnap] = await Promise.all([getDocs(expQuery), getDocs(revQuery)]);
+      
+      let currentCogs = 0;
+      let currentRev = 0;
       let currentMonthExpected = 0;
 
-      revSnap.docs.forEach(doc => {
-        const data = doc.data();
-        const ym = data.dueDate.slice(0, 7);
-        const amt = Number(data.amount || 0);
-        if (monthlyRev[ym] !== undefined) {
-          monthlyRev[ym] += amt;
-        }
-        if (ym === months[5].str && data.status !== 'PAID') {
-          currentMonthExpected += amt;
-        }
+      expSnap.docs.forEach(d => currentCogs += Number(d.data().amount || 0));
+      revSnap.docs.forEach(d => {
+        const amt = Number(d.data().amount || 0);
+        currentRev += amt;
+        if (d.data().status !== 'PAID') currentMonthExpected += amt;
       });
 
-      // 4. Build chart data
+      monthlyData[currentMonth.str] = { rev: currentRev, cog: currentCogs };
+
+      // 4. Build chart data & KPI
       const chartData: MonthlyMargin[] = months.map(m => {
-        const rev = monthlyRev[m.str];
-        const cog = monthlyCogs[m.str];
+        const rev = monthlyData[m.str].rev;
+        const cog = monthlyData[m.str].cog;
         const margin = rev > 0 ? Number(((rev - cog) / rev * 100).toFixed(1)) : 0;
         return {
           monthStr: m.str,
@@ -105,26 +94,39 @@ export function useFinanceDashboard() {
         };
       });
 
-      setMarginData(chartData);
-      setExpectedReceivables(currentMonthExpected);
-      setAccumRevenue(monthlyRev[months[5].str]); // Current month total revenue
+      const currentNetIncome = Math.floor(currentRev - currentCogs);
+      const lastMonthData = monthlyData[pastMonths[4].str];
+      const lastMonthNetIncome = Math.floor(lastMonthData.rev - lastMonthData.cog);
       
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setLoading(false);
-    }
-  }, [appUser?.company_code, t]);
+      let netIncomeGrowthRate: number | null = null;
+      if (lastMonthData.rev > 0 || lastMonthData.cog > 0) { // 전월 데이터가 존재하면
+        if (lastMonthNetIncome === 0) {
+           netIncomeGrowthRate = currentNetIncome > 0 ? 100 : 0;
+        } else {
+           netIncomeGrowthRate = ((currentNetIncome - lastMonthNetIncome) / Math.abs(lastMonthNetIncome)) * 100;
+        }
+      }
 
-  useEffect(() => {
-    loadDashboardData();
-  }, [loadDashboardData]);
+      return {
+        chartData,
+        expectedReceivables: currentMonthExpected,
+        accumRevenue: currentRev,
+        netIncome: currentNetIncome,
+        netIncomeGrowthRate
+      };
+    },
+    enabled: !!appUser?.company_code,
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
+  });
 
   return {
-    marginData:          isDemoMode ? DEMO_MARGIN_DATA : marginData,
-    expectedReceivables: isDemoMode ? DEMO_EXPECTED_RECEIVABLES : expectedReceivables,
-    accumRevenue:        isDemoMode ? DEMO_ACCUM_REVENUE : accumRevenue,
-    loading:             isDemoMode ? false : loading,
+    marginData:          isDemoMode ? DEMO_MARGIN_DATA : (data?.chartData || []),
+    expectedReceivables: isDemoMode ? DEMO_EXPECTED_RECEIVABLES : (data?.expectedReceivables || 0),
+    accumRevenue:        isDemoMode ? DEMO_ACCUM_REVENUE : (data?.accumRevenue || 0),
+    netIncome:           data?.netIncome || 0,
+    netIncomeGrowthRate: data?.netIncomeGrowthRate ?? null,
+    loading:             isDemoMode ? false : queryLoading,
     canWriteFinance:     hasPermission(appUser, 'canWriteFinance', appUser?.companyDefaultWriteRank),
   };
 }

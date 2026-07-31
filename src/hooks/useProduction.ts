@@ -14,6 +14,8 @@ import { useFeatureFlags } from '@/contexts/FeatureFlagContext'
 import { hasPermission } from '@/utils/permissions'
 import { DEMO_BOMS, DEMO_PRODUCTION_ORDERS } from '@/lib/demoData'
 import { parseExcelFile } from '@/lib/excelUtils'
+import { useQuery } from '@tanstack/react-query'
+import dayjs from 'dayjs'
 
 
 export interface BomMaterial {
@@ -69,6 +71,7 @@ export function useProduction() {
   const [bomSearchQuery, setBomSearchQuery] = useState('')
   
   // 생산지시 현황 필터
+  const [targetMonth, setTargetMonth] = useState(dayjs().format('YYYY-MM'))
   const [orderStatusFilter, setOrderStatusFilter] = useState<string>('all')
   const [orderWarehouseFilter, setOrderWarehouseFilter] = useState<string>('all')
   const [expandedOrderSections, setExpandedOrderSections] = useState<Record<string, boolean>>({})
@@ -96,17 +99,41 @@ export function useProduction() {
     if (appUser?.company_code) { 
       loadAll()
     } 
-  }, [appUser?.company_code, appUser?.rank, appUser?.role, appUser?.branch, currentViewBranchId])
+  }, [appUser?.company_code, appUser?.rank, appUser?.role, appUser?.branch, currentViewBranchId, targetMonth])
+
+  // 이전 달 스냅샷 가져오기
+  const prevMonthStr = useMemo(() => {
+    return dayjs(`${targetMonth}-01`).subtract(1, 'month').format('YYYY-MM')
+  }, [targetMonth])
+
+  const { data: snapshotData } = useQuery({
+    queryKey: ['production_snapshot', appUser?.company_code, prevMonthStr],
+    queryFn: async () => {
+      if (!appUser?.company_code) return null
+      const docSnap = await getDocs(query(collection(db, 'Companies', appUser.company_code, 'production_snapshots'), where('__name__', '==', prevMonthStr)))
+      if (!docSnap.empty) {
+        return docSnap.docs[0].data() as any
+      }
+      return null
+    },
+    enabled: !!appUser?.company_code,
+    staleTime: 5 * 60 * 1000 // 5분 캐시
+  })
 
   const loadAll = async () => {
     if (!appUser?.company_code) return
     setLoading(true)
     const cc = appUser.company_code
     try {
-      const [whSnap, bomSnap, orderSnap] = await Promise.all([
+      // 당월 쿼리 (created_at 기준)
+      const startDate = dayjs(`${targetMonth}-01`).toDate();
+      const endDate = dayjs(`${targetMonth}-01`).add(1, 'month').toDate();
+      
+      const [whSnap, bomSnap, orderRangeSnap, orderActiveSnap] = await Promise.all([
         getDocs(query(collection(db, 'Companies', cc, 'Inventory_Lists'), where("is_deleted", "==", false))),
         getDocs(collection(db, 'Companies', cc, 'BOM')),
-        getDocs(collection(db, 'Companies', cc, 'ProductionOrders'))
+        getDocs(query(collection(db, 'Companies', cc, 'ProductionOrders'), where('created_at', '>=', startDate), where('created_at', '<', endDate))),
+        getDocs(query(collection(db, 'Companies', cc, 'ProductionOrders'), where('status', 'in', ['PLANNED', 'IN_PROGRESS'])))
       ])
 
       let fetchedWarehouses: any[] = whSnap.docs.map(d => {
@@ -149,7 +176,12 @@ export function useProduction() {
       bomsData.sort((a: any, b: any) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0))
       setBoms(bomsData)
 
-      let ordersData = orderSnap.docs.map(d => ({ id: d.id, ...d.data() })) as any[]
+      // 두 쿼리 결과 병합 및 ID 기준 중복 제거 (Hybrid Read)
+      const orderMap = new Map<string, any>()
+      orderRangeSnap.docs.forEach(d => orderMap.set(d.id, { id: d.id, ...d.data() }))
+      orderActiveSnap.docs.forEach(d => orderMap.set(d.id, { id: d.id, ...d.data() }))
+      
+      let ordersData = Array.from(orderMap.values())
       ordersData.sort((a: any, b: any) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0))
       
       // 지점별 권한 필터링 (대표/이사가 아니면 본인 지점 창고의 생산지시만)
@@ -448,6 +480,8 @@ export function useProduction() {
     setActiveBomWarehouseTab,
     bomSearchQuery,
     setBomSearchQuery,
+    targetMonth,
+    setTargetMonth,
     orderStatusFilter,
     setOrderStatusFilter,
     orderWarehouseFilter,
@@ -470,6 +504,7 @@ export function useProduction() {
     loadAll,
     downloadOrdersExcel,
     filteredBoms,
-    myBranch
+    myBranch,
+    snapshotData
   }
 }

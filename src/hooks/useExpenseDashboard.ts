@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { collection, query, where, getDocs, addDoc, doc, serverTimestamp, deleteDoc } from "firebase/firestore";
+import { collection, query, where, getDocs, doc, serverTimestamp, deleteDoc } from "firebase/firestore";
+import { useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
+import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
@@ -21,9 +23,17 @@ export interface ExpenseItem {
 export function useExpenseDashboard() {
   const { appUser } = useAuth();
   const { isDemoMode } = useFeatureFlags();
-  const [expenses, setExpenses] = useState<ExpenseItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [filterMonth, setFilterMonth] = useState(new Date().toISOString().slice(0, 7)); // YYYY-MM
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const queryClient = useQueryClient();
+
+  const currentMonthStr = new Date(new Date().getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 7);
+  const filterMonth = searchParams?.get("month") || currentMonthStr;
+
+  const setFilterMonth = useCallback((month: string) => {
+    router.push(`${pathname}?month=${month}`);
+  }, [pathname, router]);
 
   const isHQAuth = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.branch === 'HQ' || appUser?.branch === '본사' || appUser?.custom_permissions?.canViewAllBranches;
 
@@ -42,12 +52,11 @@ export function useExpenseDashboard() {
 
   const DEFAULT_BRANCH = "본사";
 
-  const loadExpenses = useCallback(async () => {
-    if (!appUser?.company_code) return;
-    setLoading(true);
-    const cc = appUser.company_code;
-
-    try {
+  const { data: expenses = [], isLoading: loading, refetch: loadExpenses } = useQuery({
+    queryKey: ["expenses", appUser?.company_code, filterMonth],
+    queryFn: async () => {
+      const cc = appUser?.company_code;
+      if (!cc) return [];
       const startDay = `${filterMonth}-01`;
       const endDay = `${filterMonth}-31`;
 
@@ -57,25 +66,18 @@ export function useExpenseDashboard() {
         where("date", "<=", endDay)
       );
       const snap = await getDocs(q);
-
       const items = snap.docs.map(d => ({
         id: d.id,
         ...d.data()
       })) as ExpenseItem[];
 
       items.sort((a, b) => a.date.localeCompare(b.date));
-      setExpenses(items);
-    } catch (e) {
-      console.error(e);
-      toast.error("지출 내역 로드 실패");
-    } finally {
-      setLoading(false);
-    }
-  }, [appUser?.company_code, filterMonth]);
-
-  useEffect(() => {
-    loadExpenses();
-  }, [loadExpenses]);
+      return items;
+    },
+    enabled: !!appUser?.company_code && !isDemoMode,
+    staleTime: 5 * 60 * 1000, // 5분
+    placeholderData: keepPreviousData,
+  });
 
   // 지출 등록 핸들러 (API-First Migration)
   const handleAddExpense = async (data: Omit<ExpenseItem, "id">) => {
@@ -109,7 +111,7 @@ export function useExpenseDashboard() {
       }
 
       toast.success(`${data.category === "FIXED" ? "고정" : "변동"} 지출이 성공적으로 등록되었습니다.`);
-      loadExpenses();
+      queryClient.invalidateQueries({ queryKey: ["expenses", appUser?.company_code] });
     } catch (err) {
       console.error(err);
       toast.error("지출 등록 실패");
@@ -140,7 +142,7 @@ export function useExpenseDashboard() {
       }
 
       toast.success("지출 내역 삭제 완료");
-      loadExpenses();
+      queryClient.invalidateQueries({ queryKey: ["expenses", appUser?.company_code] });
     } catch (err) {
       console.error(err);
       toast.error("지출 내역 삭제 실패");

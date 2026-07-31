@@ -25,6 +25,8 @@ interface ProductionOrdersTabProps {
   handleOrderMove: (orderId: string, warehouseId: string) => void
   handleProductionExcelUpload: (e: React.ChangeEvent<HTMLInputElement>) => void
   downloadOrdersExcel: () => void
+  targetMonth: string
+  setTargetMonth: (v: string) => void
 }
 
 export default function ProductionOrdersTab({
@@ -47,7 +49,9 @@ export default function ProductionOrdersTab({
   setShowOrderMoveModal,
   handleOrderMove,
   handleProductionExcelUpload,
-  downloadOrdersExcel
+  downloadOrdersExcel,
+  targetMonth,
+  setTargetMonth
 }: ProductionOrdersTabProps) {
 
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -116,27 +120,41 @@ export default function ProductionOrdersTab({
       </div>
 
       {/* 필터 컨트롤 */}
-      <div className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 p-4 flex flex-wrap items-center gap-3">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-gray-500">상태:</span>
-          {[{v:'all',l:'전체'},{v:'PLANNED',l:'계획'},{v:'IN_PROGRESS',l:'생산중'},{v:'COMPLETED',l:'완료'}].map(({v,l}) => (
-            <button key={v} onClick={() => setOrderStatusFilter(v)}
-              className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
-                orderStatusFilter === v ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-neutral-800 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-neutral-700 hover:border-indigo-400'
-              }`}>{l}</button>
-          ))}
-        </div>
-        <div className="flex items-center gap-2 ml-4">
-          <span className="text-xs font-semibold text-gray-500">생산라인:</span>
-          <select value={orderWarehouseFilter} onChange={e => setOrderWarehouseFilter(e.target.value)}
-            className="px-3 py-1 border border-gray-300 dark:border-neutral-700 rounded-md text-sm bg-transparent">
-            <option value="all">전체 그룹별</option>
-            {orderWarehouses.map(id => (
-              <option key={id} value={id}>{getWarehouseName(id)}</option>
+      <div className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 p-4 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-4">
+          {/* 월별 조회 (Month Picker) */}
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-gray-500">조회 월:</span>
+            <input 
+              type="month" 
+              value={targetMonth}
+              onChange={(e) => setTargetMonth(e.target.value)}
+              className="px-3 py-1.5 border border-gray-300 dark:border-neutral-700 rounded-md text-sm bg-transparent outline-none focus:ring-1 focus:ring-indigo-500"
+            />
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-gray-500">상태:</span>
+            {[{v:'all',l:'전체'},{v:'PLANNED',l:'계획'},{v:'IN_PROGRESS',l:'생산중'},{v:'COMPLETED',l:'완료'}].map(({v,l}) => (
+              <button key={v} onClick={() => setOrderStatusFilter(v)}
+                className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                  orderStatusFilter === v ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-neutral-800 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-neutral-700 hover:border-indigo-400'
+                }`}>{l}</button>
             ))}
-          </select>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-gray-500">생산라인:</span>
+            <select value={orderWarehouseFilter} onChange={e => setOrderWarehouseFilter(e.target.value)}
+              className="px-3 py-1.5 border border-gray-300 dark:border-neutral-700 rounded-md text-sm bg-transparent">
+              <option value="all">전체 그룹별</option>
+              {orderWarehouses.map(id => (
+                <option key={id} value={id}>{getWarehouseName(id)}</option>
+              ))}
+            </select>
+          </div>
         </div>
-        <div className="ml-auto text-xs text-gray-400">{filteredOrders.length}건</div>
+        <div className="text-xs text-gray-400 font-medium">검색결과 {filteredOrders.length}건</div>
       </div>
 
       {/* 창고생산라인별 섹션 */}

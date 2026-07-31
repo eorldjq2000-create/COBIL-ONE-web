@@ -78,6 +78,10 @@ function HRContent() {
               payrolls={hr.payrolls}
               todayKST={todayKST}
               onSwitchTab={hr.switchTab}
+              payrollFilterMonth={hr.payrollFilterMonth}
+              setPayrollFilterMonth={hr.setPayrollFilterMonth}
+              hrSnapshot={hr.hrSnapshot}
+              isSnapshotLoading={hr.isSnapshotLoading}
             />
             <div className="h-[200px] shrink-0 w-full" />
         </main>

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { ApprovalCategory } from '@/hooks/useApprovalDashboard';
-import { FileText, Clock, CheckSquare, Inbox, BookOpen, Settings } from 'lucide-react';
+import { FileText, Clock, CheckSquare, Inbox, BookOpen, Settings, Calendar } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 
 interface ApprovalSidebarProps {
@@ -14,12 +14,16 @@ interface ApprovalSidebarProps {
     my_progress: number;
     all_docs: number;
   };
+  targetMonth: string;
+  setTargetMonth: (month: string) => void;
 }
 
 export default function ApprovalSidebar({
   activeCategory,
   onSelectCategory,
-  counts
+  counts,
+  targetMonth,
+  setTargetMonth
 }: ApprovalSidebarProps) {
   const { t } = useLanguage();
   
@@ -63,6 +67,22 @@ export default function ApprovalSidebar({
 
   return (
     <aside className="w-full md:w-64 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-4 shadow-sm h-fit shrink-0 space-y-6">
+      {/* 📅 Month Picker */}
+      <div className="space-y-2 mb-4">
+        <h3 className="text-xs font-bold text-gray-400 dark:text-neutral-500 uppercase tracking-wider px-3 flex items-center gap-1.5">
+          <Calendar className="w-3.5 h-3.5" />
+          {t('app.lblSearchMonth') || "조회 월 선택"}
+        </h3>
+        <div className="px-3">
+          <input
+            type="month"
+            value={targetMonth}
+            onChange={(e) => setTargetMonth(e.target.value)}
+            className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-xl text-xs bg-transparent text-gray-800 dark:text-white focus:outline-none"
+          />
+        </div>
+      </div>
+
       {menuGroups.map((group, gIdx) => {
         const GroupIcon = group.icon;
         return (

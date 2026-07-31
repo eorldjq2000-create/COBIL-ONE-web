@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { collection, getDocs, addDoc, updateDoc, doc, serverTimestamp } from "firebase/firestore";
+import { collection, query, where, getDocs, addDoc, updateDoc, doc, serverTimestamp, Timestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth, RankWeight } from "@/contexts/AuthContext";
 import { toast } from "sonner";
@@ -37,32 +37,73 @@ export function useApprovalDashboard() {
   const [activeCategory, setActiveCategory] = useState<ApprovalCategory>(
     (searchParams?.get("tab") as ApprovalCategory) || "pending"
   );
+  
+  const currentMonthStr = new Date(new Date().getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 7);
+  const targetMonth = searchParams?.get("month") || currentMonthStr;
+
+  const handleTargetMonthChange = useCallback((month: string) => {
+    router.push(`/approval?tab=${activeCategory}&month=${month}`);
+  }, [router, activeCategory]);
   const [showFormModal, setShowFormModal] = useState(false);
   const [selectedDoc, setSelectedDoc] = useState<any | null>(null);
   const [comment, setComment] = useState("");
 
   const handleCategoryChange = useCallback((cat: ApprovalCategory) => {
     setActiveCategory(cat);
-    router.push(`/approval?tab=${cat}`);
-  }, [router]);
+    router.push(`/approval?tab=${cat}&month=${targetMonth}`);
+  }, [router, targetMonth]);
 
   const loadAll = useCallback(async () => {
     if (!appUser?.company_code) return;
     setLoading(true);
     const cc = appUser.company_code;
     try {
-      const [snap, leaveSnap] = await Promise.all([
-        getDocs(collection(db, "Companies", cc, "Approvals")),
-        getDocs(collection(db, "Companies", cc, "LeaveRequests"))
+      // 1. PENDING (진행 중) 문서 쿼리 - 언제 기안되었든 항상 실시간 노출
+      const pendingApprovalQuery = query(collection(db, "Companies", cc, "Approvals"), where("status", "==", "PENDING"));
+      const pendingLeaveQuery = query(collection(db, "Companies", cc, "LeaveRequests"), where("status", "==", "PENDING"));
+
+      // 2. 과거/특정 월 문서 쿼리 - 선택한 targetMonth 에 속하는 모든 문서 (진행/완료/반려 등)
+      // Month 필터링을 위한 시간 범위 계산 (UTC 기준이지만 KST 00:00:00 ~ 23:59:59 범위와 비슷하게 커버하기 위해 넉넉히 설정)
+      const startOfMonth = new Date(`${targetMonth}-01T00:00:00+09:00`);
+      const endOfMonth = new Date(startOfMonth.getFullYear(), startOfMonth.getMonth() + 1, 0, 23, 59, 59, 999);
+      
+      const monthApprovalQuery = query(
+        collection(db, "Companies", cc, "Approvals"),
+        where("created_at", ">=", Timestamp.fromDate(startOfMonth)),
+        where("created_at", "<=", Timestamp.fromDate(endOfMonth))
+      );
+      const monthLeaveQuery = query(
+        collection(db, "Companies", cc, "LeaveRequests"),
+        where("created_at", ">=", Timestamp.fromDate(startOfMonth)),
+        where("created_at", "<=", Timestamp.fromDate(endOfMonth))
+      );
+
+      // 하이브리드 읽기 (Hybrid Read): 4개의 쿼리를 병렬로 실행하여 가져옴
+      const [pendAppSnap, pendLeaveSnap, monthAppSnap, monthLeaveSnap] = await Promise.all([
+        getDocs(pendingApprovalQuery),
+        getDocs(pendingLeaveQuery),
+        getDocs(monthApprovalQuery),
+        getDocs(monthLeaveQuery)
       ]);
 
-      const approvals = snap.docs.map(d => ({
+      // Deduplication (중복 제거)
+      const uniqueApprovals = new Map();
+      [...pendAppSnap.docs, ...monthAppSnap.docs].forEach(d => {
+        uniqueApprovals.set(d.id, d);
+      });
+
+      const uniqueLeaves = new Map();
+      [...pendLeaveSnap.docs, ...monthLeaveSnap.docs].forEach(d => {
+        uniqueLeaves.set(d.id, d);
+      });
+
+      const approvals = Array.from(uniqueApprovals.values()).map(d => ({
         id: d.id,
         _originalCollection: "Approvals",
         ...d.data()
       })) as any[];
 
-      const leaves = leaveSnap.docs.map(d => {
+      const leaves = Array.from(uniqueLeaves.values()).map(d => {
         const data = d.data();
         return {
           id: d.id,
@@ -111,7 +152,7 @@ export function useApprovalDashboard() {
     } finally {
       setLoading(false);
     }
-  }, [appUser?.company_code]);
+  }, [appUser?.company_code, appUser?.uid, appUser?.role, appUser?.user_name, appUser?.custom_permissions, targetMonth]);
 
   useEffect(() => {
     loadAll();
@@ -413,6 +454,8 @@ export function useApprovalDashboard() {
     loading,
     activeCategory,
     setActiveCategory: handleCategoryChange,
+    targetMonth,
+    setTargetMonth: handleTargetMonthChange,
     showFormModal,
     setShowFormModal,
     selectedDoc,

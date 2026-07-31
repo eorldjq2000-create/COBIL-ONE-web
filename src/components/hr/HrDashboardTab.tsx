@@ -14,6 +14,10 @@ interface HrDashboardTabProps {
   payrolls: any[];
   todayKST: string;
   onSwitchTab: (tab: string) => void;
+  payrollFilterMonth?: string;
+  setPayrollFilterMonth?: (m: string) => void;
+  hrSnapshot?: any;
+  isSnapshotLoading?: boolean;
 }
 
 export function HrDashboardTab({
@@ -22,7 +26,11 @@ export function HrDashboardTab({
   leaves,
   payrolls,
   todayKST,
-  onSwitchTab
+  onSwitchTab,
+  payrollFilterMonth,
+  setPayrollFilterMonth,
+  hrSnapshot,
+  isSnapshotLoading
 }: HrDashboardTabProps) {
   const { t, formatCurrency } = useLanguage();
 
@@ -42,8 +50,30 @@ export function HrDashboardTab({
 
   const totalPayrollAmount = payrolls.reduce((sum, p) => sum + (Number(p.base_salary || 0) + Number(p.bonus || 0)), 0);
 
+  const currentMonthStr = new Date().toISOString().slice(0, 7);
+  const isPastMonth = payrollFilterMonth && payrollFilterMonth !== currentMonthStr;
+
+  const displayStaffCount = isPastMonth ? (hrSnapshot?.total_employee_count || 0) : totalStaffCount;
+  const displayAttendanceRate = isPastMonth ? (hrSnapshot?.average_attendance_rate || 0) : attendanceRate;
+  const displayPayrollAmount = isPastMonth ? (hrSnapshot?.total_payroll_amount || 0) : totalPayrollAmount;
+  const displayLeaveCount = isPastMonth ? (hrSnapshot?.total_leaves_count || 0) : todayLeaveCount;
+
   return (
     <div className="space-y-6">
+      {/* 📅 Month Picker */}
+      <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-4 rounded-2xl shadow-sm flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <Calendar className="w-5 h-5 text-indigo-500" />
+          <span className="font-bold text-sm text-neutral-800 dark:text-neutral-200">{t('대시보드 기준 월')}</span>
+        </div>
+        <input
+          type="month"
+          value={payrollFilterMonth || currentMonthStr}
+          onChange={(e) => setPayrollFilterMonth?.(e.target.value)}
+          className="px-3 py-1.5 border border-gray-300 dark:border-neutral-700 rounded-xl text-sm bg-transparent text-gray-800 dark:text-white focus:outline-none"
+        />
+      </div>
+
       {/* 📊 전사 총원계장 (Headcount & Org Summary Bar) */}
       <div className="bg-gradient-to-r from-neutral-900 via-neutral-850 to-neutral-900 border border-neutral-800 p-6 rounded-2xl shadow-md text-white space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -58,11 +88,11 @@ export function HrDashboardTab({
           </div>
 
           <div className="flex items-center gap-2 text-xs font-bold bg-neutral-800/80 px-4 py-2 rounded-xl border border-neutral-700">
-            <span className="text-emerald-400">● {t('재직자')}: {totalStaffCount}명</span>
+            <span className="text-emerald-400">● {t('기준 인원')}: {displayStaffCount}명</span>
             <span className="text-neutral-500">|</span>
-            <span className="text-blue-400">● {t('오늘 출근')}: {checkedInCount}명</span>
+            <span className="text-blue-400">● {isPastMonth ? t('평균 출근율') : t('오늘 출근')}: {isPastMonth ? `${displayAttendanceRate}%` : `${checkedInCount}명`}</span>
             <span className="text-neutral-500">|</span>
-            <span className="text-purple-400">● {t('휴가')}: {todayLeaveCount}명</span>
+            <span className="text-purple-400">● {isPastMonth ? t('월간 휴가') : t('오늘 휴가')}: {displayLeaveCount}{t(isPastMonth ? '건' : '명')}</span>
           </div>
         </div>
 
@@ -91,8 +121,10 @@ export function HrDashboardTab({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-5 rounded-2xl shadow-sm flex items-center justify-between">
           <div>
-            <p className="text-xs text-neutral-400 font-bold">{t('전사 총 임직원 수')}</p>
-            <h3 className="text-2xl font-black text-neutral-900 dark:text-white mt-1">{totalStaffCount}명</h3>
+            <p className="text-xs text-neutral-400 font-bold">{isPastMonth ? t('월말 전사 총원') : t('전사 총 임직원 수')}</p>
+            <h3 className="text-2xl font-black text-neutral-900 dark:text-white mt-1">
+              {isSnapshotLoading ? "..." : displayStaffCount}명
+            </h3>
           </div>
           <div className="p-3 bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 rounded-xl">
             <Users className="w-6 h-6" />
@@ -101,8 +133,10 @@ export function HrDashboardTab({
 
         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-5 rounded-2xl shadow-sm flex items-center justify-between">
           <div>
-            <p className="text-xs text-neutral-400 font-bold">{t('금일 전사 출근율')}</p>
-            <h3 className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">{attendanceRate}%</h3>
+            <p className="text-xs text-neutral-400 font-bold">{isPastMonth ? t('월간 평균 출근율') : t('금일 전사 출근율')}</p>
+            <h3 className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">
+              {isSnapshotLoading ? "..." : displayAttendanceRate}%
+            </h3>
           </div>
           <div className="p-3 bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 rounded-xl">
             <UserCheck className="w-6 h-6" />
@@ -111,9 +145,9 @@ export function HrDashboardTab({
 
         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-5 rounded-2xl shadow-sm flex items-center justify-between">
           <div>
-            <p className="text-xs text-neutral-400 font-bold">{t('당월 총 지급 급여액')}</p>
+            <p className="text-xs text-neutral-400 font-bold">{isPastMonth ? t('월간 총 지급 급여액') : t('당월 총 지급 급여액')}</p>
             <h3 className="text-xl font-black text-indigo-600 dark:text-indigo-400 mt-1">
-              {formatCurrency(totalPayrollAmount)}
+              {isSnapshotLoading ? "..." : formatCurrency(displayPayrollAmount)}
             </h3>
           </div>
           <div className="p-3 bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 rounded-xl">
@@ -123,8 +157,10 @@ export function HrDashboardTab({
 
         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-5 rounded-2xl shadow-sm flex items-center justify-between">
           <div>
-            <p className="text-xs text-neutral-400 font-bold">{t('금일 휴가 / 연차')}</p>
-            <h3 className="text-2xl font-black text-purple-600 dark:text-purple-400 mt-1">{todayLeaveCount}명</h3>
+            <p className="text-xs text-neutral-400 font-bold">{isPastMonth ? t('월간 총 휴가 승인 건수') : t('금일 휴가 / 연차')}</p>
+            <h3 className="text-2xl font-black text-purple-600 dark:text-purple-400 mt-1">
+              {isSnapshotLoading ? "..." : displayLeaveCount}{t(isPastMonth ? '건' : '명')}
+            </h3>
           </div>
           <div className="p-3 bg-purple-50 dark:bg-purple-950 text-purple-600 dark:text-purple-400 rounded-xl">
             <Calendar className="w-6 h-6" />

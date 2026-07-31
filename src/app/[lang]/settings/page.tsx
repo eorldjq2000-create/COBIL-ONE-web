@@ -15,6 +15,7 @@ import ThemeSettingsSection from "@/components/settings/ThemeSettingsSection"
 import PermissionPolicySection from "@/components/settings/PermissionPolicySection"
 import AiCoinHistorySection from "@/components/settings/AiCoinHistorySection"
 import DangerZoneSection from "@/components/settings/DangerZoneSection"
+import DashboardSettings from "@/components/settings/DashboardSettings"
 import { useLanguage } from "@/contexts/LanguageContext";
 
 function SettingsContent() {
@@ -81,6 +82,7 @@ function SettingsContent() {
     { id: "ai", label: t("AI 가버넌스") },
     { id: "security", label: t("알림 및 보안") },
     { id: "device", label: t("기기 설정") },
+    { id: "dashboard", label: t("대시보드 설정") },
     { id: "danger", label: t("위험 구역") },
   ];
 
@@ -181,6 +183,12 @@ function SettingsContent() {
                   handleToggleScrollSnap={handleToggleScrollSnap}
                 />
               </div>
+            </div>
+          )}
+
+          {currentTab === 'dashboard' && (
+            <div className="space-y-8 animate-in fade-in duration-300">
+              <DashboardSettings />
             </div>
           )}
 

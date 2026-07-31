@@ -38,7 +38,7 @@ function FinanceDashboardContent() {
   const { t, formatCurrency } = useLanguage()
   const { appUser } = useAuth()
   const { expenses, loading: expLoading } = useExpenseDashboard()
-  const { marginData, expectedReceivables, accumRevenue, loading: dashLoading } = useFinanceDashboard()
+  const { marginData, expectedReceivables, accumRevenue, netIncome, netIncomeGrowthRate, loading: dashLoading } = useFinanceDashboard()
   const searchParams = useSearchParams()
   const tabParam = searchParams?.get('tab') || 'dashboard'
   const [mounted, setMounted] = useState(false)
@@ -73,9 +73,6 @@ function FinanceDashboardContent() {
   const totalExpense = expenses.reduce((acc, curr) => acc + (curr.amount ?? 0), 0)
   const fixedExpense = expenses.filter(e => e.category === 'FIXED').reduce((acc, curr) => acc + (curr.amount ?? 0), 0)
   const variableExpense = expenses.filter(e => e.category === 'VARIABLE').reduce((acc, curr) => acc + (curr.amount ?? 0), 0)
-  const initialCapital = 0
-  const realCashAssets = Math.max(0, initialCapital - totalExpense)
-  const cogs = totalExpense
 
   const expenseSummary = {
     grandTotal: totalExpense,
@@ -111,14 +108,20 @@ function FinanceDashboardContent() {
             <div className="md:col-span-8 bg-gradient-to-br from-blue-600 to-indigo-700 rounded-3xl p-8 text-white shadow-lg relative overflow-hidden flex flex-col justify-between min-h-[280px]">
               <div className="relative z-10 flex justify-between items-start">
                 <div>
-                  <h3 className="text-blue-100 font-bold mb-2">{t('fin.cashAssets') || "실시간 가용 현금 자산 (Cash & Equivalents)"}</h3>
+                  <h3 className="text-blue-100 font-bold mb-2">{t('fin.netIncome') || "이번 달 누적 순수익 (Net Income)"}</h3>
                   <div className="text-5xl font-black tracking-tight mb-2 font-mono">
-                    {formatCurrency(realCashAssets)}
+                    {formatCurrency(netIncome)}
                   </div>
-                  <div className="flex items-center gap-2 text-sm font-bold bg-white/20 px-3 py-1.5 rounded-lg w-fit backdrop-blur-md">
-                    <ArrowUpRight className="w-4 h-4 text-emerald-300" />
-                    <span>{t('fin.momGrowth') || "전월 대비 +15.4% 증가"}</span>
-                  </div>
+                  {netIncomeGrowthRate !== null ? (
+                    <div className={`flex items-center gap-2 text-sm font-bold bg-white/20 px-3 py-1.5 rounded-lg w-fit backdrop-blur-md`}>
+                      {netIncomeGrowthRate >= 0 ? <ArrowUpRight className="w-4 h-4 text-emerald-300" /> : <ArrowDownRight className="w-4 h-4 text-pink-300" />}
+                      <span>{t('fin.momGrowth') || "전월 대비"} {netIncomeGrowthRate >= 0 ? '+' : ''}{netIncomeGrowthRate.toFixed(1)}%</span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2 text-sm font-bold bg-white/20 px-3 py-1.5 rounded-lg w-fit backdrop-blur-md">
+                      <span className="text-white">전월 마감 데이터 수집 중</span>
+                    </div>
+                  )}
                 </div>
                 <div className="bg-white/10 p-4 rounded-2xl backdrop-blur-sm">
                   <Wallet className="w-10 h-10 text-blue-100" />

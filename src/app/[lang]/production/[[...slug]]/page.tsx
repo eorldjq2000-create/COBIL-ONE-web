@@ -59,7 +59,7 @@ function ProductionContent() {
   return (
     <SubscriptionGuard moduleId="production">
       <SnapScrollContainer onSnapChange={handleSnapChange} initialId={initialId}>
-        <ProductionDashboardFrame boms={productionState.boms} orders={productionState.orders} />
+        <ProductionDashboardFrame boms={productionState.boms} orders={productionState.orders} snapshotData={productionState.snapshotData} />
         <ProductionBomFrame {...productionState} />
         <ProductionOrdersFrame {...productionState} />
 

@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { collection, query, where, getDocs, addDoc, updateDoc, doc, deleteDoc, serverTimestamp, onSnapshot } from "firebase/firestore";
+import { collection, query, where, getDocs, addDoc, updateDoc, doc, deleteDoc, serverTimestamp, onSnapshot, getDoc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
 import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
 import { DEMO_SALES_ORDERS, DEMO_COLLECTIONS } from "@/lib/demoData";
 
@@ -62,10 +63,37 @@ export function useSalesDashboard() {
   const [expandedBranches, setExpandedBranches] = useState<Record<string, boolean>>({});
   const toggleBranch = (branch: string) => setExpandedBranches(prev => ({ ...prev, [branch]: !prev[branch] }));
 
+  const [previousSnapshot, setPreviousSnapshot] = useState<any>(null);
+
+  // 지난 달 스냅샷 데이터 로드 (TanStack Query 패턴 적용 - 여기서는 useEffect로 심플하게 구현하거나 useQuery 사용 가능)
+  // useQuery 훅이 커스텀 훅 내에서 조건부로 실행될 수 없으므로 최상단에 배치
+  const kstOffset = 9 * 60 * 60 * 1000;
+  const now = new Date();
+  const kstDate = new Date(now.getTime() + kstOffset);
+  const year = kstDate.getUTCFullYear();
+  const month = kstDate.getUTCMonth() + 1;
+  const prevMonth = month === 1 ? 12 : month - 1;
+  const prevYear = month === 1 ? year - 1 : year;
+  const prevMonthStr = `${prevYear}-${String(prevMonth).padStart(2, '0')}`;
+  
+  const { data: snapshotData } = useQuery({
+    queryKey: ['sales_snapshot', appUser?.company_code, prevMonthStr],
+    queryFn: async () => {
+      if (!appUser?.company_code) return null;
+      const snap = await getDoc(doc(db, "Companies", appUser.company_code, "sales_snapshots", prevMonthStr));
+      return snap.exists() ? snap.data() : null;
+    },
+    enabled: !!appUser?.company_code,
+    staleTime: 5 * 60 * 1000,
+  });
+
   const loadCollections = useCallback(() => {
     if (!appUser?.company_code) return () => {};
     const cc = appUser.company_code;
-    const q = collection(db, "Companies", cc, "Collections");
+    const startDateStr = `${year}-${String(month).padStart(2, '0')}-01`;
+    
+    // 이번 달 데이터만 실시간 구독
+    const q = query(collection(db, "Companies", cc, "Collections"), where("date", ">=", startDateStr));
     
     const unsubscribe = onSnapshot(q, (snap) => {
       const data = snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -80,7 +108,7 @@ export function useSalesDashboard() {
     });
 
     return unsubscribe;
-  }, [appUser?.company_code]);
+  }, [appUser?.company_code, year, month]);
 
   const loadSalesOrders = useCallback(async () => {
     if (!appUser?.company_code) return;
@@ -88,7 +116,12 @@ export function useSalesDashboard() {
     try {
       const cc = appUser.company_code;
       const bFilter = getFilterBranch();
-      let q = collection(db, "Companies", cc, "SalesOrders") as any;
+      
+      const startDateStr = `${year}-${String(month).padStart(2, '0')}-01`;
+      // Start of month (KST converted to UTC for query)
+      const startOfMonthDate = new Date(`${startDateStr}T00:00:00+09:00`);
+      
+      let q = query(collection(db, "Companies", cc, "SalesOrders"), where("created_at", ">=", startOfMonthDate));
       if (bFilter) q = query(q, where("branch_id", "==", bFilter));
       
       const snap = await getDocs(q);
@@ -100,7 +133,7 @@ export function useSalesDashboard() {
     } finally {
       setLoading(false);
     }
-  }, [appUser?.company_code, getFilterBranch]);
+  }, [appUser?.company_code, getFilterBranch, year, month]);
 
   const loadInventoryOrders = useCallback(() => {
     if (!appUser?.company_code) return;
@@ -281,10 +314,20 @@ export function useSalesDashboard() {
 
   const clientReceivables = useMemo(() => {
     const map: Record<string, { totalSales: number; totalCollected: number }> = {};
+    
+    // 1. 지난 달 누적 스냅샷 적용 (하이브리드 읽기)
+    if (snapshotData?.cumulative_client_balances) {
+      Object.entries(snapshotData.cumulative_client_balances).forEach(([clientName, data]: [string, any]) => {
+         map[clientName] = { totalSales: data.totalSales, totalCollected: data.totalCollected };
+      });
+    }
+
+    // 2. 현재 활성 거래처 맵 세팅 (초기화)
     clients.forEach(c => {
-      map[c.name] = { totalSales: 0, totalCollected: 0 };
+      if (!map[c.name]) map[c.name] = { totalSales: 0, totalCollected: 0 };
     });
     
+    // 3. 이번 달 실시간 데이터 합산
     const effectiveSalesOrders = isDemoMode ? [...DEMO_SALES_ORDERS, ...salesOrders] : salesOrders;
     const effectiveCollections = isDemoMode ? [...DEMO_COLLECTIONS, ...collections] : collections;
 
@@ -300,13 +343,14 @@ export function useSalesDashboard() {
       if (!map[clientName]) map[clientName] = { totalSales: 0, totalCollected: 0 };
       map[clientName].totalCollected += c.amount || 0;
     });
+    
     return Object.entries(map).map(([name, data]) => ({
       name,
       totalSales: data.totalSales,
       totalCollected: data.totalCollected,
       receivable: data.totalSales - data.totalCollected
     })).sort((a, b) => b.receivable - a.receivable);
-  }, [clients, salesOrders, collections, isDemoMode]);
+  }, [clients, salesOrders, collections, isDemoMode, snapshotData]);
 
   const handleCreateSalesOrder = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -5,9 +5,10 @@ import { useEffect, useState } from "react"
 import { collection, query, onSnapshot, where, getDocs } from "firebase/firestore"
 import { db } from "@/lib/firebase"
 import { useAuth } from "@/contexts/AuthContext"
-import { ClipboardList, Search, ArrowRightLeft, ArrowDownToLine, ArrowUpFromLine, Calendar, Package } from "lucide-react"
+import { ClipboardList, Search, ArrowRightLeft, ArrowDownToLine, ArrowUpFromLine, Calendar, Package, TrendingUp } from "lucide-react"
 import { useSearchParams, useRouter } from "next/navigation"
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useInventoryValuation } from "@/hooks/useInventoryValuation";
 
 interface Transaction {
   id: string
@@ -71,6 +72,14 @@ function TransactionsContent() {
   const [showTodayOnly, setShowTodayOnly] = useState(false)
   const [selectedListId, setSelectedListId] = useState("all")
   const [filterType, setFilterType] = useState<"ALL" | "IN" | "OUT" | "PRODUCTION">("ALL")
+
+  // Use the new hook for inventory valuation & growth rate (Options 1 & 3)
+  const isExecutive = appUser?.rank === '대표' || appUser?.rank === '이사' || appUser?.role === 'master' || appUser?.role === 'admin';
+  const { data: valuationData, isLoading: valuationLoading } = useInventoryValuation({
+    companyCode: appUser?.company_code,
+    branchName: "전체", // 메인 창고 대시보드에서는 전체 자산 가치를 보여줌
+    isExecutive: true // 창고 담당자도 볼 수 있도록 true로 강제 (단, 사내 정책에 따라 조정 가능)
+  });
 
   // Fetch Lists
   useEffect(() => {
@@ -216,6 +225,58 @@ function TransactionsContent() {
             {t('월별 및 창고별로 모든 자재의 입고 및 출고 기록을 조회합니다.')}</p>
         </div>
       </header>
+
+      {/* Top KPI Section (Option 1) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="bg-white/70 dark:bg-neutral-900/70 backdrop-blur-xl border border-white/60 dark:border-neutral-800 shadow-[0_10px_30px_-10px_rgba(0,0,0,0.05)] p-5 rounded-[20px] flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-sm font-bold text-neutral-500 dark:text-neutral-400">실시간 현재 재고 총 자산 가치</span>
+            {!valuationLoading && valuationData?.inventoryGrowthRate !== null && (
+              <div className={`flex items-center gap-1 font-bold text-sm ${valuationData!.inventoryGrowthRate >= 0 ? 'text-emerald-500' : 'text-red-500'}`}>
+                {valuationData!.inventoryGrowthRate >= 0 ? <TrendingUp className="w-4 h-4" /> : <TrendingUp className="w-4 h-4 rotate-180" />}
+                {valuationData!.inventoryGrowthRate >= 0 ? '+' : ''}{valuationData!.inventoryGrowthRate.toFixed(1)}%
+              </div>
+            )}
+          </div>
+          <div className="text-3xl font-black text-neutral-900 dark:text-white">
+            {valuationLoading ? "계산 중..." : (
+              <>
+                {(valuationData?.totalAssetValue || 0).toLocaleString()} <span className="text-lg font-bold text-neutral-400">원</span>
+              </>
+            )}
+          </div>
+        </div>
+
+        <div className="bg-white/70 dark:bg-neutral-900/70 backdrop-blur-xl border border-white/60 dark:border-neutral-800 shadow-[0_10px_30px_-10px_rgba(0,0,0,0.05)] p-5 rounded-[20px] flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-sm font-bold text-neutral-500 dark:text-neutral-400">전월 마감 확정 스냅샷 가치</span>
+            <span className="text-xs text-neutral-400 font-medium px-2 py-1 bg-neutral-100 dark:bg-neutral-800 rounded-md">Fixed</span>
+          </div>
+          <div className="text-3xl font-black text-neutral-900 dark:text-white">
+            {valuationLoading ? "계산 중..." : (
+              valuationData?.lastMonthValuation ? (
+                <>
+                  {valuationData.lastMonthValuation.toLocaleString()} <span className="text-lg font-bold text-neutral-400">원</span>
+                </>
+              ) : (
+                <span className="text-xl text-neutral-400">전월 마감 데이터 수집 중</span>
+              )
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Transaction Impact Summary (Option 3) */}
+      {!valuationLoading && valuationData?.lastMonthValuation ? (
+        <div className="bg-blue-50 dark:bg-blue-900/20 text-blue-800 dark:text-blue-300 px-4 py-3 rounded-xl text-sm font-medium border border-blue-100 dark:border-blue-800 flex items-center gap-2">
+          <Package className="w-4 h-4" />
+          이번 달 누적 입출고로 인한 가치 변동 추정: 
+          <span className={`font-bold ml-1 ${(valuationData.totalAssetValue - valuationData.lastMonthValuation) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
+            {((valuationData.totalAssetValue - valuationData.lastMonthValuation) > 0 ? "+" : "")}
+            {(valuationData.totalAssetValue - valuationData.lastMonthValuation).toLocaleString()} 원
+          </span>
+        </div>
+      ) : null}
 
       {/* Filters Toolbar */}
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-4 flex flex-col md:flex-row gap-4 items-center justify-between shadow-sm">

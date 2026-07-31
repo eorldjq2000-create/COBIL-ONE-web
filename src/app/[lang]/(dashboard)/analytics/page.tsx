@@ -11,6 +11,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
 import { useMobileDashboardStats } from "@/hooks/useMobileDashboardStats";
 import { DEMO_STATS } from "@/lib/demoData";
+import { useInventoryValuation } from "@/hooks/useInventoryValuation";
 
 import AiAnomalyGuardCard from "@/components/dashboard/AiAnomalyGuardCard";
 
@@ -28,7 +29,6 @@ export default function AnalyticsPage() {
   const { value: approvalVal, isLoading: appLoading } = useMobileDashboardStats('approval', true);
 
   // Data states
-  const [totalAssetValue, setTotalAssetValue] = useState(0);
   const [branchAssetDistribution, setBranchAssetDistribution] = useState<any[]>([]);
   const [lowStockItems, setLowStockItems] = useState<any[]>([]);
   const [deadStockItems, setDeadStockItems] = useState<any[]>([]);
@@ -36,6 +36,16 @@ export default function AnalyticsPage() {
 
   const isExecutive = appUser?.rank === '대표' || appUser?.rank === '이사';
   const isBranchManager = appUser?.rank === '지점장';
+
+  // Use the new hook for inventory valuation & growth rate
+  const { data: valuationData, isLoading: valuationLoading } = useInventoryValuation({
+    companyCode: appUser?.company_code,
+    branchName: selectedBranch,
+    isExecutive
+  });
+
+  const totalAssetValue = valuationData?.totalAssetValue || 0;
+  const inventoryGrowthRate = valuationData?.inventoryGrowthRate ?? null;
 
   useEffect(() => {
     async function fetchAnalyticsData() {
@@ -108,7 +118,6 @@ export default function AnalyticsPage() {
           });
         }
 
-        setTotalAssetValue(totalValue);
         setBranchAssetDistribution(
           Object.keys(branchTotals).map((branch) => ({
             name: branch,
@@ -117,6 +126,7 @@ export default function AnalyticsPage() {
         );
         setLowStockItems(lowStock);
         setDeadStockItems(deadStock);
+
       } catch (err) {
         console.error("Analytics fetch error:", err);
       } finally {
@@ -169,7 +179,12 @@ export default function AnalyticsPage() {
         {/* Hero Card */}
         <div className="relative bg-white/70 dark:bg-neutral-900/70 backdrop-blur-2xl p-6 md:p-8 rounded-[24px] border-[0.5px] border-white/60 dark:border-white/10 shadow-[0_30px_60px_-15px_rgba(0,0,0,0.05)] overflow-hidden">
           <div className="absolute top-0 right-0 p-6">
-            {/* API 연동 시 실제 등락률 표시 예정 */}
+            {!isDemoMode && inventoryGrowthRate !== null && (
+              <div className={`flex items-center gap-1 font-bold ${inventoryGrowthRate >= 0 ? 'text-emerald-500' : 'text-red-500'}`}>
+                {inventoryGrowthRate >= 0 ? <TrendingUp className="w-5 h-5" /> : <TrendingUp className="w-5 h-5 rotate-180" />}
+                {inventoryGrowthRate >= 0 ? '+' : ''}{inventoryGrowthRate.toFixed(1)}%
+              </div>
+            )}
           </div>
           <div className="inline-flex items-center gap-2 bg-blue-100/50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-3 py-1.5 rounded-full text-xs font-bold mb-4">
             <PieChart className="w-4 h-4" />
@@ -177,7 +192,9 @@ export default function AnalyticsPage() {
           </div>
           <p className="text-sm text-neutral-500 dark:text-neutral-400 font-medium mb-1">당월 누적 자산가치</p>
           <p className="text-4xl md:text-5xl font-black text-neutral-900 dark:text-white tracking-tighter">
-            {isDemoMode ? DEMO_STATS.finance : (
+            {isDemoMode ? DEMO_STATS.finance : valuationLoading ? (
+              <span className="text-neutral-400 text-3xl">계산 중...</span>
+            ) : (
               <>
                 {totalAssetValue.toLocaleString()} <span className="text-2xl md:text-3xl text-neutral-400 font-bold">{t('analytics.krw')}</span>
               </>

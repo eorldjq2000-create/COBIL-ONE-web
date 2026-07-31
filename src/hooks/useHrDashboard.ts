@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { collection, query, where, getDocs, addDoc, updateDoc, doc, serverTimestamp, getDoc } from "firebase/firestore";
 import { db, auth } from "@/lib/firebase";
@@ -127,12 +128,12 @@ export function useHrDashboard() {
 
       // 권한 여부에 따른 1차 Firestore DB 쿼리 원천 격리 (Security Query Isolation)
       const payQuery = canViewAllPayroll
-        ? collection(db, "Companies", cc, "Payrolls")
-        : query(collection(db, "Companies", cc, "Payrolls"), where("employee_uid", "==", appUser.uid));
+        ? query(collection(db, "Companies", cc, "Payrolls"), where("month", "==", targetMonth))
+        : query(collection(db, "Companies", cc, "Payrolls"), where("employee_uid", "==", appUser.uid), where("month", "==", targetMonth));
 
       const leaveQuery = canViewHR
-        ? collection(db, "Companies", cc, "LeaveRequests")
-        : query(collection(db, "Companies", cc, "LeaveRequests"), where("uid", "==", appUser.uid));
+        ? query(collection(db, "Companies", cc, "LeaveRequests"), where("start_date", ">=", startDay), where("start_date", "<=", endDay))
+        : query(collection(db, "Companies", cc, "LeaveRequests"), where("uid", "==", appUser.uid), where("start_date", ">=", startDay), where("start_date", "<=", endDay));
 
       const [attSnap, paySnap, leaveSnap, apiResult] = await Promise.all([
         getDocs(query(collection(db, "Companies", cc, "Attendance"), where("date", ">=", startDay), where("date", "<=", endDay))),
@@ -297,6 +298,21 @@ export function useHrDashboard() {
     return () => window.removeEventListener('hr_attendance_updated', handleUpdate);
   }, [loadAll]);
 
+  const kst = new Date(new Date().getTime() + 9 * 60 * 60 * 1000);
+  const targetMonth = payrollFilterMonth || kst.toISOString().slice(0, 7);
+
+  // TanStack Query: Fetch HR Snapshot for the selected month
+  const { data: hrSnapshot, isLoading: isSnapshotLoading } = useQuery({
+    queryKey: ['hrSnapshot', appUser?.company_code, targetMonth],
+    queryFn: async () => {
+      if (!appUser?.company_code) return null;
+      const snap = await getDoc(doc(db, "Companies", appUser.company_code, "hr_snapshots", targetMonth));
+      return snap.exists() ? snap.data() : null;
+    },
+    enabled: !!appUser?.company_code,
+    staleTime: 5 * 60 * 1000, // 5 minutes cache
+  });
+
   const toggleBranch = (branch: string) => setExpandedBranches(prev => ({ ...prev, [branch]: prev[branch] !== false ? false : true }));
 
   const handleCheckIn = async () => {
@@ -442,6 +458,8 @@ export function useHrDashboard() {
     payrolls:  isDemoMode ? [...DEMO_PAYROLLS, ...payrolls] : payrolls,
     employeeAttStats,
     leaves,
+    hrSnapshot,
+    isSnapshotLoading,
     loading: isDemoMode ? false : loading,
 
     checkedBranches,

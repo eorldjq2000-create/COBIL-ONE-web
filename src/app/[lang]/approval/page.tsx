@@ -31,7 +31,9 @@ function ApprovalContent() {
     counts,
     handleCreateDocument,
     handleProcessDocument,
-    handleReserveDocument
+    handleReserveDocument,
+    targetMonth,
+    setTargetMonth
   } = useApprovalDashboard();
 
   const pendingTargetDoc = filteredDocs.find(d => d.status === "PENDING");
@@ -155,6 +157,8 @@ function ApprovalContent() {
           activeCategory={activeCategory}
           onSelectCategory={setActiveCategory}
           counts={counts}
+          targetMonth={targetMonth}
+          setTargetMonth={setTargetMonth}
         />
         {activeCategory === 'form_manage' ? (
           <ApprovalFormManage />

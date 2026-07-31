@@ -10,9 +10,10 @@ import { useLanguage } from "@/contexts/LanguageContext";
 interface ProductionDashboardFrameProps {
   boms: any[]
   orders: any[]
+  snapshotData?: any
 }
 
-export default function ProductionDashboardFrame({ boms = [], orders = [] }: ProductionDashboardFrameProps) {
+export default function ProductionDashboardFrame({ boms = [], orders = [], snapshotData }: ProductionDashboardFrameProps) {
   const { t } = useLanguage();
 
   const effectiveBoms = boms.length > 0 ? boms : [
@@ -33,8 +34,16 @@ export default function ProductionDashboardFrame({ boms = [], orders = [] }: Pro
 
   const totalBoms = effectiveBoms.length
   const activeOrders = effectiveOrders.filter(o => o.status === 'IN_PROGRESS').length
-  const completedOrders = effectiveOrders.filter(o => o.status === 'COMPLETED').length
+  
+  // 당월 스냅샷(과거 누적) + 현재 활성(이번 달) 완료 건수 병합 (Hybrid Read)
+  const currentMonthCompleted = effectiveOrders.filter(o => o.status === 'COMPLETED').length
+  const pastCumulativeCompleted = snapshotData?.cumulative_completed_count || 0
+  const completedOrders = pastCumulativeCompleted + currentMonthCompleted
+  
   const pendingOrders = effectiveOrders.filter(o => o.status === 'PLANNED').length
+  
+  // 전체 건수는 이제 단순 orders.length가 아님
+  const totalOrdersCount = activeOrders + pendingOrders + completedOrders
 
   const recentOrders = [...effectiveOrders]
     .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
@@ -78,7 +87,7 @@ export default function ProductionDashboardFrame({ boms = [], orders = [] }: Pro
                     { name: '대기 중', value: pendingOrders, color: '#f97316' },
                     { name: '생산 완료', value: completedOrders, color: '#10b981' },
                   ]
-                  return <DashboardPieChart data={chartData} total={effectiveOrders.length} />
+                  return <DashboardPieChart data={chartData} total={totalOrdersCount} />
                 })()}
               </div>
             </div>
