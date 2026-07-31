@@ -454,6 +454,10 @@ service cloud.firestore {
       allow read: if true; 
       allow write: if isAuthenticated() && (isAdmin() || request.auth.token.email == 'eorldjq2000@gmail.com');
     }
+    match /SystemSettings/{settingId} {
+      allow read: if true;
+      allow write: if isAuthenticated() && (isAdmin() || request.auth.token.email == 'eorldjq2000@gmail.com');
+    }
     match /SupportTickets/{ticketId} {
       allow read: if isAuthenticated() && (isAdmin() || resource.data.uid == request.auth.uid);
       allow create: if isAuthenticated() && request.resource.data.uid == request.auth.uid;
