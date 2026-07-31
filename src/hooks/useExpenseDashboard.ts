@@ -5,6 +5,7 @@ import { collection, query, where, getDocs, addDoc, doc, serverTimestamp, delete
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
+import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
 
 export interface ExpenseItem {
   id: string;
@@ -19,6 +20,7 @@ export interface ExpenseItem {
 
 export function useExpenseDashboard() {
   const { appUser } = useAuth();
+  const { isDemoMode } = useFeatureFlags();
   const [expenses, setExpenses] = useState<ExpenseItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterMonth, setFilterMonth] = useState(new Date().toISOString().slice(0, 7)); // YYYY-MM
@@ -164,19 +166,32 @@ export function useExpenseDashboard() {
   // 총 지출
   const grandTotal = fixedTotal + variableTotal;
 
+  const mockExpenses: ExpenseItem[] = [
+    { id: "e1", title: "사무실 임대료", category: "FIXED", amount: 2500000, date: new Date().toISOString().slice(0, 7) + "-01", branch: "본사" },
+    { id: "e2", title: "인터넷 및 통신비", category: "FIXED", amount: 150000, date: new Date().toISOString().slice(0, 7) + "-05", branch: "본사" },
+    { id: "e3", title: "영업용 차량 주유비", category: "VARIABLE", amount: 450000, date: new Date().toISOString().slice(0, 7) + "-12", branch: "본사" },
+    { id: "e4", title: "직원 회식비", category: "VARIABLE", amount: 800000, date: new Date().toISOString().slice(0, 7) + "-15", branch: "본사" },
+    { id: "e5", title: "소프트웨어 구독료", category: "FIXED", amount: 350000, date: new Date().toISOString().slice(0, 7) + "-20", branch: "본사" }
+  ];
+
+  const effectiveExpenses = isDemoMode ? [...mockExpenses, ...filtered] : filtered;
+  
+  const effectiveFixed = effectiveExpenses.filter(e => e.category === "FIXED");
+  const effectiveVariable = effectiveExpenses.filter(e => e.category === "VARIABLE");
+
   return {
-    loading,
+    loading: isDemoMode ? false : loading,
     filterMonth,
     setFilterMonth,
     activeBranch,
     setActiveBranch,
-    expenses: filtered,
+    expenses: effectiveExpenses,
     summary: {
-      grandTotal,
-      fixedTotal,
-      fixedCount: fixedItems.length,
-      variableTotal,
-      variableCount: variableItems.length
+      grandTotal: effectiveExpenses.reduce((acc, curr) => acc + curr.amount, 0),
+      fixedTotal: effectiveFixed.reduce((acc, curr) => acc + curr.amount, 0),
+      fixedCount: effectiveFixed.length,
+      variableTotal: effectiveVariable.reduce((acc, curr) => acc + curr.amount, 0),
+      variableCount: effectiveVariable.length
     },
     handleAddExpense,
     handleDeleteExpense,

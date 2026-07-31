@@ -269,18 +269,46 @@ export function useMydbDashboard() {
         return aName.localeCompare(bName);
       });
 
+      if (isDemoMode) {
+        fetchedLists.unshift({
+          list_id: "demo-list",
+          list_name: "[본사] 시연용 창고 (데모)",
+          branch_id: "본사"
+        });
+      }
+
       setLists(fetchedLists);
     }, (error) => {
       console.error("Lists load error:", error);
     });
     return () => unsubscribeLists();
-  }, [appUser?.company_code, appUser?.rank, appUser?.role, appUser?.branch, currentViewBranchId]);
+  }, [appUser?.company_code, appUser?.rank, appUser?.role, appUser?.branch, currentViewBranchId, isDemoMode]);
 
   // Fetch all items count for all employees to enable global inventory search
   useEffect(() => {
-    if (!db || lists.length === 0 || !appUser?.company_code) return;
+    if (!db || !appUser?.company_code) return;
+    
+    if (lists.length === 0) {
+      if (isDemoMode) {
+        setListCounts({ "demo-list": DEMO_ITEMS.length });
+        setAllItems([...DEMO_ITEMS]);
+      } else {
+        setListCounts({});
+        setAllItems([]);
+      }
+      return;
+    }
     
     const unsubscribes = lists.map(list => {
+      if (list.list_id === "demo-list") {
+        setListCounts(prev => ({ ...prev, "demo-list": DEMO_ITEMS.length }));
+        setAllItems(prev => {
+          const filtered = prev.filter(i => i.list_id !== 'demo-list');
+          return isDemoMode ? [...DEMO_ITEMS, ...filtered] : filtered;
+        });
+        return () => {}; // dummy unsubscribe
+      }
+
       const listItemsQuery = query(collection(db, "Companies", appUser.company_code, "Lists", list.list_id, "Items"));
 
       return onSnapshot(listItemsQuery, (snapshot) => {
@@ -309,7 +337,7 @@ export function useMydbDashboard() {
     return () => {
       unsubscribes.forEach(unsub => unsub());
     };
-  }, [lists, isUserCEO, appUser?.company_code]);
+  }, [lists, isUserCEO, appUser?.company_code, isDemoMode]);
 
   // Fetch low stock & expiring items
   useEffect(() => {

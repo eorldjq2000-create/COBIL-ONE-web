@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/lib/firebase';
 import { collection, query, getDocs, limit } from 'firebase/firestore';
 import { useLocalizedRouter } from '@/hooks/useLocalizedRouter';
+import { useFeatureFlags } from '@/contexts/FeatureFlagContext';
 import { 
   Package, 
   Truck, 
@@ -22,8 +23,9 @@ import {
 import { useLanguage } from "@/contexts/LanguageContext";
 
 function ScmDashboardContent() {
-    const { t } = useLanguage();
+  const { t } = useLanguage();
   const { appUser } = useAuth();
+  const { isDemoMode } = useFeatureFlags();
   const router = useLocalizedRouter();
   const [loading, setLoading] = useState(true);
   const [kpiData, setKpiData] = useState({
@@ -35,6 +37,18 @@ function ScmDashboardContent() {
 
   useEffect(() => {
     if (!appUser?.company_code) return;
+    
+    if (isDemoMode) {
+      setKpiData({
+        shipmentsCount: 12,
+        inboundPendingCount: 4,
+        returnsCount: 2,
+        qualityClaimsCount: 1,
+      });
+      setLoading(false);
+      return;
+    }
+    
     const fetchKpi = async () => {
       setLoading(true);
       try {
@@ -59,7 +73,7 @@ function ScmDashboardContent() {
       }
     };
     fetchKpi();
-  }, [appUser?.company_code]);
+  }, [appUser?.company_code, isDemoMode]);
 
   const scmModules = [
     {

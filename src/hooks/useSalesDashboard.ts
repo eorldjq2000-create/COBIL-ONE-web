@@ -284,14 +284,18 @@ export function useSalesDashboard() {
     clients.forEach(c => {
       map[c.name] = { totalSales: 0, totalCollected: 0 };
     });
-    salesOrders.forEach(o => {
+    
+    const effectiveSalesOrders = isDemoMode ? [...DEMO_SALES_ORDERS, ...salesOrders] : salesOrders;
+    const effectiveCollections = isDemoMode ? [...DEMO_COLLECTIONS, ...collections] : collections;
+
+    effectiveSalesOrders.forEach(o => {
       if (o.type === "SALE" && o.status !== "CANCELED") {
         const clientName = o.client || "기타";
         if (!map[clientName]) map[clientName] = { totalSales: 0, totalCollected: 0 };
         map[clientName].totalSales += o.amount || 0;
       }
     });
-    collections.forEach(c => {
+    effectiveCollections.forEach(c => {
       const clientName = c.client || "기타";
       if (!map[clientName]) map[clientName] = { totalSales: 0, totalCollected: 0 };
       map[clientName].totalCollected += c.amount || 0;
@@ -302,7 +306,7 @@ export function useSalesDashboard() {
       totalCollected: data.totalCollected,
       receivable: data.totalSales - data.totalCollected
     })).sort((a, b) => b.receivable - a.receivable);
-  }, [clients, salesOrders, collections]);
+  }, [clients, salesOrders, collections, isDemoMode]);
 
   const handleCreateSalesOrder = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -409,7 +409,7 @@ export function useProduction() {
   }
 
   const filteredBoms = useMemo(() => {
-    let result = boms
+    let result = isDemoMode ? [...DEMO_BOMS, ...boms] : boms;
     if (activeBomWarehouseTab !== 'all') {
       result = result.filter(b => b.warehouse_ids?.includes('ALL') || b.warehouse_ids?.includes(activeBomWarehouseTab))
     }
@@ -421,7 +421,7 @@ export function useProduction() {
       )
     }
     return result
-  }, [boms, activeBomWarehouseTab, bomSearchQuery])
+  }, [boms, activeBomWarehouseTab, bomSearchQuery, isDemoMode])
 
   return {
     appUser,
