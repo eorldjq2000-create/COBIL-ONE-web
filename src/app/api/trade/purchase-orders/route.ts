@@ -1,3 +1,4 @@
+import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
 import { NextResponse } from 'next/server';
 import { PurchaseOrderPayloadSchema } from '@/validators/scm.schema';
 import { PurchaseService } from '@/services/purchase.service';
@@ -14,7 +15,9 @@ export async function POST(req: Request) {
     }
 
     const token = authHeader.split('Bearer ')[1];
-    const decodedToken = await getAuth().verifyIdToken(token);
+    const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+    if (!projectId) throw new Error('Project ID missing');
+    const decodedToken = await verifyFirebaseIdToken(token, projectId);
     const companyCode = decodedToken.companyCode;
 
     if (!companyCode) {

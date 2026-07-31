@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
 import { adminDb, adminAuth } from '@/lib/firebaseAdmin';
 
 export const dynamic = 'force-dynamic';
@@ -13,7 +14,9 @@ export async function GET(req: NextRequest) {
     const token = authHeader.split("Bearer ")[1];
     
     // Validate token and extract true identity
-    const decodedToken = await adminAuth.verifyIdToken(token);
+    const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+    if (!projectId) throw new Error('Project ID missing');
+    const decodedToken = await verifyFirebaseIdToken(token, projectId);
     
     // Fetch user doc directly from admin backend
     const userDoc = await adminDb.collection("Users").doc(decodedToken.uid).get();
