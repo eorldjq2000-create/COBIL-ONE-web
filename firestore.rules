@@ -259,6 +259,9 @@ service cloud.firestore {
 
       // 영업 & 구매 주문
       match /SalesOrders/{docId} {
+        match /Items/{itemId} {
+          allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        }
         allow get: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
         allow list: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null)) && request.query.limit <= 100;
         // 쓰기는 API에서 처리 (API-First Rule)
@@ -405,6 +408,17 @@ service cloud.firestore {
       }
 
       // [신설] 협업 타스크 및 기타 컬렉션
+      
+      match /CashFlows/{docId} { allow read: if isAuthenticated() && belongsToCompany(companyCode); }
+      match /Timesheets/{docId} { allow read: if isAuthenticated() && belongsToCompany(companyCode); }
+      match /JobTemplates/{docId} { allow read: if isAuthenticated() && belongsToCompany(companyCode); }
+      match /JobPostings/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        match /Candidates/{candId} { allow read: if isAuthenticated() && belongsToCompany(companyCode); }
+      }
+      match /config/{docId} { allow read: if isAuthenticated() && belongsToCompany(companyCode); }
+      match /Sales/{docId} { allow read: if isAuthenticated() && belongsToCompany(companyCode); }
+      match /Notifications/{docId} { allow read: if isAuthenticated() && belongsToCompany(companyCode); }
       match /Tasks/{docId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
       }
@@ -439,6 +453,12 @@ service cloud.firestore {
 
 
 
+    match /DocumentLocks/{docId} {
+      allow read, write: if isAuthenticated();
+      match /Presences/{uid} {
+        allow read, write: if isAuthenticated();
+      }
+    }
     match /AdminLogs/{logId} {
       allow read, write: if isAuthenticated() && (isAdmin() || request.auth.token.email == 'eorldjq2000@gmail.com');
     }
