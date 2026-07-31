@@ -16,7 +16,18 @@ export function useInventoryValuation({ companyCode, branchName, isExecutive = t
         return { totalAssetValue: 0, lastMonthValuation: 0, inventoryGrowthRate: null };
       }
 
-      // 1. 현재 재고 가치 실시간 산출
+      // 1. Fetch active lists to build O(1) filter set (Parent Orphan Check)
+      const activeListIdSet = new Set<string>();
+      const listsRef = collection(db, "Companies", companyCode, "Lists");
+      const listsSnap = await getDocs(listsRef);
+      listsSnap.docs.forEach(doc => {
+        const data = doc.data() as any;
+        if (data.is_deleted !== true) {
+          activeListIdSet.add(doc.id);
+        }
+      });
+
+      // 2. 현재 재고 가치 실시간 산출
       let totalAssetValue = 0;
       const itemsRef = collectionGroup(db, "items");
       
@@ -30,9 +41,14 @@ export function useInventoryValuation({ companyCode, branchName, isExecutive = t
 
       snapshot.docs.forEach((docSnap) => {
         const data = docSnap.data() as any;
-        const qty = Number(data.quantity || 0);
-        const price = Number(data.price || 0);
-        totalAssetValue += Math.floor(qty * price);
+        const listId = docSnap.ref.parent.parent?.id || "";
+        
+        // Memory Filter & Parent Orphan Check
+        if (data.is_deleted !== true && activeListIdSet.has(listId)) {
+          const qty = Number(data.quantity || 0);
+          const price = Number(data.price || 0);
+          totalAssetValue += Math.floor(qty * price);
+        }
       });
 
       // (Fallback for old architecture)
@@ -41,9 +57,11 @@ export function useInventoryValuation({ companyCode, branchName, isExecutive = t
         const invSnap = await getDocs(invRef);
         invSnap.docs.forEach((docSnap) => {
           const data = docSnap.data() as any;
-          const qty = Number(data.quantity || data.stock || 0);
-          const price = Number(data.price || data.unit_price || 0);
-          totalAssetValue += Math.floor(qty * price);
+          if (data.is_deleted !== true) {
+            const qty = Number(data.quantity || data.stock || 0);
+            const price = Number(data.price || data.unit_price || 0);
+            totalAssetValue += Math.floor(qty * price);
+          }
         });
       }
 

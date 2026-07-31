@@ -344,6 +344,8 @@ export function useMydbDashboard() {
     if (!db || !appUser?.company_code) return;
     setIndexError(null);
 
+    const activeListIdSet = new Set(lists.map(l => l.list_id));
+
     const lowStockQuery = query(
       collectionGroup(db, "Items"), 
       where("company_code", "==", appUser.company_code),
@@ -351,10 +353,12 @@ export function useMydbDashboard() {
     );
     
     const unsubscribeLowStock = onSnapshot(lowStockQuery, (snapshot) => {
-      const data = snapshot.docs.map(doc => {
-        const listId = doc.ref.parent.parent?.id || "";
-        return { item_id: doc.id, list_id: listId, ...doc.data() };
-      }) as Item[];
+      const data = snapshot.docs
+        .map(doc => {
+          const listId = doc.ref.parent.parent?.id || "";
+          return { item_id: doc.id, list_id: listId, ...doc.data() };
+        })
+        .filter((item: any) => activeListIdSet.has(item.list_id) && item.is_deleted !== true) as Item[];
       setLowStockItems(data);
     }, (error: any) => {
       console.error("Low Stock Error:", error);
@@ -371,10 +375,12 @@ export function useMydbDashboard() {
     
     const unsubscribeExpiring = onSnapshot(expiringQuery, (snapshot) => {
       const today = new Date();
-      const data = snapshot.docs.map(doc => {
-        const listId = doc.ref.parent.parent?.id || "";
-        return { item_id: doc.id, list_id: listId, ...doc.data() };
-      }) as Item[];
+      const data = snapshot.docs
+        .map(doc => {
+          const listId = doc.ref.parent.parent?.id || "";
+          return { item_id: doc.id, list_id: listId, ...doc.data() };
+        })
+        .filter((item: any) => activeListIdSet.has(item.list_id) && item.is_deleted !== true) as Item[];
       
       const filtered = data.filter(item => {
         if (!item.expiration_date) return false;
@@ -396,7 +402,7 @@ export function useMydbDashboard() {
       unsubscribeLowStock();
       unsubscribeExpiring();
     };
-  }, [appUser?.company_code]);
+  }, [appUser?.company_code, lists]);
 
   // Synchronize dashboardTab from URL query params on mount
   useEffect(() => {
