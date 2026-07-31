@@ -33,7 +33,7 @@ export type DashboardTabType = 'ai' | 'calendar' | 'inventory';
 
 export function useMydbDashboard() {
   const router = useRouter();
-  const { appUser } = useAuth();
+  const { appUser, currentViewBranchId } = useAuth();
   const { isDemoMode } = useFeatureFlags();
   
   const [lowStockItems, setLowStockItems] = useState<Item[]>([]);
@@ -240,11 +240,13 @@ export function useMydbDashboard() {
         };
       });
 
-      // 지점에 있는 사람은 공통, 자기지점만. 본점(대표/master)은 전부 다.
-      if (appUser?.rank !== "대표" && appUser?.role !== "master") {
-        const userBranch = appUser?.branch || "공통";
+      const isMaster = appUser?.rank === "대표" || appUser?.role === "master";
+      const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ";
+      
+      if (!isMaster || !isHQView) {
+        const filterBranch = isMaster ? currentViewBranchId : (appUser?.branch || "공통");
         fetchedLists = fetchedLists.filter(list => 
-          list.branch_id === "공통" || list.branch_id === userBranch
+          list.branch_id === "공통" || list.branch_id === filterBranch
         );
       }
 
@@ -272,7 +274,7 @@ export function useMydbDashboard() {
       console.error("Lists load error:", error);
     });
     return () => unsubscribeLists();
-  }, [appUser?.company_code, appUser?.rank, appUser?.role, appUser?.branch]);
+  }, [appUser?.company_code, appUser?.rank, appUser?.role, appUser?.branch, currentViewBranchId]);
 
   // Fetch all items count for all employees to enable global inventory search
   useEffect(() => {

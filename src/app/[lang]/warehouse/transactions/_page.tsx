@@ -28,7 +28,7 @@ interface Transaction {
 
 function TransactionsContent() {
     const { t } = useLanguage();
-  const { appUser } = useAuth()
+  const { appUser, currentViewBranchId } = useAuth()
   const searchParams = useSearchParams()
   const router = useRouter()
   const highlightId = searchParams.get("highlight")
@@ -91,10 +91,13 @@ function TransactionsContent() {
         }
       });
       
-      if (appUser?.rank !== "대표" && appUser?.role !== "master") {
-        const userBranch = appUser?.branch || "공통";
+      const isMaster = appUser?.rank === "대표" || appUser?.role === "master";
+      const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ";
+      
+      if (!isMaster || !isHQView) {
+        const filterBranch = isMaster ? currentViewBranchId : (appUser?.branch || "공통");
         fetchedLists = fetchedLists.filter(list => 
-          list.branch_id === "공통" || list.branch_id === userBranch
+          list.branch_id === "공통" || list.branch_id === filterBranch
         );
       }
       
@@ -118,7 +121,7 @@ function TransactionsContent() {
       setLists(fetchedLists);
     })
     return () => unsubLists()
-  }, [appUser?.company_code])
+  }, [appUser?.company_code, appUser?.rank, appUser?.role, appUser?.branch, currentViewBranchId])
 
   // Fetch Transactions
   useEffect(() => {

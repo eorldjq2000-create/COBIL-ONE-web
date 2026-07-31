@@ -36,7 +36,7 @@ export interface TransferLog {
 }
 
 export function useBranchTransfer() {
-  const { appUser } = useAuth()
+  const { appUser, currentViewBranchId } = useAuth()
   const [branches, setBranches] = useState<Branch[]>([])
   const [fromBranch, setFromBranch] = useState<string>("")
   const [toBranch, setToBranch] = useState<string>("")
@@ -75,10 +75,13 @@ export function useBranchTransfer() {
         })
 
         let filteredBranches = fetched
-        if (appUser?.rank !== "대표" && appUser?.role !== "master") {
-          const userBranch = appUser?.branch || "공통"
+        const isMaster = appUser?.rank === "대표" || appUser?.role === "master";
+        const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ";
+        
+        if (!isMaster || !isHQView) {
+          const filterBranch = isMaster ? currentViewBranchId : (appUser?.branch || "공통");
           filteredBranches = fetched.filter(item => 
-            item.branch_id === "공통" || item.branch_id === userBranch
+            item.branch_id === "공통" || item.branch_id === filterBranch
           )
         }
         const getPriority = (branchId: string) => {
@@ -106,7 +109,7 @@ export function useBranchTransfer() {
       }
     }
     fetchBranches()
-  }, [appUser?.company_code, appUser?.branch, appUser?.role, appUser?.custom_permissions])
+  }, [appUser?.company_code, appUser?.rank, appUser?.role, appUser?.branch, currentViewBranchId])
 
   // Fetch Transfer Logs
   useEffect(() => {

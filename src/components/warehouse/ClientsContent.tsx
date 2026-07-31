@@ -24,7 +24,7 @@ interface Client {
 
 export default function ClientsContent() {
     const { t } = useLanguage();
-  const { appUser } = useAuth()
+  const { appUser, currentViewBranchId } = useAuth()
   const [clients, setClients] = useState<Client[]>([])
   const [searchTerm, setSearchTerm] = useState("")
   const [isAdding, setIsAdding] = useState(false)
@@ -120,10 +120,13 @@ export default function ClientsContent() {
         }
       })
       
-      if (appUser?.rank !== "대표" && appUser?.role !== "master") {
-        const userBranch = appUser?.branch || "공통";
+      const isMaster = appUser?.rank === "대표" || appUser?.role === "master";
+      const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ";
+      
+      if (!isMaster || !isHQView) {
+        const filterBranch = isMaster ? currentViewBranchId : (appUser?.branch || "공통");
         fetched = fetched.filter(list => 
-          list.branch_id === "공통" || list.branch_id === userBranch
+          list.branch_id === "공통" || list.branch_id === filterBranch
         );
       }
       
@@ -151,7 +154,7 @@ export default function ClientsContent() {
       unsubscribe()
       unsubLists()
     }
-  }, [appUser?.company_code])
+  }, [appUser?.company_code, appUser?.rank, appUser?.role, appUser?.branch, currentViewBranchId])
 
   const handleAddClient = async (e: React.FormEvent) => {
     e.preventDefault()

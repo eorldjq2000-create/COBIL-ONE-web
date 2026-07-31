@@ -16,7 +16,7 @@ export interface InventoryList {
 
 export function useSidebarMenu(onClose: () => void) {
   const auth = useSidebarAuth()
-  const warehouse = useSidebarWarehouse(auth.appUser)
+  const warehouse = useSidebarWarehouse(auth.appUser, auth.currentViewBranchId)
   const ui = useSidebarUI(warehouse.lists)
 
   // Map UI State Handlers to Mutations for exact Signature Match with Sidebar.tsx

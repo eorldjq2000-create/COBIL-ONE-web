@@ -17,7 +17,7 @@ const ListSchema = z.object({
   branch_id: z.string().nullish().catch(null)
 })
 
-export function useSidebarWarehouse(appUser: any) {
+export function useSidebarWarehouse(appUser: any, currentViewBranchId: string | null) {
   const [lists, setLists] = useState<any[]>([])
   const [folders, setFolders] = useState<any[]>([])
   const { pendingQueue } = useOfflineSyncQueue()
@@ -66,8 +66,16 @@ export function useSidebarWarehouse(appUser: any) {
       });
       
       const isHQAuth = appUser.role === 'master' || appUser.role === 'admin' || appUser.branch === 'HQ' || appUser.branch === '본사' || appUser.custom_permissions?.canViewAllBranches
+      const isMaster = appUser?.rank === "대표" || appUser?.role === "master";
+      const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ";
+
       const filteredData = data.filter(item => {
         if (!item.branch_id) return true
+        
+        if (isMaster && !isHQView) {
+          return item.branch_id === currentViewBranchId || item.branch_id === "공통" || item.list_name === currentViewBranchId;
+        }
+
         if (isHQAuth) return true
         return item.branch_id === appUser.branch || item.list_name === appUser.branch
       })
@@ -80,7 +88,7 @@ export function useSidebarWarehouse(appUser: any) {
     })
 
     return () => unsubscribe()
-  }, [appUser?.company_code, appUser?.branch, appUser?.role, appUser?.custom_permissions, queryClient])
+  }, [appUser?.company_code, appUser?.branch, appUser?.role, appUser?.custom_permissions, queryClient, currentViewBranchId])
 
   // [Phase 8.0] 로컬-퍼스트 옵티미스틱 UI 병합
   const optimisticLists = useMemo(() => {

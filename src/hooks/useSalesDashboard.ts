@@ -146,11 +146,14 @@ export function useSalesDashboard() {
       ));
       let listsDocs = listsSnap.docs;
 
-      if (appUser?.rank !== "대표" && appUser?.role !== "master") {
-        const userBranch = appUser?.branch || "공통";
+      const isMaster = appUser?.rank === "대표" || appUser?.role === "master";
+      const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ";
+
+      if (!isMaster || !isHQView) {
+        const filterBranch = isMaster ? currentViewBranchId : (appUser?.branch || "공통");
         listsDocs = listsDocs.filter(d => {
           const b = d.data().branch_id || "공통";
-          return b === "공통" || b === userBranch;
+          return b === "공통" || b === filterBranch;
         });
       }
 

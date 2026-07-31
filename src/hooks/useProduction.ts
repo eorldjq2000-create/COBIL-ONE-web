@@ -40,7 +40,7 @@ export interface OrderFormType {
 }
 
 export function useProduction() {
-  const { appUser } = useAuth()
+  const { appUser, currentViewBranchId } = useAuth()
   const { isDemoMode } = useFeatureFlags()
   const searchParams = useSearchParams()
   const router = useRouter()
@@ -96,7 +96,7 @@ export function useProduction() {
     if (appUser?.company_code) { 
       loadAll()
     } 
-  }, [appUser])
+  }, [appUser?.company_code, appUser?.rank, appUser?.role, appUser?.branch, currentViewBranchId])
 
   const loadAll = async () => {
     if (!appUser?.company_code) return
@@ -116,11 +116,13 @@ export function useProduction() {
         return { id: d.id, name: displayName, ...data, branch_id: branchId }
       })
       
-      // 지점에 있는 사람은 공통, 자기지점만. 본점(대표/master)은 전부 다.
-      if (appUser?.rank !== "대표" && appUser?.role !== "master") {
-        const userBranch = appUser?.branch || "공통";
+      const isMaster = appUser?.rank === "대표" || appUser?.role === "master";
+      const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ";
+      
+      if (!isMaster || !isHQView) {
+        const filterBranch = isMaster ? currentViewBranchId : (appUser?.branch || "공통");
         fetchedWarehouses = fetchedWarehouses.filter(w => 
-          w.branch_id === "공통" || w.branch_id === userBranch
+          w.branch_id === "공통" || w.branch_id === filterBranch
         );
       }
 
