@@ -1,10 +1,8 @@
 import { initializeApp, getApps, cert } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
-import { getAuth } from 'firebase-admin/auth';
 import { getMessaging } from 'firebase-admin/messaging';
 
 let adminDb: any;
-let adminAuth: any;
 let adminMessaging: any;
 
 if (!getApps().length) {
@@ -15,10 +13,11 @@ if (!getApps().length) {
       if (pkString.startsWith('{')) {
         serviceAccount = JSON.parse(pkString);
       } else {
+        const cleanPk = pkString.trim().replace(/^"|"$/g, '').replace(/\\n/g, '\n');
         serviceAccount = {
           projectId: process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
           clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-          privateKey: pkString.replace(/\\n/g, '\n'),
+          privateKey: cleanPk,
         };
       }
       initializeApp({ credential: cert(serviceAccount) });
@@ -32,10 +31,9 @@ if (!getApps().length) {
 
 try {
   adminDb = getFirestore();
-  adminAuth = getAuth();
   adminMessaging = getMessaging();
 } catch (e: any) {
   console.error('Firebase services init error:', e.message);
 }
 
-export { adminDb, adminAuth, adminMessaging };
+export { adminDb, adminMessaging };
