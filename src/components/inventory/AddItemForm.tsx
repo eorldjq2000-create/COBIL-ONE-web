@@ -19,6 +19,7 @@ interface AddItemFormProps {
   setNewItem: React.Dispatch<React.SetStateAction<any>>;
   isAddingItem: boolean;
   folderType: "GENERAL" | "CONSUMABLE";
+  folderId?: string;
   clients: { id: string; name: string }[];
   onCancel: () => void;
   onSubmit: (e: React.FormEvent) => void;
@@ -29,11 +30,14 @@ export default function AddItemForm({
   setNewItem,
   isAddingItem,
   folderType,
+  folderId,
   clients,
   onCancel,
   onSubmit,
 }: AddItemFormProps) {
-    const { t } = useLanguage();
+  const { t } = useLanguage();
+  const showExpiration = folderType === "CONSUMABLE" || folderId === "all";
+
   return (
     <form onSubmit={onSubmit} className="bg-neutral-50 dark:bg-neutral-900/50 p-5 rounded-2xl border border-neutral-200 dark:border-neutral-800 space-y-4 animate-in fade-in slide-in-from-top-4 duration-300">
       <div className="flex items-center justify-between">
@@ -141,11 +145,10 @@ export default function AddItemForm({
             ))}
           </select>
         </div>
-        {folderType === "CONSUMABLE" && (
+        {showExpiration && (
           <div>
-            <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('유통기한 *')}</label>
+            <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('유통기한')}</label>
             <input
-              required
               type="date"
               value={newItem.expiration_date}
               onChange={e => setNewItem((prev: any) => ({ ...prev, expiration_date: e.target.value }))}

@@ -137,7 +137,7 @@ export function useWarehouseDetail(paramsPromise: Promise<{ id: string }>) {
     if (targetFolderId !== "all" && dragData.type !== targetType) {
       toast.error(
         dragData.type === "CONSUMABLE" 
-        ? "유통기한이 있는 소모품은 일반 자재 폴더로 이동할 수 없습니다." 
+        ? "유통기한이 설정된 자재는 소모품 유형 폴더로만 이동할 수 있습니다." 
         : "일반 자재는 소모품 폴더로 이동할 수 없습니다."
       )
       return

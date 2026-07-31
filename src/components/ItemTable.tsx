@@ -263,6 +263,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
           setNewItem={setNewItem}
           isAddingItem={isAddingItem}
           folderType={folderType}
+          folderId={folderId}
           clients={clients}
           onCancel={() => setIsAdding(false)}
           onSubmit={handleAddNewItem}

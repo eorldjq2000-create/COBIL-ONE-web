@@ -30,8 +30,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Forbidden: Company code mismatch" }, { status: 403 });
     }
 
+    const batch = adminDb.batch();
     const docRef = adminDb.collection("Companies").doc(companyCode).collection("Lists").doc(listId).collection("Items").doc();
-    await docRef.set({
+    const userData = userDoc.data();
+    const userName = userData?.user_name || userData?.name || decodedToken.email || "시스템 사용자";
+
+    batch.set(docRef, {
       ...itemData,
       folder_id: folderId,
       company_code: companyCode,
@@ -39,6 +43,34 @@ export async function POST(req: NextRequest) {
       created_at: FieldValue.serverTimestamp(),
       updated_at: FieldValue.serverTimestamp()
     });
+
+    const initQty = Number(itemData.quantity || 0);
+    if (initQty > 0) {
+      const txRef = adminDb.collection("Companies").doc(companyCode).collection("Inventory_Transactions").doc();
+      const now = new Date();
+      const kstDate = new Date(now.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      const kstMonth = kstDate.slice(0, 7);
+
+      batch.set(txRef, {
+        company_code: companyCode,
+        branch_id: userData?.branch || "공통",
+        list_id: listId,
+        folder_id: folderId,
+        item_id: docRef.id,
+        item_name: itemData.item_name,
+        sku_code: itemData.sku_code || "",
+        type: "IN",
+        quantity: initQty,
+        memo: "신규 자재 직접 등록 (초기 입고)",
+        user_name: userName,
+        created_by: decodedToken.uid,
+        date: kstDate,
+        month: kstMonth,
+        created_at: FieldValue.serverTimestamp()
+      });
+    }
+
+    await batch.commit();
 
     return NextResponse.json({ success: true, message: "Item created successfully", id: docRef.id }, { status: 200 });
   } catch (error: any) {
