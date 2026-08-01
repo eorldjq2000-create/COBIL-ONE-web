@@ -55,7 +55,7 @@ export default function SubscriptionGuard({ children, moduleId, fallback }: Subs
     }
   }, [appUser, loading, moduleId]);
 
-  if (loading || isAuthorized === null) return null;
+  if ((loading && !appUser) || isAuthorized === null) return null;
 
   if (!isAuthorized) {
     if (fallback) return <>{fallback}</>;

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { User, onIdTokenChanged, signOut } from "firebase/auth";
 import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
@@ -9,6 +9,7 @@ export function useAuthState() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [appUser, setAppUser] = useState<AppUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const isInitialAuth = useRef(true);
 
   // Save appUser to localStorage on change
   useEffect(() => {
@@ -29,7 +30,10 @@ export function useAuthState() {
       setCurrentUser(user);
       
       if (user) {
-        setLoading(true);
+        if (isInitialAuth.current) {
+          setLoading(true);
+          isInitialAuth.current = false;
+        }
         user.getIdToken().then(token => {
           fetch("/api/auth/session", {
             method: "POST",
@@ -255,6 +259,7 @@ export function useAuthState() {
         if (offlineTimeout) clearTimeout(offlineTimeout);
         setAppUser(null);
         setLoading(false);
+        isInitialAuth.current = true;
         fetch("/api/auth/session", { method: "DELETE" }).catch(console.error);
       }
     });
