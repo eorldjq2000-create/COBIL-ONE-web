@@ -309,6 +309,16 @@ function ScmFeed() {
       content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><InboundContent /></div>
     },
     {
+      id: "scm-audit",
+      path: "/scm?tab=inventory-audit",
+      content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><AuditContent /></div>
+    },
+    {
+      id: "scm-pipeline",
+      path: "/scm?tab=pipeline",
+      content: <div className="h-[100dvh] w-full bg-gray-50 dark:bg-neutral-950 p-6 overflow-y-auto"><LogisticsPipelineBoard /></div>
+    },
+    {
       id: "scm-shipments",
       path: "/scm?tab=shipments",
       content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><ShipmentsContent /></div>
@@ -319,19 +329,9 @@ function ScmFeed() {
       content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><ReturnsContent /></div>
     },
     {
-      id: "scm-audit",
-      path: "/scm?tab=inventory-audit",
-      content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><AuditContent /></div>
-    },
-    {
       id: "scm-claims",
       path: "/scm?tab=quality-claims",
       content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><ClaimsContent /></div>
-    },
-    {
-      id: "scm-pipeline",
-      path: "/scm?tab=pipeline",
-      content: <div className="h-[100dvh] w-full bg-gray-50 dark:bg-neutral-950 p-6 overflow-y-auto"><LogisticsPipelineBoard /></div>
     }
   ];
 
