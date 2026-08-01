@@ -137,8 +137,10 @@ function WarehouseFeed() {
   const handleSnapChange = (id: string) => {
     const route = id.replace("warehouse-", "");
     const newUrl = (route === "dashboard" || route === "summary") ? "/warehouse" : `/warehouse/${route}`;
-    if (window.location.pathname === newUrl) return; // Prevent interrupting Next.js navigation
-    router.replace(newUrl, { scroll: false });
+    if (window.location.pathname + window.location.search !== newUrl) {
+      window.history.replaceState(null, '', newUrl);
+      window.dispatchEvent(new Event('snap-route-changed'));
+    }
   };
 
   return (

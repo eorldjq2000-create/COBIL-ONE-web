@@ -164,6 +164,11 @@ export default function SidebarMenuList({
       return true;
     }
 
+    // 협업 모듈: 스크롤로 'tasks' 영역 진입 시, 사이드바에는 메뉴가 없으므로 'dashboard' 하이라이트를 유지시킴
+    if (basePath === '/collaboration' && activeTab === 'tasks' && targetTab === null) {
+      return true; 
+    }
+
     return activeTab === targetTab
   }
 
@@ -242,9 +247,9 @@ export default function SidebarMenuList({
       subItems: [
         { key: "dashboard", href: "/finance", label: t('sub.finance.dashboard') },
         { key: "expenses", href: "/finance?tab=expenses", label: t('sub.finance.expenses') },
-        { key: "ledger", href: "/finance/general-ledger", label: t('sub.finance.ledger') },
-        { key: "journal", href: "/finance/journal-entries", label: t('sub.finance.journal') },
-        { key: "tax", href: "/finance/tax-finance", label: t('sub.finance.tax') },
+        { key: "ledger", href: "/finance?tab=ledger", label: t('sub.finance.ledger') },
+        { key: "journal", href: "/finance?tab=journal", label: t('sub.finance.journal') },
+        { key: "tax", href: "/finance?tab=tax", label: t('sub.finance.tax') },
         { key: "budget", href: "/finance/budget", label: t('sub.finance.budget') },
         { key: "cards", href: "/finance/cards", label: t('sub.finance.cards') },
         { key: "vat", href: "/finance/vat", label: t('sub.finance.vat'), restricted: true, requiredRole: ["master", "admin"] }

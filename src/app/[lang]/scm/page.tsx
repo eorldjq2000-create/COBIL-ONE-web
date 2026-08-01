@@ -337,9 +337,18 @@ function ScmFeed() {
 
   const targetIndex = Math.max(0, scmItems.findIndex(item => item.id === initialId));
 
+  const handleSnapChange = (id: string) => {
+    const route = id.replace("scm-", "");
+    const newUrl = route === "dashboard" ? "/scm" : `/scm?tab=${route}`;
+    if (window.location.pathname + window.location.search !== newUrl) {
+      window.history.replaceState(null, '', newUrl);
+      window.dispatchEvent(new Event('snap-route-changed'));
+    }
+  };
+
   return (
     <ScmClientWrapper targetIndex={targetIndex} items={scmItems}>
-      <SnapScrollContainer initialId={initialId} className="w-full">
+      <SnapScrollContainer initialId={initialId} onSnapChange={handleSnapChange} className="w-full">
         {scmItems.map(item => (
           <section
             key={item.id}

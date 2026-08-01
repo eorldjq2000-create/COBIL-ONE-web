@@ -40,6 +40,11 @@ function HRContent() {
 
   const handleSnapChange = (id: string) => {
     const route = id.replace("hr-", "");
+    const newUrl = route === "dashboard" ? "/hr" : `/hr?tab=${route}`;
+    if (window.location.pathname + window.location.search !== newUrl) {
+      window.history.replaceState(null, '', newUrl);
+      window.dispatchEvent(new Event('snap-route-changed'));
+    }
     hr.switchTab(route);
   };
 

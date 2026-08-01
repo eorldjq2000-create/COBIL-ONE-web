@@ -70,7 +70,7 @@ export default function SnapScrollContainer({ children, onSnapChange, initialId,
       },
       {
         root: container,
-        threshold: [0.1, 0.5, 0.9],
+        threshold: 0.7,
       }
     )
 
@@ -187,6 +187,8 @@ export default function SnapScrollContainer({ children, onSnapChange, initialId,
       style={{
         scrollSnapType: (userPrefersSnap && snapEnabled && !isEditing && !isSnapDisabledByClass) ? "y mandatory" : "none",
         touchAction: "pan-y",
+        scrollBehavior: "smooth",
+        WebkitOverflowScrolling: "touch",
       }}
       onFocusCapture={(e) => {
         // Only trigger for input/textarea elements

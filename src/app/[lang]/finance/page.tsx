@@ -62,7 +62,8 @@ function FinanceDashboardContent() {
     const route = id.replace('finance-', '')
     const newUrl = route === 'dashboard' ? '/finance' : `/finance?tab=${route}`
     if (window.location.pathname + window.location.search !== newUrl) {
-      router.replace(newUrl, { scroll: false });
+      window.history.replaceState(null, '', newUrl);
+      window.dispatchEvent(new Event('snap-route-changed'));
     }
   }
 

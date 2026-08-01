@@ -24,8 +24,11 @@ export function useItemTable(listId: string, folderId: string) {
   const { appUser } = useAuth();
   const companyCode = appUser?.company_code;
 
-  const { items, loading, loadingMore, hasMore, indexError, loadMore, refresh, setItems } = useItemPagination(companyCode, listId, folderId);
+  const { items, loading, indexError, refresh, setItems } = useItemPagination(companyCode, listId, folderId);
   const { dispatchApi } = useOfflineDispatcher();
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 50;
 
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -63,13 +66,9 @@ export function useItemTable(listId: string, folderId: string) {
   const [selectedItemIds, setSelectedItemIds] = useState<Set<string>>(new Set());
   const [lastSelectedId, setLastSelectedId] = useState<string | null>(null);
 
-  // Pagination is handled by useItemPagination, so no fetch logic here.
-
   // Sort
   const [sortColumn, setSortColumn] = useState<"item_name" | "sku_code" | "quantity" | "safety_stock" | "status" | "expiration_date" | "target_client" | "price">("item_name");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
-
-  // Pagination is handled by useItemPagination, so no fetch logic here.
 
 
   const handleSort = (col: typeof sortColumn) => {
@@ -319,6 +318,7 @@ export function useItemTable(listId: string, folderId: string) {
   const deferredSearch = useDeferredValue(searchQuery);
 
   const filteredItems = useMemo(() => {
+    setCurrentPage(1);
     return items.filter(item =>
       item.item_name.toLowerCase().includes(deferredSearch.toLowerCase()) ||
       (item.sku_code || "").toLowerCase().includes(deferredSearch.toLowerCase())
@@ -349,6 +349,12 @@ export function useItemTable(listId: string, folderId: string) {
         : String(bVal || "").localeCompare(String(aVal || ""));
     });
   }, [filteredItems, sortColumn, sortDirection]);
+
+  const paginatedItems = useMemo(() => {
+    return sortedItems.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+  }, [sortedItems, currentPage]);
+
+  const totalPages = Math.max(1, Math.ceil(sortedItems.length / itemsPerPage));
 
   return {
     items,
@@ -384,10 +390,13 @@ export function useItemTable(listId: string, folderId: string) {
     sortColumn,
     sortDirection,
     handleSort,
-    sortedItems, // Use this instead of paginatedItems
-    loadingMore,
-    hasMore,
-    loadMore,
+    sortedItems,
+    paginatedItems,
+    currentPage,
+    setCurrentPage,
+    totalPages,
+    totalCount: sortedItems.length,
+    itemsPerPage,
     companyCode,
     handleSaveEdit,
     handleSaveQuantityAndUnit,

@@ -32,7 +32,7 @@ export default function WarehouseHeader({
   return (
     <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-neutral-200 dark:border-neutral-800 shrink-0">
       <div className="flex items-center gap-4">
-        <Link href="/">
+        <Link href="/warehouse">
           <button className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-full transition-colors shrink-0">
             <ArrowLeft className="w-5 h-5 text-neutral-600 dark:text-neutral-400" />
           </button>

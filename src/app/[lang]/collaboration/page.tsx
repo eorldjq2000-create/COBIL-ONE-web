@@ -40,8 +40,10 @@ function CollaborationContent() {
   const handleSnapChange = (id: string) => {
     const route = id.replace("collab-", "");
     const newUrl = route === "dashboard" ? "/collaboration" : `/collaboration?tab=${route}`;
-    if (window.location.pathname + window.location.search === newUrl) return;
-    router.replace(newUrl, { scroll: false });
+    if (window.location.pathname + window.location.search !== newUrl) {
+      window.history.replaceState(null, '', newUrl);
+      window.dispatchEvent(new Event('snap-route-changed'));
+    }
   };
 
   return (
