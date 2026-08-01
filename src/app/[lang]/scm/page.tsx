@@ -285,8 +285,8 @@ function ScmFeed() {
     inbound: "scm-inbound",
     shipments: "scm-shipments",
     returns: "scm-returns",
-    "inventory-audit": "scm-audit",
-    "quality-claims": "scm-claims",
+    "inventory-audit": "scm-inventory-audit",
+    "quality-claims": "scm-quality-claims",
     pipeline: "scm-pipeline"
   };
 
@@ -309,7 +309,7 @@ function ScmFeed() {
       content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><InboundContent /></div>
     },
     {
-      id: "scm-audit",
+      id: "scm-inventory-audit",
       path: "/scm?tab=inventory-audit",
       content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><AuditContent /></div>
     },
@@ -329,7 +329,7 @@ function ScmFeed() {
       content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><ReturnsContent /></div>
     },
     {
-      id: "scm-claims",
+      id: "scm-quality-claims",
       path: "/scm?tab=quality-claims",
       content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><ClaimsContent /></div>
     }
