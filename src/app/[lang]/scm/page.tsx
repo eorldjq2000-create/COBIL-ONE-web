@@ -278,7 +278,17 @@ import { useSearchParams } from "next/navigation";
 function ScmFeed() {
   const { t } = useLanguage();
   const searchParams = useSearchParams();
-  const tabParam = searchParams.get("tab");
+  const [activeTab, setActiveTab] = useState<string | null>(searchParams.get("tab"));
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const urlParams = new URLSearchParams(window.location.search);
+      const currentTab = urlParams.get("tab");
+      if (currentTab !== activeTab) {
+        setActiveTab(currentTab);
+      }
+    }
+  }, [searchParams]);
 
   const TAB_TO_FRAME: Record<string, string> = {
     estimates: "scm-estimates",
@@ -290,7 +300,7 @@ function ScmFeed() {
     pipeline: "scm-pipeline"
   };
 
-  const initialId = tabParam ? (TAB_TO_FRAME[tabParam] || "scm-dashboard") : "scm-dashboard";
+  const initialId = activeTab ? (TAB_TO_FRAME[activeTab] || "scm-dashboard") : "scm-dashboard";
 
   const scmItems = [
     {
@@ -339,6 +349,12 @@ function ScmFeed() {
 
   const handleSnapChange = (id: string) => {
     const route = id.replace("scm-", "");
+    const newTab = route === "dashboard" ? null : route;
+    
+    if (activeTab === newTab) return;
+    
+    setActiveTab(newTab);
+    
     const newUrl = route === "dashboard" ? "/scm" : `/scm?tab=${route}`;
     if (window.location.pathname + window.location.search !== newUrl) {
       window.history.replaceState(null, '', newUrl);
