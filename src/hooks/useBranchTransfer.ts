@@ -56,13 +56,13 @@ export function useBranchTransfer() {
   useEffect(() => {
     if (!appUser?.company_code) return
 
-    const fetchBranches = async () => {
+    const q = query(
+      collection(db, "Companies", appUser.company_code, "Inventory_Lists"),
+      where("is_deleted", "==", false)
+    )
+
+    const unsubscribe = onSnapshot(q, (snap) => {
       try {
-        const q = query(
-          collection(db, "Companies", appUser.company_code, "Inventory_Lists"),
-          where("is_deleted", "==", false)
-        )
-        const snap = await getDocs(q)
         const fetched = snap.docs.map(doc => {
           const data = doc.data()
           const b = data.branch_id || "공통"
@@ -75,40 +75,45 @@ export function useBranchTransfer() {
         })
 
         let filteredBranches = fetched
-        const isMaster = appUser?.rank === "대표" || appUser?.role === "master";
-        const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ";
+        const isMaster = appUser?.rank === "대표" || appUser?.role === "master"
+        const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ"
         
         if (!isMaster || !isHQView) {
-          const filterBranch = isMaster ? currentViewBranchId : (appUser?.branch || "공통");
+          const filterBranch = isMaster ? currentViewBranchId : (appUser?.branch || "공통")
           filteredBranches = fetched.filter(item => 
             item.branch_id === "공통" || item.branch_id === filterBranch
           )
         }
+        
         const getPriority = (branchId: string) => {
-          if (branchId === '공통' || branchId === '공용') return 1;
-          if (branchId === '본사' || branchId === 'HQ') return 2;
-          return 3;
-        };
+          if (branchId === '공통' || branchId === '공용') return 1
+          if (branchId === '본사' || branchId === 'HQ') return 2
+          return 3
+        }
 
         filteredBranches.sort((a, b) => {
-          const pA = getPriority(a.branch_id);
-          const pB = getPriority(b.branch_id);
-          if (pA !== pB) return pA - pB;
+          const pA = getPriority(a.branch_id)
+          const pB = getPriority(b.branch_id)
+          if (pA !== pB) return pA - pB
           if (pA === 3 && a.branch_id !== b.branch_id) {
-            return a.branch_id.localeCompare(b.branch_id);
+            return a.branch_id.localeCompare(b.branch_id)
           }
-          const aName = a.list_name.split('] ')[1] || a.list_name;
-          const bName = b.list_name.split('] ')[1] || b.list_name;
-          return aName.localeCompare(bName);
-        });
+          const aName = a.list_name.split('] ')[1] || a.list_name
+          const bName = b.list_name.split('] ')[1] || b.list_name
+          return aName.localeCompare(bName)
+        })
 
         setBranches(filteredBranches)
       } catch (error) {
-        console.error("Error fetching branches:", error)
+        console.error("Error processing branches:", error)
         toast.error("지점 목록을 불러오지 못했습니다.")
       }
-    }
-    fetchBranches()
+    }, (error) => {
+      console.error("Error fetching branches:", error)
+      toast.error("지점 목록 실시간 동기화에 실패했습니다.")
+    })
+
+    return () => unsubscribe()
   }, [appUser?.company_code, appUser?.rank, appUser?.role, appUser?.branch, currentViewBranchId])
 
   // Fetch Transfer Logs
