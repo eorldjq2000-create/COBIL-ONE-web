@@ -7,7 +7,8 @@ import { collection, query, onSnapshot, where } from "firebase/firestore"
 import { db } from "@/lib/firebase"
 import { useAuth } from "@/contexts/AuthContext"
 import { ClipboardList, Search, ArrowRightLeft, ArrowDownToLine, ArrowUpFromLine, Calendar, Package, X, Building } from "lucide-react"
-import { useSearchParams, useRouter } from "next/navigation"
+import { useSearchParams, useParams } from "next/navigation"
+import { useLocalizedRouter } from "@/hooks/useLocalizedRouter"
 import { usePagination } from "@/hooks/usePagination"
 import Pagination from "@/components/common/Pagination"
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -41,7 +42,9 @@ export default function TransactionsContent() {
   const { t } = useLanguage();
   const { appUser, currentViewBranchId } = useAuth()
   const searchParams = useSearchParams()
-  const router = useRouter()
+  const router = useLocalizedRouter()
+  const params = useParams()
+  const lang = params?.lang as string || 'ko'
   const highlightId = searchParams.get("highlight")
   const tParam = searchParams.get("t")
   const [activeHighlightId, setActiveHighlightId] = useState<string | null>(highlightId)

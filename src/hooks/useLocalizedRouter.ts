@@ -1,38 +1,40 @@
-import { useRouter, useParams, usePathname } from 'next/navigation';
-import { useCallback } from 'react';
-import { useLanguage } from '@/contexts/LanguageContext';
+"use client"
 
-/**
- * A custom router hook that automatically prepends the current locale 
- * to navigation paths to prevent hard reloads caused by middleware redirects.
- */
+import { useRouter as useNextRouter } from "next/navigation"
+import { useLanguage } from "@/contexts/LanguageContext"
+
+const SUPPORTED_LANGS = ['ko', 'en', 'ja', 'zh']
+
 export function useLocalizedRouter() {
-  const router = useRouter();
-  const pathname = usePathname();
-  const params = useParams();
-  
-  // Try to get lang from URL params first, fallback to context or 'ko'
-  const urlLang = params?.lang as string;
-  const contextLang = useLanguage?.()?.lang;
-  const currentLang = urlLang || contextLang || 'ko';
+  const router = useNextRouter()
+  const { lang } = useLanguage()
 
-  const localizedPush = useCallback((url: string, options?: any) => {
-    if (url.startsWith('/') && !url.startsWith(`/${currentLang}`)) {
-      return router.push(`/${currentLang}${url}`, options);
-    }
-    return router.push(url, options);
-  }, [router, currentLang]);
+  const isAlreadyLocalized = (path: string) => {
+    return SUPPORTED_LANGS.some((l) => path.startsWith(`/${l}/`) || path === `/${l}`)
+  }
 
-  const localizedReplace = useCallback((url: string, options?: any) => {
-    if (url.startsWith('/') && !url.startsWith(`/${currentLang}`)) {
-      return router.replace(`/${currentLang}${url}`, options);
+  const push = (href: string, options?: any) => {
+    if (isAlreadyLocalized(href)) {
+      router.push(href, options)
+    } else {
+      // Ensure href starts with /
+      const cleanHref = href.startsWith('/') ? href : `/${href}`
+      router.push(`/${lang}${cleanHref}`, options)
     }
-    return router.replace(url, options);
-  }, [router, currentLang]);
+  }
+
+  const replace = (href: string, options?: any) => {
+    if (isAlreadyLocalized(href)) {
+      router.replace(href, options)
+    } else {
+      const cleanHref = href.startsWith('/') ? href : `/${href}`
+      router.replace(`/${lang}${cleanHref}`, options)
+    }
+  }
 
   return {
     ...router,
-    push: localizedPush,
-    replace: localizedReplace,
-  };
+    push,
+    replace
+  }
 }

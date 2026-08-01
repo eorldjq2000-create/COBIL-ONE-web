@@ -62,55 +62,49 @@ export function useBranchTransfer() {
     )
 
     const unsubscribe = onSnapshot(q, (snap) => {
-      try {
-        const fetched = snap.docs.map(doc => {
-          const data = doc.data()
-          const b = data.branch_id || "공통"
-          const displayName = `[${b}] ${data.list_name}`
-          return {
-            list_id: doc.id,
-            list_name: displayName,
-            branch_id: b
-          }
-        })
-
-        let filteredBranches = fetched
-        const isMaster = appUser?.rank === "대표" || appUser?.role === "master"
-        const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ"
-        
-        if (!isMaster || !isHQView) {
-          const filterBranch = isMaster ? currentViewBranchId : (appUser?.branch || "공통")
-          filteredBranches = fetched.filter(item => 
-            item.branch_id === "공통" || item.branch_id === filterBranch
-          )
+      const fetched = snap.docs.map(doc => {
+        const data = doc.data()
+        const b = data.branch_id || "공통"
+        const displayName = `[${b}] ${data.list_name}`
+        return {
+          list_id: doc.id,
+          list_name: displayName,
+          branch_id: b
         }
-        
-        const getPriority = (branchId: string) => {
-          if (branchId === '공통' || branchId === '공용') return 1
-          if (branchId === '본사' || branchId === 'HQ') return 2
-          return 3
-        }
+      })
 
-        filteredBranches.sort((a, b) => {
-          const pA = getPriority(a.branch_id)
-          const pB = getPriority(b.branch_id)
-          if (pA !== pB) return pA - pB
-          if (pA === 3 && a.branch_id !== b.branch_id) {
-            return a.branch_id.localeCompare(b.branch_id)
-          }
-          const aName = a.list_name.split('] ')[1] || a.list_name
-          const bName = b.list_name.split('] ')[1] || b.list_name
-          return aName.localeCompare(bName)
-        })
-
-        setBranches(filteredBranches)
-      } catch (error) {
-        console.error("Error processing branches:", error)
-        toast.error("지점 목록을 불러오지 못했습니다.")
+      let filteredBranches = fetched
+      const isMaster = appUser?.rank === "대표" || appUser?.role === "master";
+      const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ";
+      
+      if (!isMaster || !isHQView) {
+        const filterBranch = isMaster ? currentViewBranchId : (appUser?.branch || "공통");
+        filteredBranches = fetched.filter(item => 
+          item.branch_id === "공통" || item.branch_id === filterBranch
+        )
       }
+      const getPriority = (branchId: string) => {
+        if (branchId === '공통' || branchId === '공용') return 1;
+        if (branchId === '본사' || branchId === 'HQ') return 2;
+        return 3;
+      };
+
+      filteredBranches.sort((a, b) => {
+        const pA = getPriority(a.branch_id);
+        const pB = getPriority(b.branch_id);
+        if (pA !== pB) return pA - pB;
+        if (pA === 3 && a.branch_id !== b.branch_id) {
+          return a.branch_id.localeCompare(b.branch_id);
+        }
+        const aName = a.list_name.split('] ')[1] || a.list_name;
+        const bName = b.list_name.split('] ')[1] || b.list_name;
+        return aName.localeCompare(bName);
+      });
+
+      setBranches(filteredBranches)
     }, (error) => {
       console.error("Error fetching branches:", error)
-      toast.error("지점 목록 실시간 동기화에 실패했습니다.")
+      toast.error("지점 목록 실시간 동기화 중 오류가 발생했습니다.")
     })
 
     return () => unsubscribe()

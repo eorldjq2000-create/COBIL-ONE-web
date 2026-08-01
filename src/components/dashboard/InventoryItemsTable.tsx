@@ -1,6 +1,6 @@
 "use client"
-
-import { useRouter } from "next/navigation"
+import { useParams } from "next/navigation"
+import { useLocalizedRouter } from "@/hooks/useLocalizedRouter"
 import { Search, Package, ArrowUp, ArrowDown } from "lucide-react"
 import { useLanguage } from "@/contexts/LanguageContext"
 
@@ -34,7 +34,9 @@ export default function InventoryItemsTable({
   itemsPerPage
 }: InventoryItemsTableProps) {
   const { t } = useLanguage()
-  const router = useRouter()
+  const router = useLocalizedRouter()
+  const params = useParams()
+  const lang = params?.lang as string || 'ko'
 
   const SortIcon = ({ col }: { col: string }) => {
     if (sortColumn !== col) return <span className="ml-1 text-neutral-300 dark:text-neutral-600"><ArrowUp className="w-3 h-3 inline-block" /></span>
