@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, useEffect } from "react";
+import { createContext, useContext, useState, useEffect, useMemo } from "react";
 import { User, signOut } from "firebase/auth";
 import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
@@ -55,8 +55,66 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => unsubscribeMaintenance();
   }, []);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const originalFetch = window.fetch;
+
+    window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+      let response = await originalFetch(input, init);
+      
+      const customInit = init as RequestInit & { _retry?: boolean };
+      
+      // 401 에러 발생 시 && 1회 재시도 캡(_retry) 미존재 시
+      if (response.status === 401 && !customInit?._retry) {
+        if (auth.currentUser) {
+          try {
+            // 파이어베이스 토큰 1회 강제 갱신
+            const token = await auth.currentUser.getIdToken(true);
+            
+            // Next.js 쿠키 세션 동기화 (네트워크 단절로 누락됐을 경우 복구)
+            await originalFetch("/api/auth/session", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ token })
+            });
+
+            // 원본 API 1회 재시도 (무한 루프 방지 플래그 추가)
+            const newInit: RequestInit & { _retry?: boolean } = { ...init, _retry: true };
+            
+            // 만약 Authorization 헤더를 직접 쓰는 프론트엔드 API 호출이 있다면 새 토큰으로 교체
+            if (newInit.headers) {
+              const headers = new Headers(newInit.headers);
+              if (headers.has('Authorization')) {
+                headers.set('Authorization', `Bearer ${token}`);
+              }
+              newInit.headers = headers;
+            }
+
+            response = await originalFetch(input, newInit);
+          } catch (error) {
+            console.error("401 토큰 갱신 및 재요청 실패:", error);
+          }
+        }
+      }
+      return response;
+    };
+
+    return () => {
+      window.fetch = originalFetch;
+    };
+  }, []);
+
+  const memoizedValue = useMemo(() => ({
+    currentUser,
+    appUser,
+    loading,
+    isLoading: loading,
+    currentViewBranchId,
+    setCurrentViewBranchId
+  }), [currentUser, appUser, loading, currentViewBranchId]);
+
   return (
-    <AuthContext.Provider value={{ currentUser, appUser, loading, isLoading: loading, currentViewBranchId, setCurrentViewBranchId }}>
+    <AuthContext.Provider value={memoizedValue}>
       {loading && !appUser ? (
         <div className="min-h-screen flex flex-col items-center justify-center bg-neutral-50 dark:bg-black">
           <Package className="w-12 h-12 text-blue-500 animate-bounce mb-4" />
