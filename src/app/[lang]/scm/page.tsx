@@ -5,6 +5,7 @@ import SubscriptionGuard from "@/components/SubscriptionGuard";
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/lib/firebase';
 import { collection, query, getDocs, limit } from 'firebase/firestore';
+import { useRouter } from 'next/navigation';
 import { useLocalizedRouter } from '@/hooks/useLocalizedRouter';
 import { useFeatureFlags } from '@/contexts/FeatureFlagContext';
 import { 
@@ -273,11 +274,12 @@ import ReturnsContent from "@/app/[lang]/orders/returns/page";
 import AuditContent from "@/app/[lang]/orders/inventory-audit/page";
 import ClaimsContent from "@/app/[lang]/orders/quality-claims/page";
 import LogisticsPipelineBoard from "@/components/logistics/LogisticsPipelineBoard";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 
 function ScmFeed() {
   const { t } = useLanguage();
   const searchParams = useSearchParams();
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<string | null>(searchParams.get("tab"));
 
   useEffect(() => {
@@ -300,7 +302,12 @@ function ScmFeed() {
     pipeline: "scm-pipeline"
   };
 
-  const initialId = activeTab ? (TAB_TO_FRAME[activeTab] || "scm-dashboard") : "scm-dashboard";
+  const initialId = useMemo(() => {
+    if (activeTab && TAB_TO_FRAME[activeTab]) {
+      return TAB_TO_FRAME[activeTab];
+    }
+    return "scm-dashboard";
+  }, [activeTab]);
 
   const scmItems = [
     {
@@ -357,8 +364,7 @@ function ScmFeed() {
     
     const newUrl = route === "dashboard" ? "/scm" : `/scm?tab=${route}`;
     if (window.location.pathname + window.location.search !== newUrl) {
-      window.history.replaceState(null, '', newUrl);
-      window.dispatchEvent(new Event('snap-route-changed'));
+      router.replace(newUrl, { scroll: false });
     }
   };
 

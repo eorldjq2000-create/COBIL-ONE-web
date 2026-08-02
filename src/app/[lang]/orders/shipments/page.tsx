@@ -159,8 +159,7 @@ export default function CustomerShipmentsPage() {
     const route = id.replace("shipments-", "");
     const newUrl = (route === "dashboard" || route === "summary") ? "/orders/shipments" : `/orders/shipments?view=${route}`;
     if (window.location.pathname + window.location.search !== newUrl) {
-      window.history.replaceState(null, '', newUrl);
-      window.dispatchEvent(new Event('snap-route-changed'));
+      router.replace(newUrl, { scroll: false });
     }
   };
 

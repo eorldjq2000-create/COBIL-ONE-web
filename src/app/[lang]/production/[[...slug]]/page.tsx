@@ -42,8 +42,7 @@ function ProductionContent() {
     const route = id.replace('prod-', '')
     const newUrl = route === 'dashboard' ? '/production' : `/production?tab=${route}`
     if (window.location.pathname + window.location.search !== newUrl) {
-      window.history.replaceState(null, '', newUrl);
-      window.dispatchEvent(new Event('snap-route-changed'));
+      router.replace(newUrl, { scroll: false });
     }
   }
 

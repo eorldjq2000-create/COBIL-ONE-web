@@ -41,8 +41,7 @@ function CollaborationContent() {
     const route = id.replace("collab-", "");
     const newUrl = route === "dashboard" ? "/collaboration" : `/collaboration?tab=${route}`;
     if (window.location.pathname + window.location.search !== newUrl) {
-      window.history.replaceState(null, '', newUrl);
-      window.dispatchEvent(new Event('snap-route-changed'));
+      router.replace(newUrl, { scroll: false });
     }
   };
 

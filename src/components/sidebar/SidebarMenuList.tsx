@@ -121,27 +121,7 @@ export default function SidebarMenuList({
 
   // Use this to check active state based on search params
   const searchParams = useSearchParams()
-  const [activeTab, setActiveTab] = useState<string | null>(searchParams ? searchParams.get('tab') : null)
-
-  useEffect(() => {
-    // URL이 변경될 때마다 activeTab 상태 업데이트
-    const handleRouteChange = () => {
-      const url = new URL(window.location.href)
-      setActiveTab(url.searchParams.get('tab'))
-    }
-    
-    // 초기 마운트 시 한 번 동기화
-    handleRouteChange()
-    
-    // 커스텀 이벤트 리스닝 (SnapScroll 등에서 호출)
-    window.addEventListener('snap-route-changed', handleRouteChange)
-    window.addEventListener('popstate', handleRouteChange)
-    
-    return () => {
-      window.removeEventListener('snap-route-changed', handleRouteChange)
-      window.removeEventListener('popstate', handleRouteChange)
-    }
-  }, [searchParams, pathname])
+  const activeTab = searchParams?.get('tab') || null
 
   // 7대 ERP 모듈 전역 서브메뉴 Active 정밀 감지 헬퍼
   const isSubItemActive = (subHref: string) => {
@@ -152,16 +132,15 @@ export default function SidebarMenuList({
     }
 
     if (!targetQuery) {
-      if (pathname !== basePath) return false;
-      
-      // 루트 모듈 대시보드(예: /warehouse, /scm 등)인 경우 탭 쿼리가 없을 때만 active
-      const rootModules = ['/warehouse', '/scm', '/production', '/sales', '/finance', '/hr', '/collaboration', '/approval']
-      if (rootModules.includes(basePath)) {
-        return !activeTab || activeTab === 'dashboard'
+      if (basePath === '/collaboration' && activeTab === 'tasks') {
+        return true; 
       }
       
-      // 그 외의 완벽한 Path 매칭(예: /warehouse/branch-transfer)인 경우 활성화
-      return true;
+      // 쿼리가 없는 경로일 때, 만약 현재 URL에 ?tab= 쿼리가 들어있다면 대시보드 등의 부모 메뉴는 Active가 아님
+      if (activeTab) return false;
+      
+      // 경로가 정확히 일치할 때만 Active
+      return pathname === basePath;
     }
 
     const params = new URLSearchParams(targetQuery)
@@ -170,11 +149,6 @@ export default function SidebarMenuList({
     // pathname이 정확히 /warehouse/transactions 와 같이 하위 폴더 라우팅인 경우 대응
     if (pathname === `${basePath}/${targetTab}`) {
       return true;
-    }
-
-    // 협업 모듈: 스크롤로 'tasks' 영역 진입 시, 사이드바에는 메뉴가 없으므로 'dashboard' 하이라이트를 유지시킴
-    if (basePath === '/collaboration' && activeTab === 'tasks' && targetTab === null) {
-      return true; 
     }
 
     return activeTab === targetTab

@@ -1,6 +1,6 @@
 "use client"
 
-import React from 'react'
+import React, { Suspense } from 'react'
 import { useSidebarMenu } from "@/hooks/useSidebarMenu"
 import AlarmCenter from "./AlarmCenter"
 import NotificationPermissionTrigger from "./NotificationPermissionTrigger"
@@ -131,30 +131,32 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
         )}
 
         {/* Navigation list */}
-        <SidebarMenuList
-          appUser={appUser}
-          pathname={pathname}
-          onClose={onClose}
-          lists={lists}
-          hasListPermission={hasListPermission}
-          isListsExpanded={isListsExpanded}
-          setIsListsExpanded={setIsListsExpanded}
-          editingListId={editingListId}
-          setEditingListId={setEditingListId}
-          editingListName={editingListName}
-          setEditingListName={setEditingListName}
-          handleSaveListName={handleSaveListName}
-          setEditingList={setEditingList}
-          setEditingListForm={setEditingListForm}
-          handleDeleteList={handleDeleteList}
-          setIsCreateModalOpen={setIsCreateModalOpen}
-          hasModule={hasModule}
-          expandedErpModule={expandedErpModule}
-          toggleErpModule={toggleErpModule}
-          globalMenus={globalMenus}
-          setUpgradeFeature={setUpgradeFeature}
-          handleLogout={handleLogout}
-        />
+        <Suspense fallback={<div className="p-4 text-center text-sm text-neutral-500">메뉴 로딩 중...</div>}>
+          <SidebarMenuList
+            appUser={appUser}
+            pathname={pathname}
+            onClose={onClose}
+            lists={lists}
+            hasListPermission={hasListPermission}
+            isListsExpanded={isListsExpanded}
+            setIsListsExpanded={setIsListsExpanded}
+            editingListId={editingListId}
+            setEditingListId={setEditingListId}
+            editingListName={editingListName}
+            setEditingListName={setEditingListName}
+            handleSaveListName={handleSaveListName}
+            setEditingList={setEditingList}
+            setEditingListForm={setEditingListForm}
+            handleDeleteList={handleDeleteList}
+            setIsCreateModalOpen={setIsCreateModalOpen}
+            hasModule={hasModule}
+            expandedErpModule={expandedErpModule}
+            toggleErpModule={toggleErpModule}
+            globalMenus={globalMenus}
+            setUpgradeFeature={setUpgradeFeature}
+            handleLogout={handleLogout}
+          />
+        </Suspense>
       </aside>
 
       {/* Upgrade Limit Dialog Prompt */}

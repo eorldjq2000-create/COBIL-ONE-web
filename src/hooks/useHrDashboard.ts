@@ -35,6 +35,26 @@ export function useHrDashboard() {
     new Date(new Date().getTime() + 9 * 60 * 60 * 1000).toISOString().split("T")[0]
   );
   
+  const [todayKST, setTodayKST] = useState<string>("");
+  const [todayAttendance, setTodayAttendance] = useState<any | null>(null);
+
+  useEffect(() => {
+    // 1. 클라이언트 마운트 시점에만 KST 날짜 계산 (Hydration 안전)
+    const kstDate = new Date(new Date().getTime() + 9 * 60 * 60 * 1000)
+      .toISOString()
+      .split("T")[0];
+    
+    setTodayKST(kstDate);
+
+    // 2. 근태 기록 매핑
+    if (attendances && appUser?.uid) {
+      const found = attendances.find((a) => a.date === kstDate && a.uid === appUser.uid);
+      setTodayAttendance(found || null);
+    }
+  }, [attendances, appUser?.uid]);
+
+  const isCheckedIn = Boolean(todayAttendance?.check_in && !todayAttendance?.check_out);
+  
   const [showPayrollForm, setShowPayrollForm] = useState(false);
   const [showLeaveForm, setShowLeaveForm] = useState(false);
   const [showPayrollSettings, setShowPayrollSettings] = useState(false);
@@ -451,6 +471,9 @@ export function useHrDashboard() {
   };
 
   return {
+    todayKST,
+    todayAttendance,
+    isCheckedIn,
     tab,
     switchTab,
     attendances,

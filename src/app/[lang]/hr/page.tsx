@@ -1,6 +1,7 @@
 "use client";
 
 import React, { Suspense } from "react";
+import { useRouter } from "next/navigation";
 import SubscriptionGuard from "@/components/SubscriptionGuard";
 import StaffManagement from "@/components/StaffManagement";
 import PayrollSettingsModal from "@/components/PayrollSettingsModal";
@@ -24,13 +25,12 @@ import { HrDashboardTab } from "@/components/hr/HrDashboardTab";
 import SnapScrollContainer from "@/components/common/SnapScrollContainer";
 
 function HRContent() {
+  const router = useRouter();
   const { t } = useLanguage();
   const { appUser } = useAuth();
   const hr = useHrDashboard();
 
-  const todayKST = new Date(new Date().getTime() + 9 * 60 * 60 * 1000).toISOString().split("T")[0];
-  const todayAttendance = hr.attendances.find((a) => a.date === todayKST && a.uid === appUser?.uid);
-  const isCheckedIn = Boolean(todayAttendance?.check_in && !todayAttendance?.check_out);
+  const { todayKST, todayAttendance, isCheckedIn } = hr;
 
   if (appUser && !hr.canViewHR) {
     return <HrAccessDenied />;
@@ -42,8 +42,7 @@ function HRContent() {
     const route = id.replace("hr-", "");
     const newUrl = route === "dashboard" ? "/hr" : `/hr?tab=${route}`;
     if (window.location.pathname + window.location.search !== newUrl) {
-      window.history.replaceState(null, '', newUrl);
-      window.dispatchEvent(new Event('snap-route-changed'));
+      router.replace(newUrl, { scroll: false });
     }
     hr.switchTab(route);
   };

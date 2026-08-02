@@ -57,8 +57,7 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
     const newUrl = route === 'dashboard' ? '/sales' : `/sales?tab=${route}`;
     
     if (window.location.pathname + window.location.search !== newUrl) {
-      window.history.replaceState(null, '', newUrl);
-      window.dispatchEvent(new Event('snap-route-changed'));
+      router.replace(newUrl, { scroll: false });
     }
   };
 
