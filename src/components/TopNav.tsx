@@ -80,14 +80,16 @@ function TopNavInner({ onOpenSearch, isSidebarOpen = true }: TopNavProps) {
     }
 
     // 7. SCM & 물류 파이프라인
-    if (path.startsWith('/scm')) return [t('mod.scm'), t('sub.scm.dashboard') || 'SCM 대시보드'];
-    if (path.startsWith('/orders/estimates')) return [t('mod.scm'), t('sub.scm.estimates') || '견적서'];
-    if (path.startsWith('/orders/inbound')) return [t('mod.scm'), t('sub.scm.inbound') || '입고 관리'];
-    if (path.startsWith('/orders/shipments')) return [t('mod.scm'), t('sub.scm.shipments') || '출하 관리'];
-    if (path.startsWith('/orders/returns')) return [t('mod.scm'), t('sub.scm.returns') || '반품 관리'];
-    if (path.startsWith('/orders/inventory-audit')) return [t('mod.scm'), t('sub.scm.audit') || '재고 실사'];
-    if (path.startsWith('/orders/quality-claims')) return [t('mod.scm'), t('sub.scm.claims') || '품질 클레임'];
-    if (path.startsWith('/orders')) return [t('mod.scm'), t('sub.scm.dashboard') || '발주/수주'];
+    if (path.startsWith('/scm') || path.startsWith('/orders')) {
+      if (tab === 'estimates' || path.startsWith('/orders/estimates')) return [t('mod.scm'), t('sub.scm.estimates') || '견적서'];
+      if (tab === 'inbound' || path.startsWith('/orders/inbound')) return [t('mod.scm'), t('sub.scm.inbound') || '입고 관리'];
+      if (tab === 'inventory-audit' || path.startsWith('/orders/inventory-audit')) return [t('mod.scm'), t('sub.scm.audit') || '재고 실사'];
+      if (tab === 'pipeline') return [t('mod.scm'), '통합 물류 파이프라인'];
+      if (tab === 'shipments' || path.startsWith('/orders/shipments')) return [t('mod.scm'), t('sub.scm.shipments') || '출하 관리'];
+      if (tab === 'returns' || path.startsWith('/orders/returns')) return [t('mod.scm'), t('sub.scm.returns') || '반품 관리'];
+      if (tab === 'quality-claims' || path.startsWith('/orders/quality-claims')) return [t('mod.scm'), t('sub.scm.claims') || '품질 클레임'];
+      return [t('mod.scm'), t('sub.scm.dashboard') || '스마트 SCM & 물류 대시보드'];
+    }
 
     // 8. 결재 시스템
     if (path.startsWith('/approval')) return [t('mod.approval'), t('sub.approval.dashboard') || '전자결재 대시보드'];
