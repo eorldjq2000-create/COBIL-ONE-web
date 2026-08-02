@@ -56,6 +56,15 @@ function WarehouseFeed() {
     return "warehouse-dashboard";
   }, [tabParam, slug]);
 
+  // Legacy URL Fallback (리다이렉트 방어 로직)
+  // 사용자가 기존에 북마크한 /warehouse?tab=transfer 등으로 접근 시 대응하는 Path URL로 Replace
+  useEffect(() => {
+    if (tabParam && TAB_TO_FRAME[tabParam]) {
+      const route = TAB_TO_FRAME[tabParam].replace("warehouse-", "");
+      router.replace(`/warehouse/${route}`);
+    }
+  }, [tabParam, router]);
+
   const { appUser } = useAuth();
   const {
     lowStockItems,

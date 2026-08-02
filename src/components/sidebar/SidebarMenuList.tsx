@@ -153,7 +153,15 @@ export default function SidebarMenuList({
 
     if (!targetQuery) {
       if (pathname !== basePath) return false;
-      return !activeTab || activeTab === 'dashboard'
+      
+      // 루트 모듈 대시보드(예: /warehouse, /scm 등)인 경우 탭 쿼리가 없을 때만 active
+      const rootModules = ['/warehouse', '/scm', '/production', '/sales', '/finance', '/hr', '/collaboration', '/approval']
+      if (rootModules.includes(basePath)) {
+        return !activeTab || activeTab === 'dashboard'
+      }
+      
+      // 그 외의 완벽한 Path 매칭(예: /warehouse/branch-transfer)인 경우 활성화
+      return true;
     }
 
     const params = new URLSearchParams(targetQuery)
@@ -190,9 +198,9 @@ export default function SidebarMenuList({
       enabled: true,
       subItems: [
         { key: "dashboard", href: "/warehouse", label: t('sub.warehouse.dashboard') },
-        { key: "transactions", href: "/warehouse?tab=transactions", label: t('sub.warehouse.transactions') },
-        { key: "transfer", href: "/warehouse?tab=transfer", label: t('sub.warehouse.transfer') },
-        { key: "clients", href: "/warehouse?tab=clients", label: t('sub.warehouse.clients') }
+        { key: "transactions", href: "/warehouse/transactions", label: t('sub.warehouse.transactions') },
+        { key: "transfer", href: "/warehouse/branch-transfer", label: t('sub.warehouse.transfer') },
+        { key: "clients", href: "/warehouse/clients", label: t('sub.warehouse.clients') }
       ]
     },
     {
