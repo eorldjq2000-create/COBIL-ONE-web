@@ -150,7 +150,7 @@ service cloud.firestore {
                     
 
       match /BranchTransfers/{transferId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
       }
 
       match /Branches/{branchId} {
@@ -409,7 +409,7 @@ service cloud.firestore {
       // [신설] 협업 타스크 및 기타 컬렉션
       
       match /CashFlows/{docId} { allow read: if isAuthenticated() && belongsToCompany(companyCode); }
-      match /Timesheets/{docId} { allow read: if isAuthenticated() && belongsToCompany(companyCode); }
+      match /Timesheets/{docId} { allow read, write: if isAuthenticated() && belongsToCompany(companyCode); }
       match /JobTemplates/{docId} { allow read: if isAuthenticated() && belongsToCompany(companyCode); }
       match /JobPostings/{docId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
@@ -417,9 +417,9 @@ service cloud.firestore {
       }
       match /config/{docId} { allow read: if isAuthenticated() && belongsToCompany(companyCode); }
       match /Sales/{docId} { allow read: if isAuthenticated() && belongsToCompany(companyCode); }
-      match /Notifications/{docId} { allow read: if isAuthenticated() && belongsToCompany(companyCode); }
+      match /Notifications/{docId} { allow read, write: if isAuthenticated() && belongsToCompany(companyCode); }
       match /Tasks/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
       }
       match /Equipments/{docId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
