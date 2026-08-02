@@ -119,7 +119,19 @@ export default function DashboardCalendar() {
 
   const handleSaveEvent = async () => {
     const companyCode = appUser?.company_code
-    if (!newEventTitle.trim() || !newEventStartDate || !companyCode) return
+    if (!newEventTitle.trim()) {
+      toast.error("일정 제목을 입력해 주세요.")
+      return
+    }
+    if (!newEventStartDate) {
+      toast.error("시작 일자를 선택해 주세요.")
+      return
+    }
+    if (!companyCode) {
+      toast.error("회사 정보가 확인되지 않습니다. 다시 로그인해 주세요.")
+      return
+    }
+
     try {
       if (editingEventId) {
         await updateDoc(doc(db, "Companies", companyCode, "Events", editingEventId), {
@@ -150,9 +162,9 @@ export default function DashboardCalendar() {
       setNewEventStartDate(selectedDate || "")
       setNewEventEndDate(selectedDate || "")
       setNewEventColor("blue")
-    } catch (error) {
-      console.error(error)
-      toast.error(editingEventId ? "일정 수정 실패" : "일정 추가 실패")
+    } catch (error: any) {
+      console.error("일정 저장 오류:", error)
+      toast.error(error?.message || (editingEventId ? "일정 수정 실패" : "일정 추가 실패"))
     }
   }
 

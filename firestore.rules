@@ -192,8 +192,7 @@ service cloud.firestore {
         allow list: if isAuthenticated() && belongsToCompany(companyCode) && request.query.limit <= 100;
       }
       match /Events/{eventId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
-
+        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
       }
 
       match /Messenger/{msgId} {
