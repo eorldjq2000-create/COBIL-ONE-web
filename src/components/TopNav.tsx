@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import { useNormalizedPathname } from '@/hooks/useNormalizedPathname';
+import { useSearchParams } from 'next/navigation';
 import { Search, Command, ChevronRight } from 'lucide-react';
 import ThemeSegmentToggle from './topnav/ThemeSegmentToggle';
 import LanguageSwitcher from './topnav/LanguageSwitcher';
@@ -12,8 +13,11 @@ interface TopNavProps {
   isSidebarOpen?: boolean;
 }
 
-export default function TopNav({ onOpenSearch, isSidebarOpen = true }: TopNavProps) {
+function TopNavInner({ onOpenSearch, isSidebarOpen = true }: TopNavProps) {
   const pathname = useNormalizedPathname();
+  const searchParams = useSearchParams();
+  const activeTab = searchParams?.get('tab') || null;
+
   const [isMac, setIsMac] = useState(false);
   const { t } = useLanguage();
 
@@ -23,26 +27,76 @@ export default function TopNav({ onOpenSearch, isSidebarOpen = true }: TopNavPro
     }
   }, []);
 
-  const getBreadcrumb = (path: string) => {
-    if (path.startsWith('/scm')) return [t('mod.scm'), t('sub.scm.dashboard')];
-    if (path.startsWith('/orders/estimates')) return [t('mod.scm'), t('sub.scm.estimates')];
-    if (path.startsWith('/orders/inbound')) return [t('mod.scm'), t('sub.scm.inbound')];
-    if (path.startsWith('/orders/shipments')) return [t('mod.scm'), t('sub.scm.shipments')];
-    if (path.startsWith('/orders/returns')) return [t('mod.scm'), t('sub.scm.returns')];
-    if (path.startsWith('/orders/inventory-audit')) return [t('mod.scm'), t('sub.scm.audit')];
-    if (path.startsWith('/orders/quality-claims')) return [t('mod.scm'), t('sub.scm.claims')];
-    if (path.startsWith('/orders')) return [t('mod.scm'), t('sub.scm.dashboard')];
-    if (path.startsWith('/sales')) return [t('mod.sales'), t('sub.sales.orders')];
-    if (path.startsWith('/production')) return [t('mod.production'), t('sub.production.dashboard')];
-    if (path.startsWith('/hr')) return [t('mod.hr'), t('sub.hr.dashboard')];
-    if (path.startsWith('/finance')) return [t('mod.finance'), t('sub.finance.dashboard')];
-    if (path.startsWith('/approval')) return [t('mod.approval'), t('sub.approval.dashboard')];
-    if (path.startsWith('/warehouse')) return [t('mod.warehouse'), t('sub.warehouse.dashboard')];
-    if (path.startsWith('/billing')) return [t('nav.billing'), t('nav.billing')];
-    return ['COBIL ERP', t('nav.dashboard')];
+  const getBreadcrumb = (path: string, tab: string | null) => {
+    // 1. 창고 & 재고 모듈
+    if (path.startsWith('/warehouse')) {
+      if (tab === 'transactions' || path.includes('/warehouse/transactions')) return [t('mod.warehouse'), '입출고 내역'];
+      if (tab === 'branch-transfer' || path.includes('/warehouse/branch-transfer')) return [t('mod.warehouse'), '지점 간 재고이동'];
+      if (tab === 'clients' || path.includes('/warehouse/clients')) return [t('mod.warehouse'), '거래처 관리'];
+      return [t('mod.warehouse'), t('sub.warehouse.dashboard') || '재고 대시보드'];
+    }
+
+    // 2. 영업 & 수주 모듈
+    if (path.startsWith('/sales')) {
+      if (tab === 'list' || tab === 'orders') return [t('mod.sales'), '수주 내역 및 등록'];
+      if (tab === 'copilot') return [t('mod.sales'), '영업 코파일럿 리포트'];
+      if (tab === 'chart') return [t('mod.sales'), '월별 매출 트렌드'];
+      return [t('mod.sales'), t('sub.sales.orders') || '수주 & 영업 대시보드'];
+    }
+
+    // 3. MES 생산 & BOM 모듈
+    if (path.startsWith('/production')) {
+      if (tab === 'boms') return [t('mod.production'), '다단계 BOM 체계도'];
+      if (tab === 'plans') return [t('mod.production'), '작업지시서 현황'];
+      if (tab === 'equipment') return [t('mod.production'), '설비 가동 모니터링'];
+      return [t('mod.production'), t('sub.production.dashboard') || '생산 종합 대시보드'];
+    }
+
+    // 4. 회계 & 세무 모듈
+    if (path.startsWith('/finance')) {
+      if (tab === 'expenses') return [t('mod.finance'), '고정/변동 지출 내역'];
+      if (tab === 'calendar') return [t('mod.finance'), '월별 세무/출금 캘린더'];
+      if (tab === 'tax-rule') return [t('mod.finance'), '지출증빙 AI 분류 룰셋'];
+      if (tab === 'general-ledger' || path.includes('/finance/general-ledger')) return [t('mod.finance'), '총계정원장/복식부기'];
+      if (tab === 'journal-entries' || path.includes('/finance/journal-entries')) return [t('mod.finance'), '분개장 및 전자전표'];
+      return [t('mod.finance'), t('sub.finance.dashboard') || '스마트 세무 & 지출 대시보드'];
+    }
+
+    // 5. 인사 & 급여 모듈
+    if (path.startsWith('/hr')) {
+      if (tab === 'attendance') return [t('mod.hr'), '근태 기록'];
+      if (tab === 'payroll') return [t('mod.hr'), '급여 관리'];
+      if (tab === 'leave') return [t('mod.hr'), '휴가 관리'];
+      if (tab === 'staff') return [t('mod.hr'), '직원 관리'];
+      return [t('mod.hr'), t('sub.hr.dashboard') || '인사 종합 대시보드'];
+    }
+
+    // 6. 팀 협업 모듈
+    if (path.startsWith('/collaboration')) {
+      if (tab === 'calendar') return ['협업목록', '전사 공통 캘린더 & 공지'];
+      if (tab === 'tasks') return ['협업목록', '실시간 업무 보드'];
+      if (tab === 'logs') return ['협업목록', '감사 로그'];
+      return ['협업목록', '팀 협업 대시보드'];
+    }
+
+    // 7. SCM & 물류 파이프라인
+    if (path.startsWith('/scm')) return [t('mod.scm'), t('sub.scm.dashboard') || 'SCM 대시보드'];
+    if (path.startsWith('/orders/estimates')) return [t('mod.scm'), t('sub.scm.estimates') || '견적서'];
+    if (path.startsWith('/orders/inbound')) return [t('mod.scm'), t('sub.scm.inbound') || '입고 관리'];
+    if (path.startsWith('/orders/shipments')) return [t('mod.scm'), t('sub.scm.shipments') || '출하 관리'];
+    if (path.startsWith('/orders/returns')) return [t('mod.scm'), t('sub.scm.returns') || '반품 관리'];
+    if (path.startsWith('/orders/inventory-audit')) return [t('mod.scm'), t('sub.scm.audit') || '재고 실사'];
+    if (path.startsWith('/orders/quality-claims')) return [t('mod.scm'), t('sub.scm.claims') || '품질 클레임'];
+    if (path.startsWith('/orders')) return [t('mod.scm'), t('sub.scm.dashboard') || '발주/수주'];
+
+    // 8. 결재 시스템
+    if (path.startsWith('/approval')) return [t('mod.approval'), t('sub.approval.dashboard') || '전자결재 대시보드'];
+
+    if (path.startsWith('/billing')) return [t('nav.billing') || '요금제', t('nav.billing') || '결제 정보'];
+    return ['COBIL ERP', t('nav.dashboard') || '메인 대시보드'];
   };
 
-  const breadcrumbs = getBreadcrumb(pathname);
+  const breadcrumbs = getBreadcrumb(pathname, activeTab);
 
   const triggerSearchModal = () => {
     if (onOpenSearch) {
@@ -89,5 +143,17 @@ export default function TopNav({ onOpenSearch, isSidebarOpen = true }: TopNavPro
         <LanguageSwitcher />
       </div>
     </header>
+  );
+}
+
+export default function TopNav(props: TopNavProps) {
+  return (
+    <Suspense fallback={
+      <header className="w-full h-14 md:h-16 bg-white/90 dark:bg-neutral-900/90 backdrop-blur-md border-b border-gray-200 dark:border-neutral-800 px-4 md:px-6 flex items-center justify-between gap-4 sticky top-0 z-30 shrink-0 shadow-sm">
+        <div className="pl-14 text-sm text-gray-400 font-semibold animate-pulse">로딩 중...</div>
+      </header>
+    }>
+      <TopNavInner {...props} />
+    </Suspense>
   );
 }
