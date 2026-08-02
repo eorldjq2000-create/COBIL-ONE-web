@@ -1,26 +1,25 @@
-import { MetadataRoute } from 'next'
+import type { MetadataRoute } from 'next';
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const baseUrl = 'https://cobil-one.com';
-  
-  return [
-    {
-      url: baseUrl,
-      lastModified: new Date(),
-      changeFrequency: 'daily',
-      priority: 1,
-    },
-    {
-      url: `${baseUrl}/ko/login`,
-      lastModified: new Date(),
-      changeFrequency: 'monthly',
-      priority: 0.8,
-    },
-    {
-      url: `${baseUrl}/ko/settings/billing`,
-      lastModified: new Date(),
-      changeFrequency: 'weekly',
-      priority: 0.7,
-    },
-  ]
+  const publicPaths = [
+    '',
+    '/ko/login',
+    '/en/login',
+    '/ko/register',
+    '/en/register',
+    '/ko/terms',
+    '/en/terms',
+    '/ko/privacy',
+    '/en/privacy',
+    '/ko/board/notice',
+    '/en/board/notice',
+  ];
+
+  return publicPaths.map((path) => ({
+    url: ${baseUrl},
+    lastModified: new Date(),
+    changeFrequency: 'weekly',
+    priority: path === '' ? 1.0 : 0.8,
+  }));
 }
