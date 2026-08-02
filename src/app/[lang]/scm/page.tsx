@@ -274,7 +274,7 @@ import ReturnsContent from "@/app/[lang]/orders/returns/page";
 import AuditContent from "@/app/[lang]/orders/inventory-audit/page";
 import ClaimsContent from "@/app/[lang]/orders/quality-claims/page";
 import LogisticsPipelineBoard from "@/components/logistics/LogisticsPipelineBoard";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 
 function ScmFeed() {
   const { t } = useLanguage();
