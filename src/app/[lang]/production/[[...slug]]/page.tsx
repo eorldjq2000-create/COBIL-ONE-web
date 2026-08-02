@@ -9,6 +9,7 @@ import SnapScrollContainer from '@/components/common/SnapScrollContainer'
 import ProductionDashboardFrame from '@/components/production/frames/ProductionDashboardFrame'
 import ProductionBomFrame from '@/components/production/frames/ProductionBomFrame'
 import ProductionOrdersFrame from '@/components/production/frames/ProductionOrdersFrame'
+import ProductionShadowTrackerFrame from '@/components/production/frames/ProductionShadowTrackerFrame'
 import Footer from '@/components/Footer'
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -63,6 +64,7 @@ function ProductionContent() {
         <ProductionDashboardFrame boms={productionState.boms} orders={productionState.orders} snapshotData={productionState.snapshotData} />
         <ProductionBomFrame {...productionState} />
         <ProductionOrdersFrame {...productionState} />
+        <ProductionShadowTrackerFrame />
 
         {/* 푸터 슬라이드: 마지막에 부드럽게 이어지도록 포함 */}
         <section 

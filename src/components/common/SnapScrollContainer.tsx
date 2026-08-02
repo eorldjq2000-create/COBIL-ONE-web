@@ -134,8 +134,8 @@ export default function SnapScrollContainer({ children, onSnapChange, initialId,
           return;
         }
 
-        const isAtBottom = scrollable.scrollTop + scrollable.clientHeight >= scrollable.scrollHeight - 2 // 오차 보정
-        const isAtTop = scrollable.scrollTop <= 2
+        const isAtBottom = Math.ceil(scrollable.scrollTop + scrollable.clientHeight) >= Math.floor(scrollable.scrollHeight) - 10 // 오차 보정 (서브픽셀 10px 확충)
+        const isAtTop = scrollable.scrollTop <= 10
 
         // 바닥을 뚫고 내려가거나 천장을 뚫고 올라가는 상황이 아니라면, 자연스럽게 내부 스크롤
         if (!((isAtBottom && isScrollingDown) || (isAtTop && isScrollingUp))) {

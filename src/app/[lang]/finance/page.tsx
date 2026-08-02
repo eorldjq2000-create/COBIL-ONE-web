@@ -13,6 +13,9 @@ import ExpenseCalendarTab from "@/components/finance/ExpenseCalendarTab"
 import TaxRuleEngine from "@/components/finance/TaxRuleEngine"
 import GeneralLedgerFrame from "@/components/finance/GeneralLedgerFrame"
 import JournalEntriesFrame from "@/components/finance/JournalEntriesFrame"
+import BudgetControlPage from '@/app/[lang]/finance/budget/page'
+import CardsFallbackPage from '@/app/[lang]/finance/cards/page'
+import VATManagementPage from '@/app/[lang]/finance/vat/page'
 import { LineChart, Line, ResponsiveContainer, Tooltip } from 'recharts'
 
 import { useFinanceDashboard } from "@/hooks/useFinanceDashboard"
@@ -288,6 +291,42 @@ function FinanceDashboardContent() {
       >
         <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8 space-y-6">
           <TaxRuleEngine />
+          <div className="h-[200px] shrink-0 w-full" />
+        </main>
+      </section>
+
+      {/* Frame 6: 예산 관리 */}
+      <section 
+        id="finance-budget" 
+        className="w-full h-[100dvh] shrink-0 overflow-hidden"
+        style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
+      >
+        <main className="w-full h-full overflow-y-auto custom-scrollbar pt-4">
+          <BudgetControlPage />
+          <div className="h-[200px] shrink-0 w-full" />
+        </main>
+      </section>
+
+      {/* Frame 7: 법인카드 관리 */}
+      <section 
+        id="finance-cards" 
+        className="w-full h-[100dvh] shrink-0 overflow-hidden"
+        style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
+      >
+        <main className="w-full h-full overflow-y-auto custom-scrollbar pt-4">
+          <CardsFallbackPage />
+          <div className="h-[200px] shrink-0 w-full" />
+        </main>
+      </section>
+
+      {/* Frame 8: 부가세 신고 */}
+      <section 
+        id="finance-vat" 
+        className="w-full h-[100dvh] shrink-0 overflow-hidden"
+        style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
+      >
+        <main className="w-full h-full overflow-y-auto custom-scrollbar pt-4">
+          <VATManagementPage />
           <div className="h-[200px] shrink-0 w-full" />
         </main>
       </section>

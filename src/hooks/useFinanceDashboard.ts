@@ -25,6 +25,8 @@ export function useFinanceDashboard() {
   const { isDemoMode } = useFeatureFlags();
   const { data, isLoading: queryLoading } = useQuery({
     queryKey: ["financeDashboard", appUser?.company_code],
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
     queryFn: async () => {
       if (!appUser?.company_code) return null;
       const cc = appUser.company_code;
@@ -116,8 +118,6 @@ export function useFinanceDashboard() {
       };
     },
     enabled: !!appUser?.company_code,
-    staleTime: 5 * 60 * 1000,
-    gcTime: 10 * 60 * 1000,
   });
 
   return {
