@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
-import { usePathname } from 'next/navigation';
+import { useNormalizedPathname } from '@/hooks/useNormalizedPathname';
 import { Search, Command, ChevronRight } from 'lucide-react';
 import ThemeSegmentToggle from './topnav/ThemeSegmentToggle';
 import LanguageSwitcher from './topnav/LanguageSwitcher';
@@ -13,7 +13,7 @@ interface TopNavProps {
 }
 
 export default function TopNav({ onOpenSearch, isSidebarOpen = true }: TopNavProps) {
-  const pathname = usePathname();
+  const pathname = useNormalizedPathname();
   const [isMac, setIsMac] = useState(false);
   const { t } = useLanguage();
 

@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react"
-import { usePathname, useRouter } from "next/navigation"
+import { useRouter } from "next/navigation"
+import { useNormalizedPathname } from "@/hooks/useNormalizedPathname"
 
 export function useSidebarUI(lists: any[]) {
-  const pathname = usePathname()
+  const pathname = useNormalizedPathname()
   const router = useRouter()
 
   const [isWarehouseExpanded, setIsWarehouseExpanded] = useState(false)

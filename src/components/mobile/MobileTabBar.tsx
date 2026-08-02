@@ -2,12 +2,12 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { useNormalizedPathname } from '@/hooks/useNormalizedPathname';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { Home, Search, Bell, Settings } from 'lucide-react';
 
 export default function MobileTabBar() {
-  const pathname = usePathname();
+  const pathname = useNormalizedPathname();
   const { t } = useLanguage();
 
   const tabs = [
