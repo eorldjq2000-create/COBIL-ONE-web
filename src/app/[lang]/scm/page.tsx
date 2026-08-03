@@ -22,6 +22,7 @@ import {
   Boxes
 } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import TradeLcInfoWidget from "@/components/SCM/TradeLcInfoWidget";
 
 function ScmDashboardContent() {
   const { t } = useLanguage();
@@ -303,7 +304,8 @@ function ScmFeed() {
     returns: "scm-returns",
     "inventory-audit": "scm-inventory-audit",
     "quality-claims": "scm-quality-claims",
-    pipeline: "scm-pipeline"
+    pipeline: "scm-pipeline",
+    trade: "scm-trade"
   };
 
   const initialId = useMemo(() => {
@@ -363,6 +365,11 @@ function ScmFeed() {
       id: "scm-quality-claims",
       path: "/scm?tab=quality-claims",
       content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><ClaimsContent /></div>
+    },
+    {
+      id: "scm-trade",
+      path: "/scm?tab=trade",
+      content: <div className="h-[100dvh] w-full overflow-y-auto bg-gray-50 dark:bg-neutral-950 p-4 md:p-8"><TradeLcInfoWidget /></div>
     }
   ];
 
