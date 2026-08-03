@@ -27,84 +27,97 @@ function TopNavInner({ onOpenSearch, isSidebarOpen = true }: TopNavProps) {
     }
   }, []);
 
+  const safeT = (key: string, fallback: string) => {
+    const val = t(key);
+    if (!val || val.includes('.') || val === key) return fallback;
+    return val;
+  };
+
   const getBreadcrumb = (path: string, tab: string | null) => {
     // 1. 스마트 창고 & 재고
     if (path.startsWith('/warehouse')) {
-      if (tab === 'transactions' || path.includes('/warehouse/transactions')) return [t('mod.warehouse'), t('sub.warehouse.transactions') || '입출고 내역'];
-      if (tab === 'branch-transfer' || path.includes('/warehouse/branch-transfer')) return [t('mod.warehouse'), t('sub.warehouse.branch-transfer') || '지점 간 재고이동'];
-      if (tab === 'clients' || path.includes('/warehouse/clients')) return [t('mod.warehouse'), t('sub.warehouse.clients') || '거래처 관리'];
-      return [t('mod.warehouse'), t('sub.warehouse.dashboard') || '재고 대시보드'];
+      if (tab === 'transactions' || path.includes('/warehouse/transactions')) return [safeT('mod.warehouse', '스마트 창고 & 재고'), safeT('sub.warehouse.transactions', '입출고 내역')];
+      if (tab === 'branch-transfer' || path.includes('/warehouse/branch-transfer')) return [safeT('mod.warehouse', '스마트 창고 & 재고'), safeT('sub.warehouse.transfer', '지점 간 재고이동')];
+      if (tab === 'clients' || path.includes('/warehouse/clients')) return [safeT('mod.warehouse', '스마트 창고 & 재고'), safeT('sub.warehouse.clients', '거래처 관리')];
+      return [safeT('mod.warehouse', '스마트 창고 & 재고'), safeT('sub.warehouse.dashboard', '재고 대시보드')];
     }
 
     // 2. 스마트 SCM & 물류
     if (path.startsWith('/scm') || path.startsWith('/orders')) {
-      if (tab === 'estimates' || path.startsWith('/orders/estimates')) return [t('mod.scm'), t('sub.scm.estimates') || '견적서 관리'];
-      if (tab === 'inbound' || path.startsWith('/orders/inbound')) return [t('mod.scm'), t('sub.scm.inbound') || '입고 및 검수'];
-      if (tab === 'inventory-audit' || path.startsWith('/orders/inventory-audit')) return [t('mod.scm'), t('sub.scm.audit') || '재고 실사/조정'];
-      if (tab === 'pipeline') return [t('mod.scm'), '통합 물류 파이프라인'];
-      if (tab === 'shipments' || path.startsWith('/orders/shipments')) return [t('mod.scm'), t('sub.scm.shipments') || '출하 및 배송추적'];
-      if (tab === 'returns' || path.startsWith('/orders/returns')) return [t('mod.scm'), t('sub.scm.returns') || '반품/회수 심사'];
-      if (tab === 'quality-claims' || path.startsWith('/orders/quality-claims')) return [t('mod.scm'), t('sub.scm.claims') || '품질 하자 클레임'];
-      return [t('mod.scm'), t('sub.scm.dashboard') || 'SCM 대시보드'];
+      if (tab === 'estimates' || path.startsWith('/orders/estimates')) return [safeT('mod.scm', '스마트 SCM & 물류'), safeT('sub.scm.estimates', '견적서 관리')];
+      if (tab === 'inbound' || path.startsWith('/orders/inbound')) return [safeT('mod.scm', '스마트 SCM & 물류'), safeT('sub.scm.inbound', '입고 및 검수')];
+      if (tab === 'inventory-audit' || path.startsWith('/orders/inventory-audit')) return [safeT('mod.scm', '스마트 SCM & 물류'), safeT('sub.scm.audit', '재고 실사/조정')];
+      if (tab === 'pipeline') return [safeT('mod.scm', '스마트 SCM & 물류'), safeT('sub.scm.pipeline', '통합 물류 파이프라인')];
+      if (tab === 'shipments' || path.startsWith('/orders/shipments')) return [safeT('mod.scm', '스마트 SCM & 물류'), safeT('sub.scm.shipments', '출하 및 배송추적')];
+      if (tab === 'returns' || path.startsWith('/orders/returns')) return [safeT('mod.scm', '스마트 SCM & 물류'), safeT('sub.scm.returns', '반품/회수 심사')];
+      if (tab === 'quality-claims' || path.startsWith('/orders/quality-claims')) return [safeT('mod.scm', '스마트 SCM & 물류'), safeT('sub.scm.claims', '품질 하자 클레임')];
+      return [safeT('mod.scm', '스마트 SCM & 물류'), safeT('sub.scm.dashboard', 'SCM 대시보드')];
     }
 
     // 3. MES 생산 & 다단계 BOM
     if (path.startsWith('/production')) {
-      if (tab === 'bom' || tab === 'boms') return [t('mod.production'), t('sub.production.bom') || 'BOM 목록'];
-      if (tab === 'orders' || tab === 'plans') return [t('mod.production'), t('sub.production.orders') || '생산지시 현황'];
-      if (tab === 'shadow-tracker' || path.includes('/production/shadow-tracker')) return [t('mod.production'), t('sub.production.shadow') || '그림자 장부 검증'];
-      return [t('mod.production'), t('sub.production.dashboard') || 'MES 생산 대시보드'];
+      if (tab === 'bom' || tab === 'boms') return [safeT('mod.production', 'MES 생산 & 다단계 BOM'), safeT('sub.production.bom', 'BOM 목록')];
+      if (tab === 'orders' || tab === 'plans') return [safeT('mod.production', 'MES 생산 & 다단계 BOM'), safeT('sub.production.orders', '생산지시 현황')];
+      if (tab === 'shadow-tracker' || path.includes('/production/shadow-tracker')) return [safeT('mod.production', 'MES 생산 & 다단계 BOM'), safeT('sub.production.shadow', '그림자 장부 검증')];
+      return [safeT('mod.production', 'MES 생산 & 다단계 BOM'), safeT('sub.production.dashboard', 'MES 생산 대시보드')];
     }
 
     // 4. 스마트 영업 & 수주
     if (path.startsWith('/sales')) {
-      if (tab === 'orders' || tab === 'list') return [t('mod.sales'), t('sub.sales.orders') || '수주/발주 통합 관리'];
-      if (tab === 'approvals') return [t('mod.sales'), t('sub.sales.approvals') || '발주 결재함'];
-      if (tab === 'collections') return [t('mod.sales'), t('sub.sales.collections') || '수금 관리'];
-      return [t('mod.sales'), t('sub.sales.dashboard') || '영업 대시보드'];
+      if (tab === 'orders' || tab === 'list') return [safeT('mod.sales', '스마트 영업 & 수주'), safeT('sub.sales.orders', '수주/발주 통합 관리')];
+      if (tab === 'approvals') return [safeT('mod.sales', '스마트 영업 & 수주'), safeT('sub.sales.approvals', '발주 결재함')];
+      if (tab === 'collections') return [safeT('mod.sales', '스마트 영업 & 수주'), safeT('sub.sales.collections', '수금 관리')];
+      return [safeT('mod.sales', '스마트 영업 & 수주'), safeT('sub.sales.dashboard', '영업 대시보드')];
     }
 
     // 5. 스마트 회계 & 세무
     if (path.startsWith('/finance')) {
-      if (tab === 'expenses' || tab === 'calendar') return [t('mod.finance'), t('sub.finance.expenses') || '지출 현황 (캘린더)'];
-      if (tab === 'ledger' || path.includes('/finance/general-ledger')) return [t('mod.finance'), t('sub.finance.ledger') || '총계정원장 (장부)'];
-      if (tab === 'journal' || path.includes('/finance/journal-entries')) return [t('mod.finance'), t('sub.finance.journal') || '일반전표 관리'];
-      if (tab === 'tax' || path.includes('/finance/tax-finance')) return [t('mod.finance'), t('sub.finance.tax') || '금융/세무 통합관리'];
-      if (path.includes('/finance/budget')) return [t('mod.finance'), t('sub.finance.budget') || '예산 관리'];
-      if (path.includes('/finance/cards')) return [t('mod.finance'), t('sub.finance.cards') || '법인카드 관리'];
-      if (path.includes('/finance/vat')) return [t('mod.finance'), t('sub.finance.vat') || '부가세 신고'];
-      return [t('mod.finance'), t('sub.finance.dashboard') || '회계 대시보드'];
+      if (tab === 'expenses' || tab === 'calendar') return [safeT('mod.finance', '스마트 회계 & 세무'), safeT('sub.finance.expenses', '지출 현황 (캘린더)')];
+      if (tab === 'ledger' || path.includes('/finance/general-ledger')) return [safeT('mod.finance', '스마트 회계 & 세무'), safeT('sub.finance.ledger', '총계정원장 (장부)')];
+      if (tab === 'journal' || path.includes('/finance/journal-entries')) return [safeT('mod.finance', '스마트 회계 & 세무'), safeT('sub.finance.journal', '일반전표 관리')];
+      if (tab === 'tax' || path.includes('/finance/tax-finance')) return [safeT('mod.finance', '스마트 회계 & 세무'), safeT('sub.finance.tax', '금융/세무 통합관리')];
+      if (path.includes('/finance/budget')) return [safeT('mod.finance', '스마트 회계 & 세무'), safeT('sub.finance.budget', '예산 관리')];
+      if (path.includes('/finance/cards')) return [safeT('mod.finance', '스마트 회계 & 세무'), safeT('sub.finance.cards', '법인카드 관리')];
+      if (path.includes('/finance/vat')) return [safeT('mod.finance', '스마트 회계 & 세무'), safeT('sub.finance.vat', '부가세 신고')];
+      return [safeT('mod.finance', '스마트 회계 & 세무'), safeT('sub.finance.dashboard', '회계 대시보드')];
     }
 
     // 6. 인사 마스터 & 급여대장
     if (path.startsWith('/hr')) {
-      if (tab === 'attendance') return [t('mod.hr'), t('sub.hr.attendance') || '근태 기록'];
-      if (tab === 'payroll') return [t('mod.hr'), t('sub.hr.payroll') || '급여 명세'];
-      if (tab === 'leave') return [t('mod.hr'), t('sub.hr.leave') || '연차및휴가'];
-      if (tab === 'staff') return [t('mod.hr'), t('sub.hr.staff') || '임직원권한'];
-      if (path.includes('/hr/recruiting/logs')) return [t('mod.hr'), '감사 로그'];
-      if (path.includes('/hr/recruiting')) return [t('mod.hr'), t('sub.hr.recruiting') || '채용교육 컴플라이언스'];
-      if (path.includes('/hr/contracts')) return [t('mod.hr'), t('sub.hr.contracts') || '근로계약서'];
-      if (path.includes('/hr/evaluation')) return [t('mod.hr'), t('sub.hr.evaluation') || '인사 평가'];
-      if (path.includes('/hr/insurances')) return [t('mod.hr'), t('sub.hr.insurances') || '4대 보험'];
-      return [t('mod.hr'), t('sub.hr.dashboard') || '인사 대시보드'];
+      if (tab === 'attendance') return [safeT('mod.hr', '인사 마스터 & 급여대장'), safeT('sub.hr.attendance', '근태 기록')];
+      if (tab === 'payroll') return [safeT('mod.hr', '인사 마스터 & 급여대장'), safeT('sub.hr.payroll', '급여 명세')];
+      if (tab === 'leave') return [safeT('mod.hr', '인사 마스터 & 급여대장'), safeT('sub.hr.leave', '연차및휴가')];
+      if (tab === 'staff') return [safeT('mod.hr', '인사 마스터 & 급여대장'), safeT('sub.hr.staff', '임직원권한')];
+      if (path.includes('/hr/recruiting/logs')) return [safeT('mod.hr', '인사 마스터 & 급여대장'), safeT('sub.hr.recruiting_logs', '감사 로그')];
+      if (path.includes('/hr/recruiting')) return [safeT('mod.hr', '인사 마스터 & 급여대장'), safeT('sub.hr.recruiting', '채용교육 컴플라이언스')];
+      if (path.includes('/hr/contracts')) return [safeT('mod.hr', '인사 마스터 & 급여대장'), safeT('sub.hr.contracts', '근로계약서')];
+      if (path.includes('/hr/evaluation')) return [safeT('mod.hr', '인사 마스터 & 급여대장'), safeT('sub.hr.evaluation', '인사 평가')];
+      if (path.includes('/hr/insurances')) return [safeT('mod.hr', '인사 마스터 & 급여대장'), safeT('sub.hr.insurances', '4대 보험')];
+      return [safeT('mod.hr', '인사 마스터 & 급여대장'), safeT('sub.hr.dashboard', '인사 대시보드')];
     }
 
     // 7. 협업목록
     if (path.startsWith('/collaboration') || path.startsWith('/meetings')) {
-      if (path.startsWith('/meetings')) return [t('nav.collaboration') || '협업목록', t('nav.meetings') || '온라인 회의 (AI)'];
-      if (tab === 'notice' || tab === 'calendar') return [t('nav.collaboration') || '협업목록', '전사 공통 캘린더 & 공지'];
-      return [t('nav.collaboration') || '협업목록', '팀 협업 대시보드'];
+      if (path.startsWith('/meetings')) return [safeT('nav.collaboration', '협업목록'), safeT('nav.meetings', '온라인 회의 (AI)')];
+      if (tab === 'notice' || tab === 'calendar') return [safeT('nav.collaboration', '협업목록'), safeT('sub.collaboration.notice', '전사 공통 캘린더 & 공지')];
+      return [safeT('nav.collaboration', '협업목록'), safeT('sub.collaboration.dashboard', '팀 협업 대시보드')];
     }
 
     // 8. 스마트 결재 라인
-    if (path.startsWith('/approval')) return [t('mod.approval'), t('sub.approval.dashboard') || '스마트 결재 라인'];
+    if (path.startsWith('/approval')) return [safeT('mod.approval', '스마트 결재 라인'), safeT('sub.approval.dashboard', '스마트 결재 라인')];
 
-    if (path.startsWith('/billing')) return [t('nav.billing') || '요금제', t('nav.billing') || '결제 정보'];
-    return ['COBIL ERP', t('nav.dashboard') || '메인 대시보드'];
+    if (path.startsWith('/billing')) return [safeT('nav.billing', '구독 및 결제 관리'), safeT('nav.billing', '구독 및 결제 관리')];
+    return ['COBIL ERP', safeT('nav.dashboard', '메인 대시보드')];
   };
 
-  const breadcrumbs = getBreadcrumb(pathname, activeTab);
+  const rawBreadcrumbs = getBreadcrumb(pathname, activeTab);
+  const breadcrumbs = rawBreadcrumbs.map((b) => {
+    // Dynamic ID / UUID sanitization: if breadcrumb looks like a raw ID or UUID, replace with human-readable detail text
+    if (/^[0-9a-fA-F-]{12,}$/.test(b) || /^[A-Z0-9_]{10,}$/.test(b)) {
+      return safeT('common.detailView', '상세 보기');
+    }
+    return b;
+  });
 
   const triggerSearchModal = () => {
     if (onOpenSearch) {
