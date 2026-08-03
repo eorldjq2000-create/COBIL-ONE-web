@@ -520,6 +520,12 @@ export default function SidebarMenuList({
                             )}
 
                             {hasListPermission && (
+                              <button 
+                                onClick={() => setIsCreateModalOpen(true)}
+                                className="flex items-center gap-1.5 w-full pl-3 py-1.5 mt-1 text-xs font-bold text-blue-600 hover:text-blue-700 transition-colors"
+                              >
+                                <Plus className="w-3 h-3" />
+                                <span>{t('wh.addWarehouse')}</span>
                               </button>
                             )}
                           </div>
