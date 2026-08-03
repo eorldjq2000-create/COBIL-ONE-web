@@ -33,9 +33,10 @@ export default function ErrorLoggingProvider({
     ) => {
       if (isHandlingError) return;
       
-      // 무시할 에러 필터링
+      // 무시할 에러 및 네트워크 401/403 에러 릴레이 바이패스
       if (!window.navigator.onLine) return; 
       if (message.includes("ChunkLoadError")) return;
+      if (message.includes("401") || message.includes("403") || message.includes("Unauthorized") || message.includes("ERR_AUTH_403")) return;
 
       isHandlingError = true;
       try {
@@ -88,24 +89,34 @@ export default function ErrorLoggingProvider({
     };
 
     // 2. 개발(Dev) 환경과 운영(Prod) 환경의 명확한 분리
+    let isLogging = false;
     if (process.env.NODE_ENV === 'production') {
       console.error = (...args: any[]) => {
-        // 백그라운드 릴레이는 원본 정보로 진행
-        const strArgs = args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ');
-        handleError(strArgs);
-
-        // F12 콘솔 표출은 카테고리화된 마스킹 문자열로 오버라이딩
-        let maskCode = "[ERR_SYS_999]";
-        const lowerStr = strArgs.toLowerCase();
-        if (lowerStr.includes('permission') || lowerStr.includes('auth') || lowerStr.includes('unauthorized')) {
-          maskCode = "[ERR_AUTH_403]";
-        } else if (lowerStr.includes('fetch') || lowerStr.includes('network') || lowerStr.includes('failed to fetch')) {
-          maskCode = "[ERR_NET_500]";
-        } else if (lowerStr.includes('firebase') || lowerStr.includes('firestore')) {
-          maskCode = "[ERR_DB_500]";
+        if (isLogging) {
+          originalConsoleError(...args);
+          return;
         }
-        
-        originalConsoleError(`${maskCode} - 관리자에게 문의하세요.`);
+        isLogging = true;
+        try {
+          // 백그라운드 릴레이는 원본 정보로 진행
+          const strArgs = args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ');
+          handleError(strArgs);
+
+          // F12 콘솔 표출은 카테고리화된 마스킹 문자열로 오버라이딩
+          let maskCode = "[ERR_SYS_999]";
+          const lowerStr = strArgs.toLowerCase();
+          if (lowerStr.includes('permission') || lowerStr.includes('auth') || lowerStr.includes('unauthorized')) {
+            maskCode = "[ERR_AUTH_403]";
+          } else if (lowerStr.includes('fetch') || lowerStr.includes('network') || lowerStr.includes('failed to fetch')) {
+            maskCode = "[ERR_NET_500]";
+          } else if (lowerStr.includes('firebase') || lowerStr.includes('firestore')) {
+            maskCode = "[ERR_DB_500]";
+          }
+          
+          originalConsoleError(`${maskCode} - 관리자에게 문의하세요.`);
+        } finally {
+          isLogging = false;
+        }
       };
       
       console.warn = (...args: any[]) => {

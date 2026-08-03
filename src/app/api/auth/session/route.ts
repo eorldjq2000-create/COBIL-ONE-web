@@ -3,7 +3,8 @@ import { authService } from "@/services/auth.service";
 import { z } from "zod";
 
 const sessionSchema = z.object({
-  idToken: z.string().min(1)
+  idToken: z.string().optional(),
+  token: z.string().optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -18,9 +19,14 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { idToken } = sessionSchema.parse(body);
+    const reqData = sessionSchema.parse(body);
+    const authToken = reqData.idToken || reqData.token;
 
-    const { sessionCookie, expiresIn } = await authService.createSessionCookie(idToken);
+    if (!authToken) {
+      return NextResponse.json({ error: "유효한 인증 토큰이 필요합니다." }, { status: 400 });
+    }
+
+    const { sessionCookie, expiresIn } = await authService.createSessionCookie(authToken);
 
     const response = NextResponse.json({ success: true }, { status: 200 });
 

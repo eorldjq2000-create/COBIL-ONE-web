@@ -37,7 +37,7 @@ export function useAuthState() {
           fetch("/api/auth/session", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ token })
+            body: JSON.stringify({ idToken: token, token })
           }).catch((err) => console.error("Session fetch error:", err));
         });
       } else {
