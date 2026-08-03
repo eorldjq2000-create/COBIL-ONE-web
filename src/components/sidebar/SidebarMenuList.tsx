@@ -12,6 +12,7 @@ import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { toast } from 'sonner'
 import { useLanguage } from '@/contexts/LanguageContext'
+import { useLocalizedRouter } from '@/hooks/useLocalizedRouter'
 import { useDynamicMenu } from '@/hooks/useDynamicMenu'
 import { hasPermission } from '@/utils/permissions'
 
@@ -118,6 +119,7 @@ export default function SidebarMenuList({
   handleLogout
 }: SidebarMenuListProps) {
   const { t } = useLanguage()
+  const localizedRouter = useLocalizedRouter()
   const { menus: dynamicMenus, isLoading: dynamicMenuLoading } = useDynamicMenu()
 
   // Use this to check active state based on search params
@@ -247,9 +249,9 @@ export default function SidebarMenuList({
         { key: "ledger", href: "/finance?tab=ledger", label: t('sub.finance.ledger') },
         { key: "journal", href: "/finance?tab=journal", label: t('sub.finance.journal') },
         { key: "tax", href: "/finance?tab=tax", label: t('sub.finance.tax') },
-        { key: "budget", href: "/finance/budget", label: t('sub.finance.budget') },
-        { key: "cards", href: "/finance/cards", label: t('sub.finance.cards') },
-        { key: "vat", href: "/finance/vat", label: t('sub.finance.vat'), restricted: true, requiredRole: ["master", "admin"] },
+        { key: "budget", href: "/finance?tab=budget", label: t('sub.finance.budget') },
+        { key: "cards", href: "/finance?tab=cards", label: t('sub.finance.cards') },
+        { key: "vat", href: "/finance?tab=vat", label: t('sub.finance.vat') },
         { key: "calculators", href: "/finance?tab=calculators", label: t('sub.finance.calculators') },
         { key: "rental-aging", href: "/finance?tab=rental-aging", label: t('sub.finance.rental_aging') }
       ]
@@ -552,35 +554,55 @@ export default function SidebarMenuList({
 
       {/* Sticky Bottom Footer: 슬림 패딩(p-2.5) 적용으로 메인 메뉴 가림 현상 원천 방어 */}
       <div className="shrink-0 p-2.5 border-t-2 border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 space-y-0.5 shadow-lg">
-        <NavItem 
-          href="/board/notice" 
-          icon={MessageSquare} 
-          label={t('nav.companyNotice')} 
-          pathname={pathname} 
-          onClose={onClose} 
-        />
-        <NavItem 
-          href="/system-notices" 
-          icon={Bell} 
-          label={t('nav.systemNotice')} 
-          pathname={pathname} 
-          onClose={onClose} 
-        />
+        <button
+          onClick={() => { localizedRouter.push('/board/notice'); onClose(); }}
+          className="w-full text-left"
+        >
+          <NavItem 
+            href="/board/notice" 
+            icon={MessageSquare} 
+            label={t('nav.companyNotice')} 
+            pathname={pathname} 
+            onClose={onClose} 
+          />
+        </button>
+        <button
+          onClick={() => { localizedRouter.push('/system-notices'); onClose(); }}
+          className="w-full text-left"
+        >
+          <NavItem 
+            href="/system-notices" 
+            icon={Bell} 
+            label={t('nav.systemNotice')} 
+            pathname={pathname} 
+            onClose={onClose} 
+          />
+        </button>
         <div className="my-1 border-t border-neutral-200 dark:border-neutral-800" />
-        <NavItem 
-          href="/settings/billing" 
-          icon={CreditCard} 
-          label={t('nav.billing')} 
-          pathname={pathname} 
-          onClose={onClose} 
-        />
-        <NavItem 
-          href="/settings" 
-          icon={Settings} 
-          label={t('nav.settings')} 
-          pathname={pathname} 
-          onClose={onClose} 
-        />
+        <button
+          onClick={() => { localizedRouter.push('/settings/billing'); onClose(); }}
+          className="w-full text-left"
+        >
+          <NavItem 
+            href="/settings/billing" 
+            icon={CreditCard} 
+            label={t('nav.billing')} 
+            pathname={pathname} 
+            onClose={onClose} 
+          />
+        </button>
+        <button
+          onClick={() => { localizedRouter.push('/settings'); onClose(); }}
+          className="w-full text-left"
+        >
+          <NavItem 
+            href="/settings" 
+            icon={Settings} 
+            label={t('nav.settings')} 
+            pathname={pathname} 
+            onClose={onClose} 
+          />
+        </button>
         <button 
           onClick={handleLogout}
           className="w-full flex items-center gap-3.5 px-3 py-2 rounded-xl font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors text-sm"

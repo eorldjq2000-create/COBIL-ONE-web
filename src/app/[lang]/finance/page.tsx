@@ -16,7 +16,28 @@ import JournalEntriesFrame from "@/components/finance/JournalEntriesFrame"
 import BudgetControlPage from '@/app/[lang]/finance/budget/page'
 import CardsFallbackPage from '@/app/[lang]/finance/cards/page'
 import VATManagementPage from '@/app/[lang]/finance/vat/page'
-import { LineChart, Line, ResponsiveContainer, Tooltip } from 'recharts'
+import dynamic from 'next/dynamic'
+
+const ResponsiveLineChart = dynamic(
+  () => import('recharts').then((mod) => {
+    const { LineChart, Line, ResponsiveContainer, Tooltip } = mod;
+    return function ChartWrapper({ data }: { data: any[] }) {
+      return (
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={data}>
+            <Tooltip 
+              contentStyle={{ backgroundColor: 'rgba(255,255,255,0.9)', borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)' }}
+              itemStyle={{ color: '#059669', fontWeight: 'bold' }}
+              labelStyle={{ display: 'none' }}
+            />
+            <Line type="monotone" dataKey="margin" stroke="#10b981" strokeWidth={3} dot={{ r: 3, fill: '#10b981', strokeWidth: 2, stroke: '#fff' }} activeDot={{ r: 5 }} />
+          </LineChart>
+        </ResponsiveContainer>
+      );
+    };
+  }),
+  { ssr: false, loading: () => <div className="w-full h-full bg-neutral-100 dark:bg-neutral-800 animate-pulse rounded-xl" /> }
+);
 
 import { useFinanceDashboard } from "@/hooks/useFinanceDashboard"
 
@@ -171,18 +192,7 @@ function FinanceDashboardContent() {
               </div>
 
               <div className="w-full h-[80px] -ml-2">
-                {mounted && (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={marginData}>
-                      <Tooltip 
-                        contentStyle={{ backgroundColor: 'rgba(255,255,255,0.9)', borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)' }}
-                        itemStyle={{ color: '#059669', fontWeight: 'bold' }}
-                        labelStyle={{ display: 'none' }}
-                      />
-                      <Line type="monotone" dataKey="margin" stroke="#10b981" strokeWidth={3} dot={{ r: 3, fill: '#10b981', strokeWidth: 2, stroke: '#fff' }} activeDot={{ r: 5 }} />
-                    </LineChart>
-                  </ResponsiveContainer>
-                )}
+                <ResponsiveLineChart data={marginData} />
               </div>
             </div>
           </div>
