@@ -24,10 +24,11 @@ export function getAdminApp() {
     if (pkString.startsWith('{')) {
       serviceAccount = JSON.parse(pkString);
     } else {
+      const formattedKey = pkString.replace(/\\n/g, '\n').replace(/^"(.*)"$/, '$1');
       serviceAccount = {
         projectId: process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
         clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-        privateKey: pkString.replace(/\\n/g, '\n'),
+        privateKey: formattedKey,
       };
     }
 

@@ -25,6 +25,24 @@ export function useAuthState() {
       return;
     }
 
+    const syncSession = async (user: User, retry = false) => {
+      try {
+        const token = await user.getIdToken();
+        const res = await fetch("/api/auth/session", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ idToken: token, token })
+        });
+
+        if (res.status === 401 && !retry) {
+          await user.getIdToken(true);
+          await syncSession(user, true);
+        }
+      } catch (err) {
+        console.warn("Session sync notice:", err);
+      }
+    };
+
     const unsubscribeAuth = onIdTokenChanged(auth, (user) => {
       setCurrentUser(user);
       
@@ -33,13 +51,7 @@ export function useAuthState() {
           setLoading(true);
           isInitialAuth.current = false;
         }
-        user.getIdToken().then(token => {
-          fetch("/api/auth/session", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ idToken: token, token })
-          }).catch((err) => console.error("Session fetch error:", err));
-        });
+        syncSession(user);
       } else {
         setAppUser(null);
         setLoading(false);

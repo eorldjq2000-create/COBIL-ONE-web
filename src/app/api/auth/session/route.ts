@@ -39,11 +39,11 @@ export async function POST(request: NextRequest) {
     });
 
     return response;
-  } catch (error) {
+  } catch (error: any) {
     if (error instanceof z.ZodError) {
       return NextResponse.json({ error: "잘못된 입력입니다." }, { status: 400 });
     }
-    console.error("Session creation error:", error);
-    return NextResponse.json({ error: "시스템 처리 중 오류가 발생했습니다. (Err-500)" }, { status: 500 });
+    console.error("Session creation error:", error?.message || error);
+    return NextResponse.json({ error: "Invalid or expired ID token" }, { status: 401 });
   }
 }
