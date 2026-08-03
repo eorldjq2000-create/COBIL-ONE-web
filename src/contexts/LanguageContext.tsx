@@ -47,16 +47,18 @@ export const LanguageProvider = ({ children }: { children: React.ReactNode }) =>
 
   const t = (key: string): string => {
     const getNestedValue = (obj: any, path: string) => {
+      if (!obj) return undefined;
       return path.split('.').reduce((acc, part) => acc && acc[part], obj);
     };
 
-    const translated = getNestedValue(translations[lang], key) || getNestedValue(translations['KO'], key);
-    if (typeof translated === 'string') return translated;
-    
-    // 구조화된 다국어 키(예: app.title, nav.dashboard)인 경우 fallback( || )이 작동하도록 빈 문자열 반환
-    if (/^[a-zA-Z0-9_-]+(\.[a-zA-Z0-9_-]+)+$/.test(key)) {
-      return "";
+    let translated = translations[lang][key];
+    if (translated === undefined) translated = translations['KO'][key];
+
+    if (translated === undefined) {
+      translated = getNestedValue(translations[lang], key) || getNestedValue(translations['KO'], key);
     }
+
+    if (typeof translated === 'string') return translated;
     
     return key;
   };

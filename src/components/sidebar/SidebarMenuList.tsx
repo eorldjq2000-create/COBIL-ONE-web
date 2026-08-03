@@ -194,7 +194,8 @@ export default function SidebarMenuList({
         { key: "pipeline", href: "/scm?tab=pipeline", label: t('통합 물류 파이프라인') },
         { key: "shipments", href: "/scm?tab=shipments", label: t('sub.scm.shipments') },
         { key: "returns", href: "/scm?tab=returns", label: t('sub.scm.returns') },
-        { key: "quality-claims", href: "/scm?tab=quality-claims", label: t('sub.scm.claims') }
+        { key: "quality-claims", href: "/scm?tab=quality-claims", label: t('sub.scm.claims') },
+        { key: "trade", href: "/scm?tab=trade", label: t('widget.trade.title') || '무역/통관 (L/C)' }
       ]
     },
     {
@@ -239,7 +240,9 @@ export default function SidebarMenuList({
         { key: "tax", href: "/finance?tab=tax", label: t('sub.finance.tax') },
         { key: "budget", href: "/finance/budget", label: t('sub.finance.budget') },
         { key: "cards", href: "/finance/cards", label: t('sub.finance.cards') },
-        { key: "vat", href: "/finance/vat", label: t('sub.finance.vat'), restricted: true, requiredRole: ["master", "admin"] }
+        { key: "vat", href: "/finance/vat", label: t('sub.finance.vat'), restricted: true, requiredRole: ["master", "admin"] },
+        { key: "calculators", href: "/finance?tab=calculators", label: t('재무/세무 계산기') },
+        { key: "rental-aging", href: "/finance?tab=rental-aging", label: t('렌탈/채권 추적') }
       ]
     },
     {
@@ -258,7 +261,8 @@ export default function SidebarMenuList({
         { key: "recruiting-logs", href: "/hr/recruiting/logs", label: t('감사 로그'), restricted: true, requiredRole: ["master", "admin"] },
         { key: "contracts", href: "/hr/contracts", label: t('sub.hr.contracts'), restricted: true, requiredRole: ["master", "admin", "hr_manager"] },
         { key: "evaluation", href: "/hr/evaluation", label: t('sub.hr.evaluation'), restricted: true, requiredRole: ["master", "admin", "director"] },
-        { key: "insurances", href: "/hr/insurances", label: t('sub.hr.insurances') }
+        { key: "insurances", href: "/hr/insurances", label: t('sub.hr.insurances') },
+        { key: "compliance", href: "/hr?tab=compliance", label: t('교육/컴플라이언스') }
       ]
     },
     {
