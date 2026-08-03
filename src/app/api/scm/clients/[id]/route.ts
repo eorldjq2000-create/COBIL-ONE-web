@@ -2,10 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { verifyUser } from "@/lib/api-auth";
 
-export async function PUT(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { client_name, contact, email, warehouse_ids } = await req.json();
-    const { id } = params;
+    const { id } = await params;
 
     // BOLA Protection
     const { status, userData, error } = await verifyUser(req);
@@ -33,9 +33,9 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
   }
 }
 
-export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const { id } = params;
+    const { id } = await params;
 
     // BOLA Protection
     const { status, userData, error } = await verifyUser(req);

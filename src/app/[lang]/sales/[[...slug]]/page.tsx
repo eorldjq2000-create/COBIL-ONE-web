@@ -3,9 +3,9 @@ import SubscriptionGuard from "@/components/SubscriptionGuard";
 import SalesClientWrapper from '@/components/sales/SalesClientWrapper';
 
 // metadata could be added here if this was a server component, but we can just use the wrapper
-export default function SalesPage({ params }: { params: { slug?: string[] } }) {
-  // slug is an array of path segments after /sales
-  const slug = params?.slug?.[0] || 'dashboard';
+export default async function SalesPage({ params }: { params: Promise<{ slug?: string[] }> }) {
+  const resolvedParams = await params;
+  const slug = resolvedParams?.slug?.[0] || 'dashboard';
 
   return (
     <SubscriptionGuard moduleId="sales">
