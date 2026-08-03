@@ -8,6 +8,11 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // [system_config] 시스템 공통 UI 설정 조회 허용 (단, 서버 시크릿 키 문서는 분리 관리)
+    match /system_config/{docId} {
+      allow read: if request.auth != null;
+    }
+
     // [FINAL PATCH] CollectionGroup 쿼리용 규칙 (LowStock, Expiring Items Dashboard)
     match /{path=**}/Items/{itemId} {
       // Items 내부의 company_code와 로그인한 유저의 company_code가 일치할 때만 읽기 허용

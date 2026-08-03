@@ -5,6 +5,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { db } from "@/lib/firebase";
 import { collection, query, onSnapshot, orderBy, addDoc, serverTimestamp } from "firebase/firestore";
+import { safeOnSnapshot } from "@/utils/firestoreUtils";
 import { toast } from "react-hot-toast";
 
 export interface TaxInvoice {
@@ -60,7 +61,7 @@ export function useTaxFinance() {
       let globalCodef = false;
 
       // 1. 글로벌 설정 감시
-      globalUnsub = onSnapshot(doc(db, "system_config", "global_apis"), (snapshot) => {
+      globalUnsub = safeOnSnapshot(doc(db, "system_config", "global_apis"), (snapshot) => {
         if (snapshot.exists()) {
           const data = snapshot.data();
           globalPopbill = data.tax_invoice_enabled ?? false;
@@ -68,11 +69,11 @@ export function useTaxFinance() {
           setIsPopbillEnabled(globalPopbill);
           setIsCodefCardEnabled(globalCodef);
         }
-      });
+      }, "Global APIs Config");
 
       // 2. 테넌트(회사)별 설정 감시 (있으면 글로벌 설정 덮어쓰기)
       if (appUser?.company_code) {
-        tenantUnsub = onSnapshot(doc(db, "Companies", appUser.company_code, "config", "apis"), (snapshot) => {
+        tenantUnsub = safeOnSnapshot(doc(db, "Companies", appUser.company_code, "config", "apis"), (snapshot) => {
           if (snapshot.exists()) {
             const data = snapshot.data();
             // 테넌트 설정이 우선 (만약 값이 없다면 글로벌 Fallback)
@@ -83,7 +84,7 @@ export function useTaxFinance() {
             setIsPopbillEnabled(globalPopbill);
             setIsCodefCardEnabled(globalCodef);
           }
-        });
+        }, "Tenant APIs Config");
       }
     });
 
