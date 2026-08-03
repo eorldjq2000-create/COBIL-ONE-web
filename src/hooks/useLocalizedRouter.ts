@@ -13,13 +13,18 @@ export function useLocalizedRouter() {
     return SUPPORTED_LANGS.some((l) => path.startsWith(`/${l}/`) || path === `/${l}`)
   }
 
+  const getRouteLocale = (l: string) => {
+    const map: Record<string, string> = { KO: 'ko', EN: 'en', JP: 'ja', ZH: 'zh' }
+    return map[l] || 'ko'
+  }
+
   const push = (href: string, options?: any) => {
     if (isAlreadyLocalized(href)) {
       router.push(href, options)
     } else {
       // Ensure href starts with /
       const cleanHref = href.startsWith('/') ? href : `/${href}`
-      router.push(`/${lang}${cleanHref}`, options)
+      router.push(`/${getRouteLocale(lang)}${cleanHref}`, options)
     }
   }
 
@@ -28,7 +33,7 @@ export function useLocalizedRouter() {
       router.replace(href, options)
     } else {
       const cleanHref = href.startsWith('/') ? href : `/${href}`
-      router.replace(`/${lang}${cleanHref}`, options)
+      router.replace(`/${getRouteLocale(lang)}${cleanHref}`, options)
     }
   }
 

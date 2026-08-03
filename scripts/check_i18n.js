@@ -2,13 +2,9 @@ const fs = require('fs');
 const path = require('path');
 
 // 1. LanguageContext.tsx에서 사전 키 추출
-const langContextPath = path.join(__dirname, '../src/contexts/LanguageContext.tsx');
-const langContent = fs.readFileSync(langContextPath, 'utf8');
-
-const keyMatches = langContent.match(/'([^']+)'\s*:\s*'/g) || [];
-const registeredKeys = new Set(
-  keyMatches.map(m => m.split("'")[1])
-);
+const koPath = path.join(__dirname, '../src/locales/ko.json');
+const koDict = JSON.parse(fs.readFileSync(koPath, 'utf8'));
+const registeredKeys = new Set(Object.keys(koDict));
 
 console.log(`[i18n-checker] Currently registered translation keys count: ${registeredKeys.size}`);
 
@@ -38,6 +34,7 @@ for (const filePath of srcFiles) {
   const matches = content.match(/t\(['"]([^'"]+)['"]\)/g) || [];
   for (const m of matches) {
     const key = m.replace(/^t\(['"]/, '').replace(/['"]\)$/, '');
+    if (key.trim().length <= 1 || /^[^a-zA-Z0-9\uac00-\ud7a3]+$/.test(key)) continue;
     if (!registeredKeys.has(key)) {
       if (!missingMap.has(key)) {
         missingMap.set(key, []);

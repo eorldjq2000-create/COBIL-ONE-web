@@ -160,7 +160,7 @@ export default function SidebarMenuList({
   }
 
   const handleLockedMenuClick = (menuName: string) => {
-    toast.error(t('해당 메뉴에 대한 접근 권한이 없습니다.'))
+    toast.error(t('msg.noMenuAccess'))
   }
 
   // ERP 모듈별 메뉴 구성 (7대 모듈 정합 라우팅 맵)
@@ -191,7 +191,7 @@ export default function SidebarMenuList({
         { key: "estimates", href: "/scm?tab=estimates", label: t('sub.scm.estimates') },
         { key: "inbound", href: "/scm?tab=inbound", label: t('sub.scm.inbound') },
         { key: "inventory-audit", href: "/scm?tab=inventory-audit", label: t('sub.scm.audit') },
-        { key: "pipeline", href: "/scm?tab=pipeline", label: t('통합 물류 파이프라인') },
+        { key: "pipeline", href: "/scm?tab=pipeline", label: t('sub.scm.pipeline') },
         { key: "shipments", href: "/scm?tab=shipments", label: t('sub.scm.shipments') },
         { key: "returns", href: "/scm?tab=returns", label: t('sub.scm.returns') },
         { key: "quality-claims", href: "/scm?tab=quality-claims", label: t('sub.scm.claims') },
@@ -241,8 +241,8 @@ export default function SidebarMenuList({
         { key: "budget", href: "/finance/budget", label: t('sub.finance.budget') },
         { key: "cards", href: "/finance/cards", label: t('sub.finance.cards') },
         { key: "vat", href: "/finance/vat", label: t('sub.finance.vat'), restricted: true, requiredRole: ["master", "admin"] },
-        { key: "calculators", href: "/finance?tab=calculators", label: t('재무/세무 계산기') },
-        { key: "rental-aging", href: "/finance?tab=rental-aging", label: t('렌탈/채권 추적') }
+        { key: "calculators", href: "/finance?tab=calculators", label: t('sub.finance.calculators') },
+        { key: "rental-aging", href: "/finance?tab=rental-aging", label: t('sub.finance.rental_aging') }
       ]
     },
     {
@@ -258,11 +258,11 @@ export default function SidebarMenuList({
         { key: "leave", href: "/hr?tab=leave", label: t('sub.hr.leave') },
         { key: "staff", href: "/hr?tab=staff", label: t('sub.hr.staff') },
         { key: "recruiting", href: "/hr/recruiting", label: t('sub.hr.recruiting') },
-        { key: "recruiting-logs", href: "/hr/recruiting/logs", label: t('감사 로그'), restricted: true, requiredRole: ["master", "admin"] },
+        { key: "recruiting-logs", href: "/hr/recruiting/logs", label: t('sub.hr.recruiting_logs'), restricted: true, requiredRole: ["master", "admin"] },
         { key: "contracts", href: "/hr/contracts", label: t('sub.hr.contracts'), restricted: true, requiredRole: ["master", "admin", "hr_manager"] },
         { key: "evaluation", href: "/hr/evaluation", label: t('sub.hr.evaluation'), restricted: true, requiredRole: ["master", "admin", "director"] },
         { key: "insurances", href: "/hr/insurances", label: t('sub.hr.insurances') },
-        { key: "compliance", href: "/hr?tab=compliance", label: t('교육/컴플라이언스') }
+        { key: "compliance", href: "/hr?tab=compliance", label: t('sub.hr.compliance') }
       ]
     },
     {
@@ -279,9 +279,9 @@ export default function SidebarMenuList({
       icon: Building2,
       enabled: true,
       subItems: [
-        { key: "dashboard", href: "/collaboration", label: t('팀 협업 대시보드') },
+        { key: "dashboard", href: "/collaboration", label: t('sub.collaboration.dashboard') },
         { key: "meetings", href: "/meetings", label: t('nav.meetings') },
-        { key: "notice", href: "/collaboration?tab=notice", label: t('전사 공통 캘린더 & 공지') }
+        { key: "notice", href: "/collaboration?tab=notice", label: t('sub.collaboration.notice') }
       ]
     }
   ]
@@ -413,7 +413,7 @@ export default function SidebarMenuList({
                       const handleSubClick = (e: React.MouseEvent) => {
                         if ((sub as any).isLocked) {
                           e.preventDefault()
-                          toast.error(t('해당 메뉴에 접근할 수 있는 권한이 없습니다.'))
+                          toast.error(t('msg.noMenuAccess'))
                           return
                         }
                         if (!hasModulePermission) {
@@ -451,7 +451,7 @@ export default function SidebarMenuList({
                           }}
                           className="flex items-center justify-between w-full px-3 py-2 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-600 dark:text-neutral-400 transition-colors"
                         >
-                          <span className="text-xs font-bold tracking-wider">{t('개별 창고 목록')}</span>
+                          <span className="text-xs font-bold tracking-wider">{t('wh.individualLists')}</span>
                           {isListsExpanded ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
                         </button>
 
@@ -469,7 +469,7 @@ export default function SidebarMenuList({
                                       onKeyDown={e => e.key === 'Enter' && handleSaveListName(list.list_id)}
                                       className="flex-1 px-2 py-1 text-xs border rounded focus:outline-none text-neutral-850 dark:text-white"
                                     />
-                                    <button onClick={() => handleSaveListName(list.list_id)} className="p-1 text-blue-600 hover:bg-blue-100 rounded text-xs font-bold">{t('변경')}</button>
+                                    <button onClick={() => handleSaveListName(list.list_id)} className="p-1 text-blue-600 hover:bg-blue-100 rounded text-xs font-bold">{t('common.save')}</button>
                                   </div>
                                 ) : (
                                   <>
@@ -516,16 +516,10 @@ export default function SidebarMenuList({
                             ))}
                             
                             {lists.length === 0 && (
-                              <p className="text-xs text-neutral-400 italic py-1 pl-3">{t('생성된 창고가 없습니다.')}</p>
+                              <p className="text-xs text-neutral-400 italic py-1 pl-3">{t('wh.noListsCreated')}</p>
                             )}
 
                             {hasListPermission && (
-                              <button 
-                                onClick={() => setIsCreateModalOpen(true)}
-                                className="flex items-center gap-1.5 w-full pl-3 py-1.5 mt-1 text-xs font-bold text-blue-600 hover:text-blue-700 transition-colors"
-                              >
-                                <Plus className="w-3 h-3" />
-                                <span>{t('새 창고 추가')}</span>
                               </button>
                             )}
                           </div>
