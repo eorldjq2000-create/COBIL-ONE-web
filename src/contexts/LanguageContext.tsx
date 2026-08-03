@@ -16,7 +16,7 @@ import en from '../locales/en.json';
 import ja from '../locales/ja.json';
 import zh from '../locales/zh.json';
 
-export const translations: Record<Language, Record<string, string>> = {
+export const translations: Record<Language, any> = {
   KO: ko,
   EN: en,
   JP: ja,
@@ -46,8 +46,12 @@ export const LanguageProvider = ({ children }: { children: React.ReactNode }) =>
   };
 
   const t = (key: string): string => {
-    const translated = translations[lang]?.[key] || translations['KO']?.[key];
-    if (translated) return translated;
+    const getNestedValue = (obj: any, path: string) => {
+      return path.split('.').reduce((acc, part) => acc && acc[part], obj);
+    };
+
+    const translated = getNestedValue(translations[lang], key) || getNestedValue(translations['KO'], key);
+    if (typeof translated === 'string') return translated;
     
     // 구조화된 다국어 키(예: app.title, nav.dashboard)인 경우 fallback( || )이 작동하도록 빈 문자열 반환
     if (/^[a-zA-Z0-9_-]+(\.[a-zA-Z0-9_-]+)+$/.test(key)) {
