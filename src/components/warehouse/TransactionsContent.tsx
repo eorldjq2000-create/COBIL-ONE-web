@@ -241,9 +241,8 @@ export default function TransactionsContent() {
   }
 
   return (
-    <main className="w-full max-w-[95%] mx-auto space-y-6 p-4 md:p-8 pb-24 pb-[calc(5rem+env(safe-area-inset-bottom))]">
-      <div className="space-y-6">
-        <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div className="w-full space-y-6">
+      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2 text-neutral-900 dark:text-white">
             <ClipboardList className="w-6 h-6 text-blue-500" />
@@ -502,7 +501,6 @@ export default function TransactionsContent() {
             ))
           )}
         </div>
-        </div>
       </div>
       <Pagination
         currentPage={currentPage}
@@ -621,6 +619,6 @@ export default function TransactionsContent() {
         </div>
       )}
 
-    </main>
+    </div>
   )
 }

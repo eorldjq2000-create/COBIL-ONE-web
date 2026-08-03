@@ -161,18 +161,20 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
       {/* Main Content Area */}
       <div className={`flex-1 transition-all duration-300 min-w-0 min-h-screen flex flex-col relative z-0 ${isSidebarOpen ? 'md:ml-80' : 'md:ml-0'}`}>
         <TopNav isSidebarOpen={isSidebarOpen} />
-        <div className="flex-grow flex flex-col bg-neutral-50 dark:bg-neutral-950 z-10 shadow-[0_20px_50px_rgba(0,0,0,0.3)] min-w-0">
-          <NoticeBanner />
-          <SyncCenterBanner />
-          <LimitWarningBanner />
-          <main className="flex-grow min-h-[calc(100vh-3.5rem)] md:min-h-[calc(100vh-4rem)] p-2 sm:p-4 md:p-6">
+        <div className="flex-1 flex flex-col bg-neutral-50 dark:bg-neutral-950 z-10 shadow-[0_20px_50px_rgba(0,0,0,0.3)] min-w-0">
+          <div className="flex-shrink-0">
+            <NoticeBanner />
+            <SyncCenterBanner />
+            <LimitWarningBanner />
+          </div>
+          <main className="flex-1 w-full max-w-[95%] mx-auto space-y-6 pt-4 md:pt-6 pb-24 pb-[calc(6rem+env(safe-area-inset-bottom))]">
             <ModuleAccessGuard>
               {children}
             </ModuleAccessGuard>
           </main>
         </div>
         {!cleanPath.match(/^\/(finance|sales|warehouse|production|collaboration|scm)/) && (
-          <div id="global-footer" className="sticky bottom-0 -z-10 w-full">
+          <div id="global-footer" className="flex-shrink-0 w-full">
             <Footer />
           </div>
         )}
