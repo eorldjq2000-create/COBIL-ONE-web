@@ -127,9 +127,9 @@ export default function ProductionRoutingPage() {
   if (appUser && !hasCustomPermission) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[50vh] p-8 text-center bg-gray-50 dark:bg-neutral-900 rounded-xl m-4">
-        <h2 className="text-xl font-bold text-neutral-800 dark:text-white mb-2">{t('접근 권한이 없습니다')}</h2>
+        <h2 className="text-xl font-bold text-neutral-800 dark:text-white mb-2">{t('page.routing.noAccessTitle')}</h2>
         <p className="text-neutral-500 dark:text-neutral-400">
-          {t('이 메뉴를 열람할 권한이 부여되지 않았습니다.')}</p>
+          {t('page.routing.noAccessDesc1')}</p>
       </div>
     );
   }
@@ -139,8 +139,8 @@ export default function ProductionRoutingPage() {
       <div className="p-4 md:p-8 max-w-4xl mx-auto">
         <div className="flex items-center justify-between mb-8">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900 dark:text-white">{t('현장 공정 실적 기록 (MES)')}</h1>
-            <p className="text-gray-500 dark:text-gray-400 mt-2">{t('태블릿 최적화 오프라인-퍼스트 실적 수집기')}</p>
+            <h1 className="text-3xl font-bold text-gray-900 dark:text-white">{t('page.routing.title')}</h1>
+            <p className="text-gray-500 dark:text-gray-400 mt-2">{t('page.routing.desc')}</p>
           </div>
           
           <div className="flex items-center gap-4">
@@ -161,7 +161,7 @@ export default function ProductionRoutingPage() {
               }`}
             >
               <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
-              {t('동기화 대기 (')}{pendingCount})
+              {t('page.routing.syncWait')}{pendingCount})
             </button>
             <Link href="/production/shadow-tracker" className="p-2 bg-white dark:bg-neutral-800 border border-gray-200 dark:border-neutral-700 rounded-lg text-gray-600 hover:bg-gray-50">
               <FileText className="w-5 h-5" />
@@ -175,7 +175,7 @@ export default function ProductionRoutingPage() {
             <div className="w-24 h-24 bg-indigo-50 dark:bg-indigo-900/20 rounded-full flex items-center justify-center mb-2">
               <QrCode className="w-12 h-12 text-indigo-600 dark:text-indigo-400" />
             </div>
-            <h2 className="text-xl font-bold text-gray-800 dark:text-white text-center">{t('공정 바코드를 스캔하세요')}</h2>
+            <h2 className="text-xl font-bold text-gray-800 dark:text-white text-center">{t('page.routing.scanBarcode')}</h2>
             
             <input
               ref={inputRef}
@@ -194,7 +194,7 @@ export default function ProductionRoutingPage() {
                 className="flex flex-col items-center justify-center gap-3 p-6 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white rounded-2xl transition-all shadow-md active:scale-95"
               >
                 <Play className="w-8 h-8 fill-current" />
-                <span className="text-lg font-bold">{t('작업 시작')}</span>
+                <span className="text-lg font-bold">{t('page.routing.start')}</span>
               </button>
               
               <button 
@@ -203,7 +203,7 @@ export default function ProductionRoutingPage() {
                 className="flex flex-col items-center justify-center gap-3 p-6 bg-rose-600 hover:bg-rose-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white rounded-2xl transition-all shadow-md active:scale-95"
               >
                 <Square className="w-8 h-8 fill-current" />
-                <span className="text-lg font-bold">{t('작업 종료')}</span>
+                <span className="text-lg font-bold">{t('page.routing.end')}</span>
               </button>
             </div>
           </div>
@@ -213,7 +213,7 @@ export default function ProductionRoutingPage() {
         <div className="bg-gray-50 dark:bg-neutral-900/50 p-6 rounded-2xl border border-dashed border-gray-300 dark:border-neutral-700">
           <h3 className="text-lg font-bold text-gray-800 dark:text-white mb-4 flex items-center gap-2">
             <RefreshCw className={`w-5 h-5 text-blue-500 ${activeProcess ? 'animate-spin' : ''}`} />
-            {t('현재 내 작업 현황')}</h3>
+            {t('page.routing.myStatus')}</h3>
           
           {activeProcess ? (
             <div className="bg-white dark:bg-neutral-800 p-4 rounded-xl border border-blue-200 dark:border-blue-900 shadow-sm flex items-center justify-between">
@@ -223,19 +223,19 @@ export default function ProductionRoutingPage() {
                 </div>
                 <div>
                   <div className="text-sm font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{activeProcess.id}</div>
-                  <div className="text-lg font-bold text-gray-900 dark:text-white">{activeProcess.name} {t('가동 중')}</div>
+                  <div className="text-lg font-bold text-gray-900 dark:text-white">{activeProcess.name} {t('page.routing.running')}</div>
                 </div>
               </div>
               <div className="text-right">
-                <div className="text-sm text-gray-500 dark:text-gray-400">{t('시작 시간')}</div>
+                <div className="text-sm text-gray-500 dark:text-gray-400">{t('page.routing.startTime')}</div>
                 <div className="text-xl font-mono font-bold text-blue-600 dark:text-blue-400">{activeProcess.startedAt}</div>
               </div>
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center py-8 text-gray-400 dark:text-neutral-600">
               <AlertCircle className="w-12 h-12 mb-3 opacity-20" />
-              <p className="font-medium">{t('현재 진행 중인 작업이 없습니다.')}</p>
-              <p className="text-sm mt-1">{t('바코드를 스캔하여 공정을 시작하세요.')}</p>
+              <p className="font-medium">{t('page.routing.noActiveTask')}</p>
+              <p className="text-sm mt-1">{t('page.routing.scanToStart')}</p>
             </div>
           )}
         </div>

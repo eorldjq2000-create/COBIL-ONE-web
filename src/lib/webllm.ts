@@ -1,6 +1,6 @@
 import { CreateMLCEngine, MLCEngine, InitProgressReport } from "@mlc-ai/web-llm";
 
-export const DEFAULT_MODEL_ID = "Qwen2-1.5B-Instruct-q4f16_1-MLC";
+export const DEFAULT_MODEL_ID = "Qwen2.5-3B-Instruct-q4f16_1-MLC";
 
 export class LocalAiManager {
   private static instance: LocalAiManager | null = null;
@@ -82,8 +82,8 @@ export class LocalAiManager {
       messages.push({ role: "system", content: systemPrompt });
     }
     
-    // 이전 대화 기록 추가 (최대 20개 메시지 = 10번의 턴)
-    messages.push(...this.conversationHistory.slice(-20));
+    // 이전 대화 기록 추가 (최대 10개 메시지 = 5번의 턴)
+    messages.push(...this.conversationHistory.slice(-10));
     
     const userMessage = { role: "user", content: prompt };
     messages.push(userMessage);
@@ -91,7 +91,7 @@ export class LocalAiManager {
     try {
       const reply = await this.engine.chat.completions.create({
         messages,
-        temperature: 0.7,
+        temperature: 0.3, // 낮은 온도값으로 환각 억제 및 정확도 향상
       });
       
       const assistantMessage = { role: "assistant", content: reply.choices[0].message.content || "" };
@@ -100,9 +100,9 @@ export class LocalAiManager {
       this.conversationHistory.push(userMessage);
       this.conversationHistory.push(assistantMessage);
       
-      // 메모리 관리: 기록이 너무 길어지면 오래된 것부터 삭제 (최대 40개 유지)
-      if (this.conversationHistory.length > 40) {
-        this.conversationHistory = this.conversationHistory.slice(-40);
+      // 메모리 관리: 기록이 너무 길어지면 오래된 것부터 삭제 (최대 20개 유지)
+      if (this.conversationHistory.length > 20) {
+        this.conversationHistory = this.conversationHistory.slice(-20);
       }
       
       return assistantMessage.content;

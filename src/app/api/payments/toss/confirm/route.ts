@@ -52,52 +52,55 @@ export async function POST(request: NextRequest) {
       endDate.setMonth(endDate.getMonth() + 1)
     }
 
-    const batch = getAdminDb().batch()
-    
-    // Update Company
-    const companyRef = getAdminDb().collection("Companies").doc(companyCode)
-    batch.update(companyRef, {
-      maxStaff: selectedPlan,
-      planType: newPlanType,
-      subscriptionStatus: "ACTIVE",
-      subscription_end_date: endDate,
-      billingCycle: billingCycle || 'MONTHLY',
-      updatedAt: now
-    })
-
-    // Update User
-    const userRef = getAdminDb().collection("Users").doc(userId)
-    batch.update(userRef, {
-      maxStaff: selectedPlan,
-      planType: newPlanType,
-      subscriptionStatus: "ACTIVE",
-      subscription_status: "active",
-      subscription_end_date: endDate,
-      billingCycle: billingCycle || 'MONTHLY',
-      updatedAt: now
-    })
-
-    // Save Payment Record
     const paymentRef = getAdminDb().collection("payments").doc(orderId)
-    batch.set(paymentRef, {
-      payment_id: paymentKey,
-      order_id: orderId,
-      user_id: userId,
-      company_code: companyCode,
-      amount: amount,
-      plan_type: newPlanType,
-      billing_cycle: billingCycle || 'MONTHLY',
-      status: "success",
-      provider: "toss",
-      toss_data: tossData,
-      created_at: now
-    })
+    const companyRef = getAdminDb().collection("Companies").doc(companyCode)
+    const userRef = getAdminDb().collection("Users").doc(userId)
 
-    await batch.commit()
+    await getAdminDb().runTransaction(async (transaction) => {
+      // 1. Idempotency Check (Race Condition 방어)
+      const paymentSnap = await transaction.get(paymentRef)
+      if (paymentSnap.exists && paymentSnap.data()?.status === "success") {
+        console.warn(`[SECURITY_LOG] Idempotency active: Payment ${orderId} already processed.`)
+        return; // Skip if already processed
+      }
+
+      transaction.update(companyRef, {
+        maxStaff: selectedPlan,
+        planType: newPlanType,
+        subscriptionStatus: "ACTIVE",
+        subscription_end_date: endDate.toISOString(),
+        billingCycle: billingCycle || 'MONTHLY',
+        updatedAt: now.toISOString()
+      })
+
+      transaction.update(userRef, {
+        maxStaff: selectedPlan,
+        planType: newPlanType,
+        subscriptionStatus: "ACTIVE",
+        subscription_status: "active",
+        subscription_end_date: endDate.toISOString(),
+        billingCycle: billingCycle || 'MONTHLY',
+        updatedAt: now.toISOString()
+      })
+
+      transaction.set(paymentRef, {
+        payment_id: paymentKey,
+        order_id: orderId,
+        user_id: userId,
+        company_code: companyCode,
+        amount: amount,
+        plan_type: newPlanType,
+        billing_cycle: billingCycle || 'MONTHLY',
+        status: "success",
+        provider: "toss",
+        toss_data: tossData,
+        created_at: now.toISOString()
+      })
+    })
 
     return NextResponse.json({ success: true, data: tossData })
   } catch (error: any) {
-    console.error("Payment confirmation error:", error)
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 })
+    console.error("[SECURITY_LOG] Payment confirmation error:", error)
+    return NextResponse.json({ error: "Internal Server Error (Code: 500-A)" }, { status: 500 })
   }
 }

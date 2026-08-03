@@ -28,6 +28,7 @@ import RecruitingAuditLogsPage from "@/app/[lang]/hr/recruiting/logs/page";
 import ContractsPage from "@/app/[lang]/hr/contracts/page";
 import EvaluationPage from "@/app/[lang]/hr/evaluation/page";
 import InsurancesPage from "@/app/[lang]/hr/insurances/page";
+import EducationComplianceWidget from "@/components/hr/EducationComplianceWidget";
 import SnapScrollContainer from "@/components/common/SnapScrollContainer";
 
 function HRContent() {
@@ -259,6 +260,19 @@ function HRContent() {
           </main>
         </section>
 
+        
+        {/* Frame: 법정 교육 컴플라이언스 */}
+        <section 
+          id="hr-compliance" 
+          className="w-full h-[100dvh] shrink-0 overflow-hidden"
+          style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
+        >
+          <main className="w-full h-full overflow-y-auto custom-scrollbar p-4 md:p-8">
+            <EducationComplianceWidget />
+            <div className="h-[200px] shrink-0 w-full" />
+          </main>
+        </section>
+  
         {/* 푸터 슬라이드 */}
         <section 
           id="hr-footer"

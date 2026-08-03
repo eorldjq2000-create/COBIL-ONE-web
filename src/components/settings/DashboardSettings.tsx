@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { doc, getDoc, updateDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { doc, getDoc } from "firebase/firestore";
+import { db, auth } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -43,8 +43,13 @@ export default function DashboardSettings() {
     
     setIsLoading(true);
     try {
-      const userRef = doc(db, "Users", appUser.uid);
-      await updateDoc(userRef, { dashboard_widgets: newSettings });
+      const token = await auth.currentUser?.getIdToken();
+      const res = await fetch("/api/settings/dashboard", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+        body: JSON.stringify({ dashboard_widgets: newSettings })
+      });
+      if (!res.ok) throw new Error("API 요청 실패");
       toast.success(t("설정이 저장되었습니다."));
     } catch (error) {
       console.error(error);

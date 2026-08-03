@@ -7,7 +7,7 @@ import BranchManagementModal from "./hr/BranchManagementModal";
 import TransferRequestModal from "./hr/TransferRequestModal";
 import { Building2, ChevronUp, ChevronDown, UserCog, Settings2, Trash2, Copy } from "lucide-react";
 import { toast } from "sonner";
-import { doc, updateDoc, serverTimestamp } from "firebase/firestore";
+import { doc, serverTimestamp } from "firebase/firestore";
 import { db, auth } from "@/lib/firebase";
 export type WorkType = '근무자' | '퇴직자' | '프리랜서' | '알바';
 
@@ -79,11 +79,16 @@ export default function StaffManagement() {
     if (!selectedPermissionsUser || !companyCode) return;
     setIsUpdatingPermissions(true);
     try {
-      const userRef = doc(db, "Users", selectedPermissionsUser.uid);
-      await updateDoc(userRef, {
-        custom_permissions: customPermissions,
-        updated_at: serverTimestamp()
+      const token = await auth.currentUser?.getIdToken();
+      const res = await fetch("/api/hr/staff", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+        body: JSON.stringify({
+          targetUid: selectedPermissionsUser.uid,
+          updates: { custom_permissions: customPermissions }
+        })
       });
+      if (!res.ok) throw new Error("권한 변경 실패");
       toast.success("권한 변경 사항이 저장되었습니다.");
       setSelectedPermissionsUser(null);
     } catch (e) {
@@ -96,11 +101,16 @@ export default function StaffManagement() {
 
   const handleToggleApprove = async (user: StaffUser) => {
     try {
-      const userRef = doc(db, "Users", user.uid);
-      await updateDoc(userRef, {
-        is_approved: !user.is_approved,
-        updated_at: serverTimestamp()
+      const token = await auth.currentUser?.getIdToken();
+      const res = await fetch("/api/hr/staff", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+        body: JSON.stringify({
+          targetUid: user.uid,
+          updates: { is_approved: !user.is_approved }
+        })
       });
+      if (!res.ok) throw new Error("상태 변경 실패");
       toast.success(user.is_approved ? "승인 취소 처리 완료" : "직원 승인 완료");
     } catch (e) {
       console.error(e);
@@ -110,11 +120,16 @@ export default function StaffManagement() {
 
   const handleWorkTypeChange = async (user: StaffUser, type: WorkType) => {
     try {
-      const userRef = doc(db, "Users", user.uid);
-      await updateDoc(userRef, {
-        work_type: type,
-        updated_at: serverTimestamp()
+      const token = await auth.currentUser?.getIdToken();
+      const res = await fetch("/api/hr/staff", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+        body: JSON.stringify({
+          targetUid: user.uid,
+          updates: { work_type: type }
+        })
       });
+      if (!res.ok) throw new Error("근무형태 변경 실패");
       toast.success(`"${user.user_name}"님의 근무형태가 [${type}]로 수정되었습니다.`);
     } catch (e) {
       console.error(e);
@@ -132,11 +147,16 @@ export default function StaffManagement() {
     }
 
     try {
-      const userRef = doc(db, "Users", user.uid);
-      await updateDoc(userRef, {
-        rank,
-        updated_at: serverTimestamp()
+      const token = await auth.currentUser?.getIdToken();
+      const res = await fetch("/api/hr/staff", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+        body: JSON.stringify({
+          targetUid: user.uid,
+          updates: { rank }
+        })
       });
+      if (!res.ok) throw new Error("직급 변경 실패");
       toast.success(`"${user.user_name}"님의 직급이 [${rank}]로 수정되었습니다.`);
     } catch (e) {
       console.error(e);

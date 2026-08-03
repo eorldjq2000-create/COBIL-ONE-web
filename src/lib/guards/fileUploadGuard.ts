@@ -4,6 +4,7 @@
  */
 
 import { NextResponse } from 'next/server';
+import { OcrError } from '@/types/ocrErrorTaxonomy';
 
 const SIGNATURES: Record<string, string> = {
   'ffd8ff': 'image/jpeg',
@@ -12,12 +13,14 @@ const SIGNATURES: Record<string, string> = {
 };
 
 export function validateFileHeader(buffer: Buffer): boolean {
-  if (!buffer || buffer.length < 4) return false;
+  if (!buffer || buffer.length < 4) {
+    throw new OcrError('ERR_OCR_400_CORRUPT', 'File is empty or corrupted');
+  }
   const hexHeader = buffer.slice(0, 4).toString('hex').toLowerCase();
   
   if (hexHeader.startsWith('ffd8ff')) return true; // JPEG
   if (hexHeader.startsWith('89504e47')) return true; // PNG
   if (hexHeader.startsWith('52494646')) return true; // RIFF/WEBP
   
-  return false;
+  throw new OcrError('ERR_OCR_400_CORRUPT', 'Invalid file signature (Magic Number mismatch)');
 }

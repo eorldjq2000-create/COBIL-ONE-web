@@ -3,7 +3,7 @@
 import React from 'react'
 import { CreditCard } from 'lucide-react'
 import { auth, db } from "@/lib/firebase"
-import { doc, updateDoc, deleteField } from "firebase/firestore"
+import { doc } from "firebase/firestore"
 import { toast } from "sonner"
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -91,9 +91,13 @@ export default function SubscriptionSection({
     const confirmed = window.confirm("다운그레이드 예약을 취소하시겠습니까?")
     if (confirmed) {
       try {
-        await updateDoc(doc(db, "Companies", appUser.company_code as string), {
-          scheduledPlan: deleteField()
+        const token = await auth.currentUser?.getIdToken()
+        const res = await fetch("/api/settings/subscription/cancel-downgrade", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+          body: JSON.stringify({})
         })
+        if (!res.ok) throw new Error("API 요청 실패")
         toast.success("예약이 정상적으로 취소되었습니다. 페이지를 새로고침해주세요.")
       } catch (error) {
         console.error(error)

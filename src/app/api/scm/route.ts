@@ -535,7 +535,7 @@ export async function POST(request: Request) {
     }
 
   } catch (error: any) {
-    console.error("SCM Gate error:", error);
-    return NextResponse.json({ error: error.message || "물류 서버 트랜잭션 처리 중 오류가 발생했습니다." }, { status: 500 });
+    console.error("[SECURITY_LOG] SCM Gate error:", error);
+    return NextResponse.json({ error: "Internal Server Error (Code: 500-A)" }, { status: 500 });
   }
 }

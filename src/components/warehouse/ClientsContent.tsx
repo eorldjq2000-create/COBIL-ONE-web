@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import { useAuth } from "@/contexts/AuthContext"
 import { db, auth } from "@/lib/firebase"
-import { collection, query, where, onSnapshot, addDoc, serverTimestamp, deleteDoc, doc, updateDoc } from "firebase/firestore"
+import { collection, query, where, onSnapshot, serverTimestamp, doc } from "firebase/firestore"
 import { toast } from "sonner"
 import { Building2, Plus, Search, Trash2, Edit2, X, Check, ArrowUp, ArrowDown, ScanText, HelpCircle, ZoomIn, ZoomOut, RotateCw } from "lucide-react"
 import { getPlanLimits } from "@/lib/planLimits"
@@ -162,14 +162,24 @@ export default function ClientsContent() {
     if (!newName.trim() || !companyCode) return
 
     try {
-      await addDoc(collection(db, "Companies", companyCode, "Clients"), {
-        client_name: newName.trim(),
-        contact: newContact.trim(),
-        email: newEmail.trim(),
-        warehouse_ids: newWarehouseIds,
-        company_code: companyCode,
-        created_at: serverTimestamp()
+      const token = await auth.currentUser?.getIdToken()
+      if (!token) throw new Error("로그인이 필요합니다.")
+
+      const res = await fetch("/api/scm/clients", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          client_name: newName.trim(),
+          contact: newContact.trim(),
+          email: newEmail.trim(),
+          warehouse_ids: newWarehouseIds
+        })
       })
+
+      if (!res.ok) throw new Error("API 오류")
       toast.success("거래처가 추가되었습니다.")
       setIsAdding(false)
       setNewName("")
@@ -193,7 +203,17 @@ export default function ClientsContent() {
     const companyCode = appUser?.company_code
     if (!companyCode) return
     try {
-      await deleteDoc(doc(db, "Companies", companyCode, "Clients", id))
+      const token = await auth.currentUser?.getIdToken()
+      if (!token) throw new Error("로그인이 필요합니다.")
+
+      const res = await fetch(`/api/scm/clients/${id}`, {
+        method: "DELETE",
+        headers: {
+          "Authorization": `Bearer ${token}`
+        }
+      })
+
+      if (!res.ok) throw new Error("API 오류")
       toast.success("삭제되었습니다.")
     } catch (error) {
       console.error(error)
@@ -214,12 +234,24 @@ export default function ClientsContent() {
     const companyCode = appUser?.company_code
     if (!companyCode) return
     try {
-      await updateDoc(doc(db, "Companies", companyCode, "Clients", id), {
-        client_name: editName.trim(),
-        contact: editContact.trim(),
-        email: editEmail.trim(),
-        warehouse_ids: editWarehouseIds
+      const token = await auth.currentUser?.getIdToken()
+      if (!token) throw new Error("로그인이 필요합니다.")
+
+      const res = await fetch(`/api/scm/clients/${id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          client_name: editName.trim(),
+          contact: editContact.trim(),
+          email: editEmail.trim(),
+          warehouse_ids: editWarehouseIds
+        })
       })
+
+      if (!res.ok) throw new Error("API 오류")
       toast.success("거래처 정보가 수정되었습니다.")
       setEditingId(null)
     } catch (error) {

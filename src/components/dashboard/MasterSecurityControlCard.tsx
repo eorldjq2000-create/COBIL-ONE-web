@@ -4,8 +4,8 @@ import React, { useState, useEffect } from "react";
 import { ShieldCheck, Lock, Users, Activity, ToggleLeft, ToggleRight, Sparkles } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from "sonner";
-import { doc, updateDoc, collection, query, where, onSnapshot } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { doc, collection, query, where, onSnapshot } from "firebase/firestore";
+import { db, auth } from "@/lib/firebase";
 
 interface MasterSecurityControlCardProps {
   userRole?: string;
@@ -91,9 +91,13 @@ export default function MasterSecurityControlCard({ userRole = "staff", appUser 
     setPermissions(updatedPerms);
 
     try {
-      await updateDoc(doc(db, "Companies", appUser.company_code), {
-        rbac_permissions: updatedPerms
+      const token = await auth.currentUser?.getIdToken();
+      const res = await fetch("/api/settings/rbac", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+        body: JSON.stringify({ rbac_permissions: updatedPerms })
       });
+      if (!res.ok) throw new Error("API failed");
       toast.success(t(`${key} ${nextValue ? "권한 허용" : "권한 차단"} 설정이 반영되었습니다.`));
     } catch (err) {
       console.error("Failed to update RBAC permissions:", err);

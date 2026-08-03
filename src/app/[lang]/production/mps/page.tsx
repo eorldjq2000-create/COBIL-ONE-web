@@ -15,51 +15,51 @@ export default function MpsDashboardPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-black text-gray-900 dark:text-white flex items-center gap-2">
-            <Factory className="h-6 w-6 text-purple-500" />{t('주생산계획 (MPS) 대시보드')}
+            <Factory className="h-6 w-6 text-purple-500" />{t('page.mps.title')}
           </h1>
-          <p className="text-sm text-gray-500 mt-1">{t('영업 수주와 원자재 재고/공장 캐파를 비교하여 일별 최적 생산 계획 수립')}</p>
+          <p className="text-sm text-gray-500 mt-1">{t('page.mps.desc')}</p>
         </div>
         <button onClick={handleCreateRouting} className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2.5 rounded-xl font-bold text-xs shadow-sm transition">
-          {t('작업지시 확정 및 배포')}
+          {t('page.mps.confirm')}
         </button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-gray-500 flex items-center gap-1"><CalendarClock className="h-4 w-4" />{t('금주 총 생산 할당량')}</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-gray-500 flex items-center gap-1"><CalendarClock className="h-4 w-4" />{t('page.mps.weeklyQuota')}</CardTitle></CardHeader>
           <CardContent><div className="text-3xl font-bold text-gray-900 dark:text-white font-mono">{orders.reduce((acc, o) => acc + o.quantity, 0).toLocaleString()} <span className="text-sm font-normal text-gray-500">EA</span></div></CardContent>
         </Card>
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-red-500 flex items-center gap-1"><Box className="h-4 w-4" />{t('자재 부족 지연 리스크')}</CardTitle></CardHeader>
-          <CardContent><div className="text-3xl font-bold text-red-600 font-mono">{orders.filter(o => o.status === '자재부족').length} <span className="text-sm font-normal text-gray-500">{t('건')}</span></div></CardContent>
+          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-red-500 flex items-center gap-1"><Box className="h-4 w-4" />{t('page.mps.materialRisk')}</CardTitle></CardHeader>
+          <CardContent><div className="text-3xl font-bold text-red-600 font-mono">{orders.filter(o => o.status === '자재부족').length} <span className="text-sm font-normal text-gray-500">{t('page.mps.count')}</span></div></CardContent>
         </Card>
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-orange-500 flex items-center gap-1"><Factory className="h-4 w-4" />{t('생산 라인 캐파 초과')}</CardTitle></CardHeader>
-          <CardContent><div className="text-3xl font-bold text-orange-600 font-mono">{orders.filter(o => o.status === '캐파초과').length} <span className="text-sm font-normal text-gray-500">{t('건')}</span></div></CardContent>
+          <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-orange-500 flex items-center gap-1"><Factory className="h-4 w-4" />{t('page.mps.capacityExceeded')}</CardTitle></CardHeader>
+          <CardContent><div className="text-3xl font-bold text-orange-600 font-mono">{orders.filter(o => o.status === '캐파초과').length} <span className="text-sm font-normal text-gray-500">{t('page.mps.count')}</span></div></CardContent>
         </Card>
       </div>
 
       <Card>
-        <CardHeader><CardTitle className="text-base font-extrabold">{t('수주별 MPS (Master Production Schedule) 전개')}</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-base font-extrabold">{t('page.mps.schedule')}</CardTitle></CardHeader>
         <CardContent>
           {loading ? (
             <div className="space-y-3 py-4"><div className="h-14 bg-neutral-100 dark:bg-neutral-800 rounded-xl animate-pulse" /></div>
           ) : orders.length === 0 ? (
             <div className="p-8 text-center bg-neutral-50 dark:bg-neutral-950 rounded-2xl border border-dashed border-neutral-300 dark:border-neutral-800 space-y-3">
               <AlertCircle className="w-10 h-10 text-neutral-400 mx-auto" />
-              <p className="text-sm font-bold text-neutral-700 dark:text-neutral-300">{t('현재 전개할 주생산계획(MPS) 오더가 없습니다.')}</p>
+              <p className="text-sm font-bold text-neutral-700 dark:text-neutral-300">{t('page.mps.noData')}</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-left">
                 <thead className="text-xs text-neutral-500 uppercase bg-neutral-50 dark:bg-neutral-800 font-extrabold">
                   <tr>
-                    <th className="py-3 px-4">{t('오더 번호')}</th>
-                    <th className="py-3 px-4">{t('생산 품목')}</th>
-                    <th className="py-3 px-4 text-right">{t('목표 수량')}</th>
-                    <th className="py-3 px-4">{t('납기 마감일')}</th>
-                    <th className="py-3 px-4 text-right">{t('소요 자재/가용 자재')}</th>
-                    <th className="py-3 px-4 text-center">{t('MPS 상태')}</th>
+                    <th className="py-3 px-4">{t('page.mps.orderNo')}</th>
+                    <th className="py-3 px-4">{t('page.mps.product')}</th>
+                    <th className="py-3 px-4 text-right">{t('page.mps.targetQty')}</th>
+                    <th className="py-3 px-4">{t('page.mps.dueDate')}</th>
+                    <th className="py-3 px-4 text-right">{t('page.mps.materialStatus')}</th>
+                    <th className="py-3 px-4 text-center">{t('page.mps.status')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800 font-mono">

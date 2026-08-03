@@ -17,7 +17,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   ];
 
   return publicPaths.map((path) => ({
-    url: ${baseUrl},
+    url: `${baseUrl}${path}`,
     lastModified: new Date(),
     changeFrequency: 'weekly',
     priority: path === '' ? 1.0 : 0.8,

@@ -1,0 +1,19 @@
+rules:
+  - id: catch-direct-company-code-usage
+    message: "BOLA Vulnerability: Direct usage of client-provided companyCode detected. You must extract companyCode from the verified server-side token session instead (e.g. decodedToken.company_code)."
+    severity: ERROR
+    languages:
+      - typescript
+      - javascript
+    patterns:
+      - pattern-either:
+          - pattern: |
+              $REQ.json().companyCode
+          - pattern: |
+              $REQ.json().company_code
+          - pattern: |
+              $REQ.json().then($X => $X.companyCode)
+          - pattern: |
+              const { companyCode } = await $REQ.json();
+          - pattern: |
+              const { company_code } = await $REQ.json();

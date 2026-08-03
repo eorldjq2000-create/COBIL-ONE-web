@@ -2,8 +2,8 @@
 
 import React from 'react';
 import { Package, ClipboardList, CheckCircle2, XCircle } from 'lucide-react';
-import { updateDoc, doc } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { doc } from 'firebase/firestore';
+import { db, auth } from '@/lib/firebase';
 import { toast } from 'sonner';
 import { usePagination } from "@/hooks/usePagination"
 import Pagination from "@/components/common/Pagination"
@@ -30,11 +30,13 @@ export default function OrderApprovalsTab({
       return;
     }
     try {
-      const docRef = doc(db, 'Companies', companyCode, 'Orders', id);
-      await updateDoc(docRef, {
-        status: approve ? 'APPROVED' : 'REJECTED',
-        approved_at: new Date()
+      const token = await auth.currentUser?.getIdToken();
+      const res = await fetch("/api/sales/orders/approve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+        body: JSON.stringify({ orderId: id, approve })
       });
+      if (!res.ok) throw new Error("API failed");
       toast.success(approve ? '발주 요청이 승인되었습니다.' : '발주 요청이 반려되었습니다.');
     } catch (e) {
       console.error(e);

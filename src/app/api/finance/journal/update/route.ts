@@ -40,14 +40,38 @@ export async function POST(req: NextRequest) {
       .collection("JournalEntries")
       .doc(id);
 
-    await docRef.set({
-      ...payload,
-      updated_at: new Date().toISOString()
-    }, { merge: true });
+    await adminDb.runTransaction(async (transaction) => {
+      const docSnapshot = await transaction.get(docRef);
+      if (!docSnapshot.exists) {
+        throw new Error("Journal entry not found");
+      }
+
+      const existingData = docSnapshot.data() || {};
+      
+      // Optimistic Locking: version 대조
+      if (typeof payload.version === 'number' && typeof existingData.version === 'number') {
+        if (payload.version !== existingData.version) {
+          const conflictError: any = new Error("Data conflict detected");
+          conflictError.status = 409;
+          conflictError.serverData = existingData;
+          throw conflictError;
+        }
+      }
+
+      transaction.set(docRef, {
+        ...payload,
+        version: (existingData.version || 0) + 1,
+        updated_at: new Date().toISOString(),
+        last_modified_by: userData.displayName || userData.email || "Unknown"
+      }, { merge: true });
+    });
 
     return NextResponse.json({ message: "Journal updated successfully" }, { status: 200 });
   } catch (error: any) {
     console.error("Journal Update Error:", error);
+    if (error.status === 409) {
+      return NextResponse.json({ error: error.message, serverData: error.serverData }, { status: 409 });
+    }
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }

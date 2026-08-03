@@ -1,51 +1,39 @@
+import { generateObject } from 'ai';
+
+import { OcrError } from '@/types/ocrErrorTaxonomy';
+
 /**
- * Multi-Model Fallback OCR Service (8s Latency Timeout via Promise.race)
+ * Executes a primary OCR provider and if it takes longer than `timeoutMs`, 
+ * it triggers a secondary fallback OCR provider without killing the first one immediately (Promise.race approach).
  */
+export async function resilientOcrFallback<T>(
+  primaryOcrFn: () => Promise<T>,
+  secondaryOcrFn: () => Promise<T>,
+  timeoutMs: number = 8000
+): Promise<T> {
+  const timeoutPromise = new Promise<T>((resolve, reject) => {
+    setTimeout(() => {
+      reject(new OcrError('ERR_OCR_503_FAILOVER', 'OCR_TIMEOUT_FALLBACK'));
+    }, timeoutMs);
+  });
 
-import { fetchWithRetry } from '@/utils/upstageClient';
-
-function withTimeout<T>(promise: Promise<T>, timeoutMs: number, providerName: string): Promise<T> {
-  return Promise.race([
-    promise,
-    new Promise<T>((_, reject) =>
-      setTimeout(() => reject(new Error([OCR Timeout]  exceeded ms limit)), timeoutMs)
-    ),
-  ]);
-}
-
-export async function processOcrWithFallback(fileBuffer: Buffer, fileType: string): Promise<any> {
-  // Primary: Upstage (Max 8s timeout)
   try {
-    const primaryResult = await withTimeout(callUpstageOcr(fileBuffer, fileType), 8000, 'Upstage');
-    if (primaryResult) return { provider: 'upstage', data: primaryResult };
+    // Try primary, but timeout after 8 seconds
+    const result = await Promise.race([primaryOcrFn(), timeoutPromise]);
+    return result;
   } catch (error: any) {
-    console.warn('Primary OCR (Upstage) Failed/Timed-out. Falling back to Gemini Vision...', error.message);
+    if (error.code === 'ERR_OCR_503_FAILOVER' || error.message === 'OCR_TIMEOUT_FALLBACK') {
+      console.warn(`[OCR] Primary provider timed out after ${timeoutMs}ms. Falling back to secondary provider.`);
+    } else {
+      console.warn(`[OCR] Primary provider failed: ${error.message}. Falling back to secondary provider.`);
+    }
+    
+    // Fallback
+    try {
+      return await secondaryOcrFn();
+    } catch (fallbackError: any) {
+      console.error('[OCR] Secondary provider also failed.', fallbackError);
+      throw new OcrError('ERR_OCR_500_PARSING_FAILED', 'All OCR providers failed to parse.');
+    }
   }
-
-  // Secondary: Gemini 1.5 Flash Vision (Max 8s timeout)
-  try {
-    const secondaryResult = await withTimeout(callGeminiVisionOcr(fileBuffer, fileType), 8000, 'GeminiVision');
-    if (secondaryResult) return { provider: 'gemini', data: secondaryResult };
-  } catch (error: any) {
-    console.warn('Secondary OCR (Gemini Vision) Failed. Falling back to OpenAI GPT-4o...', error.message);
-  }
-
-  // Tertiary: OpenAI GPT-4o
-  const tertiaryResult = await callOpenAiOcr(fileBuffer, fileType);
-  return { provider: 'openai', data: tertiaryResult };
-}
-
-async function callUpstageOcr(fileBuffer: Buffer, fileType: string): Promise<any> {
-  // Upstage API Call simulation / fetch
-  return fetchWithRetry(fileBuffer, fileType);
-}
-
-async function callGeminiVisionOcr(fileBuffer: Buffer, fileType: string): Promise<any> {
-  // Gemini Vision API Call
-  return null;
-}
-
-async function callOpenAiOcr(fileBuffer: Buffer, fileType: string): Promise<any> {
-  // OpenAI GPT-4o API Call
-  return null;
 }

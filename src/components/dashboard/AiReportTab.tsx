@@ -7,8 +7,8 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from "sonner";
-import { doc, updateDoc, collection, onSnapshot } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { doc, collection, onSnapshot } from "firebase/firestore";
+import { db, auth } from "@/lib/firebase";
 
 interface AiReportTabProps {
   appUser: any;
@@ -156,9 +156,13 @@ export default function AiReportTab({ appUser }: AiReportTabProps) {
     setIsAutoReportEnabled(nextState);
     if (appUser?.company_code) {
       try {
-        await updateDoc(doc(db, "Companies", appUser.company_code), {
-          auto_ai_report_enabled: nextState
+        const token = await auth.currentUser?.getIdToken();
+        const res = await fetch("/api/settings/auto-report", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+          body: JSON.stringify({ auto_ai_report_enabled: nextState })
         });
+        if (!res.ok) throw new Error("API failed");
         toast.success(nextState ? t('매일 아침 8시 AI 정기 브리핑 구동이 시작되었습니다.') : t('AI 정기 브리핑 구동이 중지되었습니다. (잠금 상태)'));
       } catch (err) {
         console.error(err);

@@ -1,8 +1,8 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { collection, query, onSnapshot, where, addDoc, updateDoc, deleteDoc, doc, serverTimestamp } from "firebase/firestore"
-import { db } from "@/lib/firebase"
+import { collection, query, onSnapshot, where, doc } from "firebase/firestore"
+import { db, auth } from "@/lib/firebase"
 import { useAuth } from "@/contexts/AuthContext"
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Plus, Trash2, X, Pencil, Lock, CreditCard } from "lucide-react"
 import { toast } from "sonner"
@@ -133,35 +133,31 @@ export default function DashboardCalendar() {
     }
 
     try {
-      if (editingEventId) {
-        await updateDoc(doc(db, "Companies", companyCode, "Events", editingEventId), {
-          title: newEventTitle.trim(),
-          description: newEventDesc.trim(),
-          date: newEventStartDate,
-          end_date: newEventEndDate || newEventStartDate,
-          color: newEventColor,
+      const token = await auth.currentUser?.getIdToken();
+      const res = await fetch("/api/collaboration/calendar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+        body: JSON.stringify({
+          action: editingEventId ? "update" : "create",
+          eventId: editingEventId,
+          eventData: {
+            title: newEventTitle.trim(),
+            description: newEventDesc.trim(),
+            date: newEventStartDate,
+            end_date: newEventEndDate || newEventStartDate,
+            color: newEventColor,
+          }
         })
-        toast.success("일정이 수정되었습니다.")
-        setEditingEventId(null)
-      } else {
-        await addDoc(collection(db, "Companies", companyCode, "Events"), {
-          company_code: companyCode,
-          title: newEventTitle.trim(),
-          description: newEventDesc.trim(),
-          date: newEventStartDate,
-          end_date: newEventEndDate || newEventStartDate,
-          color: newEventColor,
-          created_by: appUser?.user_name || "Unknown",
-          uid: appUser?.uid || null,
-          created_at: serverTimestamp()
-        })
-        toast.success("일정이 추가되었습니다.")
-      }
+      });
+      if (!res.ok) throw new Error("API failed");
+      toast.success(editingEventId ? "일정이 수정되었습니다." : "일정이 추가되었습니다.")
+      if (editingEventId) setEditingEventId(null)
       setNewEventTitle("")
       setNewEventDesc("")
       setNewEventStartDate(selectedDate || "")
       setNewEventEndDate(selectedDate || "")
       setNewEventColor("blue")
+      setIsModalOpen(false)
     } catch (error: any) {
       console.error("일정 저장 오류:", error)
       toast.error(error?.message || (editingEventId ? "일정 수정 실패" : "일정 추가 실패"))
@@ -173,7 +169,10 @@ export default function DashboardCalendar() {
     const companyCode = appUser?.company_code
     if (!companyCode) return
     try {
-      await deleteDoc(doc(db, "Companies", companyCode, "Events", eventId))
+      const res = await fetch(`/api/dashboard/events?eventId=${eventId}`, {
+        method: "DELETE"
+      });
+      if (!res.ok) throw new Error("Failed to delete event");
       toast.success("일정이 삭제되었습니다.")
     } catch (error) {
       console.error(error)

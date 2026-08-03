@@ -358,18 +358,24 @@ export function useAiContextBuilder() {
           : "EXTERNAL_ONLY",
     };
 
-    // 4. 고도의 팩트 기반 컨텍스트 유니피케이션 프롬프트 합성
+    // 4. 고도의 팩트 기반 컨텍스트 유니피케이션 프롬프트 합성 및 XML 구조화 (OOM 방지 Truncation 포함)
+    const combinedContext = (internalContext + "\\n" + externalContext).trim().substring(0, 4500);
+
     const groundedPrompt = `
+<ERP_CONTEXT>
+${combinedContext || "조회된 ERP 데이터가 없습니다."}
+</ERP_CONTEXT>
 
-[Grounding Facts - Internal ERP Sources]
-${internalContext || "No internal context requested or retrieved."}
-
-[Grounding Facts - External Web Sources]
-${externalContext || "No external web context requested or retrieved."}
-
-[User Query]
+<USER_QUESTION>
 ${userQuery}
-`;
+</USER_QUESTION>
+
+<INSTRUCTION>
+위 <ERP_CONTEXT>에 제시된 정보만을 바탕으로 <USER_QUESTION>에 대해 정확하게 답변하세요.
+수량, 결재 문서, 수신함 내역이 있는 경우 리스트 형태로 명확하게 정리해 주세요.
+데이터에 없는 내용에 대해 절대 거짓으로 답변을 지어내지 말라.
+</INSTRUCTION>
+`.trim();
 
     setIsProcessing(false);
     return { groundedPrompt, metrics };

@@ -2,13 +2,14 @@
 
 import { useState, useEffect } from "react"
 import { createPortal } from "react-dom"
-import { collection, query, where, onSnapshot, orderBy, updateDoc, doc, writeBatch, limit } from "firebase/firestore"
-import { db } from "@/lib/firebase"
+import { collection, query, where, onSnapshot, orderBy, doc, writeBatch, limit } from "firebase/firestore"
+import { db, auth } from "@/lib/firebase"
 import { useAuth } from "@/contexts/AuthContext"
 import { Bell, X, AlertCircle, PackageX, CalendarX, CheckCircle2, ChevronRight } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useLanguage } from "@/contexts/LanguageContext";
 import DiffViewerModal from "./finance/DiffViewerModal";
+import { toast } from "sonner";
 
 interface Alarm {
   id: string
@@ -118,9 +119,12 @@ export default function AlarmCenter() {
 
     if (!alarm.is_read) {
       try {
-        await updateDoc(doc(db, "Companies", companyCode, "Inventory_Transactions", alarm.id), {
-          is_read: true
-        })
+        const token = await auth.currentUser?.getIdToken();
+        await fetch("/api/inventory/alarms", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+          body: JSON.stringify({ action: "read", alarmId: alarm.id })
+        });
       } catch (e) {
         console.error("Failed to mark alarm as read", e)
       }
@@ -134,9 +138,12 @@ export default function AlarmCenter() {
     if (!companyCode) return
 
     try {
-      await updateDoc(doc(db, "Companies", companyCode, "Inventory_Transactions", alarm.id), {
-        is_alarm: false
-      })
+      const token = await auth.currentUser?.getIdToken();
+      await fetch("/api/inventory/alarms", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+        body: JSON.stringify({ action: "dismiss", alarmId: alarm.id })
+      });
     } catch (e) {
       console.error("Failed to dismiss alarm", e)
     }
@@ -147,15 +154,17 @@ export default function AlarmCenter() {
     if (!companyCode || alarms.length === 0) return
     
     try {
-      const batch = writeBatch(db)
-      alarms.forEach(alarm => {
-        const ref = doc(db, "Companies", companyCode, "Inventory_Transactions", alarm.id)
-        batch.update(ref, { is_alarm: false })
-      })
-      await batch.commit()
+      const unreadIds = alarms.map(a => a.id);
+      const token = await auth.currentUser?.getIdToken();
+      await fetch("/api/inventory/alarms", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+        body: JSON.stringify({ action: "clearAll", alarms: unreadIds })
+      });
+      toast.success(t("모든 알림을 확인 처리했습니다."))
       setIsOpen(false)
     } catch (e) {
-      console.error("Failed to clear all alarms", e)
+      console.error("Failed to clear alarms", e)
     }
   }
 

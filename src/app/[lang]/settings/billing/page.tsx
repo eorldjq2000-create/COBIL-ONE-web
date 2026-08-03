@@ -202,7 +202,7 @@ export default function BillingSettingsPage() {
           phoneNumber: '010-0000-0000',
           email: appUser?.email || ''
         },
-        redirectUrl: window.location.origin + '/settings/billing?success=true'
+        redirectUrl: window.location.origin + window.location.pathname + '?success=true'
       });
 
       if (response?.code != null) {
@@ -249,7 +249,7 @@ export default function BillingSettingsPage() {
           phoneNumber: '010-0000-0000',
           email: appUser?.email || ''
         },
-        redirectUrl: window.location.origin + '/settings/billing?success=true'
+        redirectUrl: window.location.origin + window.location.pathname + '?success=true'
       });
 
       if (response?.code != null) {

@@ -1,7 +1,8 @@
 "use client"
 
 import React, { useState, useEffect } from 'react'
-import { 
+import {
+  Globe, 
   Home, ClipboardList, Package, FolderTree, Settings, 
   HelpCircle, MessageSquare, HeadphonesIcon, LogOut, ChevronDown, 
   ChevronRight, Plus, Edit2, Trash2, Lock, Building2, Briefcase, 
@@ -185,6 +186,8 @@ export default function SidebarMenuList({
       enabled: hasModule("scm"),
       subItems: [
         { key: "dashboard", href: "/scm", label: t('sub.scm.dashboard') },
+        { key: "purchase-orders", href: "/scm?tab=purchase-orders", label: t('sub.scm.purchase') },
+        { key: "sales-orders", href: "/scm?tab=sales-orders", label: t('sub.scm.sales_orders') },
         { key: "estimates", href: "/scm?tab=estimates", label: t('sub.scm.estimates') },
         { key: "inbound", href: "/scm?tab=inbound", label: t('sub.scm.inbound') },
         { key: "inventory-audit", href: "/scm?tab=inventory-audit", label: t('sub.scm.audit') },
@@ -202,6 +205,8 @@ export default function SidebarMenuList({
       enabled: hasModule("production"),
       subItems: [
         { key: "dashboard", href: "/production", label: t('sub.production.dashboard') },
+        { key: "mps", href: "/production?tab=mps", label: t('sub.production.mps') },
+        { key: "routing", href: "/production?tab=routing", label: t('sub.production.routing') },
         { key: "bom", href: "/production?tab=boms", label: t('sub.production.bom') },
         { key: "orders", href: "/production?tab=orders", label: t('sub.production.orders') },
         { key: "shadow-tracker", href: "/production/shadow-tracker", label: t('sub.production.shadow') }

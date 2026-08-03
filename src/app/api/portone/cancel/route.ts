@@ -1,9 +1,30 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { verifyFirebaseIdToken } from "@/lib/verify-firebase-token";
 
 export async function POST(request: Request) {
   try {
-    const { paymentId, amount, reason, modId, companyCode, uid } = await request.json();
+    const authHeader = request.headers.get("Authorization");
+    if (!authHeader?.startsWith("Bearer ")) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const token = authHeader.split("Bearer ")[1];
+    const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "";
+    
+    let decodedToken;
+    try {
+      decodedToken = await verifyFirebaseIdToken(token, projectId);
+    } catch (e) {
+      return NextResponse.json({ error: "Invalid token" }, { status: 401 });
+    }
+    const uid = decodedToken.uid;
+    
+    const userDoc = await getAdminDb().collection("Users").doc(uid).get();
+    if (!userDoc.exists) return NextResponse.json({ error: "User not found" }, { status: 404 });
+    const companyCode = userDoc.data()?.company_code;
+    if (!companyCode) return NextResponse.json({ error: "No company associated" }, { status: 400 });
+
+    const { paymentId, amount, reason, modId } = await request.json();
 
     if (!paymentId || !amount) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });

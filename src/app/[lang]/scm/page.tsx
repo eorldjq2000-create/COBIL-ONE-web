@@ -268,6 +268,8 @@ function ScmDashboardContent() {
 import SnapScrollContainer from "@/components/common/SnapScrollContainer";
 import ScmClientWrapper from "./ScmClientWrapper";
 import EstimatesContent from "@/app/[lang]/orders/estimates/page";
+import PurchaseOrdersContent from "@/app/[lang]/orders/purchase-orders/page";
+import SalesOrdersContent from "@/app/[lang]/orders/sales-orders/page";
 import InboundContent from "@/app/[lang]/orders/inbound/page";
 import ShipmentsContent from "@/app/[lang]/orders/shipments/page";
 import ReturnsContent from "@/app/[lang]/orders/returns/page";
@@ -294,6 +296,8 @@ function ScmFeed() {
 
   const TAB_TO_FRAME: Record<string, string> = {
     estimates: "scm-estimates",
+    "purchase-orders": "scm-purchase-orders",
+    "sales-orders": "scm-sales-orders",
     inbound: "scm-inbound",
     shipments: "scm-shipments",
     returns: "scm-returns",
@@ -319,6 +323,16 @@ function ScmFeed() {
       id: "scm-estimates",
       path: "/scm?tab=estimates",
       content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><EstimatesContent /></div>
+    },
+    {
+      id: "scm-purchase-orders",
+      path: "/scm?tab=purchase-orders",
+      content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><PurchaseOrdersContent /></div>
+    },
+    {
+      id: "scm-sales-orders",
+      path: "/scm?tab=sales-orders",
+      content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><SalesOrdersContent /></div>
     },
     {
       id: "scm-inbound",

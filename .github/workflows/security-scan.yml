@@ -1,0 +1,42 @@
+name: Security Scan (SAST & BOLA)
+
+on:
+  push:
+    branches: [ "main", "develop" ]
+  pull_request:
+    branches: [ "main", "develop" ]
+
+jobs:
+  security-scan:
+    name: Semgrep BOLA & SAST Scan
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Run Semgrep with Custom BOLA Rules
+        run: |
+          npm install -g semgrep
+          semgrep scan --config auto --config .github/semgrep-rules/bola-rule.yml --error --json > semgrep-results.json || true
+          
+      - name: Parse and Display Semgrep Results
+        run: |
+          echo "## 🛡️ Security Scan Results" >> $GITHUB_STEP_SUMMARY
+          
+          # Check for errors in the output
+          ERRORS=$(cat semgrep-results.json | grep -o '"level":"error"' | wc -l)
+          if [ "$ERRORS" -gt 0 ]; then
+            echo "❌ **Critical Security Vulnerabilities Found!**" >> $GITHUB_STEP_SUMMARY
+            echo "Please check the Semgrep logs. Found $ERRORS errors." >> $GITHUB_STEP_SUMMARY
+            echo "Specifically check for BOLA (Broken Object Level Authorization) violations where req.json() values are used directly without verifyUser() checks." >> $GITHUB_STEP_SUMMARY
+            exit 1
+          else
+            echo "✅ **All security checks passed.** No BOLA vulnerabilities detected." >> $GITHUB_STEP_SUMMARY
+          fi

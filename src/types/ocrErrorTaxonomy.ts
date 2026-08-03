@@ -14,3 +14,13 @@ export interface OcrErrorPayload {
   message: string;
   details?: any;
 }
+
+export class OcrError extends Error {
+  code: OcrErrorCode;
+  constructor(code: OcrErrorCode, message: string) {
+    super(message);
+    this.name = 'OcrError';
+    this.code = code;
+  }
+}
+

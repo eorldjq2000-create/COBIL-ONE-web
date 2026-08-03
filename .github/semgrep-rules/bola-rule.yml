@@ -1,0 +1,35 @@
+rules:
+  - id: detect-bola-companycode-injection
+    patterns:
+      - pattern-either:
+          - pattern: |
+              $REQ = await req.json();
+              ...
+              $COMPANY_CODE = $REQ.companyCode;
+              ...
+              $DB.collection("Companies").doc($COMPANY_CODE)
+          - pattern: |
+              const { ..., companyCode, ... } = await req.json();
+              ...
+              $DB.collection("Companies").doc(companyCode)
+          - pattern: |
+              const { ..., company_code, ... } = await req.json();
+              ...
+              $DB.collection("Companies").doc(company_code)
+      - pattern-not-inside: |
+          ...
+          $AUTH = await verifyUser(...);
+          ...
+          $COMPANY_CODE = $AUTH.userData.company_code;
+          ...
+    message: |
+      [BOLA 취약점 경고] 클라이언트(req.json)에서 직접 전달받은 companyCode를 
+      Firestore 쿼리나 문서 접근에 사용하고 있습니다. 이는 A회사 사용자가 
+      B회사의 회사 코드를 주입하여 타 테넌트의 데이터에 접근할 수 있는 
+      BOLA(Broken Object Level Authorization) 취약점을 유발합니다.
+      반드시 서버 측 인증 객체(verifyUser)에서 파싱된 userData.company_code를 
+      사용하도록 코드를 수정하십시오.
+    languages:
+      - typescript
+      - javascript
+    severity: ERROR

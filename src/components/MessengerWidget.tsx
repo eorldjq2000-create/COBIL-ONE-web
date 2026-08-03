@@ -1,8 +1,8 @@
 "use client"
 
 import { useEffect, useState, useRef } from "react"
-import { collection, query, onSnapshot, where, addDoc, serverTimestamp, getDocs, doc, updateDoc, arrayUnion } from "firebase/firestore"
-import { db } from "@/lib/firebase"
+import { collection, query, onSnapshot, where, getDocs, doc } from "firebase/firestore"
+import { db, auth } from "@/lib/firebase"
 import { useAuth } from "@/contexts/AuthContext"
 import { MessageCircle, X, Send, ArrowLeft, Search, Bot, ChevronLeft, ChevronRight, Calendar } from "lucide-react"
 import FAQChatbot from "./FAQChatbot"
@@ -103,11 +103,16 @@ export default function MessengerWidget() {
           return isCurrentChat && (!d.readBy || !d.readBy.includes(appUser?.uid || "unknown"));
         });
 
-        unreadDocs.forEach(docSnap => {
-          updateDoc(doc(db, "Companies", companyCode, "Messenger", docSnap.id), {
-            readBy: arrayUnion(appUser?.uid || "unknown")
+        const unreadIds = unreadDocs.map(d => d.id);
+        if (unreadIds.length > 0) {
+          auth.currentUser?.getIdToken().then(token => {
+            fetch("/api/collaboration/messenger/read", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+              body: JSON.stringify({ messageIds: unreadIds })
+            }).catch(console.error);
           }).catch(console.error);
-        });
+        }
         
         // Sort client-side
         data.sort((a, b) => {
@@ -152,12 +157,16 @@ export default function MessengerWidget() {
         sender_name: appUser?.user_name || (appUser?.role === 'admin' ? "관리자" : "사용자"),
         receiver_uid: receiver_uid || null,
         chatId: chatId,
-        content: content.trim(),
-        created_at: serverTimestamp(),
-        readBy: [appUser?.uid || "unknown"]
+        content: content.trim()
       }
       
-      await addDoc(collection(db, "Companies", companyCode, "Messenger"), docData)
+      const token = await auth.currentUser?.getIdToken();
+      const res = await fetch("/api/collaboration/messenger/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+        body: JSON.stringify({ docData })
+      });
+      if (!res.ok) throw new Error("API failed");
     } catch (e) {
       console.error(e)
     }

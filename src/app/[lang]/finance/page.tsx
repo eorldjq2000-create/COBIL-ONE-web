@@ -22,6 +22,8 @@ import { useFinanceDashboard } from "@/hooks/useFinanceDashboard"
 
 import ExpenseCategoryPieChart from "@/components/finance/ExpenseCategoryPieChart"
 import ExpenseSummaryCards from "@/components/finance/ExpenseSummaryCards"
+import FinanceFormulasWidget from "@/components/finance/FinanceFormulasWidget"
+import RentalAgingTracker from "@/components/finance/RentalAgingTracker"
 
 function FinanceSkeleton() {
   return (
@@ -331,6 +333,31 @@ function FinanceDashboardContent() {
         </main>
       </section>
 
+      
+      {/* Frame: 재무/세무 계산기 */}
+      <section 
+        id="finance-calculators" 
+        className="w-full h-[100dvh] shrink-0 overflow-hidden"
+        style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
+      >
+        <main className="w-full h-full overflow-y-auto custom-scrollbar p-4 md:p-8">
+          <FinanceFormulasWidget />
+          <div className="h-[200px] shrink-0 w-full" />
+        </main>
+      </section>
+      
+      {/* Frame: 렌탈/채권 소멸시효 */}
+      <section 
+        id="finance-rental-aging" 
+        className="w-full h-[100dvh] shrink-0 overflow-hidden"
+        style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
+      >
+        <main className="w-full h-full overflow-y-auto custom-scrollbar p-4 md:p-8">
+          <RentalAgingTracker />
+          <div className="h-[200px] shrink-0 w-full" />
+        </main>
+      </section>
+  
       {/* 푸터 슬라이드 */}
       <section 
         id="finance-footer"

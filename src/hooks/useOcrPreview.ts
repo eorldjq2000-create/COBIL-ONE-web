@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 
 export interface OcrPreviewState {
   previewUrl: string | null;
@@ -9,14 +9,15 @@ export interface OcrPreviewState {
 
 export const useOcrPreview = () => {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const createdUrlRef = useRef<string | null>(null);
   const [fileType, setFileType] = useState<'image' | 'pdf' | null>(null);
   const [zoomLevel, setZoomLevel] = useState<number>(1);
   const [rotation, setRotation] = useState<number>(0);
 
   // 파일 업로드 시 Preview URL 생성 (기존 URL 존재 시 cleanup)
   const createPreview = useCallback((file: File) => {
-    if (previewUrl) {
-      URL.revokeObjectURL(previewUrl);
+    if (createdUrlRef.current) {
+      URL.revokeObjectURL(createdUrlRef.current);
     }
     const isPdf = file.type === 'application/pdf' || file.name.endsWith('.pdf');
     setFileType(isPdf ? 'pdf' : 'image');
@@ -24,20 +25,22 @@ export const useOcrPreview = () => {
     setRotation(0);
     
     const newPreviewUrl = URL.createObjectURL(file);
+    createdUrlRef.current = newPreviewUrl;
     setPreviewUrl(newPreviewUrl);
     return newPreviewUrl;
-  }, [previewUrl]);
+  }, []);
 
   // 미리보기 초기화 및 메모리 해제
   const clearPreview = useCallback(() => {
-    if (previewUrl) {
-      URL.revokeObjectURL(previewUrl);
-      setPreviewUrl(null);
-      setFileType(null);
-      setZoomLevel(1);
-      setRotation(0);
+    if (createdUrlRef.current) {
+      URL.revokeObjectURL(createdUrlRef.current);
+      createdUrlRef.current = null;
     }
-  }, [previewUrl]);
+    setPreviewUrl(null);
+    setFileType(null);
+    setZoomLevel(1);
+    setRotation(0);
+  }, []);
 
   // Zoom & Rotate 핸들러
   const handleZoomIn = () => setZoomLevel(prev => Math.min(prev + 0.25, 2.5));
@@ -47,11 +50,11 @@ export const useOcrPreview = () => {
   // 언마운트 시 자동 메모리 해제
   useEffect(() => {
     return () => {
-      if (previewUrl) {
-        URL.revokeObjectURL(previewUrl);
+      if (createdUrlRef.current) {
+        URL.revokeObjectURL(createdUrlRef.current);
       }
     };
-  }, [previewUrl]);
+  }, []);
 
   return {
     previewUrl,

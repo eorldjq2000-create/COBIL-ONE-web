@@ -1,54 +1,43 @@
 /**
- * OCR Soft Sanitizer & PII Masking Utility
+ * OCR Data Soft Sanitizer & Fallback Module
+ * 
+ * Extracts and normalizes OCR parsed text.
+ * Returns `null` if parsing fails (fallback to manual entry UI highlight).
  */
 
-export interface SanitizedOcrResult {
-  amount: number | null; // 파싱 실패 시 0 대신 null 반환 -> UI에서 Highlight 처리
-  date: string | null;   // YYYY-MM-DD 포맷 규격화
-  bizNo: string | null;  // 123-45-67890 규격화
-  isHighLightRequired: boolean; // 시각적 피드백 필요 여부
-  rawText?: string;
+export function cleanAmount(rawAmount: string | number | null | undefined): number | null {
+  if (rawAmount === null || rawAmount === undefined) return null;
+  const str = String(rawAmount).replace(/,/g, '').replace(/[^0-9.-]/g, '');
+  if (!str || isNaN(Number(str))) return null;
+  return Number(str);
 }
 
-export function cleanAmount(val: any): { amount: number | null; isHighLight: boolean } {
-  if (val === null || val === undefined || val === '') {
-    return { amount: null, isHighLight: true };
-  }
-  if (typeof val === 'number') {
-    return { amount: isNaN(val) ? null : val, isHighLight: isNaN(val) };
-  }
-  const cleaned = String(val).replace(/[^0-9.-]/g, '');
-  const parsed = parseFloat(cleaned);
-  if (isNaN(parsed)) {
-    return { amount: null, isHighLight: true };
-  }
-  return { amount: parsed, isHighLight: false };
-}
-
-export function normalizeDate(val: any): string | null {
-  if (!val) return null;
-  const str = String(val).trim();
-  const match = str.match(/(\d{4})[./-]?\s*(\d{1,2})[./-]?\s*(\d{1,2})/);
+export function sanitizeDate(rawDate: string | null | undefined): string | null {
+  if (!rawDate) return null;
+  const cleaned = rawDate.replace(/[^\d\-\./]/g, '');
+  const match = cleaned.match(/(\d{4})[\-\./](\d{2})[\-\./](\d{2})/);
   if (match) {
-    const yyyy = match[1];
-    const mm = match[2].padStart(2, '0');
-    const dd = match[3].padStart(2, '0');
-    return ${yyyy}--;
+    return `${match[1]}-${match[2]}-${match[3]}`; // YYYY-MM-DD
   }
   return null;
 }
 
-export function cleanBizNo(val: any): string | null {
-  if (!val) return null;
-  const cleaned = String(val).replace(/[^0-9]/g, '');
+export function sanitizeBusinessNumber(rawBizNum: string | null | undefined): string | null {
+  if (!rawBizNum) return null;
+  const cleaned = rawBizNum.replace(/[^\d]/g, '');
   if (cleaned.length === 10) {
-    return ${cleaned.slice(0, 3)}--;
+    return `${cleaned.substring(0, 3)}-${cleaned.substring(3, 5)}-${cleaned.substring(5, 10)}`;
   }
   return null;
 }
 
-export function maskPII(val: string): string {
-  if (!val) return '';
-  // 주민등록번호 마스킹 (900101-1234567 -> 900101-1******)
-  return val.replace(/(\d{6}-?)[1-4]\d{6}/g, '******');
+export function maskPII(text: string | null | undefined): string {
+  if (!text) return '';
+  // Mask Resident Registration Number (RRN)
+  let maskedText = text.replace(/(\d{6})[- ]?([1-4]\d{6})/g, '$1-*******');
+  
+  // Mask Account Numbers loosely (e.g. 111-222-333333 -> 111-222-******)
+  maskedText = maskedText.replace(/(\d{3,6}-\d{2,6}-)\d{4,8}/g, '$1******');
+  
+  return maskedText;
 }

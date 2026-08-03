@@ -15,6 +15,31 @@ service cloud.firestore {
     }
 
     
+    // [Phase 6] Schema Validation Helpers
+    function isValidString(val, maxLen) { return val is string && val.size() <= maxLen; }
+    function isValidNumber(val) { return val is int || val is float; }
+    
+    function validateMessengerSchema(data) {
+      return data.keys().hasAll(['content']) 
+        && isValidString(data.content, 2000)
+        && (!('sender_uid' in data) || isValidString(data.sender_uid, 200))
+        && (!('readBy' in data) || data.readBy is list);
+    }
+    
+    function validateNoticeSchema(data) {
+      return data.keys().hasAll(['title', 'content'])
+        && isValidString(data.title, 100)
+        && isValidString(data.content, 5000)
+        && (!('is_global' in data) || data.is_global is bool);
+    }
+    
+    function validateInventoryListSchema(data) {
+      return data.keys().hasAll(['name', 'company_code'])
+        && isValidString(data.name, 200)
+        && isValidString(data.company_code, 100)
+        && (!('branch_id' in data) || isValidString(data.branch_id, 100));
+    }
+
     // 🚀 [NEXT-GEN ARCHITECTURE] Custom Claims 기반 권한 검증 (DB Read 0회 - 점진적 마이그레이션용 뼈대)
     // 추후 서버 단에서 발행된 토큰의 claim 값을 우선 사용하여 get() 횟수를 획기적으로 줄입니다.
     function isAuthenticated() { return request.auth != null; }
@@ -163,7 +188,7 @@ service cloud.firestore {
 
       match /Inventory_Lists/{listId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
-        allow create, update: if isAuthenticated() && belongsToCompany(companyCode) && canManageWarehouse() && request.resource.data.get('company_code', null) == getUserCompanyCode() && hasBranchAccess(request.resource.data.get('branch_id', null));
+        allow create, update: if isAuthenticated() && belongsToCompany(companyCode) && canManageWarehouse() && request.resource.data.get('company_code', null) == getUserCompanyCode() && hasBranchAccess(request.resource.data.get('branch_id', null)) && validateInventoryListSchema(request.resource.data);
       }
       
 
@@ -203,7 +228,8 @@ service cloud.firestore {
                         // Sender updating their own message
                         (
                           (resource.data.get('sender_uid', null) == request.auth.uid || resource.data.get('uid', null) == request.auth.uid) &&
-                          request.resource.data.get('sender_uid', resource.data.get('sender_uid', null)) == resource.data.get('sender_uid', null)
+                          request.resource.data.get('sender_uid', resource.data.get('sender_uid', null)) == resource.data.get('sender_uid', null) &&
+                          validateMessengerSchema(request.resource.data)
                         ) ||
                         // Any company member can update 'readBy'
                         (
@@ -214,7 +240,7 @@ service cloud.firestore {
                       (resource.data.get('sender_uid', null) == request.auth.uid || resource.data.get('uid', null) == request.auth.uid);
         allow create: if isAuthenticated() && belongsToCompany(companyCode) &&
                       (request.resource.data.get('sender_uid', null) == request.auth.uid || request.resource.data.get('uid', null) == request.auth.uid) &&
-                      (request.resource.data.get('content', '') == null || request.resource.data.get('content', '').size() <= 2000);
+                      validateMessengerSchema(request.resource.data);
       }
       
       match /Meetings/{meetingId} {
@@ -225,7 +251,8 @@ service cloud.firestore {
         match /Messages/{messageId} {
           allow read: if isAuthenticated() && belongsToCompany(companyCode);
           allow create: if isAuthenticated() && belongsToCompany(companyCode) &&
-                        (request.resource.data.get('sender_uid', null) == request.auth.uid || request.resource.data.get('uid', null) == request.auth.uid);
+                        (request.resource.data.get('sender_uid', null) == request.auth.uid || request.resource.data.get('uid', null) == request.auth.uid) &&
+                        validateMessengerSchema(request.resource.data);
           // [FINAL PATCH] Sender Immutability Check
           allow update, delete: if isAuthenticated() && belongsToCompany(companyCode) &&
                                 (resource.data.get('sender_uid', null) == request.auth.uid || resource.data.get('uid', null) == request.auth.uid) &&
@@ -237,8 +264,7 @@ service cloud.firestore {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
         allow create, update: if isAuthenticated() && belongsToCompany(companyCode) &&
                       canWriteNotice() &&
-                      request.resource.data.title.size() <= 100 &&
-                      request.resource.data.content.size() <= 5000 &&
+                      validateNoticeSchema(request.resource.data) &&
                       (request.resource.data.get('is_global', false) == false || getPermissionLevel() >= 6);
         allow delete: if isAuthenticated() && belongsToCompany(companyCode) && canWriteNotice();
       }
@@ -403,7 +429,7 @@ service cloud.firestore {
       // [신설] 재고폴더
       match /Inventory_Folders/{docId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
-        allow create, update: if isAuthenticated() && belongsToCompany(companyCode) && canManageWarehouse() && request.resource.data.get('company_code', null) == getUserCompanyCode() && hasBranchAccess(request.resource.data.get('branch_id', null));
+        allow create, update: if isAuthenticated() && belongsToCompany(companyCode) && canManageWarehouse() && request.resource.data.get('company_code', null) == getUserCompanyCode() && hasBranchAccess(request.resource.data.get('branch_id', null)) && validateInventoryListSchema(request.resource.data);
       }
 
       // [신설] 협업 타스크 및 기타 컬렉션

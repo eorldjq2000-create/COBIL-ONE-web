@@ -125,9 +125,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "지점 관리 권한이 없습니다." }, { status: 403 });
     }
 
-    const { branchName, companyCode, action, branchCodeToDelete, oldBranchName, newBranchName: newBranchNameField } = await request.json();
+    const { branchName, action, branchCodeToDelete, oldBranchName, newBranchName: newBranchNameField } = await request.json();
+    const companyCode = userData.company_code;
 
-    if (!companyCode || companyCode !== userData.company_code) {
+    if (!companyCode) {
       return NextResponse.json({ error: "Invalid request parameters" }, { status: 400 });
     }
     if (action !== "rename" && !branchName) {

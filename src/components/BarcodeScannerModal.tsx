@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react"
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode"
 import { X, ScanLine, Keyboard, ArrowDownToLine, ArrowUpFromLine, MessageSquare, ChevronDown, ChevronUp, MapPin, Tag } from "lucide-react"
-import { collection, query, where, getDocs, getDoc, runTransaction, doc, addDoc, serverTimestamp, setDoc } from "firebase/firestore"
-import { db } from "@/lib/firebase"
+import { collection, query, where, getDocs, getDoc, doc, serverTimestamp } from "firebase/firestore"
+import { db, auth } from "@/lib/firebase"
 import { toast } from "sonner"
 import { useAuth } from "@/contexts/AuthContext"
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -245,67 +245,26 @@ export default function BarcodeScannerModal({ onClose, listId }: BarcodeScannerM
     setIsProcessing(true)
     
     try {
-      const itemRef = doc(db, "Companies", appUser.company_code, "Lists", listId, "Items", scannedItem.id)
-      
-      await runTransaction(db, async (transaction) => {
-        const snap = await transaction.get(itemRef)
-        if (!snap.exists()) throw "Document missing"
-        
-        const currentQty = snap.data().quantity
-        const currentSafety = snap.data().safety_stock
-        
-        if (actionType === 'subtract' && qty > currentQty) {
-          throw new Error("INSUFFICIENT_STOCK")
-        }
-        
-        const newQty = actionType === 'add' ? currentQty + qty : currentQty - qty
-        
-        transaction.update(itemRef, {
-          quantity: newQty,
-          status: calculateStatus(newQty, currentSafety),
-          updated_at: serverTimestamp()
+      const token = await auth.currentUser?.getIdToken()
+      const res = await fetch("/api/warehouse/barcode", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+        body: JSON.stringify({
+          listId,
+          scannedItem,
+          actionType,
+          qty,
+          memo: memo.trim(),
+          serialsToAdd,
+          selectedSerialsToSubtract,
+          userName: appUser.user_name || "Unknown"
         })
-        
-        // Log transaction
-        const txRef = doc(collection(db, "Companies", appUser.company_code, "Inventory_Transactions"))
-        transaction.set(txRef, {
-          company_code: appUser.company_code,
-          item_id: scannedItem.id,
-          item_name: scannedItem.item_name,
-          list_id: listId,
-          type: actionType === 'add' ? 'IN' : 'OUT',
-          quantity: qty,
-          previous_quantity: currentQty,
-          new_quantity: newQty,
-          created_at: serverTimestamp(),
-          created_by: appUser.uid,
-          user_name: appUser.user_name || "Unknown",
-          memo: memo.trim() || null,
-          serials: actionType === 'add' ? serialsToAdd : selectedSerialsToSubtract
-        })
+      });
 
-        // Write serial numbers status
-        if (actionType === 'add') {
-          serialsToAdd.forEach(serial => {
-            const sDocRef = doc(db, "Companies", appUser.company_code!, "Lists", listId, "Items", scannedItem.id, "Serials", serial)
-            transaction.set(sDocRef, {
-              serial_number: serial,
-              status: "IN",
-              created_at: serverTimestamp(),
-              created_by: appUser.uid
-            })
-          })
-        } else {
-          selectedSerialsToSubtract.forEach(serial => {
-            const sDocRef = doc(db, "Companies", appUser.company_code!, "Lists", listId, "Items", scannedItem.id, "Serials", serial)
-            transaction.update(sDocRef, {
-              status: "OUT",
-              updated_at: serverTimestamp(),
-              updated_by: appUser.uid
-            })
-          })
-        }
-      })
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || "API failed");
+      }
       
       toast.success(`${scannedItem.item_name} ${actionType === 'add' ? '입고' : '출고'} 처리가 완료되었습니다.`)
       setTimeout(() => onClose(), 1000)
@@ -327,19 +286,23 @@ export default function BarcodeScannerModal({ onClose, listId }: BarcodeScannerM
 
     try {
       const qty = Number(newItemQty) || 0
-      await addDoc(collection(db, "Companies", appUser.company_code, "Lists", listId, "Items"), {
-        company_code: appUser.company_code,
-        folder_id: "unassigned",
-        item_name: newItemName.trim(),
-        sku_code: scanResult,
-        quantity: qty,
-        unit: "개",
-        safety_stock: 10,
-        status: calculateStatus(qty, 10),
-        created_at: serverTimestamp(),
-        updated_at: serverTimestamp(),
-        created_by: appUser.uid
-      })
+      const token = await auth.currentUser?.getIdToken();
+      const res = await fetch("/api/inventory/items", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+        body: JSON.stringify({
+          companyCode: appUser.company_code,
+          listId: listId,
+          folderId: "unassigned",
+          item_name: newItemName.trim(),
+          sku_code: scanResult,
+          quantity: qty,
+          unit: "개",
+          safety_stock: 10,
+          status: calculateStatus(qty, 10)
+        })
+      });
+      if (!res.ok) throw new Error("API failed");
       toast.success(`${newItemName} 자재가 새롭게 등록되었습니다!`)
       setTimeout(() => onClose(), 1000)
     } catch (error) {

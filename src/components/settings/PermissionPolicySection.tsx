@@ -1,8 +1,8 @@
 "use client"
 
 import React, { useState, useEffect } from 'react'
-import { doc, getDoc, updateDoc } from 'firebase/firestore'
-import { db } from '@/lib/firebase'
+import { doc, getDoc } from 'firebase/firestore'
+import { db, auth } from '@/lib/firebase'
 import { toast } from 'sonner'
 import { ShieldCheck } from 'lucide-react'
 import { AppUser } from '@/contexts/AuthContext'
@@ -51,9 +51,13 @@ export default function PermissionPolicySection({ appUser }: Props) {
     if (!appUser?.company_code) return
     setIsSaving(true)
     try {
-      await updateDoc(doc(db, 'Companies', appUser.company_code), {
-        'permissionSettings.defaultWriteRankLevel': defaultRank
+      const token = await auth.currentUser?.getIdToken()
+      const res = await fetch("/api/settings/permissions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+        body: JSON.stringify({ default_staff_permissions: defaultRank })
       })
+      if (!res.ok) throw new Error("API 요청 실패")
       toast.success(t('기본 쓰기 권한 정책이 저장되었습니다.'))
     } catch (err) {
       console.error(err)

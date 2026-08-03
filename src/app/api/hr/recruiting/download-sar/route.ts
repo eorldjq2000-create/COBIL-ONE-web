@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase-admin';
+import { verifyFirebaseIdToken } from "@/lib/verify-firebase-token";
 import JSZip from 'jszip';
 import { FieldValue } from 'firebase-admin/firestore';
 import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
@@ -43,7 +44,6 @@ function parseObjectKey(urlOrKey: string): string {
     if (publicIdx !== -1) {
       return parts.slice(publicIdx).join('/');
     }
-    // Fallback: take the path after domain
     const urlObj = new URL(urlOrKey);
     return urlObj.pathname.substring(1);
   }
@@ -52,7 +52,27 @@ function parseObjectKey(urlOrKey: string): string {
 
 export async function POST(request: Request) {
   try {
-    const { applicantId, companyCode, requestedByUid } = await request.json();
+    const authHeader = request.headers.get("Authorization");
+    if (!authHeader?.startsWith("Bearer ")) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const token = authHeader.split("Bearer ")[1];
+    const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "";
+    
+    let decodedToken;
+    try {
+      decodedToken = await verifyFirebaseIdToken(token, projectId);
+    } catch (e) {
+      return NextResponse.json({ error: "Invalid token" }, { status: 401 });
+    }
+    const requestedByUid = decodedToken.uid;
+    
+    const userDoc = await adminDb.collection("Users").doc(requestedByUid).get();
+    if (!userDoc.exists) return NextResponse.json({ error: "User not found" }, { status: 404 });
+    const companyCode = userDoc.data()?.company_code;
+    if (!companyCode) return NextResponse.json({ error: "No company associated" }, { status: 400 });
+
+    const { applicantId } = await request.json();
 
     if (!applicantId || !companyCode) {
       return NextResponse.json({ error: 'Missing required parameters' }, { status: 400 });

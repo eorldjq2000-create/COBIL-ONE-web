@@ -12,6 +12,8 @@ import ProductionOrdersFrame from '@/components/production/frames/ProductionOrde
 import ProductionShadowTrackerFrame from '@/components/production/frames/ProductionShadowTrackerFrame'
 import Footer from '@/components/Footer'
 import { useLanguage } from "@/contexts/LanguageContext";
+import MpsContent from '@/app/[lang]/production/mps/page'
+import RoutingContent from '@/app/[lang]/production/routing/page'
 
 function ProductionContent() {
     const router = useRouter();
@@ -62,6 +64,19 @@ function ProductionContent() {
     <SubscriptionGuard moduleId="production">
       <SnapScrollContainer onSnapChange={handleSnapChange} initialId={initialId}>
         <ProductionDashboardFrame boms={productionState.boms} orders={productionState.orders} snapshotData={productionState.snapshotData} />
+        
+        <section id="prod-mps" className="w-full min-h-[100dvh] relative snap-start" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
+          <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950">
+            <MpsContent />
+          </div>
+        </section>
+
+        <section id="prod-routing" className="w-full min-h-[100dvh] relative snap-start" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
+          <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950">
+            <RoutingContent />
+          </div>
+        </section>
+
         <ProductionBomFrame {...productionState} />
         <ProductionOrdersFrame {...productionState} />
         <ProductionShadowTrackerFrame />
