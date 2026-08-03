@@ -1,6 +1,8 @@
 import React from 'react';
 import { getAdminDb } from '@/lib/firebase-admin';
 
+import { generateJsonLdData } from '@/lib/seo/jsonld';
+
 interface JsonLdProps {
   lang: string;
 }
@@ -23,37 +25,7 @@ export default async function JsonLd({ lang }: JsonLdProps) {
     console.error('Failed to load SystemConfig for JSON-LD, using constants', error);
   }
 
-  const jsonLd = {
-    '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'Organization',
-        '@id': 'https://cobil-one.com/#organization',
-        name: 'COBIL-ONE',
-        url: 'https://cobil-one.com',
-        logo: 'https://cobil-one.com/logo.png',
-        contactPoint: {
-          '@type': 'ContactPoint',
-          telephone: contact,
-          contactType: 'customer service',
-          email: email,
-        },
-      },
-      {
-        '@type': 'SoftwareApplication',
-        '@id': 'https://cobil-one.com/#software',
-        name: 'COBIL-ONE ERP',
-        applicationCategory: 'BusinessApplication',
-        operatingSystem: 'Any',
-        offers: {
-          '@type': 'Offer',
-          price: price.toString(),
-          priceCurrency: 'KRW',
-        },
-        description: 'Smart Material & SCM Solution',
-      },
-    ],
-  };
+  const jsonLd = generateJsonLdData({ lang, price, contact, email });
 
   return (
     <script

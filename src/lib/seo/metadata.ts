@@ -4,20 +4,20 @@ const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://cobil-one.com';
 
 const translations: Record<string, { title: string; description: string }> = {
   ko: {
-    title: '코빌원 (COBIL-ONE) - 글로벌 스마트 자재/SCM 솔루션',
-    description: '한 번에 모든 자재관리를 스마트하게. 코빌원으로 수주, 발주, 생산, 입고, 출하까지 완벽하게 관리하세요.',
+    title: '코빌원 (COBIL-ONE) - 글로벌 AI 기반 통합 ERP & SCM·MES 솔루션',
+    description: '코빌원은 재고/SCM부터 영업, 인사(HR), 재무회계, MES 생산관리까지 기업의 모든 프로세스를 한 번에 관리하는 차세대 AI 통합 ERP 솔루션입니다. 글로벌 스탠다드 B2B SaaS로 비즈니스를 혁신하세요.',
   },
   en: {
-    title: 'COBIL-ONE - Global Smart Material & SCM Solution',
-    description: 'Manage all your materials smartly at once. From sales orders to shipping, control everything seamlessly with COBIL-ONE.',
+    title: 'COBIL-ONE - Global AI-driven Integrated ERP & SCM/MES Solution',
+    description: 'COBIL-ONE is a next-generation AI integrated ERP solution that manages all enterprise processes at once, from inventory/SCM to sales, HR, finance, and MES production management. Innovate your business with a global standard B2B SaaS.',
   },
   ja: {
-    title: 'COBIL-ONE - グローバルスマート資材・SCMソリューション',
-    description: 'すべての資材管理を一度にスマートに。受注から出荷まで、COBIL-ONEで完璧に管理しましょう。',
+    title: 'COBIL-ONE - グローバルAI搭載統合ERP ＆ SCM・MESソリューション',
+    description: 'COBIL-ONEは、在庫/SCMから営業、人事(HR)、財務会計、MES生産管理まで、企業のあらゆるプロセスを一度に管理する次世代AI統合ERPソリューションです。グローバル標準のB2B SaaSでビジネスを革新します。',
   },
   zh: {
-    title: 'COBIL-ONE - 全球智能材料与SCM解决方案',
-    description: '一次性智能管理所有材料。从销售订单到发货，使用COBIL-ONE完美控制一切。',
+    title: 'COBIL-ONE - 全球AI驱动的综合ERP及SCM/MES解决方案',
+    description: 'COBIL-ONE是下一代AI综合ERP解决方案，可一次性管理从库存/SCM到销售、人力资源(HR)、财务会计和MES生产管理的所有企业流程。用全球标准的B2B SaaS创新您的业务。',
   },
 };
 
@@ -33,6 +33,7 @@ export function generateLocalizedMetadata(lang: string, path: string = ''): Meta
   return {
     title: t.title,
     description: t.description,
+    keywords: ['ERP', '통합 ERP', 'SCM', 'MES', 'HR', '재무회계', 'B2B SaaS', '코빌원', 'COBIL-ONE', 'AI ERP', '물류', '영업', '생산관리'],
     alternates: {
       canonical: canonicalUrl,
       languages: {

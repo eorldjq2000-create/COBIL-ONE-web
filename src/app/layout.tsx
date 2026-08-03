@@ -34,13 +34,14 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "코빌원 (COBIL-ONE)",
-  description: "한 번에 모든 자재관리를 스마트하게, 코빌원",
+  title: "코빌원 (COBIL-ONE) - 글로벌 AI 기반 통합 ERP & SCM·MES 솔루션",
+  description: "코빌원은 재고/SCM부터 영업, 인사(HR), 재무회계, MES 생산관리까지 기업의 모든 프로세스를 한 번에 관리하는 차세대 AI 통합 ERP 솔루션입니다. 글로벌 스탠다드 B2B SaaS로 비즈니스를 혁신하세요.",
+  keywords: ['ERP', '통합 ERP', 'SCM', 'MES', 'HR', '재무회계', 'B2B SaaS', '코빌원', 'COBIL-ONE', 'AI ERP', '물류', '영업', '생산관리'],
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
-    title: '코빌원',
+    title: '코빌원 (COBIL-ONE)',
   },
   icons: {
     icon: '/favicon.ico',
