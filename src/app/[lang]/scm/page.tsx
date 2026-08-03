@@ -82,7 +82,7 @@ function ScmDashboardContent() {
       title: "견적서 관리",
       desc: "거래처 수신 견적 검토 및 승인 수주 연동",
       icon: FileText,
-      href: "/orders/estimates",
+      href: "/scm?tab=estimates",
       badge: "견적",
       color: "bg-blue-50 text-blue-600 border-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-800"
     },
@@ -90,7 +90,7 @@ function ScmDashboardContent() {
       title: "입고 및 검수",
       desc: "모바일 바코드 스캔 검수 및 입고 대장 가산",
       icon: CheckSquare,
-      href: "/orders/inbound",
+      href: "/scm?tab=inbound",
       badge: "입고",
       color: "bg-indigo-50 text-indigo-600 border-indigo-200 dark:bg-indigo-900/30 dark:text-indigo-400 dark:border-indigo-800"
     },
@@ -98,7 +98,7 @@ function ScmDashboardContent() {
       title: "출하 및 배송추적",
       desc: "Zone/Col 피킹 동선 최적화 및 타임라인 추적",
       icon: Truck,
-      href: "/orders/shipments",
+      href: "/scm?tab=shipments",
       badge: "출하",
       color: "bg-green-50 text-green-600 border-green-200 dark:bg-green-900/30 dark:text-green-400 dark:border-green-800"
     },
@@ -106,7 +106,7 @@ function ScmDashboardContent() {
       title: "반품 / 회수 심사",
       desc: "불량품 회수 상태 제어 및 환불 회계 승인",
       icon: RotateCcw,
-      href: "/orders/returns",
+      href: "/scm?tab=returns",
       badge: "반품",
       color: "bg-amber-50 text-amber-600 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800"
     },
@@ -114,7 +114,7 @@ function ScmDashboardContent() {
       title: "재고 실사 / 조정",
       desc: "전산 실재고 차이분 잉여/감모 조정 전표",
       icon: ClipboardCheck,
-      href: "/orders/inventory-audit",
+      href: "/scm?tab=inventory-audit",
       badge: "실사",
       color: "bg-purple-50 text-purple-600 border-purple-200 dark:bg-purple-900/30 dark:text-purple-400 dark:border-purple-800"
     },
@@ -122,7 +122,7 @@ function ScmDashboardContent() {
       title: "품질 하자 클레임",
       desc: "부품 결함 심사 및 원천 제조사 클레임",
       icon: ShieldAlert,
-      href: "/orders/quality-claims",
+      href: "/scm?tab=quality-claims",
       badge: "품질",
       color: "bg-red-50 text-red-600 border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800"
     }
@@ -324,86 +324,72 @@ function ScmFeed() {
     {
       id: "scm-estimates",
       path: "/scm?tab=estimates",
-      content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><EstimatesContent /></div>
+      content: <div className="w-full bg-gray-50 dark:bg-neutral-950"><EstimatesContent /></div>
     },
     {
       id: "scm-purchase-orders",
       path: "/scm?tab=purchase-orders",
-      content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><PurchaseOrdersContent /></div>
+      content: <div className="w-full bg-gray-50 dark:bg-neutral-950"><PurchaseOrdersContent /></div>
     },
     {
       id: "scm-sales-orders",
       path: "/scm?tab=sales-orders",
-      content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><SalesOrdersContent /></div>
+      content: <div className="w-full bg-gray-50 dark:bg-neutral-950"><SalesOrdersContent /></div>
     },
     {
       id: "scm-inbound",
       path: "/scm?tab=inbound",
-      content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><InboundContent /></div>
+      content: <div className="w-full bg-gray-50 dark:bg-neutral-950"><InboundContent /></div>
     },
     {
       id: "scm-inventory-audit",
       path: "/scm?tab=inventory-audit",
-      content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><AuditContent /></div>
+      content: <div className="w-full bg-gray-50 dark:bg-neutral-950"><AuditContent /></div>
     },
     {
       id: "scm-pipeline",
       path: "/scm?tab=pipeline",
-      content: <div className="h-[100dvh] w-full bg-gray-50 dark:bg-neutral-950 p-6 overflow-y-auto"><LogisticsPipelineBoard /></div>
+      content: <div className="w-full bg-gray-50 dark:bg-neutral-950 p-6"><LogisticsPipelineBoard /></div>
     },
     {
       id: "scm-shipments",
       path: "/scm?tab=shipments",
-      content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><ShipmentsContent /></div>
+      content: <div className="w-full bg-gray-50 dark:bg-neutral-950"><ShipmentsContent /></div>
     },
     {
       id: "scm-returns",
       path: "/scm?tab=returns",
-      content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><ReturnsContent /></div>
+      content: <div className="w-full bg-gray-50 dark:bg-neutral-950"><ReturnsContent /></div>
     },
     {
       id: "scm-quality-claims",
       path: "/scm?tab=quality-claims",
-      content: <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950"><ClaimsContent /></div>
+      content: <div className="w-full bg-gray-50 dark:bg-neutral-950"><ClaimsContent /></div>
     },
     {
       id: "scm-trade",
       path: "/scm?tab=trade",
-      content: <div className="h-[100dvh] w-full overflow-y-auto bg-gray-50 dark:bg-neutral-950 p-4 md:p-8"><TradeLcInfoWidget /></div>
+      content: <div className="w-full bg-gray-50 dark:bg-neutral-950 p-4 md:p-8"><TradeLcInfoWidget /></div>
     }
   ];
 
-  const targetIndex = Math.max(0, scmItems.findIndex(item => item.id === initialId));
-
-  const handleSnapChange = (id: string) => {
-    const route = id.replace("scm-", "");
-    const newTab = route === "dashboard" ? null : route;
-    
-    if (activeTab === newTab) return;
-    
-    setActiveTab(newTab);
-    
-    const newUrl = route === "dashboard" ? "/scm" : `/scm?tab=${route}`;
-    if (window.location.pathname + window.location.search !== newUrl) {
-      router.replace(newUrl, { scroll: false });
+  useEffect(() => {
+    if (activeTab && TAB_TO_FRAME[activeTab]) {
+      const element = document.getElementById(TAB_TO_FRAME[activeTab]);
+      if (element) {
+        element.scrollIntoView({ behavior: 'smooth' });
+      }
     }
-  };
+  }, [activeTab]);
+
+  const currentItem = useMemo(() => {
+    return scmItems.find(item => item.id === initialId) || scmItems[0];
+  }, [initialId, scmItems]);
 
   return (
-    <ScmClientWrapper targetIndex={targetIndex} items={scmItems}>
-      <SnapScrollContainer initialId={initialId} onSnapChange={handleSnapChange} className="w-full">
-        {scmItems.map(item => (
-          <section
-            key={item.id}
-            id={item.id}
-            style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
-            className="w-full min-h-[100dvh] relative snap-start"
-          >
-            {item.content}
-          </section>
-        ))}
-      </SnapScrollContainer>
-    </ScmClientWrapper>
+    <div className="w-full space-y-6">
+      {currentItem.content}
+    </div>
   );
 }
 

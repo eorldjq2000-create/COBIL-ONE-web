@@ -128,6 +128,15 @@ export default function SidebarMenuList({
   const isSubItemActive = (subHref: string) => {
     const [basePath, targetQuery] = subHref.split('?')
 
+    if (basePath === '/scm' && pathname.startsWith('/orders/')) {
+      const orderTab = pathname.replace('/orders/', '');
+      const params = new URLSearchParams(targetQuery || '');
+      const targetTab = params.get('tab');
+      if (targetTab && (orderTab === targetTab || orderTab.startsWith(targetTab))) {
+        return true;
+      }
+    }
+
     if (pathname !== basePath && !pathname.startsWith(basePath + '/')) {
       return false
     }
