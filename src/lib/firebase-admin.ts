@@ -1,5 +1,6 @@
 import { initializeApp, cert, getApps, getApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
+import { getStorage } from 'firebase-admin/storage';
 
 export function getAdminApp() {
   if (getApps().length > 0) {
@@ -23,6 +24,17 @@ export function getAdminApp() {
     });
   }
 
+  try {
+    let serviceAccount;
+    if (privateKey.startsWith('{')) {
+      serviceAccount = JSON.parse(privateKey);
+    } else {
+      serviceAccount = {
+        projectId: process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+        clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+        privateKey: privateKey,
+      };
+    }
 
     return initializeApp({
       credential: cert(serviceAccount),
@@ -35,8 +47,6 @@ export function getAdminApp() {
     });
   }
 }
-
-import { getStorage } from 'firebase-admin/storage';
 
 export const adminApp = getAdminApp();
 export const getAdminDb = () => getFirestore(adminApp);
