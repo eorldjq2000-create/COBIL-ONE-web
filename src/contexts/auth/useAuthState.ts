@@ -51,7 +51,22 @@ export function useAuthState() {
           setLoading(true);
           isInitialAuth.current = false;
         }
-        syncSession(user);
+        const syncSession = async (retry = false) => {
+          try {
+            const token = await user.getIdToken(retry);
+            const res = await fetch("/api/auth/session", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ idToken: token, token })
+            });
+            if (res.status === 401 && !retry) {
+              await syncSession(true);
+            }
+          } catch (err) {
+            console.error("Session sync error:", err);
+          }
+        };
+        syncSession();
       } else {
         setAppUser(null);
         setLoading(false);

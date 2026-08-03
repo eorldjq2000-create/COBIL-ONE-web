@@ -5,6 +5,8 @@ import { z } from "zod";
 const sessionSchema = z.object({
   idToken: z.string().optional(),
   token: z.string().optional(),
+}).refine(data => data.idToken || data.token, {
+  message: "idToken 또는 token 필드가 필요합니다.",
 });
 
 export async function POST(request: NextRequest) {

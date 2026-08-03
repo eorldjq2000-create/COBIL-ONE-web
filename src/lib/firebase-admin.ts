@@ -10,8 +10,12 @@ export function getAdminApp() {
     getAccessToken: () => Promise.resolve({ access_token: 'fake-token', expires_in: 3600 })
   };
 
-  const pkString = process.env.FIREBASE_PRIVATE_KEY;
-  if (!pkString || pkString.includes('YOUR-PRIVATE-KEY')) {
+  const rawPrivateKey = process.env.FIREBASE_PRIVATE_KEY;
+  const privateKey = rawPrivateKey
+    ? rawPrivateKey.replace(/\\n/g, "\n").replace(/^"(.*)"$/, "$1")
+    : undefined;
+
+  if (!privateKey || privateKey.includes('YOUR-PRIVATE-KEY')) {
     console.warn('FIREBASE_PRIVATE_KEY is missing or invalid. Initializing dummy app.');
     return initializeApp({ 
       projectId: 'demo-project',
@@ -19,18 +23,6 @@ export function getAdminApp() {
     });
   }
 
-  try {
-    let serviceAccount;
-    if (pkString.startsWith('{')) {
-      serviceAccount = JSON.parse(pkString);
-    } else {
-      const formattedKey = pkString.replace(/\\n/g, '\n').replace(/^"(.*)"$/, '$1');
-      serviceAccount = {
-        projectId: process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-        clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-        privateKey: formattedKey,
-      };
-    }
 
     return initializeApp({
       credential: cert(serviceAccount),
