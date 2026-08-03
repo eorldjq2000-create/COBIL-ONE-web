@@ -48,9 +48,8 @@ export default function ApprovalAiBriefingCard({
             {docTitle || t('제목 없음')}
           </h3>
           {amount !== undefined && amount !== null && amount !== "" && (
-            <span className="text-xs font-extrabold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded border border-emerald-100 dark:border-emerald-900 flex items-center gap-0.5 shrink-0">
-              <DollarSign className="w-3 h-3" />
-              {typeof amount === "number" ? amount.toLocaleString() : amount} {t('원')}
+            <span className="text-xs font-extrabold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 px-2.5 py-0.5 rounded border border-emerald-100 dark:border-emerald-900 shrink-0 font-mono">
+              {formatCurrency(amount)}
             </span>
           )}
         </div>

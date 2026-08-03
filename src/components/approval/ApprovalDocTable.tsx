@@ -168,13 +168,13 @@ export default function ApprovalDocTable({
       {/* 결재 상세 정보 팝업 모달 */}
       {selectedDoc && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 animate-in fade-in">
-          <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-lg border border-gray-200 dark:border-neutral-800 overflow-hidden">
-            <div className="flex items-center justify-between p-5 border-b dark:border-neutral-850">
+          <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-xl max-h-[85vh] border border-gray-200 dark:border-neutral-800 overflow-hidden flex flex-col">
+            <div className="flex items-center justify-between p-5 border-b dark:border-neutral-850 shrink-0">
               <div className="flex items-center gap-2">
                 <span className="px-2 py-0.5 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-605 dark:text-indigo-400 rounded-md text-[10px] font-black">
                   {selectedDoc.doc_type}
                 </span>
-                <h3 className="font-extrabold text-base text-gray-900 dark:text-white truncate max-w-[200px]">
+                <h3 className="font-extrabold text-base text-gray-900 dark:text-white truncate max-w-[300px]">
                   {selectedDoc.title}
                 </h3>
               </div>
@@ -186,7 +186,7 @@ export default function ApprovalDocTable({
               </button>
             </div>
 
-            <div className="p-5 space-y-4 max-h-[60vh] overflow-y-auto custom-scrollbar">
+            <div className="p-5 space-y-4 flex-1 overflow-y-auto custom-scrollbar">
               <div className="grid grid-cols-2 gap-3 text-xs bg-gray-50 dark:bg-neutral-950 p-3.5 rounded-xl border border-gray-150 dark:border-neutral-800 font-bold">
                 <div className="flex justify-between"><span className="text-gray-400">{t('기안자:')}</span> <span className="text-gray-800 dark:text-white">{selectedDoc.requester_name}</span></div>
                 <div className="flex justify-between"><span className="text-gray-400">{t('결재자:')}</span> <span className="text-gray-800 dark:text-white">{selectedDoc.approval_line?.length > 0 ? "다중 결재선 적용" : selectedDoc.approver_name}</span></div>
