@@ -34,9 +34,18 @@ export const LanguageProvider = ({ children }: { children: React.ReactNode }) =>
   const [lang, setLangState] = useState<Language>('KO');
 
   useEffect(() => {
-    const saved = localStorage.getItem('app_lang') as Language;
-    if (saved && ['KO', 'EN', 'JP', 'ZH'].includes(saved)) {
-      setLangState(saved);
+    const path = window.location.pathname;
+    const segments = path.split('/');
+    const urlLang = segments[1]?.toUpperCase() as Language;
+
+    if (urlLang && ['KO', 'EN', 'JP', 'ZH'].includes(urlLang)) {
+      setLangState(urlLang);
+      localStorage.setItem('app_lang', urlLang);
+    } else {
+      const saved = localStorage.getItem('app_lang') as Language;
+      if (saved && ['KO', 'EN', 'JP', 'ZH'].includes(saved)) {
+        setLangState(saved);
+      }
     }
   }, []);
 

@@ -25,6 +25,8 @@ export default function LanguageSwitcher() {
   const handleLanguageChange = (val: string) => {
     const newLocale = val.toLowerCase();
     
+    setLang(val as Language);
+    
     // Set cookie
     document.cookie = `NEXT_LOCALE=${newLocale}; path=/; max-age=31536000`;
     

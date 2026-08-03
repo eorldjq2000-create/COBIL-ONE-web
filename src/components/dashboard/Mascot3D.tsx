@@ -36,21 +36,21 @@ export default function Mascot3D({ isDraggingMascot, isSearching, mascotDrag = {
     // AI 비활성 상태에서 'wave' (버튼 가리킴) 상태이거나,
     // AI 검색이 아닌 일반 검색 모드일 때
     if ((!isAiActive && mascotMood === 'wave') || (isSearching && !isAiActive)) {
-      return "https://pub-c0ea6c312c9d4e518561e63f0d97b78b.r2.dev/%EC%BD%94%EB%B9%8C%EC%9B%90/public/cobil_mascot/오른쪽밑 가르킴.png"
+      return "/cobil_mascot/오른쪽밑 가르킴.png"
     }
 
     const { x } = mascotDrag
     // 왼쪽으로 갈 때 (x < -20) -> 오른손인사.png
     if (x < -20) {
-      return "https://pub-c0ea6c312c9d4e518561e63f0d97b78b.r2.dev/%EC%BD%94%EB%B9%8C%EC%9B%90/public/cobil_mascot/오른손인사.png"
+      return "/cobil_mascot/오른손인사.png"
     }
     // 오른쪽으로 갈 때 (x > 20) -> 왼손인사.png
     if (x > 20) {
-      return "https://pub-c0ea6c312c9d4e518561e63f0d97b78b.r2.dev/%EC%BD%94%EB%B9%8C%EC%9B%90/public/cobil_mascot/왼손인사.png"
+      return "/cobil_mascot/왼손인사.png"
     }
 
     // 그 외는 새로고침 시 무작위 1개
-    return randomDefaultImage ? `https://pub-c0ea6c312c9d4e518561e63f0d97b78b.r2.dev/%EC%BD%94%EB%B9%8C%EC%9B%90/public/cobil_mascot/${randomDefaultImage}` : "https://pub-c0ea6c312c9d4e518561e63f0d97b78b.r2.dev/%EC%BD%94%EB%B9%8C%EC%9B%90/public/cobil_mascot/그냥서있음.png"
+    return randomDefaultImage ? `/cobil_mascot/${randomDefaultImage}` : "/cobil_mascot/그냥서있음.png"
   }
 
   const imageSrc = getMascotSrc()
