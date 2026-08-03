@@ -587,8 +587,8 @@
   "fin.fixedExpenseRatio": "고정비 비중",
   "fin.financialHealthStatus": "재무 건전성 평가",
   "fin.statusHealthy": "양호 (Stable)",
-  "app.kpiProcessed": "내가 처리한 결재",
-  "app.kpiAllDocs": "전체 문서함",
+  "app.kpiProcessed": "自分が処理した決済",
+  "app.kpiAllDocs": "全文書箱",
   "app.menuMyApproval": "自分の決済",
   "app.menuMyDocs": "自分の文書",
   "app.menuDocBox": "文書箱",
@@ -612,8 +612,8 @@
   "app.stPending": "決済中",
   "app.stApproved": "承認完了",
   "app.stRejected": "却下",
-  "app.loading": "결재 문서를 불러오는 중...",
-  "app.noDocs": "표시할 결재 문서가 없습니다.",
+  "app.loading": "決済文書を読み込み中...",
+  "app.noDocs": "表示する決済文書がありません。",
   "orders.title": "스마트 영업 & 수주",
   "orders.subtitle": "SCM Sales & Orders",
   "orders.totalAmount": "당월 수주 총액",
@@ -2611,5 +2611,9 @@
   "/월": "/월",
   "/ 월 (VAT 포함)": "/ 월 (VAT 포함)",
   "/finance?tab=expenses": "/finance?tab=expenses",
-  "/개": "/개"
+  "/개": "/개",
+  "app.processedTime": "処理時刻",
+  "app.btnReject": "却下",
+  "app.btnApprove": "決済承認",
+  "sub.warehouse.branch-transfer": "拠点間在庫移動"
 }

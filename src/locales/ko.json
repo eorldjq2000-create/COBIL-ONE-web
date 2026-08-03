@@ -1528,7 +1528,7 @@
   "청구 금액 (선택 - 숫자만 기입)": "청구 금액 (선택 - 숫자만 기입)",
   "예: 350000": "예: 350000",
   "app.lblSearchMonth": "조회 월 선택",
-  "app.approvalTimelineTitle": "결재 실시간 진행 타임라인",
+  "app.approvalTimelineTitle": "결재 실시간 진행 위치 타임라인",
   "app.drafter": "기안자",
   "미지정": "미지정",
   "app.statusApproved": "승인 완료",
@@ -2601,5 +2601,9 @@
   "/월": "/월",
   "/ 월 (VAT 포함)": "/ 월 (VAT 포함)",
   "/finance?tab=expenses": "/finance?tab=expenses",
-  "/개": "/개"
+  "/개": "/개",
+  "app.processedTime": "처리 시각",
+  "app.btnReject": "반려",
+  "app.btnApprove": "결재 승인",
+  "sub.warehouse.branch-transfer": "지점 간 재고이동"
 }

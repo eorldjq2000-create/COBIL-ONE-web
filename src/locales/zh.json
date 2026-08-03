@@ -618,8 +618,8 @@
   "fin.fixedExpenseRatio": "고정비 비중",
   "fin.financialHealthStatus": "재무 건전성 평가",
   "fin.statusHealthy": "양호 (Stable)",
-  "app.kpiProcessed": "내가 처리한 결재",
-  "app.kpiAllDocs": "전체 문서함",
+  "app.kpiProcessed": "我已处理的审批",
+  "app.kpiAllDocs": "所有文档箱",
   "app.menuMyApproval": "我的审批",
   "app.menuMyDocs": "我的文档",
   "app.menuDocBox": "文档箱",
@@ -643,8 +643,8 @@
   "app.stPending": "审批中",
   "app.stApproved": "已批准",
   "app.stRejected": "已驳回",
-  "app.loading": "결재 문서를 불러오는 중...",
-  "app.noDocs": "표시할 결재 문서가 없습니다.",
+  "app.loading": "正在加载审批文档...",
+  "app.noDocs": "没有要显示的审批文档。",
   "companyCode": "companyCode",
   "jobId": "jobId",
   "name": "name",
@@ -2609,5 +2609,9 @@
   "/월": "/월",
   "/ 월 (VAT 포함)": "/ 월 (VAT 포함)",
   "/finance?tab=expenses": "/finance?tab=expenses",
-  "/개": "/개"
+  "/개": "/개",
+  "app.processedTime": "处理时间",
+  "app.btnReject": "驳回",
+  "app.btnApprove": "批准",
+  "sub.warehouse.branch-transfer": "据点间库存转移"
 }

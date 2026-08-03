@@ -260,7 +260,7 @@
   "app.createDraft": "Create Approval Draft",
   "app.kpiPending": "Pending Approvals",
   "app.kpiMyProgress": "My In-Progress Drafts",
-  "app.kpiProcessed": "My Processed Approvals",
+  "app.kpiProcessed": "Processed by Me",
   "app.kpiAllDocs": "All Document Box",
   "app.menuMyApproval": "My Approvals",
   "app.menuMyDocs": "My Documents",
@@ -286,7 +286,7 @@
   "app.stApproved": "Approved",
   "app.stRejected": "Rejected",
   "app.loading": "Loading approval documents...",
-  "app.noDocs": "No approval documents found.",
+  "app.noDocs": "No approval documents to display.",
   "코드빌더 Dashboard": "CodeBuilder Dashboard",
   "내 캘린더 통합 캘린더": "My Calendar / Integrated Calendar",
   "내 캘린더": "My Calendar",
@@ -1567,7 +1567,7 @@
   "알람 센터": "알람 센터",
   "알람 지우기": "알람 지우기",
   "모두 지우기": "모두 지우기",
-  "app.aiBriefingBadge": "COBIL AI Approval Summary Briefing",
+  "app.aiBriefingBadge": "COBIL AI Approval Briefing",
   "app.urgencyHigh": "Urgent Approval",
   "제목 없음": "제목 없음",
   "기안자": "기안자",
@@ -2652,5 +2652,9 @@
   "/월": "/월",
   "/ 월 (VAT 포함)": "/ 월 (VAT 포함)",
   "/finance?tab=expenses": "/finance?tab=expenses",
-  "/개": "/개"
+  "/개": "/개",
+  "app.processedTime": "Processed Time",
+  "app.btnReject": "Reject",
+  "app.btnApprove": "Approve",
+  "sub.warehouse.branch-transfer": "Branch Stock Transfer"
 }
