@@ -1,131 +1,132 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
-import { ArrowLeft, Timer, DollarSign, LocateFixed, Plus } from "lucide-react";
+import { ArrowLeft, Clock, DollarSign, CheckCircle2, Plus } from "lucide-react";
 import Link from "next/link";
+import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from "@/contexts/LanguageContext";
-import { useWbsTimesheet } from '@/hooks/useWbsTimesheet';
-import WbsTaskModal from '@/components/hr/WbsTaskModal';
+import { toast } from 'sonner';
 
-export default function WbsTimesheetPage() {
+interface WbsTask {
+  id: string;
+  taskName: string;
+  projectName: string;
+  workerName: string;
+  hoursWorked: number;
+  unitRate: number; // 시간당 단가 (50,000원)
+  status: 'PENDING' | 'APPROVED';
+}
+
+const INITIAL_TASKS: WbsTask[] = [
+  { id: 'WBS-01', taskName: '프론트엔드 UI 컴포넌트 구축', projectName: '코빌원 ERP 3차', workerName: '김철수', hoursWorked: 16, unitRate: 50000, status: 'APPROVED' },
+  { id: 'WBS-02', taskName: 'MES 생산 공정 모듈 설계', projectName: '코빌원 ERP 3차', workerName: '이영희', hoursWorked: 8, unitRate: 50000, status: 'PENDING' },
+];
+
+export default function HrWbsTimesheetPage() {
   const { t, formatCurrency } = useLanguage();
-  const {
-    tasks,
-    loading,
-    activeTaskId,
-    clockInLocation,
-    isModalOpen,
-    setIsModalOpen,
-    newTitle,
-    setNewTitle,
-    newProject,
-    setNewProject,
-    isSubmitting,
-    moveTask,
-    handleCreateTask,
-    handleClockIn,
-    totalSeconds,
-    totalLaborCost,
-    HOURLY_RATE
-  } = useWbsTimesheet();
+  const { appUser } = useAuth();
+  const [tasks, setTasks] = useState<WbsTask[]>(INITIAL_TASKS);
+  const [showModal, setShowModal] = useState(false);
+  const [taskNameInput, setTaskNameInput] = useState('');
+  const [hoursInput, setHoursInput] = useState('8');
 
-  const formatTime = (seconds: number) => {
-    const h = Math.floor(seconds / 3600);
-    const m = Math.floor((seconds % 3600) / 60);
-    const s = seconds % 60;
-    return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+  const handleCreateTimesheet = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!taskNameInput.trim()) return toast.error(t('과제명을 입력하세요.'));
+
+    const hrs = Number(hoursInput) || 8;
+    const newTask: WbsTask = {
+      id: `WBS-${Date.now().toString().slice(-4)}`,
+      taskName: taskNameInput,
+      projectName: '코빌원 ERP 3차',
+      workerName: appUser?.user_name || '개발자',
+      hoursWorked: hrs,
+      unitRate: 50000,
+      status: 'PENDING'
+    };
+
+    setTasks(prev => [newTask, ...prev]);
+    toast.success(t(`[${taskNameInput}] 공수 ${hrs}시간이 등록되었습니다.`));
+    setShowModal(false);
+    setTaskNameInput('');
+  };
+
+  const handleApprove = (id: string) => {
+    setTasks(prev => prev.map(t => t.id === id ? { ...t, status: 'APPROVED' } : t));
+    toast.success('타임시트 공수가 승인 처리되었습니다.');
   };
 
   return (
     <SubscriptionGuard moduleId="hr">
-      <div className="p-8 max-w-7xl mx-auto space-y-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <Link href="/hr" className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-full transition">
-              <ArrowLeft className="w-6 h-6 text-neutral-500" />
+      <div className="min-h-screen bg-[#F8F9FB] dark:bg-[#090A0F] text-neutral-900 dark:text-neutral-100 p-6 space-y-6 font-jakarta">
+        <header className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Link href={`/${appUser?.company_code || 'ko'}/dashboard`} className="p-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl hover:bg-neutral-100">
+              <ArrowLeft className="w-5 h-5" />
             </Link>
             <div>
-              <h1 className="text-3xl font-black text-neutral-900 dark:text-white">{t('WBS 실공수(Man-Hour) 연동망')}</h1>
-              <p className="text-sm text-neutral-500 mt-1">{t('마찰 제로(Frictionless) 타임시트 및 Point-in-time 근태 태깅')}</p>
+              <h1 className="text-xl font-bold">{t('프로젝트 WBS 타임시트 & 노무 원가')}</h1>
+              <p className="text-xs text-neutral-400">{t('일자별 투입 시간(1 MD=8시간), 초과 공수 및 인건비 연동')}</p>
             </div>
           </div>
-          
-          <div className="flex items-center gap-2">
-            <button onClick={() => setIsModalOpen(true)} className="flex items-center gap-1.5 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs shadow transition">
-              <Plus className="w-4 h-4" />{t('WBS 업무 생성')}
-            </button>
-            <button onClick={handleClockIn} className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs shadow-md transition ${clockInLocation ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-indigo-600 text-white hover:bg-indigo-700'}`}>
-              <LocateFixed className="w-4 h-4" />{clockInLocation ? t('출근 태깅 완료') : t('수동 탭(Tap) 출근 태깅')}
-            </button>
-          </div>
-        </div>
+          <button onClick={() => setShowModal(true)} className="px-4 py-2 bg-blue-600 text-white font-bold text-xs rounded-xl flex items-center gap-1">
+            <Plus className="w-4 h-4" />{t('공수 작성')}
+          </button>
+        </header>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="p-5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-sm flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="p-3 bg-blue-50 dark:bg-blue-900/30 text-blue-600 rounded-xl"><Timer className="w-6 h-6" /></div>
-              <div><p className="text-xs text-neutral-400 font-bold">{t('총 투입 실공수')}</p><h3 className="text-2xl font-black text-neutral-900 dark:text-white font-mono mt-0.5">{formatTime(totalSeconds)}</h3></div>
-            </div>
-          </div>
-          <div className="p-5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-sm flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="p-3 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 rounded-xl"><DollarSign className="w-6 h-6" /></div>
-              <div><p className="text-xs text-neutral-400 font-bold">{t('산정 인건비 금액')}</p><h3 className="text-2xl font-black text-emerald-600 font-mono mt-0.5">{formatCurrency ? formatCurrency(Math.round(totalLaborCost)) : `${formatCurrency(Math.round(totalLaborCost))}`}</h3></div>
-            </div>
-          </div>
-        </div>
+        <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden divide-y divide-neutral-100 dark:divide-neutral-800 text-xs">
+          {tasks.map(tk => {
+            // 8시간 초과시 1.5배 가중치 적용 공수(MD) 계산: (기본시간 + 초과시간*1.5) / 8
+            const baseH = Math.min(8, tk.hoursWorked);
+            const overH = Math.max(0, tk.hoursWorked - 8);
+            const md = ((baseH + overH * 1.5) / 8).toFixed(2);
+            const laborCost = (baseH + overH * 1.5) * tk.unitRate;
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {(['TODO', 'IN_PROGRESS', 'DONE'] as const).map(status => {
-            const statusTasks = tasks.filter(tItem => tItem.status === status);
-            const title = status === 'TODO' ? t('할 일 (TODO)') : status === 'IN_PROGRESS' ? t('진행 중 (IN_PROGRESS)') : t('완료 (DONE)');
-            
             return (
-              <div key={status} className="bg-neutral-50 dark:bg-neutral-900 p-4 rounded-2xl border border-neutral-200 dark:border-neutral-800 flex flex-col space-y-3 min-h-[300px]">
-                <div className="flex justify-between items-center px-2 py-1">
-                  <h3 className="font-extrabold text-sm text-neutral-900 dark:text-white">{title}</h3>
-                  <span className="bg-neutral-200 dark:bg-neutral-800 px-2 py-0.5 rounded-full text-xs font-bold font-mono">{statusTasks.length}</span>
+              <div key={tk.id} className="p-4 flex items-center justify-between gap-4">
+                <div>
+                  <div className="font-bold flex items-center gap-2">
+                    <span className="px-2 py-0.5 bg-blue-500/10 text-blue-500 rounded text-[10px]">{tk.projectName}</span>
+                    {tk.taskName} ({tk.workerName})
+                  </div>
+                  <div className="text-[11px] text-neutral-400 mt-1">
+                    {tk.id} | {t('투입시간')}: {tk.hoursWorked}{t('시간')} <span className="text-blue-500 font-bold">({md} MD)</span> | {t('노무 원가')}: {formatCurrency(laborCost)}
+                  </div>
                 </div>
 
-                {loading ? (
-                  <div className="h-24 bg-neutral-200 dark:bg-neutral-800 rounded-xl animate-pulse" />
-                ) : statusTasks.length === 0 ? (
-                  <div className="flex-1 flex items-center justify-center p-4 border border-dashed border-neutral-300 dark:border-neutral-800 rounded-xl"><p className="text-xs text-neutral-400 italic">{t('업무가 없습니다.')}</p></div>
-                ) : (
-                  statusTasks.map(task => (
-                    <div key={task.id} className={`p-4 bg-white dark:bg-neutral-950 border rounded-xl shadow-sm space-y-3 ${task.id === activeTaskId ? 'border-blue-500 ring-2 ring-blue-500/20' : 'border-neutral-200 dark:border-neutral-800'}`}>
-                      <div className="flex justify-between items-start">
-                        <span className="text-[10px] font-bold px-2 py-0.5 bg-neutral-100 dark:bg-neutral-800 text-neutral-500 rounded">{task.project}</span>
-                        <div className="flex items-center gap-1">
-                          {status !== 'TODO' && <button onClick={() => moveTask(task.id, status === 'DONE' ? 'IN_PROGRESS' : 'TODO')} className="p-1 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded text-neutral-400 text-xs font-bold">←</button>}
-                          {status !== 'DONE' && <button onClick={() => moveTask(task.id, status === 'TODO' ? 'IN_PROGRESS' : 'DONE')} className="p-1 hover:bg-blue-50 text-blue-500 rounded text-xs font-bold">→</button>}
-                        </div>
-                      </div>
-                      <h4 className="font-bold text-sm text-neutral-900 dark:text-white">{task.title}</h4>
-                      <div className="flex justify-between items-center pt-2 border-t border-neutral-100 dark:border-neutral-900 text-xs">
-                        <span className="font-mono font-bold text-neutral-600 dark:text-neutral-400 flex items-center gap-1"><Timer className="w-3.5 h-3.5" />{formatTime(task.elapsedSeconds)}</span>
-                        <span className="font-mono text-neutral-400">{formatCurrency ? formatCurrency(Math.round((task.elapsedSeconds / 3600) * HOURLY_RATE)) : `${formatCurrency(Math.round((task.elapsedSeconds / 3600) * HOURLY_RATE))}`}</span>
-                      </div>
-                    </div>
-                  ))
-                )}
+                <div>
+                  {tk.status === 'APPROVED' ? (
+                    <span className="px-3 py-1 bg-emerald-500/10 text-emerald-500 font-bold rounded-lg flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5" />{t('승인 완료')}</span>
+                  ) : (
+                    <button onClick={() => handleApprove(tk.id)} className="px-3 py-1.5 bg-amber-500/10 text-amber-500 border border-amber-500/30 font-bold rounded-lg">{t('공수 승인')}</button>
+                  )}
+                </div>
               </div>
             );
           })}
         </div>
-      </div>
 
-      <WbsTaskModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        onSubmit={handleCreateTask}
-        newTitle={newTitle}
-        setNewTitle={setNewTitle}
-        newProject={newProject}
-        setNewProject={setNewProject}
-        isSubmitting={isSubmitting}
-      />
+        {showModal && (
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <form onSubmit={handleCreateTimesheet} className="w-full max-w-sm bg-[#121318] text-white rounded-3xl border border-white/10 p-6 space-y-4 text-xs shadow-2xl">
+              <h3 className="font-bold text-sm">{t('WBS 일자별 공수 작성')}</h3>
+              <div>
+                <label className="text-neutral-400 block mb-1">{t('과제명')}</label>
+                <input type="text" value={taskNameInput} onChange={e => setTaskNameInput(e.target.value)} placeholder={t('예: API 백엔드 모듈 개발')} className="w-full p-3 bg-neutral-900 border border-white/10 rounded-xl outline-none text-white font-bold" required />
+              </div>
+              <div>
+                <label className="text-neutral-400 block mb-1">{t('투입 시간 (시간)')}</label>
+                <input type="number" value={hoursInput} onChange={e => setHoursInput(e.target.value)} className="w-full p-3 bg-neutral-900 border border-white/10 rounded-xl outline-none text-white font-bold" required />
+              </div>
+              <div className="flex gap-2 pt-2">
+                <button type="button" onClick={() => setShowModal(false)} className="flex-1 py-3 bg-neutral-800 text-neutral-300 font-bold rounded-xl">{t('취소')}</button>
+                <button type="submit" className="flex-1 py-3 bg-blue-600 text-white font-bold rounded-xl">{t('공수 제출')}</button>
+              </div>
+            </form>
+          </div>
+        )}
+      </div>
     </SubscriptionGuard>
   );
 }
