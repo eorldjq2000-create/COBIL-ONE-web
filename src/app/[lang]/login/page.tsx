@@ -117,20 +117,27 @@ export default function LoginPage() {
         }
         // ------------------------------
         
-        userData = userDoc.data();
+        const isMobileDevice = typeof window !== 'undefined' && (/Mobile|Android|iP(hone|od|ad)/i.test(navigator.userAgent) || window.innerWidth < 768);
+        const targetPath = isMobileDevice 
+          ? `/${lang.toLowerCase()}/mobile/dashboard` 
+          : `/${lang.toLowerCase()}/dashboard`;
+
         if (userData?.role === 'admin') {
           toast.error("관리자 전용 웹앱을 통해 로그인해주세요.");
           await auth.signOut();
           return;
         } else {
           toast.success("계정 확인 중...");
-          router.push(`/${lang.toLowerCase()}/dashboard`);
+          router.push(targetPath);
         }
       } catch (dbError) {
         console.error("Database operation failed during login:", dbError);
-        // If DB fails, they are still authenticated. We can redirect to home or show a specific error.
+        const isMobileDevice = typeof window !== 'undefined' && (/Mobile|Android|iP(hone|od|ad)/i.test(navigator.userAgent) || window.innerWidth < 768);
+        const targetPath = isMobileDevice 
+          ? `/${lang.toLowerCase()}/mobile/dashboard` 
+          : `/${lang.toLowerCase()}/dashboard`;
         toast.success("로그인 성공 (일부 정보 불러오기 실패)");
-        router.push(`/${lang.toLowerCase()}/dashboard`);
+        router.push(targetPath);
       }
     } catch (error: any) {
       console.error("Login auth error:", error);

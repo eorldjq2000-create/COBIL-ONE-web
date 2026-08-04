@@ -14,7 +14,7 @@ export default function MobilePillTabBar() {
   const lang = params?.lang || 'ko';
 
   const tabs = [
-    { name: 'Home', label: t('홈'), icon: Home, href: `/${lang}/mobile`, normalizedHref: '/mobile' },
+    { name: 'Home', label: t('홈'), icon: Home, href: `/${lang}/mobile/dashboard`, normalizedHref: '/mobile/dashboard' },
     { name: 'Search', label: t('검색'), icon: Search, href: `/${lang}/mobile/search`, normalizedHref: '/mobile/search' },
     { name: 'Alerts', label: t('알림'), icon: Bell, href: `/${lang}/mobile/notifications`, normalizedHref: '/mobile/notifications' },
     { name: 'Settings', label: t('설정'), icon: Settings, href: `/${lang}/mobile/settings`, normalizedHref: '/mobile/settings' },

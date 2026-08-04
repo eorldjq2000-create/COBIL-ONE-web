@@ -34,48 +34,33 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // 2. 어드민 경로 보안 체크 (Stealth 404)
-  const isAdminRoute = /^\/(?:ko|en|ja|zh)?\/?(warehouse|finance|hr|sales|scm|settings|production|dashboard|crm)(\/.*)?$/i.test(pathname);
-  
   let token = request.cookies.get('next-auth.session-token')?.value ||
               request.cookies.get('session')?.value ||
               request.cookies.get('session_token')?.value ||
               request.headers.get('authorization');
 
-  if (isAdminRoute && !token) {
-    const ip = request.headers.get('x-forwarded-for') || 'Unknown';
-    // Send alert asynchronously without blocking
-    sendSecurityAlert('무단 어드민 경로 접근 시도 차단 (Stealth 404 처리됨)', {
-      reqUrl: request.url,
-      ip,
-      action: 'Unauthorized Access Attempt'
-    }).catch(console.error);
-
-    return new NextResponse('Not Found', {
-      status: 404,
-      headers: {
-        'X-Robots-Tag': 'noindex, nofollow, noarchive, nosnippet',
-        'Content-Type': 'text/plain; charset=utf-8',
-      },
-    });
-  }
-
-  const PUBLIC_PATHS = ['/'];
-
-  // 3. 모바일 강제 리다이렉션 로직
   const normalizedPath = pathname.length > 1 && pathname.endsWith('/') 
     ? pathname.slice(0, -1) 
     : pathname;
 
+  // 2. /mobile 직하위 접근 시 /mobile/dashboard로 자동 리다이렉트 (404 방지)
+  const isMobileRoot = normalizedPath === '/mobile' || locales.some(locale => normalizedPath === `/${locale}/mobile`);
+  if (isMobileRoot) {
+    const locale = getLocale(request);
+    url.pathname = `/${locale}/mobile/dashboard`;
+    return NextResponse.redirect(url);
+  }
+
+  const PUBLIC_PATHS = ['/'];
   const isMobilePath = normalizedPath.includes('/mobile');
-  const isAuthPath = AUTH_PATHS.some(p => normalizedPath.startsWith(p) || normalizedPath.startsWith(`/${defaultLocale}${p}`));
-  
+  const isAuthPath = AUTH_PATHS.some(p => normalizedPath.startsWith(p) || locales.some(locale => normalizedPath.startsWith(`/${locale}${p}`)));
   const isLandingPage = normalizedPath === '/' || locales.some(locale => normalizedPath === `/${locale}`);
   const isPublicPath = isLandingPage || PUBLIC_PATHS.some(p => {
     return normalizedPath === p || 
            locales.some(locale => normalizedPath === `/${locale}${p}` || normalizedPath.startsWith(`/${locale}${p}/`));
   });
 
+  // 3. 모바일 접속자 감지 및 전용 경로 리다이렉션 (Stealth 404보다 우선 처리)
   if (!isAuthPath && !isMobilePath && !isPublicPath) {
     const userAgent = request.headers.get('user-agent') || '';
     const isMobile = /Mobile|Android|iP(hone|od|ad)|IEMobile|BlackBerry|Kindle|Silk-Accelerated|(hpw|web)OS|Opera M(obi|ini)/i.test(userAgent);
@@ -91,6 +76,26 @@ export async function middleware(request: NextRequest) {
       response.headers.set('Vary', 'User-Agent');
       return response;
     }
+  }
+
+  // 4. 어드민 경로 보안 체크 (Stealth 404)
+  const isAdminRoute = /^\/(?:ko|en|ja|zh)?\/?(warehouse|finance|hr|sales|scm|settings|production|dashboard|crm)(\/.*)?$/i.test(pathname);
+
+  if (isAdminRoute && !token) {
+    const ip = request.headers.get('x-forwarded-for') || 'Unknown';
+    sendSecurityAlert('무단 어드민 경로 접근 시도 차단 (Stealth 404 처리됨)', {
+      reqUrl: request.url,
+      ip,
+      action: 'Unauthorized Access Attempt'
+    }).catch(console.error);
+
+    return new NextResponse('Not Found', {
+      status: 404,
+      headers: {
+        'X-Robots-Tag': 'noindex, nofollow, noarchive, nosnippet',
+        'Content-Type': 'text/plain; charset=utf-8',
+      },
+    });
   }
 
   // 4. 다국어(i18n) 라우팅 로직
