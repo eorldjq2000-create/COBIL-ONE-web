@@ -19,39 +19,30 @@ export class OfflineSyncEngine {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       return raw ? JSON.parse(raw) : [];
-    } catch (e) {
-      return [];
-    }
+    } catch { return []; }
   }
 
   private static saveQueue(queue: PendingTransaction[]) {
     if (typeof window === 'undefined') return;
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(queue));
-    } catch (e) {
-      console.error("Storage error:", e);
-    }
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(queue)); } catch {}
+  }
+
+  public static getAllItems(): PendingTransaction[] {
+    return this.getQueue();
+  }
+
+  public static removeItem(id: string): boolean {
+    const queue = this.getQueue().filter(item => item.id !== id);
+    this.saveQueue(queue);
+    return true;
   }
 
   public static async enqueue(collectionName: string, docData: any): Promise<string> {
     const id = docData.id || `TX-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    const item: PendingTransaction = {
-      id,
-      collectionName,
-      docData: { ...docData, id },
-      retryCount: 0,
-      timestamp: Date.now()
-    };
-
     const queue = this.getQueue();
-    queue.push(item);
+    queue.push({ id, collectionName, docData: { ...docData, id }, retryCount: 0, timestamp: Date.now() });
     this.saveQueue(queue);
-
-    // Try immediate sync if online
-    if (navigator.onLine) {
-      this.processQueue();
-    }
-
+    if (navigator.onLine) this.processQueue();
     return id;
   }
 
@@ -66,20 +57,12 @@ export class OfflineSyncEngine {
 
     for (const item of queue) {
       try {
-        await setDoc(doc(db, item.collectionName, item.id), {
-          ...item.docData,
-          syncedAt: serverTimestamp()
-        }, { merge: true });
+        await setDoc(doc(db, item.collectionName, item.id), { ...item.docData, syncedAt: serverTimestamp() }, { merge: true });
         successCount++;
-      } catch (err) {
-        console.warn(`Sync failed for ${item.id}, retrying with exponential backoff`, err);
+      } catch {
         item.retryCount += 1;
         failCount++;
-
-        // Exponential backoff retry limit (max 4 retries)
-        if (item.retryCount < 4) {
-          remainingQueue.push(item);
-        }
+        if (item.retryCount < 4) remainingQueue.push(item);
       }
     }
 
