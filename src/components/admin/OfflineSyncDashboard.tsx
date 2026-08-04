@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
-import { RefreshCw, Wifi, WifiOff, Database, ListFilter } from 'lucide-react';
+import { RefreshCw, Wifi, WifiOff, Database, ListFilter, CheckCircle2 } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { OfflineSyncEngine } from '@/lib/offline/OfflineSyncEngine';
 import { toast } from 'sonner';
@@ -13,6 +13,7 @@ export default function OfflineSyncDashboard() {
   const [syncing, setSyncing] = useState(false);
   const [isOnline, setIsOnline] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [syncSummary, setSyncSummary] = useState<Record<string, number> | null>(null);
 
   const updateStatus = () => {
     setPendingCount(OfflineSyncEngine.getPendingCount());
@@ -36,8 +37,10 @@ export default function OfflineSyncDashboard() {
     setSyncing(true);
     try {
       const res = await OfflineSyncEngine.processQueue();
-      if (res.successCount > 0) toast.success(t(`${res.successCount}건의 오프라인 데이터가 서버로 동기화되었습니다.`));
-      else toast.info(t('동기화할 오프라인 데이터가 없습니다.'));
+      if (res.successCount > 0) {
+        setSyncSummary(res.summary);
+        toast.success(t(`${res.successCount}건의 오프라인 데이터가 서버로 동기화되었습니다.`));
+      } else toast.info(t('동기화할 오프라인 데이터가 없습니다.'));
       updateStatus();
     } catch { toast.error(t('동기화 처리 중 오류가 발생했습니다.')); }
     finally { setSyncing(false); }
@@ -62,12 +65,20 @@ export default function OfflineSyncDashboard() {
           </div>
         </div>
 
+        {syncSummary && (
+          <div className="p-3.5 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl text-xs text-emerald-300 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+              <span>{t('병합 요약: ')}{Object.entries(syncSummary).map(([k, v]) => `${k.split('/').pop()} ${v}건`).join(', ')} {t('성공')}</span>
+            </div>
+            <button onClick={() => setSyncSummary(null)} className="text-[11px] font-bold text-emerald-400 underline">{t('닫기')}</button>
+          </div>
+        )}
+
         <div className="p-4 bg-neutral-50 dark:bg-neutral-950 rounded-2xl border border-neutral-200/60 dark:border-neutral-800/80 flex items-center justify-between text-xs">
           <div>
             <div className="font-bold text-neutral-800 dark:text-neutral-200">{t('대기 트랜잭션 큐 수량')}</div>
-            <div className="text-neutral-400 text-[11px] mt-0.5">
-              {pendingCount > 0 ? t(`${pendingCount}개의 내역이 동기화 대기 중입니다.`) : t('모든 데이터가 서버와 완전히 동기화되었습니다.')}
-            </div>
+            <div className="text-neutral-400 text-[11px] mt-0.5">{pendingCount > 0 ? t(`${pendingCount}개의 내역이 동기화 대기 중입니다.`) : t('모든 데이터가 서버와 완전히 동기화되었습니다.')}</div>
           </div>
           <div className="flex gap-2">
             <button onClick={() => setIsModalOpen(true)} className="px-3 py-2 bg-neutral-200 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-200 font-bold rounded-xl flex items-center gap-1 hover:bg-neutral-300">
