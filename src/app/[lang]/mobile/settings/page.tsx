@@ -78,8 +78,16 @@ export default function SettingsPage() {
               </div>
               <select
                 value={lang}
-                onChange={(e) => setLang(e.target.value as any)}
-                className="bg-neutral-100 dark:bg-neutral-800 text-xs font-bold text-neutral-800 dark:text-white px-3 py-2 rounded-xl outline-none border-none"
+                onChange={(e) => {
+                  const newLang = e.target.value as any;
+                  setLang(newLang);
+                  const currentPath = window.location.pathname;
+                  const newPath = currentPath.replace(/^\/(ko|en|ja|jp|zh)/i, `/${newLang.toLowerCase()}`);
+                  if (newPath !== currentPath) {
+                    router.push(newPath);
+                  }
+                }}
+                className="bg-neutral-100 dark:bg-neutral-800 text-xs font-bold text-neutral-800 dark:text-white px-3 py-2 rounded-xl outline-none border-none cursor-pointer"
               >
                 <option value="KO">한국어</option>
                 <option value="EN">English</option>
