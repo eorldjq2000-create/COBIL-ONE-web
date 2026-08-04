@@ -72,12 +72,34 @@ export default function MobileDashboard() {
     <div className="min-h-screen bg-[#F8F9FB] text-neutral-900 pb-24 font-jakarta selection:bg-blue-200">
       
       {/* Top Bar */}
-      <header className="sticky top-0 z-40 bg-[#F8F9FB]/80 backdrop-blur-xl px-5 py-4 flex items-center justify-between border-b border-neutral-200/50">
-        <button className="p-2 -ml-2 rounded-full hover:bg-neutral-100 transition-colors">
-          <Menu className="w-6 h-6 text-neutral-800" />
-        </button>
-        <h1 className="text-xl font-extrabold tracking-tight text-neutral-900">COBIL-ONE</h1>
-        <div className="w-10" /> {/* Spacer for centering */}
+      <header className="sticky top-0 z-40 bg-[#F8F9FB]/80 backdrop-blur-xl px-5 py-3 flex items-center justify-between border-b border-neutral-200/50">
+        <div className="flex items-center gap-2">
+          {appUser?.company_logo ? (
+            <img 
+              src={appUser.company_logo} 
+              alt="Company Logo" 
+              className="h-7 w-auto object-contain max-w-[100px]"
+              onError={(e) => {
+                // Fallback 1: Default logo, then Fallback 2: Text Badge
+                (e.target as HTMLElement).style.display = 'none';
+                const parent = (e.target as HTMLElement).parentElement;
+                if (parent && !parent.querySelector('.company-text-avatar')) {
+                  const avatar = document.createElement('span');
+                  avatar.className = 'company-text-avatar px-2 py-1 bg-blue-100 text-blue-800 text-xs font-black rounded-lg';
+                  avatar.innerText = appUser?.company_name || 'COBIL-ONE';
+                  parent.appendChild(avatar);
+                }
+              }}
+            />
+          ) : (
+            <span className="px-2.5 py-1 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-xs font-black rounded-lg shadow-sm">
+              {appUser?.company_name || 'COBIL-ONE'}
+            </span>
+          )}
+        </div>
+
+        <h1 className="text-lg font-black tracking-tight text-neutral-900">COBIL-ONE</h1>
+        <div className="w-8" />
       </header>
 
       <main className="p-5 space-y-6">
@@ -221,7 +243,7 @@ export default function MobileDashboard() {
           </p>
           <button 
             onClick={() => {
-              router.push(`/${lang}/settings?tab=dashboard`);
+              router.push(`/${lang}/mobile/settings`);
             }}
             className="text-blue-600 hover:text-blue-700 font-bold text-xs underline underline-offset-4 decoration-blue-200 transition-colors"
           >

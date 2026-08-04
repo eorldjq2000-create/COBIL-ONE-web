@@ -2,11 +2,9 @@
 
 import React, { useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { Search, Lock, Box, LayoutDashboard, Briefcase } from 'lucide-react';
-// import { useAuth } from '@/contexts/AuthContext'; 
-
-// Dummy subscription data
-const MOCK_SUBSCRIBED_MODULES = ['finance', 'sales', 'warehouse', 'production', 'approval'];
+import { useAuth } from '@/contexts/AuthContext';
+import { Search, Lock, Box, LayoutDashboard, Briefcase, ChevronRight, ShieldAlert } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 
 const ALL_SEARCHABLE_MODULES = [
   { id: 'finance', icon: Briefcase, titleKey: '스마트 회계 & 자금', descKey: '전표 및 장부 관리' },
@@ -17,7 +15,9 @@ const ALL_SEARCHABLE_MODULES = [
 ];
 
 export default function MobileSearch() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const { appUser } = useAuth();
+  const router = useRouter();
   const [query, setQuery] = useState('');
   const [showPaywall, setShowPaywall] = useState<string | null>(null);
 
@@ -27,28 +27,30 @@ export default function MobileSearch() {
   );
 
   const handleModuleClick = (moduleId: string) => {
-    if (!MOCK_SUBSCRIBED_MODULES.includes(moduleId)) {
+    // Check permission or active modules
+    const hasModuleAccess = appUser?.role === 'master' || appUser?.role === 'admin' || (appUser?.activeModules && appUser.activeModules[moduleId]?.status === 'ACTIVE');
+    
+    if (!hasModuleAccess && appUser?.role !== 'master' && appUser?.role !== 'admin') {
       setShowPaywall(moduleId);
     } else {
-      // In a real app, navigate to the module
-      alert(t('해당 모듈로 이동합니다.'));
+      router.push(`/${lang}/${moduleId}`);
     }
   };
 
   return (
-    <div className="min-h-full pb-8 p-5 space-y-6">
+    <div className="min-h-screen bg-[#F8F9FB] dark:bg-[#090A0F] text-neutral-900 dark:text-neutral-100 font-jakarta pb-28 p-5 space-y-6">
       <div className="pt-2">
-        <h1 className="text-2xl font-bold font-jakarta tracking-tight text-white mb-4">{t('통합 검색')}</h1>
+        <h1 className="text-2xl font-black tracking-tight text-neutral-900 dark:text-white mb-4">{t('통합 검색')}</h1>
         
         {/* Search Input */}
         <div className="relative">
-          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-            <Search className="h-5 w-5 text-gray-400" />
+          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+            <Search className="h-4 w-4 text-neutral-400" />
           </div>
           <input
             type="text"
-            className="block w-full pl-10 pr-3 py-3 border-none rounded-2xl leading-5 bg-white/10 text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 sm:text-sm backdrop-blur-md transition-all"
-            placeholder={t('원하시는 기능이나 모듈을 검색하세요')}
+            className="block w-full pl-10 pr-4 py-3.5 border border-neutral-200/80 dark:border-neutral-800 rounded-2xl bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm shadow-sm transition-all"
+            placeholder={t('원하시는 기능이나 모듈을 검색하세요...')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -58,27 +60,29 @@ export default function MobileSearch() {
       {/* Search Results */}
       <div className="space-y-3">
         {filteredModules.map(mod => {
-          const isSubscribed = MOCK_SUBSCRIBED_MODULES.includes(mod.id);
+          const isSubscribed = appUser?.role === 'master' || appUser?.role === 'admin' || (appUser?.activeModules && appUser.activeModules[mod.id]?.status === 'ACTIVE');
           const Icon = mod.icon;
           
           return (
             <button
               key={mod.id}
               onClick={() => handleModuleClick(mod.id)}
-              className="w-full flex items-center justify-between p-4 bg-white/5 rounded-2xl border border-white/5 hover:bg-white/10 transition-colors text-left"
+              className="w-full flex items-center justify-between p-4 bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200/60 dark:border-neutral-800 hover:border-blue-500/50 shadow-sm transition-all text-left group"
             >
-              <div className="flex items-center gap-4">
-                <div className="p-3 bg-white/10 rounded-xl">
-                  <Icon className="w-5 h-5 text-gray-300" />
+              <div className="flex items-center gap-3.5">
+                <div className="p-3 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-xl">
+                  <Icon className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-white font-medium">{t(mod.titleKey)}</h3>
-                  <p className="text-xs text-gray-400 mt-1">{t(mod.descKey)}</p>
+                  <h3 className="text-neutral-900 dark:text-white font-bold text-sm">{t(mod.titleKey)}</h3>
+                  <p className="text-xs text-neutral-400 mt-0.5">{t(mod.descKey)}</p>
                 </div>
               </div>
               
-              {!isSubscribed && (
-                <Lock className="w-4 h-4 text-gray-500" />
+              {isSubscribed ? (
+                <ChevronRight className="w-4 h-4 text-neutral-400 group-hover:text-blue-500 transition-colors" />
+              ) : (
+                <Lock className="w-4 h-4 text-amber-500" />
               )}
             </button>
           );
@@ -88,25 +92,20 @@ export default function MobileSearch() {
       {/* Paywall Modal */}
       {showPaywall && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="bg-[#121214] border border-white/10 rounded-3xl p-6 w-full max-w-sm text-center space-y-4 shadow-2xl">
-            <div className="w-16 h-16 bg-blue-500/10 rounded-full flex items-center justify-center mx-auto mb-2">
-              <Lock className="w-8 h-8 text-blue-400" />
+          <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-6 w-full max-w-sm text-center space-y-4 shadow-2xl">
+            <div className="w-14 h-14 bg-amber-500/10 rounded-full flex items-center justify-center mx-auto mb-2">
+              <Lock className="w-7 h-7 text-amber-500" />
             </div>
-            <h2 className="text-xl font-bold text-white">{t('구독이 필요한 기능입니다')}</h2>
-            <p className="text-sm text-gray-400">
+            <h2 className="text-lg font-bold text-neutral-900 dark:text-white">{t('구독이 필요한 기능입니다')}</h2>
+            <p className="text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed">
               {t('해당 모듈을 사용하시려면 스토어에서 추가 구독을 진행해 주세요. 비즈니스 효율을 극대화할 수 있습니다.')}
             </p>
-            <div className="pt-4 flex gap-3">
+            <div className="pt-2 flex gap-2">
               <button 
                 onClick={() => setShowPaywall(null)}
-                className="flex-1 py-3 px-4 rounded-xl font-medium text-gray-300 bg-white/5 hover:bg-white/10 transition-colors"
+                className="flex-1 py-3 px-4 rounded-xl font-bold text-xs text-neutral-600 dark:text-neutral-400 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 transition-colors"
               >
                 {t('닫기')}
-              </button>
-              <button 
-                className="flex-1 py-3 px-4 rounded-xl font-medium text-white bg-blue-600 hover:bg-blue-500 transition-colors shadow-lg shadow-blue-500/20"
-              >
-                {t('알아보기')}
               </button>
             </div>
           </div>
