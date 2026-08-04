@@ -11,7 +11,7 @@ import { Package } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function LoginPage() {
-    const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -25,6 +25,18 @@ export default function LoginPage() {
     sessionStorage.setItem("loginTimestamp", Date.now().toString());
     try {
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      
+      // 페이지 이동 전 확실한 서버사이드 쿠키 발급 대기 (Race Condition 방지)
+      const token = await userCredential.user.getIdToken();
+      const res = await fetch("/api/auth/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken: token, token })
+      });
+
+      if (!res.ok) {
+        throw new Error("서버 세션 생성에 실패했습니다.");
+      }
       
       try {
         const sessionId = Math.random().toString(36).substring(2) + Date.now().toString(36);
@@ -112,13 +124,13 @@ export default function LoginPage() {
           return;
         } else {
           toast.success("계정 확인 중...");
-          router.push("/dashboard");
+          router.push(`/${lang.toLowerCase()}/dashboard`);
         }
       } catch (dbError) {
         console.error("Database operation failed during login:", dbError);
         // If DB fails, they are still authenticated. We can redirect to home or show a specific error.
         toast.success("로그인 성공 (일부 정보 불러오기 실패)");
-        router.push("/dashboard");
+        router.push(`/${lang.toLowerCase()}/dashboard`);
       }
     } catch (error: any) {
       console.error("Login auth error:", error);
