@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
-import { ArrowLeft, ShieldCheck, Lock, Activity, CheckSquare } from "lucide-react";
+import { ArrowLeft, ShieldCheck, Download, Search } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -25,7 +25,6 @@ const INITIAL_LOGS: AuditLogEvent[] = [
 export default function ComplianceSettingsPage() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
-
   const [controls, setControls] = useState<SecurityControls>({
     twoFactorAuth: true,
     ipRestriction: true,
@@ -35,14 +34,34 @@ export default function ComplianceSettingsPage() {
   });
 
   const [auditLogs, setAuditLogs] = useState<AuditLogEvent[]>(INITIAL_LOGS);
+  const [searchQuery, setSearchQuery] = useState('');
 
   const score = calculateSecurityScore(controls);
+
+  const filteredLogs = auditLogs.filter(l =>
+    l.action.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    l.actor.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  // UTF-8 BOM (\uFEFF) 이 주입된 엑셀(CSV) 내보내기 (한글 깨짐 0% 보장)
+  const exportCsv = () => {
+    const headers = ['로그ID', '행위내용', '작성자', '일시', 'IP주소'];
+    const rows = filteredLogs.map(l => [l.id, `"${l.action}"`, `"${l.actor}"`, l.timestamp, l.ip]);
+    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `Audit_Trail_Report_${new Date().toISOString().split('T')[0]}.csv`;
+    link.click();
+    toast.success(t('UTF-8 BOM이 적용된 보안 감사 CSV 리포트가 내보내졌습니다.'));
+  };
 
   const toggleControl = (key: keyof SecurityControls, label: string) => {
     const nextVal = !controls[key];
     setControls(prev => ({ ...prev, [key]: nextVal }));
 
-    // Append-Only WORM 감사 로그 추가 (삭제/수정 불가)
     const newLog: AuditLogEvent = {
       id: `LOG-${Date.now().toString().slice(-4)}`,
       action: `[WORM 감사] ${label} 정책이 ${nextVal ? '활성화' : '비활성화'}됨`,
@@ -65,12 +84,17 @@ export default function ComplianceSettingsPage() {
             </Link>
             <div>
               <h1 className="text-xl font-bold">{t('보안 규정 감사 & WORM 로그 대시보드')}</h1>
-              <p className="text-xs text-neutral-400">{t('100점 만점 보안 진단 스코어 및 무결성 감사 타임라인')}</p>
+              <p className="text-xs text-neutral-400">{t('100점 만점 보안 진단 스코어 및 엑셀(CSV) 감사 내보내기')}</p>
             </div>
           </div>
-          <span className="px-4 py-1.5 bg-emerald-500/10 text-emerald-500 font-black text-sm rounded-full border border-emerald-500/20 shadow-sm">
-            {t('보안 점수')}: {score} / 100{t('점')}
-          </span>
+          <div className="flex items-center gap-2">
+            <button onClick={exportCsv} className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs rounded-xl flex items-center gap-1">
+              <Download className="w-3.5 h-3.5" />{t('감사 리포트 CSV')}
+            </button>
+            <span className="px-4 py-1.5 bg-emerald-500/10 text-emerald-500 font-black text-sm rounded-full border border-emerald-500/20">
+              {score} / 100{t('점')}
+            </span>
+          </div>
         </header>
 
         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 space-y-3 text-xs">
@@ -85,32 +109,25 @@ export default function ComplianceSettingsPage() {
             ].map(item => (
               <label key={item.key} className="flex items-center justify-between p-3 bg-neutral-50 dark:bg-neutral-950 rounded-xl border border-neutral-100 dark:border-neutral-800 cursor-pointer">
                 <span className="font-bold text-neutral-700 dark:text-neutral-300">{t(item.label)}</span>
-                <input
-                  type="checkbox"
-                  checked={controls[item.key as keyof SecurityControls]}
-                  onChange={() => toggleControl(item.key as keyof SecurityControls, item.label)}
-                  className="w-4 h-4 accent-blue-600 rounded"
-                />
+                <input type="checkbox" checked={controls[item.key as keyof SecurityControls]} onChange={() => toggleControl(item.key as keyof SecurityControls, item.label)} className="w-4 h-4 accent-blue-600 rounded" />
               </label>
             ))}
           </div>
         </div>
 
         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 space-y-3 text-xs">
-          <h3 className="font-bold text-sm border-b border-neutral-100 dark:border-neutral-800 pb-2 flex items-center justify-between">
-            <span>{t('Append-Only 무결성 감사 로그 (WORM)')}</span>
-            <span className="text-[10px] text-neutral-400 font-normal">{t('수정/삭제 불가 규정 준수')}</span>
-          </h3>
+          <div className="flex justify-between items-center border-b border-neutral-100 dark:border-neutral-800 pb-2">
+            <h3 className="font-bold text-sm">{t('Append-Only 무결성 감사 로그 (WORM)')}</h3>
+            <input type="text" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder={t('감사 로그 핀셋 검색...')} className="p-2 bg-neutral-100 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl text-xs outline-none" />
+          </div>
           <div className="space-y-2">
-            {auditLogs.map(log => (
+            {filteredLogs.map(log => (
               <div key={log.id} className="p-3 bg-neutral-50 dark:bg-neutral-950 rounded-xl border border-neutral-100 dark:border-neutral-800 flex justify-between items-center text-[11px]">
                 <div>
                   <span className="font-bold text-blue-500 mr-2">[{log.id}]</span>
                   <span>{log.action}</span>
                 </div>
-                <div className="text-neutral-400 font-mono text-[10px]">
-                  {log.actor} | {log.timestamp} ({log.ip})
-                </div>
+                <div className="text-neutral-400 font-mono text-[10px]">{log.actor} | {log.timestamp} ({log.ip})</div>
               </div>
             ))}
           </div>
