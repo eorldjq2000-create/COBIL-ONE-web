@@ -28,21 +28,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "유효한 인증 토큰이 필요합니다." }, { status: 400 });
     }
 
-    let cookieVal = authToken;
-    let cookieAge = 60 * 60 * 24 * 5;
-
-    try {
-      const { sessionCookie, expiresIn } = await authService.createSessionCookie(authToken);
-      cookieVal = sessionCookie;
-      cookieAge = expiresIn / 1000;
-    } catch (adminErr) {
-      console.warn("Firebase Admin session cookie fallback activated:", adminErr);
-    }
+    const { sessionCookie, expiresIn } = await authService.createSessionCookie(authToken);
 
     const response = NextResponse.json({ success: true }, { status: 200 });
 
-    response.cookies.set("session", cookieVal, {
-      maxAge: cookieAge, 
+    response.cookies.set("session", sessionCookie, {
+      maxAge: expiresIn / 1000, 
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       path: "/",
