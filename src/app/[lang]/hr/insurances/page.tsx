@@ -1,44 +1,88 @@
 'use client';
 
-import React from 'react';
-import { ApiFallbackView } from '@/components/common/ApiFallbackView';
+import React, { useState } from 'react';
+import SubscriptionGuard from "@/components/SubscriptionGuard";
+import { ArrowLeft, Calculator, Shield, DollarSign, PieChart } from "lucide-react";
+import Link from "next/link";
+import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from "@/contexts/LanguageContext";
+import { calculateDeductions } from '@/lib/insuranceCalculator';
 
-export default function InsurancesFallbackPage() {
-    const { t } = useLanguage();
-  const insuranceOptions = [
-    { label: '4대사회보험 정보연계센터', portalUrl: 'https://www.4insure.or.kr' },
-  ];
+export default function HrInsurancesPage() {
+  const { t, formatCurrency } = useLanguage();
+  const { appUser } = useAuth();
+  const [salaryInput, setSalaryInput] = useState('3500000');
 
-  const handleInsuranceFileUpload = async (file: File, provider: string) => {
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('provider', provider);
-    formData.append('channelType', 'MANUAL_INSURANCE');
-
-    const res = await fetch('/api/finance/fallback', {
-      method: 'POST',
-      body: formData,
-    });
-
-    if (!res.ok) {
-      const errorData = await res.json().catch(() => ({}));
-      throw new Error(errorData.error || `업로드 실패 (${res.status})`);
-    }
-
-    alert('4대보험 수동 고지/산출 내역 처리가 성공적으로 완료되었습니다.');
-  };
+  const calc = calculateDeductions(Number(salaryInput) || 0);
 
   return (
-    <div className="p-8">
-      <h1 className="text-2xl font-bold mb-6">{t('4대보험 수동 폴백')}</h1>
-      <ApiFallbackView
-        title={t('4대보험 산출 내역 수동 연동')}
-        description={t('공단 스크래핑 오류로 인해 자동 수집이 지연되고 있습니다. 공단 포털에서 다운로드한 엑셀(CSV) 명세서를 업로드하여 주십시오. (주민등록번호는 브라우저 단에서 안전하게 마스킹됩니다)')}
-        dropdownOptions={insuranceOptions}
-        onFileUpload={handleInsuranceFileUpload}
-        channelType="MANUAL_INSURANCE"
-      />
-    </div>
+    <SubscriptionGuard moduleId="hr">
+      <div className="min-h-screen bg-[#F8F9FB] dark:bg-[#090A0F] text-neutral-900 dark:text-neutral-100 p-6 space-y-6 font-jakarta">
+        <header className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Link href={`/${appUser?.company_code || 'ko'}/dashboard`} className="p-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl hover:bg-neutral-100">
+              <ArrowLeft className="w-5 h-5" />
+            </Link>
+            <div>
+              <h1 className="text-xl font-bold">{t('4대 보험 정밀 계산기 & 급여 공제')}</h1>
+              <p className="text-xs text-neutral-400">{t('2026년 법정 요율, 장기요양(건강보험*12.95%) 및 실수령액 산출')}</p>
+            </div>
+          </div>
+          <span className="px-3 py-1 bg-emerald-500/10 text-emerald-500 font-bold text-xs rounded-full border border-emerald-500/20">{t('2026 법정 요율')}</span>
+        </header>
+
+        <div className="p-5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl space-y-3">
+          <label className="block text-xs font-bold text-neutral-400">{t('월 과세 급여 입력 (원)')}</label>
+          <input
+            type="number"
+            value={salaryInput}
+            onChange={e => setSalaryInput(e.target.value)}
+            className="w-full p-4 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl text-lg font-black text-blue-600 dark:text-blue-400 outline-none"
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-4 text-xs font-bold">
+          <div className="p-4 bg-white dark:bg-neutral-900 border rounded-2xl space-y-1">
+            <span className="text-neutral-400">{t('근로자 총 공제액')}</span>
+            <div className="text-base text-red-500">{formatCurrency(calc.totalWorkerDeductions)}</div>
+          </div>
+          <div className="p-4 bg-white dark:bg-neutral-900 border rounded-2xl space-y-1">
+            <span className="text-neutral-400">{t('예상 실수령액')}</span>
+            <div className="text-base text-emerald-500">{formatCurrency(calc.takeHomePay)}</div>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 space-y-3 text-xs">
+          <h3 className="font-bold text-sm text-neutral-800 dark:text-neutral-200 border-b border-neutral-100 dark:border-neutral-800 pb-2">{t('세부 공제 항목 명세')}</h3>
+
+          <div className="space-y-2.5">
+            <div className="flex justify-between items-center">
+              <span>{t('국민연금 (근로자 4.5% / 상·하한 제한)')}</span>
+              <span className="font-bold">{formatCurrency(calc.nationalPension)}</span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span>{t('건강보험 (근로자 3.545%)')}</span>
+              <span className="font-bold">{formatCurrency(calc.healthInsurance)}</span>
+            </div>
+            <div className="flex justify-between items-center text-blue-500 font-bold">
+              <span>{t('장기요양보험 (건강보험료 * 12.95%)')}</span>
+              <span>{formatCurrency(calc.longTermCare)}</span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span>{t('고용보험 (근로자 0.9% / 사업주 0.25%)')}</span>
+              <span className="font-bold">{formatCurrency(calc.employmentInsuranceWorker)} <span className="text-[10px] text-neutral-400">({t('사업주')}: {formatCurrency(calc.employmentInsuranceEmployer)})</span></span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span>{t('근로소득세 (간이세액표 약식)')}</span>
+              <span className="font-bold">{formatCurrency(calc.incomeTax)}</span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span>{t('지방소득세 (소득세의 10%)')}</span>
+              <span className="font-bold">{formatCurrency(calc.localIncomeTax)}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </SubscriptionGuard>
   );
 }
