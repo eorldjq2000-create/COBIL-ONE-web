@@ -37,6 +37,7 @@ export interface AppUser {
   email: string;
   company_code: string | null;
   company_name: string | null;
+  company_logo?: string | null;
   role: "master" | "staff" | "personal" | "admin" | null;
   user_name: string;
   rank?: RankType | null;
