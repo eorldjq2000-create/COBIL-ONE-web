@@ -126,16 +126,36 @@ export default function CinematicLanding() {
       }
     };
 
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement)?.tagName)) return;
+      if (selectedModuleIdx !== null || selectedCoreStrengthIdx !== null) return;
+      if (isAnimating) return;
+
+      if (e.key === 'ArrowDown' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey)) {
+        e.preventDefault();
+        setIsAnimating(true);
+        setStep(prev => Math.min(5, prev + 1));
+        setTimeout(() => setIsAnimating(false), 900);
+      } else if (e.key === 'ArrowUp' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) {
+        e.preventDefault();
+        setIsAnimating(true);
+        setStep(prev => Math.max(0, prev - 1));
+        setTimeout(() => setIsAnimating(false), 900);
+      }
+    };
+
     window.addEventListener('wheel', handleWheel, { passive: false });
     window.addEventListener('touchstart', handleTouchStart, { passive: true });
     window.addEventListener('touchend', handleTouchEnd, { passive: true });
+    window.addEventListener('keydown', handleKeyDown);
 
     return () => {
       window.removeEventListener('wheel', handleWheel);
       window.removeEventListener('touchstart', handleTouchStart);
       window.removeEventListener('touchend', handleTouchEnd);
+      window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [step, isAnimating]);
+  }, [step, isAnimating, selectedModuleIdx, selectedCoreStrengthIdx]);
 
   return (
     <div 
