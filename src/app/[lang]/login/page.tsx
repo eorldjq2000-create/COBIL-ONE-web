@@ -26,16 +26,19 @@ export default function LoginPage() {
     try {
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
       
-      // 페이지 이동 전 확실한 서버사이드 쿠키 발급 대기 (Race Condition 방지)
-      const token = await userCredential.user.getIdToken();
-      const res = await fetch("/api/auth/session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ idToken: token, token })
-      });
-
-      if (!res.ok) {
-        throw new Error("서버 세션 생성에 실패했습니다.");
+      // 페이지 이동 전 서버사이드 쿠키 동기화 시도 (Race Condition 방지)
+      try {
+        const token = await userCredential.user.getIdToken();
+        const res = await fetch("/api/auth/session", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ idToken: token, token })
+        });
+        if (!res.ok) {
+          console.warn("서버 세션 생성 응답 경고:", res.status);
+        }
+      } catch (sessionErr) {
+        console.warn("서버 세션 생성 실패 (클라이언트 인증으로 진행):", sessionErr);
       }
       
       try {

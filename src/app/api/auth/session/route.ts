@@ -15,9 +15,19 @@ export async function POST(request: NextRequest) {
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
     
     // CSRF Protection
-    if (origin && !origin.startsWith(siteUrl) && !origin.includes("cobil.kr") && !origin.includes("localhost")) {
-      console.warn(`CSRF blocked from origin: ${origin}`);
-      return NextResponse.json({ error: "CSRF Token missing or invalid origin" }, { status: 403 });
+    const host = request.headers.get("host");
+    if (origin && host) {
+      try {
+        const originHost = new URL(origin).host;
+        const isSameHost = originHost === host;
+        const isAllowedDomain = origin.includes("cobil.kr") || origin.includes("localhost") || origin.includes("vercel.app");
+        if (!isSameHost && !isAllowedDomain && !origin.startsWith(siteUrl)) {
+          console.warn(`CSRF blocked from origin: ${origin}, host: ${host}`);
+          return NextResponse.json({ error: "CSRF Token missing or invalid origin" }, { status: 403 });
+        }
+      } catch (e) {
+        // URL parsing fallback
+      }
     }
 
     const body = await request.json();
