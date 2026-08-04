@@ -78,24 +78,13 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  // 4. 어드민 경로 보안 체크 (Stealth 404)
+  // 4. 어드민 경로 보안 체크 (미인증 접근 시 로그인 페이지로 자동 리다이렉트)
   const isAdminRoute = /^\/(?:ko|en|ja|zh)?\/?(warehouse|finance|hr|sales|scm|settings|production|dashboard|crm)(\/.*)?$/i.test(pathname);
 
   if (isAdminRoute && !token) {
-    const ip = request.headers.get('x-forwarded-for') || 'Unknown';
-    sendSecurityAlert('무단 어드민 경로 접근 시도 차단 (Stealth 404 처리됨)', {
-      reqUrl: request.url,
-      ip,
-      action: 'Unauthorized Access Attempt'
-    }).catch(console.error);
-
-    return new NextResponse('Not Found', {
-      status: 404,
-      headers: {
-        'X-Robots-Tag': 'noindex, nofollow, noarchive, nosnippet',
-        'Content-Type': 'text/plain; charset=utf-8',
-      },
-    });
+    const locale = getLocale(request);
+    url.pathname = `/${locale}/login`;
+    return NextResponse.redirect(url);
   }
 
   // 4. 다국어(i18n) 라우팅 로직
