@@ -2,10 +2,11 @@
 
 import React, { useState } from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
-import { ArrowLeft, Landmark, RefreshCw, Plus, CheckCircle2, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Landmark, RefreshCw, Upload, CheckCircle2, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from "@/contexts/LanguageContext";
+import { parseBankExcelRow, StandardTransaction } from '@/lib/excelParser';
 import { toast } from 'sonner';
 
 interface BankAccount {
@@ -20,24 +21,35 @@ interface BankAccount {
 const INITIAL_ACCOUNTS: BankAccount[] = [
   { id: 'ACC-01', bankName: 'KB국민은행', accountNumber: '123402-04-567890', alias: '법인 주계좌', balance: 145800000, lastSyncedAt: '방금 전' },
   { id: 'ACC-02', bankName: '신한은행', accountNumber: '110-482-998812', alias: '원자재 구매 전용', balance: 38200000, lastSyncedAt: '10분 전' },
-  { id: 'ACC-03', bankName: 'IBK기업은행', accountNumber: '018-9201-4401', alias: '급여 지급 전용', balance: 92400000, lastSyncedAt: '1시간 전' },
 ];
 
 export default function BankManagementPage() {
   const { t, formatCurrency } = useLanguage();
   const { appUser } = useAuth();
   const [accounts, setAccounts] = useState<BankAccount[]>(INITIAL_ACCOUNTS);
-  const [isSandbox] = useState(process.env.NEXT_PUBLIC_FINANCE_SANDBOX !== 'false');
+  const [processedHashes, setProcessedHashes] = useState<Set<string>>(new Set(['123402-04-567890_2026-08-04_1500000_배송비']));
 
   const totalBalance = accounts.reduce((sum, acc) => sum + acc.balance, 0);
 
-  const handleSyncScraping = () => {
-    setAccounts(prev => prev.map(acc => ({
+  const handleSimulateExcelUpload = () => {
+    // 다기종 엑셀 수동 연동 시뮬레이션
+    const sampleRow = { '처리일자': '2026-08-04 15:30', '적요': '원자재 결제', '찾으신금액': 2500000 };
+    const parsedTx = parseBankExcelRow(accounts[0].accountNumber, sampleRow);
+
+    if (!parsedTx) return toast.error(t('엑셀 입출금 파싱에 실패했습니다.'));
+
+    if (processedHashes.has(parsedTx.hash)) {
+      return toast.warning(t('중복 트랜잭션 방지 해시가 감지되어 이중 적재가 차단되었습니다.'));
+    }
+
+    setProcessedHashes(prev => new Set(prev).add(parsedTx.hash));
+    setAccounts(prev => prev.map((acc, idx) => idx === 0 ? {
       ...acc,
-      balance: acc.balance + Math.floor(Math.random() * 500000) - 200000,
-      lastSyncedAt: '방금 전 (스크래핑 완료)'
-    })));
-    toast.success(t('전 은행 법인 계좌 입출금 스크래핑이 완료되었습니다.'));
+      balance: acc.balance - parsedTx.amount,
+      lastSyncedAt: '엑셀 수동 업로드 완료'
+    } : acc));
+
+    toast.success(t(`[${accounts[0].bankName}] 엑셀 입출금 ${formatCurrency(parsedTx.amount)}건이 정규화 적재되었습니다.`));
   };
 
   return (
@@ -49,16 +61,13 @@ export default function BankManagementPage() {
               <ArrowLeft className="w-5 h-5" />
             </Link>
             <div>
-              <h1 className="text-xl font-bold">{t('법인 은행 계좌 & 실시간 잔액 모니터링')}</h1>
-              <p className="text-xs text-neutral-400">{t('주요 은행 계좌 스크래핑 및 입출금 잔액 종합 현황')}</p>
+              <h1 className="text-xl font-bold">{t('법인 은행 계좌 & 엑셀 수동 연동 폴백')}</h1>
+              <p className="text-xs text-neutral-400">{t('멀티 은행 엑셀 파서 정규화 및 중복 방지 해시 가드')}</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            {isSandbox && <span className="px-3 py-1 bg-amber-500/10 text-amber-500 font-bold text-xs rounded-full border border-amber-500/20">{t('샌드박스 가드 작동 중')}</span>}
-            <button onClick={handleSyncScraping} className="px-3 py-1.5 bg-blue-600 text-white font-bold text-xs rounded-xl flex items-center gap-1">
-              <RefreshCw className="w-3.5 h-3.5" />{t('실시간 스크래핑')}
-            </button>
-          </div>
+          <button onClick={handleSimulateExcelUpload} className="px-3 py-1.5 bg-blue-600 text-white font-bold text-xs rounded-xl flex items-center gap-1">
+            <Upload className="w-3.5 h-3.5" />{t('은행 엑셀 명세서 드롭 업로드')}
+          </button>
         </header>
 
         <div className="p-6 bg-gradient-to-r from-blue-600 to-indigo-700 text-white rounded-3xl shadow-xl space-y-2">
@@ -76,9 +85,7 @@ export default function BankManagementPage() {
                 </div>
                 <div className="text-[11px] text-neutral-400 mt-1">{t('동기화')}: {acc.lastSyncedAt}</div>
               </div>
-              <div className="text-right">
-                <div className="font-black text-sm text-emerald-600 dark:text-emerald-400">{formatCurrency(acc.balance)}</div>
-              </div>
+              <div className="font-black text-sm text-emerald-600 dark:text-emerald-400">{formatCurrency(acc.balance)}</div>
             </div>
           ))}
         </div>

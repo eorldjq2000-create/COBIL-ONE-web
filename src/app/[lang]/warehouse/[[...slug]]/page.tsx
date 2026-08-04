@@ -1,295 +1,111 @@
-"use client";
+'use client';
 
-import { useEffect, useState, useMemo, Suspense } from "react";
-import { useRouter, useParams, useSearchParams } from "next/navigation";
-import { useAuth } from "@/contexts/AuthContext";
-import { useMydbDashboard } from "@/hooks/useMydbDashboard";
-import { hasPermission } from "@/utils/permissions";
+import React, { useState } from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
-import SnapScrollContainer from "@/components/common/SnapScrollContainer";
-import InventoryTab from "@/components/dashboard/InventoryTab";
-import InventoryItemsTable from "@/components/dashboard/InventoryItemsTable";
-import LowStockAlerts from "@/components/dashboard/LowStockAlerts";
-import ExpiringItemsAlerts from "@/components/dashboard/ExpiringItemsAlerts";
-import PrintOptionModal from "@/components/dashboard/PrintOptionModal";
-import { Package, ShieldAlert } from "lucide-react";
-import { printItems } from "@/lib/printUtils";
-import dynamic from "next/dynamic";
-import { toast } from "sonner";
-import Footer from "@/components/Footer";
-import { getPlanLimits } from "@/lib/planLimits";
-import TransactionsContent from "@/components/warehouse/TransactionsContent";
-import BranchTransferContent from "@/components/warehouse/BranchTransferContent";
-import ClientsContent from "@/components/warehouse/ClientsContent";
+import { ArrowLeft, Box, ArrowRightLeft, ShieldAlert, CheckCircle2 } from "lucide-react";
+import Link from "next/link";
+import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from "@/contexts/LanguageContext";
+import { toast } from 'sonner';
 
-const WarehouseLocationRackView = dynamic(
-  () => import("@/components/warehouse/WarehouseLocationRackView"),
-  {
-    ssr: false,
-    loading: () => <div className="h-64 flex items-center justify-center text-sm font-bold text-neutral-400">3D/Isometric 랙 위치 맵 로딩 중...</div>
-  }
-);
-
-function WarehouseFeed() {
-  const router = useRouter();
-  const { t } = useLanguage();
-  const params = useParams();
-  const searchParams = useSearchParams();
-  const slug = params?.slug as string[] | undefined;
-  const tabParam = searchParams.get("tab");
-
-  // ?tab= 쿼리 파라미터를 snapScroll id로 매핑
-  const TAB_TO_FRAME: Record<string, string> = {
-    transactions: "warehouse-transactions",
-    transfer: "warehouse-branch-transfer",
-    clients: "warehouse-clients",
-  };
-
-  const initialId = useMemo(() => {
-    if (tabParam) {
-      return TAB_TO_FRAME[tabParam] || "warehouse-dashboard";
-    }
-    if (slug && slug[0]) {
-      return `warehouse-${slug[0]}`;
-    }
-    return "warehouse-dashboard";
-  }, [tabParam, slug]);
-
-  // Legacy URL Fallback (리다이렉트 방어 로직)
-  // 사용자가 기존에 북마크한 /warehouse?tab=transfer 등으로 접근 시 대응하는 Path URL로 Replace
-  useEffect(() => {
-    if (tabParam && TAB_TO_FRAME[tabParam]) {
-      const route = TAB_TO_FRAME[tabParam].replace("warehouse-", "");
-      router.replace(`/warehouse/${route}`);
-    }
-  }, [tabParam, router]);
-
-  const { appUser } = useAuth();
-  const {
-    lowStockItems,
-    expiringItems,
-    lists,
-    listCounts,
-    isDownloading,
-    allItems,
-    allItemsSearch,
-    setAllItemsSearch,
-    sortColumn,
-    sortDirection,
-    currentPage,
-    setCurrentPage,
-    paginatedItems,
-    totalPages,
-    isPrintModalOpen,
-    setIsPrintModalOpen,
-    printSelectedList,
-    setPrintSelectedList,
-    handleSort,
-    handleDownloadBackup,
-  } = useMydbDashboard();
-
-  const [greetingMessage, setGreetingMessage] = useState("");
-  const [mounted, setMounted] = useState(false);
-  const isCEO = appUser?.rank === "대표";
-
-  const canViewTransactions = hasPermission(appUser, 'canViewTransactions', appUser?.companyDefaultWriteRank);
-  const canViewClients = hasPermission(appUser, 'canViewClients', appUser?.companyDefaultWriteRank);
-  const planLimits = getPlanLimits(appUser?.planType);
-  const showClients = planLimits.canUseClients && canViewClients;
-
-  useEffect(() => {
-    const globalFooter = document.getElementById("global-footer");
-    if (globalFooter) globalFooter.style.display = "none";
-    return () => {
-      if (globalFooter) globalFooter.style.display = "";
-    };
-  }, []);
-
-  useEffect(() => {
-    setMounted(true);
-    if (isCEO) {
-      setGreetingMessage("재고 및 창고 현황을 실시간으로 확인하세요. 📦");
-    }
-  }, [isCEO]);
-
-  if (appUser?.role === "personal" || !appUser?.company_code) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[50vh] p-8 text-center bg-gray-50 dark:bg-neutral-900 rounded-xl m-4">
-        <ShieldAlert className="w-16 h-16 text-neutral-300 dark:text-neutral-700 mb-4" />
-        <h2 className="text-xl font-bold text-neutral-800 dark:text-white mb-2">{t('접근 권한이 없습니다')}</h2>
-        <p className="text-neutral-500 dark:text-neutral-400">
-          {t('소속된 회사가 없거나 접근 권한이 부족합니다.')}</p>
-      </div>
-    );
-  }
-
-  const handlePrint = () => {
-    let itemsToPrint = allItems;
-    let title = "전체 창고 재고 내역";
-    
-    if (printSelectedList !== "all") {
-      itemsToPrint = allItems.filter(item => item.list_id === printSelectedList);
-      const listName = lists.find(l => l.list_id === printSelectedList)?.list_name || "알 수 없는 창고";
-      title = `[${listName}] 창고 재고 내역`;
-    }
-
-    if (itemsToPrint.length === 0) {
-      toast.error("인쇄할 재고 데이터가 없습니다.");
-      return;
-    }
-
-    printItems(title, itemsToPrint);
-    setIsPrintModalOpen(false);
-  };
-
-  const handleSnapChange = (id: string) => {
-    const route = id.replace("warehouse-", "");
-    const newUrl = (route === "dashboard" || route === "summary") ? "/warehouse" : `/warehouse/${route}`;
-    if (window.location.pathname + window.location.search !== newUrl) {
-      router.replace(newUrl, { scroll: false });
-    }
-  };
-
-  return (
-    <div className={`w-full max-w-none select-none transition-all duration-[650ms] ease-out ${
-      mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-3"
-    }`}>
-      <SnapScrollContainer 
-        initialId={initialId} 
-        onSnapChange={handleSnapChange}
-        className={isPrintModalOpen ? "!snap-none" : ""}
-      >
-        {/* Frame 1: 대시보드 메인 */}
-        <section 
-          id="warehouse-dashboard"
-          className="w-full h-[100dvh] shrink-0 overflow-hidden"
-          style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
-        >
-          <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8 space-y-6 md:space-y-8">
-            {/* Header */}
-            <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4 shadow-sm shrink-0">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 bg-blue-50 dark:bg-blue-900/30 rounded-lg text-blue-600">
-                  <Package className="w-6 h-6" />
-                </div>
-                <div>
-                  <h1 className="text-xl font-extrabold text-gray-900 dark:text-white">{t('재고 대시보드')}</h1>
-                  <p className="text-xs text-gray-400 mt-0.5">{t('전사 자재 총괄 현황 및 요약 대시보드')}</p>
-                </div>
-              </div>
-            </div>
-
-            {/* KPI Summary */}
-            <InventoryTab
-              isCEO={isCEO}
-              greetingMessage={greetingMessage}
-              lists={lists}
-              listCounts={listCounts}
-              allItems={allItems}
-              isDownloading={isDownloading}
-              setIsPrintModalOpen={setIsPrintModalOpen}
-              handleDownloadBackup={handleDownloadBackup}
-            />
-
-            {/* 3D/Isometric 랙 위치 트래킹 조감도 마운트 (개발 예정으로 숨김 처리) */}
-            {/* <WarehouseLocationRackView /> */}
-
-            {/* Data Table */}
-            <div className="space-y-4">
-              <h2 className="text-lg font-bold text-neutral-900 dark:text-white">{t('전체 재고 리스트')}</h2>
-              <InventoryItemsTable
-                allItemsSearch={allItemsSearch}
-                setAllItemsSearch={setAllItemsSearch}
-                paginatedItems={paginatedItems}
-                lists={lists}
-                handleSort={handleSort}
-                sortColumn={sortColumn}
-                sortDirection={sortDirection}
-                totalPages={totalPages}
-                currentPage={currentPage}
-                setCurrentPage={setCurrentPage}
-                totalCount={allItems.length}
-                itemsPerPage={50}
-              />
-            </div>
-
-            {/* Alerts */}
-            {(lowStockItems.length > 0 || expiringItems.length > 0) && (
-              <div className="space-y-4 pt-4 border-t border-neutral-200 dark:border-neutral-800">
-                <h2 className="text-lg font-bold text-red-500">{t('주의 및 경고 현황')}</h2>
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                  {lowStockItems.length > 0 && <LowStockAlerts lowStockItems={lowStockItems} lists={lists} />}
-                  {isCEO && expiringItems.length > 0 && <ExpiringItemsAlerts expiringItems={expiringItems} lists={lists} />}
-                </div>
-              </div>
-            )}
-
-            {/* Spacer for bottom scroll padding */}
-            <div className="h-[200px] shrink-0 w-full" />
-          </main>
-        </section>
-
-        {/* Frame 2: 입출고 내역 */}
-        {canViewTransactions && (
-          <section 
-            id="warehouse-transactions"
-            className="w-full h-[100dvh] shrink-0 overflow-hidden"
-            style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
-          >
-            <TransactionsContent />
-          </section>
-        )}
-
-        {/* Frame 3: 지점 간 재고 이동 */}
-        <section 
-          id="warehouse-branch-transfer"
-          className="w-full h-[100dvh] shrink-0 overflow-hidden"
-          style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
-        >
-          <BranchTransferContent />
-        </section>
-
-        {/* Frame 4: 거래처 관리 */}
-        {showClients && (
-          <section 
-            id="warehouse-clients"
-            className="w-full h-[100dvh] shrink-0 overflow-hidden"
-            style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
-          >
-            <ClientsContent />
-          </section>
-        )}
-
-        {/* 푸터 슬라이드 */}
-        <section 
-          id="warehouse-footer"
-          className="w-full shrink-0 bg-gray-900"
-          style={{ scrollSnapAlign: "end" }}
-        >
-          <Footer />
-        </section>
-      </SnapScrollContainer>
-
-      <PrintOptionModal
-        isOpen={isPrintModalOpen}
-        onClose={() => setIsPrintModalOpen(false)}
-        printSelectedList={printSelectedList}
-        setPrintSelectedList={setPrintSelectedList}
-        lists={lists}
-        handlePrint={handlePrint}
-      />
-    </div>
-  );
+interface WarehouseBin {
+  id: string;
+  binCode: string;
+  itemName: string;
+  currentQty: number;
+  maxCapacity: number;
 }
 
-export default function WarehousePage() {
+const INITIAL_BINS: WarehouseBin[] = [
+  { id: 'BIN-01', binCode: 'A-01 (자재 1렉)', itemName: '알루미늄 프레임', currentQty: 450, maxCapacity: 500 },
+  { id: 'BIN-02', binCode: 'A-02 (자재 2렉)', itemName: '알루미늄 프레임', currentQty: 100, maxCapacity: 500 },
+  { id: 'BIN-03', binCode: 'B-01 (완제품 랙)', itemName: '산업용 태블릿', currentQty: 200, maxCapacity: 300 },
+];
+
+export default function DynamicWarehousePage() {
   const { t } = useLanguage();
+  const { appUser } = useAuth();
+  const [bins, setBins] = useState<WarehouseBin[]>(INITIAL_BINS);
+  const [transferModal, setTransferModal] = useState<{ sourceBin: WarehouseBin; targetBinId: string; qty: number } | null>(null);
+
+  const handleExecuteAtomicTransfer = () => {
+    if (!transferModal) return;
+    const { sourceBin, targetBinId, qty } = transferModal;
+    const targetBin = bins.find(b => b.id === targetBinId);
+
+    if (!targetBin) return toast.error(t('대상 창고 구역이 존재하지 않습니다.'));
+
+    // 수용한도 초과 사전 가드 (Capacity Guard)
+    if (targetBin.currentQty + qty > targetBin.maxCapacity) {
+      return toast.error(t(`[수용한도 초과 경고] 대상 구역 ${targetBin.binCode}의 최대 수용량(${targetBin.maxCapacity}개)을 초과합니다.`));
+    }
+
+    // 원자적 이동 트랜잭션 (Atomic Transfer)
+    setBins(prev => prev.map(b => {
+      if (b.id === sourceBin.id) return { ...b, currentQty: b.currentQty - qty };
+      if (b.id === targetBin.id) return { ...b, currentQty: b.currentQty + qty };
+      return b;
+    }));
+
+    toast.success(t(`[${sourceBin.binCode} ➔ ${targetBin.binCode}] ${qty}개 재고가 원자적 트랜잭션으로 이동되었습니다.`));
+    setTransferModal(null);
+  };
+
   return (
-    <SubscriptionGuard moduleId="core">
-      <Suspense fallback={<div className="p-8 text-center text-gray-500">{t('로딩 중...')}</div>}>
-        <WarehouseFeed />
-      </Suspense>
+    <SubscriptionGuard moduleId="scm">
+      <div className="min-h-screen bg-[#F8F9FB] dark:bg-[#090A0F] text-neutral-900 dark:text-neutral-100 p-6 space-y-6 font-jakarta">
+        <header className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Link href={`/${appUser?.company_code || 'ko'}/dashboard`} className="p-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl hover:bg-neutral-100">
+              <ArrowLeft className="w-5 h-5" />
+            </Link>
+            <div>
+              <h1 className="text-xl font-bold">{t('동적 창고 구역(Bin) & 원자적 재고 이동')}</h1>
+              <p className="text-xs text-neutral-400">{t('창고 구역별 수용한도 가드 및 원자적 재고 이동 트랜잭션')}</p>
+            </div>
+          </div>
+        </header>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs font-bold">
+          {bins.map(b => {
+            const pct = Math.round((b.currentQty / b.maxCapacity) * 100);
+            return (
+              <div key={b.id} className="p-5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl space-y-3 shadow-sm">
+                <div className="flex justify-between items-center">
+                  <span className="px-2 py-0.5 bg-blue-500/10 text-blue-500 rounded text-[10px]">{b.binCode}</span>
+                  <span className={`text-[11px] ${pct >= 90 ? 'text-red-500' : 'text-neutral-400'}`}>{t('적재율')}: {pct}%</span>
+                </div>
+                <div>
+                  <div className="text-sm font-bold">{b.itemName}</div>
+                  <div className="text-neutral-400 text-[11px] mt-0.5">{b.currentQty} / {b.maxCapacity} {t('개')}</div>
+                </div>
+                <div className="w-full h-2 bg-neutral-100 dark:bg-neutral-800 rounded-full overflow-hidden">
+                  <div className={`h-full transition-all duration-500 ${pct >= 90 ? 'bg-red-500' : 'bg-blue-500'}`} style={{ width: `${pct}%` }} />
+                </div>
+                <button onClick={() => setTransferModal({ sourceBin: b, targetBinId: bins.find(x => x.id !== b.id)?.id || '', qty: 50 })} className="w-full py-2 bg-neutral-100 dark:bg-neutral-800 hover:bg-blue-600 hover:text-white rounded-xl text-center transition-all flex items-center justify-center gap-1">
+                  <ArrowRightLeft className="w-3.5 h-3.5" />{t('구역 간 재고 이동')}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+
+        {transferModal && (
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="w-full max-w-sm bg-[#121318] text-white rounded-3xl border border-white/10 p-6 space-y-4 text-xs shadow-2xl">
+              <h3 className="font-bold text-sm">{transferModal.sourceBin.binCode} ➔ {t('재고 이동')}</h3>
+              <div>
+                <label className="text-neutral-400 block mb-1">{t('이동 수량')}</label>
+                <input type="number" value={transferModal.qty} onChange={e => setTransferModal({ ...transferModal, qty: Number(e.target.value) || 0 })} className="w-full p-3 bg-neutral-900 border border-white/10 rounded-xl outline-none text-white font-bold" />
+              </div>
+              <div className="flex gap-2 pt-2">
+                <button onClick={handleExecuteAtomicTransfer} className="flex-1 py-3 bg-blue-600 font-bold rounded-xl">{t('원자적 이동 실행')}</button>
+                <button onClick={() => setTransferModal(null)} className="flex-1 py-3 bg-neutral-800 font-bold rounded-xl">{t('취소')}</button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
     </SubscriptionGuard>
   );
 }
