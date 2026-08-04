@@ -60,11 +60,23 @@ export async function middleware(request: NextRequest) {
     });
   }
 
+  const PUBLIC_PATHS = ['/'];
+
   // 3. 모바일 강제 리다이렉션 로직
-  const isMobilePath = pathname.includes('/mobile');
-  const isAuthPath = AUTH_PATHS.some(p => pathname.startsWith(p) || pathname.startsWith(`/${defaultLocale}${p}`));
+  const normalizedPath = pathname.length > 1 && pathname.endsWith('/') 
+    ? pathname.slice(0, -1) 
+    : pathname;
+
+  const isMobilePath = normalizedPath.includes('/mobile');
+  const isAuthPath = AUTH_PATHS.some(p => normalizedPath.startsWith(p) || normalizedPath.startsWith(`/${defaultLocale}${p}`));
   
-  if (!isAuthPath && !isMobilePath) {
+  const isLandingPage = normalizedPath === '/' || locales.some(locale => normalizedPath === `/${locale}`);
+  const isPublicPath = isLandingPage || PUBLIC_PATHS.some(p => {
+    return normalizedPath === p || 
+           locales.some(locale => normalizedPath === `/${locale}${p}` || normalizedPath.startsWith(`/${locale}${p}/`));
+  });
+
+  if (!isAuthPath && !isMobilePath && !isPublicPath) {
     const userAgent = request.headers.get('user-agent') || '';
     const isMobile = /Mobile|Android|iP(hone|od|ad)|IEMobile|BlackBerry|Kindle|Silk-Accelerated|(hpw|web)OS|Opera M(obi|ini)/i.test(userAgent);
 

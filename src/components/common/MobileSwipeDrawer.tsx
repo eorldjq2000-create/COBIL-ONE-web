@@ -28,17 +28,17 @@ export default function MobileSwipeDrawer() {
 
   return (
     <div 
-      className="md:hidden fixed bottom-0 left-0 right-0 z-40"
+      className="md:hidden fixed bottom-0 left-0 right-0 z-50"
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
       {/* Swipe Handle Indicator */}
       <div 
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex flex-col items-center py-1.5 bg-neutral-900/90 backdrop-blur-md text-white border-t border-neutral-800 rounded-t-2xl shadow-2xl cursor-pointer"
+        className={`w-full flex flex-col items-center pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] bg-white/90 dark:bg-neutral-900/90 backdrop-blur-3xl border-t border-white/60 dark:border-neutral-800 rounded-t-2xl shadow-xl cursor-pointer`}
       >
-        <div className="w-10 h-1 bg-neutral-600 rounded-full mb-1" />
-        <div className="flex items-center gap-1.5 text-xs font-bold text-neutral-300">
+        <div className="w-10 h-1 bg-neutral-300 dark:bg-neutral-600 rounded-full mb-1" />
+        <div className="flex items-center gap-1.5 text-xs font-bold text-neutral-800 dark:text-neutral-300">
           <ChevronUp className={`w-3.5 h-3.5 transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} />
           <span>{isOpen ? t('접기') : t('스와이프 퀵 메뉴')}</span>
         </div>
@@ -46,7 +46,7 @@ export default function MobileSwipeDrawer() {
 
       {/* Swipe-Up Quick Actions Drawer Body */}
       {isOpen && (
-        <div className="bg-white dark:bg-neutral-900 border-t border-neutral-200 dark:border-neutral-800 p-4 space-y-3 shadow-2xl animate-in slide-in-from-bottom duration-300">
+        <div className="bg-white/90 dark:bg-neutral-900/90 backdrop-blur-3xl border-t border-neutral-200 dark:border-neutral-800 p-4 space-y-3 shadow-2xl animate-in slide-in-from-bottom duration-300">
           <div className="flex justify-between items-center pb-2 border-b border-neutral-100 dark:border-neutral-800">
             <h4 className="text-sm font-bold text-neutral-900 dark:text-white">⚡ {t('모바일 퀵 액션')}</h4>
             <button onClick={() => setIsOpen(false)} className="p-1 text-neutral-400">

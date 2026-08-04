@@ -231,29 +231,6 @@ export default function MobileDashboard() {
 
       </main>
 
-      {/* Floating Pill Bottom Nav */}
-      <div className="fixed bottom-6 left-0 right-0 flex justify-center z-50 pointer-events-none px-4">
-        <nav className="pointer-events-auto flex items-center justify-around w-full max-w-sm bg-white/80 backdrop-blur-3xl border border-white/60 shadow-[0_8px_40px_rgb(0,0,0,0.08)] rounded-full px-2 py-2">
-          <Link href={`/${lang}/mobile`} className="flex flex-col items-center justify-center w-14 h-14 bg-neutral-900 text-white rounded-full shadow-md">
-            <Home className="w-5 h-5 mb-0.5" />
-            <span className="text-[9px] font-bold">{t('홈')}</span>
-          </Link>
-          <Link href={`/${lang}/mobile/search`} className="flex flex-col items-center justify-center w-14 h-14 text-neutral-400 hover:text-neutral-900 transition-colors">
-            <Search className="w-5 h-5 mb-0.5" />
-            <span className="text-[9px] font-bold">{t('검색')}</span>
-          </Link>
-          <Link href={`/${lang}/mobile/notifications`} className="flex flex-col items-center justify-center w-14 h-14 text-neutral-400 hover:text-neutral-900 transition-colors relative">
-            <Bell className="w-5 h-5 mb-0.5" />
-            <span className="absolute top-2 right-3.5 w-2 h-2 bg-red-500 rounded-full border border-white"></span>
-            <span className="text-[9px] font-bold">{t('알림')}</span>
-          </Link>
-          <Link href={`/${lang}/mobile/settings`} className="flex flex-col items-center justify-center w-14 h-14 text-neutral-400 hover:text-neutral-900 transition-colors">
-            <Settings className="w-5 h-5 mb-0.5" />
-            <span className="text-[9px] font-bold">{t('설정')}</span>
-          </Link>
-        </nav>
-      </div>
-
     </div>
   );
 }

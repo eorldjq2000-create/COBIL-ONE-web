@@ -1,7 +1,7 @@
 "use client";
 
 import React from 'react';
-import MobileTabBar from '@/components/mobile/MobileTabBar';
+import MobilePillTabBar from '@/components/mobile/MobilePillTabBar';
 import { useLanguage } from '@/contexts/LanguageContext';
 
 export default function MobileLayout({ children }: { children: React.ReactNode }) {
@@ -13,12 +13,12 @@ export default function MobileLayout({ children }: { children: React.ReactNode }
         This is the main mobile layout wrapper. 
         It has a deep-abyss background (#030304) and cinematic dark mode aesthetics.
       */}
-      <main className="flex-1 overflow-y-auto pb-20 relative">
+      <main className="flex-1 overflow-y-auto pb-28 relative">
         {children}
       </main>
 
       {/* Fixed Bottom Tab Bar */}
-      <MobileTabBar />
+      <MobilePillTabBar />
     </div>
   );
 }
