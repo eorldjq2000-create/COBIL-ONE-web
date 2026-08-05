@@ -1,12 +1,15 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, use } from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
-import { ArrowLeft, Box, ArrowRightLeft, ShieldAlert, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, ArrowRightLeft } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from 'sonner';
+import ClientsContent from '@/components/warehouse/ClientsContent';
+import BranchTransferContent from '@/components/warehouse/BranchTransferContent';
+import TransactionsContent from '@/components/warehouse/TransactionsContent';
 
 interface WarehouseBin {
   id: string;
@@ -22,12 +25,51 @@ const INITIAL_BINS: WarehouseBin[] = [
   { id: 'BIN-03', binCode: 'B-01 (완제품 랙)', itemName: '산업용 태블릿', currentQty: 200, maxCapacity: 300 },
 ];
 
-export default function DynamicWarehousePage() {
+interface DynamicWarehousePageProps {
+  params: Promise<{
+    lang: string;
+    slug?: string[];
+  }>;
+}
+
+export default function DynamicWarehousePage({ params }: DynamicWarehousePageProps) {
+  const resolvedParams = use(params);
+  const slug = resolvedParams.slug || [];
+  const activeSubRoute = slug[0] || '';
+
   const { t } = useLanguage();
   const { appUser } = useAuth();
   const [bins, setBins] = useState<WarehouseBin[]>(INITIAL_BINS);
   const [transferModal, setTransferModal] = useState<{ sourceBin: WarehouseBin; targetBinId: string; qty: number } | null>(null);
 
+  // 1. 거래처 관리 동적 라우팅 연동 (/warehouse/clients)
+  if (activeSubRoute === 'clients') {
+    return (
+      <SubscriptionGuard moduleId="scm">
+        <ClientsContent />
+      </SubscriptionGuard>
+    );
+  }
+
+  // 2. 지점 간 재고이동 동적 라우팅 연동 (/warehouse/branch-transfer)
+  if (activeSubRoute === 'branch-transfer') {
+    return (
+      <SubscriptionGuard moduleId="scm">
+        <BranchTransferContent />
+      </SubscriptionGuard>
+    );
+  }
+
+  // 3. 입출고 및 거래 내역 동적 라우팅 연동 (/warehouse/transactions)
+  if (activeSubRoute === 'transactions') {
+    return (
+      <SubscriptionGuard moduleId="scm">
+        <TransactionsContent />
+      </SubscriptionGuard>
+    );
+  }
+
+  // 4. 기본: 동적 창고 구역(Bin) 및 재고 이동 뷰
   const handleExecuteAtomicTransfer = () => {
     if (!transferModal) return;
     const { sourceBin, targetBinId, qty } = transferModal;
@@ -35,12 +77,10 @@ export default function DynamicWarehousePage() {
 
     if (!targetBin) return toast.error(t('대상 창고 구역이 존재하지 않습니다.'));
 
-    // 수용한도 초과 사전 가드 (Capacity Guard)
     if (targetBin.currentQty + qty > targetBin.maxCapacity) {
       return toast.error(t(`[수용한도 초과 경고] 대상 구역 ${targetBin.binCode}의 최대 수용량(${targetBin.maxCapacity}개)을 초과합니다.`));
     }
 
-    // 원자적 이동 트랜잭션 (Atomic Transfer)
     setBins(prev => prev.map(b => {
       if (b.id === sourceBin.id) return { ...b, currentQty: b.currentQty - qty };
       if (b.id === targetBin.id) return { ...b, currentQty: b.currentQty + qty };
@@ -56,7 +96,7 @@ export default function DynamicWarehousePage() {
       <div className="min-h-screen bg-[#F8F9FB] dark:bg-[#090A0F] text-neutral-900 dark:text-neutral-100 p-6 space-y-6 font-jakarta">
         <header className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Link href={`/${appUser?.company_code || 'ko'}/dashboard`} className="p-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl hover:bg-neutral-100">
+            <Link href={`/${appUser?.company_code || 'ko'}/dashboard`} prefetch={false} className="p-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl hover:bg-neutral-100">
               <ArrowLeft className="w-5 h-5" />
             </Link>
             <div>
@@ -98,9 +138,9 @@ export default function DynamicWarehousePage() {
                 <label className="text-neutral-400 block mb-1">{t('이동 수량')}</label>
                 <input type="number" value={transferModal.qty} onChange={e => setTransferModal({ ...transferModal, qty: Number(e.target.value) || 0 })} className="w-full p-3 bg-neutral-900 border border-white/10 rounded-xl outline-none text-white font-bold" />
               </div>
-              <div className="flex gap-2 pt-2">
-                <button onClick={handleExecuteAtomicTransfer} className="flex-1 py-3 bg-blue-600 font-bold rounded-xl">{t('원자적 이동 실행')}</button>
-                <button onClick={() => setTransferModal(null)} className="flex-1 py-3 bg-neutral-800 font-bold rounded-xl">{t('취소')}</button>
+              <div className="flex gap-2">
+                <button onClick={() => setTransferModal(null)} className="flex-1 py-2.5 bg-neutral-800 rounded-xl font-bold">{t('취소')}</button>
+                <button onClick={handleExecuteAtomicTransfer} className="flex-1 py-2.5 bg-blue-600 rounded-xl font-bold">{t('확인')}</button>
               </div>
             </div>
           </div>

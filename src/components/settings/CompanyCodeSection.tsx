@@ -17,23 +17,25 @@ export default function CompanyCodeSection({
   handleCopyCode,
   router
 }: CompanyCodeSectionProps) {
-    const { t } = useLanguage();
+  const { t } = useLanguage();
   if (appUser?.role !== "master" || appUser?.planType === "PERSONAL") return null
 
   return (
     <section className="bg-white dark:bg-neutral-900 p-6 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm">
       <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-neutral-900 dark:text-white">
         <Building2 className="w-5 h-5 text-blue-500" />
-        {t('회사 정보 및 식별 코드')}</h2>
+        {t('회사 정보 및 식별 코드')}
+      </h2>
       <div className="bg-neutral-50 dark:bg-neutral-950 p-5 rounded-xl border border-neutral-200 dark:border-neutral-800 space-y-4">
         <p className="text-neutral-600 dark:text-neutral-400 text-sm">
-          {t('직원들이 회원가입 시 아래의')}<strong>{t('회사 식별 코드')}</strong>{t('를 입력하면, 자동으로 같은 회사 작업 공간에 연결됩니다. 코드를 복사하여 직원들에게 공유해 주세요.')}</p>
+          {t('직원들이 회원가입 시 아래의')}<strong>{t('회사 식별 코드')}</strong>{t('를 입력하면, 자동으로 같은 회사 작업 공간에 연결됩니다. 코드를 복사하여 직원들에게 공유해 주세요.')}
+        </p>
         
         <div className="flex flex-col md:flex-row gap-4 md:items-center">
           <div className="flex-1">
             <label className="text-xs font-bold text-neutral-500 dark:text-neutral-400 uppercase tracking-wider mb-1 block">{t('회사명')}</label>
             <div className="text-lg font-medium text-neutral-900 dark:text-white">
-              {appUser?.company_name || "로딩 중..."}
+              {appUser?.company_name || appUser?.company_code || t('소속 회사')}
             </div>
           </div>
           
@@ -42,7 +44,7 @@ export default function CompanyCodeSection({
             {(appUser?.planType as any) !== 'FREE' ? (
               <div className="flex items-center gap-2">
                 <code className="px-4 py-2 bg-white dark:bg-black border border-neutral-300 dark:border-neutral-700 rounded-lg text-blue-600 dark:text-blue-400 font-mono font-bold text-lg tracking-wider">
-                  {appUser?.company_code || "로딩 중..."}
+                  {appUser?.company_code || "COBIL-COMPANY"}
                 </code>
                 <button 
                   onClick={handleCopyCode}

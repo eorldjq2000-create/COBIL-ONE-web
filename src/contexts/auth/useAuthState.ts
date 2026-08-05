@@ -138,6 +138,7 @@ export function useAuthState() {
           baseUserData.maxStaff = companyDataCache.maxStaff;
           baseUserData.maxLists = companyDataCache.maxLists;
           baseUserData.activeModules = companyDataCache.activeModules;
+          baseUserData.company_name = companyDataCache.company_name || companyDataCache.companyName || companyDataCache.name || baseUserData.company_name;
           baseUserData.serviceCredits = companyDataCache.serviceCredits ?? baseUserData.serviceCredits;
           baseUserData.ai_token_balance = companyDataCache.ai_token_balance ?? baseUserData.ai_token_balance;
         }
