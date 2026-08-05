@@ -2,23 +2,31 @@ import fs from 'fs';
 import path from 'path';
 
 const koPath = path.join(process.cwd(), 'src/locales/ko.json');
-const koDict = JSON.parse(fs.readFileSync(koPath, 'utf8'));
+const koDict: Record<string, string> = JSON.parse(fs.readFileSync(koPath, 'utf8'));
 
 const HANGUL_REGEX = /[가-힣]/;
+
+// Match t("..."), name: "...", desc: "..."
 const T_PATTERN = /t\(\s*(["'`])((?:\\\1|(?!\1).)+)\1\s*\)/g;
+const NAME_PATTERN = /name:\s*(["'`])((?:\\\1|(?!\1).)+)\1/g;
+const DESC_PATTERN = /desc:\s*(["'`])((?:\\\1|(?!\1).)+)\1/g;
+
+function addKey(key: string) {
+  const cleanKey = key.trim();
+  if (cleanKey && HANGUL_REGEX.test(cleanKey)) {
+    if (!koDict[cleanKey]) {
+      console.log(`[New Key Found] "${cleanKey}"`);
+      koDict[cleanKey] = cleanKey;
+    }
+  }
+}
 
 function scanFile(filePath: string) {
   const content = fs.readFileSync(filePath, 'utf8');
   let match;
-  while ((match = T_PATTERN.exec(content)) !== null) {
-    const key = match[2].trim();
-    if (key && HANGUL_REGEX.test(key)) {
-      if (!koDict[key]) {
-        console.log(`[New Key Found] "${key}"`);
-        koDict[key] = key;
-      }
-    }
-  }
+  while ((match = T_PATTERN.exec(content)) !== null) addKey(match[2]);
+  while ((match = NAME_PATTERN.exec(content)) !== null) addKey(match[2]);
+  while ((match = DESC_PATTERN.exec(content)) !== null) addKey(match[2]);
 }
 
 function scanDir(dir: string) {
@@ -35,7 +43,7 @@ function scanDir(dir: string) {
   }
 }
 
-console.log('Scanning code for t("...") keys...');
+console.log('Scanning code for all Korean text, t("..."), name: "...", desc: "..."...');
 scanDir(path.join(process.cwd(), 'src/app'));
 scanDir(path.join(process.cwd(), 'src/components'));
 scanDir(path.join(process.cwd(), 'src/hooks'));
