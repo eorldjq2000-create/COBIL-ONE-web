@@ -9,6 +9,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useMobileDashboardStats } from '@/hooks/useMobileDashboardStats';
 import KstClockWidget from '@/components/dashboard/KstClockWidget';
 import { useAuth } from '@/contexts/AuthContext';
+import MobileHeaderLogo from '@/components/mobile/MobileHeaderLogo';
 import { db } from '@/lib/firebase';
 import { doc, getDoc, collection, query, where, getDocs, limit, orderBy } from 'firebase/firestore';
 
@@ -72,34 +73,13 @@ export default function MobileDashboard() {
     <div className="min-h-screen bg-[#F8F9FB] text-neutral-900 pb-24 font-jakarta selection:bg-blue-200">
       
       {/* Top Bar */}
-      <header className="sticky top-0 z-40 bg-[#F8F9FB]/80 backdrop-blur-xl px-5 py-3 flex items-center justify-between border-b border-neutral-200/50">
+      <header className="sticky top-0 z-40 bg-[#F8F9FB]/80 dark:bg-neutral-950/80 backdrop-blur-xl px-5 py-3 flex items-center justify-between border-b border-neutral-200/50 dark:border-neutral-800">
+        <MobileHeaderLogo />
         <div className="flex items-center gap-2">
-          {appUser?.company_logo ? (
-            <img 
-              src={appUser.company_logo} 
-              alt="Company Logo" 
-              className="h-7 w-auto object-contain max-w-[100px]"
-              onError={(e) => {
-                // Fallback 1: Default logo, then Fallback 2: Text Badge
-                (e.target as HTMLElement).style.display = 'none';
-                const parent = (e.target as HTMLElement).parentElement;
-                if (parent && !parent.querySelector('.company-text-avatar')) {
-                  const avatar = document.createElement('span');
-                  avatar.className = 'company-text-avatar px-2 py-1 bg-blue-100 text-blue-800 text-xs font-black rounded-lg';
-                  avatar.innerText = appUser?.company_name || 'COBIL-ONE';
-                  parent.appendChild(avatar);
-                }
-              }}
-            />
-          ) : (
-            <span className="px-2.5 py-1 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-xs font-black rounded-lg shadow-sm">
-              {appUser?.company_name || 'COBIL-ONE'}
-            </span>
-          )}
+          <Link href={`/${lang}/mobile/notifications`} className="p-2 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-full">
+            <Bell className="w-5 h-5" />
+          </Link>
         </div>
-
-        <h1 className="text-lg font-black tracking-tight text-neutral-900">COBIL-ONE</h1>
-        <div className="w-8" />
       </header>
 
       <main className="p-5 space-y-6">
