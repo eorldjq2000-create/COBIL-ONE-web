@@ -54,10 +54,13 @@ export default function SystemNoticesUserPage() {
     <main className="w-full max-w-[75%] mx-auto p-4 md:p-8 space-y-8 pb-20">
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 backdrop-blur-md bg-white/30 dark:bg-black/30 p-6 rounded-2xl border border-white/20 dark:border-white/10 shadow-sm">
         <div>
-          <h1 className="text-3xl font-bold flex items-center gap-3 bg-gradient-to-br from-neutral-900 to-neutral-500 dark:from-white dark:to-neutral-400 bg-clip-text text-transparent">
-            <Megaphone className="w-8 h-8 text-blue-600" />
-            {t('시스템 공지사항')}</h1>
-          <p className="text-neutral-500 mt-2 font-medium">{t('안티그래비티 시스템의 주요 업데이트 및 점검 안내를 확인하세요.')}</p>
+          <div className="flex items-center gap-3">
+            <Megaphone className="w-8 h-8 text-blue-600 shrink-0" />
+            <h1 className="text-3xl font-bold bg-gradient-to-br from-neutral-900 to-neutral-500 dark:from-white dark:to-neutral-400 bg-clip-text text-transparent">
+              {t('시스템 공지사항')}
+            </h1>
+          </div>
+          <p className="text-neutral-500 mt-2 font-medium">{t('코빌원(COBIL-ONE) 시스템의 주요 업데이트 및 점검 안내를 확인하세요.')}</p>
         </div>
       </header>
 

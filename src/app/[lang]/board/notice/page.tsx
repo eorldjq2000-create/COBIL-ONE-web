@@ -50,10 +50,10 @@ export default function NoticeBoard() {
 
   useEffect(() => {
     if (!db || !appUser?.company_code) return
-    const companyCode = appUser.company_code
+    const cc = appUser.company_code
     
     const q = query(
-      collection(db, "Companies", companyCode, "Notices")
+      collection(db, "Companies", cc, "Notices")
     )
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
@@ -107,13 +107,13 @@ export default function NoticeBoard() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!title.trim() || !content.trim()) return
-    const companyCode = appUser?.company_code
-    if (!companyCode) return
+    const cc = appUser?.company_code
+    if (!cc) return
 
     setIsSubmitting(true)
     try {
-      await addDoc(collection(db, "Companies", companyCode, "Notices"), {
-        company_code: companyCode,
+      await addDoc(collection(db, "Companies", cc, "Notices"), {
+        company_code: cc,
         title: title.trim(),
         content: content.trim(),
         is_global: canPostGlobal ? isGlobal : false,
@@ -138,10 +138,10 @@ export default function NoticeBoard() {
   const handleDelete = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation()
     if (!confirm("정말 삭제하시겠습니까?")) return
-    const companyCode = appUser?.company_code
-    if (!companyCode) return
+    const cc = appUser?.company_code
+    if (!cc) return
     try {
-      await deleteDoc(doc(db, "Companies", companyCode, "Notices", id))
+      await deleteDoc(doc(db, "Companies", cc, "Notices", id))
       toast.success("삭제되었습니다.")
     } catch (e) {
       console.error(e)
@@ -151,10 +151,10 @@ export default function NoticeBoard() {
 
   const handleTogglePin = async (id: string, currentPin: boolean, e: React.MouseEvent) => {
     e.stopPropagation()
-    const companyCode = appUser?.company_code
-    if (!companyCode) return
+    const cc = appUser?.company_code
+    if (!cc) return
     try {
-      await updateDoc(doc(db, "Companies", companyCode, "Notices", id), {
+      await updateDoc(doc(db, "Companies", cc, "Notices", id), {
         is_pinned: !currentPin
       })
       toast.success(!currentPin ? "상단에 고정되었습니다." : "상단 고정이 해제되었습니다.")
@@ -205,9 +205,12 @@ export default function NoticeBoard() {
     <main className="w-full max-w-[95%] mx-auto p-4 md:p-8 space-y-8 pb-20">
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 backdrop-blur-md bg-white/30 dark:bg-black/30 p-6 rounded-2xl border border-white/20 dark:border-white/10 shadow-sm">
         <div>
-          <h1 className="text-3xl font-bold flex items-center gap-3 bg-gradient-to-br from-neutral-900 to-neutral-500 dark:from-white dark:to-neutral-400 bg-clip-text text-transparent">
-            <Megaphone className="w-8 h-8 text-blue-600" />
-            {t('사내 공지게시판')}</h1>
+          <div className="flex items-center gap-3">
+            <Megaphone className="w-8 h-8 text-blue-600 shrink-0" />
+            <h1 className="text-3xl font-bold bg-gradient-to-br from-neutral-900 to-neutral-500 dark:from-white dark:to-neutral-400 bg-clip-text text-transparent">
+              {t('사내 공지게시판')}
+            </h1>
+          </div>
           <p className="text-neutral-500 mt-2 font-medium">{t('조직의 중요한 소식과 업데이트를 확인하세요.')}</p>
         </div>
         <div className="flex flex-col sm:flex-row items-center gap-4 w-full md:w-auto">
