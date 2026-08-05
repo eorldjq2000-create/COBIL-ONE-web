@@ -54,6 +54,17 @@ export const DEMO_MARGIN_DATA: MonthlyMargin[] = [
 export const DEMO_ACCUM_REVENUE = 1245000000;
 export const DEMO_EXPECTED_RECEIVABLES = 312000000;
 
+export const DEMO_DAILY_TREND = [
+  { day: "1일", revenue: 12000000, expense: 8000000 },
+  { day: "5일", revenue: 28000000, expense: 15000000 },
+  { day: "9일", revenue: 45000000, expense: 22000000 },
+  { day: "13일", revenue: 61000000, expense: 33000000 },
+  { day: "17일", revenue: 78000000, expense: 41000000 },
+  { day: "21일", revenue: 95000000, expense: 52000000 },
+  { day: "25일", revenue: 118000000, expense: 61000000 },
+  { day: "오늘", revenue: 124500000, expense: 72500000 },
+];
+
 // ----------------------------------------------------------
 // 4. 영업 & 구매 사이클 — 수주/발주 목록 5건
 // ----------------------------------------------------------

@@ -4,12 +4,12 @@ import React, { useState, useEffect } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useFeatureFlags } from '@/contexts/FeatureFlagContext';
-import { DEMO_MARGIN_DATA } from '@/lib/demoData';
+import { DEMO_MARGIN_DATA, DEMO_DAILY_TREND } from '@/lib/demoData';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { calculateFinancialPrediction, FinancialPredictionResult } from '@/lib/ai/financialPredictor';
 import { BrainCircuit, CheckCircle, ShieldAlert, AlertCircle, Loader2 } from 'lucide-react';
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
+import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 
 export default function AnalyticsPage() {
   const { t } = useLanguage();
@@ -19,6 +19,7 @@ export default function AnalyticsPage() {
   const [mounted, setMounted] = useState(false);
   const [company_code, setCompanyCode] = useState<string | null>(null);
   const [prediction, setPrediction] = useState<FinancialPredictionResult | null>(null);
+  const [dailyTrend, setDailyTrend] = useState<{ day: string; revenue: number; expense: number }[]>([]);
   const [loading, setLoading] = useState(true);
 
   // 1. 마운트 상태 동기화
@@ -56,6 +57,7 @@ export default function AnalyticsPage() {
           const predictedProfit = totalRevenue - totalExpense;
           const burnRatePercentage = Math.min(100, Math.round((totalExpense / 50000000) * 100));
           if (isMounted) {
+            setDailyTrend(DEMO_DAILY_TREND);
             setPrediction({
               totalRevenue,
               totalExpense,
@@ -74,6 +76,34 @@ export default function AnalyticsPage() {
         const expSnap = await getDocs(query(collection(db, "Expenses"), where("company_code", "==", company_code))).catch(() => ({ docs: [] }));
         const expData = expSnap.docs.map(d => d.data() as any);
 
+        // 이번 달 일자별 누적(Running Total) 매출/지출 집계
+        const now = new Date();
+        const todayDate = now.getDate();
+        const dailyMap: Record<number, { revenue: number; expense: number }> = {};
+        for (let d = 1; d <= todayDate; d++) dailyMap[d] = { revenue: 0, expense: 0 };
+
+        const toDate = (v: any) => (v?.toDate ? v.toDate() : new Date(v));
+        salesData.forEach((s: any) => {
+          const dt = toDate(s.created_at);
+          if (dt.getMonth() === now.getMonth() && dt.getFullYear() === now.getFullYear() && dailyMap[dt.getDate()]) {
+            dailyMap[dt.getDate()].revenue += Number(s.total_amount || 0);
+          }
+        });
+        expData.forEach((e: any) => {
+          const dt = toDate(e.created_at);
+          if (dt.getMonth() === now.getMonth() && dt.getFullYear() === now.getFullYear() && dailyMap[dt.getDate()]) {
+            dailyMap[dt.getDate()].expense += Number(e.amount || 0);
+          }
+        });
+
+        let cumRev = 0, cumExp = 0;
+        const trend = Array.from({ length: todayDate }, (_, i) => i + 1).map(d => {
+          cumRev += dailyMap[d].revenue;
+          cumExp += dailyMap[d].expense;
+          return { day: d === todayDate ? t('오늘') : `${d}${t('일')}`, revenue: cumRev, expense: cumExp };
+        });
+        if (isMounted) setDailyTrend(trend);
+
         const result = calculateFinancialPrediction(salesData, expData);
         if (isMounted) setPrediction(result);
       } catch (err) {
@@ -88,7 +118,7 @@ export default function AnalyticsPage() {
     return () => {
       isMounted = false;
     };
-  }, [company_code, isDemoMode]);
+  }, [company_code, isDemoMode, t]);
 
   // 4. 인증 진행 중이거나 마운트 이전일 때 스켈레톤 로더 출력 (권장 아키텍처 반영)
   if (!mounted || isAuthLoading) {
@@ -117,12 +147,6 @@ export default function AnalyticsPage() {
       </div>
     );
   }
-
-  const chartData = prediction ? [
-    { name: t('당월 매출'), amount: prediction.totalRevenue },
-    { name: t('당월 지출'), amount: prediction.totalExpense },
-    { name: t('예상 순이익'), amount: Math.max(0, prediction.predictedProfit) },
-  ] : [];
 
   const isEmpty = !prediction || (prediction.totalRevenue === 0 && prediction.totalExpense === 0);
 
@@ -172,16 +196,29 @@ export default function AnalyticsPage() {
             </p>
           </div>
 
-          {/* Recharts 시각화 그래프 */}
+          {/* Recharts AreaChart 시각화 그래프 */}
           <div className="md:col-span-3 p-5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl h-64">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData}>
+              <AreaChart data={dailyTrend}>
+                <defs>
+                  <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#6366f1" stopOpacity={0.45} />
+                    <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
+                  </linearGradient>
+                  <linearGradient id="expGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#f43f5e" stopOpacity={0.4} />
+                    <stop offset="95%" stopColor="#f43f5e" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
                 <CartesianGrid strokeDasharray="3 3" opacity={0.1} />
-                <XAxis dataKey="name" stroke="#888888" fontSize={12} />
-                <YAxis stroke="#888888" fontSize={12} />
-                <Tooltip />
-                <Bar dataKey="amount" fill="#6366f1" radius={[8, 8, 0, 0]} />
-              </BarChart>
+                <XAxis dataKey="day" stroke="#888888" fontSize={11} />
+                <YAxis stroke="#888888" fontSize={12} tickFormatter={(v) => `₩${(v / 1000000).toFixed(0)}M`} />
+                <Tooltip
+                  formatter={(value: number, name: string) => [`₩${Number(value).toLocaleString()}`, name === 'revenue' ? t('누적 매출') : t('누적 지출')]}
+                />
+                <Area type="monotone" dataKey="revenue" name="revenue" stroke="#6366f1" strokeWidth={2} fill="url(#revGrad)" />
+                <Area type="monotone" dataKey="expense" name="expense" stroke="#f43f5e" strokeWidth={2} fill="url(#expGrad)" />
+              </AreaChart>
             </ResponsiveContainer>
           </div>
 
