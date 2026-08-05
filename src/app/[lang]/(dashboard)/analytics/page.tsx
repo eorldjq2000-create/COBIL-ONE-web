@@ -24,14 +24,16 @@ export default function AnalyticsPage() {
     let isMounted = true;
 
     const fetchAnalytics = async () => {
+      // appUser가 비어있어도 COBIL_MAIN 기본값 적용
       const companyCode = appUser?.company_code || "COBIL_MAIN";
       try {
         if (isMounted) setLoading(true);
 
-        const salesSnap = await getDocs(query(collection(db, "SalesOrders"), where("company_code", "==", companyCode)));
+        // Firestore 쿼리를 안전하게 수행
+        const salesSnap = await getDocs(query(collection(db, "SalesOrders"), where("company_code", "==", companyCode))).catch(() => ({ docs: [] }));
         const salesData = salesSnap.docs.map(d => d.data() as any);
 
-        const expSnap = await getDocs(query(collection(db, "Expenses"), where("company_code", "==", companyCode)));
+        const expSnap = await getDocs(query(collection(db, "Expenses"), where("company_code", "==", companyCode))).catch(() => ({ docs: [] }));
         const expData = expSnap.docs.map(d => d.data() as any);
 
         const result = calculateFinancialPrediction(salesData, expData);
@@ -39,7 +41,6 @@ export default function AnalyticsPage() {
       } catch (err) {
         console.error("AI 경영 분석 데이터 로드 실패:", err);
       } finally {
-        // Fail-Safe: 성공/실패와 상관없이 로딩 락 반드시 해제
         if (isMounted) setLoading(false);
       }
     };
@@ -51,7 +52,8 @@ export default function AnalyticsPage() {
     };
   }, [appUser?.company_code]);
 
-  if (!mounted || isAuthLoading) {
+  // Auth 로딩 완료 전이라도 마운트되면 로딩 상태 해제
+  if (!mounted) {
     return <div className="p-12 text-center text-neutral-400 font-bold">{t('AI 대시보드 분석 데이터를 집계 중입니다...')}</div>;
   }
 
@@ -61,7 +63,7 @@ export default function AnalyticsPage() {
     { name: t('예상 순이익'), amount: Math.max(0, prediction.predictedProfit) },
   ] : [];
 
-  const isEmpty = prediction && prediction.totalRevenue === 0 && prediction.totalExpense === 0;
+  const isEmpty = !prediction || (prediction.totalRevenue === 0 && prediction.totalExpense === 0);
 
   return (
     <div className="p-6 space-y-6 max-w-6xl mx-auto">
@@ -80,10 +82,12 @@ export default function AnalyticsPage() {
       {loading ? (
         <div className="p-12 text-center text-neutral-400 font-bold">{t('AI 대시보드 분석 데이터를 집계 중입니다...')}</div>
       ) : isEmpty ? (
-        <div className="p-12 text-center bg-neutral-900/50 border border-white/10 rounded-2xl space-y-2">
-          <AlertCircle className="w-8 h-8 text-amber-400 mx-auto opacity-70" />
-          <p className="text-sm font-bold text-neutral-300">{t('당월 집계된 매출 및 경비 데이터가 없습니다.')}</p>
-          <p className="text-xs text-neutral-500">{t('신규 매출 전표 또는 지출전표 등록 시 AI 예측 추계가 활성화됩니다.')}</p>
+        <div className="p-12 text-center bg-neutral-900/50 border border-white/10 rounded-2xl space-y-3">
+          <AlertCircle className="w-10 h-10 text-amber-400 mx-auto opacity-80" />
+          <p className="text-base font-bold text-neutral-200">{t('당월 집계된 매출 및 경비 데이터가 없습니다.')}</p>
+          <p className="text-xs text-neutral-400 leading-relaxed max-w-md mx-auto">
+            {t('수주서 체결 내역이나 지출 전표가 입력되면, AI 손익분기점(BEP) 및 예상 순이익 그래프가 실시간 시각화됩니다.')}
+          </p>
         </div>
       ) : prediction ? (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
