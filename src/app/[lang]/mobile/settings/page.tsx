@@ -2,10 +2,11 @@
 
 import React, { useState } from "react";
 import { useRouter, useParams } from "next/navigation";
-import { ChevronLeft, User, ShieldCheck, Globe, Moon, Sun, Hand, Bell, HardDrive, Info, Check, RefreshCw, Trash2 } from "lucide-react";
+import { ChevronLeft, User, ShieldCheck, Globe, Moon, Sun, Hand, Bell, HardDrive, Info, Check, RefreshCw, Trash2, Zap } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAppPreferences } from "@/hooks/settings/useAppPreferences";
+import { useMobileQuickSettings } from "@/hooks/useMobileQuickSettings";
 import MobileHeaderLogo from "@/components/mobile/MobileHeaderLogo";
 import { toast } from "sonner";
 
@@ -16,10 +17,9 @@ export default function MobileSettingsPage() {
   const { appUser } = useAuth();
   const { setLang } = useLanguage();
   const { theme, setTheme, swipeSensitivity, handleSaveSwipeSensitivity } = useAppPreferences();
+  const { mounted: quickMounted, actions: quickActions, toggleAction } = useMobileQuickSettings();
 
   const [pushEnabled, setPushEnabled] = useState(true);
-  const [approvalAlert, setApprovalAlert] = useState(true);
-  const [stockAlert, setStockAlert] = useState(true);
   const [cacheSize, setCacheSize] = useState("0.5 MB");
   const [isSyncing, setIsSyncing] = useState(false);
 
@@ -33,14 +33,6 @@ export default function MobileSettingsPage() {
   const handleClearCache = () => {
     setCacheSize("0 MB");
     toast.success("모바일 캐시 데이터가 정리되었습니다.");
-  };
-
-  const handleOfflineSync = () => {
-    setIsSyncing(true);
-    setTimeout(() => {
-      setIsSyncing(false);
-      toast.success("오프라인 샌드박스 데이터 수동 동기화가 완료되었습니다.");
-    }, 1000);
   };
 
   return (
@@ -74,6 +66,21 @@ export default function MobileSettingsPage() {
           </span>
         </section>
 
+        {/* ⚡ 모바일 퀵 메뉴 커스텀 설정 */}
+        {quickMounted && (
+          <section className="p-4 bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200/70 dark:border-neutral-800 shadow-xs space-y-3">
+            <h2 className="text-xs font-bold text-neutral-400 dark:text-neutral-500 tracking-wider flex items-center gap-1.5"><Zap className="w-3.5 h-3.5 text-blue-500" /> 모바일 퀵 메뉴 커스텀</h2>
+            <div className="space-y-2 pt-1">
+              {quickActions.map(action => (
+                <div key={action.id} className="flex items-center justify-between text-xs p-2 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl">
+                  <span className="font-bold">{action.label}</span>
+                  <input type="checkbox" checked={action.enabled} onChange={() => toggleAction(action.id)} className="w-4 h-4 accent-blue-600 rounded cursor-pointer" />
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
         <section className="p-4 bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200/70 dark:border-neutral-800 shadow-xs space-y-3">
           <h2 className="text-xs font-bold text-neutral-400 dark:text-neutral-500 tracking-wider flex items-center gap-1.5"><Globe className="w-3.5 h-3.5" /> 일반 & 화면 설정</h2>
           <div className="flex items-center justify-between text-xs pt-1">
@@ -105,35 +112,14 @@ export default function MobileSettingsPage() {
         </section>
 
         <section className="p-4 bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200/70 dark:border-neutral-800 shadow-xs space-y-3">
-          <h2 className="text-xs font-bold text-neutral-400 dark:text-neutral-500 tracking-wider flex items-center gap-1.5"><Bell className="w-3.5 h-3.5" /> 알림 수신 설정</h2>
-          {[["푸시 알림 전체 온/오프", pushEnabled, setPushEnabled], ["전자결재 승인 알림", approvalAlert, setApprovalAlert], ["재고 부족 경보 알림", stockAlert, setStockAlert]].map(([label, val, setVal], i) => (
-            <div key={i} className={`flex items-center justify-between text-xs ${i > 0 ? "pt-2 border-t border-neutral-100 dark:border-neutral-800" : ""}`}>
-              <span className="font-medium">{label as string}</span>
-              <input type="checkbox" checked={val as boolean} onChange={e => (setVal as React.Dispatch<React.SetStateAction<boolean>>)(e.target.checked)} className="w-4 h-4 accent-indigo-600 rounded cursor-pointer" />
-            </div>
-          ))}
-        </section>
-
-        <section className="p-4 bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200/70 dark:border-neutral-800 shadow-xs space-y-3">
           <h2 className="text-xs font-bold text-neutral-400 dark:text-neutral-500 tracking-wider flex items-center gap-1.5"><HardDrive className="w-3.5 h-3.5" /> 오프라인 샌드박스 & 캐시</h2>
           <div className="flex items-center justify-between text-xs pt-1">
-            <button onClick={handleOfflineSync} disabled={isSyncing} className="px-3 py-1.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 rounded-lg font-bold flex items-center gap-1.5 disabled:opacity-50">
+            <button onClick={() => { setIsSyncing(true); setTimeout(() => { setIsSyncing(false); toast.success("수동 동기화 완료"); }, 800); }} disabled={isSyncing} className="px-3 py-1.5 bg-neutral-100 dark:bg-neutral-800 rounded-lg font-bold flex items-center gap-1.5">
               <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin" : ""}`} /> 수동 동기화
             </button>
-            <button onClick={handleClearCache} className="px-3 py-1.5 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 rounded-lg font-bold flex items-center gap-1.5">
+            <button onClick={handleClearCache} className="px-3 py-1.5 bg-rose-50 dark:bg-rose-950/40 text-rose-600 font-bold flex items-center gap-1.5">
               <Trash2 className="w-3.5 h-3.5" /> 캐시 정리 ({cacheSize})
             </button>
-          </div>
-        </section>
-
-        <section className="p-4 bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200/70 dark:border-neutral-800 shadow-xs space-y-2 text-xs">
-          <div className="flex items-center justify-between">
-            <span className="font-bold text-neutral-700 dark:text-neutral-300 flex items-center gap-1.5"><Info className="w-3.5 h-3.5 text-neutral-400" /> 서비스 정보</span>
-            <span className="text-neutral-400 font-medium">코빌원 모바일 v3.2.0</span>
-          </div>
-          <div className="flex gap-4 text-neutral-500 pt-1 border-t border-neutral-100 dark:border-neutral-800 text-[11px]">
-            <a href="#" className="hover:underline">이용약관</a>
-            <a href="#" className="hover:underline">개인정보 처리방침</a>
           </div>
         </section>
       </main>
