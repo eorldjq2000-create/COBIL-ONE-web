@@ -204,16 +204,16 @@ export default function NoticeBoard() {
   return (
     <main className="w-full max-w-[95%] mx-auto p-4 md:p-8 space-y-8 pb-20">
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 backdrop-blur-md bg-white/30 dark:bg-black/30 p-6 rounded-2xl border border-white/20 dark:border-white/10 shadow-sm">
-        <div>
+        <div className="flex-1 min-w-0">
           <div className="flex items-center gap-3">
             <Megaphone className="w-8 h-8 text-blue-600 shrink-0" />
-            <h1 className="text-3xl font-bold bg-gradient-to-br from-neutral-900 to-neutral-500 dark:from-white dark:to-neutral-400 bg-clip-text text-transparent">
+            <h1 className="text-3xl font-bold bg-gradient-to-br from-neutral-900 to-neutral-500 dark:from-white dark:to-neutral-400 bg-clip-text text-transparent break-keep whitespace-nowrap">
               {t('사내 공지게시판')}
             </h1>
           </div>
-          <p className="text-neutral-500 mt-2 font-medium">{t('조직의 중요한 소식과 업데이트를 확인하세요.')}</p>
+          <p className="text-neutral-500 mt-2 font-medium break-keep">{t('조직의 중요한 소식과 업데이트를 확인하세요.')}</p>
         </div>
-        <div className="flex flex-col sm:flex-row items-center gap-4 w-full md:w-auto">
+        <div className="flex flex-col sm:flex-row items-center gap-4 w-full md:w-auto shrink-0">
           <input 
             type="month" 
             value={selectedMonth}
