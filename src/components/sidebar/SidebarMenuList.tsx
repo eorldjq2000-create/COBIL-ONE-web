@@ -184,7 +184,7 @@ export default function SidebarMenuList({
       icon: Package,
       enabled: true,
       subItems: [
-        { key: "dashboard", href: "/warehouse", label: t('sub.warehouse.dashboard') },
+        { key: "dashboard", href: "/dashboard?tab=inventory", label: t('sub.warehouse.dashboard') },
         { key: "transactions", href: "/warehouse/transactions", label: t('sub.warehouse.transactions') },
         { key: "transfer", href: "/warehouse/branch-transfer", label: t('sub.warehouse.transfer') },
         { key: "clients", href: "/warehouse/clients", label: t('sub.warehouse.clients') }

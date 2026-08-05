@@ -2,6 +2,9 @@
 
 import { Sparkles, Printer, Download } from "lucide-react"
 import DashboardPieChart from "@/components/DashboardPieChart"
+import LowStockAlerts from "@/components/dashboard/LowStockAlerts"
+import ExpiringItemsAlerts from "@/components/dashboard/ExpiringItemsAlerts"
+import InventoryItemsTable from "@/components/dashboard/InventoryItemsTable"
 import { useLanguage } from "@/contexts/LanguageContext"
 
 interface InventoryTabProps {
@@ -13,6 +16,19 @@ interface InventoryTabProps {
   isDownloading: boolean
   setIsPrintModalOpen: (val: boolean) => void
   handleDownloadBackup: () => void
+  lowStockItems: any[]
+  expiringItems: any[]
+  allItemsSearch: string
+  setAllItemsSearch: (val: string) => void
+  paginatedItems: any[]
+  handleSort: (col: any) => void
+  sortColumn: string
+  sortDirection: "asc" | "desc"
+  totalPages: number
+  currentPage: number
+  setCurrentPage: (updater: number | ((p: number) => number)) => void
+  totalCount: number
+  itemsPerPage: number
 }
 
 export default function InventoryTab({
@@ -23,7 +39,20 @@ export default function InventoryTab({
   allItems,
   isDownloading,
   setIsPrintModalOpen,
-  handleDownloadBackup
+  handleDownloadBackup,
+  lowStockItems,
+  expiringItems,
+  allItemsSearch,
+  setAllItemsSearch,
+  paginatedItems,
+  handleSort,
+  sortColumn,
+  sortDirection,
+  totalPages,
+  currentPage,
+  setCurrentPage,
+  totalCount,
+  itemsPerPage
 }: InventoryTabProps) {
   const { t } = useLanguage()
 
@@ -61,7 +90,7 @@ export default function InventoryTab({
         </div>
       )}
 
-      {/* CEO Statistics */}
+      {/* CEO Statistics & Analytics */}
       {isCEO && (
         <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm flex flex-col justify-between space-y-6">
@@ -83,7 +112,7 @@ export default function InventoryTab({
 
             <div className="space-y-3">
               <label className="text-xs font-bold text-neutral-400 block uppercase">{t('wh.distribution') || "보유 자재 수량 분포"}</label>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-[140px] overflow-y-auto">
                 {lists.map(list => {
                   const count = listCounts[list.list_id] || 0
                   return (
@@ -135,6 +164,30 @@ export default function InventoryTab({
           </div>
         </section>
       )}
+
+      {/* Low Stock & Expiring Alerts Grid */}
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <LowStockAlerts lowStockItems={lowStockItems} lists={lists} />
+        <ExpiringItemsAlerts expiringItems={expiringItems} lists={lists} />
+      </section>
+
+      {/* Inventory Items Master Table */}
+      <section>
+        <InventoryItemsTable
+          allItemsSearch={allItemsSearch}
+          setAllItemsSearch={setAllItemsSearch}
+          paginatedItems={paginatedItems}
+          lists={lists}
+          handleSort={handleSort}
+          sortColumn={sortColumn}
+          sortDirection={sortDirection}
+          totalPages={totalPages}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          totalCount={allItems.length}
+          itemsPerPage={50}
+        />
+      </section>
     </div>
   )
 }

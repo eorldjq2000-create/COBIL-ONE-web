@@ -1,5 +1,6 @@
 'use client';
 
+import { redirect } from 'next/navigation';
 import React, { useState, use } from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
 import { ArrowLeft, ArrowRightLeft } from "lucide-react";
@@ -36,6 +37,11 @@ export default function DynamicWarehousePage({ params }: DynamicWarehousePagePro
   const resolvedParams = use(params);
   const slug = resolvedParams.slug || [];
   const activeSubRoute = slug[0] || '';
+
+  // 0. 재고 대시보드 리다이렉트 (/warehouse 또는 /warehouse/dashboard)
+  if (!activeSubRoute || activeSubRoute === 'dashboard') {
+    redirect(`/${resolvedParams.lang || 'ko'}/dashboard?tab=inventory`);
+  }
 
   const { t } = useLanguage();
   const { appUser } = useAuth();

@@ -11,7 +11,7 @@ import { useLocalAi } from "@/hooks/useLocalAi"
 import { hasPermission } from "@/utils/permissions"
 
 import { 
-  Sparkles, Calendar as CalendarIcon, LayoutDashboard, LogOut, ShieldAlert
+  Sparkles, Calendar as CalendarIcon, LayoutDashboard, LogOut, ShieldAlert, Package
 } from "lucide-react"
 
 // Standalone Granular Components
@@ -50,6 +50,17 @@ export default function Dashboard() {
     isPrintModalOpen,
     setIsPrintModalOpen,
     handleDownloadBackup,
+    lowStockItems,
+    expiringItems,
+    allItemsSearch,
+    setAllItemsSearch,
+    paginatedItems,
+    handleSort,
+    sortColumn,
+    sortDirection,
+    totalPages,
+    currentPage,
+    setCurrentPage,
   } = useMydbDashboard()
 
   const [mascotDrag, setMascotDrag] = useState({ x: 0, y: 0 })
@@ -425,6 +436,7 @@ export default function Dashboard() {
         <div className="flex gap-1.5 bg-neutral-100 dark:bg-neutral-950 p-1.5 rounded-xl border border-neutral-200 dark:border-neutral-800">
           {[
             { id: 'ai', label: `🔍 ${t('tab.aiSearch') || 'AI 검색 홈'}`, icon: Sparkles },
+            { id: 'inventory', label: `📦 ${t('tab.inventory') || '재고 대시보드'}`, icon: Package },
             { id: 'calendar', label: `📅 ${t('tab.calendar') || '일정/캘린더'}`, icon: CalendarIcon },
           ].map(tabItem => {
             const Icon = tabItem.icon
@@ -473,6 +485,32 @@ export default function Dashboard() {
           appUser={appUser}
           localAi={localAi}
           lists={lists}
+        />
+      )}
+
+      {dashboardTab === 'inventory' && (
+        <InventoryTab
+          isCEO={isCEO}
+          greetingMessage={greetingMessage}
+          lists={lists}
+          listCounts={listCounts}
+          allItems={allItems}
+          isDownloading={isDownloading}
+          setIsPrintModalOpen={setIsPrintModalOpen}
+          handleDownloadBackup={handleDownloadBackup}
+          lowStockItems={lowStockItems}
+          expiringItems={expiringItems}
+          allItemsSearch={allItemsSearch}
+          setAllItemsSearch={setAllItemsSearch}
+          paginatedItems={paginatedItems}
+          handleSort={handleSort}
+          sortColumn={sortColumn}
+          sortDirection={sortDirection}
+          totalPages={totalPages}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          totalCount={allItems.length}
+          itemsPerPage={50}
         />
       )}
 
