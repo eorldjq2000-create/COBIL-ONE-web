@@ -253,16 +253,16 @@ export default function Dashboard() {
     // AI 버튼이 꺼져있을 때는 AI ON 활성화를 유도하도록 안내 고정
     if (!localAi.isAiActive) {
       setMascotMood('wave')
-      setMascotBubble("AI 비서 기능을 이용하시려면 우측의 'AI ON' 버튼을 클릭해 주세요! 🤖💙")
+      setMascotBubble(t("AI 비서 기능을 이용하시려면 우측의 'AI ON' 버튼을 클릭해 주세요! 🤖💙"))
       return
     }
 
     const MOODS: { mood: MascotMood; bubble: string; duration: number }[] = [
-      { mood: 'idle',  bubble: '안녕하세요! 오늘도 파이팅! 🤖',         duration: 3500 },
-      { mood: 'dance', bubble: '신나는 하루예요~ 같이 춰요! 💃',          duration: 2800 },
-      { mood: 'jump',  bubble: '야호! 창고 데이터 연동 완료! 🎉',         duration: 2200 },
-      { mood: 'wave',  bubble: '반갑습니다 대표님! 뭐든지 찾아드려요~ 👋', duration: 3000 },
-      { mood: 'spin',  bubble: '빙글빙글~ 어디 가고 싶으세요? 🌀',        duration: 2000 },
+      { mood: 'idle',  bubble: t('안녕하세요! 오늘도 파이팅! 🤖'),         duration: 3500 },
+      { mood: 'dance', bubble: t('신나는 하루예요~ 같이 춰요! 💃'),          duration: 2800 },
+      { mood: 'jump',  bubble: t('야호! 창고 데이터 연동 완료! 🎉'),         duration: 2200 },
+      { mood: 'wave',  bubble: t('반갑습니다 대표님! 뭐든지 찾아드려요~ 👋'), duration: 3000 },
+      { mood: 'spin',  bubble: t('빙글빙글~ 어디 가고 싶으세요? 🌀'),        duration: 2000 },
     ]
 
     let idx = 0
@@ -273,10 +273,10 @@ export default function Dashboard() {
       setMascotBubble(next.bubble)
       return next.duration
     }
-    let t: ReturnType<typeof setTimeout>
-    const run = () => { const d = cycle(); t = setTimeout(run, d + 400) }
-    t = setTimeout(run, 2000)
-    return () => clearTimeout(t)
+    let timerId: ReturnType<typeof setTimeout>
+    const run = () => { const d = cycle(); timerId = setTimeout(run, d + 400) }
+    timerId = setTimeout(run, 2000)
+    return () => clearTimeout(timerId)
   }, [isDraggingMascot, isSearching, localAi.isAiActive, setMascotBubble])
 
   // 5. Draggable Mascot pointer handlers

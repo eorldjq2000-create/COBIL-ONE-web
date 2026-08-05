@@ -66,8 +66,27 @@ export function useMydbDashboard() {
   });
   const [weatherLoading, setWeatherLoading] = useState(false);
 
-  // Mascot Bubble Message (Triggered by weather & status changes)
-  const [mascotBubble, setMascotBubble] = useState("반가워요! 코빌 로봇입니다. 🤖");
+  // Mascot Bubble Message (Dynamic useMemo for i18n stale closure prevention)
+  const [customMascotBubble, setCustomMascotBubble] = useState<string | null>(null);
+
+  const defaultWeatherBubble = useMemo(() => {
+    if (!weather) {
+      return t("날씨가 참 맑습니다! 오늘도 안전하고 활기찬 하루 되세요! ☀️");
+    }
+    const finalLocation = weather.location || "서울시 중구";
+    if (weather.status === '비') {
+      return `${finalLocation}${t('에 비가 내리고 있어요! 자재창고 침수 유입을 철저하게 대비해 주세요! ☔')}`;
+    }
+    if (weather.status === '눈') {
+      return `${finalLocation}${t('에 눈이 옵니다! 납품 차량 및 통행로 결빙에 주의하세요! ❄️')}`;
+    }
+    if (weather.status === '흐림') {
+      return `${finalLocation} ${t('하늘이 다소 흐리네요. 오늘 하루도 기운 내세요! ☁️')}`;
+    }
+    return `${finalLocation} ${t('날씨가 참 맑습니다! 오늘도 안전하고 활기찬 하루 되세요! ☀️')}`;
+  }, [weather, t]);
+
+  const mascotBubble = customMascotBubble ?? defaultWeatherBubble;
   const [isCEO, setIsCEO] = useState(false);
 
   const [indexError, setIndexError] = useState<string | null>(null);
@@ -156,16 +175,6 @@ export function useMydbDashboard() {
           if (typeof window !== 'undefined') {
             localStorage.setItem('cobil_last_weather', JSON.stringify(nextWeather));
           }
-          
-          if (data.status === '비') {
-            setMascotBubble(`${finalLocation}${t('에 비가 내리고 있어요! 자재창고 침수 유입을 철저하게 대비해 주세요! ☔')}`);
-          } else if (data.status === '눈') {
-            setMascotBubble(`${finalLocation}${t('에 눈이 옵니다! 납품 차량 및 통행로 결빙에 주의하세요! ❄️')}`);
-          } else if (data.status === '흐림') {
-            setMascotBubble(`${finalLocation} ${t('하늘이 다소 흐리네요. 오늘 하루도 기운 내세요! ☁️')}`);
-          } else {
-            setMascotBubble(`${finalLocation} ${t('날씨가 참 맑습니다! 오늘도 안전하고 활기찬 하루 되세요! ☀️')}`);
-          }
         } else {
           const hour = new Date().getHours();
           const temp = hour >= 9 && hour < 18 ? 24 : 18;
@@ -174,7 +183,6 @@ export function useMydbDashboard() {
           if (typeof window !== 'undefined') {
             localStorage.setItem('cobil_last_weather', JSON.stringify(nextWeather));
           }
-          setMascotBubble(`${finalLocation} ${t('날씨가 참 맑습니다! 오늘도 안전하고 활기찬 하루 되세요! ☀️')}`);
         }
       } catch (err) {
         console.error("Failed to load KMA weather data", err);
@@ -185,7 +193,6 @@ export function useMydbDashboard() {
         if (typeof window !== 'undefined') {
           localStorage.setItem('cobil_last_weather', JSON.stringify(nextWeather));
         }
-        setMascotBubble(t("날씨가 참 맑습니다! 오늘도 안전하고 활기찬 하루 되세요! ☀️"));
       } finally {
         setWeatherLoading(false);
       }
@@ -595,7 +602,7 @@ export function useMydbDashboard() {
     weather,
     weatherLoading,
     mascotBubble,
-    setMascotBubble,
+    setMascotBubble: setCustomMascotBubble,
     isCEO,
     indexError,
     listCounts,
