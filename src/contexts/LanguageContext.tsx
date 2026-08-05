@@ -36,7 +36,8 @@ export const LanguageProvider = ({ children }: { children: React.ReactNode }) =>
   useEffect(() => {
     const path = window.location.pathname;
     const segments = path.split('/');
-    const urlLang = segments[1]?.toUpperCase() as Language;
+    const rawSegment = segments[1]?.toLowerCase();
+    const urlLang = (rawSegment === 'ja' ? 'JP' : rawSegment?.toUpperCase()) as Language;
 
     if (urlLang && ['KO', 'EN', 'JP', 'ZH'].includes(urlLang)) {
       setLangState(urlLang);
