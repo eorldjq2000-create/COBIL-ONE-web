@@ -1,25 +1,35 @@
+"use client";
+
 import { useState } from 'react';
+import { writeBatch, collection, doc, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { doc, writeBatch, serverTimestamp } from 'firebase/firestore';
 
 export function useQuickExpenseSubmit() {
   const [submitting, setSubmitting] = useState(false);
 
-  const submitExpenseDraft = async (companyCode: string, userName: string, amount: number, memo: string) => {
+  const submitExpenseDraft = async (companyCode: string, userName: string, amount: number, memo: string, receiptUrl?: string) => {
     setSubmitting(true);
     try {
       const batch = writeBatch(db);
-      const expId = `EXP-${Date.now()}-${crypto.randomUUID().slice(0, 4)}`;
-      const appId = `APP-${Date.now()}-${crypto.randomUUID().slice(0, 4)}`;
+      const expRef = doc(collection(db, 'Expenses'));
+      const appRef = doc(collection(db, 'ApprovalDocs'));
 
-      // 1. Expense record
-      batch.set(doc(db, "Companies", companyCode, "Expenses", expId), {
-        id: expId, amount, memo: memo.trim() || "모바일 간이 지출전표", submittedBy: userName, created_at: serverTimestamp(), status: "대기중"
+      batch.set(expRef, {
+        company_code: companyCode,
+        amount,
+        description: memo,
+        status: 'draft',
+        receipt_url: receiptUrl || null,
+        created_at: serverTimestamp(),
       });
 
-      // 2. Atomic Approval Draft creation
-      batch.set(doc(db, "Companies", companyCode, "ApprovalDocs", appId), {
-        id: appId, title: `[지출결의] ${memo.trim() || "간체 지출전표"} (${amount}원)`, requester: userName, amount, status: "APPROVAL_PENDING", created_at: serverTimestamp()
+      batch.set(appRef, {
+        company_code: companyCode,
+        title: `[간이지출전표] ${userName} - ₩${amount.toLocaleString()}`,
+        requester: userName,
+        status: 'draft',
+        receipt_url: receiptUrl || null,
+        created_at: serverTimestamp(),
       });
 
       await batch.commit();
