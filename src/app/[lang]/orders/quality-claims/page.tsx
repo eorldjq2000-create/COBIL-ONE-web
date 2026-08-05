@@ -28,13 +28,32 @@ export default function CustomerQualityClaimsPage() {
 
   const handleCreate = async () => {
     if (isSubmitting) return;
+
+    // 빈 폼 제출 방어 유효성 검사 (Form Validation)
+    if (!orderNo.trim()) {
+      alert(t("발주서 번호를 입력해주세요."));
+      return;
+    }
+    if (!itemName.trim()) {
+      alert(t("불량 자재명을 입력해주세요."));
+      return;
+    }
+    if (defectQty <= 0) {
+      alert(t("결함 수량은 1개 이상이어야 합니다."));
+      return;
+    }
+    if (!reason.trim()) {
+      alert(t("구체적인 불량 사유를 입력해주세요."));
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const ok = await handleSubmitClaim({
-        order_number: orderNo || "PO-2026-001",
-        item_name: itemName || "결함 자재",
+        order_number: orderNo.trim(),
+        item_name: itemName.trim(),
         defect_qty: defectQty,
-        reason: reason || "품질 검수 클레임 상신"
+        reason: reason.trim()
       });
       if (ok) {
         setIsNewModalOpen(false);

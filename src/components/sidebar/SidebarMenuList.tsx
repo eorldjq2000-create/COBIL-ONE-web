@@ -272,6 +272,7 @@ export default function SidebarMenuList({
         { key: "recruiting-logs", href: "/hr/recruiting/logs", label: t('sub.hr.recruiting_logs'), restricted: true, requiredRole: ["master", "admin"] },
         { key: "contracts", href: "/hr/contracts", label: t('sub.hr.contracts'), restricted: true, requiredRole: ["master", "admin", "hr_manager"] },
         { key: "evaluation", href: "/hr/evaluation", label: t('sub.hr.evaluation'), restricted: true, requiredRole: ["master", "admin", "director"] },
+        { key: "worm-audit", href: "/settings/compliance/worm", label: t('sub.hr.worm_audit') || 'WORM 감사 로그', restricted: true, requiredRole: ["master", "admin"] },
         { key: "insurances", href: "/hr/insurances", label: t('sub.hr.insurances') },
         { key: "compliance", href: "/hr?tab=compliance", label: t('sub.hr.compliance') }
       ]

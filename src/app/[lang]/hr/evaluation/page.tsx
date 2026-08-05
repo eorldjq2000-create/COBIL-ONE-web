@@ -1,12 +1,15 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
 import { ArrowLeft, Award, UserCheck, Star, Plus } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from 'sonner';
+
+import { collection, query, onSnapshot, doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 
 type EvaluatorType = 'PEER' | 'MANAGER' | 'SELF';
 type Grade = 'S' | 'A' | 'B' | 'C' | 'D';
@@ -15,17 +18,11 @@ interface EvaluationItem {
   id: string;
   workerName: string;
   rank: string;
-  achievementScore: number; // 50만점
-  competencyScore: number;  // 50만점
+  achievementScore: number; // 50점 만점
+  competencyScore: number;  // 50점 만점
   evaluatorType: EvaluatorType;
   evaluatorName: string;
 }
-
-const INITIAL_EVALUATIONS: EvaluationItem[] = [
-  { id: 'EV-01', workerName: '김철수', rank: '과장', achievementScore: 48, competencyScore: 45, evaluatorType: 'MANAGER', evaluatorName: '정대표' },
-  { id: 'EV-02', workerName: '이영희', rank: '대리', achievementScore: 42, competencyScore: 40, evaluatorType: 'PEER', evaluatorName: '박민수' },
-  { id: 'EV-03', workerName: '박민수', rank: '사원', achievementScore: 35, competencyScore: 30, evaluatorType: 'SELF', evaluatorName: '박민수' },
-];
 
 function calculateGrade(totalScore: number): Grade {
   if (totalScore >= 90) return 'S';
@@ -38,29 +35,72 @@ function calculateGrade(totalScore: number): Grade {
 export default function HrEvaluationPage() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
-  const [evaluations, setEvaluations] = useState<EvaluationItem[]>(INITIAL_EVALUATIONS);
+  const [evaluations, setEvaluations] = useState<EvaluationItem[]>([]);
+  const [loading, setLoading] = useState(true);
   const [selectedEval, setSelectedEval] = useState<EvaluationItem | null>(null);
   const [achieveInput, setAchieveInput] = useState('45');
   const [compInput, setCompInput] = useState('42');
 
-  const handleUpdateEvaluation = (e: React.FormEvent) => {
+  // Firestore 실시간 구독 및 cleanup 메모리 보호
+  useEffect(() => {
+    if (!appUser?.company_code) {
+      setLoading(false);
+      return;
+    }
+
+    const companyCode = appUser.company_code;
+    const q = query(collection(db, 'Companies', companyCode, 'HrEvaluations'));
+
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const list: EvaluationItem[] = snapshot.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<EvaluationItem, 'id'>),
+        }));
+        setEvaluations(list);
+        setLoading(false);
+      },
+      (error) => {
+        console.error('[HR Evaluations] Subscription error:', error);
+        setLoading(false);
+      }
+    );
+
+    return () => {
+      unsubscribe();
+    };
+  }, [appUser?.company_code]);
+
+  const handleUpdateEvaluation = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedEval) return;
+    if (!selectedEval || !appUser?.company_code) return;
 
     const ach = Math.min(50, Math.max(0, Number(achieveInput) || 0));
     const cmp = Math.min(50, Math.max(0, Number(compInput) || 0));
+    const evaluatorName = appUser?.user_name || '평가자';
 
-    setEvaluations(prev => prev.map(ev => ev.id === selectedEval.id ? {
-      ...ev,
-      achievementScore: ach,
-      competencyScore: cmp,
-      evaluatorName: appUser?.user_name || '평가자'
-    } : ev));
+    try {
+      const evalRef = doc(db, 'Companies', appUser.company_code, 'HrEvaluations', selectedEval.id);
+      await setDoc(evalRef, {
+        workerName: selectedEval.workerName,
+        rank: selectedEval.rank,
+        achievementScore: ach,
+        competencyScore: cmp,
+        evaluatorType: selectedEval.evaluatorType || 'MANAGER',
+        evaluatorName: evaluatorName,
+        updated_at: serverTimestamp(),
+        updated_by: appUser.uid,
+      }, { merge: true });
 
-    const total = ach + cmp;
-    const grade = calculateGrade(total);
-    toast.success(t(`[${selectedEval.workerName}] 360도 평가 반영 완료: 총점 ${total}점 (${grade}등급)`));
-    setSelectedEval(null);
+      const total = ach + cmp;
+      const grade = calculateGrade(total);
+      toast.success(t(`[${selectedEval.workerName}] 360도 평가 반영 완료: 총점 ${total}점 (${grade}등급)`));
+      setSelectedEval(null);
+    } catch (err: any) {
+      console.error('[HR Evaluation Save Error]', err);
+      toast.error(t('평가 저장 중 오류가 발생했습니다: ') + err.message);
+    }
   };
 
   return (
@@ -80,7 +120,12 @@ export default function HrEvaluationPage() {
         </header>
 
         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden divide-y divide-neutral-100 dark:divide-neutral-800 text-xs">
-          {evaluations.map(ev => {
+          {loading ? (
+            <div className="p-8 text-center text-neutral-400 font-bold">{t('인사 평가 데이터를 불러오는 중...')}</div>
+          ) : evaluations.length === 0 ? (
+            <div className="p-8 text-center text-neutral-400 font-bold">{t('등록된 인사 평가 대상자가 없습니다.')}</div>
+          ) : (
+            evaluations.map(ev => {
             const total = ev.achievementScore + ev.competencyScore;
             const grade = calculateGrade(total);
             return (
@@ -105,8 +150,9 @@ export default function HrEvaluationPage() {
                 </div>
               </div>
             );
-          })}
-        </div>
+          })
+        )}
+      </div>
 
         {selectedEval && (
           <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">

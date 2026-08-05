@@ -4,6 +4,7 @@ import React, { Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { useMydbSettings } from "@/hooks/useMydbSettings"
 
+import { ShieldCheck } from 'lucide-react'
 import CompanyCodeSection from "@/components/settings/CompanyCodeSection"
 import SubscriptionSection from "@/components/settings/SubscriptionSection"
 import AiGovernanceAccordionSection from "@/components/settings/AiGovernanceAccordionSection"
@@ -142,6 +143,26 @@ function SettingsContent() {
           {currentTab === 'security' && (
             <div className="space-y-8 animate-in fade-in duration-300">
               <PermissionPolicySection appUser={appUser} />
+              
+              {/* WORM 감사 로그 진입 카드 */}
+              <div className="p-6 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-sm flex items-center justify-between">
+                <div>
+                  <h3 className="font-bold text-neutral-900 dark:text-white text-base flex items-center gap-2">
+                    <ShieldCheck className="w-5 h-5 text-indigo-500" />
+                    {t('WORM 감사 로그 (무결성 보장)')}
+                  </h3>
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
+                    {t('SHA-256 체인 해시 기반 영구 삭제/위변조 방지 컴플라이언스 감사 이력을 조회합니다.')}
+                  </p>
+                </div>
+                <button
+                  onClick={() => nextRouter.push('/settings/compliance/worm')}
+                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow transition whitespace-nowrap"
+                >
+                  {t('감사 로그 조회')}
+                </button>
+              </div>
+
               <AlarmCenterSection
                 appUser={appUser}
                 enableAbnormalQty={enableAbnormalQty}

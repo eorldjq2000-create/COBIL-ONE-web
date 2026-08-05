@@ -24,6 +24,8 @@ interface Shipment {
   carrier: string;
   invoice_no: string;
   bin_location_code: string;
+  lot_number?: string;
+  quality_hold?: boolean;
   status: string;
   status_history: StatusHistoryEntry[];
 }

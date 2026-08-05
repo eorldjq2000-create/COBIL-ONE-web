@@ -1,0 +1,52 @@
+import { TrackingResult } from "./dhl";
+
+/**
+ * FedEx Carrier Tracking API 연동 헬퍼
+ */
+export async function trackFedexShipment(trackingNumber: string, apiKey?: string): Promise<TrackingResult> {
+  const now = new Date().toISOString();
+  if (!apiKey) {
+    return {
+      carrier: "FEDEX",
+      trackingNumber,
+      status: "IN_TRANSIT",
+      statusText: "FedEx 글로벌 허브 통과 (시뮬레이션)",
+      location: "FedEx Memphis Hub",
+      updatedAt: now,
+    };
+  }
+
+  try {
+    const res = await fetch("https://apis.fedex.com/track/v1/trackingnumbers", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${apiKey}`
+      },
+      body: JSON.stringify({
+        trackingInfo: [{ trackingNumberInfo: { trackingNumber } }]
+      })
+    });
+    if (!res.ok) throw new Error(`FedEx API Error: ${res.status}`);
+    const data = await res.json();
+    const trackDetails = data.output?.completeTrackResults?.[0]?.trackResults?.[0];
+
+    return {
+      carrier: "FEDEX",
+      trackingNumber,
+      status: trackDetails?.latestStatusDetail?.code === "DL" ? "DELIVERED" : "IN_TRANSIT",
+      statusText: trackDetails?.latestStatusDetail?.description || "운송 중",
+      location: trackDetails?.latestStatusDetail?.scanLocation?.city || "FedEx Hub",
+      updatedAt: now,
+    };
+  } catch (err: any) {
+    console.warn("[FedEx Tracking Error]", err.message);
+    return {
+      carrier: "FEDEX",
+      trackingNumber,
+      status: "IN_TRANSIT",
+      statusText: "배송 정보 조회 지연 (API Fallback)",
+      updatedAt: now,
+    };
+  }
+}

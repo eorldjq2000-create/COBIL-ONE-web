@@ -8,6 +8,7 @@ export interface WeatherData {
   humidity: number;
   windSpeed: number;
   cityName: string;
+  isLive: boolean; // 실시간 API 연동 여부 배지 표기용
 }
 
 export async function fetchRealTimeWeather(lat: number, lon: number, apiKey?: string): Promise<WeatherData> {
@@ -28,7 +29,8 @@ export async function fetchRealTimeWeather(lat: number, lon: number, apiKey?: st
       condition: data.weather?.[0]?.main ?? 'Clear',
       humidity: data.main?.humidity ?? 60,
       windSpeed: data.wind?.speed ?? 2,
-      cityName: data.name ?? '지정 구역'
+      cityName: data.name ?? '지정 구역',
+      isLive: true
     };
   } catch (err) {
     console.warn("Failed to fetch live weather, falling back to mock:", err);
@@ -47,6 +49,7 @@ function getFallbackWeather(lat: number, lon: number): WeatherData {
     condition: condition,
     humidity: 55 + Math.floor(Math.sin(pseudoHour) * 15),
     windSpeed: 1.5 + (pseudoHour % 3) * 0.5,
-    cityName: '본사 (데모 모드)'
+    cityName: '본사 (시뮬레이션)',
+    isLive: false
   };
 }

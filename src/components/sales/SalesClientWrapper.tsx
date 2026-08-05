@@ -6,6 +6,7 @@ import SalesDashboardFrame from '@/components/sales/frames/SalesDashboardFrame';
 import SalesOrdersFrame from '@/components/sales/frames/SalesOrdersFrame';
 import SalesApprovalsFrame from '@/components/sales/frames/SalesApprovalsFrame';
 import SalesCollectionsFrame from '@/components/sales/frames/SalesCollectionsFrame';
+import SalesShipmentFrame from '@/components/sales/frames/SalesShipmentFrame';
 import { useSalesDashboard } from '@/hooks/useSalesDashboard';
 import { Lock, CreditCard } from 'lucide-react';
 import Footer from '@/components/Footer';
@@ -150,6 +151,15 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
            canWrite={canWrite}
            setShowCollectionForm={setShowCollectionForm}
            handleDeleteCollection={handleDeleteCollection}
+        />
+      </section>
+
+      {/* 5. 물류 출하 지시 관리 */}
+      <section id="sales-shipment" className="w-full h-[100dvh] shrink-0 overflow-hidden" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
+        <SalesShipmentFrame
+           salesOrders={salesOrders}
+           canWrite={canWrite}
+           onRefresh={loadSalesOrders}
         />
       </section>
 

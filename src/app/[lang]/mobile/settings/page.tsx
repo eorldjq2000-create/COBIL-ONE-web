@@ -112,6 +112,17 @@ export default function MobileSettingsPage() {
         </section>
 
         <section className="p-4 bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200/70 dark:border-neutral-800 shadow-xs space-y-3">
+          <h2 className="text-xs font-bold text-neutral-400 dark:text-neutral-500 tracking-wider flex items-center gap-1.5"><ShieldCheck className="w-3.5 h-3.5 text-indigo-500" /> 보안 & 감사 무결성</h2>
+          <button 
+            onClick={() => router.push(`/${lang}/settings/compliance/worm`)} 
+            className="w-full p-3 bg-indigo-50/60 dark:bg-indigo-950/40 rounded-xl border border-indigo-100 dark:border-indigo-900 flex items-center justify-between text-xs font-bold text-indigo-600 dark:text-indigo-400"
+          >
+            <span>WORM 감사 로그 조회</span>
+            <ChevronLeft className="w-4 h-4 rotate-180" />
+          </button>
+        </section>
+
+        <section className="p-4 bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200/70 dark:border-neutral-800 shadow-xs space-y-3">
           <h2 className="text-xs font-bold text-neutral-400 dark:text-neutral-500 tracking-wider flex items-center gap-1.5"><HardDrive className="w-3.5 h-3.5" /> 오프라인 샌드박스 & 캐시</h2>
           <div className="flex items-center justify-between text-xs pt-1">
             <button onClick={() => { setIsSyncing(true); setTimeout(() => { setIsSyncing(false); toast.success("수동 동기화 완료"); }, 800); }} disabled={isSyncing} className="px-3 py-1.5 bg-neutral-100 dark:bg-neutral-800 rounded-lg font-bold flex items-center gap-1.5">

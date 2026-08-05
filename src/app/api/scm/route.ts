@@ -427,6 +427,29 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: true });
       }
 
+      case "CLAIM_QUALITY": {
+        const { claimData } = payload;
+        const claimRef = companyRef.collection("QualityClaims").doc();
+        await claimRef.set({
+          ...claimData,
+          company_code: companyCode,
+          created_by: uid,
+          created_at: new Date().toISOString()
+        });
+        return NextResponse.json({ success: true, claimId: claimRef.id });
+      }
+
+      case "RESOLVE_QUALITY_CLAIM": {
+        const { claimId } = payload;
+        const claimRef = companyRef.collection("QualityClaims").doc(claimId);
+        await claimRef.update({
+          status: "RESOLVED",
+          resolved_by: uid,
+          resolved_at: new Date().toISOString()
+        });
+        return NextResponse.json({ success: true });
+      }
+
       case "AUDIT_INVENTORY": {
         const { auditData, items } = payload;
         const auditRef = companyRef.collection("InventoryAuditDrafts").doc();

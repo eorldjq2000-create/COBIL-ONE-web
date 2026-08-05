@@ -1,0 +1,61 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { getAdminDb } from '@/lib/firebase-admin'
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json()
+    const { companyCode, action, payload } = body
+
+    if (!companyCode || !action) {
+      return NextResponse.json({ error: '필수 파라미터 누락' }, { status: 400 })
+    }
+
+    const adminDb = getAdminDb()
+    const companyRef = adminDb.collection('Companies').doc(companyCode)
+
+    if (action === 'CONFIRM_MPS') {
+      const { plans } = payload
+      const mpsBatch = adminDb.batch()
+      plans.forEach((plan: any) => {
+        const pRef = companyRef.collection('MpsPlans').doc(plan.plan_id)
+        mpsBatch.set(pRef, { ...plan, created_at: new Date().toISOString() }, { merge: true })
+      })
+      await mpsBatch.commit()
+      return NextResponse.json({ success: true, message: `MPS 주생산계획 ${plans.length}건 확정 완료` })
+    }
+
+    if (action === 'RECORD_STAMPING') {
+      const { moldId, additionalStampingCount } = payload
+      const moldRef = companyRef.collection('EquipmentMolds').doc(moldId)
+      
+      let updatedStatus = 'NORMAL'
+      await adminDb.runTransaction(async (transaction) => {
+        const mSnap = await transaction.get(moldRef)
+        if (!mSnap.exists) {
+          throw new Error(`금형 #${moldId} 정보를 찾을 수 없습니다.`)
+        }
+        const data = mSnap.data()!
+        const newCount = (data.accumulated_stamping_count || 0) + Number(additionalStampingCount || 0)
+        const maxLimit = data.max_stamping_limit || 500000
+        const wearPercent = Math.min(100, Math.round((newCount / maxLimit) * 100))
+
+        if (wearPercent >= 100) updatedStatus = 'REPLACE_REQUIRED'
+        else if (wearPercent >= 85) updatedStatus = 'MAINTENANCE_REQUIRED'
+
+        transaction.update(moldRef, {
+          accumulated_stamping_count: newCount,
+          wear_percent: wearPercent,
+          status: updatedStatus,
+          updated_at: new Date().toISOString(),
+        })
+      })
+
+      return NextResponse.json({ success: true, newStatus: updatedStatus })
+    }
+
+    return NextResponse.json({ error: 'Invalid MPS Action' }, { status: 400 })
+  } catch (err: any) {
+    console.error('[MPS Route Exception]', err)
+    return NextResponse.json({ error: err.message || '서버 오류' }, { status: 500 })
+  }
+}
