@@ -4,7 +4,9 @@ import { getStorage } from 'firebase-admin/storage';
 
 export function getAdminApp() {
   if (getApps().length > 0) {
-    return getApp();
+    const app = getApp();
+    const isDummy = app.options.projectId === 'demo-project';
+    return { app, isDummy };
   }
 
   const dummyCredential = {
@@ -18,10 +20,11 @@ export function getAdminApp() {
 
   if (!privateKey || privateKey.includes('YOUR-PRIVATE-KEY')) {
     console.warn('FIREBASE_PRIVATE_KEY is missing or invalid. Initializing dummy app.');
-    return initializeApp({ 
+    const app = initializeApp({ 
       projectId: 'demo-project',
       credential: dummyCredential
     });
+    return { app, isDummy: true };
   }
 
   try {
@@ -36,19 +39,24 @@ export function getAdminApp() {
       };
     }
 
-    return initializeApp({
+    const app = initializeApp({
       credential: cert(serviceAccount),
     });
+    return { app, isDummy: false };
   } catch (error) {
     console.error('Fatal Firebase Admin initialization error:', error);
-    return initializeApp({ 
+    const app = initializeApp({ 
       projectId: 'demo-project',
       credential: dummyCredential
     });
+    return { app, isDummy: true };
   }
 }
 
-export const adminApp = getAdminApp();
+const { app: adminApp, isDummy: isDummyAdmin } = getAdminApp();
+
+export { adminApp, isDummyAdmin };
 export const getAdminDb = () => getFirestore(adminApp);
 export const adminDb = getFirestore(adminApp);
 export const adminStorage = getStorage(adminApp);
+

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authService } from "@/services/auth.service";
+import { isDummyAdmin } from "@/lib/firebase-admin";
 import { z } from "zod";
 
 const sessionSchema = z.object({
@@ -11,74 +12,93 @@ const sessionSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
+    // 1단계: Firebase Admin 초기화 미완료(dummyCredential) 조기 반환 (503 Service Unavailable)
+    if (isDummyAdmin) {
+      console.error("[AUTH_SESSION_503] Firebase Admin 환경 변수가 설정되지 않았습니다.");
+      return NextResponse.json(
+        {
+          error: "SERVICE_UNAVAILABLE",
+          code: "FIREBASE_ADMIN_UNINITIALIZED",
+          message: "서버 인증 서비스가 준비되지 않았습니다. 관리자 환경 변수(FIREBASE_PRIVATE_KEY)를 확인해 주세요.",
+        },
+        { status: 503 }
+      );
+    }
+
+    // 2단계: CSRF 엄격 검증 유지 (비인증/외부 크롤러 요청 403 Forbidden 차단)
     const origin = request.headers.get("origin") || request.headers.get("referer");
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
-    
-    // CSRF Protection
     const host = request.headers.get("host");
+
     if (origin && host) {
       try {
         const originHost = new URL(origin).host;
         const isSameHost = originHost === host;
         const isAllowedDomain = origin.includes("cobil.kr") || origin.includes("localhost") || origin.includes("vercel.app");
         if (!isSameHost && !isAllowedDomain && !origin.startsWith(siteUrl)) {
-          console.warn(`CSRF blocked from origin: ${origin}, host: ${host}`);
-          return NextResponse.json({ error: "CSRF Token missing or invalid origin" }, { status: 403 });
+          console.warn(`[CSRF_BLOCKED] 허용되지 않은 Origin 요청 차단: ${origin}, host: ${host}`);
+          return NextResponse.json(
+            { error: "FORBIDDEN", code: "CSRF_BLOCKED", message: "허용되지 않은 출처의 요청입니다." },
+            { status: 403 }
+          );
         }
       } catch (e) {
         // URL parsing fallback
       }
     }
 
+    // 3단계: 요청 바디 파싱 (400 Bad Request)
     const body = await request.json().catch(() => null);
     if (!body) {
-      console.error("[AUTH_SESSION_ERROR] 요청 바디 데이터 파싱 실패");
-      return NextResponse.json({ error: "BAD_REQUEST", message: "유효한 JSON 요청이 필요합니다." }, { status: 400 });
+      console.error("[AUTH_SESSION_400] 요청 바디 데이터 파싱 실패");
+      return NextResponse.json(
+        { error: "BAD_REQUEST", code: "INVALID_JSON", message: "유효한 JSON 요청 바디가 필요합니다." },
+        { status: 400 }
+      );
     }
 
     const parseResult = sessionSchema.safeParse(body);
     if (!parseResult.success) {
-      console.error("[AUTH_SESSION_ERROR] Zod 파싱 실패:", parseResult.error.format());
-      return NextResponse.json({ error: "BAD_REQUEST", message: "idToken 또는 token 필드가 필요합니다." }, { status: 400 });
+      console.error("[AUTH_SESSION_400] Zod 파싱 실패:", parseResult.error.format());
+      return NextResponse.json(
+        { error: "BAD_REQUEST", code: "MISSING_TOKEN", message: "idToken 또는 token 필드가 필요합니다." },
+        { status: 400 }
+      );
     }
 
     const authToken = parseResult.data.idToken || parseResult.data.token;
 
-    // 서버 측 Firebase Admin 환경 변수 유효성 사전 점검
-    const privateKey = process.env.FIREBASE_PRIVATE_KEY;
-    const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
-    const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+    // 4단계: Firebase 세션 쿠키 발급 시도 (토큰 만료/오류 시 401 Unauthorized 분기)
+    try {
+      const { sessionCookie, expiresIn } = await authService.createSessionCookie(authToken!);
+      const response = NextResponse.json(
+        { success: true, message: "세션이 성공적으로 생성되었습니다." },
+        { status: 200 }
+      );
 
-    if (!privateKey || !clientEmail || !projectId) {
-      console.error("[AUTH_SESSION_CONFIG_ERROR] Firebase Admin 환경 변수가 누락되었습니다.", {
-        hasPrivateKey: !!privateKey,
-        hasClientEmail: !!clientEmail,
-        hasProjectId: !!projectId,
+      response.cookies.set("session", sessionCookie, {
+        maxAge: expiresIn / 1000,
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+        sameSite: "lax",
       });
+
+      return response;
+    } catch (authError: any) {
+      console.error("[AUTH_SESSION_401] 토큰 검증 및 세션 쿠키 생성 실패:", authError?.message || authError);
       return NextResponse.json(
         {
-          error: "CONFIG_ERROR",
-          message: "서버 환경 변수(Firebase Admin Key)가 설정되지 않았습니다.",
+          error: "UNAUTHORIZED",
+          code: "INVALID_TOKEN",
+          message: "유효하지 않거나 만료된 ID 토큰입니다.",
+          details: authError?.message || String(authError)
         },
-        { status: 500 }
+        { status: 401 }
       );
     }
-
-    const { sessionCookie, expiresIn } = await authService.createSessionCookie(authToken!);
-
-    const response = NextResponse.json({ success: true, message: "세션이 성공적으로 생성되었습니다." }, { status: 200 });
-
-    response.cookies.set("session", sessionCookie, {
-      maxAge: expiresIn / 1000,
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      sameSite: "lax",
-    });
-
-    return response;
   } catch (error: any) {
-    console.error("[AUTH_SESSION_500_EXCEPTION] 세션 쿠키 생성 중 예외 발생:", {
+    console.error("[AUTH_SESSION_500_EXCEPTION] 예외 발생:", {
       name: error?.name,
       code: error?.code,
       message: error?.message,
@@ -88,12 +108,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error: "INTERNAL_SERVER_ERROR",
-        message: "세션 처리 중 서버 에러가 발생했습니다.",
         code: error?.code || "UNKNOWN_ERROR",
+        message: "세션 처리 중 예상치 못한 서버 오류가 발생했습니다.",
         details: error?.message || String(error),
       },
       { status: 500 }
     );
   }
 }
+
 
