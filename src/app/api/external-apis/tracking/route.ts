@@ -120,6 +120,25 @@ export async function GET(req: NextRequest) {
       },
     });
 
+    const poId = searchParams.get('po_id');
+    const itemId = searchParams.get('item_id');
+    const company_code = searchParams.get('company_code');
+    const orderQty = Number(searchParams.get('qty') || 1);
+
+    if (result.data?.isDelivered && poId && itemId && company_code) {
+      const { executeAutoGoodsReceipt } = await import('@/lib/scm/autoGoodsReceipt');
+      await executeAutoGoodsReceipt(company_code, {
+        purchaseOrderId: poId,
+        itemId,
+        itemName: searchParams.get('item_name') || '배송 품목',
+        orderQuantity: orderQty,
+        warehouseId: searchParams.get('warehouse') || 'MAIN_WAREHOUSE',
+        courierCode: numericCourierCode,
+        invoiceNo: cleanInvoice,
+        deliveryLevel: 4,
+      });
+    }
+
     return NextResponse.json(result);
   } catch (err) {
     return NextResponse.json(

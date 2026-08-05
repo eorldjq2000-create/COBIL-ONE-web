@@ -5,10 +5,10 @@ export class PurchaseService {
   /**
    * 구매 발주 생성 (매입 단가 검증 및 원자성 트랜잭션)
    */
-  static async createOrder(companyCode: string, payload: PurchaseOrderPayload, uid: string) {
+  static async createOrder(company_code: string, payload: PurchaseOrderPayload, uid: string) {
     const db = getFirestore();
-    const idempotencyRef = db.collection('Companies').doc(companyCode).collection('System_Idempotency_Logs').doc(payload.idempotency_key);
-    const orderRef = db.collection('Companies').doc(companyCode).collection('PurchaseOrders').doc();
+    const idempotencyRef = db.collection('Companies').doc(company_code).collection('System_Idempotency_Logs').doc(payload.idempotency_key);
+    const orderRef = db.collection('Companies').doc(company_code).collection('PurchaseOrders').doc();
 
     return await db.runTransaction(async (transaction) => {
       // 1. 멱등성 키 검증
@@ -17,10 +17,32 @@ export class PurchaseService {
         throw new Error('Idempotency collision: Duplicate request detected');
       }
 
+      // [부실/휴폐업 거래처 차단 가드레일]
+      if (payload.vendor_id) {
+        const clientRef = db.collection('Companies').doc(company_code).collection('Clients').doc(payload.vendor_id);
+        const clientSnap = await transaction.get(clientRef);
+        if (clientSnap.exists) {
+          const clientData = clientSnap.data()!;
+          const b_stt = clientData.b_stt || (clientData.status === 'CLOSED' ? '폐업자' : clientData.status === 'SUSPENDED' ? '휴업자' : '계속사업자');
+          const { evaluateSupplierCreditRisk } = await import('@/lib/scm/supplierCreditGuard');
+          const riskCheck = evaluateSupplierCreditRisk(
+            {
+              vendorId: payload.vendor_id,
+              vendorName: payload.vendor_name || clientData.client_name || '거래처',
+              bizNo: clientData.biz_number || clientData.bizNo || '000-00-00000',
+            },
+            { b_stt, valid: true }
+          );
+          if (!riskCheck.isAllowed) {
+            throw new Error(`[부실거래처 차단] ${riskCheck.message}`);
+          }
+        }
+      }
+
       // 2. 단가 검증을 위한 품목 정보 로드
       const itemIds = payload.items.map(i => i.item_id);
       const itemsSnapshot = await transaction.get(
-        db.collection('Companies').doc(companyCode).collection('Master_Items').where('__name__', 'in', itemIds)
+        db.collection('Companies').doc(company_code).collection('Master_Items').where('__name__', 'in', itemIds)
       );
 
       const masterCosts = new Map<string, number>();

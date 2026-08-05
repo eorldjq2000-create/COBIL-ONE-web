@@ -53,3 +53,54 @@ export function processAutoGoodsReceipt(input: AutoGoodsReceiptInput): AutoGoods
     isInventoryUpdated: true,
   };
 }
+
+/**
+ * Execute automatic goods receipt writing to Firestore (PO status -> RECEIVED & Item quantity increment)
+ */
+export async function executeAutoGoodsReceipt(company_code: string, input: AutoGoodsReceiptInput): Promise<AutoGoodsReceiptResult> {
+  const result = processAutoGoodsReceipt(input);
+  if (!result.isInventoryUpdated || !company_code || !input.purchaseOrderId) {
+    return result;
+  }
+
+  try {
+    const { getAdminDb } = await import('@/lib/firebase-admin');
+    const { FieldValue } = await import('firebase-admin/firestore');
+    const adminDb = getAdminDb();
+
+    const poRef = adminDb.doc(`Companies/${company_code}/PurchaseOrders/${input.purchaseOrderId}`);
+    const itemRef = adminDb.doc(`Companies/${company_code}/Items/${input.itemId}`);
+    const inboundRef = adminDb.collection(`Companies/${company_code}/InboundTransactions`).doc();
+
+    await adminDb.runTransaction(async (transaction) => {
+      transaction.set(poRef, {
+        status: 'RECEIVED',
+        auto_received: true,
+        received_at: FieldValue.serverTimestamp(),
+        updated_at: FieldValue.serverTimestamp(),
+      }, { merge: true });
+
+      transaction.set(itemRef, {
+        quantity: FieldValue.increment(input.orderQuantity),
+        updated_at: FieldValue.serverTimestamp(),
+      }, { merge: true });
+
+      transaction.set(inboundRef, {
+        item_id: input.itemId,
+        item_name: input.itemName,
+        qty: input.orderQuantity,
+        type: "AUTO_GOODS_RECEIPT",
+        source_po_id: input.purchaseOrderId,
+        courier_code: input.courierCode,
+        invoice_no: input.invoiceNo,
+        created_at: FieldValue.serverTimestamp(),
+      });
+    });
+
+    console.log(`[Auto Goods Receipt] Order #${input.purchaseOrderId} auto-received. Item #${input.itemId} quantity +${input.orderQuantity}`);
+  } catch (err) {
+    console.error(`[Auto Goods Receipt Error] Failed to process auto receipt for PO #${input.purchaseOrderId}:`, err);
+  }
+
+  return result;
+}

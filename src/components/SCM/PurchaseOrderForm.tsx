@@ -1,12 +1,14 @@
 "use client";
 
-import React, { useState, useEffect } from "react"
+import React, { useState, useEffect, useMemo } from "react"
 import { Client, POItem, ApprovalStep } from "@/hooks/usePurchaseOrders"
 import { Trash2, X, Plus } from "lucide-react"
 import { db } from "@/lib/firebase"
 import { collection, query, where, getDocs } from "firebase/firestore"
 import { useAuth, RankWeight } from "@/contexts/AuthContext"
 import { useLanguage } from "@/contexts/LanguageContext";
+import { CreditRiskAlarmBanner } from "@/components/finance/CreditRiskAlarmBanner";
+import { evaluateSupplierCreditRisk } from "@/lib/scm/supplierCreditGuard";
 
 interface PurchaseOrderFormProps {
   suppliers: Client[]
@@ -15,7 +17,7 @@ interface PurchaseOrderFormProps {
 }
 
 export default function PurchaseOrderForm({ suppliers, onCreate, onClose }: PurchaseOrderFormProps) {
-    const { t, formatCurrency } = useLanguage();
+  const { t, formatCurrency, lang } = useLanguage();
   const { appUser } = { appUser: null, ...useAuth() }
   const [selectedSupplierId, setSelectedSupplierId] = useState("")
   const [requestDate, setRequestDate] = useState("")
@@ -26,6 +28,26 @@ export default function PurchaseOrderForm({ suppliers, onCreate, onClose }: Purc
   // Approval line state
   const [availableStaff, setAvailableStaff] = useState<any[]>([])
   const [selectedApproverIds, setSelectedApproverIds] = useState<string[]>([])
+
+  const totalAmount = items.reduce((sum, item) => sum + (item.qty * item.unit_price), 0)
+
+  // 부실/휴폐업 거래처 실시간 위험 감지
+  const creditRiskResult = useMemo(() => {
+    if (!selectedSupplierId) return null;
+    const selected = suppliers.find(s => s.id === selectedSupplierId);
+    if (!selected) return null;
+
+    const b_stt = (selected as any).b_stt || ((selected as any).status === 'CLOSED' ? '폐업자' : (selected as any).status === 'SUSPENDED' ? '휴업자' : '계속사업자');
+    return evaluateSupplierCreditRisk(
+      {
+        vendorId: selected.id,
+        vendorName: selected.client_name,
+        bizNo: (selected as any).biz_number || (selected as any).bizNo || '000-00-00000',
+        orderAmount: totalAmount,
+      },
+      { b_stt, valid: true }
+    );
+  }, [selectedSupplierId, suppliers, totalAmount]);
 
   useEffect(() => {
     if (!appUser?.company_code) return
@@ -73,6 +95,10 @@ export default function PurchaseOrderForm({ suppliers, onCreate, onClose }: Purc
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (creditRiskResult && !creditRiskResult.isAllowed) {
+      alert(creditRiskResult.message);
+      return;
+    }
     setSubmitting(true)
     
     const approvalLine: ApprovalStep[] = selectedApproverIds.map(uid => {
@@ -92,14 +118,16 @@ export default function PurchaseOrderForm({ suppliers, onCreate, onClose }: Purc
     }
   }
 
-  const totalAmount = items.reduce((sum, item) => sum + (item.qty * item.unit_price), 0)
-
   return (
     <form onSubmit={handleSubmit} className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-6 mb-8 shadow-sm flex flex-col gap-5 animate-in slide-in-from-top-4 duration-200">
       <div className="flex justify-between items-center">
         <h3 className="font-bold text-lg text-neutral-800 dark:text-white">{t('구매 발주 기안서 작성')}</h3>
         <button type="button" onClick={onClose} className="p-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-full transition-colors"><X className="w-5 h-5" /></button>
       </div>
+
+      {creditRiskResult?.alarmPayload && (
+        <CreditRiskAlarmBanner lang={lang} alarm={creditRiskResult.alarmPayload} />
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
