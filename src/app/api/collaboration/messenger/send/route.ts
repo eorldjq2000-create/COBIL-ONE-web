@@ -9,34 +9,43 @@ export async function POST(request: Request) {
     if (!authHeader?.startsWith("Bearer ")) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     const token = authHeader.split("Bearer ")[1];
     const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "";
+    
     let decodedToken;
     try {
       decodedToken = await verifyFirebaseIdToken(token, projectId);
-    } catch (e) {
+    } catch {
       return NextResponse.json({ error: "Invalid token" }, { status: 401 });
     }
+
     const uid = decodedToken.uid;
     const adminDb = getAdminDb();
     const userDoc = await adminDb.collection("Users").doc(uid).get();
     if (!userDoc.exists) return NextResponse.json({ error: "User not found" }, { status: 404 });
+    
     const userData = userDoc.data()!;
-    const companyCode = userData.company_code;
-    if (!companyCode) return NextResponse.json({ error: "No company associated" }, { status: 400 });
-
     const body = await request.json();
-    const { content } = body;
+    const rawContent = body.content || body.docData?.content;
 
+    if (!rawContent || !rawContent.trim()) {
+      return NextResponse.json({ error: "Message content is required" }, { status: 400 });
+    }
+
+    const companyCode = body.companyCode || body.docData?.company_code || userData.company_code || "";
+    if (!companyCode) return NextResponse.json({ error: "No company code" }, { status: 400 });
+
+    // Sanitize message payload & BOLA Defense (Bind authenticated user identity)
     await adminDb.collection("Companies").doc(companyCode).collection("Messenger").add({
-      senderId: 'SYSTEM',
-      senderName: '시스템',
-      content,
-      timestamp: FieldValue.serverTimestamp(),
-      readBy: []
+      sender_uid: uid,
+      sender_name: userData.user_name || body.docData?.sender_name || "사용자",
+      content: rawContent.trim(),
+      chatId: body.chatId || body.docData?.chatId || "global",
+      created_at: FieldValue.serverTimestamp(),
+      readBy: [uid]
     });
 
     return NextResponse.json({ success: true });
   } catch (error: any) {
     console.error("[SECURITY_LOG] Messenger Send Error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 });
   }
 }

@@ -21,7 +21,19 @@ export default function MobileRightDrawer() {
   const touchStartX = useRef<number>(0);
   const touchStartY = useRef<number>(0);
 
-  // Right-to-Left Touch Swipe & Edge Gesture
+  // Dispatch drawer state event to hide bottom tab bar
+  useEffect(() => {
+    document.body.classList.toggle('drawer-open', isOpen);
+    document.body.style.overflow = isOpen ? 'hidden' : '';
+    window.dispatchEvent(new CustomEvent('mobile_drawer_state', { detail: { open: isOpen } }));
+    const handleEsc = (e: KeyboardEvent) => e.key === 'Escape' && setIsOpen(false);
+    if (isOpen) window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.body.style.overflow = '';
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [isOpen]);
+
   useEffect(() => {
     const handleTouchStart = (e: TouchEvent) => {
       touchStartX.current = e.touches[0].clientX;
@@ -30,12 +42,8 @@ export default function MobileRightDrawer() {
     const handleTouchEnd = (e: TouchEvent) => {
       const deltaX = touchStartX.current - e.changedTouches[0].clientX;
       const deltaY = touchStartY.current - e.changedTouches[0].clientY;
-      if (!isOpen && touchStartX.current > window.innerWidth * 0.8 && deltaX > 50 && Math.abs(deltaX) > Math.abs(deltaY) * 1.5) {
-        setIsOpen(true);
-      }
-      if (isOpen && deltaX < -50 && Math.abs(deltaX) > Math.abs(deltaY) * 1.5) {
-        setIsOpen(false);
-      }
+      if (!isOpen && touchStartX.current > window.innerWidth * 0.8 && deltaX > 50 && Math.abs(deltaX) > Math.abs(deltaY) * 1.5) setIsOpen(true);
+      if (isOpen && deltaX < -50 && Math.abs(deltaX) > Math.abs(deltaY) * 1.5) setIsOpen(false);
     };
     window.addEventListener('touchstart', handleTouchStart, { passive: true });
     window.addEventListener('touchend', handleTouchEnd, { passive: true });
@@ -45,27 +53,15 @@ export default function MobileRightDrawer() {
     };
   }, [isOpen]);
 
-  // Body scroll lock & ESC key listener
-  useEffect(() => {
-    document.body.style.overflow = isOpen ? 'hidden' : '';
-    const handleEsc = (e: KeyboardEvent) => e.key === 'Escape' && setIsOpen(false);
-    if (isOpen) window.addEventListener('keydown', handleEsc);
-    return () => {
-      document.body.style.overflow = '';
-      window.removeEventListener('keydown', handleEsc);
-    };
-  }, [isOpen]);
-
-  // Firestore Realtime Subscriptions (Messenger & Notifications)
   useEffect(() => {
     if (!isOpen || !appUser) return;
     const unsubMsg = appUser.company_code ? onSnapshot(
-      query(collection(db, "Companies", appUser.company_code, "Messenger"), orderBy("created_at", "desc"), limit(20)),
+      query(collection(db, "Companies", appUser.company_code, "Messenger"), orderBy("created_at", "desc"), limit(25)),
       s => setMessages(s.docs.map(d => ({ id: d.id, ...d.data() } as MessageItem)).reverse())
     ) : () => {};
 
     const unsubNote = onSnapshot(
-      query(collection(db, "Users", appUser.uid, "Notifications"), orderBy("created_at", "desc"), limit(20)),
+      query(collection(db, "Users", appUser.uid, "Notifications"), orderBy("created_at", "desc"), limit(25)),
       s => setNotifications(s.docs.map(d => ({ id: d.id, ...d.data() } as NotificationItem)))
     );
 
@@ -92,36 +88,25 @@ export default function MobileRightDrawer() {
 
   return (
     <>
-      {/* Right Edge Handle */}
-      <div 
-        onClick={() => setIsOpen(true)}
-        className="fixed right-0 top-1/2 -translate-y-1/2 z-30 w-3 h-16 bg-blue-600/80 backdrop-blur-md rounded-l-full shadow-lg flex items-center justify-center cursor-pointer md:hidden active:scale-95 transition-all"
-        title={t('슬라이드 드로어 열기')}
-      >
+      <div onClick={() => setIsOpen(true)} className="fixed right-0 top-1/2 -translate-y-1/2 z-30 w-3 h-16 bg-blue-600/80 backdrop-blur-md rounded-l-full shadow-lg flex items-center justify-center cursor-pointer md:hidden active:scale-95 transition-all">
         <div className="w-1 h-6 bg-white/70 rounded-full" />
       </div>
 
-      {/* Backdrop */}
       {isOpen && <div onClick={() => setIsOpen(false)} className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 transition-opacity duration-300 md:hidden" />}
 
-      {/* Right Drawer Panel */}
-      <div className={`fixed top-0 right-0 bottom-0 z-50 w-[85vw] max-w-sm bg-[#121318] text-white shadow-2xl flex flex-col transition-transform duration-300 ease-out md:hidden ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}>
-        
-        {/* Header Tabs */}
-        <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-black/40">
+      <div className={`fixed top-0 right-0 bottom-0 z-50 w-[88vw] max-w-sm bg-[#121318] text-white shadow-2xl flex flex-col transition-transform duration-300 ease-out md:hidden ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}>
+        <div className="px-4 py-3.5 border-b border-white/10 flex items-center justify-between bg-black/40">
           <div className="flex items-center gap-1 p-1 bg-white/5 rounded-xl border border-white/10">
-            <button onClick={() => setActiveTab('chat')} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${activeTab === 'chat' ? 'bg-blue-600 text-white shadow-md' : 'text-neutral-400 hover:text-white'}`}>
-              <MessageCircle className="w-3.5 h-3.5" />{t('사내톡')}
-            </button>
-            <button onClick={() => setActiveTab('notifications')} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all relative ${activeTab === 'notifications' ? 'bg-blue-600 text-white shadow-md' : 'text-neutral-400 hover:text-white'}`}>
-              <Bell className="w-3.5 h-3.5" />{t('알림')}
+            <button onClick={() => setActiveTab('chat')} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${activeTab === 'chat' ? 'bg-blue-600 text-white shadow-md' : 'text-neutral-400'}`}><MessageCircle className="w-3.5 h-3.5" />{t('사내톡')}</button>
+            <button onClick={() => setActiveTab('notifications')} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all relative ${activeTab === 'notifications' ? 'bg-blue-600 text-white shadow-md' : 'text-neutral-400'}`}>
+              <Bell className="w-3.5 h-3.5" />
+              {t('알림')}
               {unreadCount > 0 && <span className="w-2 h-2 bg-red-500 rounded-full" />}
             </button>
           </div>
-          <button onClick={() => setIsOpen(false)} className="p-2 text-neutral-400 hover:text-white rounded-full hover:bg-white/10 transition-colors"><X className="w-5 h-5" /></button>
+          <button onClick={() => setIsOpen(false)} className="p-2 text-neutral-400 hover:text-white rounded-full"><X className="w-5 h-5" /></button>
         </div>
 
-        {/* Content Area */}
         <div className="flex-1 overflow-y-auto p-4 space-y-3">
           {activeTab === 'chat' ? (
             <div className="flex flex-col h-full justify-between">
@@ -131,8 +116,8 @@ export default function MobileRightDrawer() {
                 ) : (
                   messages.map(m => (
                     <div key={m.id} className={`flex flex-col ${m.sender_uid === appUser.uid ? 'items-end' : 'items-start'}`}>
-                      {m.sender_uid !== appUser.uid && <span className="text-[10px] text-neutral-400 mb-1 ml-1">{m.sender_name}</span>}
-                      <div className={`px-3.5 py-2.5 rounded-2xl text-xs max-w-[80%] break-words shadow-sm ${m.sender_uid === appUser.uid ? 'bg-blue-600 text-white rounded-tr-xs' : 'bg-neutral-800 text-neutral-100 rounded-tl-xs border border-white/5'}`}>{m.content}</div>
+                      {m.sender_uid !== appUser.uid && <span className="text-[10px] text-neutral-400 mb-1 ml-1 font-bold">{m.sender_name}</span>}
+                      <div className={`px-3.5 py-2.5 rounded-2xl text-xs max-w-[85%] whitespace-pre-wrap break-words shadow-sm ${m.sender_uid === appUser.uid ? 'bg-blue-600 text-white rounded-tr-xs font-medium' : 'bg-neutral-800 text-neutral-100 rounded-tl-xs border border-white/5 font-medium'}`}>{m.content}</div>
                     </div>
                   ))
                 )}
@@ -144,16 +129,12 @@ export default function MobileRightDrawer() {
             </div>
           ) : (
             <div className="space-y-3">
-              {notifications.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-48 text-neutral-500 text-xs"><Inbox className="w-8 h-8 mb-2 opacity-40" />{t('새로운 알림이 없습니다.')}</div>
-              ) : (
-                notifications.map(n => (
-                  <div key={n.id} className={`p-3.5 rounded-2xl border text-xs space-y-1 transition-all ${n.is_read ? 'bg-neutral-900/60 border-white/5 text-neutral-400' : 'bg-neutral-800 border-blue-500/30 text-white shadow-md'}`}>
-                    <div className="flex justify-between items-center"><span className="font-bold text-blue-400">{n.title}</span><span className="text-[10px] text-neutral-500">{n.created_at?.toDate ? new Date(n.created_at.toDate()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}</span></div>
-                    <p className="text-neutral-300 text-[11px] leading-relaxed">{n.body}</p>
-                  </div>
-                ))
-              )}
+              {notifications.map(n => (
+                <div key={n.id} className={`p-3.5 rounded-2xl border text-xs space-y-1 ${n.is_read ? 'bg-neutral-900/60 border-white/5 text-neutral-400' : 'bg-neutral-800 border-blue-500/30 text-white shadow-md'}`}>
+                  <div className="flex justify-between items-center"><span className="font-bold text-blue-400">{n.title}</span></div>
+                  <p className="text-neutral-300 text-[11px] leading-relaxed">{n.body}</p>
+                </div>
+              ))}
             </div>
           )}
         </div>
