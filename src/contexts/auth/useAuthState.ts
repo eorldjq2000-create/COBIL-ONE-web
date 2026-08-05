@@ -43,6 +43,21 @@ export function useAuthState() {
         const syncSession = async (retry = false) => {
           try {
             const token = await user.getIdToken(retry);
+            
+            // 1. cobil_auth_token 로컬/세션 스토리지에 동기화
+            if (typeof window !== "undefined") {
+              sessionStorage.setItem("cobil_auth_token", token);
+              localStorage.setItem("cobil_auth_token", token);
+            }
+
+            // 2. 백엔드 cobil_auth_token 쿠키 동기화
+            fetch("/api/auth/set-token-cookie", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ token })
+            }).catch(() => {});
+
+            // 3. 세션 API 호출
             const res = await fetch("/api/auth/session", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -65,13 +80,18 @@ export function useAuthState() {
         setLoading(false);
         isInitialAuth.current = true;
         isSyncingRef.current = false;
+
+        if (typeof window !== "undefined") {
+          sessionStorage.removeItem("cobil_auth_token");
+          localStorage.removeItem("cobil_auth_token");
+        }
+
         fetch("/api/auth/session", { method: "DELETE" }).catch((err) => console.error("Session delete error:", err));
       }
     });
 
     return () => unsubscribeAuth();
   }, []);
-
 
   // [Firestore 구독 전용 useEffect]
   useEffect(() => {

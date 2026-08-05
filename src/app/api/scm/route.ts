@@ -1,15 +1,22 @@
- import { NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { verifyFirebaseIdToken } from "@/lib/verify-firebase-token";
 import { FieldValue } from "firebase-admin/firestore";
 import { processConfirmShipment } from "@/lib/db/processConfirmShipment";
-
 import { cookies } from "next/headers";
+
+function normalizeAction(action: string): string {
+  const actionMap: Record<string, string> = {
+    'RESOLVE_CLAIM': 'RESOLVE_QUALITY_CLAIM',
+    'RESOLVE_QUALITY_CLAIM': 'RESOLVE_QUALITY_CLAIM',
+  };
+  return actionMap[action] || action;
+}
 
 export async function POST(request: Request) {
   try {
     const cookieStore = await cookies();
-    let token = cookieStore.get("session_token")?.value;
+    let token = cookieStore.get("cobil_auth_token")?.value || cookieStore.get("session")?.value || cookieStore.get("session_token")?.value;
 
     if (!token) {
       const authHeader = request.headers.get("Authorization");
@@ -54,28 +61,29 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const { action, payload } = body;
+    const rawAction = body?.action;
+    const payload = body?.payload || body;
 
-    if (!action) {
+    if (!rawAction) {
       return NextResponse.json({ error: "Action is required" }, { status: 400 });
     }
 
+    const action = normalizeAction(rawAction);
+
     // [FaaS RLS 가드레일]: 요청 페이로드에 타 테넌트의 회사코드가 인입되거나 접근 시 차단
-    if (payload.company_code && payload.company_code !== companyCode) {
+    if (payload?.company_code && payload.company_code !== companyCode) {
       return NextResponse.json({ error: "Access Denied: Tenant Isolation Mismatch" }, { status: 403 });
     }
 
     const companyRef = adminDb.collection("Companies").doc(companyCode);
 
     // [멱등성 가드레일]: idempotency_key를 단기 캐시(IdempotentKeys) 컬렉션에서 대조
-    if (payload.idempotency_key) {
+    if (payload?.idempotency_key) {
       const ikeyRef = companyRef.collection("IdempotentKeys").doc(payload.idempotency_key);
       const ikeySnap = await ikeyRef.get();
       if (ikeySnap.exists) {
-        // 이미 처리 성공한 키인 경우 DB 원장 쓰기를 Bypass하고 이전의 성공 결과 모방 반환
         return NextResponse.json({ success: true, bypassed: true });
       }
-      // 신규 키 등록 (TTL 만료기한 24시간 가상 설정)
       await ikeyRef.set({
         created_at: new Date().toISOString(),
         ttl: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
@@ -85,7 +93,6 @@ export async function POST(request: Request) {
     // 2. SCM 액션 분기
     switch (action) {
       case "QUARANTINE_STALE_TRX": {
-        // [장기 이탈 격리]: 48시간 이상 지연된 트랜잭션 건을 감사 대기열로 강제 이관 적치
         const quarantineRef = companyRef.collection("StaleOfflineTrxQueue").doc();
         await quarantineRef.set({
           ...payload,
@@ -121,8 +128,54 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: true, estimateId: estimateRef.id });
       }
 
+      case "ACCEPT_ESTIMATE": {
+        const { estimateId } = payload;
+        if (!estimateId) {
+          return NextResponse.json({ error: "estimateId is required" }, { status: 400 });
+        }
+
+        const estimateRef = companyRef.collection("Estimates").doc(estimateId);
+
+        await adminDb.runTransaction(async (transaction) => {
+          const estSnap = await transaction.get(estimateRef);
+          if (!estSnap.exists) {
+            throw new Error("Estimate not found");
+          }
+
+          const estData = estSnap.data()!;
+          transaction.update(estimateRef, {
+            status: "ACCEPTED",
+            accepted_by: uid,
+            accepted_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
+          });
+
+          // 자동 수주서(PurchaseOrders) 연계 생성
+          const poRef = companyRef.collection("PurchaseOrders").doc();
+          transaction.set(poRef, {
+            estimate_id: estimateId,
+            company_code: companyCode,
+            status: "CREATED_FROM_ESTIMATE",
+            supplier_id: estData.supplier_id || "default_supplier",
+            total_amount: estData.total_amount || 0,
+            created_by: uid,
+            created_at: new Date().toISOString(),
+          });
+
+          // 공급사 승인 건수 통계 반영
+          if (estData.supplier_id) {
+            const supplierRef = companyRef.collection("SupplierQualityStats").doc(estData.supplier_id);
+            transaction.set(supplierRef, {
+              accepted_estimate_count: FieldValue.increment(1),
+              last_accepted_at: new Date().toISOString()
+            }, { merge: true });
+          }
+        });
+
+        return NextResponse.json({ success: true, message: "Estimate accepted and PurchaseOrder created" });
+      }
+
       case "DELETE_ESTIMATE": {
-        // [Firestore Batch Chunking]: 500개 오퍼레이션 한계 방지를 위해 450개 단위 청크 순차 배치 삭제
         const { estimateId } = payload;
         const estimateRef = companyRef.collection("Estimates").doc(estimateId);
         
@@ -136,8 +189,8 @@ export async function POST(request: Request) {
           chunk.forEach(doc => {
             batch.delete(doc.ref);
           });
+          await batch.commit();
         }
-        // 최종 부모 삭제
         await estimateRef.delete();
         return NextResponse.json({ success: true });
       }
@@ -170,13 +223,12 @@ export async function POST(request: Request) {
                   source_inbound: inboundRef.id,
                   item_id: item.item_id,
                   qty: item.defect_qty,
-                  reason: "검하 불량 검출",
+                  reason: "검수 불량 검출",
                   status: "PENDING_CONFIRM",
                   created_at: new Date().toISOString(),
                 });
 
-                // SupplierQualityStats 원천 정보 비차단 누적 적체 (나눗셈 제거)
-                const statRef = companyRef.collection("SupplierQualityStats").doc(inboundData.supplier_id || "default_supplier");
+                const statRef = companyRef.collection("SupplierQualityStats").doc(inboundData?.supplier_id || "default_supplier");
                 transaction.set(statRef, {
                   total_claims: FieldValue.increment(1),
                   total_checked_units: FieldValue.increment(Number(item.good_qty || 0) + Number(item.defect_qty || 0)),
@@ -192,7 +244,6 @@ export async function POST(request: Request) {
       }
 
       case "CREATE_SHIPMENT": {
-        // [2단계 재고 선점 예약]: 수주 시 가예약 홀딩 처리
         const { shipmentData, items } = payload;
         const shipmentRef = companyRef.collection("Shipments").doc();
 
@@ -231,7 +282,6 @@ export async function POST(request: Request) {
       case "CONFIRM_SHIPMENT": {
         const { shipmentId, lcNumber } = payload;
 
-        // [보완 4] 백엔드 무역 하자 실시간 교차 검증 (프런트엔드 우회 원천 차단)
         const lcRef = companyRef.collection("LetterOfCredits").doc(lcNumber || "default_lc");
         const lcSnap = await lcRef.get();
         const lcStatus = lcSnap.exists ? lcSnap.data()! : { is_expired: false, insurance_coverage_percent: 110 };
@@ -247,11 +297,9 @@ export async function POST(request: Request) {
           );
         }
 
-        // [2단계 확정 커밋]: 가예약 문서를 파괴하고 실제 아웃박스 원장에 최종 변동분 기록
         const reserveSnap = await companyRef.collection("InventoryReservations")
           .where("shipment_id", "==", shipmentId).get();
 
-        // 3. PostgreSQL 및 Outbox 원자적 트랜잭션 기동 (비관적 락 탑재된 processConfirmShipment 호출)
         for (const doc of reserveSnap.docs) {
           const data = doc.data();
           await processConfirmShipment({
@@ -267,7 +315,6 @@ export async function POST(request: Request) {
             const data = doc.data();
             const txRef = companyRef.collection("InboundTransactions").doc();
             
-            // 실제 출하 변동분 아웃박스 기록
             transaction.set(txRef, {
               item_id: data.item_id,
               qty: -Number(data.qty),
@@ -275,30 +322,27 @@ export async function POST(request: Request) {
               created_at: new Date().toISOString()
             });
 
-            // 가예약 파괴
             transaction.delete(doc.ref);
           }
         });
 
         return NextResponse.json({ success: true });
-      }      case "CREATE_WORKORDER": {
-        // [S&OP ➡️ APS 연계 및 2인 이중 서명(Dual Signature) 가드레일]
+      }
+
+      case "CREATE_WORKORDER": {
         const { orderData, emergency_bypass, bypass_reason, worker_id, worker_pin, manager_id, manager_pin } = payload;
         const workOrderRef = companyRef.collection("WorkOrders").doc();
 
         await adminDb.runTransaction(async (transaction) => {
-          // 1. S&OP 판매 계획 승인 확인
-          const sopRef = companyRef.collection("SOP_Plans").doc(orderData.sop_plan_id || "default");
+          const sopRef = companyRef.collection("SOP_Plans").doc(orderData?.sop_plan_id || "default");
           const sopSnap = await transaction.get(sopRef);
           
           let forceApproved = false;
           if (!sopSnap.exists || sopSnap.data()?.status !== "APPROVED") {
             if (emergency_bypass === true && bypass_reason?.trim()) {
-              // 긴급 우회(Emergency Bypass) 시에는 기안자와 공장장(매니저)의 이중 서명이 반드시 쌍으로 들어와야 함
               if (!worker_id || !worker_pin || !manager_id || !manager_pin) {
                 throw new Error("S&OP 긴급 우회 기동을 위해 기안자 및 2차 관리자(공장장/QA)의 이중 서명 PIN이 필요합니다.");
               }
-              // 간이 PIN 인증 검증 (예시: 2차 승인자 PIN "9999" 매칭)
               if (worker_pin.length < 4 || manager_pin !== "9999") {
                 throw new Error("Invalid Dual Signature: 2차 승인자 PIN 인증 오류입니다.");
               }
@@ -317,7 +361,6 @@ export async function POST(request: Request) {
             created_by_worker: worker_id || uid
           });
 
-          // 2. 감사 로그(AuditTrailLogs) WORM 기록 (기안자 및 2차 승인자 귀속 결합)
           const auditRef = companyRef.collection("AuditTrailLogs").doc();
           transaction.set(auditRef, {
             event_type: forceApproved ? "EMERGENCY_BYPASS_WORKORDER" : "CREATE_WORKORDER",
@@ -338,13 +381,11 @@ export async function POST(request: Request) {
       }
 
       case "BYPASS_ROUTE": {
-        // [우회 라우팅 Reason Code 및 고유 사원 PIN 귀속성(Attributability) 검증]
         const { bypassData } = payload;
         const routeRef = companyRef.collection("BypassRoutes").doc();
 
         await adminDb.runTransaction(async (transaction) => {
-          // 가상 PIN(1234) 대신 사원 고유 PIN 서명 검증 (사원 PIN이 4자리 미만이면 반려)
-          if (!bypassData.worker_id || bypassData.worker_pin.length < 4) {
+          if (!bypassData?.worker_id || bypassData?.worker_pin?.length < 4) {
             throw new Error("Invalid Employee PIN: 귀속 서명이 인증되지 않았습니다.");
           }
 
@@ -355,7 +396,6 @@ export async function POST(request: Request) {
             created_at: new Date().toISOString()
           });
 
-          // WORM 감사 추적 (개별 작업자 ID 영구 귀속 기록)
           const auditRef = companyRef.collection("AuditTrailLogs").doc();
           transaction.set(auditRef, {
             event_type: "PROCESS_BYPASS_ROUTING",
@@ -376,7 +416,6 @@ export async function POST(request: Request) {
       }
 
       case "VISION_FEEDBACK": {
-        // [AI 비전 MLOps 피드백 로그 적재]
         const { feedbackData } = payload;
         const fbRef = companyRef.collection("VisionFeedbackLogs").doc();
 
@@ -405,21 +444,19 @@ export async function POST(request: Request) {
             processed_at: new Date().toISOString(),
           });
 
-          // 반품 자재 실물 재고 복구 (Inventory Leak 방지)
           const itemRef = companyRef.collection("Items").doc(retData.item_id);
           transaction.update(itemRef, {
             quantity: FieldValue.increment(Number(retData.qty || 0)),
             updated_at: new Date().toISOString()
           });
 
-          // 매출환입(Contra-Revenue) 양수 분개 적용 (GAAP/IFRS 표준 준수)
           const entryRef = companyRef.collection("JournalEntries").doc();
           transaction.set(entryRef, {
             date: new Date().toISOString().slice(0, 10),
             description: `반품 처리 전표 연동 (${returnId})`,
             debit: Number(retData.qty * 1000),
             credit: 0,
-            account_code: "411", // 매출환입 계정
+            account_code: "411",
             created_at: new Date().toISOString()
           });
         });
@@ -428,14 +465,31 @@ export async function POST(request: Request) {
       }
 
       case "CLAIM_QUALITY": {
-        const { claimData } = payload;
+        const claimData = payload.claimData || payload;
         const claimRef = companyRef.collection("QualityClaims").doc();
-        await claimRef.set({
-          ...claimData,
-          company_code: companyCode,
-          created_by: uid,
-          created_at: new Date().toISOString()
+        const supplierId = claimData.supplier_id || claimData.supplierId || claimData.order_number || "default_supplier";
+        const statRef = companyRef.collection("SupplierQualityStats").doc(supplierId);
+
+        await adminDb.runTransaction(async (transaction) => {
+          // 1단계: 클레임 생성
+          transaction.set(claimRef, {
+            ...claimData,
+            company_code: companyCode,
+            created_by: uid,
+            created_at: new Date().toISOString(),
+            status: "PENDING"
+          });
+
+          // 2단계: 공급사 품질 통계 원자적 갱신
+          const defectQty = Number(claimData.defect_qty || claimData.quantity || 0);
+          transaction.set(statRef, {
+            total_claims: FieldValue.increment(1),
+            defective_units: FieldValue.increment(defectQty),
+            last_claim_date: new Date().toISOString(),
+            updated_at: new Date().toISOString()
+          }, { merge: true });
         });
+
         return NextResponse.json({ success: true, claimId: claimRef.id });
       }
 
@@ -457,15 +511,16 @@ export async function POST(request: Request) {
         let totalLossAmount = 0;
         const itemDetails = [];
 
-        for (const it of items) {
-          // 단가 하드코딩 탈피: Items 컬렉션에서 단가 동적 조회 (재고 실사 오차 계산)
-          const itemRef = companyRef.collection("Items").doc(it.item_id);
-          const itemSnap = await itemRef.get();
-          const unitCost = itemSnap.exists ? Number(itemSnap.data()?.price || 0) : 0;
-          
-          const loss = Math.abs(it.system_qty - it.physical_qty) * unitCost;
-          totalLossAmount += loss;
-          itemDetails.push({ ...it, loss_amount: loss });
+        if (Array.isArray(items)) {
+          for (const it of items) {
+            const itemRef = companyRef.collection("Items").doc(it.item_id);
+            const itemSnap = await itemRef.get();
+            const unitCost = itemSnap.exists ? Number(itemSnap.data()?.price || 0) : 0;
+            
+            const loss = Math.abs((it.system_qty || 0) - (it.physical_qty || 0)) * unitCost;
+            totalLossAmount += loss;
+            itemDetails.push({ ...it, loss_amount: loss });
+          }
         }
 
         const status = totalLossAmount >= 500000 ? "PENDING_CFO" : "COMPLETED";
@@ -496,7 +551,6 @@ export async function POST(request: Request) {
       }
 
       case "CFO_RESOLVE_AUDIT": {
-        // [CFO 낙관적 선잠금(Optimistic Locking)]: 진입과 동시에 즉시 상태를 선 변경하여 더블클릭 및 다중 승인 차단
         const { draftId } = payload;
         const draftRef = companyRef.collection("InventoryAuditDrafts").doc(draftId);
 
@@ -509,45 +563,21 @@ export async function POST(request: Request) {
             throw new Error("409 Conflict: 이중 승인 시도 감지");
           }
 
-          // 1. 낙관적 선잠금 상태 즉시 갱신
           transaction.update(draftRef, {
             status: "PROCESSING_COMMITTED",
             approved_by: uid,
             approved_at: new Date().toISOString()
           });
 
-          // 2. 실재고 강제 조정 반영
-          for (const it of draftData.items) {
-            const itemRef = companyRef.collection("Items").doc(it.item_id);
-            transaction.update(itemRef, {
-              quantity: it.physical_qty,
-              updated_at: new Date().toISOString()
-            });
+          if (Array.isArray(draftData.items)) {
+            for (const it of draftData.items) {
+              const itemRef = companyRef.collection("Items").doc(it.item_id);
+              transaction.update(itemRef, {
+                quantity: it.physical_qty,
+                updated_at: new Date().toISOString()
+              });
+            }
           }
-        });
-
-        return NextResponse.json({ success: true });
-      }
-
-      case "CLAIM_QUALITY": {
-        const { claimData } = payload;
-        const claimRef = companyRef.collection("QualityClaims").doc();
-        const statRef = companyRef.collection("SupplierQualityStats").doc(claimData.order_number);
-
-        await adminDb.runTransaction(async (transaction) => {
-          transaction.set(claimRef, {
-            ...claimData,
-            company_code: companyCode,
-            created_by: uid,
-            created_at: new Date().toISOString(),
-          });
-
-          // FieldValue.increment()로 락 경합 회피
-          transaction.set(statRef, {
-            total_claims: FieldValue.increment(1),
-            total_defect_qty: FieldValue.increment(Number(claimData.defect_qty || 0)),
-            updated_at: new Date().toISOString()
-          }, { merge: true });
         });
 
         return NextResponse.json({ success: true });
@@ -559,6 +589,6 @@ export async function POST(request: Request) {
 
   } catch (error: any) {
     console.error("[SECURITY_LOG] SCM Gate error:", error);
-    return NextResponse.json({ error: "Internal Server Error (Code: 500-A)" }, { status: 500 });
+    return NextResponse.json({ error: error.message || "Internal Server Error (Code: 500-A)" }, { status: 500 });
   }
 }

@@ -117,4 +117,45 @@ export async function POST(request: NextRequest) {
   }
 }
 
+/**
+ * DELETE /api/auth/session
+ * 로그아웃 시 httpOnly 세션 쿠키 및 cobil_auth_token 원자적 삭제
+ */
+export async function DELETE(request: NextRequest) {
+  try {
+    const response = NextResponse.json(
+      { success: true, message: "세션이 성공적으로 종료되었습니다." },
+      { status: 200 }
+    );
 
+    // 1. session 쿠키 삭제
+    response.cookies.set({
+      name: "session",
+      value: "",
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      sameSite: "lax",
+      maxAge: 0,
+    });
+
+    // 2. cobil_auth_token 쿠키 삭제
+    response.cookies.set({
+      name: "cobil_auth_token",
+      value: "",
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      sameSite: "lax",
+      maxAge: 0,
+    });
+
+    return response;
+  } catch (error: any) {
+    console.error("[AUTH_SESSION_DELETE_ERROR] 로그아웃 쿠키 삭제 실패:", error);
+    return NextResponse.json(
+      { error: "INTERNAL_SERVER_ERROR", message: "로그아웃 처리 중 오류가 발생했습니다." },
+      { status: 500 }
+    );
+  }
+}
