@@ -140,7 +140,7 @@ export function useFinanceDashboard() {
     marginData:          isDemoMode ? DEMO_MARGIN_DATA : (data?.chartData || []),
     expectedReceivables: isDemoMode ? DEMO_EXPECTED_RECEIVABLES : (data?.expectedReceivables || 0),
     accumRevenue:        isDemoMode ? DEMO_ACCUM_REVENUE : (data?.accumRevenue || 0),
-    netIncome:           data?.netIncome || 0,
+    netIncome:           isDemoMode ? (DEMO_ACCUM_REVENUE - DEMO_MARGIN_DATA[DEMO_MARGIN_DATA.length - 1].cogs) : (data?.netIncome || 0),
     netIncomeGrowthRate: data?.netIncomeGrowthRate ?? null,
     loading:             isDemoMode ? false : queryLoading,
     canWriteFinance:     hasPermission(appUser, 'canWriteFinance', appUser?.companyDefaultWriteRank),

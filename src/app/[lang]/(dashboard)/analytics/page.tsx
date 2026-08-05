@@ -3,6 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { useFeatureFlags } from '@/contexts/FeatureFlagContext';
+import { DEMO_MARGIN_DATA } from '@/lib/demoData';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { calculateFinancialPrediction, FinancialPredictionResult } from '@/lib/ai/financialPredictor';
@@ -12,9 +14,10 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGri
 export default function AnalyticsPage() {
   const { t } = useLanguage();
   const { appUser, isLoading: isAuthLoading } = useAuth();
+  const { isDemoMode } = useFeatureFlags();
 
   const [mounted, setMounted] = useState(false);
-  const [companyCode, setCompanyCode] = useState<string | null>(null);
+  const [company_code, setCompanyCode] = useState<string | null>(null);
   const [prediction, setPrediction] = useState<FinancialPredictionResult | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -38,7 +41,7 @@ export default function AnalyticsPage() {
 
   // 3. 회사 코드가 정상 로드된 후 데이터 쿼리 수행
   useEffect(() => {
-    if (!companyCode) return;
+    if (!company_code) return;
 
     let isMounted = true;
 
@@ -46,10 +49,29 @@ export default function AnalyticsPage() {
       try {
         if (isMounted) setLoading(true);
 
-        const salesSnap = await getDocs(query(collection(db, "SalesOrders"), where("company_code", "==", companyCode))).catch(() => ({ docs: [] }));
+        if (isDemoMode) {
+          const thisMonth = DEMO_MARGIN_DATA[DEMO_MARGIN_DATA.length - 1];
+          const totalRevenue = thisMonth.revenue;
+          const totalExpense = thisMonth.cogs;
+          const predictedProfit = totalRevenue - totalExpense;
+          const burnRatePercentage = Math.min(100, Math.round((totalExpense / 50000000) * 100));
+          if (isMounted) {
+            setPrediction({
+              totalRevenue,
+              totalExpense,
+              predictedProfit,
+              burnRatePercentage,
+              bepStatus: 'SAFETY',
+              recommendation: t('현재 예산 소진율 및 손익 구조가 안정적인 상태입니다.'),
+            });
+          }
+          return;
+        }
+
+        const salesSnap = await getDocs(query(collection(db, "SalesOrders"), where("company_code", "==", company_code))).catch(() => ({ docs: [] }));
         const salesData = salesSnap.docs.map(d => d.data() as any);
 
-        const expSnap = await getDocs(query(collection(db, "Expenses"), where("company_code", "==", companyCode))).catch(() => ({ docs: [] }));
+        const expSnap = await getDocs(query(collection(db, "Expenses"), where("company_code", "==", company_code))).catch(() => ({ docs: [] }));
         const expData = expSnap.docs.map(d => d.data() as any);
 
         const result = calculateFinancialPrediction(salesData, expData);
@@ -66,7 +88,7 @@ export default function AnalyticsPage() {
     return () => {
       isMounted = false;
     };
-  }, [companyCode]);
+  }, [company_code, isDemoMode]);
 
   // 4. 인증 진행 중이거나 마운트 이전일 때 스켈레톤 로더 출력 (권장 아키텍처 반영)
   if (!mounted || isAuthLoading) {
