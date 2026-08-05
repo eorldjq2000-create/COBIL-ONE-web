@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { ChevronUp, FileCheck, Clock, MessageSquare, X } from "lucide-react";
 import Link from "next/link";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -9,6 +9,16 @@ export default function MobileSwipeDrawer() {
   const { t } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
   const [startY, setStartY] = useState<number | null>(null);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+
+  // 우측/좌측 드로어 열림 시 스와이프 퀵 메뉴 자동 숨김 디스패치 수신
+  useEffect(() => {
+    const handleDrawerState = (e: CustomEvent) => {
+      setIsDrawerOpen(e.detail?.open ?? document.body.classList.contains('drawer-open'));
+    };
+    window.addEventListener('mobile_drawer_state', handleDrawerState as EventListener);
+    return () => window.removeEventListener('mobile_drawer_state', handleDrawerState as EventListener);
+  }, []);
 
   const handleTouchStart = (e: React.TouchEvent) => {
     setStartY(e.touches[0].clientY);
@@ -28,14 +38,15 @@ export default function MobileSwipeDrawer() {
 
   return (
     <div 
-      className="md:hidden fixed bottom-0 left-0 right-0 z-50"
+      aria-hidden={isDrawerOpen}
+      className={`md:hidden fixed bottom-0 left-0 right-0 z-40 transition-all duration-300 ${isDrawerOpen ? 'pointer-events-none opacity-0 translate-y-10' : 'pointer-events-auto opacity-100 translate-y-0'}`}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
       {/* Swipe Handle Indicator */}
       <div 
         onClick={() => setIsOpen(!isOpen)}
-        className={`w-full flex flex-col items-center pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] bg-white/90 dark:bg-neutral-900/90 backdrop-blur-3xl border-t border-white/60 dark:border-neutral-800 rounded-t-2xl shadow-xl cursor-pointer`}
+        className="w-full flex flex-col items-center pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] bg-white/90 dark:bg-neutral-900/90 backdrop-blur-3xl border-t border-white/60 dark:border-neutral-800 rounded-t-2xl shadow-xl cursor-pointer"
       >
         <div className="w-10 h-1 bg-neutral-300 dark:bg-neutral-600 rounded-full mb-1" />
         <div className="flex items-center gap-1.5 text-xs font-bold text-neutral-800 dark:text-neutral-300">
