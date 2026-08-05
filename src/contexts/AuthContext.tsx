@@ -66,9 +66,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const urlStr = typeof input === 'string' ? input : (input as any)?.url || input.toString();
 
       // 세션 API 및 시스템 에러 로그 API는 401 재시도 대상에서 바이패스 (무한 루프 방지)
-      if (urlStr.includes('/api/auth/') || urlStr.includes('/api/system/error-logs')) {
+      if (urlStr.includes('/api/auth/session') || urlStr.includes('/api/auth/') || urlStr.includes('/api/system/error-logs')) {
         return response;
       }
+
       
       // 401 에러 발생 시 && 1회 재시도 캡(_retry) 미존재 시
       if (response.status === 401 && !customInit?._retry) {
