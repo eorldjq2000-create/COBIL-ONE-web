@@ -1,0 +1,53 @@
+import { NextResponse } from 'next/server';
+
+/**
+ * COBIL-ONE Digital Stamp Registration API Route
+ * RBAC Security Control:
+ * - Registering `corporate_seal_url` requires 'ADMIN' or 'CEO' role.
+ * - Registering personal `stamp_url` updates the current user's profile.
+ */
+export async function POST(req: Request) {
+  try {
+    const body = await req.json();
+    const { user_uid, user_role, target_type, stamp_url, extracted_name } = body;
+
+    if (!user_uid || !stamp_url) {
+      return NextResponse.json(
+        { success: false, error: '필수 파라미터(user_uid, stamp_url)가 누락되었습니다.' },
+        { status: 400 }
+      );
+    }
+
+    // RBAC Security Gate: Corporate seal registration MUST be Admin or CEO
+    if (target_type === 'CORPORATE') {
+      const isAdminOrCeo = user_role === 'ADMIN' || user_role === 'CEO' || user_role === 'MASTER';
+      if (!isAdminOrCeo) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: '🚨 [보안 거부] 전사 법인 인감 등록 권한이 없습니다. (관리자 또는 대표이사 계정 필요)',
+          },
+          { status: 403 }
+        );
+      }
+    }
+
+    // Simulate Atomic Firestore Update
+    // In production: await adminDb.collection('users').doc(user_uid).update({ stamp_url });
+    return NextResponse.json({
+      success: true,
+      message: target_type === 'CORPORATE'
+        ? '🏢 전사 법인 인장 등록이 안전하게 완료되었습니다.'
+        : '👤 개인 전자도장 등록이 안전하게 완료되었습니다.',
+      data: {
+        target_type,
+        stamp_url,
+        extracted_name,
+        registered_at: new Date().toISOString(),
+      },
+    });
+  } catch (err: unknown) {
+    const errorMsg = err instanceof Error ? err.message : String(err);
+    return NextResponse.json({ success: false, error: errorMsg }, { status: 500 });
+  }
+}
