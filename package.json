@@ -89,6 +89,9 @@
     "tailwindcss": "^3.4.19",
     "typescript": "^5"
   },
+  "overrides": {
+    "jose": "^4.15.9"
+  },
   "lint-staged": {
     "*.{js,jsx,ts,tsx}": [
       "npx eslint --max-warnings=0",
