@@ -6,30 +6,46 @@ import { useAuth } from '@/contexts/AuthContext';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { calculateFinancialPrediction, FinancialPredictionResult } from '@/lib/ai/financialPredictor';
-import { BrainCircuit, CheckCircle, ShieldAlert, AlertCircle } from 'lucide-react';
+import { BrainCircuit, CheckCircle, ShieldAlert, AlertCircle, Loader2 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 
 export default function AnalyticsPage() {
   const { t } = useLanguage();
   const { appUser, isLoading: isAuthLoading } = useAuth();
+
   const [mounted, setMounted] = useState(false);
+  const [companyCode, setCompanyCode] = useState<string | null>(null);
   const [prediction, setPrediction] = useState<FinancialPredictionResult | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // 1. 마운트 상태 동기화
   useEffect(() => {
     setMounted(true);
   }, []);
 
+  // 2. 인증 완료 시 사용자 속해있는 회사 코드 분리 바인딩 (하드코딩 방지)
   useEffect(() => {
+    if (!isAuthLoading) {
+      if (appUser?.company_code) {
+        setCompanyCode(appUser.company_code);
+      } else {
+        // 소속 회사 코드가 없는 예외 사용자를 위한 명시적 처리
+        setCompanyCode(null);
+        setLoading(false);
+      }
+    }
+  }, [isAuthLoading, appUser?.company_code]);
+
+  // 3. 회사 코드가 정상 로드된 후 데이터 쿼리 수행
+  useEffect(() => {
+    if (!companyCode) return;
+
     let isMounted = true;
 
     const fetchAnalytics = async () => {
-      // appUser가 비어있어도 COBIL_MAIN 기본값 적용
-      const companyCode = appUser?.company_code || "COBIL_MAIN";
       try {
         if (isMounted) setLoading(true);
 
-        // Firestore 쿼리를 안전하게 수행
         const salesSnap = await getDocs(query(collection(db, "SalesOrders"), where("company_code", "==", companyCode))).catch(() => ({ docs: [] }));
         const salesData = salesSnap.docs.map(d => d.data() as any);
 
@@ -39,7 +55,7 @@ export default function AnalyticsPage() {
         const result = calculateFinancialPrediction(salesData, expData);
         if (isMounted) setPrediction(result);
       } catch (err) {
-        console.error("AI 경영 분석 데이터 로드 실패:", err);
+        console.error("[ANALYTICS_FETCH_ERROR] AI 경영 분석 데이터 로드 실패:", err);
       } finally {
         if (isMounted) setLoading(false);
       }
@@ -50,11 +66,34 @@ export default function AnalyticsPage() {
     return () => {
       isMounted = false;
     };
-  }, [appUser?.company_code]);
+  }, [companyCode]);
 
-  // Auth 로딩 완료 전이라도 마운트되면 로딩 상태 해제
-  if (!mounted) {
-    return <div className="p-12 text-center text-neutral-400 font-bold">{t('AI 대시보드 분석 데이터를 집계 중입니다...')}</div>;
+  // 4. 인증 진행 중이거나 마운트 이전일 때 스켈레톤 로더 출력 (권장 아키텍처 반영)
+  if (!mounted || isAuthLoading) {
+    return (
+      <div className="p-8 space-y-6 max-w-6xl mx-auto animate-pulse">
+        <div className="h-10 bg-neutral-800/50 rounded-xl w-1/3"></div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="h-28 bg-neutral-800/40 rounded-2xl"></div>
+          <div className="h-28 bg-neutral-800/40 rounded-2xl"></div>
+          <div className="h-28 bg-neutral-800/40 rounded-2xl"></div>
+        </div>
+        <div className="h-64 bg-neutral-800/40 rounded-2xl"></div>
+      </div>
+    );
+  }
+
+  // 5. 소속 회사 코드가 없는 계정 경고
+  if (!isAuthLoading && !appUser?.company_code) {
+    return (
+      <div className="p-12 text-center bg-neutral-900/60 border border-white/10 rounded-2xl space-y-3 max-w-2xl mx-auto my-12">
+        <AlertCircle className="w-10 h-10 text-amber-400 mx-auto opacity-80" />
+        <h3 className="text-base font-bold text-neutral-200">{t('소속 기업 정보를 찾을 수 없습니다.')}</h3>
+        <p className="text-xs text-neutral-400 leading-relaxed">
+          {t('계정에 등록된 소속 기업 코드(company_code)가 없습니다. 관리자에게 문의하여 지점/기업을 배정받으세요.')}
+        </p>
+      </div>
+    );
   }
 
   const chartData = prediction ? [
@@ -80,7 +119,10 @@ export default function AnalyticsPage() {
       </div>
 
       {loading ? (
-        <div className="p-12 text-center text-neutral-400 font-bold">{t('AI 대시보드 분석 데이터를 집계 중입니다...')}</div>
+        <div className="p-12 text-center text-neutral-400 font-bold flex items-center justify-center gap-2">
+          <Loader2 className="w-5 h-5 animate-spin text-indigo-500" />
+          <span>{t('AI 대시보드 분석 데이터를 집계 중입니다...')}</span>
+        </div>
       ) : isEmpty ? (
         <div className="p-12 text-center bg-neutral-900/50 border border-white/10 rounded-2xl space-y-3">
           <AlertCircle className="w-10 h-10 text-amber-400 mx-auto opacity-80" />
