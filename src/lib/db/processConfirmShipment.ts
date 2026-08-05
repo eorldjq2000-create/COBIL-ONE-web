@@ -6,6 +6,7 @@ export interface ShipmentDetails {
   productId: string;
   quantity: number;
   warehouseId: string;
+  company_code?: string;
 }
 
 export async function processConfirmShipment(details: ShipmentDetails) {
@@ -52,6 +53,7 @@ export async function processConfirmShipment(details: ShipmentDetails) {
       productId: details.productId,
       quantity: details.quantity,
       warehouseId: details.warehouseId,
+      company_code: details.company_code,
       processedTimestamp: new Date().toISOString()
     };
     await client.query(outboxQuery, [details.shipmentId, JSON.stringify(eventPayload)]);

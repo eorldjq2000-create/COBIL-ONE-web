@@ -47,9 +47,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
     const userData = userDoc.data()!;
-    const companyCode = userData.company_code;
+    const company_code = userData.company_code;
 
-    if (!companyCode) {
+    if (!company_code) {
       return NextResponse.json({ error: "No company associated" }, { status: 400 });
     }
 
@@ -71,11 +71,11 @@ export async function POST(request: Request) {
     const action = normalizeAction(rawAction);
 
     // [FaaS RLS 가드레일]: 요청 페이로드에 타 테넌트의 회사코드가 인입되거나 접근 시 차단
-    if (payload?.company_code && payload.company_code !== companyCode) {
+    if (payload?.company_code && payload.company_code !== company_code) {
       return NextResponse.json({ error: "Access Denied: Tenant Isolation Mismatch" }, { status: 403 });
     }
 
-    const companyRef = adminDb.collection("Companies").doc(companyCode);
+    const companyRef = adminDb.collection("Companies").doc(company_code);
 
     // [멱등성 가드레일]: idempotency_key를 단기 캐시(IdempotentKeys) 컬렉션에서 대조
     if (payload?.idempotency_key) {
@@ -109,7 +109,7 @@ export async function POST(request: Request) {
         await adminDb.runTransaction(async (transaction) => {
           transaction.set(estimateRef, {
             ...estimateData,
-            company_code: companyCode,
+            company_code: company_code,
             created_by: uid,
             created_at: new Date().toISOString(),
           });
@@ -154,7 +154,7 @@ export async function POST(request: Request) {
           const poRef = companyRef.collection("PurchaseOrders").doc();
           transaction.set(poRef, {
             estimate_id: estimateId,
-            company_code: companyCode,
+            company_code: company_code,
             status: "CREATED_FROM_ESTIMATE",
             supplier_id: estData.supplier_id || "default_supplier",
             total_amount: estData.total_amount || 0,
@@ -202,7 +202,7 @@ export async function POST(request: Request) {
         await adminDb.runTransaction(async (transaction) => {
           transaction.set(inboundRef, {
             ...inboundData,
-            company_code: companyCode,
+            company_code: company_code,
             inspected_by: uid,
             created_at: new Date().toISOString(),
           });
@@ -250,7 +250,7 @@ export async function POST(request: Request) {
         await adminDb.runTransaction(async (transaction) => {
           transaction.set(shipmentRef, {
             ...shipmentData,
-            company_code: companyCode,
+            company_code: company_code,
             created_by: uid,
             created_at: new Date().toISOString(),
             status_history: [
@@ -306,7 +306,8 @@ export async function POST(request: Request) {
             shipmentId: shipmentId,
             productId: data.item_id,
             quantity: Number(data.qty),
-            warehouseId: "MAIN_WAREHOUSE"
+            warehouseId: "MAIN_WAREHOUSE",
+            company_code: company_code
           });
         }
 
@@ -354,7 +355,7 @@ export async function POST(request: Request) {
 
           transaction.set(workOrderRef, {
             ...orderData,
-            company_code: companyCode,
+            company_code: company_code,
             status: "PENDING",
             created_at: new Date().toISOString(),
             emergency_bypass_active: forceApproved,
@@ -391,7 +392,7 @@ export async function POST(request: Request) {
 
           transaction.set(routeRef, {
             ...bypassData,
-            company_code: companyCode,
+            company_code: company_code,
             approved_by: uid,
             created_at: new Date().toISOString()
           });
@@ -421,7 +422,7 @@ export async function POST(request: Request) {
 
         await fbRef.set({
           ...feedbackData,
-          company_code: companyCode,
+          company_code: company_code,
           operator_id: uid,
           created_at: new Date().toISOString()
         });
@@ -474,7 +475,7 @@ export async function POST(request: Request) {
           // 1단계: 클레임 생성
           transaction.set(claimRef, {
             ...claimData,
-            company_code: companyCode,
+            company_code: company_code,
             created_by: uid,
             created_at: new Date().toISOString(),
             status: "PENDING"
@@ -530,7 +531,7 @@ export async function POST(request: Request) {
             ...auditData,
             status,
             total_loss: totalLossAmount,
-            company_code: companyCode,
+            company_code: company_code,
             created_by: uid,
             created_at: new Date().toISOString(),
             items: itemDetails

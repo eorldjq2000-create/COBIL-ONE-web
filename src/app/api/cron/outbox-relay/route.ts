@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getPgPoolConnection } from "@/lib/db/pgConnection";
 import { getAdminDb } from "@/lib/firebase-admin";
+import { FieldValue } from "firebase-admin/firestore";
 
 // Vercel Serverless Function 최대 실행 시간 30분 연장 명시
 export const maxDuration = 60;
@@ -81,6 +82,15 @@ export async function GET(request: NextRequest) {
           await asnRef.set({
             status: 'SENT',
             sftp_sent_at: new Date().toISOString(),
+            last_outbox_id: event.outbox_id
+          }, { merge: true });
+        } else if (event.event_type === 'ShipmentConfirmedEvent' && payload.company_code && payload.productId) {
+          // SCM 출하 확정 ➔ Firestore 실재고 수량(quantity) 원자적 차감 연동
+          console.log(`[Outbox ShipmentConfirmed] Deducting ${payload.quantity} from item #${payload.productId} in company ${payload.company_code}`);
+          const itemRef = adminDb.doc(`Companies/${payload.company_code}/Items/${payload.productId}`);
+          await itemRef.set({
+            quantity: FieldValue.increment(-Number(payload.quantity || 0)),
+            updated_at: new Date().toISOString(),
             last_outbox_id: event.outbox_id
           }, { merge: true });
         }
