@@ -41,8 +41,11 @@ export function useSystemApiKillSwitch() {
         setLoading(false)
       },
       (err) => {
-        console.error('KillSwitch onSnapshot error:', err)
-        setLoading(false)
+        // permission-denied 또는 비인증 상태 시 기본값 유지하며 조용히 처리
+        if (err?.code !== 'permission-denied') {
+          console.warn('KillSwitch onSnapshot info:', err?.message || err);
+        }
+        setLoading(false);
       }
     )
 
