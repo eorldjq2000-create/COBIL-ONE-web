@@ -55,6 +55,7 @@ const NavItem = ({
   return (
     <Link 
       href={href}
+      prefetch={false}
       onClick={handleClick}
       className={`flex items-center gap-3.5 px-4 py-3 rounded-xl text-base font-semibold transition-colors ${
         active 
@@ -355,6 +356,7 @@ export default function SidebarMenuList({
                 <div key={mod.key} className="space-y-1">
                   <Link 
                     href={mod.href}
+                    prefetch={false}
                     onClick={(e) => {
                       if (!mod.enabled) {
                         e.preventDefault()
@@ -440,6 +442,7 @@ export default function SidebarMenuList({
                         <Link 
                           key={sIdx}
                           href={sub.href}
+                          prefetch={false}
                           onClick={handleSubClick}
                           className={`flex items-center justify-between text-sm py-2 px-3.5 rounded-lg truncate transition-colors ${
                             isActive
@@ -487,6 +490,7 @@ export default function SidebarMenuList({
                                   <>
                                     <Link 
                                       href={`/warehouse/lists/${list.list_id}`}
+                                      prefetch={false}
                                       onClick={onClose}
                                       className={`flex-1 flex items-center text-sm py-1.5 px-3 rounded-lg truncate transition-colors ${
                                         pathname === `/warehouse/lists/${list.list_id}` 

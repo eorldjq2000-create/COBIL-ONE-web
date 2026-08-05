@@ -1,41 +1,43 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
-import { useLanguage } from '@/contexts/LanguageContext';
-import { Menu, Search, Bell, Settings, Home, Factory, Briefcase, Package, LayoutDashboard, FileSignature, ChevronDown } from 'lucide-react';
-import Link from 'next/link';
-import Image from 'next/image';
-import { useParams, useRouter } from 'next/navigation';
-import { useMobileDashboardStats } from '@/hooks/useMobileDashboardStats';
-import KstClockWidget from '@/components/dashboard/KstClockWidget';
-import { useAuth } from '@/contexts/AuthContext';
-import MobileHeaderLogo from '@/components/mobile/MobileHeaderLogo';
-import { db } from '@/lib/firebase';
-import { doc, getDoc, collection, query, where, getDocs, limit, orderBy } from 'firebase/firestore';
+import React, { useState, useEffect } from "react";
+import Link from "next/link";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { useAuth } from "@/contexts/AuthContext";
+import { useFinanceDashboard } from "@/hooks/useFinanceDashboard";
+import { 
+  Bell, 
+  TrendingUp, 
+  Package, 
+  Users, 
+  Factory, 
+  FileText, 
+  ShieldCheck, 
+  ChevronRight,
+  ArrowUpRight,
+  Sparkles,
+  Zap,
+  CheckCircle2,
+  AlertCircle,
+  Plus
+} from "lucide-react";
+import MobileHeaderLogo from "@/components/mobile/MobileHeaderLogo";
+import { collection, query, where, getDocs, doc, getDoc, limit } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 
-export default function MobileDashboard() {
-  const { t, formatCurrency } = useLanguage();
-  const params = useParams();
-  const lang = params?.lang || 'ko';
-  
-  const { value: financeVal, isLoading: finLoading } = useMobileDashboardStats('finance');
-  const { value: salesVal, isLoading: salesLoading } = useMobileDashboardStats('sales');
-  const { value: warehouseVal, isLoading: whLoading } = useMobileDashboardStats('warehouse');
-  const { value: productionVal, isLoading: prodLoading } = useMobileDashboardStats('production');
-  const { value: approvalVal, isLoading: appLoading } = useMobileDashboardStats('approval');
-
+export default function MobileDashboardPage() {
+  const { t, lang, formatCurrency } = useLanguage();
   const { appUser } = useAuth();
-  const router = useRouter();
+  const { accumRevenue, netIncome, expectedReceivables, loading: financeLoading } = useFinanceDashboard();
+  
   const [mounted, setMounted] = useState(false);
+  const [activeProduction, setActiveProduction] = useState<{ name: string; progress: number } | null>(null);
   const [visibleWidgets, setVisibleWidgets] = useState({
     finance: true,
-    sales: true,
-    warehouse: true,
-    mes: true,
-    approval: true,
+    production: true,
+    quickActions: true,
+    recentAlerts: true
   });
-  
-  const [activeProduction, setActiveProduction] = useState<{ name: string, progress: number } | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -43,24 +45,35 @@ export default function MobileDashboard() {
     const fetchDashboardData = async () => {
       if (!appUser?.uid || !appUser?.company_code) return;
       
-      // Fetch widget settings
-      const userRef = doc(db, "Users", appUser.uid);
-      const userSnap = await getDoc(userRef);
-      if (userSnap.exists() && userSnap.data().dashboard_widgets) {
-        setVisibleWidgets(prev => ({ ...prev, ...userSnap.data().dashboard_widgets }));
-      }
-      
-      // Fetch active production order
-      const prodRef = collection(db, "Companies", appUser.company_code, "ProductionOrders");
-      const q = query(prodRef, where("status", "==", "생산중"), orderBy("start_date", "desc"), limit(1));
-      const prodSnap = await getDocs(q);
-      
-      if (!prodSnap.empty) {
-        const pData = prodSnap.docs[0].data();
-        const planned = Number(pData.planned_quantity || 1);
-        const actual = Number(pData.actual_quantity || 0);
-        const progress = Math.min(100, Math.round((actual / planned) * 100));
-        setActiveProduction({ name: pData.order_name || pData.product_name || "생산 라인", progress });
+      try {
+        // Fetch widget settings
+        const userRef = doc(db, "Users", appUser.uid);
+        const userSnap = await getDoc(userRef).catch(() => null);
+        if (userSnap && userSnap.exists() && userSnap.data().dashboard_widgets) {
+          setVisibleWidgets(prev => ({ ...prev, ...userSnap.data().dashboard_widgets }));
+        }
+      } catch (e) {}
+
+      try {
+        // Fetch active production order (복합 인덱스 필요 없는 인메모리 정렬로 수술 수정)
+        const prodRef = collection(db, "Companies", appUser.company_code, "ProductionOrders");
+        const q = query(prodRef, where("status", "==", "생산중"), limit(10));
+        const prodSnap = await getDocs(q).catch(() => null);
+        
+        if (prodSnap && !prodSnap.empty) {
+          const sortedDocs = [...prodSnap.docs].sort((a, b) => {
+            const aDate = a.data().start_date || '';
+            const bDate = b.data().start_date || '';
+            return bDate.localeCompare(aDate);
+          });
+          const pData = sortedDocs[0].data();
+          const planned = Number(pData.planned_quantity || 1);
+          const actual = Number(pData.actual_quantity || 0);
+          const progress = Math.min(100, Math.round((actual / planned) * 100));
+          setActiveProduction({ name: pData.order_name || pData.product_name || "생산 라인", progress });
+        }
+      } catch (prodErr) {
+        console.warn("[MOBILE_DASHBOARD_WARN] 생산 현황 조회 우회:", prodErr);
       }
     };
     
@@ -76,163 +89,143 @@ export default function MobileDashboard() {
       <header className="sticky top-0 z-40 bg-[#F8F9FB]/80 dark:bg-neutral-950/80 backdrop-blur-xl px-5 py-3 flex items-center justify-between border-b border-neutral-200/50 dark:border-neutral-800">
         <MobileHeaderLogo />
         <div className="flex items-center gap-2">
-          <Link href={`/${lang}/mobile/notifications`} className="p-2 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-full">
+          <Link href={`/${lang}/mobile/notifications`} prefetch={false} className="p-2 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-full">
             <Bell className="w-5 h-5" />
           </Link>
         </div>
       </header>
 
-      <main className="p-5 space-y-6">
+      {/* Main Content */}
+      <main className="px-5 pt-4 space-y-6">
         
-        {/* Header Area */}
-        <section className="flex justify-between items-end">
+        {/* Welcome Section */}
+        <div className="flex items-center justify-between">
           <div>
-            <div className="text-xs font-bold text-neutral-400 tracking-widest mb-1">DASHBOARD</div>
-            <h2 className="text-2xl font-black text-neutral-900">{t('경영자 리포트')}</h2>
+            <span className="text-xs font-bold tracking-wider text-blue-600 dark:text-blue-400 uppercase">
+              {appUser?.company_name || "COBIL-ONE ERP"}
+            </span>
+            <h1 className="text-2xl font-black tracking-tight text-neutral-900 dark:text-white">
+              {appUser?.user_name || "사용자"}님 👋
+            </h1>
           </div>
-          <button className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-neutral-200 shadow-sm rounded-full text-xs font-bold text-neutral-700 hover:bg-neutral-50 transition-colors">
-            {t('본사 (Headquarters)')} <ChevronDown className="w-3.5 h-3.5" />
-          </button>
-        </section>
+          <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-500 text-white flex items-center justify-center font-bold text-sm shadow-md shadow-blue-500/20">
+            {appUser?.user_name?.slice(0, 1) || "U"}
+          </div>
+        </div>
 
-        {/* KST Clock Widget */}
-        <section>
-          <KstClockWidget />
-        </section>
+        {/* AI Quick Insight Banner */}
+        <div className="relative overflow-hidden bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 rounded-3xl p-5 text-white shadow-xl shadow-blue-500/10">
+          <div className="absolute -right-4 -bottom-4 w-32 h-32 bg-white/10 rounded-full blur-2xl pointer-events-none" />
+          <div className="flex items-center gap-2 text-blue-200 text-xs font-bold mb-2">
+            <Sparkles className="w-4 h-4 text-amber-300" />
+            <span>AI 경영 브리핑</span>
+          </div>
+          <p className="text-sm font-bold leading-relaxed mb-3">
+            당월 누적 매출 ₩{accumRevenue.toLocaleString()} 달성 중. 예상 미수금 ₩{expectedReceivables.toLocaleString()} 회수가 시급합니다.
+          </p>
+          <Link href={`/${lang}/mobile/reports`} prefetch={false} className="inline-flex items-center gap-1.5 text-xs font-bold bg-white/20 hover:bg-white/30 backdrop-blur-md px-3.5 py-1.5 rounded-full transition-colors">
+            <span>자세히 보기</span>
+            <ArrowUpRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
 
-        {/* Hero Card: 스마트 회계 & 세무 */}
-        <section>
-          <div className="relative overflow-hidden rounded-3xl p-6 border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] bg-white/70 backdrop-blur-2xl">
-            <div className="absolute top-0 right-0 p-6 opacity-10">
-              <Briefcase className="w-24 h-24 text-blue-600" />
+        {/* Finance KPI Cards */}
+        {visibleWidgets.finance && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-bold text-neutral-500 uppercase tracking-wider">재무 현황</h2>
+              <Link href={`/${lang}/mobile/finance`} prefetch={false} className="text-xs font-bold text-blue-600 flex items-center">
+                전체보기 <ChevronRight className="w-3.5 h-3.5" />
+              </Link>
             </div>
-            <div className="relative z-10 flex flex-col gap-1">
-              <div className="flex items-center gap-2 mb-2">
-                <div className="p-1.5 bg-blue-50 rounded-xl">
-                  <Briefcase className="w-5 h-5 text-blue-600" />
+            
+            <div className="grid grid-cols-2 gap-3">
+              <div className="bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 p-4 rounded-2xl shadow-sm space-y-1">
+                <div className="flex items-center gap-1.5 text-neutral-400 text-xs font-semibold">
+                  <TrendingUp className="w-4 h-4 text-emerald-500" />
+                  <span>당월 매출</span>
                 </div>
-                <span className="font-bold text-sm text-neutral-600">{t('스마트 회계 & 세무')}</span>
+                <p className="text-lg font-black text-neutral-900 dark:text-white">
+                  ₩{accumRevenue.toLocaleString()}
+                </p>
               </div>
-              <div className="text-neutral-500 text-xs font-medium">{t('당월 누적 매출액')}</div>
-              <div className="font-black text-3xl text-neutral-900 tracking-tight mt-1">
-                {finLoading ? '...' : financeVal}
+
+              <div className="bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 p-4 rounded-2xl shadow-sm space-y-1">
+                <div className="flex items-center gap-1.5 text-neutral-400 text-xs font-semibold">
+                  <FileText className="w-4 h-4 text-blue-500" />
+                  <span>순이익</span>
+                </div>
+                <p className="text-lg font-black text-neutral-900 dark:text-white">
+                  ₩{netIncome.toLocaleString()}
+                </p>
               </div>
             </div>
           </div>
-        </section>
-
-        {/* Grid Cards */}
-        <section className="grid grid-cols-2 gap-4">
-          {/* 1. 스마트 영업 & 수주 */}
-          {visibleWidgets.sales && (
-            <div className="rounded-3xl p-5 border border-white/60 shadow-[0_4px_20px_rgb(0,0,0,0.03)] bg-white/60 backdrop-blur-xl flex flex-col gap-3">
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 bg-emerald-50 rounded-xl">
-                  <LayoutDashboard className="w-4 h-4 text-emerald-600" />
-                </div>
-                <span className="font-bold text-xs text-neutral-600">{t('스마트 영업 & 수주')}</span>
-              </div>
-              <div>
-                <div className="text-[10px] text-neutral-400 font-medium mb-0.5">{t('신규 수주 (당월)')}</div>
-                <div className="font-extrabold text-lg text-neutral-900">{salesLoading ? '...' : salesVal}{salesVal !== '—' && !salesLoading && t('건')}</div>
-              </div>
-            </div>
-          )}
-
-          {/* 2. 스마트 창고 & 재고 */}
-          {visibleWidgets.warehouse && (
-            <div className="rounded-3xl p-5 border border-white/60 shadow-[0_4px_20px_rgb(0,0,0,0.03)] bg-white/60 backdrop-blur-xl flex flex-col gap-3">
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 bg-orange-50 rounded-xl">
-                  <Package className="w-4 h-4 text-orange-600" />
-                </div>
-                <span className="font-bold text-xs text-neutral-600">{t('스마트 창고 & 재고')}</span>
-              </div>
-              <div>
-                <div className="text-[10px] text-neutral-400 font-medium mb-0.5">{t('부족 자재 알림')}</div>
-                <div className="font-extrabold text-lg text-red-500">{whLoading ? '...' : warehouseVal}{warehouseVal !== '—' && !whLoading && t('건')}</div>
-              </div>
-            </div>
-          )}
-
-          {/* 3. MES 생산 & BOM */}
-          {visibleWidgets.mes && (
-            <div className="rounded-3xl p-5 border border-white/60 shadow-[0_4px_20px_rgb(0,0,0,0.03)] bg-white/60 backdrop-blur-xl flex flex-col gap-3">
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 bg-purple-50 rounded-xl">
-                  <Factory className="w-4 h-4 text-purple-600" />
-                </div>
-                <span className="font-bold text-xs text-neutral-600">{t('MES 생산 & BOM')}</span>
-              </div>
-              <div>
-                <div className="text-[10px] text-neutral-400 font-medium mb-0.5">{t('금일 목표 달성률')}</div>
-                <div className="font-extrabold text-lg text-neutral-900">{prodLoading ? '...' : productionVal}</div>
-              </div>
-            </div>
-          )}
-
-          {/* 4. 스마트 결재 라인 */}
-          {visibleWidgets.approval && (
-            <div className="rounded-3xl p-5 border border-white/60 shadow-[0_4px_20px_rgb(0,0,0,0.03)] bg-white/60 backdrop-blur-xl flex flex-col gap-3">
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 bg-indigo-50 rounded-xl">
-                  <FileSignature className="w-4 h-4 text-indigo-600" />
-                </div>
-                <span className="font-bold text-xs text-neutral-600">{t('스마트 결재 라인')}</span>
-              </div>
-              <div>
-                <div className="text-[10px] text-neutral-400 font-medium mb-0.5">{t('승인 대기 문서')}</div>
-                <div className="font-extrabold text-lg text-indigo-600">{appLoading ? '...' : approvalVal}{approvalVal !== '—' && !appLoading && t('건')}</div>
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* Real-time Production Status */}
-        {activeProduction && visibleWidgets.mes && (
-          <section className="rounded-3xl overflow-hidden border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.04)] bg-white/70 backdrop-blur-2xl">
-            <div className="p-5 border-b border-neutral-100">
-              <div className="flex justify-between items-center mb-1">
-                <h3 className="font-bold text-sm text-neutral-800">{t('실시간 생산 현황')}</h3>
-                <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">Operating</span>
-              </div>
-              <div className="text-xs text-neutral-400">{activeProduction.name}</div>
-            </div>
-            <div className="relative h-32 w-full bg-neutral-100">
-              <div className="absolute inset-0 opacity-20 bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] [background-size:16px_16px]"></div>
-              <div className="absolute inset-0 flex items-center justify-center">
-                 <Factory className="w-12 h-12 text-neutral-300" />
-              </div>
-            </div>
-            <div className="p-5">
-              <div className="flex justify-between text-xs font-bold mb-2">
-                <span className="text-neutral-500">{t('진행률')}</span>
-                <span className="text-neutral-900">{activeProduction.progress}%</span>
-              </div>
-              <div className="h-2 w-full bg-neutral-100 rounded-full overflow-hidden">
-                <div className="h-full bg-neutral-900 rounded-full transition-all duration-1000" style={{ width: `${activeProduction.progress}%` }}></div>
-              </div>
-            </div>
-          </section>
         )}
 
-        {/* Bottom Content Section (Customize) */}
-        <section className="rounded-3xl p-6 border border-white/60 shadow-[0_8px_30px_rgb(0,0,0,0.03)] bg-white/50 backdrop-blur-2xl flex flex-col items-center justify-center text-center gap-3">
-          <p className="text-sm font-bold text-neutral-600">
-            {t('설정에서 넣고싶은 경영자리포트를 세팅해보세요')}
-          </p>
-          <button 
-            onClick={() => {
-              router.push(`/${lang}/mobile/settings`);
-            }}
-            className="text-blue-600 hover:text-blue-700 font-bold text-xs underline underline-offset-4 decoration-blue-200 transition-colors"
-          >
-            {t('상세 설정 바로가기')}
-          </button>
-        </section>
+        {/* Active Production Line */}
+        {visibleWidgets.production && activeProduction && (
+          <div className="space-y-3">
+            <h2 className="text-sm font-bold text-neutral-500 uppercase tracking-wider">실시간 생산 라인</h2>
+            <div className="bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 p-4 rounded-2xl shadow-sm space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Factory className="w-5 h-5 text-indigo-500" />
+                  <span className="font-bold text-sm text-neutral-800 dark:text-neutral-200">
+                    {activeProduction.name}
+                  </span>
+                </div>
+                <span className="text-xs font-bold px-2 py-0.5 bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400 rounded-full">
+                  {activeProduction.progress}%
+                </span>
+              </div>
+              <div className="w-full h-2 bg-neutral-100 dark:bg-neutral-800 rounded-full overflow-hidden">
+                <div 
+                  className="h-full bg-gradient-to-r from-blue-500 to-indigo-600 rounded-full transition-all duration-500" 
+                  style={{ width: `${activeProduction.progress}%` }} 
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Quick Actions Grid */}
+        {visibleWidgets.quickActions && (
+          <div className="space-y-3">
+            <h2 className="text-sm font-bold text-neutral-500 uppercase tracking-wider">빠른 작업</h2>
+            <div className="grid grid-cols-4 gap-2">
+              <Link href={`/${lang}/mobile/scan`} prefetch={false} className="flex flex-col items-center gap-2 p-3 bg-white dark:bg-neutral-900 border border-neutral-200/60 dark:border-neutral-800 rounded-2xl active:scale-95 transition-transform">
+                <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                  <Zap className="w-5 h-5" />
+                </div>
+                <span className="text-xs font-bold text-neutral-700 dark:text-neutral-300">스캔</span>
+              </Link>
+
+              <Link href={`/${lang}/mobile/approval`} prefetch={false} className="flex flex-col items-center gap-2 p-3 bg-white dark:bg-neutral-900 border border-neutral-200/60 dark:border-neutral-800 rounded-2xl active:scale-95 transition-transform">
+                <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <span className="text-xs font-bold text-neutral-700 dark:text-neutral-300">결재</span>
+              </Link>
+
+              <Link href={`/${lang}/mobile/inventory`} prefetch={false} className="flex flex-col items-center gap-2 p-3 bg-white dark:bg-neutral-900 border border-neutral-200/60 dark:border-neutral-800 rounded-2xl active:scale-95 transition-transform">
+                <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                  <Package className="w-5 h-5" />
+                </div>
+                <span className="text-xs font-bold text-neutral-700 dark:text-neutral-300">재고</span>
+              </Link>
+
+              <Link href={`/${lang}/mobile/settings`} prefetch={false} className="flex flex-col items-center gap-2 p-3 bg-white dark:bg-neutral-900 border border-neutral-200/60 dark:border-neutral-800 rounded-2xl active:scale-95 transition-transform">
+                <div className="w-10 h-10 rounded-xl bg-purple-50 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400 flex items-center justify-center">
+                  <Plus className="w-5 h-5" />
+                </div>
+                <span className="text-xs font-bold text-neutral-700 dark:text-neutral-300">설정</span>
+              </Link>
+            </div>
+          </div>
+        )}
 
       </main>
-
     </div>
   );
 }

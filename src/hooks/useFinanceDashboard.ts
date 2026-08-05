@@ -10,7 +10,6 @@ import { DEMO_MARGIN_DATA, DEMO_ACCUM_REVENUE, DEMO_EXPECTED_RECEIVABLES } from 
 import { hasPermission } from "@/utils/permissions";
 import { useQuery } from "@tanstack/react-query";
 
-
 export interface MonthlyMargin {
   monthStr: string; // "YYYY-MM"
   month: string; // t('date.month.X')
@@ -23,6 +22,7 @@ export function useFinanceDashboard() {
   const { appUser } = useAuth();
   const { t } = useLanguage();
   const { isDemoMode } = useFeatureFlags();
+
   const { data, isLoading: queryLoading } = useQuery({
     queryKey: ["financeDashboard", appUser?.company_code],
     staleTime: 5 * 60 * 1000,
@@ -44,12 +44,16 @@ export function useFinanceDashboard() {
       const pastMonths = months.slice(0, 5);
       const currentMonth = months[5];
 
-      // 2. Fetch past 5 months from finance_snapshots (Hybrid Read - 5 documents only)
+      // 2. Fetch past 5 months from finance_snapshots (Fail-safe wrapper)
       const snapshotPromises = pastMonths.map(async (m) => {
-        const snapRef = doc(db, `Companies/${cc}/finance_snapshots`, m.str);
-        const snap = await getDoc(snapRef);
-        if (snap.exists()) {
-          return { ...snap.data(), str: m.str };
+        try {
+          const snapRef = doc(db, `Companies/${cc}/finance_snapshots`, m.str);
+          const snap = await getDoc(snapRef).catch(() => null);
+          if (snap && snap.exists()) {
+            return { ...snap.data(), str: m.str };
+          }
+        } catch (e) {
+          console.warn(`[FINANCE_DASHBOARD_WARN] Snapshot fetch failed for ${m.str}:`, e);
         }
         return { revenue: 0, expenses: 0, str: m.str };
       });
@@ -60,32 +64,44 @@ export function useFinanceDashboard() {
         monthlyData[s.str] = { rev: s.revenue || 0, cog: s.expenses || 0 };
       });
 
-      // 3. Fetch ONLY current month's transactions in real-time
+      // 3. Fetch ONLY current month's transactions in real-time (Fail-safe wrapper)
       const startDay = `${currentMonth.str}-01`;
       const endDay = `${currentMonth.str}-31`;
 
-      const expQuery = query(collection(db, "Companies", cc, "Expenses"), where("date", ">=", startDay), where("date", "<=", endDay));
-      const revQuery = query(collection(db, "Companies", cc, "clientReceivables"), where("dueDate", ">=", startDay), where("dueDate", "<=", endDay));
-      
-      const [expSnap, revSnap] = await Promise.all([getDocs(expQuery), getDocs(revQuery)]);
-      
       let currentCogs = 0;
       let currentRev = 0;
       let currentMonthExpected = 0;
 
-      expSnap.docs.forEach(d => currentCogs += Number(d.data().amount || 0));
-      revSnap.docs.forEach(d => {
-        const amt = Number(d.data().amount || 0);
-        currentRev += amt;
-        if (d.data().status !== 'PAID') currentMonthExpected += amt;
-      });
+      try {
+        const expQuery = query(collection(db, "Companies", cc, "Expenses"), where("date", ">=", startDay), where("date", "<=", endDay));
+        const revQuery = query(collection(db, "Companies", cc, "clientReceivables"), where("dueDate", ">=", startDay), where("dueDate", "<=", endDay));
+        
+        const [expSnap, revSnap] = await Promise.all([
+          getDocs(expQuery).catch(() => null),
+          getDocs(revQuery).catch(() => null)
+        ]);
+        
+        if (expSnap && !expSnap.empty) {
+          expSnap.docs.forEach(d => currentCogs += Number(d.data().amount || 0));
+        }
+
+        if (revSnap && !revSnap.empty) {
+          revSnap.docs.forEach(d => {
+            const amt = Number(d.data().amount || 0);
+            currentRev += amt;
+            if (d.data().status !== 'PAID') currentMonthExpected += amt;
+          });
+        }
+      } catch (err) {
+        console.warn("[FINANCE_DASHBOARD_WARN] Real-time queries failed:", err);
+      }
 
       monthlyData[currentMonth.str] = { rev: currentRev, cog: currentCogs };
 
       // 4. Build chart data & KPI
       const chartData: MonthlyMargin[] = months.map(m => {
-        const rev = monthlyData[m.str].rev;
-        const cog = monthlyData[m.str].cog;
+        const rev = monthlyData[m.str]?.rev || 0;
+        const cog = monthlyData[m.str]?.cog || 0;
         const margin = rev > 0 ? Number(((rev - cog) / rev * 100).toFixed(1)) : 0;
         return {
           monthStr: m.str,
@@ -97,11 +113,11 @@ export function useFinanceDashboard() {
       });
 
       const currentNetIncome = Math.floor(currentRev - currentCogs);
-      const lastMonthData = monthlyData[pastMonths[4].str];
+      const lastMonthData = monthlyData[pastMonths[4].str] || { rev: 0, cog: 0 };
       const lastMonthNetIncome = Math.floor(lastMonthData.rev - lastMonthData.cog);
       
       let netIncomeGrowthRate: number | null = null;
-      if (lastMonthData.rev > 0 || lastMonthData.cog > 0) { // 전월 데이터가 존재하면
+      if (lastMonthData.rev > 0 || lastMonthData.cog > 0) {
         if (lastMonthNetIncome === 0) {
            netIncomeGrowthRate = currentNetIncome > 0 ? 100 : 0;
         } else {
@@ -130,4 +146,3 @@ export function useFinanceDashboard() {
     canWriteFinance:     hasPermission(appUser, 'canWriteFinance', appUser?.companyDefaultWriteRank),
   };
 }
-
