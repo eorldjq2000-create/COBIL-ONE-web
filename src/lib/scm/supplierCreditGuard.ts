@@ -111,3 +111,28 @@ export function evaluateSupplierCreditRisk(
     message: `[정상] ${vendorName} 정상 승인 가능한 거래처입니다.`,
   };
 }
+
+/**
+ * 국세청 OpenAPI 실시간 상태 조회를 통한 거래처 신용 위험 평가
+ */
+export async function checkVendorCreditLiveWithNts(
+  input: VendorCreditCheckInput
+): Promise<VendorCreditGuardResult> {
+  const { fetchNtsBusinessStatus } = await import('./ntsBusinessApi');
+  const ntsRes = await fetchNtsBusinessStatus(input.bizNo);
+
+  if (ntsRes.status_code !== 'OK' || !ntsRes.data || ntsRes.data.length === 0) {
+    // API 연결 실패 시 안전 폴백
+    return evaluateSupplierCreditRisk(input, {
+      b_stt: '미등록',
+      valid: false,
+    });
+  }
+
+  const ntsItem = ntsRes.data[0];
+  const b_stt = ntsItem.b_stt || '미등록';
+  const valid = b_stt === '계속사업자';
+
+  return evaluateSupplierCreditRisk(input, { b_stt, valid });
+}
+

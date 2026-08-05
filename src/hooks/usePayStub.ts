@@ -98,6 +98,23 @@ export function usePayStub({
           setAttError('해당 직원의 이번 달 근태 기록이 없습니다. (이름을 확인해 주세요)')
         }
         
+        // 한국천문연구원 특일 정보 API를 통한 법정공휴일/대체공휴일 실시간 조회
+        let statutoryHolidayDates = new Set<string>();
+        try {
+          const { fetchPublicHolidays } = await import('@/lib/hr/koreaHolidayApi');
+          const [year, month] = (payroll?.month || '').split('-');
+          if (year && month) {
+            const hRes = await fetchPublicHolidays(year, month);
+            if (hRes.success && hRes.holidays) {
+              hRes.holidays.forEach(h => {
+                if (h.isHoliday) statutoryHolidayDates.add(h.formattedDate);
+              });
+            }
+          }
+        } catch (hErr) {
+          console.warn('Statutory holiday fetch fallback:', hErr);
+        }
+
         let workingDays = 0
         let totalWorkingHours = 0
         let nightHours = 0
@@ -149,7 +166,9 @@ export function usePayStub({
             nightHours += nightMins / 60
           }
           
-          if (dayOfWeek === 0) {
+          // 일요일(0) 또는 천문연구원 정식 공휴일/대체공휴일인 경우 휴일 근로 적용
+          const isStatutoryHoliday = statutoryHolidayDates.has(r.date);
+          if (dayOfWeek === 0 || isStatutoryHoliday) {
             holidayHours += hours
           } else {
             let dailyReg = hours

@@ -31,8 +31,10 @@ export default function PurchaseOrderForm({ suppliers, onCreate, onClose }: Purc
 
   const totalAmount = items.reduce((sum, item) => sum + (item.qty * item.unit_price), 0)
 
+  const [liveNtsResult, setLiveNtsResult] = useState<any>(null);
+
   // 부실/휴폐업 거래처 실시간 위험 감지
-  const creditRiskResult = useMemo(() => {
+  const localCreditResult = useMemo(() => {
     if (!selectedSupplierId) return null;
     const selected = suppliers.find(s => s.id === selectedSupplierId);
     if (!selected) return null;
@@ -47,6 +49,35 @@ export default function PurchaseOrderForm({ suppliers, onCreate, onClose }: Purc
       },
       { b_stt, valid: true }
     );
+  }, [selectedSupplierId, suppliers, totalAmount]);
+
+  const creditRiskResult = liveNtsResult || localCreditResult;
+
+  // 국세청(NTS) OpenAPI 실시간 조회
+  useEffect(() => {
+    if (!selectedSupplierId) {
+      setLiveNtsResult(null);
+      return;
+    }
+    const selected = suppliers.find(s => s.id === selectedSupplierId);
+    const bizNo = (selected as any)?.biz_number || (selected as any)?.bizNo;
+    if (!bizNo) return;
+
+    let isMounted = true;
+    import('@/lib/scm/supplierCreditGuard').then(({ checkVendorCreditLiveWithNts }) => {
+      checkVendorCreditLiveWithNts({
+        vendorId: selected!.id,
+        vendorName: selected!.client_name,
+        bizNo,
+        orderAmount: totalAmount
+      }).then(res => {
+        if (isMounted) setLiveNtsResult(res);
+      }).catch(err => {
+        console.error('Real-time NTS check failed:', err);
+      });
+    });
+
+    return () => { isMounted = false; };
   }, [selectedSupplierId, suppliers, totalAmount]);
 
   useEffect(() => {

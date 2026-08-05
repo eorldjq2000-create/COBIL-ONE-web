@@ -1,76 +1,60 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { executeResilientApiCall } from '@/lib/external-apis/apiProxy';
+import { NextResponse } from 'next/server';
 
-export interface HolidayItem {
-  dateName: string;
-  isHoliday: boolean;
-  locdate: string; // YYYYMMDD
-}
+const SERVICE_KEY = process.env.DATA_GO_KR_HOLIDAY_KEY || process.env.NTS_API_KEY || "LPfWQp3%2FvZkHOps4zZWo9%2BoNenv5GKx5AO3Sq2TeQBodqPySGIvyV5fZx0zyayKXXR6PQBlrucg7cewJq5%2BWbA%3D%3D";
+const HOLIDAY_BASE_URL = "https://apis.data.go.kr/B090041/openapi/service/SpcdeInfoService";
 
-export async function GET(req: NextRequest) {
+export async function GET(request: Request) {
   try {
-    const { searchParams } = new URL(req.url);
-    const year = searchParams.get('year') || new Date().getFullYear().toString();
-    const month = searchParams.get('month') || (new Date().getMonth() + 1).toString().padStart(2, '0');
+    const { searchParams } = new URL(request.url);
+    const solYear = searchParams.get('solYear') || new Date().getFullYear().toString();
+    const solMonth = searchParams.get('solMonth') ? searchParams.get('solMonth')!.padStart(2, '0') : undefined;
 
-    const result = await executeResilientApiCall<HolidayItem[]>({
-      key: `kasi-holidays-${year}-${month}`,
-      ttlMs: 1000 * 60 * 60 * 24 * 30, // 30일 캐싱
-      fetchFn: async () => {
-        const apiKey = process.env.DATA_GO_KR_API_KEY;
-        if (!apiKey) {
-          throw new Error('API Key for KASI Holidays is missing.');
-        }
+    // 한국천문연구원 특일 정보 API - 공휴일 정보 조회 (/getRestDeInfo)
+    let url = `${HOLIDAY_BASE_URL}/getRestDeInfo?serviceKey=${SERVICE_KEY}&solYear=${solYear}&_type=json&numOfRows=100`;
+    if (solMonth) {
+      url += `&solMonth=${solMonth}`;
+    }
 
-        const formattedMonth = month.padStart(2, '0');
-        const res = await fetch(
-          `http://apis.data.go.kr/B090041/openapi/service/SpcdeInfoService/getHoliDeInfo?serviceKey=${encodeURIComponent(
-            apiKey
-          )}&solYear=${year}&solMonth=${formattedMonth}&_type=json`
-        );
-
-        if (!res.ok) {
-          throw new Error(`KASI HTTP ${res.status}`);
-        }
-
-        const json = await res.json();
-        const items = json?.response?.body?.items?.item;
-
-        if (!items) {
-          return [];
-        }
-
-        const itemList = Array.isArray(items) ? items : [items];
-        return itemList.map((it: { dateName: string; isHoliday: string; locdate: number | string }) => ({
-          dateName: it.dateName,
-          isHoliday: it.isHoliday === 'Y',
-          locdate: String(it.locdate),
-        }));
-      },
-      fallbackFn: () => {
-        // Known Statutory Holidays Fallback
-        const fallbackHolidays: Record<string, HolidayItem[]> = {
-          '01': [{ dateName: '신정', isHoliday: true, locdate: `${year}0101` }],
-          '03': [{ dateName: '삼일절', isHoliday: true, locdate: `${year}0301` }],
-          '05': [{ dateName: '어린이날', isHoliday: true, locdate: `${year}0505` }],
-          '06': [{ dateName: '현충일', isHoliday: true, locdate: `${year}0606` }],
-          '08': [{ dateName: '광복절', isHoliday: true, locdate: `${year}0815` }],
-          '10': [
-            { dateName: '개천절', isHoliday: true, locdate: `${year}1003` },
-            { dateName: '한글날', isHoliday: true, locdate: `${year}1009` },
-          ],
-          '12': [{ dateName: '성탄절', isHoliday: true, locdate: `${year}1225` }],
-        };
-        const formattedMonth = month.padStart(2, '0');
-        return fallbackHolidays[formattedMonth] || [];
-      },
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'Accept': 'application/json'
+      }
     });
 
-    return NextResponse.json(result);
-  } catch (err) {
-    return NextResponse.json(
-      { success: false, message: err instanceof Error ? err.message : '서버 오류가 발생했습니다.' },
-      { status: 500 }
-    );
+    if (!response.ok) {
+      const errText = await response.text();
+      console.error('Korea Holiday API HTTP Error:', response.status, errText);
+      return NextResponse.json({ error: `공휴일 API 오류 (${response.status})`, details: errText }, { status: response.status });
+    }
+
+    const rawData = await response.json();
+    const items = rawData?.response?.body?.items?.item;
+
+    let holidayList: any[] = [];
+    if (Array.isArray(items)) {
+      holidayList = items;
+    } else if (items && typeof items === 'object') {
+      holidayList = [items];
+    }
+
+    const holidays = holidayList.map((item: any) => ({
+      dateName: item.dateName, // 공휴일 명칭 (예: 어린이날, 대체공휴일)
+      isHoliday: item.isHoliday === 'Y',
+      locdate: item.locdate.toString(), // YYYYMMDD
+      formattedDate: `${item.locdate.toString().slice(0, 4)}-${item.locdate.toString().slice(4, 6)}-${item.locdate.toString().slice(6, 8)}`
+    }));
+
+    return NextResponse.json({
+      success: true,
+      solYear,
+      solMonth,
+      totalCount: holidays.length,
+      holidays
+    });
+
+  } catch (error: any) {
+    console.error('Korea Holiday API Route Error:', error);
+    return NextResponse.json({ error: error.message || '공휴일 정보 조회 중 오류 발생' }, { status: 500 });
   }
 }
