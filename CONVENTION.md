@@ -22,4 +22,4 @@ DB와 무관하게 프론트엔드 내에서만 소비되는 컴포넌트 내부
 
 ## 3. 강력한 경고 (Strict Enforcement)
 프로젝트 내부에 `.eslintrc.json`의 `no-restricted-syntax` 규칙과 `Husky`가 세팅되어 있습니다.
-만약 코드 내에 `companyCode` 등의 금지어가 하드코딩될 경우, Git Commit 단계에서 ESlint 에러와 함께 강제로 커밋이 차단(Abort)됩니다.
+만약 코드 내에 `companyCode` 등의 금지어가 하드코딩될 경우, Git Commit 단계에서 ESLint 에러와 함께 강제로 커밋이 차단(Abort)됩니다.
