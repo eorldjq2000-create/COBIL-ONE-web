@@ -353,6 +353,11 @@ service cloud.firestore {
           (resource.data.uid == request.auth.uid || isMaster() || isAdmin() || getPermissionLevel() >= 7);
       }
 
+      // 인사평가 (같은 회사 소속 인증 사용자만 조회 가능)
+      match /HrEvaluations/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+      }
+
       // 전자결재
       match /Approvals/{docId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
@@ -531,6 +536,11 @@ service cloud.firestore {
     match /SystemNotices/{noticeId} {
       allow read: if isAuthenticated();
       allow write: if isAuthenticated() && isAdmin();
+    }
+
+    // 채용 감사로그 다운로드 이력 (본인 회사 것만)
+    match /download_logs/{docId} {
+      allow read: if isAuthenticated() && resource.data.companyCode == getUserCompanyCode();
     }
   }
 }
