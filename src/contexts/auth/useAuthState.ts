@@ -18,30 +18,14 @@ export function useAuthState() {
     }
   }, [appUser]);
 
+  const isSyncingRef = useRef(false);
+
   // [Auth 전용 useEffect]
   useEffect(() => {
     if (!auth) {
       setLoading(false);
       return;
     }
-
-    const syncSession = async (user: User, retry = false) => {
-      try {
-        const token = await user.getIdToken();
-        const res = await fetch("/api/auth/session", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ idToken: token, token })
-        });
-
-        if (res.status === 401 && !retry) {
-          await user.getIdToken(true);
-          await syncSession(user, true);
-        }
-      } catch (err) {
-        console.warn("Session sync notice:", err);
-      }
-    };
 
     const unsubscribeAuth = onIdTokenChanged(auth, (user) => {
       setCurrentUser(user);
@@ -51,6 +35,11 @@ export function useAuthState() {
           setLoading(true);
           isInitialAuth.current = false;
         }
+        
+        // 중복 syncSession 연쇄 호출 방지 (Debounce / Ref Guard)
+        if (isSyncingRef.current) return;
+        isSyncingRef.current = true;
+
         const syncSession = async (retry = false) => {
           try {
             const token = await user.getIdToken(retry);
@@ -59,24 +48,30 @@ export function useAuthState() {
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ idToken: token, token })
             });
+
             if (res.status === 401 && !retry) {
               await syncSession(true);
             }
           } catch (err) {
-            console.error("Session sync error:", err);
+            console.warn("Session sync fallback notice (Client Auth active):", err);
+          } finally {
+            isSyncingRef.current = false;
           }
         };
+
         syncSession();
       } else {
         setAppUser(null);
         setLoading(false);
         isInitialAuth.current = true;
+        isSyncingRef.current = false;
         fetch("/api/auth/session", { method: "DELETE" }).catch((err) => console.error("Session delete error:", err));
       }
     });
 
     return () => unsubscribeAuth();
   }, []);
+
 
   // [Firestore 구독 전용 useEffect]
   useEffect(() => {
