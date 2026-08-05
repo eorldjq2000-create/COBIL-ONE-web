@@ -5,6 +5,7 @@ import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { DEMO_ITEMS } from "@/lib/demoData";
 
 
@@ -35,6 +36,7 @@ export function useMydbDashboard() {
   const router = useRouter();
   const { appUser, currentViewBranchId } = useAuth();
   const { isDemoMode } = useFeatureFlags();
+  const { t } = useLanguage();
   
   const [lowStockItems, setLowStockItems] = useState<Item[]>([]);
   const [expiringItems, setExpiringItems] = useState<Item[]>([]);
@@ -156,13 +158,13 @@ export function useMydbDashboard() {
           }
           
           if (data.status === '비') {
-            setMascotBubble(`${finalLocation}에 비가 내리고 있어요! 자재창고 침수 유입을 철저하게 대비해 주세요! ☔`);
+            setMascotBubble(`${finalLocation}${t('에 비가 내리고 있어요! 자재창고 침수 유입을 철저하게 대비해 주세요! ☔')}`);
           } else if (data.status === '눈') {
-            setMascotBubble(`${finalLocation}에 눈이 옵니다! 납품 차량 및 통행로 결빙에 주의하세요! ❄️`);
+            setMascotBubble(`${finalLocation}${t('에 눈이 옵니다! 납품 차량 및 통행로 결빙에 주의하세요! ❄️')}`);
           } else if (data.status === '흐림') {
-            setMascotBubble(`${finalLocation} 하늘이 다소 흐리네요. 오늘 하루도 기운 내세요! ☁️`);
+            setMascotBubble(`${finalLocation} ${t('하늘이 다소 흐리네요. 오늘 하루도 기운 내세요! ☁️')}`);
           } else {
-            setMascotBubble(`${finalLocation} 날씨가 참 맑습니다! 오늘도 안전하고 활기찬 하루 되세요! ☀️`);
+            setMascotBubble(`${finalLocation} ${t('날씨가 참 맑습니다! 오늘도 안전하고 활기찬 하루 되세요! ☀️')}`);
           }
         } else {
           const hour = new Date().getHours();
@@ -172,7 +174,7 @@ export function useMydbDashboard() {
           if (typeof window !== 'undefined') {
             localStorage.setItem('cobil_last_weather', JSON.stringify(nextWeather));
           }
-          setMascotBubble(`${finalLocation} 날씨가 참 맑습니다! 오늘도 안전하고 활기찬 하루 되세요! ☀️`);
+          setMascotBubble(`${finalLocation} ${t('날씨가 참 맑습니다! 오늘도 안전하고 활기찬 하루 되세요! ☀️')}`);
         }
       } catch (err) {
         console.error("Failed to load KMA weather data", err);
@@ -183,7 +185,7 @@ export function useMydbDashboard() {
         if (typeof window !== 'undefined') {
           localStorage.setItem('cobil_last_weather', JSON.stringify(nextWeather));
         }
-        setMascotBubble("날씨가 참 맑습니다! 오늘도 안전하고 활기찬 하루 되세요! ☀️");
+        setMascotBubble(t("날씨가 참 맑습니다! 오늘도 안전하고 활기찬 하루 되세요! ☀️"));
       } finally {
         setWeatherLoading(false);
       }

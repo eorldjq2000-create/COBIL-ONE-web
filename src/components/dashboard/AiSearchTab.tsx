@@ -421,7 +421,7 @@ export default function AiSearchTab({
             </button>
 
             <input type="text"
-              placeholder={isDraggingFile ? t("📂 엑셀 또는 이미지 파일을 여기에 놓으세요!") : (localAi.isAiActive ? "기능 질문, 1번 창고 엑셀 다운로드, 엑셀/이미지 드롭 분석..." : "지점명, 자재명, 메뉴이름(회계/BOM/급여 등)을 입력하세요...")}
+              placeholder={isDraggingFile ? t("📂 엑셀 또는 이미지 파일을 여기에 놓으세요!") : (localAi.isAiActive ? t("기능 질문, 1번 창고 엑셀 다운로드, 엑셀/이미지 드롭 분석...") : t("지점명, 자재명, 메뉴이름(회계/BOM/급여 등)을 입력하세요..."))}
               value={searchQuery} onChange={e => setSearchQuery(e.target.value)} onKeyDown={handleKeyDown}
               className="flex-1 bg-transparent p-2 text-sm text-neutral-800 dark:text-neutral-100 focus:outline-none font-medium" />
             
@@ -445,7 +445,7 @@ export default function AiSearchTab({
               <button type="button" onClick={handleSearchSubmit}
                 disabled={localAi.isAiActive && localAi.isGenerating}
                 className="p-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl transition-colors shadow-md shadow-blue-500/20 disabled:opacity-60"
-                title={localAi.isAiActive ? "AI에게 질문하기" : "검색"}>
+                title={localAi.isAiActive ? t("AI에게 질문하기") : t("검색")}>
                 {localAi.isAiActive ? <CornerDownLeft className="w-4 h-4" /> : <Search className="w-4 h-4" />}
               </button>
             </div>
@@ -487,7 +487,7 @@ export default function AiSearchTab({
           {/* 추천 메뉴 / 바로가기 */}
           <div className="space-y-2 w-full">
             <span className="text-[11px] font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider block text-center sm:text-left">
-              {searchQuery.trim() ? "검색 결과" : "추천 빠른 가기"}
+              {searchQuery.trim() ? t("검색 결과") : t("추천 빠른 가기")}
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 w-full">
               {matchedShortcuts.slice(0, 6).map(shortcut => {
@@ -499,8 +499,8 @@ export default function AiSearchTab({
                   <button key={shortcut.name} onClick={() => handleShortcutClick(shortcut)}
                     className={`bg-white/80 dark:bg-neutral-900/60 hover:bg-white dark:hover:bg-neutral-900 border border-neutral-200/60 dark:border-neutral-800 p-3 rounded-xl text-left transition-all hover:scale-[1.02] flex items-center justify-between gap-2 shadow-sm ${isLocked ? 'opacity-60' : ''}`}>
                     <div className="min-w-0">
-                      <span className="text-xs font-bold text-neutral-800 dark:text-neutral-200 truncate block">{shortcut.name}</span>
-                      <span className="text-[10px] text-neutral-400 dark:text-neutral-500 truncate block mt-0.5">{shortcut.desc}</span>
+                      <span className="text-xs font-bold text-neutral-800 dark:text-neutral-200 truncate block">{t(shortcut.name)}</span>
+                      <span className="text-[10px] text-neutral-400 dark:text-neutral-500 truncate block mt-0.5">{t(shortcut.desc)}</span>
                     </div>
                     {isLocked
                       ? <Lock className="w-3.5 h-3.5 text-orange-500 shrink-0 bg-orange-100 dark:bg-orange-950/50 p-0.5 rounded" />
