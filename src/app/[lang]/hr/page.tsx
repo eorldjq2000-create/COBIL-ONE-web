@@ -308,7 +308,7 @@ function HRContent() {
       />
 
       <PayStubViewer
-        companyCode={appUser?.company_code || ""}
+        company_code={appUser?.company_code || ""}
         payroll={hr.selectedPayroll}
         settings={hr.payrollSettings}
         isOpen={hr.showPayStubViewer}

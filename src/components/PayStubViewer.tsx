@@ -11,7 +11,7 @@ import PayStubAttendanceTable from "./hr/PayStubAttendanceTable"
 import { useLanguage } from "@/contexts/LanguageContext";
 
 interface PayStubViewerProps {
-  companyCode: string
+  company_code: string
   payroll: any
   settings: PayrollSettings
   isOpen: boolean
@@ -22,7 +22,7 @@ interface PayStubViewerProps {
 }
 
 export default function PayStubViewer({ 
-  companyCode, 
+  company_code, 
   payroll, 
   settings, 
   isOpen, 
@@ -71,7 +71,7 @@ export default function PayStubViewer({
     handleHoursChange,
     handleSave
   } = usePayStub({
-    companyCode,
+    company_code,
     payroll,
     settings,
     isOpen,

@@ -5,9 +5,10 @@ import { collection, getDocs, query, where, doc, updateDoc, addDoc, serverTimest
 import { db } from '@/lib/firebase'
 import { toast } from 'sonner'
 import { PayrollSettings, defaultPayrollSettings } from '@/components/PayrollSettingsModal'
+import { calculateHolidayPay } from '@/lib/hr/holidayPayCalculator'
 
 interface UsePayStubProps {
-  companyCode: string
+  company_code: string
   payroll: any
   settings: PayrollSettings
   isOpen: boolean
@@ -16,7 +17,7 @@ interface UsePayStubProps {
 }
 
 export function usePayStub({
-  companyCode,
+  company_code,
   payroll,
   settings,
   isOpen,
@@ -67,7 +68,7 @@ export function usePayStub({
   const nightMult = isFive ? 0.5 : 0
 
   useEffect(() => {
-    if (!isOpen || !payroll || !companyCode) return
+    if (!isOpen || !payroll || !company_code) return
     
     const fetchAttendance = async () => {
       setLoadingAtt(true)
@@ -76,7 +77,7 @@ export function usePayStub({
         const firstDay = `${payroll?.month}-01`
         const lastDay = `${payroll?.month}-31`
         const q = query(
-          collection(db, 'Companies', companyCode, 'Attendance'),
+          collection(db, 'Companies', company_code, 'Attendance'),
           where('date', '>=', firstDay),
           where('date', '<=', lastDay)
         )
@@ -184,7 +185,7 @@ export function usePayStub({
     }
     
     fetchAttendance()
-  }, [isOpen, payroll, companyCode])
+  }, [isOpen, payroll, company_code])
 
   useEffect(() => {
     if (!isOpen || !payroll) return
@@ -249,17 +250,35 @@ export function usePayStub({
     }
   }
 
+// 근로기준법 제56조 준수 수당 자동 계산 도우미 (휴일 8h 이내 150%, 8h 초과 200%)
+const computeTotalAllowances = (next: any, mult: number, nightMult: number, isFive: boolean) => {
+  const overtimePay = next.overtimeHours * next.hourlyWage * mult
+  const extendedPay = next.extendedHours * next.hourlyWage * mult
+  const nightPay = next.nightHours * next.hourlyWage * nightMult
+  
+  let holidayPay = 0
+  if (next.holidayHours > 0) {
+    if (isFive) {
+      const holidayRes = calculateHolidayPay({
+        baseHourlyRate: next.hourlyWage,
+        workHours: next.holidayHours,
+        isHoliday: true,
+        nightHours: 0
+      })
+      holidayPay = holidayRes.totalPay
+    } else {
+      holidayPay = next.holidayHours * next.hourlyWage * 1.0
+    }
+  }
+
+  return Math.round(overtimePay + extendedPay + nightPay + holidayPay)
+}
+
   const handleBaseSalaryChange = (val: number) => {
     setEditValues(p => {
       const next = { ...p, baseSalary: val }
       next.hourlyWage = Math.floor(val / 209)
-      const calculatedAllowances = Math.round(
-        (next.overtimeHours * next.hourlyWage * mult) +
-        (next.extendedHours * next.hourlyWage * mult) +
-        (next.nightHours * next.hourlyWage * nightMult) +
-        (next.holidayHours * next.hourlyWage * mult)
-      )
-      next.bonus = calculatedAllowances
+      next.bonus = computeTotalAllowances(next, mult, nightMult, isFive)
       return updateCalculatedTaxes(next)
     })
   }
@@ -267,13 +286,7 @@ export function usePayStub({
   const handleHourlyWageChange = (val: number) => {
     setEditValues(p => {
       const next = { ...p, hourlyWage: val }
-      const calculatedAllowances = Math.round(
-        (next.overtimeHours * val * mult) +
-        (next.extendedHours * val * mult) +
-        (next.nightHours * val * nightMult) +
-        (next.holidayHours * val * mult)
-      )
-      next.bonus = calculatedAllowances
+      next.bonus = computeTotalAllowances(next, mult, nightMult, isFive)
       return updateCalculatedTaxes(next)
     })
   }
@@ -281,13 +294,7 @@ export function usePayStub({
   const handleHoursChange = (field: 'overtimeHours' | 'extendedHours' | 'nightHours' | 'holidayHours', val: number) => {
     setEditValues(p => {
       const next = { ...p, [field]: val }
-      const calculatedAllowances = Math.round(
-        (next.overtimeHours * next.hourlyWage * mult) +
-        (next.extendedHours * next.hourlyWage * mult) +
-        (next.nightHours * next.hourlyWage * nightMult) +
-        (next.holidayHours * next.hourlyWage * mult)
-      )
-      next.bonus = calculatedAllowances
+      next.bonus = computeTotalAllowances(next, mult, nightMult, isFive)
       return updateCalculatedTaxes(next)
     })
   }
@@ -332,7 +339,7 @@ export function usePayStub({
     try {
       const isCalculated = payroll?.id.startsWith('calc-') || payroll.isCalculated
       if (isCalculated) {
-        await addDoc(collection(db, 'Companies', companyCode, 'Payrolls'), {
+        await addDoc(collection(db, 'Companies', company_code, 'Payrolls'), {
           employee_uid: payroll?.employee_uid || '',
           employee_name: payroll?.employee_name,
           base_salary: editValues.baseSalary,
@@ -367,7 +374,7 @@ export function usePayStub({
           created_at: serverTimestamp()
         })
       } else {
-        const docRef = doc(db, 'Companies', companyCode, 'Payrolls', payroll?.id)
+        const docRef = doc(db, 'Companies', company_code, 'Payrolls', payroll?.id)
         await updateDoc(docRef, {
           base_salary: editValues.baseSalary,
           bonus: editValues.bonus,
