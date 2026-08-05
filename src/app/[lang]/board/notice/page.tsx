@@ -203,7 +203,7 @@ export default function NoticeBoard() {
 
   return (
     <main className="w-full max-w-[95%] mx-auto p-4 md:p-8 space-y-8 pb-20">
-      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 backdrop-blur-md bg-white/30 dark:bg-black/30 p-6 rounded-2xl border border-white/20 dark:border-white/10 shadow-sm">
+      <header className="flex flex-col md:flex-row md:flex-wrap md:items-center justify-between gap-4 backdrop-blur-md bg-white/30 dark:bg-black/30 p-6 rounded-2xl border border-white/20 dark:border-white/10 shadow-sm">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-3">
             <Megaphone className="w-8 h-8 text-blue-600 shrink-0" />
