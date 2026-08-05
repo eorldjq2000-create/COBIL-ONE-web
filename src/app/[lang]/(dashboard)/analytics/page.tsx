@@ -11,7 +11,7 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGri
 
 export default function AnalyticsPage() {
   const { t } = useLanguage();
-  const { appUser } = useAuth();
+  const { appUser, isLoading: isAuthLoading } = useAuth();
   const [mounted, setMounted] = useState(false);
   const [prediction, setPrediction] = useState<FinancialPredictionResult | null>(null);
   const [loading, setLoading] = useState(true);
@@ -21,28 +21,39 @@ export default function AnalyticsPage() {
   }, []);
 
   useEffect(() => {
-    if (!appUser?.company_code) return;
+    let isMounted = true;
+
     const fetchAnalytics = async () => {
+      const companyCode = appUser?.company_code || "COBIL_MAIN";
       try {
-        setLoading(true);
-        const salesSnap = await getDocs(query(collection(db, "SalesOrders"), where("company_code", "==", appUser.company_code)));
+        if (isMounted) setLoading(true);
+
+        const salesSnap = await getDocs(query(collection(db, "SalesOrders"), where("company_code", "==", companyCode)));
         const salesData = salesSnap.docs.map(d => d.data() as any);
 
-        const expSnap = await getDocs(query(collection(db, "Expenses"), where("company_code", "==", appUser.company_code)));
+        const expSnap = await getDocs(query(collection(db, "Expenses"), where("company_code", "==", companyCode)));
         const expData = expSnap.docs.map(d => d.data() as any);
 
         const result = calculateFinancialPrediction(salesData, expData);
-        setPrediction(result);
+        if (isMounted) setPrediction(result);
       } catch (err) {
-        console.error(err);
+        console.error("AI 경영 분석 데이터 로드 실패:", err);
       } finally {
-        setLoading(false);
+        // Fail-Safe: 성공/실패와 상관없이 로딩 락 반드시 해제
+        if (isMounted) setLoading(false);
       }
     };
+
     fetchAnalytics();
+
+    return () => {
+      isMounted = false;
+    };
   }, [appUser?.company_code]);
 
-  if (!mounted) return null;
+  if (!mounted || isAuthLoading) {
+    return <div className="p-12 text-center text-neutral-400 font-bold">{t('AI 대시보드 분석 데이터를 집계 중입니다...')}</div>;
+  }
 
   const chartData = prediction ? [
     { name: t('당월 매출'), amount: prediction.totalRevenue },
