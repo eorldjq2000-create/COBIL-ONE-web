@@ -555,7 +555,7 @@
   "app.createDraft": "创建审批草案",
   "app.kpiPending": "待审批文档",
   "app.kpiMyProgress": "我的处理中草案",
-  "nav.analytics": "全面的管理分析和经理报告",
+  "nav.analytics": "全面的管理分析",
   "nav.collaboration": "合作清单",
   "fin.exp.title": "按分行的支出状况（日历）",
   "fin.exp.subtitle": "过滤和查看固定和可变费用并验证税务合规性。",
