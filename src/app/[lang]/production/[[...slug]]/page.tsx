@@ -14,6 +14,7 @@ import Footer from '@/components/Footer'
 import { useLanguage } from "@/contexts/LanguageContext";
 import MpsContent from '@/app/[lang]/production/mps/page'
 import RoutingContent from '@/app/[lang]/production/routing/page'
+import ProductionMRPPage from '@/app/[lang]/production/mrp/page'
 
 import { MesWeatherData } from '@/app/api/external-apis/weather/route'
 import { evaluateMesClimateSafeguard } from '@/lib/production/mesClimateSafeguard'
@@ -103,6 +104,13 @@ function ProductionContent() {
 
         <ProductionBomFrame {...productionState} />
         <ProductionOrdersFrame {...productionState} />
+        
+        <section id="prod-mrp" className="w-full min-h-[100dvh] relative snap-start" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
+          <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950">
+            <ProductionMRPPage />
+          </div>
+        </section>
+
         <ProductionShadowTrackerFrame />
 
         {/* 푸터 슬라이드: 마지막에 부드럽게 이어지도록 포함 */}

@@ -46,6 +46,7 @@ export function useFinanceDashboard() {
       const currentMonth = months[5];
 
       // 2. Fetch past 5 months from finance_snapshots (Fail-safe wrapper)
+      let failCount = 0;
       const snapshotPromises = pastMonths.map(async (m) => {
         try {
           const snapRef = doc(db, `Companies/${cc}/finance_snapshots`, m.str);
@@ -55,11 +56,14 @@ export function useFinanceDashboard() {
           }
         } catch (e) {
           console.warn(`[FINANCE_DASHBOARD_WARN] Snapshot fetch failed for ${m.str}:`, e);
-          toast.error(`재무 스냅샷 로드 중 일부 실패: ${m.str}`);
+          failCount++;
         }
         return { revenue: 0, expenses: 0, str: m.str };
       });
       const snapshots = await Promise.all(snapshotPromises);
+      if (failCount > 0) {
+        toast.error(`재무 스냅샷 ${failCount}개월치 로드 실패`);
+      }
       
       const monthlyData: Record<string, { rev: number, cog: number }> = {};
       snapshots.forEach(s => {

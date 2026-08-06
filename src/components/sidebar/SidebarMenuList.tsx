@@ -218,10 +218,7 @@ export default function SidebarMenuList({
         { key: "routing", href: "/production?tab=routing", label: t('sub.production.routing') },
         { key: "bom", href: "/production?tab=boms", label: t('sub.production.bom') },
         { key: "orders", href: "/production?tab=orders", label: t('sub.production.orders') },
-        { key: "equipment", href: "/production/equipment", label: t('sub.production.equipment') || '설비 ․ 예지보전' },
-        { key: "mrp", href: "/production/mrp", label: t('sub.production.mrp') || '자재소요량 (MRP)' },
-        { key: "qc", href: "/production/qc", label: t('sub.production.qc') || '품질검사 (QC)' },
-        { key: "shifts", href: "/production/shifts", label: t('sub.production.shifts') || '교대근무 관리' },
+        { key: "mrp", href: "/production?tab=mrp", label: t('sub.production.mrp') || '자재소요량 (MRP)' },
         { key: "shadow-tracker", href: "/production/shadow-tracker", label: t('sub.production.shadow') }
       ]
     },
@@ -284,10 +281,7 @@ export default function SidebarMenuList({
       label: t('mod.approval'),
       icon: FileCheck,
       enabled: hasModule("approval"),
-      subItems: [
-        { key: "main", href: "/approval", label: t('sub.approval.main') || '결재 문서함' },
-        { key: "enterprise", href: "/approval/enterprise", label: t('sub.approval.enterprise') || '엔터프라이즈 결재' }
-      ]
+      href: "/approval"
     },
     {
       key: "collaboration",
