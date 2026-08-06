@@ -366,7 +366,7 @@ service cloud.firestore {
       // 엔터프라이즈 자동 전결 (Workflow_Docs)
       match /Workflow_Docs/{docId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
-        allow update: if isAuthenticated() && belongsToCompany(companyCode);
+        allow create, update: if isAuthenticated() && belongsToCompany(companyCode);
       }
 
       // 회계 계정과목
