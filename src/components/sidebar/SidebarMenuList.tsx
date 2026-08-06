@@ -284,7 +284,10 @@ export default function SidebarMenuList({
       label: t('mod.approval'),
       icon: FileCheck,
       enabled: hasModule("approval"),
-      href: "/approval"
+      subItems: [
+        { key: "main", href: "/approval", label: t('sub.approval.main') || '결재 문서함' },
+        { key: "enterprise", href: "/approval/enterprise", label: t('sub.approval.enterprise') || '엔터프라이즈 결재' }
+      ]
     },
     {
       key: "collaboration",

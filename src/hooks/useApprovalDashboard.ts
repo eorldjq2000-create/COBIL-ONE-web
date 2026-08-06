@@ -176,7 +176,25 @@ export function useApprovalDashboard() {
         created_at: serverTimestamp()
       };
 
-      if (formData.doc_type === "휴가신청서") {
+      if (formData.is_enterprise_auto) {
+        const { buildApprovalLineByAmount } = await import('@/hooks/useWorkflowEngine');
+        const amountNum = formData.amount ? Number(formData.amount) : 0;
+        const autoLine = buildApprovalLineByAmount(amountNum);
+        
+        await addDoc(collection(db, "Companies", cc, "Workflow_Docs"), {
+          company_code: cc,
+          doc_title: formData.title || '엔터프라이즈 자동전결 기안',
+          requester_uid: appUser.uid,
+          requester_name: appUser.user_name || (appUser as any)?.name || '기안자',
+          total_amount: amountNum,
+          current_step_order: 1,
+          total_steps: autoLine.length,
+          approval_line: autoLine,
+          status: "IN_PROGRESS",
+          created_at: serverTimestamp()
+        });
+        toast.success("엔터프라이즈 자동전결 기안이 성공적으로 제출되었습니다. (/approval/enterprise 확정)");
+      } else if (formData.doc_type === "휴가신청서") {
         await addDoc(collection(db, "Companies", cc, "LeaveRequests"), {
           ...baseData,
           employee_name: appUser.user_name || "기안자",
@@ -186,6 +204,7 @@ export function useApprovalDashboard() {
           end_date: formData.end_date,
           reason: formData.reason || ""
         });
+        toast.success("결재 요청 기안이 제출되었습니다.");
       } else {
         await addDoc(collection(db, "Companies", cc, "Approvals"), {
           ...baseData,
@@ -194,8 +213,8 @@ export function useApprovalDashboard() {
           content: formData.content,
           amount: formData.amount ? Number(formData.amount) : null
         });
+        toast.success("결재 요청 기안이 제출되었습니다.");
       }
-      toast.success("결재 요청 기안이 제출되었습니다.");
       loadAll();
     } catch (err) {
       console.error(err);

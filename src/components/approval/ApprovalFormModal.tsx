@@ -48,6 +48,7 @@ export default function ApprovalFormModal({
   const [endDate, setEndDate] = useState('');
   const [reason, setReason] = useState('');
   const [leaveHours, setLeaveHours] = useState('1'); 
+  const [isEnterpriseAuto, setIsEnterpriseAuto] = useState(false);
   const [processing, setProcessing] = useState(false);
 
   // 다중 결재선 상태 관리
@@ -167,6 +168,7 @@ export default function ApprovalFormModal({
           title,
           content,
           amount: amount ? Number(amount) : null,
+          is_enterprise_auto: isEnterpriseAuto,
           leave_type: null,
           start_date: '',
           end_date: '',
@@ -336,6 +338,20 @@ export default function ApprovalFormModal({
                   placeholder={t('예: 350000')}
                   className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent text-gray-800 dark:text-white focus:outline-none"
                 />
+              </div>
+
+              {/* 금액 기반 자동 전결선 적용 옵션 */}
+              <div className="p-3 bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800/40 rounded-xl flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  id="isEnterpriseAuto"
+                  checked={isEnterpriseAuto}
+                  onChange={e => setIsEnterpriseAuto(e.target.checked)}
+                  className="w-4 h-4 text-purple-600 rounded focus:ring-purple-500"
+                />
+                <label htmlFor="isEnterpriseAuto" className="text-xs font-bold text-purple-900 dark:text-purple-300 cursor-pointer">
+                  {t('금액 기반 엔터프라이즈 자동 전결선(팀장~대표이사) 적용')}
+                </label>
               </div>
 
               <div>
