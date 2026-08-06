@@ -218,6 +218,7 @@ export default function SidebarMenuList({
         { key: "routing", href: "/production?tab=routing", label: t('sub.production.routing') },
         { key: "bom", href: "/production?tab=boms", label: t('sub.production.bom') },
         { key: "orders", href: "/production?tab=orders", label: t('sub.production.orders') },
+        { key: "equipment", href: "/production/equipment", label: t('sub.production.equipment') || '설비 ․ 예지보전' },
         { key: "mrp", href: "/production?tab=mrp", label: t('sub.production.mrp') || '자재소요량 (MRP)' },
         { key: "shadow-tracker", href: "/production/shadow-tracker", label: t('sub.production.shadow') }
       ]

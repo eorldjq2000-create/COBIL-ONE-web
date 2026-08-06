@@ -5,11 +5,12 @@ import { Activity, Settings, AlertOctagon, Wrench } from 'lucide-react'
 import { useLanguage } from "@/contexts/LanguageContext";
 
 interface EquipmentCardProps {
-  equipment: any
-  onSimulateShot: (id: string, count: number) => void
+  equipment: any;
+  onSimulateShot: (id: string, count: number) => void;
+  onCreateWorkOrder?: (equipment: any) => void;
 }
 
-export default function EquipmentCard({ equipment, onSimulateShot }: EquipmentCardProps) {
+export default function EquipmentCard({ equipment, onSimulateShot, onCreateWorkOrder }: EquipmentCardProps) {
     const { t, formatCurrency } = useLanguage();
   const currentShots = equipment.current_shots || 0
   const maxShots = equipment.max_shots || 100000
@@ -63,12 +64,22 @@ export default function EquipmentCard({ equipment, onSimulateShot }: EquipmentCa
           {t('* 2중 에지 로깅 큐 적용됨 (오프라인 무결성 보장)')}</p>
       </div>
 
-      <div className="pt-4 border-t border-gray-100 dark:border-neutral-800/50">
+      <div className="pt-4 border-t border-gray-100 dark:border-neutral-800/50 flex flex-col sm:flex-row gap-2">
         <button 
           onClick={() => onSimulateShot(equipment.id, 150)}
-          className="w-full py-2 bg-gray-100 dark:bg-neutral-800 hover:bg-gray-200 dark:hover:bg-neutral-700 text-gray-700 dark:text-gray-200 text-sm font-semibold rounded-lg transition-colors"
+          className="flex-1 py-2 bg-gray-100 dark:bg-neutral-800 hover:bg-gray-200 dark:hover:bg-neutral-700 text-gray-700 dark:text-gray-200 text-xs font-semibold rounded-lg transition-colors"
         >
-          {t('PLC 타발 신호 150회 시뮬레이션')}</button>
+          {t('+150회 입력')}
+        </button>
+        {isWarning && onCreateWorkOrder && (
+          <button
+            onClick={() => onCreateWorkOrder(equipment)}
+            className="flex-1 py-2 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold rounded-lg transition-colors shadow-sm flex items-center justify-center gap-1"
+          >
+            <Wrench className="w-3.5 h-3.5" />
+            {t('정비 지시서 발행')}
+          </button>
+        )}
       </div>
     </div>
   )
