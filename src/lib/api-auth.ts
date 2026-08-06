@@ -9,13 +9,12 @@ export async function verifyUser(request: NextRequest) {
       return { error: 'Vercel 환경 변수에 FIREBASE_PROJECT_ID가 없습니다.', status: 401 };
     }
     
-    let token = request.cookies?.get('session_token')?.value;
-    
-    if (!token) {
-      const authHeader = request.headers.get('Authorization');
-      if (authHeader?.startsWith('Bearer ')) {
-        token = authHeader.split('Bearer ')[1];
-      }
+    let token: string | undefined;
+    const authHeader = request.headers.get('Authorization');
+    if (authHeader?.startsWith('Bearer ')) {
+      token = authHeader.split('Bearer ')[1];
+    } else {
+      token = request.cookies?.get('session_token')?.value;
     }
 
     if (!token) {
