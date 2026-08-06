@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server';
 
-const SERVICE_KEY = process.env.NTS_API_KEY || process.env.DATA_GO_KR_API_KEY;
-if (!SERVICE_KEY) {
-  throw new Error("Missing NTS_API_KEY or DATA_GO_KR_API_KEY configuration.");
-}
 const NTS_BASE_URL = "https://api.odcloud.kr/api/nts-businessman/v1";
 
 export async function POST(request: Request) {
   try {
+    const SERVICE_KEY = process.env.NTS_API_KEY || process.env.DATA_GO_KR_API_KEY;
+    if (!SERVICE_KEY) {
+      return NextResponse.json({ error: "Missing NTS_API_KEY or DATA_GO_KR_API_KEY configuration." }, { status: 500 });
+    }
     const body = await request.json();
     const { action = 'status', b_no, businesses } = body;
 
