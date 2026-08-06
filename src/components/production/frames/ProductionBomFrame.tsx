@@ -13,7 +13,7 @@ export default function ProductionBomFrame(props: any) {
     >
       <div className="w-full h-full relative pt-[calc(env(safe-area-inset-top)+1rem)] pb-[env(safe-area-inset-bottom)]">
         <div className="absolute inset-0 max-w-5xl mx-auto h-full flex flex-col px-4 sm:px-6">
-          <div className="flex-1 overflow-y-auto scrollbar-hide pt-4">
+          <div className="flex-1 min-h-0 overflow-y-auto scrollbar-hide pt-4">
             <BomList {...props} />
             <BomForm {...props} />
             
