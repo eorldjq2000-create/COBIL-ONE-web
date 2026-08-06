@@ -167,7 +167,7 @@ function CollaborationContent() {
         <section id="collab-dashboard" className="w-full h-[100dvh] shrink-0 overflow-hidden" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
           <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8 space-y-6">
             {/* 상단 웰컴 헤더 */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-6 rounded-2xl shadow-sm">
+            <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-6 rounded-2xl shadow-sm">
               <div className="flex items-center gap-3">
                 <div className="p-3 bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 rounded-xl">
                   <Building2 className="w-7 h-7" />
@@ -177,9 +177,6 @@ function CollaborationContent() {
                   <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-0.5">{t('전사 팀별 Task 업무 진행률, 협업 문서 및 공유 공지사항 통합 모니터링')}</p>
                 </div>
               </div>
-              <button onClick={() => setIsTaskModalOpen(true)} className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-sm transition">
-                <Plus className="w-4 h-4" />{t('신규 Task 등록')}
-              </button>
             </div>
 
             {/* 위젯 A: 강화된 KPI 4카드 + 원형 완료율 게이지 */}

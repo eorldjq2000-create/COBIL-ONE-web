@@ -145,10 +145,6 @@ export default function SidebarMenuList({
     }
 
     if (!targetQuery) {
-      if (basePath === '/collaboration' && activeTab === 'tasks') {
-        return true; 
-      }
-      
       // 쿼리가 없는 경로일 때, 만약 현재 URL에 ?tab= 쿼리가 들어있다면 대시보드 등의 부모 메뉴는 Active가 아님
       if (activeTab) return false;
       
@@ -293,6 +289,7 @@ export default function SidebarMenuList({
       enabled: true,
       subItems: [
         { key: "dashboard", href: "/collaboration", label: t('sub.collaboration.dashboard') },
+        { key: "tasks", href: "/collaboration?tab=tasks", label: t('sub.collaboration.tasks') || 'Task 목록' },
         { key: "meetings", href: "/meetings", label: t('nav.meetings') },
         { key: "calendar", href: "/collaboration?tab=calendar", label: t('sub.collaboration.calendar') || '회사 달력' },
         { key: "branches", href: "/collaboration?tab=branches", label: t('sub.collaboration.branches') || '지점별 업무 현황' }
