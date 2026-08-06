@@ -22,7 +22,6 @@ function CollaborationContent() {
   const initialId = `collab-${tabParam}`;
 
   const {
-    notices,
     tasks,
     loadingTasks,
     isTaskModalOpen,
@@ -87,10 +86,10 @@ function CollaborationContent() {
                 </div>
               </div>
               <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-5 rounded-2xl shadow-sm flex items-center gap-4">
-                <div className="p-3 bg-purple-50 dark:bg-purple-900/30 text-purple-600 rounded-xl"><FileText className="w-6 h-6" /></div>
+                <div className="p-3 bg-purple-50 dark:bg-purple-900/30 text-purple-600 rounded-xl"><CalendarIcon className="w-6 h-6" /></div>
                 <div>
-                  <p className="text-xs text-neutral-400 font-bold">{t('전사 등록 공지사항')}</p>
-                  <h3 className="text-xl font-black text-neutral-900 dark:text-white mt-0.5">{notices.length}{t('건')}</h3>
+                  <p className="text-xs text-neutral-400 font-bold">{t('회사 달력 일정')}</p>
+                  <h3 className="text-xl font-black text-neutral-900 dark:text-white mt-0.5">{t('전사 일정 공유')}</h3>
                 </div>
               </div>
             </div>
@@ -141,27 +140,7 @@ function CollaborationContent() {
           </main>
         </section>
 
-        {/* Frame 3: 전사 공유 공지사항 */}
-        <section id="collab-notice" className="w-full h-[100dvh] shrink-0 overflow-hidden" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
-          <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8 space-y-6">
-            <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-6 rounded-2xl shadow-sm space-y-4">
-              <h3 className="font-extrabold text-base text-neutral-900 dark:text-white flex items-center gap-2 border-b border-neutral-200 dark:border-neutral-800 pb-4">
-                <Bell className="w-5 h-5 text-purple-500" />{t('전사 공유 공지사항')}
-              </h3>
-              <div className="space-y-3">
-                {notices.map((n, i) => (
-                  <div key={n.id || i} className="p-4 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl space-y-1">
-                    <h4 className="font-bold text-sm text-neutral-900 dark:text-white">{n.title}</h4>
-                    <p className="text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed">{n.content}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="h-[200px] shrink-0 w-full" />
-          </main>
-        </section>
-
-        {/* Frame 4: 회사 공용 캘린더 */}
+        {/* Frame 3: 회사 공용 캘린더 */}
         <section id="collab-calendar" className="w-full h-[100dvh] shrink-0 overflow-hidden" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
           <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8">
             <CompanyCalendar />

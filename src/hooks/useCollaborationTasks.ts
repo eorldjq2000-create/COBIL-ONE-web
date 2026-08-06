@@ -20,7 +20,6 @@ export function useCollaborationTasks() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
 
-  const [notices, setNotices] = useState<any[]>([]);
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [loadingTasks, setLoadingTasks] = useState(true);
 
@@ -29,18 +28,6 @@ export function useCollaborationTasks() {
   const [newAssignee, setNewAssignee] = useState(appUser?.user_name || "");
   const [newDueDate, setNewDueDate] = useState(new Date().toISOString().split("T")[0]);
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  // 1. 공지사항 구독
-  useEffect(() => {
-    if (!appUser?.company_code) return;
-    const q = query(collection(db, "Companies", appUser.company_code, "Notices"), orderBy("created_at", "desc"));
-    const unsub = onSnapshot(q, (snap) => {
-      const docs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      setNotices(docs);
-    }, (err) => console.error("Notices sync error:", err));
-
-    return () => unsub();
-  }, [appUser?.company_code]);
 
   // 2. Tasks 실시간 구독
   useEffect(() => {
@@ -104,7 +91,6 @@ export function useCollaborationTasks() {
   };
 
   return {
-    notices,
     tasks,
     loadingTasks,
     isTaskModalOpen,
