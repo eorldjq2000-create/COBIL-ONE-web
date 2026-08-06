@@ -147,6 +147,7 @@ export default function DashboardCalendar() {
             date: newEventStartDate,
             end_date: newEventEndDate || newEventStartDate,
             color: newEventColor,
+            branch_id: (appUser as any)?.branch_id || appUser?.branch || "HQ",
           }
         })
       });
