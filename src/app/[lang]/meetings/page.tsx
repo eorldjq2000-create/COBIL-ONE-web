@@ -4,8 +4,9 @@ import React, { useState, useEffect, Suspense } from "react";
 import SubscriptionGuard from "@/components/SubscriptionGuard";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { Calendar, Video, Sparkles, Clock, Users, Plus, Play, X } from "lucide-react";
+import { Calendar, Video, Sparkles, Clock, Users, Plus, Play, X, ArrowRight } from "lucide-react";
 import { toast } from "sonner";
+import Link from "next/link";
 import { db } from "@/lib/firebase";
 import { collection, query, onSnapshot, addDoc, serverTimestamp, orderBy } from "firebase/firestore";
 
@@ -14,7 +15,7 @@ interface MeetingItem {
   title: string;
   time: string;
   host: string;
-  status: "완료" | "진행예정" | "진행중";
+  status: "ongoing" | "completed";
   aiSummary?: string;
   date: string;
 }
@@ -67,7 +68,7 @@ function MeetingsContent() {
         title: newTitle,
         time: newTime,
         host: newHost,
-        status: "진행예정",
+        status: "ongoing",
         date: selectedDate,
         aiSummary: "WebSpeech AI 실시간 회의록 대기 중입니다.",
         created_at: serverTimestamp()
@@ -146,33 +147,49 @@ function MeetingsContent() {
           </h3>
 
           <div className="space-y-3">
-            {filteredMeetings.map((m) => (
-              <div key={m.id} className="p-5 bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Video className="w-5 h-5 text-purple-500" />
-                    <h4 className="font-extrabold text-base text-neutral-900 dark:text-white">{m.title}</h4>
+            {filteredMeetings.map((m) => {
+              const isOngoing = m.status === "ongoing";
+              return (
+                <div key={m.id} className="p-5 bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm space-y-3 hover:border-blue-300 dark:hover:border-blue-800 transition">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Video className="w-5 h-5 text-purple-500 shrink-0" />
+                      <h4 className="font-extrabold text-base text-neutral-900 dark:text-white truncate">{m.title}</h4>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className={`px-3 py-1 text-xs font-black rounded-full ${
+                        isOngoing 
+                          ? "bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 animate-pulse"
+                          : "bg-neutral-100 dark:bg-neutral-800 text-neutral-500"
+                      }`}>
+                        {isOngoing ? t('진행중') : t('완료')}
+                      </span>
+                      <Link
+                        href={`/meetings/${m.id}`}
+                        className="flex items-center gap-1.5 px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-sm transition"
+                      >
+                        <Play className="w-3.5 h-3.5 fill-current" />
+                        {t('입장하기')}
+                      </Link>
+                    </div>
                   </div>
-                  <span className="px-3 py-1 bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 text-xs font-black rounded-full">
-                    {m.status || "진행예정"}
-                  </span>
-                </div>
 
-                <div className="flex items-center gap-4 text-xs text-neutral-500 font-bold">
-                  <span className="flex items-center gap-1"><Clock className="w-4 h-4" /> {m.time}</span>
-                  <span className="flex items-center gap-1"><Users className="w-4 h-4" /> 주관: {m.host}</span>
-                </div>
+                  <div className="flex items-center gap-4 text-xs text-neutral-500 font-bold">
+                    <span className="flex items-center gap-1"><Clock className="w-4 h-4" /> {m.time}</span>
+                    <span className="flex items-center gap-1"><Users className="w-4 h-4" /> 주관: {m.host}</span>
+                  </div>
 
-                {/* AI 자동 회의록 카드 */}
-                <div className="p-3 bg-neutral-50 dark:bg-neutral-950 rounded-xl border border-neutral-200 dark:border-neutral-850 flex items-start gap-2 text-xs">
-                  <Sparkles className="w-4 h-4 text-purple-500 shrink-0 mt-0.5" />
-                  <div>
-                    <span className="font-bold text-purple-600 dark:text-purple-400">{t('AI 회의록 요약')}: </span>
-                    <span className="text-neutral-600 dark:text-neutral-400">{m.aiSummary || t('실시간 AI 녹취 및 요약 대기 중')}</span>
+                  {/* AI 자동 회의록 카드 */}
+                  <div className="p-3 bg-neutral-50 dark:bg-neutral-950 rounded-xl border border-neutral-200 dark:border-neutral-850 flex items-start gap-2 text-xs">
+                    <Sparkles className="w-4 h-4 text-purple-500 shrink-0 mt-0.5" />
+                    <div>
+                      <span className="font-bold text-purple-600 dark:text-purple-400">{t('AI 회의록 요약')}: </span>
+                      <span className="text-neutral-600 dark:text-neutral-400">{m.aiSummary || t('실시간 AI 녹취 및 요약 대기 중')}</span>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
 
             {filteredMeetings.length === 0 && !loading && (
               <div className="p-12 text-center bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl">
