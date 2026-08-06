@@ -13,9 +13,10 @@ interface ProductionDashboardFrameProps {
   boms: any[]
   orders: any[]
   snapshotData?: any
+  onWeatherFetched?: (data: any) => void;
 }
 
-export default function ProductionDashboardFrame({ boms = [], orders = [], snapshotData }: ProductionDashboardFrameProps) {
+export default function ProductionDashboardFrame({ boms = [], orders = [], snapshotData, onWeatherFetched }: ProductionDashboardFrameProps) {
   const { t } = useLanguage();
 
   const effectiveBoms = boms.length > 0 ? boms : [
@@ -73,7 +74,7 @@ export default function ProductionDashboardFrame({ boms = [], orders = [], snaps
             </div>
             
             <div className="w-full md:w-auto">
-              <MesWeatherWidget />
+              <MesWeatherWidget onDataFetched={onWeatherFetched} />
             </div>
           </div>
           

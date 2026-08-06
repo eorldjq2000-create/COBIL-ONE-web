@@ -15,6 +15,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import MpsContent from '@/app/[lang]/production/mps/page'
 import RoutingContent from '@/app/[lang]/production/routing/page'
 
+import { MesWeatherData } from '@/app/api/external-apis/weather/route'
 import { evaluateMesClimateSafeguard } from '@/lib/production/mesClimateSafeguard'
 
 function ProductionContent() {
@@ -27,12 +28,15 @@ function ProductionContent() {
   const slug = params?.slug as string[] | undefined
   const tabParam = searchParams.get('tab')
   
-  // 산안법 연동 공장 환경 안전점검 가드
+  // 실시간 기상 센서 수신 데이터 상태
+  const [realtimeEnv, setRealtimeEnv] = React.useState<MesWeatherData | null>(null);
+
+  // 산안법 연동 공장 환경 안전점검 가드 (기상청 API 실시간 데이터 피드)
   const climateSafeguard = evaluateMesClimateSafeguard({
     processName: 'MES 메인 제조 생산라인',
-    tempCelsius: 31, // 예시 주의 단계
-    humidityPct: 72,
-    pm10: 45
+    tempCelsius: realtimeEnv?.tempCelsius ?? 27,
+    humidityPct: realtimeEnv?.humidityPct ?? 65,
+    pm10: realtimeEnv?.pm10 ?? 30
   });
   
   // 주소창 slug 및 ?tab= 쿼리 기반으로 정확한 initialId 동적 바인딩
@@ -83,7 +87,7 @@ function ProductionContent() {
         </div>
       )}
       <SnapScrollContainer onSnapChange={handleSnapChange} initialId={initialId}>
-        <ProductionDashboardFrame boms={productionState.boms} orders={productionState.orders} snapshotData={productionState.snapshotData} />
+        <ProductionDashboardFrame boms={productionState.boms} orders={productionState.orders} snapshotData={productionState.snapshotData} onWeatherFetched={(data) => setRealtimeEnv(data)} />
         
         <section id="prod-mps" className="w-full min-h-[100dvh] relative snap-start" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
           <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950">

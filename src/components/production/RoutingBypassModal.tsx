@@ -23,6 +23,8 @@ export function RoutingBypassModal({
   const [reasonCode, setReasonCode] = useState("MACHINE_ERROR");
   const [workerId, setWorkerId] = useState("");
   const [workerPin, setWorkerPin] = useState("");
+  const [managerId, setManagerId] = useState("");
+  const [managerPin, setManagerPin] = useState("");
   const [comments, setComments] = useState("");
 
   if (!isOpen) return null;
@@ -34,6 +36,8 @@ export function RoutingBypassModal({
       reason_code: reasonCode,
       worker_id: workerId,
       worker_pin: workerPin,
+      manager_id: managerId,
+      manager_pin: managerPin,
       comments: comments || `${stationName} 공정 긴급 우회`,
     });
 
@@ -55,8 +59,8 @@ export function RoutingBypassModal({
             <ShieldAlert className="w-6 h-6" />
           </div>
           <div>
-            <h2 className="text-lg font-extrabold text-neutral-900 dark:text-white">공정 긴급 우회 승인 (PIN 서명)</h2>
-            <p className="text-xs text-neutral-400">{stationName} · 책임소재 2인 승인 이중 인증</p>
+            <h2 className="text-lg font-extrabold text-neutral-900 dark:text-white">공정 긴급 우회 승인 (2인 서명)</h2>
+            <p className="text-xs text-neutral-400">{stationName} · 담당자 + 공장장(QA) 책임소재 이중 PIN 승인</p>
           </div>
         </div>
 
@@ -75,29 +79,53 @@ export function RoutingBypassModal({
             </select>
           </div>
 
-          <div>
-            <label className="block text-xs font-bold text-neutral-500 mb-1">작업자/공장장 식별 코드</label>
-            <input
-              type="text"
-              value={workerId}
-              onChange={(e) => setWorkerId(e.target.value)}
-              placeholder="예: EMP-1004"
-              className="w-full px-3 py-2 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl text-xs font-bold"
-            />
+          {/* 1차: 실무 담당 작업자 서명 */}
+          <div className="p-3 bg-slate-50 dark:bg-neutral-800/60 rounded-xl border border-slate-200 dark:border-neutral-700 space-y-2">
+            <span className="text-[11px] font-extrabold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider block">1차: 실무 담당 작업자 PIN</span>
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                value={workerId}
+                onChange={(e) => setWorkerId(e.target.value)}
+                placeholder="작업자 ID (예: WRK-101)"
+                className="w-full px-3 py-1.5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-lg text-xs font-bold"
+              />
+              <div className="relative">
+                <input
+                  type="password"
+                  maxLength={6}
+                  value={workerPin}
+                  onChange={(e) => setWorkerPin(e.target.value)}
+                  placeholder="작업자 PIN"
+                  className="w-full px-3 py-1.5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-lg text-xs font-bold pl-8"
+                />
+                <KeyRound className="w-3.5 h-3.5 text-neutral-400 absolute left-2.5 top-2" />
+              </div>
+            </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-bold text-neutral-500 mb-1">고유 PIN 서명 (4자리 이상)</label>
-            <div className="relative">
+          {/* 2차: 승인 공장장 / QA 서명 */}
+          <div className="p-3 bg-rose-50/50 dark:bg-rose-950/20 rounded-xl border border-rose-200 dark:border-rose-900/50 space-y-2">
+            <span className="text-[11px] font-extrabold text-rose-600 dark:text-rose-400 uppercase tracking-wider block">2차: 공장장/QA 책임자 PIN</span>
+            <div className="grid grid-cols-2 gap-2">
               <input
-                type="password"
-                maxLength={6}
-                value={workerPin}
-                onChange={(e) => setWorkerPin(e.target.value)}
-                placeholder="****"
-                className="w-full px-3 py-2 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl text-xs font-bold pl-9"
+                type="text"
+                value={managerId}
+                onChange={(e) => setManagerId(e.target.value)}
+                placeholder="공장장 ID (예: MGR-001)"
+                className="w-full px-3 py-1.5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-lg text-xs font-bold"
               />
-              <KeyRound className="w-4 h-4 text-neutral-400 absolute left-3 top-2.5" />
+              <div className="relative">
+                <input
+                  type="password"
+                  maxLength={6}
+                  value={managerPin}
+                  onChange={(e) => setManagerPin(e.target.value)}
+                  placeholder="공장장 PIN"
+                  className="w-full px-3 py-1.5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-lg text-xs font-bold pl-8"
+                />
+                <KeyRound className="w-3.5 h-3.5 text-rose-400 absolute left-2.5 top-2" />
+              </div>
             </div>
           </div>
 

@@ -7,9 +7,10 @@ import { SyncStatus } from '@/lib/external-apis/apiProxy';
 interface MesWeatherWidgetProps {
   lang?: string;
   location?: string;
+  onDataFetched?: (data: MesWeatherData) => void;
 }
 
-export function MesWeatherWidget({ lang = 'ko', location = '화성 스마트공장' }: MesWeatherWidgetProps) {
+export function MesWeatherWidget({ lang = 'ko', location = '화성 스마트공장', onDataFetched }: MesWeatherWidgetProps) {
   const [data, setData] = useState<MesWeatherData | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('SYNCED');
 
@@ -46,13 +47,14 @@ export function MesWeatherWidget({ lang = 'ko', location = '화성 스마트공�
         if (json.success && json.data) {
           setData(json.data);
           setSyncStatus(json.syncStatus);
+          if (onDataFetched) onDataFetched(json.data);
         }
       } catch {
         setSyncStatus('MOCK_ACTIVE');
       }
     }
     loadEnvData();
-  }, [location]);
+  }, [location, onDataFetched]);
 
   return (
     <div className="p-4 bg-slate-900/90 border border-slate-800 rounded-xl text-slate-100 space-y-3 shadow-lg backdrop-blur-md">

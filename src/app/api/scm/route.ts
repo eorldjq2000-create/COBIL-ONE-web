@@ -387,33 +387,37 @@ export async function POST(request: Request) {
 
         await adminDb.runTransaction(async (transaction) => {
           if (!bypassData?.worker_id || bypassData?.worker_pin?.length < 4) {
-            throw new Error("Invalid Employee PIN: 귀속 서명이 인증되지 않았습니다.");
+            throw new Error("1차 담당 작업자 PIN 서명이 인증되지 않았습니다.");
+          }
+          if (!bypassData?.manager_id || bypassData?.manager_pin?.length < 4) {
+            throw new Error("2차 공장장/QA 책임자 PIN 승인이 인증되지 않았습니다.");
           }
 
           transaction.set(routeRef, {
             ...bypassData,
             company_code: company_code,
             approved_by: uid,
+            worker_id: bypassData.worker_id,
+            manager_id: bypassData.manager_id,
+            verified_2person_signature: true,
             created_at: new Date().toISOString()
           });
 
           const auditRef = companyRef.collection("AuditTrailLogs").doc();
           transaction.set(auditRef, {
-            event_type: "PROCESS_BYPASS_ROUTING",
+            event_type: "EMERGENCY_BYPASS_ROUTING_2PERSON_SIGNED",
             operator_id: uid,
             timestamp: new Date().toISOString(),
-            description: `공정 우회 라우팅 수동 승인 (작업자: ${bypassData.worker_id}, 사유코드: ${bypassData.reason_code})`,
+            description: `공정 긴급 우회 2인 이중 서명 승인 (1차 작업자: ${bypassData.worker_id}, 2차 공장장/QA: ${bypassData.manager_id}, 사유: ${bypassData.reason_code})`,
             raw_payload: {
-              ...payload,
-              bypassData: {
-                ...bypassData,
-                worker_pin: "[MASKED]"
-              }
+              ...bypassData,
+              worker_pin: "[MASKED]",
+              manager_pin: "[MASKED]"
             }
           });
         });
 
-        return NextResponse.json({ success: true });
+        return NextResponse.json({ success: true, routeId: routeRef.id });
       }
 
       case "VISION_FEEDBACK": {

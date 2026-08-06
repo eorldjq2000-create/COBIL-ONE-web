@@ -22,6 +22,10 @@ interface ApprovalSidebarProps {
   setTargetMonth: (month: string) => void;
 }
 
+import { toast } from 'sonner';
+import { doc, updateDoc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+
 export default function ApprovalSidebar({
   activeCategory,
   onSelectCategory,
@@ -32,6 +36,51 @@ export default function ApprovalSidebar({
   const { t } = useLanguage();
   const { appUser } = useAuth();
   const [showStampModal, setShowStampModal] = React.useState(false);
+  const [isSavingStamp, setIsSavingStamp] = React.useState(false);
+
+  const handleSaveStamp = async (stampUrl: string, metadata: { isOcrVerified: boolean; extractedText: string }) => {
+    if (!appUser?.uid || !appUser?.company_code) {
+      toast.error("로그인 유저 정보가 존재하지 않습니다.");
+      return;
+    }
+
+    setIsSavingStamp(true);
+    try {
+      // 1. API 호출로 권한 검증 및 직인 등록 처리
+      const res = await fetch("/api/workflow/stamp/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          user_uid: appUser.uid,
+          user_role: appUser.role || "STAFF",
+          target_type: "PERSONAL",
+          stamp_url: stampUrl,
+          extracted_name: metadata.extractedText,
+        }),
+      });
+
+      if (!res.ok) {
+        const errJson = await res.json();
+        throw new Error(errJson.error || "직인 등록 실패");
+      }
+
+      // 2. Firestore 유저 원장 문서에 stamp_url 업데이트
+      const userRef = doc(db, "companies", appUser.company_code, "users", appUser.uid);
+      await updateDoc(userRef, {
+        stamp_url: stampUrl,
+        stamp_verified: metadata.isOcrVerified,
+        updated_at: new Date().toISOString(),
+      });
+
+      toast.success("전자 직인/도장 이미지가 성공적으로 반영되었습니다!");
+      setShowStampModal(false);
+    } catch (err: any) {
+      console.error(err);
+      toast.error(err.message || "도장 저장 처리 중 오류 발생");
+    } finally {
+      setIsSavingStamp(false);
+    }
+  };
   
   const menuGroups = [
     {
@@ -77,9 +126,7 @@ export default function ApprovalSidebar({
         isOpen={showStampModal}
         onClose={() => setShowStampModal(false)}
         targetName={appUser?.user_name || "사용자"}
-        onSaveStamp={(stampUrl) => {
-          setShowStampModal(false);
-        }}
+        onSaveStamp={handleSaveStamp}
       />
 
       <div className="space-y-1">

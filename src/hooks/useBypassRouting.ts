@@ -6,8 +6,10 @@ import { toast } from "sonner";
 export interface BypassRequest {
   work_order_id: string;
   reason_code: string; // 예: "MACHINE_ERROR", "URGENT_ORDER", "MATERIAL_DEFECT"
-  worker_id: string; // Attributable 개별 사원 식별 코드 (예: 사원 번호)
-  worker_pin: string; // 개별 고유 PIN 서명 코드
+  worker_id: string; // 1차 실무 담당 사원 ID
+  worker_pin: string; // 1차 실무 PIN
+  manager_id: string; // 2차 승인 공장장/QA ID
+  manager_pin: string; // 2차 승인 공장장 PIN
   comments: string;
 }
 
@@ -19,12 +21,12 @@ export function useBypassRouting() {
       toast.error("예외 사유 코드를 필수로 선택해야 합니다.");
       return false;
     }
-    if (!data.worker_id) {
-      toast.error("작업자 고유 식별 코드가 필요합니다.");
+    if (!data.worker_id || data.worker_pin.length < 4) {
+      toast.error("1차 담당 작업자의 ID 및 PIN(4자리 이상)을 입력하세요.");
       return false;
     }
-    if (data.worker_pin.length < 4) {
-      toast.error("올바른 고유 PIN 서명 코드를 입력하십시오.");
+    if (!data.manager_id || data.manager_pin.length < 4) {
+      toast.error("2차 공장장/QA 승인자의 ID 및 PIN(4자리 이상)을 입력하세요.");
       return false;
     }
 

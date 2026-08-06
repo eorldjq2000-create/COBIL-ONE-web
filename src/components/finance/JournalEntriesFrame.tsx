@@ -12,6 +12,8 @@ import JournalEntryExtensionModal from "./journal/JournalEntryExtensionModal";
 
 import { OcrDocumentScannerModal } from '@/components/common/OcrDocumentScannerModal';
 import { Camera } from 'lucide-react';
+import { toast } from 'sonner';
+import { auth } from '@/lib/firebase';
 
 export default function JournalEntriesFrame() {
   const { t } = useLanguage();
@@ -41,8 +43,34 @@ export default function JournalEntriesFrame() {
       {showOcrModal && (
         <OcrDocumentScannerModal
           onClose={() => setShowOcrModal(false)}
-          onApply={(scannedData) => {
+          onApply={async (scannedData) => {
             setShowOcrModal(false);
+            if (!appUser?.company_code) return;
+            try {
+              const token = await auth.currentUser?.getIdToken();
+              const res = await fetch("/api/finance/journal/ocr-submit", {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  "Authorization": `Bearer ${token}`
+                },
+                body: JSON.stringify({
+                  company_code: appUser.company_code,
+                  vendorName: scannedData.vendorName || "미상호",
+                  totalAmount: scannedData.totalAmount || 0,
+                  issueDate: scannedData.date || new Date().toISOString().slice(0, 10),
+                  ocrRawText: scannedData.rawText || "",
+                }),
+              });
+              if (res.ok) {
+                toast.success(t("OCR 스캔 데이터가 일반전표에 성공적으로 자동 반영되었습니다."));
+              } else {
+                toast.error(t("OCR 전표 자동 생성 중 오류가 발생했습니다."));
+              }
+            } catch (err) {
+              console.error(err);
+              toast.error(t("OCR 전표 반영 실패"));
+            }
           }}
         />
       )}
