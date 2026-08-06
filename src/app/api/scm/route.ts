@@ -15,14 +15,11 @@ function normalizeAction(action: string): string {
 
 export async function POST(request: Request) {
   try {
-    const cookieStore = await cookies();
-    let token = cookieStore.get("cobil_auth_token")?.value || cookieStore.get("session")?.value || cookieStore.get("session_token")?.value;
-
+    const authHeader = request.headers.get("Authorization");
+    let token = authHeader?.startsWith("Bearer ") ? authHeader.split("Bearer ")[1] : undefined;
     if (!token) {
-      const authHeader = request.headers.get("Authorization");
-      if (authHeader?.startsWith("Bearer ")) {
-        token = authHeader.split("Bearer ")[1];
-      }
+      const cookieStore = await cookies();
+      token = cookieStore.get("cobil_auth_token")?.value || cookieStore.get("session")?.value || cookieStore.get("session_token")?.value;
     }
 
     if (!token) {
