@@ -28,14 +28,20 @@ export async function POST(req: Request) {
     if (contentType.includes('application/json')) {
       const jsonBody = await req.json();
       company_code_str = jsonBody.company_code || jsonBody.company_code_str;
+      const dateVal = jsonBody.date || jsonBody.issueDate || new Date().toISOString().slice(0, 10);
+      const amountVal = Number(jsonBody.totalAmount || 0);
+      const vendorVal = jsonBody.vendorName || '미상호';
       journalData = {
-        entry_date: jsonBody.date || jsonBody.issueDate || new Date().toISOString().slice(0, 10),
+        date: dateVal,
+        entry_date: dateVal,
+        total_amount: amountVal,
+        amount: amountVal,
+        tax_amount: Math.round(amountVal * 0.1),
+        client_name: vendorVal,
+        vendor_name: vendorVal,
         voucher_type: '매입전표',
         account_title: '복리후생비',
-        amount: Number(jsonBody.totalAmount || 0),
-        tax_amount: Math.round(Number(jsonBody.totalAmount || 0) * 0.1),
-        description: `[AI OCR 스캔] ${jsonBody.vendorName || '미상호'}`,
-        vendor_name: jsonBody.vendorName || '미상호',
+        description: `[AI OCR 스캔] ${vendorVal}`,
         raw_ocr_text: jsonBody.rawText || jsonBody.ocrRawText || '',
         status: 'PENDING',
       };
