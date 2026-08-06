@@ -349,6 +349,8 @@ export default function CompanyCalendar() {
                       setEditingEventId(null);
                       setNewEventTitle("");
                       setNewEventDesc("");
+                      setNewEventStartDate(selectedDate || "");
+                      setNewEventEndDate(selectedDate || "");
                       setNewEventColor("purple");
                       setIsMeetingRoom(false);
                     }}
