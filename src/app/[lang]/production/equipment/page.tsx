@@ -70,6 +70,7 @@ export default function PredictiveMaintenancePage() {
               target_qty: 1,
               unit: '건',
               priority: 'HIGH',
+              is_mold_maintenance: true,
               notes: `예지보전 알림: 현재 타발수 (${(equipment.current_shots || 0).toLocaleString()}회)가 보증 한도에 임계 접근하여 정비 요청됨.`
             }
           }

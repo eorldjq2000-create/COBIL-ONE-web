@@ -68,18 +68,21 @@ export async function POST(request: NextRequest) {
       // 5. 판정 결과별 재고 반영 / 격리이관 처리
       if (result === 'PASS') {
         const whId = targetWarehouseId || orderData?.warehouse_id;
-        if (whId && orderData?.bom_name) {
-          const itemRef = companyRef.collection('Lists').doc(whId).collection('Items').doc(orderData.bom_id || orderId);
-          const itemSnap = await transaction.get(itemRef);
+        const productName = orderData?.product_name || orderData?.bom_name;
+        if (whId && productName) {
+          const itemsQuery = companyRef.collection('Lists').doc(whId).collection('Items');
+          const invSnap = await transaction.get(itemsQuery);
+          const existingItem = invSnap.docs.find(d => d.data().item_name === productName);
           
-          if (itemSnap.exists) {
-            transaction.update(itemRef, {
+          if (existingItem) {
+            transaction.update(existingItem.ref, {
               quantity: FieldValue.increment(Number(orderData.qty || 1)),
               updated_at: timestamp,
             });
           } else {
-            transaction.set(itemRef, {
-              item_name: orderData.bom_name,
+            const newItemRef = itemsQuery.doc();
+            transaction.set(newItemRef, {
+              item_name: productName,
               sku_code: `SKU-${orderData.bom_id || orderId}`,
               quantity: Number(orderData.qty || 1),
               unit: orderData.unit || 'EA',
@@ -89,12 +92,12 @@ export async function POST(request: NextRequest) {
           }
         }
       } else if (result === 'FAIL') {
-        // 불량 격리이관 기록 (BranchTransfers 연동)
-        const transferRef = companyRef.collection('BranchTransfers').doc();
+        // 불량 격리이관 기록 (Transfer_Logs 컬렉션 연동)
+        const transferRef = companyRef.collection('Transfer_Logs').doc();
         transaction.set(transferRef, {
           from_list_id: orderData?.warehouse_id || '생산라인',
           to_list_id: '불량격리창고',
-          product_name: orderData?.bom_name || '생산품',
+          product_name: orderData?.product_name || orderData?.bom_name || '생산품',
           amount: Number(orderData?.qty || 1),
           status: 'QC_REJECTED_QUARANTINE',
           reason: notes || '품질 검사 불합격 격리 이관',

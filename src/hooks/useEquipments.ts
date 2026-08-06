@@ -76,11 +76,16 @@ export function useEquipments() {
     const payload = { ...memoryBufferRef.current }
     
     try {
+      const { auth } = await import('@/lib/firebase');
+      const token = await auth.currentUser?.getIdToken();
       // API 전송 (서버에서 Firestore increment() 및 SQLite 단일 큐 엔진 기록)
       const res = await fetch("/api/production/flush-shots", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ companyCode: appUser.company_code, shots: payload })
+        headers: { 
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
+        },
+        body: JSON.stringify({ company_code: appUser.company_code, shots: payload })
       })
 
       if (!res.ok) throw new Error("Sync Failed")

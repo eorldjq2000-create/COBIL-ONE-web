@@ -1,13 +1,26 @@
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { getAdminDb } from '@/lib/firebase-admin'
 import { FieldValue } from 'firebase-admin/firestore'
 import { logShotCount } from '@/lib/db/productionOfflineDb'
+import { verifyUser } from '@/lib/api-auth'
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
+    const authResult = await verifyUser(req);
+    if (authResult.error || !authResult.userData) {
+      return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
+    }
+    const userCompanyCode = authResult.userData.company_code;
+
     const adminDb = getAdminDb()
-    const { companyCode, shots } = await req.json()
-    if (!companyCode || !shots) {
+    const { company_code: bodyCompanyCode, shots } = await req.json()
+    const targetCompanyCode = bodyCompanyCode || userCompanyCode;
+
+    if (userCompanyCode !== targetCompanyCode) {
+      return NextResponse.json({ error: '🚨 [보안 거부] 타사 설비 데이터 조작 권한이 없습니다.' }, { status: 403 });
+    }
+
+    if (!targetCompanyCode || !shots) {
       return NextResponse.json({ error: "Missing parameters" }, { status: 400 })
     }
 
@@ -18,7 +31,7 @@ export async function POST(req: Request) {
       if (numCount <= 0) continue
 
       // 1. Firestore increment() 벌크 업데이트
-      const eqRef = adminDb.collection("Companies").doc(companyCode).collection("Equipments").doc(eqId)
+      const eqRef = adminDb.collection("Companies").doc(targetCompanyCode).collection("Equipments").doc(eqId)
       batch.update(eqRef, {
         current_shots: FieldValue.increment(numCount),
         last_flushed_at: FieldValue.serverTimestamp()

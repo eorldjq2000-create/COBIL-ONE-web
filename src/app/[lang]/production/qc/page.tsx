@@ -49,7 +49,7 @@ export default function QualityControlPage() {
 
     try {
       const token = await auth.currentUser?.getIdToken();
-      const idempotencyKey = `qc-${selectedOrder.id}-${Date.now()}`;
+      const idempotencyKey = `qc-${selectedOrder.id}-${qcResult}-${crypto.randomUUID()}`;
       
       const res = await fetch('/api/production/qc-judgment', {
         method: 'POST',

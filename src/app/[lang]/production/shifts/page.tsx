@@ -95,53 +95,34 @@ export default function ShiftManagementPage() {
     }));
   };
 
-  // 교대근무 스케줄 저장 & 근태(Attendance) 연동 자동 기록 (급여 무결성 보장)
+  // 교대근무 스케줄 저장 & 근태(Attendance) 연동 자동 기록 (API-First + 실제 출퇴근 보존)
   const handleSaveSchedule = async () => {
     if (!appUser?.company_code) return;
     if (isSaving) return;
     setIsSaving(true);
 
     try {
-      const cc = appUser.company_code;
+      const { auth } = await import('@/lib/firebase');
+      const token = await auth.currentUser?.getIdToken();
 
-      // 1. ShiftSchedules 문서에 로스터 저장
-      const scheduleRef = doc(db, "Companies", cc, "ShiftSchedules", selectedWeek);
-      await setDoc(scheduleRef, {
-        week_start: selectedWeek,
-        grid: scheduleGrid,
-        updated_at: new Date().toISOString(),
-        updated_by: appUser.user_name || (appUser as any)?.name || '관리자',
-      }, { merge: true });
+      const res = await fetch('/api/production/shifts-sync', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          selectedWeek,
+          scheduleGrid,
+        })
+      });
 
-      // 2. 급여 연동 무결성: 스케줄에 지정된 근무(DAY/NIGHT)를 Attendance 문서로 동기화
-      let attendanceSyncCount = 0;
-      for (const staff of staffList) {
-        const userSchedule = scheduleGrid[staff.uid] || {};
-        for (const dateStr of weekDates) {
-          const shiftType = userSchedule[dateStr] || 'DAY';
-          if (shiftType !== 'OFF') {
-            const shiftDef = SHIFT_TYPES[shiftType];
-            const attDocId = `${staff.uid}_${dateStr}`;
-            const attRef = doc(db, "Companies", cc, "Attendance", attDocId);
-
-            await setDoc(attRef, {
-              uid: staff.uid,
-              user_name: staff.user_name || staff.name || '직원',
-              employee_name: staff.user_name || staff.name || '직원',
-              date: dateStr,
-              check_in: shiftDef.checkIn,
-              check_out: shiftDef.checkOut,
-              shift_type: shiftType,
-              status: 'PRESENT',
-              synced_from_shift: true,
-              updated_at: new Date().toISOString(),
-            }, { merge: true });
-            attendanceSyncCount++;
-          }
-        }
+      const data = await res.json();
+      if (res.ok && data.success) {
+        toast.success(data.message || '스케줄이 성공적으로 저장 및 연동되었습니다.');
+      } else {
+        toast.error(data.error || '스케줄 저장 실패');
       }
-
-      toast.success(`교대근무 스케줄이 저장되었으며, ${attendanceSyncCount}건의 근태(Attendance) 기록이 급여 자동 계산 엔진에 연동되었습니다.`);
     } catch (err) {
       toast.error('스케줄 저장 중 오류가 발생했습니다.');
     } finally {

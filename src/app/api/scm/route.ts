@@ -336,7 +336,9 @@ export async function POST(request: Request) {
           const sopSnap = await transaction.get(sopRef);
           
           let forceApproved = false;
-          if (!sopSnap.exists || sopSnap.data()?.status !== "APPROVED") {
+          const isMoldMaintenance = orderData?.is_mold_maintenance === true;
+
+          if (!isMoldMaintenance && (!sopSnap.exists || sopSnap.data()?.status !== "APPROVED")) {
             if (emergency_bypass === true && bypass_reason?.trim()) {
               if (!worker_id || !worker_pin || !manager_id || !manager_pin) {
                 throw new Error("S&OP 긴급 우회 기동을 위해 기안자 및 2차 관리자(공장장/QA)의 이중 서명 PIN이 필요합니다.");
