@@ -10,6 +10,9 @@ import JournalEntriesTable from "./journal/JournalEntriesTable";
 import JournalEntryImageModal from "./journal/JournalEntryImageModal";
 import JournalEntryExtensionModal from "./journal/JournalEntryExtensionModal";
 
+import { OcrDocumentScannerModal } from '@/components/common/OcrDocumentScannerModal';
+import { Camera } from 'lucide-react';
+
 export default function JournalEntriesFrame() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
@@ -18,6 +21,7 @@ export default function JournalEntriesFrame() {
   
   const [viewImage, setViewImage] = useState<string | null>(null);
   const [showExtensionModal, setShowExtensionModal] = useState(false);
+  const [showOcrModal, setShowOcrModal] = useState(false);
   const [authToken, setAuthToken] = useState<string>('');
 
   React.useEffect(() => {
@@ -34,6 +38,14 @@ export default function JournalEntriesFrame() {
 
   return (
     <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-3xl p-6 shadow-sm space-y-6">
+      {showOcrModal && (
+        <OcrDocumentScannerModal
+          onClose={() => setShowOcrModal(false)}
+          onApply={(scannedData) => {
+            setShowOcrModal(false);
+          }}
+        />
+      )}
       
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
@@ -48,6 +60,14 @@ export default function JournalEntriesFrame() {
         </div>
         
         <div className="flex items-center gap-3">
+          <button 
+            disabled={!hasWritePermission}
+            onClick={() => setShowOcrModal(true)}
+            className="px-4 py-2 text-sm font-bold bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-200 dark:border-amber-800 rounded-lg hover:bg-amber-100 transition disabled:opacity-50 flex items-center gap-1.5"
+          >
+            <Camera className="w-4 h-4" /> {t('📷 AI 영수증/카드 OCR 스캔')}
+          </button>
+
           <button 
             disabled={!hasWritePermission}
             onClick={() => setShowExtensionModal(true)}

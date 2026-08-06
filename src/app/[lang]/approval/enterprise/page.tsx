@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useWorkflowEngine, buildApprovalLineByAmount } from '@/hooks/useWorkflowEngine';
+import WorkflowApprovalStampBox from "@/components/workflow/WorkflowApprovalStampBox";
 import { toast } from 'sonner';
 
 export default function EnterpriseApprovalPage() {
@@ -68,6 +69,20 @@ export default function EnterpriseApprovalPage() {
                         {d.status === 'COMPLETED' ? t('최종 승인 완료') : d.status === 'REJECTED' ? t('반려됨') : t('결재 진행 중')}
                       </span>
                     </div>
+                  </div>
+
+                  {/* 도장/직인 서명 결재인 서식 박스 */}
+                  <div className="pt-2">
+                    <WorkflowApprovalStampBox
+                      docId={d.id || "DOC-ENTERPRISE-01"}
+                      docTitle={d.doc_title}
+                      steps={d.approval_line.map(step => ({
+                        role_title: step.approverRank === 'TIM_JANG' ? '팀장' : step.approverRank === 'BU_JANG' ? '부장' : step.approverRank === 'ISA' ? '이사' : '대표이사',
+                        approver_name: step.approverName || (step.approverRank === 'TIM_JANG' ? '김팀장' : step.approverRank === 'BU_JANG' ? '이부장' : step.approverRank === 'ISA' ? '박이사' : '최대표'),
+                        status: step.status === 'APPROVED' ? 'APPROVED' : step.status === 'REJECTED' ? 'REJECTED' : 'PENDING',
+                        approved_at: step.actedAt ? String(step.actedAt) : undefined,
+                      }))}
+                    />
                   </div>
 
                   {/* 다단계 직급 결재선 시각화 */}

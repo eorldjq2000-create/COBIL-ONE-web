@@ -1,18 +1,23 @@
 "use client";
 
+import React, { useState } from "react";
 import { useAuth, RankWeight, RankType } from "@/contexts/AuthContext";
 import { useStaffManagement, StaffUser, PermTab } from "@/hooks/useStaffManagement";
 import StaffCardModal from "./hr/StaffCardModal";
 import BranchManagementModal from "./hr/BranchManagementModal";
 import TransferRequestModal from "./hr/TransferRequestModal";
-import { Building2, ChevronUp, ChevronDown, UserCog, Settings2, Trash2, Copy } from "lucide-react";
+import { Building2, ChevronUp, ChevronDown, UserCog, Settings2, Trash2, Copy, ShieldCheck, MessageSquareQuote } from "lucide-react";
 import { toast } from "sonner";
 import { doc, serverTimestamp } from "firebase/firestore";
 import { db, auth } from "@/lib/firebase";
+import { SarExtractionModal } from "@/app/[lang]/hr/recruiting/components/SarExtractionModal";
+import { Feedback4AModal } from "@/app/[lang]/hr/evaluation/components/Feedback4AModal";
 export type WorkType = '근무자' | '퇴직자' | '프리랜서' | '알바';
 
 export default function StaffManagement() {
   const { appUser } = useAuth();
+  const [sarMember, setSarMember] = useState<StaffUser | null>(null);
+  const [feedbackMember, setFeedbackMember] = useState<StaffUser | null>(null);
   const {
     staff,
     selectedPermissionsUser,
@@ -67,7 +72,7 @@ export default function StaffManagement() {
     }
   };
 
-  const companyCode = appUser?.company_code || '';
+  const company_code_str = appUser?.company_code || '';
 
   // 1. 현재 로그인 유저 권한 정보 계산
   const myRankWeight = RankWeight[appUser?.rank || "사원"];
@@ -76,7 +81,7 @@ export default function StaffManagement() {
   const isDirectorOrAbove = myRankWeight >= RankWeight["이사"] || appUser?.role === "master";
 
   const handleSavePermissions = async () => {
-    if (!selectedPermissionsUser || !companyCode) return;
+    if (!selectedPermissionsUser || !company_code_str) return;
     setIsUpdatingPermissions(true);
     try {
       const token = await auth.currentUser?.getIdToken();
@@ -419,6 +424,25 @@ export default function StaffManagement() {
                                               >
                                                 <Building2 className="w-3 h-3 shrink-0" /> 발령
                                               </button>
+                                            )}
+                                            {/* SAR 개인정보 열람 및 4A 면담 버튼 */}
+                                            {canManageMember && (
+                                              <>
+                                                <button
+                                                  onClick={() => setSarMember(member)}
+                                                  className="px-1.5 py-1 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 rounded text-xs font-bold transition border border-emerald-200 dark:border-emerald-800 shrink-0"
+                                                  title="개인정보 제35조 열람 요구 패키지"
+                                                >
+                                                  <ShieldCheck className="w-3 h-3 shrink-0" />
+                                                </button>
+                                                <button
+                                                  onClick={() => setFeedbackMember(member)}
+                                                  className="px-1.5 py-1 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400 rounded text-xs font-bold transition border border-blue-200 dark:border-blue-800 shrink-0"
+                                                  title="이직 예방 4A 면담 기록"
+                                                >
+                                                  <MessageSquareQuote className="w-3 h-3 shrink-0" />
+                                                </button>
+                                              </>
                                             )}
                                             {/* 직원 권한 해제/삭제 */}
                                             {canManageMember && (

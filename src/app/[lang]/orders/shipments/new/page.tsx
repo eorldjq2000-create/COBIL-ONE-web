@@ -5,6 +5,7 @@ import { useShipmentCreator } from "@/hooks/useShipmentCreator";
 import { ArrowLeft, Navigation, MapPin, Truck, ShieldAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { classifyLogisticsRegion, RegionClassificationResult } from "@/lib/logistics/regionClassifier";
 
 export default function NewShipmentPage() {
     const { t } = useLanguage();
@@ -47,6 +48,21 @@ export default function NewShipmentPage() {
       setLcAlertDetails("");
     }
   }, [selectedOrderId, orders]);
+
+  // 배송지 주소 기반 도서산간/제주 권역 및 운임 자동 계산
+  const [shippingAddr, setShippingAddr] = useState("");
+  const [shippingZip, setShippingZip] = useState("");
+  const [regionResult, setRegionResult] = useState<RegionClassificationResult | null>(null);
+
+  const handleAddrChange = (addr: string, zip: string) => {
+    setShippingAddr(addr);
+    setShippingZip(zip);
+    if (addr.trim().length >= 2) {
+      setRegionResult(classifyLogisticsRegion(addr, zip));
+    } else {
+      setRegionResult(null);
+    }
+  };
 
   return (
     <div className="p-8 max-w-5xl mx-auto space-y-6 text-slate-800 dark:text-white">
@@ -105,6 +121,40 @@ export default function NewShipmentPage() {
               className="w-full border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-xl px-4 py-2.5 text-sm"
             />
           </div>
+        </div>
+
+        {/* 배송지 입력 및 도서산간/제주 권역 자동 운임 계산기 */}
+        <div className="border-t border-slate-100 dark:border-slate-800 pt-4 space-y-3">
+          <label className="block text-sm font-semibold text-slate-600 dark:text-slate-400">{t('🚚 배송지 도로명 주소 & 권역별 자동 운임 산출')}</label>
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+            <input
+              type="text"
+              value={shippingZip}
+              onChange={(e) => handleAddrChange(shippingAddr, e.target.value)}
+              placeholder={t('우편번호 (예: 63309)')}
+              className="border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-xl px-4 py-2 text-xs font-bold"
+            />
+            <input
+              type="text"
+              value={shippingAddr}
+              onChange={(e) => handleAddrChange(e.target.value, shippingZip)}
+              placeholder={t('도로명 주소 (예: 제주특별자치도 제주시 첨단로)')}
+              className="md:col-span-3 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-xl px-4 py-2 text-xs font-bold"
+            />
+          </div>
+
+          {regionResult && (
+            <div className={`p-3 rounded-xl border text-xs font-bold flex items-center justify-between ${regionResult.isIslandOrRemote ? 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300' : 'bg-indigo-50 dark:bg-indigo-950/30 border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300'}`}>
+              <div className="flex items-center gap-2">
+                <Truck className="w-4 h-4" />
+                <span>권역: {regionResult.regionName} {regionResult.isIslandOrRemote && '(도서산간 할증 적용)'}</span>
+              </div>
+              <div className="flex items-center gap-4">
+                <span>예상 소요일: {regionResult.estimatedDeliveryDays}일</span>
+                <span className="font-extrabold text-sm">예상 택배 운임: ₩{regionResult.baseFreightFee.toLocaleString()}</span>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* 스마트 피킹 동선 가이드 목록 */}

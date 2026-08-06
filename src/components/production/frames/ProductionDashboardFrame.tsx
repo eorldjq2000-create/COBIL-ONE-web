@@ -7,6 +7,8 @@ import DashboardPieChart from '@/components/DashboardPieChart'
 import RelationWidget from '@/components/dashboard/widgets/RelationWidget'
 import { useLanguage } from "@/contexts/LanguageContext";
 
+import { MesWeatherWidget } from '@/components/common/MesWeatherWidget';
+
 interface ProductionDashboardFrameProps {
   boms: any[]
   orders: any[]
@@ -68,6 +70,10 @@ export default function ProductionDashboardFrame({ boms = [], orders = [], snaps
                 <h1 className="text-xl font-extrabold text-gray-900 dark:text-white">{t('생산 대시보드')}</h1>
                 <p className="text-xs text-gray-400 mt-0.5">{t('전사 생산 지시 및 BOM 레시피 종합 현황')}</p>
               </div>
+            </div>
+            
+            <div className="w-full md:w-auto">
+              <MesWeatherWidget />
             </div>
           </div>
           

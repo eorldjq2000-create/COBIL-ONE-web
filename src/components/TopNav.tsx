@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { Search, Command, ChevronRight } from 'lucide-react';
 import ThemeSegmentToggle from './topnav/ThemeSegmentToggle';
 import LanguageSwitcher from './topnav/LanguageSwitcher';
+import KstClockWidget from './dashboard/KstClockWidget';
 import { useLanguage } from '@/contexts/LanguageContext';
 
 interface TopNavProps {
@@ -163,6 +164,11 @@ function TopNavInner({ onOpenSearch, isSidebarOpen = true }: TopNavProps) {
 
         {/* Language Switcher */}
         <LanguageSwitcher />
+
+        {/* KST Clock Widget */}
+        <div className="hidden lg:block scale-90 origin-right">
+          <KstClockWidget />
+        </div>
       </div>
     </header>
   );

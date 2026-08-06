@@ -15,6 +15,8 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import MpsContent from '@/app/[lang]/production/mps/page'
 import RoutingContent from '@/app/[lang]/production/routing/page'
 
+import { evaluateMesClimateSafeguard } from '@/lib/production/mesClimateSafeguard'
+
 function ProductionContent() {
     const router = useRouter();
     const { t } = useLanguage();
@@ -24,6 +26,14 @@ function ProductionContent() {
   const searchParams = useSearchParams()
   const slug = params?.slug as string[] | undefined
   const tabParam = searchParams.get('tab')
+  
+  // 산안법 연동 공장 환경 안전점검 가드
+  const climateSafeguard = evaluateMesClimateSafeguard({
+    processName: 'MES 메인 제조 생산라인',
+    tempCelsius: 31, // 예시 주의 단계
+    humidityPct: 72,
+    pm10: 45
+  });
   
   // 주소창 slug 및 ?tab= 쿼리 기반으로 정확한 initialId 동적 바인딩
   const activeTab = tabParam || (slug ? slug[0] : 'dashboard')
@@ -62,6 +72,16 @@ function ProductionContent() {
 
   return (
     <SubscriptionGuard moduleId="production">
+      {climateSafeguard.actionType !== 'NORMAL' && (
+        <div className={`p-3 text-xs font-bold flex items-center justify-between z-40 relative ${
+          climateSafeguard.badgeColor === 'rose' 
+            ? 'bg-rose-600 text-white animate-pulse' 
+            : 'bg-amber-500 text-white'
+        }`}>
+          <span>{climateSafeguard.title} — {climateSafeguard.guideline}</span>
+          <span className="bg-black/20 px-2 py-0.5 rounded text-[10px]">산업안전보건법 연동</span>
+        </div>
+      )}
       <SnapScrollContainer onSnapChange={handleSnapChange} initialId={initialId}>
         <ProductionDashboardFrame boms={productionState.boms} orders={productionState.orders} snapshotData={productionState.snapshotData} />
         

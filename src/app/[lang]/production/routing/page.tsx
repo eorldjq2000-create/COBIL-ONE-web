@@ -8,11 +8,15 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useProductionRouting, RoutingStep } from '@/hooks/useProductionRouting';
 
+import { RoutingBypassModal } from '@/components/production/RoutingBypassModal';
+import { ShieldAlert } from 'lucide-react';
+
 export default function ProductionRoutingPage() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
   const { steps, loading, isSubmitting, advanceStep } = useProductionRouting();
   const [movingStep, setMovingStep] = useState<RoutingStep | null>(null);
+  const [bypassStep, setBypassStep] = useState<RoutingStep | null>(null);
 
   const handleAdvanceStep = async (moveQty: number) => {
     if (!movingStep || !movingStep.id) return;
@@ -23,6 +27,15 @@ export default function ProductionRoutingPage() {
   return (
     <SubscriptionGuard moduleId="production">
       <div className="min-h-screen bg-[#F8F9FB] dark:bg-[#090A0F] text-neutral-900 dark:text-neutral-100 p-6 space-y-6 font-jakarta">
+        {bypassStep && (
+          <RoutingBypassModal
+            isOpen={!!bypassStep}
+            onClose={() => setBypassStep(null)}
+            workOrderId={bypassStep.id || "WO-DEMO-01"}
+            stationName={bypassStep.stationName}
+          />
+        )}
+
         <header className="flex items-center gap-3">
           <Link href={`/${appUser?.company_code || 'ko'}/dashboard`} className="p-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl hover:bg-neutral-100">
             <ArrowLeft className="w-5 h-5" />
@@ -67,7 +80,10 @@ export default function ProductionRoutingPage() {
                     </div>
 
                     {step.status !== 'COMPLETED' && (
-                      <div className="pt-1 flex justify-end">
+                      <div className="pt-1 flex justify-end gap-2">
+                        <button onClick={() => setBypassStep(step)} className="px-3 py-1.5 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800 font-bold text-xs rounded-xl flex items-center gap-1">
+                          <ShieldAlert className="w-3.5 h-3.5" />{t('긴급 공정 우회')}
+                        </button>
                         <button onClick={() => setMovingStep(step)} className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs rounded-xl flex items-center gap-1">
                           <ChevronRight className="w-3.5 h-3.5" />{t('다음 공정으로 수량 이동')}
                         </button>

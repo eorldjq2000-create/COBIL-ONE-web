@@ -5,6 +5,10 @@ import { ApprovalCategory } from '@/hooks/useApprovalDashboard';
 import { FileText, Clock, CheckSquare, Inbox, BookOpen, Settings, Calendar } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 
+import DigitalStampUploaderModal from '../user/DigitalStampUploaderModal';
+import { useAuth } from '@/contexts/AuthContext';
+import { Award } from 'lucide-react';
+
 interface ApprovalSidebarProps {
   activeCategory: ApprovalCategory;
   onSelectCategory: (cat: ApprovalCategory) => void;
@@ -26,6 +30,8 @@ export default function ApprovalSidebar({
   setTargetMonth
 }: ApprovalSidebarProps) {
   const { t } = useLanguage();
+  const { appUser } = useAuth();
+  const [showStampModal, setShowStampModal] = React.useState(false);
   
   const menuGroups = [
     {
@@ -60,27 +66,33 @@ export default function ApprovalSidebar({
       title: t('app.menuManage') || "관리",
       icon: Settings,
       items: [
-        { id: "form_manage" as ApprovalCategory, label: t('app.lblFormManage') || "결재 양식 관리" }
+        { id: "manage_forms" as ApprovalCategory, label: t('app.lblManageForms') || "결재 양식 관리" }
       ]
     }
   ];
 
   return (
-    <aside className="w-full md:w-64 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-4 shadow-sm h-fit shrink-0 space-y-6">
-      {/* 📅 Month Picker */}
-      <div className="space-y-2 mb-4">
-        <h3 className="text-xs font-bold text-gray-400 dark:text-neutral-500 uppercase tracking-wider px-3 flex items-center gap-1.5">
+    <aside className="w-full md:w-64 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-4 space-y-6 shadow-sm shrink-0">
+      <DigitalStampUploaderModal
+        isOpen={showStampModal}
+        onClose={() => setShowStampModal(false)}
+        targetName={appUser?.user_name || "사용자"}
+        onSaveStamp={(stampUrl) => {
+          setShowStampModal(false);
+        }}
+      />
+
+      <div className="space-y-1">
+        <label className="text-xs font-bold text-gray-400 dark:text-neutral-500 uppercase tracking-wider px-3 flex items-center gap-1.5">
           <Calendar className="w-3.5 h-3.5" />
-          {t('app.lblSearchMonth') || "조회 월 선택"}
-        </h3>
-        <div className="px-3">
-          <input
-            type="month"
-            value={targetMonth}
-            onChange={(e) => setTargetMonth(e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-xl text-xs bg-transparent text-gray-800 dark:text-white focus:outline-none"
-          />
-        </div>
+          {t('app.lblTargetMonth') || "조회 귀속월"}
+        </label>
+        <input
+          type="month"
+          value={targetMonth}
+          onChange={(e) => setTargetMonth(e.target.value)}
+          className="w-full px-3 py-2 bg-gray-50 dark:bg-neutral-800 border border-gray-200 dark:border-neutral-700 rounded-xl text-xs font-bold text-gray-700 dark:text-neutral-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        />
       </div>
 
       {menuGroups.map((group, gIdx) => {
@@ -122,6 +134,15 @@ export default function ApprovalSidebar({
           </div>
         );
       })}
+
+      <div className="pt-4 border-t border-gray-100 dark:border-neutral-800">
+        <button
+          onClick={() => setShowStampModal(true)}
+          className="w-full px-3 py-2 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 border border-indigo-200 dark:border-indigo-800/50"
+        >
+          <Award className="w-4 h-4" /> {t('직인/인감 도장 설정')}
+        </button>
+      </div>
     </aside>
   );
 }

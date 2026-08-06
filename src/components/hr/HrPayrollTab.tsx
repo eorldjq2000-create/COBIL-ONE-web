@@ -4,6 +4,8 @@ import React from "react";
 import { Building2, ChevronUp, ChevronDown } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 
+import AlbaFreePayrollModal from "./AlbaFreePayrollModal";
+
 interface HrPayrollTabProps {
   payrolls: any[];
   loading: boolean;
@@ -44,12 +46,15 @@ export function HrPayrollTab({
   onSavePayday,
 }: HrPayrollTabProps) {
   const { t, formatCurrency } = useLanguage();
+  const [showAlbaModal, setShowAlbaModal] = React.useState(false);
 
   const filtered = payrolls.filter((p) => !payrollFilterMonth || p.month === payrollFilterMonth);
   const workTypes = ["근무자", "알바", "프리랜서", "퇴직자"];
 
   return (
     <div className="space-y-4">
+      <AlbaFreePayrollModal isOpen={showAlbaModal} onClose={() => setShowAlbaModal(false)} />
+
       {payday && new Date().getDate() === Number(payday) && (
         <div className="bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400 p-4 rounded-xl border border-blue-100 dark:border-blue-900 flex items-center gap-3 shadow-sm">
           <span className="text-xl">🔔</span>
@@ -73,6 +78,14 @@ export function HrPayrollTab({
             ))}
           </select>
         )}
+        
+        <button
+          onClick={() => setShowAlbaModal(true)}
+          className="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 rounded-lg text-xs font-bold transition flex items-center gap-1"
+        >
+          {t('🧮 알바/3.3% 원천징수 계산')}
+        </button>
+
         <div className="flex items-center gap-2 ml-auto">
           <label className="text-sm text-gray-500 font-medium">{t('귀속월:')}</label>
           <input

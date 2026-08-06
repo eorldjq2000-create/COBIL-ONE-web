@@ -3,23 +3,23 @@
 import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { toast } from 'sonner';
-import { PayrollSettings } from '@/components/PayrollSettingsModal';
+import { PayrollSettings, defaultPayrollSettings } from '@/components/PayrollSettingsModal';
 import { useLanguage } from "@/contexts/LanguageContext";
 
 interface AlbaFreePayrollModalProps {
   isOpen: boolean;
   onClose: () => void;
-  allStaff: any[];
-  payrollSettings: PayrollSettings;
-  onSubmit: (data: any) => Promise<void>;
+  allStaff?: any[];
+  payrollSettings?: PayrollSettings;
+  onSubmit?: (data: any) => Promise<void>;
 }
 
 export default function AlbaFreePayrollModal({
   isOpen,
   onClose,
-  allStaff,
-  payrollSettings,
-  onSubmit,
+  allStaff = [],
+  payrollSettings = defaultPayrollSettings,
+  onSubmit = async () => {},
 }: AlbaFreePayrollModalProps) {
     const { t, formatCurrency } = useLanguage();
   const [employeeUid, setEmployeeUid] = useState("");

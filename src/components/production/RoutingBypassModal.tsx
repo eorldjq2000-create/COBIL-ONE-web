@@ -1,0 +1,135 @@
+"use client";
+
+import React, { useState } from 'react';
+import { ShieldAlert, KeyRound, X } from 'lucide-react';
+import { useBypassRouting } from '@/hooks/useBypassRouting';
+
+interface RoutingBypassModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  workOrderId: string;
+  stationName: string;
+  onSuccess?: () => void;
+}
+
+export function RoutingBypassModal({
+  isOpen,
+  onClose,
+  workOrderId,
+  stationName,
+  onSuccess,
+}: RoutingBypassModalProps) {
+  const { loading, handleBypassRequest } = useBypassRouting();
+  const [reasonCode, setReasonCode] = useState("MACHINE_ERROR");
+  const [workerId, setWorkerId] = useState("");
+  const [workerPin, setWorkerPin] = useState("");
+  const [comments, setComments] = useState("");
+
+  if (!isOpen) return null;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const success = await handleBypassRequest({
+      work_order_id: workOrderId,
+      reason_code: reasonCode,
+      worker_id: workerId,
+      worker_pin: workerPin,
+      comments: comments || `${stationName} 공정 긴급 우회`,
+    });
+
+    if (success) {
+      if (onSuccess) onSuccess();
+      onClose();
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in">
+      <div className="bg-white dark:bg-neutral-900 rounded-2xl p-6 max-w-md w-full shadow-2xl relative border border-rose-100 dark:border-rose-950">
+        <button onClick={onClose} className="absolute top-4 right-4 text-neutral-400 hover:text-neutral-600">
+          <X className="w-5 h-5" />
+        </button>
+
+        <div className="flex items-center gap-3 mb-4">
+          <div className="p-2.5 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 rounded-xl">
+            <ShieldAlert className="w-6 h-6" />
+          </div>
+          <div>
+            <h2 className="text-lg font-extrabold text-neutral-900 dark:text-white">공정 긴급 우회 승인 (PIN 서명)</h2>
+            <p className="text-xs text-neutral-400">{stationName} · 책임소재 2인 승인 이중 인증</p>
+          </div>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block text-xs font-bold text-neutral-500 mb-1">우회 사유 코드</label>
+            <select
+              value={reasonCode}
+              onChange={(e) => setReasonCode(e.target.value)}
+              className="w-full px-3 py-2 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl text-xs font-bold"
+            >
+              <option value="MACHINE_ERROR">설비 장애 / 기계 오작동</option>
+              <option value="URGENT_ORDER">긴급 납기 지시</option>
+              <option value="MATERIAL_DEFECT">원자재 품질 결함</option>
+              <option value="SAFETY_HAZARD">안전 위험 / 작업중지</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-neutral-500 mb-1">작업자/공장장 식별 코드</label>
+            <input
+              type="text"
+              value={workerId}
+              onChange={(e) => setWorkerId(e.target.value)}
+              placeholder="예: EMP-1004"
+              className="w-full px-3 py-2 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl text-xs font-bold"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-neutral-500 mb-1">고유 PIN 서명 (4자리 이상)</label>
+            <div className="relative">
+              <input
+                type="password"
+                maxLength={6}
+                value={workerPin}
+                onChange={(e) => setWorkerPin(e.target.value)}
+                placeholder="****"
+                className="w-full px-3 py-2 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl text-xs font-bold pl-9"
+              />
+              <KeyRound className="w-4 h-4 text-neutral-400 absolute left-3 top-2.5" />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-neutral-500 mb-1">우회 상세 사유 및 비고</label>
+            <textarea
+              value={comments}
+              onChange={(e) => setComments(e.target.value)}
+              placeholder="긴급 우회 사유를 구체적으로 입력하세요."
+              rows={2}
+              className="w-full px-3 py-2 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl text-xs font-bold"
+            />
+          </div>
+
+          <div className="flex gap-2 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex-1 py-2.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 text-neutral-600 dark:text-neutral-300 font-bold rounded-xl text-xs"
+            >
+              취소
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs transition disabled:opacity-50"
+            >
+              {loading ? "서명 검증 중..." : "긴급 우회 승인 서명"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
