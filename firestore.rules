@@ -488,6 +488,14 @@ service cloud.firestore {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
         allow write: if false; // 🔒 API-First 백엔드 전용
       }
+
+      // 협업 대시보드 활동 피드 (Append-only)
+      match /CollaborationActivity/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow create: if isAuthenticated() && belongsToCompany(companyCode)
+          && request.resource.data.company_code == companyCode;
+        allow update, delete: if false;
+      }
     }
 
 

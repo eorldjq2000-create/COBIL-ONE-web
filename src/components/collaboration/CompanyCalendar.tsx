@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Plus, Trash2, Penc
 import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useCompanyEvents, CompanyEvent } from "@/hooks/useCompanyEvents";
+import { logCollaborationActivity } from "@/lib/collaborationActivity";
 
 const COLORS = [
   { id: "blue", class: "bg-blue-500", label: "파랑 (일반)" },
@@ -98,6 +99,17 @@ export default function CompanyCalendar() {
         }),
       });
       if (!res.ok) throw new Error("API failed");
+
+      // 신규 등록 시에만 활동 로그 기록 (수정 제외)
+      if (!editingEventId) {
+        logCollaborationActivity(company_code, {
+          type: "EVENT_CREATED",
+          actor_name: appUser?.user_name || "사용자",
+          target_title: newEventTitle.trim(),
+          branch_id: "공통",
+        }).catch(console.error);
+      }
+
       toast.success(editingEventId ? "전사 일정이 수정되었습니다." : "전사 공개 일정이 등록되었습니다.");
       if (editingEventId) setEditingEventId(null);
       setNewEventTitle("");

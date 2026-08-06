@@ -7,6 +7,7 @@ import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
 import { DEMO_BRANCHES, DEMO_TASKS } from "@/lib/demoData";
 import { auth, db } from "@/lib/firebase";
 import { collection, query, onSnapshot, orderBy, addDoc, updateDoc, doc, serverTimestamp } from "firebase/firestore";
+import { logCollaborationActivity } from "@/lib/collaborationActivity";
 import { toast } from "react-hot-toast";
 
 export interface TaskItem {
@@ -94,14 +95,27 @@ export function useCollaborationTasks() {
     }
     setIsSubmitting(true);
     try {
+      const createdTitle = newTitle.trim();
+      const createdAssignee = newAssignee || appUser?.user_name || "담당자";
+      const targetBranch = newBranchId || "공통";
+
       await addDoc(collection(db, "Companies", appUser.company_code, "Tasks"), {
-        title: newTitle.trim(),
-        assignee: newAssignee || appUser?.user_name || "담당자",
+        title: createdTitle,
+        assignee: createdAssignee,
         status: "IN_PROGRESS",
         dueDate: newDueDate,
-        branch_id: newBranchId || "공통",
+        branch_id: targetBranch,
         created_at: serverTimestamp()
       });
+
+      // 활동 로그 추가
+      logCollaborationActivity(appUser.company_code, {
+        type: "TASK_CREATED",
+        actor_name: appUser.user_name || "사용자",
+        target_title: createdTitle,
+        branch_id: targetBranch,
+      }).catch(console.error);
+
       toast.success(t('신규 Task가 등록되었습니다.'));
       setNewTitle("");
       setIsTaskModalOpen(false);
@@ -116,11 +130,23 @@ export function useCollaborationTasks() {
   // Task 상태 변경
   const handleToggleTaskStatus = async (taskId: string, currentStatus: string) => {
     if (!appUser?.company_code) return;
+    const targetTask = tasks.find(tItem => tItem.id === taskId);
     const nextStatus = currentStatus === "IN_PROGRESS" ? "COMPLETED" : currentStatus === "COMPLETED" ? "PENDING" : "IN_PROGRESS";
     try {
       await updateDoc(doc(db, "Companies", appUser.company_code, "Tasks", taskId), {
         status: nextStatus
       });
+
+      // COMPLETED 상태로 전환되는 시점에만 활동 로그 기록 (노이즈 방지)
+      if (nextStatus === "COMPLETED" && targetTask) {
+        logCollaborationActivity(appUser.company_code, {
+          type: "TASK_COMPLETED",
+          actor_name: appUser.user_name || "사용자",
+          target_title: targetTask.title,
+          branch_id: targetTask.branch_id,
+        }).catch(console.error);
+      }
+
       toast.success(t('Task 상태가 변경되었습니다.'));
     } catch (err: any) {
       console.error("Failed to update status:", err);

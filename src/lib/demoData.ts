@@ -186,3 +186,11 @@ export function getDemoEvents(userName: string) {
   ];
 }
 
+export const DEMO_ACTIVITIES = [
+  { id: "demo-act-001", type: "TASK_CREATED", actor_name: "김민준", target_title: "2026 하반기 재고 실사 계획 수립", created_at: new Date(Date.now() - 1000 * 60 * 15).toISOString() },
+  { id: "demo-act-002", type: "TASK_COMPLETED", actor_name: "박도윤", target_title: "부산지점 창고 안전점검", created_at: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString() },
+  { id: "demo-act-003", type: "EVENT_CREATED", actor_name: "김민준", target_title: "월간 전사 회의", created_at: new Date(Date.now() - 1000 * 60 * 60 * 5).toISOString() },
+  { id: "demo-act-004", type: "TASK_CREATED", actor_name: "이서연", target_title: "전사 ERP 교육 자료 준비", created_at: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString() },
+];
+
+

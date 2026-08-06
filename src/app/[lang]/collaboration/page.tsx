@@ -8,11 +8,12 @@ import Footer from "@/components/Footer";
 import { 
   Building2, Users, CheckCircle2, Clock, FileText, 
   Calendar as CalendarIcon, UserCheck, Bell, Plus, ChevronDown,
-  AlertTriangle, ArrowRight, TrendingUp, ChevronRight
+  AlertTriangle, ArrowRight, TrendingUp, ChevronRight, Activity
 } from "lucide-react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useCollaborationTasks } from "@/hooks/useCollaborationTasks";
 import { useCompanyEvents } from "@/hooks/useCompanyEvents";
+import { useCollaborationActivity, ActivityItem } from "@/hooks/useCollaborationActivity";
 import TaskModal from "@/components/collaboration/TaskModal";
 import CompanyCalendar from "@/components/collaboration/CompanyCalendar";
 
@@ -46,6 +47,34 @@ function CollaborationContent() {
   } = useCollaborationTasks();
 
   const { events, loadingEvents } = useCompanyEvents();
+  const { activities, loadingActivities } = useCollaborationActivity();
+
+  // Relative time helper
+  const formatRelativeTime = (timestamp: any) => {
+    if (!timestamp) return t("방금 전");
+    let dateObj: Date;
+    if (typeof timestamp === "string") {
+      dateObj = new Date(timestamp);
+    } else if (timestamp?.toDate) {
+      dateObj = timestamp.toDate();
+    } else if (timestamp?.seconds) {
+      dateObj = new Date(timestamp.seconds * 1000);
+    } else {
+      dateObj = new Date(timestamp);
+    }
+    if (isNaN(dateObj.getTime())) return t("방금 전");
+
+    const now = new Date();
+    const diffMs = now.getTime() - dateObj.getTime();
+    const diffMin = Math.floor(diffMs / (1000 * 60));
+    const diffHour = Math.floor(diffMs / (1000 * 60 * 60));
+    const diffDay = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+
+    if (diffMin < 1) return t("방금 전");
+    if (diffMin < 60) return `${diffMin}${t("분 전")}`;
+    if (diffHour < 24) return `${diffHour}${t("시간 전")}`;
+    return `${diffDay}${t("일 전")}`;
+  };
 
   // Focus parameter handling for deep-link highlighting & inner card scroll
   React.useEffect(() => {
@@ -332,6 +361,80 @@ function CollaborationContent() {
                   {t('캘린더 전체 보기')}<ChevronRight className="w-3.5 h-3.5" />
                 </button>
               </div>
+            </div>
+
+            {/* 위젯 E: 최근 활동 피드 (Collaboration Activity Feed) */}
+            <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-6 rounded-2xl shadow-sm space-y-4">
+              <div className="flex items-center justify-between border-b border-neutral-100 dark:border-neutral-800 pb-3">
+                <h3 className="font-extrabold text-base text-neutral-900 dark:text-white flex items-center gap-2">
+                  <Activity className="w-5 h-5 text-emerald-500" />{t('최근 팀 활동 타임라인')}
+                </h3>
+                <span className="text-xs font-bold text-neutral-400">{t('최신 8건 실시간')}</span>
+              </div>
+
+              {loadingActivities ? (
+                <div className="space-y-3 py-3">
+                  <div className="h-12 bg-neutral-100 dark:bg-neutral-800 rounded-xl animate-pulse" />
+                  <div className="h-12 bg-neutral-100 dark:bg-neutral-800 rounded-xl animate-pulse" />
+                </div>
+              ) : activities.length === 0 ? (
+                <div className="py-10 text-center text-xs font-bold text-neutral-400">
+                  {t('최근 기록된 팀 활동 내역이 없습니다.')}
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {activities.map((act) => {
+                    const isTaskCreated = act.type === "TASK_CREATED";
+                    const isTaskCompleted = act.type === "TASK_COMPLETED";
+
+                    return (
+                      <div
+                        key={act.id}
+                        className="p-3.5 bg-neutral-50 dark:bg-neutral-950 border border-neutral-100 dark:border-neutral-800/80 rounded-xl flex items-center justify-between gap-3 hover:border-neutral-300 dark:hover:border-neutral-700 transition"
+                      >
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <div
+                            className={`p-2 rounded-xl shrink-0 ${
+                              isTaskCreated
+                                ? "bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400"
+                                : isTaskCompleted
+                                ? "bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400"
+                                : "bg-purple-50 dark:bg-purple-950 text-purple-600 dark:text-purple-400"
+                            }`}
+                          >
+                            {isTaskCreated ? (
+                              <Plus className="w-4 h-4" />
+                            ) : isTaskCompleted ? (
+                              <CheckCircle2 className="w-4 h-4" />
+                            ) : (
+                              <CalendarIcon className="w-4 h-4" />
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-bold text-neutral-800 dark:text-neutral-200 truncate">
+                              <span className="text-neutral-900 dark:text-white font-black mr-1.5">{act.actor_name}</span>
+                              {isTaskCreated
+                                ? t("님이 신규 Task를 등록했습니다:")
+                                : isTaskCompleted
+                                ? t("님이 Task를 완료했습니다:")
+                                : t("님이 전사 일정을 등록했습니다:")}
+                              <span className="ml-1.5 text-blue-600 dark:text-blue-400 font-bold">"{act.target_title}"</span>
+                            </p>
+                            {act.branch_id && (
+                              <span className="inline-block mt-0.5 text-[10px] text-neutral-400 font-semibold">
+                                {t("지점")}: {act.branch_id}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <span className="shrink-0 text-[11px] font-bold text-neutral-400">
+                          {formatRelativeTime(act.created_at)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
             <div className="h-[120px] shrink-0 w-full" />
           </main>
