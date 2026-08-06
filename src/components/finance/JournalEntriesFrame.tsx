@@ -48,24 +48,27 @@ export default function JournalEntriesFrame() {
             if (!appUser?.company_code) return;
             try {
               const token = await auth.currentUser?.getIdToken();
+              const idempotencyKey = crypto.randomUUID();
               const res = await fetch("/api/finance/journal/ocr-submit", {
                 method: "POST",
                 headers: {
                   "Content-Type": "application/json",
-                  "Authorization": `Bearer ${token}`
+                  "Authorization": `Bearer ${token}`,
+                  "Idempotency-Key": idempotencyKey,
                 },
                 body: JSON.stringify({
                   company_code: appUser.company_code,
                   vendorName: scannedData.vendorName || "미상호",
                   totalAmount: scannedData.totalAmount || 0,
-                  issueDate: scannedData.date || new Date().toISOString().slice(0, 10),
-                  ocrRawText: scannedData.rawText || "",
+                  date: scannedData.date || new Date().toISOString().slice(0, 10),
+                  rawText: scannedData.rawText || "",
                 }),
               });
               if (res.ok) {
                 toast.success(t("OCR 스캔 데이터가 일반전표에 성공적으로 자동 반영되었습니다."));
               } else {
-                toast.error(t("OCR 전표 자동 생성 중 오류가 발생했습니다."));
+                const errData = await res.json().catch(() => ({}));
+                toast.error(errData.error || t("OCR 전표 자동 생성 중 오류가 발생했습니다."));
               }
             } catch (err) {
               console.error(err);

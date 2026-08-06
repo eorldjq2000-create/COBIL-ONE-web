@@ -19,31 +19,51 @@ export async function POST(req: Request) {
     }
 
     const idempotencyKey = req.headers.get('Idempotency-Key');
-    if (!idempotencyKey) {
-      return NextResponse.json({ error: 'Idempotency-Key header is required' }, { status: 400 });
+
+    let company_code_str = '';
+    let journalData: any = {};
+    let file: File | null = null;
+
+    const contentType = req.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
+      const jsonBody = await req.json();
+      company_code_str = jsonBody.company_code || jsonBody.company_code_str;
+      journalData = {
+        entry_date: jsonBody.date || jsonBody.issueDate || new Date().toISOString().slice(0, 10),
+        voucher_type: '매입전표',
+        account_title: '복리후생비',
+        amount: Number(jsonBody.totalAmount || 0),
+        tax_amount: Math.round(Number(jsonBody.totalAmount || 0) * 0.1),
+        description: `[AI OCR 스캔] ${jsonBody.vendorName || '미상호'}`,
+        vendor_name: jsonBody.vendorName || '미상호',
+        raw_ocr_text: jsonBody.rawText || jsonBody.ocrRawText || '',
+        status: 'PENDING',
+      };
+    } else {
+      const formData = await req.formData();
+      file = formData.get('file') as File | null;
+      company_code_str = (formData.get('company_code') || formData.get('cc')) as string;
+      const journalDataStr = formData.get('journalData') as string;
+      if (journalDataStr) {
+        journalData = JSON.parse(journalDataStr);
+      }
     }
 
-    const formData = await req.formData();
-    const file = formData.get('file') as File | null;
-    const companyCode = formData.get('companyCode') as string;
-    const journalDataStr = formData.get('journalData') as string;
-
-    if (!companyCode || !journalDataStr) {
-      return NextResponse.json({ error: 'Missing companyCode or journalData' }, { status: 400 });
+    if (!company_code_str) {
+      return NextResponse.json({ error: 'Missing company_code' }, { status: 400 });
     }
 
-    const journalData = JSON.parse(journalDataStr);
     const adminDb = getAdminDb();
-    
-    // [Phase 13.0] 원본 6개월 보관 요금(100코인) 차감 및 잔고 체크
-    const companyRef = adminDb.collection('Companies').doc(companyCode);
-    const idempotencyRef = adminDb.collection('IdempotencyKeys').doc(idempotencyKey);
+    const companyRef = adminDb.collection('Companies').doc(company_code_str);
     const journalId = uuidv4();
     let objectKey = '';
 
-    const idempotencyDoc = await idempotencyRef.get();
-    if (idempotencyDoc.exists) {
-      return NextResponse.json({ error: 'Duplicate request detected' }, { status: 409 });
+    if (idempotencyKey) {
+      const idempotencyRef = adminDb.collection('IdempotencyKeys').doc(idempotencyKey);
+      const idempotencyDoc = await idempotencyRef.get();
+      if (idempotencyDoc.exists) {
+        return NextResponse.json({ error: 'Duplicate request detected' }, { status: 409 });
+      }
     }
 
     // Upload to R2 if file exists
@@ -61,7 +81,7 @@ export async function POST(req: Request) {
       const now = new Date();
       const yyyy = now.getFullYear();
       const mm = String(now.getMonth() + 1).padStart(2, '0');
-      objectKey = `${companyCode}/receipts/${yyyy}/${mm}/${journalId}.jpg`;
+      objectKey = `${company_code_str}/receipts/${yyyy}/${mm}/${journalId}.jpg`;
 
       let s3Retries = 3;
       while (s3Retries > 0) {
@@ -87,18 +107,21 @@ export async function POST(req: Request) {
         const currentCoins = currentCompanyDoc.data()?.ai_token_balance ?? 0;
         if (currentCoins < 100) throw new Error('Insufficient coins during transaction');
 
-        const currentIdem = await t.get(idempotencyRef);
-        if (currentIdem.exists) throw new Error('Duplicate request detected during transaction');
+        if (idempotencyKey) {
+          const idempotencyRef = adminDb.collection('IdempotencyKeys').doc(idempotencyKey);
+          const currentIdem = await t.get(idempotencyRef);
+          if (currentIdem.exists) throw new Error('Duplicate request detected during transaction');
+
+          const expireAt = new Date();
+          expireAt.setDate(expireAt.getDate() + 1);
+          t.set(idempotencyRef, {
+            created_at: FieldValue.serverTimestamp(),
+            expireAt: expireAt,
+            company_code: company_code_str
+          });
+        }
 
         t.update(companyRef, { ai_token_balance: FieldValue.increment(-100) });
-        
-        const expireAt = new Date();
-        expireAt.setDate(expireAt.getDate() + 1);
-        t.set(idempotencyRef, {
-          created_at: FieldValue.serverTimestamp(),
-          expireAt: expireAt,
-          companyCode: companyCode
-        });
       });
     }
 
