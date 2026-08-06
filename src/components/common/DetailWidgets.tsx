@@ -71,7 +71,13 @@ export function ProgressWidget({ progress }: { progress: number }) {
 }
 
 // 3. Relation Widget (Premium Lists)
-export function RelationWidget({ items }: { items: { id: string, name: string, detail: string }[] }) {
+export function RelationWidget({ 
+  items, 
+  onItemClick 
+}: { 
+  items: { id: string, name: string, detail: string }[];
+  onItemClick?: (item: { id: string, name: string, detail: string }) => void;
+}) {
     const { t } = useLanguage();
   return (
     <div className="bg-white/70 dark:bg-neutral-900/70 backdrop-blur-xl border border-white/50 dark:border-white/10 rounded-3xl p-6 shadow-sm flex flex-col min-h-0 flex-1 group hover:shadow-md transition-shadow">
@@ -84,7 +90,13 @@ export function RelationWidget({ items }: { items: { id: string, name: string, d
           const isPdf = item.name.toLowerCase().includes('.pdf');
           const isComment = item.name.includes('코멘트');
           return (
-            <div key={item.id} className="group/item flex items-center gap-4 p-3.5 bg-white dark:bg-neutral-800/50 rounded-2xl border border-neutral-100 dark:border-neutral-700/50 hover:border-indigo-200 dark:hover:border-indigo-500/30 transition-all duration-300 hover:shadow-sm cursor-pointer hover:-translate-y-0.5">
+            <div 
+              key={item.id} 
+              onClick={() => onItemClick?.(item)}
+              className={`group/item flex items-center gap-4 p-3.5 bg-white dark:bg-neutral-800/50 rounded-2xl border border-neutral-100 dark:border-neutral-700/50 transition-all duration-300 ${
+                onItemClick ? "hover:border-indigo-200 dark:hover:border-indigo-500/30 hover:shadow-sm cursor-pointer hover:-translate-y-0.5" : ""
+              }`}
+            >
               <div className={`p-2.5 rounded-xl flex-shrink-0 transition-colors ${isPdf ? 'bg-red-50 text-red-500 dark:bg-red-500/10 dark:text-red-400' : isComment ? 'bg-amber-50 text-amber-500 dark:bg-amber-500/10 dark:text-amber-400' : 'bg-blue-50 text-blue-500 dark:bg-blue-500/10 dark:text-blue-400'}`}>
                 {isPdf ? <FileText className="w-4 h-4" /> : isComment ? <MessageSquare className="w-4 h-4" /> : <LinkIcon className="w-4 h-4" />}
               </div>
@@ -92,7 +104,9 @@ export function RelationWidget({ items }: { items: { id: string, name: string, d
                 <div className="font-bold text-sm text-neutral-900 dark:text-white truncate">{item.name}</div>
                 <div className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5 truncate">{item.detail}</div>
               </div>
-              <ChevronRight className="w-4 h-4 text-neutral-300 dark:text-neutral-600 group-hover/item:text-indigo-500 transition-colors transform group-hover/item:translate-x-1" />
+              {onItemClick && (
+                <ChevronRight className="w-4 h-4 text-neutral-300 dark:text-neutral-600 group-hover/item:text-indigo-500 transition-colors transform group-hover/item:translate-x-1" />
+              )}
             </div>
           )
         })}

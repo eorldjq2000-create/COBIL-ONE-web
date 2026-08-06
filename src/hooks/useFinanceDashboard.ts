@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { collection, query, where, getDocs, doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
@@ -54,6 +55,7 @@ export function useFinanceDashboard() {
           }
         } catch (e) {
           console.warn(`[FINANCE_DASHBOARD_WARN] Snapshot fetch failed for ${m.str}:`, e);
+          toast.error(`재무 스냅샷 로드 중 일부 실패: ${m.str}`);
         }
         return { revenue: 0, expenses: 0, str: m.str };
       });
@@ -94,6 +96,7 @@ export function useFinanceDashboard() {
         }
       } catch (err) {
         console.warn("[FINANCE_DASHBOARD_WARN] Real-time queries failed:", err);
+        toast.error("재무 실시간 거래내역 로드 실패");
       }
 
       monthlyData[currentMonth.str] = { rev: currentRev, cog: currentCogs };

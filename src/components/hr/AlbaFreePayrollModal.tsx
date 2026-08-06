@@ -37,6 +37,7 @@ export default function AlbaFreePayrollModal({
   const [memo, setMemo] = useState("");
   const [isDirectInput, setIsDirectInput] = useState(false);
   const [payCalcType, setPayCalcType] = useState("DAILY"); // 'DAILY' | 'HOURLY'
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // 1. 직원 선택 시 자동 이름 설정
   const handleStaffChange = (uid: string) => {
@@ -62,19 +63,27 @@ export default function AlbaFreePayrollModal({
     }
   }, [jobStartDate, jobEndDate]);
 
-  // 3. 실시간 급여 및 원천징수 세금 계산
+  // 3. 일당/시당/원천세 계산 로직
   useEffect(() => {
     const days = Number(workingDays || 0);
     const hours = Number(totalWorkingHours || 0);
     const rate = Number(wageRate || 0);
-    const calculatedBase = payCalcType === "HOURLY" ? (hours * rate) : (days * rate);
     
+    let calculatedBase = 0;
+    if (payCalcType === "DAILY") {
+      calculatedBase = days * rate;
+    } else {
+      calculatedBase = hours * rate;
+    }
+
     let calculatedDeduction = 0;
-    if (taxType === 'FREELANCER_3_3') {
-      calculatedDeduction = Math.floor(calculatedBase * 0.033 / 10) * 10;
-    } else if (taxType === 'FOUR_INSURANCES') {
-      const rateSum = (payrollSettings.nationalPension + payrollSettings.healthInsurance + payrollSettings.employmentInsurance + payrollSettings.incomeTaxRate) / 100;
-      calculatedDeduction = Math.floor(calculatedBase * rateSum / 10) * 10;
+    if (taxType === "FREELANCER_3_3") {
+      calculatedDeduction = Math.floor(calculatedBase * 0.033);
+    } else if (taxType === "PART_TIME_EMPLOYMENT") {
+      const rate4 = ((payrollSettings?.nationalPension || 4.5) + (payrollSettings?.healthInsurance || 3.545) + (payrollSettings?.employmentInsurance || 0.9)) / 100;
+      calculatedDeduction = Math.floor(calculatedBase * rate4);
+    } else {
+      calculatedDeduction = 0;
     }
 
     setBaseSalary(String(calculatedBase));
@@ -87,6 +96,9 @@ export default function AlbaFreePayrollModal({
       toast.error("직원명과 정확한 수당 수치(금액)를 입력해주세요.");
       return;
     }
+
+    if (isSubmitting) return;
+    setIsSubmitting(true);
 
     try {
       await onSubmit({
@@ -107,6 +119,8 @@ export default function AlbaFreePayrollModal({
       onClose();
     } catch (err) {
       toast.error("수당 등록에 실패했습니다.");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -304,14 +318,16 @@ export default function AlbaFreePayrollModal({
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 py-2.5 border border-gray-300 dark:border-neutral-700 rounded-xl text-sm font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-neutral-800 transition"
+              disabled={isSubmitting}
+              className="flex-1 py-2.5 border border-gray-300 dark:border-neutral-700 rounded-xl text-sm font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-neutral-800 transition disabled:opacity-50"
             >
               {t('취소')}</button>
             <button
               type="submit"
-              className="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold shadow-md shadow-indigo-500/20 transition"
+              disabled={isSubmitting}
+              className="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold shadow-md shadow-indigo-500/20 transition disabled:opacity-50 flex items-center justify-center gap-2"
             >
-              {t('수당 등록')}</button>
+              {isSubmitting ? "등록 중..." : t('수당 등록')}</button>
           </div>
         </form>
       </div>

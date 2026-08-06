@@ -39,6 +39,7 @@ export default function LeaveRequestModal({
   const [endDate, setEndDate] = useState("");
   const [reason, setReason] = useState("");
   const [leaveHours, setLeaveHours] = useState("1"); // 시간 연차용 기본 1시간
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -52,6 +53,9 @@ export default function LeaveRequestModal({
       toast.error("신청자명과 휴가 시작일을 정확하게 입력해주세요.");
       return;
     }
+
+    if (isSubmitting) return;
+    setIsSubmitting(true);
 
     try {
       const isHourLeave = type === '시간연차';
@@ -75,6 +79,8 @@ export default function LeaveRequestModal({
       setLeaveHours("1");
     } catch (err) {
       toast.error("휴가 신청에 실패했습니다.");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -177,14 +183,16 @@ export default function LeaveRequestModal({
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 py-2.5 border border-gray-300 dark:border-neutral-700 rounded-xl text-sm font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-neutral-800 transition"
+              disabled={isSubmitting}
+              className="flex-1 py-2.5 border border-gray-300 dark:border-neutral-700 rounded-xl text-sm font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-neutral-800 transition disabled:opacity-50"
             >
               {t('취소')}</button>
             <button
               type="submit"
-              className="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold shadow-md shadow-indigo-500/20 transition"
+              disabled={isSubmitting}
+              className="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold shadow-md shadow-indigo-500/20 transition disabled:opacity-50 flex items-center justify-center gap-2"
             >
-              {t('휴가 신청')}</button>
+              {isSubmitting ? "처리 중..." : t('휴가 신청')}</button>
           </div>
         </form>
       </div>

@@ -72,7 +72,7 @@ export default function QualityControlPage() {
           <span className="px-3 py-1 bg-red-500/10 text-red-500 font-bold text-xs rounded-full border border-red-500/20">{t('불량률')}: {defectRate}%</span>
         </header>
 
-        <div className="grid grid-cols-3 gap-4 text-xs font-bold">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs font-bold">
           <div className="p-4 bg-white dark:bg-neutral-900 border rounded-2xl flex justify-between items-center">
             <span>{t('총 검사 로트')}</span><span className="text-base text-blue-500">{totalLots}{t('건')}</span>
           </div>

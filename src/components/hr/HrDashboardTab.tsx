@@ -18,6 +18,7 @@ interface HrDashboardTabProps {
   setPayrollFilterMonth?: (m: string) => void;
   hrSnapshot?: any;
   isSnapshotLoading?: boolean;
+  loading?: boolean;
 }
 
 export function HrDashboardTab({
@@ -30,9 +31,23 @@ export function HrDashboardTab({
   payrollFilterMonth,
   setPayrollFilterMonth,
   hrSnapshot,
-  isSnapshotLoading
+  isSnapshotLoading,
+  loading = false
 }: HrDashboardTabProps) {
   const { t, formatCurrency } = useLanguage();
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="h-28 bg-neutral-100 dark:bg-neutral-800/60 rounded-2xl animate-pulse" />
+          ))}
+        </div>
+        <div className="h-64 bg-neutral-100 dark:bg-neutral-800/60 rounded-2xl animate-pulse" />
+      </div>
+    );
+  }
 
   // 총원 계장 집계 연산
   const totalStaffCount = allStaff.length;

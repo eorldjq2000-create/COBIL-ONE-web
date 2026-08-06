@@ -14,9 +14,10 @@ interface RelationItem {
 interface RelationWidgetProps {
   title?: string
   items: RelationItem[]
+  onItemClick?: (item: RelationItem) => void
 }
 
-export default function RelationWidget({ title = "연관 항목", items }: RelationWidgetProps) {
+export default function RelationWidget({ title = "연관 항목", items, onItemClick }: RelationWidgetProps) {
     const { t } = useLanguage();
   return (
     <div className="w-full flex flex-col p-4 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-sm transition-opacity duration-300 hover:opacity-95">
@@ -34,10 +35,15 @@ export default function RelationWidget({ title = "연관 항목", items }: Relat
           items.map((item) => (
             <div 
               key={item.id} 
-              className="flex items-center justify-between p-3 rounded-lg border border-neutral-100 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800/50 transition-colors cursor-pointer group"
+              onClick={() => onItemClick?.(item)}
+              className={`flex items-center justify-between p-3 rounded-lg border border-neutral-100 dark:border-neutral-800 transition-colors group ${
+                onItemClick ? "hover:bg-neutral-50 dark:hover:bg-neutral-800/50 cursor-pointer" : ""
+              }`}
             >
               <div className="flex flex-col gap-0.5 overflow-hidden">
-                <span className="text-sm font-medium text-neutral-900 dark:text-neutral-200 truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                <span className={`text-sm font-medium text-neutral-900 dark:text-neutral-200 truncate transition-colors ${
+                  onItemClick ? "group-hover:text-blue-600 dark:group-hover:text-blue-400" : ""
+                }`}>
                   {item.title}
                 </span>
                 {item.subtitle && (

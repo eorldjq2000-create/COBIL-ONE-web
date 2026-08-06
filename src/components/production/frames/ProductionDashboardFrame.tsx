@@ -9,6 +9,8 @@ import { useLanguage } from "@/contexts/LanguageContext";
 
 import { MesWeatherWidget } from '@/components/common/MesWeatherWidget';
 
+import { useRouter } from 'next/navigation';
+
 interface ProductionDashboardFrameProps {
   boms: any[]
   orders: any[]
@@ -18,6 +20,7 @@ interface ProductionDashboardFrameProps {
 
 export default function ProductionDashboardFrame({ boms = [], orders = [], snapshotData, onWeatherFetched }: ProductionDashboardFrameProps) {
   const { t } = useLanguage();
+  const router = useRouter();
 
   const effectiveBoms = boms.length > 0 ? boms : [
     { id: "b-1", name: "스마트 제어 메인 기판 레시피", category: "전자" },
@@ -129,6 +132,7 @@ export default function ProductionDashboardFrame({ boms = [], orders = [], snaps
                 subtitle: `${o.product_name || '미상'} - ${o.target_qty || 0}${o.unit || '개'}`,
                 value: o.status === 'COMPLETED' ? '완료' : o.status === 'IN_PROGRESS' ? '진행중' : '대기중'
               }))}
+              onItemClick={(item) => router.push(`/production?tab=orders&focus=${item.id}`)}
             />
             {/* AuditLogWidget Placeholder to match Warehouse layout */}
             <div className="w-full flex flex-col p-4 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-sm transition-opacity duration-300 hover:opacity-95">

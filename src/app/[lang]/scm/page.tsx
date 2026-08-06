@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import TradeLcInfoWidget from "@/components/SCM/TradeLcInfoWidget";
+import { toast } from 'sonner';
 
 function ScmDashboardContent() {
   const { t } = useLanguage();
@@ -70,6 +71,7 @@ function ScmDashboardContent() {
         });
       } catch (err) {
         console.error("SCM KPI Fetch error:", err);
+        toast.error("SCM 지표 데이터를 불러오는 중 오류가 발생했습니다.");
       } finally {
         setLoading(false);
       }

@@ -28,6 +28,7 @@ export default function BranchManagementModal({
   const [newBranchName, setNewBranchName] = useState("");
   const [editingBranch, setEditingBranch] = useState<string | null>(null);
   const [editingBranchName, setEditingBranchName] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleAdd = async () => {
     const trimmed = newBranchName.trim();
@@ -36,11 +37,15 @@ export default function BranchManagementModal({
       toast.error("이미 존재하는 지점명입니다.");
       return;
     }
+    if (isSubmitting) return;
+    setIsSubmitting(true);
     try {
       await onAddBranch(trimmed);
       setNewBranchName("");
     } catch (err: any) {
       toast.error(err.message || "지점 추가 실패");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -88,15 +93,16 @@ export default function BranchManagementModal({
             type="text"
             value={newBranchName}
             onChange={e => setNewBranchName(e.target.value)}
-            onKeyDown={e => e.key === 'Enter' && handleAdd()}
+            onKeyDown={e => e.key === 'Enter' && !isSubmitting && handleAdd()}
             placeholder={t('새 지점 이름 입력 (예: 강남지점)')}
             className="flex-1 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent text-gray-800 dark:text-white focus:outline-none focus:border-indigo-500"
           />
           <button
             onClick={handleAdd}
-            className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 font-bold text-sm whitespace-nowrap shadow-md shadow-indigo-500/20"
+            disabled={isSubmitting}
+            className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 font-bold text-sm whitespace-nowrap shadow-md shadow-indigo-500/20 disabled:opacity-50"
           >
-            {t('추가')}</button>
+            {isSubmitting ? "추가 중..." : t('추가')}</button>
         </div>
 
         {/* 등록된 지점 목록 */}

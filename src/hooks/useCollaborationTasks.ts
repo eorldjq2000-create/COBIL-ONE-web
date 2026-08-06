@@ -74,6 +74,7 @@ export function useCollaborationTasks() {
       setLoadingTasks(false);
     }, (err) => {
       console.error("Tasks sync error:", err);
+      toast.error("협업 업무 목록 수신 실패");
       setLoadingTasks(false);
     });
 
