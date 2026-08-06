@@ -21,6 +21,9 @@ interface HrPayrollTabProps {
   toggleBranch: (branch: string) => void;
   canViewAllPayroll: boolean;
   isDirectorOrAbove: boolean;
+  allStaff?: any[];
+  payrollSettings?: any;
+  onSubmitPayroll?: (data: any) => Promise<void>;
   onSelectPayroll: (p: any) => void;
   onTogglePaid: (id: string, currentStatus: string) => void;
   onSavePayday: (e: React.FocusEvent<HTMLInputElement>) => void;
@@ -41,6 +44,9 @@ export function HrPayrollTab({
   toggleBranch,
   canViewAllPayroll,
   isDirectorOrAbove,
+  allStaff = [],
+  payrollSettings,
+  onSubmitPayroll,
   onSelectPayroll,
   onTogglePaid,
   onSavePayday,
@@ -53,7 +59,13 @@ export function HrPayrollTab({
 
   return (
     <div className="space-y-4">
-      <AlbaFreePayrollModal isOpen={showAlbaModal} onClose={() => setShowAlbaModal(false)} />
+      <AlbaFreePayrollModal
+        isOpen={showAlbaModal}
+        onClose={() => setShowAlbaModal(false)}
+        allStaff={allStaff}
+        payrollSettings={payrollSettings}
+        onSubmit={onSubmitPayroll}
+      />
 
       {payday && new Date().getDate() === Number(payday) && (
         <div className="bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400 p-4 rounded-xl border border-blue-100 dark:border-blue-900 flex items-center gap-3 shadow-sm">

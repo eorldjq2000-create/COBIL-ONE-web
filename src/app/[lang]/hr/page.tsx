@@ -172,6 +172,9 @@ function HRContent() {
               toggleBranch={hr.toggleBranch}
               canViewAllPayroll={Boolean(hr.canViewAllPayroll)}
               isDirectorOrAbove={Boolean(hr.isDirectorOrAbove)}
+              allStaff={hr.allStaff}
+              payrollSettings={hr.payrollSettings}
+              onSubmitPayroll={hr.handlePayroll}
               onSelectPayroll={(p) => {
                 hr.setSelectedPayroll(p);
                 hr.setShowPayStubViewer(true);
