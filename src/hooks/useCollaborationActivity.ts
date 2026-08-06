@@ -24,12 +24,6 @@ export function useCollaborationActivity() {
   const [loadingActivities, setLoadingActivities] = useState(true);
 
   useEffect(() => {
-    if (isDemoMode) {
-      setActivities(DEMO_ACTIVITIES as ActivityItem[]);
-      setLoadingActivities(false);
-      return;
-    }
-
     if (!db || !appUser?.company_code) {
       setLoadingActivities(false);
       return;
@@ -56,7 +50,11 @@ export function useCollaborationActivity() {
     );
 
     return () => unsubscribe();
-  }, [appUser?.company_code, isDemoMode]);
+  }, [appUser?.company_code]);
 
-  return { activities, loadingActivities };
+  const finalActivities = isDemoMode
+    ? [...(DEMO_ACTIVITIES as ActivityItem[]), ...activities].slice(0, 8)
+    : activities;
+
+  return { activities: finalActivities, loadingActivities };
 }

@@ -28,21 +28,6 @@ export function useCompanyEvents() {
   const [loadingEvents, setLoadingEvents] = useState(true);
 
   useEffect(() => {
-    if (!appUser?.company_code && !isDemoMode) {
-      setLoadingEvents(false);
-      return;
-    }
-
-    if (isDemoMode) {
-      const demoList = getDemoEvents(appUser?.user_name || "데모 사용자") as any;
-      const companyWideEvents = demoList.filter(
-        (e: any) => e.branch_id === "공통" || e.branch_id === "common"
-      );
-      setEvents(companyWideEvents);
-      setLoadingEvents(false);
-      return;
-    }
-
     if (!db || !appUser?.company_code) {
       setLoadingEvents(false);
       return;
@@ -73,7 +58,13 @@ export function useCompanyEvents() {
     );
 
     return () => unsubscribe();
-  }, [appUser?.company_code, appUser?.user_name, isDemoMode]);
+  }, [appUser?.company_code]);
 
-  return { events, loadingEvents };
+  const demoList = getDemoEvents(appUser?.user_name || "데모 사용자") as any[];
+  const companyWideDemoEvents = demoList.filter(
+    (e: any) => e.branch_id === "공통" || e.branch_id === "common"
+  );
+  const finalEvents = isDemoMode ? [...companyWideDemoEvents, ...events] : events;
+
+  return { events: finalEvents, loadingEvents };
 }

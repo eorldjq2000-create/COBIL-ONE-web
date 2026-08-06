@@ -58,11 +58,6 @@ export default function DashboardCalendar() {
     if (!db || !appUser?.company_code) return
     const company_code = appUser.company_code
 
-    if (isDemoMode) {
-      setEvents(getDemoEvents(appUser?.user_name || "데모 사용자") as any)
-      return
-    }
-
     const q = query(
       collection(db, "Companies", company_code, "Events")
     )
@@ -76,7 +71,7 @@ export default function DashboardCalendar() {
     })
 
     return () => unsubscribe()
-  }, [appUser?.company_code, currentDate, isDemoMode])
+  }, [appUser?.company_code, currentDate])
 
   const getDaysInMonth = (year: number, month: number) => {
     return new Date(year, month + 1, 0).getDate()
@@ -215,10 +210,13 @@ export default function DashboardCalendar() {
     }
   })
 
-  const dayNames = ["일", "월", "화", "수", "목", "금", "토"]
-  
+  const dayNames = ["일", "월", "화", "수", "목", "금", "토"];
+
+  const demoEvents = (isDemoMode ? getDemoEvents(appUser?.user_name || "데모 사용자") : []) as AppEvent[];
+  const allEffectiveEvents = isDemoMode ? [...demoEvents, ...events] : events;
+
   // Filter events based on active tab
-  const filteredEvents = events.filter(e => {
+  const filteredEvents = allEffectiveEvents.filter(e => {
     if (activeTab === 'branch') {
       const userBranch = (appUser as any)?.branch_id || appUser?.branch || "HQ";
       return e.branch_id === "공통" || e.branch_id === "common" || e.branch_id === userBranch;

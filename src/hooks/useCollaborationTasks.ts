@@ -40,10 +40,6 @@ export function useCollaborationTasks() {
   // 1. 지점 목록 가져오기
   useEffect(() => {
     if (!appUser?.company_code) return;
-    if (isDemoMode) {
-      setBranches(DEMO_BRANCHES);
-      return;
-    }
     let isCancelled = false;
     (async () => {
       try {
@@ -53,23 +49,21 @@ export function useCollaborationTasks() {
         });
         if (res.ok) {
           const data = await res.json();
-          if (!isCancelled) setBranches(data.branches || []);
+          const normalizedBranches = (data.branches || []).map((b: any) =>
+            typeof b === "string" ? { id: b, name: b } : b
+          );
+          if (!isCancelled) setBranches(normalizedBranches);
         }
       } catch (e) {
         console.error("Failed to fetch branches:", e);
       }
     })();
     return () => { isCancelled = true; };
-  }, [appUser?.company_code, isDemoMode]);
+  }, [appUser?.company_code]);
 
   // 2. Tasks 실시간 구독
   useEffect(() => {
     if (!appUser?.company_code) {
-      setLoadingTasks(false);
-      return;
-    }
-    if (isDemoMode) {
-      setTasks(DEMO_TASKS as any);
       setLoadingTasks(false);
       return;
     }
@@ -84,7 +78,7 @@ export function useCollaborationTasks() {
     });
 
     return () => unsub();
-  }, [appUser?.company_code, isDemoMode]);
+  }, [appUser?.company_code]);
 
   // Task 신규 등록
   const handleCreateTask = async (e: React.FormEvent) => {
@@ -130,7 +124,8 @@ export function useCollaborationTasks() {
   // Task 상태 변경
   const handleToggleTaskStatus = async (taskId: string, currentStatus: string) => {
     if (!appUser?.company_code) return;
-    const targetTask = tasks.find(tItem => tItem.id === taskId);
+    const effectiveTasks = isDemoMode ? [...DEMO_TASKS as any, ...tasks] : tasks;
+    const targetTask = effectiveTasks.find(tItem => tItem.id === taskId);
     const nextStatus = currentStatus === "IN_PROGRESS" ? "COMPLETED" : currentStatus === "COMPLETED" ? "PENDING" : "IN_PROGRESS";
     try {
       await updateDoc(doc(db, "Companies", appUser.company_code, "Tasks", taskId), {
@@ -154,10 +149,13 @@ export function useCollaborationTasks() {
     }
   };
 
+  const finalTasks = isDemoMode ? [...(DEMO_TASKS as any[]), ...tasks] : tasks;
+  const finalBranches = isDemoMode ? [...DEMO_BRANCHES, ...branches] : branches;
+
   return {
-    tasks,
+    tasks: finalTasks,
     loadingTasks,
-    branches,
+    branches: finalBranches,
     newBranchId,
     setNewBranchId,
     isTaskModalOpen,
