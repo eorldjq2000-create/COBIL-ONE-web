@@ -1,5 +1,5 @@
 import { useState, useEffect, useDeferredValue, useMemo } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { collection, query, where, onSnapshot, doc, getDocs, collectionGroup } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
@@ -34,6 +34,7 @@ export type DashboardTabType = 'ai' | 'calendar' | 'inventory';
 
 export function useMydbDashboard() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { appUser, currentViewBranchId } = useAuth();
   const { isDemoMode } = useFeatureFlags();
   const { t } = useLanguage();
@@ -413,16 +414,13 @@ export function useMydbDashboard() {
     };
   }, [appUser?.company_code, lists]);
 
-  // Synchronize dashboardTab from URL query params on mount
+  // Synchronize dashboardTab from URL query params reactively
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      const tab = params.get('tab');
-      if (tab === 'calendar' || tab === 'inventory' || tab === 'ai') {
-        setDashboardTab(tab as any);
-      }
+    const tab = searchParams?.get('tab');
+    if (tab === 'calendar' || tab === 'inventory' || tab === 'ai') {
+      setDashboardTab(tab as any);
     }
-  }, []);
+  }, [searchParams]);
 
   // Search and Sorting calculations
   const deferredAllItemsSearch = useDeferredValue(allItemsSearch);

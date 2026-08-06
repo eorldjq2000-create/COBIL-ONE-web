@@ -23,7 +23,24 @@ export default function SnapScrollContainer({ children, onSnapChange, initialId,
 
   // Virtualization: 현재 활성화된 슬라이드와 앞뒤 슬라이드만 렌더링
   const childrenArray = useMemo(() => React.Children.toArray(children), [children])
-  
+
+  const activeIndex = useMemo(() => {
+    return childrenArray.findIndex(
+      (child) => React.isValidElement(child) && (child.props as any)?.id === activeId
+    )
+  }, [childrenArray, activeId])
+
+  // 활성 슬라이드 기준 앞뒤 1개까지만 실제 콘텐츠 마운트, 나머지는 껍데기(높이/id/스냅정렬만 유지)로 대체
+  const renderedChildren = useMemo(() => {
+    return childrenArray.map((child, index) => {
+      if (!React.isValidElement(child)) return child
+      const isNear = activeIndex === -1 || Math.abs(index - activeIndex) <= 1
+      if (isNear) return child
+      // 원래 section의 id/className/style(h-[100dvh], scrollSnapAlign 등)은 그대로 두고 내부 콘텐츠만 비움
+      return React.cloneElement(child, { key: (child as any).key ?? (child.props as any)?.id }, null)
+    })
+  }, [childrenArray, activeIndex])
+
   useEffect(() => {
     if (typeof window !== "undefined") {
       const saved = localStorage.getItem("enable_scroll_snap")
@@ -202,7 +219,7 @@ export default function SnapScrollContainer({ children, onSnapChange, initialId,
         }
       }}
     >
-      {children}
+      {renderedChildren}
     </div>
   )
 }

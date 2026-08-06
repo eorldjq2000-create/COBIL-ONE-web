@@ -267,6 +267,7 @@ function ScmDashboardContent() {
 
 // 릴스형 스크롤에 통합될 SCM 하위 모듈들 임포트
 import SnapScrollContainer from "@/components/common/SnapScrollContainer";
+import Footer from "@/components/Footer";
 import ScmClientWrapper from "./ScmClientWrapper";
 import EstimatesContent from "@/app/[lang]/orders/estimates/page";
 import PurchaseOrdersContent from "@/app/[lang]/orders/purchase-orders/page";
@@ -373,23 +374,33 @@ function ScmFeed() {
     }
   ];
 
-  useEffect(() => {
-    if (activeTab && TAB_TO_FRAME[activeTab]) {
-      const element = document.getElementById(TAB_TO_FRAME[activeTab]);
-      if (element) {
-        element.scrollIntoView({ behavior: 'smooth' });
-      }
+  const handleSnapChange = (id: string) => {
+    const route = id.replace('scm-', '');
+    const newUrl = route === 'dashboard' ? '/scm' : `/scm?tab=${route}`;
+    if (window.location.pathname + window.location.search !== newUrl) {
+      router.replace(newUrl, { scroll: false });
     }
-  }, [activeTab]);
-
-  const currentItem = useMemo(() => {
-    return scmItems.find(item => item.id === initialId) || scmItems[0];
-  }, [initialId, scmItems]);
+  };
 
   return (
-    <div className="w-full space-y-6">
-      {currentItem.content}
-    </div>
+    <SnapScrollContainer initialId={initialId} onSnapChange={handleSnapChange}>
+      {scmItems.map(item => (
+        <section 
+          key={item.id} 
+          id={item.id} 
+          className="w-full h-[100dvh] shrink-0 overflow-hidden" 
+          style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
+        >
+          <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8 space-y-6">
+            {item.content}
+            <div className="h-[200px] shrink-0 w-full" />
+          </main>
+        </section>
+      ))}
+      <section id="scm-footer" className="w-full shrink-0 bg-gray-900" style={{ scrollSnapAlign: "end" }}>
+        <Footer />
+      </section>
+    </SnapScrollContainer>
   );
 }
 

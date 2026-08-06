@@ -294,7 +294,7 @@ export default function SidebarMenuList({
       subItems: [
         { key: "dashboard", href: "/collaboration", label: t('sub.collaboration.dashboard') },
         { key: "meetings", href: "/meetings", label: t('nav.meetings') },
-        { key: "notice", href: "/collaboration?tab=notice", label: t('sub.collaboration.notice') }
+        { key: "calendar", href: "/dashboard?tab=calendar", label: t('sub.collaboration.calendar') || '회사 공용캘린더' }
       ]
     }
   ]

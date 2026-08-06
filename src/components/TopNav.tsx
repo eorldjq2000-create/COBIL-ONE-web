@@ -99,7 +99,7 @@ function TopNavInner({ onOpenSearch, isSidebarOpen = true }: TopNavProps) {
     // 7. 협업목록
     if (path.startsWith('/collaboration') || path.startsWith('/meetings')) {
       if (path.startsWith('/meetings')) return [safeT('nav.collaboration', '협업목록'), safeT('nav.meetings', '온라인 회의 (AI)')];
-      if (tab === 'notice' || tab === 'calendar') return [safeT('nav.collaboration', '협업목록'), safeT('sub.collaboration.notice', '전사 공통 캘린더 & 공지')];
+      if (tab === 'calendar' || tab === 'notice') return [safeT('nav.collaboration', '협업목록'), safeT('sub.collaboration.calendar', '회사 공용캘린더')];
       return [safeT('nav.collaboration', '협업목록'), safeT('sub.collaboration.dashboard', '팀 협업 대시보드')];
     }
 

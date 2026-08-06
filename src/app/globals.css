@@ -41,6 +41,7 @@ body {
   background: var(--background);
   color: var(--foreground);
   overflow-y: scroll; /* 스크롤바 공간 확보 (좌우 깜빡임 방지) */
+  word-break: keep-all; /* 한글 단어 단위 줄바꿈 유지 — 좁아질 때 글자 단위로 쪼개지는 것 방지 */
   transition: background 0.4s ease, color 0.4s ease;
 }
 
