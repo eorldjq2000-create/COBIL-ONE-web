@@ -1,26 +1,12 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { collection, query, onSnapshot } from "firebase/firestore";
-import { db, auth } from "@/lib/firebase";
+import { useState } from "react";
+import { auth } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Plus, Trash2, Pencil, Globe } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
-import { getDemoEvents } from "@/lib/demoData";
-
-interface CompanyEvent {
-  id: string;
-  title: string;
-  description: string;
-  date: string; // YYYY-MM-DD
-  end_date?: string; // YYYY-MM-DD
-  color: string;
-  created_by: string;
-  uid?: string;
-  branch_id?: string;
-}
+import { useCompanyEvents, CompanyEvent } from "@/hooks/useCompanyEvents";
 
 const COLORS = [
   { id: "blue", class: "bg-blue-500", label: "파랑 (일반)" },
@@ -33,9 +19,8 @@ const COLORS = [
 export default function CompanyCalendar() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
-  const { isDemoMode } = useFeatureFlags();
+  const { events } = useCompanyEvents();
   const [currentDate, setCurrentDate] = useState(new Date());
-  const [events, setEvents] = useState<CompanyEvent[]>([]);
 
   // Modal state
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -46,37 +31,6 @@ export default function CompanyCalendar() {
   const [newEventEndDate, setNewEventEndDate] = useState("");
   const [newEventColor, setNewEventColor] = useState("purple");
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!db || !appUser?.company_code) return;
-    const company_code = appUser.company_code;
-
-    if (isDemoMode) {
-      const demoList = getDemoEvents(appUser?.user_name || "데모 사용자") as any;
-      const companyWideEvents = demoList.filter(
-        (e: any) => e.branch_id === "공통" || e.branch_id === "common"
-      );
-      setEvents(companyWideEvents);
-      return;
-    }
-
-    const q = query(collection(db, "Companies", company_code, "Events"));
-
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const loadedEvents = snapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-      })) as CompanyEvent[];
-
-      // 회사 공용 캘린더: branch_id === '공통' 또는 'common' 전사 공개 일정만 필터링
-      const companyWideEvents = loadedEvents.filter(
-        (e) => e.branch_id === "공통" || e.branch_id === "common"
-      );
-      setEvents(companyWideEvents);
-    });
-
-    return () => unsubscribe();
-  }, [appUser?.company_code, isDemoMode]);
 
   const getDaysInMonth = (year: number, month: number) => new Date(year, month + 1, 0).getDate();
   const getFirstDayOfMonth = (year: number, month: number) => new Date(year, month, 1).getDay();
