@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { auth } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase";
+import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 import { useAuth } from "@/contexts/AuthContext";
-import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Plus, Trash2, Pencil, Globe } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Plus, Trash2, Pencil, Globe, Video } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useCompanyEvents, CompanyEvent } from "@/hooks/useCompanyEvents";
@@ -18,6 +20,7 @@ const COLORS = [
 ];
 
 export default function CompanyCalendar() {
+  const router = useRouter();
   const { t } = useLanguage();
   const { appUser } = useAuth();
   const { events } = useCompanyEvents();
@@ -31,6 +34,7 @@ export default function CompanyCalendar() {
   const [newEventStartDate, setNewEventStartDate] = useState("");
   const [newEventEndDate, setNewEventEndDate] = useState("");
   const [newEventColor, setNewEventColor] = useState("purple");
+  const [isMeetingRoom, setIsMeetingRoom] = useState(false);
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
 
   const getDaysInMonth = (year: number, month: number) => new Date(year, month + 1, 0).getDate();
@@ -53,6 +57,7 @@ export default function CompanyCalendar() {
     setNewEventTitle("");
     setNewEventDesc("");
     setNewEventColor("purple");
+    setIsMeetingRoom(false);
     setIsModalOpen(true);
   };
 
@@ -63,6 +68,7 @@ export default function CompanyCalendar() {
     setNewEventStartDate(ev.date);
     setNewEventEndDate(ev.end_date || ev.date);
     setNewEventColor(ev.color);
+    setIsMeetingRoom(Boolean(ev.is_meeting));
   };
 
   const handleSaveEvent = async () => {
@@ -81,6 +87,22 @@ export default function CompanyCalendar() {
     }
 
     try {
+      let createdMeetingId: string | undefined = undefined;
+
+      // 신규 등록 + 화상회의 연결 체크 시 Meetings 문서 먼저 선 생성 (status="ongoing")
+      if (!editingEventId && isMeetingRoom) {
+        const meetingRef = await addDoc(collection(db, "Companies", company_code, "Meetings"), {
+          title: newEventTitle.trim(),
+          time: "종일",
+          host: appUser?.user_name || "담당자",
+          status: "ongoing",
+          date: newEventStartDate,
+          aiSummary: "WebSpeech AI 실시간 회의록 대기 중입니다.",
+          created_at: serverTimestamp(),
+        });
+        createdMeetingId = meetingRef.id;
+      }
+
       const token = await auth.currentUser?.getIdToken();
       const res = await fetch("/api/collaboration/calendar", {
         method: "POST",
@@ -95,6 +117,7 @@ export default function CompanyCalendar() {
             end_date: newEventEndDate || newEventStartDate,
             color: newEventColor,
             branch_id: "공통", // 전사 공유 일정으로 자동 설정
+            ...(isMeetingRoom && createdMeetingId ? { is_meeting: true, meeting_id: createdMeetingId } : {}),
           },
         }),
       });
@@ -250,14 +273,22 @@ export default function CompanyCalendar() {
                       {dayEvents.map((ev) => (
                         <div
                           key={ev.id}
-                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded text-white truncate shadow-2xs ${
+                          onClick={(e) => {
+                            if (ev.is_meeting && ev.meeting_id) {
+                              e.stopPropagation();
+                              router.push(`/meetings/${ev.meeting_id}`);
+                            }
+                          }}
+                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded text-white truncate shadow-2xs flex items-center gap-1 ${
                             ev.color === "red" ? "bg-red-500" :
                             ev.color === "green" ? "bg-emerald-500" :
                             ev.color === "orange" ? "bg-orange-500" :
                             ev.color === "purple" ? "bg-purple-600" : "bg-blue-500"
-                          }`}
+                          } ${ev.is_meeting ? "cursor-pointer hover:opacity-90 ring-1 ring-white/50" : ""}`}
+                          title={ev.is_meeting ? "클릭 시 화상회의실로 이동" : ev.title}
                         >
-                          {ev.title}
+                          {ev.is_meeting && <Video className="w-3 h-3 shrink-0" />}
+                          <span className="truncate">{ev.title}</span>
                         </div>
                       ))}
                     </div>
@@ -340,6 +371,23 @@ export default function CompanyCalendar() {
                   ))}
                 </div>
               </div>
+
+              {!editingEventId && (
+                <div className="pt-1">
+                  <label className="flex items-center gap-2 cursor-pointer p-2.5 bg-purple-50/50 dark:bg-purple-950/20 border border-purple-200 dark:border-purple-900/50 rounded-xl">
+                    <input
+                      type="checkbox"
+                      checked={isMeetingRoom}
+                      onChange={(e) => setIsMeetingRoom(e.target.checked)}
+                      className="w-4 h-4 text-purple-600 rounded focus:ring-purple-500 cursor-pointer"
+                    />
+                    <Video className="w-4 h-4 text-purple-600 shrink-0" />
+                    <span className="text-xs font-bold text-purple-900 dark:text-purple-300">
+                      {t('이 일정을 화상회의(채팅룸)로 연결')}
+                    </span>
+                  </label>
+                </div>
+              )}
 
               {/* 기존 등록된 일정 목록 */}
               {selectedDateEvents.length > 0 && (

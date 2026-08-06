@@ -291,8 +291,7 @@ export default function SidebarMenuList({
         { key: "dashboard", href: "/collaboration", label: t('sub.collaboration.dashboard') },
         { key: "tasks", href: "/collaboration?tab=tasks", label: t('sub.collaboration.tasks') || 'Task 목록' },
         { key: "branches", href: "/collaboration?tab=branches", label: t('sub.collaboration.branches') || '지점별 업무 현황' },
-        { key: "calendar", href: "/collaboration?tab=calendar", label: t('sub.collaboration.calendar') || '회사 달력' },
-        { key: "meetings", href: "/meetings", label: t('nav.meetings') }
+        { key: "calendar", href: "/collaboration?tab=calendar", label: t('sub.collaboration.calendar') || '회사 달력' }
       ]
     }
   ]

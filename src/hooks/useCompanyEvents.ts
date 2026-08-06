@@ -17,6 +17,8 @@ export interface CompanyEvent {
   created_by: string;
   uid?: string;
   branch_id?: string;
+  is_meeting?: boolean;
+  meeting_id?: string;
 }
 
 export function useCompanyEvents() {
