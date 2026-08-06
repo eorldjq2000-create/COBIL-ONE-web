@@ -220,6 +220,7 @@ export default function SidebarMenuList({
         { key: "orders", href: "/production?tab=orders", label: t('sub.production.orders') },
         { key: "equipment", href: "/production/equipment", label: t('sub.production.equipment') || '설비 ․ 예지보전' },
         { key: "qc", href: "/production/qc", label: t('sub.production.qc') || '품질검사 (QC)' },
+        { key: "shifts", href: "/production/shifts", label: t('sub.production.shifts') || '교대근무 관리' },
         { key: "mrp", href: "/production?tab=mrp", label: t('sub.production.mrp') || '자재소요량 (MRP)' },
         { key: "shadow-tracker", href: "/production/shadow-tracker", label: t('sub.production.shadow') }
       ]
