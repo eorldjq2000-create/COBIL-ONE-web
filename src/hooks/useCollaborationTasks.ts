@@ -43,6 +43,7 @@ export function useCollaborationTasks() {
       setBranches(DEMO_BRANCHES);
       return;
     }
+    let isCancelled = false;
     (async () => {
       try {
         const token = await auth.currentUser?.getIdToken();
@@ -51,12 +52,13 @@ export function useCollaborationTasks() {
         });
         if (res.ok) {
           const data = await res.json();
-          setBranches(data.branches || []);
+          if (!isCancelled) setBranches(data.branches || []);
         }
       } catch (e) {
         console.error("Failed to fetch branches:", e);
       }
     })();
+    return () => { isCancelled = true; };
   }, [appUser?.company_code, isDemoMode]);
 
   // 2. Tasks 실시간 구독
