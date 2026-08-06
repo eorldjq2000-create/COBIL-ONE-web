@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { db } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase";
 import { collection, query, onSnapshot, orderBy, addDoc, updateDoc, doc, serverTimestamp } from "firebase/firestore";
 import { toast } from "react-hot-toast";
 
@@ -13,6 +13,7 @@ export interface TaskItem {
   assignee: string;
   status: "IN_PROGRESS" | "COMPLETED" | "PENDING";
   dueDate: string;
+  branch_id?: string;
   created_at?: any;
 }
 
@@ -23,11 +24,33 @@ export function useCollaborationTasks() {
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [loadingTasks, setLoadingTasks] = useState(true);
 
+  const [branches, setBranches] = useState<{ id: string; name: string }[]>([]);
+  const [newBranchId, setNewBranchId] = useState<string>("공통");
+
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newAssignee, setNewAssignee] = useState(appUser?.user_name || "");
   const [newDueDate, setNewDueDate] = useState(new Date().toISOString().split("T")[0]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // 1. 지점 목록 가져오기
+  useEffect(() => {
+    if (!appUser?.company_code) return;
+    (async () => {
+      try {
+        const token = await auth.currentUser?.getIdToken();
+        const res = await fetch("/api/companies/branches", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setBranches(data.branches || []);
+        }
+      } catch (e) {
+        console.error("Failed to fetch branches:", e);
+      }
+    })();
+  }, [appUser?.company_code]);
 
   // 2. Tasks 실시간 구독
   useEffect(() => {
@@ -62,6 +85,7 @@ export function useCollaborationTasks() {
         assignee: newAssignee || appUser?.user_name || "담당자",
         status: "IN_PROGRESS",
         dueDate: newDueDate,
+        branch_id: newBranchId || "공통",
         created_at: serverTimestamp()
       });
       toast.success(t('신규 Task가 등록되었습니다.'));
@@ -93,6 +117,9 @@ export function useCollaborationTasks() {
   return {
     tasks,
     loadingTasks,
+    branches,
+    newBranchId,
+    setNewBranchId,
     isTaskModalOpen,
     setIsTaskModalOpen,
     newTitle,

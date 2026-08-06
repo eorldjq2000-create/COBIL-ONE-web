@@ -14,6 +14,9 @@ interface TaskModalProps {
   setNewAssignee: (val: string) => void;
   newDueDate: string;
   setNewDueDate: (val: string) => void;
+  newBranchId?: string;
+  setNewBranchId?: (val: string) => void;
+  branches?: { id: string; name: string }[];
   isSubmitting: boolean;
 }
 
@@ -27,6 +30,9 @@ export default function TaskModal({
   setNewAssignee,
   newDueDate,
   setNewDueDate,
+  newBranchId = "공통",
+  setNewBranchId,
+  branches = [],
   isSubmitting,
 }: TaskModalProps) {
   const { t } = useLanguage();
@@ -68,6 +74,20 @@ export default function TaskModal({
               placeholder={t('담당자 이름 또는 부서명')}
               className="w-full px-3 py-2 text-sm bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-neutral-600 dark:text-neutral-400 mb-1">{t('담당 지점')}</label>
+            <select 
+              value={newBranchId} 
+              onChange={(e) => setNewBranchId && setNewBranchId(e.target.value)} 
+              className="w-full px-3 py-2 text-sm bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="공통">{t('전사 공통')}</option>
+              {branches.map(b => (
+                <option key={b.id} value={b.id}>{b.name}</option>
+              ))}
+            </select>
           </div>
 
           <div>

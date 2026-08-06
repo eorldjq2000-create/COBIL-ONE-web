@@ -24,6 +24,9 @@ function CollaborationContent() {
   const {
     tasks,
     loadingTasks,
+    branches,
+    newBranchId,
+    setNewBranchId,
     isTaskModalOpen,
     setIsTaskModalOpen,
     newTitle,
@@ -140,7 +143,37 @@ function CollaborationContent() {
           </main>
         </section>
 
-        {/* Frame 3: 회사 공용 캘린더 */}
+        {/* Frame 3: 전 지점 업무 현황판 */}
+        <section id="collab-branches" className="w-full h-[100dvh] shrink-0 overflow-hidden" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
+          <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8 space-y-6">
+            <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-6 rounded-2xl shadow-sm space-y-4">
+              <h3 className="font-extrabold text-base text-neutral-900 dark:text-white flex items-center gap-2 border-b border-neutral-200 dark:border-neutral-800 pb-4">
+                <Building2 className="w-5 h-5 text-indigo-500" />{t('전 지점 업무 현황')}
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {branches.map(b => {
+                  const branchTasks = tasks.filter(tItem => tItem.branch_id === b.id);
+                  const done = branchTasks.filter(tItem => tItem.status === "COMPLETED").length;
+                  const percent = branchTasks.length ? Math.round((done / branchTasks.length) * 100) : 0;
+                  return (
+                    <div key={b.id} className="p-4 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-2xl space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-sm text-neutral-900 dark:text-white">{b.name}</span>
+                        <span className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">{done}/{branchTasks.length} {t('완료')} ({percent}%)</span>
+                      </div>
+                      <div className="w-full h-2.5 bg-neutral-200 dark:bg-neutral-800 rounded-full overflow-hidden">
+                        <div className="h-full bg-emerald-500 transition-all duration-300" style={{ width: `${percent}%` }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="h-[200px] shrink-0 w-full" />
+          </main>
+        </section>
+
+        {/* Frame 4: 회사 공용 캘린더 */}
         <section id="collab-calendar" className="w-full h-[100dvh] shrink-0 overflow-hidden" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
           <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8">
             <CompanyCalendar />
@@ -163,6 +196,9 @@ function CollaborationContent() {
         setNewAssignee={setNewAssignee}
         newDueDate={newDueDate}
         setNewDueDate={setNewDueDate}
+        newBranchId={newBranchId}
+        setNewBranchId={setNewBranchId}
+        branches={branches}
         isSubmitting={isSubmitting}
       />
     </>
