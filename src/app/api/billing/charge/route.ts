@@ -1,13 +1,26 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
+import { verifyUser } from '@/lib/api-auth';
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
-    const { paymentKey, orderId, amount, companyCode } = await req.json();
+    const authResult = await verifyUser(req);
+    if (authResult.error || !authResult.userData) {
+      return NextResponse.json({ success: false, error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
+    }
+    const userCompanyCode = authResult.userData.company_code;
 
-    if (!paymentKey || !orderId || !amount || !companyCode) {
+    const { paymentKey, orderId, amount, company_code } = await req.json();
+
+    const targetCompanyCode = company_code || userCompanyCode;
+
+    if (!paymentKey || !orderId || !amount || !targetCompanyCode) {
       return NextResponse.json({ success: false, error: 'Missing required parameters' }, { status: 400 });
+    }
+
+    if (userCompanyCode !== targetCompanyCode) {
+      return NextResponse.json({ success: false, error: '🚨 [보안 거부] 타사 결제 충전 처리 권한이 없습니다.' }, { status: 403 });
     }
 
     // 1. UUID-based Idempotency Check (Firestore 'ProcessedPayments')
@@ -70,11 +83,11 @@ export async function POST(req: Request) {
         paymentKey,
         processedAt: kstDate.toISOString().replace('Z', '+09:00'),
         amount,
-        companyCode 
+        company_code: targetCompanyCode 
       });
       
       // Increment AI Tokens (Assuming 1 KRW = 10 Tokens for example)
-      const companyRef = adminDb.collection('Companies').doc(companyCode);
+      const companyRef = adminDb.collection('Companies').doc(targetCompanyCode);
       const incrementValue = amount * 10;
       // Ensure we use t.set with { merge: true } to prevent crash if company doc doesn't exist
       t.set(companyRef, {

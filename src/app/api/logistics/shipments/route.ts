@@ -1,21 +1,17 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/firebaseAdmin';
-import { headers } from 'next/headers';
-import { auth } from '@/lib/firebaseAdmin';
+import { verifyUser } from '@/lib/api-auth';
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
-    const authHeader = (await headers()).get('Authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json({ error: '인증 헤더가 유효하지 않습니다.' }, { status: 401 });
+    const authResult = await verifyUser(req);
+    if (authResult.error || !authResult.userData) {
+      return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
     }
+    const uid = authResult.uid;
+    const userCompanyCode = authResult.userData.company_code;
 
-    const token = authHeader.split('Bearer ')[1];
-    const decodedToken = await auth.verifyIdToken(token);
-    const uid = decodedToken.uid;
-    const companyCode = decodedToken.company_code;
-
-    if (!companyCode) {
+    if (!userCompanyCode) {
       return NextResponse.json({ error: '소속 회사 정보가 존재하지 않습니다.' }, { status: 403 });
     }
 
@@ -25,8 +21,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: '유효하지 않은 수주 출하 요청 데이터입니다.' }, { status: 400 });
     }
 
-    const shipmentRef = db.collection('Companies').doc(companyCode).collection('Shipments').doc();
-    const salesOrderRef = db.collection('Companies').doc(companyCode).collection('SalesOrders').doc(salesOrderId);
+    const shipmentRef = db.collection('Companies').doc(userCompanyCode).collection('Shipments').doc();
+    const salesOrderRef = db.collection('Companies').doc(userCompanyCode).collection('SalesOrders').doc(salesOrderId);
 
     await db.runTransaction(async (transaction) => {
       const salesOrderDoc = await transaction.get(salesOrderRef);

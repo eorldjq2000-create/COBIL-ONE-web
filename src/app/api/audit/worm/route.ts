@@ -1,7 +1,6 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/firebaseAdmin';
-import { headers } from 'next/headers';
-import { auth } from '@/lib/firebaseAdmin';
+import { verifyUser } from '@/lib/api-auth';
 import crypto from 'crypto';
 
 export interface AuditLogPayload {
@@ -20,19 +19,16 @@ function generateWORMHash(prevHash: string, payload: any, timestamp: string): st
   return crypto.createHash('sha256').update(dataString).digest('hex');
 }
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
-    const authHeader = (await headers()).get('Authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json({ error: '인증 헤더가 유효하지 않습니다.' }, { status: 401 });
+    const authResult = await verifyUser(req);
+    if (authResult.error || !authResult.userData) {
+      return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
     }
+    const uid = authResult.uid;
+    const userCompanyCode = authResult.userData.company_code;
 
-    const token = authHeader.split('Bearer ')[1];
-    const decodedToken = await auth.verifyIdToken(token);
-    const uid = decodedToken.uid;
-    const companyCode = decodedToken.company_code;
-
-    if (!companyCode) {
+    if (!userCompanyCode) {
       return NextResponse.json({ error: '소속 회사 정보가 누락되었습니다.' }, { status: 403 });
     }
 
@@ -42,7 +38,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: '유효하지 않은 감사 로그 데이터입니다.' }, { status: 400 });
     }
 
-    const logsRef = db.collection('Companies').doc(companyCode).collection('WORM_Audit_Logs');
+    const logsRef = db.collection('Companies').doc(userCompanyCode).collection('WORM_Audit_Logs');
     
     // 1. 이전 감사 로그의 무결성 체인 해시 조회
     const lastLogSnap = await logsRef.orderBy('timestamp', 'desc').limit(1).get();

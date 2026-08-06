@@ -1,15 +1,17 @@
-import { useAuth } from '@/contexts/AuthContext';
+import { auth } from '@/lib/firebase';
 
 /**
  * Custom API client hook for automatic Bearer token injection and 401 interceptor
  */
 export function useApiClient() {
-  const { appUser } = useAuth();
-
   return async (url: string, options: RequestInit = {}): Promise<Response> => {
     let token: string | null = null;
-    if (typeof window !== 'undefined') {
-      token = sessionStorage.getItem('cobil_auth_token') || localStorage.getItem('cobil_auth_token');
+    if (auth?.currentUser) {
+      try {
+        token = await auth.currentUser.getIdToken();
+      } catch (e) {
+        console.warn('[ApiClient] Failed to refresh Firebase token dynamically:', e);
+      }
     }
 
     const headers: Record<string, string> = {

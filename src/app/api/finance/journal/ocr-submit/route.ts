@@ -1,22 +1,20 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
+import { verifyUser } from '@/lib/api-auth';
 import { PutObjectCommand } from '@aws-sdk/client-s3';
 import { r2Client } from '@/lib/r2';
 import { v4 as uuidv4 } from 'uuid';
 import { FieldValue } from 'firebase-admin/firestore';
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
-    const authHeader = req.headers.get('authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const authResult = await verifyUser(req);
+    if (authResult.error || !authResult.userData) {
+      return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
     }
-    const token = authHeader.split('Bearer ')[1];
-    const decoded = await verifyFirebaseIdToken(token, process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || 'cobilone');
-    if (!decoded) {
-      return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
-    }
+    const verifiedUid = authResult.uid;
+    const verifiedUserData = authResult.userData;
+    const userCompanyCode = verifiedUserData.company_code;
 
     const idempotencyKey = req.headers.get('Idempotency-Key');
 
@@ -56,7 +54,11 @@ export async function POST(req: Request) {
     }
 
     if (!company_code_str) {
-      return NextResponse.json({ error: 'Missing company_code' }, { status: 400 });
+      company_code_str = userCompanyCode;
+    }
+
+    if (userCompanyCode !== company_code_str) {
+      return NextResponse.json({ error: '🚨 [보안 거부] 타사 회계 전표 작성 권한이 없습니다.' }, { status: 403 });
     }
 
     const adminDb = getAdminDb();
@@ -135,7 +137,7 @@ export async function POST(req: Request) {
     const newEntryRef = companyRef.collection('JournalEntries').doc(journalId);
     
     // Check user data for creator_name
-    const userDoc = await adminDb.collection('Users').doc(decoded.uid).get();
+    const userDoc = await adminDb.collection('Users').doc(verifiedUid).get();
     const userData = userDoc.data() || {};
 
     await newEntryRef.set({
@@ -143,7 +145,7 @@ export async function POST(req: Request) {
       ...journalData,
       r2_object_key: objectKey || null,
       created_at: FieldValue.serverTimestamp(),
-      created_by: decoded.uid,
+      created_by: verifiedUid,
       creator_name: userData.name || userData.user_name || '관리자'
     });
 

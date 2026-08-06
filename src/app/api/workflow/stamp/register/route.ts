@@ -1,4 +1,5 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { verifyUser } from '@/lib/api-auth';
 
 /**
  * COBIL-ONE Digital Stamp Registration API Route
@@ -6,21 +7,28 @@ import { NextResponse } from 'next/server';
  * - Registering `corporate_seal_url` requires 'ADMIN' or 'CEO' role.
  * - Registering personal `stamp_url` updates the current user's profile.
  */
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const { user_uid, user_role, target_type, stamp_url, extracted_name } = body;
+    const authResult = await verifyUser(req);
+    if (authResult.error || !authResult.userData) {
+      return NextResponse.json({ success: false, error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
+    }
+    const verifiedUid = authResult.uid;
+    const verifiedRole = (authResult.userData.role || 'STAFF').toUpperCase();
 
-    if (!user_uid || !stamp_url) {
+    const body = await req.json();
+    const { target_type, stamp_url, extracted_name } = body;
+
+    if (!stamp_url) {
       return NextResponse.json(
-        { success: false, error: '필수 파라미터(user_uid, stamp_url)가 누락되었습니다.' },
+        { success: false, error: '필수 파라미터(stamp_url)가 누락되었습니다.' },
         { status: 400 }
       );
     }
 
-    // RBAC Security Gate: Corporate seal registration MUST be Admin or CEO
+    // RBAC Security Gate: Corporate seal registration MUST be Admin or CEO (Check DB role, not body)
     if (target_type === 'CORPORATE') {
-      const isAdminOrCeo = user_role === 'ADMIN' || user_role === 'CEO' || user_role === 'MASTER';
+      const isAdminOrCeo = verifiedRole === 'ADMIN' || verifiedRole === 'CEO' || verifiedRole === 'MASTER';
       if (!isAdminOrCeo) {
         return NextResponse.json(
           {

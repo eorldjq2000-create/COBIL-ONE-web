@@ -1,17 +1,30 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminDb } from '@/lib/firebase-admin'
+import { verifyUser } from '@/lib/api-auth'
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json()
-    const { companyCode, action, payload } = body
+    const authResult = await verifyUser(req);
+    if (authResult.error || !authResult.userData) {
+      return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
+    }
+    const userCompanyCode = authResult.userData.company_code;
 
-    if (!companyCode || !action) {
+    const body = await req.json()
+    const { company_code, action, payload } = body
+
+    const targetCompanyCode = company_code || userCompanyCode;
+
+    if (!targetCompanyCode || !action) {
       return NextResponse.json({ error: '필수 파라미터 누락' }, { status: 400 })
     }
 
+    if (userCompanyCode !== targetCompanyCode) {
+      return NextResponse.json({ error: '🚨 [보안 거부] 타사 생산계획 권한이 없습니다.' }, { status: 403 });
+    }
+
     const adminDb = getAdminDb()
-    const companyRef = adminDb.collection('Companies').doc(companyCode)
+    const companyRef = adminDb.collection('Companies').doc(targetCompanyCode)
 
     if (action === 'CONFIRM_MPS') {
       const { plans } = payload

@@ -1,21 +1,17 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/firebaseAdmin';
-import { headers } from 'next/headers';
-import { auth } from '@/lib/firebaseAdmin';
+import { verifyUser } from '@/lib/api-auth';
 import { explodeBOM, BOMNode } from '@/lib/mrp/bomExplosionEngine';
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
-    const authHeader = (await headers()).get('Authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json({ error: '인증 헤더가 유효하지 않습니다.' }, { status: 401 });
+    const authResult = await verifyUser(req);
+    if (authResult.error || !authResult.userData) {
+      return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
     }
+    const userCompanyCode = authResult.userData.company_code;
 
-    const token = authHeader.split('Bearer ')[1];
-    const decodedToken = await auth.verifyIdToken(token);
-    const companyCode = decodedToken.company_code;
-
-    if (!companyCode) {
+    if (!userCompanyCode) {
       return NextResponse.json({ error: '소속 회사 정보가 누락되었습니다.' }, { status: 403 });
     }
 

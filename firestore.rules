@@ -368,11 +368,11 @@ service cloud.firestore {
         allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
       }
 
-      // 일반전표
+      // 일반전표 (API-First Rule: 클라이언트 직접 쓰기 차단)
       match /JournalEntries/{docId} {
         allow get: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
         allow list: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null)) && request.query.limit <= 100;
-        allow write: if isAuthenticated() && belongsToCompany(companyCode) && request.resource.data.get('company_code', null) == getUserCompanyCode() && hasBranchAccess(request.resource.data.get('branch_id', null));
+        allow write: if false; // 🔒 API-First 백엔드 전용
       }
 
       // [신설] 반품
@@ -483,16 +483,18 @@ service cloud.firestore {
         allow read, create: if isAuthenticated() && belongsToCompany(companyCode);
       }
 
-      // 우회 공정 라우팅 로그 WORM 처리
+      // 우회 공정 라우팅 로그 WORM 처리 (API-First 백엔드 /api/scm 전용)
       match /BypassRoutes/{routeId} {
-        allow read, create: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow write: if false; // 🔒 API-First 백엔드 전용
       }
     }
 
 
 
     match /DocumentLocks/{docId} {
-      allow read, write: if isAuthenticated();
+      allow read, update, delete: if isAuthenticated() && (resource == null || !('company_code' in resource.data) || resource.data.company_code == getUserCompanyCode());
+      allow create: if isAuthenticated() && (!('company_code' in request.resource.data) || request.resource.data.company_code == getUserCompanyCode());
       match /Presences/{uid} {
         allow read, write: if isAuthenticated();
       }

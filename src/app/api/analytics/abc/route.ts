@@ -1,7 +1,6 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/firebaseAdmin';
-import { headers } from 'next/headers';
-import { auth } from '@/lib/firebaseAdmin';
+import { verifyUser } from '@/lib/api-auth';
 
 export interface ABCItem {
   itemId: string;
@@ -13,23 +12,20 @@ export interface ABCItem {
   grade: 'A' | 'B' | 'C';
 }
 
-export async function GET(req: Request) {
+export async function GET(req: NextRequest) {
   try {
-    const authHeader = (await headers()).get('Authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json({ error: '인증 정보가 유효하지 않습니다.' }, { status: 401 });
+    const authResult = await verifyUser(req);
+    if (authResult.error || !authResult.userData) {
+      return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
     }
+    const userCompanyCode = authResult.userData.company_code;
 
-    const token = authHeader.split('Bearer ')[1];
-    const decodedToken = await auth.verifyIdToken(token);
-    const companyCode = decodedToken.company_code;
-
-    if (!companyCode) {
+    if (!userCompanyCode) {
       return NextResponse.json({ error: '소속 회사 정보가 누락되었습니다.' }, { status: 403 });
     }
 
     // 1. SalesOrders 및 Inventory Lists 조회를 통한 (수량 x 자재 단가) 금액 산출
-    const salesSnap = await db.collection('Companies').doc(companyCode).collection('SalesOrders').get();
+    const salesSnap = await db.collection('Companies').doc(userCompanyCode).collection('SalesOrders').get();
     
     const itemMap: Record<string, { name: string; qty: number; unitPrice: number }> = {};
 

@@ -1,25 +1,40 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
+import { verifyUser } from '@/lib/api-auth';
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
+    const authResult = await verifyUser(request);
+    if (authResult.error || !authResult.userData) {
+      return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
+    }
+    const verifiedUid = authResult.uid;
+    const verifiedUserData = authResult.userData;
+    const userCompanyCode = verifiedUserData.company_code;
+
     const idempotencyKey = request.headers.get("Idempotency-Key");
     if (!idempotencyKey) {
       return NextResponse.json({ error: "Idempotency-Key header is required for this transaction" }, { status: 400 });
     }
 
     const body = await request.json();
-    const { orderId, companyCode, uid, userName } = body;
+    const { orderId, company_code } = body;
+    const targetCompanyCode = company_code || userCompanyCode;
+    const verifiedUserName = verifiedUserData.user_name || verifiedUserData.name || '작업자';
 
-    if (!orderId || !companyCode || !uid) {
+    if (!orderId || !targetCompanyCode) {
       return NextResponse.json({ error: '필수 파라미터가 누락되었습니다.' }, { status: 400 });
+    }
+
+    if (userCompanyCode !== targetCompanyCode) {
+      return NextResponse.json({ error: '🚨 [보안 거부] 타사 생산 오더 처리 권한이 없습니다.' }, { status: 403 });
     }
 
     const db = getAdminDb();
     
     // 1. 오더 정보 조회
-    const companyRef = db.collection('Companies').doc(companyCode);
+    const companyRef = db.collection('Companies').doc(targetCompanyCode);
     const idempotencyRef = companyRef.collection('IdempotentKeys').doc(idempotencyKey);
     const orderRef = companyRef.collection('ProductionOrders').doc(orderId);
     const orderSnap = await orderRef.get();
@@ -71,7 +86,7 @@ export async function POST(request: Request) {
           break;
         }
         materialRefs.push({ 
-          ref: db.collection('Companies').doc(companyCode).collection('Lists').doc(whId).collection('Items').doc(invItem.id), 
+          ref: db.collection('Companies').doc(targetCompanyCode).collection('Lists').doc(whId).collection('Items').doc(invItem.id), 
           decreaseQty: rm.required_qty, 
           invItem 
         });
@@ -94,9 +109,9 @@ export async function POST(request: Request) {
         });
         
         // 자재 출고 기록 (기존 ERP 구조: Inventory_Transactions)
-        const txRef = db.collection('Companies').doc(companyCode).collection('Inventory_Transactions').doc();
+        const txRef = db.collection('Companies').doc(targetCompanyCode).collection('Inventory_Transactions').doc();
         transaction.set(txRef, {
-          company_code: companyCode,
+          company_code: targetCompanyCode,
           type: 'OUT',
           sub_type: '생산출고',
           item_id: mat.invItem.id,
@@ -106,22 +121,22 @@ export async function POST(request: Request) {
           quantity: mat.decreaseQty,
           date: dateStr,
           created_at: FieldValue.serverTimestamp(),
-          created_by: uid,
+          created_by: verifiedUid,
           note: `[${orderData.product_name}] 생산 출고`
         });
       }
 
       // 완성품 입고
       if (productInvItem) {
-        const pRef = db.collection('Companies').doc(companyCode).collection('Lists').doc(whId).collection('Items').doc(productInvItem.id);
+        const pRef = db.collection('Companies').doc(targetCompanyCode).collection('Lists').doc(whId).collection('Items').doc(productInvItem.id);
         transaction.update(pRef, {
           quantity: (productInvItem.quantity || 0) + orderData.planned_qty,
           updated_at: FieldValue.serverTimestamp()
         });
         
-        const txRef = db.collection('Companies').doc(companyCode).collection('Inventory_Transactions').doc();
+        const txRef = db.collection('Companies').doc(targetCompanyCode).collection('Inventory_Transactions').doc();
         transaction.set(txRef, {
-          company_code: companyCode,
+          company_code: targetCompanyCode,
           type: 'IN',
           sub_type: '생산입고',
           item_id: productInvItem.id,
@@ -131,26 +146,26 @@ export async function POST(request: Request) {
           quantity: orderData.planned_qty,
           date: dateStr,
           created_at: FieldValue.serverTimestamp(),
-          created_by: uid,
+          created_by: verifiedUid,
           note: `생산 완료 입고`
         });
       } else {
         // 제품 새로 생성
-        const newInvRef = db.collection('Companies').doc(companyCode).collection('Lists').doc(whId).collection('Items').doc();
+        const newInvRef = db.collection('Companies').doc(targetCompanyCode).collection('Lists').doc(whId).collection('Items').doc();
         transaction.set(newInvRef, {
-          company_code: companyCode,
+          company_code: targetCompanyCode,
           item_name: orderData.product_name,
           warehouse_id: whId,
           warehouse_name: orderData.warehouse_name,
           quantity: orderData.planned_qty,
           created_at: FieldValue.serverTimestamp(),
-          created_by: uid,
+          created_by: verifiedUid,
           updated_at: FieldValue.serverTimestamp(),
         });
         
-        const txRef = db.collection('Companies').doc(companyCode).collection('Inventory_Transactions').doc();
+        const txRef = db.collection('Companies').doc(targetCompanyCode).collection('Inventory_Transactions').doc();
         transaction.set(txRef, {
-          company_code: companyCode,
+          company_code: targetCompanyCode,
           type: 'IN',
           sub_type: '생산입고',
           item_id: newInvRef.id,
@@ -160,7 +175,7 @@ export async function POST(request: Request) {
           quantity: orderData.planned_qty,
           date: dateStr,
           created_at: FieldValue.serverTimestamp(),
-          created_by: uid,
+          created_by: verifiedUid,
           note: `생산 완료 입고 (신규 생성)`
         });
       }
