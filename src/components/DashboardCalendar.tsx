@@ -9,6 +9,8 @@ import { toast } from "sonner"
 import Link from "next/link"
 import { getPlanLimits } from "@/lib/planLimits"
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
+import { getDemoEvents } from "@/lib/demoData";
 
 interface AppEvent {
   id: string
@@ -33,6 +35,7 @@ const COLORS = [
 export default function DashboardCalendar() {
     const { t } = useLanguage();
   const { appUser } = useAuth()
+  const { isDemoMode } = useFeatureFlags()
   const [currentDate, setCurrentDate] = useState(new Date())
   const [events, setEvents] = useState<AppEvent[]>([])
   const [activeTab, setActiveTab] = useState<'my' | 'branch'>('my')
@@ -55,8 +58,11 @@ export default function DashboardCalendar() {
     if (!db || !appUser?.company_code) return
     const company_code = appUser.company_code
 
-    // We fetch all events for the company to avoid complex date queries, 
-    // or just fetch by company_code if data is not huge. We'll fetch all for simplicity.
+    if (isDemoMode) {
+      setEvents(getDemoEvents(appUser?.user_name || "데모 사용자") as any)
+      return
+    }
+
     const q = query(
       collection(db, "Companies", company_code, "Events")
     )
@@ -70,7 +76,7 @@ export default function DashboardCalendar() {
     })
 
     return () => unsubscribe()
-  }, [appUser?.company_code, currentDate])
+  }, [appUser?.company_code, currentDate, isDemoMode])
 
   const getDaysInMonth = (year: number, month: number) => {
     return new Date(year, month + 1, 0).getDate()

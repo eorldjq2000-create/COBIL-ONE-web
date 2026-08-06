@@ -3,6 +3,8 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
+import { DEMO_BRANCHES, DEMO_TASKS } from "@/lib/demoData";
 import { auth, db } from "@/lib/firebase";
 import { collection, query, onSnapshot, orderBy, addDoc, updateDoc, doc, serverTimestamp } from "firebase/firestore";
 import { toast } from "react-hot-toast";
@@ -20,6 +22,7 @@ export interface TaskItem {
 export function useCollaborationTasks() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
+  const { isDemoMode } = useFeatureFlags();
 
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [loadingTasks, setLoadingTasks] = useState(true);
@@ -36,6 +39,10 @@ export function useCollaborationTasks() {
   // 1. 지점 목록 가져오기
   useEffect(() => {
     if (!appUser?.company_code) return;
+    if (isDemoMode) {
+      setBranches(DEMO_BRANCHES);
+      return;
+    }
     (async () => {
       try {
         const token = await auth.currentUser?.getIdToken();
@@ -50,11 +57,16 @@ export function useCollaborationTasks() {
         console.error("Failed to fetch branches:", e);
       }
     })();
-  }, [appUser?.company_code]);
+  }, [appUser?.company_code, isDemoMode]);
 
   // 2. Tasks 실시간 구독
   useEffect(() => {
     if (!appUser?.company_code) {
+      setLoadingTasks(false);
+      return;
+    }
+    if (isDemoMode) {
+      setTasks(DEMO_TASKS as any);
       setLoadingTasks(false);
       return;
     }
@@ -69,7 +81,7 @@ export function useCollaborationTasks() {
     });
 
     return () => unsub();
-  }, [appUser?.company_code]);
+  }, [appUser?.company_code, isDemoMode]);
 
   // Task 신규 등록
   const handleCreateTask = async (e: React.FormEvent) => {

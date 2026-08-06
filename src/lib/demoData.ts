@@ -160,3 +160,29 @@ export const DEMO_APPROVAL_DOCS = [
   { id: "demo-apv-004", title: "물류 차량 임차 계약 승인", category: "contract", drafter_name: "장현우", drafter_rank: "차장", status: "approved", steps: [{ name: "김민준", rank: "부장", status: "approved" }], created_at: { toMillis: () => Date.now() - 86400000 * 7 } },
   { id: "demo-apv-005", title: "긴급 설비 수리 지출 요청", category: "expense", drafter_name: "박도윤", drafter_rank: "대리", status: "rejected", steps: [{ name: "장현우", rank: "차장", status: "rejected" }], created_at: { toMillis: () => Date.now() - 86400000 * 2 } },
 ];
+
+// ----------------------------------------------------------
+// 8. 협업 목록 & 지점 Task
+// ----------------------------------------------------------
+export const DEMO_BRANCHES = [
+  { id: "본사", name: "본사" },
+  { id: "부산지점", name: "부산지점" },
+];
+
+export const DEMO_TASKS = [
+  { id: "demo-task-001", title: "2026 하반기 재고 실사 계획 수립", assignee: "김민준", status: "IN_PROGRESS", dueDate: buildMonthStr(0) + "-20", branch_id: "본사" },
+  { id: "demo-task-002", title: "부산지점 창고 안전점검", assignee: "박도윤", status: "COMPLETED", dueDate: buildMonthStr(0) + "-05", branch_id: "부산지점" },
+  { id: "demo-task-003", title: "전사 ERP 교육 자료 준비", assignee: "이서연", status: "IN_PROGRESS", dueDate: buildMonthStr(0) + "-25", branch_id: "공통" },
+  { id: "demo-task-004", title: "본사 회의실 장비 점검", assignee: "최지은", status: "COMPLETED", dueDate: buildMonthStr(0) + "-08", branch_id: "본사" },
+];
+
+export function getDemoEvents(userName: string) {
+  const m = buildMonthStr(0);
+  return [
+    { id: "demo-evt-001", title: "월간 전사 회의", description: "전 지점 온라인 화상회의", date: `${m}-10`, end_date: `${m}-10`, color: "blue", created_by: userName, uid: "demo-self", branch_id: "공통" },
+    { id: "demo-evt-002", title: "거래처 미팅", description: "신규 거래처 상담", date: `${m}-15`, end_date: `${m}-15`, color: "purple", created_by: userName, uid: "demo-self" },
+    { id: "demo-evt-003", title: "부산지점 재고 실사", description: "분기별 재고 실사", date: `${m}-22`, end_date: `${m}-23`, color: "orange", created_by: "박도윤", uid: "demo-staff-003", branch_id: "부산지점" },
+    { id: "demo-evt-004", title: "본사 워크숍", description: "전사 워크숍", date: `${m}-28`, end_date: `${m}-28`, color: "green", created_by: "김민준", uid: "demo-staff-001", branch_id: "본사" },
+  ];
+}
+

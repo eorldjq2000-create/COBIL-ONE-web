@@ -7,6 +7,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Plus, Trash2, Pencil, Globe } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
+import { getDemoEvents } from "@/lib/demoData";
 
 interface CompanyEvent {
   id: string;
@@ -31,6 +33,7 @@ const COLORS = [
 export default function CompanyCalendar() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
+  const { isDemoMode } = useFeatureFlags();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [events, setEvents] = useState<CompanyEvent[]>([]);
 
@@ -48,6 +51,15 @@ export default function CompanyCalendar() {
     if (!db || !appUser?.company_code) return;
     const company_code = appUser.company_code;
 
+    if (isDemoMode) {
+      const demoList = getDemoEvents(appUser?.user_name || "데모 사용자") as any;
+      const companyWideEvents = demoList.filter(
+        (e: any) => e.branch_id === "공통" || e.branch_id === "common"
+      );
+      setEvents(companyWideEvents);
+      return;
+    }
+
     const q = query(collection(db, "Companies", company_code, "Events"));
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
@@ -64,7 +76,7 @@ export default function CompanyCalendar() {
     });
 
     return () => unsubscribe();
-  }, [appUser?.company_code]);
+  }, [appUser?.company_code, isDemoMode]);
 
   const getDaysInMonth = (year: number, month: number) => new Date(year, month + 1, 0).getDate();
   const getFirstDayOfMonth = (year: number, month: number) => new Date(year, month, 1).getDay();
