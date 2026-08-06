@@ -19,6 +19,7 @@ interface AppEvent {
   color: string
   created_by: string
   uid?: string
+  branch_id?: string
 }
 
 const COLORS = [
@@ -34,7 +35,7 @@ export default function DashboardCalendar() {
   const { appUser } = useAuth()
   const [currentDate, setCurrentDate] = useState(new Date())
   const [events, setEvents] = useState<AppEvent[]>([])
-  const [activeTab, setActiveTab] = useState<'my' | 'all'>('my')
+  const [activeTab, setActiveTab] = useState<'my' | 'branch'>('my')
   const [showUpgradeModal, setShowUpgradeModal] = useState(false)
   
   const planLimits = getPlanLimits(appUser);
@@ -52,12 +53,12 @@ export default function DashboardCalendar() {
 
   useEffect(() => {
     if (!db || !appUser?.company_code) return
-    const companyCode = appUser.company_code
+    const company_code = appUser.company_code
 
     // We fetch all events for the company to avoid complex date queries, 
     // or just fetch by company_code if data is not huge. We'll fetch all for simplicity.
     const q = query(
-      collection(db, "Companies", companyCode, "Events")
+      collection(db, "Companies", company_code, "Events")
     )
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
@@ -118,7 +119,7 @@ export default function DashboardCalendar() {
   }
 
   const handleSaveEvent = async () => {
-    const companyCode = appUser?.company_code
+    const company_code = appUser?.company_code
     if (!newEventTitle.trim()) {
       toast.error("일정 제목을 입력해 주세요.")
       return
@@ -127,7 +128,7 @@ export default function DashboardCalendar() {
       toast.error("시작 일자를 선택해 주세요.")
       return
     }
-    if (!companyCode) {
+    if (!company_code) {
       toast.error("회사 정보가 확인되지 않습니다. 다시 로그인해 주세요.")
       return
     }
@@ -166,8 +167,8 @@ export default function DashboardCalendar() {
 
   const handleDeleteEvent = async (eventId: string) => {
     if (!confirm("이 일정을 삭제하시겠습니까?")) return
-    const companyCode = appUser?.company_code
-    if (!companyCode) return
+    const company_code = appUser?.company_code
+    if (!company_code) return
     try {
       const res = await fetch(`/api/dashboard/events?eventId=${eventId}`, {
         method: "DELETE"
@@ -211,7 +212,10 @@ export default function DashboardCalendar() {
   
   // Filter events based on active tab
   const filteredEvents = events.filter(e => {
-    if (activeTab === 'all') return true;
+    if (activeTab === 'branch') {
+      const userBranch = (appUser as any)?.branch_id || appUser?.branch || "HQ";
+      return e.branch_id === "공통" || e.branch_id === "common" || e.branch_id === userBranch;
+    }
     return e.uid === appUser?.uid || e.created_by === appUser?.user_name;
   })
 
@@ -230,18 +234,18 @@ export default function DashboardCalendar() {
           onClick={() => setActiveTab('my')}
           className={`pb-3 text-sm font-bold border-b-2 transition-colors ${activeTab === 'my' ? 'border-blue-500 text-blue-600 dark:text-blue-400' : 'border-transparent text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300'}`}
         >
-          {t('내 캘린더')}</button>
+          {t('개인 달력')}</button>
         <button 
           onClick={() => {
             if (canUseIntegrated) {
-              setActiveTab('all')
+              setActiveTab('branch')
             } else {
               setShowUpgradeModal(true)
             }
           }}
-          className={`pb-3 text-sm font-bold border-b-2 transition-colors flex items-center gap-1 ${activeTab === 'all' ? 'border-blue-500 text-blue-600 dark:text-blue-400' : 'border-transparent text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300'}`}
+          className={`pb-3 text-sm font-bold border-b-2 transition-colors flex items-center gap-1 ${activeTab === 'branch' ? 'border-blue-500 text-blue-600 dark:text-blue-400' : 'border-transparent text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300'}`}
         >
-          {t('지점 캘린더')}{!canUseIntegrated && <span className="ml-1 w-4 h-4 flex items-center justify-center bg-amber-100 text-amber-600 rounded-full text-[10px]">🔒</span>}
+          {t('지점 달력')}{!canUseIntegrated && <span className="ml-1 w-4 h-4 flex items-center justify-center bg-amber-100 text-amber-600 rounded-full text-[10px]">🔒</span>}
         </button>
       </div>
 

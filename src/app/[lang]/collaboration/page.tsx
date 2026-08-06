@@ -12,6 +12,7 @@ import {
 import { useSearchParams, useRouter } from "next/navigation";
 import { useCollaborationTasks } from "@/hooks/useCollaborationTasks";
 import TaskModal from "@/components/collaboration/TaskModal";
+import CompanyCalendar from "@/components/collaboration/CompanyCalendar";
 
 function CollaborationContent() {
   const router = useRouter();
@@ -156,6 +157,14 @@ function CollaborationContent() {
                 ))}
               </div>
             </div>
+            <div className="h-[200px] shrink-0 w-full" />
+          </main>
+        </section>
+
+        {/* Frame 4: 회사 공용 캘린더 */}
+        <section id="collab-calendar" className="w-full h-[100dvh] shrink-0 overflow-hidden" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
+          <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8">
+            <CompanyCalendar />
             <div className="h-[200px] shrink-0 w-full" />
           </main>
         </section>
