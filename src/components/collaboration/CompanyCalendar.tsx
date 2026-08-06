@@ -192,7 +192,7 @@ export default function CompanyCalendar() {
   });
 
   return (
-    <section className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm overflow-y-auto space-y-6">
+    <section className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-neutral-200 dark:border-neutral-800 pb-4">
         <div className="flex items-center gap-3">
           <div className="p-3 bg-purple-50 dark:bg-purple-900/30 text-purple-600 rounded-xl">
