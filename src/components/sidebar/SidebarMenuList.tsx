@@ -184,8 +184,8 @@ export default function SidebarMenuList({
       enabled: true,
       subItems: [
         { key: "dashboard", href: "/dashboard?tab=inventory", label: t('sub.warehouse.dashboard') },
-        { key: "listsMaster", href: "/warehouse/lists/master", label: t('sub.warehouse.listsMaster') || '전체 재고 목록' },
-        { key: "shorts", href: "/warehouse/shorts", label: t('sub.warehouse.shorts') || '재고 부족 리포트' },
+        { key: "listsMaster", href: "/warehouse/lists/master", label: t('sub.warehouse.listsMaster') || t('wh.listsMaster') || '전체 재고 목록' },
+        { key: "shorts", href: "/warehouse/shorts", label: t('sub.warehouse.shorts') || t('wh.shorts') || '재고 부족 리포트' },
         { key: "transactions", href: "/warehouse/transactions", label: t('sub.warehouse.transactions') },
         { key: "transfer", href: "/warehouse/branch-transfer", label: t('sub.warehouse.transfer') },
         { key: "clients", href: "/warehouse/clients", label: t('sub.warehouse.clients') }
@@ -199,15 +199,15 @@ export default function SidebarMenuList({
       enabled: hasModule("scm"),
       subItems: [
         { key: "dashboard", href: "/scm", label: t('sub.scm.dashboard') },
-        { key: "purchase-orders", href: "/scm?tab=purchase-orders", label: t('sub.scm.purchase') },
-        { key: "sales-orders", href: "/scm?tab=sales-orders", label: t('sub.scm.sales_orders') },
+        { key: "purchase-orders", href: "/scm?tab=purchase-orders", label: t('sub.scm.purchase') || t('mod.purchase') || '발주/매입 관리' },
+        { key: "sales-orders", href: "/scm?tab=sales-orders", label: t('sub.scm.sales_orders') || '수주/매출 관리' },
         { key: "estimates", href: "/scm?tab=estimates", label: t('sub.scm.estimates') },
         { key: "inbound", href: "/scm?tab=inbound", label: t('sub.scm.inbound') },
         { key: "inventory-audit", href: "/scm?tab=inventory-audit", label: t('sub.scm.audit') },
-        { key: "pipeline", href: "/scm?tab=pipeline", label: t('sub.scm.pipeline') },
+        { key: "pipeline", href: "/scm?tab=pipeline", label: t('sub.scm.pipeline') || '파이프라인 현황' },
         { key: "shipments", href: "/scm?tab=shipments", label: t('sub.scm.shipments') },
         { key: "returns", href: "/scm?tab=returns", label: t('sub.scm.returns') },
-        { key: "quality-claims", href: "/scm?tab=quality-claims", label: t('sub.scm.claims') },
+        { key: "quality-claims", href: "/scm?tab=quality-claims", label: t('sub.scm.claims') || '품질 하자 클레임' },
         { key: "trade", href: "/scm?tab=trade", label: t('widget.trade.title') || '무역/통관 (L/C)' }
       ]
     },
@@ -219,8 +219,8 @@ export default function SidebarMenuList({
       enabled: hasModule("production"),
       subItems: [
         { key: "dashboard", href: "/production", label: t('sub.production.dashboard') },
-        { key: "mps", href: "/production?tab=mps", label: t('sub.production.mps') },
-        { key: "routing", href: "/production?tab=routing", label: t('sub.production.routing') },
+        { key: "mps", href: "/production?tab=mps", label: t('sub.production.mps') || '주생산계획 (MPS)' },
+        { key: "routing", href: "/production?tab=routing", label: t('sub.production.routing') || '공정 공수 (Routing)' },
         { key: "bom", href: "/production?tab=boms", label: t('sub.production.bom') },
         { key: "orders", href: "/production?tab=orders", label: t('sub.production.orders') },
         { key: "equipment", href: "/production/equipment", label: t('sub.production.equipment') || '설비 ․ 예지보전' },
@@ -255,9 +255,9 @@ export default function SidebarMenuList({
         { key: "analytics", href: "/finance/analytics", label: t('sub.finance.analytics') || '재무 손익 분석' },
         { key: "bank", href: "/finance/bank", label: t('sub.finance.bank') || '은행 계좌 관리' },
         { key: "expenses", href: "/finance?tab=expenses", label: t('sub.finance.expenses') },
-        { key: "general-ledger", href: "/finance/general-ledger", label: t('sub.finance.generalLedger') || '총계정원장' },
-        { key: "journal-entries", href: "/finance/journal-entries", label: t('sub.finance.journalEntries') || '전표 보관/원장' },
-        { key: "tax-finance", href: "/finance/tax-finance", label: t('sub.finance.taxFinance') || '세무/부가세 관리' },
+        { key: "general-ledger", href: "/finance/general-ledger", label: t('sub.finance.generalLedger') || t('sub.finance.ledger') || '총계정원장' },
+        { key: "journal-entries", href: "/finance/journal-entries", label: t('sub.finance.journalEntries') || t('sub.finance.journal') || '전표 보관/원장' },
+        { key: "tax-finance", href: "/finance/tax-finance", label: t('sub.finance.taxFinance') || t('sub.finance.tax') || '세무/부가세 관리' },
         { key: "treasury", href: "/finance/treasury", label: t('sub.finance.treasury') || '자금 집행/입출금' },
         { key: "ledger", href: "/finance?tab=ledger", label: t('sub.finance.ledger') },
         { key: "journal", href: "/finance?tab=journal", label: t('sub.finance.journal') },
@@ -282,12 +282,12 @@ export default function SidebarMenuList({
         { key: "leave", href: "/hr?tab=leave", label: t('sub.hr.leave') },
         { key: "staff", href: "/hr?tab=staff", label: t('sub.hr.staff') },
         { key: "recruiting", href: "/hr/recruiting", label: t('sub.hr.recruiting') },
-        { key: "recruiting-logs", href: "/hr/recruiting/logs", label: t('sub.hr.recruiting_logs'), restricted: true, requiredRole: ["master", "admin"] },
+        { key: "recruiting-logs", href: "/hr/recruiting/logs", label: t('sub.hr.recruiting_logs') || '채용 이력 로그', restricted: true, requiredRole: ["master", "admin"] },
         { key: "contracts", href: "/hr/contracts", label: t('sub.hr.contracts'), restricted: true, requiredRole: ["master", "admin", "hr_manager"] },
         { key: "evaluation", href: "/hr/evaluation", label: t('sub.hr.evaluation'), restricted: true, requiredRole: ["master", "admin", "director"] },
         { key: "worm-audit", href: "/settings/compliance/worm", label: t('sub.hr.worm_audit') || 'WORM 감사 로그', restricted: true, requiredRole: ["master", "admin"] },
         { key: "insurances", href: "/hr/insurances", label: t('sub.hr.insurances') },
-        { key: "compliance", href: "/hr?tab=compliance", label: t('sub.hr.compliance') }
+        { key: "compliance", href: "/hr?tab=compliance", label: t('sub.hr.compliance') || '인사 컴플라이언스' }
       ]
     },
     {
@@ -297,7 +297,7 @@ export default function SidebarMenuList({
       icon: FileCheck,
       enabled: hasModule("approval"),
       subItems: [
-        { key: "main", href: "/approval", label: t('sub.approval.main') || '결재 문서함' },
+        { key: "main", href: "/approval", label: t('sub.approval.main') || t('sub.approval.dashboard') || '결재 문서함' },
         { key: "enterprise", href: "/approval/enterprise", label: t('sub.approval.enterprise') || '엔터프라이즈 결재' }
       ]
     },
