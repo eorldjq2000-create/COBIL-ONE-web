@@ -98,8 +98,10 @@ export default function MobileDashboardPage() {
 
   if (!mounted) return null;
 
+  const displayRank = appUser?.rank || (appUser?.role === "master" ? "대표" : "")
+
   return (
-    <div className="min-h-screen bg-[#F8F9FB] text-neutral-900 pb-24 font-jakarta selection:bg-blue-200">
+    <div className="min-h-screen bg-[#F8F9FB] dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 pb-24 font-jakarta selection:bg-blue-200">
       
       {/* Top Bar */}
       <header className="sticky top-0 z-40 bg-[#F8F9FB]/80 dark:bg-neutral-950/80 backdrop-blur-xl px-5 py-3 flex items-center justify-between border-b border-neutral-200/50 dark:border-neutral-800">
@@ -121,7 +123,7 @@ export default function MobileDashboardPage() {
               {appUser?.company_name || "COBIL-ONE ERP"}
             </span>
             <h1 className="text-2xl font-black tracking-tight text-neutral-900 dark:text-white">
-              {appUser?.user_name || "사용자"}님 👋
+              {appUser?.user_name || "사용자"}{displayRank ? ` ${displayRank}` : ""}님 👋
             </h1>
           </div>
           <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-500 text-white flex items-center justify-center font-bold text-sm shadow-md shadow-blue-500/20">
