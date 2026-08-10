@@ -39,8 +39,9 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
   // Don't show sidebar on auth pages or public pages
   const isAuthPage = cleanPath.startsWith("/login") || cleanPath.startsWith("/register") || cleanPath.startsWith("/join-company") || cleanPath.startsWith("/forgot-password") || cleanPath.startsWith("/verify-email")
   const isPublicRoute = cleanPath === "/" || cleanPath === "/terms" || cleanPath === "/privacy" || cleanPath === "/refund" || cleanPath === "/pricing" || cleanPath === "/hero-test" || cleanPath.startsWith("/apply")
+  const isMobileAppRoute = cleanPath.startsWith("/mobile")
   
-  const isNoSidebarPage = isAuthPage || isPublicRoute
+  const isNoSidebarPage = isAuthPage || isPublicRoute || isMobileAppRoute
   const { isBlocked, blockReason } = useCompanyLimitCheck(isAuthPage)
 
   const [sensitivity, setSensitivity] = useState(80) // 기본값 80px (보통)
@@ -89,7 +90,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     return (
       <div className={`min-h-screen bg-neutral-50 dark:bg-neutral-950 flex flex-col justify-between ${cleanPath === '/' ? 'h-screen overflow-hidden' : ''}`}>
         <main className="flex-grow h-full">{children}</main>
-        {cleanPath !== '/' && <Footer />}
+        {cleanPath !== '/' && !isMobileAppRoute && <Footer />}
       </div>
     )
   }
