@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react';
 import { db } from '@/lib/firebase';
-import { collection, getDocs, doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, getDocs } from 'firebase/firestore';
+import { useApiClient } from '@/lib/apiClient';
 
 export function useClockInGps(companyCode?: string, userUid?: string) {
   const [branches, setBranches] = useState<{ id: string; name: string; lat: number; lng: number }[]>([]);
   const [loading, setLoading] = useState(false);
+  const apiFetch = useApiClient();
 
   useEffect(() => {
     if (!companyCode) return;
@@ -17,24 +19,22 @@ export function useClockInGps(companyCode?: string, userUid?: string) {
       .catch(() => setBranches([{ id: 'head', name: '본사 (Main Office)', lat: 37.5665, lng: 126.9780 }]));
   }, [companyCode]);
 
-  const executeClockIn = async (overrideReason?: string) => {
+  const executeClockIn = async (overrideReason?: string, selectedBranchId?: string) => {
     if (!companyCode || !userUid) throw new Error("User information missing");
     setLoading(true);
     try {
-      const now = new Date();
-      const hour = now.getHours();
-      // Cross-midnight workdate binding (00:00 ~ 06:00 binds to previous date)
-      if (hour < 6) now.setDate(now.getDate() - 1);
-      const workDate = now.toISOString().split('T')[0];
-
-      const ref = doc(db, "Companies", companyCode, "Attendance", `${userUid}_${workDate}`);
-      await setDoc(ref, {
-        uid: userUid,
-        work_date: workDate,
-        clock_in: serverTimestamp(),
-        override_reason: overrideReason || null,
-        status: "NORMAL"
-      }, { merge: true });
+      const res = await apiFetch('/api/hr/attendance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          branch_id: selectedBranchId || null,
+          override_reason: overrideReason || null,
+        })
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || "출근 기록 저장 실패");
+      }
     } finally {
       setLoading(false);
     }

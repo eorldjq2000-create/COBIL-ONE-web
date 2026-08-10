@@ -3,14 +3,16 @@
 import React, { useState, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { Clock, LogIn, LogOut, CheckCircle2, Loader2, MapPin } from "lucide-react";
-import { doc, getDoc, setDoc, updateDoc, serverTimestamp, collection, query, where, getDocs } from "firebase/firestore";
+import { useApiClient } from "@/lib/apiClient";
+import { Clock, LogIn, LogOut, CheckCircle2, Loader2 } from "lucide-react";
+import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { toast } from "sonner";
 
 export default function MobileAttendanceWidget() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
+  const apiFetch = useApiClient();
   
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -21,7 +23,11 @@ export default function MobileAttendanceWidget() {
     status?: string;
   } | null>(null);
 
-  const todayStr = new Date().toISOString().split("T")[0];
+  const kstNow = new Date(new Date().getTime() + 9 * 60 * 60 * 1000);
+  if (kstNow.getUTCHours() < 6) {
+    kstNow.setUTCDate(kstNow.getUTCDate() - 1);
+  }
+  const todayStr = kstNow.toISOString().split("T")[0];
 
   useEffect(() => {
     fetchTodayAttendance();
@@ -35,21 +41,17 @@ export default function MobileAttendanceWidget() {
 
     try {
       setLoading(true);
-      const attRef = collection(db, "Companies", appUser.company_code, "Attendance");
-      const q = query(
-        attRef,
-        where("user_id", "==", appUser.uid),
-        where("date", "==", todayStr)
-      );
-      
-      const snap = await getDocs(q);
-      if (!snap.empty) {
-        const docData = snap.docs[0].data();
+      const docId = `${appUser.uid}_${todayStr}`;
+      const docRef = doc(db, "Companies", appUser.company_code, "Attendance", docId);
+      const snap = await getDoc(docRef);
+
+      if (snap.exists()) {
+        const docData = snap.data();
         setAttendance({
-          id: snap.docs[0].id,
-          checkInTime: docData.check_in_time || docData.checkInTime,
-          checkOutTime: docData.check_out_time || docData.checkOutTime,
-          status: docData.status || "근무중",
+          id: snap.id,
+          checkInTime: docData.check_in || docData.check_in_time || docData.checkInTime,
+          checkOutTime: docData.check_out || docData.check_out_time || docData.checkOutTime,
+          status: docData.check_out || docData.check_out_time ? "퇴근완료" : "근무중",
         });
       } else {
         setAttendance(null);
@@ -61,7 +63,7 @@ export default function MobileAttendanceWidget() {
     }
   };
 
-  const handleCheckIn = async () => {
+  const handlePunch = async (isCheckOut: boolean) => {
     if (!appUser?.uid || !appUser?.company_code) {
       toast.error(t("로그인이 필요합니다."));
       return;
@@ -69,58 +71,29 @@ export default function MobileAttendanceWidget() {
 
     try {
       setSubmitting(true);
-      const now = new Date();
-      const timeStr = now.toTimeString().split(" ")[0].slice(0, 5); // HH:mm
-
-      const attRef = doc(collection(db, "Companies", appUser.company_code, "Attendance"));
-      const newAttendance = {
-        user_id: appUser.uid,
-        user_name: appUser.user_name || "사원",
-        date: todayStr,
-        check_in_time: timeStr,
-        check_in_timestamp: serverTimestamp(),
-        status: "근무중",
-        created_at: serverTimestamp(),
-      };
-
-      await setDoc(attRef, newAttendance);
-      
-      setAttendance({
-        id: attRef.id,
-        checkInTime: timeStr,
-        status: "근무중",
+      const res = await apiFetch('/api/hr/attendance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          employee_name: appUser.user_name || "사원",
+        })
       });
 
-      toast.success(t("출근이 기록되었습니다!오늘도 힘내세요! 💪"));
-    } catch (err) {
-      console.error("[ATTENDANCE_CHECKIN_ERROR]", err);
-      toast.error(t("출근 기록 중 오류가 발생했습니다."));
-    } finally {
-      setSubmitting(false);
-    }
-  };
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || t("근태 처리 중 오류가 발생했습니다."));
+      }
 
-  const handleCheckOut = async () => {
-    if (!appUser?.company_code || !attendance?.id) return;
+      await fetchTodayAttendance();
 
-    try {
-      setSubmitting(true);
-      const now = new Date();
-      const timeStr = now.toTimeString().split(" ")[0].slice(0, 5); // HH:mm
-
-      const attRef = doc(db, "Companies", appUser.company_code, "Attendance", attendance.id);
-      await updateDoc(attRef, {
-        check_out_time: timeStr,
-        check_out_timestamp: serverTimestamp(),
-        status: "퇴근완료",
-        updated_at: serverTimestamp(),
-      });
-
-      setAttendance((prev) => (prev ? { ...prev, checkOutTime: timeStr, status: "퇴근완료" } : null));
-      toast.success(t("퇴근이 정상 처리되었습니다. 수고하셨습니다! 👋"));
-    } catch (err) {
-      console.error("[ATTENDANCE_CHECKOUT_ERROR]", err);
-      toast.error(t("퇴근 처리 중 오류가 발생했습니다."));
+      if (isCheckOut) {
+        toast.success(t("퇴근이 정상 처리되었습니다. 수고하셨습니다! 👋"));
+      } else {
+        toast.success(t("출근이 기록되었습니다!오늘도 힘내세요! 💪"));
+      }
+    } catch (err: any) {
+      console.error("[ATTENDANCE_PUNCH_ERROR]", err);
+      toast.error(err.message || t("근태 처리 중 오류가 발생했습니다."));
     } finally {
       setSubmitting(false);
     }
@@ -149,63 +122,63 @@ export default function MobileAttendanceWidget() {
             <h3 className="text-xs font-bold text-neutral-500 dark:text-neutral-400 uppercase tracking-wider">
               {t("실시간 출퇴근")}
             </h3>
-            <p className="text-xs font-black text-neutral-800 dark:text-neutral-200">
-              {isCheckedOut
-                ? t("오늘 근무 종료")
-                : isCheckedIn
-                ? `${t("근무 중")} (${attendance.checkInTime} ${t("출근")})`
-                : t("출근 전")}
+            <p className="text-sm font-bold text-neutral-900 dark:text-neutral-100">
+              {isCheckedOut ? t("퇴근 완료") : isCheckedIn ? t("근무 중") : t("출근 전")}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 text-[11px] font-bold text-neutral-400">
-          <MapPin className="w-3.5 h-3.5 text-blue-500" />
-          <span>KST</span>
+        <div>
+          {!isCheckedIn ? (
+            <button
+              onClick={() => handlePunch(false)}
+              disabled={submitting}
+              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-2xl flex items-center gap-1.5 shadow-sm transition-all disabled:opacity-50"
+            >
+              {submitting ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <LogIn className="w-4 h-4" />
+              )}
+              {t("1-Tap 출근하기")}
+            </button>
+          ) : !isCheckedOut ? (
+            <button
+              onClick={() => handlePunch(true)}
+              disabled={submitting}
+              className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-2xl flex items-center gap-1.5 shadow-sm transition-all disabled:opacity-50"
+            >
+              {submitting ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <LogOut className="w-4 h-4" />
+              )}
+              {t("퇴근하기")}
+            </button>
+          ) : (
+            <div className="px-3 py-1.5 bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 font-bold text-xs rounded-2xl flex items-center gap-1">
+              <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+              {t("오늘 근무 종료")}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* 1-Tap Action Button */}
-      {!isCheckedIn && (
-        <button
-          onClick={handleCheckIn}
-          disabled={submitting}
-          className="w-full min-h-[48px] bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm rounded-2xl flex items-center justify-center gap-2 active:scale-98 transition-all shadow-md shadow-emerald-600/20 disabled:opacity-50"
-        >
-          {submitting ? (
-            <Loader2 className="w-5 h-5 animate-spin" />
-          ) : (
-            <>
-              <LogIn className="w-5 h-5" />
-              <span>{t("⚡ 1-Tap 출근하기")}</span>
-            </>
-          )}
-        </button>
-      )}
-
-      {isCheckedIn && !isCheckedOut && (
-        <button
-          onClick={handleCheckOut}
-          disabled={submitting}
-          className="w-full min-h-[48px] bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-bold text-sm rounded-2xl flex items-center justify-center gap-2 active:scale-98 transition-all shadow-md shadow-amber-600/20 disabled:opacity-50"
-        >
-          {submitting ? (
-            <Loader2 className="w-5 h-5 animate-spin" />
-          ) : (
-            <>
-              <LogOut className="w-5 h-5" />
-              <span>{t("🏃 1-Tap 퇴근하기")}</span>
-            </>
-          )}
-        </button>
-      )}
-
-      {isCheckedOut && (
-        <div className="w-full min-h-[44px] bg-neutral-100 dark:bg-neutral-800/60 text-neutral-600 dark:text-neutral-300 font-bold text-xs rounded-2xl flex items-center justify-center gap-2 border border-neutral-200/50 dark:border-neutral-700/50">
-          <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-          <span>
-            {t("퇴근 기록 완료")} ({attendance?.checkInTime} ~ {attendance?.checkOutTime})
-          </span>
+      {(attendance?.checkInTime || attendance?.checkOutTime) && (
+        <div className="pt-2 border-t border-neutral-100 dark:border-neutral-800/80 flex items-center justify-around text-xs text-neutral-600 dark:text-neutral-400">
+          <div>
+            <span className="text-[10px] text-neutral-400 font-semibold block">{t("출근 시간")}</span>
+            <span className="font-mono font-bold text-neutral-800 dark:text-neutral-200">
+              {attendance.checkInTime || "--:--"}
+            </span>
+          </div>
+          <div className="w-px h-6 bg-neutral-200 dark:bg-neutral-800" />
+          <div>
+            <span className="text-[10px] text-neutral-400 font-semibold block">{t("퇴근 시간")}</span>
+            <span className="font-mono font-bold text-neutral-800 dark:text-neutral-200">
+              {attendance.checkOutTime || "--:--"}
+            </span>
+          </div>
         </div>
       )}
     </div>

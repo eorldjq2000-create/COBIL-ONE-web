@@ -337,29 +337,31 @@ export function useHrDashboard() {
 
   const handleCheckIn = async () => {
     if (!appUser?.company_code) return;
-    const cc = appUser.company_code;
-    const now = new Date();
-    const kst = new Date(now.getTime() + (9 * 60 * 60 * 1000));
-    const today = kst.toISOString().split("T")[0];
-    const currentTime = kst.toISOString().split("T")[1].slice(0, 5);
-
     const existing = attendances.find(a => a.uid === appUser.uid && !a.check_out);
     
     if (existing) {
       if (!window.confirm("퇴근 처리하시겠습니까?")) return;
-      await updateDoc(doc(db, "Companies", cc, "Attendance", existing.id), { check_out: currentTime, updated_at: serverTimestamp() });
-      toast.success("퇴근 처리 완료");
-      window.dispatchEvent(new Event('hr_attendance_updated'));
     } else {
       if (!window.confirm("출근 처리하시겠습니까?")) return;
-      await addDoc(collection(db, "Companies", cc, "Attendance"), {
-        uid: appUser.uid,
-        employee_name: appUser.user_name || "직원",
-        date: today, check_in: currentTime, check_out: null,
-        created_at: serverTimestamp(),
+    }
+
+    try {
+      const res = await apiFetch('/api/hr/attendance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          employee_name: appUser.user_name || "직원",
+        })
       });
-      toast.success("출근 처리 완료");
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || "근태 처리 실패");
+      }
+      toast.success(existing ? "퇴근 처리 완료" : "출근 처리 완료");
       window.dispatchEvent(new Event('hr_attendance_updated'));
+    } catch (err: any) {
+      console.error("[HR_CHECKIN_ERROR]", err);
+      toast.error(err.message || "근태 처리 중 오류가 발생했습니다.");
     }
     loadAll();
   };

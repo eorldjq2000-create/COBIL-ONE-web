@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
-import { ChevronLeft, User, ShieldCheck, Globe, Moon, Sun, Hand, Bell, HardDrive, Info, Check, RefreshCw, Trash2, Zap } from "lucide-react";
+import { ChevronLeft, User, ShieldCheck, Globe, Moon, Sun, Hand, HardDrive, Check, RefreshCw, Trash2, Zap } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAppPreferences } from "@/hooks/settings/useAppPreferences";
 import { useMobileQuickSettings } from "@/hooks/useMobileQuickSettings";
+import { useOfflineSyncQueue } from "@/hooks/useOfflineSyncQueue";
 import MobileHeaderLogo from "@/components/mobile/MobileHeaderLogo";
 import { toast } from "sonner";
 
@@ -18,10 +19,34 @@ export default function MobileSettingsPage() {
   const { setLang } = useLanguage();
   const { theme, setTheme, swipeSensitivity, handleSaveSwipeSensitivity } = useAppPreferences();
   const { mounted: quickMounted, actions: quickActions, toggleAction } = useMobileQuickSettings();
+  const { flushQueue } = useOfflineSyncQueue();
 
-  const [pushEnabled, setPushEnabled] = useState(true);
-  const [cacheSize, setCacheSize] = useState("0.5 MB");
+  const [cacheSize, setCacheSize] = useState<string>("조회중...");
   const [isSyncing, setIsSyncing] = useState(false);
+
+  useEffect(() => {
+    updateCacheEstimate();
+  }, []);
+
+  const updateCacheEstimate = async () => {
+    if (typeof window !== "undefined" && "storage" in navigator && navigator.storage.estimate) {
+      try {
+        const estimate = await navigator.storage.estimate();
+        const usageBytes = estimate.usage || 0;
+        if (usageBytes > 1024 * 1024) {
+          setCacheSize(`${(usageBytes / (1024 * 1024)).toFixed(1)} MB`);
+        } else if (usageBytes > 0) {
+          setCacheSize(`${(usageBytes / 1024).toFixed(0)} KB`);
+        } else {
+          setCacheSize("0 MB");
+        }
+      } catch (e) {
+        setCacheSize("0 MB");
+      }
+    } else {
+      setCacheSize("0 MB");
+    }
+  };
 
   const handleLangChange = (newLang: any) => {
     setLang(newLang);
@@ -30,9 +55,34 @@ export default function MobileSettingsPage() {
     if (newPath !== currentPath) router.push(newPath);
   };
 
-  const handleClearCache = () => {
-    setCacheSize("0 MB");
-    toast.success("모바일 캐시 데이터가 정리되었습니다.");
+  const handleManualSync = async () => {
+    setIsSyncing(true);
+    try {
+      await flushQueue();
+      toast.success("오프라인 큐 수동 동기화가 완료되었습니다.");
+    } catch (err) {
+      console.error("[SYNC_ERROR]", err);
+      toast.error("동기화 처리 중 오류가 발생했습니다.");
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
+  const handleClearCache = async () => {
+    if (typeof window !== "undefined" && "caches" in window) {
+      try {
+        const keys = await caches.keys();
+        await Promise.all(keys.map(k => caches.delete(k)));
+        await updateCacheEstimate();
+        toast.success("모바일 캐시 데이터가 실제 삭제 정리되었습니다.");
+      } catch (e) {
+        console.error("[CACHE_CLEAR_ERROR]", e);
+        toast.error("캐시 정리 중 오류가 발생했습니다.");
+      }
+    } else {
+      setCacheSize("0 MB");
+      toast.success("모바일 캐시 데이터가 정리되었습니다.");
+    }
   };
 
   return (
@@ -125,10 +175,10 @@ export default function MobileSettingsPage() {
         <section className="p-4 bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200/70 dark:border-neutral-800 shadow-xs space-y-3">
           <h2 className="text-xs font-bold text-neutral-400 dark:text-neutral-500 tracking-wider flex items-center gap-1.5"><HardDrive className="w-3.5 h-3.5" /> 오프라인 샌드박스 & 캐시</h2>
           <div className="flex items-center justify-between text-xs pt-1">
-            <button onClick={() => { setIsSyncing(true); setTimeout(() => { setIsSyncing(false); toast.success("수동 동기화 완료"); }, 800); }} disabled={isSyncing} className="px-3 py-1.5 bg-neutral-100 dark:bg-neutral-800 rounded-lg font-bold flex items-center gap-1.5">
+            <button onClick={handleManualSync} disabled={isSyncing} className="px-3 py-1.5 bg-neutral-100 dark:bg-neutral-800 rounded-lg font-bold flex items-center gap-1.5 hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors">
               <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin" : ""}`} /> 수동 동기화
             </button>
-            <button onClick={handleClearCache} className="px-3 py-1.5 bg-rose-50 dark:bg-rose-950/40 text-rose-600 font-bold flex items-center gap-1.5">
+            <button onClick={handleClearCache} className="px-3 py-1.5 bg-rose-50 dark:bg-rose-950/40 text-rose-600 font-bold flex items-center gap-1.5 hover:bg-rose-100 dark:hover:bg-rose-950/60 transition-colors">
               <Trash2 className="w-3.5 h-3.5" /> 캐시 정리 ({cacheSize})
             </button>
           </div>

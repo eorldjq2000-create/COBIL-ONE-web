@@ -1,38 +1,29 @@
 "use client";
 
 import { useState } from 'react';
-import { writeBatch, collection, doc, serverTimestamp } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { useApiClient } from '@/lib/apiClient';
 
 export function useQuickExpenseSubmit() {
   const [submitting, setSubmitting] = useState(false);
+  const apiFetch = useApiClient();
 
   const submitExpenseDraft = async (companyCode: string, userName: string, amount: number, memo: string, receiptUrl?: string) => {
     setSubmitting(true);
     try {
-      const batch = writeBatch(db);
-      const expRef = doc(collection(db, 'Expenses'));
-      const appRef = doc(collection(db, 'ApprovalDocs'));
-
-      batch.set(expRef, {
-        company_code: companyCode,
-        amount,
-        description: memo,
-        status: 'draft',
-        receipt_url: receiptUrl || null,
-        created_at: serverTimestamp(),
+      const res = await apiFetch('/api/finance/quick-expense', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          amount,
+          memo,
+          receiptUrl
+        })
       });
 
-      batch.set(appRef, {
-        company_code: companyCode,
-        title: `[간이지출전표] ${userName} - ₩${amount.toLocaleString()}`,
-        requester: userName,
-        status: 'draft',
-        receipt_url: receiptUrl || null,
-        created_at: serverTimestamp(),
-      });
-
-      await batch.commit();
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || '간이지출 등록 중 오류가 발생했습니다.');
+      }
     } finally {
       setSubmitting(false);
     }

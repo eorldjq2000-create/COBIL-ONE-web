@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { hrService } from "@/services/hr.service";
 import { authService } from "@/services/auth.service";
+import { verifyFirebaseIdToken } from "@/lib/verify-firebase-token";
+import { getAdminDb } from "@/lib/firebase-admin";
 
 export async function POST(request: NextRequest) {
   try {
@@ -12,27 +14,61 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "CSRF Token missing or invalid origin" }, { status: 403 });
     }
 
+    let uid = "";
+    let companyCode = "";
+    let employeeName = "";
+
+    // 1) Session Cookie Auth
     const sessionCookie = request.cookies.get("session")?.value;
-    if (!sessionCookie) {
+    if (sessionCookie) {
+      try {
+        const decodedClaims = await authService.verifySessionCookie(sessionCookie);
+        uid = decodedClaims.uid;
+        companyCode = decodedClaims.companyCode || decodedClaims.company_code;
+        employeeName = decodedClaims.name || decodedClaims.user_name || "";
+      } catch (e) {
+        // Fallback to Bearer token
+      }
+    }
+
+    // 2) Fallback to Bearer Authorization Header
+    if (!uid || !companyCode) {
+      const authHeader = request.headers.get("Authorization");
+      if (authHeader?.startsWith("Bearer ")) {
+        const token = authHeader.split("Bearer ")[1];
+        const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "";
+        try {
+          const decodedToken = await verifyFirebaseIdToken(token, projectId);
+          uid = decodedToken.uid;
+          
+          const adminDb = getAdminDb();
+          const userDoc = await adminDb.collection("Users").doc(uid).get();
+          if (userDoc.exists) {
+            const uData = userDoc.data()!;
+            companyCode = uData.company_code || uData.companyCode;
+            employeeName = uData.user_name || uData.name || "";
+          }
+        } catch (e) {
+          console.error("Bearer token verify error:", e);
+        }
+      }
+    }
+
+    if (!uid || !companyCode) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const decodedClaims = await authService.verifySessionCookie(sessionCookie);
-    const companyCode = decodedClaims.companyCode;
-
-    if (!companyCode) {
-       return NextResponse.json({ error: "회사 코드가 누락되었습니다." }, { status: 403 });
-    }
-
     const body = await request.json();
-    
-    // BOLA 방어 및 시간 조작 방어: hrService에서 serverTimestamp()로 펀칭
-    const result = await hrService.punchAttendance(companyCode, body);
+
+    const result = await hrService.punchAttendance(companyCode, {
+      ...body,
+      uid,
+      employee_name: body.employee_name || employeeName || "직원"
+    });
 
     return NextResponse.json({ success: true, id: result.id }, { status: 200 });
   } catch (error) {
     console.error("Attendance API Error:", error);
-    // Error Boundary Masking
     if (error instanceof Error && error.message === 'Unauthorized') {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
