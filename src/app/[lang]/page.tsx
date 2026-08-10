@@ -529,7 +529,7 @@ export default function CinematicLanding() {
         {/* CSS Background Image with slow zoom animation */}
         <div 
           className={`absolute inset-0 w-full h-full bg-cover bg-center ${step === 4 ? 'animate-slow-zoom' : ''}`} 
-          style={{ backgroundImage: "url('/landing_final_bg.jpg.jpeg')" }}
+          style={{ backgroundImage: "url('https://pub-c0ea6c312c9d4e518561e63f0d97b78b.r2.dev/City_street_view_skyscrapers_trees_202608101357.jpeg')" }}
         />
         
         {/* Dark Gradient Overlay */}
