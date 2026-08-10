@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 
-import { db, auth } from '@/lib/firebase';
+import { db } from '@/lib/firebase';
 import { useAuth } from '@/contexts/AuthContext';
+import { useApiClient } from '@/lib/apiClient';
 import { toast } from 'react-hot-toast';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
@@ -15,6 +16,7 @@ interface ManualCardModalProps {
 export default function ManualCardModal({ isOpen, onClose }: ManualCardModalProps) {
   const { t, formatCurrency } = useLanguage();
   const { appUser } = useAuth();
+  const apiFetch = useApiClient();
   
   const [cardNo, setCardNo] = useState('');
   const [approvedAt, setApprovedAt] = useState(new Date().toISOString().slice(0, 16));
@@ -48,15 +50,8 @@ export default function ManualCardModal({ isOpen, onClose }: ManualCardModalProp
 
   const mutation = useMutation({
     mutationFn: async (payload: any) => {
-      const token = await auth.currentUser?.getIdToken();
-      if (!token) throw new Error("로그인이 필요합니다.");
-
-      const res = await fetch("/api/finance/cards/manual", {
+      const res = await apiFetch("/api/finance/cards/manual", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}`
-        },
         body: JSON.stringify(payload)
       });
 

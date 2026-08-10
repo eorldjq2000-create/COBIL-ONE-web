@@ -2,11 +2,12 @@
 
 import React, { useState, useEffect } from 'react'
 import { doc, getDoc } from 'firebase/firestore'
-import { db, auth } from '@/lib/firebase'
+import { db } from '@/lib/firebase'
 import { toast } from 'sonner'
 import { ShieldCheck } from 'lucide-react'
 import { AppUser } from '@/contexts/AuthContext'
 import { useLanguage } from '@/contexts/LanguageContext'
+import { useApiClient } from '@/lib/apiClient'
 
 interface Props {
   appUser: AppUser | null
@@ -25,6 +26,7 @@ const RANK_OPTIONS = [
 
 export default function PermissionPolicySection({ appUser }: Props) {
   const { t } = useLanguage()
+  const apiFetch = useApiClient()
   const [defaultRank, setDefaultRank] = useState<number>(4)
   const [isSaving, setIsSaving] = useState(false)
 
@@ -51,10 +53,8 @@ export default function PermissionPolicySection({ appUser }: Props) {
     if (!appUser?.company_code) return
     setIsSaving(true)
     try {
-      const token = await auth.currentUser?.getIdToken()
-      const res = await fetch("/api/settings/permissions", {
+      const res = await apiFetch("/api/settings/permissions", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
         body: JSON.stringify({ default_staff_permissions: defaultRank })
       })
       if (!res.ok) throw new Error("API 요청 실패")

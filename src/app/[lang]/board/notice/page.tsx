@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from "react"
 import { collection, query, onSnapshot, addDoc, serverTimestamp, deleteDoc, doc, updateDoc } from "firebase/firestore"
-import { auth, db } from "@/lib/firebase"
+import { db } from "@/lib/firebase"
 import { useAuth, RankWeight } from "@/contexts/AuthContext"
 import { Megaphone, Plus, Trash2, Calendar, User, Search, ChevronLeft, ChevronRight, Pin, ChevronDown, ChevronUp } from "lucide-react"
 import { toast } from "sonner"
 import { useLanguage } from "@/contexts/LanguageContext";
+import { AutoTranslateBadge } from "@/components/common/AutoTranslateBadge";
+import { useApiClient } from "@/lib/apiClient";
 
 interface Notice {
   id: string
@@ -21,8 +23,9 @@ interface Notice {
 }
 
 export default function NoticeBoard() {
-    const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const { appUser } = useAuth()
+  const apiFetch = useApiClient()
   const [notices, setNotices] = useState<Notice[]>([])
   const [users, setUsers] = useState<Record<string, any>>({})
   const [loading, setLoading] = useState(true)
@@ -57,25 +60,19 @@ export default function NoticeBoard() {
     )
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
-      let data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Notice[]
-      // 클라이언트 측에서 정렬 (인덱스 생성 회피)
+      const data = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as Notice))
+      // 클라이언트 측 정렬
       data.sort((a, b) => {
-        // 상단 고정이 1순위
         if (a.is_pinned && !b.is_pinned) return -1
         if (!a.is_pinned && b.is_pinned) return 1
-        
-        const getTime = (val: any) => {
-          if (!val) return 0
-          if (typeof val.toMillis === 'function') return val.toMillis()
-          const parsed = new Date(val).getTime()
-          return isNaN(parsed) ? 0 : parsed
-        }
-        return getTime(b.created_at) - getTime(a.created_at) // 내림차순
+        const timeA = a.created_at?.toMillis?.() || 0
+        const timeB = b.created_at?.toMillis?.() || 0
+        return timeB - timeA
       })
       setNotices(data)
       setLoading(false)
-    }, (err) => {
-      console.error(err)
+    }, (error) => {
+      console.error("Failed to fetch notices:", error)
       toast.error("공지사항을 불러오는 중 오류가 발생했습니다.")
       setLoading(false)
     })
@@ -83,10 +80,7 @@ export default function NoticeBoard() {
     // Users는 공지 작성자 표시용 → 1회만 fetch (onSnapshot 불필요)
     const fetchUsers = async () => {
       try {
-        const token = await auth.currentUser?.getIdToken()
-        const res = await fetch("/api/companies/branches", {
-          headers: { "Authorization": `Bearer ${token}` }
-        })
+        const res = await apiFetch("/api/companies/branches")
         if (res.ok) {
           const data = await res.json()
           const uMap: Record<string, any> = {}
@@ -309,8 +303,14 @@ export default function NoticeBoard() {
                   </div>
                   
                   {expanded[notice.id] && (
-                    <div className="whitespace-pre-wrap text-lg text-neutral-700 dark:text-neutral-300 leading-relaxed mt-6 mb-8 relative z-10 font-normal border-t border-neutral-100 dark:border-neutral-800 pt-6">
-                      {notice.content}
+                    <div className="text-lg text-neutral-700 dark:text-neutral-300 leading-relaxed mt-6 mb-8 relative z-10 font-normal border-t border-neutral-100 dark:border-neutral-800 pt-6 space-y-4">
+                      <div className="flex items-center justify-between pb-2 border-b border-neutral-100 dark:border-neutral-800">
+                        <span className="text-xs font-bold text-neutral-400">{t('공지 본문 자동 번역 (DeepL / Papago i18n)')}</span>
+                        <AutoTranslateBadge text={notice.content} sourceLang="ko" targetLang={lang || 'en'} />
+                      </div>
+                      <div className="whitespace-pre-wrap">
+                        {notice.content}
+                      </div>
                     </div>
                   )}
                 </div>

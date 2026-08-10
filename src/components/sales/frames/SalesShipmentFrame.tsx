@@ -3,8 +3,8 @@
 import React, { useState } from 'react';
 import { PackageCheck, Truck, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useApiClient } from "@/lib/apiClient";
 import { toast } from 'sonner';
-import { auth } from '@/lib/firebase';
 
 interface SalesShipmentFrameProps {
   salesOrders: any[];
@@ -14,6 +14,7 @@ interface SalesShipmentFrameProps {
 
 export default function SalesShipmentFrame({ salesOrders, canWrite, onRefresh }: SalesShipmentFrameProps) {
   const { t } = useLanguage();
+  const apiFetch = useApiClient();
   const [submittingId, setSubmittingId] = useState<string | null>(null);
 
   // 출하 대기 및 출하 완료 목록 분리
@@ -28,13 +29,8 @@ export default function SalesShipmentFrame({ salesOrders, canWrite, onRefresh }:
 
     setSubmittingId(order.id);
     try {
-      const token = await auth.currentUser?.getIdToken();
-      const res = await fetch('/api/logistics/shipments', {
+      const res = await apiFetch('/api/logistics/shipments', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
         body: JSON.stringify({
           salesOrderId: order.id,
           clientName: order.client,

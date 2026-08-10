@@ -13,34 +13,23 @@ import JournalEntryExtensionModal from "./journal/JournalEntryExtensionModal";
 import { OcrDocumentScannerModal } from '@/components/common/OcrDocumentScannerModal';
 import { Camera } from 'lucide-react';
 import { toast } from 'sonner';
-import { auth } from '@/lib/firebase';
+import { useApiClient } from '@/lib/apiClient';
 
 export default function JournalEntriesFrame() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
+  const apiFetch = useApiClient();
   const hasWritePermission = hasPermission(appUser, 'canWriteFinance');
   const { entries, isUploading, handleFileUpload, handleStatusChange } = useJournalEntries();
   
   const [viewImage, setViewImage] = useState<string | null>(null);
   const [showExtensionModal, setShowExtensionModal] = useState(false);
   const [showOcrModal, setShowOcrModal] = useState(false);
-  const [authToken, setAuthToken] = useState<string>('');
-
-  React.useEffect(() => {
-    import('@/lib/firebase').then(({ auth }) => {
-      auth.currentUser?.getIdToken().then(setAuthToken);
-    });
-  }, []);
 
   const handleBulkExtension = async (count: number) => {
     try {
-      const token = await auth.currentUser?.getIdToken();
-      const res = await fetch("/api/finance/journal/extend", {
+      const res = await apiFetch("/api/finance/journal/extend", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}`,
-        },
         body: JSON.stringify({ count }),
       });
       const data = await res.json();
@@ -63,13 +52,10 @@ export default function JournalEntriesFrame() {
             setShowOcrModal(false);
             if (!appUser?.company_code) return;
             try {
-              const token = await auth.currentUser?.getIdToken();
               const idempotencyKey = crypto.randomUUID();
-              const res = await fetch("/api/finance/journal/ocr-submit", {
+              const res = await apiFetch("/api/finance/journal/ocr-submit", {
                 method: "POST",
                 headers: {
-                  "Content-Type": "application/json",
-                  "Authorization": `Bearer ${token}`,
                   "Idempotency-Key": idempotencyKey,
                 },
                 body: JSON.stringify({
@@ -145,7 +131,6 @@ export default function JournalEntriesFrame() {
         entries={entries} 
         onStatusChange={handleStatusChange} 
         onViewImage={setViewImage} 
-        authToken={authToken}
       />
 
       {viewImage && (

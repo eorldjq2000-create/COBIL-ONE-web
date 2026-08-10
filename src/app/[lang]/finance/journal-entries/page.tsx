@@ -8,21 +8,20 @@ import { Plus, ArrowLeft, Lock, Search, Filter, Calendar, ArrowDownUp, Download,
 import Link from "next/link";
 import JournalEntryForm from "@/components/finance/JournalEntryForm";
 import { useAuth } from '@/contexts/AuthContext';
-import { auth } from '@/lib/firebase';
 import * as XLSX from 'xlsx';
 import { parseExcelFile, downloadModuleExcelTemplate } from '@/lib/excelUtils';
 import { useLanguage } from "@/contexts/LanguageContext";
 import MobileERPWrapper from "@/components/mobile/MobileERPWrapper";
+import { useJournalEntries } from "@/hooks/finance/useJournalEntries";
 
 function JournalEntriesContent() {
-    const { t, formatCurrency } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
   const { appUser } = useAuth();
+  const { apiEntries: allEntries, isLoadingApi: isLoading, loadEntries, uploadJournalEntries, runOcrScan } = useJournalEntries();
   const hasCustomPermission = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewFinance !== false;
-  
+
   const [showForm, setShowForm] = useState(false);
-  const [allEntries, setAllEntries] = useState<any[]>([]);
   const [filteredEntries, setFilteredEntries] = useState<any[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   
   const [ocrFile, setOcrFile] = useState<File | null>(null);
   const [ocrInitialData, setOcrInitialData] = useState<any>(null);
@@ -69,24 +68,6 @@ function JournalEntriesContent() {
       loadEntries();
     }
   }, [appUser?.company_code]);
-
-  const loadEntries = async () => {
-    if (!appUser?.company_code) return;
-    setIsLoading(true);
-    try {
-      const token = await auth.currentUser?.getIdToken();
-      const res = await fetch('/api/finance/journal-entries', {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      if (!res.ok) throw new Error('Failed to load journal entries');
-      const data = await res.json();
-      setAllEntries(data.entries || []);
-    } catch (error) {
-      console.error(error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   useEffect(() => {
     let result = [...allEntries];
@@ -239,20 +220,7 @@ function JournalEntriesContent() {
       }
 
       if (validEntries.length > 0) {
-        toast.loading("데이터를 업로드하는 중입니다...", { id: "finance-upload" });
-        const res = await fetch('/api/finance/journal-entries', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(validEntries)
-        });
-        const result = await res.json();
-        toast.dismiss("finance-upload");
-        if (result.success) {
-          toast.success(`총 ${validEntries.length}건의 전표가 업로드되었습니다.`);
-          loadEntries();
-        } else {
-          toast.error(result.error || "업로드 실패");
-        }
+        await uploadJournalEntries(validEntries);
       } else {
         toast.error("유효한 전표 데이터(차대변 일치)를 찾을 수 없습니다.");
       }
@@ -344,20 +312,7 @@ function JournalEntriesContent() {
                   }, 2500);
 
                   try {
-                    const token = await auth.currentUser?.getIdToken();
-                    const formData = new FormData();
-                    formData.append('file', file);
-                    formData.append('companyCode', appUser?.company_code || '');
-                    const res = await fetch('/api/finance/journal/ocr', {
-                      method: 'POST',
-                      headers: {
-                        'Authorization': `Bearer ${token}`,
-                        'Idempotency-Key': crypto.randomUUID()
-                      },
-                      body: formData
-                    });
-                    const data = await res.json();
-                    if (!res.ok) throw new Error(data.error || 'OCR failed');
+                    const data = await runOcrScan(file);
                     
                     toast.dismiss('ocr-loading');
                     clearInterval(smartLoadingInterval);

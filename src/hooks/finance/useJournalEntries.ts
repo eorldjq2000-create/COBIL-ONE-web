@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from '@/contexts/AuthContext';
-import { db, auth } from '@/lib/firebase';
+import { useApiClient } from '@/lib/apiClient';
+import { db } from '@/lib/firebase';
 import { collection, query, orderBy, onSnapshot, doc, limit, startAfter } from 'firebase/firestore';
 import toast from 'react-hot-toast';
 import { reportError } from '@/lib/logger';
@@ -46,6 +47,7 @@ const compressImage = (file: File): Promise<Blob> => {
 export const useJournalEntries = () => {
   const { t } = useLanguage();
   const { appUser } = useAuth();
+  const apiFetch = useApiClient();
   const { requestPayment } = useCoinConfirm();
   
   const [entries, setEntries] = useState<any[]>([]);
@@ -133,18 +135,15 @@ export const useJournalEntries = () => {
       const compressedBlob = await compressImage(file);
       
       // 2. 백엔드 API 연동
-      const token = await auth.currentUser?.getIdToken();
-      
       const formData = new FormData();
       formData.append('file', compressedBlob, file.name.replace(/\.[^/.]+$/, "") + ".jpg");
       formData.append('companyCode', appUser.company_code);
 
       const idempotencyKey = crypto.randomUUID();
 
-      const res = await fetch('/api/finance/journal/ocr', {
+      const res = await apiFetch('/api/finance/journal/ocr', {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${token}`,
           'Idempotency-Key': idempotencyKey
         },
         body: formData
@@ -174,19 +173,17 @@ export const useJournalEntries = () => {
   const handleStatusChange = async (id: string, newStatus: string) => {
     if (!appUser?.company_code) return;
     try {
-      const token = await auth.currentUser?.getIdToken();
       const idempotencyKey = crypto.randomUUID();
-      const res = await fetch('/api/finance/journal/status', {
+      const res = await apiFetch('/api/finance/journal/status', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
+          'Idempotency-Key': idempotencyKey
         },
         body: JSON.stringify({
           companyCode: appUser.company_code,
           id,
-          status: newStatus,
-          idempotencyKey
+          status: newStatus
         })
       });
       if (!res.ok) {
@@ -200,8 +197,73 @@ export const useJournalEntries = () => {
     }
   };
 
+  const [apiEntries, setApiEntries] = useState<any[]>([]);
+  const [isLoadingApi, setIsLoadingApi] = useState(true);
+
+  const loadEntries = async () => {
+    if (!appUser?.company_code) return;
+    setIsLoadingApi(true);
+    try {
+      const res = await apiFetch('/api/finance/journal-entries');
+      if (!res.ok) throw new Error('Failed to load journal entries');
+      const data = await res.json();
+      setApiEntries(data.entries || []);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setIsLoadingApi(false);
+    }
+  };
+
+  const uploadJournalEntries = async (validEntries: any[]) => {
+    toast.loading("데이터를 업로드하는 중입니다...", { id: "finance-upload" });
+    try {
+      const res = await apiFetch('/api/finance/journal-entries', {
+        method: 'POST',
+        body: JSON.stringify(validEntries)
+      });
+      const result = await res.json();
+      toast.dismiss("finance-upload");
+      if (result.success) {
+        toast.success(`총 ${validEntries.length}건의 전표가 업로드되었습니다.`);
+        await loadEntries();
+        return true;
+      } else {
+        toast.error(result.error || "업로드 실패");
+        return false;
+      }
+    } catch (e: any) {
+      toast.dismiss("finance-upload");
+      toast.error(e.message || "업로드 실패");
+      return false;
+    }
+  };
+
+  const runOcrScan = async (file: File) => {
+    if (!appUser?.company_code) throw new Error('Company code missing');
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('companyCode', appUser.company_code);
+    const res = await apiFetch('/api/finance/journal/ocr', {
+      method: 'POST',
+      headers: {
+        'Idempotency-Key': crypto.randomUUID()
+      },
+      body: formData
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'OCR failed');
+    return data;
+  };
+
   return {
     entries,
+    apiEntries,
+    setApiEntries,
+    isLoadingApi,
+    loadEntries,
+    uploadJournalEntries,
+    runOcrScan,
     isUploading,
     hasMore,
     isLoadingMore,

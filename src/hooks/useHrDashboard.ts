@@ -2,8 +2,9 @@ import { useState, useEffect, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { collection, query, where, getDocs, addDoc, updateDoc, doc, serverTimestamp, getDoc } from "firebase/firestore";
-import { db, auth } from "@/lib/firebase";
+import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
+import { useApiClient } from "@/lib/apiClient";
 import { toast } from "sonner";
 import * as XLSX from "xlsx";
 import { PayrollSettings, defaultPayrollSettings } from "@/components/PayrollSettingsModal";
@@ -17,6 +18,7 @@ export function useHrDashboard() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { appUser, currentViewBranchId, setCurrentViewBranchId } = useAuth();
+  const apiFetch = useApiClient();
   const { isDemoMode } = useFeatureFlags();
 
 
@@ -130,9 +132,7 @@ export function useHrDashboard() {
       
       const apiPromise = (async () => {
         try {
-          const token = await auth.currentUser?.getIdToken();
-          if (!token) return { hrSettingsData: {}, usersData: [] };
-          const res = await fetch("/api/companies/branches", { headers: { "Authorization": "Bearer " + token } });
+          const res = await apiFetch("/api/companies/branches");
           if (res.ok) {
             const data = await res.json();
             return {

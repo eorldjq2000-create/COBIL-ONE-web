@@ -4,10 +4,11 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { Check, CreditCard, Box, Calculator, Users, FileText, CheckCircle2, Truck } from "lucide-react";
-import { db, auth } from "@/lib/firebase";
+import { db } from "@/lib/firebase";
 import { doc, onSnapshot } from "firebase/firestore";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
+import { useApiClient } from "@/lib/apiClient";
 
 declare global {
   interface Window {
@@ -33,6 +34,7 @@ const AI_TOKEN_PACKAGES = [
 
 export default function BillingSettingsPage() {
   const { t, formatCurrency } = useLanguage();
+  const apiFetch = useApiClient();
   const { isAutoScrapingReady } = useFeatureFlags();
   const { appUser } = useAuth();
   const [modules, setModules] = useState<any[]>(MODULES);
@@ -151,13 +153,8 @@ export default function BillingSettingsPage() {
 
     if (finalPrice === 0) {
       try {
-        const token = await auth.currentUser?.getIdToken();
-        const res = await fetch("/api/portone/pay-with-credits", {
+        const res = await apiFetch("/api/portone/pay-with-credits", {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`
-          },
           body: JSON.stringify({
             selectedModules,
             totalAmount: appliedCredits

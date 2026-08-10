@@ -3,7 +3,7 @@
 import React from "react";
 import { X, ScanText, HelpCircle, ZoomIn, ZoomOut, RotateCw } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { auth } from "@/lib/firebase";
+import { useApiClient } from "@/lib/apiClient";
 import { toast } from "sonner";
 import { useOcrPreview } from "@/hooks/useOcrPreview";
 import { useCoinConfirm } from "@/contexts/CoinConfirmContext";
@@ -34,6 +34,7 @@ export default function TaxModal({
   isSubmitting,
 }: TaxModalProps) {
   const { t, formatCurrency } = useLanguage();
+  const apiFetch = useApiClient();
   const { previewUrl, fileType, zoomLevel, rotation, createPreview, clearPreview, handleZoomIn, handleZoomOut, handleRotate } = useOcrPreview();
   const { requestPayment } = useCoinConfirm();
 
@@ -81,15 +82,13 @@ export default function TaxModal({
                     
                     const loadingToast = toast.loading('세금계산서를 스캔하는 중입니다...', { id: 'tax-ocr-loading' });
                     try {
-                      const token = await auth.currentUser?.getIdToken();
                       const formData = new FormData();
                       formData.append('file', file);
                       // Pass a dummy companyCode if required by backend, or let backend extract from token if possible
                       formData.append('companyCode', 'temp_code'); 
-                      const res = await fetch('/api/finance/tax/ocr', {
+                      const res = await apiFetch('/api/finance/tax/ocr', {
                         method: 'POST',
                         headers: {
-                          'Authorization': `Bearer ${token}`,
                           'Idempotency-Key': crypto.randomUUID()
                         },
                         body: formData

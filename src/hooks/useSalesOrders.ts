@@ -3,6 +3,7 @@ import { useAuth } from "@/contexts/AuthContext"
 import { db } from "@/lib/firebase"
 import { collection, query, where, getDocs, addDoc, serverTimestamp, doc, updateDoc, onSnapshot, orderBy, limit, startAfter } from "firebase/firestore"
 import { toast } from "sonner"
+import { useApiClient } from "@/lib/apiClient"
 
 export interface Client {
   id: string
@@ -39,6 +40,7 @@ export interface OrderItem {
 
 export function useSalesOrders() {
   const { appUser } = { appUser: null, ...useAuth() }
+  const apiFetch = useApiClient();
   const [salesOrders, setSalesOrders] = useState<SalesOrder[]>([])
   const [clients, setClients] = useState<Client[]>([])
   const [estimates, setEstimates] = useState<Estimate[]>([])
@@ -127,16 +129,10 @@ export function useSalesOrders() {
     }));
 
     try {
-      const { auth } = await import('@/lib/firebase');
-      const token = await auth.currentUser?.getIdToken();
       const idempotency_key = crypto.randomUUID();
 
-      const response = await fetch('/api/trade/sales-orders', {
+      const response = await apiFetch('/api/trade/sales-orders', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
         body: JSON.stringify({
           idempotency_key,
           client_id: clientId,

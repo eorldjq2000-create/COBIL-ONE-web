@@ -3,11 +3,12 @@
 import { useState, useEffect } from "react"
 import { createPortal } from "react-dom"
 import { collection, query, where, onSnapshot, orderBy, doc, writeBatch, limit } from "firebase/firestore"
-import { db, auth } from "@/lib/firebase"
+import { db } from "@/lib/firebase"
 import { useAuth } from "@/contexts/AuthContext"
 import { Bell, X, AlertCircle, PackageX, CalendarX, CheckCircle2, ChevronRight } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useApiClient } from "@/lib/apiClient";
 import DiffViewerModal from "./finance/DiffViewerModal";
 import { toast } from "sonner";
 
@@ -22,8 +23,9 @@ interface Alarm {
 }
 
 export default function AlarmCenter() {
-    const { t, formatCurrency } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
   const { appUser } = useAuth()
+  const apiFetch = useApiClient()
   const router = useRouter()
   const [isOpen, setIsOpen] = useState(false)
   const [alarms, setAlarms] = useState<Alarm[]>([])
@@ -119,10 +121,8 @@ export default function AlarmCenter() {
 
     if (!alarm.is_read) {
       try {
-        const token = await auth.currentUser?.getIdToken();
-        await fetch("/api/inventory/alarms", {
+        await apiFetch("/api/inventory/alarms", {
           method: "POST",
-          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
           body: JSON.stringify({ action: "read", alarmId: alarm.id })
         });
       } catch (e) {
@@ -138,10 +138,8 @@ export default function AlarmCenter() {
     if (!companyCode) return
 
     try {
-      const token = await auth.currentUser?.getIdToken();
-      await fetch("/api/inventory/alarms", {
+      await apiFetch("/api/inventory/alarms", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
         body: JSON.stringify({ action: "dismiss", alarmId: alarm.id })
       });
     } catch (e) {
@@ -155,10 +153,8 @@ export default function AlarmCenter() {
     
     try {
       const unreadIds = alarms.map(a => a.id);
-      const token = await auth.currentUser?.getIdToken();
-      await fetch("/api/inventory/alarms", {
+      await apiFetch("/api/inventory/alarms", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
         body: JSON.stringify({ action: "clearAll", alarms: unreadIds })
       });
       toast.success(t("모든 알림을 확인 처리했습니다."))

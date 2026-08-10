@@ -3,6 +3,8 @@
 import React, { useState } from 'react';
 import { OcrResultData } from '@/app/api/external-apis/ocr/route';
 import { SyncStatus } from '@/lib/external-apis/apiProxy';
+import { compressOcrImage } from '@/utils/ocrCompressor';
+import { cleanAmount, sanitizeDate, sanitizeBusinessNumber } from '@/utils/ocrSanitizer';
 
 interface OcrDocumentScannerModalProps {
   lang?: string;
@@ -15,6 +17,7 @@ export function OcrDocumentScannerModal({ lang = 'ko', onApply, onClose }: OcrDo
   const [loading, setLoading] = useState(false);
   const [ocrData, setOcrData] = useState<OcrResultData | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('SYNCED');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
   const texts = {
     ko: {
@@ -55,17 +58,38 @@ export function OcrDocumentScannerModal({ lang = 'ko', onApply, onClose }: OcrDo
 
   const t = lang === 'en' ? texts.en : texts.ko;
 
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const compressed = await compressOcrImage(file, 1920, 0.85);
+    setSelectedFile(compressed);
+  };
+
   const handleRunOcr = async () => {
     setLoading(true);
     try {
+      const targetFile = selectedFile;
+
       const res = await fetch('/api/external-apis/ocr', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sample: true, documentType: docType }),
+        body: JSON.stringify({
+          sample: true,
+          documentType: docType,
+          fileName: targetFile?.name,
+          fileSize: targetFile?.size
+        }),
       });
       const json = await res.json();
       if (json.success && json.data) {
-        setOcrData(json.data);
+        // ocrSanitizer 적용
+        const cleanedData: OcrResultData = {
+          ...json.data,
+          totalAmount: cleanAmount(json.data.totalAmount) ?? json.data.totalAmount,
+          date: sanitizeDate(json.data.date) ?? json.data.date,
+          businessNumber: sanitizeBusinessNumber(json.data.businessNumber) ?? json.data.businessNumber,
+        };
+        setOcrData(cleanedData);
         setSyncStatus(json.syncStatus);
       }
     } catch {

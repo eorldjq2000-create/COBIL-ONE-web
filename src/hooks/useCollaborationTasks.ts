@@ -9,6 +9,7 @@ import { auth, db } from "@/lib/firebase";
 import { collection, query, onSnapshot, orderBy, addDoc, updateDoc, doc, serverTimestamp } from "firebase/firestore";
 import { logCollaborationActivity } from "@/lib/collaborationActivity";
 import { toast } from "react-hot-toast";
+import { useApiClient } from "@/lib/apiClient";
 
 export interface TaskItem {
   id: string;
@@ -23,6 +24,7 @@ export interface TaskItem {
 export function useCollaborationTasks() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
+  const apiFetch = useApiClient();
   const { isDemoMode } = useFeatureFlags();
 
   const [tasks, setTasks] = useState<TaskItem[]>([]);
@@ -43,10 +45,7 @@ export function useCollaborationTasks() {
     let isCancelled = false;
     (async () => {
       try {
-        const token = await auth.currentUser?.getIdToken();
-        const res = await fetch("/api/companies/branches", {
-          headers: { Authorization: `Bearer ${token}` },
-        });
+        const res = await apiFetch("/api/companies/branches");
         if (res.ok) {
           const data = await res.json();
           const normalizedBranches = (data.branches || []).map((b: any) =>

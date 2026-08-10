@@ -2,8 +2,9 @@
 
 import React, { useState, useEffect } from 'react';
 import { collection, getDocs } from 'firebase/firestore';
-import { db, auth } from '@/lib/firebase';
+import { db } from '@/lib/firebase';
 import { useAuth } from '@/contexts/AuthContext';
+import { useApiClient } from '@/lib/apiClient';
 import { useExpenseDashboard } from '@/hooks/useExpenseDashboard';
 import ExpenseSummaryCards from './ExpenseSummaryCards';
 import ExpenseCalendarGrid from './ExpenseCalendarGrid';
@@ -12,8 +13,9 @@ import { toast } from 'sonner';
 import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function ExpenseCalendarTab() {
-    const { t } = useLanguage();
+  const { t } = useLanguage();
   const { appUser } = useAuth();
+  const apiFetch = useApiClient();
   const {
     loading,
     filterMonth,
@@ -44,11 +46,7 @@ export default function ExpenseCalendarTab() {
     const loadBranches = async () => {
       if (!appUser?.company_code) return;
       try {
-        const token = await auth.currentUser?.getIdToken();
-        if (!token) return;
-        const res = await fetch("/api/companies/branches", {
-          headers: { "Authorization": "Bearer " + token }
-        });
+        const res = await apiFetch("/api/companies/branches");
         if (res.ok) {
           const data = await res.json();
           const branchList = data.branches || [];
@@ -59,7 +57,7 @@ export default function ExpenseCalendarTab() {
       }
     };
     loadBranches();
-  }, [appUser?.company_code]);
+  }, [appUser?.company_code, apiFetch]);
 
   // 이전 달/다음 달 이동
   const handlePrevMonth = () => {

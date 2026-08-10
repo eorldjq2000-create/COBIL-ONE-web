@@ -3,6 +3,7 @@ import { useAuth, RankWeight } from "@/contexts/AuthContext"
 import { db } from "@/lib/firebase"
 import { collection, query, where, getDocs, addDoc, serverTimestamp, doc, updateDoc, onSnapshot, orderBy, limit, getDoc } from "firebase/firestore"
 import { toast } from "sonner"
+import { useApiClient } from "@/lib/apiClient"
 
 export interface Client {
   id: string
@@ -46,6 +47,7 @@ export interface POItem {
 
 export function usePurchaseOrders() {
   const { appUser } = { appUser: null, ...useAuth() }
+  const apiFetch = useApiClient();
   const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>([])
   const [suppliers, setSuppliers] = useState<Client[]>([])
   const [loading, setLoading] = useState(true)
@@ -114,16 +116,10 @@ export function usePurchaseOrders() {
     }));
 
     try {
-      const { auth } = await import('@/lib/firebase');
-      const token = await auth.currentUser?.getIdToken();
       const idempotency_key = crypto.randomUUID();
 
-      const response = await fetch('/api/trade/purchase-orders', {
+      const response = await apiFetch('/api/trade/purchase-orders', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
         body: JSON.stringify({
           idempotency_key,
           vendor_id: supplierId,

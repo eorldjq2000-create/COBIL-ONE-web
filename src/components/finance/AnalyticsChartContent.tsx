@@ -2,12 +2,13 @@
 
 import React, { useEffect, useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { auth } from '@/lib/firebase';
+import { useApiClient } from '@/lib/apiClient';
 import { toast } from 'sonner';
 import { PieChart, TrendingUp, AlertTriangle } from 'lucide-react';
 
 export default function AnalyticsChartContent() {
   const { t } = useLanguage();
+  const apiFetch = useApiClient();
   const [data, setData] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -15,10 +16,7 @@ export default function AnalyticsChartContent() {
   useEffect(() => {
     async function fetchABCData() {
       try {
-        const token = await auth.currentUser?.getIdToken();
-        const res = await fetch('/api/analytics/abc', {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
+        const res = await apiFetch('/api/analytics/abc');
         const result = await res.json();
         
         // Safe Fallback 응답 구조 적용

@@ -5,7 +5,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { X, MessageCircle, Bell, Send, ArrowLeft, Bot, Users } from 'lucide-react';
 import { collection, query, where, getDocs, onSnapshot, orderBy, limit } from 'firebase/firestore';
-import { db, auth } from '@/lib/firebase';
+import { db } from '@/lib/firebase';
+import { useApiClient } from '@/lib/apiClient';
 import FAQChatbot from '@/components/FAQChatbot';
 
 interface ChatUser { uid: string; user_name: string; rank?: string; role?: string; }
@@ -13,6 +14,7 @@ interface MessageItem { id: string; sender_name: string; content: string; create
 
 export default function MobileRightDrawer() {
   const { appUser } = useAuth();
+  const apiFetch = useApiClient();
   const { t } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'chat' | 'notifications'>('chat');
@@ -63,10 +65,8 @@ export default function MobileRightDrawer() {
     }
 
     try {
-      const token = await auth.currentUser?.getIdToken();
-      await fetch("/api/collaboration/messenger/send", {
+      await apiFetch("/api/collaboration/messenger/send", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
         body: JSON.stringify({ docData: { company_code: appUser.company_code, sender_uid: appUser.uid, sender_name: appUser.user_name || "사용자", receiver_uid: receiverUid, chatId, content } })
       });
     } catch (err) { console.error(err); }

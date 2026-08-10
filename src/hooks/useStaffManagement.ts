@@ -5,7 +5,8 @@ import { doc, updateDoc, addDoc, collection, serverTimestamp, query, where, onSn
 import { auth, db } from "@/lib/firebase";
 import { useAuth, RankType, RankWeight, UserPermissions } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { WorkType } from "@/components/StaffManagement";
+export type WorkType = '근무자' | '퇴직자' | '프리랜서' | '알바';
+import { useApiClient } from "@/lib/apiClient";
 
 export interface StaffUser {
   uid: string;
@@ -37,6 +38,7 @@ export type PermTab = "basic" | "orders" | "erp" | "alerts";
 
 export function useStaffManagement() {
   const { appUser } = useAuth();
+  const apiFetch = useApiClient();
   const [staff, setStaff] = useState<StaffUser[]>([]);
   const [selectedPermissionsUser, setSelectedPermissionsUser] = useState<StaffUser | null>(null);
   const [customPermissions, setCustomPermissions] = useState<UserPermissions>({});
@@ -61,16 +63,14 @@ export function useStaffManagement() {
   const [expandedWorkTypeSections, setExpandedWorkTypeSections] = useState<Record<string, boolean>>({});
 
   const callApi = useCallback(async (url: string, body: object) => {
-    const token = await auth.currentUser?.getIdToken();
-    const res = await fetch(url, {
+    const res = await apiFetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
       body: JSON.stringify(body)
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "오류가 발생했습니다.");
     return data;
-  }, []);
+  }, [apiFetch]);
 
   const loadAll = useCallback(async () => {}, []);
 
@@ -81,11 +81,7 @@ export function useStaffManagement() {
     // 1. HR Settings API 호출 (지점 목록 실시간 로드 및 보안 규칙 에러 우회)
     const loadBranchesFromApi = async () => {
       try {
-        const token = await auth.currentUser?.getIdToken();
-        if (!token) return;
-        const res = await fetch("/api/companies/branches", {
-          headers: { "Authorization": "Bearer " + token }
-        });
+        const res = await apiFetch("/api/companies/branches");
         if (res.ok) {
           const data = await res.json();
           setCompanyBranches(data.branches || []);
@@ -146,10 +142,8 @@ export function useStaffManagement() {
   // 직원 승인 수동 처리
   const handleApproveStaff = async (uid: string, name: string) => {
     try {
-      const token = await auth.currentUser?.getIdToken();
-      const res = await fetch("/api/companies/approve-staff", {
+      const res = await apiFetch("/api/companies/approve-staff", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ targetUid: uid })
       });
       const data = await res.json();
@@ -175,10 +169,8 @@ export function useStaffManagement() {
   const handleAddBranch = async (branchName: string) => {
     if (!branchName.trim() || !appUser?.company_code) return;
     try {
-      const token = await auth.currentUser?.getIdToken();
-      const res = await fetch("/api/companies/branches", {
+      const res = await apiFetch("/api/companies/branches", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
         body: JSON.stringify({ action: "create", companyCode: appUser.company_code, branchName })
       });
       const data = await res.json();
@@ -193,10 +185,8 @@ export function useStaffManagement() {
   const handleRenameBranch = async (oldName: string, newName: string) => {
     if (!newName.trim() || !appUser?.company_code) return;
     try {
-      const token = await auth.currentUser?.getIdToken(false);
-      const res = await fetch("/api/companies/branches", {
+      const res = await apiFetch("/api/companies/branches", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
         body: JSON.stringify({ action: "rename", companyCode: appUser.company_code, oldBranchName: oldName, newBranchName: newName })
       });
       const data = await res.json();
@@ -211,11 +201,9 @@ export function useStaffManagement() {
   const handleDeleteBranch = async (branch: string) => {
     if (!confirm(`'${branch}' 지점을 삭제하시겠습니까?`) || !appUser?.company_code) return;
     try {
-      const token = await auth.currentUser?.getIdToken(false);
       const codeToDelete = branchCodes[branch];
-      const res = await fetch("/api/companies/branches", {
+      const res = await apiFetch("/api/companies/branches", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
         body: JSON.stringify({ action: "delete", companyCode: appUser.company_code, branchName: branch, branchCodeToDelete: codeToDelete })
       });
       const data = await res.json();
@@ -292,6 +280,84 @@ export function useStaffManagement() {
     }
   };
 
+  const handleBranchChange = async (user: StaffUser, targetBranch: string) => {
+    if (!confirm(`"${user.user_name}"님을 즉시 "${targetBranch}"(으)로 발령하겠습니까?\n(기존 권한은 기본값으로 리셋됩니다)`)) return;
+    try {
+      await callApi("/api/companies/staff-update", {
+        action: "immediateTransfer",
+        targetUid: user.uid,
+        payload: { toBranch: targetBranch }
+      });
+      toast.success(`"${user.user_name}"님의 소속 지점이 [${targetBranch}]로 변경되었습니다.`);
+    } catch (e: any) {
+      console.error(e);
+      toast.error(e.message || "지점 변경 실패");
+    }
+  };
+
+  const handleSavePermissions = async () => {
+    if (!selectedPermissionsUser || !appUser?.company_code) return;
+    setIsUpdatingPermissions(true);
+    try {
+      await callApi("/api/hr/staff", {
+        targetUid: selectedPermissionsUser.uid,
+        updates: { custom_permissions: customPermissions }
+      });
+      toast.success("권한 변경 사항이 저장되었습니다.");
+      setSelectedPermissionsUser(null);
+    } catch (e) {
+      console.error(e);
+      toast.error("저장 실패");
+    } finally {
+      setIsUpdatingPermissions(false);
+    }
+  };
+
+  const handleToggleApprove = async (user: StaffUser) => {
+    try {
+      await callApi("/api/hr/staff", {
+        targetUid: user.uid,
+        updates: { is_approved: !user.is_approved }
+      });
+      toast.success(user.is_approved ? "승인 취소 처리 완료" : "직원 승인 완료");
+    } catch (e) {
+      console.error(e);
+      toast.error("상태 변경 실패");
+    }
+  };
+
+  const handleWorkTypeChange = async (user: StaffUser, type: WorkType) => {
+    try {
+      await callApi("/api/hr/staff", {
+        targetUid: user.uid,
+        updates: { work_type: type }
+      });
+      toast.success(`"${user.user_name}"님의 근무형태가 [${type}]로 수정되었습니다.`);
+    } catch (e) {
+      console.error(e);
+      toast.error("근무형태 변경 실패");
+    }
+  };
+
+  const handleRankChange = async (user: StaffUser, rank: string) => {
+    const myRankWeight = RankWeight[appUser?.rank || "사원"];
+    const isMasterUser = appUser?.role === 'master';
+    if (!isMasterUser && myRankWeight <= (RankWeight[rank as RankType] || 1)) {
+      toast.error("본인과 같거나 높은 직급으로는 승급 변경 권한이 없습니다.");
+      return;
+    }
+    try {
+      await callApi("/api/hr/staff", {
+        targetUid: user.uid,
+        updates: { rank }
+      });
+      toast.success(`"${user.user_name}"님의 직급이 [${rank}]로 수정되었습니다.`);
+    } catch (e) {
+      console.error(e);
+      toast.error("직급 변경 실패");
+    }
+  };
+
   return {
     staff,
     selectedPermissionsUser,
@@ -338,6 +404,11 @@ export function useStaffManagement() {
     handleDeleteBranch,
     handleRequestTransfer,
     handleAcceptTransfer,
-    handleRejectTransfer
+    handleRejectTransfer,
+    handleBranchChange,
+    handleSavePermissions,
+    handleToggleApprove,
+    handleWorkTypeChange,
+    handleRankChange
   };
 }

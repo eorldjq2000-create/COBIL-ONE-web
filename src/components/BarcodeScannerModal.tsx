@@ -1,13 +1,10 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode"
 import { X, ScanLine, Keyboard, ArrowDownToLine, ArrowUpFromLine, MessageSquare, ChevronDown, ChevronUp, MapPin, Tag } from "lucide-react"
-import { collection, query, where, getDocs, getDoc, doc, serverTimestamp } from "firebase/firestore"
-import { db, auth } from "@/lib/firebase"
-import { toast } from "sonner"
-import { useAuth } from "@/contexts/AuthContext"
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useBarcodeScannerCamera } from "@/hooks/useBarcodeScannerCamera"
+import { useScanResultHandler } from "@/hooks/useScanResultHandler"
 
 interface BarcodeScannerModalProps {
   onClose: () => void
@@ -15,301 +12,54 @@ interface BarcodeScannerModalProps {
 }
 
 export default function BarcodeScannerModal({ onClose, listId }: BarcodeScannerModalProps) {
-    const { t } = useLanguage();
-  const [scanResult, setScanResult] = useState<string | null>(null)
-  const [manualInput, setManualInput] = useState("")
-  const [isManualMode, setIsManualMode] = useState(false)
-  const [isProcessing, setIsProcessing] = useState(false)
-  const [scannerKey, setScannerKey] = useState(0)
-  
-  // New Registration State
-  const [isRegistering, setIsRegistering] = useState(false)
-  const [newItemName, setNewItemName] = useState("")
-  const [newItemQty, setNewItemQty] = useState<number | "">(1)
-  
-  // Existing Item State
-  const [scannedItem, setScannedItem] = useState<any | null>(null)
-  const [folderName, setFolderName] = useState<string>("위치 미지정")
-  
-  // Action State
-  const [actionType, setActionType] = useState<'add' | 'subtract'>('add')
-  const [actionQty, setActionQty] = useState<number | "">(1)
-  
-  // Serials State
-  const [availableSerials, setAvailableSerials] = useState<any[]>([]) // Serials with status 'IN'
-  const [selectedSerialsToSubtract, setSelectedSerialsToSubtract] = useState<string[]>([]) // Serial doc IDs
-  const [serialsToAdd, setSerialsToAdd] = useState<string[]>([]) // Local list of serials to register
-  const [inputSerial, setInputSerial] = useState("")
+  const { t } = useLanguage();
 
-  // Memo State
-  const [isMemoOpen, setIsMemoOpen] = useState(false)
-  const [memo, setMemo] = useState("")
-  
-  const isProcessingRef = useRef(false)
-  const { appUser } = useAuth()
+  const {
+    scanResult,
+    manualInput,
+    setManualInput,
+    isManualMode,
+    setIsManualMode,
+    isProcessing,
+    scannerKey,
+    isRegistering,
+    newItemName,
+    setNewItemName,
+    newItemQty,
+    setNewItemQty,
+    scannedItem,
+    folderName,
+    actionType,
+    setActionType,
+    actionQty,
+    setActionQty,
+    availableSerials,
+    selectedSerialsToSubtract,
+    serialsToAdd,
+    inputSerial,
+    setInputSerial,
+    isMemoOpen,
+    setIsMemoOpen,
+    memo,
+    setMemo,
+    isProcessingRef,
+    handleBarcodeScannedRef,
+    handleScanProcess,
+    handleManualSubmit,
+    handleAddSerialTag,
+    handleRemoveSerialTag,
+    handleToggleSubtractSerial,
+    handleActionSubmit,
+    handleRegisterSubmit,
+    resetState
+  } = useScanResultHandler({ listId, onClose })
 
-  useEffect(() => {
-    if (!isManualMode) {
-      const timer = setTimeout(async () => {
-        try {
-          // 갤럭시/아이폰 호환성을 위해 카메라 목록 먼저 조회
-          const cameras = await Html5Qrcode.getCameras();
-          const backCamera = cameras.find(c => c.label.toLowerCase().includes('back') || c.label.toLowerCase().includes('rear'));
-          
-          const html5QrCode = new Html5Qrcode("reader", {
-            formatsToSupport: [
-              Html5QrcodeSupportedFormats.EAN_13,
-              Html5QrcodeSupportedFormats.EAN_8,
-              Html5QrcodeSupportedFormats.UPC_A,
-              Html5QrcodeSupportedFormats.UPC_E,
-              Html5QrcodeSupportedFormats.CODE_128,
-              Html5QrcodeSupportedFormats.CODE_39,
-              Html5QrcodeSupportedFormats.QR_CODE
-            ],
-            verbose: false
-          } as any)
-          
-          const config = { fps: 10, qrbox: { width: 250, height: 250 } };
-          const cameraSource = backCamera ? { deviceId: { exact: backCamera.id } } : { facingMode: "environment" };
+  useBarcodeScannerCamera(isManualMode, scannerKey, (text) => handleBarcodeScannedRef.current(text))
 
-          html5QrCode.start(
-            cameraSource,
-            config,
-            (decodedText) => {
-              if (isProcessingRef.current) return
-              isProcessingRef.current = true
-              
-              setScanResult(decodedText)
-              if (html5QrCode.isScanning) {
-                html5QrCode.stop().catch(console.error)
-              }
-              handleScanProcess(decodedText)
-            },
-            (error) => {}
-          ).catch((error) => {
-            console.error("Scanner start error:", error)
-            // fallback for some devices
-            if (backCamera) {
-               html5QrCode.start({ facingMode: "environment" }, config, (decodedText) => {
-                  if (isProcessingRef.current) return
-                  isProcessingRef.current = true
-                  setScanResult(decodedText)
-                  if (html5QrCode.isScanning) html5QrCode.stop().catch(console.error)
-                  handleScanProcess(decodedText)
-               }, () => {}).catch(e => {
-                  setIsManualMode(true)
-                  toast.error("카메라 접근에 실패했습니다. 수동 입력을 사용해주세요.")
-               });
-               return;
-            }
-            setIsManualMode(true)
-            toast.error("카메라 접근에 실패했습니다. 수동 입력을 사용해주세요.")
-          })
-
-          return () => {
-            if (html5QrCode.isScanning) {
-              html5QrCode.stop().then(() => html5QrCode.clear()).catch(console.error)
-            } else {
-              try { html5QrCode.clear() } catch(e) {}
-            }
-          }
-        } catch (error) {
-          console.error("Scanner init error:", error)
-          setIsManualMode(true)
-          toast.error("카메라 접근에 실패했습니다. 수동 입력을 사용해주세요.")
-        }
-      }, 100)
-      
-      return () => clearTimeout(timer)
-    }
-  }, [isManualMode, listId, scannerKey])
-
-  const calculateStatus = (qty: number, safety: number) => {
-    if (qty === 0) return "품절"
-    if (qty < safety) return "부족"
-    return "정상"
-  }
-
-  const handleScanProcess = async (code: string) => {
-    if (!code || !appUser?.company_code) return
-    setIsProcessing(true)
-    
-    try {
-      const itemsRef = collection(db, "Companies", appUser.company_code, "Lists", listId, "Items")
-      const q = query(itemsRef, where("sku_code", "==", code))
-      const querySnapshot = await getDocs(q)
-      
-      if (querySnapshot.empty) {
-        toast.info(`새로운 바코드입니다. 자재를 등록해주세요.`)
-        setScanResult(code)
-        setIsRegistering(true)
-        setIsProcessing(false)
-        isProcessingRef.current = false
-        return
-      }
-
-      // Found the item
-      const itemDoc = querySnapshot.docs[0]
-      const itemData = itemDoc.data()
-      
-      // Fetch Folder Name for Location
-      let fName = "위치 미지정"
-      if (itemData.folder_id && itemData.folder_id !== "unassigned") {
-        const folderRef = doc(db, "Companies", appUser.company_code, "Lists", listId, "Folders", itemData.folder_id)
-        const folderSnap = await getDoc(folderRef)
-        if (folderSnap.exists()) {
-          fName = folderSnap.data().folder_name
-        }
-      }
-      
-      // Fetch Active Serials
-      const serialsRef = collection(db, "Companies", appUser.company_code, "Lists", listId, "Items", itemDoc.id, "Serials")
-      const serialsQ = query(serialsRef, where("status", "==", "IN"))
-      const serialsSnap = await getDocs(serialsQ)
-      const serials = serialsSnap.docs.map(d => ({ id: d.id, ...d.data() }))
-      
-      setFolderName(fName)
-      setAvailableSerials(serials)
-      setScannedItem({ id: itemDoc.id, ...itemData })
-      setScanResult(code)
-      setActionQty(1)
-      setActionType('add')
-      setSelectedSerialsToSubtract([])
-      setSerialsToAdd([])
-      setInputSerial("")
-      setMemo("")
-      setIsMemoOpen(false)
-      setIsProcessing(false)
-      isProcessingRef.current = false
-      return
-      
-    } catch (error) {
-      console.error(error)
-      toast.error("처리 중 오류가 발생했습니다.")
-      setIsProcessing(false)
-      isProcessingRef.current = false
-      setScanResult(null)
-    }
-  }
-
-  const handleManualSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    handleScanProcess(manualInput)
-  }
-
-  const handleAddSerialTag = () => {
-    const cleaned = inputSerial.trim()
-    if (!cleaned) return
-    if (serialsToAdd.includes(cleaned)) {
-      toast.warning("이미 추가된 시리얼 번호입니다.")
-      return
-    }
-    const updated = [...serialsToAdd, cleaned]
-    setSerialsToAdd(updated)
-    setActionQty(updated.length)
-    setInputSerial("")
-  }
-
-  const handleRemoveSerialTag = (index: number) => {
-    const updated = serialsToAdd.filter((_, i) => i !== index)
-    setSerialsToAdd(updated)
-    setActionQty(updated.length)
-  }
-
-  const handleToggleSubtractSerial = (serialNo: string) => {
-    let updated = []
-    if (selectedSerialsToSubtract.includes(serialNo)) {
-      updated = selectedSerialsToSubtract.filter(s => s !== serialNo)
-    } else {
-      updated = [...selectedSerialsToSubtract, serialNo]
-    }
-    setSelectedSerialsToSubtract(updated)
-    setActionQty(updated.length)
-  }
-
-  const handleActionSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!scannedItem || !actionQty || !appUser?.company_code) return
-    
-    const qty = Number(actionQty)
-    if (qty <= 0) {
-      toast.error("수량은 1 이상이어야 합니다.")
-      return
-    }
-
-    if (actionType === 'subtract' && qty > scannedItem.quantity) {
-      toast.error(`현재 재고(${scannedItem.quantity})보다 많이 출고할 수 없습니다!`)
-      return
-    }
-
-    setIsProcessing(true)
-    
-    try {
-      const token = await auth.currentUser?.getIdToken()
-      const res = await fetch("/api/warehouse/barcode", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
-        body: JSON.stringify({
-          listId,
-          scannedItem,
-          actionType,
-          qty,
-          memo: memo.trim(),
-          serialsToAdd,
-          selectedSerialsToSubtract,
-          userName: appUser.user_name || "Unknown"
-        })
-      });
-
-      if (!res.ok) {
-        const errorData = await res.json().catch(() => ({}));
-        throw new Error(errorData.error || "API failed");
-      }
-      
-      toast.success(`${scannedItem.item_name} ${actionType === 'add' ? '입고' : '출고'} 처리가 완료되었습니다.`)
-      setTimeout(() => onClose(), 1000)
-    } catch (error: any) {
-      console.error(error)
-      if (error.message === "INSUFFICIENT_STOCK") {
-        toast.error("현재 재고보다 출고 수량이 많습니다.")
-      } else {
-        toast.error("처리 중 오류가 발생했습니다.")
-      }
-      setIsProcessing(false)
-    }
-  }
-
-  const handleRegisterSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!scanResult || !newItemName.trim() || !appUser?.company_code) return
-    setIsProcessing(true)
-
-    try {
-      const qty = Number(newItemQty) || 0
-      const token = await auth.currentUser?.getIdToken();
-      const res = await fetch("/api/inventory/items", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
-        body: JSON.stringify({
-          companyCode: appUser.company_code,
-          listId: listId,
-          folderId: "unassigned",
-          item_name: newItemName.trim(),
-          sku_code: scanResult,
-          quantity: qty,
-          unit: "개",
-          safety_stock: 10,
-          status: calculateStatus(qty, 10)
-        })
-      });
-      if (!res.ok) throw new Error("API failed");
-      toast.success(`${newItemName} 자재가 새롭게 등록되었습니다!`)
-      setTimeout(() => onClose(), 1000)
-    } catch (error) {
-      console.error(error)
-      toast.error("등록 중 오류가 발생했습니다.")
-      setIsProcessing(false)
-    }
+  handleBarcodeScannedRef.current = (code: string) => {
+    if (isProcessingRef.current) return
+    isProcessingRef.current = true
+    handleScanProcess(code)
   }
 
   return (
@@ -369,7 +119,7 @@ export default function BarcodeScannerModal({ onClose, listId }: BarcodeScannerM
               <div className="flex gap-2 mt-4">
                 <button 
                   type="button"
-                  onClick={() => { setIsRegistering(false); setScanResult(null); setScannerKey(prev => prev + 1); }}
+                  onClick={resetState}
                   className="w-1/3 py-3.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 font-bold rounded-xl transition-colors"
                 >
                   {t('취소')}</button>
@@ -539,7 +289,7 @@ export default function BarcodeScannerModal({ onClose, listId }: BarcodeScannerM
               <div className="flex gap-2 mt-2">
                 <button 
                   type="button"
-                  onClick={() => { setScannedItem(null); setScanResult(null); setScannerKey(prev => prev + 1); setMemo(""); }}
+                  onClick={resetState}
                   className="w-1/3 py-4 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 font-bold rounded-xl transition-colors"
                 >
                   {t('취소')}</button>

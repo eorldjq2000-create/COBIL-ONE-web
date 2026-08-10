@@ -7,6 +7,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { Check, X, FileText, Calendar, DollarSign, Clock } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { QuotationTemplate } from "@/components/QuotationTemplate";
 
 interface Estimate {
   id: string;
@@ -36,6 +37,7 @@ export default function CustomerEstimatesPage() {
   const [selectedEstimate, setSelectedEstimate] = useState<Estimate | null>(null);
   const [detailItems, setDetailItems] = useState<EstimateItem[]>([]);
   const [modalLoading, setModalLoading] = useState(false);
+  const [isPrintingQuotation, setIsPrintingQuotation] = useState(false);
 
   useEffect(() => {
     const cc = appUser?.company_code;
@@ -221,13 +223,19 @@ export default function CustomerEstimatesPage() {
             )}
 
             {/* 제어 버튼 */}
-            {selectedEstimate.status !== "ACCEPTED" ? (
-              <div className="flex space-x-3">
-                <button
-                  onClick={() => setSelectedEstimate(null)}
-                  className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl font-bold transition-colors"
-                >
-                  {t('보류')}</button>
+            <div className="flex space-x-3">
+              <button
+                onClick={() => {
+                  setIsPrintingQuotation(true);
+                  setTimeout(() => { window.print(); }, 300);
+                }}
+                className="flex-1 py-3 bg-neutral-800 hover:bg-neutral-900 text-white rounded-xl font-bold transition-colors flex items-center justify-center gap-2"
+              >
+                <FileText className="w-4 h-4" />
+                <span>{t('견적서 인쇄')}</span>
+              </button>
+
+              {selectedEstimate.status !== "ACCEPTED" ? (
                 <button
                   onClick={() => handleAccept(selectedEstimate.id)}
                   className="flex-1 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold flex items-center justify-center space-x-1.5 shadow-md shadow-indigo-600/15 transition-colors"
@@ -235,10 +243,21 @@ export default function CustomerEstimatesPage() {
                   <Check className="w-5 h-5" />
                   <span>{t('수주 승인')}</span>
                 </button>
-              </div>
-            ) : (
-              <div className="text-center py-2.5 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold text-sm rounded-xl border border-emerald-100 dark:border-emerald-500/20">
-                {t('본 견적 건은 수주 승인이 완료되었습니다.')}</div>
+              ) : (
+                <div className="flex-1 text-center py-3 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold text-sm rounded-xl border border-emerald-100 dark:border-emerald-500/20">
+                  {t('수주 승인 완료')}
+                </div>
+              )}
+            </div>
+
+            {isPrintingQuotation && (
+              <QuotationTemplate
+                companyName={selectedEstimate.client_name || appUser?.company_name || '거래처'}
+                selectedModules={detailItems.length > 0 ? detailItems.map(i => ({ name: i.item_name, price: i.qty * i.estimated_price })) : [{ name: '기본 견적 품목', price: selectedEstimate.total_amount }]}
+                basePrice={selectedEstimate.total_amount}
+                discountAmount={0}
+                finalPrice={selectedEstimate.total_amount}
+              />
             )}
           </div>
         </div>

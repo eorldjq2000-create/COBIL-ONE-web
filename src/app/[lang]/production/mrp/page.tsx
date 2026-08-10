@@ -6,13 +6,14 @@ import { ArrowLeft, Cpu, Play, ShoppingCart, AlertCircle, CheckCircle2 } from "l
 import Link from "next/link";
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from "@/contexts/LanguageContext";
-import { auth } from '@/lib/firebase';
+import { useApiClient } from '@/lib/apiClient';
 import { toast } from 'sonner';
 import { ExplodedMaterial } from '@/lib/mrp/bomExplosionEngine';
 
 export default function ProductionMRPPage() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
+  const apiFetch = useApiClient();
   const [targetQty, setTargetQty] = useState<number>(500);
   const [materials, setMaterials] = useState<ExplodedMaterial[]>([]);
   const [totalCost, setTotalCost] = useState<number>(0);
@@ -26,13 +27,8 @@ export default function ProductionMRPPage() {
 
     setLoading(true);
     try {
-      const token = await auth.currentUser?.getIdToken();
-      const res = await fetch('/api/mrp/explode', {
+      const res = await apiFetch('/api/mrp/explode', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
         body: JSON.stringify({ targetOrderQty: targetQty })
       });
 

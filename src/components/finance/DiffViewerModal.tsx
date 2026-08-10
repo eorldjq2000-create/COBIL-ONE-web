@@ -2,10 +2,11 @@
 import React, { useState, useEffect } from "react";
 import { X, Check, RefreshCw, AlertTriangle, Trash2 } from "lucide-react";
 import { doc, getDoc } from "firebase/firestore";
-import { db, auth } from "@/lib/firebase";
+import { db } from "@/lib/firebase";
 import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
+import { useApiClient } from "@/lib/apiClient";
 
 interface DiffViewerModalProps {
   dlqItem: any;
@@ -16,6 +17,7 @@ interface DiffViewerModalProps {
 export default function DiffViewerModal({ dlqItem, onClose, onResolved }: DiffViewerModalProps) {
   const { t } = useLanguage();
   const { appUser } = useAuth();
+  const apiFetch = useApiClient();
   const [serverData, setServerData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -44,21 +46,16 @@ export default function DiffViewerModal({ dlqItem, onClose, onResolved }: DiffVi
   const handleForceOverwrite = async () => {
     if (!appUser?.company_code) return;
     try {
-      const token = await auth.currentUser?.getIdToken();
-      if (!token) throw new Error("로그인이 필요합니다.");
-      
       const idempotencyKey = crypto.randomUUID();
-      const res = await fetch("/api/system/dlq/resolve", {
+      const res = await apiFetch("/api/system/dlq/resolve", {
         method: "POST",
         headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}`
+          "Idempotency-Key": idempotencyKey
         },
         body: JSON.stringify({
           companyCode: appUser.company_code,
           dlqItemId: dlqItem.id,
-          originalAction: dlqItem.original_action,
-          idempotencyKey
+          originalAction: dlqItem.original_action
         })
       });
 
@@ -77,21 +74,16 @@ export default function DiffViewerModal({ dlqItem, onClose, onResolved }: DiffVi
   const handleDiscard = async () => {
     if (!appUser?.company_code) return;
     try {
-      const token = await auth.currentUser?.getIdToken();
-      if (!token) throw new Error("로그인이 필요합니다.");
-      
       const idempotencyKey = crypto.randomUUID();
-      const res = await fetch("/api/system/dlq/resolve", {
+      const res = await apiFetch("/api/system/dlq/resolve", {
         method: "POST",
         headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}`
+          "Idempotency-Key": idempotencyKey
         },
         body: JSON.stringify({
           companyCode: appUser.company_code,
           dlqItemId: dlqItem.id,
-          discard: true,
-          idempotencyKey
+          discard: true
         })
       });
 

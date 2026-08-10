@@ -4,9 +4,11 @@ import { db, auth } from "@/lib/firebase"
 import { signOut } from "firebase/auth"
 import { useAuth } from "@/contexts/AuthContext"
 import { hasPermission } from "@/utils/permissions"
+import { useApiClient } from "@/lib/apiClient"
 
 export function useSidebarAuth() {
   const { appUser, currentViewBranchId, setCurrentViewBranchId } = useAuth()
+  const apiFetch = useApiClient()
   const [branches, setBranches] = useState<{id: string, name: string}[]>([])
   const [apiSettings, setApiSettings] = useState<any>(null)
   const [globalMenus, setGlobalMenus] = useState<Record<string, boolean>>({})
@@ -34,11 +36,7 @@ export function useSidebarAuth() {
 
     const loadBranches = async () => {
       try {
-        const token = await auth.currentUser?.getIdToken()
-        if (!token) return
-        const res = await fetch("/api/companies/branches", { 
-          headers: { "Authorization": "Bearer " + token } 
-        })
+        const res = await apiFetch("/api/companies/branches")
         if (res.ok) {
           const data = await res.json()
           const branchList = data.branches || []

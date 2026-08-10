@@ -1,11 +1,10 @@
-"use client"
-
 import React from 'react'
 import { CreditCard } from 'lucide-react'
-import { auth, db } from "@/lib/firebase"
+import { db } from "@/lib/firebase"
 import { doc } from "firebase/firestore"
 import { toast } from "sonner"
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useApiClient } from "@/lib/apiClient";
 
 interface SubscriptionSectionProps {
   appUser: any
@@ -18,20 +17,16 @@ export default function SubscriptionSection({
   scheduledPlan,
   router
 }: SubscriptionSectionProps) {
-    const { t, formatCurrency } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
+  const apiFetch = useApiClient();
   if (appUser?.role !== "master" || appUser?.planType === "PERSONAL") return null
 
   const handleCancelSubscription = async () => {
     const confirmed = window.confirm("정말로 구독을 해지하시겠습니까?\n해지하더라도 다음 결제일 전까지는 현재 혜택이 유지되며, 이후 기본(무료) 플랜으로 전환됩니다.")
     if (!confirmed) return
     try {
-      const token = await auth.currentUser?.getIdToken()
-      const res = await fetch('/api/portone/cancel', {
+      const res = await apiFetch('/api/portone/cancel', {
         method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
         body: JSON.stringify({ 
           company_code: appUser.company_code,
           uid: appUser.uid
@@ -63,13 +58,8 @@ export default function SubscriptionSection({
     const confirmed = window.confirm("해지했던 구독을 다시 살려내시겠습니까?\n기존에 등록된 카드로 만료일에 맞춰 결제가 다시 예약됩니다.")
     if (!confirmed) return
     try {
-      const token = await auth.currentUser?.getIdToken()
-      const res = await fetch('/api/portone/resume', {
+      const res = await apiFetch('/api/portone/resume', {
         method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
         body: JSON.stringify({ 
           company_code: appUser.company_code,
           uid: appUser.uid
@@ -91,10 +81,8 @@ export default function SubscriptionSection({
     const confirmed = window.confirm("다운그레이드 예약을 취소하시겠습니까?")
     if (confirmed) {
       try {
-        const token = await auth.currentUser?.getIdToken()
-        const res = await fetch("/api/settings/subscription/cancel-downgrade", {
+        const res = await apiFetch("/api/settings/subscription/cancel-downgrade", {
           method: "POST",
-          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
           body: JSON.stringify({})
         })
         if (!res.ok) throw new Error("API 요청 실패")

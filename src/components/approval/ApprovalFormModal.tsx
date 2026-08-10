@@ -8,6 +8,7 @@ import { collection, query, where, getDocs } from 'firebase/firestore';
 import { RankWeight } from '@/contexts/AuthContext';
 import { ApprovalStep } from '@/hooks/usePurchaseOrders';
 import { useLanguage } from "@/contexts/LanguageContext";
+import R2Uploader from '@/components/common/R2Uploader';
 
 interface ApprovalFormModalProps {
   isOpen: boolean;
@@ -49,6 +50,7 @@ export default function ApprovalFormModal({
   const [reason, setReason] = useState('');
   const [leaveHours, setLeaveHours] = useState('1'); 
   const [isEnterpriseAuto, setIsEnterpriseAuto] = useState(false);
+  const [fileAttachmentUrl, setFileAttachmentUrl] = useState<string>('');
   const [processing, setProcessing] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState<string>('');
 
@@ -173,6 +175,7 @@ export default function ApprovalFormModal({
           content,
           amount: amount ? Number(amount) : null,
           is_enterprise_auto: isEnterpriseAuto,
+          attached_file_url: fileAttachmentUrl || null,
           leave_type: null,
           start_date: '',
           end_date: '',
@@ -185,6 +188,7 @@ export default function ApprovalFormModal({
       setTitle('');
       setContent('');
       setAmount('');
+      setFileAttachmentUrl('');
       setLeaveType('ANNUAL_DAY');
       setStartDate('');
       setEndDate('');
@@ -364,8 +368,24 @@ export default function ApprovalFormModal({
                   value={content}
                   onChange={e => setContent(e.target.value)}
                   placeholder={t('결재권자가 파악할 수 있도록 구체적인 용도 및 비즈니스 의도를 기재해 주세요.')}
-                  className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-xs bg-transparent text-gray-800 dark:text-white focus:outline-none min-h-28"
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-xs bg-transparent text-gray-800 dark:text-white focus:outline-none min-h-24"
                 />
+              </div>
+
+              {/* R2 파일 첨부 컴포넌트 */}
+              <div className="pt-1">
+                <label className="text-xs text-gray-400 font-bold block mb-1.5">{t('증빙 서류/영수증 첨부 (Cloudflare R2)')}</label>
+                <R2Uploader
+                  onUploadSuccess={(publicUrl) => {
+                    setFileAttachmentUrl(publicUrl);
+                    toast.success(t('증빙 파일이 성공적으로 업로드되었습니다.'));
+                  }}
+                />
+                {fileAttachmentUrl && (
+                  <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold mt-1.5 truncate">
+                    ✓ {t('첨부 완료')}: {fileAttachmentUrl}
+                  </p>
+                )}
               </div>
             </div>
           )}

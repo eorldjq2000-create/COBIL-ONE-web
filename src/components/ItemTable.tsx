@@ -10,11 +10,10 @@ import { toast } from "sonner"
 import { useAuth } from "@/contexts/AuthContext"
 import { printItems } from "@/lib/printUtils"
 import { getPlanLimits } from "@/lib/planLimits"
-import { collection, query, getDocs } from "firebase/firestore"
-import { db } from "@/lib/firebase"
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useDesignMode } from "@/contexts/DesignModeContext";
 import LiquidGlassCard from "./common/LiquidGlassCard";
+import ItemTableRow from "./inventory/ItemTableRow"
 
 interface ItemTableProps {
   listId: string
@@ -67,6 +66,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
     totalCount,
     itemsPerPage,
     companyCode,
+    clients,
     handleSaveEdit,
     handleSaveQuantityAndUnit,
     handleAddNewItem,
@@ -78,7 +78,6 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
 
   // Local state for modals in UI
   const [mounted, setMounted] = useState(false)
-  const [clients, setClients] = useState<{ id: string; name: string }[]>([])
   const [editUnitValue, setEditUnitValue] = useState<string>("")
   
   useEffect(() => {
@@ -97,21 +96,6 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
   const [orderItem, setOrderItem] = useState<Item | null>(null)
   const [orderQty, setOrderQty] = useState("")
   const [orderClient, setOrderClient] = useState("")
-
-  // Load clients
-  useEffect(() => {
-    if (!companyCode) return
-    const fetchClients = async () => {
-      try {
-        const snap = await getDocs(query(collection(db, "Companies", companyCode, "Clients")))
-        const data = snap.docs.map(doc => ({ id: doc.id, name: doc.data().client_name }))
-        setClients(data)
-      } catch (e) {
-        console.error(e)
-      }
-    }
-    fetchClients()
-  }, [companyCode])
 
   const handleDoubleClick = (item: Item, field: typeof editField) => {
     setEditingId(item.item_id)
@@ -361,240 +345,36 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
                 </td>
               </tr>
             ) : (
-              paginatedItems.map((item, index) => {
-                return (
-                <tr
+              paginatedItems.map((item, index) => (
+                <ItemTableRow
                   key={item.item_id}
-                  onClick={(e) => handleRowClick(e, item.item_id)}
-                  className={`transition-colors group cursor-grab active:cursor-grabbing ${
-                    selectedItemIds.has(item.item_id) 
-                      ? 'bg-blue-50/85 dark:bg-blue-900/20' 
-                      : 'hover:bg-neutral-50 dark:hover:bg-neutral-800/50'
-                  }`}
-                >
-                  <td className="px-4 py-3 text-center" onClick={e => e.stopPropagation()}>
-                    <input
-                      type="checkbox"
-                      checked={selectedItemIds.has(item.item_id)}
-                      onChange={(e) => {
-                        const newSelected = new Set(selectedItemIds)
-                        if (e.target.checked) newSelected.add(item.item_id)
-                        else newSelected.delete(item.item_id)
-                        setSelectedItemIds(newSelected)
-                        setLastSelectedId(item.item_id)
-                      }}
-                      className="w-5 h-5 text-blue-600 rounded border-neutral-300 focus:ring-blue-500 cursor-pointer"
-                    />
-                  </td>
-                  <td className="py-3 px-4">
-                    <div className="font-bold text-neutral-900 dark:text-neutral-100">{item.item_name}</div>
-                  </td>
-                  <td
-                    className="py-3 px-4 text-right cursor-pointer"
-                    onClick={e => e.stopPropagation()}
-                    onDoubleClick={() => handleDoubleClick(item, "price")}
-                  >
-                    {editingId === item.item_id && editField === "price" ? (
-                      <input
-                        ref={inputRef}
-                        type="number"
-                        value={editValue}
-                        onChange={e => setEditValue(e.target.value)}
-                        onBlur={() => handleSaveEdit(item, "price", editValue)}
-                        onKeyDown={e => handleKeyDown(e, item)}
-                        className="w-20 p-1 text-right border-2 border-blue-500 rounded bg-white dark:bg-neutral-950 focus:outline-none"
-                      />
-                    ) : (
-                      <div className="flex items-center justify-end gap-1 text-neutral-600 dark:text-neutral-400 group-hover:text-blue-500">
-                        <span className="text-xs text-neutral-400 group-hover:opacity-100 opacity-0 transition-opacity"><Edit2 className="w-3 h-3" /></span>
-                        {item.price ? `${formatCurrency(item.price)}` : "-"}
-                      </div>
-                    )}
-                  </td>
-                  <td
-                    className="py-3 px-4 text-neutral-500 font-mono text-xs cursor-pointer group/sku"
-                    onClick={e => e.stopPropagation()}
-                    onDoubleClick={() => handleDoubleClick(item, "sku_code")}
-                  >
-                    {editingId === item.item_id && editField === "sku_code" ? (
-                      <input
-                        ref={inputRef}
-                        type="text"
-                        value={editValue}
-                        onChange={e => setEditValue(e.target.value)}
-                        onBlur={() => handleSaveEdit(item, "sku_code", editValue)}
-                        onKeyDown={e => handleKeyDown(e, item)}
-                        className="w-24 p-1 border-2 border-blue-500 rounded bg-white dark:bg-neutral-950 focus:outline-none"
-                      />
-                    ) : (
-                      <div className="flex items-center gap-1 group-hover/sku:text-blue-500">
-                        <span className="text-[10px] text-neutral-400 group-hover/sku:opacity-100 opacity-0 transition-opacity"><Edit2 className="w-3 h-3" /></span>
-                        {item.sku_code || "-"}
-                      </div>
-                    )}
-                  </td>
-                  <td
-                    className="py-3 px-4 text-neutral-600 dark:text-neutral-400 text-sm cursor-pointer group/client"
-                    onClick={e => e.stopPropagation()}
-                    onDoubleClick={() => handleDoubleClick(item, "target_client")}
-                  >
-                    {editingId === item.item_id && editField === "target_client" ? (
-                      <select
-                        ref={inputRef as any}
-                        value={editValue}
-                        onChange={e => setEditValue(e.target.value)}
-                        onBlur={() => handleSaveEdit(item, "target_client", editValue)}
-                        className="w-32 p-1 border-2 border-blue-500 rounded bg-white dark:bg-neutral-950 focus:outline-none"
-                      >
-                        <option value="">{t('거래처 선택 (없음)')}</option>
-                        {clients.map(c => (
-                          <option key={c.id} value={c.name}>{c.name}</option>
-                        ))}
-                      </select>
-                    ) : (
-                      <div className="flex items-center gap-1 group-hover/client:text-blue-500">
-                        <span className="text-xs text-neutral-400 group-hover/client:opacity-100 opacity-0 transition-opacity"><Edit2 className="w-3 h-3" /></span>
-                        {item.target_client || "-"}
-                      </div>
-                    )}
-                  </td>
-                  {(folderType === "CONSUMABLE" || folderId === "all") && (
-                    <td
-                      className="py-3 px-4 cursor-pointer"
-                      onClick={e => e.stopPropagation()}
-                      onDoubleClick={() => handleDoubleClick(item, "expiration_date")}
-                    >
-                      {editingId === item.item_id && editField === "expiration_date" ? (
-                        <input
-                          ref={inputRef}
-                          type="date"
-                          value={editValue}
-                          onChange={e => setEditValue(e.target.value)}
-                          onBlur={() => handleSaveEdit(item, "expiration_date", editValue)}
-                          onKeyDown={e => handleKeyDown(e, item)}
-                          className="w-32 p-1 border-2 border-blue-500 rounded bg-white dark:bg-neutral-950 text-sm focus:outline-none"
-                        />
-                      ) : (
-                        <div className="flex items-center gap-2 group-hover:text-blue-500">
-                          <span className="text-xs text-blue-400 group-hover:text-blue-600"><Edit2 className="w-4 h-4" /></span>
-                          {getExpirationBadge(item.expiration_date)}
-                        </div>
-                      )}
-                    </td>
-                  )}
-                  <td className="py-3 px-4">{getStatusBadge(getDisplayStatus(item))}</td>
-                  <td className="py-3 px-4">
-                    <div className="flex items-center justify-center gap-2" onClick={e => e.stopPropagation()}>
-                      <button
-                        onClick={() => { setTransactionItem(item); setTransactionType("OUT"); setTxQty(""); setTxMemo(""); }}
-                        className="p-1 rounded bg-red-50 text-red-600 hover:bg-red-100 transition-colors"
-                      >
-                        <Minus className="w-4 h-4" />
-                      </button>
-                      <div
-                        className="min-w-[4rem] text-center cursor-pointer group/qty"
-                        onDoubleClick={() => {
-                          handleDoubleClick(item, "quantity")
-                          setEditUnitValue(item.unit || "개")
-                        }}
-                      >
-                        {editingId === item.item_id && editField === "quantity" ? (
-                          <div className="flex flex-col items-center gap-1">
-                            <div className="flex items-center gap-1 bg-white dark:bg-neutral-950 p-1 rounded border-2 border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/50">
-                              <input
-                                ref={inputRef}
-                                type="number"
-                                value={editValue}
-                                onChange={e => setEditValue(e.target.value)}
-                                onKeyDown={e => {
-                                  if (e.key === "Enter") {
-                                    handleSaveQuantityAndUnit(item, Number(editValue), editUnitValue)
-                                  } else if (e.key === "Escape") {
-                                    setEditingId(null)
-                                    setEditField(null)
-                                  }
-                                }}
-                                className="w-12 text-center bg-transparent focus:outline-none"
-                              />
-                              <input
-                                list="unit-options"
-                                value={editUnitValue}
-                                onChange={e => setEditUnitValue(e.target.value)}
-                                onKeyDown={e => {
-                                  if (e.key === "Enter") {
-                                    handleSaveQuantityAndUnit(item, Number(editValue), editUnitValue)
-                                  } else if (e.key === "Escape") {
-                                    setEditingId(null)
-                                    setEditField(null)
-                                  }
-                                }}
-                                placeholder={t('단위')}
-                                className="w-14 text-xs bg-transparent focus:outline-none"
-                              />
-                              <datalist id="unit-options">
-                                {['개', 'BOX', 'kg', 'g', 'L', 'ml', 'm', 'cm', 'set'].map(u => <option key={u} value={u} />)}
-                              </datalist>
-                            </div>
-                            <button
-                              onClick={() => handleSaveQuantityAndUnit(item, Number(editValue), editUnitValue)}
-                              className="text-[10px] px-2 py-0.5 bg-blue-100 text-blue-700 hover:bg-blue-200 dark:bg-blue-900/50 dark:text-blue-300 rounded font-bold w-full"
-                            >
-                              {t('저장(Enter)')}</button>
-                          </div>
-                        ) : (
-                          <div className="flex flex-col items-center">
-                            <span className="text-base font-bold text-neutral-900 dark:text-white leading-none">{item.quantity}</span>
-                            <span className="text-[10px] text-neutral-400 leading-none">{item.unit}</span>
-                          </div>
-                        )}
-                      </div>
-                      <button
-                        onClick={() => { setTransactionItem(item); setTransactionType("IN"); setTxQty(""); setTxMemo(""); }}
-                        className="p-1 rounded bg-green-50 text-green-600 hover:bg-green-100 transition-colors"
-                      >
-                        <Plus className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={() => { setOrderItem(item); setOrderQty(""); setOrderClient(item.target_client || ""); }}
-                        className="p-1 rounded bg-blue-50 text-blue-600 hover:bg-blue-100 transition-colors ml-1"
-                        title={t('발주 상신')}
-                      >
-                        <FileCheck className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </td>
-                  <td
-                    className="py-3 px-4 text-right cursor-pointer"
-                    onClick={e => e.stopPropagation()}
-                    onDoubleClick={() => handleDoubleClick(item, "safety_stock")}
-                  >
-                    {editingId === item.item_id && editField === "safety_stock" ? (
-                      <input
-                        ref={inputRef}
-                        type="number"
-                        value={editValue}
-                        onChange={e => setEditValue(e.target.value)}
-                        onBlur={() => handleSaveEdit(item, "safety_stock", editValue)}
-                        onKeyDown={e => handleKeyDown(e, item)}
-                        className="w-16 p-1 text-right border-2 border-blue-500 rounded bg-white dark:bg-neutral-950 focus:outline-none"
-                      />
-                    ) : (
-                      <div className="flex items-center justify-end gap-2 text-neutral-500">
-                        <span className="text-xs text-neutral-400 opacity-0 group-hover:opacity-100"><Edit2 className="w-3 h-3" /></span>
-                        {item.safety_stock}
-                      </div>
-                    )}
-                  </td>
-                  <td className="py-3 px-4 text-center" onClick={e => e.stopPropagation()}>
-                    <button
-                      onClick={() => setItemToDelete(item)}
-                      className="p-1.5 text-neutral-400 hover:text-red-500 transition-colors"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </td>
-                </tr>
-              )})
+                  item={item}
+                  index={index}
+                  selectedItemIds={selectedItemIds}
+                  setSelectedItemIds={setSelectedItemIds}
+                  setLastSelectedId={setLastSelectedId}
+                  handleRowClick={handleRowClick}
+                  editingId={editingId}
+                  editField={editField}
+                  editValue={editValue}
+                  setEditValue={setEditValue}
+                  inputRef={inputRef}
+                  handleDoubleClick={handleDoubleClick}
+                  handleSaveEdit={handleSaveEdit}
+                  handleKeyDown={handleKeyDown}
+                  clients={clients}
+                  folderType={folderType}
+                  folderId={folderId}
+                  setTransactionItem={setTransactionItem}
+                  setTransactionType={setTransactionType}
+                  setTxQty={setTxQty}
+                  setTxMemo={setTxMemo}
+                  setOrderItem={setOrderItem}
+                  setOrderQty={setOrderQty}
+                  setOrderClient={setOrderClient}
+                  setItemToDelete={setItemToDelete}
+                />
+              ))
             )}
           </tbody>
         </table>

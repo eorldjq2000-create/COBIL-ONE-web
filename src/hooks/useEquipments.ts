@@ -4,6 +4,7 @@ import toast from 'react-hot-toast'
 import { collection, onSnapshot } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
 import Dexie, { Table } from 'dexie'
+import { useApiClient } from '@/lib/apiClient'
 
 // 8. 로컬 DB 보안 종속성 강제 제어 (Dexie.js v3.2.2+ 락다운 적용)
 class EdgeQueueDB extends Dexie {
@@ -19,6 +20,7 @@ const edgeDb = new EdgeQueueDB()
 
 export function useEquipments() {
   const { appUser } = useAuth()
+  const apiFetch = useApiClient()
   const [equipments, setEquipments] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -76,15 +78,9 @@ export function useEquipments() {
     const payload = { ...memoryBufferRef.current }
     
     try {
-      const { auth } = await import('@/lib/firebase');
-      const token = await auth.currentUser?.getIdToken();
       // API 전송 (서버에서 Firestore increment() 및 SQLite 단일 큐 엔진 기록)
-      const res = await fetch("/api/production/flush-shots", {
+      const res = await apiFetch("/api/production/flush-shots", {
         method: "POST",
-        headers: { 
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}`
-        },
         body: JSON.stringify({ company_code: appUser.company_code, shots: payload })
       })
 

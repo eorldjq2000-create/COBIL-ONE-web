@@ -7,12 +7,16 @@ import Link from "next/link";
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { collection, onSnapshot, query, orderBy } from 'firebase/firestore';
-import { db, auth } from '@/lib/firebase';
+import { db } from '@/lib/firebase';
 import { toast } from 'sonner';
+import { useVisionFeedback } from '@/hooks/useVisionFeedback';
+import { useApiClient } from '@/lib/apiClient';
 
 export default function QualityControlPage() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
+  const apiFetch = useApiClient();
+  const { submitting: submittingVisionFeedback, handleSendFeedback } = useVisionFeedback();
   
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -48,14 +52,11 @@ export default function QualityControlPage() {
     setIsSubmitting(true);
 
     try {
-      const token = await auth.currentUser?.getIdToken();
       const idempotencyKey = `qc-${selectedOrder.id}-${qcResult}-${crypto.randomUUID()}`;
       
-      const res = await fetch('/api/production/qc-judgment', {
+      const res = await apiFetch('/api/production/qc-judgment', {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
           'Idempotency-Key': idempotencyKey,
         },
         body: JSON.stringify({
@@ -186,19 +187,45 @@ export default function QualityControlPage() {
                       <td className="p-3 text-gray-800 dark:text-neutral-200">{o.bom_name || '미지정'}</td>
                       <td className="p-3 text-gray-600 dark:text-neutral-400">{(o.qty || 0).toLocaleString()} {o.unit || 'EA'}</td>
                       <td className="p-3">
-                        {o.qc_status === 'PASS' ? (
-                          <span className="px-2 py-1 bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 rounded-full text-[10px] font-extrabold inline-flex items-center gap-1">
-                            <CheckCircle2 className="w-3 h-3" /> PASS (합격)
-                          </span>
-                        ) : o.qc_status === 'FAIL' ? (
-                          <span className="px-2 py-1 bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400 rounded-full text-[10px] font-extrabold inline-flex items-center gap-1">
-                            <XCircle className="w-3 h-3" /> FAIL (불량격리)
-                          </span>
-                        ) : (
-                          <span className="px-2 py-1 bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400 rounded-full text-[10px] font-extrabold">
-                            대기 중
-                          </span>
-                        )}
+                        <div className="flex flex-col gap-1">
+                          {o.qc_status === 'PASS' ? (
+                            <span className="px-2 py-1 bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 rounded-full text-[10px] font-extrabold inline-flex items-center gap-1 w-fit">
+                              <CheckCircle2 className="w-3 h-3" /> PASS (합격)
+                            </span>
+                          ) : o.qc_status === 'FAIL' ? (
+                            <span className="px-2 py-1 bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400 rounded-full text-[10px] font-extrabold inline-flex items-center gap-1 w-fit">
+                              <XCircle className="w-3 h-3" /> FAIL (불량격리)
+                            </span>
+                          ) : (
+                            <span className="px-2 py-1 bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400 rounded-full text-[10px] font-extrabold w-fit">
+                              대기 중
+                            </span>
+                          )}
+
+                          {/* AI 비전 QC 판정 교정 UI */}
+                          {o.ai_prediction && (
+                            <div className="flex items-center gap-1 mt-1 text-[10px] bg-indigo-50 dark:bg-indigo-950/40 p-1 rounded-lg border border-indigo-200 dark:border-indigo-900/50 w-fit">
+                              <span className="font-bold text-indigo-700 dark:text-indigo-300">AI: {o.ai_prediction}</span>
+                              <button
+                                type="button"
+                                disabled={submittingVisionFeedback}
+                                onClick={async () => {
+                                  const corrected = o.ai_prediction === 'OK' ? 'NG' : 'OK';
+                                  await handleSendFeedback({
+                                    inspect_id: o.id,
+                                    item_id: o.bom_id || o.id,
+                                    ai_prediction: o.ai_prediction,
+                                    human_correction: corrected,
+                                    comments: '사람 정정 교정 버튼으로 피드백 적재'
+                                  });
+                                }}
+                                className="px-1.5 py-0.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded font-bold transition disabled:opacity-50"
+                              >
+                                {t('교정')} ({o.ai_prediction === 'OK' ? 'NG로' : 'OK로'})
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       </td>
                       <td className="p-3 text-gray-500 text-[11px]">
                         {o.last_qc_at ? `${new Date(o.last_qc_at).toLocaleDateString()} (${o.last_qc_by || '담당자'})` : '-'}

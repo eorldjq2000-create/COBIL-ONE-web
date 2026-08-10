@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import TradeLcInfoWidget from "@/components/SCM/TradeLcInfoWidget";
+import { ParcelTrackingModal } from "@/components/common/ParcelTrackingModal";
 import { toast } from 'sonner';
 
 function ScmDashboardContent() {
@@ -130,6 +131,8 @@ function ScmDashboardContent() {
     }
   ];
 
+  const [isTrackingModalOpen, setIsTrackingModalOpen] = useState(false);
+
   return (
     <div className="p-4 md:p-6 w-full max-w-7xl mx-auto space-y-6">
       {/* 상단 타이틀 헤더 */}
@@ -144,7 +147,17 @@ function ScmDashboardContent() {
           </div>
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <button 
+            onClick={() => setIsTrackingModalOpen(true)}
+            className="px-3.5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs shadow-sm flex items-center gap-1.5 transition"
+          >
+            <Truck className="w-4 h-4" /> {t('배송 추적')}</button>
+          <button 
+            onClick={() => router.push('/orders/estimates')}
+            className="px-3.5 py-2.5 bg-neutral-800 hover:bg-neutral-900 text-white font-bold rounded-xl text-xs shadow-sm flex items-center gap-1.5 transition"
+          >
+            <FileText className="w-4 h-4" /> {t('견적서 관리함')}</button>
           <button 
             onClick={() => router.push('/orders/inbound/inspect')}
             className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs shadow-sm flex items-center gap-1.5 transition"
@@ -157,6 +170,12 @@ function ScmDashboardContent() {
             <Truck className="w-4 h-4" /> {t('출하 지시서 작성')}</button>
         </div>
       </div>
+
+      {isTrackingModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <ParcelTrackingModal onClose={() => setIsTrackingModalOpen(false)} />
+        </div>
+      )}
 
       {/* 물류 현황 KPI 요약 카드 4종 */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">

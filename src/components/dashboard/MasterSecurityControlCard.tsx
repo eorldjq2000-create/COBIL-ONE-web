@@ -5,7 +5,8 @@ import { ShieldCheck, Lock, Users, Activity, ToggleLeft, ToggleRight, Sparkles }
 import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from "sonner";
 import { doc, collection, query, where, onSnapshot } from "firebase/firestore";
-import { db, auth } from "@/lib/firebase";
+import { db } from "@/lib/firebase";
+import { useApiClient } from "@/lib/apiClient";
 
 interface MasterSecurityControlCardProps {
   userRole?: string;
@@ -21,6 +22,7 @@ export interface RbacPermissions {
 
 export default function MasterSecurityControlCard({ userRole = "staff", appUser }: MasterSecurityControlCardProps) {
   const { t, formatCurrency } = useLanguage();
+  const apiFetch = useApiClient();
 
   // Master 권한 가드
   const isMaster = userRole === "master" || appUser?.role === "master";
@@ -91,10 +93,8 @@ export default function MasterSecurityControlCard({ userRole = "staff", appUser 
     setPermissions(updatedPerms);
 
     try {
-      const token = await auth.currentUser?.getIdToken();
-      const res = await fetch("/api/settings/rbac", {
+      const res = await apiFetch("/api/settings/rbac", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
         body: JSON.stringify({ rbac_permissions: updatedPerms })
       });
       if (!res.ok) throw new Error("API failed");

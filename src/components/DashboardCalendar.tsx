@@ -1,16 +1,13 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import { collection, query, onSnapshot, where, doc } from "firebase/firestore"
-import { db, auth } from "@/lib/firebase"
+import { useState } from "react"
 import { useAuth } from "@/contexts/AuthContext"
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Plus, Trash2, X, Pencil, Lock, CreditCard } from "lucide-react"
-import { toast } from "sonner"
 import Link from "next/link"
 import { getPlanLimits } from "@/lib/planLimits"
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
-import { getDemoEvents } from "@/lib/demoData";
+import { useCompanyEvents } from "@/hooks/useCompanyEvents";
 
 interface AppEvent {
   id: string
@@ -33,11 +30,11 @@ const COLORS = [
 ]
 
 export default function DashboardCalendar() {
-    const { t } = useLanguage();
+  const { t } = useLanguage();
   const { appUser } = useAuth()
   const { isDemoMode } = useFeatureFlags()
+  const { allEvents: events, saveEvent, deleteEvent } = useCompanyEvents();
   const [currentDate, setCurrentDate] = useState(new Date())
-  const [events, setEvents] = useState<AppEvent[]>([])
   const [activeTab, setActiveTab] = useState<'my' | 'branch'>('my')
   const [showUpgradeModal, setShowUpgradeModal] = useState(false)
   
@@ -53,25 +50,6 @@ export default function DashboardCalendar() {
   const [newEventEndDate, setNewEventEndDate] = useState("")
   const [newEventColor, setNewEventColor] = useState("blue")
   const [editingEventId, setEditingEventId] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (!db || !appUser?.company_code) return
-    const company_code = appUser.company_code
-
-    const q = query(
-      collection(db, "Companies", company_code, "Events")
-    )
-
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const loadedEvents = snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      })) as AppEvent[]
-      setEvents(loadedEvents)
-    })
-
-    return () => unsubscribe()
-  }, [appUser?.company_code, currentDate])
 
   const getDaysInMonth = (year: number, month: number) => {
     return new Date(year, month + 1, 0).getDate()
@@ -120,40 +98,15 @@ export default function DashboardCalendar() {
   }
 
   const handleSaveEvent = async () => {
-    const company_code = appUser?.company_code
-    if (!newEventTitle.trim()) {
-      toast.error("일정 제목을 입력해 주세요.")
-      return
-    }
-    if (!newEventStartDate) {
-      toast.error("시작 일자를 선택해 주세요.")
-      return
-    }
-    if (!company_code) {
-      toast.error("회사 정보가 확인되지 않습니다. 다시 로그인해 주세요.")
-      return
-    }
-
-    try {
-      const token = await auth.currentUser?.getIdToken();
-      const res = await fetch("/api/collaboration/calendar", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
-        body: JSON.stringify({
-          action: editingEventId ? "update" : "create",
-          eventId: editingEventId,
-          eventData: {
-            title: newEventTitle.trim(),
-            description: newEventDesc.trim(),
-            date: newEventStartDate,
-            end_date: newEventEndDate || newEventStartDate,
-            color: newEventColor,
-            branch_id: (appUser as any)?.branch_id || appUser?.branch || "HQ",
-          }
-        })
-      });
-      if (!res.ok) throw new Error("API failed");
-      toast.success(editingEventId ? "일정이 수정되었습니다." : "일정이 추가되었습니다.")
+    const success = await saveEvent({
+      eventId: editingEventId,
+      title: newEventTitle,
+      description: newEventDesc,
+      startDate: newEventStartDate,
+      endDate: newEventEndDate,
+      color: newEventColor,
+    });
+    if (success) {
       if (editingEventId) setEditingEventId(null)
       setNewEventTitle("")
       setNewEventDesc("")
@@ -161,26 +114,11 @@ export default function DashboardCalendar() {
       setNewEventEndDate(selectedDate || "")
       setNewEventColor("blue")
       setIsModalOpen(false)
-    } catch (error: any) {
-      console.error("일정 저장 오류:", error)
-      toast.error(error?.message || (editingEventId ? "일정 수정 실패" : "일정 추가 실패"))
     }
   }
 
   const handleDeleteEvent = async (eventId: string) => {
-    if (!confirm("이 일정을 삭제하시겠습니까?")) return
-    const company_code = appUser?.company_code
-    if (!company_code) return
-    try {
-      const res = await fetch(`/api/dashboard/events?eventId=${eventId}`, {
-        method: "DELETE"
-      });
-      if (!res.ok) throw new Error("Failed to delete event");
-      toast.success("일정이 삭제되었습니다.")
-    } catch (error) {
-      console.error(error)
-      toast.error("삭제 실패")
-    }
+    await deleteEvent(eventId);
   }
 
   // Generate Calendar Grid
@@ -211,9 +149,7 @@ export default function DashboardCalendar() {
   })
 
   const dayNames = ["일", "월", "화", "수", "목", "금", "토"];
-
-  const demoEvents = (isDemoMode ? getDemoEvents(appUser?.user_name || "데모 사용자") : []) as AppEvent[];
-  const allEffectiveEvents = isDemoMode ? [...demoEvents, ...events] : events;
+  const allEffectiveEvents = events;
 
   // Filter events based on active tab
   const filteredEvents = allEffectiveEvents.filter(e => {

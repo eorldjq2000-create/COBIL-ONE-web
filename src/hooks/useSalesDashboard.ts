@@ -7,12 +7,14 @@ import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
 import { DEMO_SALES_ORDERS, DEMO_COLLECTIONS } from "@/lib/demoData";
+import { useApiClient } from "@/lib/apiClient";
 
 
 export function useSalesDashboard() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { appUser, currentViewBranchId } = useAuth();
+  const apiFetch = useApiClient();
   const { isDemoMode } = useFeatureFlags();
 
 
@@ -265,13 +267,8 @@ export function useSalesDashboard() {
     setIsSubmittingCollection(true);
     try {
       // API를 통한 백엔드 트랜잭션 처리 (보안 룰 API-First 원칙 준수)
-      const token = await auth.currentUser?.getIdToken();
-      const res = await fetch('/api/trade/collections', {
+      const res = await apiFetch('/api/trade/collections', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
         body: JSON.stringify({
           payload: {
             client: colForm.client,
@@ -361,13 +358,8 @@ export function useSalesDashboard() {
 
     setIsSubmitting(true);
     try {
-      const token = await auth.currentUser?.getIdToken();
-      const res = await fetch('/api/trade/sales-orders', {
+      const res = await apiFetch('/api/trade/sales-orders', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
         body: JSON.stringify({
           payload: {
             client: form.client,

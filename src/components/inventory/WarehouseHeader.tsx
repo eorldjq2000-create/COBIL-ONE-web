@@ -2,10 +2,11 @@
 
 import React from 'react'
 import Link from 'next/link'
-import { ArrowLeft, ScanBarcode, Upload, Download } from 'lucide-react'
+import { ArrowLeft, ScanBarcode, Upload, Download, Printer } from 'lucide-react'
 import { toast } from 'sonner'
 import { exportToExcel, importFromExcel, downloadExcelTemplate } from '@/lib/excelUtils'
 import { useLanguage } from "@/contexts/LanguageContext";
+import PrintOptionModal from "@/components/dashboard/PrintOptionModal";
 
 interface WarehouseHeaderProps {
   listName: string
@@ -28,7 +29,10 @@ export default function WarehouseHeader({
   canUseExcel,
   setIsScannerOpen
 }: WarehouseHeaderProps) {
-    const { t } = useLanguage();
+  const { t } = useLanguage();
+  const [isPrintModalOpen, setIsPrintModalOpen] = React.useState(false);
+  const [printSelectedList, setPrintSelectedList] = React.useState(listId);
+
   return (
     <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-neutral-200 dark:border-neutral-800 shrink-0">
       <div className="flex items-center gap-4">
@@ -46,6 +50,15 @@ export default function WarehouseHeader({
       </div>
       
       <div className="flex flex-wrap items-center gap-2">
+        <button 
+          onClick={() => setIsPrintModalOpen(true)}
+          className="flex items-center justify-center gap-2 px-3 py-2 md:px-4 md:py-2 bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 font-medium rounded-lg hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors border border-neutral-200 dark:border-neutral-700 text-sm md:text-base flex-1 md:flex-none"
+          title={t('자재대장 인쇄')}
+        >
+          <Printer className="w-4 h-4 md:w-5 md:h-5 shrink-0 text-blue-500" />
+          <span className="hidden md:inline whitespace-nowrap">{t('자재대장 인쇄')}</span>
+        </button>
+
         <button 
           onClick={() => {
             if (!canUseScanner) {
@@ -114,6 +127,18 @@ export default function WarehouseHeader({
           <span className="hidden md:inline whitespace-nowrap">{t('엑셀 다운로드')}</span>
         </button>
       </div>
+
+      <PrintOptionModal
+        isOpen={isPrintModalOpen}
+        onClose={() => setIsPrintModalOpen(false)}
+        printSelectedList={printSelectedList}
+        setPrintSelectedList={setPrintSelectedList}
+        lists={[{ list_id: listId, list_name: listName }]}
+        handlePrint={() => {
+          setIsPrintModalOpen(false);
+          window.print();
+        }}
+      />
     </header>
   )
 }

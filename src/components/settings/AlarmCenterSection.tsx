@@ -1,8 +1,9 @@
 "use client"
 
-import React from 'react'
-import { AlertTriangle } from 'lucide-react'
+import React, { useState } from 'react'
+import { AlertTriangle, Bell, BellRing, BellOff } from 'lucide-react'
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useFcmToken } from "@/hooks/useFcmToken";
 
 interface AlarmCenterSectionProps {
   appUser: any
@@ -23,14 +24,71 @@ export default function AlarmCenterSection({
   isSavingAlarms,
   handleSaveAlarmSettings
 }: AlarmCenterSectionProps) {
-    const { t } = useLanguage();
+  const { t } = useLanguage();
+  const { token, notificationPermissionStatus, requestPermission } = useFcmToken();
+  const [isRequestingFcm, setIsRequestingFcm] = useState(false);
+
   if (appUser?.role !== "master") return null
+
+  const handleToggleFcmPermission = async () => {
+    setIsRequestingFcm(true);
+    try {
+      await requestPermission();
+    } finally {
+      setIsRequestingFcm(false);
+    }
+  };
 
   return (
     <section className="bg-white dark:bg-neutral-900 p-6 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm">
       <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-neutral-900 dark:text-white">
         <AlertTriangle className="w-5 h-5 text-purple-500" />
-        {t('알람 센터 설정')}</h2>
+        {t('알람 센터 설정')}
+      </h2>
+
+      {/* FCM Push Notification Consent Card */}
+      <div className="mb-6 bg-purple-50 dark:bg-purple-950/40 p-5 rounded-xl border border-purple-200 dark:border-purple-900/50 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div className="flex items-start gap-3">
+          {notificationPermissionStatus === 'granted' ? (
+            <BellRing className="w-6 h-6 text-purple-600 dark:text-purple-400 mt-1 flex-shrink-0" />
+          ) : (
+            <BellOff className="w-6 h-6 text-neutral-400 mt-1 flex-shrink-0" />
+          )}
+          <div>
+            <h3 className="font-bold text-neutral-900 dark:text-white text-base">
+              {t('브라우저 실시간 FCM 푸시 알림')}
+            </h3>
+            <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-1">
+              {notificationPermissionStatus === 'granted' 
+                ? t('현재 기기에 웹 푸시 토큰이 등록되어 중요 알림(재고, 결제, 수동검토)을 실시간 수신 중입니다.')
+                : t('브라우저 권한을 승인하고 푸시 토큰을 등록해야 업무 알림을 수신할 수 있습니다.')}
+            </p>
+            {token && (
+              <span className="inline-block mt-2 px-2 py-0.5 text-[10px] bg-purple-200 dark:bg-purple-900 text-purple-800 dark:text-purple-200 rounded font-mono truncate max-w-xs">
+                Token: {token.substring(0, 20)}...
+              </span>
+            )}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={handleToggleFcmPermission}
+          disabled={isRequestingFcm}
+          className={`px-4 py-2 text-xs font-bold rounded-xl shadow transition whitespace-nowrap flex items-center gap-1.5 ${
+            notificationPermissionStatus === 'granted'
+              ? "bg-purple-600 text-white hover:bg-purple-700"
+              : "bg-neutral-900 text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200"
+          }`}
+        >
+          <Bell className="w-4 h-4" />
+          {isRequestingFcm
+            ? t('요청 중...')
+            : notificationPermissionStatus === 'granted'
+            ? t('푸시 토큰 재갱신')
+            : t('웹 푸시 알림 허용')}
+        </button>
+      </div>
+
       <div className="bg-neutral-50 dark:bg-neutral-950 p-5 rounded-xl border border-neutral-200 dark:border-neutral-800 space-y-6">
         <div className="flex flex-col gap-1">
           <label className="flex items-center gap-3 cursor-pointer">

@@ -6,6 +6,8 @@ export interface StandardTransaction {
   type: 'DEPOSIT' | 'WITHDRAWAL';
 }
 
+import { classifyMerchant } from './cardClassifier';
+
 export interface StandardCardTransaction {
   hash: string;
   card_no: string;
@@ -14,9 +16,9 @@ export interface StandardCardTransaction {
   amount: number;
   supply_value: number;
   tax_value: number;
-  deductibleStatus: string;
+  deductibleStatus: 'DEDUCTIBLE' | 'NON_DEDUCTIBLE';
   categoryRecommendation: string;
-  entryType: 'MANUAL';
+  entryType: 'MANUAL' | 'AUTO';
   isScrapped: boolean;
 }
 
@@ -73,7 +75,7 @@ export function parseCardExcelRow(row: Record<string, any>): StandardCardTransac
     supply_value,
     tax_value,
     deductibleStatus: 'DEDUCTIBLE',
-    categoryRecommendation: '복리후생비',
+    categoryRecommendation: classifyMerchant(merchant_name).name,
     entryType: 'MANUAL',
     isScrapped: true,
   };

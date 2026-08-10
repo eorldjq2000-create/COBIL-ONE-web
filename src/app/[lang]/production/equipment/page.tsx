@@ -9,12 +9,13 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useEquipments } from '@/hooks/useEquipments';
 import EquipmentCard from '@/components/production/EquipmentCard';
 import { evaluateMoldMaintenanceSafeguard } from '@/lib/production/moldMaintenanceSafeguard';
-import { auth } from '@/lib/firebase';
+import { useApiClient } from '@/lib/apiClient';
 import { toast } from 'sonner';
 
 export default function PredictiveMaintenancePage() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
+  const apiFetch = useApiClient();
   const { equipments, loading, incrementShot, flushShots } = useEquipments();
 
   // 타발수 수동 입력 모달 상태
@@ -53,13 +54,8 @@ export default function PredictiveMaintenancePage() {
     setIsSubmitting(true);
 
     try {
-      const token = await auth.currentUser?.getIdToken();
-      const res = await fetch('/api/scm', {
+      const res = await apiFetch('/api/scm', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
         body: JSON.stringify({
           action: 'CREATE_WORKORDER',
           company_code: appUser.company_code,

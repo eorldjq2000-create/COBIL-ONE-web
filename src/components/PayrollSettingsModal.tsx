@@ -2,10 +2,11 @@
 
 import React, { useState, useEffect } from 'react';
 import { doc, getDoc } from 'firebase/firestore';
-import { db, auth } from '@/lib/firebase';
+import { db } from '@/lib/firebase';
 import { X, Save } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useApiClient } from "@/lib/apiClient";
 
 export interface PayrollSettings {
   nationalPension: number; // 국민연금 (기본 4.5)
@@ -30,7 +31,8 @@ export const defaultPayrollSettings: PayrollSettings = {
 export default function PayrollSettingsModal({ companyCode, isOpen, onClose, onSaved }: {
   companyCode: string, isOpen: boolean, onClose: () => void, onSaved: (settings: PayrollSettings) => void
 }) {
-    const { t } = useLanguage();
+  const { t } = useLanguage();
+  const apiFetch = useApiClient();
   const [settings, setSettings] = useState<PayrollSettings>(defaultPayrollSettings);
   const [loading, setLoading] = useState(true);
 
@@ -55,10 +57,8 @@ export default function PayrollSettingsModal({ companyCode, isOpen, onClose, onS
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const token = await auth.currentUser?.getIdToken();
-      const res = await fetch("/api/hr/payroll-settings", {
+      const res = await apiFetch("/api/hr/payroll-settings", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
         body: JSON.stringify({ settings })
       });
       if (!res.ok) throw new Error("API 요청 실패");

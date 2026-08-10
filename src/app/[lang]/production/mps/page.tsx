@@ -8,11 +8,13 @@ import { auth, db } from '@/lib/firebase'
 import { collection, query, where, onSnapshot } from 'firebase/firestore'
 import { calculateMpsSchedule, SalesOrderDemand, ProductionLineCapacity } from '@/lib/production/mpsEngine'
 import { evaluateMoldMaintenanceSafeguard } from '@/lib/production/moldMaintenanceSafeguard'
+import { useApiClient } from '@/lib/apiClient'
 import { toast } from 'sonner'
 
 export default function EnterpriseMpsPage() {
   const { t } = useLanguage()
   const { appUser } = useAuth()
+  const apiFetch = useApiClient()
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [demands, setDemands] = useState<SalesOrderDemand[]>([])
@@ -77,13 +79,8 @@ export default function EnterpriseMpsPage() {
     if (!appUser?.company_code) return
     setSubmitting(true)
     try {
-      const token = await auth.currentUser?.getIdToken()
-      const res = await fetch('/api/production/mps', {
+      const res = await apiFetch('/api/production/mps', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
         body: JSON.stringify({
           companyCode: appUser.company_code,
           action: 'CONFIRM_MPS',

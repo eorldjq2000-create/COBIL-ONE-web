@@ -8,6 +8,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { collection, onSnapshot, doc, setDoc, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { useApiClient } from '@/lib/apiClient';
 import { toast } from 'sonner';
 
 export type ShiftType = 'DAY' | 'NIGHT' | 'OFF';
@@ -29,6 +30,7 @@ export const SHIFT_TYPES: Record<ShiftType, ShiftDefinition> = {
 export default function ShiftManagementPage() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
+  const apiFetch = useApiClient();
 
   const [staffList, setStaffList] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -102,15 +104,8 @@ export default function ShiftManagementPage() {
     setIsSaving(true);
 
     try {
-      const { auth } = await import('@/lib/firebase');
-      const token = await auth.currentUser?.getIdToken();
-
-      const res = await fetch('/api/production/shifts-sync', {
+      const res = await apiFetch('/api/production/shifts-sync', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
         body: JSON.stringify({
           selectedWeek,
           scheduleGrid,

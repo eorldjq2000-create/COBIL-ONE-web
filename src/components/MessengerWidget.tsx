@@ -7,6 +7,7 @@ import { useAuth } from "@/contexts/AuthContext"
 import { MessageCircle, X, Send, ArrowLeft, Search, Bot, ChevronLeft, ChevronRight, Calendar } from "lucide-react"
 import FAQChatbot from "./FAQChatbot"
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useApiClient } from "@/lib/apiClient";
 
 interface Message {
   id: string
@@ -26,8 +27,9 @@ interface ChatUser {
 }
 
 export default function MessengerWidget() {
-    const { t } = useLanguage();
+  const { t } = useLanguage();
   const { appUser } = useAuth()
+  const apiFetch = useApiClient()
   const [isOpen, setIsOpen] = useState(false)
   const [view, setView] = useState<'list' | 'chat'>('list')
   const [users, setUsers] = useState<ChatUser[]>([])
@@ -105,12 +107,9 @@ export default function MessengerWidget() {
 
         const unreadIds = unreadDocs.map(d => d.id);
         if (unreadIds.length > 0) {
-          auth.currentUser?.getIdToken().then(token => {
-            fetch("/api/collaboration/messenger/read", {
-              method: "POST",
-              headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
-              body: JSON.stringify({ messageIds: unreadIds })
-            }).catch(console.error);
+          apiFetch("/api/collaboration/messenger/read", {
+            method: "POST",
+            body: JSON.stringify({ messageIds: unreadIds })
           }).catch(console.error);
         }
         
@@ -134,7 +133,7 @@ export default function MessengerWidget() {
     } catch(e) {
       console.error(e)
     }
-  }, [view, selectedChat, appUser?.company_code, appUser?.uid, selectedDate])
+  }, [view, selectedChat, appUser?.company_code, appUser?.uid, selectedDate, apiFetch])
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -160,10 +159,8 @@ export default function MessengerWidget() {
         content: content.trim()
       }
       
-      const token = await auth.currentUser?.getIdToken();
-      const res = await fetch("/api/collaboration/messenger/send", {
+      const res = await apiFetch("/api/collaboration/messenger/send", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
         body: JSON.stringify({ docData })
       });
       if (!res.ok) throw new Error("API failed");

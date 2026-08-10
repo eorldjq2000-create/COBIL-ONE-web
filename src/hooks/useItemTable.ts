@@ -3,6 +3,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { useItemPagination } from "./useItemPagination";
 import { useOfflineDispatcher } from "./useOfflineDispatcher";
+import { collection, query, getDocs } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 
 export interface Item {
   item_id: string;
@@ -31,6 +33,21 @@ export function useItemTable(listId: string, folderId: string) {
   const itemsPerPage = 50;
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [clients, setClients] = useState<{ id: string; name: string }[]>([]);
+
+  useEffect(() => {
+    if (!companyCode) return;
+    const fetchClients = async () => {
+      try {
+        const snap = await getDocs(query(collection(db, "Companies", companyCode, "Clients")));
+        const data = snap.docs.map(doc => ({ id: doc.id, name: doc.data().client_name }));
+        setClients(data);
+      } catch (e) {
+        console.error(e);
+      }
+    };
+    fetchClients();
+  }, [companyCode]);
 
   // Inline Edit
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -398,6 +415,7 @@ export function useItemTable(listId: string, folderId: string) {
     totalCount: sortedItems.length,
     itemsPerPage,
     companyCode,
+    clients,
     handleSaveEdit,
     handleSaveQuantityAndUnit,
     handleAddNewItem,

@@ -3,11 +3,12 @@
 import React from 'react';
 import { Package, ClipboardList, CheckCircle2, XCircle } from 'lucide-react';
 import { doc } from 'firebase/firestore';
-import { db, auth } from '@/lib/firebase';
+import { db } from '@/lib/firebase';
 import { toast } from 'sonner';
 import { usePagination } from "@/hooks/usePagination"
 import Pagination from "@/components/common/Pagination"
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useApiClient } from "@/lib/apiClient";
 
 interface OrderApprovalsTabProps {
   inventoryOrders: any[];
@@ -22,7 +23,8 @@ export default function OrderApprovalsTab({
   companyCode,
   loadSalesOrders,
 }: OrderApprovalsTabProps) {
-    const { t, formatCurrency } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
+  const apiFetch = useApiClient();
 
   const handleApprove = async (id: string, approve: boolean) => {
     if (!canApproveOrders) {
@@ -30,10 +32,8 @@ export default function OrderApprovalsTab({
       return;
     }
     try {
-      const token = await auth.currentUser?.getIdToken();
-      const res = await fetch("/api/sales/orders/approve", {
+      const res = await apiFetch("/api/sales/orders/approve", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
         body: JSON.stringify({ orderId: id, approve })
       });
       if (!res.ok) throw new Error("API failed");

@@ -2,13 +2,15 @@
 
 import React, { useState, useEffect } from "react";
 import { doc, getDoc } from "firebase/firestore";
-import { db, auth } from "@/lib/firebase";
+import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useApiClient } from "@/lib/apiClient";
 
 export default function DashboardSettings() {
   const { appUser } = useAuth();
+  const apiFetch = useApiClient();
   const { t } = useLanguage();
   const [isLoading, setIsLoading] = useState(false);
   const [visibleWidgets, setVisibleWidgets] = useState({
@@ -43,10 +45,8 @@ export default function DashboardSettings() {
     
     setIsLoading(true);
     try {
-      const token = await auth.currentUser?.getIdToken();
-      const res = await fetch("/api/settings/dashboard", {
+      const res = await apiFetch("/api/settings/dashboard", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
         body: JSON.stringify({ dashboard_widgets: newSettings })
       });
       if (!res.ok) throw new Error("API 요청 실패");

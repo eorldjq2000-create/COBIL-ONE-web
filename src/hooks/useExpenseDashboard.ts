@@ -8,6 +8,7 @@ import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
+import { useApiClient } from "@/lib/apiClient";
 
 export interface ExpenseItem {
   id: string;
@@ -22,6 +23,7 @@ export interface ExpenseItem {
 
 export function useExpenseDashboard() {
   const { appUser } = useAuth();
+  const apiFetch = useApiClient();
   const { isDemoMode } = useFeatureFlags();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -84,18 +86,11 @@ export function useExpenseDashboard() {
     if (!appUser?.company_code) return;
 
     try {
-      const { auth } = await import('@/lib/firebase');
-      const token = await auth.currentUser?.getIdToken();
-      
       // 멱등성 키 발급 (더블 클릭 방지)
       const idempotency_key = crypto.randomUUID();
 
-      const response = await fetch('/api/finance/expenses', {
+      const response = await apiFetch('/api/finance/expenses', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
         body: JSON.stringify({
           ...data,
           idempotency_key
@@ -123,14 +118,8 @@ export function useExpenseDashboard() {
     if (!confirm("해당 지출 내역을 삭제하시겠습니까?") || !appUser?.company_code) return;
 
     try {
-      const { auth } = await import('@/lib/firebase');
-      const token = await auth.currentUser?.getIdToken();
-
-      const response = await fetch(`/api/finance/expenses?id=${id}`, {
-        method: 'DELETE',
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
+      const response = await apiFetch(`/api/finance/expenses?id=${id}`, {
+        method: 'DELETE'
       });
 
       if (!response.ok) {

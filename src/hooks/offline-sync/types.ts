@@ -9,6 +9,7 @@ export interface PendingAction {
   app_schema_version?: number; // 🚀 [Phase 11.0] 큐 버전 각인
   offline_files?: { keyPath: string; base64: string }[]; // 🚀 [Phase 7] 오프라인 바이너리 보존
   retryCount?: number; // 🚀 [Phase 2] 오프라인 큐 DLQ(독약 메시지) 고도화용 카운터
+  requiresManualReview?: boolean; // 🚀 7일 stale 자동 재시도 중단 및 수동검토 지정 플래그
   _flushedAt?: number;
 }
 

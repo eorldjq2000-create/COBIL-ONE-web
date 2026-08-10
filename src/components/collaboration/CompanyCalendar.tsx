@@ -1,15 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { auth, db } from "@/lib/firebase";
-import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Plus, Trash2, Pencil, Globe, Video } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useCompanyEvents, CompanyEvent } from "@/hooks/useCompanyEvents";
-import { logCollaborationActivity } from "@/lib/collaborationActivity";
+import { useCompanyMeetings } from "@/hooks/useCompanyMeetings";
 
 const COLORS = [
   { id: "blue", class: "bg-blue-500", label: "파랑 (일반)" },
@@ -24,6 +22,7 @@ export default function CompanyCalendar() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
   const { events } = useCompanyEvents();
+  const { saveCompanyEvent, deleteCompanyEvent } = useCompanyMeetings();
   const [currentDate, setCurrentDate] = useState(new Date());
 
   // Modal state
@@ -72,68 +71,16 @@ export default function CompanyCalendar() {
   };
 
   const handleSaveEvent = async () => {
-    const company_code = appUser?.company_code;
-    if (!newEventTitle.trim()) {
-      toast.error("전사 일정 제목을 입력해 주세요.");
-      return;
-    }
-    if (!newEventStartDate) {
-      toast.error("시작 일자를 선택해 주세요.");
-      return;
-    }
-    if (!company_code) {
-      toast.error("회사 정보가 확인되지 않습니다.");
-      return;
-    }
-
-    try {
-      let createdMeetingId: string | undefined = undefined;
-
-      // 신규 등록 + 화상회의 연결 체크 시 Meetings 문서 먼저 선 생성 (status="ongoing")
-      if (!editingEventId && isMeetingRoom) {
-        const meetingRef = await addDoc(collection(db, "Companies", company_code, "Meetings"), {
-          title: newEventTitle.trim(),
-          time: "종일",
-          host: appUser?.user_name || "담당자",
-          status: "ongoing",
-          date: newEventStartDate,
-          aiSummary: "WebSpeech AI 실시간 회의록 대기 중입니다.",
-          created_at: serverTimestamp(),
-        });
-        createdMeetingId = meetingRef.id;
-      }
-
-      const token = await auth.currentUser?.getIdToken();
-      const res = await fetch("/api/collaboration/calendar", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({
-          action: editingEventId ? "update" : "create",
-          eventId: editingEventId,
-          eventData: {
-            title: newEventTitle.trim(),
-            description: newEventDesc.trim(),
-            date: newEventStartDate,
-            end_date: newEventEndDate || newEventStartDate,
-            color: newEventColor,
-            branch_id: "공통", // 전사 공유 일정으로 자동 설정
-            ...(isMeetingRoom && createdMeetingId ? { is_meeting: true, meeting_id: createdMeetingId } : {}),
-          },
-        }),
-      });
-      if (!res.ok) throw new Error("API failed");
-
-      // 신규 등록 시에만 활동 로그 기록 (수정 제외)
-      if (!editingEventId) {
-        logCollaborationActivity(company_code, {
-          type: "EVENT_CREATED",
-          actor_name: appUser?.user_name || "사용자",
-          target_title: newEventTitle.trim(),
-          branch_id: "공통",
-        }).catch(console.error);
-      }
-
-      toast.success(editingEventId ? "전사 일정이 수정되었습니다." : "전사 공개 일정이 등록되었습니다.");
+    const ok = await saveCompanyEvent({
+      editingEventId,
+      title: newEventTitle,
+      description: newEventDesc,
+      startDate: newEventStartDate,
+      endDate: newEventEndDate,
+      color: newEventColor,
+      isMeetingRoom,
+    });
+    if (ok) {
       if (editingEventId) setEditingEventId(null);
       setNewEventTitle("");
       setNewEventDesc("");
@@ -141,26 +88,11 @@ export default function CompanyCalendar() {
       setNewEventEndDate(selectedDate || "");
       setNewEventColor("purple");
       setIsModalOpen(false);
-    } catch (error: any) {
-      console.error("전사 일정 저장 오류:", error);
-      toast.error(error?.message || "전사 일정 저장 실패");
     }
   };
 
   const handleDeleteEvent = async (eventId: string) => {
-    if (!confirm("이 전사 일정을 삭제하시겠습니까?")) return;
-    try {
-      const token = await auth.currentUser?.getIdToken();
-      const res = await fetch(`/api/dashboard/events?eventId=${eventId}`, {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) throw new Error("Failed to delete event");
-      toast.success("전사 일정이 삭제되었습니다.");
-    } catch (error) {
-      console.error(error);
-      toast.error("삭제 실패");
-    }
+    await deleteCompanyEvent(eventId);
   };
 
   // Generate Calendar Grid

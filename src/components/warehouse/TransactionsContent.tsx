@@ -2,119 +2,47 @@
 import React from "react";
 import { Suspense } from "react"
 
-import { useEffect, useState } from "react"
-import { collection, query, onSnapshot, where } from "firebase/firestore"
-import { db } from "@/lib/firebase"
+import { useEffect } from "react"
 import { useAuth } from "@/contexts/AuthContext"
 import { ClipboardList, Search, ArrowRightLeft, ArrowDownToLine, ArrowUpFromLine, Calendar, Package, X, Building } from "lucide-react"
-import { useSearchParams, useParams } from "next/navigation"
+import { useSearchParams } from "next/navigation"
 import { useLocalizedRouter } from "@/hooks/useLocalizedRouter"
 import { usePagination } from "@/hooks/usePagination"
 import Pagination from "@/components/common/Pagination"
 import { useLanguage } from "@/contexts/LanguageContext";
 import OfflineWarningBanner from "./OfflineWarningBanner";
-
-interface Transaction {
-  id: string
-  company_code: string
-  list_id: string
-  folder_id: string
-  item_id: string
-  item_name: string
-  sku_code: string
-  type: "IN" | "OUT" | "ADJUST"
-  quantity: number
-  target: string
-  memo: string
-  user_name: string
-  created_at: any
-  month: string
-}
-
-// KST 기준 YYYY-MM 반환
-function getKSTMonth(): string {
-  const now = new Date();
-  const kst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
-  return kst.toISOString().slice(0, 7);
-}
+import { useWarehouseTransactions } from "@/hooks/useWarehouseTransactions"
+import { TransactionRow } from "./TransactionRow"
 
 export default function TransactionsContent() {
   const { t } = useLanguage();
   const { appUser, currentViewBranchId } = useAuth()
-  const searchParams = useSearchParams()
   const router = useLocalizedRouter()
-  const params = useParams()
-  const lang = params?.lang as string || 'ko'
+  const searchParams = useSearchParams()
   const highlightId = searchParams.get("highlight")
   const tParam = searchParams.get("t")
-  const [activeHighlightId, setActiveHighlightId] = useState<string | null>(highlightId)
 
-  // --- All hooks declared unconditionally (React rules of hooks) ---
-  const [transactions, setTransactions] = useState<Transaction[]>([])
-  const [lists, setLists] = useState<{list_id: string, list_name: string}[]>([])
-  const [loading, setLoading] = useState(true)
-  const [searchQuery, setSearchQuery] = useState("")
-  const [sortDirection, setSortDirection] = useState<"desc" | "asc">("desc")
-  const [selectedMonth, setSelectedMonth] = useState<string>(getKSTMonth())
-  const [showTodayOnly, setShowTodayOnly] = useState(false)
-  const [selectedListId, setSelectedListId] = useState("all")
-  const [filterType, setFilterType] = useState<"ALL" | "IN" | "OUT" | "PRODUCTION">("ALL")
-  const [selectedDetailTx, setSelectedDetailTx] = useState<Transaction | null>(null)
-
-  useEffect(() => {
-    setActiveHighlightId(highlightId)
-  }, [highlightId, tParam])
-
-  // Fetch Warehouse Lists
-  useEffect(() => {
-    if (!db || !appUser?.company_code) return
-    const company_code = appUser.company_code
-    const listsQuery = query(
-      collection(db, "Companies", company_code, "Inventory_Lists"),
-      where("is_deleted", "==", false)
-    )
-    const unsubLists = onSnapshot(listsQuery, snap => {
-      let fetchedLists = snap.docs.map(doc => {
-        const data = doc.data()
-        const b = data.branch_id || "공통"
-        return { 
-          list_id: doc.id, 
-          list_name: `[${b}] ${data.list_name || "이름 없음"}`,
-          branch_id: b
-        }
-      });
-      
-      const isMaster = appUser?.rank === "대표" || appUser?.role === "master";
-      const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ";
-      
-      if (!isMaster || !isHQView) {
-        const filterBranch = isMaster ? currentViewBranchId : (appUser?.branch || "공통");
-        fetchedLists = fetchedLists.filter(list => 
-          list.branch_id === "공통" || list.branch_id === filterBranch
-        );
-      }
-
-      const getPriority = (branchId: string) => {
-        if (branchId === '공통' || branchId === '공용') return 1;
-        if (branchId === '본사' || branchId === 'HQ') return 2;
-        return 3;
-      };
-
-      fetchedLists.sort((a, b) => {
-        const pA = getPriority(a.branch_id);
-        const pB = getPriority(b.branch_id);
-        if (pA !== pB) return pA - pB;
-        if (pA === 3 && a.branch_id !== b.branch_id) {
-          return a.branch_id.localeCompare(b.branch_id);
-        }
-        const aName = a.list_name.split('] ')[1] || a.list_name;
-        const bName = b.list_name.split('] ')[1] || b.list_name;
-        return aName.localeCompare(bName);
-      });
-      setLists(fetchedLists);
-    })
-    return () => unsubLists()
-  }, [appUser?.company_code, appUser?.rank, appUser?.role, appUser?.branch, currentViewBranchId])
+  const {
+    activeHighlightId,
+    setActiveHighlightId,
+    transactions,
+    lists,
+    loading,
+    searchQuery,
+    setSearchQuery,
+    sortDirection,
+    setSortDirection,
+    selectedMonth,
+    setSelectedMonth,
+    showTodayOnly,
+    setShowTodayOnly,
+    selectedListId,
+    setSelectedListId,
+    filterType,
+    setFilterType,
+    selectedDetailTx,
+    setSelectedDetailTx,
+  } = useWarehouseTransactions(appUser, currentViewBranchId, highlightId, tParam)
 
   // Helper to get warehouse name safely
   const getWarehouseName = (tx: any) => {
@@ -122,46 +50,6 @@ export default function TransactionsContent() {
     const found = lists.find(l => l.list_id === tx.list_id || l.list_id === (tx as any).warehouse_id);
     return found ? found.list_name : (t('미지정 창고') || "미지정 창고");
   };
-
-  // Fetch Transactions — company_code 기준 전체 조회 후 클라이언트에서 월 필터링 (all이면 전체)
-  useEffect(() => {
-    if (!db || !appUser?.company_code) return
-    const company_code = appUser.company_code
-    setLoading(true)
-
-    const q = query(collection(db, "Companies", company_code, "Inventory_Transactions"))
-
-    const unsub = onSnapshot(q, (snapshot) => {
-      const allData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as any[];
-
-      const filtered = allData.filter(item => {
-        if (!selectedMonth || selectedMonth === "all") return true;
-        // 1순위: date 문자열 필드 (YYYY-MM-DD)
-        if (item.date && typeof item.date === 'string') {
-          return item.date.startsWith(selectedMonth);
-        }
-        // 2순위: month 필드 (YYYY-MM)
-        if (item.month) {
-          return item.month === selectedMonth;
-        }
-        // 3순위: created_at Timestamp → KST 변환 후 월 비교
-        if (item.created_at?.toDate) {
-          const d = item.created_at.toDate();
-          const kst = new Date(d.getTime() + 9 * 60 * 60 * 1000);
-          return kst.toISOString().slice(0, 7) === selectedMonth;
-        }
-        return true;
-      });
-
-      setTransactions(filtered as Transaction[]);
-      setLoading(false);
-    }, (error) => {
-      console.error("Transactions load error:", error)
-      setLoading(false)
-    })
-
-    return () => unsub()
-  }, [appUser?.company_code, selectedMonth])
 
   // Scroll to highlighted row
   useEffect(() => {
@@ -376,51 +264,14 @@ export default function TransactionsContent() {
                 </tr>
               ) : (
                 paginatedData.map(tx => (
-                  <tr
-                      key={tx.id}
-                      id={`tx-${tx.id}`}
-                      onClick={() => {
-                        if (activeHighlightId === tx.id) {
-                          setActiveHighlightId(null)
-                          router.replace('/warehouse/transactions', { scroll: false });
-                        }
-                        setSelectedDetailTx(tx)
-                      }}
-                      className={`transition-colors cursor-pointer ${
-                        activeHighlightId === tx.id
-                          ? "bg-yellow-100 dark:bg-yellow-900/40 animate-pulse border-y-2 border-yellow-400"
-                          : "hover:bg-neutral-50 dark:hover:bg-neutral-800/50"
-                      }`}
-                    >
-                    <td className="py-4 px-6 text-neutral-500 dark:text-neutral-400">{formatDate(tx.created_at)}</td>
-                    <td className="py-4 px-6">
-                      {tx.type === "IN" ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-400 text-xs font-bold border border-green-200 dark:border-green-800">
-                          <ArrowDownToLine className="w-3.5 h-3.5" />
-                          {t('입고')}</span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-400 text-xs font-bold border border-red-200 dark:border-red-800">
-                          <ArrowUpFromLine className="w-3.5 h-3.5" />
-                          {t('출고')}</span>
-                      )}
-                    </td>
-                    <td className="py-4 px-6 font-semibold text-neutral-800 dark:text-neutral-200">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 text-xs border border-blue-200 dark:border-blue-800">
-                        <Building className="w-3.5 h-3.5" />
-                        {getWarehouseName(tx)}
-                      </span>
-                    </td>
-                    <td className="py-4 px-6 font-semibold text-neutral-900 dark:text-neutral-100">
-                      {tx.item_name}
-                      <div className="text-xs font-normal text-neutral-400 mt-0.5">{tx.sku_code}</div>
-                    </td>
-                    <td className={`py-4 px-6 text-right font-bold text-lg ${tx.type === 'IN' ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
-                      {tx.type === 'IN' ? '+' : '-'}{tx.quantity}
-                    </td>
-                    <td className="py-4 px-6 font-medium text-neutral-800 dark:text-neutral-200">{tx.target}</td>
-                    <td className="py-4 px-6 text-neutral-600 dark:text-neutral-400">{tx.user_name}</td>
-                    <td className="py-4 px-6 text-neutral-500 dark:text-neutral-400 text-xs">{tx.memo || "-"}</td>
-                  </tr>
+                  <TransactionRow
+                    key={tx.id}
+                    tx={tx}
+                    activeHighlightId={activeHighlightId}
+                    onSelect={setSelectedDetailTx}
+                    formatDate={formatDate}
+                    getWarehouseName={getWarehouseName}
+                  />
                 ))
               )}
             </tbody>

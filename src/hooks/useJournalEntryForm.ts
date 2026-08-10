@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { auth } from '@/lib/firebase';
+import { useApiClient } from '@/lib/apiClient';
 import { AccountModel } from '@/lib/defaultAccounts';
 import { toast } from 'sonner';
 import { useOfflineSyncQueue } from './useOfflineSyncQueue';
@@ -18,6 +18,7 @@ interface ProjectModel {
 
 export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null, initialData?: any) {
   const { appUser } = useAuth();
+  const apiFetch = useApiClient();
   const { enqueueAction } = useOfflineSyncQueue();
   
   const [isInitializing, setIsInitializing] = useState(true);
@@ -117,12 +118,7 @@ export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null
   const loadInitialData = async () => {
     if (!appUser?.company_code) return;
     try {
-      const token = await auth.currentUser?.getIdToken();
-      const res = await fetch('/api/finance/initial-data', {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
+      const res = await apiFetch('/api/finance/initial-data');
       if (!res.ok) throw new Error('Failed to load initial data');
       
       const data = await res.json();
@@ -181,8 +177,6 @@ export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null
         project_name: projectName
       };
 
-      const token = await auth.currentUser?.getIdToken();
-      
       // 오프라인 상태일 때는 이미지를 버리고 Option A(텍스트 전표) 큐로 강제 전환
       const finalIsReceiptStored = navigator.onLine ? isReceiptStored : false;
       
@@ -193,10 +187,9 @@ export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null
         formData.append('companyCode', appUser?.company_code || '');
         formData.append('journalData', JSON.stringify(payload));
 
-        const res = await fetch('/api/finance/journal/ocr-submit', {
+        const res = await apiFetch('/api/finance/journal/ocr-submit', {
           method: 'POST',
           headers: {
-            'Authorization': `Bearer ${token}`,
             'Idempotency-Key': uuidv4()
           },
           body: formData
@@ -216,11 +209,9 @@ export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null
              data: payload
            });
         } else {
-          const res = await fetch('/api/finance/journal-entries', {
+          const res = await apiFetch('/api/finance/journal-entries', {
             method: 'POST',
             headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${token}`,
               'Idempotency-Key': uuidv4()
             },
             body: JSON.stringify(payload)

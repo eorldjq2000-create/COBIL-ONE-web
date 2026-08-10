@@ -25,7 +25,24 @@ export const processFlush = async (
   let failedQueue: any[] = [];
   let orphanedTempIds = new Set<string>();
 
+  const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+  const now = Date.now();
+
   for (let action of queue) {
+    // 🚀 7일 초과 항목 자동 재시도 중단 및 수동검토 플래그 세팅
+    if (action.timestamp && now - action.timestamp > SEVEN_DAYS_MS) {
+      if (!action.requiresManualReview) {
+        action.requiresManualReview = true;
+      }
+      failedQueue.push(action);
+      continue; // 자동 동기화 스킵
+    }
+
+    if (action.requiresManualReview) {
+      failedQueue.push(action);
+      continue; // 이미 수동검토 지정된 경우 자동 동기화 스킵
+    }
+
     // 🚀 [Phase 10.0 - 5. 고아 데이터 연쇄 붕괴 방어]
     let isOrphan = false;
     for (const orphanedId of Array.from(orphanedTempIds)) {
