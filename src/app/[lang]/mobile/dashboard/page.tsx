@@ -142,7 +142,12 @@ export default function MobileDashboardPage() {
             <span>AI 경영 브리핑</span>
           </div>
           <p className="text-sm font-bold leading-relaxed mb-3">
-            당월 누적 매출 ₩{accumRevenue.toLocaleString()} 달성 중. 예상 미수금 ₩{expectedReceivables.toLocaleString()} 회수가 시급합니다.
+            {accumRevenue > 0 
+              ? `당월 누적 매출 ₩${accumRevenue.toLocaleString()} 달성 중. `
+              : `이번 달 매출 데이터가 아직 집계되지 않았습니다. `}
+            {expectedReceivables > 0 
+              ? `예상 미수금 ₩${expectedReceivables.toLocaleString()} 회수가 시급합니다.`
+              : `현재 미수금 없이 정상적으로 관리되고 있습니다.`}
           </p>
           <Link href={`/${lang}/mobile/reports`} prefetch={false} className="inline-flex items-center gap-1.5 text-xs font-bold bg-white/20 hover:bg-white/30 backdrop-blur-md px-3.5 py-1.5 rounded-full transition-colors">
             <span>자세히 보기</span>
