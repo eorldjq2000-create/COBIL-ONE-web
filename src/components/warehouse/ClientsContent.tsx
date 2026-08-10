@@ -23,54 +23,18 @@ interface Client {
 }
 
 export default function ClientsContent() {
-    const { t } = useLanguage();
+  const { t } = useLanguage();
   const { appUser, currentViewBranchId } = useAuth()
   const [clients, setClients] = useState<Client[]>([])
   const [searchTerm, setSearchTerm] = useState("")
   const [isAdding, setIsAdding] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
   
   const [sortColumn, setSortColumn] = useState<"client_name" | "contact" | "email">("client_name")
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc")
   
   const { previewUrl, fileType, zoomLevel, rotation, createPreview, clearPreview, handleZoomIn, handleZoomOut, handleRotate } = useOcrPreview()
-  
-  const planLimits = getPlanLimits(appUser)
-  const hasCustomPermission = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewClients !== false;
 
-  if (!appUser) return null
-  if (!planLimits.canUseClients || !hasCustomPermission) {
-    return (
-      <main className="w-full h-full overflow-y-auto custom-scrollbar p-6 md:p-8 animate-in fade-in duration-500">
-        <div className="max-w-5xl mx-auto space-y-6 min-h-full">
-        <div className="flex flex-col items-center justify-center min-h-[60vh] p-4 text-center">
-          <div className="bg-neutral-100 dark:bg-neutral-800 rounded-full p-6 mb-6">
-            <Building2 className="w-12 h-12 text-neutral-400" />
-          </div>
-          <h2 className="text-2xl font-bold mb-4">{!hasCustomPermission ? "접근 권한이 없습니다" : "베이직 플랜 기능입니다"}</h2>
-          <p className="text-neutral-500 mb-8 max-w-md">
-            {!hasCustomPermission 
-              ? "이 메뉴에 접근할 수 있는 권한이 없습니다. 관리자에게 문의하세요." 
-              : "거래처 관리 기능은 베이직 플랜 이상에서 사용할 수 있습니다. 더 많은 기능을 이용하시려면 요금제를 업그레이드 해주세요."}
-          </p>
-          {!hasCustomPermission ? (
-            <Link 
-              href="/dashboard"
-              className="bg-blue-600 hover:bg-blue-700 text-white font-medium px-6 py-3 rounded-xl transition-colors"
-            >
-              {t('대시보드로 돌아가기')}</Link>
-          ) : (
-            <Link 
-              href="/billing"
-              className="bg-blue-600 hover:bg-blue-700 text-white font-medium px-6 py-3 rounded-xl transition-colors"
-            >
-              {t('요금제 업그레이드')}</Link>
-          )}
-        </div>
-        </div>
-      </main>
-    )
-  }
-  
   // New Client State
   const [newName, setNewName] = useState("")
   const [newContact, setNewContact] = useState("")
@@ -87,6 +51,9 @@ export default function ClientsContent() {
   // Warehouses & Filtering
   const [warehouses, setWarehouses] = useState<{id: string, name: string}[]>([])
   const [selectedWarehouseFilter, setSelectedWarehouseFilter] = useState<string>("ALL")
+
+  const planLimits = getPlanLimits(appUser)
+  const hasCustomPermission = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewClients !== false;
 
   useEffect(() => {
     if (!appUser?.company_code) return
@@ -160,6 +127,8 @@ export default function ClientsContent() {
     e.preventDefault()
     const companyCode = appUser?.company_code
     if (!newName.trim() || !companyCode) return
+    if (isSubmitting) return
+    setIsSubmitting(true)
 
     try {
       const token = await auth.currentUser?.getIdToken()
@@ -190,6 +159,8 @@ export default function ClientsContent() {
     } catch (error) {
       console.error(error)
       toast.error("거래처 추가에 실패했습니다.")
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -233,6 +204,8 @@ export default function ClientsContent() {
     if (!editName.trim()) return
     const companyCode = appUser?.company_code
     if (!companyCode) return
+    if (isSubmitting) return
+    setIsSubmitting(true)
     try {
       const token = await auth.currentUser?.getIdToken()
       if (!token) throw new Error("로그인이 필요합니다.")
@@ -257,6 +230,8 @@ export default function ClientsContent() {
     } catch (error) {
       console.error(error)
       toast.error("수정에 실패했습니다.")
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -302,6 +277,40 @@ export default function ClientsContent() {
   const SortIcon = ({ column }: { column: "client_name" | "contact" | "email" }) => {
     if (sortColumn !== column) return null
     return sortDirection === "asc" ? <ArrowUp className="w-4 h-4 inline-block ml-1" /> : <ArrowDown className="w-4 h-4 inline-block ml-1" />
+  }
+
+  if (!appUser) return null
+  if (!planLimits.canUseClients || !hasCustomPermission) {
+    return (
+      <main className="w-full h-full overflow-y-auto custom-scrollbar p-6 md:p-8 animate-in fade-in duration-500">
+        <div className="max-w-5xl mx-auto space-y-6 min-h-full">
+        <div className="flex flex-col items-center justify-center min-h-[60vh] p-4 text-center">
+          <div className="bg-neutral-100 dark:bg-neutral-800 rounded-full p-6 mb-6">
+            <Building2 className="w-12 h-12 text-neutral-400" />
+          </div>
+          <h2 className="text-2xl font-bold mb-4">{!hasCustomPermission ? "접근 권한이 없습니다" : "베이직 플랜 기능입니다"}</h2>
+          <p className="text-neutral-500 mb-8 max-w-md">
+            {!hasCustomPermission 
+              ? "이 메뉴에 접근할 수 있는 권한이 없습니다. 관리자에게 문의하세요." 
+              : "거래처 관리 기능은 베이직 플랜 이상에서 사용할 수 있습니다. 더 많은 기능을 이용하시려면 요금제를 업그레이드 해주세요."}
+          </p>
+          {!hasCustomPermission ? (
+            <Link 
+              href="/dashboard"
+              className="bg-blue-600 hover:bg-blue-700 text-white font-medium px-6 py-3 rounded-xl transition-colors"
+            >
+              {t('대시보드로 돌아가기')}</Link>
+          ) : (
+            <Link 
+              href="/billing"
+              className="bg-blue-600 hover:bg-blue-700 text-white font-medium px-6 py-3 rounded-xl transition-colors"
+            >
+              {t('요금제 업그레이드')}</Link>
+          )}
+        </div>
+        </div>
+      </main>
+    )
   }
 
   return (
@@ -472,8 +481,8 @@ export default function ClientsContent() {
             <div className="flex justify-end gap-2 mt-4">
               <button type="button" onClick={handleToggleAdding} className="px-5 py-2.5 bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 font-bold rounded-xl hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors">
                 {t('취소')}</button>
-              <button type="submit" className="px-5 py-2.5 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-bold rounded-xl hover:bg-neutral-800 dark:hover:bg-neutral-100 transition-colors">
-                {t('등록하기')}</button>
+              <button type="submit" disabled={isSubmitting} className="px-5 py-2.5 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-bold rounded-xl hover:bg-neutral-800 dark:hover:bg-neutral-100 transition-colors disabled:opacity-50">
+                {isSubmitting ? "등록 중..." : t('등록하기')}</button>
             </div>
           </div>
           </div>

@@ -19,6 +19,7 @@ export interface StaffUser {
   custom_permissions?: UserPermissions;
   work_type?: WorkType;
   marketing_consent?: boolean;
+  marketing_consent_date?: any;
 }
 
 interface BranchTransfer {
@@ -120,7 +121,8 @@ export function useStaffManagement() {
           joined_at: d.joined_at,
           custom_permissions: d.custom_permissions,
           work_type: d.work_type || "근무자",
-          marketing_consent: d.marketing_consent || false
+          marketing_consent: d.marketing_consent || false,
+          marketing_consent_date: d.marketing_consent_date || null
         };
       }) as StaffUser[];
       // 직급 순 정렬

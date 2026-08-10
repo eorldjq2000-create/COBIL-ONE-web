@@ -7,6 +7,9 @@ import { RankWeight } from '@/contexts/AuthContext';
 import { usePagination } from "@/hooks/usePagination"
 import Pagination from "@/components/common/Pagination"
 import { useLanguage } from '@/contexts/LanguageContext';
+import { toast } from 'sonner';
+
+import WorkflowApprovalStampBox from '../workflow/WorkflowApprovalStampBox';
 
 interface ApprovalDocTableProps {
   filteredDocs: any[];
@@ -46,10 +49,32 @@ export default function ApprovalDocTable({
   };
 
   const handleAction = async (action: "APPROVED" | "REJECTED") => {
-    if (!selectedDoc) return;
+    if (!selectedDoc || processing) return;
+
+    if (action === "REJECTED") {
+      if (!comment.trim()) {
+        toast.error("반려 시에는 결재 의견(반려 사유)을 입력해 주세요.");
+        return;
+      }
+      if (!confirm("정말 이 결재 문서를 반려하시겠습니까? 반려 처리 후에는 되돌릴 수 없습니다.")) {
+        return;
+      }
+    }
+
     setProcessing(true);
     try {
       await onProcess(selectedDoc.id, action);
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const handleReserve = async () => {
+    if (!selectedDoc || processing) return;
+    setProcessing(true);
+    try {
+      await onReserve(selectedDoc.id);
+      setSelectedDoc(null);
     } finally {
       setProcessing(false);
     }
@@ -130,9 +155,16 @@ export default function ApprovalDocTable({
                     onClick={() => setSelectedDoc(item)}
                   >
                     <td className="px-4 py-3">
-                      <span className="px-2 py-0.5 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-650 dark:text-indigo-400 rounded-md text-[10px] font-black">
-                        {item.doc_type}
-                      </span>
+                      <div className="flex items-center gap-1">
+                        {item.isDemo && (
+                          <span className="px-1.5 py-0.5 bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 font-bold rounded text-[9px]">
+                            DEMO
+                          </span>
+                        )}
+                        <span className="px-2 py-0.5 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-650 dark:text-indigo-400 rounded-md text-[10px] font-black">
+                          {item.doc_type}
+                        </span>
+                      </div>
                     </td>
                     <td className="px-4 py-3 font-bold text-gray-900 dark:text-white truncate max-w-[150px]">{item.title}</td>
                     <td className="px-4 py-3 text-center text-gray-500 text-xs">{item.requester_name}</td>
@@ -204,33 +236,36 @@ export default function ApprovalDocTable({
                 )}
               </div>
 
-              {/* 결재선 상세 */}
-              {selectedDoc.approval_line && selectedDoc.approval_line.length > 0 && (
-                <div>
-                  <label className="text-xs text-gray-400 font-bold block mb-2">{t('결재 라인 진행 현황') || '결재 라인 진행 현황'}</label>
-                  <div className="flex flex-col gap-2 bg-gray-50 dark:bg-neutral-850 p-3 rounded-xl border border-gray-200 dark:border-neutral-700">
-                    {selectedDoc.approval_line.map((step: any, idx: number) => (
-                      <div key={idx} className="flex items-center justify-between text-xs">
-                        <div className="flex items-center gap-2">
-                          <span className="w-5 h-5 flex items-center justify-center bg-gray-200 dark:bg-neutral-700 rounded-full font-black text-gray-500 dark:text-gray-300 text-[10px]">{idx + 1}</span>
-                          <span className="font-bold text-gray-800 dark:text-gray-200">{step.name} {step.rank}</span>
-                        </div>
-                        <div className="text-[10px] font-bold">
-                          {step.status === 'APPROVED' && <span className="text-green-600 dark:text-green-400 flex items-center gap-1"><CheckCircle2 className="w-3 h-3"/>{t('승인완료')} ({step.actual_approver_name})</span>}
-                          {step.status === 'REJECTED' && <span className="text-red-600 dark:text-red-400 flex items-center gap-1"><XCircle className="w-3 h-3"/>{t('반려됨')} ({step.actual_approver_name})</span>}
-                          {step.status === 'SKIPPED' && <span className="text-purple-600 dark:text-purple-400 flex items-center gap-1"><UserCheck className="w-3 h-3"/>{t('대리/직권')} ({step.actual_approver_name})</span>}
-                          {step.status === 'PENDING' && step.is_auto_approved && <span className="text-blue-600 dark:text-blue-400 flex items-center gap-1"><FastForward className="w-3 h-3"/>{t('승인 예약됨')}</span>}
-                          {step.status === 'PENDING' && !step.is_auto_approved && (
-                            idx === selectedDoc.current_step_index 
-                              ? <span className="text-yellow-600 dark:text-yellow-400 flex items-center gap-1"><Clock className="w-3 h-3"/>{t('결재 대기 중')}</span>
-                              : <span className="text-gray-400">-</span>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+              {/* 직인/도장 전자결재란 (WorkflowApprovalStampBox) */}
+              <div className="pt-2">
+                <WorkflowApprovalStampBox
+                  docId={selectedDoc.id}
+                  docTitle={selectedDoc.title || selectedDoc.doc_type || '결재 문서'}
+                  docStatus={selectedDoc.status}
+                  steps={(selectedDoc.approval_line || [
+                    {
+                      role_title: '기안',
+                      approver_name: selectedDoc.requester_name || '기안자',
+                      status: 'APPROVED',
+                      approved_at: typeof selectedDoc.created_at === 'string' ? selectedDoc.created_at.slice(0, 10) : new Date().toISOString().slice(0, 10),
+                      stamp_url: appUser?.stamp_url
+                    },
+                    {
+                      role_title: '승인',
+                      approver_name: selectedDoc.approver_name || '대표',
+                      status: selectedDoc.status === 'APPROVED' ? 'APPROVED' : selectedDoc.status === 'REJECTED' ? 'REJECTED' : 'PENDING',
+                      approved_at: selectedDoc.status === 'APPROVED' ? new Date().toISOString().slice(0, 10) : undefined
+                    }
+                  ]).map((step: any) => ({
+                    role_title: step.rank || step.role_title || '결재',
+                    approver_name: step.actual_approver_name || step.name || step.approver_name || '결재자',
+                    status: step.status === 'SKIPPED' ? 'SKIPPED' : (step.is_auto_approved && step.status === 'PENDING' ? 'RESERVED' : (step.status || 'PENDING')),
+                    skip_reason: step.skip_reason,
+                    approved_at: step.actedAt || (step.status === 'APPROVED' ? new Date().toISOString().slice(0, 10) : undefined),
+                    stamp_url: step.stamp_url || (step.uid === appUser?.uid ? appUser?.stamp_url : undefined)
+                  }))}
+                />
+              </div>
 
               <div>
                 <label className="text-xs text-gray-400 font-bold block mb-1">{t('기안 상세 내용') || '기안 상세 내용'}</label>
@@ -261,14 +296,19 @@ export default function ApprovalDocTable({
               {canReserve && (
                 <div className="border-t dark:border-neutral-800 pt-4">
                   <button 
-                    onClick={() => {
-                      onReserve(selectedDoc.id);
-                      setSelectedDoc(null);
-                    }}
-                    className="w-full py-2 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/60 text-indigo-650 dark:text-indigo-400 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5"
+                    onClick={handleReserve}
+                    disabled={processing}
+                    className="w-full py-2 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/60 text-indigo-650 dark:text-indigo-400 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 disabled:opacity-50"
                   >
-                    <FastForward className="w-4 h-4" /> {t('미리 승인 예약하기') || '미리 승인 예약하기'}
+                    <FastForward className="w-4 h-4" /> {processing ? '예약 처리 중...' : (t('미리 승인 예약하기') || '미리 승인 예약하기')}
                   </button>
+                </div>
+              )}
+
+              {/* 내 차례가 아닐 때 안내 문구 */}
+              {selectedDoc.status === 'PENDING' && !canProcess && !canReserve && (
+                <div className="p-3 bg-amber-50/60 dark:bg-amber-950/30 border border-amber-200/60 dark:border-amber-900/40 rounded-xl text-xs text-amber-800 dark:text-amber-300 font-bold text-center">
+                  ⏳ 현재 결재 대기 순번이 아닙니다 (현재 결재 담당자: {selectedDoc.approval_line?.[selectedDoc.current_step_index]?.name || selectedDoc.approver_name || '다음 승인권자'}).
                 </div>
               )}
             </div>
@@ -278,25 +318,26 @@ export default function ApprovalDocTable({
               <div className="p-4 bg-gray-50/80 dark:bg-neutral-950/80 border-t dark:border-neutral-850 shrink-0 space-y-3">
                 <input 
                   type="text" 
-                  placeholder={t('결재/반려 의견 (선택사항)...') || '결재/반려 의견 (선택사항)...'} 
+                  placeholder={t('결재/반려 의견 (반려 시 필수 입력)...') || '결재/반려 의견 (반려 시 필수 입력)...'} 
                   value={comment}
                   onChange={(e) => setComment(e.target.value)}
-                  className="w-full text-xs p-2.5 border border-gray-200 dark:border-neutral-750 rounded-xl bg-white dark:bg-neutral-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  disabled={processing}
+                  className="w-full text-xs p-2.5 border border-gray-200 dark:border-neutral-750 rounded-xl bg-white dark:bg-neutral-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50"
                 />
                 <div className="flex gap-2">
                   <button 
                     onClick={() => handleAction('REJECTED')}
                     disabled={processing}
-                    className="flex-1 py-2.5 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 font-extrabold rounded-xl text-xs transition disabled:opacity-50"
+                    className="flex-1 py-2.5 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 font-extrabold rounded-xl text-xs transition disabled:opacity-50 flex items-center justify-center gap-1 cursor-pointer"
                   >
-                    {t('app.btnReject') || '반려'}
+                    {processing ? '처리 중...' : (t('app.btnReject') || '반려')}
                   </button>
                   <button 
                     onClick={() => handleAction('APPROVED')}
                     disabled={processing}
-                    className="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold rounded-xl text-xs shadow-md transition disabled:opacity-50 flex items-center justify-center gap-1"
+                    className="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold rounded-xl text-xs shadow-md transition disabled:opacity-50 flex items-center justify-center gap-1 cursor-pointer"
                   >
-                    <Send className="w-3.5 h-3.5" /> {t('app.btnApprove') || '결재 승인'}
+                    <Send className="w-3.5 h-3.5" /> {processing ? '처리 중...' : (t('app.btnApprove') || '결재 승인')}
                   </button>
                 </div>
               </div>

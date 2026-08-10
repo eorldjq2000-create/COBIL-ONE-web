@@ -32,7 +32,19 @@ export default function BomForm({
   setMoveModalSelectedIds,
   handleBomMove
 }: BomFormProps) {
-    const { t } = useLanguage();
+  const { t } = useLanguage();
+  const [isSubmitting, setIsSubmitting] = React.useState(false)
+
+  const onSubmit = async (e: React.FormEvent) => {
+    if (isSubmitting) return
+    setIsSubmitting(true)
+    try {
+      await handleBomAdd(e)
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
   return (
     <>
       {/* BOM 등록 모달 */}
@@ -43,7 +55,7 @@ export default function BomForm({
               <h2 className="font-bold text-lg flex items-center gap-2"><Plus className="w-5 h-5 text-indigo-500"/> {t('신규 BOM 레시피 설계')}</h2>
               <button onClick={() => setShowBomForm(false)} className="p-1 hover:bg-gray-200 dark:hover:bg-neutral-800 rounded-lg transition-colors"><X className="w-5 h-5 text-gray-500" /></button>
             </div>
-            <form onSubmit={handleBomAdd} className="p-5 space-y-4 overflow-y-auto flex-1">
+            <form onSubmit={onSubmit} className="p-5 space-y-4 overflow-y-auto flex-1">
               <div>
                 <label className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1.5 block">{t('사용할 창고 선택 * (다중 선택 가능)')}</label>
                 <div className="grid grid-cols-2 gap-2 max-h-36 overflow-y-auto p-2 bg-gray-50 dark:bg-neutral-950 border border-gray-200 dark:border-neutral-800 rounded-xl">
@@ -91,7 +103,7 @@ export default function BomForm({
               </div>
               <div className="flex gap-3 pt-4">
                 <button type="button" onClick={() => setShowBomForm(false)} className="flex-1 py-3 border rounded-xl text-sm font-bold text-gray-600">{t('취소')}</button>
-                <button type="submit" className="flex-1 py-3 bg-indigo-600 text-white rounded-xl text-sm font-bold shadow-md">{t('BOM 등록 확정')}</button>
+                <button type="submit" disabled={isSubmitting} className="flex-1 py-3 bg-indigo-600 disabled:opacity-50 text-white rounded-xl text-sm font-bold shadow-md cursor-pointer">{isSubmitting ? t('처리 중...') : t('BOM 등록 확정')}</button>
               </div>
             </form>
           </div>

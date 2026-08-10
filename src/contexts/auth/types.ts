@@ -1,14 +1,7 @@
-export type RankType = "사원" | "대리" | "과장" | "차장" | "부장" | "지점장" | "이사" | "대표";
-export const RankWeight: Record<RankType, number> = {
-  "사원": 1,
-  "대리": 3,
-  "과장": 4,
-  "차장": 5,
-  "부장": 6,
-  "지점장": 7,
-  "이사": 8,
-  "대표": 99
-};
+import { RankType, RankWeight } from '@/constants/rankWeight';
+
+export type { RankType };
+export { RankWeight };
 
 export interface UserPermissions {
   canViewClients?: boolean;

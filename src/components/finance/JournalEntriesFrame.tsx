@@ -32,10 +32,26 @@ export default function JournalEntriesFrame() {
     });
   }, []);
 
-  const handleBulkExtension = (count: number) => {
-    // 실제 결제 로직 연동 필요
-    alert(t('보관 기한 연장이 완료되었습니다.'));
-    setShowExtensionModal(false);
+  const handleBulkExtension = async (count: number) => {
+    try {
+      const token = await auth.currentUser?.getIdToken();
+      const res = await fetch("/api/finance/journal/extend", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`,
+        },
+        body: JSON.stringify({ count }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || t('보관 기한 연장에 실패했습니다.'));
+      }
+      toast.success(data.message || t('보관 기한 연장이 완료되었습니다.'));
+      setShowExtensionModal(false);
+    } catch (err: any) {
+      toast.error(err.message || t('보관 기한 연장 중 오류가 발생했습니다.'));
+    }
   };
 
   return (

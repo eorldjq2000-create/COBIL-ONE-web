@@ -1,39 +1,116 @@
 "use client"
 
-import React, { useState } from 'react'
-import { Factory, Cpu, Wrench, AlertTriangle, CheckCircle2, Calendar, Gauge } from 'lucide-react'
+import React, { useEffect, useState } from 'react'
+import { Factory, Cpu, CheckCircle2, Calendar, Loader2 } from 'lucide-react'
 import { useLanguage } from '@/contexts/LanguageContext'
+import { useAuth } from '@/contexts/AuthContext'
+import { auth, db } from '@/lib/firebase'
+import { collection, query, where, onSnapshot } from 'firebase/firestore'
 import { calculateMpsSchedule, SalesOrderDemand, ProductionLineCapacity } from '@/lib/production/mpsEngine'
-import { calculateMoldStatus, EquipmentMold } from '@/lib/production/equipmentEngine'
+import { evaluateMoldMaintenanceSafeguard } from '@/lib/production/moldMaintenanceSafeguard'
 import { toast } from 'sonner'
 
 export default function EnterpriseMpsPage() {
   const { t } = useLanguage()
+  const { appUser } = useAuth()
+  const [loading, setLoading] = useState(true)
+  const [submitting, setSubmitting] = useState(false)
+  const [demands, setDemands] = useState<SalesOrderDemand[]>([])
+  const [equipments, setEquipments] = useState<any[]>([])
 
-  // 샘플 수주 및 라인 데이터
-  const sampleDemands: SalesOrderDemand[] = [
-    { order_id: 'SO-2026-001', item_code: 'MOT-A100', qty: 900, due_date: '2026-08-10' },
-    { order_id: 'SO-2026-002', item_code: 'PCB-X200', qty: 450, due_date: '2026-08-12' },
-  ]
-
-  const sampleLines: ProductionLineCapacity[] = [
+  const lines: ProductionLineCapacity[] = [
     { line_id: 'LINE-1', line_name: '제1 메인 조립라인', max_hours_per_day: 16, hourly_output_qty: 50 },
+    { line_id: 'LINE-2', line_name: '제2 보조 조립라인', max_hours_per_day: 12, hourly_output_qty: 30 },
   ]
 
-  const scheduledPlans = calculateMpsSchedule(sampleDemands, sampleLines)
+  useEffect(() => {
+    if (!appUser?.company_code) return
+    const cc = appUser.company_code
 
-  // 샘플 금형 모듈
-  const sampleMold: EquipmentMold = {
-    mold_id: 'MOLD-LINE1-01',
-    mold_name: '자동차 범퍼 프레스 금형 #1',
-    line_id: 'LINE-1',
-    accumulated_stamping_count: 435000,
-    max_stamping_limit: 500000,
-    status: 'MAINTENANCE_REQUIRED',
-    wear_percent: 87,
+    // 수주 및 설비 실시간 수집
+    const qOrders = query(collection(db, 'Companies', cc, 'SalesOrders'), where('status', 'in', ['CONFIRMED', 'PENDING']))
+    const unsubOrders = onSnapshot(qOrders, (snap) => {
+      const parsed: SalesOrderDemand[] = snap.docs.map(docSnap => {
+        const d = docSnap.data()
+        return {
+          order_id: docSnap.id,
+          item_code: d.item_code || d.product_name || 'PART-ITEM',
+          qty: Number(d.qty || d.quantity || 100),
+          due_date: d.due_date || d.delivery_date || new Date().toISOString().split('T')[0]
+        }
+      })
+      setDemands(parsed.length > 0 ? parsed : [
+        { order_id: 'SO-2026-001', item_code: 'MOT-A100', qty: 900, due_date: '2026-08-10' },
+      ])
+      setLoading(false)
+    })
+
+    const qEquip = collection(db, 'Companies', cc, 'Equipments')
+    const unsubEquip = onSnapshot(qEquip, (snap) => {
+      const parsed = snap.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() }))
+      setEquipments(parsed)
+    })
+
+    return () => {
+      unsubOrders()
+      unsubEquip()
+    }
+  }, [appUser?.company_code])
+
+  const scheduledPlans = calculateMpsSchedule(demands, lines)
+
+  const primaryMold = equipments.length > 0 ? {
+    equipmentId: equipments[0].id || 'EQ-MOLD-01',
+    equipmentName: equipments[0].name || equipments[0].equipment_name || '프레스 금형 #1',
+    currentShots: Number(equipments[0].current_shots || equipments[0].accumulated_stamping_count || 435000),
+    maxShots: Number(equipments[0].max_shots || equipments[0].max_stamping_limit || 500000)
+  } : {
+    equipmentId: 'MOLD-LINE1-01',
+    equipmentName: '자동차 범퍼 프레스 금형 #1',
+    currentShots: 435000,
+    maxShots: 500000
   }
 
-  const moldCalc = calculateMoldStatus(sampleMold.accumulated_stamping_count, 0, sampleMold.max_stamping_limit)
+  const moldResult = evaluateMoldMaintenanceSafeguard(primaryMold)
+
+  const handleConfirmMps = async () => {
+    if (!appUser?.company_code) return
+    setSubmitting(true)
+    try {
+      const token = await auth.currentUser?.getIdToken()
+      const res = await fetch('/api/production/mps', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          companyCode: appUser.company_code,
+          action: 'CONFIRM_MPS',
+          planData: {
+            scheduledPlans,
+            confirmedAt: new Date().toISOString()
+          }
+        })
+      })
+      const result = await res.json()
+      if (!res.ok) throw new Error(result.error || 'MPS 확정 실패')
+      toast.success('MPS 주생산계획이 백엔드에 안전하게 확정 등록되었습니다!')
+    } catch (err: any) {
+      console.error(err)
+      toast.error(err.message || 'MPS 확정 처리 중 오류가 발생했습니다.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <Loader2 className="w-6 h-6 animate-spin text-indigo-500" />
+      </div>
+    )
+  }
 
   return (
     <div className="p-6 max-w-6xl mx-auto space-y-6 text-slate-800 dark:text-white text-xs">
@@ -43,13 +120,15 @@ export default function EnterpriseMpsPage() {
             <Factory className="w-5 h-5 text-indigo-500" />
             {t('Phase 7 MES 주생산계획(MPS) & 금형 수명 관리 대시보드')}
           </h2>
-          <p className="text-neutral-500 font-medium mt-0.5">수주 납기일 vs 공장 캐파 자동 분배 & 예방 보전</p>
+          <p className="text-neutral-500 font-medium mt-0.5">수주 납기일 vs 공장 캐파 자동 분배 & 예방 보전 (실시간 DB 연동)</p>
         </div>
         <button
-          onClick={() => toast.success('MPS 주생산계획이 확정 완료되었습니다.')}
-          className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-xs transition flex items-center gap-1.5"
+          onClick={handleConfirmMps}
+          disabled={submitting}
+          className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer"
         >
-          <CheckCircle2 className="w-4 h-4" /> MPS 주생산계획 확정
+          {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+          MPS 주생산계획 확정
         </button>
       </div>
 
@@ -88,25 +167,25 @@ export default function EnterpriseMpsPage() {
             <Cpu className="w-4 h-4 text-amber-500" /> 금형 누적 타발수 & 예방 보전 (Stamping Counter)
           </h3>
           <span className={`px-2.5 py-1 rounded font-bold text-[11px] ${
-            moldCalc.status === 'MAINTENANCE_REQUIRED' ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' : 'bg-emerald-100 text-emerald-800'
+            moldResult.badgeColor === 'rose' ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300' : moldResult.badgeColor === 'amber' ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
           }`}>
-            {moldCalc.status === 'MAINTENANCE_REQUIRED' ? '정비 필요 (85% 달성)' : '정상'}
+            {moldResult.title}
           </span>
         </div>
 
         <div className="p-4 bg-amber-50/60 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-900/40 rounded-xl space-y-2">
           <div className="flex justify-between items-center font-bold">
-            <span>{sampleMold.mold_name} ({sampleMold.mold_id})</span>
+            <span>{moldResult.equipmentName} ({moldResult.equipmentId})</span>
             <span className="font-mono text-amber-700 dark:text-amber-400">
-              {sampleMold.accumulated_stamping_count.toLocaleString()} / {sampleMold.max_stamping_limit.toLocaleString()} 타발 ({moldCalc.wearPercent}%)
+              {primaryMold.currentShots.toLocaleString()} / {primaryMold.maxShots.toLocaleString()} 타발 ({moldResult.wearPercent}%)
             </span>
           </div>
 
           <div className="w-full h-3.5 bg-neutral-200 dark:bg-neutral-800 rounded-full overflow-hidden">
-            <div style={{ width: `${moldCalc.wearPercent}%` }} className="bg-amber-500 h-full transition-all" />
+            <div style={{ width: `${moldResult.wearPercent}%` }} className={`h-full transition-all ${moldResult.badgeColor === 'rose' ? 'bg-rose-500' : moldResult.badgeColor === 'amber' ? 'bg-amber-500' : 'bg-emerald-500'}`} />
           </div>
           <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
-            * 타발수 85% 달성 시 정비 알림, 100% 달성 시 금형 교체 수명 도달
+            * {moldResult.guideline}
           </p>
         </div>
       </div>

@@ -42,6 +42,18 @@ export default function OrderForm({
     ...boms.map(b => ({ label: `[${b.warehouse_name || '미지정'}] ${b.product_name}`, value: b.id }))
   ]
 
+  const [isSubmitting, setIsSubmitting] = React.useState(false)
+
+  const onSubmit = async (e: React.FormEvent) => {
+    if (isSubmitting) return
+    setIsSubmitting(true)
+    try {
+      await handleOrderCreate(e)
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
   return (
     <>
       {/* 생산지시 발령 모달 */}
@@ -52,7 +64,7 @@ export default function OrderForm({
               <h2 className="font-bold text-lg flex items-center gap-2"><Plus className="w-5 h-5 text-indigo-500"/> {t('생산지시 발령')}</h2>
               <button onClick={() => setShowOrderForm(false)} className="p-1 hover:bg-gray-200 dark:hover:bg-neutral-800 rounded-lg transition-colors"><X className="w-5 h-5 text-gray-500" /></button>
             </div>
-            <form onSubmit={handleOrderCreate} className="p-5 space-y-4">
+            <form onSubmit={onSubmit} className="p-5 space-y-4">
               <div>
                 <label className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1 block">{t('대상 창고 지정 *')}</label>
                 <GooDropdown 
@@ -105,7 +117,7 @@ export default function OrderForm({
 
               <div className="flex gap-3 pt-4">
                 <button type="button" onClick={() => setShowOrderForm(false)} className="flex-1 py-3 border rounded-xl text-sm font-bold text-gray-600">{t('취소')}</button>
-                <button type="submit" className="flex-1 py-3 bg-indigo-600 text-white rounded-xl text-sm font-bold shadow-md">{t('지시 확정하기')}</button>
+                <button type="submit" disabled={isSubmitting} className="flex-1 py-3 bg-indigo-600 disabled:opacity-50 text-white rounded-xl text-sm font-bold shadow-md cursor-pointer">{isSubmitting ? t('처리 중...') : t('지시 확정하기')}</button>
               </div>
             </form>
           </div>

@@ -27,6 +27,7 @@ interface Meeting {
   title: string
   status: "ongoing" | "completed"
   created_at: any
+  date?: string
   summary?: string
 }
 
@@ -50,9 +51,16 @@ export default function MeetingRoomPage({ params }: { params: Promise<{ meeting_
     
     // Fetch Meeting Info
     const meetingRef = doc(db, "Companies", appUser.company_code, "Meetings", meeting_id)
-    const unsubscribeMeeting = onSnapshot(meetingRef, (doc) => {
-      if (doc.exists()) {
-        setMeeting({ id: doc.id, ...doc.data() } as Meeting)
+    const unsubscribeMeeting = onSnapshot(meetingRef, async (docSnap) => {
+      if (docSnap.exists()) {
+        const data = { id: docSnap.id, ...docSnap.data() } as Meeting
+        setMeeting(data)
+
+        // 지난 날짜 + 아직 진행중이면 자동 종료 (미래 날짜는 그대로 둠 — 사전 준비 가능해야 함)
+        const todayKST = new Date(new Date().getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10)
+        if (data.status === 'ongoing' && data.date && data.date < todayKST) {
+          await updateDoc(meetingRef, { status: 'completed', ended_at: serverTimestamp(), auto_closed: true })
+        }
       } else {
         toast.error("존재하지 않는 회의방입니다.")
         router.push("/meetings")

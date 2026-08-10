@@ -5,7 +5,8 @@ import React from 'react';
 export interface ApprovalStepItem {
   role_title: string; // e.g. '기안', '검토', '승인'
   approver_name: string; // e.g. '홍길동', '이대표'
-  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'SKIPPED' | 'RESERVED';
+  skip_reason?: string;
   approved_at?: string;
   stamp_url?: string;
 }
@@ -14,6 +15,7 @@ interface WorkflowApprovalStampBoxProps {
   docId: string;
   docTitle: string;
   steps: ApprovalStepItem[];
+  docStatus?: 'PENDING' | 'APPROVED' | 'REJECTED' | 'COMPLETED' | 'IN_PROGRESS' | string;
   wormHash?: string;
 }
 
@@ -21,8 +23,12 @@ export default function WorkflowApprovalStampBox({
   docId,
   docTitle,
   steps,
+  docStatus = 'APPROVED',
   wormHash = 'SHA256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
 }: WorkflowApprovalStampBoxProps) {
+  const isCompleted = docStatus === 'APPROVED' || docStatus === 'COMPLETED';
+  const isRejected = docStatus === 'REJECTED';
+
   return (
     <div className="w-full bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl text-slate-100 font-sans">
       {/* Header */}
@@ -32,9 +38,19 @@ export default function WorkflowApprovalStampBox({
           <span className="text-xs text-slate-400 font-mono">문서 ID: {docId}</span>
         </div>
         <div className="text-right">
-          <span className="inline-block px-2.5 py-1 rounded-full bg-emerald-950/60 border border-emerald-500/40 text-emerald-400 text-xs font-semibold">
-            전자결재 진행 완료
-          </span>
+          {isCompleted ? (
+            <span className="inline-block px-2.5 py-1 rounded-full bg-emerald-950/60 border border-emerald-500/40 text-emerald-400 text-xs font-semibold">
+              전자결재 진행 완료
+            </span>
+          ) : isRejected ? (
+            <span className="inline-block px-2.5 py-1 rounded-full bg-rose-950/60 border border-rose-500/40 text-rose-400 text-xs font-semibold">
+              전자결재 반려됨
+            </span>
+          ) : (
+            <span className="inline-block px-2.5 py-1 rounded-full bg-amber-950/60 border border-amber-500/40 text-amber-400 text-xs font-semibold">
+              전자결재 진행 중
+            </span>
+          )}
         </div>
       </div>
 
@@ -71,7 +87,6 @@ export default function WorkflowApprovalStampBox({
                     <div className="flex flex-col items-center justify-center h-full">
                       {step.stamp_url ? (
                         <div className="w-14 h-14 relative flex items-center justify-center">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={step.stamp_url}
                             alt={`${step.approver_name} 도장`}
@@ -86,6 +101,28 @@ export default function WorkflowApprovalStampBox({
                       {step.approved_at && (
                         <span className="text-[9px] text-slate-400 font-mono mt-0.5">{step.approved_at}</span>
                       )}
+                    </div>
+                  ) : step.status === 'SKIPPED' ? (
+                    <div className="flex flex-col items-center justify-center h-full">
+                      <div className="w-12 h-12 rounded-full border-2 border-purple-500 flex items-center justify-center text-[9px] font-bold text-purple-400 font-serif rotate-[-6deg]">
+                        대리/직권
+                      </div>
+                      <span className="text-[9px] text-purple-300 font-mono mt-0.5 font-bold truncate max-w-[80px]" title={step.skip_reason || '직권승인'}>
+                        {step.skip_reason || '직권승인'}
+                      </span>
+                    </div>
+                  ) : step.status === 'RESERVED' ? (
+                    <div className="flex flex-col items-center justify-center h-full">
+                      <div className="w-12 h-12 rounded-full border-2 border-blue-500 flex items-center justify-center text-[9px] font-bold text-blue-400 font-serif">
+                        예약됨
+                      </div>
+                      <span className="text-[9px] text-blue-300 font-mono mt-0.5">자동승인대기</span>
+                    </div>
+                  ) : step.status === 'REJECTED' ? (
+                    <div className="flex flex-col items-center justify-center h-full">
+                      <div className="w-12 h-12 rounded-full border-2 border-rose-600 flex items-center justify-center text-[10px] font-bold text-rose-500 font-serif">
+                        반려
+                      </div>
                     </div>
                   ) : (
                     <span className="text-slate-600 text-xs italic">대기중</span>

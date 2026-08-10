@@ -123,6 +123,9 @@ export default function SidebarMenuList({
   const localizedRouter = useLocalizedRouter()
   const { menus: dynamicMenus, isLoading: dynamicMenuLoading } = useDynamicMenu()
 
+  // [보안 가드] 미승인 사용자(is_approved !== true)인 경우 ERP 모듈 구조 은폐
+  const isApprovedUser = appUser?.is_approved === true || appUser?.role === 'master';
+
   // Use this to check active state based on search params
   const searchParams = useSearchParams()
   const activeTab = searchParams?.get('tab') || null
@@ -181,6 +184,8 @@ export default function SidebarMenuList({
       enabled: true,
       subItems: [
         { key: "dashboard", href: "/dashboard?tab=inventory", label: t('sub.warehouse.dashboard') },
+        { key: "listsMaster", href: "/warehouse/lists/master", label: t('sub.warehouse.listsMaster') || '전체 재고 목록' },
+        { key: "shorts", href: "/warehouse/shorts", label: t('sub.warehouse.shorts') || '재고 부족 리포트' },
         { key: "transactions", href: "/warehouse/transactions", label: t('sub.warehouse.transactions') },
         { key: "transfer", href: "/warehouse/branch-transfer", label: t('sub.warehouse.transfer') },
         { key: "clients", href: "/warehouse/clients", label: t('sub.warehouse.clients') }
@@ -246,7 +251,14 @@ export default function SidebarMenuList({
       enabled: hasModule("finance"),
       subItems: [
         { key: "dashboard", href: "/finance", label: t('sub.finance.dashboard') },
+        { key: "aging", href: "/finance/aging", label: t('sub.finance.aging') || '연체/Aging 리포트' },
+        { key: "analytics", href: "/finance/analytics", label: t('sub.finance.analytics') || '재무 손익 분석' },
+        { key: "bank", href: "/finance/bank", label: t('sub.finance.bank') || '은행 계좌 관리' },
         { key: "expenses", href: "/finance?tab=expenses", label: t('sub.finance.expenses') },
+        { key: "general-ledger", href: "/finance/general-ledger", label: t('sub.finance.generalLedger') || '총계정원장' },
+        { key: "journal-entries", href: "/finance/journal-entries", label: t('sub.finance.journalEntries') || '전표 보관/원장' },
+        { key: "tax-finance", href: "/finance/tax-finance", label: t('sub.finance.taxFinance') || '세무/부가세 관리' },
+        { key: "treasury", href: "/finance/treasury", label: t('sub.finance.treasury') || '자금 집행/입출금' },
         { key: "ledger", href: "/finance?tab=ledger", label: t('sub.finance.ledger') },
         { key: "journal", href: "/finance?tab=journal", label: t('sub.finance.journal') },
         { key: "tax", href: "/finance?tab=tax", label: t('sub.finance.tax') },
@@ -325,10 +337,11 @@ export default function SidebarMenuList({
           onClose={onClose} 
         />
 
-        {/* ERP 확장 모듈 영역 (사이드바 구분선 밑) */}
-        <div className="pt-4 pb-2 border-t border-neutral-200 dark:border-neutral-800 space-y-1">
-          <span className="text-xs font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider pl-4 mb-2 block">{t('nav.erpModules')}</span>
-          {erpModules.map((mod) => {
+        {/* ERP 확장 모듈 영역 (미승인 사용자인 경우 보안 차단) */}
+        {isApprovedUser && (
+          <div className="pt-4 pb-2 border-t border-neutral-200 dark:border-neutral-800 space-y-1">
+            <span className="text-xs font-bold text-neutral-400 dark:text-neutral-500 uppercase tracking-wider pl-4 mb-2 block">{t('nav.erpModules')}</span>
+            {erpModules.map((mod) => {
             if (globalMenus[mod.key] === false) {
               return null
             }
@@ -556,9 +569,10 @@ export default function SidebarMenuList({
                   </div>
                 )}
               </div>
-            )
-          })}
-        </div>
+              )
+            })}
+          </div>
+        )}
 
       </nav>
 

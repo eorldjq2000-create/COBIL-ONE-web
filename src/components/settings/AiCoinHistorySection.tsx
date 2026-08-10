@@ -96,7 +96,17 @@ export default function AiCoinHistorySection({ appUser }: AiCoinHistorySectionPr
                       </div>
                       <div>
                         <div className="text-sm font-bold text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
-                          {t(item.description || (isRefund ? '코인 환불' : '코인 사용'))}
+                          {item.refId && item.refType === 'JOURNAL_ENTRY' ? (
+                            <a
+                              href={`/finance/journal-entries?highlight=${item.refId}`}
+                              className="hover:underline text-blue-600 dark:text-blue-400 flex items-center gap-1"
+                              title={t('해당 전표로 이동')}
+                            >
+                              {t(item.description || (isRefund ? '코인 환불' : '코인 사용'))}
+                            </a>
+                          ) : (
+                            t(item.description || (isRefund ? '코인 환불' : '코인 사용'))
+                          )}
                           {(isStuck || isFailed) && (
                             <span className="text-[10px] font-bold text-orange-600 px-1.5 py-0.5 bg-orange-100 dark:bg-orange-900/30 rounded-md whitespace-nowrap">
                               {t('환불 처리 중')}

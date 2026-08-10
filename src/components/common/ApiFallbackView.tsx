@@ -14,7 +14,7 @@ export interface ApiFallbackViewProps {
   description: string;
   dropdownOptions: DropdownOption[];
   onFileUpload: (file: File, selectedProvider: string) => Promise<void>;
-  channelType: 'MANUAL_BANK' | 'MANUAL_CARD' | 'MANUAL_INSURANCE';
+  channelType: 'MANUAL_BANK' | 'MANUAL_CARD' | 'MANUAL_INSURANCE' | 'MANUAL_VAT';
 }
 
 export const ApiFallbackView: React.FC<ApiFallbackViewProps> = ({

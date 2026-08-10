@@ -70,7 +70,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
   7. **대화 맥락 필수 요약 (Conversation Context Logging)**: 지식 문서를 업데이트(덧붙이기)할 때는 단순한 코드 변경 결과만 적지 말고, **반드시 사용자와 나눈 핵심 대화 내용(발생했던 문제점, 의사결정 이유, 고민했던 사항 등)을 요약하여 함께 기록**해야 합니다. 이를 통해 미래의 에이전트가 코드가 그렇게 작성된 '배경'을 완벽히 이해할 수 있도록 합니다.
 
 ## 옵시디언 기억 추출 규칙 (Obsidian Memory Retrieval Rule)
-- 사용자가 과거의 정보, 대화 내역, 아이디어 등을 찾아달라고 요청할 경우, 에이전트는 즉시 \grep_search\ 도구를 활용하여 \C:\Users\cs376\안티그래비티\제2의뇌\ 경로(옵시디언 금고) 내부의 파일들을 검색하고, 관련된 핵심 내용만 정확하게 추출하여 답변해야 합니다.
+- 사용자가 과거의 정보, 대화 내역, 아이디어 등을 찾아달라고 요청할 경우, 에이전트는 즉시 \grep_search\ 도구를 활용하여 \C:\Users\cs376\second-brain\ 경로(옵시디언 금고) 내부의 파일들을 검색하고, 관련된 핵심 내용만 정확하게 추출하여 답변해야 합니다.
 
 ## 🚨 Zero-Trust 팩트체크 및 꼼수 방지 규칙 (Zero-Trust Fact-Checking Rule)
 - **뇌피셜 금지**: 기획안(implementation_plan.md)을 작성하거나 코드를 수정하기 전에, 반드시 `grep_search`와 `view_file` 도구를 사용해 **타겟 폴더의 실제 코드 상태**와 **옵시디언 제2의뇌 관련 문서**를 직접 읽고 팩트체크해야 합니다.

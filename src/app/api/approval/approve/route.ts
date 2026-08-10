@@ -26,23 +26,42 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { approvalId, comment } = body;
+    const { action = 'PROCESS', collectionName = 'Approvals', approvalId, payload, comment, isProxy, actualApproverStr, approvalAction } = body;
+
+    if (action === 'CREATE') {
+      if (!payload) {
+        return NextResponse.json({ error: "기안 데이터가 없습니다." }, { status: 400 });
+      }
+      const result = await approvalService.createRequest(companyCode, payload, uid);
+      return NextResponse.json({ success: true, ...result }, { status: 200 });
+    }
 
     if (!approvalId) {
       return NextResponse.json({ error: "결재 문서 ID가 없습니다." }, { status: 400 });
     }
 
-    await approvalService.approveRequest(companyCode, approvalId, uid, comment);
+    const processAct = action === 'RESERVE' ? 'RESERVE' : (approvalAction === 'REJECTED' || body.actionType === 'REJECTED' ? 'REJECTED' : 'APPROVED');
 
-    return NextResponse.json({ success: true }, { status: 200 });
+    const result = await approvalService.processRequest(
+      companyCode,
+      collectionName,
+      approvalId,
+      uid,
+      processAct,
+      comment,
+      isProxy,
+      actualApproverStr
+    );
+
+    return NextResponse.json({ success: true, ...result }, { status: 200 });
   } catch (error: any) {
     console.error("Approval API Error:", error);
-    if (error.message === '결재 권한이 없습니다.' || error.message === '이미 처리된 결재입니다.' || error.message === '결재 문서를 찾을 수 없습니다.') {
+    if (error.message === '결재 권한이 없습니다.' || error.message === '이미 처리된 결재입니다.' || error.message === '이미 처리 완료된 결재 문서입니다.' || error.message === '결재 문서를 찾을 수 없습니다.') {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
     if (error.message === 'Unauthorized') {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    return NextResponse.json({ error: "시스템 처리 중 오류가 발생했습니다. (Err-500)" }, { status: 500 });
+    return NextResponse.json({ error: error.message || "시스템 처리 중 오류가 발생했습니다. (Err-500)" }, { status: 500 });
   }
 }

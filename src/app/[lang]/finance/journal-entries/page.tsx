@@ -1,7 +1,8 @@
 "use client";
 import { toast } from 'sonner';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
 import { Plus, ArrowLeft, Lock, Search, Filter, Calendar, ArrowDownUp, Download, Printer, Upload, ScanText, Info } from "lucide-react";
 import Link from "next/link";
@@ -11,8 +12,9 @@ import { auth } from '@/lib/firebase';
 import * as XLSX from 'xlsx';
 import { parseExcelFile, downloadModuleExcelTemplate } from '@/lib/excelUtils';
 import { useLanguage } from "@/contexts/LanguageContext";
+import MobileERPWrapper from "@/components/mobile/MobileERPWrapper";
 
-export default function JournalEntriesPage() {
+function JournalEntriesContent() {
     const { t, formatCurrency } = useLanguage();
   const { appUser } = useAuth();
   const hasCustomPermission = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewFinance !== false;
@@ -34,11 +36,39 @@ export default function JournalEntriesPage() {
   const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
   const [monthInput, setMonthInput] = useState('');
 
+  // URL Search Params (highlight 쿼리 추적)
+  const searchParams = useSearchParams();
+  const highlightId = searchParams.get('highlight');
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (highlightId) {
+      setHighlightedId(highlightId);
+      // 필터 날짜 범위를 전체로 확장하여 대상 전표가 필터링에 걸려 숨겨지지 않도록 방지
+      setStartDate('');
+      setEndDate('');
+      setIsRecentWeek(false);
+      setMonthInput('');
+    }
+  }, [highlightId]);
+
+  useEffect(() => {
+    if (highlightedId && filteredEntries.length > 0) {
+      const timer = setTimeout(() => {
+        const targetEl = document.getElementById(`journal-row-${highlightedId}`);
+        if (targetEl) {
+          targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 300);
+      return () => clearTimeout(timer);
+    }
+  }, [highlightedId, filteredEntries]);
+
   useEffect(() => {
     if (appUser?.company_code) {
       loadEntries();
     }
-  }, [appUser]);
+  }, [appUser?.company_code]);
 
   const loadEntries = async () => {
     if (!appUser?.company_code) return;
@@ -263,13 +293,14 @@ export default function JournalEntriesPage() {
   }
 
   return (
-    <SubscriptionGuard moduleId="finance">
-      <div className="p-8 max-w-7xl mx-auto">
-        <div className="flex items-center gap-4 mb-6">
-          <Link href="/finance" className="p-2 hover:bg-gray-100 dark:hover:bg-neutral-800 rounded-full transition">
-            <ArrowLeft className="w-6 h-6 text-gray-500" />
-          </Link>
-          <h1 className="text-3xl font-bold flex-1 text-gray-900 dark:text-white">{t('일반전표 관리')}</h1>
+    <MobileERPWrapper title={t('mod.finance')}>
+      <SubscriptionGuard moduleId="finance">
+        <div className="p-4 sm:p-8 max-w-7xl mx-auto">
+          <div className="flex items-center gap-4 mb-6">
+            <Link href="/finance" className="p-2 hover:bg-gray-100 dark:hover:bg-neutral-800 rounded-full transition">
+              <ArrowLeft className="w-6 h-6 text-gray-500" />
+            </Link>
+            <h1 className="text-3xl font-bold flex-1 text-gray-900 dark:text-white">{t('일반전표 관리')}</h1>
           <div className="flex items-center gap-2 no-print">
             <button onClick={() => downloadModuleExcelTemplate('FINANCE')} className="px-3 py-2 border border-gray-300 text-gray-700 hover:bg-gray-50 font-medium rounded-lg flex items-center gap-2">               <Download className="w-4 h-4" /> {t('양식')}</button>             <label className="px-3 py-2 border border-indigo-300 text-indigo-700 bg-indigo-50 hover:bg-indigo-100 cursor-pointer font-medium rounded-lg flex items-center gap-2 transition-colors">               <Upload className="w-4 h-4" /> {t('업로드')}<input type="file" accept=".xlsx, .xls" className="hidden" onChange={handleFinanceExcelUpload} />             </label>
             <button onClick={() => window.print()}
@@ -490,8 +521,17 @@ export default function JournalEntriesPage() {
                         }
                       }
 
+                      const isHighlighted = highlightedId === entry.id;
                       return (
-                        <tr key={entry.id} className="hover:bg-gray-50 dark:hover:bg-neutral-800/50 transition-colors">
+                        <tr 
+                          key={entry.id} 
+                          id={`journal-row-${entry.id}`}
+                          className={`transition-all duration-500 ${
+                            isHighlighted 
+                              ? 'bg-amber-100/80 dark:bg-amber-900/40 ring-2 ring-amber-500 font-bold scale-[1.01] shadow-md' 
+                              : 'hover:bg-gray-50 dark:hover:bg-neutral-800/50'
+                          }`}
+                        >
                           <td className="px-6 py-4 whitespace-nowrap text-gray-600 dark:text-gray-400">{entry.date}</td>
                           <td className="px-6 py-4 whitespace-nowrap">
                             <span className={`px-2.5 py-1 text-xs font-medium rounded-full ${typeColor}`}>
@@ -522,5 +562,18 @@ export default function JournalEntriesPage() {
         )}
       </div>
     </SubscriptionGuard>
+  </MobileERPWrapper>
+  );
+}
+
+export default function JournalEntriesPage() {
+  return (
+    <Suspense fallback={
+      <div className="p-8 text-center text-sm text-neutral-400">
+        전표 목록을 불러오는 중...
+      </div>
+    }>
+      <JournalEntriesContent />
+    </Suspense>
   );
 }

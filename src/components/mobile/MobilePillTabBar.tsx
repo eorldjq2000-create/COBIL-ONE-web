@@ -36,7 +36,11 @@ export default function MobilePillTabBar() {
     >
       <nav className="flex items-center justify-around w-full max-w-sm bg-white/80 dark:bg-neutral-900/80 backdrop-blur-3xl border border-white/60 dark:border-neutral-800 shadow-[0_8px_40px_rgb(0,0,0,0.08)] rounded-full px-2 py-2">
         {tabs.map((tab) => {
-          const isActive = pathname === tab.normalizedHref || (tab.normalizedHref !== '/mobile' && pathname.startsWith(tab.normalizedHref));
+          // ERP 서브 라우트(/finance, /hr, /sales, /production, /warehouse) 접근 시에도 Home 탭을 Active 상태로 연동
+          const isErpSubRoute = ['/finance', '/hr', '/sales', '/production', '/warehouse'].some(path => pathname.startsWith(path));
+          const isActive = pathname === tab.normalizedHref || 
+            (tab.normalizedHref !== '/mobile' && pathname.startsWith(tab.normalizedHref)) ||
+            (tab.name === 'Home' && isErpSubRoute);
           const Icon = tab.icon;
 
           return (

@@ -60,12 +60,16 @@ export async function middleware(request: NextRequest) {
            locales.some(locale => normalizedPath === `/${locale}${p}` || normalizedPath.startsWith(`/${locale}${p}/`));
   });
 
-  // 3. 모바일 접속자 감지 및 전용 경로 리다이렉션 (Stealth 404보다 우선 처리)
+  // 3. 모바일 접속자 감지 및 전용 경로 리다이렉션
   if (!isAuthPath && !isMobilePath && !isPublicPath) {
     const userAgent = request.headers.get('user-agent') || '';
     const isMobile = /Mobile|Android|iP(hone|od|ad)|IEMobile|BlackBerry|Kindle|Silk-Accelerated|(hpw|web)OS|Opera M(obi|ini)/i.test(userAgent);
 
-    if (isMobile) {
+    // 모바일 접속자가 루트(/) 또는 /dashboard 등에 접근할 경우 모바일 대시보드로 안내
+    const isRootOrDashboard = normalizedPath === '/' || 
+      locales.some(locale => normalizedPath === `/${locale}` || normalizedPath === `/${locale}/dashboard`);
+
+    if (isMobile && isRootOrDashboard) {
       const locale = getLocale(request);
       if (!token) {
         url.pathname = `/${locale}/login`;

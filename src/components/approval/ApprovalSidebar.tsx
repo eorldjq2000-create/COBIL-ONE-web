@@ -65,7 +65,7 @@ export default function ApprovalSidebar({
       }
 
       // 2. Firestore 유저 원장 문서에 stamp_url 업데이트
-      const userRef = doc(db, "companies", appUser.company_code, "users", appUser.uid);
+      const userRef = doc(db, "Companies", appUser.company_code, "Users", appUser.uid);
       await updateDoc(userRef, {
         stamp_url: stampUrl,
         stamp_verified: metadata.isOcrVerified,
@@ -115,7 +115,7 @@ export default function ApprovalSidebar({
       title: t('app.menuManage') || "관리",
       icon: Settings,
       items: [
-        { id: "manage_forms" as ApprovalCategory, label: t('app.lblManageForms') || "결재 양식 관리" }
+        { id: "form_manage" as ApprovalCategory, label: t('app.lblManageForms') || "결재 양식 관리" }
       ]
     }
   ];

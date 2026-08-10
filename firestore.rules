@@ -363,6 +363,12 @@ service cloud.firestore {
         allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
       }
 
+      // [신설] 결재 양식 템플릿 (ApprovalForms)
+      match /ApprovalForms/{formId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow write: if false; // 🔒 API-First 백엔드 전용
+      }
+
       // 엔터프라이즈 자동 전결 (Workflow_Docs)
       match /Workflow_Docs/{docId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);

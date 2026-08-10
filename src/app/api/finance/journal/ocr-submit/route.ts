@@ -130,6 +130,19 @@ export async function POST(req: NextRequest) {
         }
 
         t.update(companyRef, { ai_token_balance: FieldValue.increment(-100) });
+
+        const coinLogRef = adminDb.collection('CoinTransactions').doc();
+        t.set(coinLogRef, {
+          companyCode: company_code_str,
+          amount: -100,
+          type: 'RECEIPT_OCR_STORAGE',
+          status: 'COMPLETED',
+          description: `영수증 전표 OCR 및 원본 스토리지 적재`,
+          uid: verifiedUid,
+          refId: journalId,
+          refType: 'JOURNAL_ENTRY',
+          createdAt: FieldValue.serverTimestamp(),
+        });
       });
     }
 

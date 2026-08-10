@@ -16,6 +16,7 @@ import ThemeSettingsSection from "@/components/settings/ThemeSettingsSection"
 import PermissionPolicySection from "@/components/settings/PermissionPolicySection"
 import AiCoinHistorySection from "@/components/settings/AiCoinHistorySection"
 import DangerZoneSection from "@/components/settings/DangerZoneSection"
+import MarketingConsentCenter from "@/components/settings/MarketingConsentCenter"
 import DashboardSettings from "@/components/settings/DashboardSettings"
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -80,6 +81,7 @@ function SettingsContent() {
 
   const TABS = [
     { id: "workspace", label: t("내 워크스페이스") },
+    { id: "marketing", label: t("📢 마케팅 동의 관리") },
     { id: "ai", label: t("AI 가버넌스") },
     { id: "security", label: t("알림 및 보안") },
     { id: "device", label: t("기기 설정") },
@@ -130,6 +132,12 @@ function SettingsContent() {
                 scheduledPlan={scheduledPlan}
                 router={router}
               />
+            </div>
+          )}
+
+          {currentTab === 'marketing' && (
+            <div className="space-y-8 animate-in fade-in duration-300">
+              <MarketingConsentCenter />
             </div>
           )}
 

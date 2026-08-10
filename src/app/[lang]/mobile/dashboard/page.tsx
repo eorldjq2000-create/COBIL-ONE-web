@@ -22,6 +22,7 @@ import {
   Plus
 } from "lucide-react";
 import MobileHeaderLogo from "@/components/mobile/MobileHeaderLogo";
+import MobileAttendanceWidget from "@/components/mobile/MobileAttendanceWidget";
 import { collection, query, where, getDocs, doc, getDoc, limit } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
@@ -113,6 +114,9 @@ export default function MobileDashboardPage() {
           </div>
         </div>
 
+        {/* 1-Tap Realtime Attendance Widget */}
+        <MobileAttendanceWidget />
+
         {/* AI Quick Insight Banner */}
         <div className="relative overflow-hidden bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 rounded-3xl p-5 text-white shadow-xl shadow-blue-500/10">
           <div className="absolute -right-4 -bottom-4 w-32 h-32 bg-white/10 rounded-full blur-2xl pointer-events-none" />
@@ -189,37 +193,135 @@ export default function MobileDashboardPage() {
           </div>
         )}
 
+        {/* Mobile ERP Hub Grid */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold text-neutral-500 uppercase tracking-wider">
+              {t('nav.erpModules')}
+            </h2>
+            <span className="text-xs font-semibold text-neutral-400">
+              {t('모바일 최적화')}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3">
+            {/* 1. 재무 (Finance) */}
+            <Link 
+              href={`/${lang}/finance/journal-entries`} 
+              prefetch={false} 
+              className="flex flex-col items-center justify-center p-3.5 bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 rounded-2xl min-h-[88px] active:scale-95 transition-all shadow-sm hover:border-blue-300"
+            >
+              <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-1.5">
+                <TrendingUp className="w-5 h-5" />
+              </div>
+              <span className="text-xs font-bold text-neutral-800 dark:text-neutral-200 text-center line-clamp-1">
+                {t('mod.finance')}
+              </span>
+            </Link>
+
+            {/* 2. 인사 (HR) */}
+            <Link 
+              href={`/${lang}/hr`} 
+              prefetch={false} 
+              className="flex flex-col items-center justify-center p-3.5 bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 rounded-2xl min-h-[88px] active:scale-95 transition-all shadow-sm hover:border-emerald-300"
+            >
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-1.5">
+                <Users className="w-5 h-5" />
+              </div>
+              <span className="text-xs font-bold text-neutral-800 dark:text-neutral-200 text-center line-clamp-1">
+                {t('mod.hr')}
+              </span>
+            </Link>
+
+            {/* 3. 영업 (Sales) */}
+            <Link 
+              href={`/${lang}/orders/sales-orders`} 
+              prefetch={false} 
+              className="flex flex-col items-center justify-center p-3.5 bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 rounded-2xl min-h-[88px] active:scale-95 transition-all shadow-sm hover:border-indigo-300"
+            >
+              <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-1.5">
+                <FileText className="w-5 h-5" />
+              </div>
+              <span className="text-xs font-bold text-neutral-800 dark:text-neutral-200 text-center line-clamp-1">
+                {t('mod.sales')}
+              </span>
+            </Link>
+
+            {/* 4. 생산 (Production) */}
+            <Link 
+              href={`/${lang}/production/orders`} 
+              prefetch={false} 
+              className="flex flex-col items-center justify-center p-3.5 bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 rounded-2xl min-h-[88px] active:scale-95 transition-all shadow-sm hover:border-purple-300"
+            >
+              <div className="w-10 h-10 rounded-xl bg-purple-50 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400 flex items-center justify-center mb-1.5">
+                <Factory className="w-5 h-5" />
+              </div>
+              <span className="text-xs font-bold text-neutral-800 dark:text-neutral-200 text-center line-clamp-1">
+                {t('mod.production')}
+              </span>
+            </Link>
+
+            {/* 5. 전자결재 (Approval) */}
+            <Link 
+              href={`/${lang}/mobile/approval`} 
+              prefetch={false} 
+              className="flex flex-col items-center justify-center p-3.5 bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 rounded-2xl min-h-[88px] active:scale-95 transition-all shadow-sm hover:border-amber-300"
+            >
+              <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-1.5">
+                <ShieldCheck className="w-5 h-5" />
+              </div>
+              <span className="text-xs font-bold text-neutral-800 dark:text-neutral-200 text-center line-clamp-1">
+                {t('mod.approval')}
+              </span>
+            </Link>
+
+            {/* 6. 창고·재고 (Warehouse) */}
+            <Link 
+              href={`/${lang}/warehouse`} 
+              prefetch={false} 
+              className="flex flex-col items-center justify-center p-3.5 bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 rounded-2xl min-h-[88px] active:scale-95 transition-all shadow-sm hover:border-rose-300"
+            >
+              <div className="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400 flex items-center justify-center mb-1.5">
+                <Package className="w-5 h-5" />
+              </div>
+              <span className="text-xs font-bold text-neutral-800 dark:text-neutral-200 text-center line-clamp-1">
+                {t('mod.warehouse')}
+              </span>
+            </Link>
+          </div>
+        </div>
+
         {/* Quick Actions Grid */}
         {visibleWidgets.quickActions && (
           <div className="space-y-3">
-            <h2 className="text-sm font-bold text-neutral-500 uppercase tracking-wider">빠른 작업</h2>
+            <h2 className="text-sm font-bold text-neutral-500 uppercase tracking-wider">{t('빠른 작업')}</h2>
             <div className="grid grid-cols-4 gap-2">
-              <Link href={`/${lang}/mobile/scan`} prefetch={false} className="flex flex-col items-center gap-2 p-3 bg-white dark:bg-neutral-900 border border-neutral-200/60 dark:border-neutral-800 rounded-2xl active:scale-95 transition-transform">
+              <Link href={`/${lang}/mobile/scan`} prefetch={false} className="flex flex-col items-center gap-2 p-3 min-h-[72px] justify-center bg-white dark:bg-neutral-900 border border-neutral-200/60 dark:border-neutral-800 rounded-2xl active:scale-95 transition-transform">
                 <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 flex items-center justify-center">
                   <Zap className="w-5 h-5" />
                 </div>
-                <span className="text-xs font-bold text-neutral-700 dark:text-neutral-300">스캔</span>
+                <span className="text-xs font-bold text-neutral-700 dark:text-neutral-300">{t('스캔')}</span>
               </Link>
 
-              <Link href={`/${lang}/mobile/approval`} prefetch={false} className="flex flex-col items-center gap-2 p-3 bg-white dark:bg-neutral-900 border border-neutral-200/60 dark:border-neutral-800 rounded-2xl active:scale-95 transition-transform">
+              <Link href={`/${lang}/mobile/approval`} prefetch={false} className="flex flex-col items-center gap-2 p-3 min-h-[72px] justify-center bg-white dark:bg-neutral-900 border border-neutral-200/60 dark:border-neutral-800 rounded-2xl active:scale-95 transition-transform">
                 <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
                   <ShieldCheck className="w-5 h-5" />
                 </div>
-                <span className="text-xs font-bold text-neutral-700 dark:text-neutral-300">결재</span>
+                <span className="text-xs font-bold text-neutral-700 dark:text-neutral-300">{t('결재')}</span>
               </Link>
 
-              <Link href={`/${lang}/mobile/inventory`} prefetch={false} className="flex flex-col items-center gap-2 p-3 bg-white dark:bg-neutral-900 border border-neutral-200/60 dark:border-neutral-800 rounded-2xl active:scale-95 transition-transform">
+              <Link href={`/${lang}/mobile/inventory`} prefetch={false} className="flex flex-col items-center gap-2 p-3 min-h-[72px] justify-center bg-white dark:bg-neutral-900 border border-neutral-200/60 dark:border-neutral-800 rounded-2xl active:scale-95 transition-transform">
                 <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 flex items-center justify-center">
                   <Package className="w-5 h-5" />
                 </div>
-                <span className="text-xs font-bold text-neutral-700 dark:text-neutral-300">재고</span>
+                <span className="text-xs font-bold text-neutral-700 dark:text-neutral-300">{t('재고')}</span>
               </Link>
 
-              <Link href={`/${lang}/mobile/settings`} prefetch={false} className="flex flex-col items-center gap-2 p-3 bg-white dark:bg-neutral-900 border border-neutral-200/60 dark:border-neutral-800 rounded-2xl active:scale-95 transition-transform">
+              <Link href={`/${lang}/mobile/settings`} prefetch={false} className="flex flex-col items-center gap-2 p-3 min-h-[72px] justify-center bg-white dark:bg-neutral-900 border border-neutral-200/60 dark:border-neutral-800 rounded-2xl active:scale-95 transition-transform">
                 <div className="w-10 h-10 rounded-xl bg-purple-50 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400 flex items-center justify-center">
                   <Plus className="w-5 h-5" />
                 </div>
-                <span className="text-xs font-bold text-neutral-700 dark:text-neutral-300">설정</span>
+                <span className="text-xs font-bold text-neutral-700 dark:text-neutral-300">{t('설정')}</span>
               </Link>
             </div>
           </div>

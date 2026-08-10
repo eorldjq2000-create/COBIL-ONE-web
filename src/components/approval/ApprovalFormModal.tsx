@@ -50,6 +50,7 @@ export default function ApprovalFormModal({
   const [leaveHours, setLeaveHours] = useState('1'); 
   const [isEnterpriseAuto, setIsEnterpriseAuto] = useState(false);
   const [processing, setProcessing] = useState(false);
+  const [idempotencyKey, setIdempotencyKey] = useState<string>('');
 
   // 다중 결재선 상태 관리
   const [availableStaff, setAvailableStaff] = useState<any[]>([]);
@@ -58,6 +59,7 @@ export default function ApprovalFormModal({
   // 1. 동일 지점 상급자 및 임원 목록 불러오기 & 기본 결재선 세팅 (대리->과장->부장)
   useEffect(() => {
     if (!isOpen || !appUser?.company_code) return;
+    setIdempotencyKey(crypto.randomUUID());
     const fetchStaff = async () => {
       try {
         const q = query(collection(db, "Users"), where("company_code", "==", appUser.company_code));
@@ -147,6 +149,7 @@ export default function ApprovalFormModal({
         const selectedLeaveLabel = LEAVE_TYPES.find(l => l.id === leaveType)?.label || '';
         
         await onSubmit({
+          idempotency_key: idempotencyKey || crypto.randomUUID(),
           doc_type: '휴가신청서',
           leave_type: selectedLeaveLabel,
           start_date: startDate,
@@ -164,6 +167,7 @@ export default function ApprovalFormModal({
           return;
         }
         await onSubmit({
+          idempotency_key: idempotencyKey || crypto.randomUUID(),
           doc_type: docType,
           title,
           content,

@@ -19,6 +19,8 @@ interface OrderListProps {
   setShowOrderMoveModal: (v: any) => void
   handleProductionExcelUpload: (e: React.ChangeEvent<HTMLInputElement>) => void
   downloadOrdersExcel: () => void
+  processingOrderId?: string | null
+  openOrderFormModal?: () => void
 }
 
 export default function OrderList({
@@ -34,7 +36,9 @@ export default function OrderList({
   setShowOrderForm,
   setShowOrderMoveModal,
   handleProductionExcelUpload,
-  downloadOrdersExcel
+  downloadOrdersExcel,
+  processingOrderId,
+  openOrderFormModal
 }: OrderListProps) {
     const { t } = useLanguage();
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -69,7 +73,7 @@ export default function OrderList({
   return (
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
-        <button onClick={() => setShowOrderForm(true)} className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold flex items-center justify-center gap-1.5 transition-all shadow-md active:scale-[0.98]">
+        <button onClick={openOrderFormModal || (() => setShowOrderForm(true))} className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold flex items-center justify-center gap-1.5 transition-all shadow-md active:scale-[0.98]">
           <Plus className="w-4 h-4" /> {t('생산지시 발령')}</button>
         <div className="flex gap-2">
           <input type="file" ref={fileInputRef} className="hidden" accept=".xlsx, .xls" onChange={handleProductionExcelUpload} />
@@ -161,12 +165,22 @@ export default function OrderList({
                             <ArrowRightLeft className="w-3.5 h-3.5" /> {t('라인 이동')}</button>
                         )}
                         {o.status === 'PLANNED' && (
-                          <button onClick={() => handleStatusChange(o, 'PLANNED')} className="px-3 py-2 bg-indigo-50 text-indigo-600 rounded-lg text-xs font-bold flex items-center gap-1">
-                            <Play className="w-3.5 h-3.5"/> {t('생산 시작')}</button>
+                          <button 
+                            disabled={processingOrderId === o.id}
+                            onClick={() => handleStatusChange(o, 'PLANNED')} 
+                            className="px-3 py-2 bg-indigo-50 text-indigo-600 disabled:opacity-50 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer"
+                          >
+                            <Play className="w-3.5 h-3.5"/> {processingOrderId === o.id ? t('처리 중...') : t('생산 시작')}
+                          </button>
                         )}
                         {o.status === 'IN_PROGRESS' && (
-                          <button onClick={() => handleStatusChange(o, 'IN_PROGRESS')} className="px-3 py-2 bg-green-600 text-white rounded-lg text-xs font-bold flex items-center gap-1">
-                            <CheckCircle className="w-3.5 h-3.5"/> {t('생산 완료')}</button>
+                          <button 
+                            disabled={processingOrderId === o.id}
+                            onClick={() => handleStatusChange(o, 'IN_PROGRESS')} 
+                            className="px-3 py-2 bg-green-600 text-white disabled:opacity-50 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer"
+                          >
+                            <CheckCircle className="w-3.5 h-3.5"/> {processingOrderId === o.id ? t('처리 중...') : t('생산 완료')}
+                          </button>
                         )}
                       </div>
                     </div>

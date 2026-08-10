@@ -226,6 +226,14 @@ export function useProduction() {
     } catch (e) { console.error(e); toast.error('등록 실패') }
   }
 
+  const [orderIdempotencyKey, setOrderIdempotencyKey] = useState<string>('')
+  const [processingOrderId, setProcessingOrderId] = useState<string | null>(null)
+
+  const openOrderFormModal = () => {
+    setOrderIdempotencyKey(crypto.randomUUID())
+    setShowOrderForm(true)
+  }
+
   const handleOrderCreate = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!orderForm.bom_id || !orderForm.qty || !orderForm.planned_date || !orderForm.warehouse_id) { 
@@ -235,7 +243,7 @@ export function useProduction() {
     
     const bom = boms.find(b => b.id === orderForm.bom_id)
     const requiredMaterials = bom?.materials?.map((m: any) => ({
-      raw_material_id: m.name, // using name as id since original didn't have explicit material id
+      raw_material_id: m.name,
       raw_material_name: m.name,
       required_quantity: Number(m.qty)
     }))
@@ -243,7 +251,6 @@ export function useProduction() {
     try {
       const { auth } = await import('@/lib/firebase');
       const token = await auth.currentUser?.getIdToken();
-      const idempotency_key = crypto.randomUUID();
 
       const response = await fetch('/api/trade/production-orders', {
         method: 'POST',
@@ -252,10 +259,10 @@ export function useProduction() {
           'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify({
-          idempotency_key,
+          idempotency_key: orderIdempotencyKey || crypto.randomUUID(),
           product_id: orderForm.bom_id,
           product_name: bom?.product_name || "Unknown",
-          branch_id: orderForm.warehouse_id, // Map warehouse to branch id for now to pass schema
+          branch_id: orderForm.warehouse_id,
           quantity: Number(orderForm.qty),
           due_date: orderForm.planned_date,
           bom_items: requiredMaterials || []
@@ -328,27 +335,33 @@ export function useProduction() {
     if (!next) return
     
     const cc = appUser!.company_code
+    setProcessingOrderId(order.id)
 
     // 생산 완료 처리 시 -> API 서버로 이관 (보안 및 무결성 강화)
     if (next === 'COMPLETED') {
       const whId = order.warehouse_id
       if (!whId) {
          toast.error("창고가 지정되지 않은 생산지시입니다. 관리자에게 문의하세요.")
+         setProcessingOrderId(null)
          return
       }
 
       toast.loading("서버에서 재고 검증 및 생산 처리 중...", { id: "production_process" })
 
       try {
+        const { auth } = await import('@/lib/firebase');
+        const token = await auth.currentUser?.getIdToken();
+
         const response = await fetch('/api/production/complete', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`,
+            'Idempotency-Key': crypto.randomUUID()
+          },
           body: JSON.stringify({
             orderId: order.id,
-            // eslint-disable-next-line no-restricted-syntax
-            companyCode: cc,
-            uid: appUser!.uid,
-            userName: appUser!.user_name
+            companyCode: cc
           })
         })
 
@@ -363,12 +376,19 @@ export function useProduction() {
       } catch (error: any) {
          console.error("생산 트랜잭션 오류:", error)
          toast.error(error.message || "생산 처리 중 오류가 발생했습니다.", { id: "production_process" })
+      } finally {
+        setProcessingOrderId(null)
       }
     } else {
-       // IN_PROGRESS 로 변경 (트랜잭션 불필요)
-       await updateDoc(doc(db, 'Companies', cc, 'ProductionOrders', order.id), { status: next, updated_at: serverTimestamp() })
-       toast.success('생산이 시작되었습니다.')
-       loadAll()
+       try {
+         await updateDoc(doc(db, 'Companies', cc, 'ProductionOrders', order.id), { status: next, updated_at: serverTimestamp() })
+         toast.success('생산이 시작되었습니다.')
+         loadAll()
+       } catch (err) {
+         toast.error('상태 변경 실패')
+       } finally {
+         setProcessingOrderId(null)
+       }
     }
   }
 
@@ -468,6 +488,8 @@ export function useProduction() {
     setShowBomForm,
     showOrderForm,
     setShowOrderForm,
+    openOrderFormModal,
+    processingOrderId,
     showMoveModal,
     setShowMoveModal,
     moveModalSelectedIds,

@@ -27,11 +27,11 @@ export default function ProductionRoutingPage() {
   return (
     <SubscriptionGuard moduleId="production">
       <div className="min-h-screen bg-[#F8F9FB] dark:bg-[#090A0F] text-neutral-900 dark:text-neutral-100 p-6 space-y-6 font-jakarta">
-        {bypassStep && (
+        {bypassStep && bypassStep.id && (
           <RoutingBypassModal
             isOpen={!!bypassStep}
             onClose={() => setBypassStep(null)}
-            workOrderId={bypassStep.id || "WO-DEMO-01"}
+            workOrderId={bypassStep.id}
             stationName={bypassStep.stationName}
           />
         )}

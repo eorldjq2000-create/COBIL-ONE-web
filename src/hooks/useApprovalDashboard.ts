@@ -158,10 +158,9 @@ export function useApprovalDashboard() {
     loadAll();
   }, [loadAll]);
 
-  // 결재 서류 작성 제출
+  // 결재 서류 작성 제출 (서버 API 경유)
   const handleCreateDocument = async (formData: any, approvalLine: ApprovalStep[]) => {
     if (!appUser?.company_code) return;
-    const cc = appUser.company_code;
 
     try {
       const baseData = {
@@ -172,17 +171,19 @@ export function useApprovalDashboard() {
         approval_line: approvalLine,
         current_step_index: 0,
         pending_since: new Date().toISOString(),
-        comments: [],
-        created_at: serverTimestamp()
+        comments: []
       };
+
+      let payload: any = null;
 
       if (formData.is_enterprise_auto) {
         const { buildApprovalLineByAmount } = await import('@/hooks/useWorkflowEngine');
         const amountNum = formData.amount ? Number(formData.amount) : 0;
         const autoLine = buildApprovalLineByAmount(amountNum);
         
-        await addDoc(collection(db, "Companies", cc, "Workflow_Docs"), {
-          company_code: cc,
+        payload = {
+          is_enterprise_auto: true,
+          company_code: appUser.company_code,
           doc_title: formData.title || '엔터프라이즈 자동전결 기안',
           requester_uid: appUser.uid,
           requester_name: appUser.user_name || (appUser as any)?.name || '기안자',
@@ -190,111 +191,96 @@ export function useApprovalDashboard() {
           current_step_order: 1,
           total_steps: autoLine.length,
           approval_line: autoLine,
-          status: "IN_PROGRESS",
-          created_at: serverTimestamp()
-        });
-        toast.success("엔터프라이즈 자동전결 기안이 성공적으로 제출되었습니다. (/approval/enterprise 확정)");
+          status: "IN_PROGRESS"
+        };
       } else if (formData.doc_type === "휴가신청서") {
-        await addDoc(collection(db, "Companies", cc, "LeaveRequests"), {
+        payload = {
           ...baseData,
+          doc_type: "휴가신청서",
           employee_name: appUser.user_name || "기안자",
           uid: appUser.uid,
           type: formData.leave_type,
           start_date: formData.start_date,
           end_date: formData.end_date,
           reason: formData.reason || ""
-        });
-        toast.success("결재 요청 기안이 제출되었습니다.");
+        };
       } else {
-        await addDoc(collection(db, "Companies", cc, "Approvals"), {
+        payload = {
           ...baseData,
           doc_type: formData.doc_type,
           title: formData.title,
           content: formData.content,
           amount: formData.amount ? Number(formData.amount) : null
-        });
-        toast.success("결재 요청 기안이 제출되었습니다.");
+        };
       }
+
+      const res = await fetch("/api/approval/approve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "CREATE",
+          payload
+        })
+      });
+
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "기안 제출 실패");
+
+      toast.success(formData.is_enterprise_auto ? "엔터프라이즈 자동전결 기안이 성공적으로 제출되었습니다. (/approval/enterprise 확정)" : "결재 요청 기안이 제출되었습니다.");
       loadAll();
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      toast.error("기안 제출 실패");
+      toast.error(err.message || "기안 제출 실패");
     }
   };
 
-  // 결재 예약
+  // 결재 예약 (서버 API 경유)
   const handleReserveDocument = async (id: string) => {
     if (!appUser?.company_code) return;
-    const cc = appUser.company_code;
     const target = allDocs.find(d => d.id === id);
     if (!target) return;
 
-    const newLine = [...(target.approval_line || [])];
-    const myStepIdx = newLine.findIndex((s, idx) => idx > target.current_step_index && s.uid === appUser.uid);
-    if (myStepIdx === -1) {
-      toast.error("결재 예약 대상이 아닙니다.");
-      return;
-    }
-
-    newLine[myStepIdx].is_auto_approved = true;
-
     try {
-      await updateDoc(doc(db, "Companies", cc, target._originalCollection), id, {
-        approval_line: newLine,
-        updated_at: serverTimestamp()
+      const res = await fetch("/api/approval/approve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "RESERVE",
+          collectionName: target._originalCollection || "Approvals",
+          approvalId: id
+        })
       });
+
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "결재 예약 실패");
+
       toast.success("결재 예약이 완료되었습니다. 내 차례가 오면 자동 승인됩니다.");
       loadAll();
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      toast.error("결재 예약 실패");
+      toast.error(err.message || "결재 예약 실패");
     }
   };
 
-  // 결재 처리 (승인 / 반려 / 직권)
+  // 결재 처리 (승인 / 반려 / 직권, 서버 API 경유)
   const handleProcessDocument = async (id: string, action: "APPROVED" | "REJECTED") => {
     if (!appUser?.company_code) return;
-    const cc = appUser.company_code;
     const target = allDocs.find(d => d.id === id);
     if (!target) return;
 
     const collectionName = target._originalCollection || "Approvals";
     const line = [...(target.approval_line || [])];
     let currentIndex = target.current_step_index || 0;
-    
-    // 단순 결재 (approval_line이 없는 옛날 데이터 호환용)
-    if (line.length === 0) {
-      const newComment = {
-        author: appUser.user_name || "결재자",
-        text: comment || (action === "APPROVED" ? "승인합니다." : "반려합니다."),
-        action,
-        time: new Date().toISOString()
-      };
-      try {
-        await updateDoc(doc(db, "Companies", cc, collectionName, id), {
-          status: action,
-          comments: [...(target.comments || []), newComment],
-          updated_at: serverTimestamp()
-        });
-        toast.success(action === "APPROVED" ? "✅ 승인 완료" : "❌ 반려 완료");
-        setSelectedDoc(null);
-        setComment("");
-        loadAll();
-      } catch (e) {
-        toast.error("처리에 실패했습니다.");
-      }
-      return;
-    }
 
-    const currentStep = line[currentIndex];
+    const currentStep = line[currentIndex] || {};
     const isMyTurn = currentStep.uid === appUser.uid;
     const isBranchManager = (appUser.rank === '지점장' || RankWeight[appUser.rank || '사원'] >= 50) && appUser.branch === target.branch;
     const isHQAdmin = RankWeight[appUser.rank || '사원'] >= 50 || appUser.role === 'master';
 
     let isProxy = false;
-    let actualApproverStr = "";
+    let actualApproverStr = appUser.user_name || "결재자";
 
-    if (!isMyTurn) {
+    if (line.length > 0 && !isMyTurn) {
       if (!isBranchManager && !isHQAdmin) {
         const hoursPending = target.pending_since ? (Date.now() - new Date(target.pending_since).getTime()) / 3600000 : 0;
         if (hoursPending < 24) {
@@ -304,83 +290,33 @@ export function useApprovalDashboard() {
       }
       isProxy = true;
       actualApproverStr = `${appUser.user_name} ${appUser.rank || ''} (직권/대리 결재)`;
-      line[currentIndex].status = 'SKIPPED';
-      line[currentIndex].actual_approver_name = actualApproverStr;
-    } else {
-      line[currentIndex].status = action;
-      line[currentIndex].actual_approver_name = appUser.user_name;
     }
-
-    if (action === "REJECTED") {
-      try {
-        await updateDoc(doc(db, "Companies", cc, collectionName, id), {
-          status: "REJECTED",
-          approval_line: line,
-          comments: [...(target.comments || []), {
-            author: actualApproverStr || appUser.user_name,
-            text: comment || "반려합니다.",
-            action: "REJECTED",
-            time: new Date().toISOString()
-          }],
-          updated_at: serverTimestamp()
-        });
-        toast.success("반려 처리되었습니다.");
-        setSelectedDoc(null);
-        setComment("");
-        loadAll();
-      } catch (err) {
-        toast.error("처리 실패");
-      }
-      return;
-    }
-
-    // 승인 (APPROVED) 인 경우 도미노 처리
-    currentIndex++;
-    while (currentIndex < line.length && line[currentIndex].is_auto_approved) {
-      line[currentIndex].status = 'APPROVED';
-      line[currentIndex].actual_approver_name = `${line[currentIndex].name} (예약 자동 결재)`;
-      currentIndex++;
-    }
-
-    const isFinished = currentIndex >= line.length;
 
     try {
-      await updateDoc(doc(db, "Companies", cc, collectionName, id), {
-        approval_line: line,
-        current_step_index: currentIndex,
-        status: isFinished ? "APPROVED" : "PENDING",
-        pending_since: isFinished ? null : new Date().toISOString(),
-        comments: comment ? [...(target.comments || []), {
-          author: actualApproverStr || appUser.user_name,
-          text: comment,
-          action: "APPROVED",
-          time: new Date().toISOString()
-        }] : target.comments,
-        updated_at: serverTimestamp()
+      const res = await fetch("/api/approval/approve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "PROCESS",
+          collectionName,
+          approvalId: id,
+          approvalAction: action,
+          comment,
+          isProxy,
+          actualApproverStr
+        })
       });
 
-      // 다음 결재자 실시간 자동 노티(Notification) 전표 전송 파이프라인
-      if (!isFinished && line[currentIndex]) {
-        const nextApprover = line[currentIndex];
-        await addDoc(collection(db, "Companies", cc, "Notifications"), {
-          recipient_uid: nextApprover.uid || null,
-          recipient_name: nextApprover.approver_name || nextApprover.name || "",
-          title: "📌 전자결재 대기 알림",
-          message: `[${target.title || target.doc_type || '결재기안'}] 결재 문서가 내 차례에 도착했습니다. 승인을 진행해 주세요.`,
-          doc_id: id,
-          module: "approval",
-          is_read: false,
-          created_at: serverTimestamp()
-        }).catch(() => {});
-      }
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "처리에 실패했습니다.");
 
-      toast.success(isFinished ? "✅ 최종 승인 완료" : "✅ 승인 완료 (다음 결재자에게 알림 발송됨)");
+      toast.success(action === "APPROVED" ? "✅ 승인 완료" : "❌ 반려 완료");
       setSelectedDoc(null);
       setComment("");
       loadAll();
-    } catch (err) {
-      console.error(err);
-      toast.error("처리에 실패했습니다.");
+    } catch (e: any) {
+      console.error(e);
+      toast.error(e.message || "처리에 실패했습니다.");
     }
   };
 

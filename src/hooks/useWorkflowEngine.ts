@@ -89,51 +89,26 @@ export function useWorkflowEngine() {
     };
   }, [appUser?.company_code]);
 
-  // 3. 다단계 승인/반려 트랜잭션 처리
+  // 3. 다단계 승인/반려 트랜잭션 처리 (서버 API 경유)
   const processApprovalStep = async (docId: string, action: 'APPROVE' | 'REJECT', comment?: string) => {
     if (!appUser?.company_code || !appUser?.uid) return;
     setIsSubmitting(true);
 
     try {
-      const companyCode = appUser.company_code;
-      const targetDoc = docs.find((d) => d.id === docId);
-      if (!targetDoc) throw new Error(t('결재 문서를 찾을 수 없습니다.'));
-
-      const currentOrder = targetDoc.current_step_order;
-      const updatedLine = targetDoc.approval_line.map((step) => {
-        if (step.stepOrder === currentOrder) {
-          return {
-            ...step,
-            approverUid: appUser.uid,
-            approverName: (appUser as any).name || appUser.email || '결재자',
-            status: action === 'APPROVE' ? ('APPROVED' as const) : ('REJECTED' as const),
-            comment: comment || (action === 'APPROVE' ? t('승인합니다.') : t('반려합니다.')),
-            actedAt: new Date(),
-          };
-        }
-        return step;
+      const res = await fetch("/api/approval/approve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "PROCESS",
+          collectionName: "Workflow_Docs",
+          approvalId: docId,
+          approvalAction: action === 'APPROVE' ? 'APPROVED' : 'REJECTED',
+          comment
+        })
       });
 
-      let nextOrder = currentOrder;
-      let nextStatus = targetDoc.status;
-
-      if (action === 'REJECT') {
-        nextStatus = 'REJECTED';
-      } else {
-        if (currentOrder >= targetDoc.total_steps) {
-          nextStatus = 'COMPLETED';
-        } else {
-          nextOrder = currentOrder + 1;
-        }
-      }
-
-      const docRef = doc(db, 'Companies', companyCode, 'Workflow_Docs', docId);
-      await updateDoc(docRef, {
-        current_step_order: nextOrder,
-        approval_line: updatedLine,
-        status: nextStatus,
-        updated_at: serverTimestamp(),
-      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || t('결재 처리 중 오류 발생'));
 
       toast.success(action === 'APPROVE' ? t('성공적으로 승인 처리되었습니다.') : t('결재가 반려되었습니다.'));
     } catch (err: any) {
