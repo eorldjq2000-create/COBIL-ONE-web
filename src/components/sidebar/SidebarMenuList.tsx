@@ -130,6 +130,16 @@ export default function SidebarMenuList({
   const searchParams = useSearchParams()
   const activeTab = searchParams?.get('tab') || null
 
+  // 2단계 그룹 아코디언 상태 관리 (모듈 키 기준 1개 그룹만 오픈)
+  const [expandedGroupMap, setExpandedGroupMap] = useState<Record<string, string | null>>({});
+
+  const toggleGroup = (modKey: string, groupKey: string) => {
+    setExpandedGroupMap(prev => ({
+      ...prev,
+      [modKey]: prev[modKey] === groupKey ? null : groupKey
+    }));
+  };
+
   // 7대 ERP 모듈 전역 서브메뉴 Active 정밀 감지 헬퍼
   const isSubItemActive = (subHref: string) => {
     const [basePath, targetQuery] = subHref.split('?')
@@ -148,23 +158,36 @@ export default function SidebarMenuList({
     }
 
     if (!targetQuery) {
-      // 쿼리가 없는 경로일 때, 만약 현재 URL에 ?tab= 쿼리가 들어있다면 대시보드 등의 부모 메뉴는 Active가 아님
       if (activeTab) return false;
-      
-      // 경로가 정확히 일치할 때만 Active
       return pathname === basePath;
     }
 
     const params = new URLSearchParams(targetQuery)
     const targetTab = params.get('tab')
 
-    // pathname이 정확히 /warehouse/transactions 와 같이 하위 폴더 라우팅인 경우 대응
     if (pathname === `${basePath}/${targetTab}`) {
       return true;
     }
 
     return activeTab === targetTab
   }
+
+  // 현재 접속 URL이 위치한 모듈/그룹 자동 감지 및 오픈 (Auto-Expand)
+  useEffect(() => {
+    erpModules.forEach(mod => {
+      if (mod.groups) {
+        mod.groups.forEach(group => {
+          const hasActiveChild = group.items.some(item => isSubItemActive(item.href));
+          if (hasActiveChild) {
+            setExpandedGroupMap(prev => ({
+              ...prev,
+              [mod.key]: group.key
+            }));
+          }
+        });
+      }
+    });
+  }, [pathname, activeTab]);
 
   const onLockClick = (featureName: string) => {
     setUpgradeFeature(featureName)
@@ -174,7 +197,7 @@ export default function SidebarMenuList({
     toast.error(t('msg.noMenuAccess'))
   }
 
-  // ERP 모듈별 메뉴 구성 (7대 모듈 정합 라우팅 맵)
+  // ERP 모듈별 메뉴 구성 (7대 모듈 정합 2단계 그룹 아코디언 맵)
   const erpModules = [
     {
       key: "warehouse",
@@ -182,13 +205,25 @@ export default function SidebarMenuList({
       label: t('mod.warehouse'),
       icon: Package,
       enabled: true,
-      subItems: [
-        { key: "dashboard", href: "/dashboard?tab=inventory", label: t('sub.warehouse.dashboard') },
-        { key: "listsMaster", href: "/warehouse/lists/master", label: t('sub.warehouse.listsMaster') || t('wh.listsMaster') || '전체 재고 목록' },
-        { key: "shorts", href: "/warehouse/shorts", label: t('sub.warehouse.shorts') || t('wh.shorts') || '재고 부족 리포트' },
-        { key: "transactions", href: "/warehouse/transactions", label: t('sub.warehouse.transactions') },
-        { key: "transfer", href: "/warehouse/branch-transfer", label: t('sub.warehouse.transfer') },
-        { key: "clients", href: "/warehouse/clients", label: t('sub.warehouse.clients') }
+      groups: [
+        {
+          key: "w-group-1",
+          label: t('group.warehouse.inventory') || "재고 & 관제",
+          items: [
+            { key: "dashboard", href: "/dashboard?tab=inventory", label: t('sub.warehouse.dashboard') },
+            { key: "listsMaster", href: "/warehouse/lists/master", label: t('sub.warehouse.listsMaster') || t('wh.listsMaster') || '전체 재고 목록' },
+            { key: "shorts", href: "/warehouse/shorts", label: t('sub.warehouse.shorts') || t('wh.shorts') || '재고 부족 리포트' }
+          ]
+        },
+        {
+          key: "w-group-2",
+          label: t('group.warehouse.operation') || "입출고 & 지점관리",
+          items: [
+            { key: "transactions", href: "/warehouse/transactions", label: t('sub.warehouse.transactions') },
+            { key: "transfer", href: "/warehouse/branch-transfer", label: t('sub.warehouse.transfer') },
+            { key: "clients", href: "/warehouse/clients", label: t('sub.warehouse.clients') }
+          ]
+        }
       ]
     },
     {
@@ -197,18 +232,36 @@ export default function SidebarMenuList({
       label: t('mod.scm'),
       icon: Package,
       enabled: hasModule("scm"),
-      subItems: [
-        { key: "dashboard", href: "/scm", label: t('sub.scm.dashboard') },
-        { key: "purchase-orders", href: "/scm?tab=purchase-orders", label: t('sub.scm.purchase') || t('mod.purchase') || '발주/매입 관리' },
-        { key: "sales-orders", href: "/scm?tab=sales-orders", label: t('sub.scm.sales_orders') || '수주/매출 관리' },
-        { key: "estimates", href: "/scm?tab=estimates", label: t('sub.scm.estimates') },
-        { key: "inbound", href: "/scm?tab=inbound", label: t('sub.scm.inbound') },
-        { key: "inventory-audit", href: "/scm?tab=inventory-audit", label: t('sub.scm.audit') },
-        { key: "pipeline", href: "/scm?tab=pipeline", label: t('sub.scm.pipeline') || '파이프라인 현황' },
-        { key: "shipments", href: "/scm?tab=shipments", label: t('sub.scm.shipments') },
-        { key: "returns", href: "/scm?tab=returns", label: t('sub.scm.returns') },
-        { key: "quality-claims", href: "/scm?tab=quality-claims", label: t('sub.scm.claims') || '품질 하자 클레임' },
-        { key: "trade", href: "/scm?tab=trade", label: t('widget.trade.title') || '무역/통관 (L/C)' }
+      groups: [
+        {
+          key: "scm-group-1",
+          label: t('group.scm.orders') || "수발주 & 영업",
+          items: [
+            { key: "purchase-orders", href: "/scm?tab=purchase-orders", label: t('sub.scm.purchase') || t('mod.purchase') || '발주/매입 관리' },
+            { key: "sales-orders", href: "/scm?tab=sales-orders", label: t('sub.scm.sales_orders') || '수주/매출 관리' },
+            { key: "estimates", href: "/scm?tab=estimates", label: t('sub.scm.estimates') }
+          ]
+        },
+        {
+          key: "scm-group-2",
+          label: t('group.scm.logistics') || "물류 & 입출고",
+          items: [
+            { key: "dashboard", href: "/scm", label: t('sub.scm.dashboard') },
+            { key: "inbound", href: "/scm?tab=inbound", label: t('sub.scm.inbound') },
+            { key: "shipments", href: "/scm?tab=shipments", label: t('sub.scm.shipments') },
+            { key: "pipeline", href: "/scm?tab=pipeline", label: t('sub.scm.pipeline') || '통합 물류 파이프라인' }
+          ]
+        },
+        {
+          key: "scm-group-3",
+          label: t('group.scm.quality') || "재고 & 품질/무역",
+          items: [
+            { key: "inventory-audit", href: "/scm?tab=inventory-audit", label: t('sub.scm.audit') },
+            { key: "returns", href: "/scm?tab=returns", label: t('sub.scm.returns') },
+            { key: "quality-claims", href: "/scm?tab=quality-claims", label: t('sub.scm.claims') || '품질 하자 클레임' },
+            { key: "trade", href: "/scm?tab=trade", label: t('widget.trade.title') || '무역 / L/C 신용장' }
+          ]
+        }
       ]
     },
     {
@@ -217,17 +270,35 @@ export default function SidebarMenuList({
       label: t('mod.production'),
       icon: FolderTree,
       enabled: hasModule("production"),
-      subItems: [
-        { key: "dashboard", href: "/production", label: t('sub.production.dashboard') },
-        { key: "mps", href: "/production?tab=mps", label: t('sub.production.mps') || '주생산계획 (MPS)' },
-        { key: "routing", href: "/production?tab=routing", label: t('sub.production.routing') || '공정 공수 (Routing)' },
-        { key: "bom", href: "/production?tab=boms", label: t('sub.production.bom') },
-        { key: "orders", href: "/production?tab=orders", label: t('sub.production.orders') },
-        { key: "equipment", href: "/production/equipment", label: t('sub.production.equipment') || '설비 ․ 예지보전' },
-        { key: "qc", href: "/production/qc", label: t('sub.production.qc') || '품질검사 (QC)' },
-        { key: "shifts", href: "/production/shifts", label: t('sub.production.shifts') || '교대근무 관리' },
-        { key: "mrp", href: "/production?tab=mrp", label: t('sub.production.mrp') || '자재소요량 (MRP)' },
-        { key: "shadow-tracker", href: "/production/shadow-tracker", label: t('sub.production.shadow') }
+      groups: [
+        {
+          key: "prod-group-1",
+          label: t('group.production.plan') || "생산 계획 & BOM",
+          items: [
+            { key: "dashboard", href: "/production", label: t('sub.production.dashboard') },
+            { key: "mps", href: "/production?tab=mps", label: t('sub.production.mps') || '기준 생산 계획 (MPS)' },
+            { key: "bom", href: "/production?tab=boms", label: t('sub.production.bom') },
+            { key: "mrp", href: "/production?tab=mrp", label: t('sub.production.mrp') || '자재소요량 (MRP)' }
+          ]
+        },
+        {
+          key: "prod-group-2",
+          label: t('group.production.execution') || "공정 & 생산 지시",
+          items: [
+            { key: "routing", href: "/production?tab=routing", label: t('sub.production.routing') || '공정/라우팅 관리' },
+            { key: "orders", href: "/production?tab=orders", label: t('sub.production.orders') },
+            { key: "shifts", href: "/production/shifts", label: t('sub.production.shifts') || '교대근무 관리' }
+          ]
+        },
+        {
+          key: "prod-group-3",
+          label: t('group.production.quality') || "설비 & 품질 검증",
+          items: [
+            { key: "equipment", href: "/production/equipment", label: t('sub.production.equipment') || '설비 ․ 예지보전' },
+            { key: "qc", href: "/production/qc", label: t('sub.production.qc') || '품질검사 (QC)' },
+            { key: "shadow-tracker", href: "/production/shadow-tracker", label: t('sub.production.shadow') }
+          ]
+        }
       ]
     },
     {
@@ -236,11 +307,17 @@ export default function SidebarMenuList({
       label: t('mod.sales'),
       icon: Briefcase,
       enabled: hasModule("sales"),
-      subItems: [
-        { key: "dashboard", href: "/sales", label: t('sub.sales.dashboard') },
-        { key: "orders", href: "/sales?tab=orders", label: t('sub.sales.orders') },
-        { key: "approvals", href: "/sales?tab=approvals", label: t('sub.sales.approvals') },
-        { key: "collections", href: "/sales?tab=collections", label: t('sub.sales.collections') }
+      groups: [
+        {
+          key: "sales-group-1",
+          label: t('group.sales.manage') || "영업 & 수주 관리",
+          items: [
+            { key: "dashboard", href: "/sales", label: t('sub.sales.dashboard') },
+            { key: "orders", href: "/sales?tab=orders", label: t('sub.sales.orders') },
+            { key: "approvals", href: "/sales?tab=approvals", label: t('sub.sales.approvals') },
+            { key: "collections", href: "/sales?tab=collections", label: t('sub.sales.collections') }
+          ]
+        }
       ]
     },
     {
@@ -249,24 +326,38 @@ export default function SidebarMenuList({
       label: t('mod.finance'),
       icon: Calculator,
       enabled: hasModule("finance"),
-      subItems: [
-        { key: "dashboard", href: "/finance", label: t('sub.finance.dashboard') },
-        { key: "aging", href: "/finance/aging", label: t('sub.finance.aging') || '연체/Aging 리포트' },
-        { key: "analytics", href: "/finance/analytics", label: t('sub.finance.analytics') || '재무 손익 분석' },
-        { key: "bank", href: "/finance/bank", label: t('sub.finance.bank') || '은행 계좌 관리' },
-        { key: "expenses", href: "/finance?tab=expenses", label: t('sub.finance.expenses') },
-        { key: "general-ledger", href: "/finance/general-ledger", label: t('sub.finance.generalLedger') || t('sub.finance.ledger') || '총계정원장' },
-        { key: "journal-entries", href: "/finance/journal-entries", label: t('sub.finance.journalEntries') || t('sub.finance.journal') || '전표 보관/원장' },
-        { key: "tax-finance", href: "/finance/tax-finance", label: t('sub.finance.taxFinance') || t('sub.finance.tax') || '세무/부가세 관리' },
-        { key: "treasury", href: "/finance/treasury", label: t('sub.finance.treasury') || '자금 집행/입출금' },
-        { key: "ledger", href: "/finance?tab=ledger", label: t('sub.finance.ledger') },
-        { key: "journal", href: "/finance?tab=journal", label: t('sub.finance.journal') },
-        { key: "tax", href: "/finance?tab=tax", label: t('sub.finance.tax') },
-        { key: "budget", href: "/finance?tab=budget", label: t('sub.finance.budget') },
-        { key: "cards", href: "/finance?tab=cards", label: t('sub.finance.cards') },
-        { key: "vat", href: "/finance?tab=vat", label: t('sub.finance.vat') },
-        { key: "calculators", href: "/finance?tab=calculators", label: t('sub.finance.calculators') },
-        { key: "rental-aging", href: "/finance?tab=rental-aging", label: t('sub.finance.rental_aging') }
+      groups: [
+        {
+          key: "fin-group-1",
+          label: t('group.finance.analysis') || "재무 모니터링 & 분석",
+          items: [
+            { key: "dashboard", href: "/finance", label: t('sub.finance.dashboard') },
+            { key: "analytics", href: "/finance/analytics", label: t('sub.finance.analytics') || '재무 손익 분석' },
+            { key: "aging", href: "/finance/aging", label: t('sub.finance.aging') || '연체/Aging 리포트' },
+            { key: "rental-aging", href: "/finance?tab=rental-aging", label: t('sub.finance.rental_aging') || '렌탈/채권 추적' }
+          ]
+        },
+        {
+          key: "fin-group-2",
+          label: t('group.finance.ledger') || "전표 & 장부 관리",
+          items: [
+            { key: "expenses", href: "/finance?tab=expenses", label: t('sub.finance.expenses') || '지출 현황 (캘린더)' },
+            { key: "general-ledger", href: "/finance/general-ledger", label: t('sub.finance.generalLedger') || t('sub.finance.ledger') || '총계정원장 (장부)' },
+            { key: "journal-entries", href: "/finance/journal-entries", label: t('sub.finance.journalEntries') || t('sub.finance.journal') || '일반전표 보관/원장' }
+          ]
+        },
+        {
+          key: "fin-group-3",
+          label: t('group.finance.banking') || "금융 & 세무/예산",
+          items: [
+            { key: "tax-finance", href: "/finance/tax-finance", label: t('sub.finance.taxFinance') || t('sub.finance.tax') || '금융/세무 통합관리' },
+            { key: "bank", href: "/finance/bank", label: t('sub.finance.bank') || '은행 계좌 관리' },
+            { key: "treasury", href: "/finance/treasury", label: t('sub.finance.treasury') || '자금 집행/입출금' },
+            { key: "budget", href: "/finance?tab=budget", label: t('sub.finance.budget') || '예산 관리' },
+            { key: "cards", href: "/finance?tab=cards", label: t('sub.finance.cards') || '법인카드 관리' },
+            { key: "calculators", href: "/finance?tab=calculators", label: t('sub.finance.calculators') || '재무/세무 계산기' }
+          ]
+        }
       ]
     },
     {
@@ -275,19 +366,36 @@ export default function SidebarMenuList({
       label: t('mod.hr'),
       icon: Users,
       enabled: hasModule("hr"),
-      subItems: [
-        { key: "dashboard", href: "/hr", label: t('sub.hr.dashboard') },
-        { key: "attendance", href: "/hr?tab=attendance", label: t('sub.hr.attendance') },
-        { key: "payroll", href: "/hr?tab=payroll", label: t('sub.hr.payroll') },
-        { key: "leave", href: "/hr?tab=leave", label: t('sub.hr.leave') },
-        { key: "staff", href: "/hr?tab=staff", label: t('sub.hr.staff') },
-        { key: "recruiting", href: "/hr/recruiting", label: t('sub.hr.recruiting') },
-        { key: "recruiting-logs", href: "/hr/recruiting/logs", label: t('sub.hr.recruiting_logs') || '채용 이력 로그', restricted: true, requiredRole: ["master", "admin"] },
-        { key: "contracts", href: "/hr/contracts", label: t('sub.hr.contracts'), restricted: true, requiredRole: ["master", "admin", "hr_manager"] },
-        { key: "evaluation", href: "/hr/evaluation", label: t('sub.hr.evaluation'), restricted: true, requiredRole: ["master", "admin", "director"] },
-        { key: "worm-audit", href: "/settings/compliance/worm", label: t('sub.hr.worm_audit') || 'WORM 감사 로그', restricted: true, requiredRole: ["master", "admin"] },
-        { key: "insurances", href: "/hr/insurances", label: t('sub.hr.insurances') },
-        { key: "compliance", href: "/hr?tab=compliance", label: t('sub.hr.compliance') || '인사 컴플라이언스' }
+      groups: [
+        {
+          key: "hr-group-1",
+          label: t('group.hr.attendance') || "인사 & 근태/급여",
+          items: [
+            { key: "dashboard", href: "/hr", label: t('sub.hr.dashboard') },
+            { key: "attendance", href: "/hr?tab=attendance", label: t('sub.hr.attendance') },
+            { key: "payroll", href: "/hr?tab=payroll", label: t('sub.hr.payroll') },
+            { key: "leave", href: "/hr?tab=leave", label: t('sub.hr.leave') },
+            { key: "insurances", href: "/hr/insurances", label: t('sub.hr.insurances') }
+          ]
+        },
+        {
+          key: "hr-group-2",
+          label: t('group.hr.organization') || "조직 & 채용/계약",
+          items: [
+            { key: "staff", href: "/hr?tab=staff", label: t('sub.hr.staff') },
+            { key: "recruiting", href: "/hr/recruiting", label: t('sub.hr.recruiting') },
+            { key: "contracts", href: "/hr/contracts", label: t('sub.hr.contracts'), restricted: true, requiredRole: ["master", "admin", "hr_manager"] },
+            { key: "evaluation", href: "/hr/evaluation", label: t('sub.hr.evaluation'), restricted: true, requiredRole: ["master", "admin", "director"] }
+          ]
+        },
+        {
+          key: "hr-group-3",
+          label: t('group.hr.audit') || "감사 & 보안",
+          items: [
+            { key: "worm-audit", href: "/settings/compliance/worm", label: t('sub.hr.worm_audit') || 'WORM 감사 로그', restricted: true, requiredRole: ["master", "admin"] },
+            { key: "recruiting-logs", href: "/hr/recruiting/logs", label: t('sub.hr.recruiting_logs') || '채용 이력 로그', restricted: true, requiredRole: ["master", "admin"] }
+          ]
+        }
       ]
     },
     {
@@ -296,9 +404,15 @@ export default function SidebarMenuList({
       label: t('mod.approval'),
       icon: FileCheck,
       enabled: hasModule("approval"),
-      subItems: [
-        { key: "main", href: "/approval", label: t('sub.approval.main') || t('sub.approval.dashboard') || '결재 문서함' },
-        { key: "enterprise", href: "/approval/enterprise", label: t('sub.approval.enterprise') || '엔터프라이즈 결재' }
+      groups: [
+        {
+          key: "approval-group-1",
+          label: t('group.approval.main') || "전자결재 라인",
+          items: [
+            { key: "main", href: "/approval", label: t('sub.approval.main') || t('sub.approval.dashboard') || '전자결재 문서함' },
+            { key: "enterprise", href: "/approval/enterprise", label: t('sub.approval.enterprise') || '엔터프라이즈 전결' }
+          ]
+        }
       ]
     },
     {
@@ -306,11 +420,17 @@ export default function SidebarMenuList({
       label: t('nav.collaboration') || '협업목록',
       icon: Building2,
       enabled: true,
-      subItems: [
-        { key: "dashboard", href: "/collaboration", label: t('sub.collaboration.dashboard') },
-        { key: "tasks", href: "/collaboration?tab=tasks", label: t('sub.collaboration.tasks') || 'Task 목록' },
-        { key: "branches", href: "/collaboration?tab=branches", label: t('sub.collaboration.branches') || '지점별 업무 현황' },
-        { key: "calendar", href: "/collaboration?tab=calendar", label: t('sub.collaboration.calendar') || '회사 달력' }
+      groups: [
+        {
+          key: "collab-group-1",
+          label: t('group.collaboration.main') || "팀 협업 워크스페이스",
+          items: [
+            { key: "dashboard", href: "/collaboration", label: t('sub.collaboration.dashboard') },
+            { key: "tasks", href: "/collaboration?tab=tasks", label: t('sub.collaboration.tasks') || 'Task 목록' },
+            { key: "branches", href: "/collaboration?tab=branches", label: t('sub.collaboration.branches') || '지점별 업무 현황' },
+            { key: "calendar", href: "/collaboration?tab=calendar", label: t('sub.collaboration.calendar') || '회사 달력' }
+          ]
+        }
       ]
     }
   ]
@@ -346,70 +466,38 @@ export default function SidebarMenuList({
               return null
             }
 
-            // 모듈 접근 권한 검사 (permissionKey가 지정된 경우만 검사)
             const hasModulePermission = (mod as any).permissionKey ? hasPermission(appUser, (mod as any).permissionKey as any) : true;
-
             const isModuleActive = mod.enabled && hasModulePermission;
             const isExpanded = expandedErpModule === mod.key
             const Icon = mod.icon
 
-            const visibleSubItems = mod.subItems ? mod.subItems.map(sub => {
-              let isLocked = false;
-              if (globalMenus[mod.key + "_" + sub.key] === false) return { ...sub, hidden: true };
-              
-              if ((sub as any).restricted) {
-                const reqRoles = (sub as any).requiredRole || [];
-                const userRole = appUser?.role || "staff";
-                if (!reqRoles.includes(userRole)) {
-                  isLocked = true;
+            const currentActiveGroup = expandedGroupMap[mod.key];
+
+            const processedGroups = (mod.groups || []).map(group => {
+              const visibleItems = group.items.map(item => {
+                let isLocked = false;
+                if (globalMenus[mod.key + "_" + item.key] === false) return { ...item, hidden: true };
+                
+                if ((item as any).restricted) {
+                  const reqRoles = (item as any).requiredRole || [];
+                  const userRole = appUser?.role || "staff";
+                  if (!reqRoles.includes(userRole)) {
+                    isLocked = true;
+                  }
                 }
-              }
-              return { ...sub, hidden: false, isLocked };
-            }).filter(sub => !sub.hidden) : [];
+                return { ...item, hidden: false, isLocked };
+              }).filter(item => !item.hidden);
 
-            const modHref = (mod as any).href;
-            if (!mod.subItems && modHref) {
-              const isActive = pathname === modHref || pathname.startsWith(modHref + '/');
-              return (
-                <div key={mod.key} className="space-y-1">
-                  <Link 
-                    href={modHref}
-                    prefetch={false}
-                    onClick={(e) => {
-                      if (!mod.enabled) {
-                        e.preventDefault()
-                        onLockClick(mod.label)
-                        return
-                      }
-                      if (!hasModulePermission) {
-                        e.preventDefault()
-                        handleLockedMenuClick(mod.label)
-                        return
-                      }
-                      onClose()
-                    }}
-                    className={`flex items-center justify-between w-full px-4 py-3 rounded-xl transition-colors ${
-                      isActive 
-                        ? 'bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400 font-bold'
-                        : 'hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300 font-bold'
-                    } ${!isModuleActive ? 'opacity-50' : ''}`}
-                  >
-                    <div className="flex items-center gap-3.5">
-                      <Icon className="w-5.5 h-5.5 shrink-0" />
-                      <span className="flex-1 text-left">{mod.label}</span>
-                    </div>
-                    {!isModuleActive && <Lock className="w-4 h-4 text-neutral-400" />}
-                  </Link>
-                </div>
-              )
-            }
+              return { ...group, items: visibleItems };
+            }).filter(group => group.items.length > 0);
 
-            if (visibleSubItems.length === 0) {
+            if (processedGroups.length === 0) {
               return null
             }
 
             return (
               <div key={mod.key} className="space-y-1">
+                {/* 1단계: 모듈 헤더 */}
                 <button 
                   onClick={() => {
                     if (!mod.enabled) {
@@ -431,47 +519,79 @@ export default function SidebarMenuList({
                   {!isModuleActive ? (
                     <Lock className="w-4 h-4 text-neutral-400" />
                   ) : isExpanded ? (
-                    <ChevronDown className="w-4 h-4" />
+                    <ChevronDown className="w-4 h-4 text-blue-500" />
                   ) : (
-                    <ChevronRight className="w-4 h-4" />
+                    <ChevronRight className="w-4 h-4 text-neutral-400" />
                   )}
                 </button>
 
+                {/* 2단계: 모듈 펼쳐짐 ➔ 그룹 폴더 목록 */}
                 {isModuleActive && isExpanded && (
-                  <div className="pl-4 pr-1 space-y-1 py-1 border-l-2 border-neutral-200 dark:border-neutral-800 ml-6">
-                    {visibleSubItems.map((sub, sIdx) => {
-                      const isActive = isSubItemActive(sub.href)
-                      
-                      const handleSubClick = (e: React.MouseEvent) => {
-                        if ((sub as any).isLocked) {
-                          e.preventDefault()
-                          toast.error(t('msg.noMenuAccess'))
-                          return
-                        }
-                        if (!hasModulePermission) {
-                          e.preventDefault()
-                          handleLockedMenuClick(sub.label)
-                          return
-                        }
-                        onClose()
-                      }
+                  <div className="pl-3 pr-1 space-y-1 py-1 border-l-2 border-neutral-200 dark:border-neutral-800 ml-6">
+                    {processedGroups.map((group) => {
+                      const isGroupExpanded = currentActiveGroup === group.key;
+                      const hasActiveSub = group.items.some(item => isSubItemActive(item.href));
 
                       return (
-                        <Link 
-                          key={sIdx}
-                          href={sub.href}
-                          prefetch={false}
-                          onClick={handleSubClick}
-                          className={`flex items-center justify-between text-sm py-2 px-3.5 rounded-lg truncate transition-colors ${
-                            isActive
-                              ? "bg-blue-50/70 text-blue-600 dark:bg-blue-900/10 font-bold text-base shadow-xs" 
-                              : "text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100 font-medium"
-                          } ${(sub as any).isLocked ? "opacity-50" : ""}`}
-                        >
-                          <span>{sub.label}</span>
-                          {(sub as any).isLocked && <Lock className="w-3.5 h-3.5 text-neutral-400 shrink-0 ml-2" />}
-                        </Link>
-                      )
+                        <div key={group.key} className="space-y-1">
+                          {/* 그룹 헤더 폴더 버튼 */}
+                          <button
+                            onClick={() => toggleGroup(mod.key, group.key)}
+                            className={`flex items-center justify-between w-full py-2 px-3 rounded-lg text-sm font-semibold transition-all ${
+                              hasActiveSub
+                                ? 'bg-blue-50/80 text-blue-600 dark:bg-blue-950/40 dark:text-blue-400 font-bold'
+                                : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800/80'
+                            }`}
+                          >
+                            <span className="truncate">{group.label}</span>
+                            {isGroupExpanded ? (
+                              <ChevronDown className="w-3.5 h-3.5 shrink-0 text-blue-500" />
+                            ) : (
+                              <ChevronRight className="w-3.5 h-3.5 shrink-0 text-neutral-400" />
+                            )}
+                          </button>
+
+                          {/* 3단계: 그룹 내부 세부 메뉴 항목 */}
+                          {isGroupExpanded && (
+                            <div className="pl-3 space-y-1 py-0.5 border-l border-blue-200 dark:border-blue-900/50 ml-3">
+                              {group.items.map((sub, sIdx) => {
+                                const isActive = isSubItemActive(sub.href);
+
+                                const handleSubClick = (e: React.MouseEvent) => {
+                                  if ((sub as any).isLocked) {
+                                    e.preventDefault();
+                                    toast.error(t('msg.noMenuAccess'));
+                                    return;
+                                  }
+                                  if (!hasModulePermission) {
+                                    e.preventDefault();
+                                    handleLockedMenuClick(sub.label);
+                                    return;
+                                  }
+                                  onClose();
+                                };
+
+                                return (
+                                  <Link
+                                    key={sIdx}
+                                    href={sub.href}
+                                    prefetch={false}
+                                    onClick={handleSubClick}
+                                    className={`flex items-center justify-between text-xs py-1.5 px-3 rounded-md truncate transition-colors ${
+                                      isActive
+                                        ? "bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-300 font-bold shadow-2xs"
+                                        : "text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100 font-medium"
+                                    } ${(sub as any).isLocked ? "opacity-50" : ""}`}
+                                  >
+                                    <span className="truncate">{sub.label}</span>
+                                    {(sub as any).isLocked && <Lock className="w-3 h-3 text-neutral-400 shrink-0 ml-1.5" />}
+                                  </Link>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      );
                     })}
 
                     {/* 커스텀 렌더링: 창고 모듈일 때 동적 창고 목록 주입 */}

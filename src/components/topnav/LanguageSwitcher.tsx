@@ -18,7 +18,7 @@ export default function LanguageSwitcher() {
   const langOptions = [
     { label: '🇰🇷 한국어 (KO)', value: 'KO' },
     { label: '🇺🇸 English (EN)', value: 'EN' },
-    { label: '🇯🇵 日本語 (JA)', value: 'JA' },
+    { label: '🇯🇵 日本語 (JA)', value: 'JP' },
     { label: '🇨🇳 中文 (ZH)', value: 'ZH' },
   ];
 
