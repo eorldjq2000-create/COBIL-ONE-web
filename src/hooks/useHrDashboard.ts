@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
-import { collection, query, where, getDocs, addDoc, updateDoc, doc, serverTimestamp, getDoc } from "firebase/firestore";
+import { collection, query, where, getDocs, updateDoc, doc, serverTimestamp, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { useApiClient } from "@/lib/apiClient";
@@ -448,28 +448,42 @@ export function useHrDashboard() {
 
   const handlePayroll = async (payrollData: any) => {
     if (!appUser?.company_code) return;
-    const cc = appUser.company_code;
-    await addDoc(collection(db, 'Companies', cc, 'Payrolls'), {
-      ...payrollData,
-      status: 'PENDING',
-      created_at: serverTimestamp(),
-      created_by: appUser.uid,
-    });
-    toast.success('급여 명세서가 작성되었습니다.');
-    loadAll();
+    try {
+      const res = await apiFetch('/api/hr/payroll', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payrollData)
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || '급여 등록 실패');
+      }
+      toast.success('급여 명세서가 작성되었습니다.');
+      loadAll();
+    } catch (err: any) {
+      console.error('[PAYROLL_ERROR]', err);
+      toast.error(err.message || '급여 등록 중 오류가 발생했습니다.');
+    }
   };
 
   const handleLeave = async (leaveData: any) => {
     if (!appUser?.company_code) return;
-    const cc = appUser.company_code;
-    await addDoc(collection(db, 'Companies', cc, 'LeaveRequests'), {
-      ...leaveData,
-      uid: appUser.uid,
-      status: 'PENDING',
-      created_at: serverTimestamp(),
-    });
-    toast.success('휴가 신청이 완료되었습니다.');
-    loadAll();
+    try {
+      const res = await apiFetch('/api/hr/leave', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(leaveData)
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || '휴가 신청 실패');
+      }
+      toast.success('휴가 신청이 완료되었습니다.');
+      loadAll();
+    } catch (err: any) {
+      console.error('[LEAVE_ERROR]', err);
+      toast.error(err.message || '휴가 신청 중 오류가 발생했습니다.');
+    }
   };
 
   return {

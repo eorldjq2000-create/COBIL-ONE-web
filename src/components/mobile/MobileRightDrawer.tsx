@@ -23,7 +23,25 @@ export default function MobileRightDrawer() {
   const [selectedChat, setSelectedChat] = useState<ChatUser | 'global' | 'faq' | null>(null);
   const [messages, setMessages] = useState<MessageItem[]>([]);
   const [text, setText] = useState('');
+  
   const touchStartX = useRef<number>(0);
+  const touchStartY = useRef<number>(0);
+  const [sensitivity, setSensitivity] = useState<number>(50);
+
+  useEffect(() => {
+    const loadSensitivity = () => {
+      if (typeof window !== "undefined") {
+        const saved = localStorage.getItem("swipe_sensitivity") || "medium";
+        if (saved === "off") setSensitivity(999999);
+        else if (saved === "30" || saved === "high") setSensitivity(30);
+        else if (saved === "80" || saved === "low") setSensitivity(80);
+        else setSensitivity(50);
+      }
+    };
+    loadSensitivity();
+    window.addEventListener("swipeSensitivityChanged", loadSensitivity);
+    return () => window.removeEventListener("swipeSensitivityChanged", loadSensitivity);
+  }, []);
 
   useEffect(() => {
     document.body.classList.toggle('drawer-open', isOpen);
@@ -51,6 +69,38 @@ export default function MobileRightDrawer() {
     return () => unsub();
   }, [isOpen, view, selectedChat, appUser]);
 
+  const handleTouchStart = (e: React.TouchEvent) => {
+    const touch = e.touches[0];
+    if (touch) {
+      touchStartX.current = touch.clientX;
+      touchStartY.current = touch.clientY;
+    }
+  };
+
+  const handleEdgeTouchEnd = (e: React.TouchEvent) => {
+    const touch = e.changedTouches[0];
+    if (!touch) return;
+    const diffX = touch.clientX - touchStartX.current;
+    const diffY = touch.clientY - touchStartY.current;
+
+    // Swiping left from right edge (diffX < -sensitivity)
+    if (Math.abs(diffX) > Math.abs(diffY) && diffX < -sensitivity) {
+      setIsOpen(true);
+    }
+  };
+
+  const handleDrawerTouchEnd = (e: React.TouchEvent) => {
+    const touch = e.changedTouches[0];
+    if (!touch) return;
+    const diffX = touch.clientX - touchStartX.current;
+    const diffY = touch.clientY - touchStartY.current;
+
+    // Swiping right to close (diffX > sensitivity)
+    if (Math.abs(diffX) > Math.abs(diffY) && diffX > sensitivity) {
+      setIsOpen(false);
+    }
+  };
+
   const handleSendChat = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!text.trim() || !appUser?.company_code || !selectedChat) return;
@@ -76,13 +126,35 @@ export default function MobileRightDrawer() {
 
   return (
     <>
-      <div onClick={() => setIsOpen(true)} className="fixed right-0 top-1/2 -translate-y-1/2 z-30 w-3 h-16 bg-blue-600/80 backdrop-blur-md rounded-l-full shadow-lg flex items-center justify-center cursor-pointer md:hidden active:scale-95 transition-all">
+      {/* Right Edge Touch Zone for Swipe Open */}
+      <div 
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleEdgeTouchEnd}
+        className="fixed right-0 top-0 bottom-0 w-6 z-40 md:hidden"
+      />
+
+      {/* Visible Handle Tab (Clickable) */}
+      <div 
+        onClick={() => setIsOpen(true)} 
+        className="fixed right-0 top-1/2 -translate-y-1/2 z-30 w-3 h-16 bg-blue-600/80 backdrop-blur-md rounded-l-full shadow-lg flex items-center justify-center cursor-pointer md:hidden active:scale-95 transition-all"
+      >
         <div className="w-1 h-6 bg-white/70 rounded-full" />
       </div>
 
-      {isOpen && <div onClick={() => setIsOpen(false)} className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 md:hidden" />}
+      {/* Backdrop */}
+      {isOpen && (
+        <div 
+          onClick={() => setIsOpen(false)} 
+          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 md:hidden" 
+        />
+      )}
 
-      <div className={`fixed top-0 right-0 bottom-0 z-50 w-[88vw] max-w-sm bg-[#121318] text-white shadow-2xl flex flex-col transition-transform duration-300 md:hidden ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}>
+      {/* Drawer Panel */}
+      <div 
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleDrawerTouchEnd}
+        className={`fixed top-0 right-0 bottom-0 z-50 w-[88vw] max-w-sm bg-[#121318] text-white shadow-2xl flex flex-col transition-transform duration-300 md:hidden ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}
+      >
         <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between bg-black/40">
           {view === 'chat' && activeTab === 'chat' ? (
             <button onClick={() => setView('list')} className="p-1 text-neutral-400 hover:text-white flex items-center gap-1 text-xs font-bold">
