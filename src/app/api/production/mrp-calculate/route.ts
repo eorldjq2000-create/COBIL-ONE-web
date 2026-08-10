@@ -56,44 +56,122 @@ export async function POST(req: Request) {
     // 3. 일상 수주: 단일 트랜잭션 BOM 평탄화 및 캐싱 (Next.js Route Handler)
     console.log(`[MRP Bifurcation] Light load detected (${itemCount} items). Calculating locally...`)
     
+    let isPRCreated = false;
+
     await adminDb.runTransaction(async (t) => {
-      // 재확인
       const txOrderSnap = await t.get(orderRef)
       if (!txOrderSnap.exists) throw new Error("Order vanished")
 
-      // 평탄화된 소요량 산출 로직 (BOM 역추적 가상 구현)
       const requiredMaterials: any[] = []
-      
+      const shortageByVendor: Record<string, any[]> = {}
+
       if (orderData.items) {
         for (const item of orderData.items) {
           const qty = item.quantity || 1
-          // BOM 비율에 따른 자재 산출 (단순화된 예제)
-          requiredMaterials.push({
-            sku_code: item.sku_code || "UNKNOWN",
-            item_name: item.item_name || "Unknown Product",
-            required_qty: qty * 2, // 가상의 BOM 레시피 승수
-            current_stock: 0, // 재고 테이블 JOIN 결과 (가상)
-            shortage: qty * 2,
-            preferred_supplier: "SUP-001"
+          const skuCode = item.sku_code || item.item_id || "UNKNOWN"
+          const bomId = item.bom_id || skuCode
+
+          // BOM 레시피 조회 시도
+          const bomRef = adminDb.collection("Companies").doc(companyCode).collection("Boms").doc(bomId)
+          const bomSnap = await t.get(bomRef)
+
+          let recipeMaterials: any[] = []
+          if (bomSnap.exists && Array.isArray(bomSnap.data()?.materials)) {
+            recipeMaterials = bomSnap.data()!.materials
+          } else {
+            // BOM 레시피가 없으면 제품 자체를 단일 자재 항목으로 취급
+            recipeMaterials = [{
+              material_code: skuCode,
+              name: item.item_name || skuCode,
+              quantity: 1,
+              vendor_id: item.preferred_supplier || "SUP-001"
+            }]
+          }
+
+          for (const mat of recipeMaterials) {
+            const matCode = mat.material_code || mat.sku_code || skuCode
+            const matQty = (mat.quantity || 1) * qty
+            const vendorId = mat.vendor_id || mat.preferred_supplier || "SUP-001"
+
+            // 실시간 재고 JOIN (Items 및 Master_Items 대조)
+            const itemRef = adminDb.collection("Companies").doc(companyCode).collection("Items").doc(matCode)
+            const masterItemRef = adminDb.collection("Companies").doc(companyCode).collection("Master_Items").doc(matCode)
+
+            const [itemSnap, masterSnap] = await Promise.all([t.get(itemRef), t.get(masterItemRef)])
+            
+            const currentStock = itemSnap.exists 
+              ? (itemSnap.data()?.quantity || 0)
+              : (masterSnap.exists ? (masterSnap.data()?.available_stock || 0) : 0)
+
+            const shortage = Math.max(0, matQty - currentStock)
+
+            requiredMaterials.push({
+              sku_code: matCode,
+              item_name: mat.name || item.item_name || matCode,
+              required_qty: matQty,
+              current_stock: currentStock,
+              shortage,
+              preferred_supplier: vendorId
+            })
+
+            if (shortage > 0) {
+              if (!shortageByVendor[vendorId]) shortageByVendor[vendorId] = []
+              shortageByVendor[vendorId].push({
+                item_id: matCode,
+                item_name: mat.name || item.item_name || matCode,
+                quantity: shortage,
+                price: mat.purchase_price || 0,
+                total_price: (mat.purchase_price || 0) * shortage
+              })
+            }
+          }
+        }
+      }
+
+      // 부족분이 발생하는 공급사별로 PurchaseOrders 자동 생성
+      const vendorEntries = Object.entries(shortageByVendor)
+      if (vendorEntries.length > 0) {
+        isPRCreated = true
+        for (const [vendorId, shortageItems] of vendorEntries) {
+          const poRef = adminDb.collection("Companies").doc(companyCode).collection("PurchaseOrders").doc()
+          const totalAmount = shortageItems.reduce((sum, i) => sum + i.total_price, 0)
+
+          t.set(poRef, {
+            vendor_id: vendorId,
+            branch_id: orderData.branch_id || '',
+            expected_date: orderData.delivery_date || '',
+            total_amount: totalAmount,
+            status: 'PENDING',
+            sales_order_id: orderId,
+            created_at: FieldValue.serverTimestamp(),
+            created_by: 'MRP_ENGINE'
+          })
+
+          shortageItems.forEach(shortageItem => {
+            const poItemRef = poRef.collection('Items').doc()
+            t.set(poItemRef, shortageItem)
           })
         }
       }
 
-      // TTL 만료를 위한 expireAt 필드 생성 (예: 7일 뒤 만료)
       const expireAt = new Date()
       expireAt.setDate(expireAt.getDate() + 7)
 
-      // 단일 문서로 캐싱 (FaaS Flattening 적재)
       t.set(summaryRef, {
         order_id: orderId,
         calculated_at: FieldValue.serverTimestamp(),
         expireAt: expireAt,
         materials: requiredMaterials,
-        is_pr_created: false
+        is_pr_created: isPRCreated
       })
     })
 
-    return NextResponse.json({ success: true, message: "MRP Calculated and Cached" }, { status: 200 })
+    return NextResponse.json({ 
+      success: true, 
+      message: isPRCreated 
+        ? "MRP Calculated, Cached, and Purchase Orders Generated for Shortage" 
+        : "MRP Calculated and Cached (Stock Sufficient)" 
+    }, { status: 200 })
 
   } catch (err: any) {
     console.error("[MRP Error]", err)

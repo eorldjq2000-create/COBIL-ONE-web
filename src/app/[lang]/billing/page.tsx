@@ -227,6 +227,23 @@ export default function BillingSettingsPage() {
     const paymentId = `tokens_${new Date().getTime()}`;
 
     try {
+      // 1. Prepare payment record in PendingPayments first
+      const prepRes = await apiFetch('/api/portone/prepare-token-purchase', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          paymentId,
+          tokenAmount: pkg.tokens,
+          amount: pkg.price
+        })
+      });
+
+      if (!prepRes.ok) {
+        const errData = await prepRes.json().catch(() => ({}));
+        throw new Error(errData.error || '결제 정보 사전 등록 실패');
+      }
+
+      // 2. Request PortOne Payment
       const response = await (window as any).PortOne.requestPayment({
         storeId: process.env.NEXT_PUBLIC_PORTONE_STORE_ID,
         channelKey: process.env.NEXT_PUBLIC_PORTONE_CHANNEL_KEY,
@@ -250,11 +267,9 @@ export default function BillingSettingsPage() {
         return;
       }
 
-      // API 호출하여 실제 토큰 지급 처리 (여기서는 임시로 UI 메시지만 띄움)
-      toast.success(`${pkg.name} 충전 결제가 완료되었습니다! (토큰 잔액이 곧 업데이트됩니다.)`);
-      setTimeout(() => window.location.reload(), 1500);
-    } catch (err) {
-      toast.error(t('결제 중 오류가 발생했습니다.'));
+      toast.success(`${pkg.name} 충전 요청이 완료되었습니다. 결제 확인 후 토큰이 자동 반영됩니다.`);
+    } catch (err: any) {
+      toast.error(err.message || t('결제 중 오류가 발생했습니다.'));
       console.error(err);
     } finally {
       setIsChargingTokens(false);

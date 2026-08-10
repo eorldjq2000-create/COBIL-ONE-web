@@ -1,6 +1,7 @@
 import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { RankWeight, RankType } from '@/constants/rankWeight';
+import { FinanceService } from './finance.service';
 
 export const approvalService = {
   /**
@@ -217,6 +218,22 @@ export const approvalService = {
             }),
             updated_at: FieldValue.serverTimestamp()
           });
+
+          // 지출결의서 최종 승인 시 회계 전표 자동 생성
+          const docType = data.doc_type || data.type || '';
+          const docTitle = data.title || '';
+          if (docType === '지출결의서' || docType === 'EXPENSE' || docTitle.includes('지출결의')) {
+            await FinanceService.createApprovedExpenseAndJournalInTransaction(db, t, companyCode, {
+              title: docTitle || '지출결의',
+              category: data.category || '지출결의',
+              amount: data.amount || 0,
+              date: data.date,
+              branch: data.branch,
+              memo: data.reason || data.memo,
+              created_by: data.requester_uid || approverUid,
+              approval_doc_id: docId
+            });
+          }
         } else {
           const nextStep = line[nextIndex];
           t.update(docRef, {

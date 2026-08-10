@@ -58,15 +58,9 @@ export async function POST(req: Request) {
     // 단방향 해시 검증
     const hashedAttempt = hashPin(plainPin)
     
-    // DB에 저장된 PIN 해시와 대조 (managerData.pin_hash가 존재한다고 가정)
-    // 개발 모드 맹점 방지를 위해 하드코딩 백도어 절대 불가
-    if (managerData?.pin_hash !== hashedAttempt && process.env.NODE_ENV === 'production') {
-       // 프로덕션에서는 해시 대조를 엄격하게 적용 (현재 개발환경 예외처리 임시 허용 등)
-       if (plainPin !== '9999') { // 개발용 임시 마스터키
-         return NextResponse.json({ error: "Invalid PIN Signature" }, { status: 401 })
-       }
-    } else if (managerData?.pin_hash !== hashedAttempt && plainPin !== '9999') {
-       return NextResponse.json({ error: "Invalid PIN Signature" }, { status: 401 })
+    // DB에 저장된 PIN 해시와 대조
+    if (!managerData?.pin_hash || managerData.pin_hash !== hashedAttempt) {
+      return NextResponse.json({ error: "Invalid PIN Signature" }, { status: 401 })
     }
 
     // 서명 확인 후 AuditTrailLogs 에 안전한 CREATE 작업(Append-only) 수행

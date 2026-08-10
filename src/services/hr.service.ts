@@ -73,10 +73,32 @@ export const hrService = {
     const data = {
       ...payload,
       createdAt: FieldValue.serverTimestamp(),
+      created_at: FieldValue.serverTimestamp(),
       status: payload.status || 'PENDING'
     };
 
     const docRef = await db.collection('Companies').doc(companyCode).collection('Payrolls').add(data);
+
+    // 급여 확정/명세서 생성 시 회계 전표(JournalEntries) 자동 연동
+    const journalRef = db.collection('Companies').doc(companyCode).collection('JournalEntries').doc();
+    const grossAmount = Math.floor(Number(payload.base_salary || 0) + Number(payload.bonus || 0));
+    const netAmount = Math.floor(Number(payload.net_pay || grossAmount));
+
+    await journalRef.set({
+      date: payload.month ? `${payload.month}-01` : new Date().toISOString().split('T')[0],
+      type: 'PAYROLL',
+      category: '인건비/급여',
+      description: `[급여명세] ${payload.employee_name || '직원'} (${payload.month || ''})`,
+      amount: netAmount > 0 ? netAmount : grossAmount,
+      branch: payload.branch || '본사',
+      source_doc_id: docRef.id,
+      debit_account: '급여/인건비',
+      credit_account: '미지급금',
+      created_at: FieldValue.serverTimestamp(),
+      created_by: payload.created_by || 'HR_SERVICE',
+      status: 'POSTED'
+    });
+
     return { id: docRef.id };
   },
 

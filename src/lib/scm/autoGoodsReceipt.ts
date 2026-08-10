@@ -70,6 +70,7 @@ export async function executeAutoGoodsReceipt(company_code: string, input: AutoG
 
     const poRef = adminDb.doc(`Companies/${company_code}/PurchaseOrders/${input.purchaseOrderId}`);
     const itemRef = adminDb.doc(`Companies/${company_code}/Items/${input.itemId}`);
+    const masterItemRef = adminDb.doc(`Companies/${company_code}/Master_Items/${input.itemId}`);
     const inboundRef = adminDb.collection(`Companies/${company_code}/InboundTransactions`).doc();
 
     await adminDb.runTransaction(async (transaction) => {
@@ -80,8 +81,16 @@ export async function executeAutoGoodsReceipt(company_code: string, input: AutoG
         updated_at: FieldValue.serverTimestamp(),
       }, { merge: true });
 
+      // 1. Items 물리 재고 수량 증분
       transaction.set(itemRef, {
         quantity: FieldValue.increment(input.orderQuantity),
+        updated_at: FieldValue.serverTimestamp(),
+      }, { merge: true });
+
+      // 2. Master_Items 가용/물리 재고 동기화 증분
+      transaction.set(masterItemRef, {
+        quantity: FieldValue.increment(input.orderQuantity),
+        available_stock: FieldValue.increment(input.orderQuantity),
         updated_at: FieldValue.serverTimestamp(),
       }, { merge: true });
 

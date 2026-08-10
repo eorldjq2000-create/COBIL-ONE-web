@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin'; // Using admin SDK for backend
+import { FieldValue } from 'firebase-admin/firestore';
 
 export async function POST(request: Request) {
   try {
@@ -113,6 +114,37 @@ export async function POST(request: Request) {
         console.error(`Amount mismatch in webhook: expected ${pendingData?.amount}, got ${amountPaid}`);
         return NextResponse.json({ error: 'Amount mismatch' }, { status: 400 });
       }
+    }
+
+    // AI 토큰 충전 결제 처리 분기
+    if (pendingData?.type === 'ai_token_purchase') {
+      const { company_code, tokenAmount, uid, amount } = pendingData;
+      await getAdminDb().runTransaction(async (transaction) => {
+        const cRef = getAdminDb().collection('Companies').doc(company_code);
+        const processedPaymentRef = cRef.collection('processedPayments').doc(paymentId);
+        const processedDoc = await transaction.get(processedPaymentRef);
+        if (processedDoc.exists) return;
+
+        transaction.set(pendingRef, { status: 'SUCCESS', processedAt: FieldValue.serverTimestamp() }, { merge: true });
+        transaction.set(processedPaymentRef, { paymentId, type: 'ai_token_purchase', processedAt: FieldValue.serverTimestamp() });
+
+        transaction.set(cRef, {
+          ai_token_balance: FieldValue.increment(Number(tokenAmount)),
+          updated_at: FieldValue.serverTimestamp(),
+        }, { merge: true });
+
+        const coinLogRef = cRef.collection('CoinTransactions').doc();
+        transaction.set(coinLogRef, {
+          type: 'PURCHASE',
+          amount: Number(tokenAmount),
+          price: Number(amount),
+          payment_id: paymentId,
+          created_by: uid,
+          created_at: FieldValue.serverTimestamp(),
+        });
+      });
+
+      return NextResponse.json({ message: 'AI token purchase processed successfully' }, { status: 200 });
     }
 
     const { company_code, planType, uid, selectedPlan, billingCycle } = pendingData as any;

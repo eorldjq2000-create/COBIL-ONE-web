@@ -30,7 +30,7 @@ export class FinanceService {
         memo: payload.memo || "",
         created_at: FieldValue.serverTimestamp(),
         created_by: uid,
-        status: "PENDING" // 해커가 APPROVED로 보내도 백엔드에서 무조건 PENDING 강제 덮어쓰기 (권한 위조 차단)
+        status: "PENDING"
       };
 
       transaction.set(expenseRef, expenseData);
@@ -44,6 +44,63 @@ export class FinanceService {
 
       return expenseRef.id;
     });
+  }
+
+  /**
+   * 결재 승인 또는 시스템 자동 연동 시 회계 전표 및 지출 문서 트랜잭션 내 일괄 생성
+   */
+  static async createApprovedExpenseAndJournalInTransaction(
+    db: FirebaseFirestore.Firestore,
+    t: FirebaseFirestore.Transaction,
+    companyCode: string,
+    payload: {
+      title: string;
+      category?: string;
+      amount: number;
+      date?: string;
+      branch?: string;
+      memo?: string;
+      created_by: string;
+      approval_doc_id?: string;
+    }
+  ) {
+    const expenseRef = db.collection('Companies').doc(companyCode).collection('Expenses').doc();
+    const journalRef = db.collection('Companies').doc(companyCode).collection('JournalEntries').doc();
+
+    const safeAmount = Math.floor(payload.amount || 0);
+    const todayStr = payload.date || new Date().toISOString().split('T')[0];
+
+    // 1. Expense Document
+    t.set(expenseRef, {
+      title: payload.title,
+      category: payload.category || '지출결의',
+      amount: safeAmount,
+      date: todayStr,
+      branch: payload.branch || '본사',
+      memo: payload.memo || '',
+      approval_doc_id: payload.approval_doc_id || null,
+      created_at: FieldValue.serverTimestamp(),
+      created_by: payload.created_by,
+      status: 'APPROVED'
+    });
+
+    // 2. Journal Entry Document (Accounting Entry)
+    t.set(journalRef, {
+      date: todayStr,
+      type: 'EXPENSE',
+      category: payload.category || '여비교통비/복리후생비',
+      description: `[승인완료] ${payload.title}`,
+      amount: safeAmount,
+      branch: payload.branch || '본사',
+      source_doc_id: payload.approval_doc_id || expenseRef.id,
+      debit_account: '지출/비용합계',
+      credit_account: '보통예금',
+      created_at: FieldValue.serverTimestamp(),
+      created_by: payload.created_by,
+      status: 'POSTED'
+    });
+
+    return { expenseId: expenseRef.id, journalId: journalRef.id };
   }
 
   /**
