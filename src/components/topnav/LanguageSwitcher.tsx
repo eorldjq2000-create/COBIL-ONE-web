@@ -18,14 +18,15 @@ export default function LanguageSwitcher() {
   const langOptions = [
     { label: '🇰🇷 한국어 (KO)', value: 'KO' },
     { label: '🇺🇸 English (EN)', value: 'EN' },
-    { label: '🇯🇵 日本語 (JA)', value: 'JP' },
+    { label: '🇯🇵 日本語 (JA)', value: 'JA' },
     { label: '🇨🇳 中文 (ZH)', value: 'ZH' },
   ];
 
   const handleLanguageChange = (val: string) => {
     const newLocale = val.toLowerCase();
+    const contextLang = val === 'JA' ? 'JP' : val;
     
-    setLang(val as Language);
+    setLang(contextLang as Language);
     
     // Set cookie
     document.cookie = `NEXT_LOCALE=${newLocale}; path=/; max-age=31536000`;
