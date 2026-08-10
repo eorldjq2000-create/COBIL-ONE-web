@@ -35,6 +35,10 @@ export default function MobileDashboardPage() {
   const [activeProduction, setActiveProduction] = useState<{ name: string; progress: number } | null>(null);
   const [visibleWidgets, setVisibleWidgets] = useState({
     finance: true,
+    sales: true,
+    warehouse: true,
+    mes: true,
+    approval: true,
     production: true,
     quickActions: true,
     recentAlerts: true

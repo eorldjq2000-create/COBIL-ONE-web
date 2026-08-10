@@ -30,7 +30,7 @@ export interface InventoryList {
   branch_id?: string;
 }
 
-export type DashboardTabType = 'ai' | 'calendar' | 'inventory';
+export type DashboardTabType = 'ai' | 'calendar' | 'inventory' | 'custom';
 
 export function useMydbDashboard() {
   const router = useRouter();

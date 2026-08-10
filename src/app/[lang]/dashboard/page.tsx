@@ -22,6 +22,7 @@ import DashboardCalendar from "@/components/DashboardCalendar"
 import WeatherParticles from "@/components/dashboard/WeatherParticles"
 import InventoryTab from "@/components/dashboard/InventoryTab"
 
+import CustomDashboardTab from "@/components/dashboard/CustomDashboardTab"
 import { MascotMood } from "@/components/dashboard/Mascot3D"
 import { useLanguage } from "@/contexts/LanguageContext"
 
@@ -436,11 +437,11 @@ export default function Dashboard() {
         <div className="flex gap-1.5 bg-neutral-100 dark:bg-neutral-950 p-1.5 rounded-xl border border-neutral-200 dark:border-neutral-800">
           {[
             { id: 'ai', label: `🔍 ${t('tab.aiSearch') || 'AI 검색 홈'}`, icon: Sparkles },
-            { id: 'inventory', label: `📦 ${t('tab.inventory') || '재고 대시보드'}`, icon: Package },
+            { id: 'custom', label: `🎛️ ${t('tab.customDashboard') || '커스텀 대시보드'}`, icon: LayoutDashboard },
             { id: 'calendar', label: `📅 ${t('tab.calendar') || '일정/캘린더'}`, icon: CalendarIcon },
           ].map(tabItem => {
             const Icon = tabItem.icon
-            const active = dashboardTab === tabItem.id
+            const active = dashboardTab === tabItem.id || (dashboardTab === 'inventory' && tabItem.id === 'custom')
             return (
               <button
                 key={tabItem.id}
@@ -488,29 +489,31 @@ export default function Dashboard() {
         />
       )}
 
-      {dashboardTab === 'inventory' && (
-        <InventoryTab
-          isCEO={isCEO}
-          greetingMessage={greetingMessage}
-          lists={lists}
-          listCounts={listCounts}
-          allItems={allItems}
-          isDownloading={isDownloading}
-          setIsPrintModalOpen={setIsPrintModalOpen}
-          handleDownloadBackup={handleDownloadBackup}
-          lowStockItems={lowStockItems}
-          expiringItems={expiringItems}
-          allItemsSearch={allItemsSearch}
-          setAllItemsSearch={setAllItemsSearch}
-          paginatedItems={paginatedItems}
-          handleSort={handleSort}
-          sortColumn={sortColumn}
-          sortDirection={sortDirection}
-          totalPages={totalPages}
-          currentPage={currentPage}
-          setCurrentPage={setCurrentPage}
-          totalCount={allItems.length}
-          itemsPerPage={50}
+      {(dashboardTab === 'custom' || dashboardTab === 'inventory') && (
+        <CustomDashboardTab
+          inventoryTabProps={{
+            isCEO,
+            greetingMessage,
+            lists,
+            listCounts,
+            allItems,
+            isDownloading,
+            setIsPrintModalOpen,
+            handleDownloadBackup,
+            lowStockItems,
+            expiringItems,
+            allItemsSearch,
+            setAllItemsSearch,
+            paginatedItems,
+            handleSort,
+            sortColumn,
+            sortDirection,
+            totalPages,
+            currentPage,
+            setCurrentPage,
+            totalCount: allItems.length,
+            itemsPerPage: 50
+          }}
         />
       )}
 
