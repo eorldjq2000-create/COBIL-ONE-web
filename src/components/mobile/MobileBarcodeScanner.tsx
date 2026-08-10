@@ -14,25 +14,42 @@ interface MobileBarcodeScannerProps {
 export default function MobileBarcodeScanner({ isOpen, onClose, onScanSuccess }: MobileBarcodeScannerProps) {
   const { t } = useLanguage();
   const html5QrCodeRef = useRef<Html5Qrcode | null>(null);
+  const startPromiseRef = useRef<Promise<void> | null>(null);
   const isScanningRef = useRef(false);
+  const isMountedRef = useRef(false);
   const scanCooldownRef = useRef(false);
 
-  const [torchAvailable, setTorchAvailable] = useState(true);
+  const [torchAvailable, setTorchAvailable] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const stopScanner = async () => {
-    if (html5QrCodeRef.current && isScanningRef.current) {
+    isMountedRef.current = false;
+    setTorchOn(false);
+    setTorchAvailable(false);
+
+    // If start() is currently resolving, wait for it before calling stop()
+    if (startPromiseRef.current) {
+      try {
+        await startPromiseRef.current;
+      } catch (e) {
+        // start promise failed or rejected
+      }
+    }
+
+    if (html5QrCodeRef.current) {
+      const instance = html5QrCodeRef.current;
+      html5QrCodeRef.current = null;
       isScanningRef.current = false;
       try {
-        await html5QrCodeRef.current.stop();
-        await html5QrCodeRef.current.clear();
+        if (instance.isScanning) {
+          await instance.stop();
+        }
+        await instance.clear();
       } catch (e) {
         console.error("MobileBarcodeScanner stop error:", e);
       }
     }
-    html5QrCodeRef.current = null;
-    setTorchOn(false);
   };
 
   useEffect(() => {
@@ -41,13 +58,16 @@ export default function MobileBarcodeScanner({ isOpen, onClose, onScanSuccess }:
       return;
     }
 
-    let mounted = true;
+    isMountedRef.current = true;
     const elementId = "mobile-reader";
 
     const startScanner = async () => {
+      if (!isMountedRef.current) return;
       setErrorMsg(null);
       try {
         const cameras = await Html5Qrcode.getCameras().catch(() => []);
+        if (!isMountedRef.current) return;
+
         const backCamera = cameras.find(c => 
           c.label.toLowerCase().includes('back') || 
           c.label.toLowerCase().includes('rear') || 
@@ -87,31 +107,43 @@ export default function MobileBarcodeScanner({ isOpen, onClose, onScanSuccess }:
 
         const cameraConfig = backCamera ? { deviceId: backCamera.id } : { facingMode: "environment" };
 
-        await html5QrCode.start(
+        const startPromise = html5QrCode.start(
           cameraConfig,
           config,
           handleSuccess,
           () => {}
         );
+        startPromiseRef.current = startPromise;
+        await startPromise;
 
-        if (mounted) {
-          isScanningRef.current = true;
-          try {
-            const videoElem = document.querySelector(`#${elementId} video`) as HTMLVideoElement;
-            if (videoElem && videoElem.srcObject) {
-              const stream = videoElem.srcObject as MediaStream;
-              const track = stream.getVideoTracks()[0];
-              if (track && track.getCapabilities && 'torch' in track.getCapabilities()) {
-                setTorchAvailable(true);
-              }
+        // If closed while startPromise was pending
+        if (!isMountedRef.current) {
+          await stopScanner();
+          return;
+        }
+
+        isScanningRef.current = true;
+        try {
+          const videoElem = document.querySelector(`#${elementId} video`) as HTMLVideoElement;
+          if (videoElem && videoElem.srcObject) {
+            const stream = videoElem.srcObject as MediaStream;
+            const track = stream.getVideoTracks()[0];
+            if (track && track.getCapabilities && 'torch' in track.getCapabilities()) {
+              setTorchAvailable(true);
+            } else {
+              setTorchAvailable(false);
             }
-          } catch (e) {}
+          }
+        } catch (e) {
+          setTorchAvailable(false);
         }
       } catch (err: any) {
         console.error("MobileBarcodeScanner start error:", err);
-        if (mounted) {
+        if (isMountedRef.current) {
           setErrorMsg(t('카메라에 접근할 수 없습니다. 권한을 확인해주세요.'));
         }
+      } finally {
+        startPromiseRef.current = null;
       }
     };
 
@@ -120,7 +152,7 @@ export default function MobileBarcodeScanner({ isOpen, onClose, onScanSuccess }:
     }, 300);
 
     return () => {
-      mounted = false;
+      isMountedRef.current = false;
       clearTimeout(timer);
       stopScanner();
     };
