@@ -81,7 +81,6 @@ function SettingsContent() {
 
   const TABS = [
     { id: "workspace", label: t("내 워크스페이스") },
-    { id: "marketing", label: t("📢 마케팅 동의 관리") },
     { id: "ai", label: t("AI 가버넌스") },
     { id: "security", label: t("알림 및 보안") },
     { id: "device", label: t("기기 설정") },
@@ -135,11 +134,6 @@ function SettingsContent() {
             </div>
           )}
 
-          {currentTab === 'marketing' && (
-            <div className="space-y-8 animate-in fade-in duration-300">
-              <MarketingConsentCenter />
-            </div>
-          )}
 
           {currentTab === 'ai' && (
             <div className="space-y-8 animate-in fade-in duration-300">
