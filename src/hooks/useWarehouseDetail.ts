@@ -2,13 +2,14 @@
 
 import { useState, useEffect, use } from "react"
 import { 
-  collection, query, onSnapshot, orderBy, addDoc, 
-  doc, getDoc, updateDoc, deleteDoc, where, getDocs, writeBatch 
+  collection, query, onSnapshot, orderBy,
+  doc, getDoc, where
 } from "firebase/firestore"
 import { db } from "@/lib/firebase"
 import { useAuth } from "@/contexts/AuthContext"
 import { toast } from "sonner"
 import { getPlanLimits } from "@/lib/planLimits"
+import { useApiClient } from "@/lib/apiClient"
 
 export interface Folder {
   folder_id: string
@@ -21,8 +22,9 @@ export function useWarehouseDetail(paramsPromise: Promise<{ id: string }>) {
   const unwrappedParams = use(paramsPromise)
   const list_id = unwrappedParams.id
   const { appUser } = useAuth()
-  const companyCode = appUser?.company_code
+  const company_code = appUser?.company_code
   const { canUseScanner, canUseExcel } = getPlanLimits(appUser)
+  const apiFetch = useApiClient()
   
   const [listName, setListName] = useState("Loading...")
   const [folders, setFolders] = useState<Folder[]>([])
@@ -47,12 +49,12 @@ export function useWarehouseDetail(paramsPromise: Promise<{ id: string }>) {
       return
     }
 
-    if (!companyCode) return
+    if (!company_code) return
 
     // Get List Name
     const fetchList = async () => {
       try {
-        const listRef = doc(db, "Companies", companyCode, "Inventory_Lists", list_id)
+        const listRef = doc(db, "Companies", company_code, "Inventory_Lists", list_id)
         const listSnap = await getDoc(listRef)
         if (listSnap.exists()) {
           const data = listSnap.data()
@@ -68,8 +70,8 @@ export function useWarehouseDetail(paramsPromise: Promise<{ id: string }>) {
     }
     fetchList()
 
-    // Listen to Folders
-    const foldersRef = collection(db, "Companies", companyCode, "Lists", list_id, "Folders")
+    // Listen to Folders — onSnapshot 읽기는 그대로 유지
+    const foldersRef = collection(db, "Companies", company_code, "Lists", list_id, "Folders")
     const unsubscribeFolders = onSnapshot(query(foldersRef, orderBy("folder_name")), (snapshot) => {
       const data = snapshot.docs.map(doc => ({ folder_id: doc.id, ...doc.data() })) as Folder[]
       setFolders(data)
@@ -79,29 +81,37 @@ export function useWarehouseDetail(paramsPromise: Promise<{ id: string }>) {
     })
 
     return () => unsubscribeFolders()
-  }, [list_id, companyCode])
+  }, [list_id, company_code])
 
   const handleAddFolder = async () => {
-    if (!newFolderName.trim() || !companyCode) return
+    if (!newFolderName.trim() || !company_code) return
     try {
-      await addDoc(collection(db, "Companies", companyCode, "Lists", list_id, "Folders"), {
-        list_id: list_id,
-        folder_name: newFolderName.trim(),
-        folder_type: newFolderType
+      const res = await apiFetch('/api/inventory/folders', {
+        method: 'POST',
+        body: JSON.stringify({
+          listId: list_id,
+          folder_name: newFolderName.trim(),
+          folder_type: newFolderType
+        })
       })
+      if (!res.ok) {
+        const errData = await res.json()
+        throw new Error(errData.error || '폴더 추가 실패')
+      }
       setNewFolderName("")
       setNewFolderType("GENERAL")
       setIsAddingFolder(false)
       toast.success("폴더가 추가되었습니다.")
-    } catch (e) {
-      toast.error("폴더 추가 실패")
+    } catch (e: any) {
+      console.error(e)
+      toast.error(e.message || "폴더 추가 실패")
     }
   }
 
   const handleDrop = async (e: React.DragEvent, targetFolderId: string) => {
     e.preventDefault()
     setDraggedOverFolderId(null)
-    if (!companyCode) return
+    if (!company_code) return
     
     let dragData
     try {
@@ -146,68 +156,74 @@ export function useWarehouseDetail(paramsPromise: Promise<{ id: string }>) {
     const actualFolderId = targetFolderId === "all" ? "unassigned" : targetFolderId
     
     try {
-      const itemIds = dragData.ids
-      if (itemIds.length === 1) {
-        const itemRef = doc(db, "Companies", companyCode, "Lists", list_id, "Items", itemIds[0])
-        await updateDoc(itemRef, { folder_id: actualFolderId })
-      } else {
-        const batch = writeBatch(db)
-        itemIds.forEach((id: string) => {
-          const itemRef = doc(db, "Companies", companyCode, "Lists", list_id, "Items", id)
-          batch.update(itemRef, { folder_id: actualFolderId })
+      // 기존 /api/inventory/items PUT의 isMultiMove 분기 재사용 (단일도 배열로 전송)
+      const res = await apiFetch('/api/inventory/items', {
+        method: 'PUT',
+        body: JSON.stringify({
+          company_code,
+          listId: list_id,
+          isMultiMove: true,
+          itemIds: dragData.ids,
+          folderId: actualFolderId
         })
-        await batch.commit()
+      })
+      if (!res.ok) {
+        const errData = await res.json()
+        throw new Error(errData.error || '자재 이동 실패')
       }
-      toast.success(itemIds.length > 1 ? `${itemIds.length}개의 자재를 성공적으로 이동했습니다.` : "자재를 성공적으로 이동했습니다.")
-    } catch (err) {
+      toast.success(dragData.ids.length > 1 ? `${dragData.ids.length}개의 자재를 성공적으로 이동했습니다.` : "자재를 성공적으로 이동했습니다.")
+    } catch (err: any) {
       console.error(err)
-      toast.error("자재 이동에 실패했습니다.")
+      toast.error(err.message || "자재 이동에 실패했습니다.")
     }
   }
 
   const handleSaveFolderName = async (folderId: string) => {
-    if (!editingFolderName.trim() || !companyCode) return
+    if (!editingFolderName.trim() || !company_code) return
     try {
-      await updateDoc(doc(db, "Companies", companyCode, "Lists", list_id, "Folders", folderId), {
-        folder_name: editingFolderName.trim()
+      const res = await apiFetch('/api/inventory/folders', {
+        method: 'PUT',
+        body: JSON.stringify({
+          listId: list_id,
+          folderId,
+          folder_name: editingFolderName.trim()
+        })
       })
+      if (!res.ok) {
+        const errData = await res.json()
+        throw new Error(errData.error || '이름 변경 실패')
+      }
       setEditingFolderId(null)
       toast.success("폴더 이름이 변경되었습니다.")
-    } catch (e) {
-      toast.error("이름 변경 실패")
+    } catch (e: any) {
+      console.error(e)
+      toast.error(e.message || "이름 변경 실패")
     }
   }
 
   const handleDeleteFolder = async () => {
-    if (!deletingFolder || !companyCode) return
+    if (!deletingFolder || !company_code) return
     try {
-      const itemsRef = collection(db, "Companies", companyCode, "Lists", list_id, "Items")
-      const q = query(itemsRef, where("folder_id", "==", deletingFolder.folder_id))
-      const snapshot = await getDocs(q)
-      
-      const batch = writeBatch(db)
-      
-      if (deleteOption === "DELETE_ITEMS") {
-        snapshot.docs.forEach(docSnap => {
-          batch.delete(docSnap.ref)
+      const res = await apiFetch('/api/inventory/folders', {
+        method: 'DELETE',
+        body: JSON.stringify({
+          listId: list_id,
+          folderId: deletingFolder.folder_id,
+          deleteOption
         })
-      } else {
-        snapshot.docs.forEach(docSnap => {
-          batch.update(docSnap.ref, { folder_id: "unassigned" })
-        })
+      })
+      if (!res.ok) {
+        const errData = await res.json()
+        throw new Error(errData.error || '폴더 삭제 실패')
       }
-      
-      await batch.commit()
-      await deleteDoc(doc(db, "Companies", companyCode, "Lists", list_id, "Folders", deletingFolder.folder_id))
-      
       if (selectedFolderId === deletingFolder.folder_id) {
         setSelectedFolderId("all")
       }
       setDeletingFolder(null)
       toast.success("폴더가 삭제되었습니다.")
-    } catch (e) {
+    } catch (e: any) {
       console.error(e)
-      toast.error("폴더 삭제 실패")
+      toast.error(e.message || "폴더 삭제 실패")
     }
   }
 

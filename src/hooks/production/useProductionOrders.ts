@@ -3,8 +3,8 @@
 import { useState, useMemo } from 'react'
 import { db } from '@/lib/firebase'
 import { 
-  collection, updateDoc, doc, 
-  serverTimestamp, writeBatch 
+  collection, 
+  serverTimestamp 
 } from 'firebase/firestore'
 import { toast } from 'sonner'
 import * as XLSX from 'xlsx'
@@ -98,19 +98,26 @@ export function useProductionOrders(
   const handleOrderMove = async (orderId: string, targetWarehouseId: string) => {
     if (!targetWarehouseId) return
     try {
-      const cc = appUser!.company_code
       const whName = warehouses.find(w => w.id === targetWarehouseId)?.name || ''
-      await updateDoc(doc(db, 'Companies', cc, 'ProductionOrders', orderId), {
-        warehouse_id: targetWarehouseId,
-        warehouse_name: whName,
-        updated_at: serverTimestamp()
+      const res = await apiFetch('/api/production/orders', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          orderId,
+          action: 'move',
+          targetWarehouseId,
+          targetWarehouseName: whName
+        })
       })
+      if (!res.ok) {
+        const errData = await res.json()
+        throw new Error(errData.error || '창고 변경 실패')
+      }
       toast.success('생산지시의 작업 창고가 변경되었습니다.')
       setShowOrderMoveModal(null)
       await loadAll()
-    } catch (e) {
+    } catch (e: any) {
       console.error(e)
-      toast.error('창고 변경 실패')
+      toast.error(e.message || '창고 변경 실패')
     }
   }
 
@@ -139,7 +146,7 @@ export function useProductionOrders(
           },
           body: JSON.stringify({
             orderId: order.id,
-            companyCode: cc
+            company_code: cc
           })
         })
 
@@ -159,11 +166,21 @@ export function useProductionOrders(
       }
     } else {
        try {
-         await updateDoc(doc(db, 'Companies', cc, 'ProductionOrders', order.id), { status: next, updated_at: serverTimestamp() })
+         const res = await apiFetch('/api/production/orders', {
+           method: 'PATCH',
+           body: JSON.stringify({
+             orderId: order.id,
+             action: 'start'
+           })
+         })
+         if (!res.ok) {
+           const errData = await res.json()
+           throw new Error(errData.error || '상태 변경 실패')
+         }
          toast.success('생산이 시작되었습니다.')
          await loadAll()
-       } catch (err) {
-         toast.error('상태 변경 실패')
+       } catch (err: any) {
+         toast.error(err.message || '상태 변경 실패')
        } finally {
          setProcessingOrderId(null)
        }
@@ -178,9 +195,7 @@ export function useProductionOrders(
         return
       }
       
-      let successCount = 0
-      const cc = appUser!.company_code
-      const batch = writeBatch(db)
+      const itemsToUpload: any[] = []
       
       data.forEach((row) => {
         const product_name = String(row['제품명'] || row['product_name'] || '').trim()
@@ -189,34 +204,33 @@ export function useProductionOrders(
         const status = String(row['상태'] || row['status'] || 'PLANNED').trim()
 
         if (product_name && quantity > 0) {
-          const docRef = doc(collection(db, 'Companies', cc, 'ProductionOrders'))
-          batch.set(docRef, {
+          itemsToUpload.push({
             product_name,
-            product_code: '',
-            warehouse_id,
-            warehouse_name: warehouse_id === 'ALL' ? '전체 공용' : '',
-            unit: '개',
             quantity,
-            status,
-            materials: [],
-            created_by: appUser!.uid,
-            creator_name: appUser!.user_name || '관리자',
-            created_at: serverTimestamp()
+            warehouse_id,
+            status
           })
-          successCount++
         }
       })
       
-      if (successCount > 0) {
-        await batch.commit()
-        toast.success(`총 ${successCount}건의 데이터가 업로드되었습니다.`)
+      if (itemsToUpload.length > 0) {
+        const res = await apiFetch('/api/production/orders', {
+          method: 'POST',
+          body: JSON.stringify({ items: itemsToUpload })
+        })
+        if (!res.ok) {
+          const errData = await res.json()
+          throw new Error(errData.error || '엑셀 업로드 실패')
+        }
+        const result = await res.json()
+        toast.success(`총 ${result.count}건의 데이터가 업로드되었습니다.`)
         await loadAll()
       } else {
         toast.error("유효한 데이터(제품명, 계획수량)를 찾을 수 없습니다.")
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error(err)
-      toast.error("엑셀 파일 파싱 중 오류가 발생했습니다.")
+      toast.error(err.message || "엑셀 파일 파싱 중 오류가 발생했습니다.")
     }
   }
 

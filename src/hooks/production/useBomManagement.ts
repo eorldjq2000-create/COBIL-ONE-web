@@ -1,8 +1,6 @@
 "use client"
 
 import { useState } from 'react'
-import { db } from '@/lib/firebase'
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore'
 import { toast } from 'sonner'
 import { AppUser } from '@/contexts/AuthContext'
 
@@ -20,7 +18,7 @@ export interface BomFormType {
   materials: BomMaterial[]
 }
 
-export function useBomManagement(appUser: AppUser | null, warehouses: any[], loadAll: () => Promise<void>) {
+export function useBomManagement(appUser: AppUser | null, warehouses: any[], loadAll: () => Promise<void>, apiFetch?: any) {
   const [boms, setBoms] = useState<any[]>([])
   const [showBomForm, setShowBomForm] = useState(false)
   const [showMoveModal, setShowMoveModal] = useState<{ id: string, warehouse_ids: string[] } | null>(null)
@@ -44,25 +42,31 @@ export function useBomManagement(appUser: AppUser | null, warehouses: any[], loa
     if (bomForm.warehouse_ids.length === 0) { toast.error('창고를 1개 이상 선택해주세요.'); return }
     
     try {
-      const cc = appUser!.company_code
       const isAll = bomForm.warehouse_ids.includes('ALL')
       const whNames = isAll ? '전체 공용' : warehouses.filter(w => bomForm.warehouse_ids.includes(w.id)).map(w => w.name).join(', ')
       
-      await addDoc(collection(db, 'Companies', cc, 'BOM'), {
-        product_name: bomForm.product_name,
-        product_code: bomForm.product_code,
-        unit: bomForm.unit,
-        warehouse_ids: bomForm.warehouse_ids,
-        warehouse_name: whNames,
-        materials: validMaterials.map(m => ({ name: m.name, qty: Number(m.qty), unit: m.unit })),
-        created_at: serverTimestamp(),
-        created_by: appUser!.uid,
+      const res = await apiFetch('/api/production/bom', {
+        method: 'POST',
+        body: JSON.stringify({
+          product_name: bomForm.product_name,
+          product_code: bomForm.product_code,
+          unit: bomForm.unit,
+          warehouse_ids: bomForm.warehouse_ids,
+          warehouse_name: whNames,
+          materials: validMaterials.map(m => ({ name: m.name, qty: Number(m.qty), unit: m.unit }))
+        })
       })
+
+      if (!res.ok) {
+        const errData = await res.json()
+        throw new Error(errData.error || '등록 실패')
+      }
+
       toast.success('BOM이 등록되었습니다.')
       setShowBomForm(false)
       setBomForm({ product_name: '', product_code: '', unit: '개', warehouse_ids: [], materials: [{ name: '', qty: '', unit: 'kg' }] })
       await loadAll()
-    } catch (e) { console.error(e); toast.error('등록 실패') }
+    } catch (e: any) { console.error(e); toast.error(e.message || '등록 실패') }
   }
 
   return {

@@ -23,6 +23,11 @@ This version has breaking changes — APIs, conventions, and file structure may 
 2. 고칠 수 없는 패키지와 싸우지 않음 (ESM vs CommonJS 충돌)
 3. 과감한 도려내기와 직접 구현 (Surgical Bypass)
 
+## 코딩 실행 주체 규칙 (No-Exception Antigravity Execution Rule)
+- **원칙**: 실제 코드 작성/수정은 예외 없이 전부 Antigravity(`agy` CLI)가 수행한다. Claude(주 세션이든 서브에이전트든)는 조사·설계·PLAN.md 작성·결과 검수(diff 리뷰, lint/tsc 확인, 커밋)만 담당하고 직접 파일을 고치지 않는다.
+- **적용 범위**: 글로벌 CLAUDE.md의 "1파일·10줄 이하 사소한 수정" 예외 조항은 이 프로젝트(MY-DB)에서는 적용하지 않는다 — 한 줄짜리 오타 수정이라도 PLAN.md를 쓰고 `agy`로 실행한다.
+- **서브에이전트도 동일 적용**: Claude의 Task/Agent 서브에이전트(executor, runner 등)에게 파일 수정을 위임하는 것도 이 규칙 위반이다. 서브에이전트는 조사·검수 용도로만 쓴다.
+
 ## 사전 의견 조율 및 승인 규칙 (Consensus & Approval Rule)
 - **임의 작업 착수 금지**: 새로운 지시나 피드백을 받았을 때, 임의로 설계를 판단하여 코드 변경이나 배포(Git push, Vercel 배포 등)를 성급하게 먼저 실행하지 마세요.
 - **우선 제안 및 합의**: 코딩이나 실질적인 모듈 수정을 진행하기 전에, 사장님과 대화하여 어떻게 변경할 예정인지 구상안을 먼저 설명드리고 의견 조율을 완료한 후, 사장님의 최종 확인(승인)을 얻었을 때만 비로소 코드를 변경하고 빌드/배포를 실행해야 합니다.

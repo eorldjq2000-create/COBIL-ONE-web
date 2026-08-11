@@ -2,12 +2,12 @@
 
 import { useState, useEffect } from "react"
 import { 
-  collection, query, where, getDocs, doc, 
-  runTransaction, serverTimestamp, onSnapshot 
+  collection, query, where, getDocs, onSnapshot 
 } from "firebase/firestore"
 import { db } from "@/lib/firebase"
 import { useAuth } from "@/contexts/AuthContext"
 import { toast } from "sonner"
+import { useApiClient } from "@/lib/apiClient"
 
 export interface Branch {
   list_id: string
@@ -37,6 +37,7 @@ export interface TransferLog {
 
 export function useBranchTransfer() {
   const { appUser, currentViewBranchId } = useAuth()
+  const apiFetch = useApiClient()
   const [branches, setBranches] = useState<Branch[]>([])
   const [fromBranch, setFromBranch] = useState<string>("")
   const [toBranch, setToBranch] = useState<string>("")
@@ -186,73 +187,23 @@ export function useBranchTransfer() {
     setIsSubmitting(true)
 
     try {
-      await runTransaction(db, async (transaction) => {
-        const sourceItemRef = doc(db, "Companies", appUser!.company_code, "Lists", fromBranch, "Items", selectedProduct.item_id)
-        const sourceDoc = await transaction.get(sourceItemRef)
-        
-        if (!sourceDoc.exists()) {
-          throw new Error("출발 창고에 해당 상품이 존재하지 않습니다.")
-        }
-        
-        const currentQty = sourceDoc.data().quantity || 0
-        if (currentQty < transferAmount) {
-          throw new Error(`재고가 부족합니다. (현재 재고: ${currentQty})`)
-        }
-
-        const destQuery = query(
-          collection(db, "Companies", appUser!.company_code, "Lists", toBranch, "Items"),
-          where("sku_code", "==", selectedProduct.sku_code)
-        )
-        const destDocs = await getDocs(destQuery)
-        
-        // 2. 목적지 증가 (있으면 update, 없으면 set)
-        if (!destDocs.empty) {
-          const destItemDoc = destDocs.docs[0]
-          const destItemRef = doc(db, "Companies", appUser!.company_code, "Lists", toBranch, "Items", destItemDoc.id)
-          const destItemSnap = await transaction.get(destItemRef)
-          
-          if (destItemSnap.exists()) {
-            transaction.update(destItemRef, {
-              quantity: (destItemSnap.data().quantity || 0) + transferAmount,
-              updated_at: serverTimestamp()
-            })
-          }
-        } else {
-          // 목적지 창고에 아예 없는 상품이면 새로 생성
-          const newItemRef = doc(collection(db, "Companies", appUser!.company_code, "Lists", toBranch, "Items"))
-          transaction.set(newItemRef, {
-            item_name: selectedProduct.item_name,
-            sku_code: selectedProduct.sku_code,
-            price: selectedProduct.price || 0,
-            quantity: transferAmount,
-            image_url: sourceDoc.data().image_url || "",
-            created_at: serverTimestamp(),
-            updated_at: serverTimestamp(),
-            created_by: appUser!.uid,
-            is_deleted: false
-          })
-        }
-
-        // 1. 소스 감소
-        transaction.update(sourceItemRef, {
-          quantity: currentQty - transferAmount,
-          updated_at: serverTimestamp()
-        })
-
-        // 3. 트랜잭션 로그 기록
-        const logRef = doc(collection(db, "Companies", appUser!.company_code, "Transfer_Logs"))
-        transaction.set(logRef, {
-          from_list_id: fromBranch,
-          to_list_id: toBranch,
-          barcode: selectedProduct.sku_code || "",
-          product_name: selectedProduct.item_name,
-          amount: transferAmount,
-          status: "COMPLETED",
-          created_at: serverTimestamp(),
-          created_by: appUser!.uid,
-          created_by_name: appUser!.user_name
+      const res = await apiFetch('/api/warehouse/branch-transfer', {
+        method: 'POST',
+        body: JSON.stringify({
+          fromListId: fromBranch,
+          toListId: toBranch,
+          itemId: selectedProduct.item_id,
+          sku_code: selectedProduct.sku_code,
+          item_name: selectedProduct.item_name,
+          price: selectedProduct.price,
+          amount: transferAmount
         })
       })
+
+      if (!res.ok) {
+        const errData = await res.json()
+        throw new Error(errData.error || '재고 이동 중 오류가 발생했습니다.')
+      }
 
       toast.success("재고 이동이 완료되었습니다.")
       setTransferAmount(0)

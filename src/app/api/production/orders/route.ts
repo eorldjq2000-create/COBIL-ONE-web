@@ -1,0 +1,111 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { verifyUser } from '@/lib/api-auth';
+import { getAdminDb } from '@/lib/firebase-admin';
+import { FieldValue } from 'firebase-admin/firestore';
+
+export async function PATCH(request: NextRequest) {
+  const authResult = await verifyUser(request);
+  if (authResult.error || !authResult.userData) {
+    return NextResponse.json(
+      { error: authResult.error || 'Unauthorized' },
+      { status: authResult.status || 401 }
+    );
+  }
+
+  const company_code = authResult.userData.company_code;
+  try {
+    const { orderId, action, targetWarehouseId, targetWarehouseName } = await request.json();
+
+    if (!orderId || !action) {
+      return NextResponse.json({ error: 'Missing required parameters' }, { status: 400 });
+    }
+
+    const adminDb = getAdminDb();
+    const orderRef = adminDb.collection('Companies').doc(company_code).collection('ProductionOrders').doc(orderId);
+
+    if (action === 'move') {
+      if (!targetWarehouseId) {
+        return NextResponse.json({ error: 'targetWarehouseId is required for move action' }, { status: 400 });
+      }
+      await orderRef.update({
+        warehouse_id: targetWarehouseId,
+        warehouse_name: targetWarehouseName || '',
+        updated_at: FieldValue.serverTimestamp()
+      });
+      return NextResponse.json({ success: true, message: '작업 창고가 변경되었습니다.' });
+    } else if (action === 'start') {
+      await orderRef.update({
+        status: 'IN_PROGRESS',
+        updated_at: FieldValue.serverTimestamp()
+      });
+      return NextResponse.json({ success: true, message: '생산이 시작되었습니다.' });
+    } else {
+      return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
+    }
+  } catch (error: any) {
+    console.error('[API /api/production/orders PATCH Error]', error);
+    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  const authResult = await verifyUser(request);
+  if (authResult.error || !authResult.userData) {
+    return NextResponse.json(
+      { error: authResult.error || 'Unauthorized' },
+      { status: authResult.status || 401 }
+    );
+  }
+
+  const company_code = authResult.userData.company_code;
+  const uid = authResult.uid;
+  const userName = authResult.userData.user_name || '관리자';
+
+  try {
+    const { items } = await request.json();
+
+    if (!Array.isArray(items) || items.length === 0) {
+      return NextResponse.json({ error: 'items array is required' }, { status: 400 });
+    }
+
+    const adminDb = getAdminDb();
+    const batch = adminDb.batch();
+    const ordersCol = adminDb.collection('Companies').doc(company_code).collection('ProductionOrders');
+
+    let count = 0;
+    for (const item of items) {
+      const product_name = String(item.product_name || '').trim();
+      const quantity = Number(item.quantity) || 0;
+      const warehouse_id = String(item.warehouse_id || '').trim();
+      const status = String(item.status || 'PLANNED').trim();
+
+      if (product_name && quantity > 0) {
+        const newRef = ordersCol.doc();
+        batch.set(newRef, {
+          product_name,
+          product_code: '',
+          warehouse_id,
+          warehouse_name: warehouse_id === 'ALL' ? '전체 공용' : '',
+          unit: '개',
+          quantity,
+          status,
+          materials: [],
+          created_by: uid,
+          creator_name: userName,
+          created_at: FieldValue.serverTimestamp()
+        });
+        count++;
+      }
+    }
+
+    if (count === 0) {
+      return NextResponse.json({ error: '유효한 항목이 없습니다.' }, { status: 400 });
+    }
+
+    await batch.commit();
+    return NextResponse.json({ success: true, count, message: `${count}건의 생산지시가 등록되었습니다.` });
+  } catch (error: any) {
+    console.error('[API /api/production/orders POST Error]', error);
+    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+  }
+}

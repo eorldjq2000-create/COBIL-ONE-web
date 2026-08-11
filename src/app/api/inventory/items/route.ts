@@ -19,40 +19,40 @@ export async function POST(req: NextRequest) {
   try {
     const decodedToken = await verifyAuth(req);
     const body = await req.json();
-    const { companyCode, listId, folderId, ...itemData } = body;
+    const { company_code, listId, folderId, ...itemData } = body;
 
-    if (!companyCode || !listId || !folderId || !itemData.item_name) {
+    if (!company_code || !listId || !folderId || !itemData.item_name) {
       return NextResponse.json({ success: false, error: "Missing required fields" }, { status: 400 });
     }
 
     const userDoc = await adminDb.collection("Users").doc(decodedToken.uid).get();
-    if (userDoc.data()?.company_code !== companyCode) {
+    if (userDoc.data()?.company_code !== company_code) {
       return NextResponse.json({ success: false, error: "Forbidden: Company code mismatch" }, { status: 403 });
     }
 
     const batch = adminDb.batch();
-    const docRef = adminDb.collection("Companies").doc(companyCode).collection("Lists").doc(listId).collection("Items").doc();
+    const docRef = adminDb.collection("Companies").doc(company_code).collection("Lists").doc(listId).collection("Items").doc();
     const userData = userDoc.data();
     const userName = userData?.user_name || userData?.name || decodedToken.email || "시스템 사용자";
 
     batch.set(docRef, {
       ...itemData,
       folder_id: folderId,
-      company_code: companyCode,
-      isDeleted: false,
+      company_code: company_code,
+      is_deleted: false,
       created_at: FieldValue.serverTimestamp(),
       updated_at: FieldValue.serverTimestamp()
     });
 
     const initQty = Number(itemData.quantity || 0);
     if (initQty > 0) {
-      const txRef = adminDb.collection("Companies").doc(companyCode).collection("Inventory_Transactions").doc();
+      const txRef = adminDb.collection("Companies").doc(company_code).collection("Inventory_Transactions").doc();
       const now = new Date();
       const kstDate = new Date(now.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
       const kstMonth = kstDate.slice(0, 7);
 
       batch.set(txRef, {
-        company_code: companyCode,
+        company_code: company_code,
         branch_id: userData?.branch || "공통",
         list_id: listId,
         folder_id: folderId,
@@ -82,14 +82,14 @@ export async function PUT(req: NextRequest) {
   try {
     const decodedToken = await verifyAuth(req);
     const body = await req.json();
-    const { companyCode, listId, itemId, updateData, isMultiMove } = body;
+    const { company_code, listId, itemId, updateData, isMultiMove } = body;
 
-    if (!companyCode || !listId || (!itemId && !isMultiMove)) {
+    if (!company_code || !listId || (!itemId && !isMultiMove)) {
       return NextResponse.json({ success: false, error: "Missing required fields" }, { status: 400 });
     }
 
     const userDoc = await adminDb.collection("Users").doc(decodedToken.uid).get();
-    if (userDoc.data()?.company_code !== companyCode) {
+    if (userDoc.data()?.company_code !== company_code) {
       return NextResponse.json({ success: false, error: "Forbidden: Company code mismatch" }, { status: 403 });
     }
 
@@ -97,14 +97,14 @@ export async function PUT(req: NextRequest) {
       const { itemIds, folderId } = body;
       const batch = adminDb.batch();
       itemIds.forEach((id: string) => {
-        const ref = adminDb.collection("Companies").doc(companyCode).collection("Lists").doc(listId).collection("Items").doc(id);
+        const ref = adminDb.collection("Companies").doc(company_code).collection("Lists").doc(listId).collection("Items").doc(id);
         batch.update(ref, { folder_id: folderId, updated_at: FieldValue.serverTimestamp() });
       });
       await batch.commit();
       return NextResponse.json({ success: true, message: "Items moved successfully" }, { status: 200 });
     }
 
-    const docRef = adminDb.collection("Companies").doc(companyCode).collection("Lists").doc(listId).collection("Items").doc(itemId);
+    const docRef = adminDb.collection("Companies").doc(company_code).collection("Lists").doc(listId).collection("Items").doc(itemId);
     await docRef.update({
       ...updateData,
       updated_at: FieldValue.serverTimestamp()
@@ -120,20 +120,20 @@ export async function DELETE(req: NextRequest) {
   try {
     const decodedToken = await verifyAuth(req);
     const body = await req.json();
-    const { companyCode, listId, itemId } = body;
+    const { company_code, listId, itemId } = body;
 
-    if (!companyCode || !listId || !itemId) {
+    if (!company_code || !listId || !itemId) {
       return NextResponse.json({ success: false, error: "Missing required fields" }, { status: 400 });
     }
 
     const userDoc = await adminDb.collection("Users").doc(decodedToken.uid).get();
-    if (userDoc.data()?.company_code !== companyCode) {
+    if (userDoc.data()?.company_code !== company_code) {
       return NextResponse.json({ success: false, error: "Forbidden: Company code mismatch" }, { status: 403 });
     }
 
-    const docRef = adminDb.collection("Companies").doc(companyCode).collection("Lists").doc(listId).collection("Items").doc(itemId);
+    const docRef = adminDb.collection("Companies").doc(company_code).collection("Lists").doc(listId).collection("Items").doc(itemId);
     await docRef.update({
-      isDeleted: true,
+      is_deleted: true,
       deletedAt: FieldValue.serverTimestamp(),
       updated_at: FieldValue.serverTimestamp(),
       deletedBy: decodedToken.uid

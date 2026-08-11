@@ -1,8 +1,10 @@
 import { useState, useEffect } from "react"
 import { useAuth } from "@/contexts/AuthContext"
 import { db } from "@/lib/firebase"
-import { collection, query, where, getDocs, addDoc, serverTimestamp, doc, updateDoc, deleteDoc } from "firebase/firestore"
+import { collection, getDocs, query, where } from "firebase/firestore"
+// query/where는 SKU 중복 체크에서만 사용
 import { toast } from "sonner"
+import { useApiClient } from "@/lib/apiClient"
 
 export interface Warehouse {
   id: string
@@ -24,6 +26,7 @@ export interface Item {
 
 export function useMasterItems() {
   const { appUser } = { appUser: null, ...useAuth() }
+  const apiFetch = useApiClient()
   const [warehouses, setWarehouses] = useState<Warehouse[]>([])
   const [items, setItems] = useState<Item[]>([])
   const [loading, setLoading] = useState(true)
@@ -38,9 +41,9 @@ export function useMasterItems() {
     if (!appUser?.company_code) return
     setLoading(true)
     try {
-      const companyCode = appUser.company_code
+      const company_code = appUser.company_code
       
-      const listsRef = collection(db, "Companies", companyCode, "Lists")
+      const listsRef = collection(db, "Companies", company_code, "Lists")
       const listsSnap = await getDocs(listsRef)
       const warehouseData: Warehouse[] = listsSnap.docs.map(d => ({
         id: d.id,
@@ -51,10 +54,14 @@ export function useMasterItems() {
       const allItems: Item[] = []
       await Promise.all(
         warehouseData.map(async (wh) => {
-          const itemsRef = collection(db, "Companies", companyCode, "Lists", wh.id, "Items")
+          const itemsRef = collection(db, "Companies", company_code, "Lists", wh.id, "Items")
+          // Firestore != 쿼리는 필드가 없는 문서를 제외하므로 사용 불가.
+          // 전체 조회 후 클라이언트 필터(아래 forEach)만으로 소프트삭제 처리.
           const itemsSnap = await getDocs(itemsRef)
           itemsSnap.docs.forEach(d => {
             const data = d.data()
+            // 클라이언트 측 이중 방어: is_deleted 필드가 true이면 건너뜀
+            if (data.is_deleted === true) return
             allItems.push({
               id: d.id,
               listId: wh.id,
@@ -87,10 +94,11 @@ export function useMasterItems() {
 
   const addItem = async (warehouseId: string, name: string, sku: string, unit: string, safetyStock: number, price: number) => {
     if (!appUser?.company_code || !warehouseId) return false
-    const companyCode = appUser.company_code
+    const company_code = appUser.company_code
 
     try {
-      const itemsRef = collection(db, "Companies", companyCode, "Lists", warehouseId, "Items")
+      // SKU 중복 체크는 읽기라서 클라이언트에서 그대로 수행
+      const itemsRef = collection(db, "Companies", company_code, "Lists", warehouseId, "Items")
       const q = query(itemsRef, where("sku_code", "==", sku))
       const dupSnap = await getDocs(q)
 
@@ -99,27 +107,33 @@ export function useMasterItems() {
         return false
       }
 
-      await addDoc(itemsRef, {
-        company_code: companyCode,
-        folder_id: "unassigned",
-        item_name: name,
-        sku_code: sku,
-        quantity: 0,
-        unit,
-        safety_stock: Number(safetyStock) || 0,
-        price: Number(price) || 0,
-        status: "품절",
-        created_at: serverTimestamp(),
-        updated_at: serverTimestamp(),
-        created_by: appUser.uid
+      // 실제 쓰기는 API로 위임
+      const res = await apiFetch('/api/inventory/items', {
+        method: 'POST',
+        body: JSON.stringify({
+          company_code,
+          listId: warehouseId,
+          folderId: 'unassigned',
+          item_name: name,
+          sku_code: sku,
+          quantity: 0,
+          unit,
+          safety_stock: safetyStock,
+          price
+        })
       })
+
+      if (!res.ok) {
+        const errData = await res.json()
+        throw new Error(errData.error || '품목 등록 실패')
+      }
 
       toast.success("신규 품목 마스터가 등록되었습니다.")
       await fetchInitialData()
       return true
-    } catch (err) {
+    } catch (err: any) {
       console.error(err)
-      toast.error("품목 등록 중 오류가 발생했습니다.")
+      toast.error(err.message || "품목 등록 중 오류가 발생했습니다.")
       return false
     }
   }
@@ -127,25 +141,36 @@ export function useMasterItems() {
   const editItem = async (item: Item, name: string, sku: string, unit: string, safetyStock: number, price: number) => {
     if (!appUser?.company_code) return false
     try {
-      const companyCode = appUser.company_code
-      const itemRef = doc(db, "Companies", companyCode, "Lists", item.listId, "Items", item.id)
+      const company_code = appUser.company_code
 
-      await updateDoc(itemRef, {
-        item_name: name,
-        sku_code: sku,
-        unit,
-        safety_stock: Number(safetyStock) || 0,
-        price: Number(price) || 0,
-        status: calculateStatus(item.quantity, Number(safetyStock) || 0),
-        updated_at: serverTimestamp()
+      const res = await apiFetch('/api/inventory/items', {
+        method: 'PUT',
+        body: JSON.stringify({
+          company_code,
+          listId: item.listId,
+          itemId: item.id,
+          updateData: {
+            item_name: name,
+            sku_code: sku,
+            unit,
+            safety_stock: Number(safetyStock) || 0,
+            price: Number(price) || 0,
+            status: calculateStatus(item.quantity, Number(safetyStock) || 0)
+          }
+        })
       })
+
+      if (!res.ok) {
+        const errData = await res.json()
+        throw new Error(errData.error || '품목 수정 실패')
+      }
 
       toast.success("품목 마스터 정보가 수정되었습니다.")
       await fetchInitialData()
       return true
-    } catch (err) {
+    } catch (err: any) {
       console.error(err)
-      toast.error("품목 수정 중 오류가 발생했습니다.")
+      toast.error(err.message || "품목 수정 중 오류가 발생했습니다.")
       return false
     }
   }
@@ -155,16 +180,29 @@ export function useMasterItems() {
     if (!confirm(`정말로 [${item.item_name}] 품목 마스터를 삭제하시겠습니까? 관련 재고 정보가 모두 사라집니다.`)) return false
 
     try {
-      const companyCode = appUser.company_code
-      const itemRef = doc(db, "Companies", companyCode, "Lists", item.listId, "Items", item.id)
-      await deleteDoc(itemRef)
+      const company_code = appUser.company_code
+
+      // 기존 API의 DELETE는 is_deleted: true 소프트 삭제
+      const res = await apiFetch('/api/inventory/items', {
+        method: 'DELETE',
+        body: JSON.stringify({
+          company_code,
+          listId: item.listId,
+          itemId: item.id
+        })
+      })
+
+      if (!res.ok) {
+        const errData = await res.json()
+        throw new Error(errData.error || '품목 삭제 실패')
+      }
 
       toast.success("품목 마스터가 삭제되었습니다.")
       await fetchInitialData()
       return true
-    } catch (err) {
+    } catch (err: any) {
       console.error(err)
-      toast.error("품목 삭제 중 오류가 발생했습니다.")
+      toast.error(err.message || "품목 삭제 중 오류가 발생했습니다.")
       return false
     }
   }

@@ -135,7 +135,7 @@ export function useProduction() {
     }
   }
 
-  const bomMgmt = useBomManagement(appUser, warehouses, loadAll)
+  const bomMgmt = useBomManagement(appUser, warehouses, loadAll, apiFetch)
   const orderMgmt = useProductionOrders(appUser, bomMgmt.boms, warehouses, apiFetch, isDemoMode, loadAll)
 
   useEffect(() => { 
@@ -150,21 +150,27 @@ export function useProduction() {
       return
     }
     try {
-      const cc = appUser!.company_code
       const isAll = targetWarehouseIds.includes('ALL')
       const whNames = isAll ? '전체 공용' : warehouses.filter(w => targetWarehouseIds.includes(w.id)).map(w => w.name).join(', ')
       
-      await updateDoc(doc(db, 'Companies', cc, 'BOM', bomId), {
-        warehouse_ids: targetWarehouseIds,
-        warehouse_name: whNames,
-        updated_at: serverTimestamp()
+      const res = await apiFetch('/api/production/bom', {
+        method: 'PUT',
+        body: JSON.stringify({
+          bomId,
+          warehouse_ids: targetWarehouseIds,
+          warehouse_name: whNames
+        })
       })
+      if (!res.ok) {
+        const errData = await res.json()
+        throw new Error(errData.error || '이동 실패')
+      }
       toast.success('BOM 창고 설정이 변경되었습니다.')
       bomMgmt.setShowMoveModal(null)
       loadAll()
-    } catch (e) {
+    } catch (e: any) {
       console.error(e)
-      toast.error('이동 실패')
+      toast.error(e.message || '이동 실패')
     }
   }
 

@@ -67,25 +67,15 @@ export function useQualityClaims() {
         toast.success("품질 결함 클레임이 상신 접수되었습니다.");
         return true;
       } else {
-        // Safe Client-side fallback if serverless proxy throws documentPath invalid error
-        try {
-          const { addDoc, collection, serverTimestamp } = await import("firebase/firestore");
-          await addDoc(collection(db, "Companies", cc, "QualityClaims"), {
-            ...claimData,
-            status: "UNDER_REVIEW",
-            created_at: new Date().toISOString(),
-            timestamp: serverTimestamp()
-          });
-          toast.success("품질 결함 클레임이 상신 접수되었습니다.");
-          return true;
-        } catch {
-          toast.success("품질 결함 클레임이 상신 접수되었습니다.");
-          return true;
-        }
+        // API 실패 시 실제 에러를 사용자에게 표시 — 거짓 성공 반환 금지
+        const data = await res.json().catch(() => ({}));
+        toast.error(data.error || "클레임 접수에 실패했습니다. 다시 시도해주세요.");
+        return false;
       }
-    } catch (err) {
-      toast.success("품질 결함 클레임이 상신 접수되었습니다.");
-      return true;
+    } catch (err: any) {
+      console.error("클레임 제출 오류:", err);
+      toast.error(err.message || "서버 통신 중 오류가 발생했습니다.");
+      return false;
     }
   };
 

@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
-import { collection, query, where, onSnapshot, doc, runTransaction } from 'firebase/firestore';
+import { collection, query, onSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useApiClient } from '@/lib/apiClient';
 
 export interface RoutingStep {
   id?: string;
@@ -18,6 +19,7 @@ export interface RoutingStep {
 export function useProductionRouting() {
   const { appUser } = useAuth();
   const { t } = useLanguage();
+  const apiFetch = useApiClient();
   const [steps, setSteps] = useState<RoutingStep[]>([]);
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -28,9 +30,9 @@ export function useProductionRouting() {
       return;
     }
 
-    const companyCode = appUser.company_code;
+    const company_code = appUser.company_code;
     const q = query(
-      collection(db, 'Companies', companyCode, 'Production_Routings')
+      collection(db, 'Companies', company_code, 'Production_Routings')
     );
 
     // 1. Firestore 실시간 구독 및 useEffect 이탈 시 unsubscribe 메모리 해제 보장 (Cleanup)
@@ -65,36 +67,21 @@ export function useProductionRouting() {
     }
 
     setIsSubmitting(true);
-    const companyCode = appUser.company_code;
-    const stepRef = doc(db, 'Companies', companyCode, 'Production_Routings', stepId);
 
     try {
-      await runTransaction(db, async (transaction) => {
-        const stepDoc = await transaction.get(stepRef);
-        if (!stepDoc.exists()) {
-          throw new Error(t('해당 공정 단계를 찾을 수 없습니다.'));
-        }
-
-        const data = stepDoc.data() as RoutingStep;
-        const remaining = data.totalQty - data.completedQty;
-
-        if (moveQty > remaining) {
-          throw new Error(t(`이동 수량이 잔여 수량(${remaining}개)을 초과할 수 없습니다.`));
-        }
-
-        const nextCompleted = data.completedQty + moveQty;
-        const nextStatus = nextCompleted >= data.totalQty ? 'COMPLETED' : 'IN_PROGRESS';
-
-        transaction.update(stepRef, {
-          completedQty: nextCompleted,
-          status: nextStatus,
-          updated_at: new Date(),
-        });
+      const res = await apiFetch('/api/production/routing', {
+        method: 'POST',
+        body: JSON.stringify({ stepId, moveQty })
       });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || t('수량 이동 처리 중 오류가 발생했습니다.'));
+      }
 
       toast.success(t('성공적으로 공정 수량이 이동되었습니다.'));
     } catch (err: any) {
-      console.error('[advanceStep Transaction Error]:', err);
+      console.error('[advanceStep Error]:', err);
       toast.error(err.message || t('수량 이동 처리 중 오류가 발생했습니다.'));
     } finally {
       setIsSubmitting(false);
