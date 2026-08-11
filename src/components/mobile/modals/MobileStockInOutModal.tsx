@@ -17,7 +17,7 @@ export function MobileStockInOutModal({ isOpen, onClose }: QuickModalProps) {
   const { t } = useLanguage();
   const { appUser } = useAuth();
   const { submitting, executeStockTransaction } = useStockInOutTransaction();
-  const [materialCode, setMaterialCode] = useState('MAT-001');
+  const [materialCode, setMaterialCode] = useState('');
   const [qty, setQty] = useState('1');
   const [type, setType] = useState<'IN' | 'OUT'>('IN');
   const [isScannerOpen, setIsScannerOpen] = useState(false);

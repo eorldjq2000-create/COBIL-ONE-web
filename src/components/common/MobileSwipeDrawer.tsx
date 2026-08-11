@@ -3,10 +3,13 @@
 import React, { useState, useEffect } from "react";
 import { ChevronUp, FileCheck, Clock, MessageSquare, X } from "lucide-react";
 import Link from "next/link";
+import { useParams } from "next/navigation";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function MobileSwipeDrawer() {
   const { t } = useLanguage();
+  const params = useParams();
+  const lang = (params?.lang as string) || "ko";
   const [isOpen, setIsOpen] = useState(false);
   const [startY, setStartY] = useState<number | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -67,7 +70,7 @@ export default function MobileSwipeDrawer() {
 
           <div className="grid grid-cols-3 gap-2">
             <Link 
-              href="/approval?tab=pending"
+              href={`/${lang}/approval?tab=pending`}
               onClick={() => setIsOpen(false)}
               className="flex flex-col items-center justify-center p-3 bg-blue-50 dark:bg-blue-950/40 rounded-xl border border-blue-100 dark:border-blue-900/50 hover:bg-blue-100 transition-colors"
             >
@@ -76,7 +79,7 @@ export default function MobileSwipeDrawer() {
             </Link>
 
             <Link 
-              href="/hr?tab=attendance"
+              href={`/${lang}/hr?tab=attendance`}
               onClick={() => setIsOpen(false)}
               className="flex flex-col items-center justify-center p-3 bg-emerald-50 dark:bg-emerald-950/40 rounded-xl border border-emerald-100 dark:border-emerald-900/50 hover:bg-emerald-100 transition-colors"
             >
@@ -85,7 +88,7 @@ export default function MobileSwipeDrawer() {
             </Link>
 
             <Link 
-              href="/board/notice"
+              href={`/${lang}/board/notice`}
               onClick={() => setIsOpen(false)}
               className="flex flex-col items-center justify-center p-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-100 dark:border-amber-900/50 hover:bg-amber-100 transition-colors"
             >

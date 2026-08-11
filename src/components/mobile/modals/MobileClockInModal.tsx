@@ -25,7 +25,7 @@ export function MobileClockInModal({ isOpen, onClose }: QuickModalProps) {
   const handleClockInSubmit = async () => {
     try {
       setGpsError(false);
-      await executeClockIn(overrideReason);
+      await executeClockIn(overrideReason, selectedBranch);
       toast.success(t('정상적으로 출퇴근 체크가 완료되었습니다.'));
       onClose();
     } catch (err) {

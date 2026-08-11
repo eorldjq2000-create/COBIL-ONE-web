@@ -4,13 +4,15 @@ import React, { useState, useMemo } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { Search, Lock, ShieldAlert, ChevronRight, Box, CreditCard, Calculator, FolderTree, Users, FileCheck, HelpCircle } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useParams } from 'next/navigation';
 import Fuse from 'fuse.js';
 import { searchableShortcuts, SearchItem } from '@/data/searchableShortcuts';
 import { hasPermission } from '@/utils/permissions';
 
 export default function MobileSearch() {
-  const { t, lang } = useLanguage();
+  const { t } = useLanguage();
+  const params = useParams();
+  const lang = (params?.lang as string) || "ko";
   const { appUser } = useAuth();
   const router = useRouter();
   const [query, setQuery] = useState('');

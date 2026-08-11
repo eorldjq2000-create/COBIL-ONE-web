@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { useParams } from "next/navigation";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFinanceDashboard } from "@/hooks/useFinanceDashboard";
@@ -32,7 +33,9 @@ import { collection, query, where, getDocs, doc, getDoc, limit } from "firebase/
 import { db } from "@/lib/firebase";
 
 export default function MobileDashboardPage() {
-  const { t, lang, formatCurrency } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
+  const params = useParams();
+  const lang = (params?.lang as string) || "ko";
   const { appUser } = useAuth();
   const { accumRevenue, netIncome, expectedReceivables, loading: financeLoading } = useFinanceDashboard();
   
@@ -149,7 +152,7 @@ export default function MobileDashboardPage() {
               ? `예상 미수금 ₩${expectedReceivables.toLocaleString()} 회수가 시급합니다.`
               : `현재 미수금 없이 정상적으로 관리되고 있습니다.`}
           </p>
-          <Link href={`/${lang}/mobile/reports`} prefetch={false} className="inline-flex items-center gap-1.5 text-xs font-bold bg-white/20 hover:bg-white/30 backdrop-blur-md px-3.5 py-1.5 rounded-full transition-colors">
+          <Link href={`/${lang}/finance`} prefetch={false} className="inline-flex items-center gap-1.5 text-xs font-bold bg-white/20 hover:bg-white/30 backdrop-blur-md px-3.5 py-1.5 rounded-full transition-colors">
             <span>자세히 보기</span>
             <ArrowUpRight className="w-3.5 h-3.5" />
           </Link>
@@ -160,7 +163,7 @@ export default function MobileDashboardPage() {
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-neutral-500 uppercase tracking-wider">재무 현황</h2>
-              <Link href={`/${lang}/mobile/finance`} prefetch={false} className="text-xs font-bold text-blue-600 flex items-center">
+              <Link href={`/${lang}/finance`} prefetch={false} className="text-xs font-bold text-blue-600 flex items-center">
                 전체보기 <ChevronRight className="w-3.5 h-3.5" />
               </Link>
             </div>
@@ -285,7 +288,7 @@ export default function MobileDashboardPage() {
 
             {/* 5. 전자결재 (Approval) */}
             <Link 
-              href={`/${lang}/mobile/approval`} 
+              href={`/${lang}/approval`} 
               prefetch={false} 
               className="flex flex-col items-center justify-center p-3.5 bg-white dark:bg-neutral-900 border border-neutral-200/80 dark:border-neutral-800 rounded-2xl min-h-[88px] active:scale-95 transition-all shadow-sm hover:border-amber-300"
             >
