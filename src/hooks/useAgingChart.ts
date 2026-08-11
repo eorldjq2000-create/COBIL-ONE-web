@@ -4,8 +4,9 @@ import { useState, useEffect } from 'react';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase";
-import { collection, query, onSnapshot, orderBy, doc, writeBatch, serverTimestamp } from "firebase/firestore";
+import { collection, query, onSnapshot, orderBy } from "firebase/firestore";
 import { toast } from "react-hot-toast";
+import { useApiClient } from "@/lib/apiClient";
 
 export interface AgingBucket {
   period: string;
@@ -23,6 +24,7 @@ export interface Receivable {
 export function useAgingChart() {
   const { t, formatCurrency } = useLanguage();
   const { appUser } = useAuth();
+  const apiFetch = useApiClient();
 
   const [receivables, setReceivables] = useState<Receivable[]>([]);
   const [loading, setLoading] = useState(true);
@@ -103,25 +105,19 @@ export function useAgingChart() {
       return;
     }
     try {
-      const batch = writeBatch(db);
-      const journalRef = doc(collection(db, "Companies", appUser.company_code, "JournalEntries"));
-      
-      batch.set(journalRef, {
-        date: new Date().toISOString().split("T")[0],
-        title: "기말 대손충당금 결산 분개",
-        debit: totalAllowance,
-        credit: totalAllowance,
-        debitAccount: "대손상각비",
-        creditAccount: "대손충당금",
-        status: "APPROVED",
-        created_at: serverTimestamp(),
-        created_by: appUser.user_name || "담당자"
+      const response = await apiFetch('/api/finance/aging/journal', {
+        method: 'POST',
+        body: JSON.stringify({ totalAllowance })
       });
 
-      await batch.commit();
+      if (!response.ok) {
+        const resData = await response.json().catch(() => ({}));
+        throw new Error(resData.error || 'API call failed');
+      }
+
       toast.success(t(`[결산 전표 발행 완료] 대손충당금 ${formatCurrency(totalAllowance)} 분개가 기안되었습니다.`));
     } catch (err: any) {
-      console.error("Failed to commit journal entry batch:", err);
+      console.error("Failed to commit journal entry:", err);
       toast.error(t('전표 발행 중 오류가 발생했습니다.'));
     }
   };

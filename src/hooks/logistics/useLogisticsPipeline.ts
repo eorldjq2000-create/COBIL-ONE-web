@@ -6,6 +6,7 @@ import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useApiClient } from "@/lib/apiClient";
 
 export interface PipelineOrder {
   id: string;
@@ -31,6 +32,7 @@ export interface PipelinePurchaseOrder {
 export function useLogisticsPipeline() {
   const { appUser } = useAuth();
   const { t } = useLanguage();
+  const apiFetch = useApiClient();
   
   const [pendingShipments, setPendingShipments] = useState<PipelineOrder[]>([]);
   const [pendingReceipts, setPendingReceipts] = useState<PipelinePurchaseOrder[]>([]);
@@ -45,13 +47,13 @@ export function useLogisticsPipeline() {
       return;
     }
 
-    const companyCode = appUser.company_code;
+    const company_code = appUser.company_code;
 
     // 1. 출하 대기열 (수주 확정 및 진행 건)
-    const ordersRef = collection(db, 'Companies', companyCode, 'Orders');
+    const ordersRef = collection(db, 'Companies', company_code, 'Orders');
     const ordersQuery = query(
-      ordersRef, 
-      where("company_code", "==", companyCode),
+      ordersRef,
+      where("company_code", "==", company_code),
       where("status", "in", ["CONFIRMED", "PROCESSING", "PICKING"])
     );
     
@@ -70,10 +72,10 @@ export function useLogisticsPipeline() {
     });
 
     // 2. 입고 대기열 (발주 확정, 진행 및 가입고건)
-    const posRef = collection(db, 'Companies', companyCode, 'PurchaseOrders');
+    const posRef = collection(db, 'Companies', company_code, 'PurchaseOrders');
     const posQuery = query(
       posRef,
-      where("company_code", "==", companyCode),
+      where("company_code", "==", company_code),
       where("status", "in", ["CONFIRMED", "RECEIVED", "PROCESSING"])
     );
 
@@ -100,12 +102,20 @@ export function useLogisticsPipeline() {
   const processShipment = async (orderId: string) => {
     if (!appUser?.company_code) return;
     try {
-      const orderRef = doc(db, 'Companies', appUser.company_code, 'Orders', orderId);
-      await updateDoc(orderRef, { status: 'SHIPPED', shipped_at: new Date() });
+      const response = await apiFetch('/api/logistics/pipeline', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'ship', orderId })
+      });
+
+      if (!response.ok) {
+        const resData = await response.json().catch(() => ({}));
+        throw new Error(resData.error || t("출하 처리에 실패했습니다."));
+      }
+
       toast.success(t("출하 완료 처리되었습니다."));
     } catch (error: any) {
       console.error(error);
-      toast.error(t("출하 처리에 실패했습니다."));
+      toast.error(error.message || t("출하 처리에 실패했습니다."));
     }
   };
 
@@ -114,27 +124,26 @@ export function useLogisticsPipeline() {
     if (!appUser?.company_code) return;
     
     try {
-      await runTransaction(db, async (transaction) => {
-        const poRef = doc(db, 'Companies', appUser.company_code!, 'PurchaseOrders', po.id);
-        const invRef = doc(db, 'Companies', appUser.company_code!, 'Inventory_Lists', po.product_id);
-        
-        // 1. 재고 증가 (단, Inventory_Lists 문서가 존재한다고 가정. 없으면 setDoc이 필요하지만 여기선 생략 또는 에러처리)
-        transaction.update(invRef, {
-          quantity: increment(passedQty)
-        });
-
-        // 2. 발주 상태 업데이트
-        transaction.update(poRef, {
-          status: 'INSPECTED',
-          received_quantity: increment(passedQty + failedQty),
-          inspected_at: new Date(),
-          defect_quantity: increment(failedQty)
-        });
+      const response = await apiFetch('/api/logistics/pipeline', {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'receipt',
+          poId: po.id,
+          productId: po.product_id,
+          passedQty,
+          failedQty
+        })
       });
+
+      if (!response.ok) {
+        const resData = await response.json().catch(() => ({}));
+        throw new Error(resData.error || t("검수 처리 중 트랜잭션 오류가 발생했습니다."));
+      }
+
       toast.success(t("입고 및 검수가 성공적으로 재고에 반영되었습니다."));
     } catch (error: any) {
       console.error(error);
-      toast.error(t("검수 처리 중 트랜잭션 오류가 발생했습니다."));
+      toast.error(error.message || t("검수 처리 중 트랜잭션 오류가 발생했습니다."));
     }
   };
 

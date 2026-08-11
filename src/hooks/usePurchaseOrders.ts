@@ -54,14 +54,14 @@ export function usePurchaseOrders() {
 
   useEffect(() => {
     if (!appUser?.company_code) return
-    const companyCode = appUser.company_code
+    const company_code = appUser.company_code
 
     // Firestore Security Rules limit reads based on Custom Claims, so frontend query is simplified.
     // However, we still supply the correct where clause for good measure if needed.
     const isHQ = RankWeight[appUser.rank || '사원'] >= 50 || appUser.role === 'master'
-    const qOrders = isHQ 
-      ? query(collection(db, "Companies", companyCode, "PurchaseOrders"), orderBy("created_at", "desc"), limit(200))
-      : query(collection(db, "Companies", companyCode, "PurchaseOrders"), where("branch", "==", appUser.branch || 'HQ'), orderBy("created_at", "desc"), limit(200))
+    const qOrders = isHQ
+      ? query(collection(db, "Companies", company_code, "PurchaseOrders"), orderBy("created_at", "desc"), limit(200))
+      : query(collection(db, "Companies", company_code, "PurchaseOrders"), where("branch", "==", appUser.branch || 'HQ'), orderBy("created_at", "desc"), limit(200))
 
     const unsubOrders = onSnapshot(qOrders, (snapshot) => {
       const ordersData = snapshot.docs.map(d => {
@@ -148,109 +148,51 @@ export function usePurchaseOrders() {
   }
 
   const reserveApproval = async (po: PurchaseOrder) => {
-    if (!appUser?.company_code) return false
-    const newLine = [...po.approval_line]
-    let found = false
-    newLine.forEach(step => {
-      if (step.uid === appUser.uid && step.status === 'PENDING') {
-        step.is_auto_approved = true
-        found = true
-      }
-    })
-    if (!found) {
-      toast.error("사전 예약을 걸 수 있는 권한이 없습니다.")
-      return false
-    }
-    
+    if (!appUser?.company_code) return false;
     try {
-      await updateDoc(doc(db, "Companies", appUser.company_code, "PurchaseOrders", po.id), { approval_line: newLine })
-      toast.success("사전 결재 예약이 완료되었습니다. 내 차례가 오면 자동 승인됩니다.")
-      return true
+      const response = await apiFetch('/api/scm/purchase-orders/approve', {
+        method: 'POST',
+        body: JSON.stringify({ poId: po.id, action: 'reserve' })
+      });
+
+      if (!response.ok) {
+        const resData = await response.json().catch(() => ({}));
+        toast.error(resData.error || "결재 예약 실패");
+        return false;
+      }
+
+      const resData = await response.json();
+      toast.success(resData.message || "사전 결재 예약이 완료되었습니다. 내 차례가 오면 자동 승인됩니다.");
+      return true;
     } catch (e) {
-      toast.error("결재 예약 실패")
-      return false
+      toast.error("결재 예약 실패");
+      return false;
     }
-  }
+  };
 
   const approvePO = async (po: PurchaseOrder) => {
-    if (!appUser?.company_code) return false
-    if (po.created_by === appUser.uid) {
-      toast.error("보안 위반: 본인이 상신한 기안은 직권 승인(대결)이 불가합니다.")
-      return false
-    }
-
-    const currentStep = po.approval_line[po.current_step_index]
-    const isCurrentApprover = currentStep?.uid === appUser.uid
-    const isBranchManager = (appUser.rank === '지점장' || RankWeight[appUser.rank || '사원'] >= 50) && appUser.branch === po.branch
-    const isHQAdmin = RankWeight[appUser.rank || '사원'] >= 50 || appUser.role === 'master'
-
-    // Check Proxy Absence
-    let canProxy = false
-    if (!isCurrentApprover) {
-      // 1. Time delay check (24h)
-      const hoursPending = po.pending_since ? (Date.now() - new Date(po.pending_since).getTime()) / 3600000 : 0
-      if (hoursPending >= 24) canProxy = true
-
-      // 2. Fetch current approver profile for explicit vacation status
-      try {
-        const snap = await getDoc(doc(db, "Users", currentStep.uid))
-        if (snap.exists() && snap.data().work_type === '휴가/부재중') canProxy = true
-      } catch (e) { /* ignore */ }
-    }
-
-    if (!isCurrentApprover && !isBranchManager && !isHQAdmin && !canProxy) {
-      toast.error("현재 대리 결재(Skip) 권한이 없습니다. (상급자 부재 또는 24시간 지연 시 활성화)")
-      return false
-    }
-
-    const newLine = [...po.approval_line]
-    let newIndex = po.current_step_index
-
-    if (isBranchManager || isHQAdmin) {
-      // 직권 최종 승인 (Force complete all)
-      for (let i = newIndex; i < newLine.length; i++) {
-        newLine[i].status = "SKIPPED"
-        newLine[i].actual_approver_uid = appUser.uid
-        newLine[i].actual_approver_name = appUser.user_name + " (직권 승인)"
-        newLine[i].approved_at = new Date().toISOString()
-      }
-      newIndex = newLine.length // forces PENDING_INBOUND
-    } else {
-      // Normal or Proxy approve 1 step
-      newLine[newIndex].status = "APPROVED"
-      newLine[newIndex].actual_approver_uid = appUser.uid
-      newLine[newIndex].actual_approver_name = isCurrentApprover ? appUser.user_name : `${appUser.user_name} (대리 결재)`
-      newLine[newIndex].approved_at = new Date().toISOString()
-      newIndex++
-
-      // Domino auto-approve logic
-      while (newIndex < newLine.length && newLine[newIndex].is_auto_approved) {
-        newLine[newIndex].status = "APPROVED"
-        newLine[newIndex].actual_approver_uid = newLine[newIndex].uid
-        newLine[newIndex].actual_approver_name = newLine[newIndex].name + " (사전 예약 자동 승인)"
-        newLine[newIndex].approved_at = new Date().toISOString()
-        newIndex++
-      }
-    }
-
-    const isFinished = newIndex >= newLine.length
+    if (!appUser?.company_code) return false;
     try {
-      await updateDoc(doc(db, "Companies", appUser.company_code, "PurchaseOrders", po.id), {
-        approval_line: newLine,
-        current_step_index: newIndex,
-        status: isFinished ? "PENDING_INBOUND" : "PENDING_APPROVAL",
-        pending_since: serverTimestamp(),
-        approved_at: isFinished ? serverTimestamp() : null,
-        approved_by: isFinished ? appUser.uid : null
-      })
-      toast.success(isFinished ? "최종 결재가 완료되었습니다!" : "결재가 다음 단계로 넘어갔습니다.")
-      return true
+      const response = await apiFetch('/api/scm/purchase-orders/approve', {
+        method: 'POST',
+        body: JSON.stringify({ poId: po.id, action: 'approve' })
+      });
+
+      if (!response.ok) {
+        const resData = await response.json().catch(() => ({}));
+        toast.error(resData.error || "결재 승인 실패");
+        return false;
+      }
+
+      const resData = await response.json();
+      toast.success(resData.message || "결재가 처리되었습니다.");
+      return true;
     } catch (err) {
-      console.error(err)
-      toast.error("결재 승인 실패")
-      return false
+      console.error(err);
+      toast.error("결재 승인 실패");
+      return false;
     }
-  }
+  };
 
   const getPOItems = async (poId: string) => {
     if (!appUser?.company_code) return []

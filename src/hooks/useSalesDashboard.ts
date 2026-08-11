@@ -299,13 +299,17 @@ export function useSalesDashboard() {
     if (!appUser?.company_code) return;
     if (!confirm("이 수금 기록을 삭제하시겠습니까?")) return;
     try {
-      const cc = appUser.company_code;
-      await deleteDoc(doc(db, "Companies", cc, "Collections", id));
+      const res = await apiFetch(`/api/sales/delete?type=collection&id=${id}`, {
+        method: 'DELETE'
+      });
+      if (!res.ok) {
+        const resData = await res.json().catch(() => ({}));
+        throw new Error(resData.error || '삭제 실패');
+      }
       toast.success("수금 기록이 삭제되었습니다.");
-      // onSnapshot이 자동 처리하므로 await loadCollections() 제거
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
-      toast.error("삭제 실패");
+      toast.error(e.message || "삭제 실패");
     }
   };
 
@@ -391,13 +395,18 @@ export function useSalesDashboard() {
     if (!appUser?.company_code) return;
     if (!confirm("정말로 이 기록을 삭제하시겠습니까?")) return;
     try {
-      const cc = appUser.company_code;
-      await deleteDoc(doc(db, "Companies", cc, "SalesOrders", id));
+      const res = await apiFetch(`/api/sales/delete?type=sales_order&id=${id}`, {
+        method: 'DELETE'
+      });
+      if (!res.ok) {
+        const resData = await res.json().catch(() => ({}));
+        throw new Error(resData.error || '삭제 실패');
+      }
       toast.success("삭제되었습니다.");
       await loadSalesOrders();
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
-      toast.error("삭제 실패");
+      toast.error(e.message || "삭제 실패");
     }
   };
 
