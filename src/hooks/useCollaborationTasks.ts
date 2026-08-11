@@ -5,8 +5,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
 import { DEMO_BRANCHES, DEMO_TASKS } from "@/lib/demoData";
-import { auth, db } from "@/lib/firebase";
-import { collection, query, onSnapshot, orderBy, addDoc, updateDoc, doc, serverTimestamp } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import { collection, query, onSnapshot, orderBy, doc } from "firebase/firestore";
 import { logCollaborationActivity } from "@/lib/collaborationActivity";
 import { toast } from "react-hot-toast";
 import { useApiClient } from "@/lib/apiClient";
@@ -93,16 +93,22 @@ export function useCollaborationTasks() {
       const createdAssignee = newAssignee || appUser?.user_name || "담당자";
       const targetBranch = newBranchId || "공통";
 
-      await addDoc(collection(db, "Companies", appUser.company_code, "Tasks"), {
-        title: createdTitle,
-        assignee: createdAssignee,
-        status: "IN_PROGRESS",
-        dueDate: newDueDate,
-        branch_id: targetBranch,
-        created_at: serverTimestamp()
+      const res = await apiFetch("/api/collaboration/tasks", {
+        method: "POST",
+        body: JSON.stringify({
+          title: createdTitle,
+          assignee: createdAssignee,
+          dueDate: newDueDate,
+          branch_id: targetBranch,
+        }),
       });
 
-      // 활동 로그 추가
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Task 등록 실패");
+      }
+
+      // 활동 로그 추가 — API 성공 후 기존 클라이언트 로직 유지
       logCollaborationActivity(appUser.company_code, {
         type: "TASK_CREATED",
         actor_name: appUser.user_name || "사용자",
@@ -128,9 +134,15 @@ export function useCollaborationTasks() {
     const targetTask = effectiveTasks.find(tItem => tItem.id === taskId);
     const nextStatus = currentStatus === "IN_PROGRESS" ? "COMPLETED" : currentStatus === "COMPLETED" ? "PENDING" : "IN_PROGRESS";
     try {
-      await updateDoc(doc(db, "Companies", appUser.company_code, "Tasks", taskId), {
-        status: nextStatus
+      const res = await apiFetch("/api/collaboration/tasks", {
+        method: "PATCH",
+        body: JSON.stringify({ taskId, nextStatus }),
       });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "상태 변경 실패");
+      }
 
       // COMPLETED 상태로 전환되는 시점에만 활동 로그 기록 (노이즈 방지)
       if (nextStatus === "COMPLETED" && targetTask) {
