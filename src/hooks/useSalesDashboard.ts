@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { collection, query, where, getDocs, addDoc, updateDoc, doc, deleteDoc, serverTimestamp, onSnapshot, getDoc } from "firebase/firestore";
+import { collection, query, where, getDocs, addDoc, updateDoc, doc, deleteDoc, serverTimestamp, onSnapshot, getDoc, orderBy, limit } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
@@ -155,9 +155,20 @@ export function useSalesDashboard() {
     if (!appUser?.company_code) return;
     const cc = appUser.company_code;
     const bFilter = getFilterBranch();
-    let q = query(collection(db, "Companies", cc, "Inventory_Transactions"), where("is_alarm", "==", true));
+    let q = query(
+      collection(db, "Companies", cc, "Inventory_Transactions"),
+      where("is_alarm", "==", true),
+      orderBy("created_at", "desc"),
+      limit(50)
+    );
     if (bFilter) {
-      q = query(collection(db, "Companies", cc, "Inventory_Transactions"), where("is_alarm", "==", true), where("branch_id", "==", bFilter));
+      q = query(
+        collection(db, "Companies", cc, "Inventory_Transactions"),
+        where("is_alarm", "==", true),
+        where("branch_id", "==", bFilter),
+        orderBy("created_at", "desc"),
+        limit(50)
+      );
     }
     return onSnapshot(q, snap => {
       const data = snap.docs.map(d => ({ id: d.id, ...(d.data() as any) }));
