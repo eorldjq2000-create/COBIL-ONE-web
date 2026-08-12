@@ -39,6 +39,7 @@ export interface PurchaseOrder {
 }
 
 export interface POItem {
+  item_id?: string
   item_name: string
   sku_code: string
   qty: number
