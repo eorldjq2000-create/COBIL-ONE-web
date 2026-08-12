@@ -2,12 +2,20 @@ import { NextResponse } from "next/server";
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
+const R2_ACCESS_KEY_ID = process.env.R2_ACCESS_KEY_ID;
+const R2_SECRET_ACCESS_KEY = process.env.R2_SECRET_ACCESS_KEY;
+const R2_ACCOUNT_ID = process.env.R2_ACCOUNT_ID;
+
+if (!R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY || !R2_ACCOUNT_ID) {
+  throw new Error("R2 storage credentials are not configured (R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY / R2_ACCOUNT_ID)");
+}
+
 const s3Client = new S3Client({
   region: "auto",
-  endpoint: process.env.R2_ENDPOINT || "https://ce9d1b573a2f4be8c1d9d383d6bccd9f.r2.cloudflarestorage.com",
+  endpoint: `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
   credentials: {
-    accessKeyId: process.env.R2_ACCESS_KEY_ID || "a4ba16638ba809e3859091534b0bff9e",
-    secretAccessKey: process.env.R2_SECRET_ACCESS_KEY || "3547ed33ecf10de0c63ce6d3026eb08699b1d02d17d1caf6ea2902557d883872",
+    accessKeyId: R2_ACCESS_KEY_ID,
+    secretAccessKey: R2_SECRET_ACCESS_KEY,
   },
 });
 
@@ -24,7 +32,7 @@ export async function POST(request: Request) {
     });
 
     const uploadUrl = await getSignedUrl(s3Client, command, { expiresIn: 900 });
-    const publicUrl = `${process.env.R2_PUBLIC_URL || "https://assets.cobil.kr"}/${key}`;
+    const publicUrl = `${process.env.R2_PUBLIC_DOMAIN || "https://assets.cobil.kr"}/${key}`;
 
     return NextResponse.json({ success: true, uploadUrl, key, publicUrl });
   } catch (error: any) {

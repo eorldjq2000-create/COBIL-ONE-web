@@ -2,7 +2,10 @@ import crypto from 'crypto'
 import { db } from '@/lib/firebase'
 import { doc, getDoc } from 'firebase/firestore'
 
-const MASTER_SECRET = process.env.CARRIER_ENCRYPTION_SECRET || 'cobil_master_default_secret_key_32b'
+const MASTER_SECRET = process.env.CARRIER_ENCRYPTION_SECRET;
+if (!MASTER_SECRET) {
+  throw new Error('CARRIER_ENCRYPTION_SECRET is not configured');
+}
 
 /**
  * 테넌트(기업)별 Carrier API Key AES-256-CBC 암호화 / 복호화 유틸
