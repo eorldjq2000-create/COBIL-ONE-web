@@ -39,7 +39,7 @@ function HRContent() {
     return <HrAccessDenied />;
   }
 
-  const visibleBranches = hr.effectiveBranchFilter ? [hr.effectiveBranchFilter] : hr.uniqueBranches;
+  const visibleBranches = hr.effectiveBranchFilter && hr.effectiveBranchFilter.length > 0 ? hr.effectiveBranchFilter : hr.uniqueBranches;
 
   const handleSnapChange = (id: string) => {
     const route = id.replace("hr-", "");

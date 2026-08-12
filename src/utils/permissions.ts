@@ -102,91 +102,113 @@ export type EffectivePermissionSource =
   | 'master' 
   | 'tenant_mismatch';
 
-/**
- * 서버 API 라우트에서 실제 DB를 조회하여 쓰기 권한의 실효 권한과 그 근거(source)를 정밀 분석한다.
- * 우선순위: 테넌트 검증 -> master/admin 프리패스 -> custom_permissions 명시적 값 -> 부서 범위 -> rankPermissionMatrix -> 기존 threshold 폴백
- */
-export async function getEffectivePermissionBreakdown(
+export interface PermissionContext {
+  userData: FirebaseFirestore.DocumentData | null;
+  deptAllowedModules: Set<string> | null;
+  matrix: RankPermissionMatrix | null;
+  isLegacyFallback: boolean;
+}
+
+export async function fetchPermissionContext(
   uid: string,
   company_code: string,
-  moduleKey: keyof UserPermissions,
   adminDb: FirebaseFirestore.Firestore
-): Promise<{ allowed: boolean; source: EffectivePermissionSource }> {
+): Promise<PermissionContext> {
   const userDoc = await adminDb.collection('Users').doc(uid).get();
-  if (!userDoc.exists) return { allowed: false, source: 'tenant_mismatch' };
+  if (!userDoc.exists) {
+    return { userData: null, deptAllowedModules: null, matrix: null, isLegacyFallback: false };
+  }
 
   const userData = userDoc.data()!;
+  if (userData.company_code !== company_code) {
+    return { userData: null, deptAllowedModules: null, matrix: null, isLegacyFallback: false };
+  }
 
-  // 테넌트 격리: 해당 사용자가 요청 회사 소속인지 반드시 검증
-  if (userData.company_code !== company_code) return { allowed: false, source: 'tenant_mismatch' };
+  let deptAllowedModules: Set<string> | null = null;
 
-  // 1. master / admin 프리패스
-  if (userData.role === 'master' || userData.role === 'admin') return { allowed: true, source: 'master' };
+  // master/admin은 부서 및 매트릭스 조회가 필요 없음
+  if (userData.role !== 'master' && userData.role !== 'admin') {
+    const userRank = userData.rank as RankType | undefined;
+    const userRankWeight = userRank ? RankWeight[userRank] : 0;
 
-  // 2. custom_permissions 명시적 값 우선
+    if (userRankWeight < RankWeight["지점장"]) {
+      const deptIds: string[] = Array.isArray(userData.dept_ids) ? userData.dept_ids : [];
+      if (deptIds.length > 0) {
+        const allowedUnion = new Set<string>();
+        const chunkSize = 10;
+        const deptIdChunks: string[][] = [];
+        for (let i = 0; i < deptIds.length; i += chunkSize) {
+          deptIdChunks.push(deptIds.slice(i, i + chunkSize));
+        }
+
+        const chunkSnapshots = await Promise.all(
+          deptIdChunks.map(chunk =>
+            adminDb.collection('Companies').doc(company_code)
+              .collection('Departments').where('__name__', 'in', chunk).get()
+          )
+        );
+
+        chunkSnapshots.forEach(snap => {
+          snap.forEach(d => {
+            (d.data().allowed_modules || []).forEach((m: string) => allowedUnion.add(m));
+          });
+        });
+
+        deptAllowedModules = allowedUnion;
+      }
+    }
+  }
+
+  const companyDoc = await adminDb.collection('Companies').doc(company_code).get();
+  let matrix: RankPermissionMatrix | null = null;
+  let isLegacyFallback = false;
+
+  if (companyDoc.exists) {
+    const companyData = companyDoc.data()!;
+    matrix = companyData.rankPermissionMatrix || null;
+    if (!matrix) {
+      isLegacyFallback = true;
+      let threshold = companyData.permissionSettings?.defaultWriteRankLevel;
+      if (!threshold) {
+        threshold = 40;
+      }
+      if (threshold <= 8) {
+        const legacyToRankWeight: Record<number, number> = {
+          1: 10, 2: 20, 3: 30, 4: 40, 5: 50, 6: 70, 7: 80, 8: 90
+        };
+        threshold = legacyToRankWeight[threshold] ?? 40;
+      }
+      matrix = buildMatrixFromThreshold(threshold);
+    }
+  }
+
+  return { userData, deptAllowedModules, matrix, isLegacyFallback };
+}
+
+export function evaluateEffectivePermission(
+  context: PermissionContext,
+  moduleKey: keyof UserPermissions
+): { allowed: boolean; source: EffectivePermissionSource } {
+  const { userData, deptAllowedModules, matrix, isLegacyFallback } = context;
+
+  if (!userData) return { allowed: false, source: 'tenant_mismatch' };
+
+  if (userData.role === 'master' || userData.role === 'admin') {
+    return { allowed: true, source: 'master' };
+  }
+
   const customValue = userData.custom_permissions?.[moduleKey];
   if (customValue === true) return { allowed: true, source: 'individual' };
   if (customValue === false) return { allowed: false, source: 'individual' };
 
-  // 2.5. 부서 범위(department scope) 체크 (custom_permissions 미지정 시)
+  if (deptAllowedModules !== null) {
+    if (!deptAllowedModules.has(moduleKey as string)) {
+      return { allowed: false, source: 'department_block' };
+    }
+  }
+
   const userRank = userData.rank as RankType | undefined;
-  const userRankWeight = userRank ? RankWeight[userRank] : 0;
-
-  // 지점장(80) 이상은 부서 범위 체크를 우회 (이사+/master=전사, 지점장=자기지점 내에서 부서범위 우회)
-  if (userRankWeight < RankWeight["지점장"]) {
-    const deptIds: string[] = Array.isArray(userData.dept_ids) ? userData.dept_ids : [];
-    if (deptIds.length > 0) {
-      // 소속된 모든 부서의 allowed_modules 합집합 조회 (Firestore 'in' 쿼리 10개 제한 고려 안전 처리)
-      const allowedUnion = new Set<string>();
-      const chunkSize = 10;
-      const deptIdChunks: string[][] = [];
-      for (let i = 0; i < deptIds.length; i += chunkSize) {
-        deptIdChunks.push(deptIds.slice(i, i + chunkSize));
-      }
-
-      const chunkSnapshots = await Promise.all(
-        deptIdChunks.map(chunk =>
-          adminDb.collection('Companies').doc(company_code)
-            .collection('Departments').where('__name__', 'in', chunk).get()
-        )
-      );
-
-      chunkSnapshots.forEach(snap => {
-        snap.forEach(d => {
-          (d.data().allowed_modules || []).forEach((m: string) => allowedUnion.add(m));
-        });
-      });
-
-      if (!allowedUnion.has(moduleKey)) return { allowed: false, source: 'department_block' }; // 소속 부서 중 어디에도 이 모듈이 허용되지 않으면 차단
-    }
-  }
-
-  // 3. 회사 rankPermissionMatrix 조회
-  const companyDoc = await adminDb.collection('Companies').doc(company_code).get();
-  if (!companyDoc.exists) return { allowed: false, source: 'rank_matrix' };
-  const companyData = companyDoc.data()!;
-
-  let matrix: RankPermissionMatrix | null = companyData.rankPermissionMatrix || null;
-  let isLegacyFallback = false;
-
-  // 4. Lazy migration: 매트릭스가 없으면 기존 threshold로 즉석 변환
-  if (!matrix) {
-    isLegacyFallback = true;
-    let threshold = companyData.permissionSettings?.defaultWriteRankLevel;
-    if (!threshold) {
-      threshold = 40; // 기본값: 과장(40) 이상 허용
-    }
-    if (threshold <= 8) {
-      const legacyToRankWeight: Record<number, number> = {
-        1: 10, 2: 20, 3: 30, 4: 40, 5: 50, 6: 70, 7: 80, 8: 90
-      };
-      threshold = legacyToRankWeight[threshold] ?? 40;
-    }
-    matrix = buildMatrixFromThreshold(threshold);
-  }
-
-  // 5. 매트릭스에서 직급별 허용 여부 확인
-  if (userRank && matrix[userRank]) {
+  if (userRank && matrix && matrix[userRank]) {
     const matrixValue = (matrix[userRank] as any)[moduleKey];
     if (typeof matrixValue === 'boolean') {
       return { allowed: matrixValue, source: isLegacyFallback ? 'legacy_threshold' : 'rank_matrix' };
@@ -194,6 +216,33 @@ export async function getEffectivePermissionBreakdown(
   }
 
   return { allowed: false, source: isLegacyFallback ? 'legacy_threshold' : 'rank_matrix' };
+}
+
+export async function getEffectivePermissionBreakdown(
+  uid: string,
+  company_code: string,
+  moduleKey: keyof UserPermissions,
+  adminDb: FirebaseFirestore.Firestore
+): Promise<{ allowed: boolean; source: EffectivePermissionSource }> {
+  const context = await fetchPermissionContext(uid, company_code, adminDb);
+  return evaluateEffectivePermission(context, moduleKey);
+}
+
+export async function getEffectivePermissionBreakdownBatch(
+  uid: string,
+  company_code: string,
+  moduleKeys: (keyof UserPermissions)[],
+  adminDb: FirebaseFirestore.Firestore
+): Promise<{ moduleKey: keyof UserPermissions; allowed: boolean; source: EffectivePermissionSource }[]> {
+  const context = await fetchPermissionContext(uid, company_code, adminDb);
+  return moduleKeys.map((moduleKey) => {
+    const res = evaluateEffectivePermission(context, moduleKey);
+    return {
+      moduleKey,
+      allowed: res.allowed,
+      source: res.source,
+    };
+  });
 }
 
 /**
@@ -218,3 +267,17 @@ export function isCompanyWideScope(rank: RankType | undefined, role: string | un
   if (!rank) return false;
   return RankWeight[rank] >= RankWeight["이사"];
 }
+
+export function getViewableBranchSet(
+  rank: RankType | undefined,
+  role: string | undefined,
+  myBranch: string | undefined,
+  allowedBranches?: string[] | null
+): 'ALL' | Set<string> {
+  if (isCompanyWideScope(rank, role)) return 'ALL';
+  const set = new Set<string>();
+  if (myBranch) set.add(myBranch);
+  if (Array.isArray(allowedBranches)) allowedBranches.forEach(b => set.add(b));
+  return set;
+}
+

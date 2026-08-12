@@ -5,7 +5,7 @@ import { toast } from "sonner"
 import { useOfflineSyncQueue } from "../useOfflineSyncQueue"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { z } from "zod"
-import { isCompanyWideScope } from "@/utils/permissions"
+import { isCompanyWideScope, getViewableBranchSet } from "@/utils/permissions"
 
 export const warehouseQueryKeys = {
   all: ['warehouse'] as const,
@@ -66,10 +66,6 @@ export function useSidebarWarehouse(appUser: any, currentViewBranchId: string | 
         return a.list_name.localeCompare(b.list_name);
       });
       
-      const isHQAuth = isCompanyWideScope(appUser?.rank, appUser?.role)
-        || appUser.branch === 'HQ'
-        || appUser.branch === '본사'
-        || appUser.custom_permissions?.canViewAllBranches;
       const isMaster = isCompanyWideScope(appUser?.rank, appUser?.role);
       const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ";
 
@@ -80,8 +76,12 @@ export function useSidebarWarehouse(appUser: any, currentViewBranchId: string | 
           return item.branch_id === currentViewBranchId || item.branch_id === "공통" || item.list_name === currentViewBranchId;
         }
 
-        if (isHQAuth) return true
-        return item.branch_id === appUser.branch || item.list_name === appUser.branch
+        if (isMaster) return true;
+
+        const viewable = getViewableBranchSet(appUser?.rank, appUser?.role, appUser?.branch, appUser?.custom_permissions?.allowedBranches);
+        if (viewable === 'ALL') return true;
+
+        return item.branch_id === "공통" || viewable.has(item.branch_id) || viewable.has(item.list_name);
       })
         
       setLists(filteredData)
@@ -92,7 +92,7 @@ export function useSidebarWarehouse(appUser: any, currentViewBranchId: string | 
     })
 
     return () => unsubscribe()
-  }, [appUser?.company_code, appUser?.branch, appUser?.role, appUser?.custom_permissions, queryClient, currentViewBranchId])
+  }, [appUser?.company_code, appUser?.branch, appUser?.role, appUser?.rank, appUser?.custom_permissions, queryClient, currentViewBranchId])
 
   // [Phase 8.0] 로컬-퍼스트 옵티미스틱 UI 병합
   const optimisticLists = useMemo(() => {

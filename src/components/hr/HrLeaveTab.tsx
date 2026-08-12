@@ -12,7 +12,7 @@ interface HrLeaveTabProps {
   setBranchFilter: (branch: string) => void;
   uniqueBranches: string[];
   visibleBranches: string[];
-  effectiveBranchFilter: string;
+  effectiveBranchFilter: string[] | null;
   expandedBranches: Record<string, boolean>;
   toggleBranch: (branch: string) => void;
   isDirectorOrAbove: boolean;
@@ -79,7 +79,7 @@ export function HrLeaveTab({
                 l.start_date <= dateStr &&
                 l.end_date >= dateStr &&
                 l.status === "APPROVED" &&
-                (!effectiveBranchFilter || l.branch === effectiveBranchFilter)
+                (!effectiveBranchFilter || effectiveBranchFilter.length === 0 || effectiveBranchFilter.includes(l.branch))
             );
             const isToday = dateStr === new Date().toISOString().split("T")[0];
             return (

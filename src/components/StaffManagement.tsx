@@ -251,6 +251,7 @@ export default function StaffManagement() {
         setPermTab={setPermTab}
         isUpdatingPermissions={isUpdatingPermissions}
         handleSavePermissions={handleSavePermissions}
+        companyBranches={companyBranches}
       />
 
       {/* 지점 관리 모달 */}

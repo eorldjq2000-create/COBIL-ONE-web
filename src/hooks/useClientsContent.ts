@@ -10,7 +10,7 @@ import { usePagination } from "@/hooks/usePagination"
 import { useOcrPreview } from "@/hooks/useOcrPreview"
 import { useOptimisticSync } from "@/hooks/useOptimisticSync"
 import { useApiClient } from "@/lib/apiClient"
-import { isCompanyWideScope } from '@/utils/permissions'
+import { isCompanyWideScope, getViewableBranchSet } from '@/utils/permissions'
 
 export interface Client {
   id: string
@@ -71,15 +71,26 @@ export function useClientsContent() {
       const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ";
       
       if (!isMaster || !isHQView) {
-        const filterBranch = isMaster ? currentViewBranchId : (appUser?.branch || "공통");
-        fetched = fetched.filter(client => {
-          const wIds = client.warehouse_ids || ['ALL'];
-          if (wIds.includes('ALL')) return true;
-          const assignedBranches = warehouses
-            .filter(w => wIds.includes(w.id))
-            .map(w => w.name.split('] ')[0]?.replace('[', '') || '공통');
-          return assignedBranches.includes('공통') || assignedBranches.includes(filterBranch);
-        });
+        if (isMaster) {
+          fetched = fetched.filter(client => {
+            const wIds = client.warehouse_ids || ['ALL'];
+            if (wIds.includes('ALL')) return true;
+            const assignedBranches = warehouses
+              .filter(w => wIds.includes(w.id))
+              .map(w => w.name.split('] ')[0]?.replace('[', '') || '공통');
+            return assignedBranches.includes('공통') || assignedBranches.includes(currentViewBranchId);
+          });
+        } else {
+          const viewable = getViewableBranchSet(appUser?.rank, appUser?.role, appUser?.branch, appUser?.custom_permissions?.allowedBranches);
+          fetched = fetched.filter(client => {
+            const wIds = client.warehouse_ids || ['ALL'];
+            if (wIds.includes('ALL')) return true;
+            const assignedBranches = warehouses
+              .filter(w => wIds.includes(w.id))
+              .map(w => w.name.split('] ')[0]?.replace('[', '') || '공통');
+            return assignedBranches.includes('공통') || (viewable !== 'ALL' && assignedBranches.some(b => viewable.has(b)));
+          });
+        }
       }
 
       setServerClients(fetched)
@@ -102,10 +113,16 @@ export function useClientsContent() {
       const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ";
       
       if (!isMaster || !isHQView) {
-        const filterBranch = isMaster ? currentViewBranchId : (appUser?.branch || "공통");
-        fetched = fetched.filter(list => 
-          list.branch_id === "공통" || list.branch_id === filterBranch
-        );
+        if (isMaster) {
+          fetched = fetched.filter(list => 
+            list.branch_id === "공통" || list.branch_id === currentViewBranchId
+          );
+        } else {
+          const viewable = getViewableBranchSet(appUser?.rank, appUser?.role, appUser?.branch, appUser?.custom_permissions?.allowedBranches);
+          fetched = fetched.filter(list => 
+            list.branch_id === "공통" || (viewable !== 'ALL' && viewable.has(list.branch_id))
+          );
+        }
       }
       
       const getPriority = (branchId: string) => {

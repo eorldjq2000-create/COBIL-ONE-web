@@ -23,6 +23,7 @@ export interface UserPermissions {
   canViewWarehouse?: boolean;
   receiveStockAlerts?: boolean;
   canManageSettings?: boolean;
+  allowedBranches?: string[] | null;
 }
 
 export interface AppUser {

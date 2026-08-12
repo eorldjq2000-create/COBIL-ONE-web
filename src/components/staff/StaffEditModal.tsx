@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react"
+import { createPortal } from "react-dom"
 import { StaffUser, PermTab } from "@/hooks/useStaffManagement"
 import { X, Loader2 } from "lucide-react"
 import { useApiClient } from "@/lib/apiClient"
@@ -13,6 +14,7 @@ interface StaffEditModalProps {
   setPermTab: (tab: PermTab) => void
   isUpdatingPermissions: boolean
   handleSavePermissions: () => void
+  companyBranches?: string[]
 }
 
 const WRITE_MODULES = [
@@ -31,7 +33,8 @@ export function StaffEditModal({
   permTab,
   setPermTab,
   isUpdatingPermissions,
-  handleSavePermissions
+  handleSavePermissions,
+  companyBranches = []
 }: StaffEditModalProps) {
   const apiFetch = useApiClient();
   const [matrix, setMatrix] = useState<MatrixType | null>(null);
@@ -72,7 +75,7 @@ export function StaffEditModal({
     });
   };
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="bg-white dark:bg-neutral-900 rounded-2xl w-full max-w-lg shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         <div className="p-5 border-b border-gray-200 dark:border-neutral-800 flex justify-between items-center">
@@ -144,7 +147,7 @@ export function StaffEditModal({
           {permTab === 'branches' && (
             <div className="space-y-3">
               <p className="text-xs text-gray-500">열람 허용할 지점을 선택해주세요. (미선택 시 본인 지점만 열람 가능)</p>
-              {['본사', '강남지점', '판교지점', '부산지점'].map((branch) => (
+              {companyBranches.map((branch) => (
                 <label key={branch} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-neutral-800/50 rounded-xl cursor-pointer hover:bg-gray-100 dark:hover:bg-neutral-800 transition-colors">
                   <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">{branch}</span>
                   <input
@@ -253,6 +256,8 @@ export function StaffEditModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
+

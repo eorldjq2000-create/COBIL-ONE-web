@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import { collection, query, onSnapshot, where, orderBy, limit } from "firebase/firestore"
 import { db } from "@/lib/firebase"
-import { isCompanyWideScope } from "@/utils/permissions"
+import { isCompanyWideScope, getViewableBranchSet } from "@/utils/permissions"
 import { AppUser } from "@/contexts/AuthContext"
 
 export interface Transaction {
@@ -68,10 +68,16 @@ export function useWarehouseTransactions(appUser: AppUser | null, currentViewBra
       const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ";
       
       if (!isMaster || !isHQView) {
-        const filterBranch = isMaster ? currentViewBranchId : (appUser?.branch || "공통");
-        fetchedLists = fetchedLists.filter(list => 
-          list.branch_id === "공통" || list.branch_id === filterBranch
-        );
+        if (isMaster) {
+          fetchedLists = fetchedLists.filter(list => 
+            list.branch_id === "공통" || list.branch_id === currentViewBranchId
+          );
+        } else {
+          const viewable = getViewableBranchSet(appUser?.rank, appUser?.role, appUser?.branch, appUser?.custom_permissions?.allowedBranches);
+          fetchedLists = fetchedLists.filter(list => 
+            list.branch_id === "공통" || (viewable !== 'ALL' && viewable.has(list.branch_id))
+          );
+        }
       }
 
       const getPriority = (branchId: string) => {

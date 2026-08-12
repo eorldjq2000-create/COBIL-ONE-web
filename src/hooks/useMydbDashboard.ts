@@ -2,7 +2,7 @@ import { useState, useEffect, useDeferredValue, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { collection, query, where, onSnapshot, doc, getDocs, collectionGroup } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { hasPermission, isCompanyWideScope } from "@/utils/permissions";
+import { hasPermission, isCompanyWideScope, getViewableBranchSet } from "@/utils/permissions";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
@@ -255,10 +255,16 @@ export function useMydbDashboard() {
       const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ";
       
       if (!isMaster || !isHQView) {
-        const filterBranch = isMaster ? currentViewBranchId : (appUser?.branch || "공통");
-        fetchedLists = fetchedLists.filter(list => 
-          list.branch_id === "공통" || list.branch_id === filterBranch
-        );
+        if (isMaster) {
+          fetchedLists = fetchedLists.filter(list => 
+            list.branch_id === "공통" || list.branch_id === currentViewBranchId
+          );
+        } else {
+          const viewable = getViewableBranchSet(appUser?.rank, appUser?.role, appUser?.branch, appUser?.custom_permissions?.allowedBranches);
+          fetchedLists = fetchedLists.filter(list => 
+            list.branch_id === "공통" || (viewable !== 'ALL' && viewable.has(list.branch_id))
+          );
+        }
       }
 
       const getPriority = (branchId: string) => {

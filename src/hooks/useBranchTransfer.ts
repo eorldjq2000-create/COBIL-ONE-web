@@ -8,7 +8,7 @@ import { db } from "@/lib/firebase"
 import { useAuth } from "@/contexts/AuthContext"
 import { toast } from "sonner"
 import { useApiClient } from "@/lib/apiClient"
-import { isCompanyWideScope } from "@/utils/permissions"
+import { isCompanyWideScope, getViewableBranchSet } from "@/utils/permissions"
 
 export interface Branch {
   list_id: string
@@ -80,10 +80,16 @@ export function useBranchTransfer() {
       const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ";
       
       if (!isMaster || !isHQView) {
-        const filterBranch = isMaster ? currentViewBranchId : (appUser?.branch || "공통");
-        filteredBranches = fetched.filter(item => 
-          item.branch_id === "공통" || item.branch_id === filterBranch
-        )
+        if (isMaster) {
+          filteredBranches = fetched.filter(item => 
+            item.branch_id === "공통" || item.branch_id === currentViewBranchId
+          );
+        } else {
+          const viewable = getViewableBranchSet(appUser?.rank, appUser?.role, appUser?.branch, appUser?.custom_permissions?.allowedBranches);
+          filteredBranches = fetched.filter(item => 
+            item.branch_id === "공통" || (viewable !== 'ALL' && viewable.has(item.branch_id))
+          );
+        }
       }
       const getPriority = (branchId: string) => {
         if (branchId === '공통' || branchId === '공용') return 1;

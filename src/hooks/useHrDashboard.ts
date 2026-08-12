@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { isCompanyWideScope } from "@/utils/permissions";
+import { isCompanyWideScope, getViewableBranchSet } from "@/utils/permissions";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { collection, query, where, getDocs, updateDoc, doc, serverTimestamp, getDoc } from "firebase/firestore";
@@ -104,7 +104,17 @@ export function useHrDashboard() {
   const canViewAllPayroll = isCompanyWideScope(appUser?.rank, appUser?.role) || appUser?.custom_permissions?.canViewAllPayroll === true;
   const isDirectorOrAbove = isCompanyWideScope(appUser?.rank, appUser?.role);
   const myBranch = appUser?.branch || DEFAULT_BRANCH;
-  const effectiveBranchFilter = isDirectorOrAbove ? branchFilter : myBranch;
+
+  const viewableBranches = getViewableBranchSet(
+    appUser?.rank,
+    appUser?.role,
+    appUser?.branch,
+    appUser?.custom_permissions?.allowedBranches
+  );
+
+  const effectiveBranchFilter: string[] | null = isDirectorOrAbove
+    ? (branchFilter ? [branchFilter] : null)  // 이사 이상: 드롭다운으로 특정 지점 선택 시 그 지점만, 미선택 시 null(전체)
+    : (viewableBranches === 'ALL' ? null : Array.from(viewableBranches));
 
   // Load Settings
   useEffect(() => {
@@ -147,6 +157,14 @@ export function useHrDashboard() {
       })();
 
       // 권한 여부에 따른 1차 Firestore DB 쿼리 원천 격리 (Security Query Isolation)
+      let attQuery = query(collection(db, "Companies", cc, "Attendance"), where("date", ">=", startDay), where("date", "<=", endDay));
+      if (!isDirectorOrAbove && viewableBranches !== 'ALL') {
+        const branchList = Array.from(viewableBranches);
+        if (branchList.length > 0) {
+          attQuery = query(attQuery, where("branch", "in", branchList.slice(0, 10)));
+        }
+      }
+
       const payQuery = canViewAllPayroll
         ? query(collection(db, "Companies", cc, "Payrolls"), where("month", "==", targetMonth))
         : query(collection(db, "Companies", cc, "Payrolls"), where("employee_uid", "==", appUser.uid), where("month", "==", targetMonth));
@@ -156,7 +174,7 @@ export function useHrDashboard() {
         : query(collection(db, "Companies", cc, "LeaveRequests"), where("uid", "==", appUser.uid), where("start_date", ">=", startDay), where("start_date", "<=", endDay));
 
       const [attSnap, paySnap, leaveSnap, apiResult] = await Promise.all([
-        getDocs(query(collection(db, "Companies", cc, "Attendance"), where("date", ">=", startDay), where("date", "<=", endDay))),
+        getDocs(attQuery),
         getDocs(payQuery),
         getDocs(leaveQuery),
         apiPromise

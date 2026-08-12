@@ -1,64 +1,96 @@
-# 권한 시스템 정합성 수정 — Batch 2 (UI)
+# Batch 3 — 모달 clipping/성능 버그 수정 + 지점열람권한 실기능화
 
-Batch 1(백엔드/로직: 부서범위 연동, 전사조회 통일, work_type 직급고정, WORM로그)은 이미 커밋됨. 이번 배치는 UI입니다.
+## Context
+사장님이 방금 배포된 "실효 권한 미리보기" 모달을 열었더니 (1) 화면 전체가 아니라 표 영역 근처에서만 좁게 잘려 보이고 (2) 로딩이 너무 오래 걸린다고 지적. 조사 결과 원인 2가지 확인:
 
-## Context — 조사로 확인된 중요 사실
+1. **모달 clipping**: `EffectivePermissionModal`이 `StaffTable.tsx:47`의 `overflow-hidden` 래퍼 안에 중첩 렌더링되고 있고, 상위 `SnapScrollContainer.tsx:203`가 `WebkitOverflowScrolling: "touch"`(iOS 전용 스크롤 최적화 속성)를 인라인으로 걸고 있어 `position: fixed` 자식이 진짜 뷰포트가 아니라 이 스크롤 컨테이너 안에 갇히는 WebKit 특유의 버그가 겹쳤음. 같은 `SnapScrollContainer` 아래 있는 다른 모달들(`StaffEditModal`, `BranchManagementModal`, `TransferRequestModal` — 전부 `StaffManagement.tsx`에서 렌더링)도 이론상 같은 위험이 있음.
+2. **로딩 지연**: `getEffectivePermissionBreakdown()`(`src/utils/permissions.ts`)이 모듈 1개당 Users문서/Companies문서/Departments문서를 매번 새로 조회함. `src/app/api/hr/staff/effective-permissions/route.ts`가 이 함수를 `WRITE_PERMISSION_KEYS` 5개에 대해 `Promise.all`로 각각 호출하고 있어서, 모달 하나 열 때마다 같은 데이터를 5번 중복 조회하게 됨(최대 15~25회 Firestore 왕복).
 
-- **`src/components/hr/StaffCardModal.tsx`는 죽은 코드입니다.** `StaffManagement.tsx:6`에서 import만 되고 실제로는 어디서도 렌더링되지 않습니다. 실제로 화면에 쓰이는 개인별 권한 편집 모달은 **`src/components/staff/StaffEditModal.tsx`**이고, `StaffManagement.tsx:220-229`에서 렌더링됩니다.
-- `StaffEditModal.tsx`는 지금 `canViewDashboard`, `canViewScm`, `canViewHr` 등 **메뉴 조회(View) 권한**과 `allowedBranches`(지점 열람범위)만 다룹니다. `WRITE_PERMISSION_KEYS`(`canWriteFinance`, `canWriteSales`, `canWriteProduction`, `canManageWarehouse`, `canApproveOrders` — `src/utils/permissions.ts`에 정의)는 이 모달에 전혀 노출되어 있지 않습니다. 이게 원래 사장님이 지적한 "커스텀권한과 직급권한이 연동 안 됨" 문제의 실제 원인입니다 — 개인별로 쓰기권한을 조정할 UI 자체가 없었던 것입니다.
-- `PermTab` 타입(`src/hooks/useStaffManagement.ts:37`)은 `"basic" | "orders" | "erp" | "alerts"`로 정의되어 있는데, 이건 죽은 `StaffCardModal.tsx`의 탭 이름입니다. 실제 `StaffEditModal.tsx`는 `"modules" | "branches"`를 쓰면서 `as unknown as PermTab`으로 타입을 강제 우회하고 있습니다.
-- `RankPermissionMatrix.tsx`는 props 없는 컴포넌트(`export default function RankPermissionMatrix()`)이고, 외곽 wrapper는 `<div className="border ... rounded-xl overflow-hidden">`이며 그 안에 header div(약 116-141줄) → grid/table(약 150줄~) → footer div(약 228줄~) 순서로 구성. `StaffManagement.tsx`에서는 그냥 `<div className="pt-2">`로만 감싸고 있어 접기/펼치기 기능이 없습니다.
-- `StaffManagement.tsx` 186-217줄: `RankPermissionMatrix`(186-189) → `DepartmentManagementSection`(191-199) → `StaffTable`(201-216) 순서로 형제 요소로 나열되어 있습니다.
-- 재사용 가능한 공용 Accordion/Tabs 컴포넌트는 이 코드베이스에 없습니다 — 각 컴포넌트가 자체 `useState`로 접기/펼치기를 직접 구현하는 관례입니다. 새로 만들 때도 이 관례를 따르세요(외부 라이브러리 추가 금지).
-- `handleSavePermissions`(`useStaffManagement.ts:298-314`)는 `callApi("/api/hr/staff", { targetUid, updates: { custom_permissions: customPermissions } })`로 저장합니다 — 이 저장 경로는 그대로 재사용하면 됩니다(Batch 1에서 이미 이 라우트에 WORM 로그도 붙어 있음).
-- `GET /api/settings/rank-permissions`가 이미 존재합니다(`route.ts:26`) — 회사의 `rankPermissionMatrix`를 조회하는 용도로 그대로 재사용하세요.
+추가로 사장님이 별도로 지적한 문제: `StaffEditModal.tsx`의 "지점 열람 권한" 탭이 완전히 가짜 기능이었음 — 지점 목록이 `['본사', '강남지점', '판교지점', '부산지점']`로 하드코딩돼 있고(실제 회사별 지점을 반영 안 함), 체크박스로 저장하는 `custom_permissions.allowedBranches` 필드는 코드베이스 어디에서도 읽히지 않아 실제 권한에 전혀 영향을 못 줌. **사장님이 "실제로 연동까지 구현"을 선택** — 이번 배치에서 진짜 기능으로 만듭니다.
 
 ## 목표
 
-### 1. 죽은 코드 정리
-- `src/components/hr/StaffCardModal.tsx` 파일을 삭제하세요.
-- `StaffManagement.tsx`에서 해당 import 구문을 제거하세요.
+### 1. 모달 clipping 수정 — React Portal 적용
+4개 모달을 전부 `ReactDOM.createPortal(..., document.body)`로 감싸서 어떤 부모의 overflow/스크롤 컨테이너에도 영향받지 않고 항상 진짜 뷰포트 기준으로 렌더링되게 하세요:
+- `src/components/staff/EffectivePermissionModal.tsx`
+- `src/components/staff/StaffEditModal.tsx`
+- `src/components/hr/BranchManagementModal.tsx`
+- `src/components/hr/TransferRequestModal.tsx`
 
-### 2. `PermTab` 타입 정리 및 쓰기권한 탭 추가 — `StaffEditModal.tsx` + `useStaffManagement.ts`
-- `PermTab` 타입(`useStaffManagement.ts:37`)을 실제 사용되는 값으로 다시 정의하세요: `"modules" | "branches" | "write"`. `StaffEditModal.tsx`의 `as unknown as PermTab` 캐스팅을 제거하고 정상적으로 타입이 맞도록 고치세요.
-- `StaffEditModal.tsx`에 3번째 탭 **"쓰기 권한"**(`write`)을 추가하세요. 이 탭에서는 `WRITE_PERMISSION_KEYS`(재무/영업/생산/창고관리/발주승인, 라벨은 `RankPermissionMatrix.tsx`가 쓰는 한글 라벨과 통일)의 각 모듈마다 **3단 선택 컨트롤**(세그먼트 버튼 3개: "직급 기준" / "허용" / "차단")을 렌더링하세요.
-  - `customPermissions[key] === true` → "허용" 선택됨
-  - `customPermissions[key] === false` → "차단" 선택됨
-  - `customPermissions[key] === undefined` → "직급 기준" 선택됨 (이 상태에서 저장 시 해당 키를 `customPermissions` 객체에서 제거해서 undefined로 유지 — `false`를 넣으면 안 됩니다)
-  - 각 모듈 옆에 참고용으로 "(직급 기준값: 허용/차단)" 텍스트를 작게 표시하세요 — 대상 직원(`selectedPermissionsUser.rank`)의 현재 직급이 매트릭스에서 실제로 어떤 값을 갖는지 보여주는 것입니다.
-- 이 매트릭스 기준값을 보여주려면 대상 직원의 rank와 회사의 rankPermissionMatrix가 필요합니다. `StaffEditModal`이 열릴 때(즉 `selectedPermissionsUser`가 설정될 때) `GET /api/settings/rank-permissions`를 호출해서 매트릭스를 가져오세요(모달 내부에서 `useEffect`로 처리하거나 `useStaffManagement.ts`에 상태를 추가해도 됩니다 — 판단해서 구현하세요).
+각 파일 상단에 `import { createPortal } from "react-dom"` 추가하고, 기존 `return (<div className="fixed inset-0...">...)` 구조를 `return createPortal(<div className="fixed inset-0...">...</div>, document.body)`로 바꾸세요. 로직/스타일/props는 그대로 유지하고 렌더링 방식만 바꾸는 겁니다. (`document.body`가 SSR에서 없을 수 있으니 컴포넌트가 이미 `if (!user) return null` 류의 조건부 렌더링을 하고 있는지 확인하고, 클라이언트에서만 렌더되는 걸 보장하세요 — 이미 `"use client"`인 파일들이니 문제없을 겁니다.)
 
-### 3. RankPermissionMatrix 아코디언(접기/펼치기) — `RankPermissionMatrix.tsx`
-- 컴포넌트 내부에 `const [isCollapsed, setIsCollapsed] = useState(true)` 추가(기본값: 접힌 상태).
-- header div(약 116-141줄)에 접기/펼치기 토글 버튼을 추가하세요(예: 우측에 chevron 아이콘, 클릭 시 `isCollapsed` 토글).
-- grid/table 부분과 footer(저장 버튼 포함) 부분을 `{!isCollapsed && (...)}）`로 감싸서 접혔을 때 숨기세요.
+### 2. Firestore 중복조회 제거 — `src/utils/permissions.ts`
+`getEffectivePermissionBreakdown()`이 매 호출마다 Users/Companies/Departments를 새로 읽는 구조를 리팩터링하세요:
+- 내부 로직을 "컨텍스트 조회"(Users 1회, Companies 1회, 필요시 Departments 1회)와 "순수 판정"(DB 접근 없이 컨텍스트만으로 allowed+source 계산) 두 단계로 분리하세요.
+- 기존 `checkWritePermission(uid, company_code, moduleKey, adminDb)`와 `getEffectivePermissionBreakdown(uid, company_code, moduleKey, adminDb)` 시그니처는 **그대로 유지**하세요(내부적으로 컨텍스트 조회 후 순수판정 1회 호출하는 식으로만 구현) — 이미 검증된 다른 API 라우트들이 이 시그니처로 호출 중이라 깨지면 안 됩니다.
+- 새 함수를 추가하세요: `getEffectivePermissionBreakdownBatch(uid: string, company_code: string, moduleKeys: (keyof UserPermissions)[], adminDb): Promise<{moduleKey, allowed, source}[]>` — 컨텍스트 조회를 **한 번만** 하고, `moduleKeys` 배열을 순회하며 순수판정 함수를 반복 호출해서 결과 배열을 반환하세요.
+- `src/app/api/hr/staff/effective-permissions/route.ts`가 `Promise.all(moduleKeys.map(...))` 대신 이 새 배치 함수를 한 번 호출하도록 바꾸세요.
 
-### 4. 3개 권한 패널을 "권한 관리" 섹션 안에 탭으로 통합 — `StaffManagement.tsx`
-- 186-199줄의 `RankPermissionMatrix`와 `DepartmentManagementSection`을 감싸는 새 wrapper를 만드세요: 상위에 "권한 관리"라는 제목의 카드, 그 안에 탭 2개("직급별 권한" / "부서별 권한")를 로컬 `useState`로 구현하고, 선택된 탭에 따라 `RankPermissionMatrix` 또는 `DepartmentManagementSection` 중 하나만 렌더링하세요. (이 두 컴포넌트는 이미 각자 완결된 컴포넌트이므로 내부 로직은 건드리지 말고 바깥 탭 껍데기만 씌우세요.)
-- `StaffTable`(201-216줄)은 그대로 별도 섹션으로 유지하세요 — 이건 직원 목록이라 "권한 설정 패널"이 아니라 개별 직원 액션(개인권한 편집, 실효권한 보기)의 진입점입니다.
+### 3. StaffEditModal "지점 열람 권한" 탭 — 실제 데이터로 교체
+- `StaffEditModal.tsx`의 props에 `companyBranches: string[]`을 추가하고, `StaffManagement.tsx:245`의 `<StaffEditModal .../>` 호출에 `companyBranches={companyBranches}`를 추가하세요(이미 그 컴포넌트 스코프에 `companyBranches` 변수가 있습니다 — 다른 형제 모달들도 이미 이렇게 받고 있음, 260/272번 줄 참고).
+- 하드코딩된 `['본사', '강남지점', '판교지점', '부산지점']` 배열을 props로 받은 `companyBranches`로 교체하세요.
 
-### 5. 실효 권한 미리보기
-- **서버**: `src/utils/permissions.ts`에 새 함수를 추가하세요:
-  ```typescript
-  export async function getEffectivePermissionBreakdown(
-    uid: string, company_code: string, moduleKey: keyof UserPermissions, adminDb: FirebaseFirestore.Firestore
-  ): Promise<{ allowed: boolean; source: 'individual' | 'department_block' | 'rank_matrix' | 'legacy_threshold' | 'master' | 'tenant_mismatch' }>
-  ```
-  `checkWritePermission()`과 정확히 같은 판정 순서(테넌트격리 → master/admin → custom_permissions → 부서범위 → 매트릭스 → 레거시폴백)를 따르되, 각 단계에서 어떤 근거로 최종 판정이 났는지 `source`로 같이 반환하세요. **로직을 두 곳에 중복 작성하지 말고**, `checkWritePermission()`이 이 함수를 내부적으로 호출해서 `.allowed`만 반환하도록 리팩터링하세요(기존 `checkWritePermission` 호출부는 코드 변경 없이 그대로 동작해야 합니다).
-- 새 API 라우트 `src/app/api/hr/staff/effective-permissions/route.ts` (GET, `?targetUid=...`): 인증 확인 후(`verifyUser` 사용), 대상 직원이 같은 회사 소속인지 확인하고, `WRITE_PERMISSION_KEYS` 5개 전부에 대해 `getEffectivePermissionBreakdown()`을 호출해서 `{ moduleKey, allowed, source }[]` 배열을 반환하세요.
-- **클라이언트**: `StaffTable.tsx`의 각 직원 행에 작은 버튼("실효 권한 보기")을 추가하세요. 클릭 시 새 모달 `src/components/staff/EffectivePermissionModal.tsx`를 열어서 위 API를 호출하고, 5개 모듈 × {허용여부, 근거(한글로: "개인 설정" / "부서 미허용으로 차단" / "직급 매트릭스" / "레거시 기본값" / "최고관리자")} 표를 보여주세요.
+### 4. `allowedBranches`를 실제 지점 조회범위 필터에 연동
+`src/utils/permissions.ts`에 새 헬퍼를 추가하세요:
+```typescript
+export function getViewableBranchSet(
+  rank: RankType | undefined, role: string | undefined,
+  myBranch: string | undefined, allowedBranches?: string[] | null
+): 'ALL' | Set<string> {
+  if (isCompanyWideScope(rank, role)) return 'ALL';
+  const set = new Set<string>();
+  if (myBranch) set.add(myBranch);
+  if (Array.isArray(allowedBranches)) allowedBranches.forEach(b => set.add(b));
+  return set;
+}
+```
+
+다음 8개 파일의 지점 필터링 로직을 이 헬퍼를 쓰도록 바꾸세요 — **이사 이상/master가 `currentViewBranchId`로 특정 지점을 골라보는 기존 동작(단일 지점 선택 UI)은 절대 건드리지 마세요.** 바뀌는 건 "이사 미만 + master 아님"인 사용자가 자기 지점 하나만 보던 걸 `getViewableBranchSet()`이 반환하는 Set(본인 지점 + custom_permissions.allowedBranches)으로 보게 되는 부분입니다.
+
+예시 (`useWarehouseTransactions.ts:67-75`, 참고용 — 실제 각 파일 구조가 조금씩 다르니 그 파일의 기존 로직을 읽고 동일한 취지로 고치세요):
+```typescript
+// 기존
+const isMaster = isCompanyWideScope(appUser?.rank, appUser?.role);
+const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ";
+if (!isMaster || !isHQView) {
+  const filterBranch = isMaster ? currentViewBranchId : (appUser?.branch || "공통");
+  fetchedLists = fetchedLists.filter(list => list.branch_id === "공통" || list.branch_id === filterBranch);
+}
+
+// 변경 후
+const isMaster = isCompanyWideScope(appUser?.rank, appUser?.role);
+const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ";
+if (!isMaster || !isHQView) {
+  if (isMaster) {
+    // 이사 이상/master가 특정 지점을 골라본 경우 — 기존 그대로
+    fetchedLists = fetchedLists.filter(list => list.branch_id === "공통" || list.branch_id === currentViewBranchId);
+  } else {
+    const viewable = getViewableBranchSet(appUser?.rank, appUser?.role, appUser?.branch, appUser?.custom_permissions?.allowedBranches);
+    fetchedLists = fetchedLists.filter(list => list.branch_id === "공통" || (viewable !== 'ALL' && viewable.has(list.branch_id)));
+  }
+}
+```
+
+대상 파일 8개:
+1. `src/hooks/useWarehouseTransactions.ts`
+2. `src/hooks/useSalesDashboard.ts` (Batch 1에서 손댄 두 지점 다)
+3. `src/hooks/useProduction.ts` (두 지점 다)
+4. `src/hooks/useMydbDashboard.ts`
+5. `src/hooks/useClientsContent.ts` (두 지점 다)
+6. `src/hooks/useBranchTransfer.ts`
+7. `src/hooks/sidebar/useSidebarWarehouse.ts`
+8. `src/hooks/useHrDashboard.ts` — 이 파일은 `effectiveBranchFilter = isDirectorOrAbove ? branchFilter : myBranch` 처럼 단일 지점 문자열을 그대로 Firestore 쿼리 `where("branch", "==", ...)`에 쓰고 있을 수 있습니다. 이 경우 `Set` 자체를 넘길 수 없으니, `viewable === 'ALL'`이면 쿼리에서 branch 필터를 아예 빼고, 아니면 Firestore `where("branch", "in", Array.from(viewable))`로 바꾸세요(Firestore `in`은 최대 10개 제한 — 이 프로젝트 규모에서 지점 10개 넘는 경우는 없다고 가정해도 되지만, 혹시 있으면 청크 분할하세요, `checkWritePermission`의 부서 조회에서 이미 쓴 청크 패턴 참고).
 
 ## 하지 말 것
-- `checkWritePermission()`의 판정 결과(어떤 입력에 대해 true/false를 리턴하는지)는 Batch 1에서 이미 검증됐으니 절대 바뀌면 안 됩니다 — `getEffectivePermissionBreakdown()`은 그 판정 로직을 그대로 재사용/위임하는 것이지 새로 판단 기준을 만드는 게 아닙니다.
-- `RankPermissionMatrix.tsx`, `DepartmentManagementSection.tsx`의 내부 로직(매트릭스 저장, 부서 CRUD)은 건드리지 마세요 — 이번엔 바깥 껍데기(아코디언, 탭)만 추가합니다.
+- `isCompanyWideScope()`, `checkWritePermission()`, `getEffectivePermissionBreakdown()`의 기존 판정 결과(누가 true/false를 받는지)는 바뀌면 안 됩니다 — 이건 이미 검증된 로직입니다. 이번엔 지점 "조회 범위"라는 별개의 축을 확장하는 것뿐입니다.
+- 이사 이상/master가 `currentViewBranchId`로 지점을 선택해서 보는 기존 UX는 절대 건드리지 마세요.
 - MBO 페이지는 이번에도 건드리지 마세요.
 - `--no-verify` 쓰지 마세요. 커밋하지 마세요.
 
 ## 검증
 1. `npx tsc --noEmit`, `npx eslint --max-warnings=0`.
 2. `npm run build` 통과.
-3. `StaffCardModal.tsx` 삭제 및 import 제거 확인.
-4. `PermTab` 타입 캐스팅 우회(`as unknown as`)가 사라졌는지 확인.
-5. 쓰기권한 3단 선택이 실제로 `custom_permissions`에 true/false/필드삭제로 정확히 매핑되는지 확인.
-6. `checkWritePermission()`과 `getEffectivePermissionBreakdown()`이 로직 중복 없이 일관되게 동작하는지 확인.
-7. 결과 보고: 변경/신규/삭제된 파일 목록과 각각 무엇이 바뀌었는지 요약.
+3. 4개 모달 전부 `createPortal` 적용됐는지 확인.
+4. `getEffectivePermissionBreakdownBatch`가 컨텍스트를 정말 한 번만 조회하는지(Users 1회, Companies 1회) 코드로 확인.
+5. `allowedBranches`가 실제로 8개 파일의 지점필터에 반영되는지, 마스터/이사이상의 기존 지점선택 UX가 그대로인지 diff로 확인.
+6. 결과 보고: 변경된 파일 목록과 각각 무엇이 바뀌었는지 요약.

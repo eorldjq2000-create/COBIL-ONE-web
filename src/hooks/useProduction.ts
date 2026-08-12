@@ -7,7 +7,7 @@ import { toast } from 'sonner'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { useAuth } from '@/contexts/AuthContext'
 import { useFeatureFlags } from '@/contexts/FeatureFlagContext'
-import { hasPermission, isCompanyWideScope } from '@/utils/permissions'
+import { hasPermission, isCompanyWideScope, getViewableBranchSet } from '@/utils/permissions'
 import { DEMO_BOMS } from '@/lib/demoData'
 import { useQuery } from '@tanstack/react-query'
 import dayjs from 'dayjs'
@@ -86,10 +86,16 @@ export function useProduction() {
       const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ";
       
       if (!isMaster || !isHQView) {
-        const filterBranch = isMaster ? currentViewBranchId : (appUser?.branch || "공통");
-        fetchedWarehouses = fetchedWarehouses.filter(w => 
-          w.branch_id === "공통" || w.branch_id === filterBranch
-        );
+        if (isMaster) {
+          fetchedWarehouses = fetchedWarehouses.filter(w => 
+            w.branch_id === "공통" || w.branch_id === currentViewBranchId
+          );
+        } else {
+          const viewable = getViewableBranchSet(appUser?.rank, appUser?.role, appUser?.branch, appUser?.custom_permissions?.allowedBranches);
+          fetchedWarehouses = fetchedWarehouses.filter(w => 
+            w.branch_id === "공통" || (viewable !== 'ALL' && viewable.has(w.branch_id))
+          );
+        }
       }
 
       const getPriority = (branchId: string) => {
@@ -123,8 +129,9 @@ export function useProduction() {
       ordersData.sort((a: any, b: any) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0))
       
       if (!isDirectorOrAbove) {
-        const myWIds = fetchedWarehouses.filter(w => !w.branch_id || w.branch_id === myBranch || w.branch_id === 'ALL').map((w: any) => w.id)
-        if (myWIds.length > 0) ordersData = ordersData.filter(o => myWIds.includes(o.warehouse_id))
+        const viewableSet = getViewableBranchSet(appUser?.rank, appUser?.role, appUser?.branch, appUser?.custom_permissions?.allowedBranches);
+        const viewableWIds = fetchedWarehouses.filter(w => !w.branch_id || w.branch_id === 'ALL' || (viewableSet !== 'ALL' && viewableSet.has(w.branch_id))).map((w: any) => w.id)
+        if (viewableWIds.length > 0) ordersData = ordersData.filter(o => viewableWIds.includes(o.warehouse_id))
       }
       orderMgmt.setOrders(ordersData)
     } catch (err) {

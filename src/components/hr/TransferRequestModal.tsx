@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { toast } from 'sonner';
 import { StaffUser } from '@/hooks/useStaffManagement';
@@ -45,7 +46,7 @@ export default function TransferRequestModal({
 
   if (!isOpen || !staffUser) return null;
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 animate-in fade-in">
       <div className="bg-white dark:bg-neutral-900 rounded-2xl w-full max-w-sm p-6 shadow-xl border border-gray-200 dark:border-neutral-800">
         <div className="flex items-center justify-between mb-6">
@@ -95,6 +96,8 @@ export default function TransferRequestModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
+

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyUser } from "@/lib/api-auth";
 import { getAdminDb } from "@/lib/firebase-admin";
-import { getEffectivePermissionBreakdown, WRITE_PERMISSION_KEYS } from "@/utils/permissions";
+import { getEffectivePermissionBreakdownBatch, WRITE_PERMISSION_KEYS } from "@/utils/permissions";
 import { UserPermissions } from "@/contexts/AuthContext";
 
 export async function GET(req: NextRequest) {
@@ -34,16 +34,7 @@ export async function GET(req: NextRequest) {
 
     const moduleKeys = Array.from(WRITE_PERMISSION_KEYS) as (keyof UserPermissions)[];
     
-    const results = await Promise.all(
-      moduleKeys.map(async (moduleKey) => {
-        const breakdown = await getEffectivePermissionBreakdown(targetUid, company_code, moduleKey, adminDb);
-        return {
-          moduleKey,
-          allowed: breakdown.allowed,
-          source: breakdown.source,
-        };
-      })
-    );
+    const results = await getEffectivePermissionBreakdownBatch(targetUid, company_code, moduleKeys, adminDb);
 
     return NextResponse.json({
       targetUid,

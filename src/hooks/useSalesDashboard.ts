@@ -8,7 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
 import { DEMO_SALES_ORDERS, DEMO_COLLECTIONS } from "@/lib/demoData";
 import { useApiClient } from "@/lib/apiClient";
-import { isCompanyWideScope } from "@/utils/permissions";
+import { isCompanyWideScope, getViewableBranchSet } from "@/utils/permissions";
 
 
 export function useSalesDashboard() {
@@ -56,11 +56,15 @@ export function useSalesDashboard() {
   const [ocrLoading, setOcrLoading] = useState(false);
   const [ocrParsed, setOcrParsed] = useState({ client: "", title: "", amount: "", memo: "" });
 
-  const getFilterBranch = useCallback(() => {
-    if (appUser?.role === "master" || appUser?.branch === "HQ" || appUser?.branch === "본사" || appUser?.rank === "대표" || appUser?.rank === "이사" || appUser?.rank === "부장") {
+  const getFilterBranch = useCallback((): string | string[] | null => {
+    if (isCompanyWideScope(appUser?.rank, appUser?.role)) {
       return (currentViewBranchId === "ALL" || currentViewBranchId === "HQ" || !currentViewBranchId) ? null : currentViewBranchId;
     }
-    return appUser?.branch || "본사";
+
+    const viewable = getViewableBranchSet(appUser?.rank, appUser?.role, appUser?.branch, appUser?.custom_permissions?.allowedBranches);
+    if (viewable === 'ALL') return null;
+    const list = Array.from(viewable);
+    return list.length > 1 ? list : (list[0] || appUser?.branch || "본사");
   }, [appUser, currentViewBranchId]);
 
   const [expandedBranches, setExpandedBranches] = useState<Record<string, boolean>>({});
@@ -125,7 +129,11 @@ export function useSalesDashboard() {
       const startOfMonthDate = new Date(`${startDateStr}T00:00:00+09:00`);
       
       let q = query(collection(db, "Companies", cc, "SalesOrders"), where("created_at", ">=", startOfMonthDate));
-      if (bFilter) q = query(q, where("branch_id", "==", bFilter));
+      if (bFilter) {
+        q = Array.isArray(bFilter)
+          ? query(q, where("branch_id", "in", bFilter.slice(0, 10)))
+          : query(q, where("branch_id", "==", bFilter));
+      }
       
       const snap = await getDocs(q);
       const data = snap.docs.map(d => ({ id: d.id, ...(d.data() as any) }));
@@ -143,7 +151,11 @@ export function useSalesDashboard() {
     const cc = appUser.company_code;
     const bFilter = getFilterBranch();
     let q = collection(db, "Companies", cc, "Orders") as any;
-    if (bFilter) q = query(q, where("branch_id", "==", bFilter));
+    if (bFilter) {
+      q = Array.isArray(bFilter)
+        ? query(q, where("branch_id", "in", bFilter.slice(0, 10)))
+        : query(q, where("branch_id", "==", bFilter));
+    }
 
     return onSnapshot(q, snap => {
       const data = snap.docs.map(d => ({ id: d.id, ...d.data() })) as any[];
@@ -163,13 +175,23 @@ export function useSalesDashboard() {
       limit(50)
     );
     if (bFilter) {
-      q = query(
-        collection(db, "Companies", cc, "Inventory_Transactions"),
-        where("is_alarm", "==", true),
-        where("branch_id", "==", bFilter),
-        orderBy("created_at", "desc"),
-        limit(50)
-      );
+      if (Array.isArray(bFilter)) {
+        q = query(
+          collection(db, "Companies", cc, "Inventory_Transactions"),
+          where("is_alarm", "==", true),
+          where("branch_id", "in", bFilter.slice(0, 10)),
+          orderBy("created_at", "desc"),
+          limit(50)
+        );
+      } else {
+        q = query(
+          collection(db, "Companies", cc, "Inventory_Transactions"),
+          where("is_alarm", "==", true),
+          where("branch_id", "==", bFilter),
+          orderBy("created_at", "desc"),
+          limit(50)
+        );
+      }
     }
     return onSnapshot(q, snap => {
       const data = snap.docs.map(d => ({ id: d.id, ...(d.data() as any) }));
@@ -197,11 +219,18 @@ export function useSalesDashboard() {
       const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ";
 
       if (!isMaster || !isHQView) {
-        const filterBranch = isMaster ? currentViewBranchId : (appUser?.branch || "공통");
-        listsDocs = listsDocs.filter(d => {
-          const b = d.data().branch_id || "공통";
-          return b === "공통" || b === filterBranch;
-        });
+        if (isMaster) {
+          listsDocs = listsDocs.filter(d => {
+            const b = d.data().branch_id || "공통";
+            return b === "공통" || b === currentViewBranchId;
+          });
+        } else {
+          const viewable = getViewableBranchSet(appUser?.rank, appUser?.role, appUser?.branch, appUser?.custom_permissions?.allowedBranches);
+          listsDocs = listsDocs.filter(d => {
+            const b = d.data().branch_id || "공통";
+            return b === "공통" || (viewable !== 'ALL' && viewable.has(b));
+          });
+        }
       }
 
       const getPriority = (branchId: string) => {

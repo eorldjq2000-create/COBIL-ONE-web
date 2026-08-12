@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { X, Loader2, ShieldCheck } from "lucide-react";
 import { useApiClient } from "@/lib/apiClient";
 import { StaffUser } from "@/hooks/useStaffManagement";
@@ -64,65 +65,66 @@ export function EffectivePermissionModal({ user, onClose }: EffectivePermissionM
 
   if (!user) return null;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white dark:bg-neutral-900 rounded-2xl w-full max-w-md shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-        <div className="p-5 border-b border-gray-200 dark:border-neutral-800 flex justify-between items-center">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-indigo-500" />
-            <div>
-              <h3 className="font-bold text-base text-gray-900 dark:text-white">
-                {user.user_name} 님 실효 권한 리포트
-              </h3>
-              <p className="text-xs text-gray-500">{user.email} ({user.rank || "사원"})</p>
-            </div>
+  return createPortal(
+    <div className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div className="flex items-center justify-between p-5 border-b border-gray-200 dark:border-neutral-800 bg-gray-50 dark:bg-neutral-900/50">
+          <div className="flex items-center space-x-2">
+            <ShieldCheck className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+            <h3 className="font-bold text-gray-900 dark:text-gray-100">
+              {user.user_name} ({user.rank || "직급 미지정"}) — 실효 권한 미리보기
+            </h3>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-full"
+            className="p-1 rounded-lg hover:bg-gray-200 dark:hover:bg-neutral-800 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-5 space-y-4 max-h-[60vh] overflow-y-auto">
+        <div className="p-6 space-y-4">
+          <p className="text-xs text-gray-500 dark:text-neutral-400">
+            개인 설정, 소속 부서 범위, 직급 매트릭스, 최고관리자 권한이 종합 반영된 최종 쓰기 허용 결과입니다.
+          </p>
+
           {loading ? (
-            <div className="flex items-center justify-center py-10 text-neutral-400 gap-2">
-              <Loader2 className="w-5 h-5 animate-spin text-indigo-500" />
-              <span className="text-sm">실효 권한 분석 중...</span>
+            <div className="flex flex-col items-center justify-center py-10 space-y-2">
+              <Loader2 className="w-6 h-6 animate-spin text-indigo-600" />
+              <p className="text-xs text-gray-500">실효 권한 분석 중...</p>
             </div>
           ) : error ? (
-            <div className="p-4 text-center text-xs text-red-500 bg-red-50 dark:bg-red-950/30 rounded-xl">
+            <div className="p-4 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 rounded-xl text-xs text-red-600 dark:text-red-400">
               {error}
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="bg-gray-50 dark:bg-neutral-800/50 border-b border-gray-200 dark:border-neutral-800">
-                    <th className="text-left py-2.5 px-3 font-bold text-gray-500 dark:text-gray-400">쓰기 모듈</th>
-                    <th className="text-center py-2.5 px-3 font-bold text-gray-500 dark:text-gray-400">허용 여부</th>
-                    <th className="text-right py-2.5 px-3 font-bold text-gray-500 dark:text-gray-400">판정 근거</th>
+            <div className="border border-gray-200 dark:border-neutral-800 rounded-xl overflow-hidden">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-gray-100 dark:bg-neutral-800/80 text-gray-600 dark:text-neutral-400 font-semibold border-b border-gray-200 dark:border-neutral-800">
+                  <tr>
+                    <th className="py-2.5 px-4">업무 모듈</th>
+                    <th className="py-2.5 px-4 text-center">최종 결과</th>
+                    <th className="py-2.5 px-4 text-right">판정 근거</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-neutral-800">
+                <tbody className="divide-y divide-gray-200 dark:divide-neutral-800">
                   {permissions.map((p) => (
-                    <tr key={p.moduleKey} className="hover:bg-gray-50/50 dark:hover:bg-neutral-800/30">
-                      <td className="py-2.5 px-3 font-semibold text-gray-800 dark:text-gray-200">
+                    <tr key={p.moduleKey} className="hover:bg-gray-50 dark:hover:bg-neutral-800/40">
+                      <td className="py-3 px-4 font-medium text-gray-900 dark:text-gray-100">
                         {MODULE_LABELS[p.moduleKey] || p.moduleKey}
                       </td>
-                      <td className="py-2.5 px-3 text-center">
-                        <span
-                          className={`inline-block px-2 py-0.5 text-[10px] font-bold rounded-full ${
-                            p.allowed
-                              ? "bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400"
-                              : "bg-rose-100 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400"
-                          }`}
-                        >
-                          {p.allowed ? "허용" : "차단"}
-                        </span>
+                      <td className="py-3 px-4 text-center">
+                        {p.allowed ? (
+                          <span className="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 font-bold text-[11px]">
+                            허용 (ON)
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-md bg-gray-100 dark:bg-neutral-800 text-gray-500 dark:text-neutral-400 font-bold text-[11px]">
+                            차단 (OFF)
+                          </span>
+                        )}
                       </td>
-                      <td className="py-2.5 px-3 text-right font-medium text-gray-600 dark:text-gray-400">
+                      <td className="py-3 px-4 text-right text-gray-500 dark:text-neutral-400">
                         {SOURCE_LABELS[p.source] || p.source}
                       </td>
                     </tr>
@@ -142,6 +144,7 @@ export function EffectivePermissionModal({ user, onClose }: EffectivePermissionM
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
