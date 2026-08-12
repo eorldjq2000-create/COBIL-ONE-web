@@ -4,6 +4,7 @@ import { verifyFirebaseIdToken } from "@/lib/verify-firebase-token";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { FieldValue } from "firebase-admin/firestore";
 import { RankWeight } from "@/contexts/AuthContext";
+import { checkWritePermission } from "@/utils/permissions";
 
 export async function POST(request: NextRequest) {
   try {
@@ -77,6 +78,14 @@ export async function POST(request: NextRequest) {
 
     if (!poId || !action || (action !== "reserve" && action !== "approve")) {
       return NextResponse.json({ error: "잘못된 요청 파라미터입니다." }, { status: 400 });
+    }
+
+    // 결재 관련 액션의 최소 자격 검증 — 매트릭스 기반 게이트
+    // (기존 결재선 세부 로직은 이 검증 이후 그대로 유지)
+    const canApprove = callerRole === 'master'
+      || await checkWritePermission(uid, company_code, 'canApproveOrders', adminDb);
+    if (!canApprove) {
+      return NextResponse.json({ error: "결재/승인 권한이 없습니다. (권한: canApproveOrders)" }, { status: 403 });
     }
 
     const poRef = adminDb.collection("Companies").doc(company_code).collection("PurchaseOrders").doc(poId);

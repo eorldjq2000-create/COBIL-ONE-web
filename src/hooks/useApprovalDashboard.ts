@@ -133,7 +133,7 @@ export function useApprovalDashboard() {
       combined.sort((a, b) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0));
 
       const isMasterOrAdmin = appUser?.role === "master" || appUser?.role === "admin";
-      const isManager = appUser?.custom_permissions?.canViewHR === true || (appUser?.permission_level || 1) >= 7;
+      const isManager = appUser?.custom_permissions?.canViewHR === true || (appUser?.permission_level || 10) >= 80;
 
       // 타 부서 민감 결재 문서 원천 격리 보안 필터링 (Security Access Isolation)
       const securedDocs = combined.filter((doc: any) => {

@@ -13,7 +13,6 @@ import AlarmCenterSection from "@/components/settings/AlarmCenterSection"
 import SecuritySettingsSection from "@/components/settings/SecuritySettingsSection"
 import GestureSettingsSection from "@/components/settings/GestureSettingsSection"
 import ThemeSettingsSection from "@/components/settings/ThemeSettingsSection"
-import PermissionPolicySection from "@/components/settings/PermissionPolicySection"
 import AiCoinHistorySection from "@/components/settings/AiCoinHistorySection"
 import DangerZoneSection from "@/components/settings/DangerZoneSection"
 import MarketingConsentCenter from "@/components/settings/MarketingConsentCenter"
@@ -144,7 +143,6 @@ function SettingsContent() {
 
           {currentTab === 'security' && (
             <div className="space-y-8 animate-in fade-in duration-300">
-              <PermissionPolicySection appUser={appUser} />
               
               {/* WORM 감사 로그 진입 카드 */}
               <div className="p-6 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-sm flex items-center justify-between">

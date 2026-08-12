@@ -7,7 +7,6 @@ import LocalAiToggle from "@/components/dashboard/LocalAiToggle";
 import LocalAiResultView from "@/components/dashboard/LocalAiResultView";
 import AiDownloadQuickAction from "@/components/dashboard/AiDownloadQuickAction";
 import AiAnomalyGuardCard from "@/components/dashboard/AiAnomalyGuardCard";
-import MasterSecurityControlCard from "@/components/dashboard/MasterSecurityControlCard";
 import { toast } from "sonner";
 import { collection, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";

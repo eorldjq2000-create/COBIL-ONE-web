@@ -1,4 +1,5 @@
 import { AppUser, UserPermissions } from "@/contexts/AuthContext";
+import { RankType, RankWeight } from "@/constants/rankWeight";
 
 // 향후 쓰기 권한이 추가될 때마다 이곳 배열에만 추가하면 시스템 전반에 일괄 적용됨 (단일 진실 출처)
 export const WRITE_PERMISSION_KEYS = new Set<keyof UserPermissions>([
@@ -9,21 +10,51 @@ export const WRITE_PERMISSION_KEYS = new Set<keyof UserPermissions>([
   'canApproveOrders'
 ]);
 
+// 직급별 매트릭스 타입 정의
+export type RankPermissionMatrix = {
+  [rank in RankType]?: {
+    [moduleKey in keyof UserPermissions]?: boolean;
+  };
+};
+
 /**
- * 전역 권한 검사 유틸리티
- * 
+ * 기존 permissionSettings.defaultWriteRankLevel (RankWeight 스케일, 10~100) 값을
+ * 매트릭스로 즉석 변환하는 헬퍼 (lazy migration 용)
+ * threshold: RankWeight 값 (예: 40 = 과장)
+ */
+export function buildMatrixFromThreshold(threshold: number): RankPermissionMatrix {
+  const ranks: RankType[] = ["사원", "주임", "대리", "과장", "차장", "팀장", "부장", "지점장", "이사", "대표"];
+  const moduleKeys: (keyof UserPermissions)[] = [
+    'canWriteFinance', 'canWriteSales', 'canWriteProduction', 'canManageWarehouse', 'canApproveOrders'
+  ];
+  const matrix: RankPermissionMatrix = {};
+  for (const rank of ranks) {
+    matrix[rank] = {};
+    const weight = RankWeight[rank];
+    for (const key of moduleKeys) {
+      (matrix[rank] as any)[key] = weight >= threshold;
+    }
+  }
+  return matrix;
+}
+
+/**
+ * 클라이언트 사이드 전역 권한 검사 유틸리티
+ * 매트릭스 기반으로 재작성: custom_permissions 우선, 없으면 rankPermissionMatrix 룩업,
+ * 그것도 없으면 기존 companyDefaultWriteRank(RankWeight 스케일)로 폴백
+ *
  * @param user 현재 로그인된 유저 객체
  * @param permissionKey 검사할 상세 권한 키
- * @param companyDefaultWriteRank 회사별로 지정된 쓰기 권한 기본 부여 최하한 직급 (기본값: 4=과장)
+ * @param rankMatrixOrDefaultRank 회사의 rankPermissionMatrix 또는 레거시 숫자 기본값
  * @returns 권한 보유 여부 (boolean)
  */
 export function hasPermission(
   user: AppUser | null | undefined,
   permissionKey: keyof UserPermissions,
-  companyDefaultWriteRank: number = 4
+  rankMatrixOrDefaultRank?: RankPermissionMatrix | number | null
 ): boolean {
   if (!user) return false;
-  
+
   // 1. 최고 관리자 및 인사 관리자는 모든 권한 프리패스
   if (user.role === 'master' || user.role === 'admin') return true;
 
@@ -34,12 +65,98 @@ export function hasPermission(
     // DB에 명시적으로 부여되거나 회수된 경우 우선 처리
     if (permValue === true) return true;
     if (permValue === false) return false;
-    
-    // 미지정(undefined) 상태일 경우 회사 커스텀 정책(Role-based Default)에 따라 부여
-    const rankLevel = user.permission_level || 1;
-    return rankLevel >= companyDefaultWriteRank;
+
+    // 미지정(undefined) 상태 → 매트릭스 룩업
+    const userRank = user.rank as RankType | undefined;
+
+    // 3번째 인수가 숫자인 경우 (레거시 companyDefaultWriteRank): 그 값 이상이면 허용
+    if (typeof rankMatrixOrDefaultRank === 'number') {
+      const userWeight = userRank ? RankWeight[userRank] : 10;
+      return userWeight >= rankMatrixOrDefaultRank;
+    }
+
+    // 3번째 인수가 매트릭스 객체인 경우
+    const rankMatrix = rankMatrixOrDefaultRank;
+    if (rankMatrix && userRank && rankMatrix[userRank]) {
+      const matrixValue = (rankMatrix[userRank] as any)[permissionKey];
+      if (typeof matrixValue === 'boolean') return matrixValue;
+    }
+
+    // 매트릭스도 없으면 false (안전한 기본값 — 명시적 허용이 없으면 차단)
+    return false;
   }
 
   // 3. 읽기 권한(View) 및 알림 수신 검사: 하위 호환성 (Permissive Default Allow)
   return permValue !== false;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 서버 사이드 전용 함수 (firebase-admin 사용)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * 서버 API 라우트에서 실제 DB를 조회하여 쓰기 권한을 엄격하게 검증한다.
+ * 우선순위: master/admin 프리패스 → custom_permissions 명시적 값 → rankPermissionMatrix → 기존 threshold 폴백
+ *
+ * @param uid 검사할 사용자의 Firebase UID
+ * @param company_code 대상 회사 코드 (테넌트 격리 검증에도 사용)
+ * @param moduleKey 검사할 모듈 쓰기 권한 키
+ * @param adminDb firebase-admin Firestore 인스턴스 (dynamic import를 피하기 위해 외부에서 주입)
+ * @returns 권한 보유 여부 (boolean)
+ */
+export async function checkWritePermission(
+  uid: string,
+  company_code: string,
+  moduleKey: keyof UserPermissions,
+  adminDb: FirebaseFirestore.Firestore
+): Promise<boolean> {
+  const userDoc = await adminDb.collection('Users').doc(uid).get();
+  if (!userDoc.exists) return false;
+
+  const userData = userDoc.data()!;
+
+  // 테넌트 격리: 해당 사용자가 요청 회사 소속인지 반드시 검증
+  if (userData.company_code !== company_code) return false;
+
+  // 1. master / admin 프리패스
+  if (userData.role === 'master' || userData.role === 'admin') return true;
+
+  // 2. custom_permissions 명시적 값 우선
+  const customValue = userData.custom_permissions?.[moduleKey];
+  if (customValue === true) return true;
+  if (customValue === false) return false;
+
+  // 3. 회사 rankPermissionMatrix 조회
+  const companyDoc = await adminDb.collection('Companies').doc(company_code).get();
+  if (!companyDoc.exists) return false;
+  const companyData = companyDoc.data()!;
+
+  let matrix: RankPermissionMatrix | null = companyData.rankPermissionMatrix || null;
+
+  // 4. Lazy migration: 매트릭스가 없으면 기존 threshold로 즉석 변환
+  if (!matrix) {
+    // defaultWriteRankLevel은 이미 RankWeight(10~100) 스케일로 저장되어 있을 수 있음
+    // 과거 1~8 스케일로 저장된 경우: 4(과장) → RankWeight로 환산하면 40
+    let threshold = companyData.permissionSettings?.defaultWriteRankLevel;
+    if (!threshold) {
+      threshold = 40; // 기본값: 과장(40) 이상 허용
+    }
+    // 만약 threshold가 8 이하(구 1~8 스케일)라면 RankWeight 스케일로 변환
+    if (threshold <= 8) {
+      const legacyToRankWeight: Record<number, number> = {
+        1: 10, 2: 20, 3: 30, 4: 40, 5: 50, 6: 70, 7: 80, 8: 90
+      };
+      threshold = legacyToRankWeight[threshold] ?? 40;
+    }
+    matrix = buildMatrixFromThreshold(threshold);
+  }
+
+  // 5. 매트릭스에서 직급별 허용 여부 확인
+  const userRank = userData.rank as RankType | undefined;
+  if (userRank && matrix[userRank]) {
+    const matrixValue = (matrix[userRank] as any)[moduleKey];
+    if (typeof matrixValue === 'boolean') return matrixValue;
+  }
+
+  return false;
 }

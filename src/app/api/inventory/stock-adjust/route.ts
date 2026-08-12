@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { verifyFirebaseIdToken } from "@/lib/verify-firebase-token";
 import { FieldValue } from "firebase-admin/firestore";
+import { checkWritePermission } from "@/utils/permissions";
 
 export async function POST(request: NextRequest) {
   try {
@@ -35,6 +36,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "회사 코드가 없습니다." }, { status: 400 });
     }
 
+    // 재고 조정은 canManageWarehouse 필수 — 매트릭스 기반 서버 검증
+    const canWrite = await checkWritePermission(uid, companyCode, 'canManageWarehouse', adminDb);
+    if (!canWrite) {
+      return NextResponse.json({ error: '사창/재고 관리 권한이 없습니다. (권한: canManageWarehouse)' }, { status: 403 });
+    }
     const body = await request.json();
     const { materialCode, qty, type } = body;
 

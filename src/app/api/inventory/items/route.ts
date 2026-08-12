@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { FieldValue } from 'firebase-admin/firestore';
-
 import { verifyFirebaseIdToken } from "@/lib/verify-firebase-token";
+import { checkWritePermission } from "@/utils/permissions";
 
 async function verifyAuth(req: NextRequest) {
   const authHeader = req.headers.get("Authorization");
@@ -28,6 +28,12 @@ export async function POST(req: NextRequest) {
     const userDoc = await adminDb.collection("Users").doc(decodedToken.uid).get();
     if (userDoc.data()?.company_code !== company_code) {
       return NextResponse.json({ success: false, error: "Forbidden: Company code mismatch" }, { status: 403 });
+    }
+
+    // 품목 등록/수정은 canManageWarehouse 필수 — 매트릭스 기반 서버 검증
+    const canWrite = await checkWritePermission(decodedToken.uid, company_code, 'canManageWarehouse', adminDb);
+    if (!canWrite) {
+      return NextResponse.json({ success: false, error: '사창/재고 관리 권한이 없습니다. (권한: canManageWarehouse)' }, { status: 403 });
     }
 
     const batch = adminDb.batch();

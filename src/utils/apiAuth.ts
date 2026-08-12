@@ -6,8 +6,7 @@ import { hasPermission } from './permissions';
 
 export async function withApiAuth(
   req: Request, 
-  requiredPermission?: keyof UserPermissions,
-  companyDefaultWriteRank: number = 4
+  requiredPermission?: keyof UserPermissions
 ) {
   try {
     const authHeader = req.headers.get('Authorization');
@@ -75,7 +74,7 @@ export async function withApiAuth(
         rank: decodedToken.rank
       } as Partial<AppUser>;
 
-      if (hasPermission(tokenUser as AppUser, requiredPermission, companyDefaultWriteRank)) {
+      if (hasPermission(tokenUser as AppUser, requiredPermission)) {
         return { authorized: true, decodedToken };
       }
     }
@@ -88,7 +87,7 @@ export async function withApiAuth(
 
     const userData = userDoc.data() as AppUser;
     
-    if (hasPermission(userData, requiredPermission, companyDefaultWriteRank)) {
+    if (hasPermission(userData, requiredPermission)) {
       return { authorized: true, decodedToken, userData };
     }
 

@@ -105,7 +105,7 @@ export async function POST(req: NextRequest) {
         branch: targetBranchName || null,
         role: 'staff',
         user_name: userName,
-        permission_level: 1,
+        permission_level: 10, // 사원 기본값 (RankWeight 스케일, 10~100)
         is_approved: false,
         joined_at: now,
         sessionId: sessionId || '',

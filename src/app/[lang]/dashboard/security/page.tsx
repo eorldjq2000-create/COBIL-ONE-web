@@ -1,7 +1,6 @@
 "use client";
 
 import React, { Suspense } from "react";
-import MasterSecurityControlCard from "@/components/dashboard/MasterSecurityControlCard";
 import SubscriptionGuard from "@/components/SubscriptionGuard";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { ShieldCheck } from "lucide-react";
@@ -17,15 +16,13 @@ function SecurityControlContent() {
         </div>
         <div>
           <h1 className="text-2xl font-black text-neutral-900 dark:text-white">
-            {t('사장님(Master) 대표 보안 & RBAC 통제 센터')}
+            {t('보안 & 권한 통제 센터')}
           </h1>
           <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">
-            {t('전사 AI 토큰 잔여량 모니터링, 직원 세부 접근 권한 1클릭 통제 및 결재 승인 관리 센터입니다.')}
+            {t('직급별 쓰기 권한 설정은 [인사/조직] ➔ [직원 관리] 메뉴에서 관리하세요.')}
           </p>
         </div>
       </div>
-
-      <MasterSecurityControlCard />
     </div>
   );
 }

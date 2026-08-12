@@ -43,8 +43,8 @@ export async function GET(request: Request) {
     // 명시적 HR 권한 검사 (RBAC & Permission Level)
     const isMaster = userData.role === "master";
     const isAdmin = userData.role === "admin";
-    const permissionLevel = userData.permission_level || 1;
-    const hasHrPermission = isMaster || isAdmin || permissionLevel >= 7 || userData.custom_permissions?.canViewHR === true || userData.custom_permissions?.canViewAllPayroll === true;
+    const permissionLevel = userData.permission_level || 10;
+    const hasHrPermission = isMaster || isAdmin || permissionLevel >= 80 || userData.custom_permissions?.canViewHR === true || userData.custom_permissions?.canViewAllPayroll === true;
 
     const hrData = hrDoc.data() || {};
     const transfers = transfersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
@@ -119,9 +119,9 @@ export async function POST(request: Request) {
     const userData = userDoc.data()!;
     
     // Check permission: Is Master or Director
-    const permissionLevel = userData.permission_level || 1;
+    const permissionLevel = userData.permission_level || 10;
     const isMaster = userData.role === "master";
-    if (!isMaster && permissionLevel < 7) {
+    if (!isMaster && permissionLevel < 90) {
       return NextResponse.json({ error: "지점 관리 권한이 없습니다." }, { status: 403 });
     }
 

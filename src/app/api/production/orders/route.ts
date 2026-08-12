@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
+import { checkWritePermission } from '@/utils/permissions';
 
 export async function PATCH(request: NextRequest) {
   const authResult = await verifyUser(request);
@@ -61,6 +62,12 @@ export async function POST(request: NextRequest) {
   const uid = authResult.uid;
   const userName = authResult.userData.user_name || '관리자';
 
+  // 생산 지시 쓰기는 canWriteProduction 필수 — 매트릭스 기반 서버 검증
+  const adminDb = getAdminDb();
+  const canWrite = await checkWritePermission(uid, company_code, 'canWriteProduction', adminDb);
+  if (!canWrite) {
+    return NextResponse.json({ error: '생산/MES 쓰기 권한이 없습니다. (권한: canWriteProduction)' }, { status: 403 });
+  }
   try {
     const { items } = await request.json();
 
@@ -68,7 +75,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'items array is required' }, { status: 400 });
     }
 
-    const adminDb = getAdminDb();
     const batch = adminDb.batch();
     const ordersCol = adminDb.collection('Companies').doc(company_code).collection('ProductionOrders');
 

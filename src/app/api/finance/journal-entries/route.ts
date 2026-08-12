@@ -4,6 +4,7 @@ import { verifyUser } from '@/lib/api-auth';
 import { FieldValue } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { logAuditAction } from '@/utils/auditLogger';
+import { checkWritePermission } from '@/utils/permissions';
 
 // 🚀 [Phase 5] 클라이언트 변조 방어 Zod 스키마 (엄격한 타입 검증)
 const JournalEntrySchema = z.object({
@@ -63,7 +64,12 @@ export async function POST(req: NextRequest) {
     const uid = authResult.uid;
     const userData = authResult.userData;
     const db = getAdminDb();
-    
+
+    // 기록/수정 작업은 canWriteFinance 필수 — 매트릭스 기반 서버 검증
+    const canWrite = await checkWritePermission(uid, cc, 'canWriteFinance', db);
+    if (!canWrite) {
+      return NextResponse.json({ error: '재무/회계 쓰기 권한이 없습니다. (권한: canWriteFinance)' }, { status: 403 });
+    }
     // [멱등성 가드레일]: Idempotency-Key 확인
     const idempotencyKey = req.headers.get('Idempotency-Key');
     if (!idempotencyKey) {

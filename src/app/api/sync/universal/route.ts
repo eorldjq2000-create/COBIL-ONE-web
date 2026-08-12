@@ -3,6 +3,8 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { FieldValue, DocumentReference } from 'firebase-admin/firestore';
 import { logAuditAction } from '@/utils/auditLogger';
+import { checkWritePermission } from '@/utils/permissions';
+import { UserPermissions } from '@/contexts/AuthContext';
 
 // 🚀 [Phase 7] 서버 사이드 화이트리스트 (클라이언트 임의 컬렉션 접근 원천 차단)
 const COLLECTION_PERMISSION_MAP: Record<string, string> = {
@@ -49,13 +51,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: `Permission Denied: Collection ${targetCollection} is not allowed for universal sync` }, { status: 403 });
     }
 
-    // [Phase 4] 권한 레벨 검증 (예: canApproveOrders는 permission_level >= 5 등)
-    // 여기서는 간단히 isMaster 이거나 permission_level >= 5 로 가정
-    let hasAccess = false;
-    if (role === 'master' || role === 'ceo') hasAccess = true;
-    else if (requiredPermission === 'canApproveOrders' && (permission_level && permission_level >= 5)) hasAccess = true;
-    else if (requiredPermission === 'canManageWarehouse' && (permission_level && permission_level >= 4)) hasAccess = true;
-    else if (requiredPermission === 'canWriteFinance' && (permission_level && permission_level >= 6)) hasAccess = true;
+    // [Phase 4] 매트릭스 기반 권한 검증 (DB에서 실제 확인)
+    const hasAccess = role === 'master' || role === 'ceo'
+      ? true
+      : await checkWritePermission(uid, cc, requiredPermission as keyof UserPermissions, db);
 
     if (!hasAccess) {
       // 🚀 고아 Storage URL 구출: Storage 업로드는 성공했으나 여기서 403 거절될 경우

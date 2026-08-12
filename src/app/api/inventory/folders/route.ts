@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
+import { checkWritePermission } from '@/utils/permissions';
 
 // POST: 폴더 생성
 export async function POST(request: NextRequest) {
@@ -14,6 +15,13 @@ export async function POST(request: NextRequest) {
   }
 
   const company_code = authResult.userData.company_code;
+  const uid = authResult.uid;
+  // 폴더 생성은 canManageWarehouse 필수 — 매트릭스 기반 서버 검증
+  const adminDbCheck = getAdminDb();
+  const canWrite = await checkWritePermission(uid, company_code, 'canManageWarehouse', adminDbCheck);
+  if (!canWrite) {
+    return NextResponse.json({ error: '사창/재고 관리 권한이 없습니다. (권한: canManageWarehouse)' }, { status: 403 });
+  }
   try {
     const { listId, folder_name, folder_type } = await request.json();
 
@@ -52,6 +60,13 @@ export async function PUT(request: NextRequest) {
   }
 
   const company_code = authResult.userData.company_code;
+  const uid = authResult.uid;
+  // 폴더 이름 변경은 canManageWarehouse 필수
+  const adminDbCheck2 = getAdminDb();
+  const canWrite2 = await checkWritePermission(uid, company_code, 'canManageWarehouse', adminDbCheck2);
+  if (!canWrite2) {
+    return NextResponse.json({ error: '사창/재고 관리 권한이 없습니다. (권한: canManageWarehouse)' }, { status: 403 });
+  }
   try {
     const { listId, folderId, folder_name } = await request.json();
 
@@ -88,6 +103,13 @@ export async function DELETE(request: NextRequest) {
   }
 
   const company_code = authResult.userData.company_code;
+  const uid = authResult.uid;
+  // 폴더 삭제는 canManageWarehouse 필수
+  const adminDbCheck3 = getAdminDb();
+  const canWrite3 = await checkWritePermission(uid, company_code, 'canManageWarehouse', adminDbCheck3);
+  if (!canWrite3) {
+    return NextResponse.json({ error: '사창/재고 관리 권한이 없습니다. (권한: canManageWarehouse)' }, { status: 403 });
+  }
   try {
     const { listId, folderId, deleteOption } = await request.json();
 

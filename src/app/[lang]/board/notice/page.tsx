@@ -48,8 +48,8 @@ export default function NoticeBoard() {
   const [isGlobal, setIsGlobal] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  // 부장 이상(레벨 6), 또는 master 권한만 전체 공지 가능
-  const canPostGlobal = appUser?.role === "master" || (appUser?.permission_level && appUser.permission_level >= 6)
+  // 부장 이상(RankWeight 70), 또는 master 권한만 전체 공지 가능
+  const canPostGlobal = appUser?.role === "master" || (appUser?.permission_level && appUser.permission_level >= 70)
 
   useEffect(() => {
     if (!db || !appUser?.company_code) return

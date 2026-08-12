@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { verifyFirebaseIdToken } from "@/lib/verify-firebase-token";
 import { FieldValue } from "firebase-admin/firestore";
+import { RankWeight } from "@/constants/rankWeight";
 
 export async function POST(request: Request) {
   try {
@@ -36,8 +37,8 @@ export async function POST(request: Request) {
 
     const isMaster = userData.role === "master";
     const isAdmin = userData.role === "admin";
-    const permissionLevel = userData.permission_level || 1;
-    const hasHrPermission = isMaster || isAdmin || permissionLevel >= 7 || userData.custom_permissions?.canViewHR === true || userData.custom_permissions?.canViewAllPayroll === true;
+    const permissionLevel = userData.permission_level || 10;
+    const hasHrPermission = isMaster || isAdmin || permissionLevel >= 80 || userData.custom_permissions?.canViewHR === true || userData.custom_permissions?.canViewAllPayroll === true;
 
     if (!hasHrPermission) {
       return NextResponse.json({ error: "HR 관리 권한이 없습니다." }, { status: 403 });
@@ -58,6 +59,18 @@ export async function POST(request: Request) {
     
     if (targetUserDoc.data()?.company_code !== companyCode) {
       return NextResponse.json({ error: "타 회사 직원은 수정할 수 없습니다." }, { status: 403 });
+    }
+
+    // 지점장 스코프 체크: 이사/대표/master가 아닌 지점장은 자기 지점 소속 직원만 편집 가능
+    const callerRankWeight = RankWeight[userData.rank as keyof typeof RankWeight] ?? 0;
+    const isDirectorOrAbove = isMaster || isAdmin || callerRankWeight >= 90;
+    if (!isDirectorOrAbove) {
+      // 지점장(80) 이하: 대상 직원의 branch가 본인과 같아야 함
+      const targetBranch = targetUserDoc.data()?.branch;
+      const callerBranch = userData.branch;
+      if (targetBranch !== callerBranch) {
+        return NextResponse.json({ error: "다른 지점 직원의 개별 권한을 수정할 수 없습니다." }, { status: 403 });
+      }
     }
 
     // 허용된 키만 필터링하여 BOLA 2차 방어
