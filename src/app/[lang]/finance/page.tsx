@@ -9,13 +9,6 @@ import { useExpenseDashboard } from "@/hooks/useExpenseDashboard"
 import { useAuth } from "@/contexts/AuthContext"
 import SnapScrollContainer from "@/components/common/SnapScrollContainer"
 import { useSearchParams, useRouter } from 'next/navigation'
-import ExpenseCalendarTab from "@/components/finance/ExpenseCalendarTab"
-import TaxRuleEngine from "@/components/finance/TaxRuleEngine"
-import GeneralLedgerFrame from "@/components/finance/GeneralLedgerFrame"
-import JournalEntriesFrame from "@/components/finance/JournalEntriesFrame"
-import BudgetControlPage from '@/app/[lang]/finance/budget/page'
-import CardsFallbackPage from '@/app/[lang]/finance/cards/page'
-import VATManagementPage from '@/app/[lang]/finance/vat/page'
 import dynamic from 'next/dynamic'
 
 const ResponsiveLineChart = dynamic(
@@ -40,11 +33,9 @@ const ResponsiveLineChart = dynamic(
 );
 
 import { useFinanceDashboard } from "@/hooks/useFinanceDashboard"
-
 import ExpenseCategoryPieChart from "@/components/finance/ExpenseCategoryPieChart"
 import ExpenseSummaryCards from "@/components/finance/ExpenseSummaryCards"
 import FinanceFormulasWidget from "@/components/finance/FinanceFormulasWidget"
-import RentalAgingTracker from "@/components/finance/RentalAgingTracker"
 
 function FinanceSkeleton() {
   return (
@@ -250,101 +241,7 @@ function FinanceDashboardContent() {
         </main>
       </section>
 
-      {/* Frame 2: 지출 현황 (캘린더) */}
-      <section 
-        id="finance-expenses" 
-        className="w-full h-[100dvh] shrink-0 overflow-hidden"
-        style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
-      >
-        <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8 space-y-6">
-          <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-3xl p-6 shadow-sm space-y-4">
-            <h3 className="text-lg font-black text-neutral-900 dark:text-white flex items-center gap-2">
-              <Calendar className="w-6 h-6 text-indigo-600" />
-              {t('지출 현황 및 증빙 캘린더')}
-            </h3>
-            <p className="text-xs text-neutral-400">{t('지속 발생 지출 항목 및 세무 가산세 룰 엔진이 바인딩된 월별 증빙 현황')}</p>
-            <div className="mt-4">
-              <ExpenseCalendarTab />
-            </div>
-          </div>
-          <div className="h-[200px] shrink-0 w-full" />
-        </main>
-      </section>
-
-      {/* Frame 3: 총계정원장 (장부) */}
-      <section 
-        id="finance-ledger" 
-        className="w-full h-[100dvh] shrink-0 overflow-hidden"
-        style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
-      >
-        <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8 space-y-6">
-          <GeneralLedgerFrame />
-          <div className="h-[200px] shrink-0 w-full" />
-        </main>
-      </section>
-
-      {/* Frame 4: 일반전표 관리 */}
-      <section 
-        id="finance-journal" 
-        className="w-full h-[100dvh] shrink-0 overflow-hidden"
-        style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
-      >
-        <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8 space-y-6">
-          <JournalEntriesFrame />
-          <div className="h-[200px] shrink-0 w-full" />
-        </main>
-      </section>
-
-      {/* Frame 5: 금융/세무 통합관리 */}
-      <section 
-        id="finance-tax" 
-        className="w-full h-[100dvh] shrink-0 overflow-hidden"
-        style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
-      >
-        <main className="w-full h-full overflow-y-auto custom-scrollbar max-w-7xl mx-auto p-4 md:p-8 space-y-6">
-          <TaxRuleEngine />
-          <div className="h-[200px] shrink-0 w-full" />
-        </main>
-      </section>
-
-      {/* Frame 6: 예산 관리 */}
-      <section 
-        id="finance-budget" 
-        className="w-full h-[100dvh] shrink-0 overflow-hidden"
-        style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
-      >
-        <main className="w-full h-full overflow-y-auto custom-scrollbar pt-4">
-          <BudgetControlPage />
-          <div className="h-[200px] shrink-0 w-full" />
-        </main>
-      </section>
-
-      {/* Frame 7: 법인카드 관리 */}
-      <section 
-        id="finance-cards" 
-        className="w-full h-[100dvh] shrink-0 overflow-hidden"
-        style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
-      >
-        <main className="w-full h-full overflow-y-auto custom-scrollbar pt-4">
-          <CardsFallbackPage />
-          <div className="h-[200px] shrink-0 w-full" />
-        </main>
-      </section>
-
-      {/* Frame 8: 부가세 신고 */}
-      <section 
-        id="finance-vat" 
-        className="w-full h-[100dvh] shrink-0 overflow-hidden"
-        style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
-      >
-        <main className="w-full h-full overflow-y-auto custom-scrollbar pt-4">
-          <VATManagementPage />
-          <div className="h-[200px] shrink-0 w-full" />
-        </main>
-      </section>
-
-      
-      {/* Frame: 재무/세무 계산기 */}
+      {/* Frame 2: 재무/세무 계산기 */}
       <section 
         id="finance-calculators" 
         className="w-full h-[100dvh] shrink-0 overflow-hidden"
@@ -355,19 +252,7 @@ function FinanceDashboardContent() {
           <div className="h-[200px] shrink-0 w-full" />
         </main>
       </section>
-      
-      {/* Frame: 렌탈/채권 소멸시효 */}
-      <section 
-        id="finance-rental-aging" 
-        className="w-full h-[100dvh] shrink-0 overflow-hidden"
-        style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
-      >
-        <main className="w-full h-full overflow-y-auto custom-scrollbar p-4 md:p-8">
-          <RentalAgingTracker />
-          <div className="h-[200px] shrink-0 w-full" />
-        </main>
-      </section>
-  
+
       {/* 푸터 슬라이드 */}
       <section 
         id="finance-footer"
