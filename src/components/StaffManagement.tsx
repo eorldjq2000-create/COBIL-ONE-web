@@ -3,7 +3,6 @@
 import React, { useState } from "react";
 import { useAuth, RankWeight } from "@/contexts/AuthContext";
 import { useStaffManagement, StaffUser, WorkType } from "@/hooks/useStaffManagement";
-import StaffCardModal from "./hr/StaffCardModal";
 import BranchManagementModal from "./hr/BranchManagementModal";
 import TransferRequestModal from "./hr/TransferRequestModal";
 import { StaffTable } from "./staff/StaffTable";
@@ -19,6 +18,7 @@ export default function StaffManagement() {
   const { appUser } = useAuth();
   const [sarMember, setSarMember] = useState<StaffUser | null>(null);
   const [feedbackMember, setFeedbackMember] = useState<StaffUser | null>(null);
+  const [mgmtTab, setMgmtTab] = useState<"rank" | "dept">("rank");
   const {
     staff,
     selectedPermissionsUser,
@@ -183,19 +183,44 @@ export default function StaffManagement() {
           )}
         </div>
 
-        {/* 직급별 쓰기 권한 매트릭스 — 이사/대표/master는 편집, 그 이하는 읽기 전용 */}
-        <div className="pt-2">
-          <RankPermissionMatrix />
-        </div>
-
-        {/* 부서/팀 조직 관리 섹션 */}
-        <div className="pt-2">
-          <DepartmentManagementSection
-            canManage={isBranchManager || isDirectorOrAbove}
-            companyBranches={companyBranches}
-            staff={staff}
-            appUser={appUser}
-          />
+        {/* 권한 및 조직 관리 섹션 (탭으로 통합) */}
+        <div className="border border-gray-200 dark:border-neutral-800 rounded-xl overflow-hidden bg-white dark:bg-neutral-900 shadow-sm">
+          <div className="flex border-b border-gray-200 dark:border-neutral-800 bg-gray-50 dark:bg-neutral-900/50 px-3">
+            <button
+              type="button"
+              onClick={() => setMgmtTab("rank")}
+              className={`py-3 px-4 text-xs font-bold border-b-2 transition-colors ${
+                mgmtTab === "rank"
+                  ? "border-indigo-600 text-indigo-600 dark:text-indigo-400"
+                  : "border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400"
+              }`}
+            >
+              직급별 권한
+            </button>
+            <button
+              type="button"
+              onClick={() => setMgmtTab("dept")}
+              className={`py-3 px-4 text-xs font-bold border-b-2 transition-colors ${
+                mgmtTab === "dept"
+                  ? "border-indigo-600 text-indigo-600 dark:text-indigo-400"
+                  : "border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400"
+              }`}
+            >
+              부서별 권한
+            </button>
+          </div>
+          <div className="p-3">
+            {mgmtTab === "rank" ? (
+              <RankPermissionMatrix />
+            ) : (
+              <DepartmentManagementSection
+                canManage={isBranchManager || isDirectorOrAbove}
+                companyBranches={companyBranches}
+                staff={staff}
+                appUser={appUser}
+              />
+            )}
+          </div>
         </div>
 
         <StaffTable

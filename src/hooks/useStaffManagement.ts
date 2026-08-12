@@ -34,7 +34,7 @@ interface BranchTransfer {
   requested_by_name: string;
 }
 
-export type PermTab = "basic" | "orders" | "erp" | "alerts";
+export type PermTab = "modules" | "branches" | "write";
 
 export function useStaffManagement() {
   const { appUser } = useAuth();
@@ -43,7 +43,7 @@ export function useStaffManagement() {
   const [selectedPermissionsUser, setSelectedPermissionsUser] = useState<StaffUser | null>(null);
   const [customPermissions, setCustomPermissions] = useState<UserPermissions>({});
   const [birthDate, setBirthDate] = useState("");
-  const [permTab, setPermTab] = useState<PermTab>("basic");
+  const [permTab, setPermTab] = useState<PermTab>("modules");
   const [isUpdatingPermissions, setIsUpdatingPermissions] = useState(false);
   const [companyBranches, setCompanyBranches] = useState<string[]>([]);
   const [branchCodes, setBranchCodes] = useState<Record<string, string>>({});
@@ -76,7 +76,7 @@ export function useStaffManagement() {
 
   useEffect(() => {
     if (!appUser?.company_code) return;
-    const companyCode = appUser.company_code;
+    const company_code = appUser.company_code;
 
     // 1. HR Settings API 호출 (지점 목록 실시간 로드 및 보안 규칙 에러 우회)
     const loadBranchesFromApi = async () => {
@@ -94,7 +94,7 @@ export function useStaffManagement() {
     loadBranchesFromApi();
 
     // 2. 인사이동 요청 리스너
-    const transfersRef = collection(db, "Companies", companyCode, "BranchTransfers");
+    const transfersRef = collection(db, "Companies", company_code, "BranchTransfers");
     const unsubscribeTransfers = onSnapshot(transfersRef, (snapshot) => {
       const transfersData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as BranchTransfer[];
       transfersData.sort((a, b) => (b.requested_at?.toMillis?.() || 0) - (a.requested_at?.toMillis?.() || 0));
@@ -102,7 +102,7 @@ export function useStaffManagement() {
     }, (err) => console.error("StaffManagement transfers load error:", err));
 
     // 3. 임직원 목록 리스너 (실시간 동기화)
-    const usersQuery = query(collection(db, "Users"), where("company_code", "==", companyCode));
+    const usersQuery = query(collection(db, "Users"), where("company_code", "==", company_code));
     const unsubscribeUsers = onSnapshot(usersQuery, (snapshot) => {
       const usersData = snapshot.docs.map(doc => {
         const d = doc.data();
@@ -171,7 +171,7 @@ export function useStaffManagement() {
     try {
       const res = await apiFetch("/api/companies/branches", {
         method: "POST",
-        body: JSON.stringify({ action: "create", companyCode: appUser.company_code, branchName })
+        body: JSON.stringify({ action: "create", company_code: appUser.company_code, branchName })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
@@ -187,7 +187,7 @@ export function useStaffManagement() {
     try {
       const res = await apiFetch("/api/companies/branches", {
         method: "POST",
-        body: JSON.stringify({ action: "rename", companyCode: appUser.company_code, oldBranchName: oldName, newBranchName: newName })
+        body: JSON.stringify({ action: "rename", company_code: appUser.company_code, oldBranchName: oldName, newBranchName: newName })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
@@ -204,7 +204,7 @@ export function useStaffManagement() {
       const codeToDelete = branchCodes[branch];
       const res = await apiFetch("/api/companies/branches", {
         method: "POST",
-        body: JSON.stringify({ action: "delete", companyCode: appUser.company_code, branchName: branch, branchCodeToDelete: codeToDelete })
+        body: JSON.stringify({ action: "delete", company_code: appUser.company_code, branchName: branch, branchCodeToDelete: codeToDelete })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);

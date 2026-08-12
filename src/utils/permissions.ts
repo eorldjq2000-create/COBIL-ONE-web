@@ -94,37 +94,39 @@ export function hasPermission(
 // 서버 사이드 전용 함수 (firebase-admin 사용)
 // ─────────────────────────────────────────────────────────────────────────────
 
+export type EffectivePermissionSource = 
+  | 'individual' 
+  | 'department_block' 
+  | 'rank_matrix' 
+  | 'legacy_threshold' 
+  | 'master' 
+  | 'tenant_mismatch';
+
 /**
- * 서버 API 라우트에서 실제 DB를 조회하여 쓰기 권한을 엄격하게 검증한다.
- * 우선순위: master/admin 프리패스 → custom_permissions 명시적 값 → rankPermissionMatrix → 기존 threshold 폴백
- *
- * @param uid 검사할 사용자의 Firebase UID
- * @param company_code 대상 회사 코드 (테넌트 격리 검증에도 사용)
- * @param moduleKey 검사할 모듈 쓰기 권한 키
- * @param adminDb firebase-admin Firestore 인스턴스 (dynamic import를 피하기 위해 외부에서 주입)
- * @returns 권한 보유 여부 (boolean)
+ * 서버 API 라우트에서 실제 DB를 조회하여 쓰기 권한의 실효 권한과 그 근거(source)를 정밀 분석한다.
+ * 우선순위: 테넌트 검증 -> master/admin 프리패스 -> custom_permissions 명시적 값 -> 부서 범위 -> rankPermissionMatrix -> 기존 threshold 폴백
  */
-export async function checkWritePermission(
+export async function getEffectivePermissionBreakdown(
   uid: string,
   company_code: string,
   moduleKey: keyof UserPermissions,
   adminDb: FirebaseFirestore.Firestore
-): Promise<boolean> {
+): Promise<{ allowed: boolean; source: EffectivePermissionSource }> {
   const userDoc = await adminDb.collection('Users').doc(uid).get();
-  if (!userDoc.exists) return false;
+  if (!userDoc.exists) return { allowed: false, source: 'tenant_mismatch' };
 
   const userData = userDoc.data()!;
 
   // 테넌트 격리: 해당 사용자가 요청 회사 소속인지 반드시 검증
-  if (userData.company_code !== company_code) return false;
+  if (userData.company_code !== company_code) return { allowed: false, source: 'tenant_mismatch' };
 
   // 1. master / admin 프리패스
-  if (userData.role === 'master' || userData.role === 'admin') return true;
+  if (userData.role === 'master' || userData.role === 'admin') return { allowed: true, source: 'master' };
 
   // 2. custom_permissions 명시적 값 우선
   const customValue = userData.custom_permissions?.[moduleKey];
-  if (customValue === true) return true;
-  if (customValue === false) return false;
+  if (customValue === true) return { allowed: true, source: 'individual' };
+  if (customValue === false) return { allowed: false, source: 'individual' };
 
   // 2.5. 부서 범위(department scope) 체크 (custom_permissions 미지정 시)
   const userRank = userData.rank as RankType | undefined;
@@ -155,27 +157,25 @@ export async function checkWritePermission(
         });
       });
 
-      if (!allowedUnion.has(moduleKey)) return false; // 소속 부서 중 어디에도 이 모듈이 허용되지 않으면 차단
+      if (!allowedUnion.has(moduleKey)) return { allowed: false, source: 'department_block' }; // 소속 부서 중 어디에도 이 모듈이 허용되지 않으면 차단
     }
-    // deptIds가 아예 없는 사용자(아직 어떤 부서에도 배정 안 됨)는 부서범위 제한을 적용하지 않고 그대로 매트릭스로 진행 (하위호환)
   }
 
   // 3. 회사 rankPermissionMatrix 조회
   const companyDoc = await adminDb.collection('Companies').doc(company_code).get();
-  if (!companyDoc.exists) return false;
+  if (!companyDoc.exists) return { allowed: false, source: 'rank_matrix' };
   const companyData = companyDoc.data()!;
 
   let matrix: RankPermissionMatrix | null = companyData.rankPermissionMatrix || null;
+  let isLegacyFallback = false;
 
   // 4. Lazy migration: 매트릭스가 없으면 기존 threshold로 즉석 변환
   if (!matrix) {
-    // defaultWriteRankLevel은 이미 RankWeight(10~100) 스케일로 저장되어 있을 수 있음
-    // 과거 1~8 스케일로 저장된 경우: 4(과장) → RankWeight로 환산하면 40
+    isLegacyFallback = true;
     let threshold = companyData.permissionSettings?.defaultWriteRankLevel;
     if (!threshold) {
       threshold = 40; // 기본값: 과장(40) 이상 허용
     }
-    // 만약 threshold가 8 이하(구 1~8 스케일)라면 RankWeight 스케일로 변환
     if (threshold <= 8) {
       const legacyToRankWeight: Record<number, number> = {
         1: 10, 2: 20, 3: 30, 4: 40, 5: 50, 6: 70, 7: 80, 8: 90
@@ -188,10 +188,26 @@ export async function checkWritePermission(
   // 5. 매트릭스에서 직급별 허용 여부 확인
   if (userRank && matrix[userRank]) {
     const matrixValue = (matrix[userRank] as any)[moduleKey];
-    if (typeof matrixValue === 'boolean') return matrixValue;
+    if (typeof matrixValue === 'boolean') {
+      return { allowed: matrixValue, source: isLegacyFallback ? 'legacy_threshold' : 'rank_matrix' };
+    }
   }
 
-  return false;
+  return { allowed: false, source: isLegacyFallback ? 'legacy_threshold' : 'rank_matrix' };
+}
+
+/**
+ * 서버 API 라우트에서 실제 DB를 조회하여 쓰기 권한을 엄격하게 검증한다.
+ * getEffectivePermissionBreakdown()에 위임하여 판정 결과만 리턴.
+ */
+export async function checkWritePermission(
+  uid: string,
+  company_code: string,
+  moduleKey: keyof UserPermissions,
+  adminDb: FirebaseFirestore.Firestore
+): Promise<boolean> {
+  const breakdown = await getEffectivePermissionBreakdown(uid, company_code, moduleKey, adminDb);
+  return breakdown.allowed;
 }
 
 /**

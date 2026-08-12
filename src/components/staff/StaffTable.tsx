@@ -1,9 +1,10 @@
 "use client"
 
-import React from "react"
+import React, { useState } from "react"
 import { StaffUser, WorkType } from "@/hooks/useStaffManagement"
 import { RankWeight, RankType } from "@/contexts/AuthContext"
-import { Settings2, Trash2, ShieldCheck, MessageSquareQuote } from "lucide-react"
+import { Settings2, Trash2, ShieldCheck, MessageSquareQuote, Eye } from "lucide-react"
+import { EffectivePermissionModal } from "./EffectivePermissionModal"
 
 interface StaffTableProps {
   staff: StaffUser[]
@@ -38,6 +39,7 @@ export function StaffTable({
   setFeedbackMember,
   companyBranches
 }: StaffTableProps) {
+  const [effectiveUser, setEffectiveUser] = useState<StaffUser | null>(null)
   const activeBranches = companyBranches.includes('본사') ? companyBranches : ['본사', ...companyBranches]
   const workTypes: WorkType[] = ['근무자', '알바', '프리랜서', '퇴직자']
 
@@ -193,6 +195,15 @@ export function StaffTable({
                         )}
                         {isDirectorOrAbove && !isTargetHigherOrEqual && (
                           <button
+                            onClick={() => setEffectiveUser(user)}
+                            className="p-1.5 text-xs text-emerald-600 hover:bg-emerald-50 dark:hover:bg-neutral-800 rounded-lg transition-colors flex items-center gap-1 font-semibold"
+                            title="실효 권한 보기"
+                          >
+                            <Eye className="w-4 h-4" /> 실효권한
+                          </button>
+                        )}
+                        {isDirectorOrAbove && !isTargetHigherOrEqual && (
+                          <button
                             onClick={() => setSelectedPermissionsUser(user)}
                             className="p-1.5 text-xs text-gray-500 hover:bg-gray-100 dark:hover:bg-neutral-800 rounded-lg transition-colors flex items-center gap-1 font-semibold"
                             title="커스텀 권한 설정"
@@ -218,6 +229,11 @@ export function StaffTable({
           </tbody>
         </table>
       </div>
+
+      <EffectivePermissionModal
+        user={effectiveUser}
+        onClose={() => setEffectiveUser(null)}
+      />
     </div>
   )
 }

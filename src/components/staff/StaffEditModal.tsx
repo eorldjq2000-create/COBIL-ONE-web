@@ -1,8 +1,8 @@
-"use client"
-
-import React from "react"
+import React, { useEffect, useState } from "react"
 import { StaffUser, PermTab } from "@/hooks/useStaffManagement"
-import { X } from "lucide-react"
+import { X, Loader2 } from "lucide-react"
+import { useApiClient } from "@/lib/apiClient"
+import { RankPermissionMatrix as MatrixType } from "@/utils/permissions"
 
 interface StaffEditModalProps {
   selectedPermissionsUser: StaffUser | null
@@ -15,6 +15,14 @@ interface StaffEditModalProps {
   handleSavePermissions: () => void
 }
 
+const WRITE_MODULES = [
+  { key: "canWriteFinance",    label: "재무/회계" },
+  { key: "canWriteSales",      label: "영업/수주" },
+  { key: "canWriteProduction", label: "생산/MES" },
+  { key: "canManageWarehouse", label: "창고/재고" },
+  { key: "canApproveOrders",   label: "결재 승인" },
+] as const;
+
 export function StaffEditModal({
   selectedPermissionsUser,
   setSelectedPermissionsUser,
@@ -25,7 +33,44 @@ export function StaffEditModal({
   isUpdatingPermissions,
   handleSavePermissions
 }: StaffEditModalProps) {
+  const apiFetch = useApiClient();
+  const [matrix, setMatrix] = useState<MatrixType | null>(null);
+  const [isLoadingMatrix, setIsLoadingMatrix] = useState(false);
+
+  useEffect(() => {
+    if (!selectedPermissionsUser) return;
+    setIsLoadingMatrix(true);
+    apiFetch("/api/settings/rank-permissions")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data) setMatrix(data.matrix ?? {});
+      })
+      .catch((err) => console.error("[StaffEditModal] matrix fetch error:", err))
+      .finally(() => setIsLoadingMatrix(false));
+  }, [selectedPermissionsUser, apiFetch]);
+
   if (!selectedPermissionsUser) return null
+
+  const userRank = selectedPermissionsUser.rank || "사원";
+
+  const getRankMatrixValue = (key: string): boolean => {
+    if (!matrix || !matrix[userRank]) return false;
+    return (matrix[userRank] as any)?.[key] === true;
+  };
+
+  const handleWriteStateChange = (key: string, state: "default" | "allow" | "block") => {
+    setCustomPermissions((prev: any) => {
+      const next = { ...prev };
+      if (state === "allow") {
+        next[key] = true;
+      } else if (state === "block") {
+        next[key] = false;
+      } else {
+        delete next[key];
+      }
+      return next;
+    });
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
@@ -35,7 +80,7 @@ export function StaffEditModal({
             <h3 className="font-bold text-lg text-gray-900 dark:text-white">
               {selectedPermissionsUser.user_name} 님 커스텀 권한 설정
             </h3>
-            <p className="text-xs text-gray-500 font-mono">{selectedPermissionsUser.email}</p>
+            <p className="text-xs text-gray-500 font-mono">{selectedPermissionsUser.email} ({userRank})</p>
           </div>
           <button
             onClick={() => setSelectedPermissionsUser(null)}
@@ -47,22 +92,26 @@ export function StaffEditModal({
 
         <div className="p-5 space-y-4 max-h-[65vh] overflow-y-auto">
           <div className="flex border-b border-gray-200 dark:border-neutral-800 gap-2">
-            {(['modules', 'branches'] as const).map((tab) => (
+            {[
+              { id: 'modules', label: 'ERP 모듈 권한' },
+              { id: 'branches', label: '지점 열람 권한' },
+              { id: 'write', label: '쓰기 권한' },
+            ].map(({ id, label }) => (
               <button
-                key={tab}
-                onClick={() => setPermTab(tab as unknown as PermTab)}
+                key={id}
+                onClick={() => setPermTab(id as PermTab)}
                 className={`py-2 px-4 text-xs font-bold border-b-2 transition-colors ${
-                  (permTab as string) === tab
+                  permTab === id
                     ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
                     : 'border-transparent text-gray-400 hover:text-gray-600'
                 }`}
               >
-                {tab === 'modules' ? 'ERP 모듈 권한' : '지점 열람 권한'}
+                {label}
               </button>
             ))}
           </div>
 
-          {(permTab as string) === 'modules' ? (
+          {permTab === 'modules' && (
             <div className="space-y-3">
               {[
                 { key: 'canViewDashboard', label: '대시보드 열람' },
@@ -90,7 +139,9 @@ export function StaffEditModal({
                 </label>
               ))}
             </div>
-          ) : (
+          )}
+
+          {permTab === 'branches' && (
             <div className="space-y-3">
               <p className="text-xs text-gray-500">열람 허용할 지점을 선택해주세요. (미선택 시 본인 지점만 열람 가능)</p>
               {['본사', '강남지점', '판교지점', '부산지점'].map((branch) => (
@@ -113,6 +164,75 @@ export function StaffEditModal({
                   />
                 </label>
               ))}
+            </div>
+          )}
+
+          {permTab === 'write' && (
+            <div className="space-y-3">
+              <p className="text-xs text-gray-500">
+                각 쓰기 기능에 대한 개별 권한을 설정합니다. 미설정 시 직급 매트릭스 기본값이 적용됩니다.
+              </p>
+              {isLoadingMatrix ? (
+                <div className="flex items-center justify-center py-6 text-neutral-400 gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span className="text-xs">직급 매트릭스 로딩 중...</span>
+                </div>
+              ) : (
+                WRITE_MODULES.map(({ key, label }) => {
+                  const currentValue = customPermissions?.[key];
+                  const rankDefault = getRankMatrixValue(key);
+                  const selectedState: "default" | "allow" | "block" =
+                    currentValue === true ? "allow" : currentValue === false ? "block" : "default";
+
+                  return (
+                    <div key={key} className="p-3 bg-gray-50 dark:bg-neutral-800/50 rounded-xl space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-semibold text-gray-800 dark:text-gray-200">
+                          {label}
+                        </span>
+                        <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                          (직급 기준: <strong className={rankDefault ? "text-indigo-600 dark:text-indigo-400" : "text-gray-400"}>{rankDefault ? "허용" : "차단"}</strong>)
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-1.5 p-1 bg-gray-200/60 dark:bg-neutral-800 rounded-lg">
+                        <button
+                          type="button"
+                          onClick={() => handleWriteStateChange(key, "default")}
+                          className={`py-1 text-xs font-semibold rounded-md transition-all ${
+                            selectedState === "default"
+                              ? "bg-white dark:bg-neutral-700 text-gray-900 dark:text-white shadow-sm"
+                              : "text-gray-500 hover:text-gray-800 dark:hover:text-gray-300"
+                          }`}
+                        >
+                          직급 기준
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleWriteStateChange(key, "allow")}
+                          className={`py-1 text-xs font-semibold rounded-md transition-all ${
+                            selectedState === "allow"
+                              ? "bg-indigo-600 text-white shadow-sm"
+                              : "text-gray-500 hover:text-gray-800 dark:hover:text-gray-300"
+                          }`}
+                        >
+                          허용
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleWriteStateChange(key, "block")}
+                          className={`py-1 text-xs font-semibold rounded-md transition-all ${
+                            selectedState === "block"
+                              ? "bg-red-600 text-white shadow-sm"
+                              : "text-gray-500 hover:text-gray-800 dark:hover:text-gray-300"
+                          }`}
+                        >
+                          차단
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
             </div>
           )}
         </div>
