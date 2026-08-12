@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { collection, onSnapshot } from "firebase/firestore";
+import { collection, onSnapshot, query, orderBy, limit } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { ShipmentTracker } from "@/components/dashboard/ShipmentTracker";
@@ -74,8 +74,13 @@ export default function CustomerShipmentsPage() {
     if (!cc) return;
 
     // 실시간 출하 목록 동기화
-    const unsub = onSnapshot(
+    const q = query(
       collection(db, "Companies", cc, "Shipments"),
+      orderBy("created_at", "desc"),
+      limit(200)
+    );
+    const unsub = onSnapshot(
+      q,
       (snap) => {
         const list = snap.docs.map(doc => ({ id: doc.id, ...doc.data() as any }));
         setShipments(list);

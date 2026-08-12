@@ -43,12 +43,14 @@ export default function AlarmCenter() {
 
   useEffect(() => {
     if (!db || !appUser?.company_code || !hasPermission) return
-    const companyCode = appUser.company_code
+    const company_code = appUser.company_code
 
-    const alarmsRef = collection(db, "Companies", companyCode, "Inventory_Transactions")
+    const alarmsRef = collection(db, "Companies", company_code, "Inventory_Transactions")
     const q = query(
       alarmsRef,
-      where("is_alarm", "==", true)
+      where("is_alarm", "==", true),
+      orderBy("created_at", "desc"),
+      limit(50)
     )
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
@@ -76,8 +78,13 @@ export default function AlarmCenter() {
     })
 
     // DLQ Query
-    const dlqRef = collection(db, "Companies", companyCode, "System_DLQ")
-    const dlqQ = query(dlqRef, where("resolved", "==", false))
+    const dlqRef = collection(db, "Companies", company_code, "System_DLQ")
+    const dlqQ = query(
+      dlqRef, 
+      where("resolved", "==", false),
+      orderBy("created_at", "desc"),
+      limit(50)
+    )
     const unsubscribeDlq = onSnapshot(dlqQ, (snapshot) => {
       const data = snapshot.docs.map(d => {
         const docData = d.data();
@@ -101,8 +108,8 @@ export default function AlarmCenter() {
   }, [appUser?.company_code])
 
   const handleReadAlarm = async (alarm: Alarm & { raw_dlq?: any }) => {
-    const companyCode = appUser?.company_code
-    if (!companyCode) return
+    const company_code = appUser?.company_code
+    if (!company_code) return
 
     if (alarm.type === "DLQ_ALERT") {
       // Open Diff Viewer Modal
@@ -134,8 +141,8 @@ export default function AlarmCenter() {
   const handleDismissAlarm = async (e: React.MouseEvent, alarm: Alarm) => {
     e.preventDefault()
     e.stopPropagation()
-    const companyCode = appUser?.company_code
-    if (!companyCode) return
+    const company_code = appUser?.company_code
+    if (!company_code) return
 
     try {
       await apiFetch("/api/inventory/alarms", {
@@ -148,8 +155,8 @@ export default function AlarmCenter() {
   }
 
   const handleClearAll = async () => {
-    const companyCode = appUser?.company_code
-    if (!companyCode || alarms.length === 0) return
+    const company_code = appUser?.company_code
+    if (!company_code || alarms.length === 0) return
     
     try {
       const unreadIds = alarms.map(a => a.id);

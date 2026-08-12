@@ -8,7 +8,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from 'sonner';
 import { ApiFallbackView } from '@/components/common/ApiFallbackView';
-import { doc, getDoc, collection, query, orderBy, onSnapshot } from 'firebase/firestore';
+import { doc, getDoc, collection, query, orderBy, onSnapshot, limit } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
 export interface CardTransactionItem {
@@ -59,7 +59,8 @@ export default function CorporateCardsPage() {
 
     const q = query(
       collection(db, 'Companies', appUser.company_code, 'CardTransactions'),
-      orderBy('created_at', 'desc')
+      orderBy('created_at', 'desc'),
+      limit(100)
     );
 
     const unsubscribe = onSnapshot(

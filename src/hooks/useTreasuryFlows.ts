@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase";
-import { collection, query, onSnapshot, orderBy, doc, writeBatch, serverTimestamp } from "firebase/firestore";
+import { collection, query, onSnapshot, orderBy, doc, writeBatch, serverTimestamp, limit } from "firebase/firestore";
 import { toast } from "react-hot-toast";
 
 export interface CashFlow {
@@ -38,7 +38,8 @@ export function useTreasuryFlows() {
     }
     const q = query(
       collection(db, "Companies", appUser.company_code, "CashFlows"),
-      orderBy("created_at", "desc")
+      orderBy("created_at", "desc"),
+      limit(200)
     );
     
     const unsubscribe = onSnapshot(q, (snapshot) => {

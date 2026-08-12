@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { collection, query, onSnapshot, where } from "firebase/firestore"
+import { collection, query, onSnapshot, where, orderBy, limit } from "firebase/firestore"
 import { db } from "@/lib/firebase"
 import { AppUser } from "@/contexts/AuthContext"
 
@@ -100,7 +100,11 @@ export function useWarehouseTransactions(appUser: AppUser | null, currentViewBra
     const company_code = appUser.company_code
     setLoading(true)
 
-    const q = query(collection(db, "Companies", company_code, "Inventory_Transactions"))
+    const q = query(
+      collection(db, "Companies", company_code, "Inventory_Transactions"),
+      orderBy("created_at", "desc"),
+      limit(1000)
+    )
 
     const unsub = onSnapshot(q, (snapshot) => {
       const allData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as any[];
