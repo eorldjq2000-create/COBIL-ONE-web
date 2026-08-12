@@ -203,7 +203,8 @@ export function getErpModules(t: any, hasModule: (id: string) => boolean) {
             { key: "insurances", href: "/hr/insurances", label: t('sub.hr.insurances') || '4대보험 정산' },
             { key: "recruiting", href: "/hr/recruiting", label: t('sub.hr.recruiting') || '채용 관리 (ATS)' },
             { key: "recruiting-logs", href: "/hr/recruiting/logs", label: t('sub.hr.recruiting_logs') || '채용 데이터 다운로드 이력' },
-            { key: "evaluation", href: "/hr/evaluation", label: t('sub.hr.evaluation') || '인사평가 (MBO/OKRs)' },
+            { key: "evaluation", href: "/hr/evaluation", label: t('sub.hr.evaluation') || '360도 인사평가' },
+            { key: "mbo", href: "/hr/mbo", label: t('sub.hr.mbo') || 'MBO 평가' },
             { key: "wbs-timesheet", href: "/hr/wbs-timesheet", label: t('sub.hr.wbs_timesheet') || 'WBS 타임시트' },
             { key: "compliance", href: "/hr?tab=compliance", label: t('sub.hr.compliance') || '노무 준수 점검' }
           ]

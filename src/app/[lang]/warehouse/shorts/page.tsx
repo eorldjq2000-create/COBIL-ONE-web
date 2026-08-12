@@ -39,33 +39,35 @@ function ShortsDashboardContent() {
     );
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
-      const docs: WarehouseShortsItem[] = snapshot.docs.map((d) => {
-        const data = d.data();
-        const qty = Number(data.quantity || 0);
-        const safeQty = Number(data.safety_stock || 10);
-        const progress = Math.min(Math.round((qty / (safeQty * 2)) * 100), 100);
-        
-        let status = "정상";
-        if (qty <= 0) status = "품절";
-        else if (qty <= safeQty) status = "재고 부족";
+      const docs: WarehouseShortsItem[] = snapshot.docs
+        .map((d) => {
+          const data = d.data();
+          const qty = Number(data.quantity || 0);
+          const safeQty = Number(data.safety_stock || 10);
+          const progress = Math.min(Math.round((qty / (safeQty * 2)) * 100), 100);
+          
+          let status = "정상";
+          if (qty <= 0) status = "품절";
+          else if (qty <= safeQty) status = "재고 부족";
 
-        return {
-          id: d.id,
-          title: `${data.name || data.item_name || "자재 품목"} (${data.sku || data.barcode || "SKU-000"})`,
-          status: status,
-          assignee: data.created_by || appUser.user_name || "창고 관리자",
-          date: data.updated_at ? new Date(data.updated_at.seconds * 1000).toISOString().split("T")[0] : new Date().toISOString().split("T")[0],
-          progress: progress,
-          relations: [
-            { id: "r1", name: t("소속 창고"), detail: data.list_name || data.location || t("본사 메인 창고") },
-            { id: "r2", name: t("현재 수량 / 안전 재고"), detail: `${qty.toLocaleString()} EA / ${safeQty.toLocaleString()} EA` },
-            { id: "r3", name: t("단가 / 잔액"), detail: `${formatCurrency(Number(data.unit_price || 0))} (합계: ${formatCurrency((qty * Number(data.unit_price || 0)))})` },
-          ],
-          logs: [
-            { id: "l1", timestamp: new Date().toISOString().replace("T", " ").substring(0, 16), user: appUser.user_name || "시스템", action: t("실시간 재고 상태 트래킹 동기화") }
-          ]
-        };
-      });
+          return {
+            id: d.id,
+            title: `${data.name || data.item_name || "자재 품목"} (${data.sku || data.barcode || "SKU-000"})`,
+            status: status,
+            assignee: data.created_by || appUser.user_name || "창고 관리자",
+            date: data.updated_at ? new Date(data.updated_at.seconds * 1000).toISOString().split("T")[0] : new Date().toISOString().split("T")[0],
+            progress: progress,
+            relations: [
+              { id: "r1", name: t("소속 창고"), detail: data.list_name || data.location || t("본사 메인 창고") },
+              { id: "r2", name: t("현재 수량 / 안전 재고"), detail: `${qty.toLocaleString()} EA / ${safeQty.toLocaleString()} EA` },
+              { id: "r3", name: t("단가 / 잔액"), detail: `${formatCurrency(Number(data.unit_price || 0))} (합계: ${formatCurrency((qty * Number(data.unit_price || 0)))})` },
+            ],
+            logs: [
+              { id: "l1", timestamp: new Date().toISOString().replace("T", " ").substring(0, 16), user: appUser.user_name || "시스템", action: t("실시간 재고 상태 트래킹 동기화") }
+            ]
+          };
+        })
+        .filter((item) => item.status === "재고 부족" || item.status === "품절");
 
       setItems(docs);
       setLoading(false);
@@ -93,8 +95,8 @@ function ShortsDashboardContent() {
       <div className="flex items-center justify-center h-full p-8">
         <div className="p-8 text-center bg-white dark:bg-neutral-900 rounded-2xl border border-dashed border-neutral-300 dark:border-neutral-800 space-y-3 max-w-md shadow">
           <AlertCircle className="w-10 h-10 text-neutral-400 mx-auto" />
-          <p className="text-sm font-bold text-neutral-700 dark:text-neutral-300">{t('숏츠 뷰에 표시할 창고 재고 품목이 없습니다.')}</p>
-          <p className="text-xs text-neutral-400">{t('재고 대시보드에서 신규 자재 및 상품 항목을 추가해 보세요.')}</p>
+          <p className="text-sm font-bold text-neutral-700 dark:text-neutral-300">{t('재고 부족 또는 품절 품목이 없습니다.')}</p>
+          <p className="text-xs text-neutral-400">{t('현재 모든 자재 및 상품의 수량이 안전 재고 이상으로 유지되고 있습니다.')}</p>
         </div>
       </div>
     );
