@@ -116,17 +116,19 @@ export function getErpModules(t: any, hasModule: (id: string) => boolean) {
           label: t('group.sales.management') || "영업 & 수주 현황",
           items: [
             { key: "dashboard", href: "/sales", label: t('sub.sales.dashboard') },
-            { key: "quotes", href: "/sales?tab=quotes", label: t('sub.sales.quotes') || '견적 관리' },
-            { key: "orders", href: "/sales?tab=orders", label: t('sub.sales.orders') || '수주 등록' }
+            { key: "quotes", href: "/orders/estimates", label: t('sub.sales.quotes') || '견적 관리' },
+            { key: "orders", href: "/sales?tab=orders", label: t('sub.sales.orders') || '수주 등록' },
+            { key: "approvals", href: "/sales?tab=approvals", label: t('sub.sales.approvals') || '발주 결재함' },
+            { key: "collections", href: "/sales?tab=collections", label: t('sub.sales.collections') || '수금 관리' }
           ]
         },
         {
           key: "sales-group-2",
           label: t('group.sales.shipment') || "출하 & 단가 관리",
           items: [
-            { key: "shipments", href: "/sales?tab=shipments", label: t('sub.sales.shipments') || '영업 출하 관리' },
-            { key: "pricing", href: "/sales?tab=pricing", label: t('sub.sales.pricing') || '거래처별 단가표' },
-            { key: "portal", href: "/sales?tab=portal", label: t('sub.sales.portal') || '고객 수주 포털' }
+            { key: "shipments", href: "/sales?tab=shipment", label: t('sub.sales.shipments') || '영업 출하 관리' },
+            { key: "pricing", href: "/sales?tab=pricing", label: t('sub.sales.pricing') || '거래처별 단가표', disabled: true },
+            { key: "portal", href: "/sales?tab=portal", label: t('sub.sales.portal') || '고객 수주 포털', disabled: true }
           ]
         }
       ]
@@ -209,6 +211,25 @@ export function getErpModules(t: any, hasModule: (id: string) => boolean) {
           items: [
             { key: "box", href: "/approval", label: t('sub.approval.box') || '전자결재함' },
             { key: "enterprise", href: "/approval/enterprise", label: t('sub.approval.enterprise') || '엔터프라이즈 결재선' }
+          ]
+        }
+      ]
+    },
+    {
+      key: "collaboration",
+      permissionKey: "canViewCollaboration",
+      label: t('mod.collaboration') || t('group.collaboration.main') || '팀 협업 워크스페이스',
+      icon: Users,
+      enabled: hasModule("collaboration"),
+      groups: [
+        {
+          key: "collab-group-1",
+          label: t('group.collaboration.main') || "팀 협업 워크스페이스",
+          items: [
+            { key: "dashboard", href: "/collaboration", label: t('sub.collaboration.dashboard') || t('팀 협업 대시보드') || '협업 대시보드' },
+            { key: "tasks", href: "/collaboration?tab=tasks", label: t('sub.collaboration.tasks') || '프로젝트 작업 목록' },
+            { key: "branches", href: "/collaboration?tab=branches", label: t('sub.collaboration.branches') || '지점별 업무 현황' },
+            { key: "calendar", href: "/collaboration?tab=calendar", label: t('sub.collaboration.calendar') || '전사 공통 캘린더' }
           ]
         }
       ]

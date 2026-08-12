@@ -85,9 +85,9 @@ export const MODULE_DATA = [
     descKey: 'landing.core.m7.desc', 
     icon: Edit, 
     features: [
-      { key: 'landing.core.m7.f1', tab: '/collaboration?tab=forms' },
-      { key: 'landing.core.m7.f2', tab: '/collaboration?tab=kanban' },
-      { key: 'landing.core.m7.f3', tab: '/collaboration?tab=chat' }
+      { key: 'landing.core.m7.f1', tab: '/collaboration?tab=dashboard' },
+      { key: 'landing.core.m7.f2', tab: '/collaboration?tab=tasks' },
+      { key: 'landing.core.m7.f3', tab: '/collaboration?tab=calendar' }
     ], 
     benefitKey: 'landing.core.m7.benefit' 
   },
