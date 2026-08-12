@@ -44,7 +44,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
   const isNoSidebarPage = isAuthPage || isPublicRoute || isMobileAppRoute
   const { isBlocked, blockReason } = useCompanyLimitCheck(isAuthPage)
 
-  const [sensitivity, setSensitivity] = useState(80) // 기본값 80px (보통)
+  const [sensitivity, setSensitivity] = useState(60) // 기본값 60px (보통)
   const [touchStart, setTouchStart] = useState<{ x: number; y: number } | null>(null)
 
   // 설정 화면 감도 실시간 반영
@@ -52,9 +52,9 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     const loadSensitivity = () => {
       if (typeof window !== "undefined") {
         const saved = localStorage.getItem("swipe_sensitivity") || "medium"
-        if (saved === "high") setSensitivity(40)
-        else if (saved === "low") setSensitivity(120)
-        else setSensitivity(80)
+        if (saved === "high") setSensitivity(30)
+        else if (saved === "low") setSensitivity(100)
+        else setSensitivity(60)
       }
     }
     loadSensitivity()
@@ -65,7 +65,11 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
   const handleTouchStart = (e: React.TouchEvent) => {
     if (isNoSidebarPage || isBlocked) return
     const touch = e.touches[0]
-    setTouchStart({ x: touch.clientX, y: touch.clientY })
+    if (touch) {
+      // 닫힐 때가 아니고 사이드바가 열려있지 않은 상태에서 열기 동작은 28px 엣지존에서만 허용
+      if (!isSidebarOpen && touch.clientX > 28) return
+      setTouchStart({ x: touch.clientX, y: touch.clientY })
+    }
   }
 
   const handleTouchEnd = (e: React.TouchEvent) => {

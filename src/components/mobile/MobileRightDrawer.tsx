@@ -26,7 +26,7 @@ export default function MobileRightDrawer() {
   
   const touchStartX = useRef<number>(0);
   const touchStartY = useRef<number>(0);
-  const [sensitivity, setSensitivity] = useState<number>(50);
+  const [sensitivity, setSensitivity] = useState<number>(60);
 
   useEffect(() => {
     const loadSensitivity = () => {
@@ -34,8 +34,8 @@ export default function MobileRightDrawer() {
         const saved = localStorage.getItem("swipe_sensitivity") || "medium";
         if (saved === "off") setSensitivity(999999);
         else if (saved === "30" || saved === "high") setSensitivity(30);
-        else if (saved === "80" || saved === "low") setSensitivity(80);
-        else setSensitivity(50);
+        else if (saved === "80" || saved === "low") setSensitivity(100);
+        else setSensitivity(60);
       }
     };
     loadSensitivity();
@@ -130,7 +130,7 @@ export default function MobileRightDrawer() {
       <div 
         onTouchStart={handleTouchStart}
         onTouchEnd={handleEdgeTouchEnd}
-        className="fixed right-0 top-0 bottom-0 w-6 z-40 md:hidden"
+        className="fixed right-0 top-0 bottom-0 w-[28px] z-40 md:hidden"
       />
 
       {/* Visible Handle Tab (Clickable) */}
