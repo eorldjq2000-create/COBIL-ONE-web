@@ -99,6 +99,11 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Forbidden: Company code mismatch" }, { status: 403 });
     }
 
+    const canWrite = await checkWritePermission(decodedToken.uid, company_code, 'canManageWarehouse', adminDb);
+    if (!canWrite) {
+      return NextResponse.json({ success: false, error: '사창/재고 관리 권한이 없습니다. (권한: canManageWarehouse)' }, { status: 403 });
+    }
+
     if (isMultiMove) {
       const { itemIds, folderId } = body;
       const batch = adminDb.batch();
@@ -135,6 +140,11 @@ export async function DELETE(req: NextRequest) {
     const userDoc = await adminDb.collection("Users").doc(decodedToken.uid).get();
     if (userDoc.data()?.company_code !== company_code) {
       return NextResponse.json({ success: false, error: "Forbidden: Company code mismatch" }, { status: 403 });
+    }
+
+    const canWrite = await checkWritePermission(decodedToken.uid, company_code, 'canManageWarehouse', adminDb);
+    if (!canWrite) {
+      return NextResponse.json({ success: false, error: '사창/재고 관리 권한이 없습니다. (권한: canManageWarehouse)' }, { status: 403 });
     }
 
     const docRef = adminDb.collection("Companies").doc(company_code).collection("Lists").doc(listId).collection("Items").doc(itemId);

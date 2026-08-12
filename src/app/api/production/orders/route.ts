@@ -14,6 +14,13 @@ export async function PATCH(request: NextRequest) {
   }
 
   const company_code = authResult.userData.company_code;
+  const uid = authResult.uid;
+  const adminDb = getAdminDb();
+  const canWrite = await checkWritePermission(uid, company_code, 'canWriteProduction', adminDb);
+  if (!canWrite) {
+    return NextResponse.json({ error: '생산/MES 쓰기 권한이 없습니다. (권한: canWriteProduction)' }, { status: 403 });
+  }
+
   try {
     const { orderId, action, targetWarehouseId, targetWarehouseName } = await request.json();
 
@@ -21,7 +28,6 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: 'Missing required parameters' }, { status: 400 });
     }
 
-    const adminDb = getAdminDb();
     const orderRef = adminDb.collection('Companies').doc(company_code).collection('ProductionOrders').doc(orderId);
 
     if (action === 'move') {
