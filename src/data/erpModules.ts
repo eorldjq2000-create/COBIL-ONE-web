@@ -79,16 +79,16 @@ export function getErpModules(t: any, hasModule: (id: string) => boolean) {
           label: t('group.production.plan') || "생산 계획 & BOM",
           items: [
             { key: "dashboard", href: "/production", label: t('sub.production.dashboard') },
-            { key: "mps", href: "/production?tab=mps", label: t('sub.production.mps') || '기준 생산 계획 (MPS)' },
+            { key: "mps", href: "/production/mps", label: t('sub.production.mps') || '기준 생산 계획 (MPS)' },
             { key: "bom", href: "/production?tab=boms", label: t('sub.production.bom') },
-            { key: "mrp", href: "/production?tab=mrp", label: t('sub.production.mrp') || '자재소요량 (MRP)' }
+            { key: "mrp", href: "/production/mrp", label: t('sub.production.mrp') || '자재소요량 (MRP)' }
           ]
         },
         {
           key: "prod-group-2",
           label: t('group.production.execution') || "공정 & 생산 지시",
           items: [
-            { key: "routing", href: "/production?tab=routing", label: t('sub.production.routing') || '공정/라우팅 관리' },
+            { key: "routing", href: "/production/routing", label: t('sub.production.routing') || '공정/라우팅 관리' },
             { key: "orders", href: "/production?tab=orders", label: t('sub.production.orders') },
             { key: "shifts", href: "/production/shifts", label: t('sub.production.shifts') || '교대근무 관리' }
           ]
@@ -188,6 +188,7 @@ export function getErpModules(t: any, hasModule: (id: string) => boolean) {
             { key: "contracts", href: "/hr/contracts", label: t('sub.hr.contracts') || '전자 근로계약서' },
             { key: "insurances", href: "/hr/insurances", label: t('sub.hr.insurances') || '4대보험 정산' },
             { key: "recruiting", href: "/hr/recruiting", label: t('sub.hr.recruiting') || '채용 관리 (ATS)' },
+            { key: "recruiting-logs", href: "/hr/recruiting/logs", label: t('sub.hr.recruiting_logs') || '채용 데이터 다운로드 이력' },
             { key: "evaluation", href: "/hr/evaluation", label: t('sub.hr.evaluation') || '인사평가 (MBO/OKRs)' },
             { key: "wbs-timesheet", href: "/hr/wbs-timesheet", label: t('sub.hr.wbs_timesheet') || 'WBS 타임시트' },
             { key: "compliance", href: "/hr?tab=compliance", label: t('sub.hr.compliance') || '노무 준수 점검' }

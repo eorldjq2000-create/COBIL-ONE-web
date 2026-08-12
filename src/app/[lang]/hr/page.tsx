@@ -24,11 +24,6 @@ import { HrLeaveFormModal } from "@/components/hr/HrLeaveFormModal";
 import { HrDashboardTab } from "@/components/hr/HrDashboardTab";
 
 import Footer from "@/components/Footer";
-import RecruitingPage from "@/app/[lang]/hr/recruiting/page";
-import RecruitingAuditLogsPage from "@/app/[lang]/hr/recruiting/logs/page";
-import ContractsPage from "@/app/[lang]/hr/contracts/page";
-import EvaluationPage from "@/app/[lang]/hr/evaluation/page";
-import InsurancesPage from "@/app/[lang]/hr/insurances/page";
 import EducationComplianceWidget from "@/components/hr/EducationComplianceWidget";
 import SnapScrollContainer from "@/components/common/SnapScrollContainer";
 
@@ -229,67 +224,6 @@ function HRContent() {
         </main>
         </section>
 
-        {/* Frame 6: 채용교육 컴플라이언스 */}
-        <section 
-          id="hr-recruiting" 
-          className="w-full h-[100dvh] shrink-0 overflow-hidden"
-          style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
-        >
-          <main className="w-full h-full overflow-y-auto custom-scrollbar pt-4">
-            <RecruitingPage />
-            <div className="h-[200px] shrink-0 w-full" />
-          </main>
-        </section>
-
-        {/* Frame 7: 감사 로그 */}
-        <section 
-          id="hr-recruiting-logs" 
-          className="w-full h-[100dvh] shrink-0 overflow-hidden"
-          style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
-        >
-          <main className="w-full h-full overflow-y-auto custom-scrollbar pt-4">
-            <RecruitingAuditLogsPage />
-            <div className="h-[200px] shrink-0 w-full" />
-          </main>
-        </section>
-
-        {/* Frame 8: 근로계약서 */}
-        <section 
-          id="hr-contracts" 
-          className="w-full h-[100dvh] shrink-0 overflow-hidden"
-          style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
-        >
-          <main className="w-full h-full overflow-y-auto custom-scrollbar pt-4">
-            <ContractsPage />
-            <div className="h-[200px] shrink-0 w-full" />
-          </main>
-        </section>
-
-        {/* Frame 9: 인사 평가 */}
-        <section 
-          id="hr-evaluation" 
-          className="w-full h-[100dvh] shrink-0 overflow-hidden"
-          style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
-        >
-          <main className="w-full h-full overflow-y-auto custom-scrollbar pt-4">
-            <EvaluationPage />
-            <div className="h-[200px] shrink-0 w-full" />
-          </main>
-        </section>
-
-        {/* Frame 10: 4대 보험 */}
-        <section 
-          id="hr-insurances" 
-          className="w-full h-[100dvh] shrink-0 overflow-hidden"
-          style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}
-        >
-          <main className="w-full h-full overflow-y-auto custom-scrollbar pt-4">
-            <InsurancesPage />
-            <div className="h-[200px] shrink-0 w-full" />
-          </main>
-        </section>
-
-        
         {/* Frame: 법정 교육 컴플라이언스 */}
         <section 
           id="hr-compliance" 

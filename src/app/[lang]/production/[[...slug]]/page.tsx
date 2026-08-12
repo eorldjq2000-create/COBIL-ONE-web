@@ -9,12 +9,8 @@ import SnapScrollContainer from '@/components/common/SnapScrollContainer'
 import ProductionDashboardFrame from '@/components/production/frames/ProductionDashboardFrame'
 import ProductionBomFrame from '@/components/production/frames/ProductionBomFrame'
 import ProductionOrdersFrame from '@/components/production/frames/ProductionOrdersFrame'
-import ProductionShadowTrackerFrame from '@/components/production/frames/ProductionShadowTrackerFrame'
 import Footer from '@/components/Footer'
 import { useLanguage } from "@/contexts/LanguageContext";
-import MpsContent from '@/app/[lang]/production/mps/page'
-import RoutingContent from '@/app/[lang]/production/routing/page'
-import ProductionMRPPage from '@/app/[lang]/production/mrp/page'
 
 import { MesWeatherData } from '@/app/api/external-apis/weather/route'
 import { evaluateMesClimateSafeguard } from '@/lib/production/mesClimateSafeguard'
@@ -89,29 +85,8 @@ function ProductionContent() {
       )}
       <SnapScrollContainer onSnapChange={handleSnapChange} initialId={initialId}>
         <ProductionDashboardFrame boms={productionState.boms} orders={productionState.orders} snapshotData={productionState.snapshotData} onWeatherFetched={(data) => setRealtimeEnv(data)} />
-        
-        <section id="prod-mps" className="w-full min-h-[100dvh] relative snap-start" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
-          <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950">
-            <MpsContent />
-          </div>
-        </section>
-
-        <section id="prod-routing" className="w-full min-h-[100dvh] relative snap-start" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
-          <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950">
-            <RoutingContent />
-          </div>
-        </section>
-
         <ProductionBomFrame {...productionState} />
         <ProductionOrdersFrame {...productionState} />
-        
-        <section id="prod-mrp" className="w-full min-h-[100dvh] relative snap-start" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
-          <div className="h-[100dvh] w-full overflow-hidden bg-gray-50 dark:bg-neutral-950">
-            <ProductionMRPPage />
-          </div>
-        </section>
-
-        <ProductionShadowTrackerFrame />
 
         {/* 푸터 슬라이드: 마지막에 부드럽게 이어지도록 포함 */}
         <section 
