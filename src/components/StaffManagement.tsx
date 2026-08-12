@@ -9,6 +9,7 @@ import TransferRequestModal from "./hr/TransferRequestModal";
 import { StaffTable } from "./staff/StaffTable";
 import { StaffEditModal } from "./staff/StaffEditModal";
 import RankPermissionMatrix from "./staff/RankPermissionMatrix";
+import DepartmentManagementSection from "./staff/DepartmentManagementSection";
 import { Building2, ChevronUp, ChevronDown, UserCog, Settings2, Trash2, Copy, ShieldCheck, MessageSquareQuote } from "lucide-react";
 import { toast } from "sonner";
 import { SarExtractionModal } from "@/app/[lang]/hr/recruiting/components/SarExtractionModal";
@@ -185,6 +186,16 @@ export default function StaffManagement() {
         {/* 직급별 쓰기 권한 매트릭스 — 이사/대표/master는 편집, 그 이하는 읽기 전용 */}
         <div className="pt-2">
           <RankPermissionMatrix />
+        </div>
+
+        {/* 부서/팀 조직 관리 섹션 */}
+        <div className="pt-2">
+          <DepartmentManagementSection
+            canManage={isBranchManager || isDirectorOrAbove}
+            companyBranches={companyBranches}
+            staff={staff}
+            appUser={appUser}
+          />
         </div>
 
         <StaffTable
