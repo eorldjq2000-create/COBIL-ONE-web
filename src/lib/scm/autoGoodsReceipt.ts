@@ -69,9 +69,13 @@ export async function executeAutoGoodsReceipt(company_code: string, input: AutoG
     const adminDb = getAdminDb();
 
     const poRef = adminDb.doc(`Companies/${company_code}/PurchaseOrders/${input.purchaseOrderId}`);
-    const itemRef = adminDb.doc(`Companies/${company_code}/Items/${input.itemId}`);
     const masterItemRef = adminDb.doc(`Companies/${company_code}/Master_Items/${input.itemId}`);
     const inboundRef = adminDb.collection(`Companies/${company_code}/InboundTransactions`).doc();
+
+    const hasWarehouse = Boolean(input.warehouseId && input.warehouseId.trim());
+    const itemRef = hasWarehouse
+      ? adminDb.doc(`Companies/${company_code}/Lists/${input.warehouseId}/Items/${input.itemId}`)
+      : null;
 
     await adminDb.runTransaction(async (transaction) => {
       transaction.set(poRef, {
@@ -81,11 +85,13 @@ export async function executeAutoGoodsReceipt(company_code: string, input: AutoG
         updated_at: FieldValue.serverTimestamp(),
       }, { merge: true });
 
-      // 1. Items 물리 재고 수량 증분
-      transaction.set(itemRef, {
-        quantity: FieldValue.increment(input.orderQuantity),
-        updated_at: FieldValue.serverTimestamp(),
-      }, { merge: true });
+      // 1. Items 물리 재고 수량 증분 (warehouseId가 있는 경우에만 실행)
+      if (itemRef) {
+        transaction.set(itemRef, {
+          quantity: FieldValue.increment(input.orderQuantity),
+          updated_at: FieldValue.serverTimestamp(),
+        }, { merge: true });
+      }
 
       // 2. Master_Items 가용/물리 재고 동기화 증분
       transaction.set(masterItemRef, {

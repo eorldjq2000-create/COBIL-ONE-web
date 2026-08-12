@@ -18,30 +18,110 @@ export interface ParcelTrackingData {
   steps: TrackingStep[];
 }
 
-// 공식 스마트택배 택배사 코드 맵핑 (Doc 규격 100% 매핑)
-const COURIER_CODE_MAP: Record<string, string> = {
-  epost: '01', // 우체국택배
-  cjlogistics: '04', // CJ대한통운
-  hanjin: '05', // 한진택배
-  logen: '06', // 로젠택배
-  lotte: '08', // 롯데택배
-  ilyang: '11', // 일양로지스
-  ems: '12', // EMS 국제특송
-  dhl: '13', // DHL
-  ups: '14', // UPS
-  fedex: '21', // Fedex
-  daeshin: '22', // 대신택배
-  kyongdong: '23', // 경동택배
-  gspostbox: '24', // GS Postbox 편의점택배
-  cu: '46', // CU 편의점택배
-};
+interface TaekbaeNetEvent {
+  occurred_at?: string;
+  location?: string;
+  status_text?: string;
+  stage?: string;
+}
+
+interface TaekbaeNetResponse {
+  tracking_number?: string;
+  carrier?: {
+    code?: string;
+    name?: string;
+    detected?: boolean;
+  };
+  status?: {
+    code?: string;
+    label?: string;
+    is_final?: boolean;
+  };
+  last_event_at?: string;
+  events?: TaekbaeNetEvent[];
+  as_of?: string;
+}
+
+function mapTaekbaeNetToParcelTrackingData(
+  json: TaekbaeNetResponse,
+  invoiceNo: string
+): ParcelTrackingData {
+  const isFinal = Boolean(json.status?.is_final);
+  const statusCode = json.status?.code || '';
+  const isDelivered = isFinal && (statusCode === 'delivered' || json.status?.label?.includes('완료') === true);
+
+  const itemLevel = isDelivered ? 4 : statusCode === 'out_for_delivery' ? 3 : 2;
+
+  const steps: TrackingStep[] = (json.events || []).map((event) => ({
+    time: event.occurred_at || new Date().toISOString().slice(0, 16),
+    location: event.location || '물류센터',
+    status: event.status_text || event.stage || '이동 중',
+    description: event.location ? `위치: ${event.location}` : '정상 수송 중',
+  }));
+
+  return {
+    courierName: json.carrier?.name || 'taekbae.net 연동',
+    invoiceNo: json.tracking_number || invoiceNo,
+    receiverName: '고객님',
+    itemLevel,
+    statusText: json.status?.label || (isDelivered ? '배달완료' : '이동 중'),
+    isDelivered,
+    steps,
+  };
+}
 
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const rawCourier = searchParams.get('courier') || '04';
     const invoiceNo = searchParams.get('invoice');
+    const rawCourier = searchParams.get('courier');
+    const isManualConfirm = searchParams.get('manual_confirm') === 'true';
 
+    const poId = searchParams.get('po_id');
+    const itemId = searchParams.get('item_id');
+    const company_code = searchParams.get('company_code');
+    const orderQty = Number(searchParams.get('qty') || 1);
+    const warehouseId = searchParams.get('warehouse') || '';
+
+    // 4. 수동 입고확인 처리 (manual_confirm=true)
+    if (isManualConfirm && poId && itemId && company_code) {
+      const { executeAutoGoodsReceipt } = await import('@/lib/scm/autoGoodsReceipt');
+      const receiptResult = await executeAutoGoodsReceipt(company_code, {
+        purchaseOrderId: poId,
+        itemId,
+        itemName: searchParams.get('item_name') || '수동 확정 품목',
+        orderQuantity: orderQty,
+        warehouseId,
+        courierCode: rawCourier || 'MANUAL',
+        invoiceNo: invoiceNo || 'MANUAL-CONFIRM',
+        deliveryLevel: 4,
+      });
+
+      return NextResponse.json({
+        success: true,
+        manuallyConfirmed: true,
+        result: receiptResult,
+      });
+    }
+
+    // 1. system_config/global_apis 확인 (관리자 토글)
+    const { getAdminDb } = await import('@/lib/firebase-admin');
+    const adminDb = getAdminDb();
+    const configSnap = await adminDb.doc('system_config/global_apis').get();
+    const configData = configSnap.data();
+
+    const trackingEnabled = Boolean(configData?.tracking_enabled);
+    const trackingApiKey = (configData?.tracking_api_key as string) || '';
+
+    if (!trackingEnabled || !trackingApiKey.trim()) {
+      return NextResponse.json({
+        success: true,
+        manualMode: true,
+        message: '관리자가 배송조회 API를 아직 연결하지 않았습니다. 수동으로 조회해 주세요.',
+      });
+    }
+
+    // 운송장 번호 검증
     if (!invoiceNo || invoiceNo.trim().length < 8) {
       return NextResponse.json(
         { success: false, message: '유효한 운송장 번호를 입력해주세요.' },
@@ -50,63 +130,35 @@ export async function GET(req: NextRequest) {
     }
 
     const cleanInvoice = invoiceNo.replace(/[^0-9]/g, '');
-    const numericCourierCode = COURIER_CODE_MAP[rawCourier.toLowerCase()] || rawCourier;
 
+    // 2. taekbae.net API 호출
     const result = await executeResilientApiCall<ParcelTrackingData>({
-      key: `parcel-tracking-${numericCourierCode}-${cleanInvoice}`,
-      ttlMs: 1000 * 60 * 15, // 15분 캐싱
+      key: `parcel-tracking-${rawCourier || 'auto'}-${cleanInvoice}`,
+      ttlMs: 1000 * 60 * 15,
       minIntervalMs: 1000,
       fetchFn: async () => {
-        const apiKey = process.env.SWEETTRACKER_API_KEY || process.env.DATA_GO_KR_API_KEY;
-        if (!apiKey) {
-          throw new Error('API Key for SweetTracker is missing.');
+        let apiUrl = `https://taekbae.net/v1/tracking/${cleanInvoice}?events=full`;
+        if (rawCourier && rawCourier.trim()) {
+          apiUrl += `&carrier=${encodeURIComponent(rawCourier.trim().toLowerCase())}`;
         }
 
-        // 공식 스마트택배 REST API Base URL 및 파라미터 규격
-        const res = await fetch(
-          `https://info.sweettracker.co.kr/api/v1/trackingInfo?t_key=${encodeURIComponent(
-            apiKey
-          )}&t_code=${numericCourierCode}&t_invoice=${cleanInvoice}`
-        );
+        const res = await fetch(apiUrl, {
+          headers: {
+            Authorization: `Bearer ${trackingApiKey.trim()}`,
+          },
+        });
 
         if (!res.ok) {
-          throw new Error(`SweetTracker HTTP ${res.status}`);
+          throw new Error(`taekbae.net HTTP ${res.status}`);
         }
 
-        const json = await res.json();
-        if (json.code === '101' || json.code === '104' || json.status === false) {
-          throw new Error(json.msg || '운송장 정보가 존재하지 않거나 유효하지 않습니다.');
-        }
-
-        const trackingSteps: TrackingStep[] = (json.trackingDetails || []).map((detail: {
-          timeString?: string;
-          where?: string;
-          kind?: string;
-          telno?: string;
-        }) => ({
-          time: detail.timeString || new Date().toISOString().slice(0, 16),
-          location: detail.where || '물류 HUB',
-          status: detail.kind || '이동 중',
-          description: detail.telno ? `대리점: ${detail.telno}` : '정상 수송 중',
-        }));
-
-        const isComplete = json.complete === true || json.level === 6 || json.level === 5;
-
-        return {
-          courierName: json.courierName || '스마트택배 연동',
-          invoiceNo: cleanInvoice,
-          receiverName: json.receiverName ? `${json.receiverName[0]}*` : '고객님',
-          itemLevel: isComplete ? 4 : json.level >= 3 ? 3 : 2,
-          statusText: isComplete ? '배달완료' : '이동 중',
-          isDelivered: isComplete,
-          steps: trackingSteps,
-        };
+        const json: TaekbaeNetResponse = await res.json();
+        return mapTaekbaeNetToParcelTrackingData(json, cleanInvoice);
       },
       fallbackFn: () => {
-        // Safe Enterprise Mock Tracking Fallback
         const nowStr = new Date().toISOString().slice(0, 16).replace('T', ' ');
         return {
-          courierName: numericCourierCode === '04' ? 'CJ대한통운 (Mock)' : '우체국택배 (Mock)',
+          courierName: '택배사 (Mock)',
           invoiceNo: cleanInvoice,
           receiverName: '김*원 (코빌원)',
           itemLevel: 3,
@@ -120,11 +172,7 @@ export async function GET(req: NextRequest) {
       },
     });
 
-    const poId = searchParams.get('po_id');
-    const itemId = searchParams.get('item_id');
-    const company_code = searchParams.get('company_code');
-    const orderQty = Number(searchParams.get('qty') || 1);
-
+    // 3. 자동 입고 처리 (isDelivered 판정 완료 시)
     if (result.data?.isDelivered && poId && itemId && company_code) {
       const { executeAutoGoodsReceipt } = await import('@/lib/scm/autoGoodsReceipt');
       await executeAutoGoodsReceipt(company_code, {
@@ -132,8 +180,8 @@ export async function GET(req: NextRequest) {
         itemId,
         itemName: searchParams.get('item_name') || '배송 품목',
         orderQuantity: orderQty,
-        warehouseId: searchParams.get('warehouse') || 'MAIN_WAREHOUSE',
-        courierCode: numericCourierCode,
+        warehouseId,
+        courierCode: rawCourier || 'UNKNOWN',
         invoiceNo: cleanInvoice,
         deliveryLevel: 4,
       });

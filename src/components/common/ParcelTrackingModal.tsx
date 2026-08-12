@@ -4,16 +4,44 @@ import React, { useState } from 'react';
 import { ParcelTrackingData } from '@/app/api/external-apis/tracking/route';
 import { SyncStatus } from '@/lib/external-apis/apiProxy';
 
+const OFFICIAL_TRACKING_URLS: Record<string, (invoice: string) => string> = {
+  cjlogistics: (inv) => `https://www.cjlogistics.com/ko/tool/parcel/tracking?params=${inv}`,
+  epost: (inv) => `https://service.epost.go.kr/trace.RetrieveRegiPrclDeliv.postal?sid1=${inv}`,
+  lotte: (inv) => `https://www.lotteglogis.com/home/reservation/tracking/linkView?InvNo=${inv}`,
+  hanjin: (inv) => `https://www.hanjin.com/kor/CMS/DeliveryMgr/ReachResult.do?mCode=MN038&schIng=Y&wblnumText2=${inv}`,
+  logen: (inv) => `https://www.ilogen.com/web/personal/trace/${inv}`,
+};
+
 interface ParcelTrackingModalProps {
   lang?: string;
   initialInvoice?: string;
   onClose?: () => void;
+  poId?: string;
+  itemId?: string;
+  company_code?: string;
+  itemName?: string;
+  quantity?: number;
+  warehouseId?: string;
 }
 
-export function ParcelTrackingModal({ lang = 'ko', initialInvoice = '', onClose }: ParcelTrackingModalProps) {
+export function ParcelTrackingModal({
+  lang = 'ko',
+  initialInvoice = '',
+  onClose,
+  poId,
+  itemId,
+  company_code,
+  itemName,
+  quantity,
+  warehouseId,
+}: ParcelTrackingModalProps) {
   const [invoice, setInvoice] = useState(initialInvoice);
   const [courier, setCourier] = useState('cjlogistics');
   const [loading, setLoading] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [manualMode, setManualMode] = useState(false);
+  const [manualMessage, setManualMessage] = useState('');
+  const [confirmed, setConfirmed] = useState(false);
   const [data, setData] = useState<ParcelTrackingData | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('SYNCED');
 
@@ -24,6 +52,8 @@ export function ParcelTrackingModal({ lang = 'ko', initialInvoice = '', onClose 
       courierCj: 'CJ대한통운',
       courierPost: '우체국택배',
       courierLotte: '롯데택배',
+      courierHanjin: '한진택배',
+      courierLogen: '로젠택배',
       btnSearch: '추적',
       receiver: '수령인',
       status: '배송 상태',
@@ -33,6 +63,9 @@ export function ParcelTrackingModal({ lang = 'ko', initialInvoice = '', onClose 
       syncDelayed: '일시적 캐시 사용',
       mockActive: 'Mock 데이터 사용 중',
       close: '닫기',
+      officialSiteBtn: '공식 택배사 조회 페이지 열기 ↗',
+      manualConfirmBtn: '입고 확인 (수동)',
+      confirmSuccess: '입고 처리가 완료되었습니다.',
     },
     en: {
       title: 'Real-time Parcel Tracking',
@@ -40,6 +73,8 @@ export function ParcelTrackingModal({ lang = 'ko', initialInvoice = '', onClose 
       courierCj: 'CJ Logistics',
       courierPost: 'Korea Post',
       courierLotte: 'Lotte Global',
+      courierHanjin: 'Hanjin Express',
+      courierLogen: 'Logen Express',
       btnSearch: 'Track',
       receiver: 'Recipient',
       status: 'Status',
@@ -49,6 +84,9 @@ export function ParcelTrackingModal({ lang = 'ko', initialInvoice = '', onClose 
       syncDelayed: 'Serving Cache',
       mockActive: 'Serving Mock Data',
       close: 'Close',
+      officialSiteBtn: 'Open Carrier Tracking Site ↗',
+      manualConfirmBtn: 'Confirm Goods Receipt (Manual)',
+      confirmSuccess: 'Goods receipt confirmed successfully.',
     },
   };
 
@@ -57,10 +95,32 @@ export function ParcelTrackingModal({ lang = 'ko', initialInvoice = '', onClose 
   const handleTrack = async () => {
     if (!invoice.trim()) return;
     setLoading(true);
+    setManualMode(false);
+    setManualMessage('');
+    setData(null);
+
     try {
-      const res = await fetch(`/api/external-apis/tracking?courier=${courier}&invoice=${encodeURIComponent(invoice)}`);
+      const queryParams = new URLSearchParams({
+        courier,
+        invoice,
+      });
+      if (poId) queryParams.append('po_id', poId);
+      if (itemId) queryParams.append('item_id', itemId);
+      if (company_code) queryParams.append('company_code', company_code);
+      if (itemName) queryParams.append('item_name', itemName);
+      if (quantity) queryParams.append('qty', String(quantity));
+      if (warehouseId) queryParams.append('warehouse', warehouseId);
+
+      const res = await fetch(`/api/external-apis/tracking?${queryParams.toString()}`);
       const json = await res.json();
-      if (json.success && json.data) {
+
+      if (json.manualMode) {
+        setManualMode(true);
+        setManualMessage(
+          json.message ||
+            '관리자가 배송조회 API를 연결하면 여기서 바로 실시간 조회할 수 있습니다. 지금은 아래 링크로 직접 확인해 주세요.'
+        );
+      } else if (json.success && json.data) {
         setData(json.data);
         setSyncStatus(json.syncStatus);
       }
@@ -70,6 +130,42 @@ export function ParcelTrackingModal({ lang = 'ko', initialInvoice = '', onClose 
       setLoading(false);
     }
   };
+
+  const handleManualConfirm = async () => {
+    if (!poId || !itemId || !company_code) return;
+    setConfirming(true);
+    try {
+      const queryParams = new URLSearchParams({
+        manual_confirm: 'true',
+        po_id: poId,
+        item_id: itemId,
+        company_code,
+        invoice,
+        courier,
+      });
+      if (itemName) queryParams.append('item_name', itemName);
+      if (quantity) queryParams.append('qty', String(quantity));
+      if (warehouseId) queryParams.append('warehouse', warehouseId);
+
+      const res = await fetch(`/api/external-apis/tracking?${queryParams.toString()}`);
+      const json = await res.json();
+      if (json.success && json.manuallyConfirmed) {
+        setConfirmed(true);
+      }
+    } catch (err) {
+      console.error('Failed to manually confirm receipt:', err);
+    } finally {
+      setConfirming(false);
+    }
+  };
+
+  const openOfficialSite = () => {
+    const getUrl = OFFICIAL_TRACKING_URLS[courier];
+    const url = getUrl ? getUrl(invoice.trim()) : `https://www.google.com/search?q=${encodeURIComponent(courier + ' ' + invoice)}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  const hasConfirmProps = Boolean(poId && itemId && company_code);
 
   return (
     <div className="p-6 bg-slate-900 border border-slate-700/80 rounded-2xl max-w-lg w-full text-slate-100 space-y-4 shadow-2xl backdrop-blur-xl">
@@ -93,6 +189,8 @@ export function ParcelTrackingModal({ lang = 'ko', initialInvoice = '', onClose 
           <option value="cjlogistics">{t.courierCj}</option>
           <option value="epost">{t.courierPost}</option>
           <option value="lotte">{t.courierLotte}</option>
+          <option value="hanjin">{t.courierHanjin}</option>
+          <option value="logen">{t.courierLogen}</option>
         </select>
         <input
           type="text"
@@ -110,7 +208,40 @@ export function ParcelTrackingModal({ lang = 'ko', initialInvoice = '', onClose 
         </button>
       </div>
 
-      {data && (
+      {manualMode && (
+        <div className="space-y-4 bg-slate-950/60 p-4 rounded-xl border border-amber-800/50">
+          <div className="text-xs text-amber-300 leading-relaxed">
+            {manualMessage}
+          </div>
+
+          <div className="flex flex-col gap-2 pt-2">
+            <button
+              onClick={openOfficialSite}
+              className="w-full py-2.5 bg-amber-600 hover:bg-amber-500 text-xs font-semibold rounded-lg text-white transition-all shadow-md"
+            >
+              {t.officialSiteBtn}
+            </button>
+
+            {hasConfirmProps && !confirmed && (
+              <button
+                onClick={handleManualConfirm}
+                disabled={confirming}
+                className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold rounded-lg text-white transition-all disabled:opacity-50 shadow-md"
+              >
+                {confirming ? '...' : t.manualConfirmBtn}
+              </button>
+            )}
+
+            {confirmed && (
+              <div className="text-center text-xs font-semibold text-emerald-400 py-1">
+                ✓ {t.confirmSuccess}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {data && !manualMode && (
         <div className="space-y-3 bg-slate-950/60 p-4 rounded-xl border border-slate-800/80">
           <div className="flex items-center justify-between text-xs">
             <span className="text-slate-400">
@@ -131,7 +262,9 @@ export function ParcelTrackingModal({ lang = 'ko', initialInvoice = '', onClose 
             {data.steps.map((step, idx) => (
               <div key={idx} className="flex items-start gap-3 text-xs border-l-2 border-blue-500/60 pl-3 py-1">
                 <div>
-                  <div className="font-semibold text-slate-200">{step.status} - <span className="text-blue-400">{step.location}</span></div>
+                  <div className="font-semibold text-slate-200">
+                    {step.status} - <span className="text-blue-400">{step.location}</span>
+                  </div>
                   <div className="text-[11px] text-slate-400">{step.description}</div>
                   <div className="text-[10px] text-slate-500 font-mono mt-0.5">{step.time}</div>
                 </div>
