@@ -62,6 +62,8 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     return () => window.removeEventListener("swipeSensitivityChanged", loadSensitivity)
   }, [])
 
+  const [dragOffset, setDragOffset] = useState<number | null>(null)
+
   const handleTouchStart = (e: React.TouchEvent) => {
     if (isNoSidebarPage || isBlocked) return
     const touch = e.touches[0]
@@ -69,25 +71,49 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
       // 닫힐 때가 아니고 사이드바가 열려있지 않은 상태에서 열기 동작은 28px 엣지존에서만 허용
       if (!isSidebarOpen && touch.clientX > 28) return
       setTouchStart({ x: touch.clientX, y: touch.clientY })
+      setDragOffset(0)
+    }
+  }
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (!touchStart || isNoSidebarPage || isBlocked) return
+    const touch = e.touches[0]
+    if (!touch) return
+
+    const diffX = touch.clientX - touchStart.x
+    const diffY = touch.clientY - touchStart.y
+
+    // 수평 이동 모멘텀이 수직 이동보다 큰 경우에만 드래그 오프셋 업데이트
+    if (Math.abs(diffX) > Math.abs(diffY)) {
+      if (!isSidebarOpen) {
+        // 닫힌 상태에서 열기: 0 ~ 320 (320px = 80rem/sidebar width)
+        const offset = Math.max(0, Math.min(320, diffX))
+        setDragOffset(offset)
+      } else {
+        // 열린 상태에서 닫기: -320 ~ 0
+        const offset = Math.max(-320, Math.min(0, diffX))
+        setDragOffset(offset)
+      }
     }
   }
 
   const handleTouchEnd = (e: React.TouchEvent) => {
     if (!touchStart || isNoSidebarPage || isBlocked) return
     const touch = e.changedTouches[0]
-    if (!touch) return
+    if (touch && dragOffset !== null) {
+      const diffX = touch.clientX - touchStart.x
+      const diffY = touch.clientY - touchStart.y
 
-    const diffX = touch.clientX - touchStart.x
-    const diffY = touch.clientY - touchStart.y
-
-    if (Math.abs(diffX) > Math.abs(diffY) && Math.abs(diffX) > sensitivity) {
-      if (diffX > 0 && !isSidebarOpen) {
-        setIsSidebarOpen(true)
-      } else if (diffX < 0 && isSidebarOpen) {
-        setIsSidebarOpen(false)
+      if (Math.abs(diffX) > Math.abs(diffY) && Math.abs(diffX) > sensitivity) {
+        if (diffX > 0 && !isSidebarOpen) {
+          setIsSidebarOpen(true)
+        } else if (diffX < 0 && isSidebarOpen) {
+          setIsSidebarOpen(false)
+        }
       }
     }
     setTouchStart(null)
+    setDragOffset(null)
   }
 
   if (isNoSidebarPage) {
@@ -138,10 +164,11 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
   return (
     <div 
       onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
       className="flex min-h-screen bg-neutral-50 dark:bg-neutral-950"
     >
-      <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
+      <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} dragOffset={dragOffset} />
       
       {/* Mobile Header for Hamburger */}
       <div className="md:hidden fixed top-0 left-0 w-full h-14 bg-white/80 dark:bg-neutral-900/80 backdrop-blur-md z-40 border-b border-neutral-200 dark:border-neutral-800 flex items-center px-4 justify-between">

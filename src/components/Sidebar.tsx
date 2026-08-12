@@ -15,9 +15,10 @@ import { useLanguage } from "@/contexts/LanguageContext";
 interface SidebarProps {
   isOpen: boolean
   onClose: () => void
+  dragOffset?: number | null
 }
 
-export default function Sidebar({ isOpen, onClose }: SidebarProps) {
+export default function Sidebar({ isOpen, onClose, dragOffset = null }: SidebarProps) {
     const { t } = useLanguage();
   const {
     appUser,
@@ -57,6 +58,21 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
     setCurrentViewBranchId
   } = useSidebarMenu(onClose)
 
+  const isDragging = dragOffset !== null && dragOffset !== undefined;
+
+  let transformStyle: React.CSSProperties = {};
+  if (isDragging) {
+    if (!isOpen) {
+      // 닫힌 상태에서 열기: -320px(기본값) + dragOffset(0 ~ 320px)
+      const currentX = Math.max(-320, Math.min(0, -320 + dragOffset));
+      transformStyle = { transform: `translateX(${currentX}px)`, transition: 'none' };
+    } else {
+      // 열린 상태에서 닫기: 0px + dragOffset(-320px ~ 0px)
+      const currentX = Math.max(-320, Math.min(0, dragOffset));
+      transformStyle = { transform: `translateX(${currentX}px)`, transition: 'none' };
+    }
+  }
+
   return (
     <>
       {/* Mobile Backdrop */}
@@ -68,9 +84,11 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       )}
 
       {/* Sidebar Container */}
-      <aside className={`
+      <aside 
+        style={transformStyle}
+        className={`
         fixed top-0 left-0 h-screen w-80 bg-white dark:bg-neutral-900 border-r-2 border-neutral-300 dark:border-neutral-750 
-        flex flex-col z-40 transition-transform duration-300 ease-in-out
+        flex flex-col z-40 ${isDragging ? '' : 'transition-transform duration-300 ease-in-out'}
         ${isOpen ? "translate-x-0" : "-translate-x-full"}
       `}>
         {/* Mobile Header */}

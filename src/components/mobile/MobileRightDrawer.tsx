@@ -27,6 +27,7 @@ export default function MobileRightDrawer() {
   const touchStartX = useRef<number>(0);
   const touchStartY = useRef<number>(0);
   const [sensitivity, setSensitivity] = useState<number>(60);
+  const [dragOffset, setDragOffset] = useState<number | null>(null);
 
   useEffect(() => {
     const loadSensitivity = () => {
@@ -74,31 +75,57 @@ export default function MobileRightDrawer() {
     if (touch) {
       touchStartX.current = touch.clientX;
       touchStartY.current = touch.clientY;
+      setDragOffset(0);
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    const touch = e.touches[0];
+    if (!touch) return;
+    const diffX = touch.clientX - touchStartX.current;
+    const diffY = touch.clientY - touchStartY.current;
+
+    if (Math.abs(diffX) > Math.abs(diffY)) {
+      if (!isOpen) {
+        // 오른쪽 edge에서 왼쪽으로 드래그 열기: 0 ~ diffX (diffX는 음수)
+        // 오프셋: clamp to -384 ~ 0 (w-[88vw] max-w-sm 은 최대 384px)
+        const offset = Math.max(-384, Math.min(0, diffX));
+        setDragOffset(offset);
+      } else {
+        // 열린 상태에서 오른쪽으로 드래그 닫기: 0 ~ diffX (diffX는 양수)
+        // 오프셋: clamp to 0 ~ 384
+        const offset = Math.max(0, Math.min(384, diffX));
+        setDragOffset(offset);
+      }
     }
   };
 
   const handleEdgeTouchEnd = (e: React.TouchEvent) => {
     const touch = e.changedTouches[0];
-    if (!touch) return;
-    const diffX = touch.clientX - touchStartX.current;
-    const diffY = touch.clientY - touchStartY.current;
+    if (touch && dragOffset !== null) {
+      const diffX = touch.clientX - touchStartX.current;
+      const diffY = touch.clientY - touchStartY.current;
 
-    // Swiping left from right edge (diffX < -sensitivity)
-    if (Math.abs(diffX) > Math.abs(diffY) && diffX < -sensitivity) {
-      setIsOpen(true);
+      // Swiping left from right edge (diffX < -sensitivity)
+      if (Math.abs(diffX) > Math.abs(diffY) && diffX < -sensitivity) {
+        setIsOpen(true);
+      }
     }
+    setDragOffset(null);
   };
 
   const handleDrawerTouchEnd = (e: React.TouchEvent) => {
     const touch = e.changedTouches[0];
-    if (!touch) return;
-    const diffX = touch.clientX - touchStartX.current;
-    const diffY = touch.clientY - touchStartY.current;
+    if (touch && dragOffset !== null) {
+      const diffX = touch.clientX - touchStartX.current;
+      const diffY = touch.clientY - touchStartY.current;
 
-    // Swiping right to close (diffX > sensitivity)
-    if (Math.abs(diffX) > Math.abs(diffY) && diffX > sensitivity) {
-      setIsOpen(false);
+      // Swiping right to close (diffX > sensitivity)
+      if (Math.abs(diffX) > Math.abs(diffY) && diffX > sensitivity) {
+        setIsOpen(false);
+      }
     }
+    setDragOffset(null);
   };
 
   const handleSendChat = async (e: React.FormEvent) => {
@@ -124,11 +151,25 @@ export default function MobileRightDrawer() {
 
   if (!appUser) return null;
 
+  const isDragging = dragOffset !== null && dragOffset !== undefined;
+  let transformStyle: React.CSSProperties = {};
+  if (isDragging) {
+    if (!isOpen) {
+      // 닫힌 상태에서 왼쪽으로 당기기: 100% (또는 패널 폭)에서 + dragOffset (dragOffset은 음수)
+      // inline calc 사용: translateX(calc(100% + ${dragOffset}px))
+      transformStyle = { transform: `translateX(calc(100% + ${dragOffset}px))`, transition: 'none' };
+    } else {
+      // 열린 상태에서 오른쪽으로 밀기: 0px + dragOffset (dragOffset은 양수)
+      transformStyle = { transform: `translateX(${dragOffset}px)`, transition: 'none' };
+    }
+  }
+
   return (
     <>
       {/* Right Edge Touch Zone for Swipe Open */}
       <div 
         onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
         onTouchEnd={handleEdgeTouchEnd}
         className="fixed right-0 top-0 bottom-0 w-[28px] z-40 md:hidden"
       />
@@ -152,8 +193,10 @@ export default function MobileRightDrawer() {
       {/* Drawer Panel */}
       <div 
         onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
         onTouchEnd={handleDrawerTouchEnd}
-        className={`fixed top-0 right-0 bottom-0 z-50 w-[88vw] max-w-sm bg-[#121318] text-white shadow-2xl flex flex-col transition-transform duration-300 md:hidden ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}
+        style={transformStyle}
+        className={`fixed top-0 right-0 bottom-0 z-50 w-[88vw] max-w-sm bg-[#121318] text-white shadow-2xl flex flex-col ${isDragging ? '' : 'transition-transform duration-300'} md:hidden ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}
       >
         <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between bg-black/40">
           {view === 'chat' && activeTab === 'chat' ? (
