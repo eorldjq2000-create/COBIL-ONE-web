@@ -206,7 +206,7 @@ export function getErpModules(t: any, hasModule: (id: string) => boolean) {
             { key: "evaluation", href: "/hr/evaluation", label: t('sub.hr.evaluation') || '360도 인사평가' },
             { key: "mbo", href: "/hr/mbo", label: t('sub.hr.mbo') || 'MBO 평가' },
             { key: "wbs-timesheet", href: "/hr/wbs-timesheet", label: t('sub.hr.wbs_timesheet') || 'WBS 타임시트' },
-            { key: "compliance", href: "/hr?tab=compliance", label: t('sub.hr.compliance') || '노무 준수 점검' }
+            { key: "compliance", href: "/hr?tab=compliance", label: t('sub.hr.compliance') || '법정 안전교육 이수 관리' }
           ]
         }
       ]
