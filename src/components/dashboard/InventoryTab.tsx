@@ -1,8 +1,13 @@
 "use client"
 
 import { Sparkles, Printer, Download } from "lucide-react"
-import DashboardPieChart from "@/components/DashboardPieChart"
+import dynamic from "next/dynamic"
 import LowStockAlerts from "@/components/dashboard/LowStockAlerts"
+
+const DashboardPieChart = dynamic(() => import("@/components/DashboardPieChart"), {
+  ssr: false,
+  loading: () => <div className="p-10 border border-neutral-200 dark:border-neutral-800 rounded-xl bg-neutral-50 dark:bg-neutral-950 min-h-[300px] animate-pulse" />
+})
 import ExpiringItemsAlerts from "@/components/dashboard/ExpiringItemsAlerts"
 import InventoryItemsTable from "@/components/dashboard/InventoryItemsTable"
 import { useLanguage } from "@/contexts/LanguageContext"

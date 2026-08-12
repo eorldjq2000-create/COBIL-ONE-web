@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 
+export const revalidate = 86400; // 하루 (24시간) 캐싱
+
 const SERVICE_KEY = process.env.DATA_GO_KR_HOLIDAY_KEY || process.env.NTS_API_KEY || "LPfWQp3%2FvZkHOps4zZWo9%2BoNenv5GKx5AO3Sq2TeQBodqPySGIvyV5fZx0zyayKXXR6PQBlrucg7cewJq5%2BWbA%3D%3D";
 const HOLIDAY_BASE_URL = "https://apis.data.go.kr/B090041/openapi/service/SpcdeInfoService";
 
@@ -51,6 +53,10 @@ export async function GET(request: Request) {
       solMonth,
       totalCount: holidays.length,
       holidays
+    }, {
+      headers: {
+        'Cache-Control': 'public, s-maxage=86400, stale-while-revalidate=604800',
+      },
     });
 
   } catch (error: any) {

@@ -33,9 +33,13 @@ const ResponsiveLineChart = dynamic(
 );
 
 import { useFinanceDashboard } from "@/hooks/useFinanceDashboard"
-import ExpenseCategoryPieChart from "@/components/finance/ExpenseCategoryPieChart"
 import ExpenseSummaryCards from "@/components/finance/ExpenseSummaryCards"
 import FinanceFormulasWidget from "@/components/finance/FinanceFormulasWidget"
+
+const ExpenseCategoryPieChart = dynamic(() => import("@/components/finance/ExpenseCategoryPieChart"), {
+  ssr: false,
+  loading: () => <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-3xl p-6 shadow-sm min-h-[280px] animate-pulse" />
+});
 
 function FinanceSkeleton() {
   return (

@@ -6,7 +6,6 @@ import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { useApiClient } from "@/lib/apiClient";
 import { toast } from "sonner";
-import * as XLSX from "xlsx";
 import { PayrollSettings, defaultPayrollSettings } from "@/components/PayrollSettingsModal";
 import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
 import { DEMO_STAFF, DEMO_PAYROLLS } from "@/lib/demoData";
@@ -366,7 +365,8 @@ export function useHrDashboard() {
     loadAll();
   };
 
-  const handleDownloadPayrollLedger = () => {
+  const handleDownloadPayrollLedger = async () => {
+    const XLSX = await import("xlsx");
     const kst = new Date(new Date().getTime() + 9 * 60 * 60 * 1000);
     const targetMonth = payrollFilterMonth || kst.toISOString().slice(0, 7);
     const ledgerData: any[] = [];

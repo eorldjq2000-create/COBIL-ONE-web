@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { executeResilientApiCall } from '@/lib/external-apis/apiProxy';
 
+export const revalidate = 3600; // 1시간 캐싱
+
 export interface ExchangeRateItem {
   currency: string;
   rate: number;
   name: string;
-  updatedAt: string;
+  updated_at: string;
 }
 
 export interface ExchangeRatesData {
@@ -46,10 +48,10 @@ export async function GET(req: NextRequest) {
         return {
           baseCurrency: 'KRW',
           rates: {
-            USD: { currency: 'USD', rate: Math.round(krwPerUsd * 10) / 10, name: '미국 달러 (실시간)', updatedAt: dateStr },
-            EUR: { currency: 'EUR', rate: eurRate, name: '유로 (실시간)', updatedAt: dateStr },
-            JPY: { currency: 'JPY', rate: jpyRate, name: '일본 100엔 (실시간)', updatedAt: dateStr },
-            CNY: { currency: 'CNY', rate: cnyRate, name: '중국 위안화 (실시간)', updatedAt: dateStr },
+            USD: { currency: 'USD', rate: Math.round(krwPerUsd * 10) / 10, name: '미국 달러 (실시간)', updated_at: dateStr },
+            EUR: { currency: 'EUR', rate: eurRate, name: '유로 (실시간)', updated_at: dateStr },
+            JPY: { currency: 'JPY', rate: jpyRate, name: '일본 100엔 (실시간)', updated_at: dateStr },
+            CNY: { currency: 'CNY', rate: cnyRate, name: '중국 위안화 (실시간)', updated_at: dateStr },
           },
           date: dateStr,
         };
@@ -58,17 +60,21 @@ export async function GET(req: NextRequest) {
         return {
           baseCurrency: 'KRW',
           rates: {
-            USD: { currency: 'USD', rate: 1385.5, name: '미국 달러 (기준)', updatedAt: dateStr },
-            EUR: { currency: 'EUR', rate: 1502.1, name: '유로 (기준)', updatedAt: dateStr },
-            JPY: { currency: 'JPY', rate: 915.2, name: '일본 100엔 (기준)', updatedAt: searchParams.get('date') || '' },
-            CNY: { currency: 'CNY', rate: 191.4, name: '중국 위안화 (기준)', updatedAt: searchParams.get('date') || '' },
+            USD: { currency: 'USD', rate: 1385.5, name: '미국 달러 (기준)', updated_at: dateStr },
+            EUR: { currency: 'EUR', rate: 1502.1, name: '유로 (기준)', updated_at: dateStr },
+            JPY: { currency: 'JPY', rate: 915.2, name: '일본 100엔 (기준)', updated_at: searchParams.get('date') || '' },
+            CNY: { currency: 'CNY', rate: 191.4, name: '중국 위안화 (기준)', updated_at: searchParams.get('date') || '' },
           },
           date: dateStr,
         };
       },
     });
 
-    return NextResponse.json(result);
+    return NextResponse.json(result, {
+      headers: {
+        'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=7200',
+      },
+    });
   } catch (err) {
     return NextResponse.json(
       { success: false, message: err instanceof Error ? err.message : '서버 오류가 발생했습니다.' },

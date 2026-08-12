@@ -2,9 +2,14 @@
 
 import React, { useMemo } from 'react';
 import { CreditCard, ArrowUpRight } from "lucide-react";
-import SalesRevenueChart from './sub/SalesRevenueChart';
+import dynamic from 'next/dynamic';
 import SalesCopilotSection from './sub/SalesCopilotSection';
 import { useLanguage } from "@/contexts/LanguageContext";
+
+const SalesRevenueChart = dynamic(() => import('./sub/SalesRevenueChart'), {
+  ssr: false,
+  loading: () => <div className="h-64 w-full animate-pulse bg-neutral-100 dark:bg-neutral-800/40 rounded-xl" />
+});
 
 interface SalesDashboardFrameProps {
   salesOrders: any[];

@@ -6,12 +6,11 @@ import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/lib/firebase';
 import { collection, query, where, orderBy, getDocs, Timestamp } from 'firebase/firestore';
 import { Download, AlertCircle, FileText, Calendar } from 'lucide-react';
-import * as XLSX from 'xlsx';
 
 interface AuditLog {
   id: string;
   applicantId: string;
-  companyCode: string;
+  company_code: string;
   downloadedBy: string;
   downloadedAt: Date;
 }
@@ -28,7 +27,7 @@ export default function AuditLogsPage() {
       try {
         const q = query(
           collection(db, 'download_logs'),
-          where('companyCode', '==', appUser.company_code),
+          where('company_code', '==', appUser.company_code),
           orderBy('downloadedAt', 'desc')
         );
         const snapshot = await getDocs(q);
@@ -50,7 +49,8 @@ export default function AuditLogsPage() {
     fetchLogs();
   }, [appUser?.company_code]);
 
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
+    const XLSX = await import('xlsx');
     const wsData = logs.map(log => ({
       [t('로그 ID')]: log.id,
       [t('지원자 식별자(ID)')]: log.applicantId,

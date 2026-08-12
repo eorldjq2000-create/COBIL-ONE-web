@@ -7,7 +7,6 @@ import {
   serverTimestamp 
 } from 'firebase/firestore'
 import { toast } from 'sonner'
-import * as XLSX from 'xlsx'
 import { AppUser } from '@/contexts/AuthContext'
 import { parseExcelFile } from '@/lib/excelUtils'
 import { DEMO_PRODUCTION_ORDERS } from '@/lib/demoData'
@@ -236,7 +235,8 @@ export function useProductionOrders(
 
   const STATUS_MAP: Record<string, string> = { PLANNED: '계획(대기)', IN_PROGRESS: '생산 중', COMPLETED: '완료' }
 
-  const downloadOrdersExcel = () => {
+  const downloadOrdersExcel = async () => {
+    const XLSX = await import('xlsx')
     const rows = orders.map(o => ({
       제품명: o.product_name,
       '생산라인/창고': o.warehouse_name || '미지정',

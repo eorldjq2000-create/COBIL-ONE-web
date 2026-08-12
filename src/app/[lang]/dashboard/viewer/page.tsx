@@ -1,9 +1,14 @@
  "use client";
 
 import React, { useState, useEffect } from "react";
-import MicroStopChart from "@/components/dashboard/MicroStopChart";
+import dynamic from "next/dynamic";
 import { Play, ShieldAlert, Cpu, Layers } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+
+const MicroStopChart = dynamic(() => import("@/components/dashboard/MicroStopChart"), {
+  ssr: false,
+  loading: () => <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-[28px] p-6 h-64 animate-pulse" />
+});
 
 export default function ZeroLoginViewerPage() {
     const { t } = useLanguage();

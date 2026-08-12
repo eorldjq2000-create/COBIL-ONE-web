@@ -5,7 +5,6 @@ import { collection, writeBatch, doc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import * as XLSX from "xlsx";
 
 export type ExcelDataType = "items" | "entries" | "clients" | null;
 
@@ -20,10 +19,11 @@ export function useExcelUploader() {
   const parseExcelFile = (file: File): Promise<any[]> => {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
-      reader.onload = (e) => {
+      reader.onload = async (e) => {
         try {
           const data = e.target?.result;
           if (!data) throw new Error("파일 읽기 실패");
+          const XLSX = await import("xlsx");
           const workbook = XLSX.read(data, { type: "binary" });
           const sheetName = workbook.SheetNames[0];
           const sheet = workbook.Sheets[sheetName];

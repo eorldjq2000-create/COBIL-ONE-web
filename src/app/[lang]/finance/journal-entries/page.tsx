@@ -8,7 +8,6 @@ import { Plus, ArrowLeft, Lock, Search, Filter, Calendar, ArrowDownUp, Download,
 import Link from "next/link";
 import JournalEntryForm from "@/components/finance/JournalEntryForm";
 import { useAuth } from '@/contexts/AuthContext';
-import * as XLSX from 'xlsx';
 import { parseExcelFile, downloadModuleExcelTemplate } from '@/lib/excelUtils';
 import { useLanguage } from "@/contexts/LanguageContext";
 import MobileERPWrapper from "@/components/mobile/MobileERPWrapper";
@@ -231,7 +230,8 @@ function JournalEntriesContent() {
   };
 
   // 엑셀 다운로드
-  const downloadExcel = () => {
+  const downloadExcel = async () => {
+    const XLSX = await import('xlsx');
     const rows = filteredEntries.map(e => ({
       날짜: e.date,
       계정과목: e.lines?.map((l: any) => l.account_name).filter(Boolean).join(' / ') || '',

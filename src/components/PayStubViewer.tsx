@@ -2,7 +2,6 @@
 
 import React, { useRef } from 'react'
 import { AlertCircle } from 'lucide-react'
-import * as XLSX from 'xlsx'
 import { PayrollSettings } from './PayrollSettingsModal'
 import { usePayStub } from "@/hooks/usePayStub"
 import PayStubHeader from "./hr/PayStubHeader"
@@ -136,7 +135,8 @@ export default function PayStubViewer({
     printWindow.document.close()
   }
 
-  const handleExcel = () => {
+  const handleExcel = async () => {
+    const XLSX = await import('xlsx')
     const wsData: any[][] = []
     wsData.push(['급여명세서'])
     wsData.push([])

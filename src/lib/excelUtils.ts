@@ -1,4 +1,3 @@
-import * as XLSX from "xlsx"
 import { collection, query, where, getDocs, orderBy, writeBatch, doc, serverTimestamp } from "firebase/firestore"
 import { db } from "@/lib/firebase"
 import { toast } from "sonner"
@@ -8,15 +7,15 @@ export const exportToExcel = async (
   folderId: string, 
   folderName: string, 
   folderType: "GENERAL" | "CONSUMABLE" = "GENERAL",
-  companyCode: string | null = null
+  company_code: string | null = null
 ) => {
   try {
-    if (!companyCode) {
+    if (!company_code) {
       toast.error("회사 코드가 필요합니다.")
       return
     }
     let q;
-    const itemsRef = collection(db, "Companies", companyCode, "Lists", listId, "Items")
+    const itemsRef = collection(db, "Companies", company_code, "Lists", listId, "Items")
     if (folderId === "all") {
       q = query(itemsRef, orderBy("item_name"))
     } else {
@@ -180,7 +179,7 @@ export const importFromExcel = async (
   e: React.ChangeEvent<HTMLInputElement>, 
   listId: string, 
   folderId: string, 
-  companyCode: string | null,
+  company_code: string | null,
   folderType: "GENERAL" | "CONSUMABLE" = "GENERAL"
 ) => {
   const file = e.target.files?.[0]
@@ -191,6 +190,7 @@ export const importFromExcel = async (
 
   try {
     toast.info("엑셀 데이터를 처리하는 중입니다...")
+    const XLSX = await import("xlsx")
     const data = await file.arrayBuffer()
     const workbook = XLSX.read(data)
     const worksheet = workbook.Sheets[workbook.SheetNames[0]]
@@ -201,11 +201,11 @@ export const importFromExcel = async (
       return
     }
 
-    if (!companyCode) {
+    if (!company_code) {
       toast.error("회사 코드가 필요합니다.")
       return
     }
-    const itemsRef = collection(db, "Companies", companyCode, "Lists", listId, "Items")
+    const itemsRef = collection(db, "Companies", company_code, "Lists", listId, "Items")
     
     // 1. 기존 데이터 모두 불러오기 (중복 검사용)
     const existingSnapshot = await getDocs(itemsRef)
@@ -272,7 +272,7 @@ export const importFromExcel = async (
 
         const newDocRef = doc(itemsRef)
         let insertData: any = {
-          company_code: companyCode || null,
+          company_code: company_code || null,
           folder_id: targetFolderId,
           item_name: itemName,
           sku_code: skuCode,
@@ -328,9 +328,10 @@ export const parseExcelFile = async (e: React.ChangeEvent<HTMLInputElement>): Pr
       return;
     }
     const reader = new FileReader();
-    reader.onload = (evt) => {
+    reader.onload = async (evt) => {
       try {
         const bstr = evt.target?.result;
+        const XLSX = await import("xlsx");
         const wb = XLSX.read(bstr, { type: "binary" });
         const wsname = wb.SheetNames[0];
         const ws = wb.Sheets[wsname];

@@ -9,7 +9,12 @@ import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { calculateFinancialPrediction, FinancialPredictionResult } from '@/lib/ai/financialPredictor';
 import { BrainCircuit, CheckCircle, ShieldAlert, AlertCircle, Loader2 } from 'lucide-react';
-import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
+import dynamic from 'next/dynamic';
+
+const DynamicAnalyticsAreaChart = dynamic(() => import('./AnalyticsAreaChart'), {
+  ssr: false,
+  loading: () => <div className="h-64 animate-pulse bg-neutral-100 dark:bg-neutral-800/40 rounded-xl" />
+});
 
 export default function AnalyticsPage() {
   const { t } = useLanguage();
@@ -198,28 +203,7 @@ export default function AnalyticsPage() {
 
           {/* Recharts AreaChart 시각화 그래프 */}
           <div className="md:col-span-3 p-5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={dailyTrend}>
-                <defs>
-                  <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#6366f1" stopOpacity={0.45} />
-                    <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="expGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#f43f5e" stopOpacity={0.4} />
-                    <stop offset="95%" stopColor="#f43f5e" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" opacity={0.1} />
-                <XAxis dataKey="day" stroke="#888888" fontSize={11} />
-                <YAxis stroke="#888888" fontSize={12} tickFormatter={(v) => `₩${(v / 1000000).toFixed(0)}M`} />
-                <Tooltip
-                  formatter={(value: number, name: string) => [`₩${Number(value).toLocaleString()}`, name === 'revenue' ? t('누적 매출') : t('누적 지출')]}
-                />
-                <Area type="monotone" dataKey="revenue" name="revenue" stroke="#6366f1" strokeWidth={2} fill="url(#revGrad)" />
-                <Area type="monotone" dataKey="expense" name="expense" stroke="#f43f5e" strokeWidth={2} fill="url(#expGrad)" />
-              </AreaChart>
-            </ResponsiveContainer>
+            <DynamicAnalyticsAreaChart dailyTrend={dailyTrend} />
           </div>
 
           {/* BEP 및 AI 권고 카드 */}

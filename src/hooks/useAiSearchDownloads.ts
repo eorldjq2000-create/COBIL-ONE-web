@@ -3,7 +3,6 @@
 import { useState, useMemo } from "react";
 import { collection, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import * as XLSX from "xlsx";
 import { toast } from "sonner";
 
 // ─────────────────────────────────────────────
@@ -90,6 +89,7 @@ export function useAiSearchDownloads(appUser: any) {
     if (!cc) return;
     setIsExporting(listId);
     try {
+      const XLSX = await import("xlsx");
       const snap = await getDocs(collection(db, "Companies", cc, "Lists", listId, "Items"));
       const items = snap.docs.map(doc => {
         const d = doc.data();
@@ -109,6 +109,7 @@ export function useAiSearchDownloads(appUser: any) {
     if (!cc || targetLists.length === 0) return;
     setIsExporting("all_warehouses");
     try {
+      const XLSX = await import("xlsx");
       const workbook = XLSX.utils.book_new();
       for (const l of targetLists) {
         const snap = await getDocs(collection(db, "Companies", cc, "Lists", l.list_id, "Items"));
@@ -125,6 +126,7 @@ export function useAiSearchDownloads(appUser: any) {
     if (!cc) return;
     setIsExporting("expenses");
     try {
+      const XLSX = await import("xlsx");
       const snap = await getDocs(collection(db, "Companies", cc, "Expenses"));
       const expenses = snap.docs.map(doc => { const d = doc.data(); return { "전표 ID": doc.id, "지출일자": d.date || "", "구분": d.category === "FIXED" ? "고정비" : "변동비", "항목명": d.name || "", "지출금액": d.amount || 0, "비고": d.memo || "", "지점 ID": d.branch_id || "본사/공용" }; });
       if (expenses.length === 0) { toast.error("다운로드할 세무/지출 내역이 없습니다."); return; }
@@ -141,6 +143,7 @@ export function useAiSearchDownloads(appUser: any) {
     if (!cc) return;
     setIsExporting("journal");
     try {
+      const XLSX = await import("xlsx");
       const snap = await getDocs(collection(db, "Companies", cc, "JournalEntries"));
       const filtered = snap.docs.map(doc => ({ id: doc.id, ...doc.data() as any })).filter((e: any) => {
         if (!e.date) return false;
@@ -162,6 +165,7 @@ export function useAiSearchDownloads(appUser: any) {
     if (!cc) return;
     setIsExporting("payroll");
     try {
+      const XLSX = await import("xlsx");
       const targetMonth = `${new Date().getFullYear()}-${String(m).padStart(2, "0")}`;
       const snap = await getDocs(collection(db, "Companies", cc, "Payrolls"));
       const data = snap.docs.map(doc => doc.data()).filter((d: any) => d.month === targetMonth);
@@ -180,6 +184,7 @@ export function useAiSearchDownloads(appUser: any) {
     if (!cc) return;
     setIsExporting("attendance");
     try {
+      const XLSX = await import("xlsx");
       const snap = await getDocs(collection(db, "Companies", cc, "Attendance"));
       const data = snap.docs.map(doc => doc.data()).filter((d: any) => {
         if (!d.date) return false;
@@ -200,6 +205,7 @@ export function useAiSearchDownloads(appUser: any) {
     if (!cc) return;
     setIsExporting("leave");
     try {
+      const XLSX = await import("xlsx");
       const snap = await getDocs(collection(db, "Companies", cc, "LeaveRequests"));
       const data = snap.docs.map(doc => doc.data());
       if (data.length === 0) { toast.error("휴가신청 내역 데이터가 존재하지 않습니다."); return; }
@@ -217,6 +223,7 @@ export function useAiSearchDownloads(appUser: any) {
     if (!cc) return;
     setIsExporting("sales");
     try {
+      const XLSX = await import("xlsx");
       const [salesSnap, ordersSnap] = await Promise.all([
         getDocs(collection(db, "Companies", cc, "SalesOrders")),
         getDocs(collection(db, "Companies", cc, "Orders")),
@@ -237,6 +244,7 @@ export function useAiSearchDownloads(appUser: any) {
     if (!cc) return;
     setIsExporting("production");
     try {
+      const XLSX = await import("xlsx");
       const snap = await getDocs(collection(db, "Companies", cc, "ProductionOrders"));
       const data = snap.docs.map(doc => doc.data());
       if (data.length === 0) { toast.error("생산지시 데이터가 존재하지 않습니다."); return; }
@@ -254,6 +262,7 @@ export function useAiSearchDownloads(appUser: any) {
     if (!cc) return;
     setIsExporting("bom");
     try {
+      const XLSX = await import("xlsx");
       const snap = await getDocs(collection(db, "Companies", cc, "BOM"));
       const data = snap.docs.map(doc => doc.data());
       if (data.length === 0) { toast.error("BOM 데이터가 존재하지 않습니다."); return; }
@@ -271,6 +280,7 @@ export function useAiSearchDownloads(appUser: any) {
     if (!cc) return;
     setIsExporting("client");
     try {
+      const XLSX = await import("xlsx");
       const snap = await getDocs(collection(db, "Companies", cc, "Clients"));
       const data = snap.docs.map(doc => doc.data());
       if (data.length === 0) { toast.error("거래처 데이터가 존재하지 않습니다."); return; }

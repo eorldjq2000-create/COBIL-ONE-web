@@ -2,9 +2,14 @@
 
 import React from 'react'
 import { Package, Activity, AlertCircle } from "lucide-react"
+import dynamic from 'next/dynamic'
 import HeaderWidget from '@/components/dashboard/widgets/HeaderWidget'
-import DashboardPieChart from '@/components/DashboardPieChart'
 import RelationWidget from '@/components/dashboard/widgets/RelationWidget'
+
+const DashboardPieChart = dynamic(() => import('@/components/DashboardPieChart'), {
+  ssr: false,
+  loading: () => <div className="p-10 border border-neutral-200 dark:border-neutral-800 rounded-xl bg-neutral-50 dark:bg-neutral-950 min-h-[300px] animate-pulse" />
+})
 import { useLanguage } from "@/contexts/LanguageContext";
 
 import { MesWeatherWidget } from '@/components/common/MesWeatherWidget';
