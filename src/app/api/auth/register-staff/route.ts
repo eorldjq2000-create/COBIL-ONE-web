@@ -20,13 +20,13 @@ export async function POST(req: NextRequest) {
 
     const uid = decodedToken.uid;
     const body = await req.json();
-    const { companyCode, userName, agreeMarketing, sessionId } = body;
+    const { company_code, userName, agreeMarketing, sessionId } = body;
 
-    if (!companyCode || !userName) {
+    if (!company_code || !userName) {
       return NextResponse.json({ error: '필수 정보가 누락되었습니다.' }, { status: 400 });
     }
 
-    const cleanCode = companyCode.trim().toUpperCase();
+    const cleanCode = company_code.trim().toUpperCase();
 
     // Run atomic transaction
     await getAdminDb().runTransaction(async (transaction) => {

@@ -120,7 +120,7 @@ export async function POST(req: NextRequest) {
           newIds.push(newEntryRef.id);
           
           logAuditAction(transaction, db, {
-            companyCode: cc,
+            company_code: cc,
             branchCode: userData.branch_code || 'HQ',
             uid,
             name: userData.name || 'Unknown',
@@ -143,7 +143,7 @@ export async function POST(req: NextRequest) {
         newIds.push(newEntryRef.id);
         
         logAuditAction(transaction, db, {
-          companyCode: cc,
+          company_code: cc,
           branchCode: userData.branch_code || 'HQ',
           uid,
           name: userData.name || 'Unknown',
@@ -157,7 +157,7 @@ export async function POST(req: NextRequest) {
 
       // 2. 키 잠금(등록) - ID가 생성된 후 등록
       transaction.set(idempotencyRef, {
-        createdAt: FieldValue.serverTimestamp(),
+        created_at: FieldValue.serverTimestamp(),
         api: 'journal-entries',
         uid,
         ids: newIds,

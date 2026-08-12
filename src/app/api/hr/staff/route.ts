@@ -29,9 +29,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
     const userData = userDoc.data()!;
-    const companyCode = userData.company_code;
+    const company_code = userData.company_code;
 
-    if (!companyCode) {
+    if (!company_code) {
       return NextResponse.json({ error: "No company associated" }, { status: 400 });
     }
 
@@ -57,7 +57,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Target user not found" }, { status: 404 });
     }
     
-    if (targetUserDoc.data()?.company_code !== companyCode) {
+    if (targetUserDoc.data()?.company_code !== company_code) {
       return NextResponse.json({ error: "타 회사 직원은 수정할 수 없습니다." }, { status: 403 });
     }
 
@@ -88,7 +88,7 @@ export async function POST(request: Request) {
     await targetUserRef.update(safeUpdates);
 
     // 감사 로그 (Audit Trail)
-    const auditRef = adminDb.collection("Companies").doc(companyCode).collection("AuditTrailLogs").doc();
+    const auditRef = adminDb.collection("Companies").doc(company_code).collection("AuditTrailLogs").doc();
     await auditRef.set({
       event_type: "UPDATE_STAFF",
       operator_id: uid,

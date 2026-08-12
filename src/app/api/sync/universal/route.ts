@@ -81,8 +81,8 @@ export async function POST(req: NextRequest) {
         if (!isOfflineSync) {
            const data = ikeyDoc.data();
            const now = Date.now();
-           const createdAt = data?.createdAt?.toMillis ? data.createdAt.toMillis() : 0;
-           if (now - createdAt < 300000) {
+           const created_at = data?.created_at?.toMillis ? data.created_at.toMillis() : 0;
+           if (now - created_at < 300000) {
              throw new Error(JSON.stringify({ message: 'Already processed', id: data?.id || docId }));
            }
         } else {
@@ -96,7 +96,7 @@ export async function POST(req: NextRequest) {
       // 락(Lock)
       transaction.set(idempotencyRef, {
         status: 'PROCESSING',
-        createdAt: FieldValue.serverTimestamp(),
+        created_at: FieldValue.serverTimestamp(),
         api: 'universal-sync',
         uid
       });
@@ -118,7 +118,7 @@ export async function POST(req: NextRequest) {
         });
         
         logAuditAction(transaction, db, {
-          companyCode: cc,
+          company_code: cc,
           branchCode: branch_code || 'HQ',
           uid,
           name: name || 'Unknown',
@@ -136,11 +136,11 @@ export async function POST(req: NextRequest) {
         
         transaction.update(targetRef, {
           ...data,
-          updatedAt: FieldValue.serverTimestamp()
+          updated_at: FieldValue.serverTimestamp()
         });
         
         logAuditAction(transaction, db, {
-          companyCode: cc,
+          company_code: cc,
           branchCode: branch_code || 'HQ',
           uid,
           name: name || 'Unknown',
@@ -159,11 +159,11 @@ export async function POST(req: NextRequest) {
         
         transaction.set(targetRef, {
           ...data,
-          updatedAt: FieldValue.serverTimestamp()
+          updated_at: FieldValue.serverTimestamp()
         }, { merge: true });
         
         logAuditAction(transaction, db, {
-          companyCode: cc,
+          company_code: cc,
           branchCode: branch_code || 'HQ',
           uid,
           name: name || 'Unknown',
@@ -183,7 +183,7 @@ export async function POST(req: NextRequest) {
         transaction.delete(targetRef);
         
         logAuditAction(transaction, db, {
-          companyCode: cc,
+          company_code: cc,
           branchCode: branch_code || 'HQ',
           uid,
           name: name || 'Unknown',

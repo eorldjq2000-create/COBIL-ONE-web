@@ -30,10 +30,10 @@ export async function withApiAuth(
       
       if (idempDoc.exists) {
         const data = idempDoc.data();
-        const createdAt = data?.createdAt?.toMillis ? data.createdAt.toMillis() : (data?.createdAt || 0);
+        const created_at = data?.created_at?.toMillis ? data.created_at.toMillis() : (data?.created_at || 0);
         
         // 🚀 [Phase 5] 오프라인 큐는 며칠 뒤에 올라올 수 있으므로 5분 제한 무시 (무기한 멱등성 보장)
-        const isBypassed = isOfflineSync || (now - createdAt < 300000); // 300,000ms = 5분
+        const isBypassed = isOfflineSync || (now - created_at < 300000); // 300,000ms = 5분
         
         if (isBypassed) {
           console.warn(`[Idempotency] Duplicate request bypassed: ${idempotencyKey} (Offline: ${isOfflineSync})`);
@@ -53,7 +53,7 @@ export async function withApiAuth(
       // 해당 키를 즉시 기록 (Race condition 최소화를 위해 바로 기록)
       // Firestore TTL 정책을 설정해두면 나중에 백그라운드에서 자동 삭제됨
       await idempRef.set({
-        createdAt: now,
+        created_at: now,
         uid: decodedToken.uid,
         path: req.url
       });

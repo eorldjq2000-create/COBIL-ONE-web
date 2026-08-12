@@ -1,7 +1,7 @@
 import { FieldValue } from 'firebase-admin/firestore';
 
 export interface AuditLogPayload {
-  companyCode: string;
+  company_code: string;
   branchCode: string;
   uid: string;
   name: string;
@@ -44,7 +44,7 @@ export function generateSearchTokens(payload: AuditLogPayload): string[] {
 }
 
 export function logAuditAction(transaction: any, db: any, payload: AuditLogPayload) {
-  const auditRef = db.collection('Companies').doc(payload.companyCode).collection('AuditLogs').doc();
+  const auditRef = db.collection('Companies').doc(payload.company_code).collection('AuditLogs').doc();
   const searchTokens = generateSearchTokens(payload);
 
   const auditData: any = {
@@ -56,7 +56,7 @@ export function logAuditAction(transaction: any, db: any, payload: AuditLogPaylo
     action: payload.action,
     document_id: payload.documentId,
     searchTokens: searchTokens,
-    createdAt: FieldValue.serverTimestamp()
+    created_at: FieldValue.serverTimestamp()
   };
 
   if (payload.action === 'CREATE') {

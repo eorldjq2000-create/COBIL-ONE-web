@@ -27,17 +27,17 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
     const userData = userDoc.data()!;
-    const companyCode = userData.company_code;
+    const company_code = userData.company_code;
 
-    if (!companyCode) {
+    if (!company_code) {
       return NextResponse.json({ error: "No company associated" }, { status: 400 });
     }
 
     // 3개 쿼리 동시 실행 (순차 → 병렬로 개선)
     const [hrDoc, transfersSnap, usersSnap] = await Promise.all([
-      adminDb.collection("Companies").doc(companyCode).collection("Settings").doc("HR").get(),
-      adminDb.collection("Companies").doc(companyCode).collection("BranchTransfers").get(),
-      adminDb.collection("Users").where("company_code", "==", companyCode).get()
+      adminDb.collection("Companies").doc(company_code).collection("Settings").doc("HR").get(),
+      adminDb.collection("Companies").doc(company_code).collection("BranchTransfers").get(),
+      adminDb.collection("Users").where("company_code", "==", company_code).get()
     ]);
 
     // 명시적 HR 권한 검사 (RBAC & Permission Level)
@@ -126,16 +126,16 @@ export async function POST(request: Request) {
     }
 
     const { branchName, action, branchCodeToDelete, oldBranchName, newBranchName: newBranchNameField } = await request.json();
-    const companyCode = userData.company_code;
+    const company_code = userData.company_code;
 
-    if (!companyCode) {
+    if (!company_code) {
       return NextResponse.json({ error: "Invalid request parameters" }, { status: 400 });
     }
     if (action !== "rename" && !branchName) {
       return NextResponse.json({ error: "branchName is required" }, { status: 400 });
     }
 
-    const hrRef = adminDb.collection("Companies").doc(companyCode).collection("Settings").doc("HR");
+    const hrRef = adminDb.collection("Companies").doc(company_code).collection("Settings").doc("HR");
     
     if (action === "create") {
       const generateCode = () => 'BR-' + Math.random().toString(36).substring(2, 8).toUpperCase();
@@ -161,7 +161,7 @@ export async function POST(request: Request) {
 
         t.set(hrRef, { branches, branch_codes: branchCodes }, { merge: true });
         t.set(adminDb.collection("BranchCodes").doc(newCode), {
-          company_code: companyCode,
+          company_code: company_code,
           branch_name: branchName,
           created_at: new Date()
         });
@@ -215,7 +215,7 @@ export async function POST(request: Request) {
       });
 
       // 해당 지점 소속 직원 branch 필드 일괄 업데이트 (복합 인덱스 회피)
-      const usersSnap = await adminDb.collection("Users").where("company_code", "==", companyCode).get();
+      const usersSnap = await adminDb.collection("Users").where("company_code", "==", company_code).get();
       const batch = adminDb.batch();
       let updatedCount = 0;
       usersSnap.docs.forEach(d => {
