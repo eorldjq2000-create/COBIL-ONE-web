@@ -1,73 +1,102 @@
-# 직급별 세부 권한 매트릭스 신설 + 기존 권한 시스템 통합/버그수정
+# 권한 시스템 정합성 수정 — Batch 1 (백엔드/로직)
+
+사장님이 지적한 5가지 권한설정 문제 중 로직/백엔드에 해당하는 부분입니다. UI 통합(탭 묶기, 실효권한 미리보기, 개인별 권한 편집 화면)은 이 배치가 검증된 뒤 Batch 2로 별도 진행합니다.
 
 ## Context
-"임직원 권한" 화면에 회사별·직급별·모듈별로 쓰기 권한을 세밀하게 조정할 수 있는 매트릭스를 새로 만듭니다. 조사 결과 지금 이 회사 하나에 권한 관련 저장 위치가 **4곳**이나 흩어져 있고, 그중 3곳이 버그이거나 완전히 죽어있는 장식품 설정이었습니다:
 
-1. `Companies/{cc}.rbac_permissions` (`MasterSecurityControlCard.tsx` + `/api/settings/rbac`) — **완전히 죽은 설정**. 저장은 되지만 이 컴포넌트 자기 자신 말고 어디서도 안 읽힘. 실제로 아무것도 안 막음.
-2. `Companies/{cc}.permissionSettings.defaultWriteRankLevel` — 유일하게 일부 작동하는 필드(재무 예산(budget) API 하나만 이걸 읽음).
-3. `Companies/{cc}.default_staff_permissions` (`PermissionPolicySection.tsx` + `/api/settings/permissions`) — **저장 버그**. UI가 읽는 필드(2번)와 저장 API가 쓰는 필드(이 필드)가 달라서, "저장하기"를 눌러도 실제로는 아무 효과가 없음.
-4. `Users.{uid}.custom_permissions` — 직원 개별 오버라이드. 이것만 정상 작동(명시적 true/false가 항상 우선).
+- 핵심 권한 로직: `src/utils/permissions.ts` (`hasPermission` 클라이언트용, `checkWritePermission` 서버용, `WRITE_PERMISSION_KEYS` 단일 진실 소스).
+- 랭크 상수: `src/constants/rankWeight.ts` (`RankType`, `RankWeight`, 사원10~대표100).
+- 부서 기능(방금 완성): `src/app/api/hr/departments/route.ts` — `Departments/{dept_id}.allowed_modules: string[]`, `Users/{uid}.dept_ids: string[]`. **지금까지는 이 allowed_modules가 `checkWritePermission`에 전혀 연동되어 있지 않았습니다.** 이번 배치에서 실제로 연동합니다.
+- WORM 감사로그 공용 헬퍼: `src/lib/audit/wormLogger.ts`의 `logWORMEvent()`.
+- work_type 필드(`useStaffManagement.ts`의 `WorkType = '근무자' | '퇴직자' | '프리랜서' | '알바'`)는 `Users.work_type`에 저장, `rank`(직급)와 완전히 독립적으로 관리되고 있어 지금은 퇴직자에게도 대표 직급을 줄 수 있는 상태입니다.
 
-그리고 `permission_level` 필드 자체도 스케일이 안 맞습니다: 신규가입(`register-staff`)은 1~8 스케일로 넣는데, 지점장이 직급을 배정(`staff-update`)하면 `RankWeight`(10~100) 스케일로 덮어씁니다. `permissionLevel >= 7` 같은 비교가 전체 19개 파일에 있는데 전부 1~8을 가정하고 있어서, 승인된 직원은 RankWeight 값(10~100) 때문에 거의 모든 권한체크를 그냥 통과해버리는 보안 버그입니다.
+## 목표
 
-## 최종 결정된 설계
+### 1. `checkWritePermission()`에 부서 범위(department scope) 연동 — `src/utils/permissions.ts`
 
-### 1. 신규 매트릭스 데이터 모델
-- 저장 위치: `Companies/{companyCode}.rankPermissionMatrix` — 형태: `{ [rank: string]: { [moduleKey: string]: boolean } }`
-- `rank`는 `RankType`(`src/constants/rankWeight.ts`)의 10개 문자열 그대로 키로 사용(숫자 변환 없음): 사원/주임/대리/과장/차장/팀장/부장/지점장/이사/대표
-- `moduleKey`는 기존 `WRITE_PERMISSION_KEYS`(`src/utils/permissions.ts`) 5개 그대로: `canWriteFinance`, `canWriteSales`, `canWriteProduction`, `canManageWarehouse`, `canApproveOrders`
-- 즉 회사당 10×5 = 50칸짜리 boolean 그리드.
+기존 우선순위(테넌트격리 → master/admin 프리패스 → custom_permissions 명시값 → rankPermissionMatrix → 레거시 threshold 폴백)에서, **custom_permissions 체크(2번)와 rankPermissionMatrix 체크(3번) 사이에** 다음 로직을 삽입하세요:
 
-### 2. `permission_level` 스케일 통일
-- `RankWeight`(10~100) 스케일로 전체 통일합니다. `src/app/api/auth/register-staff/route.ts`의 `permission_level: 1`을 `permission_level: 10`(사원 기본값)으로 수정.
-- `src/app/api/companies/staff-update/route.ts:110`은 이미 `RankWeight[rank]`를 쓰고 있으므로 그대로 둠(이쪽이 맞는 스케일이었음, 잘못된 건 register-staff 쪽).
-- 1~8 스케일을 가정하고 비교하던 기존 코드 전부 RankWeight 스케일 기준으로 재보정하세요. 특히:
-  - `src/utils/permissions.ts` `hasPermission()`의 기본 파라미터 `companyDefaultWriteRank: number = 4` → 새 매트릭스 체계에서는 이 숫자비교 자체가 필요 없어지므로(아래 4번 참고) 이 함수 자체를 매트릭스 룩업 방식으로 다시 작성.
-  - `src/app/api/hr/staff/route.ts:39-40`의 `permissionLevel >= 7` — RankWeight 스케일 기준으로 재계산(몇 등급 이상이어야 하는지는 기존 의도를 보존해서 적절히 환산 — 예: 기존에 8단계 중 7단계였다면 RankWeight에서 그에 상응하는 직급(지점장=80 정도)으로 매핑).
-  - `src/app/api/sync/universal/route.ts:56-57`의 하드코딩된 `>= 5`, `>= 4`도 동일하게 재보정.
-  - grep으로 `permission_level` 쓰는 나머지 파일들(총 19개, `src/app/[lang]/mobile/settings/page.tsx`, `src/app/[lang]/board/notice/page.tsx`, `src/hooks/useApprovalDashboard.ts`, `src/contexts/auth/useAuthState.ts`, `src/app/[lang]/login/page.tsx`, `src/app/api/companies/branches/route.ts`, `src/utils/apiAuth.ts`, `src/app/api/companies/delete/route.ts`, `src/app/api/companies/join/route.ts`, `src/app/api/companies/create-personal/route.ts`, `src/app/api/auth/register-master/route.ts`, `src/app/api/auth/leave-company/route.ts`)를 전부 확인해서 1~8 스케일을 가정하는 비교가 있으면 RankWeight 스케일로 고치세요. 단순히 필드 존재여부만 체크(`if (!permission_level)` 등)하는 곳은 안 건드려도 됩니다.
-
-### 3. 기존 UI 대체
-- `src/components/dashboard/MasterSecurityControlCard.tsx`와 `src/app/api/settings/rbac/route.ts` — **완전히 제거**하세요(대시보드에서 이 카드를 렌더링하는 부분도 같이 제거). 이 카드를 쓰던 대시보드 페이지에서 import/렌더링 참조를 깨끗하게 정리하세요.
-- `src/components/settings/PermissionPolicySection.tsx`와 `src/app/api/settings/permissions/route.ts` — **완전히 제거**하세요. 이 섹션이 있던 설정 페이지에서도 참조 정리.
-- 두 컴포넌트가 쓰던 `Companies/{cc}.rbac_permissions`, `Companies/{cc}.default_staff_permissions` 필드는 이제 안 씁니다(기존 값이 남아있어도 무해하니 마이그레이션 삭제는 안 해도 됨).
-
-### 4. 신규 UI: 임직원 권한 매트릭스
-- 위치: `src/components/StaffManagement.tsx`의 "👥 임직원 권한 승인 및 관리" 섹션 안에 새 서브섹션으로 추가(신규 컴포넌트 `src/components/staff/RankPermissionMatrix.tsx` 정도로 분리해서 만드세요, 200줄 세분화 원칙 준수).
-- UI: 세로축 10개 직급 × 가로축 5개 모듈 체크박스 그리드. 회사의 현재 `rankPermissionMatrix`를 로드해서 표시, 체크박스 변경 시 즉시 또는 저장버튼으로 해당 회사 문서에 반영.
-- **수정 권한 제한**: 이 매트릭스 자체를 수정할 수 있는 사람은 `role === 'master'` 이거나 `rank`가 `이사` 또는 `대표`인 사용자만입니다(RankWeight로 표현하면 90 이상, 즉 `RankWeight[user.rank] >= 90`). 그 외(지점장 포함)는 이 매트릭스 UI 자체를 읽기 전용으로 보이거나 아예 숨기세요.
-- **지점장 예외**: `지점장`(RankWeight 80)은 이 회사 전체 매트릭스는 못 건드리지만, 기존에 이미 있는 "직원 개별 상세권한"(`custom_permissions`, `StaffCardModal.tsx`)은 **자기 지점(`branch`) 소속 직원에 한해서만** 계속 편집 가능해야 합니다. 이 개별 편집 화면에 지점 스코프 체크(수정하려는 대상 직원의 `branch`가 본인의 `branch`와 같은지, 또는 본인이 `master`/`이사`/`대표`인지)가 없다면 추가하세요.
-
-### 5. 마이그레이션 (신규 API 라우트: `src/app/api/settings/rank-permissions/route.ts`)
-- `GET`: 회사의 `rankPermissionMatrix`를 반환. 만약 문서에 이 필드가 아직 없으면(마이그레이션 전 회사), 기존 `permissionSettings.defaultWriteRankLevel` 값을 읽어서 즉석에서 매트릭스로 변환해 반환하세요(예: 기존 임계값이 40(과장)이었다면 RankWeight 40 이상인 직급(과장~대표)은 5개 모듈 전부 true, 그 미만(사원/주임/대리)은 전부 false로 변환). 이 변환 로직은 GET 시점에 계산만 하고, 실제 DB 저장은 사용자가 한 번이라도 매트릭스를 수정해서 PUT/POST 할 때 이루어지면 됩니다(lazy migration).
-- `PUT`/`POST`: 새 매트릭스 전체 또는 특정 `[rank][module]` 값을 저장. **호출자가 `role==='master'` 또는 `RankWeight[rank] >= 90`인지 서버에서도 반드시 재검증**하세요(클라이언트 가드만 믿지 마세요).
-- **테넌트 격리**: 이 라우트를 포함해 아래 6번의 모든 라우트에서, 인증된 사용자의 `company_code`와 요청이 다루려는 대상 리소스의 회사코드가 다르면 무조건 403으로 차단하세요(다른 회사 데이터/권한에 절대 접근 불가). 기존 `src/app/api/inventory/items/route.ts`의 `if (userDoc.data()?.company_code !== companyCode) return 403` 패턴을 그대로 재사용하면 됩니다.
-
-### 6. 서버측 실제 강제 (지금까지 전무했던 부분)
-`src/utils/permissions.ts`에 새 함수를 추가하세요, 예:
-```ts
-export async function checkWritePermission(uid: string, companyCode: string, moduleKey: keyof UserPermissions): Promise<boolean>
 ```
-— 호출된 사용자의 `custom_permissions[moduleKey]`가 명시적으로 true/false면 그걸 우선 적용, undefined면 회사의 `rankPermissionMatrix[user.rank][moduleKey]`를 조회해서 반환(2번 항목의 lazy-migration 변환 로직도 여기서 재사용). master/admin은 프리패스(기존 로직 유지).
+// custom_permissions가 명시적 true/false가 아니면 (undefined) 여기 도달
+const userRankWeight = userRank ? RankWeight[userRank] : 0;
 
-이 함수를 아래 라우트들에 추가하세요(지금은 권한체크가 아예 없거나, 있어도 방식이 제각각인 곳들):
-- `src/app/api/finance/journal-entries/route.ts` — `canWriteFinance` 체크 추가 (현재 전무)
-- `src/app/api/production/orders/route.ts` — `canWriteProduction` 체크 추가 (현재 전무)
-- `src/app/api/scm/purchase-orders/approve/route.ts` — `canWriteSales`(발주 등록) 또는 `canApproveOrders`(승인) 체크 추가. **주의**: 이 라우트는 이미 자체적인 결재선 권한 로직(본인상신 금지, 지점장/HQ 직권승인, 대리결재 등)이 있습니다 — 이건 그대로 두고, 매트릭스 체크는 그 로직 앞에 "애초에 이 사람이 결재 관련 액션을 할 수 있는 직급인가"를 걸러주는 추가 게이트로 넣으세요. 기존 세부 로직을 대체하지 마세요.
-- `src/app/api/inventory/stock-adjust/route.ts`, `src/app/api/inventory/items/route.ts`, `src/app/api/inventory/folders/route.ts` — `canManageWarehouse` 체크 추가 (현재 전무)
-- `src/app/api/sync/universal/route.ts:52-57` — 기존 하드코딩된 `permission_level >= 5`/`>= 4` 비교를 제거하고 `checkWritePermission()` 호출로 교체.
+// 지점장(80) 이상은 부서 범위 체크를 우회 (기존 합의: 이사+/master=전사, 지점장=자기지점 내에서 부서범위 우회)
+if (userRankWeight < RankWeight["지점장"]) {
+  const deptIds: string[] = Array.isArray(userData.dept_ids) ? userData.dept_ids : [];
+  if (deptIds.length > 0) {
+    // 소속된 모든 부서의 allowed_modules 합집합 조회
+    const deptDocs = await adminDb.collection('Companies').doc(company_code)
+      .collection('Departments').where('__name__', 'in', deptIds.slice(0, 10)).get();
+    // (참고: Firestore 'in' 쿼리는 최대 10개 제한 — deptIds가 10개 넘는 경우는 Promise.all(getAll)로 처리)
+    const allowedUnion = new Set<string>();
+    deptDocs.forEach(d => (d.data().allowed_modules || []).forEach((m: string) => allowedUnion.add(m)));
+    if (!allowedUnion.has(moduleKey)) return false; // 소속 부서 중 어디에도 이 모듈이 허용되지 않으면 차단
+  }
+  // deptIds가 아예 없는 사용자(아직 어떤 부서에도 배정 안 됨)는 부서범위 제한을 적용하지 않고 그대로 매트릭스로 진행 (하위호환)
+}
+```
+
+- 정확한 Firestore 쿼리 방식(`in` vs `Promise.all`)은 판단해서 구현하세요. dept_ids가 10개를 넘는 실사용 케이스는 거의 없겠지만, 안전하게 처리하세요.
+- 이 로직은 **서버(`checkWritePermission`)에만** 넣습니다. 클라이언트 `hasPermission()`은 이번 배치에서 건드리지 마세요 (Batch 2의 실효권한 미리보기는 별도 서버 API로 계산할 예정이라 클라이언트 함수 변경이 필요 없습니다).
+- 이 함수를 호출하는 기존 API 라우트들은 코드 변경 없이 자동으로 새 로직의 영향을 받습니다 — 그 라우트들을 직접 건드리지 마세요.
+
+### 2. "회사 전체 조회 범위" 판정 통일 — 새 헬퍼 + 8개 파일 교체
+
+`src/utils/permissions.ts`에 새 헬퍼를 추가하세요:
+
+```typescript
+// 지점 조회 범위 판정 (쓰기 권한 매트릭스와는 별개 축 — 이사 이상/master는 전사 조회, 그 외는 자기 지점만)
+export function isCompanyWideScope(rank: RankType | undefined, role: string | undefined): boolean {
+  if (role === 'master' || role === 'admin') return true;
+  if (!rank) return false;
+  return RankWeight[rank] >= RankWeight["이사"];
+}
+```
+
+다음 8개 파일에서 `rank === '대표' || role === 'master'` (또는 동등한 하드코딩된 지점 조회범위 분기)를 전부 이 `isCompanyWideScope(appUser?.rank, appUser?.role)` 호출로 교체하세요:
+
+1. `src/hooks/useWarehouseTransactions.ts` (약 66번 줄)
+2. `src/hooks/useSalesDashboard.ts` (약 195번 줄의 `isMaster` — **21~23번 줄의 `role === 'master'` 단독 체크(쓰기권한용)는 건드리지 마세요**, 그건 의도된 정상 동작입니다)
+3. `src/hooks/useProduction.ts` (약 29번 줄의 `isDirectorOrAbove`, 약 85번 줄의 `isMaster` — **27~28번 줄의 `hasPermission()` 기반 `canWriteProduction` 체크는 건드리지 마세요**)
+4. `src/hooks/useMydbDashboard.ts` (약 253번 줄의 `isMaster` — **107번 줄의 `isUserCEO`는 단순 UI 표시 플래그이니 건드리지 마세요**)
+5. `src/hooks/useClientsContent.ts` (약 69, 100번 줄 — **56번 줄의 `role === 'master'` 단독 체크는 건드리지 마세요**)
+6. `src/hooks/useBranchTransfer.ts` (약 78번 줄)
+7. `src/hooks/useSidebarWarehouse.ts` (약 69번 줄의 `isMaster` **그리고** 68번 줄의 `isHQAuth`도 같이 통일하세요 — 이 파일은 현재 두 플래그가 서로 다른 기준(`role==='master'` 단독 vs `rank==='대표'||role==='master'`)을 쓰고 있어서 master가 아닌 대표가 화면마다 다른 접근범위를 보는 실제 버그가 있습니다. 두 곳 다 `isCompanyWideScope()` 하나로 통일하세요)
+8. `src/hooks/useHrDashboard.ts` (약 104번 줄의 `isDirectorOrAbove` → `isCompanyWideScope()`로 교체. **103번 줄의 `canViewAllPayroll`도 같은 헬퍼로 교체**하되, 이건 "전사 지점" 축이 아니라 "전직원 급여 조회 vs 본인 급여만" 축이지만 지금 하드코딩 패턴이 동일하니 같은 헬퍼로 통일해도 의미상 문제없습니다)
+
+이 변경은 **동작을 바꾸지 않습니다** (대표는 RankWeight 100 ≥ 이사 90이라 결과가 동일) — 단지 8곳에 흩어진 하드코딩을 하나의 함수로 통일해서 `useSidebarWarehouse.ts`의 불일치 버그를 없애는 것이 목적입니다.
+
+### 3. work_type 기반 직급 고정 — 서버(`api/hr/staff/route.ts`) + 클라이언트(`StaffTable.tsx`)
+
+**서버**: `api/hr/staff/route.ts`의 직원 정보 수정(PATCH) 핸들러에서, 요청에 포함된 `work_type`이 `'퇴직자' | '프리랜서' | '알바'` 중 하나이거나(신규 지정) 또는 DB상 기존 `work_type`이 이미 그 중 하나인 상태로 `rank`를 사원 외의 값으로 바꾸려는 요청이 오면:
+- `rank`를 강제로 `'사원'`으로 덮어써서 저장하세요 (요청값 무시).
+- 그리고 **work_type이 이번 요청으로 새롭게 저 3개 상태 중 하나로 "전환"되는 경우**(기존 work_type과 다름), 같은 트랜잭션/배치에서 추가로:
+  - `Users/{uid}.dept_ids`를 빈 배열로 초기화하고, 그 사람이 `member_uids`에 들어있는 모든 `Departments` 문서에서 해당 uid를 제거하세요(batch write). 그 사람이 어떤 부서의 `head_uid`였다면 그 부서의 `head_uid`도 `null`로 초기화하세요.
+  - `Users/{uid}.custom_permissions`를 삭제(`FieldValue.delete()`)하세요.
+  - `logWORMEvent()`를 호출해서 `actionType: 'UPDATE'`, `targetModule: 'Users'`, `targetId: uid`, `changesBefore`(이전 rank/dept_ids/custom_permissions), `changesAfter`(초기화된 값들)를 기록하세요.
+- work_type이 이미 저 3개 상태 중 하나로 유지되는 상태에서 `rank`만 사원이 아닌 값으로 바꾸려는 요청이 오면 400 에러로 거부하세요("퇴직자/프리랜서/알바는 직급을 변경할 수 없습니다" 등 명확한 메시지).
+
+**클라이언트**: `StaffTable.tsx`의 직급 `<select>`에서, 해당 행의 `work_type`이 저 3개 상태 중 하나면 셀렉트를 `disabled`로 만들고 값은 항상 "사원"으로 표시하세요(서버가 강제하는 것과 UI가 일치하도록).
+
+### 4. RankPermissionMatrix 저장 시 WORM 감사로그
+
+직급별 권한 매트릭스를 저장하는 API 라우트(`/api/settings/rank-permissions` 또는 동등한 라우트 — 정확한 경로는 코드에서 확인하세요)에서 저장 성공 시 `logWORMEvent()`를 호출해서 `actionType: 'UPDATE'`, `targetModule: 'RankPermissionMatrix'`, `targetId: company_code`, `changesBefore`/`changesAfter`(변경 전후 매트릭스 전체 또는 diff)를 기록하세요.
+
+또한 개인별 `custom_permissions`를 저장하는 라우트(`api/hr/staff/route.ts`의 해당 액션)에서도 저장 성공 시 `logWORMEvent()`를 호출해서 `actionType: 'UPDATE'`, `targetModule: 'CustomPermissions'`, `targetId: uid`, `changesBefore`/`changesAfter`를 기록하세요. (단, 3번 항목에서 이미 넣은 자동 초기화 로그와 별개로, 관리자가 직접 개인권한을 편집해서 저장하는 일반적인 경우에 대한 로그입니다.)
 
 ## 하지 말 것
-- COBIL-admin(관리자 앱)은 이번 범위에 포함하지 마세요 — 별개 시스템입니다.
-- 개별 직원 오버라이드(`custom_permissions`)의 우선순위 로직(명시적 true/false가 항상 매트릭스보다 우선) 자체는 건드리지 마세요, 유지만 하세요.
-- `src/app/api/scm/purchase-orders/approve/route.ts`의 기존 결재선 로직(자기상신금지, 대리결재 24시간 규칙, 직권승인 등)은 절대 삭제/변경하지 마세요.
+
+- `hasPermission()` (클라이언트 함수) 자체는 이번 배치에서 로직 변경 없음 — 시그니처에 손대지 마세요.
+- `RankPermissionMatrix.tsx`, `DepartmentManagementSection.tsx`, `StaffCardModal.tsx` 등 UI 컴포넌트는 이번 배치에서 건드리지 마세요 (Batch 2에서 진행).
+- `useSalesDashboard.ts:21-23`, `useClientsContent.ts:56`, `useProduction.ts:27-28`, `useHrDashboard.ts:102`처럼 이미 `hasPermission()`이나 `role==='master'` 단독으로 올바르게 동작 중인 쓰기 권한 체크는 건드리지 마세요.
+- `--no-verify` 쓰지 마세요. 커밋하지 마세요 — 제가 직접 검증 후 커밋합니다.
 
 ## 검증
-1. `npx eslint --max-warnings=0` / `npx tsc --noEmit` — 변경/신규 파일 전부.
-2. 테스트 회사에서: 매트릭스로 "과장" 직급의 `canWriteFinance`를 꺼봤을 때, 실제로 그 직급 사용자가 `/api/finance/journal-entries` 호출 시 403이 나는지 확인(서버 강제가 실제로 작동하는지가 이번 작업의 핵심이므로 반드시 실기기/실API 테스트).
-3. `master`/`이사`/`대표`가 아닌 사용자(예: 부장)가 매트릭스 저장 API를 직접 호출했을 때 403 나는지 확인.
-4. 지점장이 다른 지점 직원의 개별 상세권한을 수정 시도했을 때 막히는지, 자기 지점 직원은 되는지 확인.
-5. 다른 회사(companyCode)의 매트릭스나 데이터를 요청 조작으로 건드리려 했을 때 403 나는지 확인(테넌트 격리).
-6. 기존 회사(마이그레이션 전)가 GET 호출 시 기존 임계값 기반으로 정상 변환된 매트릭스를 받는지 확인.
-7. `MasterSecurityControlCard`, `PermissionPolicySection` 관련 코드가 완전히 제거되고 빌드가 깨지지 않는지 확인.
-8. 결과를 요약 보고하세요.
+
+1. `npx tsc --noEmit`, `npx eslint --max-warnings=0`.
+2. `npm run build` 통과.
+3. `checkWritePermission`에 부서범위 로직이 정확히 "custom_permissions 이후, 매트릭스 이전"에 삽입됐는지, 지점장 이상은 우회하는지, dept_ids가 없는 사용자는 영향받지 않는지 코드로 확인.
+4. 8개 파일 전부 `isCompanyWideScope()`로 교체됐는지, 명시된 "건드리지 말 것" 라인들은 그대로인지 diff로 확인.
+5. work_type 자동 초기화 로직이 batch write로 부서 member_uids/head_uid까지 정리하는지 확인.
+6. WORM 로그가 3곳(부서 자동초기화, 매트릭스 저장, 개인권한 저장)에 실제로 추가됐는지 확인.
+7. 결과 보고: 변경된 파일 목록과 각 파일에서 정확히 어떤 로직이 바뀌었는지 요약해주세요.

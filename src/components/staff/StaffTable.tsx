@@ -97,27 +97,40 @@ export function StaffTable({
                       )}
                     </td>
                     <td className="py-3 px-4">
-                      {isManagerOrAbove && !isTargetHigherOrEqual ? (
-                        <select
-                          value={user.rank || '사원'}
-                          onChange={(e) => handleRankChange(user, e.target.value)}
-                          className="bg-gray-50 dark:bg-neutral-800 border border-gray-200 dark:border-neutral-700 text-xs font-semibold rounded-lg px-2 py-1 outline-none cursor-pointer"
-                        >
-                          <option value="사원">사원</option>
-                          <option value="주임">주임</option>
-                          <option value="대리">대리</option>
-                          <option value="과장">과장</option>
-                          <option value="차장">차장</option>
-                          <option value="부장">부장</option>
-                          <option value="지점장">지점장</option>
-                          <option value="이사">이사</option>
-                          <option value="대표">대표</option>
-                        </select>
-                      ) : (
-                        <span className="text-xs font-semibold text-gray-600 dark:text-gray-400">
-                          {user.rank || '사원'}
-                        </span>
-                      )}
+                      {(() => {
+                        const isRestrictedWorkType = ['퇴직자', '프리랜서', '알바'].includes(user.work_type || '');
+                        if (isRestrictedWorkType) {
+                          return (
+                            <span className="text-xs font-semibold text-gray-400 cursor-not-allowed" title="퇴직자/프리랜서/알바는 직급이 사원으로 고정됩니다.">
+                              사원
+                            </span>
+                          );
+                        }
+                        if (isManagerOrAbove && !isTargetHigherOrEqual) {
+                          return (
+                            <select
+                              value={user.rank || '사원'}
+                              onChange={(e) => handleRankChange(user, e.target.value)}
+                              className="bg-gray-50 dark:bg-neutral-800 border border-gray-200 dark:border-neutral-700 text-xs font-semibold rounded-lg px-2 py-1 outline-none cursor-pointer"
+                            >
+                              <option value="사원">사원</option>
+                              <option value="주임">주임</option>
+                              <option value="대리">대리</option>
+                              <option value="과장">과장</option>
+                              <option value="차장">차장</option>
+                              <option value="부장">부장</option>
+                              <option value="지점장">지점장</option>
+                              <option value="이사">이사</option>
+                              <option value="대표">대표</option>
+                            </select>
+                          );
+                        }
+                        return (
+                          <span className="text-xs font-semibold text-gray-600 dark:text-gray-400">
+                            {user.rank || '사원'}
+                          </span>
+                        );
+                      })()}
                     </td>
                     <td className="py-3 px-4">
                       {isManagerOrAbove && !isTargetHigherOrEqual ? (

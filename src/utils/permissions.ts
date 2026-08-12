@@ -126,6 +126,40 @@ export async function checkWritePermission(
   if (customValue === true) return true;
   if (customValue === false) return false;
 
+  // 2.5. 부서 범위(department scope) 체크 (custom_permissions 미지정 시)
+  const userRank = userData.rank as RankType | undefined;
+  const userRankWeight = userRank ? RankWeight[userRank] : 0;
+
+  // 지점장(80) 이상은 부서 범위 체크를 우회 (이사+/master=전사, 지점장=자기지점 내에서 부서범위 우회)
+  if (userRankWeight < RankWeight["지점장"]) {
+    const deptIds: string[] = Array.isArray(userData.dept_ids) ? userData.dept_ids : [];
+    if (deptIds.length > 0) {
+      // 소속된 모든 부서의 allowed_modules 합집합 조회 (Firestore 'in' 쿼리 10개 제한 고려 안전 처리)
+      const allowedUnion = new Set<string>();
+      const chunkSize = 10;
+      const deptIdChunks: string[][] = [];
+      for (let i = 0; i < deptIds.length; i += chunkSize) {
+        deptIdChunks.push(deptIds.slice(i, i + chunkSize));
+      }
+
+      const chunkSnapshots = await Promise.all(
+        deptIdChunks.map(chunk =>
+          adminDb.collection('Companies').doc(company_code)
+            .collection('Departments').where('__name__', 'in', chunk).get()
+        )
+      );
+
+      chunkSnapshots.forEach(snap => {
+        snap.forEach(d => {
+          (d.data().allowed_modules || []).forEach((m: string) => allowedUnion.add(m));
+        });
+      });
+
+      if (!allowedUnion.has(moduleKey)) return false; // 소속 부서 중 어디에도 이 모듈이 허용되지 않으면 차단
+    }
+    // deptIds가 아예 없는 사용자(아직 어떤 부서에도 배정 안 됨)는 부서범위 제한을 적용하지 않고 그대로 매트릭스로 진행 (하위호환)
+  }
+
   // 3. 회사 rankPermissionMatrix 조회
   const companyDoc = await adminDb.collection('Companies').doc(company_code).get();
   if (!companyDoc.exists) return false;
@@ -152,11 +186,19 @@ export async function checkWritePermission(
   }
 
   // 5. 매트릭스에서 직급별 허용 여부 확인
-  const userRank = userData.rank as RankType | undefined;
   if (userRank && matrix[userRank]) {
     const matrixValue = (matrix[userRank] as any)[moduleKey];
     if (typeof matrixValue === 'boolean') return matrixValue;
   }
 
   return false;
+}
+
+/**
+ * 지점 조회 범위 판정 (쓰기 권한 매트릭스와는 별개 축 — 이사 이상/master는 전사 조회, 그 외는 자기 지점만)
+ */
+export function isCompanyWideScope(rank: RankType | undefined, role: string | undefined): boolean {
+  if (role === 'master' || role === 'admin') return true;
+  if (!rank) return false;
+  return RankWeight[rank] >= RankWeight["이사"];
 }

@@ -10,6 +10,7 @@ import { usePagination } from "@/hooks/usePagination"
 import { useOcrPreview } from "@/hooks/useOcrPreview"
 import { useOptimisticSync } from "@/hooks/useOptimisticSync"
 import { useApiClient } from "@/lib/apiClient"
+import { isCompanyWideScope } from '@/utils/permissions'
 
 export interface Client {
   id: string
@@ -57,16 +58,16 @@ export function useClientsContent() {
 
   useEffect(() => {
     if (!appUser?.company_code) return
-    const companyCode = appUser.company_code
+    const company_code = appUser.company_code
 
-    const q = query(collection(db, "Companies", companyCode, "Clients"), where("is_deleted", "==", false))
+    const q = query(collection(db, "Companies", company_code, "Clients"), where("is_deleted", "==", false))
     const unsubscribe = onSnapshot(q, (snapshot) => {
       let fetched = snapshot.docs.map(doc => ({
         id: doc.id,
         ...doc.data()
       })) as Client[]
       
-      const isMaster = appUser?.rank === "대표" || appUser?.role === "master";
+      const isMaster = isCompanyWideScope(appUser?.rank, appUser?.role);
       const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ";
       
       if (!isMaster || !isHQView) {
@@ -85,7 +86,7 @@ export function useClientsContent() {
     })
 
     // Fetch Warehouses
-    const listsQuery = query(collection(db, "Companies", companyCode, "Inventory_Lists"), where("is_deleted", "==", false))
+    const listsQuery = query(collection(db, "Companies", company_code, "Inventory_Lists"), where("is_deleted", "==", false))
     const unsubLists = onSnapshot(listsQuery, snap => {
       let fetched = snap.docs.map(doc => {
         const data = doc.data()
@@ -97,7 +98,7 @@ export function useClientsContent() {
         }
       })
       
-      const isMaster = appUser?.rank === "대표" || appUser?.role === "master";
+      const isMaster = isCompanyWideScope(appUser?.rank, appUser?.role);
       const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ";
       
       if (!isMaster || !isHQView) {
@@ -135,8 +136,8 @@ export function useClientsContent() {
 
   const handleAddClient = async (e: React.FormEvent) => {
     e.preventDefault()
-    const companyCode = appUser?.company_code
-    if (!newName.trim() || !companyCode) return
+    const company_code = appUser?.company_code
+    if (!newName.trim() || !company_code) return
     if (isSubmitting) return
     setIsSubmitting(true)
 
@@ -174,8 +175,8 @@ export function useClientsContent() {
 
   const handleDeleteClient = async (id: string, name: string) => {
     if (!confirm(`${name} 거래처를 삭제하시겠습니까?`)) return
-    const companyCode = appUser?.company_code
-    if (!companyCode) return
+    const company_code = appUser?.company_code
+    if (!company_code) return
     try {
       const res = await apiFetch(`/api/scm/clients/${id}`, {
         method: "DELETE"
@@ -199,8 +200,8 @@ export function useClientsContent() {
 
   const saveEdit = async (id: string) => {
     if (!editName.trim()) return
-    const companyCode = appUser?.company_code
-    if (!companyCode) return
+    const company_code = appUser?.company_code
+    if (!company_code) return
     if (isSubmitting) return
     setIsSubmitting(true)
     try {

@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
 import { DEMO_SALES_ORDERS, DEMO_COLLECTIONS } from "@/lib/demoData";
 import { useApiClient } from "@/lib/apiClient";
+import { isCompanyWideScope } from "@/utils/permissions";
 
 
 export function useSalesDashboard() {
@@ -192,7 +193,7 @@ export function useSalesDashboard() {
       ));
       let listsDocs = listsSnap.docs;
 
-      const isMaster = appUser?.rank === "대표" || appUser?.role === "master";
+      const isMaster = isCompanyWideScope(appUser?.rank, appUser?.role);
       const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ";
 
       if (!isMaster || !isHQView) {

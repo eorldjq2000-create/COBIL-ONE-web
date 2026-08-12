@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { isCompanyWideScope } from "@/utils/permissions";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { collection, query, where, getDocs, updateDoc, doc, serverTimestamp, getDoc } from "firebase/firestore";
@@ -100,8 +101,8 @@ export function useHrDashboard() {
 
   // 명시적 권한 검사 (Strict === true Validation)
   const canViewHR = appUser?.role === "master" || appUser?.role === "admin" || appUser?.custom_permissions?.canViewHR === true;
-  const canViewAllPayroll = appUser?.role === "master" || appUser?.rank === "대표" || appUser?.custom_permissions?.canViewAllPayroll === true;
-  const isDirectorOrAbove = appUser?.role === "master" || appUser?.rank === "대표" || appUser?.rank === "이사";
+  const canViewAllPayroll = isCompanyWideScope(appUser?.rank, appUser?.role) || appUser?.custom_permissions?.canViewAllPayroll === true;
+  const isDirectorOrAbove = isCompanyWideScope(appUser?.rank, appUser?.role);
   const myBranch = appUser?.branch || DEFAULT_BRANCH;
   const effectiveBranchFilter = isDirectorOrAbove ? branchFilter : myBranch;
 

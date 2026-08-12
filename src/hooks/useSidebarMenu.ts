@@ -26,7 +26,7 @@ export function useSidebarMenu(onClose: () => void) {
     if (!auth.appUser?.company_code) return
     
     warehouse.updateListMutation.mutate({
-      companyCode: auth.appUser.company_code,
+      company_code: auth.appUser.company_code,
       listId: ui.editingList.list_id,
       list_name: ui.editingListForm.name.trim(),
       branch_id: ui.editingListForm.branch_id
@@ -40,7 +40,7 @@ export function useSidebarMenu(onClose: () => void) {
     if (!auth.appUser?.company_code) return
     
     warehouse.deleteListMutation.mutate({
-      companyCode: auth.appUser.company_code,
+      company_code: auth.appUser.company_code,
       listId
     })
   }
@@ -56,7 +56,7 @@ export function useSidebarMenu(onClose: () => void) {
     }
 
     warehouse.createListMutation.mutate({
-      companyCode: auth.appUser.company_code,
+      company_code: auth.appUser.company_code,
       list_name: ui.newListName.trim(),
       branch_id: ui.newBranchId
     }, {
@@ -74,7 +74,7 @@ export function useSidebarMenu(onClose: () => void) {
     if (!auth.appUser?.company_code) return
     
     warehouse.updateListMutation.mutate({
-      companyCode: auth.appUser.company_code,
+      company_code: auth.appUser.company_code,
       listId,
       list_name: ui.editingListName.trim()
     }, {

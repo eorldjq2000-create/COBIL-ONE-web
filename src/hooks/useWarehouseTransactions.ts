@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react"
 import { collection, query, onSnapshot, where, orderBy, limit } from "firebase/firestore"
 import { db } from "@/lib/firebase"
+import { isCompanyWideScope } from "@/utils/permissions"
 import { AppUser } from "@/contexts/AuthContext"
 
 export interface Transaction {
@@ -63,7 +64,7 @@ export function useWarehouseTransactions(appUser: AppUser | null, currentViewBra
         }
       });
       
-      const isMaster = appUser?.rank === "대표" || appUser?.role === "master";
+      const isMaster = isCompanyWideScope(appUser?.rank, appUser?.role);
       const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ";
       
       if (!isMaster || !isHQView) {

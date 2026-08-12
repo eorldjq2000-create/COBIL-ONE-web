@@ -5,11 +5,12 @@ import { toast } from "sonner"
 import { useOfflineSyncQueue } from "../useOfflineSyncQueue"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { z } from "zod"
+import { isCompanyWideScope } from "@/utils/permissions"
 
 export const warehouseQueryKeys = {
   all: ['warehouse'] as const,
   lists: () => [...warehouseQueryKeys.all, 'list'] as const,
-  list: (companyCode: string) => [...warehouseQueryKeys.lists(), companyCode] as const,
+  list: (company_code: string) => [...warehouseQueryKeys.lists(), company_code] as const,
 }
 
 const ListSchema = z.object({
@@ -26,10 +27,10 @@ export function useSidebarWarehouse(appUser: any, currentViewBranchId: string | 
   // Real-time listener for lists
   useEffect(() => {
     if (!db || !appUser?.company_code) return
-    const companyCode = appUser.company_code
+    const company_code = appUser.company_code
 
     const listsQuery = query(
-      collection(db, "Companies", companyCode, "Inventory_Lists"), 
+      collection(db, "Companies", company_code, "Inventory_Lists"), 
       where("is_deleted", "==", false)
     )
     
@@ -65,8 +66,11 @@ export function useSidebarWarehouse(appUser: any, currentViewBranchId: string | 
         return a.list_name.localeCompare(b.list_name);
       });
       
-      const isHQAuth = appUser.role === 'master' || appUser.role === 'admin' || appUser.branch === 'HQ' || appUser.branch === '본사' || appUser.custom_permissions?.canViewAllBranches
-      const isMaster = appUser?.rank === "대표" || appUser?.role === "master";
+      const isHQAuth = isCompanyWideScope(appUser?.rank, appUser?.role)
+        || appUser.branch === 'HQ'
+        || appUser.branch === '본사'
+        || appUser.custom_permissions?.canViewAllBranches;
+      const isMaster = isCompanyWideScope(appUser?.rank, appUser?.role);
       const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ";
 
       const filteredData = data.filter(item => {
@@ -82,7 +86,7 @@ export function useSidebarWarehouse(appUser: any, currentViewBranchId: string | 
         
       setLists(filteredData)
       // QueryClient에도 캐싱해두어 다른 곳에서 쉽게 참조하도록 함
-      queryClient.setQueryData(warehouseQueryKeys.list(companyCode), filteredData)
+      queryClient.setQueryData(warehouseQueryKeys.list(company_code), filteredData)
     }, (error) => {
       console.error("Sidebar lists load error:", error)
     })
@@ -117,7 +121,7 @@ export function useSidebarWarehouse(appUser: any, currentViewBranchId: string | 
 
   // Mutations (With Zod & Optimistic UI via React Query & Optimistic Lock Prep)
   const createListMutation = useMutation({
-    mutationFn: async (payload: { companyCode: string, list_name: string, branch_id: string }) => {
+    mutationFn: async (payload: { company_code: string, list_name: string, branch_id: string }) => {
       // Zod Validation (Fail-Fast)
       const parseResult = ListSchema.safeParse(payload)
       if (!parseResult.success) {
@@ -126,8 +130,8 @@ export function useSidebarWarehouse(appUser: any, currentViewBranchId: string | 
       }
 
       const { addDoc, collection } = await import("firebase/firestore")
-      return addDoc(collection(db, "Companies", payload.companyCode, "Inventory_Lists"), {
-        company_code: payload.companyCode,
+      return addDoc(collection(db, "Companies", payload.company_code, "Inventory_Lists"), {
+        company_code: payload.company_code,
         list_name: parseResult.data.list_name,
         branch_id: parseResult.data.branch_id || null,
         is_deleted: false,
@@ -137,7 +141,7 @@ export function useSidebarWarehouse(appUser: any, currentViewBranchId: string | 
     },
     onMutate: async (variables) => {
       toast.loading("창고 추가 중...", { id: 'create-list-toast' })
-      const queryKey = warehouseQueryKeys.list(variables.companyCode)
+      const queryKey = warehouseQueryKeys.list(variables.company_code)
       await queryClient.cancelQueries({ queryKey })
       const previous = queryClient.getQueryData(queryKey)
       
@@ -149,18 +153,18 @@ export function useSidebarWarehouse(appUser: any, currentViewBranchId: string | 
     },
     onError: (err, variables, context) => {
       if (context?.previous) {
-        queryClient.setQueryData(warehouseQueryKeys.list(variables.companyCode), context.previous)
+        queryClient.setQueryData(warehouseQueryKeys.list(variables.company_code), context.previous)
       }
       toast.error(err.message || "창고 생성에 실패했습니다.", { id: 'create-list-toast' })
     },
     onSuccess: (data, variables) => {
       toast.success("새 창고가 추가되었습니다.", { id: 'create-list-toast' })
-      queryClient.invalidateQueries({ queryKey: warehouseQueryKeys.list(variables.companyCode) })
+      queryClient.invalidateQueries({ queryKey: warehouseQueryKeys.list(variables.company_code) })
     }
   })
 
   const updateListMutation = useMutation({
-    mutationFn: async (payload: { companyCode: string, listId: string, list_name: string, branch_id?: string }) => {
+    mutationFn: async (payload: { company_code: string, listId: string, list_name: string, branch_id?: string }) => {
       const parseResult = ListSchema.safeParse(payload)
       if (!parseResult.success) {
         console.error("Validation Error:", parseResult.error.issues)
@@ -178,11 +182,11 @@ export function useSidebarWarehouse(appUser: any, currentViewBranchId: string | 
         updateData.branch_id = payload.branch_id || null;
       }
       
-      return updateDoc(doc(db, "Companies", payload.companyCode, "Inventory_Lists", payload.listId), updateData)
+      return updateDoc(doc(db, "Companies", payload.company_code, "Inventory_Lists", payload.listId), updateData)
     },
     onMutate: async (variables) => {
       toast.loading("창고 수정 중...", { id: 'update-list-toast' })
-      const queryKey = warehouseQueryKeys.list(variables.companyCode)
+      const queryKey = warehouseQueryKeys.list(variables.company_code)
       await queryClient.cancelQueries({ queryKey })
       const previous = queryClient.getQueryData(queryKey)
       
@@ -198,27 +202,27 @@ export function useSidebarWarehouse(appUser: any, currentViewBranchId: string | 
     },
     onError: (err, variables, context) => {
       if (context?.previous) {
-        queryClient.setQueryData(warehouseQueryKeys.list(variables.companyCode), context.previous)
+        queryClient.setQueryData(warehouseQueryKeys.list(variables.company_code), context.previous)
       }
       toast.error(err.message || "창고 수정 실패", { id: 'update-list-toast' })
     },
     onSuccess: (data, variables) => {
       toast.success("창고 정보가 변경되었습니다.", { id: 'update-list-toast' })
-      queryClient.invalidateQueries({ queryKey: warehouseQueryKeys.list(variables.companyCode) })
+      queryClient.invalidateQueries({ queryKey: warehouseQueryKeys.list(variables.company_code) })
     }
   })
 
   const deleteListMutation = useMutation({
-    mutationFn: async (payload: { companyCode: string, listId: string }) => {
+    mutationFn: async (payload: { company_code: string, listId: string }) => {
       const { updateDoc, increment } = await import("firebase/firestore")
-      return updateDoc(doc(db, "Companies", payload.companyCode, "Inventory_Lists", payload.listId), {
+      return updateDoc(doc(db, "Companies", payload.company_code, "Inventory_Lists", payload.listId), {
         is_deleted: true,
         version: increment(1)
       })
     },
     onMutate: async (variables) => {
       toast.loading("창고 삭제 중...", { id: 'delete-list-toast' })
-      const queryKey = warehouseQueryKeys.list(variables.companyCode)
+      const queryKey = warehouseQueryKeys.list(variables.company_code)
       await queryClient.cancelQueries({ queryKey })
       const previous = queryClient.getQueryData(queryKey)
       
@@ -230,13 +234,13 @@ export function useSidebarWarehouse(appUser: any, currentViewBranchId: string | 
     },
     onError: (err, variables, context) => {
       if (context?.previous) {
-        queryClient.setQueryData(warehouseQueryKeys.list(variables.companyCode), context.previous)
+        queryClient.setQueryData(warehouseQueryKeys.list(variables.company_code), context.previous)
       }
       toast.error("창고 삭제 실패", { id: 'delete-list-toast' })
     },
     onSuccess: (data, variables) => {
       toast.success("창고가 삭제되었습니다.", { id: 'delete-list-toast' })
-      queryClient.invalidateQueries({ queryKey: warehouseQueryKeys.list(variables.companyCode) })
+      queryClient.invalidateQueries({ queryKey: warehouseQueryKeys.list(variables.company_code) })
     }
   })
 

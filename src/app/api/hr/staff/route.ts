@@ -3,6 +3,7 @@ import { getAdminDb } from "@/lib/firebase-admin";
 import { verifyFirebaseIdToken } from "@/lib/verify-firebase-token";
 import { FieldValue } from "firebase-admin/firestore";
 import { RankWeight } from "@/constants/rankWeight";
+import { logWORMEvent } from "@/lib/audit/wormLogger";
 
 export async function POST(request: Request) {
   try {
@@ -85,9 +86,101 @@ export async function POST(request: Request) {
       }
     }
 
-    await targetUserRef.update(safeUpdates);
+    const restrictedWorkTypes = ['퇴직자', '프리랜서', '알바'];
+    const prevWorkType = targetUserDoc.data()?.work_type;
+    const newWorkType = safeUpdates.work_type !== undefined ? safeUpdates.work_type : prevWorkType;
+    const isTargetRestricted = restrictedWorkTypes.includes(newWorkType);
 
-    // 감사 로그 (Audit Trail)
+    // 1) work_type이 저 3개 중 하나로 이미 유지되거나 신규 지정되었는데 rank를 사원 외로 변경 시도
+    if (isTargetRestricted) {
+      if (safeUpdates.rank && safeUpdates.rank !== '사원') {
+        if (restrictedWorkTypes.includes(prevWorkType) && safeUpdates.work_type === undefined) {
+          // 이미 제한 상태에서 rank만 사원 외로 변경 시도 -> 400 에러
+          return NextResponse.json(
+            { error: "퇴직자/프리랜서/알바는 직급을 변경할 수 없습니다." },
+            { status: 400 }
+          );
+        }
+        // 신규로 3개 상태로 지정되었거나 work_type도 변경된 경우 -> rank 강제 사원
+        safeUpdates.rank = '사원';
+      }
+    }
+
+    // 2) work_type이 새롭게 저 3개 상태 중 하나로 "전환"되는 경우
+    const isTransitioningToRestricted = !restrictedWorkTypes.includes(prevWorkType) && restrictedWorkTypes.includes(newWorkType);
+
+    const batch = adminDb.batch();
+
+    const changesBefore: any = {
+      rank: targetUserDoc.data()?.rank,
+      work_type: prevWorkType,
+      dept_ids: targetUserDoc.data()?.dept_ids,
+      custom_permissions: targetUserDoc.data()?.custom_permissions
+    };
+
+    if (isTransitioningToRestricted) {
+      safeUpdates.rank = '사원';
+      safeUpdates.dept_ids = [];
+      safeUpdates.custom_permissions = FieldValue.delete();
+
+      // 소속 부서들 cleanup
+      const prevDeptIds: string[] = Array.isArray(targetUserDoc.data()?.dept_ids) ? targetUserDoc.data()?.dept_ids : [];
+      if (prevDeptIds.length > 0) {
+        const chunkSize = 10;
+        for (let i = 0; i < prevDeptIds.length; i += chunkSize) {
+          const chunk = prevDeptIds.slice(i, i + chunkSize);
+          const deptDocs = await adminDb.collection("Companies").doc(company_code)
+            .collection("Departments").where("__name__", "in", chunk).get();
+          
+          deptDocs.forEach(dDoc => {
+            const dData = dDoc.data();
+            const memberUids: string[] = dData.member_uids || [];
+            const updatedMembers = memberUids.filter(u => u !== targetUid);
+            const deptUpdate: any = { member_uids: updatedMembers };
+            if (dData.head_uid === targetUid) {
+              deptUpdate.head_uid = null;
+            }
+            batch.update(dDoc.ref, deptUpdate);
+          });
+        }
+      }
+    }
+
+    batch.update(targetUserRef, safeUpdates);
+    await batch.commit();
+
+    const updatedTargetDoc = await targetUserRef.get();
+    const changesAfter: any = {
+      rank: updatedTargetDoc.data()?.rank,
+      work_type: updatedTargetDoc.data()?.work_type,
+      dept_ids: updatedTargetDoc.data()?.dept_ids,
+      custom_permissions: updatedTargetDoc.data()?.custom_permissions
+    };
+
+    // WORM 감사 로그 기록
+    if (isTransitioningToRestricted) {
+      await logWORMEvent({
+        company_code,
+        operator_uid: uid,
+        actionType: 'UPDATE',
+        targetModule: 'Users',
+        targetId: targetUid,
+        changesBefore,
+        changesAfter
+      });
+    } else if (updates.custom_permissions !== undefined) {
+      await logWORMEvent({
+        company_code,
+        operator_uid: uid,
+        actionType: 'UPDATE',
+        targetModule: 'CustomPermissions',
+        targetId: targetUid,
+        changesBefore: { custom_permissions: targetUserDoc.data()?.custom_permissions },
+        changesAfter: { custom_permissions: updates.custom_permissions }
+      });
+    }
+
+    // 레거시 감사 로그 (Audit Trail)
     const auditRef = adminDb.collection("Companies").doc(company_code).collection("AuditTrailLogs").doc();
     await auditRef.set({
       event_type: "UPDATE_STAFF",

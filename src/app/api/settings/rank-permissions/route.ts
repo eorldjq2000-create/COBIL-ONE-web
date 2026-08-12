@@ -3,6 +3,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { RankWeight } from '@/constants/rankWeight';
 import { buildMatrixFromThreshold, RankPermissionMatrix } from '@/utils/permissions';
+import { logWORMEvent } from '@/lib/audit/wormLogger';
 
 // 매트릭스를 수정할 수 있는 최소 RankWeight (이사=90, 대표=100)
 const MATRIX_EDIT_MIN_WEIGHT = 90;
@@ -88,8 +89,23 @@ export async function PUT(req: NextRequest) {
 
     const db = getAdminDb();
 
+    // 변경 전 매트릭스 조회 (WORM 감사로그용)
+    const companyDoc = await db.collection('Companies').doc(cc).get();
+    const changesBefore = companyDoc.exists ? companyDoc.data()?.rankPermissionMatrix : null;
+
     // 테넌트 격리: 인증된 사용자의 company_code와 대상이 같은지는 verifyUser가 보장
     await db.collection('Companies').doc(cc).update({ rankPermissionMatrix: matrix });
+
+    // WORM 감사 로그 기록
+    await logWORMEvent({
+      company_code: cc,
+      operator_uid: authResult.uid,
+      actionType: 'UPDATE',
+      targetModule: 'RankPermissionMatrix',
+      targetId: cc,
+      changesBefore,
+      changesAfter: matrix
+    });
 
     return NextResponse.json({ success: true });
   } catch (error: any) {

@@ -7,7 +7,7 @@ import { toast } from 'sonner'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { useAuth } from '@/contexts/AuthContext'
 import { useFeatureFlags } from '@/contexts/FeatureFlagContext'
-import { hasPermission } from '@/utils/permissions'
+import { hasPermission, isCompanyWideScope } from '@/utils/permissions'
 import { DEMO_BOMS } from '@/lib/demoData'
 import { useQuery } from '@tanstack/react-query'
 import dayjs from 'dayjs'
@@ -26,7 +26,7 @@ export function useProduction() {
 
   const hasCustomPermission = hasPermission(appUser, 'canViewProduction', appUser?.companyDefaultWriteRank)
   const canWriteProduction = hasPermission(appUser, 'canWriteProduction', appUser?.companyDefaultWriteRank)
-  const isDirectorOrAbove = appUser?.role === 'master' || appUser?.rank === '대표' || appUser?.rank === '이사'
+  const isDirectorOrAbove = isCompanyWideScope(appUser?.rank, appUser?.role)
   const myBranch = (appUser as any)?.branch || '본사'
 
   const tab = (searchParams.get('tab') as 'bom' | 'orders') || 'bom'
@@ -82,7 +82,7 @@ export function useProduction() {
         return { id: d.id, name: displayName, ...data, branch_id: branchId }
       })
       
-      const isMaster = appUser?.rank === "대표" || appUser?.role === "master";
+      const isMaster = isCompanyWideScope(appUser?.rank, appUser?.role);
       const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ";
       
       if (!isMaster || !isHQView) {

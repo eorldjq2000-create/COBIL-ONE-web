@@ -8,6 +8,7 @@ import { db } from "@/lib/firebase"
 import { useAuth } from "@/contexts/AuthContext"
 import { toast } from "sonner"
 import { useApiClient } from "@/lib/apiClient"
+import { isCompanyWideScope } from "@/utils/permissions"
 
 export interface Branch {
   list_id: string
@@ -75,7 +76,7 @@ export function useBranchTransfer() {
       })
 
       let filteredBranches = fetched
-      const isMaster = appUser?.rank === "대표" || appUser?.role === "master";
+      const isMaster = isCompanyWideScope(appUser?.rank, appUser?.role);
       const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ";
       
       if (!isMaster || !isHQView) {
