@@ -6,7 +6,7 @@ import { getDictionary } from '@/lib/i18n/getDictionary';
 
 export default async function JobApplyPage({ params }: { params: Promise<{ token: string, lang: string }> }) {
   const { token, lang } = await params;
-  const t = getDictionary(lang || 'ko');
+  const t = await getDictionary(lang || 'ko');
   
   if (!token) return notFound();
 
@@ -30,10 +30,11 @@ export default async function JobApplyPage({ params }: { params: Promise<{ token
     );
   }
 
-  const { companyCode, jobId } = publicData;
+  const company_code = publicData.company_code || publicData['companyCode'];
+  const jobId = publicData.jobId;
 
   // 2. Fetch actual Job Posting details
-  const jobDoc = await adminDb.collection('Companies').doc(companyCode).collection('JobPostings').doc(jobId).get();
+  const jobDoc = await adminDb.collection('Companies').doc(company_code).collection('JobPostings').doc(jobId).get();
   
   const jobData = jobDoc.exists ? jobDoc.data()! : null;
   const deadline = publicData.deadline || jobData?.deadline;
@@ -109,7 +110,7 @@ export default async function JobApplyPage({ params }: { params: Promise<{ token
           </div>
           
           <ApplyForm 
-            companyCode={companyCode} 
+            companyCode={company_code} 
             jobId={jobId} 
             questions={jobData!.formSnapshot || []} 
           />

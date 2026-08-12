@@ -1,6 +1,7 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import ko from '../locales/ko.json';
 
 export type Language = 'KO' | 'EN' | 'JP' | 'ZH';
 
@@ -11,16 +12,11 @@ interface LanguageContextType {
   formatCurrency: (amount: unknown) => string;
 }
 
-import ko from '../locales/ko.json';
-import en from '../locales/en.json';
-import ja from '../locales/ja.json';
-import zh from '../locales/zh.json';
-
-export const translations: Record<Language, any> = {
-  KO: ko,
-  EN: en,
-  JP: ja,
-  ZH: zh,
+const localeFileMap: Record<Language, string> = {
+  KO: 'ko',
+  EN: 'en',
+  JP: 'ja',
+  ZH: 'zh',
 };
 
 const LanguageContext = createContext<LanguageContextType>({
@@ -32,6 +28,15 @@ const LanguageContext = createContext<LanguageContextType>({
 
 export const LanguageProvider = ({ children }: { children: React.ReactNode }) => {
   const [lang, setLangState] = useState<Language>('KO');
+  const [loadedTranslations, setLoadedTranslations] = useState<Record<Language, any>>({
+    KO: ko,
+    EN: null,
+    JP: null,
+    ZH: null,
+  });
+
+  const loadedRef = useRef(loadedTranslations);
+  loadedRef.current = loadedTranslations;
 
   useEffect(() => {
     const path = window.location.pathname;
@@ -50,6 +55,27 @@ export const LanguageProvider = ({ children }: { children: React.ReactNode }) =>
     }
   }, []);
 
+  useEffect(() => {
+    if (lang === 'KO' || loadedRef.current[lang]) return;
+
+    let isMounted = true;
+    const fileKey = localeFileMap[lang];
+    import(`../locales/${fileKey}.json`).then((module) => {
+      if (isMounted) {
+        setLoadedTranslations((prev) => ({
+          ...prev,
+          [lang]: module.default,
+        }));
+      }
+    }).catch((err) => {
+      console.error(`Failed to load locale ${lang}:`, err);
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [lang]);
+
   const setLang = (newLang: Language) => {
     setLangState(newLang);
     localStorage.setItem('app_lang', newLang);
@@ -61,11 +87,19 @@ export const LanguageProvider = ({ children }: { children: React.ReactNode }) =>
       return path.split('.').reduce((acc, part) => acc && acc[part], obj);
     };
 
-    let translated = translations[lang][key];
-    if (translated === undefined) translated = translations['KO'][key];
+    const currentDict = loadedTranslations[lang];
+    let translated = currentDict ? currentDict[key] : undefined;
 
     if (translated === undefined) {
-      translated = getNestedValue(translations[lang], key) || getNestedValue(translations['KO'], key);
+      translated = loadedTranslations['KO'][key];
+    }
+
+    if (translated === undefined && currentDict) {
+      translated = getNestedValue(currentDict, key);
+    }
+    
+    if (translated === undefined) {
+      translated = getNestedValue(loadedTranslations['KO'], key);
     }
 
     if (typeof translated === 'string') return translated;
@@ -106,3 +140,4 @@ export const LanguageProvider = ({ children }: { children: React.ReactNode }) =>
 };
 
 export const useLanguage = () => useContext(LanguageContext);
+

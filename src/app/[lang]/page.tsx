@@ -240,6 +240,7 @@ export default function CinematicLanding() {
             loop 
             muted 
             playsInline
+            preload="none"
             poster="/images/Office_worker_looking_at_monitor_202607211742.jpeg"
             className="w-full h-full object-cover scale-[1.15] origin-right"
           >

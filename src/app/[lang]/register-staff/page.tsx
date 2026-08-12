@@ -20,7 +20,7 @@ export default function RegisterStaffPage() {
   const [customDomain, setCustomDomain] = useState("");
   const [isDomainDropdownOpen, setIsDomainDropdownOpen] = useState(false);
   const [password, setPassword] = useState("");
-  const [companyCode, setCompanyCode] = useState("");
+  const [company_code, setCompanyCode] = useState("");
   const [loading, setLoading] = useState(false);
 
   // 약관 동의 상태
@@ -79,7 +79,7 @@ export default function RegisterStaffPage() {
           Authorization: `Bearer ${token}`
         },
         body: JSON.stringify({
-          companyCode: companyCode.trim().toUpperCase(),
+          company_code: company_code.trim().toUpperCase(),
           userName: name,
           agreeMarketing,
           sessionId
@@ -119,10 +119,13 @@ export default function RegisterStaffPage() {
       <div className="w-full max-w-md bg-white dark:bg-neutral-900 rounded-3xl p-8 shadow-xl border border-neutral-200 dark:border-neutral-800">
         <div className="flex flex-col items-center mb-8">
           <Link href="/">
-            <img 
+            <Image 
               src="/logo.png" 
               alt="COBIL-ONE" 
-              className="h-24 mb-4 object-contain mix-blend-multiply dark:mix-blend-screen dark:invert dark:hue-rotate-180 transition-all cursor-pointer hover:scale-105" 
+              width={277}
+              height={96}
+              priority
+              className="h-24 w-auto mb-4 object-contain mix-blend-multiply dark:mix-blend-screen dark:invert dark:hue-rotate-180 transition-all cursor-pointer hover:scale-105" 
             />
           </Link>
           <h1 className="text-2xl font-bold text-neutral-900 dark:text-white">{t('직원 가입')}</h1>
@@ -138,7 +141,7 @@ export default function RegisterStaffPage() {
               type="text"
               required
               maxLength={15}
-              value={companyCode}
+              value={company_code}
               onChange={(e) => setCompanyCode(e.target.value.toUpperCase())}
               className="w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-center tracking-widest uppercase transition-shadow"
               placeholder={t('X7A9B2D4 또는 BR-XXXXXX')}

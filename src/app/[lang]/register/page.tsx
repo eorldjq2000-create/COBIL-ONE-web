@@ -5,6 +5,7 @@ import { createUserWithEmailAndPassword, sendEmailVerification } from "firebase/
 import { doc, getDoc, runTransaction, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import Link from "next/link";
 import { toast } from "sonner";
 import { ChevronDown, ChevronUp, Building2 } from "lucide-react";
@@ -122,10 +123,13 @@ export default function RegisterMasterPage() {
       <div className="w-full max-w-md bg-white dark:bg-neutral-900 rounded-3xl p-8 shadow-xl border border-neutral-200 dark:border-neutral-800">
         <div className="flex flex-col items-center mb-8">
           <Link href="/">
-            <img 
+            <Image 
               src="/logo.png" 
               alt="COBIL-ONE" 
-              className="h-24 mb-4 object-contain mix-blend-multiply dark:mix-blend-screen dark:invert dark:hue-rotate-180 transition-all cursor-pointer hover:scale-105" 
+              width={277}
+              height={96}
+              priority
+              className="h-24 w-auto mb-4 object-contain mix-blend-multiply dark:mix-blend-screen dark:invert dark:hue-rotate-180 transition-all cursor-pointer hover:scale-105" 
             />
           </Link>
           <h1 className="text-2xl font-bold text-neutral-900 dark:text-white">{t('회사 등록 (대표자)')}</h1>
