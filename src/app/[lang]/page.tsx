@@ -218,7 +218,7 @@ export default function CinematicLanding() {
             loop 
             muted 
             playsInline
-            poster="/images/city-skyline.jpg"
+            poster="/images/city-skyline.webp"
             className="w-full h-full object-cover scale-[1.15] origin-left"
           >
             <source src="/images/City_skyline_above_lake_ocean_202607211812.mp4" type="video/mp4" />
@@ -308,7 +308,7 @@ export default function CinematicLanding() {
                     <LiquidGlassCard
                       onClick={() => setSelectedModuleIdx(idx)}
                       className="h-full group !p-6 transition-all duration-300 ease-in-out hover:-translate-y-1 !border-zinc-800/80 hover:!border-zinc-500/50 !bg-zinc-950/80 hover:!bg-zinc-900/90 cursor-pointer"
-                      bgImage={isLarge ? "/cybernetic_dashboard_bg.png" : undefined}
+                      bgImage={isLarge ? "/cybernetic_dashboard_bg.webp" : undefined}
                       bgClassName="opacity-20 transition-opacity group-hover:opacity-30"
                     >
 
