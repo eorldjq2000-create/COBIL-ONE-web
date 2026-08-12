@@ -297,7 +297,7 @@ export function useMydbDashboard() {
   // Fetch all items count for all employees to enable global inventory search
   useEffect(() => {
     if (!db || !appUser?.company_code) return;
-    
+
     if (lists.length === 0) {
       if (isDemoMode) {
         setListCounts({ "demo-list": DEMO_ITEMS.length });
@@ -308,46 +308,45 @@ export function useMydbDashboard() {
       }
       return;
     }
-    
-    const unsubscribes = lists.map(list => {
-      if (list.list_id === "demo-list") {
-        setListCounts(prev => ({ ...prev, "demo-list": DEMO_ITEMS.length }));
-        setAllItems(prev => {
-          const filtered = prev.filter(i => i.list_id !== 'demo-list');
-          return isDemoMode ? [...DEMO_ITEMS, ...filtered] : filtered;
-        });
-        return () => {}; // dummy unsubscribe
-      }
 
-      const listItemsQuery = query(collection(db, "Companies", appUser.company_code, "Lists", list.list_id, "Items"));
+    const activeListIdSet = new Set(lists.map(l => l.list_id));
 
-      return onSnapshot(listItemsQuery, (snapshot) => {
-        const items = snapshot.docs.map(doc => ({ item_id: doc.id, list_id: list.list_id, ...doc.data() })) as Item[];
-        setListCounts(prev => ({
-          ...prev,
-          [list.list_id]: snapshot.size
-        }));
-        setAllItems(prev => {
-          // 'demo-list' ID를 가진 데모 품목과 현재 list_id 실 품목 둘 다 제거 후 재삽입
-          const filtered = prev.filter(
-            i => i.list_id !== list.list_id && i.list_id !== 'demo-list'
-          );
-          const realItems = [...filtered, ...items].sort(
-            (a, b) => a.item_name.localeCompare(b.item_name)
-          );
-          // isDemoMode ON: 데모 품목을 앞에 배치해 발표용 임팩트 확보
-          return isDemoMode ? [...DEMO_ITEMS, ...realItems] : realItems;
-        });
+    const allItemsQuery = query(
+      collectionGroup(db, "Items"),
+      where("company_code", "==", appUser.company_code)
+    );
 
-      }, (error) => {
-        console.error(`Items load error for list ${list.list_id}:`, error);
+    const unsubscribe = onSnapshot(allItemsQuery, (snapshot) => {
+      const counts: Record<string, number> = {};
+      const items: Item[] = [];
+
+      snapshot.docs.forEach(doc => {
+        const data = doc.data();
+        if (data.is_deleted === true) return;
+
+        const listId = doc.ref.parent.parent?.id || "";
+        if (!activeListIdSet.has(listId)) return; // 현재 안 보이는/삭제된 리스트 제외
+
+        counts[listId] = (counts[listId] || 0) + 1;
+        items.push({ item_id: doc.id, list_id: listId, ...data } as Item);
       });
+
+      items.sort((a, b) => (a.item_name || "").localeCompare(b.item_name || ""));
+
+      if (isDemoMode) {
+        counts["demo-list"] = DEMO_ITEMS.length;
+        setListCounts(counts);
+        setAllItems([...DEMO_ITEMS, ...items]);
+      } else {
+        setListCounts(counts);
+        setAllItems(items);
+      }
+    }, (error) => {
+      console.error("All items load error:", error);
     });
-    
-    return () => {
-      unsubscribes.forEach(unsub => unsub());
-    };
-  }, [lists, isUserCEO, appUser?.company_code, isDemoMode]);
+
+    return () => unsubscribe();
+  }, [appUser?.company_code, lists, isDemoMode]);
 
   // Fetch low stock & expiring items
   useEffect(() => {
