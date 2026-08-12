@@ -2,6 +2,7 @@
 
 import { useRouter as useNextRouter } from "next/navigation"
 import { useLanguage } from "@/contexts/LanguageContext"
+import { getRouteLocale } from "@/utils/locale"
 
 const SUPPORTED_LANGS = ['ko', 'en', 'ja', 'zh']
 
@@ -11,11 +12,6 @@ export function useLocalizedRouter() {
 
   const isAlreadyLocalized = (path: string) => {
     return SUPPORTED_LANGS.some((l) => path.startsWith(`/${l}/`) || path === `/${l}`)
-  }
-
-  const getRouteLocale = (l: string) => {
-    const map: Record<string, string> = { KO: 'ko', EN: 'en', JP: 'ja', ZH: 'zh' }
-    return map[l] || 'ko'
   }
 
   const push = (href: string, options?: any) => {

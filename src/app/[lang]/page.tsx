@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { Globe, Plus, Check, Users, Database, Layers } from 'lucide-react';
 import { useLanguage } from "@/contexts/LanguageContext";
+import { getRouteLocale } from "@/utils/locale";
 import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
 import Footer from '@/components/Footer';
 import { MODULE_DATA } from '@/data/landingModules';
@@ -563,7 +564,7 @@ export default function CinematicLanding() {
           </div>
 
           <Link 
-            href={`/${lang.toLowerCase()}/login`} 
+            href={`/${getRouteLocale(lang)}/login`} 
             className="inline-flex items-center justify-center px-10 py-5 bg-white text-black rounded-full font-black text-lg hover:bg-zinc-200 hover:scale-105 hover:shadow-[0_0_40px_rgba(255,255,255,0.4)] transition-all duration-300 shadow-[0_0_20px_rgba(255,255,255,0.15)]"
           >
             {t('landing.step4.cta')}
@@ -589,7 +590,7 @@ export default function CinematicLanding() {
           <span className="text-[10px] text-cyan-400 font-bold">{t('landing.mobile.badge')}</span>
         </div>
         <Link
-          href={`/${lang.toLowerCase()}/login`}
+          href={`/${getRouteLocale(lang)}/login`}
           className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-extrabold text-xs rounded-xl shadow-md active:scale-95 transition-transform"
         >
           {t('landing.mobile.cta')}
@@ -658,7 +659,7 @@ export default function CinematicLanding() {
 
                   <div className="mt-4 flex justify-end">
                     <Link 
-                      href={`/${lang.toLowerCase()}/login`}
+                      href={`/${getRouteLocale(lang)}/login`}
                       className="px-6 py-3 bg-white text-black font-bold rounded-xl hover:bg-zinc-200 transition-colors shadow-lg active:scale-95"
                     >
                       {t('landing.modal.cta')}
@@ -751,7 +752,7 @@ export default function CinematicLanding() {
 
                   <div className="mt-4 flex justify-end">
                     <Link 
-                      href={`/${lang.toLowerCase()}/login`}
+                      href={`/${getRouteLocale(lang)}/login`}
                       className="px-6 py-3 bg-white text-black font-bold rounded-xl hover:bg-zinc-200 transition-colors shadow-lg active:scale-95"
                     >
                       {t('landing.step4.cta')}

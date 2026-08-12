@@ -9,6 +9,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { Package } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { getRouteLocale } from "@/utils/locale";
 
 export default function LoginPage() {
   const { t, lang } = useLanguage();
@@ -122,8 +123,8 @@ export default function LoginPage() {
         
         const isMobileDevice = typeof window !== 'undefined' && (/Mobile|Android|iP(hone|od|ad)/i.test(navigator.userAgent) || window.innerWidth < 768);
         const targetPath = isMobileDevice 
-          ? `/${lang.toLowerCase()}/mobile/dashboard` 
-          : `/${lang.toLowerCase()}/dashboard`;
+          ? `/${getRouteLocale(lang)}/mobile/dashboard` 
+          : `/${getRouteLocale(lang)}/dashboard`;
 
         if (userData?.role === 'admin') {
           toast.error("관리자 전용 웹앱을 통해 로그인해주세요.");
@@ -137,8 +138,8 @@ export default function LoginPage() {
         console.error("Database operation failed during login:", dbError);
         const isMobileDevice = typeof window !== 'undefined' && (/Mobile|Android|iP(hone|od|ad)/i.test(navigator.userAgent) || window.innerWidth < 768);
         const targetPath = isMobileDevice 
-          ? `/${lang.toLowerCase()}/mobile/dashboard` 
-          : `/${lang.toLowerCase()}/dashboard`;
+          ? `/${getRouteLocale(lang)}/mobile/dashboard` 
+          : `/${getRouteLocale(lang)}/dashboard`;
         toast.success("로그인 성공 (일부 정보 불러오기 실패)");
         router.push(targetPath);
       }

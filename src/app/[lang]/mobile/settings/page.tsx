@@ -5,6 +5,7 @@ import { useRouter, useParams } from "next/navigation";
 import { ChevronLeft, User, ShieldCheck, Globe, Moon, Sun, Hand, HardDrive, Check, RefreshCw, Trash2, Zap } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { getRouteLocale } from "@/utils/locale";
 import { useAppPreferences } from "@/hooks/settings/useAppPreferences";
 import { useMobileQuickSettings } from "@/hooks/useMobileQuickSettings";
 import { useOfflineSyncQueue } from "@/hooks/useOfflineSyncQueue";
@@ -51,7 +52,8 @@ export default function MobileSettingsPage() {
   const handleLangChange = (newLang: any) => {
     setLang(newLang);
     const currentPath = window.location.pathname;
-    const newPath = currentPath.replace(/^\/(ko|en|ja|jp|zh)/i, `/${newLang.toLowerCase()}`);
+    const targetSegment = getRouteLocale(newLang);
+    const newPath = currentPath.replace(/^\/(ko|en|ja|jp|zh)/i, `/${targetSegment}`);
     if (newPath !== currentPath) router.push(newPath);
   };
 
