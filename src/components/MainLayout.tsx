@@ -19,6 +19,8 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import ModuleAccessGuard from "./common/ModuleAccessGuard";
 import PwaInstallPrompt from "./PwaInstallPrompt";
 
+import { getSwipeSensitivityPx } from "@/utils/swipeSensitivity"
+
 export default function MainLayout({ children }: { children: React.ReactNode }) {
     const { t } = useLanguage();
   const pathname = usePathname()
@@ -52,9 +54,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     const loadSensitivity = () => {
       if (typeof window !== "undefined") {
         const saved = localStorage.getItem("swipe_sensitivity") || "medium"
-        if (saved === "high") setSensitivity(30)
-        else if (saved === "low") setSensitivity(100)
-        else setSensitivity(60)
+        setSensitivity(getSwipeSensitivityPx(saved))
       }
     }
     loadSensitivity()
@@ -68,8 +68,8 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     if (isNoSidebarPage || isBlocked) return
     const touch = e.touches[0]
     if (touch) {
-      // 닫힐 때가 아니고 사이드바가 열려있지 않은 상태에서 열기 동작은 28px 엣지존에서만 허용
-      if (!isSidebarOpen && touch.clientX > 28) return
+      // 닫힐 때가 아니고 사이드바가 열려있지 않은 상태에서 열기 동작은 50px 엣지존에서만 허용
+      if (!isSidebarOpen && touch.clientX > 50) return
       setTouchStart({ x: touch.clientX, y: touch.clientY })
       setDragOffset(0)
     }

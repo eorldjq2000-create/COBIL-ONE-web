@@ -8,6 +8,7 @@ import { collection, query, where, getDocs, onSnapshot, orderBy, limit } from 'f
 import { db } from '@/lib/firebase';
 import { useApiClient } from '@/lib/apiClient';
 import FAQChatbot from '@/components/FAQChatbot';
+import { getSwipeSensitivityPx } from '@/utils/swipeSensitivity';
 
 interface ChatUser { uid: string; user_name: string; rank?: string; role?: string; }
 interface MessageItem { id: string; sender_name: string; content: string; created_at: any; sender_uid: string; }
@@ -33,10 +34,7 @@ export default function MobileRightDrawer() {
     const loadSensitivity = () => {
       if (typeof window !== "undefined") {
         const saved = localStorage.getItem("swipe_sensitivity") || "medium";
-        if (saved === "off") setSensitivity(999999);
-        else if (saved === "30" || saved === "high") setSensitivity(30);
-        else if (saved === "80" || saved === "low") setSensitivity(100);
-        else setSensitivity(60);
+        setSensitivity(getSwipeSensitivityPx(saved));
       }
     };
     loadSensitivity();
@@ -171,7 +169,7 @@ export default function MobileRightDrawer() {
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleEdgeTouchEnd}
-        className="fixed right-0 top-0 bottom-0 w-[28px] z-40 md:hidden"
+        className="fixed right-0 top-0 bottom-0 w-[50px] z-40 md:hidden"
       />
 
       {/* Visible Handle Tab (Clickable) */}
