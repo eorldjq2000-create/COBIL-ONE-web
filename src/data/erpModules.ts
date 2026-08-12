@@ -151,14 +151,26 @@ export function getErpModules(t: any, hasModule: (id: string) => boolean) {
         },
         {
           key: "fin-group-2",
-          label: t('group.finance.tax') || "자금 & 세무 수불",
+          label: t('group.finance.treasury') || "자금관리",
           items: [
             { key: "bank", href: "/finance/bank", label: t('sub.finance.bank') || '통장 스크래핑' },
-            { key: "vat", href: "/finance/vat", label: t('sub.finance.vat') || '부가세 신고 자료' },
             { key: "treasury", href: "/finance/treasury", label: t('sub.finance.treasury') || '시금고/자금 집행' },
-            { key: "tax-finance", href: "/finance/tax-finance", label: t('sub.finance.tax_finance') || '전자세금계산서' },
+            { key: "cards", href: "/finance/cards", label: t('sub.finance.cards') || '법인카드 관리' }
+          ]
+        },
+        {
+          key: "fin-group-3",
+          label: t('group.finance.tax_mgmt') || "세무관리",
+          items: [
+            { key: "vat", href: "/finance/vat", label: t('sub.finance.vat') || '부가세 신고 자료' },
+            { key: "tax-finance", href: "/finance/tax-finance", label: t('sub.finance.tax_finance') || '전자세금계산서' }
+          ]
+        },
+        {
+          key: "fin-group-4",
+          label: t('group.finance.reports') || "리포트",
+          items: [
             { key: "expenses", href: "/finance/expenses", label: t('sub.finance.expenses') || '경비 청구' },
-            { key: "cards", href: "/finance/cards", label: t('sub.finance.cards') || '법인카드 관리' },
             { key: "budget", href: "/finance/budget", label: t('sub.finance.budget') || '예산 관리' },
             { key: "aging", href: "/finance/aging", label: t('sub.finance.aging') || '채권/채무 연체분석' }
           ]
