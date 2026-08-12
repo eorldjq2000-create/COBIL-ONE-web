@@ -40,9 +40,9 @@ export function getErpModules(t: any, hasModule: (id: string) => boolean) {
           key: "scm-group-1",
           label: t('group.scm.orders') || "수발주 & 영업",
           items: [
-            { key: "purchase-orders", href: "/scm?tab=purchase-orders", label: t('sub.scm.purchase') || t('mod.purchase') || '발주/매입 관리' },
-            { key: "sales-orders", href: "/scm?tab=sales-orders", label: t('sub.scm.sales_orders') || '수주/매출 관리' },
-            { key: "estimates", href: "/scm?tab=estimates", label: t('sub.scm.estimates') }
+            { key: "purchase-orders", href: "/orders/purchase-orders", label: t('sub.scm.purchase') || t('mod.purchase') || '발주/매입 관리' },
+            { key: "sales-orders", href: "/orders/sales-orders", label: t('sub.scm.sales_orders') || '수주/매출 관리' },
+            { key: "estimates", href: "/orders/estimates", label: t('sub.scm.estimates') }
           ]
         },
         {
@@ -50,8 +50,8 @@ export function getErpModules(t: any, hasModule: (id: string) => boolean) {
           label: t('group.scm.logistics') || "물류 & 입출고",
           items: [
             { key: "dashboard", href: "/scm", label: t('sub.scm.dashboard') },
-            { key: "inbound", href: "/scm?tab=inbound", label: t('sub.scm.inbound') },
-            { key: "shipments", href: "/scm?tab=shipments", label: t('sub.scm.shipments') },
+            { key: "inbound", href: "/orders/inbound", label: t('sub.scm.inbound') },
+            { key: "shipments", href: "/orders/shipments", label: t('sub.scm.shipments') },
             { key: "pipeline", href: "/scm?tab=pipeline", label: t('sub.scm.pipeline') || '통합 물류 파이프라인' }
           ]
         },
@@ -59,9 +59,9 @@ export function getErpModules(t: any, hasModule: (id: string) => boolean) {
           key: "scm-group-3",
           label: t('group.scm.quality') || "재고 & 품질/무역",
           items: [
-            { key: "inventory-audit", href: "/scm?tab=inventory-audit", label: t('sub.scm.audit') },
-            { key: "returns", href: "/scm?tab=returns", label: t('sub.scm.returns') },
-            { key: "quality-claims", href: "/scm?tab=quality-claims", label: t('sub.scm.claims') || '품질 하자 클레임' },
+            { key: "inventory-audit", href: "/orders/inventory-audit", label: t('sub.scm.audit') },
+            { key: "returns", href: "/orders/returns", label: t('sub.scm.returns') },
+            { key: "quality-claims", href: "/orders/quality-claims", label: t('sub.scm.claims') || '품질 하자 클레임' },
             { key: "trade", href: "/scm?tab=trade", label: t('widget.trade.title') || '무역 / L/C 신용장' }
           ]
         }
