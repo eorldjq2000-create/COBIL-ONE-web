@@ -3,6 +3,8 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { RankWeight } from '@/constants/rankWeight';
 import { FieldValue } from 'firebase-admin/firestore';
+import { WRITE_PERMISSION_KEYS } from '@/utils/permissions';
+import { logWORMEvent } from '@/lib/audit/wormLogger';
 
 /**
  * 지점 권한 체크 헬퍼
@@ -36,7 +38,7 @@ function checkDepartmentPermission(
 
 /**
  * POST /api/hr/departments
- * Action Type: CREATE | UPDATE | DELETE | ASSIGN_MEMBERS
+ * Action Type: CREATE | UPDATE | DELETE | ASSIGN_MEMBERS | UPDATE_ALLOWED_MODULES
  */
 export async function POST(req: NextRequest) {
   try {
@@ -63,9 +65,16 @@ export async function POST(req: NextRequest) {
 
     switch (action) {
       case 'CREATE': {
-        const { dept_name, branch, head_uid } = body;
+        const { dept_name, branch, head_uid, allowed_modules } = body;
         if (!dept_name || !branch) {
           return NextResponse.json({ error: 'dept_name and branch are required' }, { status: 400 });
+        }
+
+        if (allowed_modules !== undefined && Array.isArray(allowed_modules)) {
+          const invalidKey = allowed_modules.find((key: string) => !WRITE_PERMISSION_KEYS.has(key as any));
+          if (invalidKey) {
+            return NextResponse.json({ error: `유효하지 않은 허용 모듈 키입니다: ${invalidKey}` }, { status: 400 });
+          }
         }
 
         const permCheck = checkDepartmentPermission(userRole, userRank, userBranch, branch);
@@ -76,29 +85,61 @@ export async function POST(req: NextRequest) {
         const newDocRef = deptsColRef.doc();
         const member_uids = head_uid ? [head_uid] : [];
 
-        await newDocRef.set({
+        const newDeptData = {
           dept_name: dept_name.trim(),
           branch,
           head_uid: head_uid || null,
           member_uids,
+          allowed_modules: Array.isArray(allowed_modules) ? allowed_modules : [],
           created_by: authUid,
           created_at: new Date().toISOString(),
-        });
+        };
 
-        // 부서장이 지정되었다면 해당 부서장의 Users 문서에도 dept_id 설정
+        await newDocRef.set(newDeptData);
+
+        // 부서장이 지정되었다면 해당 부서장의 Users 문서에 dept_ids 및 dept_id 정리
         if (head_uid) {
-          await db.collection('Users').doc(head_uid).update({
-            dept_id: newDocRef.id,
-          });
+          const userDoc = await db.collection('Users').doc(head_uid).get();
+          if (userDoc.exists) {
+            const uData = userDoc.data()!;
+            const existingDeptIds: string[] = Array.isArray(uData.dept_ids)
+              ? uData.dept_ids
+              : uData.dept_id
+              ? [uData.dept_id]
+              : [];
+            const nextDeptIds = Array.from(new Set([...existingDeptIds, newDocRef.id]));
+            await db.collection('Users').doc(head_uid).update({
+              dept_ids: nextDeptIds,
+              dept_id: FieldValue.delete(),
+            });
+          }
         }
+
+        // WORM 감사 로그
+        await logWORMEvent({
+          company_code,
+          operator_uid: authUid,
+          actionType: 'CREATE',
+          targetModule: 'Departments',
+          targetId: newDocRef.id,
+          changesBefore: null,
+          changesAfter: newDeptData,
+        });
 
         return NextResponse.json({ success: true, dept_id: newDocRef.id });
       }
 
       case 'UPDATE': {
-        const { dept_id, dept_name, head_uid } = body;
+        const { dept_id, dept_name, head_uid, allowed_modules } = body;
         if (!dept_id) {
           return NextResponse.json({ error: 'dept_id is required' }, { status: 400 });
+        }
+
+        if (allowed_modules !== undefined && Array.isArray(allowed_modules)) {
+          const invalidKey = allowed_modules.find((key: string) => !WRITE_PERMISSION_KEYS.has(key as any));
+          if (invalidKey) {
+            return NextResponse.json({ error: `유효하지 않은 허용 모듈 키입니다: ${invalidKey}` }, { status: 400 });
+          }
         }
 
         const deptDocRef = deptsColRef.doc(dept_id);
@@ -122,17 +163,89 @@ export async function POST(req: NextRequest) {
         if (head_uid !== undefined) {
           updateData.head_uid = head_uid || null;
         }
+        if (allowed_modules !== undefined && Array.isArray(allowed_modules)) {
+          updateData.allowed_modules = allowed_modules;
+        }
 
         await deptDocRef.set(updateData, { merge: true });
 
-        // 부서장이 추가되거나 기존 member_uids에 없던 경우 member_uids에도 포함시키고 Users에도 dept_id 설정
+        // 부서장이 추가되거나 기존 member_uids에 없던 경우 member_uids에도 포함시키고 Users에도 dept_ids 업데이트
         if (head_uid) {
           const currentMembers: string[] = deptData.member_uids || [];
           if (!currentMembers.includes(head_uid)) {
             await deptDocRef.set({ member_uids: [...currentMembers, head_uid] }, { merge: true });
-            await db.collection('Users').doc(head_uid).update({ dept_id });
+          }
+
+          const userDoc = await db.collection('Users').doc(head_uid).get();
+          if (userDoc.exists) {
+            const uData = userDoc.data()!;
+            const existingDeptIds: string[] = Array.isArray(uData.dept_ids)
+              ? uData.dept_ids
+              : uData.dept_id
+              ? [uData.dept_id]
+              : [];
+            const nextDeptIds = Array.from(new Set([...existingDeptIds, dept_id]));
+            await db.collection('Users').doc(head_uid).update({
+              dept_ids: nextDeptIds,
+              dept_id: FieldValue.delete(),
+            });
           }
         }
+
+        const updatedDoc = await deptDocRef.get();
+
+        // WORM 감사 로그
+        await logWORMEvent({
+          company_code,
+          operator_uid: authUid,
+          actionType: 'UPDATE',
+          targetModule: 'Departments',
+          targetId: dept_id,
+          changesBefore: deptData,
+          changesAfter: updatedDoc.data()!,
+        });
+
+        return NextResponse.json({ success: true });
+      }
+
+      case 'UPDATE_ALLOWED_MODULES': {
+        const { dept_id, allowed_modules } = body as { dept_id: string; allowed_modules: string[] };
+        if (!dept_id || !Array.isArray(allowed_modules)) {
+          return NextResponse.json({ error: 'dept_id and allowed_modules array are required' }, { status: 400 });
+        }
+
+        const invalidKey = allowed_modules.find((key: string) => !WRITE_PERMISSION_KEYS.has(key as any));
+        if (invalidKey) {
+          return NextResponse.json({ error: `유효하지 않은 허용 모듈 키입니다: ${invalidKey}` }, { status: 400 });
+        }
+
+        const deptDocRef = deptsColRef.doc(dept_id);
+        const deptDoc = await deptDocRef.get();
+        if (!deptDoc.exists) {
+          return NextResponse.json({ error: '부서를 찾을 수 없습니다.' }, { status: 404 });
+        }
+
+        const deptData = deptDoc.data()!;
+        const targetBranch = deptData.branch;
+
+        const permCheck = checkDepartmentPermission(userRole, userRank, userBranch, targetBranch);
+        if (!permCheck.allowed) {
+          return NextResponse.json({ error: permCheck.reason }, { status: 403 });
+        }
+
+        await deptDocRef.update({ allowed_modules });
+        const updatedDoc = await deptDocRef.get();
+
+        // WORM 감사 로그
+        await logWORMEvent({
+          company_code,
+          operator_uid: authUid,
+          actionType: 'UPDATE_ALLOWED_MODULES',
+          targetModule: 'Departments',
+          targetId: dept_id,
+          changesBefore: { allowed_modules: deptData.allowed_modules || [] },
+          changesAfter: { allowed_modules: updatedDoc.data()!.allowed_modules },
+        });
 
         return NextResponse.json({ success: true });
       }
@@ -157,17 +270,48 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ error: permCheck.reason }, { status: 403 });
         }
 
-        // 1. 해당 부서 소속이던 모든 Users 문서에서 dept_id 제거 (FieldPath.delete())
-        const usersSnap = await db.collection('Users').where('dept_id', '==', dept_id).get();
         const batch = db.batch();
 
-        usersSnap.docs.forEach((uDoc) => {
-          batch.update(uDoc.ref, { dept_id: FieldValue.delete() });
+        // 1. dept_ids 배열에 dept_id가 들어있는 유저들에서 dept_id 제거 (마이그레이션 포함: dept_id 필드도 삭제)
+        const usersSnapIds = await db.collection('Users').where('dept_ids', 'array-contains', dept_id).get();
+        usersSnapIds.docs.forEach((uDoc) => {
+          const uData = uDoc.data();
+          const currentDeptIds: string[] = Array.isArray(uData.dept_ids) ? uData.dept_ids : [];
+          const nextDeptIds = currentDeptIds.filter((id) => id !== dept_id);
+          batch.update(uDoc.ref, {
+            dept_ids: nextDeptIds,
+            dept_id: FieldValue.delete(),
+          });
         });
 
-        // 2. 부서 문서 삭제
+        // 2. 혹시 아직 dept_ids 마이그레이션이 안 되어 단일 dept_id만 갖고 있던 유저들 처리
+        const legacyUsersSnap = await db.collection('Users').where('dept_id', '==', dept_id).get();
+        legacyUsersSnap.docs.forEach((uDoc) => {
+          const uData = uDoc.data();
+          const existingDeptIds: string[] = Array.isArray(uData.dept_ids)
+            ? uData.dept_ids
+            : [];
+          const nextDeptIds = existingDeptIds.filter((id) => id !== dept_id);
+          batch.update(uDoc.ref, {
+            dept_ids: nextDeptIds,
+            dept_id: FieldValue.delete(),
+          });
+        });
+
+        // 3. 부서 문서 삭제
         batch.delete(deptDocRef);
         await batch.commit();
+
+        // WORM 감사 로그
+        await logWORMEvent({
+          company_code,
+          operator_uid: authUid,
+          actionType: 'DELETE',
+          targetModule: 'Departments',
+          targetId: dept_id,
+          changesBefore: deptData,
+          changesAfter: null,
+        });
 
         return NextResponse.json({ success: true });
       }
@@ -201,45 +345,61 @@ export async function POST(req: NextRequest) {
 
         const batch = db.batch();
 
-        // 1) 새로 추가된 직원들:
-        // 타 부서에 속해있었다면 그 부서의 member_uids에서 제거해야 함
+        // 다중 소속 지원:
+        // 1) 새로 추가된 직원들: 기존 부서에서 자동 제거하지 않음!
+        // 해당 직원의 Users 문서에 dept_ids 배열에 dept_id 추가 + 레거시 dept_id 필드 삭제
         for (const addedUid of addedUids) {
           const userDoc = await db.collection('Users').doc(addedUid).get();
           if (userDoc.exists) {
             const uData = userDoc.data()!;
-            if (uData.dept_id && uData.dept_id !== dept_id) {
-              const otherDeptRef = deptsColRef.doc(uData.dept_id);
-              const otherDeptDoc = await otherDeptRef.get();
-              if (otherDeptDoc.exists) {
-                const otherBranch = otherDeptDoc.data()!.branch;
-                // 타 지점 부서 수정을 위한 권한 체크 (교차-지점 권한 우회 차단)
-                const otherPermCheck = checkDepartmentPermission(userRole, userRank, userBranch, otherBranch);
-                if (!otherPermCheck.allowed) {
-                  return NextResponse.json(
-                    { error: `타 지점 부서(${otherDeptDoc.data()!.dept_name || '이전 부서'})의 멤버 변경 권한이 없습니다.` },
-                    { status: 403 }
-                  );
-                }
-
-                const otherMembers: string[] = otherDeptDoc.data()!.member_uids || [];
-                const updatedMembers = otherMembers.filter((m) => m !== addedUid);
-                batch.update(otherDeptRef, { member_uids: updatedMembers });
-              }
-            }
+            const existingDeptIds: string[] = Array.isArray(uData.dept_ids)
+              ? uData.dept_ids
+              : uData.dept_id
+              ? [uData.dept_id]
+              : [];
+            const nextDeptIds = Array.from(new Set([...existingDeptIds, dept_id]));
+            batch.update(userDoc.ref, {
+              dept_ids: nextDeptIds,
+              dept_id: FieldValue.delete(),
+            });
           }
-          // 대상 사용자의 dept_id를 현재 dept_id로 설정
-          batch.update(db.collection('Users').doc(addedUid), { dept_id });
         }
 
-        // 2) 제외된 직원들: Users 문서에서 dept_id 제거
+        // 2) 이 부서에서 제외된 직원들: Users 문서의 dept_ids 배열에서 dept_id 제거 + 레거시 dept_id 필드 삭제
         for (const removedUid of removedUids) {
-          batch.update(db.collection('Users').doc(removedUid), { dept_id: FieldValue.delete() });
+          const userDoc = await db.collection('Users').doc(removedUid).get();
+          if (userDoc.exists) {
+            const uData = userDoc.data()!;
+            const existingDeptIds: string[] = Array.isArray(uData.dept_ids)
+              ? uData.dept_ids
+              : uData.dept_id
+              ? [uData.dept_id]
+              : [];
+            const nextDeptIds = existingDeptIds.filter((id) => id !== dept_id);
+            batch.update(userDoc.ref, {
+              dept_ids: nextDeptIds,
+              dept_id: FieldValue.delete(),
+            });
+          }
         }
 
         // 3) 부서 문서의 member_uids 필드 업데이트
         batch.update(deptDocRef, { member_uids });
 
         await batch.commit();
+
+        const updatedDoc = await deptDocRef.get();
+
+        // WORM 감사 로그
+        await logWORMEvent({
+          company_code,
+          operator_uid: authUid,
+          actionType: 'ASSIGN_MEMBERS',
+          targetModule: 'Departments',
+          targetId: dept_id,
+          changesBefore: { member_uids: oldMemberUids },
+          changesAfter: { member_uids: updatedDoc.data()!.member_uids },
+        });
 
         return NextResponse.json({ success: true });
       }
@@ -252,3 +412,4 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
   }
 }
+

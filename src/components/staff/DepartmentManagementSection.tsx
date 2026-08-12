@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect } from "react";
 import { collection, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -18,9 +18,18 @@ import {
   ChevronRight,
   ArrowLeft,
   Check,
-  ShieldAlert
+  ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
+
+// 5개 모듈 정의 (RankPermissionMatrix와 한글 라벨 통일)
+const MODULE_OPTIONS = [
+  { key: "canWriteFinance", label: "재무/회계" },
+  { key: "canWriteSales", label: "영업/수주" },
+  { key: "canWriteProduction", label: "생산/MES" },
+  { key: "canManageWarehouse", label: "창고/재고" },
+  { key: "canApproveOrders", label: "결재 승인" },
+] as const;
 
 export interface Department {
   id: string;
@@ -28,6 +37,7 @@ export interface Department {
   branch: string;
   head_uid: string | null;
   member_uids: string[];
+  allowed_modules?: string[];
   created_by?: string;
   created_at?: string;
 }
@@ -60,6 +70,7 @@ export default function DepartmentManagementSection({
   const [formBranch, setFormBranch] = useState<string>("");
   const [formDeptName, setFormDeptName] = useState<string>("");
   const [formHeadUid, setFormHeadUid] = useState<string>("");
+  const [formAllowedModules, setFormAllowedModules] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // 멤버 관리 전용 선택 목록
@@ -85,6 +96,7 @@ export default function DepartmentManagementSection({
           branch: doc.data().branch || "",
           head_uid: doc.data().head_uid || null,
           member_uids: doc.data().member_uids || [],
+          allowed_modules: doc.data().allowed_modules || [],
           created_by: doc.data().created_by,
           created_at: doc.data().created_at,
         }));
@@ -112,11 +124,19 @@ export default function DepartmentManagementSection({
     ? [appUser?.branch || "본사"]
     : Array.from(new Set([...companyBranches, ...departments.map((d) => d.branch)]));
 
+  // 허용 모듈 체크박스 토글
+  const handleToggleModule = (key: string) => {
+    setFormAllowedModules((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+    );
+  };
+
   // 신규 부서 등록 폼 오픈
   const handleOpenCreateModal = () => {
     setFormBranch(isBranchManager ? appUser?.branch || "본사" : companyBranches[0] || "본사");
     setFormDeptName("");
     setFormHeadUid("");
+    setFormAllowedModules([]);
     setShowCreateModal(true);
   };
 
@@ -136,6 +156,7 @@ export default function DepartmentManagementSection({
           dept_name: formDeptName,
           branch: formBranch,
           head_uid: formHeadUid || null,
+          allowed_modules: formAllowedModules,
         }),
       });
 
@@ -158,6 +179,7 @@ export default function DepartmentManagementSection({
     setEditingDept(dept);
     setFormDeptName(dept.dept_name);
     setFormHeadUid(dept.head_uid || "");
+    setFormAllowedModules(dept.allowed_modules || []);
   };
 
   // 부서 수정 API 호출
@@ -177,6 +199,7 @@ export default function DepartmentManagementSection({
           dept_id: editingDept.id,
           dept_name: formDeptName,
           head_uid: formHeadUid || null,
+          allowed_modules: formAllowedModules,
         }),
       });
 
@@ -297,7 +320,7 @@ export default function DepartmentManagementSection({
                 {selectedDeptForMembers.dept_name} — {t("소속 멤버 배정")}
               </h4>
               <p className="text-xs text-neutral-400">
-                {selectedDeptForMembers.branch} {t("지점 소속 임직원 중 부서원을 선택하세요.")}
+                {selectedDeptForMembers.branch} {t("지점 소속 임직원 중 부서원을 선택하세요 (다중 소속 가능).")}
               </p>
             </div>
           </div>
@@ -319,9 +342,9 @@ export default function DepartmentManagementSection({
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 pt-2">
             {branchStaff.map((member) => {
               const isChecked = selectedMemberUids.includes(member.uid);
-              const otherDept = departments.find(
-                (d) => d.id !== selectedDeptForMembers.id && d.member_uids.includes(member.uid)
-              );
+              const userDepts = departments.filter((d) => d.member_uids.includes(member.uid));
+              const otherDepts = userDepts.filter((d) => d.id !== selectedDeptForMembers.id);
+              const totalDeptCount = userDepts.length;
 
               return (
                 <div
@@ -341,9 +364,10 @@ export default function DepartmentManagementSection({
                       </span>
                     </div>
                     <p className="text-[11px] text-neutral-400">{member.email}</p>
-                    {otherDept && !isChecked && (
-                      <p className="text-[10px] text-amber-500 font-medium">
-                        * {t("현재")} [{otherDept.dept_name}] {t("소속 (선택 시 자동 이동)")}
+                    {totalDeptCount > 0 && (
+                      <p className="text-[10px] text-indigo-600 dark:text-indigo-400 font-medium">
+                        * {t("이미")} {totalDeptCount}{t("개 부서 소속 중")}
+                        {otherDepts.length > 0 && ` (${otherDepts.map((d) => d.dept_name).join(", ")})`}
                       </p>
                     )}
                   </div>
@@ -435,6 +459,25 @@ export default function DepartmentManagementSection({
                               {t("소속 인원")}: <strong className="text-neutral-700 dark:text-neutral-300 font-semibold">{dept.member_uids.length}</strong>{t("명")}
                             </span>
                           </div>
+                          <div className="pt-1 flex flex-wrap gap-1 items-center">
+                            <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 inline shrink-0" />
+                            <span className="text-[10px] text-neutral-400">{t("허용 모듈")}:</span>
+                            {(!dept.allowed_modules || dept.allowed_modules.length === 0) ? (
+                              <span className="text-[10px] text-neutral-400 italic">{t("없음")}</span>
+                            ) : (
+                              dept.allowed_modules.map((mKey) => {
+                                const mod = MODULE_OPTIONS.find((m) => m.key === mKey);
+                                return (
+                                  <span
+                                    key={mKey}
+                                    className="text-[10px] px-1.5 py-0.5 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 rounded font-medium border border-emerald-200 dark:border-emerald-800"
+                                  >
+                                    {mod ? t(mod.label) : mKey}
+                                  </span>
+                                );
+                              })
+                            )}
+                          </div>
                         </div>
                       </div>
 
@@ -453,14 +496,14 @@ export default function DepartmentManagementSection({
                             <button
                               onClick={() => handleOpenEditModal(dept)}
                               className="p-1 text-neutral-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
-                              title="부서 정보 수정"
+                              title={t("부서 정보 수정")}
                             >
                               <Edit2 className="w-3.5 h-3.5" />
                             </button>
                             <button
                               onClick={() => handleDeleteDepartment(dept)}
                               className="p-1 text-neutral-400 hover:text-red-600 dark:hover:text-red-400 transition-colors"
-                              title="부서 삭제"
+                              title={t("부서 삭제")}
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -548,6 +591,29 @@ export default function DepartmentManagementSection({
                 </select>
               </div>
 
+              {/* 허용 모듈 설정 5개 */}
+              <div className="space-y-1.5 pt-1">
+                <label className="text-xs font-bold text-neutral-600 dark:text-neutral-400 block">
+                  {t("부서 허용 모듈 (쓰기 권한 근거)")}
+                </label>
+                <div className="grid grid-cols-2 gap-2 p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/50">
+                  {MODULE_OPTIONS.map((m) => {
+                    const isChecked = formAllowedModules.includes(m.key);
+                    return (
+                      <label key={m.key} className="flex items-center gap-2 text-xs cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => handleToggleModule(m.key)}
+                          className="w-4 h-4 text-indigo-600 rounded border-neutral-300 focus:ring-indigo-500"
+                        />
+                        <span className="font-medium text-neutral-700 dark:text-neutral-300">{t(m.label)}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
@@ -612,6 +678,29 @@ export default function DepartmentManagementSection({
                 </select>
               </div>
 
+              {/* 허용 모듈 설정 5개 */}
+              <div className="space-y-1.5 pt-1">
+                <label className="text-xs font-bold text-neutral-600 dark:text-neutral-400 block">
+                  {t("부서 허용 모듈 (쓰기 권한 근거)")}
+                </label>
+                <div className="grid grid-cols-2 gap-2 p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/50">
+                  {MODULE_OPTIONS.map((m) => {
+                    const isChecked = formAllowedModules.includes(m.key);
+                    return (
+                      <label key={m.key} className="flex items-center gap-2 text-xs cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => handleToggleModule(m.key)}
+                          className="w-4 h-4 text-indigo-600 rounded border-neutral-300 focus:ring-indigo-500"
+                        />
+                        <span className="font-medium text-neutral-700 dark:text-neutral-300">{t(m.label)}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
@@ -636,3 +725,4 @@ export default function DepartmentManagementSection({
     </div>
   );
 }
+
