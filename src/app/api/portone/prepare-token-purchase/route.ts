@@ -1,43 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { authService } from '@/services/auth.service';
-import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
+import { verifyUser } from '@/lib/api-auth';
 import { FieldValue } from 'firebase-admin/firestore';
 
 export async function POST(request: NextRequest) {
   try {
-    let uid = '';
-    let companyCode = '';
-
-    // 1) Session Cookie Auth
-    const sessionCookie = request.cookies.get('session')?.value;
-    if (sessionCookie) {
-      try {
-        const decodedClaims = await authService.verifySessionCookie(sessionCookie);
-        uid = decodedClaims.uid;
-        companyCode = decodedClaims.companyCode || decodedClaims.company_code;
-      } catch (e) {}
+    const authResult = await verifyUser(request);
+    if (authResult.error || !authResult.userData) {
+      return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
     }
 
-    // 2) Fallback to Bearer Token
-    if (!uid || !companyCode) {
-      const authHeader = request.headers.get('Authorization');
-      if (authHeader?.startsWith('Bearer ')) {
-        const token = authHeader.split('Bearer ')[1];
-        const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || '';
-        try {
-          const decodedToken = await verifyFirebaseIdToken(token, projectId);
-          uid = decodedToken.uid;
-          const adminDb = getAdminDb();
-          const userDoc = await adminDb.collection('Users').doc(uid).get();
-          if (userDoc.exists) {
-            companyCode = userDoc.data()?.company_code || userDoc.data()?.companyCode;
-          }
-        } catch (e) {}
-      }
-    }
+    const uid = authResult.uid;
+    const company_code = authResult.userData.company_code;
 
-    if (!uid || !companyCode) {
+    if (!uid || !company_code) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -54,9 +30,9 @@ export async function POST(request: NextRequest) {
       tokenAmount: Number(tokenAmount),
       amount: Number(amount),
       uid,
-      company_code: companyCode,
+      company_code,
       status: 'PENDING',
-      createdAt: FieldValue.serverTimestamp(),
+      created_at: FieldValue.serverTimestamp(),
     });
 
     return NextResponse.json({ success: true, paymentId });

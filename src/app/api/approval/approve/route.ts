@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { approvalService } from "@/services/approval.service";
-import { authService } from "@/services/auth.service";
+import { verifyUser } from "@/lib/api-auth";
 
 export async function POST(request: NextRequest) {
   try {
@@ -12,16 +12,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "CSRF Token missing or invalid origin" }, { status: 403 });
     }
 
-    const sessionCookie = request.cookies.get("session")?.value;
-    if (!sessionCookie) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const authResult = await verifyUser(request);
+    if (authResult.error || !authResult.userData) {
+      return NextResponse.json({ error: authResult.error || "Unauthorized" }, { status: authResult.status || 401 });
     }
+    const uid = authResult.uid;
+    const company_code = authResult.userData.company_code;
 
-    const decodedClaims = await authService.verifySessionCookie(sessionCookie);
-    const companyCode = decodedClaims.companyCode;
-    const uid = decodedClaims.uid;
-
-    if (!companyCode || !uid) {
+    if (!company_code || !uid) {
        return NextResponse.json({ error: "권한 정보가 누락되었습니다." }, { status: 403 });
     }
 
@@ -32,7 +30,7 @@ export async function POST(request: NextRequest) {
       if (!payload) {
         return NextResponse.json({ error: "기안 데이터가 없습니다." }, { status: 400 });
       }
-      const result = await approvalService.createRequest(companyCode, payload, uid);
+      const result = await approvalService.createRequest(company_code, payload, uid);
       return NextResponse.json({ success: true, ...result }, { status: 200 });
     }
 
@@ -43,7 +41,7 @@ export async function POST(request: NextRequest) {
     const processAct = action === 'RESERVE' ? 'RESERVE' : (approvalAction === 'REJECTED' || body.actionType === 'REJECTED' ? 'REJECTED' : 'APPROVED');
 
     const result = await approvalService.processRequest(
-      companyCode,
+      company_code,
       collectionName,
       approvalId,
       uid,

@@ -1,51 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { hrService } from "@/services/hr.service";
-import { authService } from "@/services/auth.service";
-import { verifyFirebaseIdToken } from "@/lib/verify-firebase-token";
+import { verifyUser } from "@/lib/api-auth";
 import { getAdminDb } from "@/lib/firebase-admin";
 
-// --- 공통 인증 헬퍼 (Session Cookie → Bearer Token 폴백) ---
 async function authenticate(request: NextRequest) {
-  let uid = "";
-  let company_code = "";
-  let user_name = "";
-
-  // 1) Session Cookie Auth
-  const sessionCookie = request.cookies.get("session")?.value;
-  if (sessionCookie) {
-    try {
-      const decodedClaims = await authService.verifySessionCookie(sessionCookie);
-      uid = decodedClaims.uid;
-      // 구버전 세션 클레임 호환 폴백: company_code 우선, 없으면 레거시 키 참조
-      company_code = decodedClaims.company_code || (decodedClaims as any)["companyCode"];
-      user_name = decodedClaims.name || decodedClaims.user_name || "";
-    } catch (e) {}
+  const authResult = await verifyUser(request);
+  if (authResult.error || !authResult.userData) {
+    return { uid: "", company_code: "", user_name: "" };
   }
-
-  // 2) Fallback to Bearer Token
-  if (!uid || !company_code) {
-    const authHeader = request.headers.get("Authorization");
-    if (authHeader?.startsWith("Bearer ")) {
-      const token = authHeader.split("Bearer ")[1];
-      const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "";
-      try {
-        const decodedToken = await verifyFirebaseIdToken(token, projectId);
-        uid = decodedToken.uid;
-
-        const adminDb = getAdminDb();
-        const userDoc = await adminDb.collection("Users").doc(uid).get();
-        if (userDoc.exists) {
-          const uData = userDoc.data()!;
-          // 구버전 Users 문서 호환 폴백: company_code 우선, 없으면 레거시 키 참조
-          company_code = uData.company_code || (uData as any)["companyCode"];
-          user_name = uData.user_name || uData.name || "";
-        }
-      } catch (e) {
-        console.error("Bearer token verify error:", e);
-      }
-    }
-  }
-
+  const uid = authResult.uid;
+  const company_code = authResult.userData.company_code || "";
+  const user_name = authResult.userData.user_name || authResult.userData.name || "";
   return { uid, company_code, user_name };
 }
 

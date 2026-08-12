@@ -1,20 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authService } from '@/services/auth.service';
+import { verifyUser } from '@/lib/api-auth';
 import { approvalFormService } from '@/services/approvalForm.service';
 
 export async function POST(req: NextRequest) {
   try {
-    const sessionCookie = req.cookies.get("session")?.value;
-    if (!sessionCookie) {
-      return NextResponse.json({ error: "인증에 실패했습니다." }, { status: 401 });
+    const authResult = await verifyUser(req);
+    if (authResult.error || !authResult.userData) {
+      return NextResponse.json({ error: authResult.error || "인증에 실패했습니다." }, { status: authResult.status || 401 });
     }
+    const uid = authResult.uid;
+    const company_code = authResult.userData.company_code;
+    const role = authResult.userData.role;
 
-    const decodedClaims = await authService.verifySessionCookie(sessionCookie);
-    const companyCode = decodedClaims.companyCode;
-    const uid = decodedClaims.uid;
-    const role = decodedClaims.role;
-
-    if (!companyCode || !uid) {
+    if (!company_code || !uid) {
       return NextResponse.json({ error: "소속 회사 정보가 없습니다." }, { status: 400 });
     }
 
@@ -30,7 +28,7 @@ export async function POST(req: NextRequest) {
       if (!payload?.title || !payload?.doc_type) {
         return NextResponse.json({ error: '제목과 문서 유형은 필수 입력 사항입니다.' }, { status: 400 });
       }
-      const result = await approvalFormService.createForm(companyCode, payload, uid);
+      const result = await approvalFormService.createForm(company_code, payload, uid);
       return NextResponse.json({ success: true, result });
     }
 
@@ -38,7 +36,7 @@ export async function POST(req: NextRequest) {
       if (!formId) {
         return NextResponse.json({ error: '수정할 양식 ID가 지정되지 않았습니다.' }, { status: 400 });
       }
-      const result = await approvalFormService.updateForm(companyCode, formId, payload || {});
+      const result = await approvalFormService.updateForm(company_code, formId, payload || {});
       return NextResponse.json({ success: true, result });
     }
 
@@ -46,7 +44,7 @@ export async function POST(req: NextRequest) {
       if (!formId) {
         return NextResponse.json({ error: '삭제할 양식 ID가 지정되지 않았습니다.' }, { status: 400 });
       }
-      const result = await approvalFormService.deleteForm(companyCode, formId);
+      const result = await approvalFormService.deleteForm(company_code, formId);
       return NextResponse.json({ success: true, result });
     }
 

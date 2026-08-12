@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { hrService } from "@/services/hr.service";
-import { authService } from "@/services/auth.service";
-import { verifyFirebaseIdToken } from "@/lib/verify-firebase-token";
-import { getAdminDb } from "@/lib/firebase-admin";
+import { verifyUser } from "@/lib/api-auth";
 
 export async function POST(request: NextRequest) {
   try {
@@ -14,53 +12,22 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "CSRF Token missing or invalid origin" }, { status: 403 });
     }
 
-    let uid = "";
-    let companyCode = "";
-    let employeeName = "";
-
-    // 1) Session Cookie Auth
-    const sessionCookie = request.cookies.get("session")?.value;
-    if (sessionCookie) {
-      try {
-        const decodedClaims = await authService.verifySessionCookie(sessionCookie);
-        uid = decodedClaims.uid;
-        companyCode = decodedClaims.companyCode || decodedClaims.company_code;
-        employeeName = decodedClaims.name || decodedClaims.user_name || "";
-      } catch (e) {
-        // Fallback to Bearer token
-      }
+    const authResult = await verifyUser(request);
+    if (authResult.error || !authResult.userData) {
+      return NextResponse.json({ error: authResult.error || "Unauthorized" }, { status: authResult.status || 401 });
     }
 
-    // 2) Fallback to Bearer Authorization Header
-    if (!uid || !companyCode) {
-      const authHeader = request.headers.get("Authorization");
-      if (authHeader?.startsWith("Bearer ")) {
-        const token = authHeader.split("Bearer ")[1];
-        const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "";
-        try {
-          const decodedToken = await verifyFirebaseIdToken(token, projectId);
-          uid = decodedToken.uid;
-          
-          const adminDb = getAdminDb();
-          const userDoc = await adminDb.collection("Users").doc(uid).get();
-          if (userDoc.exists) {
-            const uData = userDoc.data()!;
-            companyCode = uData.company_code || uData.companyCode;
-            employeeName = uData.user_name || uData.name || "";
-          }
-        } catch (e) {
-          console.error("Bearer token verify error:", e);
-        }
-      }
-    }
+    const uid = authResult.uid;
+    const company_code = authResult.userData.company_code;
+    const employeeName = authResult.userData.user_name || authResult.userData.name || "";
 
-    if (!uid || !companyCode) {
+    if (!uid || !company_code) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const body = await request.json();
 
-    const result = await hrService.punchAttendance(companyCode, {
+    const result = await hrService.punchAttendance(company_code, {
       ...body,
       uid,
       employee_name: body.employee_name || employeeName || "직원"

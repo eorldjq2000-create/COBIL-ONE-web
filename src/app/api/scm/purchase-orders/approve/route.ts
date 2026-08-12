@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { authService } from "@/services/auth.service";
-import { verifyFirebaseIdToken } from "@/lib/verify-firebase-token";
+import { verifyUser } from "@/lib/api-auth";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { FieldValue } from "firebase-admin/firestore";
 import { RankWeight } from "@/contexts/AuthContext";
@@ -16,56 +15,20 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "CSRF Token missing or invalid origin" }, { status: 403 });
     }
 
-    let uid = "";
-    let company_code = "";
-
-    // 1) Session Cookie Auth
-    const sessionCookie = request.cookies.get("session")?.value;
-    if (sessionCookie) {
-      try {
-        const decodedClaims = await authService.verifySessionCookie(sessionCookie);
-        uid = decodedClaims.uid;
-        company_code = decodedClaims.company_code || decodedClaims.company_code;
-      } catch (e) {
-        // Fallback to Bearer token
-      }
+    const authResult = await verifyUser(request);
+    if (authResult.error || !authResult.userData) {
+      return NextResponse.json({ error: authResult.error || "Unauthorized" }, { status: authResult.status || 401 });
     }
 
-    // 2) Fallback to Bearer Authorization Header
-    if (!uid || !company_code) {
-      const authHeader = request.headers.get("Authorization");
-      if (authHeader?.startsWith("Bearer ")) {
-        const token = authHeader.split("Bearer ")[1];
-        const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "";
-        try {
-          const decodedToken = await verifyFirebaseIdToken(token, projectId);
-          uid = decodedToken.uid;
-        } catch (e) {
-          console.error("Bearer token verify error:", e);
-        }
-      }
-    }
+    const uid = authResult.uid;
+    const userData = authResult.userData;
+    const company_code = userData.company_code;
 
-    if (!uid) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!company_code || !uid) {
+      return NextResponse.json({ error: "Company code missing" }, { status: 401 });
     }
 
     const adminDb = getAdminDb();
-
-    // Fetch caller user info from Firestore Users collection
-    const userDoc = await adminDb.collection("Users").doc(uid).get();
-    if (!userDoc.exists) {
-      return NextResponse.json({ error: "User profile not found" }, { status: 401 });
-    }
-
-    const userData = userDoc.data()!;
-    if (!company_code) {
-      company_code = userData.company_code || userData.company_code;
-    }
-
-    if (!company_code) {
-      return NextResponse.json({ error: "Company code missing" }, { status: 401 });
-    }
 
     const callerRank = userData.rank || "사원";
     const callerRole = userData.role || "user";

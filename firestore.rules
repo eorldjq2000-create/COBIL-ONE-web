@@ -200,6 +200,14 @@ service cloud.firestore {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
         allow create, update: if isAuthenticated() && belongsToCompany(companyCode) && canManageWarehouse() && request.resource.data.get('company_code', null) == getUserCompanyCode() && hasBranchAccess(request.resource.data.get('branch_id', null)) && validateInventoryListSchema(request.resource.data);
       }
+
+      match /Departments/{deptId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+      }
+
+      match /WORM_Audit_Logs/{logId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+      }
       
 
       
