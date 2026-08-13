@@ -5,13 +5,14 @@ export function useStockInOutTransaction() {
   const [submitting, setSubmitting] = useState(false);
   const apiFetch = useApiClient();
 
-  const executeStockTransaction = async (companyCode: string, userName: string, materialCode: string, qty: number, type: 'IN' | 'OUT') => {
+  const executeStockTransaction = async (company_code: string, userName: string, materialCode: string, qty: number, type: 'IN' | 'OUT', listId: string) => {
     setSubmitting(true);
     try {
       const res = await apiFetch('/api/inventory/stock-adjust', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          listId,
           materialCode,
           qty,
           type
@@ -29,3 +30,4 @@ export function useStockInOutTransaction() {
 
   return { submitting, executeStockTransaction };
 }
+

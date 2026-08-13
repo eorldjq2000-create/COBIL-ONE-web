@@ -39,6 +39,9 @@ function TopNavInner({ onOpenSearch, isSidebarOpen = true }: TopNavProps) {
       if (tab === 'transactions' || path.includes('/warehouse/transactions')) return [safeT('mod.warehouse', '스마트 창고 & 재고'), safeT('sub.warehouse.transactions', '입출고 내역')];
       if (tab === 'branch-transfer' || path.includes('/warehouse/branch-transfer')) return [safeT('mod.warehouse', '스마트 창고 & 재고'), safeT('sub.warehouse.transfer', '지점 간 재고이동')];
       if (tab === 'clients' || path.includes('/warehouse/clients')) return [safeT('mod.warehouse', '스마트 창고 & 재고'), safeT('sub.warehouse.clients', '거래처 관리')];
+      if (path.includes('/warehouse/lists/master')) return [safeT('mod.warehouse', '스마트 창고 & 재고'), safeT('sub.warehouse.master', '통합 품목대장 마스터')];
+      if (path.includes('/warehouse/shorts')) return [safeT('mod.warehouse', '스마트 창고 & 재고'), safeT('sub.warehouse.shorts', '재고 부족 리포트')];
+      if (path.includes('/warehouse/lists/')) return [safeT('mod.warehouse', '스마트 창고 & 재고'), safeT('sub.warehouse.detail', '개별 창고 상세')];
       return [safeT('mod.warehouse', '스마트 창고 & 재고'), safeT('sub.warehouse.dashboard', '재고 대시보드')];
     }
 

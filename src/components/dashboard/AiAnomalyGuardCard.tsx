@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { ShieldAlert, AlertTriangle, CheckCircle2, TrendingDown } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { collection, onSnapshot } from "firebase/firestore";
+import { collection, collectionGroup, query, where, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -26,28 +26,33 @@ export default function AiAnomalyGuardCard() {
     const compCode = appUser.company_code;
 
     // 1. 재고 미달 감지
-    const unsubInv = onSnapshot(collection(db, "Companies", compCode, "Inventory"), (snap) => {
+    const invQuery = query(
+      collectionGroup(db, "Items"),
+      where("company_code", "==", compCode),
+      where("status", "in", ["부족", "품절"])
+    );
+    const unsubInv = onSnapshot(invQuery, (snap) => {
       const newAnomalies: AnomalyItem[] = [];
       snap.docs.forEach(d => {
         const data = d.data();
-        const qty = Number(data.quantity || data.stock || 0);
-        const min = Number(data.min_threshold || 5);
-        if (qty < min) {
-          newAnomalies.push({
-            id: `inv-${d.id}`,
-            type: "inventory",
-            title: "재고 위험: 안전재고 미달 감지",
-            desc: `${data.item_name || '자재'} 수량이 ${qty}개로 안전재고(${min}개) 아래로 떨어졌습니다.`,
-            severity: qty === 0 ? "high" : "medium",
-            timestamp: "실시간 감지"
-          });
-        }
+        if (data.is_deleted === true) return;
+        const qty = Number(data.quantity || 0);
+        const safety = Number(data.safety_stock ?? 10);
+        newAnomalies.push({
+          id: `inv-${d.id}`,
+          type: "inventory",
+          title: "재고 위험: 안전재고 미달 감지",
+          desc: `${data.item_name || '자재'} 수량이 ${qty}개로 안전재고(${safety}개) 아래로 떨어졌습니다.`,
+          severity: qty === 0 ? "high" : "medium",
+          timestamp: "실시간 감지"
+        });
       });
       setLiveAnomalies(prev => {
         const others = prev.filter(a => a.type !== "inventory");
         return [...newAnomalies, ...others].slice(0, 5); // 최근 5건
       });
     });
+
 
     // 2. 고액 지출 감지
     const unsubCash = onSnapshot(collection(db, "Companies", compCode, "CashFlows"), (snap) => {

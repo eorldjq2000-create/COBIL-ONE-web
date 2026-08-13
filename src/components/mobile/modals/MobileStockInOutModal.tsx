@@ -1,16 +1,23 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, Camera, PackagePlus } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useStockInOutTransaction } from '@/hooks/useStockInOutTransaction';
 import MobileBarcodeScanner from '../MobileBarcodeScanner';
 import { toast } from 'sonner';
+import { db } from '@/lib/firebase';
+import { collection, query, where, getDocs } from 'firebase/firestore';
 
 interface QuickModalProps {
   isOpen: boolean;
   onClose: () => void;
+}
+
+interface WarehouseOption {
+  id: string;
+  list_name: string;
 }
 
 export function MobileStockInOutModal({ isOpen, onClose }: QuickModalProps) {
@@ -20,16 +27,60 @@ export function MobileStockInOutModal({ isOpen, onClose }: QuickModalProps) {
   const [materialCode, setMaterialCode] = useState('');
   const [qty, setQty] = useState('1');
   const [type, setType] = useState<'IN' | 'OUT'>('IN');
+  const [listId, setListId] = useState('');
+  const [warehouses, setWarehouses] = useState<WarehouseOption[]>([]);
+  const [loadingWarehouses, setLoadingWarehouses] = useState(false);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen || !appUser?.company_code) return;
+
+    let isMounted = true;
+    const fetchWarehouses = async () => {
+      setLoadingWarehouses(true);
+      try {
+        const q = query(
+          collection(db, "Companies", appUser.company_code, "Inventory_Lists"),
+          where("is_deleted", "==", false)
+        );
+        const snap = await getDocs(q);
+        if (!isMounted) return;
+
+        const list: WarehouseOption[] = snap.docs.map(doc => ({
+          id: doc.id,
+          list_name: doc.data().list_name || doc.id
+        }));
+
+        setWarehouses(list);
+        if (list.length > 0 && !listId) {
+          setListId(list[0].id);
+        }
+      } catch (err) {
+        console.error("Failed to load warehouses:", err);
+      } finally {
+        if (isMounted) setLoadingWarehouses(false);
+      }
+    };
+
+    fetchWarehouses();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [isOpen, appUser?.company_code]);
 
   if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!listId) {
+      toast.error(t('창고를 선택해주세요.'));
+      return;
+    }
     if (!materialCode || !appUser?.company_code) return;
 
     try {
-      await executeStockTransaction(appUser.company_code, appUser.user_name || "사용자", materialCode, Number(qty), type);
+      await executeStockTransaction(appUser.company_code, appUser.user_name || "사용자", materialCode, Number(qty), type, listId);
       toast.success(type === 'IN' ? t('자재 입고 및 Audit Log가 기록되었습니다.') : t('자재 출고 및 Audit Log가 기록되었습니다.'));
       onClose();
     } catch (err: any) {
@@ -54,6 +105,22 @@ export function MobileStockInOutModal({ isOpen, onClose }: QuickModalProps) {
             <div className="flex gap-2 p-1 bg-white/5 rounded-xl border border-white/10">
               <button type="button" onClick={() => setType('IN')} className={`flex-1 py-2 font-bold rounded-lg transition-all ${type === 'IN' ? 'bg-blue-600 text-white shadow-md' : 'text-neutral-400'}`}>{t('입고 (+)')}</button>
               <button type="button" onClick={() => setType('OUT')} className={`flex-1 py-2 font-bold rounded-lg transition-all ${type === 'OUT' ? 'bg-red-600 text-white shadow-md' : 'text-neutral-400'}`}>{t('출고 (-)')}</button>
+            </div>
+
+            <div>
+              <label className="text-neutral-400 block mb-1 font-bold">{t('담당 창고')}</label>
+              <select
+                value={listId}
+                onChange={e => setListId(e.target.value)}
+                className="w-full p-3 bg-neutral-900 border border-white/10 rounded-xl text-white outline-none focus:border-blue-500 font-bold"
+                required
+                disabled={loadingWarehouses}
+              >
+                <option value="" disabled>{loadingWarehouses ? t('창고 목록 로딩 중...') : t('창고를 선택하세요')}</option>
+                {warehouses.map(wh => (
+                  <option key={wh.id} value={wh.id}>{wh.list_name}</option>
+                ))}
+              </select>
             </div>
 
             <div>
@@ -82,3 +149,4 @@ export function MobileStockInOutModal({ isOpen, onClose }: QuickModalProps) {
     </>
   );
 }
+
