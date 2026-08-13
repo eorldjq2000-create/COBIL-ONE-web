@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
 
+import { getAdminDb } from '@/lib/firebase-admin';
+
 /**
  * COBIL-ONE Digital Stamp Registration API Route
  * RBAC Security Control:
@@ -15,9 +17,10 @@ export async function POST(req: NextRequest) {
     }
     const verifiedUid = authResult.uid;
     const verifiedRole = (authResult.userData.role || 'STAFF').toUpperCase();
+    const company_code = authResult.userData.company_code;
 
     const body = await req.json();
-    const { target_type, stamp_url, extracted_name } = body;
+    const { target_type, stamp_url, stamp_verified, extracted_name } = body;
 
     if (!stamp_url) {
       return NextResponse.json(
@@ -25,6 +28,8 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+
+    const adminDb = getAdminDb();
 
     // RBAC Security Gate: Corporate seal registration MUST be Admin or CEO (Check DB role, not body)
     if (target_type === 'CORPORATE') {
@@ -38,10 +43,28 @@ export async function POST(req: NextRequest) {
           { status: 403 }
         );
       }
+
+      if (!company_code) {
+        return NextResponse.json(
+          { success: false, error: '소속 회사 코드 정보가 없습니다.' },
+          { status: 400 }
+        );
+      }
+
+      await adminDb.collection('Companies').doc(company_code).update({
+        corporate_seal_url: stamp_url,
+        corporate_seal_updated_at: new Date().toISOString(),
+        corporate_seal_updated_by: verifiedUid,
+      });
+    } else {
+      // PERSONAL stamp target
+      await adminDb.collection('Users').doc(verifiedUid).update({
+        stamp_url,
+        ...(stamp_verified !== undefined ? { stamp_verified } : {}),
+        stamp_updated_at: new Date().toISOString(),
+      });
     }
 
-    // Simulate Atomic Firestore Update
-    // In production: await adminDb.collection('users').doc(user_uid).update({ stamp_url });
     return NextResponse.json({
       success: true,
       message: target_type === 'CORPORATE'

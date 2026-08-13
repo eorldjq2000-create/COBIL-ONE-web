@@ -1,63 +1,42 @@
-# 결재 시스템 긴급수정 3건 (반복폴링 / 결재자경로버그 / 대표단독결재)
+# 전자결재 도장(직인) 등록 실기능화 + 승인 애니메이션
 
 ## Context
-사장님이 실사용 중 발견한 3가지 문제:
-1. Vercel 로그에 가만히 켜두기만 해도 `HEAD /`, `HEAD /ko`가 3초마다 무한 반복 — 원인 조사 완료.
-2. `approval.service.ts`의 결재자 이름/직급 조회가 존재하지 않는 Firestore 경로를 봐서 항상 실패.
-3. "결재자를 아무도 지정 안 하고 올린" 문서가 영원히 대기 상태로 남음(그 특정 문서는 예전 검증로직 이전에 만들어진 거라 지금은 재발 안 함) — 하지만 그 과정에서 **1인 회사(결재자로 지정할 동료가 아예 없는 경우)는 지금도 결재 문서를 아예 못 올린다**는 진짜 기능 공백이 확인됨. 대표 혼자 결재받는 방식으로 해결하기로 함.
+
+`DigitalStampUploaderModal.tsx`(도장 이미지 업로드 + AI 배경제거(누끼) + OCR 이름대조 + SVG 자동생성)는 완전히 잘 만들어진 UI입니다. 문제는 저장 단계뿐입니다:
+
+1. `src/app/api/workflow/stamp/register/route.ts` — 실제 Firestore 쓰기 코드가 **주석 처리**되어 있고(`// In production: await adminDb.collection('users').doc(user_uid).update({ stamp_url });`), 그냥 `success: true` 가짜 응답만 리턴합니다.
+2. `src/components/approval/ApprovalSidebar.tsx`의 `handleSaveStamp`(57-73번 줄)가 보완용으로 직접 쓰는 클라이언트 코드도 `doc(db, "Companies", appUser.company_code, "Users", appUser.uid)`라는 **존재하지 않는 하위컬렉션 경로**입니다(실제 스키마는 `Users`가 최상위 컬렉션). 게다가 `firestore.rules` 최상단의 전역 규칙(`allow write: if false`)에 막혀서 이 경로가 맞았어도 실패했을 겁니다. 이건 API-first 원칙(`AGENTS.md`)에도 어긋나는 클라이언트 직접쓰기입니다 — 삭제 대상.
+
+한번 저장이 되면, `WorkflowApprovalStampBox.tsx`(결재란 UI)는 이미 `appUser?.stamp_url`을 정상적으로 참조하도록 짜여있어서(`ApprovalDocTable.tsx:251,265`) **추가 수정 없이 자동으로 도장이 표시됩니다** — `appUser`가 `Users/{uid}` 문서의 실시간 구독(onSnapshot)이기 때문입니다.
+
+**추가 요청**: 결재 승인 시 도장이 찍히는 순간 간단한 애니메이션 효과.
 
 ## 목표
 
-### 1. 무한 폴링 수정 — `src/hooks/useOfflineSyncQueue.ts`
-**원인**: `MainLayout.tsx`가 이 훅을 두 곳(사이드바 관련 훅 경유, `SyncCenterBanner`)에서 각각 독립적으로 마운트합니다. 각 인스턴스가 자기만의 `BroadcastChannel('offline_sync_channel')`을 열고 리더 선출을 하는데, `BroadcastChannel`은 같은 탭 안의 "다른 인스턴스"에게도 메시지를 전달합니다. 그래서 인스턴스 A가 리더가 되며 보낸 HEARTBEAT를 인스턴스 B가 받아 `setIsLeader(false)`하고 3초 뒤 재선출을 예약하는데, 이 재선출도 다시 HEARTBEAT를 쏘고 서로한테 반사되는 핑퐁이 무한 반복됩니다. 이 훅의 메인 `useEffect`(18-117번 줄)가 `[isLeader]`를 의존성으로 갖고 있어서, `isLeader`가 바뀔 때마다 effect 전체가 재실행되고 그 안의 `syncServerTime()`(46-61번 줄, `fetch(window.location.origin, {method:"HEAD"})`)도 매번 다시 호출됩니다. 이게 로그에서 본 3초마다의 `HEAD /` 요청의 정체입니다.
+### 1. 도장 등록 서버 API 실제 저장 — `src/app/api/workflow/stamp/register/route.ts`
+- `// In production: ...` 주석 처리된 라인을 실제 코드로 교체하세요: 인증된 요청자 본인의 `Users/{uid}` 문서(최상위 컬렉션, `Companies` 하위 아님)에 대해 `target_type`에 따라 다르게 저장하세요.
+  - `target_type === 'PERSONAL'`: 요청자 본인의 `Users/{verifiedUid}` 문서에 `stamp_url`, `stamp_verified`(OCR 검증 여부, body에 있으면 반영), `stamp_updated_at` 필드를 `update()`.
+  - `target_type === 'CORPORATE'`: 이미 위에서 `ADMIN`/`CEO`/`MASTER` 권한 검증을 통과한 요청이므로, 회사 문서(`Companies/{company_code}`)에 `corporate_seal_url` 필드를 `update()`. `company_code`는 `verifyUser` 결과의 Firestore 유저 데이터에서 가져오세요(이 라우트는 지금 `verifyUser(req)`를 이미 쓰고 있으니 `authResult.userData.company_code`를 그대로 활용하면 됩니다).
+- 이 라우트는 이미 `getAdminDb()` 등 필요한 임포트가 없을 수 있으니 필요한 걸 추가하세요.
 
-**수정**:
-- 메인 `useEffect`의 의존성 배열에서 `isLeader`를 제거하고(`[]`로), effect 내부에서 `isLeader`의 최신값이 필요한 곳(`handleOnline`, `handleVisibilityChange`의 `if (isLeader) flushQueue()` 부분)은 `useRef`로 최신값을 추적해서 읽으세요(예: `const isLeaderRef = useRef(false); ... setIsLeader(v) 대신 isLeaderRef.current = v; setIsLeader(v);` 처럼 ref와 state를 같이 갱신하고, 콜백 안에서는 `isLeaderRef.current`를 읽게 하세요). 이렇게 하면 리더 선출 로직 자체(BroadcastChannel, HEARTBEAT, syncServerTime)는 마운트 시 한 번만 실행되고, `isLeader` state가 바뀌어도 effect가 재실행되지 않습니다.
-- **추가로**, 이 훅이 페이지당 2번 이상 중복 마운트되는 구조 자체도 정리하세요: `MainLayout.tsx`가 `useOfflineSyncQueue()`를 한 번만 호출하고 그 결과를 React Context로 감싸서, `useSidebarWarehouse`/`SyncCenterBanner` 등 필요한 곳은 이 Context를 구독하도록 바꾸세요(새 Context 파일을 만들거나 기존 적절한 Context에 합류시키세요 — 코드베이스 구조 보고 판단). 이렇게 하면 `BroadcastChannel`/리더선출/오프라인큐가 앱 전체에서 정확히 1개만 존재하게 됩니다.
+### 2. 클라이언트 직접쓰기 제거 — `src/components/approval/ApprovalSidebar.tsx`
+- `handleSaveStamp`에서 서버 API 호출(1번, `/api/workflow/stamp/register`) 이후에 있는 "2. Firestore 유저 원장 문서에 stamp_url 업데이트" 블록(잘못된 경로로 직접 `updateDoc`하는 코드)을 **완전히 삭제**하세요. 서버 API가 이미 저장을 전담하므로 클라이언트가 다시 쓸 필요가 없습니다.
+- 저장 성공 후에는 `appUser`가 실시간 구독 중이므로 별도 로컬 상태 갱신 없이도 화면에 자동 반영됩니다 — 그래도 성공 toast는 그대로 유지하세요.
 
-### 2. 결재자 정보 조회 경로 수정 — `src/services/approval.service.ts`
-`resolveApproverAuth` 함수(55-87번 줄) 안의 `db.collection('Companies').doc(companyCode).collection('Users').doc(approverUid)`는 존재하지 않는 경로입니다(실제 스키마는 `Users`가 최상위 컬렉션). `db.collection('Users').doc(approverUid)`로 고치고, 조회한 문서의 `company_code`가 인자로 받은 `companyCode`와 일치하는지 확인하는 방어 코드를 추가하세요(테넌트 격리 — 다른 회사 유저 문서를 잘못 읽지 않도록).
-
-### 3. 대표 단독결재 — 결재자 없는 1인 회사도 결재 가능하게
-**서버**: `src/services/approval.service.ts`의 `createRequest` 함수(10-44번 줄)에서, `payload.approval_line`이 비어있거나(`undefined` 또는 `length===0`) `is_enterprise_auto`가 아닌 일반 결재 문서인 경우, 저장 직전에 해당 회사의 대표를 조회해서 자동으로 결재선에 1명짜리로 채워 넣으세요:
-```typescript
-if ((!payload.approval_line || payload.approval_line.length === 0) && !payload.is_enterprise_auto && payload.doc_type !== '휴가신청서') {
-  const ceoSnap = await db.collection('Users')
-    .where('company_code', '==', companyCode)
-    .where('rank', '==', '대표')
-    .limit(1).get();
-  let ceo = ceoSnap.docs[0];
-  if (!ceo) {
-    const masterSnap = await db.collection('Users')
-      .where('company_code', '==', companyCode)
-      .where('role', '==', 'master')
-      .limit(1).get();
-    ceo = masterSnap.docs[0];
-  }
-  if (ceo) {
-    payload.approval_line = [{
-      uid: ceo.id,
-      name: ceo.data().user_name || '대표',
-      rank: ceo.data().rank || '대표',
-      status: 'PENDING'
-    }];
-  }
-}
-```
-(정확한 필드명/조건은 기존 코드 컨벤션에 맞춰 다듬으세요 — 위는 의도 설명용 예시입니다.) 회사에 대표/master가 아예 없는 극단적인 경우엔 기존처럼 빈 결재선으로 두거나(그러면 클라이언트가 에러를 보여줌) 에러를 리턴해도 됩니다.
-
-**클라이언트**: `src/components/approval/ApprovalFormModal.tsx`의 `handleSubmit`(121번 줄 부근) 안 "최소 1명 이상의 결재권자를 지정해주세요" 하드블록(135-139번 줄)을 완화하세요 — `availableStaff`가 비어있는 경우(선택할 동료가 아예 없는 1인 회사 상황)에는 에러 대신 그대로 제출을 진행시키고, 제출 전 안내 문구("결재자를 지정하지 않으면 대표님 단독 승인으로 처리됩니다" 등)를 보여주세요. `availableStaff`에 사람이 있는데도 아무도 선택 안 하고 제출하려는 경우는 기존처럼 에러를 유지해도 되고(실수 방지), 그 판단은 자연스럽게 다듬으세요.
+### 3. 승인 시 도장 애니메이션 — `src/components/workflow/WorkflowApprovalStampBox.tsx`
+- 새 dependency 추가하지 마세요(이 프로젝트는 이미 `tailwindcss-animate` 기반 `animate-in` 클래스를 코드베이스 전체에서 쓰고 있습니다 — 같은 관례를 따르세요).
+- 각 결재 단계(`step`)가 `status === 'APPROVED'`이고 도장 이미지(`stamp_url`)가 있는 칸에, 도장이 "쾅" 찍히는 느낌의 CSS 애니메이션을 추가하세요: 예를 들어 처음엔 확대되고 투명한 상태(`scale-150 opacity-0`)에서 짧게(150~250ms) 축소되며 나타나는(`scale-100 opacity-100`) 효과에, 살짝 회전(rotate) 임팩트를 주는 바운스 이징을 적용하세요. `tailwind.config.ts`(또는 해당 설정 파일)에 커스텀 keyframe이 필요하면 추가하되, 기존 `animate-in`/`zoom-in` 계열과 충돌하지 않게 이름을 지으세요(예: `stamp-slam`).
+- **중요**: 이 애니메이션은 컴포넌트가 처음 마운트될 때(과거에 이미 승인된 문서를 다시 열어봤을 때)마다 매번 재생되면 어색합니다 — 방금 승인이 "새로 일어난" 경우에만 재생되도록, `status`가 `PENDING`/`RESERVED`에서 `APPROVED`로 "바뀌는 순간"을 감지해서(예: 이전 status를 `useRef`나 `useState`로 추적) 그때만 애니메이션 클래스를 붙이세요. 이미 승인 완료 상태로 처음부터 렌더링된 경우에는 애니메이션 없이 바로 도장이 보이면 됩니다.
 
 ## 하지 말 것
-- 오늘 다른 배치(PIN/사번/매트릭스, 도장+애니메이션, EDI856, VAT, 캐리어, trade파이프라인, MBO)는 이 배치와 무관하니 건드리지 마세요.
-- `resolveApproverAuth`의 지점장 대리결재/HQ 관리자 직권승인/24시간 타임아웃 로직 자체는 바꾸지 마세요 — 경로만 고치는 겁니다.
-- `/api/companies/branches`의 500 에러는 이 배치 범위 밖입니다(원인 미확정, 별도 조사 필요).
+- 다른 배치(PIN/사번/매트릭스, EDI856, VAT, 캐리어, trade파이프라인, MBO, branches 500 조사)는 이 배치에서 건드리지 마세요.
+- `WorkflowApprovalStampBox`의 기존 props/구조(SKIPPED/RESERVED/REJECTED 표시 등)는 그대로 유지하세요 — APPROVED 칸에 애니메이션만 추가하는 겁니다.
 - `--no-verify` 쓰지 마세요. 커밋하지 마세요.
 
 ## 검증
 1. `npx tsc --noEmit`, `npx eslint --max-warnings=0`.
 2. `npm run build` 통과.
-3. `useOfflineSyncQueue` 훅이 앱 전체에서 정확히 1개 인스턴스만 생성되는지, 리더선출 로직이 마운트 시 한 번만 도는지 코드로 확인.
-4. `approval.service.ts`의 `resolveApproverAuth`가 올바른 경로를 쓰는지 확인.
-5. 결재자를 아무도 선택하지 않고 기안을 제출했을 때 서버가 자동으로 대표를 결재선에 채우는지, 그 결과 문서가 대표의 "결재 대기" 목록에 정상적으로 나타나는지 코드로 확인.
+3. 도장 등록 API가 실제로 Firestore에 쓰는지(주석이 진짜 코드로 바뀌었는지), 본인 문서만 수정 가능한지(PERSONAL) / 관리자만 법인인감 수정 가능한지(CORPORATE) 코드로 확인.
+4. `ApprovalSidebar.tsx`의 잘못된 경로 클라이언트 쓰기 코드가 삭제됐는지 확인.
+5. 애니메이션이 "새로 승인되는 순간"에만 재생되고, 이미 승인된 문서를 다시 열 때는 재생 안 되는지 로직으로 확인.
 6. 결과 보고: 변경된 파일과 각각 무엇이 바뀌었는지 요약.

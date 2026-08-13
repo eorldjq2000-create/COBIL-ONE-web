@@ -23,8 +23,6 @@ interface ApprovalSidebarProps {
 }
 
 import { toast } from 'sonner';
-import { doc, updateDoc } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
 
 export default function ApprovalSidebar({
   activeCategory,
@@ -46,7 +44,7 @@ export default function ApprovalSidebar({
 
     setIsSavingStamp(true);
     try {
-      // 1. API 호출로 권한 검증 및 직인 등록 처리
+      // 1. API 호출로 권한 검증 및 직인 등록 처리 (서버에서 DB 저장 전담)
       const res = await fetch("/api/workflow/stamp/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -55,6 +53,7 @@ export default function ApprovalSidebar({
           user_role: appUser.role || "STAFF",
           target_type: "PERSONAL",
           stamp_url: stampUrl,
+          stamp_verified: metadata.isOcrVerified,
           extracted_name: metadata.extractedText,
         }),
       });
@@ -63,14 +62,6 @@ export default function ApprovalSidebar({
         const errJson = await res.json();
         throw new Error(errJson.error || "직인 등록 실패");
       }
-
-      // 2. Firestore 유저 원장 문서에 stamp_url 업데이트
-      const userRef = doc(db, "Companies", appUser.company_code, "Users", appUser.uid);
-      await updateDoc(userRef, {
-        stamp_url: stampUrl,
-        stamp_verified: metadata.isOcrVerified,
-        updated_at: new Date().toISOString(),
-      });
 
       toast.success("전자 직인/도장 이미지가 성공적으로 반영되었습니다!");
       setShowStampModal(false);

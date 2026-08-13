@@ -29,6 +29,23 @@ export default function WorkflowApprovalStampBox({
   const isCompleted = docStatus === 'APPROVED' || docStatus === 'COMPLETED';
   const isRejected = docStatus === 'REJECTED';
 
+  // 이전 steps 의 status 목록을 추적하여 "새로 승인된" step만 애니메이션을 부여합니다.
+  const prevStatusesRef = React.useRef<string[]>([]);
+  const newlyApprovedIndicesRef = React.useRef<Set<number>>(new Set());
+
+  React.useEffect(() => {
+    const prev = prevStatusesRef.current;
+    if (prev.length > 0) {
+      steps.forEach((step, idx) => {
+        const prevStatus = prev[idx];
+        if (prevStatus && prevStatus !== 'APPROVED' && step.status === 'APPROVED') {
+          newlyApprovedIndicesRef.current.add(idx);
+        }
+      });
+    }
+    prevStatusesRef.current = steps.map((s) => s.status);
+  }, [steps]);
+
   return (
     <div className="w-full bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl text-slate-100 font-sans">
       {/* Header */}
@@ -81,28 +98,32 @@ export default function WorkflowApprovalStampBox({
             {/* Stamp / Seal Image Stamping Row */}
             <tr className="h-20 bg-slate-950">
               <td className="border border-slate-700 py-1 font-medium bg-slate-800/40 text-slate-400">서명/인</td>
-              {steps.map((step, idx) => (
-                <td key={idx} className="border border-slate-700 p-1 relative align-middle">
-                  {step.status === 'APPROVED' ? (
-                    <div className="flex flex-col items-center justify-center h-full">
-                      {step.stamp_url ? (
-                        <div className="w-14 h-14 relative flex items-center justify-center">
-                          <img
-                            src={step.stamp_url}
-                            alt={`${step.approver_name} 도장`}
-                            className="max-w-full max-h-full object-contain filter drop-shadow-[0_0_2px_rgba(220,38,38,0.5)]"
-                          />
-                        </div>
-                      ) : (
-                        <div className="w-12 h-12 rounded-full border-2 border-red-600 flex items-center justify-center text-[10px] font-bold text-red-500 font-serif rotate-[-12deg]">
-                          {step.approver_name}인
-                        </div>
-                      )}
-                      {step.approved_at && (
-                        <span className="text-[9px] text-slate-400 font-mono mt-0.5">{step.approved_at}</span>
-                      )}
-                    </div>
-                  ) : step.status === 'SKIPPED' ? (
+              {steps.map((step, idx) => {
+                const isNewlyApproved = newlyApprovedIndicesRef.current.has(idx);
+                const animClass = isNewlyApproved ? 'animate-stamp-slam' : '';
+
+                return (
+                  <td key={idx} className="border border-slate-700 p-1 relative align-middle">
+                    {step.status === 'APPROVED' ? (
+                      <div className={`flex flex-col items-center justify-center h-full ${animClass}`}>
+                        {step.stamp_url ? (
+                          <div className="w-14 h-14 relative flex items-center justify-center">
+                            <img
+                              src={step.stamp_url}
+                              alt={`${step.approver_name} 도장`}
+                              className="max-w-full max-h-full object-contain filter drop-shadow-[0_0_2px_rgba(220,38,38,0.5)]"
+                            />
+                          </div>
+                        ) : (
+                          <div className="w-12 h-12 rounded-full border-2 border-red-600 flex items-center justify-center text-[10px] font-bold text-red-500 font-serif rotate-[-12deg]">
+                            {step.approver_name}인
+                          </div>
+                        )}
+                        {step.approved_at && (
+                          <span className="text-[9px] text-slate-400 font-mono mt-0.5">{step.approved_at}</span>
+                        )}
+                      </div>
+                    ) : step.status === 'SKIPPED' ? (
                     <div className="flex flex-col items-center justify-center h-full">
                       <div className="w-12 h-12 rounded-full border-2 border-purple-500 flex items-center justify-center text-[9px] font-bold text-purple-400 font-serif rotate-[-6deg]">
                         대리/직권
@@ -128,10 +149,11 @@ export default function WorkflowApprovalStampBox({
                     <span className="text-slate-600 text-xs italic">대기중</span>
                   )}
                 </td>
-              ))}
-            </tr>
-          </tbody>
-        </table>
+              );
+            })}
+          </tr>
+        </tbody>
+      </table>
       </div>
 
       {/* WORM SHA-256 Integrity Hash Watermark */}
