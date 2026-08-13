@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb, getAdminApp } from "@/lib/firebase-admin";
 import { verifyUser } from "@/lib/api-auth";
+import { checkWritePermission } from "@/utils/permissions";
 import { getMessaging } from 'firebase-admin/messaging';
 
 export async function POST(req: NextRequest) {
@@ -12,26 +13,32 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: error || "Unauthorized" }, { status: 401 });
     }
     
-    const companyCode = userData.company_code;
+    const company_code = userData.company_code;
 
-    if (!companyCode || !itemIds || !Array.isArray(itemIds)) {
+    if (!company_code || !itemIds || !Array.isArray(itemIds)) {
       return NextResponse.json({ error: "Missing required fields or invalid itemIds" }, { status: 400 });
     }
 
     const adminDb = getAdminDb();
     const adminApp = getAdminApp();
 
-    const jobId = adminDb.collection("Companies").doc(companyCode).collection("BatchJobs").doc().id;
+    const canApprove = userData.role === 'master' || userData.role === 'admin'
+      || await checkWritePermission(uid, company_code, 'canWriteFinance', adminDb);
+    if (!canApprove) {
+      return NextResponse.json({ error: "전표 승인/반려 권한이 없습니다. (권한: canWriteFinance)" }, { status: 403 });
+    }
+
+    const jobId = adminDb.collection("Companies").doc(company_code).collection("BatchJobs").doc().id;
     
     // Create job doc
-    const jobRef = adminDb.collection("Companies").doc(companyCode).collection("BatchJobs").doc(jobId);
+    const jobRef = adminDb.collection("Companies").doc(company_code).collection("BatchJobs").doc(jobId);
     await jobRef.set({
       id: jobId,
       action,
       totalItems: itemIds.length,
       processedItems: 0,
       status: "PENDING",
-      createdAt: new Date().toISOString(),
+      created_at: new Date().toISOString(),
       createdBy: uid
     });
 
@@ -43,7 +50,7 @@ export async function POST(req: NextRequest) {
         let processed = 0;
         let batch = adminDb.batch();
         for (const id of itemIds) {
-          const docRef = adminDb.collection("Companies").doc(companyCode).collection("JournalEntries").doc(id);
+          const docRef = adminDb.collection("Companies").doc(company_code).collection("JournalEntries").doc(id);
           batch.update(docRef, { 
             status: action === 'APPROVE' ? 'APPROVED' : 'REJECTED',
             updated_at: new Date().toISOString()
