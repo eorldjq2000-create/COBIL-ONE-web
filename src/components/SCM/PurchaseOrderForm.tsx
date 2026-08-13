@@ -84,7 +84,7 @@ export default function PurchaseOrderForm({ suppliers, onCreate, onClose }: Purc
     if (!appUser?.company_code) return
     const fetchStaff = async () => {
       try {
-        const q = query(collection(db, "Users"), where("company_code", "==", appUser.company_code))
+        const q = query(collection(db, "Users"), where("company_code", "==", appUser.company_code), where("is_approved", "==", true))
         const snap = await getDocs(q)
         const staff = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter((s: any) => {
           // Filter out self

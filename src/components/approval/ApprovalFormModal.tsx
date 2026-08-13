@@ -64,7 +64,7 @@ export default function ApprovalFormModal({
     setIdempotencyKey(crypto.randomUUID());
     const fetchStaff = async () => {
       try {
-        const q = query(collection(db, "Users"), where("company_code", "==", appUser.company_code));
+        const q = query(collection(db, "Users"), where("company_code", "==", appUser.company_code), where("is_approved", "==", true));
         const snap = await getDocs(q);
         const staff = snap.docs.map(d => ({ id: d.id, ...d.data() } as any)).filter((s: any) => {
           if (s.id === appUser.uid) return false;

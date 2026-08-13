@@ -28,6 +28,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Company code missing" }, { status: 401 });
     }
 
+    if (userData.is_approved !== true) {
+      return NextResponse.json({ error: "미승인 계정은 발주 결재를 수행할 수 없습니다." }, { status: 403 });
+    }
+
     const adminDb = getAdminDb();
 
     const callerRank = userData.rank || "사원";

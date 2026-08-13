@@ -87,6 +87,10 @@ export const approvalService = {
         throw new Error('타 회사의 사용자 문서입니다.');
       }
 
+      if (approverData.is_approved !== true) {
+        throw new Error('미승인 계정은 결재를 수행할 수 없습니다.');
+      }
+
       const approverRank: RankType = (approverData.rank as RankType) || '사원';
       const approverBranch = approverData.branch || '';
       const approverRole = approverData.role || 'STAFF';
