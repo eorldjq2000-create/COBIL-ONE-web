@@ -3,6 +3,7 @@ import { getAdminDb } from "@/lib/firebase-admin";
 import { verifyFirebaseIdToken } from "@/lib/verify-firebase-token";
 import { cookies } from "next/headers";
 import { handleScmAction } from "@/services/scm/scm.service";
+import { checkWritePermission } from "@/utils/permissions";
 
 function normalizeAction(action: string): string {
   const actionMap: Record<string, string> = {
@@ -65,6 +66,19 @@ export async function POST(request: Request) {
     }
 
     const action = normalizeAction(rawAction);
+
+    const SENSITIVE_ACTION_PERMISSIONS: Record<string, string> = {
+      CREATE_WORKORDER: 'canWriteProduction',
+      CFO_RESOLVE_AUDIT: 'canWriteFinance',
+    };
+
+    const requiredPermission = SENSITIVE_ACTION_PERMISSIONS[action];
+    if (requiredPermission && userRole !== 'master' && userRole !== 'admin') {
+      const canProceed = await checkWritePermission(uid, company_code, requiredPermission as any, adminDb);
+      if (!canProceed) {
+        return NextResponse.json({ error: `이 작업을 수행할 권한이 없습니다. (필요 권한: ${requiredPermission})` }, { status: 403 });
+      }
+    }
 
     // [FaaS RLS 가드레일]: 요청 페이로드에 타 테넌트의 회사코드가 인입되거나 접근 시 차단
     if (payload?.company_code && payload.company_code !== company_code) {
