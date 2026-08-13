@@ -4,7 +4,7 @@ export interface TrackingResult {
   status: "REGISTERED" | "IN_TRANSIT" | "OUT_FOR_DELIVERY" | "DELIVERED" | "EXCEPTION";
   statusText: string;
   location?: string;
-  updatedAt: string;
+  updated_at: string;
 }
 
 /**
@@ -20,7 +20,7 @@ export async function trackDhlShipment(trackingNumber: string, apiKey?: string):
       status: "IN_TRANSIT",
       statusText: "DHL 해외 계류장 출고 완료 (시뮬레이션)",
       location: "DHL Frankfurt Hub",
-      updatedAt: now,
+      updated_at: now,
     };
   }
 
@@ -39,7 +39,7 @@ export async function trackDhlShipment(trackingNumber: string, apiKey?: string):
       status: statusStr.includes("DELIVERED") ? "DELIVERED" : "IN_TRANSIT",
       statusText: shipment?.status?.description || "배송 중",
       location: shipment?.status?.location?.address?.addressLocality || "DHL Hub",
-      updatedAt: now,
+      updated_at: now,
     };
   } catch (err: any) {
     console.warn("[DHL Tracking Error]", err.message);
@@ -48,7 +48,7 @@ export async function trackDhlShipment(trackingNumber: string, apiKey?: string):
       trackingNumber,
       status: "IN_TRANSIT",
       statusText: "배송 정보 조회 지연 (API Fallback)",
-      updatedAt: now,
+      updated_at: now,
     };
   }
 }

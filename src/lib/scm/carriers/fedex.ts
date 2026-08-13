@@ -12,7 +12,7 @@ export async function trackFedexShipment(trackingNumber: string, apiKey?: string
       status: "IN_TRANSIT",
       statusText: "FedEx 글로벌 허브 통과 (시뮬레이션)",
       location: "FedEx Memphis Hub",
-      updatedAt: now,
+      updated_at: now,
     };
   }
 
@@ -37,7 +37,7 @@ export async function trackFedexShipment(trackingNumber: string, apiKey?: string
       status: trackDetails?.latestStatusDetail?.code === "DL" ? "DELIVERED" : "IN_TRANSIT",
       statusText: trackDetails?.latestStatusDetail?.description || "운송 중",
       location: trackDetails?.latestStatusDetail?.scanLocation?.city || "FedEx Hub",
-      updatedAt: now,
+      updated_at: now,
     };
   } catch (err: any) {
     console.warn("[FedEx Tracking Error]", err.message);
@@ -46,7 +46,7 @@ export async function trackFedexShipment(trackingNumber: string, apiKey?: string
       trackingNumber,
       status: "IN_TRANSIT",
       statusText: "배송 정보 조회 지연 (API Fallback)",
-      updatedAt: now,
+      updated_at: now,
     };
   }
 }

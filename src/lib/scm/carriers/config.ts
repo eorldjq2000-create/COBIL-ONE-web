@@ -1,10 +1,12 @@
 import crypto from 'crypto'
-import { db } from '@/lib/firebase'
-import { doc, getDoc } from 'firebase/firestore'
 
-const MASTER_SECRET = process.env.CARRIER_ENCRYPTION_SECRET;
-if (!MASTER_SECRET) {
-  throw new Error('CARRIER_ENCRYPTION_SECRET is not configured');
+
+function getMasterSecret(): string {
+  const secret = process.env.CARRIER_ENCRYPTION_SECRET;
+  if (!secret) {
+    throw new Error('CARRIER_ENCRYPTION_SECRET is not configured');
+  }
+  return secret;
 }
 
 /**
@@ -13,7 +15,7 @@ if (!MASTER_SECRET) {
 export function encryptCarrierKey(plainText: string): string {
   if (!plainText) return ''
   const iv = crypto.randomBytes(16)
-  const key = crypto.scryptSync(MASTER_SECRET, 'salt', 32)
+  const key = crypto.scryptSync(getMasterSecret(), 'salt', 32)
   const cipher = crypto.createCipheriv('aes-256-cbc', key, iv)
   let encrypted = cipher.update(plainText, 'utf8', 'hex')
   encrypted += cipher.final('hex')
@@ -25,7 +27,7 @@ export function decryptCarrierKey(encryptedText: string): string {
   try {
     const [ivHex, cipherHex] = encryptedText.split(':')
     const iv = Buffer.from(ivHex, 'hex')
-    const key = crypto.scryptSync(MASTER_SECRET, 'salt', 32)
+    const key = crypto.scryptSync(getMasterSecret(), 'salt', 32)
     const decipher = crypto.createDecipheriv('aes-256-cbc', key, iv)
     let decrypted = decipher.update(cipherHex, 'hex', 'utf8')
     decrypted += decipher.final('utf8')
@@ -36,13 +38,17 @@ export function decryptCarrierKey(encryptedText: string): string {
   }
 }
 
-export async function getTenantCarrierKey(companyId: string, carrierCode: 'dhl' | 'fedex'): Promise<string> {
+export async function getTenantCarrierKey(
+  companyId: string,
+  carrierCode: 'dhl' | 'fedex',
+  adminDb: FirebaseFirestore.Firestore
+): Promise<string> {
   try {
-    const docRef = doc(db, 'Companies', companyId, 'Settings', 'APIs')
-    const snap = await getDoc(docRef)
-    if (!snap.exists()) return ''
+    const docRef = adminDb.collection('Companies').doc(companyId).collection('Settings').doc('APIs')
+    const snap = await docRef.get()
+    if (!snap.exists) return ''
     const data = snap.data()
-    const rawKey = data.carrier_apis?.[carrierCode]?.api_key || ''
+    const rawKey = data?.carrier_apis?.[carrierCode]?.api_key || ''
     return decryptCarrierKey(rawKey)
   } catch (err) {
     console.error('getTenantCarrierKey Error:', err)

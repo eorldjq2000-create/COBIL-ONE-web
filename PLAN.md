@@ -1,38 +1,45 @@
-# EDI856 SFTP — 수동모드 완성 + 관리자 토글로 자동전환
+# 물류 캐리어(DHL/FedEx) 국제배송 조회 — 수동모드 완성 + 회사별 API키로 자동전환
 
 ## Context
-"EDI 856 받기" 버튼(`src/components/sales/frames/SalesShipmentFrame.tsx:152-167`)이 실제 ASN 생성기(`src/lib/scm/edi856.ts`의 `generateEdi856AsnText`)도, 서버 라우트(`src/app/api/scm/edi856/sftp/route.ts`)도 안 쓰고 자기 안에서 하드코딩된 텍스트(날짜 `20260805` 리터럴 포함, 품목 정보 없음)를 만들어 다운로드합니다. 서버 라우트 자체도 SFTP 연결이 주석 처리된 가짜 스텁이고 인증도 없습니다.
+`src/app/api/logistics/carriers/route.ts`(DHL/FedEx/한국우편 조회 라우터)와 `src/lib/scm/carriers/{dhl,fedex,koreaPost,config}.ts`는 이미 어느 정도 만들어져 있지만 완전히 orphan입니다 — 이걸 호출하는 UI가 코드베이스 어디에도 없습니다. 게다가 인증도 없고, 전역 `process.env.DHL_API_KEY`/`FEDEX_API_KEY`만 참조합니다.
 
-**사장님 결정**: "배송/출하 정보를 거래처에 사전 통지하는 문서"(ASN) 맞음. 지금 거래처 SFTP 서버가 없으니 우선 수동모드(파일 다운로드)로 완성하고, 관리자가 나중에 SFTP 정보를 입력하면 자동 전송으로 전환. 택배추적 기능(`src/app/api/external-apis/tracking/route.ts`, `system_config/global_apis` 문서의 `tracking_enabled` 토글)과 동일한 패턴을 따릅니다.
+회사별 API키를 위한 암호화 인프라(`src/lib/scm/carriers/config.ts`의 `encryptCarrierKey`/`decryptCarrierKey`/`getTenantCarrierKey`, `Companies/{cc}/Settings/APIs.carrier_apis` 스키마)는 이미 설계되어 있는데, **`getTenantCarrierKey`가 서버 라우트에서 쓰라고 만든 함수인데 클라이언트 Firestore SDK(`@/lib/firebase`의 `db`)를 쓰고 있어서** 서버 API 라우트 컨텍스트에서 제대로 동작 안 합니다(인증 컨텍스트가 없어서 보안규칙에 막히거나 예기치 않게 실패). 그리고 `carriers/route.ts`는 이 함수를 아예 호출하지도 않습니다.
+
+**사장님 결정**: 살려두고 지금은 수동으로 쓸 수 있게, 나중에 관리자가 API키 넣으면 자동 전환. 기존 국내택배 조회 기능(`ParcelTrackingModal.tsx`, `/api/external-apis/tracking`)과 똑같은 수동모드 패턴(관리자가 API 미설정 시 공식 조회 사이트 링크로 안내)을 따릅니다.
 
 ## 목표
 
-### 1. `src/app/api/scm/edi856/sftp/route.ts` — 재작성
-- **인증 추가**: `verifyUser(req)`로 인증하세요. `company_code`는 인증 결과에서 가져오세요(요청 바디의 값 신뢰 금지).
-- **요청 형식 변경**: 클라이언트가 `header`/`items`를 직접 만들어 보내지 말고, `{ orderId }`만 보내게 하세요. 서버가 `Companies/{company_code}/SalesOrders/{orderId}` 문서와 그 하위 `Items` 서브컬렉션(`useSalesOrders.ts:166` 참고 — 이미 이 경로로 품목을 조회하는 코드가 있습니다)을 직접 조회해서 `Edi856AsnHeader`/`Edi856AsnItem[]`를 구성하세요. 날짜는 실제 출하일자(`ship_date`)를 쓰세요, 하드코딩 금지.
-- **관리자 토글 확인**: `system_config/global_apis` 문서(택배추적 기능과 동일한 위치)에서 `edi856_sftp_enabled`, `edi856_sftp_host`, `edi856_sftp_port`, `edi856_sftp_username`, `edi856_sftp_password_encrypted`(또는 기존 코드베이스에 이미 있는 암호화 방식을 재사용) 필드를 읽으세요.
-  - `edi856_sftp_enabled`가 false/미설정이면: `generateEdi856AsnText()`로 ASN 텍스트만 생성해서 `{ success: true, mode: 'manual', ediText }`로 응답하세요(실제 SFTP 시도 안 함).
-  - `edi856_sftp_enabled`가 true면: `ssh2-sftp-client` 패키지(`npm install ssh2-sftp-client @types/ssh2-sftp-client` 필요, package.json에 추가)로 실제 연결해서 생성된 ASN 텍스트를 원격 서버에 업로드하세요. 성공 시 `{ success: true, mode: 'auto', ediText }`, 실패 시 기존의 3회 재시도 로직은 유지하되 이번엔 진짜로 연결을 시도하게 만드세요(주석 처리된 `sftpClient.connect(...)` 부분을 실제 코드로 교체).
+### 1. `src/lib/scm/carriers/config.ts` — 서버 SDK로 수정
+`getTenantCarrierKey`가 클라이언트 `db`(`@/lib/firebase`) 대신 서버 Admin SDK(`getAdminDb()`, `@/lib/firebase-admin`)를 쓰도록 고치세요. 함수 시그니처에 `adminDb: FirebaseFirestore.Firestore` 인자를 추가해서 호출부(2번)에서 주입받게 하세요(다른 서버 유틸 함수들과 동일한 패턴).
 
-### 2. `src/components/sales/frames/SalesShipmentFrame.tsx` — 버튼 수정
-"EDI 856 받기" 버튼의 `onClick`에서 하드코딩된 텍스트 생성 로직을 전부 제거하고, `useApiClient()`(`apiFetch`)로 `POST /api/scm/edi856/sftp` `{ orderId: order.id }` 호출로 교체하세요.
-- 응답의 `mode === 'manual'`이면: 응답으로 받은 `ediText`를 그대로 `Blob` 다운로드(기존 다운로드 코드 재사용 가능)하고 "ASN 파일이 다운로드되었습니다" 토스트.
-- `mode === 'auto'`이면: "거래처 SFTP로 자동 전송되었습니다" 토스트(다운로드는 생략하거나, 참고용으로 같이 다운로드해도 됩니다 — 판단해서 구현).
-- 실패 시 에러 토스트.
+### 2. `src/app/api/logistics/carriers/route.ts` — 재작성
+- **인증 추가**: `verifyUser(req)`로 인증하세요. `company_code`를 인증 결과에서 가져오세요.
+- DHL/FedEx 조회 시, 전역 `process.env.DHL_API_KEY` 대신 `getTenantCarrierKey(company_code, 'dhl'|'fedex', adminDb)`로 **회사별로 암호화 저장된 키**를 우선 조회하세요. 회사별 키가 없으면(빈 문자열) 기존처럼 `trackDhlShipment`/`trackFedexShipment`가 키 없이 호출되어 각자 내부의 "시뮬레이션" 폴백을 타게 되는데, **이 폴백을 "시뮬레이션 가짜 데이터" 대신 수동모드 응답으로 바꾸세요**(아래 3번).
 
-### 3. COBIL-admin 관리자 토글 UI (별도 워크스페이스)
-이건 이번 배치 범위 밖입니다 — MY-DB에서 읽기만 구현하고, 실제로 `system_config/global_apis`에 `edi856_sftp_*` 필드를 입력하는 관리자 화면은 COBIL-admin-main 쪽에 별도로 만들어야 합니다(택배추적 토글이 이미 COBIL-admin에 있다면 그 옆에 같은 패턴으로 추가하는 게 자연스럽습니다 — 이 배치에서는 손대지 마세요, 다음에 별도로 진행합니다).
+### 3. `src/lib/scm/carriers/dhl.ts`, `fedex.ts` — 시뮬레이션 대신 수동모드 신호로 변경
+`apiKey`가 없을 때 지금처럼 가짜 "IN_TRANSIT (시뮬레이션)" 데이터를 리턴하지 말고, `carriers/route.ts`가 이 경우를 감지해서 (`/api/external-apis/tracking`의 `manualMode: true` 응답 패턴과 동일하게) 다음을 리턴하도록 하세요:
+```json
+{ "success": true, "manualMode": true, "message": "관리자가 DHL/FedEx API를 연결하면 여기서 바로 실시간 조회할 수 있습니다. 지금은 공식 조회 페이지에서 확인해 주세요." }
+```
+(`dhl.ts`/`fedex.ts` 함수 자체를 바꾸거나, `route.ts`에서 키가 없을 때 이 함수들을 아예 호출하지 않고 바로 manualMode 응답을 만들어도 됩니다 — 더 간단한 쪽으로 판단해서 구현하세요.)
+
+### 4. `ParcelTrackingModal.tsx`에 DHL/FedEx 옵션 추가 (완전히 새 UI 만들지 말고 기존 것 확장)
+기존 국내택배 5개(CJ/우체국/롯데/한진/로젠) 드롭다운에 `dhl`, `fedex` 옵션을 추가하세요.
+- `OFFICIAL_TRACKING_URLS`에 두 항목 추가: `dhl: (inv) => \`https://www.dhl.com/kr-ko/home/tracking/tracking-express.html?submit=1&tracking-id=${inv}\``, `fedex: (inv) => \`https://www.fedex.com/fedextrack/?trknbr=${inv}\`` (실제 URL 포맷은 각 공식 사이트 조회 URL 규칙을 확인해서 정확하게 넣으세요).
+- `handleTrack` 함수에서 `courier`가 `dhl`/`fedex`이면 `/api/external-apis/tracking` 대신 `/api/logistics/carriers?carrier=DHL&tracking_number=...`(또는 `FEDEX`)를 호출하도록 분기하세요. 이 새 라우트는 인증이 필요하니(2번에서 추가) `useApiClient()`(`apiFetch`)를 써서 Bearer 토큰이 붙게 하세요(이 모달이 지금 `fetch`를 직접 쓰고 있다면 `apiFetch`로 바꾸세요).
+- 응답 형식이 국내택배(`ParcelTrackingData`, steps 배열)와 다르므로(`{ success, tracking: TrackingResult }`), DHL/FedEx 응답을 받으면 기존 `data`/`steps` UI 대신 간단한 상태 표시(캐리어/상태/위치/갱신시각)로 보여주거나, `TrackingResult`를 `ParcelTrackingData`와 비슷한 최소 형태로 매핑해서 기존 UI를 재사용하세요 — 판단해서 구현하되 국내택배 흐름은 절대 건드리지 마세요.
+- `manualMode: true` 응답이면 기존 수동모드 UI(공식사이트 링크 버튼)를 그대로 재사용하세요 — 이미 있는 로직입니다.
 
 ## 하지 말 것
-- `system_config/global_apis`의 기존 필드(`tracking_enabled` 등 택배추적 관련)는 건드리지 마세요 — 새 `edi856_*` 필드만 추가합니다.
-- COBIL-admin-main 워크스페이스는 건드리지 마세요(3번 항목 참고).
+- 국내택배 5개(CJ/우체국/롯데/한진/로젠)와 `/api/external-apis/tracking` 라우트는 절대 건드리지 마세요 — 이미 완성된 기능입니다.
+- 회사별 API키를 실제로 입력하는 관리자 화면은 이번 배치 범위 밖입니다(COBIL-admin-main 쪽 작업, 나중에 별도 진행). 이번엔 "키가 있으면 쓰고 없으면 수동모드"까지만 완성합니다.
 - 오늘 다른 배치는 건드리지 마세요.
 - `--no-verify` 쓰지 마세요. 커밋하지 마세요.
 
 ## 검증
 1. `npx tsc --noEmit`, `npx eslint --max-warnings=0`.
 2. `npm run build` 통과.
-3. `edi856_sftp_enabled`가 false/미설정일 때 실제 정확한 ASN 텍스트(하드코딩 없이 실제 주문/품목/날짜 반영)가 생성되는지, SFTP 연결 시도를 안 하는지 코드로 확인.
-4. `edi856_sftp_enabled`가 true일 때 실제 `ssh2-sftp-client`로 연결을 시도하는지 확인.
-5. 인증 없이 호출하면 401이 나는지 확인.
+3. 인증 없이 `/api/logistics/carriers` 호출 시 401이 나는지 확인.
+4. 회사별 API키가 없을 때 시뮬레이션 가짜 데이터 대신 `manualMode: true`가 리턴되는지 코드로 확인.
+5. `ParcelTrackingModal.tsx`에서 DHL/FedEx 선택 시 올바른 라우트로 호출되고, 수동모드일 때 기존 공식사이트 링크 UI가 재사용되는지 확인.
 6. 결과 보고.

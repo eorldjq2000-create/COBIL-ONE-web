@@ -13,6 +13,6 @@ export async function trackKoreaPostShipment(carrier: "CJ" | "EPOST", trackingNu
     status: "OUT_FOR_DELIVERY",
     statusText: `${carrier === "CJ" ? "CJ대한통운" : "우체국택배"} 터미널 간선상차 처리 완료`,
     location: carrier === "CJ" ? "대전 HUB" : "동서울 물류센터",
-    updatedAt: now,
+    updated_at: now,
   };
 }

@@ -3,6 +3,8 @@
 import React, { useState } from 'react';
 import { ParcelTrackingData } from '@/app/api/external-apis/tracking/route';
 import { SyncStatus } from '@/lib/external-apis/apiProxy';
+import { useApiClient } from '@/lib/apiClient';
+import { TrackingResult } from '@/lib/scm/carriers/dhl';
 
 const OFFICIAL_TRACKING_URLS: Record<string, (invoice: string) => string> = {
   cjlogistics: (inv) => `https://www.cjlogistics.com/ko/tool/parcel/tracking?params=${inv}`,
@@ -10,6 +12,8 @@ const OFFICIAL_TRACKING_URLS: Record<string, (invoice: string) => string> = {
   lotte: (inv) => `https://www.lotteglogis.com/home/reservation/tracking/linkView?InvNo=${inv}`,
   hanjin: (inv) => `https://www.hanjin.com/kor/CMS/DeliveryMgr/ReachResult.do?mCode=MN038&schIng=Y&wblnumText2=${inv}`,
   logen: (inv) => `https://www.ilogen.com/web/personal/trace/${inv}`,
+  dhl: (inv) => `https://www.dhl.com/kr-ko/home/tracking/tracking-express.html?submit=1&tracking-id=${inv}`,
+  fedex: (inv) => `https://www.fedex.com/fedextrack/?trknbr=${inv}`,
 };
 
 interface ParcelTrackingModalProps {
@@ -35,6 +39,7 @@ export function ParcelTrackingModal({
   quantity,
   warehouseId,
 }: ParcelTrackingModalProps) {
+  const apiFetch = useApiClient();
   const [invoice, setInvoice] = useState(initialInvoice);
   const [courier, setCourier] = useState('cjlogistics');
   const [loading, setLoading] = useState(false);
@@ -54,6 +59,8 @@ export function ParcelTrackingModal({
       courierLotte: '롯데택배',
       courierHanjin: '한진택배',
       courierLogen: '로젠택배',
+      courierDhl: 'DHL Express',
+      courierFedex: 'FedEx Express',
       btnSearch: '추적',
       receiver: '수령인',
       status: '배송 상태',
@@ -75,6 +82,8 @@ export function ParcelTrackingModal({
       courierLotte: 'Lotte Global',
       courierHanjin: 'Hanjin Express',
       courierLogen: 'Logen Express',
+      courierDhl: 'DHL Express',
+      courierFedex: 'FedEx Express',
       btnSearch: 'Track',
       receiver: 'Recipient',
       status: 'Status',
@@ -100,29 +109,70 @@ export function ParcelTrackingModal({
     setData(null);
 
     try {
-      const queryParams = new URLSearchParams({
-        courier,
-        invoice,
-      });
-      if (poId) queryParams.append('po_id', poId);
-      if (itemId) queryParams.append('item_id', itemId);
-      if (company_code) queryParams.append('company_code', company_code);
-      if (itemName) queryParams.append('item_name', itemName);
-      if (quantity) queryParams.append('qty', String(quantity));
-      if (warehouseId) queryParams.append('warehouse', warehouseId);
+      if (courier === 'dhl' || courier === 'fedex') {
+        const queryParams = new URLSearchParams({
+          carrier: courier.toUpperCase(),
+          tracking_number: invoice.trim(),
+        });
 
-      const res = await fetch(`/api/external-apis/tracking?${queryParams.toString()}`);
-      const json = await res.json();
+        const res = await apiFetch(`/api/logistics/carriers?${queryParams.toString()}`);
+        const json = await res.json();
 
-      if (json.manualMode) {
-        setManualMode(true);
-        setManualMessage(
-          json.message ||
-            '관리자가 배송조회 API를 연결하면 여기서 바로 실시간 조회할 수 있습니다. 지금은 아래 링크로 직접 확인해 주세요.'
-        );
-      } else if (json.success && json.data) {
-        setData(json.data);
-        setSyncStatus(json.syncStatus);
+        if (json.manualMode) {
+          setManualMode(true);
+          setManualMessage(
+            json.message ||
+              '관리자가 DHL/FedEx API를 연결하면 여기서 바로 실시간 조회할 수 있습니다. 지금은 공식 조회 페이지에서 확인해 주세요.'
+          );
+        } else if (json.success && json.tracking) {
+          const tracking: TrackingResult = json.tracking;
+          const isDelivered = tracking.status === 'DELIVERED';
+          setData({
+            courierName: tracking.carrier,
+            invoiceNo: tracking.trackingNumber,
+            receiverName: '고객님',
+            itemLevel: isDelivered ? 4 : 2,
+            statusText: tracking.statusText,
+            isDelivered,
+            steps: [
+              {
+                time: tracking.updated_at ? tracking.updated_at.slice(0, 16).replace('T', ' ') : '',
+                location: tracking.location || 'Hub Terminal',
+                status: tracking.statusText,
+                description: `상태: ${tracking.statusText}${tracking.location ? ` (${tracking.location})` : ''}`,
+              },
+            ],
+          });
+          setSyncStatus('SYNCED');
+        } else if (json.error) {
+          setManualMode(true);
+          setManualMessage(json.error);
+        }
+      } else {
+        const queryParams = new URLSearchParams({
+          courier,
+          invoice,
+        });
+        if (poId) queryParams.append('po_id', poId);
+        if (itemId) queryParams.append('item_id', itemId);
+        if (company_code) queryParams.append('company_code', company_code);
+        if (itemName) queryParams.append('item_name', itemName);
+        if (quantity) queryParams.append('qty', String(quantity));
+        if (warehouseId) queryParams.append('warehouse', warehouseId);
+
+        const res = await apiFetch(`/api/external-apis/tracking?${queryParams.toString()}`);
+        const json = await res.json();
+
+        if (json.manualMode) {
+          setManualMode(true);
+          setManualMessage(
+            json.message ||
+              '관리자가 배송조회 API를 연결하면 여기서 바로 실시간 조회할 수 있습니다. 지금은 아래 링크로 직접 확인해 주세요.'
+          );
+        } else if (json.success && json.data) {
+          setData(json.data);
+          setSyncStatus(json.syncStatus);
+        }
       }
     } catch {
       setSyncStatus('MOCK_ACTIVE');
@@ -147,7 +197,7 @@ export function ParcelTrackingModal({
       if (quantity) queryParams.append('qty', String(quantity));
       if (warehouseId) queryParams.append('warehouse', warehouseId);
 
-      const res = await fetch(`/api/external-apis/tracking?${queryParams.toString()}`);
+      const res = await apiFetch(`/api/external-apis/tracking?${queryParams.toString()}`);
       const json = await res.json();
       if (json.success && json.manuallyConfirmed) {
         setConfirmed(true);
@@ -191,6 +241,8 @@ export function ParcelTrackingModal({
           <option value="lotte">{t.courierLotte}</option>
           <option value="hanjin">{t.courierHanjin}</option>
           <option value="logen">{t.courierLogen}</option>
+          <option value="dhl">{t.courierDhl}</option>
+          <option value="fedex">{t.courierFedex}</option>
         </select>
         <input
           type="text"
