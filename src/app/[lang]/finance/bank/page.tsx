@@ -57,7 +57,7 @@ export default function BankManagementPage() {
     if (!appUser?.company_code) return;
     const q = query(
       collection(db, 'Companies', appUser.company_code, 'BankTransactions'),
-      orderBy('createdAt', 'desc')
+      orderBy('created_at', 'desc')
     );
     const unsub = onSnapshot(q, (snap) => {
       let addedAmount = 0;

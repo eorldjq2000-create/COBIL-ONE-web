@@ -41,8 +41,8 @@ async function runMigration() {
   ];
 
   for (const companyDoc of companiesSnap.docs) {
-    const companyCode = companyDoc.id;
-    console.log(`\nMigrating company: ${companyCode}`);
+    const company_code = companyDoc.id;
+    console.log(`\nMigrating company: ${company_code}`);
 
     for (const subcol of targetSubcollections) {
       const snap = await companyDoc.ref.collection(subcol).get();

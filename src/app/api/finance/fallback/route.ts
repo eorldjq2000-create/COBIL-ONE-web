@@ -29,6 +29,47 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '필수 파라미터 누락' }, { status: 400 });
     }
 
+    const MAX_UPLOAD_SIZE = 10 * 1024 * 1024; // 10MB
+    const ALLOWED_EXTENSIONS = ['.xlsx', '.xls'];
+    const ALLOWED_MIME_TYPES = [
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'application/vnd.ms-excel',
+    ];
+
+    function validateSpreadsheetFile(fileToValidate: File): string | null {
+      if (fileToValidate.size > MAX_UPLOAD_SIZE) {
+        return `파일 크기가 너무 큽니다 (최대 ${MAX_UPLOAD_SIZE / 1024 / 1024}MB).`;
+      }
+      const ext = fileToValidate.name.toLowerCase().match(/\.[^.]+$/)?.[0];
+      if (!ext || !ALLOWED_EXTENSIONS.includes(ext)) {
+        return '지원하지 않는 파일 형식입니다 (.xlsx, .xls만 허용).';
+      }
+      if (fileToValidate.type && !ALLOWED_MIME_TYPES.includes(fileToValidate.type)) {
+        return '파일 형식(MIME)이 스프레드시트가 아닙니다.';
+      }
+      return null;
+    }
+
+    const validationError = validateSpreadsheetFile(file);
+    if (validationError) {
+      const timestamp = new Date().toISOString();
+      const auditLogsRef = db.collection('Companies').doc(userCompanyCode).collection('AuditTrailLogs');
+      await auditLogsRef.add({
+        event_type: 'FINANCE_FALLBACK_UPLOAD_REJECTED',
+        actionType: 'REJECT',
+        targetModule: 'FINANCE_FALLBACK',
+        provider,
+        channelType,
+        fileName: file.name,
+        fileSize: file.size,
+        reason: validationError,
+        operator_uid: uid,
+        timestamp,
+      });
+
+      return NextResponse.json({ error: validationError }, { status: 400 });
+    }
+
     // 1. 파일 원본 바이트 해시 산출 (SHA-256)
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
@@ -75,7 +116,7 @@ export async function POST(req: NextRequest) {
       fileSize: file.size,
       fileObjectKey: objectKey,
       uploadedBy: uid,
-      createdAt: timestamp,
+      created_at: timestamp,
     });
 
     // 4. 채널별 거래내역 실제 파싱 및 실데이터 반영 (CardTransactions & TaxInvoices 스키마 통일)
@@ -101,7 +142,7 @@ export async function POST(req: NextRequest) {
               amount: parsed.amount,
               type: parsed.type,
               fileObjectKey: objectKey,
-              createdAt: timestamp,
+              created_at: timestamp,
             }, { merge: true });
             parsedCount++;
           }
@@ -125,7 +166,7 @@ export async function POST(req: NextRequest) {
           amount: 1500000,
           type: 'DEPOSIT',
           fileObjectKey: objectKey,
-          createdAt: timestamp,
+          created_at: timestamp,
         }, { merge: true });
       }
     } else if (channelType === 'MANUAL_CARD') {

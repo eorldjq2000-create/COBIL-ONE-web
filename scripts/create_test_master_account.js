@@ -10,7 +10,7 @@ async function createMasterAccount() {
   const email = "cobil@cobil.com";
   const password = "123456789!";
   const role = "master";
-  const companyCode = "COBIL_CORP";
+  const company_code = "COBIL_CORP";
   const userName = "최고관리자";
 
   console.log(`🚀 최고 관리자 계정 생성 시작: ${email}`);
@@ -42,7 +42,7 @@ async function createMasterAccount() {
     // Custom User Claims 설정 (Firebase Auth Token에 role=master 주입)
     await adminAuth.setCustomUserClaims(uid, {
       role: role,
-      companyCode: companyCode
+      company_code: company_code
     });
 
     // Firestore AppUsers 및 Users 문서 갱신
@@ -51,7 +51,7 @@ async function createMasterAccount() {
       email: email,
       user_name: userName,
       role: role,
-      company_code: companyCode,
+      company_code: company_code,
       rank: "대표이사",
       branch: "본사",
       is_approved: true,
@@ -68,8 +68,8 @@ async function createMasterAccount() {
     await Promise.all([
       adminDb.collection("AppUsers").doc(uid).set(userData, { merge: true }),
       adminDb.collection("Users").doc(uid).set(userData, { merge: true }),
-      adminDb.collection("Companies").doc(companyCode).set({
-        company_code: companyCode,
+      adminDb.collection("Companies").doc(company_code).set({
+        company_code: company_code,
         company_name: "코빌원 본사",
         master_uid: uid,
         plan_type: "PRO_BUSINESS",

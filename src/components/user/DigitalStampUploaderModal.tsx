@@ -135,7 +135,6 @@ export default function DigitalStampUploaderModal({
             <div className="flex flex-col items-center justify-center p-4 bg-slate-950 rounded-xl border border-slate-800">
               <span className="text-xs text-slate-400 mb-2">누끼 투명화 & AI 파싱 미리보기</span>
               <div className="w-28 h-28 flex items-center justify-center bg-slate-900 border border-slate-700 rounded-xl p-2 bg-[radial-gradient(#334155_1px,transparent_1px)] [background-size:8px_8px]">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={nukkiUrl} alt="Nukki Stamp Preview" className="max-w-full max-h-full object-contain" />
               </div>
             </div>

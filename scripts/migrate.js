@@ -66,15 +66,15 @@ async function runMigration() {
 
     for (const docSnap of snap.docs) {
       const data = docSnap.data();
-      const companyCode = data.company_code;
+      const company_code = data.company_code;
 
-      if (!companyCode) {
+      if (!company_code) {
         console.warn(`[Warning] Document ${docSnap.id} in ${collectionName} has no company_code. Skipping.`);
         skipCount++;
         continue;
       }
 
-      const targetRef = db.collection("Companies").doc(companyCode).collection(collectionName).doc(docSnap.id);
+      const targetRef = db.collection("Companies").doc(company_code).collection(collectionName).doc(docSnap.id);
       await targetRef.set(data);
       successCount++;
     }
@@ -100,21 +100,21 @@ async function runMigration() {
   let listSkipCount = 0;
 
   for (const listId of listIdsSet) {
-    let companyCode = companyCodeMap[listId];
+    let company_code = companyCodeMap[listId];
 
-    // If companyCode not found in mapping, try to resolve it from the items inside
-    if (!companyCode) {
+    // If company_code not found in mapping, try to resolve it from the items inside
+    if (!company_code) {
       const sampleItems = await db.collection("Lists").doc(listId).collection("Items").limit(5).get();
       for (const docSnap of sampleItems.docs) {
         if (docSnap.data().company_code) {
-          companyCode = docSnap.data().company_code;
-          companyCodeMap[listId] = companyCode;
+          company_code = docSnap.data().company_code;
+          companyCodeMap[listId] = company_code;
           break;
         }
       }
     }
 
-    if (!companyCode) {
+    if (!company_code) {
       console.warn(`[Warning] Could not resolve company_code for List ID: ${listId}. Skipping its nested folders and items.`);
       listSkipCount++;
       continue;
@@ -126,9 +126,9 @@ async function runMigration() {
       const folderData = folderDoc.data();
       // Ensure company_code is set in folderData
       if (!folderData.company_code) {
-        folderData.company_code = companyCode;
+        folderData.company_code = company_code;
       }
-      await db.collection("Companies").doc(companyCode)
+      await db.collection("Companies").doc(company_code)
         .collection("Lists").doc(listId)
         .collection("Folders").doc(folderDoc.id)
         .set(folderData);
@@ -141,9 +141,9 @@ async function runMigration() {
       const itemData = itemDoc.data();
       // Ensure company_code is set in itemData
       if (!itemData.company_code) {
-        itemData.company_code = companyCode;
+        itemData.company_code = company_code;
       }
-      await db.collection("Companies").doc(companyCode)
+      await db.collection("Companies").doc(company_code)
         .collection("Lists").doc(listId)
         .collection("Items").doc(itemDoc.id)
         .set(itemData);
