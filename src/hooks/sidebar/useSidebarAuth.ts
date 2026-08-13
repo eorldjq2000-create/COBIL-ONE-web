@@ -50,6 +50,7 @@ export function useSidebarAuth() {
   }, [appUser?.company_code, appUser?.role, appUser?.custom_permissions])
 
   const hasModule = (id: string) => {
+    if (id === 'collaboration') return true;
     if (appUser?.role === 'admin') return true;
     if (appUser?.subscriptionStatus === 'TRIAL' || !appUser?.subscriptionStatus) return true;
     const modStatus = appUser?.activeModules?.[id]?.status;
