@@ -51,6 +51,12 @@ export default function MasterItemsPage() {
         />
       )}
 
+      {isAdding && warehouses.length === 0 && (
+        <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-2xl p-6 mb-6 text-center text-amber-700 dark:text-amber-400 text-sm font-medium">
+          {t('먼저 창고를 등록해야 품목을 추가할 수 있습니다. 왼쪽 사이드바의 "창고 추가" 메뉴에서 창고를 먼저 만들어주세요.')}
+        </div>
+      )}
+
       {/* Filter / Search Row */}
       <div className="flex flex-col md:flex-row gap-4 mb-6 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-5 shadow-sm">
         <div className="flex-1 relative">

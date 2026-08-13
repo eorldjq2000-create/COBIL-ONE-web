@@ -441,7 +441,7 @@ export default function Dashboard() {
             { id: 'calendar', label: `📅 ${t('tab.calendar') || '일정/캘린더'}`, icon: CalendarIcon },
           ].map(tabItem => {
             const Icon = tabItem.icon
-            const active = dashboardTab === tabItem.id || (dashboardTab === 'inventory' && tabItem.id === 'custom')
+            const active = dashboardTab === tabItem.id
             return (
               <button
                 key={tabItem.id}
@@ -489,7 +489,7 @@ export default function Dashboard() {
         />
       )}
 
-      {(dashboardTab === 'custom' || dashboardTab === 'inventory') && (
+      {dashboardTab === 'custom' && (
         <CustomDashboardTab
           inventoryTabProps={{
             isCEO,
@@ -514,6 +514,32 @@ export default function Dashboard() {
             totalCount: allItems.length,
             itemsPerPage: 50
           }}
+        />
+      )}
+
+      {dashboardTab === 'inventory' && (
+        <InventoryTab
+          isCEO={isCEO}
+          greetingMessage={greetingMessage}
+          lists={lists}
+          listCounts={listCounts}
+          allItems={allItems}
+          isDownloading={isDownloading}
+          setIsPrintModalOpen={setIsPrintModalOpen}
+          handleDownloadBackup={handleDownloadBackup}
+          lowStockItems={lowStockItems}
+          expiringItems={expiringItems}
+          allItemsSearch={allItemsSearch}
+          setAllItemsSearch={setAllItemsSearch}
+          paginatedItems={paginatedItems}
+          handleSort={handleSort}
+          sortColumn={sortColumn}
+          sortDirection={sortDirection}
+          totalPages={totalPages}
+          currentPage={currentPage}
+          setCurrentPage={setCurrentPage}
+          totalCount={allItems.length}
+          itemsPerPage={50}
         />
       )}
 

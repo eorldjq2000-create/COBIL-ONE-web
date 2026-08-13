@@ -43,7 +43,10 @@ export function useMasterItems() {
     try {
       const company_code = appUser.company_code
       
-      const listsRef = collection(db, "Companies", company_code, "Lists")
+      const listsRef = query(
+        collection(db, "Companies", company_code, "Inventory_Lists"),
+        where("is_deleted", "==", false)
+      )
       const listsSnap = await getDocs(listsRef)
       const warehouseData: Warehouse[] = listsSnap.docs.map(d => ({
         id: d.id,

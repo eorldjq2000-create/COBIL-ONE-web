@@ -7,7 +7,7 @@ import { HeaderWidget, ProgressWidget, RelationWidget, AuditLogWidget } from "@/
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase";
-import { collection, query, onSnapshot, orderBy } from "firebase/firestore";
+import { collection, collectionGroup, query, where, onSnapshot, getDocs } from "firebase/firestore";
 import { AlertCircle } from "lucide-react";
 
 interface WarehouseShortsItem {
@@ -27,57 +27,108 @@ function ShortsDashboardContent() {
   const [items, setItems] = useState<WarehouseShortsItem[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Firestore Inventory 실시간 구독 (Cleanup 필수 적용)
+  // Firestore Inventory collectionGroup 실시간 구독 (Cleanup 및 1회성 Lists 매핑 포함)
   useEffect(() => {
     if (!appUser?.company_code) {
       setLoading(false);
       return;
     }
-    const q = query(
-      collection(db, "Companies", appUser.company_code, "Inventory"),
-      orderBy("created_at", "desc")
-    );
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const docs: WarehouseShortsItem[] = snapshot.docs
-        .map((d) => {
-          const data = d.data();
-          const qty = Number(data.quantity || 0);
-          const safeQty = Number(data.safety_stock || 10);
-          const progress = Math.min(Math.round((qty / (safeQty * 2)) * 100), 100);
-          
-          let status = "정상";
-          if (qty <= 0) status = "품절";
-          else if (qty <= safeQty) status = "재고 부족";
+    let unsubscribe: (() => void) | undefined;
+    let isCancelled = false;
 
-          return {
-            id: d.id,
-            title: `${data.name || data.item_name || "자재 품목"} (${data.sku || data.barcode || "SKU-000"})`,
-            status: status,
-            assignee: data.created_by || appUser.user_name || "창고 관리자",
-            date: data.updated_at ? new Date(data.updated_at.seconds * 1000).toISOString().split("T")[0] : new Date().toISOString().split("T")[0],
-            progress: progress,
-            relations: [
-              { id: "r1", name: t("소속 창고"), detail: data.list_name || data.location || t("본사 메인 창고") },
-              { id: "r2", name: t("현재 수량 / 안전 재고"), detail: `${qty.toLocaleString()} EA / ${safeQty.toLocaleString()} EA` },
-              { id: "r3", name: t("단가 / 잔액"), detail: `${formatCurrency(Number(data.unit_price || 0))} (합계: ${formatCurrency((qty * Number(data.unit_price || 0)))})` },
-            ],
-            logs: [
-              { id: "l1", timestamp: new Date().toISOString().replace("T", " ").substring(0, 16), user: appUser.user_name || "시스템", action: t("실시간 재고 상태 트래킹 동기화") }
-            ]
-          };
-        })
-        .filter((item) => item.status === "재고 부족" || item.status === "품절");
+    const fetchListsAndSubscribe = async () => {
+      const listMap: Record<string, string> = {};
+      const cc = appUser.company_code;
 
-      setItems(docs);
-      setLoading(false);
-    }, (err) => {
-      console.error("Inventory shorts sync error:", err);
-      setLoading(false);
-    });
+      try {
+        const invListsSnap = await getDocs(collection(db, "Companies", cc, "Inventory_Lists"));
+        invListsSnap.docs.forEach((doc) => {
+          const d = doc.data();
+          if (d.list_name) listMap[doc.id] = d.list_name;
+        });
+      } catch (e) {
+        console.error("Failed to fetch Inventory_Lists:", e);
+      }
 
-    return () => unsubscribe();
-  }, [appUser?.company_code, t]);
+      if (isCancelled) return;
+
+      const q = query(
+        collectionGroup(db, "Items"),
+        where("company_code", "==", cc),
+        where("status", "in", ["부족", "품절"])
+      );
+
+      unsubscribe = onSnapshot(
+        q,
+        (snapshot) => {
+          if (isCancelled) return;
+          const docs: WarehouseShortsItem[] = snapshot.docs
+            .map((d) => {
+              const data = d.data();
+              if (data.is_deleted === true) return null;
+
+              const listId = d.ref.parent.parent?.id || "";
+              const listName = listMap[listId] || data.list_name || t("본사 메인 창고");
+
+              const qty = Number(data.quantity || 0);
+              const safeQty = Number(data.safety_stock || 10);
+              const progress = Math.min(Math.round((qty / (safeQty * 2)) * 100), 100);
+
+              const status = data.status || (qty <= 0 ? "품절" : "부족");
+              const itemTitle = `${data.item_name || data.name || "자재 품목"} (${data.sku_code || data.sku || "SKU-000"})`;
+
+              const createdDate = data.created_at?.seconds
+                ? new Date(data.created_at.seconds * 1000).toISOString().split("T")[0]
+                : data.updated_at?.seconds
+                ? new Date(data.updated_at.seconds * 1000).toISOString().split("T")[0]
+                : new Date().toISOString().split("T")[0];
+
+              const unitPrice = Number(data.price || data.unit_price || 0);
+
+              return {
+                id: d.id,
+                title: itemTitle,
+                status: status,
+                assignee: data.created_by || appUser.user_name || "창고 관리자",
+                date: createdDate,
+                progress: progress,
+                relations: [
+                  { id: "r1", name: t("소속 창고"), detail: listName },
+                  { id: "r2", name: t("현재 수량 / 안전 재고"), detail: `${qty.toLocaleString()} EA / ${safeQty.toLocaleString()} EA` },
+                  { id: "r3", name: t("단가 / 잔액"), detail: `${formatCurrency(unitPrice)} (합계: ${formatCurrency(qty * unitPrice)})` },
+                ],
+                logs: [
+                  {
+                    id: "l1",
+                    timestamp: new Date().toISOString().replace("T", " ").substring(0, 16),
+                    user: appUser.user_name || "시스템",
+                    action: t("실시간 재고 상태 트래킹 동기화"),
+                  },
+                ],
+              };
+            })
+            .filter((item): item is WarehouseShortsItem => item !== null);
+
+          setItems(docs);
+          setLoading(false);
+        },
+        (err) => {
+          console.error("Inventory shorts collectionGroup sync error:", err);
+          setLoading(false);
+        }
+      );
+    };
+
+    fetchListsAndSubscribe();
+
+    return () => {
+      isCancelled = true;
+      if (unsubscribe) {
+        unsubscribe();
+      }
+    };
+  }, [appUser?.company_code, appUser?.user_name, formatCurrency, t]);
 
   if (loading) {
     return (
