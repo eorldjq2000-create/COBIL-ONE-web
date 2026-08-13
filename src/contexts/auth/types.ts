@@ -23,6 +23,7 @@ export interface UserPermissions {
   canViewWarehouse?: boolean;
   receiveStockAlerts?: boolean;
   canManageSettings?: boolean;
+  canManageEmployeeId?: boolean;
   allowedBranches?: string[] | null;
 }
 
@@ -47,6 +48,8 @@ export interface AppUser {
   is_blocked?: boolean;
   custom_permissions?: UserPermissions;
   is_approved?: boolean;
+  hasPinSet?: boolean;
+  employee_id?: string;
   activeModules?: Record<string, { status: 'ACTIVE' | 'EXPIRED' | 'INACTIVE' | 'TRIAL', expiresAt?: any }>;
   serviceCredits?: number;
   ai_token_balance?: number;

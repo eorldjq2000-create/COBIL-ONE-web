@@ -9,19 +9,18 @@ import { useApiClient } from "@/lib/apiClient";
 import { RankPermissionMatrix as MatrixType } from "@/utils/permissions";
 import { toast } from "sonner";
 
-// 10개 직급 (rankWeight.ts 순서와 동일)
+// 10개 직급 (rankWeight.ts 순서 및 가중치와 일치)
 const RANKS = ["사원", "주임", "대리", "과장", "차장", "팀장", "부장", "지점장", "이사", "대표"] as const;
 
-// 5개 모듈 (permissions.ts의 WRITE_PERMISSION_KEYS와 동일)
+// 5개 모듈
 const MODULES = [
-  { key: "canWriteFinance",    label: "재무/회계" },
-  { key: "canWriteSales",      label: "영업/수주" },
-  { key: "canWriteProduction", label: "생산/MES" },
-  { key: "canManageWarehouse", label: "창고/재고" },
+  { key: "canWriteFinance",    label: "재무/회계 쓰기" },
+  { key: "canWriteSales",      label: "영업/수주 쓰기" },
+  { key: "canWriteProduction", label: "생산/MES 쓰기" },
+  { key: "canManageWarehouse", label: "창고/재고 관리" },
   { key: "canApproveOrders",   label: "결재 승인" },
 ] as const;
 
-// 이 매트릭스를 편집할 수 있는 최소 RankWeight (이사=90 이상)
 const MATRIX_EDIT_MIN_WEIGHT = 90;
 
 export default function RankPermissionMatrix() {
@@ -29,13 +28,19 @@ export default function RankPermissionMatrix() {
   const { t } = useLanguage();
   const apiFetch = useApiClient();
 
-  const [matrix, setMatrix] = useState<MatrixType>({});
+  const [thresholds, setThresholds] = useState<Record<string, string>>({
+    canWriteFinance: "부장",
+    canWriteSales: "과장",
+    canWriteProduction: "대리",
+    canManageWarehouse: "과장",
+    canApproveOrders: "부장",
+  });
+  const [hasMismatch, setHasMismatch] = useState(false);
   const [isMigrated, setIsMigrated] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(true);
 
-  // 편집 권한: master 또는 rank >= 이사(90)
   const myWeight = RankWeight[appUser?.rank ?? "사원"] ?? 0;
   const canEdit = appUser?.role === "master" || myWeight >= MATRIX_EDIT_MIN_WEIGHT;
 
@@ -46,8 +51,46 @@ export default function RankPermissionMatrix() {
       const res = await apiFetch("/api/settings/rank-permissions");
       if (!res.ok) throw new Error("fetch failed");
       const data = await res.json();
-      setMatrix(data.matrix ?? {});
+      const currentMatrix: MatrixType = data.matrix ?? {};
       setIsMigrated(data.migrated ?? false);
+
+      // 모듈별로 최소 허용 직급(threshold) 파싱
+      const newThresholds: Record<string, string> = {};
+      let mismatchFound = false;
+
+      MODULES.forEach(m => {
+        // 가장 낮은 weight의 허용 직급 찾기
+        let lowestAllowedRank: string | null = null;
+        let nonStandardPattern = false;
+
+        RANKS.forEach(rank => {
+          const isAllowed = (currentMatrix[rank] as any)?.[m.key] === true;
+          if (isAllowed && !lowestAllowedRank) {
+            lowestAllowedRank = rank;
+          }
+        });
+
+        const selectedThreshold = lowestAllowedRank || "대표";
+        newThresholds[m.key] = selectedThreshold;
+
+        // 패턴이 "threshold 이상 모두 true, 미만 모두 false"와 일치하지 않는지 검사
+        const thresholdWeight = RankWeight[selectedThreshold as keyof typeof RankWeight] || 100;
+        RANKS.forEach(rank => {
+          const w = RankWeight[rank];
+          const isAllowed = (currentMatrix[rank] as any)?.[m.key] === true;
+          const expected = w >= thresholdWeight;
+          if (isAllowed !== expected) {
+            nonStandardPattern = true;
+          }
+        });
+
+        if (nonStandardPattern) {
+          mismatchFound = true;
+        }
+      });
+
+      setThresholds(newThresholds);
+      setHasMismatch(mismatchFound);
     } catch (err) {
       console.error("[RankPermissionMatrix] fetch error:", err);
       toast.error(t("권한 매트릭스를 불러오는 중 오류가 발생했습니다."));
@@ -60,34 +103,34 @@ export default function RankPermissionMatrix() {
     fetchMatrix();
   }, [fetchMatrix]);
 
-  const handleToggle = (rank: string, moduleKey: string) => {
-    if (!canEdit) return;
-    setMatrix(prev => {
-      const current = (prev[rank as keyof MatrixType] as any)?.[moduleKey] ?? false;
-      return {
-        ...prev,
-        [rank]: {
-          ...((prev[rank as keyof MatrixType] as any) ?? {}),
-          [moduleKey]: !current,
-        },
-      };
-    });
-  };
-
   const handleSave = async () => {
     if (!canEdit) return;
     setIsSaving(true);
     try {
+      // 5개 모듈 각각의 드롭다운 임계값을 바탕으로 기존 MatrixType 구조체(직급 × 모듈 boolean) 생성
+      const computedMatrix: MatrixType = {};
+      RANKS.forEach(rank => {
+        const rWeight = RankWeight[rank];
+        const rowPermissions: Record<string, boolean> = {};
+        MODULES.forEach(m => {
+          const thresholdRank = thresholds[m.key] || "대표";
+          const tWeight = RankWeight[thresholdRank as keyof typeof RankWeight] || 100;
+          rowPermissions[m.key] = rWeight >= tWeight;
+        });
+        computedMatrix[rank] = rowPermissions as any;
+      });
+
       const res = await apiFetch("/api/settings/rank-permissions", {
         method: "PUT",
-        body: JSON.stringify({ matrix }),
+        body: JSON.stringify({ matrix: computedMatrix }),
       });
       if (!res.ok) {
         const err = await res.json();
         throw new Error(err.error || "저장 실패");
       }
       setIsMigrated(true);
-      toast.success(t("직급별 권한 매트릭스가 저장되었습니다."));
+      setHasMismatch(false);
+      toast.success(t("직급별 권한 기준이 저장되었습니다."));
     } catch (err: any) {
       console.error("[RankPermissionMatrix] save error:", err);
       toast.error(err.message || t("저장 중 오류가 발생했습니다."));
@@ -115,7 +158,7 @@ export default function RankPermissionMatrix() {
         >
           <ShieldCheck className="w-4 h-4 text-indigo-500" />
           <span className="font-bold text-sm text-neutral-900 dark:text-white">
-            {t("직급별 쓰기 권한 매트릭스")}
+            {t("모듈별 권한 허용 직급 기준")}
           </span>
           {!isMigrated && (
             <span className="px-2 py-0.5 text-[10px] font-bold bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 rounded-full border border-amber-200 dark:border-amber-800">
@@ -152,78 +195,52 @@ export default function RankPermissionMatrix() {
         </div>
       </div>
 
-      {/* 그리드 & 푸터 (접힘 해제 시에만 노출) */}
+      {/* 접힘 해제 시 모듈별 드롭다운 렌더링 */}
       {!isCollapsed && (
-        <>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[580px] text-xs">
-              <thead>
-                <tr className="bg-neutral-50 dark:bg-neutral-900/50">
-                  <th className="text-left px-4 py-2.5 font-bold text-neutral-500 dark:text-neutral-400 w-20">
-                    {t("직급")}
-                  </th>
-                  {MODULES.map(m => (
-                    <th key={m.key} className="px-3 py-2.5 font-bold text-neutral-500 dark:text-neutral-400 text-center whitespace-nowrap">
-                      {t(m.label)}
-                    </th>
+        <div className="p-5 space-y-4 bg-white dark:bg-neutral-900">
+          {hasMismatch && (
+            <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl text-xs text-amber-800 dark:text-amber-300">
+              ⚠️ {t("기존 설정에 개별 직급 예외가 포함되어 있었습니다. 이 드롭다운을 저장하면 지정한 직급 이상 허용 기준으로 자동 통일됩니다.")}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {MODULES.map(m => (
+              <div key={m.key} className="p-4 bg-neutral-50 dark:bg-neutral-950 rounded-xl border border-neutral-200 dark:border-neutral-800 flex items-center justify-between">
+                <div>
+                  <span className="font-bold text-sm text-neutral-800 dark:text-neutral-200 block">
+                    {t(m.label)}
+                  </span>
+                  <span className="text-[11px] text-neutral-400">
+                    선택한 직급 이상만 쓰기/승인 허용
+                  </span>
+                </div>
+                <select
+                  disabled={!canEdit}
+                  value={thresholds[m.key] || "대표"}
+                  onChange={(e) => setThresholds(prev => ({ ...prev, [m.key]: e.target.value }))}
+                  className="bg-white dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 rounded-lg px-3 py-1.5 text-xs font-bold text-neutral-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer disabled:opacity-60"
+                >
+                  {RANKS.map(rank => (
+                    <option key={rank} value={rank}>
+                      {rank} ({RankWeight[rank]}점) 이상
+                    </option>
                   ))}
-                </tr>
-              </thead>
-              <tbody>
-                {RANKS.map((rank, idx) => {
-                  const rankRow = (matrix[rank] as any) ?? {};
-                  return (
-                    <tr
-                      key={rank}
-                      className={`border-t border-neutral-100 dark:border-neutral-800/50 ${idx % 2 === 0 ? "bg-white dark:bg-neutral-900" : "bg-neutral-50/50 dark:bg-neutral-900/30"}`}
-                    >
-                      <td className="px-4 py-2.5">
-                        <span className="font-semibold text-neutral-800 dark:text-neutral-200">{t(rank)}</span>
-                        <span className="ml-1.5 text-[10px] text-neutral-400 font-mono">{RankWeight[rank]}</span>
-                      </td>
-                      {MODULES.map(m => {
-                        const checked = rankRow[m.key] === true;
-                        return (
-                          <td key={m.key} className="px-3 py-2.5 text-center">
-                            <button
-                              type="button"
-                              disabled={!canEdit}
-                              onClick={() => handleToggle(rank, m.key)}
-                              className={`w-5 h-5 rounded border-2 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
-                                checked
-                                  ? "bg-indigo-500 border-indigo-500 dark:bg-indigo-600 dark:border-indigo-600"
-                                  : "bg-white dark:bg-neutral-800 border-neutral-300 dark:border-neutral-600"
-                              } ${canEdit ? "cursor-pointer hover:scale-110" : "cursor-not-allowed opacity-60"}`}
-                              aria-label={`${rank} ${m.label} ${checked ? "허용" : "차단"}`}
-                              aria-checked={checked}
-                              role="checkbox"
-                            >
-                              {checked && (
-                                <svg className="w-full h-full p-0.5 text-white" viewBox="0 0 12 12" fill="none">
-                                  <path d="M2 6l3 3 5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                                </svg>
-                              )}
-                            </button>
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                </select>
+              </div>
+            ))}
           </div>
 
           {/* 푸터 안내 */}
-          <div className="px-5 py-3 bg-neutral-50 dark:bg-neutral-900/50 border-t border-neutral-100 dark:border-neutral-800 text-[11px] text-neutral-400 leading-relaxed">
-            * {t("개별 직원의 권한(직원 상세권한 탭)이 이 매트릭스보다 항상 우선 적용됩니다.")}
+          <div className="pt-2 text-[11px] text-neutral-400 leading-relaxed border-t border-neutral-100 dark:border-neutral-800">
+            * {t("개별 직원의 권한(직원 상세권한 탭)이 이 직급 기준보다 항상 우선 적용됩니다.")}
             {!canEdit && (
               <span className="block mt-0.5 text-amber-500 dark:text-amber-400">
-                * {t("이 매트릭스는 이사/대표 이상 또는 master만 편집할 수 있습니다.")}
+                * {t("이 기준은 이사/대표 이상 또는 master만 편집할 수 있습니다.")}
               </span>
             )}
           </div>
-        </>
+        </div>
       )}
     </div>
   );

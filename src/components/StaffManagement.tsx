@@ -51,7 +51,8 @@ export default function StaffManagement() {
     handleSavePermissions,
     handleToggleApprove,
     handleWorkTypeChange,
-    handleRankChange
+    handleRankChange,
+    handleEmployeeIdChange
   } = useStaffManagement();
 
   const company_code_str = appUser?.company_code || '';
@@ -232,12 +233,14 @@ export default function StaffManagement() {
           handleToggleApprove={handleToggleApprove}
           handleWorkTypeChange={handleWorkTypeChange}
           handleRankChange={handleRankChange}
+          handleEmployeeIdChange={handleEmployeeIdChange}
           handleBranchChange={handleBranchChange}
           handleRevokeStaff={handleRevokeStaff}
           setSelectedPermissionsUser={setSelectedPermissionsUser}
           setSarMember={setSarMember}
           setFeedbackMember={setFeedbackMember}
           companyBranches={companyBranches}
+          canManageEmployeeId={appUser?.custom_permissions?.canManageEmployeeId === true}
         />
       </div>
 

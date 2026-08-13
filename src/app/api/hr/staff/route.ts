@@ -75,7 +75,7 @@ export async function POST(request: Request) {
     }
 
     // 허용된 키만 필터링하여 BOLA 2차 방어
-    const allowedKeys = ["custom_permissions", "is_approved", "work_type", "rank"];
+    const allowedKeys = ["custom_permissions", "is_approved", "work_type", "rank", "employee_id"];
     const safeUpdates: any = {
       updated_at: FieldValue.serverTimestamp()
     };
@@ -83,6 +83,27 @@ export async function POST(request: Request) {
     for (const key of Object.keys(updates)) {
       if (allowedKeys.includes(key)) {
         safeUpdates[key] = updates[key];
+      }
+    }
+
+    // employee_id 수정 시 권한 및 중복 검증
+    if (safeUpdates.employee_id !== undefined) {
+      const canManageEmpId = userData.custom_permissions?.canManageEmployeeId === true || isDirectorOrAbove;
+      if (!canManageEmpId) {
+        return NextResponse.json({ error: "사번 관리 권한이 없습니다." }, { status: 403 });
+      }
+      const newEmpId = String(safeUpdates.employee_id).trim();
+      safeUpdates.employee_id = newEmpId;
+      if (newEmpId) {
+        const existingEmpSnap = await adminDb.collection("Users")
+          .where("company_code", "==", company_code)
+          .where("employee_id", "==", newEmpId)
+          .get();
+        
+        const isDuplicate = existingEmpSnap.docs.some(d => d.id !== targetUid);
+        if (isDuplicate) {
+          return NextResponse.json({ error: "이미 사용 중인 사번입니다." }, { status: 400 });
+        }
       }
     }
 

@@ -166,6 +166,11 @@ service cloud.firestore {
         (getUserCompanyCode() != null && getUserCompanyCode() == resource.data.company_code)
       );
       
+      match /Private/{docId} {
+        allow read: if isAuthenticated() && request.auth.uid == userId;
+        allow write: if false; // Admin SDK(서버)만 쓰기 가능
+      }
+      
       // [FINAL PATCH] Perfect Create Validation -> ALL CREATIONS ARE NOW HANDLED BY ADMIN SDK API
       allow create, delete: if false;
       

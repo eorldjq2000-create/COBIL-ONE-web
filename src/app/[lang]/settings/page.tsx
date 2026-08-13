@@ -70,6 +70,14 @@ function SettingsContent() {
     setNewEmail,
     isChangingEmail,
     handleChangeEmail,
+    pinCurrent,
+    setPinCurrent,
+    pinNew,
+    setPinNew,
+    pinConfirm,
+    setPinConfirm,
+    isChangingPin,
+    handleChangePin,
     isWithdrawModalOpen,
     setIsWithdrawModalOpen,
     withdrawPassword,
@@ -185,6 +193,15 @@ function SettingsContent() {
                 setNewEmail={setNewEmail}
                 isChangingEmail={isChangingEmail}
                 handleChangeEmail={handleChangeEmail}
+                pinCurrent={pinCurrent}
+                setPinCurrent={setPinCurrent}
+                pinNew={pinNew}
+                setPinNew={setPinNew}
+                pinConfirm={pinConfirm}
+                setPinConfirm={setPinConfirm}
+                isChangingPin={isChangingPin}
+                handleChangePin={handleChangePin}
+                hasPinSet={!!appUser?.hasPinSet}
               />
             </div>
           )}

@@ -15,12 +15,14 @@ interface StaffTableProps {
   handleToggleApprove: (user: StaffUser) => void
   handleWorkTypeChange: (user: StaffUser, type: WorkType) => void
   handleRankChange: (user: StaffUser, rank: string) => void
+  handleEmployeeIdChange?: (user: StaffUser, employee_id: string) => void
   handleBranchChange: (user: StaffUser, branch: string) => void
   handleRevokeStaff: (uid: string, name: string) => void
   setSelectedPermissionsUser: (user: StaffUser) => void
   setSarMember: (user: StaffUser) => void
   setFeedbackMember: (user: StaffUser) => void
   companyBranches: string[]
+  canManageEmployeeId?: boolean
 }
 
 export function StaffTable({
@@ -32,14 +34,18 @@ export function StaffTable({
   handleToggleApprove,
   handleWorkTypeChange,
   handleRankChange,
+  handleEmployeeIdChange,
   handleBranchChange,
   handleRevokeStaff,
   setSelectedPermissionsUser,
   setSarMember,
   setFeedbackMember,
-  companyBranches
+  companyBranches,
+  canManageEmployeeId = false
 }: StaffTableProps) {
   const [effectiveUser, setEffectiveUser] = useState<StaffUser | null>(null)
+  const [editingEmpIdUid, setEditingEmpIdUid] = useState<string | null>(null)
+  const [empIdInput, setEmpIdInput] = useState<string>("")
   const activeBranches = companyBranches.includes('본사') ? companyBranches : ['본사', ...companyBranches]
   const workTypes: WorkType[] = ['근무자', '알바', '프리랜서', '퇴직자']
 
@@ -50,6 +56,7 @@ export function StaffTable({
           <thead className="bg-gray-50 dark:bg-neutral-800/50 border-b border-gray-200 dark:border-neutral-800 text-xs font-bold text-gray-500 uppercase tracking-wider">
             <tr>
               <th className="py-3.5 px-4">이름</th>
+              <th className="py-3.5 px-4">사번</th>
               <th className="py-3.5 px-4">이메일</th>
               <th className="py-3.5 px-4">지점</th>
               <th className="py-3.5 px-4">직급</th>
@@ -79,6 +86,58 @@ export function StaffTable({
                           대표
                         </span>
                       )}
+                    </td>
+                    <td className="py-3 px-4">
+                      {(() => {
+                        const canEdit = (canManageEmployeeId || isDirectorOrAbove) && !isTargetHigherOrEqual;
+                        if (editingEmpIdUid === user.uid) {
+                          return (
+                            <input
+                              type="text"
+                              value={empIdInput}
+                              onChange={(e) => setEmpIdInput(e.target.value)}
+                              onBlur={() => {
+                                if (empIdInput !== (user.employee_id || "")) {
+                                  handleEmployeeIdChange?.(user, empIdInput);
+                                }
+                                setEditingEmpIdUid(null);
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  if (empIdInput !== (user.employee_id || "")) {
+                                    handleEmployeeIdChange?.(user, empIdInput);
+                                  }
+                                  setEditingEmpIdUid(null);
+                                } else if (e.key === 'Escape') {
+                                  setEditingEmpIdUid(null);
+                                }
+                              }}
+                              autoFocus
+                              placeholder="사번 입력"
+                              className="w-24 bg-white dark:bg-neutral-800 border border-indigo-500 rounded px-2 py-0.5 text-xs font-mono outline-none"
+                            />
+                          );
+                        }
+                        if (canEdit) {
+                          return (
+                            <button
+                              onClick={() => {
+                                setEditingEmpIdUid(user.uid);
+                                setEmpIdInput(user.employee_id || "");
+                              }}
+                              className="text-xs font-mono px-2 py-1 rounded hover:bg-gray-100 dark:hover:bg-neutral-800 text-gray-700 dark:text-gray-300 border border-transparent hover:border-gray-200 dark:hover:border-neutral-700"
+                              title="클릭하여 사번 수정"
+                            >
+                              {user.employee_id || <span className="text-gray-400 font-sans italic">사번 미지정</span>}
+                            </button>
+                          );
+                        }
+                        return (
+                          <span className="text-xs font-mono text-gray-600 dark:text-gray-400">
+                            {user.employee_id || "-"}
+                          </span>
+                        );
+                      })()}
                     </td>
                     <td className="py-3 px-4 text-gray-500 font-mono text-xs">{user.email}</td>
                     <td className="py-3 px-4">

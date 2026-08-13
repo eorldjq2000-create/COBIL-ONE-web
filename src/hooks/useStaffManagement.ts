@@ -21,6 +21,7 @@ export interface StaffUser {
   work_type?: WorkType;
   marketing_consent?: boolean;
   marketing_consent_date?: any;
+  employee_id?: string;
 }
 
 interface BranchTransfer {
@@ -118,7 +119,8 @@ export function useStaffManagement() {
           custom_permissions: d.custom_permissions,
           work_type: d.work_type || "근무자",
           marketing_consent: d.marketing_consent || false,
-          marketing_consent_date: d.marketing_consent_date || null
+          marketing_consent_date: d.marketing_consent_date || null,
+          employee_id: d.employee_id || ""
         };
       }) as StaffUser[];
       // 직급 순 정렬
@@ -358,6 +360,19 @@ export function useStaffManagement() {
     }
   };
 
+  const handleEmployeeIdChange = async (user: StaffUser, employee_id: string) => {
+    try {
+      await callApi("/api/hr/staff", {
+        targetUid: user.uid,
+        updates: { employee_id }
+      });
+      toast.success(`"${user.user_name}"님의 사번이 저장되었습니다.`);
+    } catch (e: any) {
+      console.error(e);
+      toast.error(e.message || "사번 변경 실패");
+    }
+  };
+
   return {
     staff,
     selectedPermissionsUser,
@@ -409,6 +424,7 @@ export function useStaffManagement() {
     handleSavePermissions,
     handleToggleApprove,
     handleWorkTypeChange,
-    handleRankChange
+    handleRankChange,
+    handleEmployeeIdChange
   };
 }

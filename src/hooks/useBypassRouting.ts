@@ -16,18 +16,18 @@ export interface BypassRequest {
 export function useBypassRouting() {
   const [loading, setLoading] = useState(false);
 
-  const handleBypassRequest = async (data: BypassRequest) => {
+  const handleBypassRequest = async (data: BypassRequest): Promise<{ success: boolean; reason?: string; error?: string }> => {
     if (!data.reason_code) {
       toast.error("예외 사유 코드를 필수로 선택해야 합니다.");
-      return false;
+      return { success: false, reason: "INVALID_INPUT" };
     }
     if (!data.worker_id || data.worker_pin.length < 4) {
-      toast.error("1차 담당 작업자의 ID 및 PIN(4자리 이상)을 입력하세요.");
-      return false;
+      toast.error("1차 담당 작업자의 사번 및 PIN(4자리 이상)을 입력하세요.");
+      return { success: false, reason: "INVALID_INPUT" };
     }
     if (!data.manager_id || data.manager_pin.length < 4) {
-      toast.error("2차 공장장/QA 승인자의 ID 및 PIN(4자리 이상)을 입력하세요.");
-      return false;
+      toast.error("2차 공장장/QA 승인자의 사번 및 PIN(4자리 이상)을 입력하세요.");
+      return { success: false, reason: "INVALID_INPUT" };
     }
 
     setLoading(true);
@@ -51,17 +51,20 @@ export function useBypassRouting() {
         })
       });
 
-      if (res.ok) {
+      const resData = await res.json();
+
+      if (res.ok && resData.success) {
         toast.success("우회 공정 라우팅이 작업자 고유서명과 함께 최종 승인되었습니다.");
-        return true;
+        return { success: true };
       } else {
-        const errData = await res.json();
-        toast.error(errData.error || "우회 승인 처리 실패");
-        return false;
+        if (resData.reason !== 'NO_PIN_SET') {
+          toast.error(resData.error || "우회 승인 처리 실패");
+        }
+        return { success: false, reason: resData.reason, error: resData.error };
       }
     } catch (err) {
       toast.error("서버 통신 오류가 발생했습니다.");
-      return false;
+      return { success: false, reason: "NETWORK_ERROR" };
     } finally {
       setLoading(false);
     }

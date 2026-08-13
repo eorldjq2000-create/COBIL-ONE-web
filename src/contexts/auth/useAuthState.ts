@@ -117,6 +117,16 @@ export function useAuthState() {
       }
     }, 2000);
 
+    let hasPinSetFlag = false;
+    let unsubscribeSecurity: (() => void) | null = null;
+
+    unsubscribeSecurity = onSnapshot(doc(db, "Users", currentUser.uid, "Private", "security"), (secSnap) => {
+      hasPinSetFlag = secSnap.exists() && !!secSnap.data()?.pin_hash;
+      updateAppUser();
+    }, (secErr) => {
+      console.warn("Security doc fetch error (offline):", secErr);
+    });
+
     const updateAppUser = () => {
       if (!baseUserData && !isAdminFlag) {
          setAppUser(null);
@@ -167,6 +177,8 @@ export function useAuthState() {
           ai_token_balance: Number(baseUserData.ai_token_balance ?? 10000),
           is_blocked: baseUserData.is_blocked || false,
           is_approved: baseUserData.is_approved !== false,
+          hasPinSet: hasPinSetFlag,
+          employee_id: baseUserData.employee_id || undefined,
           custom_permissions: baseUserData.custom_permissions || null,
           companyDefaultWriteRank: companyDataCache?.permissionSettings?.defaultWriteRankLevel ?? 4,
         });
@@ -318,6 +330,7 @@ export function useAuthState() {
       unsubscribeAdmin();
       unsubscribeAppUser();
       if (unsubscribeCompany) unsubscribeCompany();
+      if (unsubscribeSecurity) unsubscribeSecurity();
     };
   }, [currentUser?.uid]);
 

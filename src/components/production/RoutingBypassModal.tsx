@@ -27,11 +27,15 @@ export function RoutingBypassModal({
   const [managerPin, setManagerPin] = useState("");
   const [comments, setComments] = useState("");
 
+  const [noPinErrorMsg, setNoPinErrorMsg] = useState<string | null>(null);
+
   if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const success = await handleBypassRequest({
+    setNoPinErrorMsg(null);
+
+    const result = await handleBypassRequest({
       work_order_id: workOrderId,
       reason_code: reasonCode,
       worker_id: workerId,
@@ -41,9 +45,11 @@ export function RoutingBypassModal({
       comments: comments || `${stationName} 공정 긴급 우회`,
     });
 
-    if (success) {
+    if (result.success) {
       if (onSuccess) onSuccess();
       onClose();
+    } else if (result.reason === 'NO_PIN_SET') {
+      setNoPinErrorMsg(result.error || "PIN이 설정되지 않은 직원이 있습니다. 설정 화면에서 PIN을 등록해주세요.");
     }
   };
 
@@ -63,6 +69,24 @@ export function RoutingBypassModal({
             <p className="text-xs text-neutral-400">{stationName} · 담당자 + 공장장(QA) 책임소재 이중 PIN 승인</p>
           </div>
         </div>
+
+        {noPinErrorMsg && (
+          <div className="mb-4 p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 rounded-xl space-y-2">
+            <p className="text-xs font-bold text-amber-800 dark:text-amber-300 whitespace-pre-line">
+              ⚠️ {noPinErrorMsg}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                const lang = window.location.pathname.split('/')[1] || 'ko';
+                window.location.href = `/${lang}/settings?tab=security`;
+              }}
+              className="w-full py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-lg transition"
+            >
+              설정 화면(PIN 등록)으로 이동하기
+            </button>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
