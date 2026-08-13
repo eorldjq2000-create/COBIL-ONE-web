@@ -1,27 +1,20 @@
-import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { verifyUser } from '@/lib/api-auth';
 import { PurchaseOrderPayloadSchema } from '@/validators/scm.schema';
 import { PurchaseService } from '@/services/purchase.service';
-import { getAuth } from 'firebase-admin/auth';
-import { getAdminApp } from '@/lib/firebase-admin';
 
-getAdminApp();
-
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
-    const authHeader = req.headers.get('Authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const authResult = await verifyUser(req);
+    if (authResult.error || !authResult.userData) {
+      return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
     }
 
-    const token = authHeader.split('Bearer ')[1];
-    const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
-    if (!projectId) throw new Error('Project ID missing');
-    const decodedToken = await verifyFirebaseIdToken(token, projectId);
-    const companyCode = decodedToken.companyCode;
+    const uid = authResult.uid;
+    const company_code = authResult.userData.company_code;
 
-    if (!companyCode) {
-      return NextResponse.json({ error: 'Company code not found in token' }, { status: 403 });
+    if (!company_code) {
+      return NextResponse.json({ error: 'Company code not found' }, { status: 403 });
     }
 
     const body = await req.json();
@@ -30,7 +23,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Invalid payload', details: result.error.issues }, { status: 400 });
     }
 
-    const orderId = await PurchaseService.createOrder(companyCode, result.data, decodedToken.uid);
+    const orderId = await PurchaseService.createOrder(company_code, result.data, uid);
 
     return NextResponse.json({ success: true, orderId });
   } catch (error: any) {
