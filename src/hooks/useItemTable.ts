@@ -24,9 +24,9 @@ export interface Item {
 
 export function useItemTable(listId: string, folderId: string) {
   const { appUser } = useAuth();
-  const companyCode = appUser?.company_code;
+  const company_code = appUser?.company_code;
 
-  const { items, loading, indexError, refresh, setItems } = useItemPagination(companyCode, listId, folderId);
+  const { items, loading, indexError, refresh, setItems } = useItemPagination(company_code, listId, folderId);
   const { dispatchApi } = useOfflineDispatcher();
 
   const [currentPage, setCurrentPage] = useState(1);
@@ -36,10 +36,10 @@ export function useItemTable(listId: string, folderId: string) {
   const [clients, setClients] = useState<{ id: string; name: string }[]>([]);
 
   useEffect(() => {
-    if (!companyCode) return;
+    if (!company_code) return;
     const fetchClients = async () => {
       try {
-        const snap = await getDocs(query(collection(db, "Companies", companyCode, "Clients")));
+        const snap = await getDocs(query(collection(db, "Companies", company_code, "Clients")));
         const data = snap.docs.map(doc => ({ id: doc.id, name: doc.data().client_name }));
         setClients(data);
       } catch (e) {
@@ -47,7 +47,7 @@ export function useItemTable(listId: string, folderId: string) {
       }
     };
     fetchClients();
-  }, [companyCode]);
+  }, [company_code]);
 
   // Inline Edit
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -99,7 +99,7 @@ export function useItemTable(listId: string, folderId: string) {
 
   // Firestore DB Actions
   const handleSaveEdit = async (item: Item, field: typeof editField, value: string) => {
-    if (!companyCode || !listId) return;
+    if (!company_code || !listId) return;
     const cleanVal = value.trim();
     if (!cleanVal && field !== "expiration_date" && field !== "target_client" && field !== "sku_code") {
       toast.error("값을 입력해주세요.");
@@ -112,7 +112,7 @@ export function useItemTable(listId: string, folderId: string) {
 
     try {
       await dispatchApi("/api/inventory/items", "PUT", {
-        companyCode,
+        company_code,
         listId,
         itemId: item.item_id,
         updateData: updatePayload
@@ -132,7 +132,7 @@ export function useItemTable(listId: string, folderId: string) {
   };
 
   const handleSaveQuantityAndUnit = async (item: Item, qty: number, unit: string) => {
-    if (!companyCode || !listId) return;
+    if (!company_code || !listId) return;
     if (isNaN(qty)) {
       toast.error("숫자 형식으로 입력해주세요.");
       return;
@@ -141,7 +141,7 @@ export function useItemTable(listId: string, folderId: string) {
       const idempotencyKey = crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substring(2);
       
       await dispatchApi("/api/inventory/transactions", "POST", {
-        companyCode,
+        company_code,
         listId,
         item,
         qty,
@@ -165,7 +165,7 @@ export function useItemTable(listId: string, folderId: string) {
 
   const handleAddNewItem = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!companyCode || !listId || !folderId || isAddingItem) return;
+    if (!company_code || !listId || !folderId || isAddingItem) return;
     if (!newItem.item_name.trim()) {
       toast.error("품명을 입력해주세요.");
       return;
@@ -175,7 +175,7 @@ export function useItemTable(listId: string, folderId: string) {
     try {
       const status = newItem.quantity <= newItem.safety_stock ? (newItem.quantity === 0 ? "품절" : "부족") : "정상";
       const payload = {
-        companyCode,
+        company_code,
         listId,
         folderId,
         item_name: newItem.item_name.trim(),
@@ -218,10 +218,10 @@ export function useItemTable(listId: string, folderId: string) {
   };
 
   const handleDeleteItem = async (item: Item) => {
-    if (!companyCode || !listId) return;
+    if (!company_code || !listId) return;
     try {
       await dispatchApi("/api/inventory/items", "DELETE", {
-        companyCode,
+        company_code,
         listId,
         itemId: item.item_id
       });
@@ -242,10 +242,10 @@ export function useItemTable(listId: string, folderId: string) {
   };
 
   const handleMoveItems = async (targetFolderId: string) => {
-    if (!companyCode || !listId || selectedItemIds.size === 0) return;
+    if (!company_code || !listId || selectedItemIds.size === 0) return;
     try {
       await dispatchApi("/api/inventory/items", "PUT", {
-        companyCode,
+        company_code,
         listId,
         isMultiMove: true,
         itemIds: Array.from(selectedItemIds),
@@ -264,7 +264,7 @@ export function useItemTable(listId: string, folderId: string) {
   };
 
   const handleTransactionSubmit = async (item: Item, type: "IN" | "OUT", qtyStr: string, memo: string) => {
-    if (!companyCode || !listId) return;
+    if (!company_code || !listId) return;
     const qty = Number(qtyStr);
     if (!qty || qty <= 0) {
       toast.error("올바른 수량을 입력해주세요.");
@@ -276,7 +276,7 @@ export function useItemTable(listId: string, folderId: string) {
       const idempotencyKey = crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substring(2);
       
       await dispatchApi("/api/inventory/transactions", "POST", {
-        companyCode,
+        company_code,
         listId,
         item,
         type,
@@ -306,7 +306,7 @@ export function useItemTable(listId: string, folderId: string) {
   };
 
   const handleOrderSubmit = async (item: Item, orderQtyStr: string, orderClient: string, managerName: string) => {
-    if (!companyCode) return;
+    if (!company_code) return;
     const qty = Number(orderQtyStr);
     if (!qty || qty <= 0) {
       toast.error("올바른 수량을 입력해주세요.");
@@ -316,7 +316,7 @@ export function useItemTable(listId: string, folderId: string) {
     setIsSubmittingOrder(true);
     try {
       await dispatchApi("/api/inventory/orders", "POST", {
-        companyCode,
+        company_code,
         item,
         qty,
         orderClient: orderClient || null,
@@ -414,7 +414,7 @@ export function useItemTable(listId: string, folderId: string) {
     totalPages,
     totalCount: sortedItems.length,
     itemsPerPage,
-    companyCode,
+    company_code,
     clients,
     handleSaveEdit,
     handleSaveQuantityAndUnit,

@@ -6,22 +6,22 @@ import { db } from "@/lib/firebase";
 import { Item } from "./useItemTable";
 import { toast } from "sonner";
 
-export function useItemPagination(companyCode: string | undefined, listId: string, folderId: string) {
+export function useItemPagination(company_code: string | undefined, listId: string, folderId: string) {
   const [items, setItems] = useState<Item[]>([]);
   const [loading, setLoading] = useState(true);
   const [indexError, setIndexError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!companyCode || !listId || !folderId) return;
+    if (!company_code || !listId || !folderId) return;
 
     setLoading(true);
     setIndexError(null);
 
-    const itemsRef = collection(db, "Companies", companyCode, "Lists", listId, "Items");
+    const itemsRef = collection(db, "Companies", company_code, "Lists", listId, "Items");
     
     let q = query(
       itemsRef,
-      where("isDeleted", "==", false),
+      where("is_deleted", "==", false),
       orderBy("created_at", "desc")
     );
 
@@ -29,7 +29,7 @@ export function useItemPagination(companyCode: string | undefined, listId: strin
       q = query(
         itemsRef,
         where("folder_id", "==", folderId),
-        where("isDeleted", "==", false),
+        where("is_deleted", "==", false),
         orderBy("created_at", "desc")
       );
     }
@@ -53,7 +53,7 @@ export function useItemPagination(companyCode: string | undefined, listId: strin
     });
 
     return () => unsubscribe();
-  }, [companyCode, listId, folderId]);
+  }, [company_code, listId, folderId]);
 
   return {
     items,

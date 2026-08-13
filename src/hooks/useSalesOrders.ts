@@ -52,10 +52,10 @@ export function useSalesOrders() {
 
   useEffect(() => {
     if (!appUser?.company_code) return
-    const companyCode = appUser.company_code
+    const company_code = appUser.company_code
 
     const qOrders = query(
-      collection(db, "Companies", companyCode, "SalesOrders"),
+      collection(db, "Companies", company_code, "SalesOrders"),
       orderBy("created_at", "desc"),
       limit(50)
     )
@@ -91,13 +91,13 @@ export function useSalesOrders() {
 
   const fetchClientsAndEstimates = async () => {
     if (!appUser?.company_code) return
-    const companyCode = appUser.company_code
+    const company_code = appUser.company_code
     try {
-      const clientsQ = query(collection(db, "Companies", companyCode, "Clients"), limit(100))
+      const clientsQ = query(collection(db, "Companies", company_code, "Clients"), limit(100))
       const clientsSnap = await getDocs(clientsQ)
       setClients(clientsSnap.docs.map(d => ({ id: d.id, client_name: d.data().client_name || "이름 없음" })))
 
-      const estQ = query(collection(db, "Companies", companyCode, "Estimates"), where("status", "==", "ACCEPTED"), limit(100))
+      const estQ = query(collection(db, "Companies", company_code, "Estimates"), where("status", "==", "ACCEPTED"), limit(100))
       const estSnap = await getDocs(estQ)
       setEstimates(estSnap.docs.map(d => ({
         id: d.id,
@@ -117,7 +117,7 @@ export function useSalesOrders() {
       return false
     }
 
-    const companyCode = appUser.company_code
+    const company_code = appUser.company_code
     const client = clients.find(c => c.id === clientId)
     const estimate = estimates.find(e => e.id === estimateId)
     

@@ -65,7 +65,7 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
     totalPages,
     totalCount,
     itemsPerPage,
-    companyCode,
+    company_code,
     clients,
     handleSaveEdit,
     handleSaveQuantityAndUnit,

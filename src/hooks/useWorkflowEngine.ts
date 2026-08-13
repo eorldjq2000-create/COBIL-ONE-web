@@ -62,9 +62,9 @@ export function useWorkflowEngine() {
       return;
     }
 
-    const companyCode = appUser.company_code;
+    const company_code = appUser.company_code;
     const q = query(
-      collection(db, 'Companies', companyCode, 'Workflow_Docs')
+      collection(db, 'Companies', company_code, 'Workflow_Docs')
     );
 
     const unsubscribe = onSnapshot(

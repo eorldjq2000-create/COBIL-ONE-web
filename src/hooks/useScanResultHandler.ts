@@ -206,7 +206,7 @@ export function useScanResultHandler({ listId, onClose }: UseScanResultHandlerPr
       const res = await apiFetch("/api/inventory/items", {
         method: "POST",
         body: JSON.stringify({
-          companyCode: appUser.company_code,
+          company_code: appUser.company_code,
           listId: listId,
           folderId: "unassigned",
           item_name: newItemName.trim(),

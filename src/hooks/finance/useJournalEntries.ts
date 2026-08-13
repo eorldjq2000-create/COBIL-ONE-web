@@ -181,7 +181,7 @@ export const useJournalEntries = () => {
           'Idempotency-Key': idempotencyKey
         },
         body: JSON.stringify({
-          companyCode: appUser.company_code,
+          company_code: appUser.company_code,
           id,
           status: newStatus
         })

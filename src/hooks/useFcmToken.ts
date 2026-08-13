@@ -41,7 +41,7 @@ export function useFcmToken() {
                 {
                   token: currentToken,
                   userAgent: navigator.userAgent,
-                  updatedAt: serverTimestamp()
+                  updated_at: serverTimestamp()
                 },
                 { merge: true }
               );

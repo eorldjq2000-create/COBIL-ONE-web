@@ -7,7 +7,7 @@ export function useQuickExpenseSubmit() {
   const [submitting, setSubmitting] = useState(false);
   const apiFetch = useApiClient();
 
-  const submitExpenseDraft = async (companyCode: string, userName: string, amount: number, memo: string, receiptUrl?: string) => {
+  const submitExpenseDraft = async (company_code: string, userName: string, amount: number, memo: string, receiptUrl?: string) => {
     setSubmitting(true);
     try {
       const res = await apiFetch('/api/finance/quick-expense', {
