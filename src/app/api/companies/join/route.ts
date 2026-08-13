@@ -20,13 +20,14 @@ export async function POST(req: NextRequest) {
     
     const uid = decodedToken.uid;
     const body = await req.json();
-    const { companyCode } = body;
+    // eslint-disable-next-line no-restricted-syntax -- join-company/page.tsx가 JSON 바디로 companyCode를 전송함
+    const { companyCode: company_code } = body;
 
-    if (!companyCode || typeof companyCode !== 'string') {
+    if (!company_code || typeof company_code !== 'string') {
       return NextResponse.json({ error: '유효하지 않은 회사 코드입니다.' }, { status: 400 });
     }
 
-    const cleanCompanyCode = companyCode.trim().toUpperCase();
+    const cleanCompanyCode = company_code.trim().toUpperCase();
 
     // Run atomic transaction
     const companyName = await getAdminDb().runTransaction(async (transaction) => {
@@ -42,6 +43,7 @@ export async function POST(req: NextRequest) {
 
       const companyData = companySnap.data();
 
+      // eslint-disable-next-line no-restricted-syntax -- Companies 문서의 기존 planType 필드
       if (companyData?.planType === "PERSONAL") {
         throw new Error('PERSONAL_PLAN');
       }
@@ -83,6 +85,7 @@ export async function POST(req: NextRequest) {
         user_name: userSnap.data()?.user_name || decodedToken.name || decodedToken.email?.split('@')[0] || '직원',
         permission_level: 1,
         is_approved: false, // 승인 대기 상태로 시작
+        // eslint-disable-next-line no-restricted-syntax -- Users 문서의 기존 planType 필드(클라이언트 및 AuthContext에서 읽음)
         planType: companyData?.planType || 'COMPANY_5'
       }, { merge: true });
 

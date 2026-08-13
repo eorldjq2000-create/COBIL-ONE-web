@@ -30,11 +30,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Message content is required" }, { status: 400 });
     }
 
-    const companyCode = body.companyCode || body.docData?.company_code || userData.company_code || "";
-    if (!companyCode) return NextResponse.json({ error: "No company code" }, { status: 400 });
+    // eslint-disable-next-line no-restricted-syntax -- 메신저 바디 호환
+    const company_code = body.companyCode || body.docData?.company_code || userData.company_code || "";
+    if (!company_code) return NextResponse.json({ error: "No company code" }, { status: 400 });
 
     // Sanitize message payload & BOLA Defense (Bind authenticated user identity)
-    await adminDb.collection("Companies").doc(companyCode).collection("Messenger").add({
+    await adminDb.collection("Companies").doc(company_code).collection("Messenger").add({
       sender_uid: uid,
       sender_name: userData.user_name || body.docData?.sender_name || "사용자",
       content: rawContent.trim(),

@@ -15,9 +15,9 @@ export async function POST(request: Request) {
 
   // 전체 고객사 순회하며 월말 스냅샷 생성
   for (const companyDoc of companiesSnap.docs) {
-    const companyCode = companyDoc.id;
-    const result = await createMonthlyInventorySnapshot(companyCode);
-    results.push({ companyCode, ...result });
+    const company_code = companyDoc.id;
+    const result = await createMonthlyInventorySnapshot(company_code);
+    results.push({ company_code, ...result });
   }
 
   return NextResponse.json({ success: true, processedCount: results.length });

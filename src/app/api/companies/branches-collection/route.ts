@@ -27,9 +27,9 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
     const userData = userDoc.data()!;
-    const companyCode = userData.company_code;
+    const company_code = userData.company_code;
 
-    if (!companyCode) {
+    if (!company_code) {
       return NextResponse.json({ error: "No company associated" }, { status: 400 });
     }
 
@@ -40,7 +40,7 @@ export async function GET(request: Request) {
 
     const branchesSnap = await adminDb
       .collection("Companies")
-      .doc(companyCode)
+      .doc(company_code)
       .collection("Branches")
       .get();
 

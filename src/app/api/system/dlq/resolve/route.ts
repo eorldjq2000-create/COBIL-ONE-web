@@ -19,9 +19,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid token" }, { status: 401 });
     }
 
-    const { companyCode, dlqItemId, originalAction, idempotencyKey, discard } = await req.json();
+    // eslint-disable-next-line no-restricted-syntax -- DiffViewerModal.tsx가 JSON 바디로 companyCode를 전송함
+    const { companyCode: company_code, dlqItemId, originalAction, idempotencyKey, discard } = await req.json();
 
-    if (!companyCode || !dlqItemId) {
+    if (!company_code || !dlqItemId) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
@@ -33,7 +34,7 @@ export async function POST(req: NextRequest) {
     const userDoc = await adminDb.collection("Users").doc(decodedToken.uid).get();
     const userCompanyCode = userDoc.data()?.company_code;
     
-    if (userCompanyCode !== companyCode) {
+    if (userCompanyCode !== company_code) {
       return NextResponse.json({ error: "Forbidden: Company code mismatch" }, { status: 403 });
     }
 
@@ -42,7 +43,7 @@ export async function POST(req: NextRequest) {
       const lockRef = adminDb.collection("IdempotencyKeys").doc(idempotencyKey);
       try {
         await lockRef.create({
-          createdAt: new Date().toISOString(),
+          created_at: new Date().toISOString(),
           action: discard ? "system_dlq_discard" : "system_dlq_resolve"
         });
       } catch (err: any) {
@@ -60,7 +61,7 @@ export async function POST(req: NextRequest) {
       const { collectionName, documentId, data } = originalAction;
       const targetDocRef = adminDb
         .collection("Companies")
-        .doc(companyCode)
+        .doc(company_code)
         .collection(collectionName)
         .doc(documentId);
       
@@ -69,7 +70,7 @@ export async function POST(req: NextRequest) {
 
     const dlqRef = adminDb
       .collection("Companies")
-      .doc(companyCode)
+      .doc(company_code)
       .collection("System_DLQ")
       .doc(dlqItemId);
     

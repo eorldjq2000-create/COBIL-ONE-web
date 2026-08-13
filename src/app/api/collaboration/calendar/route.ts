@@ -27,18 +27,18 @@ export async function POST(request: Request) {
     if (!userDoc.exists) return NextResponse.json({ error: "User not found" }, { status: 404 });
     
     const userData = userDoc.data()!;
-    const companyCode = userData.company_code;
-    if (!companyCode) return NextResponse.json({ error: "No company associated" }, { status: 400 });
+    const company_code = userData.company_code;
+    if (!company_code) return NextResponse.json({ error: "No company associated" }, { status: 400 });
 
     const body = await request.json();
     const { action, eventId, eventData } = body;
 
-    const eventsRef = adminDb.collection("Companies").doc(companyCode).collection("Events");
+    const eventsRef = adminDb.collection("Companies").doc(company_code).collection("Events");
 
     if (action === "create") {
       await eventsRef.add({
         ...eventData,
-        company_code: companyCode,
+        company_code: company_code,
         created_by: userData.user_name || "Unknown",
         uid,
         created_at: FieldValue.serverTimestamp()

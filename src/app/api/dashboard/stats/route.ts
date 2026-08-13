@@ -22,14 +22,14 @@ export async function GET(req: NextRequest) {
     const userDoc = await adminDb.collection("Users").doc(decodedToken.uid).get();
     const userProfile = userDoc.data();
     
-    const companyCode = userProfile?.company_code;
+    const company_code = userProfile?.company_code;
     
-    if (!companyCode) {
+    if (!company_code) {
       return NextResponse.json({ success: false, error: "유효한 회사 코드가 존재하지 않습니다." }, { status: 400 });
     }
 
     // 2. Fetch Actual Dashboard Stats (Using count queries with individual try-catch safeguards)
-    const companyRef = adminDb.collection("Companies").doc(companyCode);
+    const companyRef = adminDb.collection("Companies").doc(company_code);
 
     // Sales Orders (영업)
     let salesCount = 0;

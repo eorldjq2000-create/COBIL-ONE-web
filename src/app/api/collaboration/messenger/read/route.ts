@@ -27,8 +27,8 @@ export async function POST(request: Request) {
     if (!userDoc.exists) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
-    const companyCode = userDoc.data()?.company_code;
-    if (!companyCode) {
+    const company_code = userDoc.data()?.company_code;
+    if (!company_code) {
       return NextResponse.json({ error: "No company associated" }, { status: 400 });
     }
 
@@ -41,7 +41,7 @@ export async function POST(request: Request) {
 
     const batch = adminDb.batch();
     for (const msgId of messageIds) {
-      const msgRef = adminDb.collection("Companies").doc(companyCode).collection("Messenger").doc(msgId);
+      const msgRef = adminDb.collection("Companies").doc(company_code).collection("Messenger").doc(msgId);
       batch.update(msgRef, {
         readBy: FieldValue.arrayUnion(uid)
       });

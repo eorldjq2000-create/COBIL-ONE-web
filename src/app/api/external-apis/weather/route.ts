@@ -9,6 +9,7 @@ export interface MesWeatherData {
   pm25: number; // 초미세먼지 µg/m³
   airQualityStatus: '좋음' | '보통' | '나쁨' | '매우나쁨';
   plantLocation: string;
+  // eslint-disable-next-line no-restricted-syntax -- MesWeatherData 인터페이스 및 프론트엔드 컴포넌트(MesWeatherWidget)와 통일
   updatedAt: string;
 }
 
@@ -54,6 +55,7 @@ export async function GET(req: NextRequest) {
                 pm25: 14,
                 airQualityStatus: '좋음',
                 plantLocation: location,
+                // eslint-disable-next-line no-restricted-syntax -- MesWeatherData 인터페이스 규격
                 updatedAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
               };
             }
@@ -82,6 +84,7 @@ export async function GET(req: NextRequest) {
           pm25: 12,
           airQualityStatus: '좋음',
           plantLocation: `${location} (Open-Meteo Live)`,
+          // eslint-disable-next-line no-restricted-syntax -- MesWeatherData 인터페이스 규격
           updatedAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
         };
       },
@@ -94,6 +97,7 @@ export async function GET(req: NextRequest) {
           pm25: 12,
           airQualityStatus: '좋음',
           plantLocation: location,
+          // eslint-disable-next-line no-restricted-syntax -- MesWeatherData 인터페이스 규격
           updatedAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
         };
       },

@@ -26,13 +26,13 @@ export async function GET(request: Request) {
     
     const results = [];
     for (const doc of companiesSnap.docs) {
-      const companyCode = doc.id;
+      const company_code = doc.id;
       try {
-        await generateProductionSnapshot(companyCode, targetMonth);
-        results.push({ company: companyCode, status: 'success' });
+        await generateProductionSnapshot(company_code, targetMonth);
+        results.push({ company: company_code, status: 'success' });
       } catch (err: any) {
-        console.error(`[ProductionSnapshot] Error for ${companyCode}:`, err);
-        results.push({ company: companyCode, status: 'error', error: err.message });
+        console.error(`[ProductionSnapshot] Error for ${company_code}:`, err);
+        results.push({ company: company_code, status: 'error', error: err.message });
       }
     }
 

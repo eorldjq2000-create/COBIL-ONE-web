@@ -26,9 +26,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
     const userData = userDoc.data()!;
-    const companyCode = userData.company_code;
+    const company_code = userData.company_code;
 
-    if (!companyCode) {
+    if (!company_code) {
       return NextResponse.json({ error: "No company associated" }, { status: 400 });
     }
 
@@ -38,9 +38,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Access Denied: Insufficient administrative privileges." }, { status: 403 });
     }
 
-    // Register backup task in Firestore (Companies / {companyCode} / Backups)
+    // Register backup task in Firestore (Companies / {company_code} / Backups)
     const backupId = `backup_${Date.now()}`;
-    const backupRef = adminDb.collection("Companies").doc(companyCode).collection("Backups").doc(backupId);
+    const backupRef = adminDb.collection("Companies").doc(company_code).collection("Backups").doc(backupId);
     
     const timestamp = new Date();
     await backupRef.set({
@@ -50,13 +50,13 @@ export async function POST(request: Request) {
       requested_by_name: userData.user_name || "Unknown",
       created_at: timestamp,
       updated_at: timestamp,
-      s3_path: `backups/${companyCode}/${backupId}.sql.gz`
+      s3_path: `backups/${company_code}/${backupId}.sql.gz`
     });
 
     // Simulate AWS Lambda / SQS triggers
     // In production, this would invoke the Lambda function using the AWS SDK,
     // sending a gzip stream of pg_dump output to S3 without using Vercel local disk.
-    console.log(`[AWS Lambda Invocation] Triggering pg_dump stream backup for company: ${companyCode}, Target: s3://backups/${companyCode}/${backupId}.sql.gz`);
+    console.log(`[AWS Lambda Invocation] Triggering pg_dump stream backup for company: ${company_code}, Target: s3://backups/${company_code}/${backupId}.sql.gz`);
     
     // Simulate async processing completion after 5 seconds for demonstration
     setTimeout(async () => {
@@ -106,13 +106,13 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
     const userData = userDoc.data()!;
-    const companyCode = userData.company_code;
+    const company_code = userData.company_code;
 
-    if (!companyCode) {
+    if (!company_code) {
       return NextResponse.json({ error: "No company associated" }, { status: 400 });
     }
 
-    const backupsRef = adminDb.collection("Companies").doc(companyCode).collection("Backups");
+    const backupsRef = adminDb.collection("Companies").doc(company_code).collection("Backups");
     const snapshot = await backupsRef.orderBy("created_at", "desc").limit(20).get();
     
     const backups = snapshot.docs.map(doc => {

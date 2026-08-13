@@ -14,12 +14,13 @@ const s3Client = new S3Client({
 export async function POST(request: Request) {
   try {
     const { 
-      companyCode, jobId, idempotencyKey,
+      // eslint-disable-next-line no-restricted-syntax -- ApplyForm.tsx가 JSON 페이로드로 companyCode를 전송함
+      companyCode: company_code, jobId, idempotencyKey,
       resumeFileName, resumeContentType,
       photoFileName, photoContentType 
     } = await request.json();
     
-    if (!companyCode || !jobId || !resumeFileName) {
+    if (!company_code || !jobId || !resumeFileName) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
     const result: any = { candidateId };
 
     // Resume URL
-    const resumePath = `public/코빌원/${companyCode}/${jobId}/${candidateId}_resume_${resumeFileName}`;
+    const resumePath = `public/코빌원/${company_code}/${jobId}/${candidateId}_resume_${resumeFileName}`;
     result.resumeUploadUrl = await getSignedUrl(s3Client, new PutObjectCommand({
       Bucket: bucketName,
       Key: resumePath,
@@ -40,7 +41,7 @@ export async function POST(request: Request) {
 
     // Photo URL (Optional)
     if (photoFileName && photoContentType) {
-      const photoPath = `public/코빌원/${companyCode}/${jobId}/${candidateId}_photo_${photoFileName}`;
+      const photoPath = `public/코빌원/${company_code}/${jobId}/${candidateId}_photo_${photoFileName}`;
       result.photoUploadUrl = await getSignedUrl(s3Client, new PutObjectCommand({
         Bucket: bucketName,
         Key: photoPath,

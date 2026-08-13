@@ -140,6 +140,7 @@ export async function POST(req: NextRequest) {
     // 비동기 OCR 사용 성공 메트릭스 적재
     logOcrMetric({
       requestId: `req_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      // eslint-disable-next-line no-restricted-syntax -- OcrMetricLog 인터페이스 필드(metrics.service.ts)
       companyCode: body.companyCode || 'DEFAULT',
       providerUsed: actualProvider,
       docType: documentType,
@@ -153,6 +154,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     logOcrMetric({
       requestId: `req_err_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      // eslint-disable-next-line no-restricted-syntax -- OcrMetricLog 인터페이스 필드(metrics.service.ts)
       companyCode: body.companyCode || 'DEFAULT',
       providerUsed: 'upstage',
       docType: documentType,

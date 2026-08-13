@@ -32,12 +32,13 @@ export async function GET(req: Request) {
     await Promise.all(snapshot.docs.map(async (docSnapshot) => {
       const idempotencyKey = docSnapshot.id;
       const data = docSnapshot.data();
-      const companyCode = data.companyCode;
+      // eslint-disable-next-line no-restricted-syntax -- IdempotencyKeys 문서의 기존 필드 호환(crm/ocr/business-card 등이 썼던 키)
+      const company_code = data.companyCode || data.company_code;
 
-      if (!companyCode) return;
+      if (!company_code) return;
 
       const idempotencyRef = adminDb.collection('IdempotencyKeys').doc(idempotencyKey);
-      const companyRef = adminDb.collection('Companies').doc(companyCode);
+      const companyRef = adminDb.collection('Companies').doc(company_code);
 
       try {
         await adminDb.runTransaction(async (t) => {
@@ -49,10 +50,12 @@ export async function GET(req: Request) {
 
             const coinLogRef = adminDb.collection('CoinTransactions').doc();
             t.set(coinLogRef, {
-              companyCode: companyCode,
+              // eslint-disable-next-line no-restricted-syntax -- CoinTransactions 문서의 기존 스키마 키(AiCoinHistorySection.tsx가 읽음)
+              companyCode: company_code,
               amount: 10,
               type: 'REFUND',
               description: '타임아웃 유령 작업 자동 환불',
+              // eslint-disable-next-line no-restricted-syntax -- CoinTransactions 문서의 기존 스키마 키(AiCoinHistorySection.tsx가 읽음)
               createdAt: FieldValue.serverTimestamp(),
               idempotencyKey: idempotencyKey
             });

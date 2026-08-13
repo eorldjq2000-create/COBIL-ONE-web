@@ -5,9 +5,10 @@ import { getAuth } from "firebase-admin/auth";
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => null);
-    const userId = body?.userId || body?.uid;
+    // eslint-disable-next-line no-restricted-syntax -- 프론트엔드/호환용 필드 파싱
+    const user_id = body?.userId || body?.uid || body?.user_id;
 
-    if (!userId || typeof userId !== "string") {
+    if (!user_id || typeof user_id !== "string") {
       return NextResponse.json(
         { error: "BAD_REQUEST", message: "userId 필드가 유효하지 않습니다." },
         { status: 400 }
@@ -16,13 +17,13 @@ export async function POST(req: NextRequest) {
 
     // 1단계: Firestore 원자적 트랜잭션 (소프트 딜리트 + 감사 적재)
     await adminDb.runTransaction(async (transaction) => {
-      const userRef = adminDb.collection("Users").doc(userId);
+      const userRef = adminDb.collection("Users").doc(user_id);
       const userDoc = await transaction.get(userRef);
 
       if (userDoc.exists) {
         transaction.update(userRef, {
           status: "WITHDRAWN",
-          withdrawnAt: new Date(),
+          withdrawn_at: new Date(),
           isActive: false,
           updated_at: new Date(),
         });
@@ -32,18 +33,18 @@ export async function POST(req: NextRequest) {
       const auditRef = adminDb.collection("AuditLog").doc();
       transaction.set(auditRef, {
         action: "USER_WITHDRAWN",
-        userId,
+        user_id,
         timestamp: new Date(),
-        ipAddress: req.headers.get("x-forwarded-for") || "unknown",
+        ip_address: req.headers.get("x-forwarded-for") || "unknown",
       });
     });
 
     // 2단계: Firebase Auth 계정 삭제
     try {
       const adminApp = getAdminApp();
-      await getAuth(adminApp).deleteUser(userId);
+      await getAuth(adminApp).deleteUser(user_id);
     } catch (authErr: any) {
-      console.warn(`[WITHDRAW_AUTH_WARN] Firebase Auth 계정 삭제 경고 (${userId}):`, authErr?.message);
+      console.warn(`[WITHDRAW_AUTH_WARN] Firebase Auth 계정 삭제 경고 (${user_id}):`, authErr?.message);
     }
 
     // 3단계: 쿠키 삭제 응답
