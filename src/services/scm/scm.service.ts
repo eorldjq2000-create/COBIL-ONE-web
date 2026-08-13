@@ -241,29 +241,74 @@ export async function handleScmAction(action: string, payload: any, companyRef: 
 
     case "CREATE_WORKORDER": {
       const { orderData, emergency_bypass, bypass_reason, worker_id, worker_pin, manager_id, manager_pin } = payload;
+      const isMoldMaintenance = orderData?.is_mold_maintenance === true;
+
+      // 1. SOP plan 승인 여부 사전 확인 (긴급 우회 필요 여부 판단)
+      const sopRef = companyRef.collection("SOP_Plans").doc(orderData?.sop_plan_id || "default");
+      const sopSnap = await sopRef.get();
+      const isSopApproved = isMoldMaintenance || (sopSnap.exists && sopSnap.data()?.status === "APPROVED");
+
+      let forceApproved = false;
+
+      if (!isSopApproved) {
+        if (emergency_bypass === true && bypass_reason?.trim()) {
+          if (!worker_id || !worker_pin || !manager_id || !manager_pin) {
+            throw new Error("S&OP 긴급 우회 기동을 위해 기안자 및 2차 관리자(공장장/QA)의 이중 서명 PIN이 필요합니다.");
+          }
+
+          const { resolveAndVerifyPin } = await import("@/lib/production/pinVerification");
+
+          const workerRes = await resolveAndVerifyPin(company_code, worker_id, worker_pin, adminDb);
+          if (!workerRes.ok) {
+            const auditRef = companyRef.collection("AuditTrailLogs").doc();
+            await auditRef.set({
+              event_type: "EMERGENCY_WORKORDER_PIN_FAILED",
+              operator_id: uid,
+              timestamp: new Date().toISOString(),
+              description: `S&OP 긴급 우회 1차 작업자 PIN 검증 실패 (사번: ${worker_id}, 사유: ${workerRes.reason})`,
+              target_role: "WORKER",
+              failure_reason: workerRes.reason
+            });
+
+            let msg = "1차 담당 작업자 PIN 서명 검증 실패";
+            if (workerRes.reason === "NOT_FOUND") msg = "1차 작업자 사번을 찾을 수 없습니다.";
+            if (workerRes.reason === "NO_PIN_SET") msg = "이 작업자는 아직 PIN을 설정하지 않았습니다 — 본인 계정으로 로그인 후 설정에서 PIN을 먼저 등록해주세요.";
+            if (workerRes.reason === "INVALID_PIN") msg = "1차 작업자 PIN이 일치하지 않습니다.";
+            if (workerRes.reason === "NOT_APPROVED") msg = "1차 작업자 계정은 아직 관리자 승인 대기 중입니다.";
+
+            return NextResponse.json({ error: msg, reason: workerRes.reason }, { status: 400 });
+          }
+
+          const managerRes = await resolveAndVerifyPin(company_code, manager_id, manager_pin, adminDb);
+          if (!managerRes.ok) {
+            const auditRef = companyRef.collection("AuditTrailLogs").doc();
+            await auditRef.set({
+              event_type: "EMERGENCY_WORKORDER_PIN_FAILED",
+              operator_id: uid,
+              timestamp: new Date().toISOString(),
+              description: `S&OP 긴급 우회 2차 공장장/QA PIN 검증 실패 (사번: ${manager_id}, 사유: ${managerRes.reason})`,
+              target_role: "MANAGER",
+              failure_reason: managerRes.reason
+            });
+
+            let msg = "2차 공장장/QA 책임자 PIN 승인 검증 실패";
+            if (managerRes.reason === "NOT_FOUND") msg = "2차 공장장/QA 사번을 찾을 수 없습니다.";
+            if (managerRes.reason === "NO_PIN_SET") msg = "이 공장장/QA 직원은 아직 PIN을 설정하지 않았습니다 — 본인 계정으로 로그인 후 설정에서 PIN을 먼저 등록해주세요.";
+            if (managerRes.reason === "INVALID_PIN") msg = "2차 공장장/QA PIN이 일치하지 않습니다.";
+            if (managerRes.reason === "NOT_APPROVED") msg = "2차 공장장/QA 계정은 아직 관리자 승인 대기 중입니다.";
+
+            return NextResponse.json({ error: msg, reason: managerRes.reason }, { status: 400 });
+          }
+
+          forceApproved = true;
+        } else {
+          return NextResponse.json({ error: "S&OP 판매 계획이 승인되지 않아 작업 지시 생성이 불가능합니다." }, { status: 400 });
+        }
+      }
+
       const workOrderRef = companyRef.collection("WorkOrders").doc();
 
       await adminDb.runTransaction(async (transaction: any) => {
-        const sopRef = companyRef.collection("SOP_Plans").doc(orderData?.sop_plan_id || "default");
-        const sopSnap = await transaction.get(sopRef);
-        
-        let forceApproved = false;
-        const isMoldMaintenance = orderData?.is_mold_maintenance === true;
-
-        if (!isMoldMaintenance && (!sopSnap.exists || sopSnap.data()?.status !== "APPROVED")) {
-          if (emergency_bypass === true && bypass_reason?.trim()) {
-            if (!worker_id || !worker_pin || !manager_id || !manager_pin) {
-              throw new Error("S&OP 긴급 우회 기동을 위해 기안자 및 2차 관리자(공장장/QA)의 이중 서명 PIN이 필요합니다.");
-            }
-            if (worker_pin.length < 4 || manager_pin !== "9999") {
-              throw new Error("Invalid Dual Signature: 2차 승인자 PIN 인증 오류입니다.");
-            }
-            forceApproved = true;
-          } else {
-            throw new Error("S&OP 판매 계획이 승인되지 않아 작업 지시 생성이 불가능합니다.");
-          }
-        }
-
         transaction.set(workOrderRef, {
           ...orderData,
           company_code: company_code,
@@ -313,6 +358,7 @@ export async function handleScmAction(action: string, payload: any, companyRef: 
         if (workerRes.reason === "NOT_FOUND") msg = "1차 작업자 사번을 찾을 수 없습니다.";
         if (workerRes.reason === "NO_PIN_SET") msg = "이 작업자는 아직 PIN을 설정하지 않았습니다 — 본인 계정으로 로그인 후 설정에서 PIN을 먼저 등록해주세요.";
         if (workerRes.reason === "INVALID_PIN") msg = "1차 작업자 PIN이 일치하지 않습니다.";
+        if (workerRes.reason === "NOT_APPROVED") msg = "1차 작업자 계정은 아직 관리자 승인 대기 중입니다.";
 
         return NextResponse.json({ error: msg, reason: workerRes.reason }, { status: 400 });
       }
@@ -334,6 +380,7 @@ export async function handleScmAction(action: string, payload: any, companyRef: 
         if (managerRes.reason === "NOT_FOUND") msg = "2차 공장장/QA 사번을 찾을 수 없습니다.";
         if (managerRes.reason === "NO_PIN_SET") msg = "이 공장장/QA 직원은 아직 PIN을 설정하지 않았습니다 — 본인 계정으로 로그인 후 설정에서 PIN을 먼저 등록해주세요.";
         if (managerRes.reason === "INVALID_PIN") msg = "2차 공장장/QA PIN이 일치하지 않습니다.";
+        if (managerRes.reason === "NOT_APPROVED") msg = "2차 공장장/QA 계정은 아직 관리자 승인 대기 중입니다.";
 
         return NextResponse.json({ error: msg, reason: managerRes.reason }, { status: 400 });
       }

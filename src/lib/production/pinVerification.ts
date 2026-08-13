@@ -11,7 +11,7 @@ export function hashPin(pin: string): string {
 
 export interface VerifyPinResult {
   ok: boolean;
-  reason?: 'NOT_FOUND' | 'NO_PIN_SET' | 'INVALID_PIN';
+  reason?: 'NOT_FOUND' | 'NO_PIN_SET' | 'INVALID_PIN' | 'NOT_APPROVED';
   uid?: string;
 }
 
@@ -39,6 +39,10 @@ export async function resolveAndVerifyPin(
   }
 
   const userDoc = snap.docs[0];
+  const userData = userDoc.data();
+  if (userData?.is_approved !== true) {
+    return { ok: false, reason: 'NOT_APPROVED' };
+  }
   const uid = userDoc.id;
 
   const secSnap = await adminDb.collection('Users').doc(uid).collection('Private').doc('security').get();
