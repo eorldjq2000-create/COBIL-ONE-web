@@ -21,17 +21,19 @@ export async function POST(req: NextRequest) {
   try {
     const { decodedToken, userProfile } = await verifyAuth(req);
     const body = await req.json();
-    const { companyCode, listId, item, type, qty, memo, newUnit, idempotencyKey } = body;
+    // eslint-disable-next-line no-restricted-syntax -- payload body key fallback compatibility for clients sending companyCode
+    const company_code = body.company_code || body.companyCode;
+    const { listId, item, type, qty, memo, newUnit, idempotencyKey } = body;
 
-    if (!companyCode || !listId || !item || typeof qty !== 'number' || !idempotencyKey) {
+    if (!company_code || !listId || !item || typeof qty !== 'number' || !idempotencyKey) {
       return NextResponse.json({ success: false, error: "Missing required fields (including idempotencyKey)" }, { status: 400 });
     }
 
-    if (userProfile?.company_code !== companyCode) {
+    if (userProfile?.company_code !== company_code) {
       return NextResponse.json({ success: false, error: "Forbidden: Company code mismatch" }, { status: 403 });
     }
 
-    const itemRef = adminDb.collection("Companies").doc(companyCode).collection("Lists").doc(listId).collection("Items").doc(item.item_id);
+    const itemRef = adminDb.collection("Companies").doc(company_code).collection("Lists").doc(listId).collection("Items").doc(item.item_id);
     const idempotencyRef = adminDb.collection("IdempotencyKeys").doc(idempotencyKey);
     
     let isDuplicate = false;
@@ -81,9 +83,9 @@ export async function POST(req: NextRequest) {
 
       // Only add transaction log if quantity actually changed
       if (txType && diff > 0) {
-        const txLogRef = adminDb.collection("Companies").doc(companyCode).collection("Inventory_Transactions").doc();
+        const txLogRef = adminDb.collection("Companies").doc(company_code).collection("Inventory_Transactions").doc();
         transaction.set(txLogRef, {
-          company_code: companyCode,
+          company_code,
           list_id: listId,
           item_id: item.item_id,
           item_name: item.item_name,

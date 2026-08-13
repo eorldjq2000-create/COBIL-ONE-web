@@ -13,12 +13,12 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       return NextResponse.json({ error: error || "Unauthorized" }, { status: 401 });
     }
 
-    const companyCode = userData.company_code;
-    if (!companyCode || !id || !client_name) {
+    const company_code = userData.company_code;
+    if (!company_code || !id || !client_name) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
-    const docRef = adminDb.collection("Companies").doc(companyCode).collection("Clients").doc(id);
+    const docRef = adminDb.collection("Companies").doc(company_code).collection("Clients").doc(id);
     await docRef.update({
       client_name,
       contact: contact || "",
@@ -43,12 +43,12 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
       return NextResponse.json({ error: error || "Unauthorized" }, { status: 401 });
     }
 
-    const companyCode = userData.company_code;
-    if (!companyCode || !id) {
+    const company_code = userData.company_code;
+    if (!company_code || !id) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
-    const docRef = adminDb.collection("Companies").doc(companyCode).collection("Clients").doc(id);
+    const docRef = adminDb.collection("Companies").doc(company_code).collection("Clients").doc(id);
     await docRef.delete();
 
     return NextResponse.json({ message: "Client deleted successfully" }, { status: 200 });

@@ -12,20 +12,20 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: error || "Unauthorized" }, { status: 401 });
     }
 
-    const companyCode = userData.company_code;
-    if (!companyCode || !client_name) {
+    const company_code = userData.company_code;
+    if (!company_code || !client_name) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
     // 2. Perform DB write securely
-    const newClientRef = adminDb.collection("Companies").doc(companyCode).collection("Clients").doc();
+    const newClientRef = adminDb.collection("Companies").doc(company_code).collection("Clients").doc();
     
     await newClientRef.set({
       client_name,
       contact: contact || "",
       email: email || "",
       warehouse_ids: warehouse_ids || ['ALL'],
-      company_code: companyCode,
+      company_code,
       created_at: new Date().toISOString()
     });
 

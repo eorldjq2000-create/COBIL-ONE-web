@@ -27,16 +27,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
     const userData = userDoc.data()!;
-    const companyCode = userData.company_code;
+    const company_code = userData.company_code;
 
-    if (!companyCode) {
+    if (!company_code) {
       return NextResponse.json({ error: "No company associated" }, { status: 400 });
     }
 
     const body = await request.json();
     const { action, payload } = body;
 
-    const companyRef = adminDb.collection("Companies").doc(companyCode);
+    const companyRef = adminDb.collection("Companies").doc(company_code);
 
     switch (action) {
       case "PARSE_SWIFT_LC": {

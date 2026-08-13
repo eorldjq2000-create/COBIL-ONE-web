@@ -21,19 +21,21 @@ export async function POST(req: NextRequest) {
   try {
     const { decodedToken, userProfile } = await verifyAuth(req);
     const body = await req.json();
-    const { companyCode, item, qty, orderClient, managerName } = body;
+    // eslint-disable-next-line no-restricted-syntax -- payload body key fallback compatibility for clients sending companyCode
+    const company_code = body.company_code || body.companyCode;
+    const { item, qty, orderClient, managerName } = body;
 
-    if (!companyCode || !item || !qty) {
+    if (!company_code || !item || !qty) {
       return NextResponse.json({ success: false, error: "Missing required fields" }, { status: 400 });
     }
 
-    if (userProfile?.company_code !== companyCode) {
+    if (userProfile?.company_code !== company_code) {
       return NextResponse.json({ success: false, error: "Forbidden: Company code mismatch" }, { status: 403 });
     }
 
-    const docRef = adminDb.collection("Companies").doc(companyCode).collection("OrderRequests").doc();
+    const docRef = adminDb.collection("Companies").doc(company_code).collection("OrderRequests").doc();
     await docRef.set({
-      company_code: companyCode,
+      company_code,
       item_id: item.item_id,
       item_name: item.item_name,
       sku_code: item.sku_code || null,

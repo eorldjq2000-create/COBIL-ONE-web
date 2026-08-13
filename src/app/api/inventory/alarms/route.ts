@@ -19,13 +19,13 @@ export async function POST(request: Request) {
     const userDoc = await adminDb.collection("Users").doc(uid).get();
     if (!userDoc.exists) return NextResponse.json({ error: "User not found" }, { status: 404 });
     const userData = userDoc.data()!;
-    const companyCode = userData.company_code;
-    if (!companyCode) return NextResponse.json({ error: "No company associated" }, { status: 400 });
+    const company_code = userData.company_code;
+    if (!company_code) return NextResponse.json({ error: "No company associated" }, { status: 400 });
 
     const body = await request.json();
     const { action, alarmId } = body;
 
-    const txRef = adminDb.collection("Companies").doc(companyCode).collection("Inventory_Transactions");
+    const txRef = adminDb.collection("Companies").doc(company_code).collection("Inventory_Transactions");
 
     if (action === "read" && alarmId) {
       await txRef.doc(alarmId).update({ is_read: true });

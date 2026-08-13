@@ -10,8 +10,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const companyCode = userData.company_code;
-    if (!companyCode) {
+    const company_code = userData.company_code;
+    if (!company_code) {
       return NextResponse.json({ error: 'No company code found' }, { status: 400 });
     }
 
@@ -23,10 +23,11 @@ export async function POST(request: NextRequest) {
     }
 
     if (action === 'CREATE_TEMPLATE') {
-      const ref = adminDb.collection('Companies').doc(companyCode).collection('JobTemplates').doc();
+      const ref = adminDb.collection('Companies').doc(company_code).collection('JobTemplates').doc();
       await ref.set({
         name: payload.templateName,
         questions: payload.questions,
+        // eslint-disable-next-line no-restricted-syntax -- read by src/hooks/useRecruitingAts.ts (orderBy('createdAt', 'desc'))
         createdAt: FieldValue.serverTimestamp()
       });
       return NextResponse.json({ success: true, id: ref.id });
@@ -34,7 +35,7 @@ export async function POST(request: NextRequest) {
 
     if (action === 'CREATE_POSTING') {
       const token = Math.random().toString(36).substring(2, 13);
-      const postingRef = adminDb.collection('Companies').doc(companyCode).collection('JobPostings').doc();
+      const postingRef = adminDb.collection('Companies').doc(company_code).collection('JobPostings').doc();
       const publicRef = adminDb.collection('PublicJobs').doc(token);
 
       const batch = adminDb.batch();
@@ -43,12 +44,14 @@ export async function POST(request: NextRequest) {
         ...payload.data,
         publicToken: token,
         status: 'ACTIVE',
+        // eslint-disable-next-line no-restricted-syntax -- read by src/hooks/useRecruitingAts.ts (orderBy('createdAt', 'desc'))
         createdAt: FieldValue.serverTimestamp()
       });
 
       batch.set(publicRef, {
         token,
-        companyCode,
+        // eslint-disable-next-line no-restricted-syntax -- read by src/app/[lang]/apply/link/[token]/page.tsx (fallback check company_code || companyCode)
+        company_code,
         jobId: postingRef.id,
         title: payload.data.title || '채용 공고',
         deadline: payload.data.deadline || null,
@@ -58,6 +61,7 @@ export async function POST(request: NextRequest) {
         salaryDesc: payload.data.salaryDesc || '',
         location: payload.data.location || '',
         isClosed: false,
+        // eslint-disable-next-line no-restricted-syntax -- PublicJobs collection timestamp schema
         updatedAt: FieldValue.serverTimestamp()
       });
 
@@ -68,16 +72,18 @@ export async function POST(request: NextRequest) {
 
     if (action === 'UPDATE_POSTING') {
       const { postingId, data, token } = payload;
-      const postingRef = adminDb.collection('Companies').doc(companyCode).collection('JobPostings').doc(postingId);
+      const postingRef = adminDb.collection('Companies').doc(company_code).collection('JobPostings').doc(postingId);
       
       const batch = adminDb.batch();
       batch.update(postingRef, {
         ...data,
+        // eslint-disable-next-line no-restricted-syntax -- JobPostings timestamp schema
         updatedAt: FieldValue.serverTimestamp()
       });
 
       if (token) {
         const publicRef = adminDb.collection('PublicJobs').doc(token);
+        // eslint-disable-next-line no-restricted-syntax -- PublicJobs timestamp schema
         const publicUpdate: any = { updatedAt: FieldValue.serverTimestamp() };
         
         if (data.title !== undefined) publicUpdate.title = data.title;
@@ -98,11 +104,12 @@ export async function POST(request: NextRequest) {
 
     if (action === 'CLOSE_POSTING') {
       const { postingId, token } = payload;
-      const postingRef = adminDb.collection('Companies').doc(companyCode).collection('JobPostings').doc(postingId);
+      const postingRef = adminDb.collection('Companies').doc(company_code).collection('JobPostings').doc(postingId);
       
       const batch = adminDb.batch();
       batch.update(postingRef, {
         status: 'CLOSED',
+        // eslint-disable-next-line no-restricted-syntax -- JobPostings timestamp schema
         updatedAt: FieldValue.serverTimestamp()
       });
 
@@ -110,6 +117,7 @@ export async function POST(request: NextRequest) {
         const publicRef = adminDb.collection('PublicJobs').doc(token);
         batch.set(publicRef, {
           isClosed: true,
+          // eslint-disable-next-line no-restricted-syntax -- PublicJobs timestamp schema
           updatedAt: FieldValue.serverTimestamp()
         }, { merge: true });
       }
@@ -120,12 +128,13 @@ export async function POST(request: NextRequest) {
 
     if (action === 'UPDATE_CANDIDATE_STAGE') {
       const { postingId, candidateId, stage, aiDecisionLog } = payload;
-      const ref = adminDb.collection('Companies').doc(companyCode)
+      const ref = adminDb.collection('Companies').doc(company_code)
         .collection('JobPostings').doc(postingId)
         .collection('Candidates').doc(candidateId);
       
       const updateData: any = {
         stage,
+        // eslint-disable-next-line no-restricted-syntax -- Candidates timestamp schema, read by src/hooks/useRecruitingAts.ts
         updatedAt: FieldValue.serverTimestamp()
       };
       
@@ -138,7 +147,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (action === 'DEDUCT_AI_COIN') {
-      const companyRef = adminDb.collection('Companies').doc(companyCode);
+      const companyRef = adminDb.collection('Companies').doc(company_code);
       const COIN_COST = 100;
       
       const success = await adminDb.runTransaction(async (transaction) => {

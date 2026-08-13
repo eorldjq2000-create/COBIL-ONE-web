@@ -69,16 +69,16 @@ export async function POST(request: Request) {
     
     const userDoc = await adminDb.collection("Users").doc(requestedByUid).get();
     if (!userDoc.exists) return NextResponse.json({ error: "User not found" }, { status: 404 });
-    const companyCode = userDoc.data()?.company_code;
-    if (!companyCode) return NextResponse.json({ error: "No company associated" }, { status: 400 });
+    const company_code = userDoc.data()?.company_code;
+    if (!company_code) return NextResponse.json({ error: "No company associated" }, { status: 400 });
 
     const { applicantId } = await request.json();
 
-    if (!applicantId || !companyCode) {
+    if (!applicantId || !company_code) {
       return NextResponse.json({ error: 'Missing required parameters' }, { status: 400 });
     }
 
-    const candidateRef = adminDb.collection('Companies').doc(companyCode).collection('Candidates').doc(applicantId);
+    const candidateRef = adminDb.collection('Companies').doc(company_code).collection('Candidates').doc(applicantId);
     const candidateDoc = await candidateRef.get();
     
     if (!candidateDoc.exists) {
@@ -151,7 +151,7 @@ export async function POST(request: Request) {
     if (requestedByUid) {
       await adminDb.collection('download_logs').add({
         applicantId,
-        companyCode,
+        company_code,
         downloadedBy: requestedByUid,
         downloadedAt: FieldValue.serverTimestamp()
       });

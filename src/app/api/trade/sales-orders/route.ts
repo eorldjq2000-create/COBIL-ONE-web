@@ -18,9 +18,10 @@ export async function POST(req: Request) {
     const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
     if (!projectId) throw new Error('Project ID missing');
     const decodedToken = await verifyFirebaseIdToken(token, projectId);
-    const companyCode = decodedToken.companyCode;
+    // eslint-disable-next-line no-restricted-syntax -- Decoded Firebase ID Token custom claim fallback (company_code or companyCode)
+    const company_code = decodedToken.company_code || decodedToken.companyCode;
 
-    if (!companyCode) {
+    if (!company_code) {
       return NextResponse.json({ error: 'Company code not found in token' }, { status: 403 });
     }
 
@@ -30,7 +31,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Invalid payload', details: result.error.issues }, { status: 400 });
     }
 
-    const orderId = await SalesService.createOrder(companyCode, result.data, decodedToken.uid, decodedToken.role as string);
+    const orderId = await SalesService.createOrder(company_code, result.data, decodedToken.uid, decodedToken.role as string);
 
     return NextResponse.json({ success: true, orderId });
   } catch (error: any) {

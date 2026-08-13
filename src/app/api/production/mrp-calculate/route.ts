@@ -8,13 +8,16 @@ import { FieldValue } from 'firebase-admin/firestore'
 export async function POST(req: Request) {
   try {
     const adminDb = getAdminDb()
-    const { companyCode, orderId } = await req.json()
-    if (!companyCode || !orderId) {
+    const body = await req.json()
+    // eslint-disable-next-line no-restricted-syntax -- payload body key fallback compatibility for clients sending companyCode
+    const company_code = body.company_code || body.companyCode
+    const orderId = body.orderId || body.order_id
+    if (!company_code || !orderId) {
       return NextResponse.json({ error: "Missing parameters" }, { status: 400 })
     }
 
-    const orderRef = adminDb.collection("Companies").doc(companyCode).collection("SalesOrders").doc(orderId)
-    const summaryRef = adminDb.collection("Companies").doc(companyCode).collection("MrpSummaries").doc(orderId)
+    const orderRef = adminDb.collection("Companies").doc(company_code).collection("SalesOrders").doc(orderId)
+    const summaryRef = adminDb.collection("Companies").doc(company_code).collection("MrpSummaries").doc(orderId)
 
     // 1. 수주 규모 확인
     const orderSnap = await orderRef.get()
@@ -41,7 +44,7 @@ export async function POST(req: Request) {
       const response = await fetch(cloudFnUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ companyCode, orderId, items: orderData.items })
+        body: JSON.stringify({ company_code, orderId, items: orderData.items })
       })
       if(!response.ok) throw new Error("Cloud Function offload failed")
       */
@@ -72,7 +75,7 @@ export async function POST(req: Request) {
           const bomId = item.bom_id || skuCode
 
           // BOM 레시피 조회 시도
-          const bomRef = adminDb.collection("Companies").doc(companyCode).collection("Boms").doc(bomId)
+          const bomRef = adminDb.collection("Companies").doc(company_code).collection("Boms").doc(bomId)
           const bomSnap = await t.get(bomRef)
 
           let recipeMaterials: any[] = []
@@ -94,8 +97,8 @@ export async function POST(req: Request) {
             const vendorId = mat.vendor_id || mat.preferred_supplier || "SUP-001"
 
             // 실시간 재고 JOIN (Items 및 Master_Items 대조)
-            const itemRef = adminDb.collection("Companies").doc(companyCode).collection("Items").doc(matCode)
-            const masterItemRef = adminDb.collection("Companies").doc(companyCode).collection("Master_Items").doc(matCode)
+            const itemRef = adminDb.collection("Companies").doc(company_code).collection("Items").doc(matCode)
+            const masterItemRef = adminDb.collection("Companies").doc(company_code).collection("Master_Items").doc(matCode)
 
             const [itemSnap, masterSnap] = await Promise.all([t.get(itemRef), t.get(masterItemRef)])
             
@@ -133,7 +136,7 @@ export async function POST(req: Request) {
       if (vendorEntries.length > 0) {
         isPRCreated = true
         for (const [vendorId, shortageItems] of vendorEntries) {
-          const poRef = adminDb.collection("Companies").doc(companyCode).collection("PurchaseOrders").doc()
+          const poRef = adminDb.collection("Companies").doc(company_code).collection("PurchaseOrders").doc()
           const totalAmount = shortageItems.reduce((sum, i) => sum + i.total_price, 0)
 
           t.set(poRef, {
