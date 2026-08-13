@@ -125,7 +125,8 @@ export function StaffEditModal({
                 { key: 'canViewSales', label: '영업 / 주문 관리' },
                 { key: 'canViewLogistics', label: '물류 / 배송 관리' },
                 { key: 'canViewCollaboration', label: '협업 / 메신저' },
-                { key: 'canManageEmployeeId', label: '사번 관리 권한' }
+                { key: 'canManageEmployeeId', label: '사번 관리 권한' },
+                { key: 'canViewAllPayroll', label: '급여 전체 열람 권한 (경리팀 등)' }
               ].map(({ key, label }) => (
                 <label key={key} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-neutral-800/50 rounded-xl cursor-pointer hover:bg-gray-100 dark:hover:bg-neutral-800 transition-colors">
                   <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">{label}</span>
@@ -134,7 +135,9 @@ export function StaffEditModal({
                     checked={
                       key === 'canManageEmployeeId'
                         ? customPermissions?.canManageEmployeeId === true
-                        : customPermissions?.[key] !== false
+                        : key === 'canViewAllPayroll'
+                          ? customPermissions?.canViewAllPayroll === true
+                          : customPermissions?.[key] !== false
                     }
                     onChange={(e) =>
                       setCustomPermissions((prev: any) => ({

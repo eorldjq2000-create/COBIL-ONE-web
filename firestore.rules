@@ -359,7 +359,8 @@ service cloud.firestore {
       // 급여 (본인 또는 HR 관리자)
       match /Payrolls/{docId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode) &&
-          (resource.data.employee_uid == request.auth.uid || isMaster() || isAdmin() || getPermissionLevel() >= 7);
+          (resource.data.employee_uid == request.auth.uid || isMaster() || isAdmin() ||
+           (getUserProfile() != null && getUserProfile().get('custom_permissions', {}).get('canViewAllPayroll', false) == true));
       }
 
       // 휴가 신청 (본인 또는 HR 관리자)

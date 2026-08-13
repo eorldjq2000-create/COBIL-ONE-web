@@ -101,7 +101,7 @@ export function useHrDashboard() {
 
   // 명시적 권한 검사 (Strict === true Validation)
   const canViewHR = appUser?.role === "master" || appUser?.role === "admin" || appUser?.custom_permissions?.canViewHR === true;
-  const canViewAllPayroll = isCompanyWideScope(appUser?.rank, appUser?.role) || appUser?.custom_permissions?.canViewAllPayroll === true;
+  const canViewAllPayroll = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewAllPayroll === true;
   const isDirectorOrAbove = isCompanyWideScope(appUser?.rank, appUser?.role);
   const myBranch = appUser?.branch || DEFAULT_BRANCH;
 
