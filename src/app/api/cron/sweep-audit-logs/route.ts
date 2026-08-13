@@ -17,13 +17,13 @@ export async function GET(req: NextRequest) {
 
     // 회사별로 보존 기한(TTL) 설정을 조회하여 만료된 SystemLogs 삭제
     for (const companyDoc of companiesSnapshot.docs) {
-      const companyCode = companyDoc.id;
+      const company_code = companyDoc.id;
       
       // 회사별 설정 또는 기본값 30일
       let retentionDays = 30;
       
       // (Optional) SystemSettings에서 회사별 retention 값을 읽어오는 로직이 추가될 수 있음
-      // const settingsDoc = await db.collection('SystemSettings').doc(companyCode).get();
+      // const settingsDoc = await db.collection('SystemSettings').doc(company_code).get();
       // if (settingsDoc.exists && settingsDoc.data()?.auditLogRetentionDays) {
       //   retentionDays = settingsDoc.data().auditLogRetentionDays;
       // }
@@ -33,8 +33,8 @@ export async function GET(req: NextRequest) {
       // 오래된 로그 색출 (batch delete 제한: 500개)
       const logsRef = db.collection('SystemLogs');
       const oldLogsQuery = logsRef
-        .where('companyCode', '==', companyCode)
-        .where('createdAt', '<', expirationDate)
+        .where('company_code', '==', company_code)
+        .where('created_at', '<', expirationDate)
         .limit(500);
         
       const oldLogsSnapshot = await oldLogsQuery.get();

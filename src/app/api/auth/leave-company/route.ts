@@ -37,8 +37,8 @@ export async function POST(req: NextRequest) {
         throw new Error('MASTER_CANNOT_LEAVE');
       }
 
-      const companyCode = userData.company_code;
-      const companyRef = getAdminDb().collection('Companies').doc(companyCode);
+      const company_code = userData.company_code;
+      const companyRef = getAdminDb().collection('Companies').doc(company_code);
       const companySnap = await transaction.get(companyRef);
 
       // Decrement staff count if company exists

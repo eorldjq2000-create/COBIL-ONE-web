@@ -95,7 +95,12 @@ export async function POST(req: NextRequest) {
       return company_code;
     });
 
-    return NextResponse.json({ success: true, companyCode: result });
+    return NextResponse.json({
+      success: true,
+      company_code: result,
+      // eslint-disable-next-line no-restricted-syntax -- API response payload backwards compatibility
+      companyCode: result
+    });
 
   } catch (error: any) {
     console.error('Register master error:', error);

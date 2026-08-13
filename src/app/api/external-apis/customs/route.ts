@@ -7,7 +7,7 @@ export interface CustomsClearanceItem {
   prcsStts: string; // 처리단계 (입항, 보세구역도착, 통관심사, 수입신고수리)
   dgprNm?: string; // 선박/항공편명
   shipComp?: string;
-  updatedAt: string;
+  updated_at: string;
 }
 
 export async function GET(req: NextRequest) {
@@ -56,7 +56,7 @@ export async function GET(req: NextRequest) {
           prcsStts: info.prcsStts || '수입신고 수리 완료',
           dgprNm: info.shipNm || 'EVER GIVEN V.012',
           shipComp: info.shcoFlcoCd || 'EVERGREEN',
-          updatedAt: new Date().toISOString().slice(0, 10),
+          updated_at: new Date().toISOString().slice(0, 10),
         };
       },
       fallbackFn: () => {
@@ -67,7 +67,7 @@ export async function GET(req: NextRequest) {
           prcsStts: '수입신고 수리 완료 (Mock)',
           dgprNm: 'COBIL FREIGHTER V.2026',
           shipComp: 'COBIL GLOBAL LOGISTICS',
-          updatedAt: new Date().toISOString().slice(0, 10),
+          updated_at: new Date().toISOString().slice(0, 10),
         };
       },
     });
