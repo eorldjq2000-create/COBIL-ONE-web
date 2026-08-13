@@ -1,4 +1,4 @@
-import { AppUser, UserPermissions } from "@/contexts/AuthContext";
+import type { AppUser, UserPermissions } from "@/contexts/AuthContext";
 import { RankType, RankWeight } from "@/constants/rankWeight";
 
 // 향후 쓰기 권한이 추가될 때마다 이곳 배열에만 추가하면 시스템 전반에 일괄 적용됨 (단일 진실 출처)
