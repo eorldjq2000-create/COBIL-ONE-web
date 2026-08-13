@@ -139,7 +139,8 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
            inventoryOrders={inventoryOrders}
            canApproveOrders={canApproveOrders}
            loadSalesOrders={loadSalesOrders}
-           companyCode={appUser?.company_code}
+           company_code={appUser?.company_code}
+           salesOrders={salesOrders}
         />
       </section>
 

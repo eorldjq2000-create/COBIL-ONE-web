@@ -3,7 +3,13 @@ import { FileText } from "lucide-react";
 import OrderApprovalsTab from '@/components/sales/OrderApprovalsTab';
 
 export default function SalesApprovalsFrame({
-  inventoryOrders, canApproveOrders, companyCode, loadSalesOrders
+  inventoryOrders, canApproveOrders, company_code, loadSalesOrders, salesOrders
+}: {
+  inventoryOrders: any[];
+  canApproveOrders: boolean;
+  company_code?: string;
+  loadSalesOrders: () => void;
+  salesOrders?: any[];
 }) {
   return (
     <div className="w-full h-full bg-gray-50 dark:bg-[#0a0a0a] overflow-y-auto no-scrollbar">
@@ -11,8 +17,9 @@ export default function SalesApprovalsFrame({
         <OrderApprovalsTab
           inventoryOrders={inventoryOrders}
           canApproveOrders={canApproveOrders}
-          companyCode={companyCode}
+          company_code={company_code || ''}
           loadSalesOrders={loadSalesOrders}
+          salesOrders={salesOrders}
         />
       </div>
       

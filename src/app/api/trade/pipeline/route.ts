@@ -1,36 +1,27 @@
-import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
-import { NextResponse } from 'next/server';
-import { getAuth } from 'firebase-admin/auth';
-import { getAdminApp } from '@/lib/firebase-admin';
+import { verifyUser } from '@/lib/api-auth';
+import { NextRequest, NextResponse } from 'next/server';
 import { ScmPipelineService } from '@/services/scm-pipeline.service';
 import { z } from 'zod';
 
-getAdminApp();
-
 const PipelineActionSchema = z.object({
-  action: z.enum(['APPROVE_SALES']),
+  action: z.enum(['APPROVE_SALES', 'REJECT_SALES']),
   orderId: z.string().min(1, 'Order ID is required'),
+  reason: z.string().optional(),
 });
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
-    const authHeader = req.headers.get('Authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const authResult = await verifyUser(req);
+    if (authResult.status !== 200 || !authResult.userData) {
+      return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
     }
 
-    const token = authHeader.split('Bearer ')[1];
-    const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
-    if (!projectId) throw new Error('Project ID missing');
-    const decodedToken = await verifyFirebaseIdToken(token, projectId);
-    const companyCode = decodedToken.companyCode;
-
-    if (!companyCode) {
-      return NextResponse.json({ error: 'Company code not found in token' }, { status: 403 });
+    const company_code = authResult.userData.company_code;
+    if (!company_code) {
+      return NextResponse.json({ error: 'Company code not found in user profile' }, { status: 403 });
     }
 
-    // Role-based verification (Defense in depth)
-    const role = decodedToken.role as string;
+    const role = authResult.userData.role as string;
     if (role !== 'master' && role !== 'admin' && role !== 'MANAGER') {
       return NextResponse.json({ error: 'Forbidden: Insufficient privileges for pipeline action' }, { status: 403 });
     }
@@ -42,10 +33,15 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Invalid payload', details: result.error.issues }, { status: 400 });
     }
 
-    const { action, orderId } = result.data;
+    const { action, orderId, reason } = result.data;
 
     if (action === 'APPROVE_SALES') {
-      const res = await ScmPipelineService.approveSalesOrder(companyCode, orderId, decodedToken.uid);
+      const res = await ScmPipelineService.approveSalesOrder(company_code, orderId, authResult.uid);
+      return NextResponse.json({ success: true, status: res.status });
+    }
+
+    if (action === 'REJECT_SALES') {
+      const res = await ScmPipelineService.rejectSalesOrder(company_code, orderId, authResult.uid, reason);
       return NextResponse.json({ success: true, status: res.status });
     }
 
@@ -59,3 +55,4 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
   }
 }
+
