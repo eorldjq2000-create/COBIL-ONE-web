@@ -175,10 +175,8 @@ function HRContent() {
                 hr.setSelectedPayroll(p);
                 hr.setShowPayStubViewer(true);
               }}
-              onTogglePaid={async (id, status) => {
-                await hr.loadAll();
-              }}
-              onSavePayday={() => {}}
+              onTogglePaid={(id, status) => hr.handleTogglePaid(id, status)}
+              onSavePayday={(val) => hr.handleSavePayday(val)}
             />
             <div className="h-[200px] shrink-0 w-full" />
         </main>

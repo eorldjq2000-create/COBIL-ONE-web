@@ -125,12 +125,23 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "지점 관리 권한이 없습니다." }, { status: 403 });
     }
 
-    const { branchName, action, branchCodeToDelete, oldBranchName, newBranchName: newBranchNameField } = await request.json();
+    const body = await request.json();
+    const { branchName, action, branchCodeToDelete, oldBranchName, newBranchName: newBranchNameField, payday } = body;
     const company_code = userData.company_code;
 
     if (!company_code) {
       return NextResponse.json({ error: "Invalid request parameters" }, { status: 400 });
     }
+
+    if (action === "set_payday") {
+      if (!payday && payday !== 0) {
+        return NextResponse.json({ error: "payday parameter is required" }, { status: 400 });
+      }
+      const hrRef = adminDb.collection("Companies").doc(company_code).collection("Settings").doc("HR");
+      await hrRef.set({ payday: String(payday) }, { merge: true });
+      return NextResponse.json({ success: true, payday: String(payday) });
+    }
+
     if (action !== "rename" && !branchName) {
       return NextResponse.json({ error: "branchName is required" }, { status: 400 });
     }

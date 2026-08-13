@@ -27,7 +27,7 @@ interface HrPayrollTabProps {
   onSubmitPayroll?: (data: any) => Promise<void>;
   onSelectPayroll: (p: any) => void;
   onTogglePaid: (id: string, currentStatus: string) => void;
-  onSavePayday: (e: React.FocusEvent<HTMLInputElement>) => void;
+  onSavePayday: (payday: string) => void;
 }
 
 export function HrPayrollTab({
@@ -148,7 +148,7 @@ export function HrPayrollTab({
               max="31"
               value={payday}
               onChange={(e) => setPayday(e.target.value)}
-              onBlur={onSavePayday}
+              onBlur={(e) => onSavePayday(e.target.value)}
               placeholder={t('일')}
               className="w-14 px-2 py-1 border border-gray-300 dark:border-neutral-700 rounded bg-transparent text-center font-bold"
             />

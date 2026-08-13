@@ -5,7 +5,7 @@ export const hrService = {
   /**
    * 서버 시스템 시간(KST) 기준으로 출퇴근 기록을 생성/업데이트합니다. (클라이언트 시간 조작 및 direct write 차단 대응)
    */
-  async punchAttendance(companyCode: string, payload: any) {
+  async punchAttendance(company_code: string, payload: any) {
     const db = getAdminDb();
     
     // KST (+9 hours) calculation on server
@@ -27,7 +27,7 @@ export const hrService = {
     }
 
     const docId = `${uid}_${workDate}`;
-    const docRef = db.collection("Companies").doc(companyCode).collection("Attendance").doc(docId);
+    const docRef = db.collection("Companies").doc(company_code).collection("Attendance").doc(docId);
     const existingSnap = await docRef.get();
 
     if (!existingSnap.exists || !existingSnap.data()?.check_in) {
@@ -67,25 +67,28 @@ export const hrService = {
   /**
    * 서버 측에서 마스터 DB 기준으로 급여를 계산하여 조작을 방지합니다.
    */
-  async createPayroll(companyCode: string, payload: any) {
+  async createPayroll(company_code: string, payload: any) {
     const db = getAdminDb();
     
     const data = {
       ...payload,
-      createdAt: FieldValue.serverTimestamp(),
       created_at: FieldValue.serverTimestamp(),
       status: payload.status || 'PENDING'
     };
 
-    const docRef = await db.collection('Companies').doc(companyCode).collection('Payrolls').add(data);
+    const docRef = await db.collection('Companies').doc(company_code).collection('Payrolls').add(data);
 
     // 급여 확정/명세서 생성 시 회계 전표(JournalEntries) 자동 연동
-    const journalRef = db.collection('Companies').doc(companyCode).collection('JournalEntries').doc();
+    const journalRef = db.collection('Companies').doc(company_code).collection('JournalEntries').doc();
     const grossAmount = Math.floor(Number(payload.base_salary || 0) + Number(payload.bonus || 0));
     const netAmount = Math.floor(Number(payload.net_pay || grossAmount));
 
+    const nowUtc = new Date();
+    const kstNow = new Date(nowUtc.getTime() + 9 * 60 * 60 * 1000);
+    const kstDate = kstNow.toISOString().split('T')[0];
+
     await journalRef.set({
-      date: payload.month ? `${payload.month}-01` : new Date().toISOString().split('T')[0],
+      date: payload.month ? `${payload.month}-01` : kstDate,
       type: 'PAYROLL',
       category: '인건비/급여',
       description: `[급여명세] ${payload.employee_name || '직원'} (${payload.month || ''})`,
@@ -105,16 +108,16 @@ export const hrService = {
   /**
    * 연차/휴가 요청을 생성합니다.
    */
-  async requestLeave(companyCode: string, payload: any) {
+  async requestLeave(company_code: string, payload: any) {
     const db = getAdminDb();
     
     const data = {
       ...payload,
-      createdAt: FieldValue.serverTimestamp(),
+      created_at: FieldValue.serverTimestamp(),
       status: 'PENDING'
     };
 
-    const docRef = await db.collection('Companies').doc(companyCode).collection('LeaveRequests').add(data);
+    const docRef = await db.collection('Companies').doc(company_code).collection('LeaveRequests').add(data);
     return { id: docRef.id };
   }
 };

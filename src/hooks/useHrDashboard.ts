@@ -505,6 +505,45 @@ export function useHrDashboard() {
     }
   };
 
+  const handleTogglePaid = async (payrollId: string, currentStatus: string) => {
+    try {
+      const newStatus = currentStatus === "PAID" ? "UNPAID" : "PAID";
+      const res = await apiFetch("/api/hr/payroll", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ payrollId, status: newStatus }),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || "지급 상태 변경 실패");
+      }
+      toast.success("지급 상태가 변경되었습니다.");
+      await loadAll();
+    } catch (err: any) {
+      console.error("[TOGGLE_PAID_ERROR]", err);
+      toast.error(err.message || "지급 상태 변경 중 오류가 발생했습니다.");
+    }
+  };
+
+  const handleSavePayday = async (newPayday: string) => {
+    try {
+      const res = await apiFetch("/api/companies/branches", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "set_payday", payday: newPayday }),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || "급여일 저장 실패");
+      }
+      toast.success("급여일이 저장되었습니다.");
+      setPayday(newPayday);
+    } catch (err: any) {
+      console.error("[SAVE_PAYDAY_ERROR]", err);
+      toast.error(err.message || "급여일 저장 중 오류가 발생했습니다.");
+    }
+  };
+
   return {
     todayKST,
     todayAttendance,
@@ -573,5 +612,7 @@ export function useHrDashboard() {
     handleDownloadPayrollLedger,
     handlePayroll,
     handleLeave,
+    handleTogglePaid,
+    handleSavePayday,
   };
 }

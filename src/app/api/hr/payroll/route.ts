@@ -2,6 +2,35 @@ import { NextRequest, NextResponse } from "next/server";
 import { hrService } from "@/services/hr.service";
 import { verifyUser } from "@/lib/api-auth";
 import { getAdminDb } from "@/lib/firebase-admin";
+import { checkWritePermission } from "@/utils/permissions";
+
+const PAYROLL_UPDATE_WHITELIST = [
+  "base_salary",
+  "bonus",
+  "meals",
+  "car_allowance",
+  "child_allowance",
+  "tenure_allowance",
+  "other_allowance",
+  "health",
+  "long_term_care",
+  "pension",
+  "employment",
+  "income_tax",
+  "local_tax",
+  "other_deduction",
+  "deduction",
+  "net_pay",
+  "working_days",
+  "total_working_hours",
+  "overtime_hours",
+  "extended_hours",
+  "night_hours",
+  "holiday_hours",
+  "hourly_wage",
+  "dependents",
+  "status",
+];
 
 async function authenticate(request: NextRequest) {
   const authResult = await verifyUser(request);
@@ -21,6 +50,12 @@ export async function POST(request: NextRequest) {
 
     if (!uid || !company_code) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const adminDb = getAdminDb();
+    const canWrite = await checkWritePermission(uid, company_code, "canWriteFinance", adminDb);
+    if (!canWrite) {
+      return NextResponse.json({ error: "급여 작성/등록 권한이 없습니다." }, { status: 403 });
     }
 
     const body = await request.json();
@@ -45,6 +80,12 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const adminDb = getAdminDb();
+    const canWrite = await checkWritePermission(uid, company_code, "canWriteFinance", adminDb);
+    if (!canWrite) {
+      return NextResponse.json({ error: "급여 수정 권한이 없습니다." }, { status: 403 });
+    }
+
     const body = await request.json();
     const { payrollId, ...updateFields } = body;
 
@@ -52,13 +93,19 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: "payrollId가 필요합니다." }, { status: 400 });
     }
 
-    const adminDb = getAdminDb();
+    const safeUpdateFields: Record<string, any> = {};
+    for (const key of PAYROLL_UPDATE_WHITELIST) {
+      if (Object.prototype.hasOwnProperty.call(updateFields, key)) {
+        safeUpdateFields[key] = updateFields[key];
+      }
+    }
+
     await adminDb
       .collection("Companies")
       .doc(company_code)
       .collection("Payrolls")
       .doc(payrollId)
-      .update(updateFields);
+      .update(safeUpdateFields);
 
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (error: any) {
@@ -66,3 +113,4 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: "급여명세서 수정 중 오류가 발생했습니다." }, { status: 500 });
   }
 }
+

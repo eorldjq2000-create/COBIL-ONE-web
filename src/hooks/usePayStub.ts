@@ -334,15 +334,17 @@ const computeTotalAllowances = (next: any, mult: number, nightMult: number, isFi
   const calculatedIncomeTax = Math.floor(currentTaxable * (settings.incomeTaxRate / 100) / 10) * 10
   const calculatedLocalTax = Math.floor(calculatedIncomeTax * (settings.localTaxRate / 100) / 10) * 10
 
-  const currentPension = isEditing ? editValues.pension : (payroll?.pension !== undefined ? Number(payroll.pension) : calculatedPension)
-  const currentHealth = isEditing ? editValues.health : (payroll?.health !== undefined ? Number(payroll.health) : calculatedHealth)
-  const currentLongTermCare = isEditing ? editValues.longTermCare : (payroll?.long_term_care !== undefined ? Number(payroll.long_term_care) : calculatedLongTermCare)
-  const currentEmployment = isEditing ? editValues.employment : (payroll?.employment !== undefined ? Number(payroll.employment) : calculatedEmployment)
-  const currentIncomeTax = isEditing ? editValues.incomeTax : (payroll?.income_tax !== undefined ? Number(payroll.income_tax) : calculatedIncomeTax)
-  const currentLocalTax = isEditing ? editValues.localTax : (payroll?.local_tax !== undefined ? Number(payroll.local_tax) : calculatedLocalTax)
+  const isCalculated = Boolean(payroll?.id?.startsWith('calc-') || payroll?.isCalculated)
+
+  const currentPension = isEditing ? editValues.pension : (payroll?.pension !== undefined ? Number(payroll.pension) : (isCalculated ? calculatedPension : 0))
+  const currentHealth = isEditing ? editValues.health : (payroll?.health !== undefined ? Number(payroll.health) : (isCalculated ? calculatedHealth : 0))
+  const currentLongTermCare = isEditing ? editValues.longTermCare : (payroll?.long_term_care !== undefined ? Number(payroll.long_term_care) : (isCalculated ? calculatedLongTermCare : 0))
+  const currentEmployment = isEditing ? editValues.employment : (payroll?.employment !== undefined ? Number(payroll.employment) : (isCalculated ? calculatedEmployment : 0))
+  const currentIncomeTax = isEditing ? editValues.incomeTax : (payroll?.income_tax !== undefined ? Number(payroll.income_tax) : (isCalculated ? calculatedIncomeTax : 0))
+  const currentLocalTax = isEditing ? editValues.localTax : (payroll?.local_tax !== undefined ? Number(payroll.local_tax) : (isCalculated ? calculatedLocalTax : 0))
   
   const defaultTotalDeductions = calculatedPension + calculatedHealth + calculatedLongTermCare + calculatedEmployment + calculatedIncomeTax + calculatedLocalTax
-  const currentOtherDeduction = isEditing ? editValues.otherDeduction : (payroll?.other_deduction !== undefined ? Number(payroll.other_deduction) : (Number(payroll?.deduction || 0) - defaultTotalDeductions))
+  const currentOtherDeduction = isEditing ? editValues.otherDeduction : (payroll?.other_deduction !== undefined ? Number(payroll.other_deduction) : (isCalculated ? (Number(payroll?.deduction || 0) - defaultTotalDeductions) : Number(payroll?.deduction || 0)))
 
   const currentTotalDeduction = currentPension + currentHealth + currentLongTermCare + currentEmployment + currentIncomeTax + currentLocalTax + currentOtherDeduction
   const currentNetPay = currentTotalPay - currentTotalDeduction
