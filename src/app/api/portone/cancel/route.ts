@@ -21,8 +21,8 @@ export async function POST(request: Request) {
     
     const userDoc = await getAdminDb().collection("Users").doc(uid).get();
     if (!userDoc.exists) return NextResponse.json({ error: "User not found" }, { status: 404 });
-    const companyCode = userDoc.data()?.company_code;
-    if (!companyCode) return NextResponse.json({ error: "No company associated" }, { status: 400 });
+    const company_code = userDoc.data()?.company_code;
+    if (!company_code) return NextResponse.json({ error: "No company associated" }, { status: 400 });
 
     const { paymentId, amount, reason, modId } = await request.json();
 
@@ -57,7 +57,7 @@ export async function POST(request: Request) {
     }
 
     // 2. Firestore 상태 업데이트 (해지된 모듈 권한 회수)
-    const companyRef = getAdminDb().collection('Companies').doc(companyCode);
+    const companyRef = getAdminDb().collection('Companies').doc(company_code);
     const userRef = getAdminDb().collection('Users').doc(uid);
     
     // 이 모듈을 완전히 EXPIRED로 처리

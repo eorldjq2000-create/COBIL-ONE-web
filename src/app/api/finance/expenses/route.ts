@@ -18,9 +18,9 @@ export async function POST(req: Request) {
     const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
     if (!projectId) throw new Error('Project ID missing');
     const decodedToken = await verifyFirebaseIdToken(token, projectId);
-    const companyCode = decodedToken.companyCode;
+    const company_code = decodedToken.company_code || decodedToken['companyCode'];
 
-    if (!companyCode) {
+    if (!company_code) {
       return NextResponse.json({ error: 'Company code not found in token' }, { status: 403 });
     }
 
@@ -32,7 +32,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Invalid payload', details: result.error.issues }, { status: 400 });
     }
 
-    const expenseId = await FinanceService.createExpense(companyCode, result.data, decodedToken.uid);
+    const expenseId = await FinanceService.createExpense(company_code, result.data, decodedToken.uid);
 
     return NextResponse.json({ success: true, expenseId });
   } catch (error: any) {
@@ -58,9 +58,9 @@ export async function DELETE(req: Request) {
     const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
     if (!projectId) throw new Error('Project ID missing');
     const decodedToken = await verifyFirebaseIdToken(token, projectId);
-    const companyCode = decodedToken.companyCode;
+    const company_code = decodedToken.company_code || decodedToken['companyCode'];
     
-    if (!companyCode) {
+    if (!company_code) {
       return NextResponse.json({ error: 'Company code not found' }, { status: 403 });
     }
 
@@ -72,7 +72,7 @@ export async function DELETE(req: Request) {
     }
 
     const isMasterOrAdmin = decodedToken.role === 'master' || decodedToken.role === 'admin';
-    await FinanceService.deleteExpense(companyCode, expenseId, decodedToken.uid, isMasterOrAdmin);
+    await FinanceService.deleteExpense(company_code, expenseId, decodedToken.uid, isMasterOrAdmin);
 
     return NextResponse.json({ success: true });
   } catch (error: any) {

@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
     }
 
     const { 
-      companyCode, 
+      company_code: raw_company_code, 
       idempotencyKey,
       cardNo,
       approvedAt,
@@ -33,24 +33,26 @@ export async function POST(req: NextRequest) {
       categoryRecommendation
     } = await req.json();
 
-    if (!companyCode || !amount || !merchantName) {
+    if (!raw_company_code || !amount || !merchantName) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
     // [Multi-tenant Isolation]
     const userDoc = await adminDb.collection("Users").doc(decodedToken.uid).get();
-    const userCompanyCode = userDoc.data()?.company_code;
+    const user_company_code = userDoc.data()?.company_code;
     
-    if (userCompanyCode !== companyCode) {
+    if (user_company_code !== raw_company_code) {
       return NextResponse.json({ error: "Forbidden: Company code mismatch" }, { status: 403 });
     }
+
+    const company_code = user_company_code;
 
     // [Idempotency]
     if (idempotencyKey) {
       const lockRef = adminDb.collection("IdempotencyKeys").doc(idempotencyKey);
       try {
         await lockRef.create({
-          createdAt: new Date().toISOString(),
+          created_at: new Date().toISOString(),
           action: "finance_card_manual_create"
         });
       } catch (err: any) {
@@ -64,7 +66,7 @@ export async function POST(req: NextRequest) {
     // Create CardTransaction
     const docRef = adminDb
       .collection("Companies")
-      .doc(companyCode)
+      .doc(company_code)
       .collection("CardTransactions")
       .doc();
 

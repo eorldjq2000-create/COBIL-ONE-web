@@ -99,7 +99,7 @@ export async function POST(request: Request) {
         subscriptionStatus: "ACTIVE",
         subscription_end_date: endDate,
         billingCycle: 'MONTHLY',
-        updatedAt: now
+        updated_at: now
       };
       if (Object.keys(activeModulesData).length > 0) {
         updates.activeModules = activeModulesData;

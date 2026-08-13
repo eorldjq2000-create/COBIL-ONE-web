@@ -74,12 +74,12 @@ export async function POST(request: Request) {
         return NextResponse.json({ message: 'Customer not found. Ignore.' }, { status: 200 });
       }
 
-      const companyCode = userSnap.data()?.company_code;
-      if (!companyCode) {
+      const company_code_found = userSnap.data()?.company_code;
+      if (!company_code_found) {
         return NextResponse.json({ message: 'Company code not found. Ignore.' }, { status: 200 });
       }
 
-      const companyRef = getAdminDb().collection('Companies').doc(companyCode);
+      const companyRef = getAdminDb().collection('Companies').doc(company_code_found);
       const companySnap = await companyRef.get();
       if (!companySnap.exists) {
         return NextResponse.json({ message: 'Company not found. Ignore.' }, { status: 200 });
@@ -93,7 +93,7 @@ export async function POST(request: Request) {
       }
 
       pendingData = {
-        company_code: companyCode,
+        company_code: company_code_found,
         planType: companyData.planType,
         uid: customerId,
         selectedPlan: companyData.maxStaff,
@@ -198,7 +198,7 @@ export async function POST(request: Request) {
         subscription_end_date: endDate,
         billingCycle: 'MONTHLY',
         auto_renew: true,
-        updatedAt: now
+        updated_at: now
       };
 
       if (nextPaymentId) {
@@ -217,7 +217,7 @@ export async function POST(request: Request) {
         subscription_end_date: endDate,
         billingCycle: 'MONTHLY',
         auto_renew: true,
-        updatedAt: now
+        updated_at: now
       });
 
       // 결제 기록 생성

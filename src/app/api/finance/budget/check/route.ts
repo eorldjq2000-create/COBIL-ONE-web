@@ -4,14 +4,16 @@ import { getAdminDb } from '@/lib/firebase-admin'
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
-    const { companyCode, deptId, yearMonth, requestedAmount, rankWeight, userEmail } = body
+    const { company_code: raw_company_code, deptId, yearMonth, requestedAmount, rankWeight, userEmail } = body
 
-    if (!companyCode || !deptId || !requestedAmount) {
+    if (!raw_company_code || !deptId || !requestedAmount) {
       return NextResponse.json({ error: '필수 요청 파라미터 누락' }, { status: 400 })
     }
 
+    const company_code = raw_company_code
+
     const adminDb = getAdminDb()
-    const budgetRef = adminDb.doc(`Companies/${companyCode}/Budgets/${deptId}_${yearMonth}`)
+    const budgetRef = adminDb.doc(`Companies/${company_code}/Budgets/${deptId}_${yearMonth}`)
     const budgetSnap = await budgetRef.get()
 
     if (!budgetSnap.exists) {
@@ -53,7 +55,7 @@ export async function POST(req: NextRequest) {
     }
 
     // ABAC 검증 통과 ➔ BudgetAuditLogs 감사 로그 원자적 기록
-    await adminDb.collection('Companies').doc(companyCode).collection('BudgetAuditLogs').add({
+    await adminDb.collection('Companies').doc(company_code).collection('BudgetAuditLogs').add({
       dept_id: deptId,
       year_month: yearMonth,
       requested_amount: requestedAmount,

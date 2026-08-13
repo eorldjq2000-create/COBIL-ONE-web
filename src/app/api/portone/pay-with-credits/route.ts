@@ -15,11 +15,11 @@ export async function POST(request: NextRequest) {
     const { uid, userData } = authResult;
     const { selectedModules, totalAmount } = await request.json();
 
-    const companyCode = userData.company_code || uid;
+    const company_code = userData.company_code || uid;
     const adminDb = getAdminDb();
 
     // 1. 회사의 현재 크레딧 잔액 조회
-    const companyRef = adminDb.collection('Companies').doc(companyCode);
+    const companyRef = adminDb.collection('Companies').doc(company_code);
     const companySnap = await companyRef.get();
     const companyData = companySnap.data() || {};
 
@@ -64,8 +64,7 @@ export async function POST(request: NextRequest) {
       adminDb.collection('PaymentHistory').add({
         uid,
         user_id: uid,
-        companyCode,
-        company_code: companyCode,
+        company_code: company_code,
         amount: amountToDeduct,
         payMethod: 'SERVICE_CREDITS',
         description: 'SLA 보유 크레딧 100% 전액 차감 모듈 구독',
@@ -77,7 +76,7 @@ export async function POST(request: NextRequest) {
         paymentId: `CREDIT_${Date.now()}`,
         uid,
         user_id: uid,
-        company_code: companyCode,
+        company_code: company_code,
         amount: amountToDeduct,
         pay_method: 'SERVICE_CREDITS',
         payMethod: 'SERVICE_CREDITS',

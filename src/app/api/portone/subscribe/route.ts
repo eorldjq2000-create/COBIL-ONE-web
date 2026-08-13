@@ -156,7 +156,7 @@ export async function POST(request: NextRequest) {
         billingKey: billingKey, // 정기결제용 빌링키 저장
         auto_renew: true, // 자동 갱신 활성화
         next_payment_id: nextPaymentId, // 다음 결제 예약 ID
-        updatedAt: now
+        updated_at: now
       });
 
       // Users 요금제 업데이트
@@ -168,7 +168,7 @@ export async function POST(request: NextRequest) {
         subscription_end_date: endDate,
         billingCycle: 'MONTHLY',
         auto_renew: true,
-        updatedAt: now
+        updated_at: now
       });
 
       // 결제 기록 생성

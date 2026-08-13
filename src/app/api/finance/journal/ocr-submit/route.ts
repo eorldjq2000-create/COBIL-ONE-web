@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
     }
     const verifiedUid = authResult.uid;
     const verifiedUserData = authResult.userData;
-    const userCompanyCode = verifiedUserData.company_code;
+    const user_company_code = verifiedUserData.company_code;
 
     const idempotencyKey = req.headers.get('Idempotency-Key');
 
@@ -54,10 +54,10 @@ export async function POST(req: NextRequest) {
     }
 
     if (!company_code_str) {
-      company_code_str = userCompanyCode;
+      company_code_str = user_company_code;
     }
 
-    if (userCompanyCode !== company_code_str) {
+    if (user_company_code !== company_code_str) {
       return NextResponse.json({ error: '🚨 [보안 거부] 타사 회계 전표 작성 권한이 없습니다.' }, { status: 403 });
     }
 
@@ -133,6 +133,7 @@ export async function POST(req: NextRequest) {
 
         const coinLogRef = adminDb.collection('CoinTransactions').doc();
         t.set(coinLogRef, {
+          // eslint-disable-next-line no-restricted-syntax -- CoinTransactions 문서의 기존 스키마 키(AiCoinHistorySection.tsx가 읽음), 변경 시 별도 데이터 마이그레이션 필요
           companyCode: company_code_str,
           amount: -100,
           type: 'RECEIPT_OCR_STORAGE',
@@ -141,7 +142,7 @@ export async function POST(req: NextRequest) {
           uid: verifiedUid,
           refId: journalId,
           refType: 'JOURNAL_ENTRY',
-          createdAt: FieldValue.serverTimestamp(),
+          created_at: FieldValue.serverTimestamp(),
         });
       });
     }

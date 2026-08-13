@@ -10,8 +10,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
     }
 
-    const userCompanyCode = authResult.userData.company_code;
-    if (!userCompanyCode) {
+    const user_company_code = authResult.userData.company_code;
+    if (!user_company_code) {
       return NextResponse.json({ error: '소속 회사 정보가 누락되었습니다.' }, { status: 403 });
     }
 
@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
     const requiredCoins = Math.round(baseCoins * (1 - discountRate));
 
     const adminDb = getAdminDb();
-    const companyRef = adminDb.collection('Companies').doc(userCompanyCode);
+    const companyRef = adminDb.collection('Companies').doc(user_company_code);
 
     // Atomically check & deduct coins, add transaction log, and increment credits
     await adminDb.runTransaction(async (t) => {
@@ -47,13 +47,14 @@ export async function POST(req: NextRequest) {
 
       const coinLogRef = adminDb.collection('CoinTransactions').doc();
       t.set(coinLogRef, {
-        companyCode: userCompanyCode,
+        // eslint-disable-next-line no-restricted-syntax -- CoinTransactions 문서의 기존 스키마 키(AiCoinHistorySection.tsx가 읽음), 변경 시 별도 데이터 마이그레이션 필요
+        companyCode: user_company_code,
         amount: -requiredCoins,
         type: 'JOURNAL_EXTENSION',
         status: 'COMPLETED',
         description: `전표 보관연장권 ${count}건 구매`,
         uid: authResult.uid,
-        createdAt: FieldValue.serverTimestamp(),
+        created_at: FieldValue.serverTimestamp(),
       });
     });
 

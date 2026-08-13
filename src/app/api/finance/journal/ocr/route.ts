@@ -79,9 +79,9 @@ export async function POST(req: Request) {
 
     const formData = await req.formData();
     const file = formData.get('file') as File;
-    const companyCode = formData.get('companyCode') as string;
+    const company_code = formData.get('companyCode') as string;
 
-    if (!file || !companyCode) {
+    if (!file || !company_code) {
       return NextResponse.json({ error: 'Missing file or companyCode' }, { status: 400 });
     }
 
@@ -95,7 +95,7 @@ export async function POST(req: Request) {
 
     const adminDb = getAdminDb();
     const idempotencyRef = adminDb.collection('IdempotencyKeys').doc(idempotencyKey);
-    const companyRef = adminDb.collection('Companies').doc(companyCode);
+    const companyRef = adminDb.collection('Companies').doc(company_code);
 
     const apiKeyDoc = await adminDb.collection('system_config').doc('global_apis').get();
     if (!apiKeyDoc.exists) {
@@ -123,7 +123,8 @@ export async function POST(req: Request) {
         t.create(idempotencyRef, {
           status: 'PROCESSING',
           created_at: FieldValue.serverTimestamp(),
-          companyCode: companyCode
+          // eslint-disable-next-line no-restricted-syntax -- IdempotencyKeys 문서의 기존 스키마 키(sweep-ocr-jobs/route.ts가 읽음)
+          companyCode: company_code
         });
 
         t.update(companyRef, { ai_token_balance: FieldValue.increment(-10) });
@@ -132,10 +133,12 @@ export async function POST(req: Request) {
         coinLogId = coinLogRef.id;
         t.set(coinLogRef, {
           status: 'PROCESSING',
-          companyCode: companyCode,
+          // eslint-disable-next-line no-restricted-syntax -- CoinTransactions 문서의 기존 스키마 키(AiCoinHistorySection.tsx가 읽음)
+          companyCode: company_code,
           amount: -10,
           type: 'USAGE',
           description: '영수증 OCR 분석',
+          // eslint-disable-next-line no-restricted-syntax -- CoinTransactions 문서의 기존 스키마 키(AiCoinHistorySection.tsx가 읽음)
           createdAt: FieldValue.serverTimestamp(),
           idempotencyKey: idempotencyKey
         });
@@ -290,10 +293,12 @@ export async function POST(req: Request) {
               
               const coinLogRef = adminDb.collection('CoinTransactions').doc();
               t.set(coinLogRef, {
-                companyCode: companyCode,
+                // eslint-disable-next-line no-restricted-syntax -- CoinTransactions 문서의 기존 스키마 키(AiCoinHistorySection.tsx가 읽음)
+                companyCode: company_code,
                 amount: 10,
                 type: 'REFUND',
                 description: '문서 분석 시스템 오류 환불',
+                // eslint-disable-next-line no-restricted-syntax -- CoinTransactions 문서의 기존 스키마 키(AiCoinHistorySection.tsx가 읽음)
                 createdAt: FieldValue.serverTimestamp(),
                 idempotencyKey: idempotencyKey
               });

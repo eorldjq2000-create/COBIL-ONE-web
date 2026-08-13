@@ -172,7 +172,7 @@ export async function POST(request: NextRequest) {
         auto_renew: true,
         next_payment_id: nextPaymentId,
         scheduledPlan: null, // 기존 다운그레이드 예약 취소
-        updatedAt: now
+        updated_at: now
       });
 
       transaction.update(uRef, {
@@ -183,7 +183,7 @@ export async function POST(request: NextRequest) {
         subscription_end_date: endDate,
         billingCycle: 'MONTHLY',
         auto_renew: true,
-        updatedAt: now
+        updated_at: now
       });
 
       if (finalAmount > 0) {

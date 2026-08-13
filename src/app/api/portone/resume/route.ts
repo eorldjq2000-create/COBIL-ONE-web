@@ -104,14 +104,14 @@ export async function POST(request: NextRequest) {
         subscriptionStatus: "ACTIVE",
         auto_renew: true,
         next_payment_id: nextPaymentId,
-        updatedAt: now
+        updated_at: now
       });
 
       transaction.update(uRef, {
         subscriptionStatus: "ACTIVE",
         subscription_status: "active",
         auto_renew: true,
-        updatedAt: now
+        updated_at: now
       });
     });
 

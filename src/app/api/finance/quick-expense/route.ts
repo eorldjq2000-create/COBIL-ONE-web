@@ -28,10 +28,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
     const userData = userDoc.data()!;
-    const companyCode = userData.company_code || userData.companyCode;
+    const company_code = userData.company_code;
     const userName = userData.user_name || userData.name || "담당자";
 
-    if (!companyCode) {
+    if (!company_code) {
       return NextResponse.json({ error: "회사 코드가 없습니다." }, { status: 400 });
     }
 
@@ -44,11 +44,11 @@ export async function POST(request: NextRequest) {
     }
 
     const batch = adminDb.batch();
-    const expRef = adminDb.collection("Companies").doc(companyCode).collection("Expenses").doc();
-    const appRef = adminDb.collection("Companies").doc(companyCode).collection("ApprovalDocs").doc();
+    const expRef = adminDb.collection("Companies").doc(company_code).collection("Expenses").doc();
+    const appRef = adminDb.collection("Companies").doc(company_code).collection("ApprovalDocs").doc();
 
     batch.set(expRef, {
-      company_code: companyCode,
+      company_code: company_code,
       amount: numAmount,
       description: memo || "간이지출",
       status: "draft",
@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
     });
 
     batch.set(appRef, {
-      company_code: companyCode,
+      company_code: company_code,
       title: `[간이지출전표] ${userName} - ₩${numAmount.toLocaleString()}`,
       requester: userName,
       requester_uid: uid,

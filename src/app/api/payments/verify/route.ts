@@ -6,9 +6,9 @@ const TEST_ACCOUNT_EMAIL = 'google_test@test.com';
 
 export async function POST(request: NextRequest) {
   try {
-    const { purchaseToken, productId, userId, userEmail, amount } = await request.json();
+    const { purchaseToken, productId, user_id, userEmail, amount } = await request.json();
 
-    if (!purchaseToken || !productId || !userId) {
+    if (!purchaseToken || !productId || !user_id) {
       return NextResponse.json({ error: 'Missing required payment info' }, { status: 400 });
     }
 
@@ -70,7 +70,7 @@ export async function POST(request: NextRequest) {
       // 1. 결제 내역 저장
       await getAdminDb().collection('payments').doc(paymentId).set({
         payment_id: paymentId,
-        user_id: userId,
+        user_id,
         purchase_token: purchaseToken,
         product_id: productId,
         amount: amount || 0,
@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
       });
 
       // 2. 유저 구독 상태 변경
-      await getAdminDb().collection('Users').doc(userId).update({
+      await getAdminDb().collection('Users').doc(user_id).update({
         subscription_status: 'active'
       });
 

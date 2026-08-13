@@ -26,13 +26,13 @@ export async function POST(request: Request) {
     const userDoc = await adminDb.collection("Users").doc(uid).get();
     if (!userDoc.exists) return NextResponse.json({ error: "User not found" }, { status: 404 });
     const userData = userDoc.data()!;
-    const companyCode = userData.company_code;
+    const company_code = userData.company_code;
 
-    if (!companyCode || userData.role !== "master") {
+    if (!company_code || userData.role !== "master") {
       return NextResponse.json({ error: "구독 취소 권한이 없습니다." }, { status: 403 });
     }
 
-    await adminDb.collection("Companies").doc(companyCode).update({
+    await adminDb.collection("Companies").doc(company_code).update({
       scheduledPlan: FieldValue.delete()
     });
 

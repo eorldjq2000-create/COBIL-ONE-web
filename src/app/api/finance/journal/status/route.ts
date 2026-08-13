@@ -3,11 +3,13 @@ import { adminDb } from "@/lib/firebaseAdmin";
 
 export async function POST(req: NextRequest) {
   try {
-    const { companyCode, id, status, idempotencyKey } = await req.json();
+    const { company_code: raw_company_code, id, status, idempotencyKey } = await req.json();
 
-    if (!companyCode || !id || !status) {
+    if (!raw_company_code || !id || !status) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
+
+    const company_code = raw_company_code;
 
     // [멱등성 검증 - idempotencyKey가 전달된 경우]
     if (idempotencyKey) {
@@ -17,14 +19,14 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ message: "Already processed" }, { status: 200 });
       }
       await lockRef.set({
-        createdAt: new Date().toISOString(),
+        created_at: new Date().toISOString(),
         action: "finance_journal_status_update"
       });
     }
 
     const docRef = adminDb
       .collection("Companies")
-      .doc(companyCode)
+      .doc(company_code)
       .collection("JournalEntries")
       .doc(id);
 
