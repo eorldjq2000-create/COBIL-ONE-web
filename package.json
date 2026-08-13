@@ -6,6 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
     "check-i18n": "node scripts/check_i18n.js",
     "prepare": "husky"
   },
