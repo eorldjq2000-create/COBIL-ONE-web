@@ -1,65 +1,51 @@
-import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { verifyUser } from '@/lib/api-auth';
 import { ExpensePayloadSchema } from '@/validators/finance.schema';
 import { FinanceService } from '@/services/finance.service';
-import { getAuth } from 'firebase-admin/auth';
-import { getAdminApp } from '@/lib/firebase-admin';
 
-getAdminApp();
-
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
-    const authHeader = req.headers.get('Authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const authResult = await verifyUser(req);
+    if (authResult.error || !authResult.userData) {
+      return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
     }
 
-    const token = authHeader.split('Bearer ')[1];
-    const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
-    if (!projectId) throw new Error('Project ID missing');
-    const decodedToken = await verifyFirebaseIdToken(token, projectId);
-    const company_code = decodedToken.company_code || decodedToken['companyCode'];
+    const uid = authResult.uid;
+    const company_code = authResult.userData.company_code;
 
     if (!company_code) {
-      return NextResponse.json({ error: 'Company code not found in token' }, { status: 403 });
+      return NextResponse.json({ error: 'Company code not found' }, { status: 403 });
     }
 
     const body = await req.json();
-    
-    // Zod validation (200-line architecture rule: handled by schema)
     const result = ExpensePayloadSchema.safeParse(body);
     if (!result.success) {
       return NextResponse.json({ error: 'Invalid payload', details: result.error.issues }, { status: 400 });
     }
 
-    const expenseId = await FinanceService.createExpense(company_code, result.data, decodedToken.uid);
+    const expenseId = await FinanceService.createExpense(company_code, result.data, uid);
 
     return NextResponse.json({ success: true, expenseId });
   } catch (error: any) {
     console.error('API /finance/expenses POST error:', error);
-    
-    // Handle idempotency collision specifically
     if (error.message?.includes('Idempotency collision')) {
        return NextResponse.json({ error: 'Duplicate request blocked' }, { status: 409 });
     }
-
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }
 
-export async function DELETE(req: Request) {
+export async function DELETE(req: NextRequest) {
   try {
-    const authHeader = req.headers.get('Authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const authResult = await verifyUser(req);
+    if (authResult.error || !authResult.userData) {
+      return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
     }
 
-    const token = authHeader.split('Bearer ')[1];
-    const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
-    if (!projectId) throw new Error('Project ID missing');
-    const decodedToken = await verifyFirebaseIdToken(token, projectId);
-    const company_code = decodedToken.company_code || decodedToken['companyCode'];
-    
+    const uid = authResult.uid;
+    const userData = authResult.userData;
+    const company_code = userData.company_code;
+
     if (!company_code) {
       return NextResponse.json({ error: 'Company code not found' }, { status: 403 });
     }
@@ -71,8 +57,8 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: 'Missing expense ID' }, { status: 400 });
     }
 
-    const isMasterOrAdmin = decodedToken.role === 'master' || decodedToken.role === 'admin';
-    await FinanceService.deleteExpense(company_code, expenseId, decodedToken.uid, isMasterOrAdmin);
+    const isMasterOrAdmin = userData.role === 'master' || userData.role === 'admin';
+    await FinanceService.deleteExpense(company_code, expenseId, uid, isMasterOrAdmin);
 
     return NextResponse.json({ success: true });
   } catch (error: any) {
