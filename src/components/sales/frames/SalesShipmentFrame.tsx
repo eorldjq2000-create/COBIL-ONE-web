@@ -150,16 +150,34 @@ export default function SalesShipmentFrame({ salesOrders, canWrite, onRefresh }:
                           {t('출하 완료')}
                         </span>
                         <button
-                          onClick={() => {
-                            const ediText = `ISA*00*          *00*          *ZZ*COBILONE       *ZZ*BUYER          *260805*1548*U*00401*${order.id.slice(0,9)}*0*P*>~\nGS*SH*COBILONE*BUYER*20260805*1548*1*X*004010~\nST*856*0001~\nBSN*00*${order.id}*20260805*1548~\nSE*6*0001~\nGE*1*1~\nIEA*1*${order.id.slice(0,9)}~\n`;
-                            const blob = new Blob([ediText], { type: 'text/plain;charset=utf-8' });
-                            const url = URL.createObjectURL(blob);
-                            const a = document.createElement('a');
-                            a.href = url;
-                            a.download = `EDI856_ASN_${order.id}.edi`;
-                            a.click();
-                            URL.revokeObjectURL(url);
-                            toast.success(`ASN EDI 856 파일(EDI856_ASN_${order.id}.edi)이 다운로드되었습니다.`);
+                          onClick={async () => {
+                            try {
+                              const res = await apiFetch('/api/scm/edi856/sftp', {
+                                method: 'POST',
+                                body: JSON.stringify({ orderId: order.id }),
+                              });
+                              const data = await res.json();
+
+                              if (!res.ok || !data.success) {
+                                toast.error(data.error || 'EDI 856 처리 실패');
+                                return;
+                              }
+
+                              if (data.mode === 'auto') {
+                                toast.success(t('거래처 SFTP로 자동 전송되었습니다.'));
+                              } else {
+                                const blob = new Blob([data.ediText], { type: 'text/plain;charset=utf-8' });
+                                const url = URL.createObjectURL(blob);
+                                const a = document.createElement('a');
+                                a.href = url;
+                                a.download = `EDI856_ASN_${order.id}.edi`;
+                                a.click();
+                                URL.revokeObjectURL(url);
+                                toast.success(t('ASN 파일이 다운로드되었습니다.'));
+                              }
+                            } catch (err: any) {
+                              toast.error(err.message || 'EDI 856 요청 실패');
+                            }
                           }}
                           className="px-2 py-1 text-[11px] font-bold bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950 dark:hover:bg-indigo-900 text-indigo-600 dark:text-indigo-400 rounded border border-indigo-200 dark:border-indigo-800 transition"
                         >
