@@ -8,7 +8,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { getRouteLocale } from "@/utils/locale";
 import { useAppPreferences } from "@/hooks/settings/useAppPreferences";
 import { useMobileQuickSettings } from "@/hooks/useMobileQuickSettings";
-import { useOfflineSyncQueue } from "@/hooks/useOfflineSyncQueue";
+import { useOfflineSyncQueueContext } from "@/contexts/OfflineSyncQueueContext";
 import MobileHeaderLogo from "@/components/mobile/MobileHeaderLogo";
 import { toast } from "sonner";
 
@@ -20,7 +20,7 @@ export default function MobileSettingsPage() {
   const { setLang } = useLanguage();
   const { theme, setTheme, swipeSensitivity, handleSaveSwipeSensitivity } = useAppPreferences();
   const { mounted: quickMounted, actions: quickActions, toggleAction } = useMobileQuickSettings();
-  const { flushQueue } = useOfflineSyncQueue();
+  const { flushQueue } = useOfflineSyncQueueContext();
 
   const [cacheSize, setCacheSize] = useState<string>("조회중...");
   const [isSyncing, setIsSyncing] = useState(false);

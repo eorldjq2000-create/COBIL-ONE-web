@@ -1,13 +1,13 @@
 "use client";
 
 import { useMemo, useEffect, useState } from "react";
-import { useOfflineSyncQueue } from "./useOfflineSyncQueue";
+import { useOfflineSyncQueueContext } from "@/contexts/OfflineSyncQueueContext";
 
 export function useOptimisticSync<T extends { id?: string }>(
   serverData: T[],
   collectionName: string
 ): T[] {
-  const { pendingQueue } = useOfflineSyncQueue();
+  const { pendingQueue } = useOfflineSyncQueueContext();
   const [reconciledMap, setReconciledMap] = useState<Record<string, string>>({});
 
   // 🚀 [Phase 9.0] Temp-ID Reconciliation Event Listener

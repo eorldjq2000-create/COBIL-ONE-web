@@ -133,9 +133,13 @@ export default function ApprovalFormModal({
     });
 
     if (approvalLine.length === 0) {
-      toast.error("최소 1명 이상의 결재권자를 지정해주세요.");
-      setProcessing(false);
-      return;
+      if (availableStaff.length > 0) {
+        toast.error("최소 1명 이상의 결재권자를 지정해주세요.");
+        setProcessing(false);
+        return;
+      } else {
+        toast.info("지정 가능한 동료가 없어 대표님 단독 승인으로 상신됩니다.");
+      }
     }
 
     try {
@@ -243,7 +247,13 @@ export default function ApprovalFormModal({
                   </div>
                 );
               })}
-              {selectedApproverIds.length === 0 && <span className="text-xs text-red-500 font-bold">{t('결재자를 1명 이상 추가해주세요.')}</span>}
+              {selectedApproverIds.length === 0 && (
+                availableStaff.length > 0 ? (
+                  <span className="text-xs text-red-500 font-bold">{t('결재자를 1명 이상 추가해주세요.')}</span>
+                ) : (
+                  <span className="text-xs text-amber-600 dark:text-amber-400 font-bold">{t('💡 지정할 동료가 없는 1인 기업은 대표님 단독 승인으로 처리됩니다.')}</span>
+                )
+              )}
             </div>
             <select value="" onChange={e => handleApproverSelect(e.target.value)} className="w-full p-2 rounded-xl border border-gray-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-xs font-bold text-gray-700 dark:text-gray-300">
               <option value="">{t('+ 결재자 추가 (동일 지점 상급자 / 본사 임원)')}</option>

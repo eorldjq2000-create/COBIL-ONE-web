@@ -1,12 +1,12 @@
 "use client";
 
-import { useOfflineSyncQueue } from "@/hooks/useOfflineSyncQueue";
+import { useOfflineSyncQueueContext } from "@/contexts/OfflineSyncQueueContext";
 import { AlertTriangle, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function SyncCenterBanner() {
-  const { pendingQueueCount } = useOfflineSyncQueue();
+  const { pendingQueueCount } = useOfflineSyncQueueContext();
   const { t } = useLanguage();
 
   if (pendingQueueCount === 0) return null;

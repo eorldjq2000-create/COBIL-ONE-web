@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { toast } from "sonner";
 import { get, set } from "idb-keyval";
 import { PendingAction } from "./offline-sync/types";
@@ -15,6 +15,13 @@ export function useOfflineSyncQueue() {
   const [isLeader, setIsLeader] = useState<boolean>(false);
   const [timeSync, setTimeSync] = useState<{ baseServerTime: number; basePerfTime: number } | null>(null);
 
+  const isLeaderRef = useRef<boolean>(false);
+
+  const updateIsLeader = (val: boolean) => {
+    isLeaderRef.current = val;
+    setIsLeader(val);
+  };
+
   useEffect(() => {
     if (typeof window === "undefined") return;
 
@@ -27,14 +34,14 @@ export function useOfflineSyncQueue() {
     const electLeader = () => {
       const waitTime = Math.random() * 1000;
       electTimeout = setTimeout(() => {
-        setIsLeader(true);
+        updateIsLeader(true);
         channel.postMessage({ type: 'HEARTBEAT' });
       }, waitTime);
     };
 
     channel.onmessage = (event) => {
       if (event.data.type === 'HEARTBEAT') {
-        setIsLeader(false);
+        updateIsLeader(false);
         clearTimeout(leaderHeartbeat);
         clearTimeout(electTimeout);
         leaderHeartbeat = setTimeout(electLeader, 3000); 
@@ -64,7 +71,7 @@ export function useOfflineSyncQueue() {
       setIsOnline(true);
       toast.success("🌐 네트워크가 복구되었습니다.");
       syncServerTime();
-      if (isLeader) {
+      if (isLeaderRef.current) {
         flushQueue();
       }
     };
@@ -94,7 +101,7 @@ export function useOfflineSyncQueue() {
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible' && navigator.onLine) {
-         if (isLeader) flushQueue();
+         if (isLeaderRef.current) flushQueue();
       }
     };
     
@@ -114,7 +121,7 @@ export function useOfflineSyncQueue() {
       clearTimeout(leaderHeartbeat);
       clearTimeout(electTimeout);
     };
-  }, [isLeader]);
+  }, []);
 
   useEffect(() => {
     if (!isLeader || !isOnline) return;

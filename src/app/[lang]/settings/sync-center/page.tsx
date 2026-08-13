@@ -1,12 +1,12 @@
 "use client";
 
-import { useOfflineSyncQueue } from "@/hooks/useOfflineSyncQueue";
+import { useOfflineSyncQueueContext } from "@/contexts/OfflineSyncQueueContext";
 import { ArrowLeft, RefreshCw, Trash2, Wifi, WifiOff } from "lucide-react";
 import Link from "next/link";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function SyncCenterPage() {
-  const { pendingQueue, pendingQueueCount, isOnline, flushQueue } = useOfflineSyncQueue();
+  const { pendingQueue, pendingQueueCount, isOnline, flushQueue } = useOfflineSyncQueueContext();
   const { t, formatCurrency } = useLanguage();
 
   return (

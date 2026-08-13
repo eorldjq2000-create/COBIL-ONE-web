@@ -7,7 +7,7 @@ export const approvalService = {
   /**
    * 결재(기안) 상신 로직 (서버 멱등성 검증 포함)
    */
-  async createRequest(companyCode: string, payload: any, requesterUid: string) {
+  async createRequest(company_code: string, payload: any, requesterUid: string) {
     const db = getAdminDb();
     
     const targetCollection = payload.is_enterprise_auto
@@ -20,7 +20,7 @@ export const approvalService = {
     if (idempotencyKey) {
       const existingSnap = await db
         .collection('Companies')
-        .doc(companyCode)
+        .doc(company_code)
         .collection(targetCollection)
         .where('idempotency_key', '==', idempotencyKey)
         .limit(1)
@@ -32,6 +32,30 @@ export const approvalService = {
       }
     }
 
+    // 결재선이 비어있거나 없는 경우 1인 회사 / 단독 결재 지원 (대표 자동 채움)
+    if ((!payload.approval_line || payload.approval_line.length === 0) && !payload.is_enterprise_auto && payload.doc_type !== '휴가신청서') {
+      const ceoSnap = await db.collection('Users')
+        .where('company_code', '==', company_code)
+        .where('rank', '==', '대표')
+        .limit(1).get();
+      let ceo = ceoSnap.docs[0];
+      if (!ceo) {
+        const masterSnap = await db.collection('Users')
+          .where('company_code', '==', company_code)
+          .where('role', '==', 'master')
+          .limit(1).get();
+        ceo = masterSnap.docs[0];
+      }
+      if (ceo) {
+        payload.approval_line = [{
+          uid: ceo.id,
+          name: ceo.data().user_name || '대표',
+          rank: ceo.data().rank || (ceo.data().role === 'master' ? '대표' : '대표'),
+          status: 'PENDING'
+        }];
+      }
+    }
+
     const data = {
       ...payload,
       created_at: FieldValue.serverTimestamp(),
@@ -39,24 +63,30 @@ export const approvalService = {
       requester_uid: requesterUid // BOLA 방어: 서버에서 주입
     };
 
-    const docRef = await db.collection('Companies').doc(companyCode).collection(targetCollection).add(data);
+    const docRef = await db.collection('Companies').doc(company_code).collection(targetCollection).add(data);
     return { id: docRef.id };
   },
 
   /**
    * 결재 승인/반려/예약 처리 및 알림 생성 (단일 트랜잭션)
    */
-  async processRequest(companyCode: string, collectionName: string, docId: string, approverUid: string, action: 'APPROVED' | 'REJECTED' | 'RESERVE', comment?: string, isProxy?: boolean, actualApproverStr?: string) {
+  async processRequest(company_code: string, collectionName: string, docId: string, approverUid: string, action: 'APPROVED' | 'REJECTED' | 'RESERVE', comment?: string, isProxy?: boolean, actualApproverStr?: string) {
     const db = getAdminDb();
     const targetCol = collectionName || 'Approvals';
-    const docRef = db.collection('Companies').doc(companyCode).collection(targetCol).doc(docId);
+    const docRef = db.collection('Companies').doc(company_code).collection(targetCol).doc(docId);
 
     // 공통 서버 권한 검증 헬퍼 (BOLA & 타임아웃 방어)
     const resolveApproverAuth = async (t: FirebaseFirestore.Transaction, stepUid: string | undefined, pendingSince?: string, docBranch?: string) => {
       const isMyTurn = !!stepUid && stepUid === approverUid;
 
-      const approverDocSnap = await t.get(db.collection('Companies').doc(companyCode).collection('Users').doc(approverUid));
+      const approverDocSnap = await t.get(db.collection('Users').doc(approverUid));
       const approverData = approverDocSnap.data() || {};
+      
+      // 테넌트 격리 (Tenant Isolation) 방어
+      if (approverData.company_code && approverData.company_code !== company_code) {
+        throw new Error('타 회사의 사용자 문서입니다.');
+      }
+
       const approverRank: RankType = (approverData.rank as RankType) || '사원';
       const approverBranch = approverData.branch || '';
       const approverRole = approverData.role || 'STAFF';
@@ -223,7 +253,7 @@ export const approvalService = {
           const docType = data.doc_type || data.type || '';
           const docTitle = data.title || '';
           if (docType === '지출결의서' || docType === 'EXPENSE' || docTitle.includes('지출결의')) {
-            await FinanceService.createApprovedExpenseAndJournalInTransaction(db, t, companyCode, {
+            await FinanceService.createApprovedExpenseAndJournalInTransaction(db, t, company_code, {
               title: docTitle || '지출결의',
               category: data.category || '지출결의',
               amount: data.amount || 0,
@@ -259,7 +289,7 @@ export const approvalService = {
   /**
    * 결재 승인 처리 및 알림 생성 (단일 트랜잭션) - 레가시 호환 유지
    */
-  async approveRequest(companyCode: string, approvalId: string, approverUid: string, comment?: string) {
-    return this.processRequest(companyCode, 'Approvals', approvalId, approverUid, 'APPROVED', comment);
+  async approveRequest(company_code: string, approvalId: string, approverUid: string, comment?: string) {
+    return this.processRequest(company_code, 'Approvals', approvalId, approverUid, 'APPROVED', comment);
   }
 };

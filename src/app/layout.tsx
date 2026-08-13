@@ -18,6 +18,8 @@ import localFont from 'next/font/local';
 import QueryProvider from "@/lib/providers/QueryProvider";
 
 
+import { OfflineSyncQueueProvider } from "@/contexts/OfflineSyncQueueContext";
+
 const chosunGu = localFont({
   src: '../../public/fonts/ChosunGu/ChosunGu.ttf',
   variable: '--font-chosungu',
@@ -88,11 +90,13 @@ export default function RootLayout({
                 <DesignModeProvider>
                   <CoinConfirmProvider>
                     <SecurityWrapper>
-                      <PrototypeFreeze />
-                      <DemoBadge />
-                      <MainLayout>
-                        {children}
-                      </MainLayout>
+                      <OfflineSyncQueueProvider>
+                        <PrototypeFreeze />
+                        <DemoBadge />
+                        <MainLayout>
+                          {children}
+                        </MainLayout>
+                      </OfflineSyncQueueProvider>
                     </SecurityWrapper>
                   </CoinConfirmProvider>
                 </DesignModeProvider>

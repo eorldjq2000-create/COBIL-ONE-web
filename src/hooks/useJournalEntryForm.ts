@@ -3,7 +3,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useApiClient } from '@/lib/apiClient';
 import { AccountModel } from '@/lib/defaultAccounts';
 import { toast } from 'sonner';
-import { useOfflineSyncQueue } from './useOfflineSyncQueue';
+import { useOfflineSyncQueueContext } from '@/contexts/OfflineSyncQueueContext';
 import { v4 as uuidv4 } from 'uuid';
 
 interface ClientModel {
@@ -19,7 +19,7 @@ interface ProjectModel {
 export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null, initialData?: any) {
   const { appUser } = useAuth();
   const apiFetch = useApiClient();
-  const { enqueueAction } = useOfflineSyncQueue();
+  const { enqueueAction } = useOfflineSyncQueueContext();
   
   const [isInitializing, setIsInitializing] = useState(true);
   const [isLoading, setIsLoading] = useState(false);

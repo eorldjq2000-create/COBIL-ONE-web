@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from "react"
 import { collection, query, onSnapshot, where, doc, serverTimestamp } from "firebase/firestore"
 import { db } from "@/lib/firebase"
 import { toast } from "sonner"
-import { useOfflineSyncQueue } from "../useOfflineSyncQueue"
+import { useOfflineSyncQueueContext } from "@/contexts/OfflineSyncQueueContext"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { z } from "zod"
 import { isCompanyWideScope, getViewableBranchSet } from "@/utils/permissions"
@@ -21,7 +21,7 @@ const ListSchema = z.object({
 export function useSidebarWarehouse(appUser: any, currentViewBranchId: string | null) {
   const [lists, setLists] = useState<any[]>([])
   const [folders, setFolders] = useState<any[]>([])
-  const { pendingQueue } = useOfflineSyncQueue()
+  const { pendingQueue } = useOfflineSyncQueueContext()
   const queryClient = useQueryClient()
 
   // Real-time listener for lists

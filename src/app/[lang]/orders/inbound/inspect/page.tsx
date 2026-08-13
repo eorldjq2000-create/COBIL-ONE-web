@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
-import { useOfflineSyncQueue } from "@/hooks/useOfflineSyncQueue";
+import { useOfflineSyncQueueContext } from "@/contexts/OfflineSyncQueueContext";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Barcode, CheckCircle, AlertTriangle, Send, Wifi, WifiOff } from "lucide-react";
@@ -27,10 +27,10 @@ interface InspectItem {
 }
 
 export default function InboundInspectPage() {
-    const { t } = useLanguage();
+  const { t } = useLanguage();
   const { appUser } = useAuth();
   const router = useRouter();
-  const { isOnline, pendingQueueCount, enqueueAction } = useOfflineSyncQueue();
+  const { isOnline, pendingQueueCount, enqueueAction } = useOfflineSyncQueueContext();
 
   const [orders, setOrders] = useState<PurchaseOrder[]>([]);
   const [selectedOrderId, setSelectedOrderId] = useState("");
