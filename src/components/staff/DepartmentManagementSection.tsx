@@ -36,6 +36,7 @@ export interface Department {
   dept_name: string;
   branch: string;
   head_uid: string | null;
+  executive_uid?: string | null;
   member_uids: string[];
   allowed_modules?: string[];
   created_by?: string;
@@ -70,6 +71,7 @@ export default function DepartmentManagementSection({
   const [formBranch, setFormBranch] = useState<string>("");
   const [formDeptName, setFormDeptName] = useState<string>("");
   const [formHeadUid, setFormHeadUid] = useState<string>("");
+  const [formExecutiveUid, setFormExecutiveUid] = useState<string>("");
   const [formAllowedModules, setFormAllowedModules] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -95,6 +97,7 @@ export default function DepartmentManagementSection({
           dept_name: doc.data().dept_name || "",
           branch: doc.data().branch || "",
           head_uid: doc.data().head_uid || null,
+          executive_uid: doc.data().executive_uid || null,
           member_uids: doc.data().member_uids || [],
           allowed_modules: doc.data().allowed_modules || [],
           created_by: doc.data().created_by,
@@ -136,6 +139,7 @@ export default function DepartmentManagementSection({
     setFormBranch(isBranchManager ? appUser?.branch || "본사" : companyBranches[0] || "본사");
     setFormDeptName("");
     setFormHeadUid("");
+    setFormExecutiveUid("");
     setFormAllowedModules([]);
     setShowCreateModal(true);
   };
@@ -156,6 +160,7 @@ export default function DepartmentManagementSection({
           dept_name: formDeptName,
           branch: formBranch,
           head_uid: formHeadUid || null,
+          executive_uid: formExecutiveUid || null,
           allowed_modules: formAllowedModules,
         }),
       });
@@ -179,6 +184,7 @@ export default function DepartmentManagementSection({
     setEditingDept(dept);
     setFormDeptName(dept.dept_name);
     setFormHeadUid(dept.head_uid || "");
+    setFormExecutiveUid(dept.executive_uid || "");
     setFormAllowedModules(dept.allowed_modules || []);
   };
 
@@ -199,6 +205,7 @@ export default function DepartmentManagementSection({
           dept_id: editingDept.id,
           dept_name: formDeptName,
           head_uid: formHeadUid || null,
+          executive_uid: formExecutiveUid || null,
           allowed_modules: formAllowedModules,
         }),
       });
@@ -454,6 +461,12 @@ export default function DepartmentManagementSection({
                             </span>
                           </div>
                           <div className="flex items-center gap-1.5">
+                            <ShieldCheck className="w-3.5 h-3.5 text-purple-500" />
+                            <span>
+                              {t("담당 임원")}: <strong className="text-neutral-700 dark:text-neutral-300 font-semibold">{dept.executive_uid ? getStaffName(dept.executive_uid) : t("미지정 (동적 판정)")}</strong>
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5">
                             <Users className="w-3.5 h-3.5 text-neutral-400" />
                             <span>
                               {t("소속 인원")}: <strong className="text-neutral-700 dark:text-neutral-300 font-semibold">{dept.member_uids.length}</strong>{t("명")}
@@ -591,6 +604,27 @@ export default function DepartmentManagementSection({
                 </select>
               </div>
 
+              {/* 담당 임원 선택 */}
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-neutral-600 dark:text-neutral-400">
+                  {t("담당 임원 지정 (선택)")}
+                </label>
+                <select
+                  value={formExecutiveUid}
+                  onChange={(e) => setFormExecutiveUid(e.target.value)}
+                  className="w-full text-xs p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 font-medium"
+                >
+                  <option value="">-- {t("미지정 (지점장/이사 이상 동적 판정)")} --</option>
+                  {staff
+                    .filter((s) => (s.branch || "본사") === formBranch)
+                    .map((s) => (
+                      <option key={s.uid} value={s.uid}>
+                        {s.user_name} ({s.rank || "사원"})
+                      </option>
+                    ))}
+                </select>
+              </div>
+
               {/* 허용 모듈 설정 5개 */}
               <div className="space-y-1.5 pt-1">
                 <label className="text-xs font-bold text-neutral-600 dark:text-neutral-400 block">
@@ -668,6 +702,26 @@ export default function DepartmentManagementSection({
                   className="w-full text-xs p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 font-medium"
                 >
                   <option value="">-- {t("부서장 미지정")} --</option>
+                  {staff
+                    .filter((s) => (s.branch || "본사") === editingDept.branch)
+                    .map((s) => (
+                      <option key={s.uid} value={s.uid}>
+                        {s.user_name} ({s.rank || "사원"})
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-neutral-600 dark:text-neutral-400">
+                  {t("담당 임원 변경")}
+                </label>
+                <select
+                  value={formExecutiveUid}
+                  onChange={(e) => setFormExecutiveUid(e.target.value)}
+                  className="w-full text-xs p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 font-medium"
+                >
+                  <option value="">-- {t("미지정 (지점장/이사 이상 동적 판정)")} --</option>
                   {staff
                     .filter((s) => (s.branch || "본사") === editingDept.branch)
                     .map((s) => (

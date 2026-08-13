@@ -3,6 +3,7 @@
 import React from "react";
 import { Building2, ChevronUp, ChevronDown } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useApiClient } from "@/lib/apiClient";
 
 import AlbaFreePayrollModal from "./AlbaFreePayrollModal";
 
@@ -52,10 +53,36 @@ export function HrPayrollTab({
   onSavePayday,
 }: HrPayrollTabProps) {
   const { t, formatCurrency } = useLanguage();
+  const apiFetch = useApiClient();
   const [showAlbaModal, setShowAlbaModal] = React.useState(false);
 
   const filtered = payrolls.filter((p) => !payrollFilterMonth || p.month === payrollFilterMonth);
   const workTypes = ["근무자", "알바", "프리랜서", "퇴직자"];
+
+  const [mboGradesMap, setMboGradesMap] = React.useState<Record<string, string>>({});
+
+  React.useEffect(() => {
+    async function loadMboGrades() {
+      try {
+        const res = await apiFetch("/api/hr/mbo");
+        if (res.ok) {
+          const data = await res.json();
+          const evals: any[] = data.evaluations || [];
+          const map: Record<string, string> = {};
+          // 최근 완료된 MBO 평가 등급 매핑
+          evals
+            .filter((e) => e.status === "COMPLETED" && e.employee_uid && e.grade)
+            .forEach((e) => {
+              map[e.employee_uid] = e.grade;
+            });
+          setMboGradesMap(map);
+        }
+      } catch (err) {
+        console.error("Failed to load MBO grades for payroll reference:", err);
+      }
+    }
+    loadMboGrades();
+  }, [apiFetch]);
 
   return (
     <div className="space-y-4">
@@ -190,7 +217,17 @@ export function HrPayrollTab({
                                 <tbody className="divide-y divide-gray-100 dark:divide-neutral-800">
                                   {typeRows.map((p) => (
                                     <tr key={p.id} className="hover:bg-gray-50 dark:hover:bg-neutral-800/50">
-                                      <td className="px-4 py-2 font-medium">{p.employee_name} <span className="text-xs text-gray-400">{p.rank}</span></td>
+                                      <td className="px-4 py-2 font-medium">
+                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                          <span>{p.employee_name}</span>
+                                          <span className="text-xs text-gray-400">{p.rank}</span>
+                                          {mboGradesMap[p.employee_uid] && (
+                                            <span className="px-1.5 py-0.5 text-[10px] font-extrabold bg-purple-50 dark:bg-purple-950 text-purple-600 dark:text-purple-400 border border-purple-200 dark:border-purple-800 rounded">
+                                              MBO: {mboGradesMap[p.employee_uid]}
+                                            </span>
+                                          )}
+                                        </div>
+                                      </td>
                                       <td className="px-4 py-2 text-center text-gray-500">{p.month}</td>
                                       <td className="px-4 py-2 text-right">{p.base_salary ? formatCurrency(p.base_salary) : "" }</td>
                                       <td className="px-4 py-2 text-right text-[11px]">

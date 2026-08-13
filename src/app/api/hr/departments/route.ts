@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
 
     switch (action) {
       case 'CREATE': {
-        const { dept_name, branch, head_uid, allowed_modules } = body;
+        const { dept_name, branch, head_uid, executive_uid, allowed_modules } = body;
         if (!dept_name || !branch) {
           return NextResponse.json({ error: 'dept_name and branch are required' }, { status: 400 });
         }
@@ -89,6 +89,7 @@ export async function POST(req: NextRequest) {
           dept_name: dept_name.trim(),
           branch,
           head_uid: head_uid || null,
+          executive_uid: executive_uid || null,
           member_uids,
           allowed_modules: Array.isArray(allowed_modules) ? allowed_modules : [],
           created_by: authUid,
@@ -130,7 +131,7 @@ export async function POST(req: NextRequest) {
       }
 
       case 'UPDATE': {
-        const { dept_id, dept_name, head_uid, allowed_modules } = body;
+        const { dept_id, dept_name, head_uid, executive_uid, allowed_modules } = body;
         if (!dept_id) {
           return NextResponse.json({ error: 'dept_id is required' }, { status: 400 });
         }
@@ -162,6 +163,9 @@ export async function POST(req: NextRequest) {
         }
         if (head_uid !== undefined) {
           updateData.head_uid = head_uid || null;
+        }
+        if (executive_uid !== undefined) {
+          updateData.executive_uid = executive_uid || null;
         }
         if (allowed_modules !== undefined && Array.isArray(allowed_modules)) {
           updateData.allowed_modules = allowed_modules;

@@ -9,6 +9,7 @@ import { StaffTable } from "./staff/StaffTable";
 import { StaffEditModal } from "./staff/StaffEditModal";
 import RankPermissionMatrix from "./staff/RankPermissionMatrix";
 import DepartmentManagementSection from "./staff/DepartmentManagementSection";
+import MboPeriodManagementSection from "./staff/MboPeriodManagementSection";
 import { Building2, ChevronUp, ChevronDown, UserCog, Settings2, Trash2, Copy, ShieldCheck, MessageSquareQuote } from "lucide-react";
 import { toast } from "sonner";
 import { SarExtractionModal } from "@/app/[lang]/hr/recruiting/components/SarExtractionModal";
@@ -18,7 +19,7 @@ export default function StaffManagement() {
   const { appUser } = useAuth();
   const [sarMember, setSarMember] = useState<StaffUser | null>(null);
   const [feedbackMember, setFeedbackMember] = useState<StaffUser | null>(null);
-  const [mgmtTab, setMgmtTab] = useState<"rank" | "dept">("rank");
+  const [mgmtTab, setMgmtTab] = useState<"rank" | "dept" | "mbo">("rank");
   const {
     staff,
     selectedPermissionsUser,
@@ -209,17 +210,32 @@ export default function StaffManagement() {
             >
               부서별 권한
             </button>
+            {isDirectorOrAbove && (
+              <button
+                type="button"
+                onClick={() => setMgmtTab("mbo")}
+                className={`py-3 px-4 text-xs font-bold border-b-2 transition-colors ${
+                  mgmtTab === "mbo"
+                    ? "border-purple-600 text-purple-600 dark:text-purple-400"
+                    : "border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400"
+                }`}
+              >
+                MBO 평가기간 관리
+              </button>
+            )}
           </div>
           <div className="p-3">
             {mgmtTab === "rank" ? (
               <RankPermissionMatrix />
-            ) : (
+            ) : mgmtTab === "dept" ? (
               <DepartmentManagementSection
                 canManage={isBranchManager || isDirectorOrAbove}
                 companyBranches={companyBranches}
                 staff={staff}
                 appUser={appUser}
               />
+            ) : (
+              <MboPeriodManagementSection isDirectorOrAbove={isDirectorOrAbove} />
             )}
           </div>
         </div>
