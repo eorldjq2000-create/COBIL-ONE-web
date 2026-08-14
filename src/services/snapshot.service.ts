@@ -1,12 +1,12 @@
 import { getAdminDb } from "@/lib/firebase-admin";
 import { FieldValue } from "firebase-admin/firestore";
 
-export async function createMonthlyInventorySnapshot(companyCode: string) {
+export async function createMonthlyInventorySnapshot(company_code: string) {
   const db = getAdminDb();
   
   // 1. 현재 시점 재고 마스터 원장 전체 조회
   const itemsSnapshot = await db
-    .collection(`Companies/${companyCode}/Master_Items`)
+    .collection(`Companies/${company_code}/Master_Items`)
     .get();
 
   let totalValuation = 0;
@@ -27,12 +27,12 @@ export async function createMonthlyInventorySnapshot(companyCode: string) {
   const yearMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 
   const snapshotRef = db
-    .collection(`Companies/${companyCode}/inventory_snapshots`)
+    .collection(`Companies/${company_code}/inventory_snapshots`)
     .doc(yearMonth);
 
   // 3. 멱등성 보장 덮어쓰기 (Set with merge)
   await snapshotRef.set({
-    company_code: companyCode,
+    company_code,
     snapshot_year_month: yearMonth,
     snapshot_date: now.toISOString(),
     total_valuation_amount: totalValuation,

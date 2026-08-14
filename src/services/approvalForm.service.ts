@@ -14,7 +14,7 @@ export const approvalFormService = {
   /**
    * 결재 양식 템플릿 생성
    */
-  async createForm(companyCode: string, payload: ApprovalFormPayload, createdByUid: string) {
+  async createForm(company_code: string, payload: ApprovalFormPayload, createdByUid: string) {
     const db = getAdminDb();
     const data = {
       ...payload,
@@ -24,16 +24,16 @@ export const approvalFormService = {
       updated_at: FieldValue.serverTimestamp(),
     };
 
-    const docRef = await db.collection('Companies').doc(companyCode).collection('ApprovalForms').add(data);
+    const docRef = await db.collection('Companies').doc(company_code).collection('ApprovalForms').add(data);
     return { id: docRef.id, ...data };
   },
 
   /**
    * 결재 양식 템플릿 수정
    */
-  async updateForm(companyCode: string, formId: string, payload: Partial<ApprovalFormPayload>) {
+  async updateForm(company_code: string, formId: string, payload: Partial<ApprovalFormPayload>) {
     const db = getAdminDb();
-    const docRef = db.collection('Companies').doc(companyCode).collection('ApprovalForms').doc(formId);
+    const docRef = db.collection('Companies').doc(company_code).collection('ApprovalForms').doc(formId);
 
     const updateData = {
       ...payload,
@@ -47,9 +47,9 @@ export const approvalFormService = {
   /**
    * 결재 양식 템플릿 삭제
    */
-  async deleteForm(companyCode: string, formId: string) {
+  async deleteForm(company_code: string, formId: string) {
     const db = getAdminDb();
-    await db.collection('Companies').doc(companyCode).collection('ApprovalForms').doc(formId).delete();
+    await db.collection('Companies').doc(company_code).collection('ApprovalForms').doc(formId).delete();
     return { success: true, id: formId };
   }
 };

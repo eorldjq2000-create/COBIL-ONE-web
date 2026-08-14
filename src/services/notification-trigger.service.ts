@@ -13,9 +13,9 @@ export class NotificationTriggerService {
    * 이벤트 알림 문서 생성
    * 프론트엔드의 onSnapshot 리스너가 해당 컬렉션을 구독 중이므로 자동 토스트 팝업 트리거됨.
    */
-  static async sendNotification(companyCode: string, payload: NotificationPayload, transaction?: any) {
+  static async sendNotification(company_code: string, payload: NotificationPayload, transaction?: any) {
     const db = getFirestore();
-    const notifRef = db.collection('Companies').doc(companyCode).collection('Notifications').doc();
+    const notifRef = db.collection('Companies').doc(company_code).collection('Notifications').doc();
     
     const notifData = {
       ...payload,

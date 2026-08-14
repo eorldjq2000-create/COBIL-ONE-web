@@ -5,10 +5,10 @@ export class FinanceService {
   /**
    * 지출 결의/전표 생성 트랜잭션 (멱등성 보장 및 단가 무결성 검증)
    */
-  static async createExpense(companyCode: string, payload: ExpensePayload, uid: string) {
+  static async createExpense(company_code: string, payload: ExpensePayload, uid: string) {
     const db = getFirestore();
-    const idempotencyRef = db.collection('Companies').doc(companyCode).collection('System_Idempotency_Logs').doc(payload.idempotency_key);
-    const expenseRef = db.collection('Companies').doc(companyCode).collection('Expenses').doc();
+    const idempotencyRef = db.collection('Companies').doc(company_code).collection('System_Idempotency_Logs').doc(payload.idempotency_key);
+    const expenseRef = db.collection('Companies').doc(company_code).collection('Expenses').doc();
 
     return await db.runTransaction(async (transaction) => {
       // 1. 멱등성 키 존재 여부 확인 (중복 결제/전표 방지)
@@ -52,7 +52,7 @@ export class FinanceService {
   static async createApprovedExpenseAndJournalInTransaction(
     db: FirebaseFirestore.Firestore,
     t: FirebaseFirestore.Transaction,
-    companyCode: string,
+    company_code: string,
     payload: {
       title: string;
       category?: string;
@@ -64,8 +64,8 @@ export class FinanceService {
       approval_doc_id?: string;
     }
   ) {
-    const expenseRef = db.collection('Companies').doc(companyCode).collection('Expenses').doc();
-    const journalRef = db.collection('Companies').doc(companyCode).collection('JournalEntries').doc();
+    const expenseRef = db.collection('Companies').doc(company_code).collection('Expenses').doc();
+    const journalRef = db.collection('Companies').doc(company_code).collection('JournalEntries').doc();
 
     const safeAmount = Math.floor(payload.amount || 0);
     const todayStr = payload.date || new Date().toISOString().split('T')[0];
@@ -106,9 +106,9 @@ export class FinanceService {
   /**
    * 지출 전표 삭제 (본인이거나 마스터)
    */
-  static async deleteExpense(companyCode: string, expenseId: string, uid: string, isMasterOrAdmin: boolean) {
+  static async deleteExpense(company_code: string, expenseId: string, uid: string, isMasterOrAdmin: boolean) {
     const db = getFirestore();
-    const expenseRef = db.collection('Companies').doc(companyCode).collection('Expenses').doc(expenseId);
+    const expenseRef = db.collection('Companies').doc(company_code).collection('Expenses').doc(expenseId);
     
     return await db.runTransaction(async (transaction) => {
       const doc = await transaction.get(expenseRef);

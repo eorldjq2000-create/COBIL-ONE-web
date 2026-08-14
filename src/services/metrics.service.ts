@@ -7,6 +7,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 
 export interface OcrMetricLog {
   requestId: string;
+  // eslint-disable-next-line no-restricted-syntax -- OCR 메트릭스 로깅 인터페이스 필드 유지 (Firestore 적재 및 API 호출부 호환)
   companyCode: string;
   providerUsed: 'upstage' | 'gemini' | 'openai';
   docType: string;

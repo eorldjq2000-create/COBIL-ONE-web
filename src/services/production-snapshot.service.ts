@@ -11,8 +11,8 @@ export interface ProductionSnapshotData {
  * 특정 월(YYYY-MM)의 생산 완료 스냅샷을 생성합니다.
  * 멱등성을 보장하며, 이전 달 스냅샷이 없으면 누적 데이터를 처음부터 전체 스캔하여 자가 복구(Self-healing)합니다.
  */
-export async function generateProductionSnapshot(companyCode: string, targetMonth: string) {
-  const companyRef = adminDb.collection('Companies').doc(companyCode);
+export async function generateProductionSnapshot(company_code: string, targetMonth: string) {
+  const companyRef = adminDb.collection('Companies').doc(company_code);
   const snapshotRef = companyRef.collection('production_snapshots').doc(targetMonth);
 
   // 대상 월의 시작일과 종료일 계산 (KST 기준)
@@ -97,6 +97,6 @@ export async function generateProductionSnapshot(companyCode: string, targetMont
 
   await snapshotRef.set(snapshotData, { merge: true });
 
-  console.log(`[ProductionSnapshot] ${companyCode} - ${targetMonth} 생성 완료.`);
+  console.log(`[ProductionSnapshot] ${company_code} - ${targetMonth} 생성 완료.`);
   return snapshotData;
 }

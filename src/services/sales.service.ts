@@ -5,10 +5,10 @@ export class SalesService {
   /**
    * 영업 수주 생성 (단가 검증 및 PENDING_PRICE_APPROVAL 분기 포함)
    */
-  static async createOrder(companyCode: string, payload: SalesOrderPayload, uid: string, role: string) {
+  static async createOrder(company_code: string, payload: SalesOrderPayload, uid: string, role: string) {
     const db = getFirestore();
-    const idempotencyRef = db.collection('Companies').doc(companyCode).collection('System_Idempotency_Logs').doc(payload.idempotency_key);
-    const orderRef = db.collection('Companies').doc(companyCode).collection('SalesOrders').doc();
+    const idempotencyRef = db.collection('Companies').doc(company_code).collection('System_Idempotency_Logs').doc(payload.idempotency_key);
+    const orderRef = db.collection('Companies').doc(company_code).collection('SalesOrders').doc();
 
     return await db.runTransaction(async (transaction) => {
       // 1. 멱등성 키 존재 여부 확인
@@ -20,7 +20,7 @@ export class SalesService {
       // 2. 단가 검증을 위한 품목 정보 일괄 로드
       const itemIds = payload.items.map(i => i.item_id);
       const itemsSnapshot = await transaction.get(
-        db.collection('Companies').doc(companyCode).collection('Master_Items').where('__name__', 'in', itemIds)
+        db.collection('Companies').doc(company_code).collection('Master_Items').where('__name__', 'in', itemIds)
       );
 
       const masterPrices = new Map<string, number>();
