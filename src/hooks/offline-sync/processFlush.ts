@@ -78,7 +78,7 @@ export const processFlush = async (
       if (action.collectionName.startsWith('Users/')) {
          ref = doc(db, action.collectionName, action.docId!);
       } else {
-         ref = action.docId ? doc(db, "Companies", action.companyCode!, action.collectionName, action.docId) : collection(db, "Companies", action.companyCode!, action.collectionName);
+         ref = action.docId ? doc(db, "Companies", action.company_code!, action.collectionName, action.docId) : collection(db, "Companies", action.company_code!, action.collectionName);
       }
 
       // Server-Wins Conflict Resolution Check
@@ -87,8 +87,12 @@ export const processFlush = async (
         if (snap.exists()) {
           const serverData = snap.data() as any;
           let serverTs = 0;
+          // eslint-disable-next-line no-restricted-syntax -- legacy schema fallback check (updatedAt vs updated_at)
           if (serverData.updatedAt?.toMillis) serverTs = serverData.updatedAt.toMillis();
+          // eslint-disable-next-line no-restricted-syntax -- legacy schema fallback check (updatedAt vs updated_at)
           else if (typeof serverData.updatedAt === 'string') serverTs = new Date(serverData.updatedAt).getTime();
+          else if (serverData.updated_at?.toMillis) serverTs = serverData.updated_at.toMillis();
+          else if (typeof serverData.updated_at === 'string') serverTs = new Date(serverData.updated_at).getTime();
           else if (serverData.created_at?.toMillis) serverTs = serverData.created_at.toMillis();
           else if (typeof serverData.created_at === 'string') serverTs = new Date(serverData.created_at).getTime();
 
@@ -108,7 +112,7 @@ export const processFlush = async (
             const { getStorage, ref: storageRef, uploadString, getDownloadURL } = await import('firebase/storage');
             const storage = getStorage();
             for (const fObj of action.offline_files) {
-               const fileRef = storageRef(storage, `offline_uploads/${action.companyCode}/${action.id}_${fObj.keyPath}`);
+               const fileRef = storageRef(storage, `offline_uploads/${action.company_code}/${action.id}_${fObj.keyPath}`);
                await uploadString(fileRef, fObj.base64, 'data_url');
                const url = await getDownloadURL(fileRef);
                uploadedUrls.push(url);
@@ -182,12 +186,12 @@ export const processFlush = async (
       } else if (action.type === "UPDATE" && action.docId) {
         await updateDoc(ref as any, {
           ...migratedData,
-          updatedAt: serverTimestamp()
+          updated_at: serverTimestamp()
         });
       } else if (action.type === "SET" && action.docId) {
         await setDoc(ref as any, {
           ...migratedData,
-          updatedAt: serverTimestamp()
+          updated_at: serverTimestamp()
         }, { merge: true });
       }
       

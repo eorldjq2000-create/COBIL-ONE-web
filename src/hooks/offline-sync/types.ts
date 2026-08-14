@@ -2,7 +2,7 @@ export interface PendingAction {
   id: string;
   type: "CREATE" | "UPDATE" | "SET";
   collectionName: string;
-  companyCode?: string;
+  company_code?: string;
   docId?: string;
   data: any;
   timestamp: number;

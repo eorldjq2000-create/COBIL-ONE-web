@@ -11,12 +11,12 @@ export const moveToDLQ = async (action: PendingAction, reason: string) => {
         payload_data: action.data,
         error_message: reason,
         user_uid: auth.currentUser?.uid || null,
-        company_code: action.companyCode || null,
+        company_code: action.company_code || null,
         attempted_at: serverTimestamp()
       });
       
       // 🚀 [Phase 11.0 - 3. DLQ 실패 '침묵' 해소 (UX & Auto-Restore)]
-      const uid = auth.currentUser?.uid || action.companyCode; // 사번이나 uid 기준
+      const uid = auth.currentUser?.uid || action.company_code; // 사번이나 uid 기준
       if (uid) {
         await addDoc(collection(db, "Users", uid, "Notifications"), {
           type: "dlq_alert",

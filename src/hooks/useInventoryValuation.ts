@@ -3,22 +3,22 @@ import { collectionGroup, query, where, getDocs, collection, doc, getDoc } from 
 import { db } from "@/lib/firebase";
 
 interface UseInventoryValuationProps {
-  companyCode: string | undefined;
+  company_code: string | undefined;
   branchName?: string; // Optional, e.g., "본사", "전체" 등 (Analytics 뷰용)
   isExecutive?: boolean;
 }
 
-export function useInventoryValuation({ companyCode, branchName, isExecutive = true }: UseInventoryValuationProps) {
+export function useInventoryValuation({ company_code, branchName, isExecutive = true }: UseInventoryValuationProps) {
   return useQuery({
-    queryKey: ["inventoryValuation", companyCode, branchName],
+    queryKey: ["inventoryValuation", company_code, branchName],
     queryFn: async () => {
-      if (!companyCode || companyCode === "BLOCK_ACCESS") {
+      if (!company_code || company_code === "BLOCK_ACCESS") {
         return { totalAssetValue: 0, lastMonthValuation: 0, inventoryGrowthRate: null };
       }
 
       // 1. Fetch active lists to build O(1) filter set (Parent Orphan Check)
       const activeListIdSet = new Set<string>();
-      const listsRef = collection(db, "Companies", companyCode, "Lists");
+      const listsRef = collection(db, "Companies", company_code, "Lists");
       const listsSnap = await getDocs(listsRef);
       listsSnap.docs.forEach(doc => {
         const data = doc.data() as any;
@@ -31,10 +31,10 @@ export function useInventoryValuation({ companyCode, branchName, isExecutive = t
       let totalAssetValue = 0;
       const itemsRef = collectionGroup(db, "items");
       
-      let itemsQuery = query(itemsRef, where("company_code", "==", companyCode));
+      let itemsQuery = query(itemsRef, where("company_code", "==", company_code));
       if (branchName && branchName !== "전체") {
          const filterBranch = branchName === "본사 (Headquarters)" ? "본사" : branchName;
-         itemsQuery = query(itemsRef, where("company_code", "==", companyCode), where("branch_name", "==", filterBranch));
+         itemsQuery = query(itemsRef, where("company_code", "==", company_code), where("branch_name", "==", filterBranch));
       }
 
       const snapshot = await getDocs(itemsQuery);
@@ -53,7 +53,7 @@ export function useInventoryValuation({ companyCode, branchName, isExecutive = t
 
       // (Fallback for old architecture)
       if (snapshot.empty) {
-        const invRef = collection(db, "Companies", companyCode, "inventory");
+        const invRef = collection(db, "Companies", company_code, "inventory");
         const invSnap = await getDocs(invRef);
         invSnap.docs.forEach((docSnap) => {
           const data = docSnap.data() as any;
@@ -74,7 +74,7 @@ export function useInventoryValuation({ companyCode, branchName, isExecutive = t
         const lastMonth = new Date(d.getFullYear(), d.getMonth() - 1, 1);
         const lastMonthStr = `${lastMonth.getFullYear()}-${String(lastMonth.getMonth() + 1).padStart(2, "0")}`;
         
-        const snapshotRef = doc(db, `Companies/${companyCode}/inventory_snapshots`, lastMonthStr);
+        const snapshotRef = doc(db, `Companies/${company_code}/inventory_snapshots`, lastMonthStr);
         const prevSnap = await getDoc(snapshotRef);
         
         if (prevSnap.exists()) {
@@ -91,7 +91,7 @@ export function useInventoryValuation({ companyCode, branchName, isExecutive = t
 
       return { totalAssetValue, lastMonthValuation, inventoryGrowthRate };
     },
-    enabled: !!companyCode && isExecutive, // 권한이 있을 때만 쿼리 실행
+    enabled: !!company_code && isExecutive, // 권한이 있을 때만 쿼리 실행
     staleTime: 5 * 60 * 1000, // 5분
     gcTime: 10 * 60 * 1000,   // 10분
   });

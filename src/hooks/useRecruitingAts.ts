@@ -12,6 +12,7 @@ export interface JobTemplate {
     question: string;
     isRequired: boolean;
   }[];
+  // eslint-disable-next-line no-restricted-syntax -- Firestore JobTemplates timestamp schema
   createdAt: any;
 }
 
@@ -32,6 +33,7 @@ export interface JobPosting {
   employmentType: string;
   salaryDesc: string;
   location: string;
+  // eslint-disable-next-line no-restricted-syntax -- Firestore JobPostings timestamp schema
   createdAt: any;
 }
 
@@ -53,7 +55,7 @@ export interface Candidate {
 
 export function useRecruitingAts() {
   const { appUser } = useAuth();
-  const companyCode = appUser?.company_code;
+  const company_code = appUser?.company_code;
   
   const [templates, setTemplates] = useState<JobTemplate[]>([]);
   const [postings, setPostings] = useState<JobPosting[]>([]);
@@ -64,25 +66,27 @@ export function useRecruitingAts() {
 
   // 1. Fetch Templates & Postings & Company Settings
   useEffect(() => {
-    if (!companyCode) {
+    if (!company_code) {
       setLoading(false);
       return;
     }
 
-    const companyRef = doc(db, 'Companies', companyCode);
+    const companyRef = doc(db, 'Companies', company_code);
     const unsubCompany = onSnapshot(companyRef, (docSnap) => {
       if (docSnap.exists()) {
         setAiTokenBalance(docSnap.data().ai_token_balance ?? 10000);
       }
     });
 
-    const templatesRef = collection(db, 'Companies', companyCode, 'JobTemplates');
+    const templatesRef = collection(db, 'Companies', company_code, 'JobTemplates');
+    // eslint-disable-next-line no-restricted-syntax -- Firestore JobTemplates timestamp orderBy
     const qTemplates = query(templatesRef, orderBy('createdAt', 'desc'));
     const unsubTemplates = onSnapshot(qTemplates, (snap) => {
       setTemplates(snap.docs.map(d => ({ id: d.id, ...d.data() } as JobTemplate)));
     });
 
-    const postingsRef = collection(db, 'Companies', companyCode, 'JobPostings');
+    const postingsRef = collection(db, 'Companies', company_code, 'JobPostings');
+    // eslint-disable-next-line no-restricted-syntax -- Firestore JobPostings timestamp orderBy
     const qPostings = query(postingsRef, orderBy('createdAt', 'desc'));
     const unsubPostings = onSnapshot(qPostings, (snap) => {
       const posts = snap.docs.map(d => ({ id: d.id, ...d.data() } as JobPosting));
@@ -97,18 +101,18 @@ export function useRecruitingAts() {
       unsubPostings();
       unsubCompany();
     };
-  }, [companyCode]); 
+  }, [company_code]); 
 
 
 
   // 2. Fetch Candidates for Selected Posting
   useEffect(() => {
-    if (!companyCode || !selectedPostingId) {
+    if (!company_code || !selectedPostingId) {
       setCandidates([]);
       return;
     }
 
-    const candidatesRef = collection(db, 'Companies', companyCode, 'JobPostings', selectedPostingId, 'Candidates');
+    const candidatesRef = collection(db, 'Companies', company_code, 'JobPostings', selectedPostingId, 'Candidates');
     const qCandidates = query(candidatesRef, orderBy('appliedAt', 'desc'));
     const unsubCandidates = onSnapshot(qCandidates, (snap) => {
       const cands = snap.docs.map(d => {
@@ -117,7 +121,8 @@ export function useRecruitingAts() {
         // D-5 Calculate logic for Rejected
         let daysLeft = 365;
         if (data.stage === 'REJECTED' && !data.talentPoolConsent) {
-          const rejectedDate = data.updatedAt ? data.updatedAt.toDate() : new Date();
+          // eslint-disable-next-line no-restricted-syntax -- Firestore Candidates updatedAt schema
+          const rejectedDate = data.updatedAt ? data.updatedAt.toDate() : (data.updated_at ? data.updated_at.toDate() : new Date());
           const expireDate = new Date(rejectedDate);
           expireDate.setDate(expireDate.getDate() + 5);
           const diff = Math.ceil((expireDate.getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24));
@@ -134,11 +139,11 @@ export function useRecruitingAts() {
     });
 
     return () => unsubCandidates();
-  }, [companyCode, selectedPostingId]);
+  }, [company_code, selectedPostingId]);
 
   // Actions via Serverless API (Zero-Trust)
   const createTemplate = async (templateName: string, questions: JobTemplate['questions']) => {
-    if (!companyCode) return;
+    if (!company_code) return;
     try {
       const res = await fetch('/api/hr/recruiting', {
         method: 'POST',
@@ -156,7 +161,7 @@ export function useRecruitingAts() {
   };
 
   const createPosting = async (data: Partial<JobPosting>) => {
-    if (!companyCode) return;
+    if (!company_code) return;
     
     let formSnapshot = [];
     if (data.templateId) {
@@ -183,7 +188,7 @@ export function useRecruitingAts() {
   };
 
   const updateCandidateStage = async (candidateId: string, newStage: Candidate['stage'], aiLog?: string) => {
-    if (!companyCode || !selectedPostingId) return;
+    if (!company_code || !selectedPostingId) return;
     try {
       const res = await fetch('/api/hr/recruiting', {
         method: 'POST',
@@ -201,7 +206,7 @@ export function useRecruitingAts() {
   };
 
   const closePosting = async (postingId: string, publicToken?: string) => {
-    if (!companyCode) return;
+    if (!company_code) return;
     try {
       const res = await fetch('/api/hr/recruiting', {
         method: 'POST',
@@ -219,7 +224,7 @@ export function useRecruitingAts() {
   };
 
   const updatePosting = async (postingId: string, data: any, publicToken?: string) => {
-    if (!companyCode) return;
+    if (!company_code) return;
     try {
       const res = await fetch('/api/hr/recruiting', {
         method: 'POST',
