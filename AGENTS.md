@@ -1,7 +1,11 @@
 <!-- BEGIN:nextjs-agent-rules -->
+
 # This is NOT the Next.js you know
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
 <!-- END:nextjs-agent-rules -->
 
 ## 핵심 비즈니스 로직 API 처리 규칙 (Core Business Logic API-First Rule)
@@ -68,3 +72,14 @@ This version has breaking changes — APIs, conventions, and file structure may 
 ## 옵시디언 강제 격리 규칙 (Obsidian Vault Isolation)
 - **원칙**: 새로운 지식 문서나 대화 기록을 내보낼 때는 **절대 현재 코드베이스(예: MY-DB) 내부에 생성하지 마라**.
 - **동적 탐색**: 상위 디렉토리를 탐색하여, 폴더 이름이 제2의뇌 이거나 second-brain인 곳, 혹은 내부에 .obsidian 폴더가 존재하는 최상위 옵시디언 금고를 동적으로 찾아내라. 그리고 반드시 그 찾아낸 금고 내부의 적절한 경로(`1. Projects`, `Inbox` 등)에 문서를 저장해야 한다.
+
+## AI 코딩 에이전트 운영 원칙 (2026-08-14 추가)
+외부 아키텍처 가이드라인 문서를 이 프로젝트(Next.js/TypeScript/Firebase) 컨벤션에 맞게 다듬어 반영. Python/FastAPI 스타일 디렉토리 구조(`schemas/`, `repositories/`, `middlewares/`)는 이 프로젝트와 안 맞아서 채택하지 않고, 원칙만 가져옴.
+
+1. **객관적 판단, 근거 기반**: 감정적 서술이나 추측성 단정을 피하고, 모호하면 코드를 직접 확인(grep/Read)한 뒤 답한다. 확인 안 된 걸 확인됐다고 말하지 않는다.
+2. **신규 파일 200줄 원칙**: 새로 만드는 파일은 200줄 내외로 유지한다. 기존에 이미 200줄을 넘는 대형 파일들을 지금 소급해서 강제로 쪼개지는 않는다 — 이건 별도로 우선순위를 정해서 진행할 과제다.
+3. **스키마 선행**: API 입출력은 Zod 스키마(`src/validators/*.schema.ts`)로 계약을 먼저 정의한 뒤 로직을 작성한다.
+4. **인증/권한 관심사 분리**: `verifyUser()`/`checkWritePermission()` 같은 인증·권한 검증은 각 API 라우트 상단에서 먼저 처리하고, 비즈니스 로직과 섞지 않는다.
+5. **영향 범위 먼저 확인 (Blast Radius Control)**: 필드명·인터페이스·훅의 리턴값을 바꾸기 전에, 그 값을 실제로 쓰는 모든 곳(Firestore 쿼리, 컴포넌트, 다른 API의 페이로드)을 먼저 찾아서 확인한 뒤 바꾼다. 확인 없이 이름만 맞춰서 바꾸면 조용히 데이터가 누락되는 버그가 생긴다.
+6. **완료 선언 전 기계적 검증**: lint/typecheck/build(가능하면 test)를 실제로 실행해서 통과를 확인한 뒤에만 "완료"라고 말한다.
+7. **임의 로직 추가 금지**: 지시에 없는 동작을 추측해서 끼워넣지 않는다.
