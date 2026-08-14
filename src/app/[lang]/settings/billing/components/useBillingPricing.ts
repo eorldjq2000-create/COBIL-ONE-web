@@ -1,0 +1,60 @@
+import { useEffect, useMemo, useState } from 'react'
+import { doc, onSnapshot } from 'firebase/firestore'
+import { db } from '@/lib/firebase'
+import {
+  AiPricingConfig,
+  BillingModule,
+  DEFAULT_AI_PRICING_CONFIG,
+  DEFAULT_MODULES,
+  getConfiguredModules,
+} from './billingData'
+
+export function useBillingPricing(appUser: any, isAutoScrapingReady: boolean) {
+  const [modules, setModules] = useState<BillingModule[]>(DEFAULT_MODULES)
+  const [aiPricingConfig, setAiPricingConfig] = useState<AiPricingConfig>(DEFAULT_AI_PRICING_CONFIG)
+  const [selectedModules, setSelectedModules] = useState<Record<string, boolean>>({ core: true })
+  const serviceCredits = appUser?.serviceCredits ?? appUser?.companyCredits ?? 0
+  const trialDaysLeft = useMemo(() => {
+    if (!appUser?.subscription_end_date) return 14
+    const subscriptionEndDate = appUser.subscription_end_date
+    const expireDate = subscriptionEndDate.toDate
+      ? subscriptionEndDate.toDate()
+      : new Date(subscriptionEndDate.seconds ? subscriptionEndDate.seconds * 1000 : subscriptionEndDate)
+    return Math.max(0, Math.ceil((expireDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
+  }, [appUser?.subscription_end_date])
+
+  useEffect(() => onSnapshot(doc(db, 'SystemConfig', 'Pricing'), snapshot => {
+    if (!snapshot.exists()) return
+    const pricing = snapshot.data()
+    setModules(getConfiguredModules(pricing, isAutoScrapingReady))
+    setAiPricingConfig({
+      pricePerToken: pricing.pricePerToken ?? 1.5,
+      discountToken1k: pricing.discountToken1k ?? 10,
+      discountToken3k: pricing.discountToken3k ?? 20,
+      discountToken5k: pricing.discountToken5k ?? 30,
+    })
+  }), [isAutoScrapingReady])
+
+  useEffect(() => {
+    if (!appUser?.activeModules) return
+    const currentSelection: Record<string, boolean> = { core: true }
+    Object.entries(appUser.activeModules).forEach(([moduleId, moduleState]: [string, any]) => {
+      if (moduleState.status === 'ACTIVE') currentSelection[moduleId] = true
+    })
+    setSelectedModules(currentSelection)
+  }, [appUser])
+
+  const toggleModule = (moduleId: string) => {
+    if (moduleId === 'core') return
+    setSelectedModules(previous => ({ ...previous, [moduleId]: !previous[moduleId] }))
+  }
+
+  return {
+    aiPricingConfig,
+    modules,
+    selectedModules,
+    serviceCredits,
+    toggleModule,
+    trialDaysLeft,
+  }
+}
