@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
     }
 
     const { uid, userData } = authResult;
-    const { selectedModules, totalAmount } = await request.json();
+    const { selectedModules } = await request.json();
 
     const company_code = userData.company_code || uid;
     const adminDb = getAdminDb();
@@ -27,7 +27,46 @@ export async function POST(request: NextRequest) {
     const userSnap = await userRef.get();
     const userCredits = userSnap.data()?.serviceCredits || companyData.serviceCredits || 0;
 
-    const amountToDeduct = Number(totalAmount);
+    // 서버 측 금액 재계산 (billing/page.tsx의 calculateTotal()과 동일 로직 — body의 totalAmount는 신뢰하지 않음)
+    const pricingDocSnap = await adminDb.collection('SystemConfig').doc('Pricing').get();
+    const pricingConfig = pricingDocSnap.exists ? (pricingDocSnap.data() as Record<string, any>) : {};
+
+    // billing/page.tsx의 MODULES 상수와 동일한 매핑
+    const MODULE_DEFAULTS: Record<string, { price: number; priceKey: string; discountKey: string; required?: boolean }> = {
+      core:       { price: 10000, priceKey: 'priceCore',       discountKey: 'discountCore',       required: true },
+      scm:        { price: 20000, priceKey: 'priceScm',        discountKey: 'discountScm' },
+      production: { price: 25000, priceKey: 'priceProduction', discountKey: 'discountProduction' },
+      sales:      { price: 20000, priceKey: 'priceSales',      discountKey: 'discountSales' },
+      finance:    { price: 30000, priceKey: 'priceFinance',    discountKey: 'discountFinance' },
+      hr:         { price: 20000, priceKey: 'priceHr',         discountKey: 'discountHr' },
+      approval:   { price: 15000, priceKey: 'priceApproval',   discountKey: 'discountApproval' },
+    };
+
+    // 선택된 모듈의 기본가 합산 (billing/page.tsx 122번 줄과 동일)
+    const selectedModuleIds = selectedModules
+      ? Object.keys(selectedModules).filter(modId => selectedModules[modId])
+      : [];
+
+    let basePrice = 0;
+    for (const modId of selectedModuleIds) {
+      const mod = MODULE_DEFAULTS[modId];
+      if (!mod) continue;
+      const unitPrice = (pricingConfig[mod.priceKey] ?? mod.price) * (1 - (pricingConfig[mod.discountKey] ?? 0) / 100);
+      basePrice += unitPrice;
+    }
+
+    // 벌크 할인 (billing/page.tsx 122-130번 줄과 동일)
+    const optionalSelectedCount = selectedModuleIds.filter(modId => !MODULE_DEFAULTS[modId]?.required).length;
+    let discountRate = 0;
+    if (optionalSelectedCount >= 6) {
+      discountRate = 0.25;
+    } else if (optionalSelectedCount >= 3) {
+      discountRate = 0.10;
+    }
+
+    const discountAmount = Math.floor(basePrice * discountRate);
+    const finalPrice = basePrice - discountAmount;
+    const amountToDeduct = finalPrice;
 
     if (userCredits < amountToDeduct) {
       return NextResponse.json({

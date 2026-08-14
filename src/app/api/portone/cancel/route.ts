@@ -30,6 +30,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
+    // 소유권 및 금액 검증 — 이 결제가 실제로 이 회사 것인지, amount가 실제 결제금액을 넘지 않는지 확인
+    const paymentRecordSnap = await getAdminDb().collection('payments').doc(paymentId).get();
+    if (!paymentRecordSnap.exists) {
+      return NextResponse.json({ error: '해당 결제 내역을 찾을 수 없습니다.' }, { status: 404 });
+    }
+    const paymentRecord = paymentRecordSnap.data()!;
+    if (paymentRecord.company_code !== company_code) {
+      return NextResponse.json({ error: '이 결제 건에 대한 권한이 없습니다.' }, { status: 403 });
+    }
+    if (Number(amount) > Number(paymentRecord.amount)) {
+      return NextResponse.json({ error: '취소 요청 금액이 실제 결제 금액을 초과할 수 없습니다.' }, { status: 400 });
+    }
+
     const portoneSecret = process.env.PORTONE_API_SECRET;
     if (!portoneSecret) {
       return NextResponse.json({ error: 'PortOne Secret not configured' }, { status: 500 });
