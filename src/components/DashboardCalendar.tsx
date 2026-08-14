@@ -8,6 +8,7 @@ import { getPlanLimits } from "@/lib/planLimits"
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
 import { useCompanyEvents } from "@/hooks/useCompanyEvents";
+import { buildCalendarWeeks } from './dashboard/calendar/buildCalendarWeeks';
 
 interface AppEvent {
   id: string
@@ -51,13 +52,7 @@ export default function DashboardCalendar() {
   const [newEventColor, setNewEventColor] = useState("blue")
   const [editingEventId, setEditingEventId] = useState<string | null>(null)
 
-  const getDaysInMonth = (year: number, month: number) => {
-    return new Date(year, month + 1, 0).getDate()
-  }
-
-  const getFirstDayOfMonth = (year: number, month: number) => {
-    return new Date(year, month, 1).getDay()
-  }
+  
 
   const prevMonth = () => {
     setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1))
@@ -121,32 +116,12 @@ export default function DashboardCalendar() {
     await deleteEvent(eventId);
   }
 
-  // Generate Calendar Grid
+    // Generate Calendar Grid
   const year = currentDate.getFullYear()
   const month = currentDate.getMonth()
-  const daysInMonth = getDaysInMonth(year, month)
-  const firstDay = getFirstDayOfMonth(year, month)
-  
-  const days = []
-  for (let i = 0; i < firstDay; i++) {
-    days.push(null) // Empty cells before the 1st
-  }
-  for (let i = 1; i <= daysInMonth; i++) {
-    days.push(i)
-  }
+  const weeks = buildCalendarWeeks(year, month)
 
-  const weeks = []
-  let currentWeek = []
-  days.forEach((day, index) => {
-    currentWeek.push(day)
-    if (currentWeek.length === 7 || index === days.length - 1) {
-      while (currentWeek.length < 7) {
-        currentWeek.push(null) // Pad end of month
-      }
-      weeks.push(currentWeek)
-      currentWeek = []
-    }
-  })
+
 
   const dayNames = ["일", "월", "화", "수", "목", "금", "토"];
   const allEffectiveEvents = events;

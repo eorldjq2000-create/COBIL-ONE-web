@@ -14,6 +14,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useDesignMode } from "@/contexts/DesignModeContext";
 import LiquidGlassCard from "./common/LiquidGlassCard";
 import ItemTableRow from "./inventory/ItemTableRow"
+import { ItemTableControls } from './inventory/item-table/ItemTableControls'
 
 interface ItemTableProps {
   listId: string
@@ -184,55 +185,23 @@ export default function ItemTable({ listId, folderId, folderType = "GENERAL", fo
         </div>
       )}
 
-      {/* Control Panel */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-white dark:bg-neutral-900 p-4 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm">
-        <div className="relative w-full sm:max-w-xs">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
-          <input
-            type="text"
-            placeholder={t('자재명, 바코드(SKU) 검색...')}
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 text-neutral-850 dark:text-white"
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          {selectedItemIds.size > 0 && (
-            <>
-              <span className="text-xs font-bold text-blue-600 dark:text-blue-400 px-2.5 py-1.5 bg-blue-50 dark:bg-blue-900/30 rounded-xl shadow-inner">
-                {selectedItemIds.size}{t('개 선택됨')}</span>
-              <button
-                onClick={() => printItems('선택 자재 목록', items.filter(i => selectedItemIds.has(i.item_id)))}
-                className="px-3.5 py-2 border border-blue-200 text-blue-600 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-400 rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5"
-              >
-                <Printer className="w-4 h-4" />
-                {t('바코드 인쇄')}
-              </button>
-              <button
-                onClick={() => setIsMoveModalOpen(true)}
-                className="px-3.5 py-2 border border-blue-200 text-blue-600 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-400 rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5"
-              >
-                <FolderClosed className="w-4 h-4" />
-                {t('이동')}</button>
-            </>
-          )}
-
-          <button
-            onClick={() => {
-              const { maxItems } = getPlanLimits(appUser) as any
-              if (items.length >= maxItems) {
-                toast.error(`현재 요금제 자재 개수 한도(${maxItems}개)에 도달하였습니다. 요금제를 업그레이드해주세요.`)
-                return
-              }
-              setIsAdding(prev => !prev)
-            }}
-            className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-extrabold transition-all shadow-md shadow-blue-500/20 flex items-center gap-1.5 ml-auto"
-          >
-            <Plus className="w-4.5 h-4.5" />
-            {t('자재 직접 등록')}</button>
-        </div>
-      </div>
+      <ItemTableControls
+        canAddItem
+        onAddItem={() => {
+          const { maxItems } = getPlanLimits(appUser) as any
+          if (items.length >= maxItems) {
+            toast.error(`현재 요금제 자재 개수 한도(${maxItems}개)에 도달하였습니다. 요금제를 업그레이드해주세요.`)
+            return
+          }
+          setIsAdding(previous => !previous)
+        }}
+        onMoveSelected={() => setIsMoveModalOpen(true)}
+        onPrintSelected={() => printItems('선택 자재 목록', items.filter(item => selectedItemIds.has(item.item_id)))}
+        onSearchChange={setSearchQuery}
+        searchQuery={searchQuery}
+        selectedCount={selectedItemIds.size}
+        t={t}
+      />
 
       {isAdding && (
         <AddItemForm

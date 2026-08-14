@@ -13,6 +13,8 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import OfflineWarningBanner from "./OfflineWarningBanner";
 import { useWarehouseTransactions } from "@/hooks/useWarehouseTransactions"
 import { TransactionRow } from "./TransactionRow"
+import { formatKstTimestamp as formatDate } from './transactions/types'
+import { filterTransactions } from './transactions/filterTransactions'
 
 export default function TransactionsContent() {
   const { t } = useLanguage();
@@ -63,32 +65,7 @@ export default function TransactionsContent() {
     }
   }, [activeHighlightId, loading, transactions])
 
-  const filteredData = transactions.filter(tx => {
-    if (selectedListId !== "all" && tx.list_id !== selectedListId && (tx as any).warehouse_id !== selectedListId) return false;
-
-    if (showTodayOnly) {
-      // KST 기준 오늘 날짜
-      const nowKST = new Date(Date.now() + 9 * 60 * 60 * 1000);
-      const todayDateStr = nowKST.toISOString().slice(0, 10);
-      const txDate = (tx as any).date || (tx.created_at ? new Date(tx.created_at.toDate().getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10) : null);
-      if (txDate !== todayDateStr) return false;
-    }
-
-    const isProduction = (tx as any).sub_type === '생산출고' || (tx as any).sub_type === '생산입고' || (tx as any).note?.includes('생산');
-    if (filterType === 'IN' && (tx.type !== 'IN' || isProduction)) return false;
-    if (filterType === 'OUT' && (tx.type !== 'OUT' || isProduction)) return false;
-    if (filterType === 'PRODUCTION' && !isProduction) return false;
-
-    const search = searchQuery.toLowerCase();
-    return (tx.item_name || "").toLowerCase().includes(search) ||
-           (tx.target || "").toLowerCase().includes(search) ||
-           (tx.user_name || "").toLowerCase().includes(search) ||
-           ((tx as any).warehouse_name || "").toLowerCase().includes(search)
-  }).sort((a, b) => {
-    const timeA = a.created_at?.toMillis?.() || 0
-    const timeB = b.created_at?.toMillis?.() || 0
-    return sortDirection === "desc" ? timeB - timeA : timeA - timeB
-  })
+  const filteredData = filterTransactions(transactions, { selectedListId, showTodayOnly, filterType, searchQuery, sortDirection })
 
   const { paginatedData, currentPage, totalPages, totalCount, itemsPerPage, setCurrentPage, resetPage } = usePagination(filteredData, 20)
 
@@ -96,15 +73,7 @@ export default function TransactionsContent() {
     resetPage()
   }, [searchQuery, selectedMonth, selectedListId, filterType, sortDirection])
 
-  const formatDate = (timestamp: any) => {
-    if (!timestamp) return "-"
-    try {
-      const d = timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
-      // KST 표시
-      const kst = new Date(d.getTime() + 9 * 60 * 60 * 1000);
-      return `${kst.getFullYear()}-${String(kst.getMonth()+1).padStart(2,'0')}-${String(kst.getDate()).padStart(2,'0')} ${String(kst.getHours()).padStart(2,'0')}:${String(kst.getMinutes()).padStart(2,'0')}`
-    } catch { return "-" }
-  }
+  
 
   // --- Permission guard rendered after all hooks ---
   const hasCustomPermission = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewTransactions !== false;
