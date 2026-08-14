@@ -1,10 +1,42 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin'; // Using admin SDK for backend
 import { FieldValue } from 'firebase-admin/firestore';
+import { verifyPortOneWebhookSignature } from './verify';
 
 export async function POST(request: Request) {
   try {
-    const { type, data } = await request.json();
+    const rawBody = await request.text();
+    const webhookId = request.headers.get('webhook-id');
+    const webhookTimestamp = request.headers.get('webhook-timestamp');
+    const webhookSignature = request.headers.get('webhook-signature');
+
+    const portoneSecret = process.env.PORTONE_API_SECRET;
+    const webhookSecret = process.env.PORTONE_WEBHOOK_SECRET;
+
+    // 0. 웹훅 시크릿 및 서명 검증 (PortOne V2 Svix HMAC-SHA256)
+    const verification = verifyPortOneWebhookSignature({
+      webhookId,
+      webhookTimestamp,
+      webhookSignature,
+      rawBody,
+      webhookSecret,
+    });
+
+    if (!verification.valid) {
+      return NextResponse.json(
+        { error: verification.error || 'Invalid webhook signature' },
+        { status: verification.status || 401 }
+      );
+    }
+
+    let body: any;
+    try {
+      body = JSON.parse(rawBody);
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON payload' }, { status: 400 });
+    }
+
+    const { type, data } = body;
 
     // 포트원 결제 상태 변경 이벤트인지 확인
     if (type !== 'Transaction.StatusChanged' && type !== 'Payment.StatusChanged') {
@@ -16,18 +48,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Missing paymentId in webhook' }, { status: 400 });
     }
 
-    const portoneSecret = process.env.PORTONE_API_SECRET;
-    const webhookSecret = process.env.PORTONE_WEBHOOK_SECRET;
-
     if (!portoneSecret) {
       console.error('PORTONE_API_SECRET is not set in environment variables');
       return NextResponse.json({ error: '서버 설정 오류' }, { status: 500 });
     }
-
-    // 0. 웹훅 시크릿 검증 (선택적이지만 보안상 권장됨)
-    // 실제 서명 검증은 crypto 모듈을 통해 할 수 있으나, Node.js 환경에 따라 달라지므로 
-    // 여기서는 간단히 웹훅 요청이 올바른지 확인하기 위해 포트원 단건 조회 API를 필수적으로 수행합니다.
-    // 만약 시크릿 검증 로직이 필요한 경우 아래에 서명 확인을 구현해야 합니다.
 
     // 1. 포트원 결제 단건 조회 API 호출 (웹훅 데이터 위조 방지)
     const response = await fetch(`https://api.portone.io/payments/${paymentId}`, {
