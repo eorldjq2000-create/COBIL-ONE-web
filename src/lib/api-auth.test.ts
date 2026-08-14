@@ -1,0 +1,91 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
+
+const mocks = vi.hoisted(() => ({
+  getAdminDb: vi.fn(),
+  verifyFirebaseIdToken: vi.fn(),
+  verifySessionCookie: vi.fn(),
+}));
+
+vi.mock('./firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
+vi.mock('./verify-firebase-token', () => ({ verifyFirebaseIdToken: mocks.verifyFirebaseIdToken }));
+vi.mock('@/services/auth.service', () => ({
+  authService: { verifySessionCookie: mocks.verifySessionCookie },
+}));
+
+import { verifyUser } from './api-auth';
+
+function installUserDocument(userData: Record<string, unknown> | undefined) {
+  const get = vi.fn().mockResolvedValue({
+    exists: userData !== undefined,
+    data: () => userData,
+  });
+  const doc = vi.fn(() => ({ get }));
+  const collection = vi.fn(() => ({ doc }));
+  mocks.getAdminDb.mockReturnValue({ collection });
+  return { get, doc, collection };
+}
+
+describe('verifyUser', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.FIREBASE_PROJECT_ID = 'test-project';
+    delete process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+  });
+
+  it('returns 401 when neither a bearer token nor a session cookie is provided', async () => {
+    const result = await verifyUser(new NextRequest('http://localhost/api/test'));
+
+    expect(result).toMatchObject({ status: 401 });
+    expect(mocks.verifyFirebaseIdToken).not.toHaveBeenCalled();
+    expect(mocks.getAdminDb).not.toHaveBeenCalled();
+  });
+
+  it('loads the authoritative user document after a valid bearer token', async () => {
+    process.env.FIREBASE_PROJECT_ID = 'test-project';
+    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user-1' });
+    const userData = { company_code: 'company-a', role: 'staff', is_approved: true };
+    installUserDocument(userData);
+
+    const result = await verifyUser(
+      new NextRequest('http://localhost/api/test', {
+        headers: { Authorization: 'Bearer id-token' },
+      }),
+    );
+
+    expect(mocks.verifyFirebaseIdToken).toHaveBeenCalledWith('id-token', 'test-project');
+    expect(result).toEqual({ uid: 'user-1', userData, status: 200 });
+  });
+
+  it('falls back to a verified session cookie when bearer-token verification fails', async () => {
+    mocks.verifyFirebaseIdToken.mockRejectedValue(new Error('expired token'));
+    mocks.verifySessionCookie.mockResolvedValue({ uid: 'user-2' });
+    const userData = { company_code: 'company-b', role: 'admin', is_approved: true };
+    installUserDocument(userData);
+
+    const result = await verifyUser(
+      new NextRequest('http://localhost/api/test', {
+        headers: {
+          Authorization: 'Bearer expired-token',
+          Cookie: 'session=valid-session',
+        },
+      }),
+    );
+
+    expect(mocks.verifySessionCookie).toHaveBeenCalledWith('valid-session');
+    expect(result).toEqual({ uid: 'user-2', userData, status: 200 });
+  });
+
+  it('returns 404 instead of trusting a token whose user document no longer exists', async () => {
+    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'deleted-user' });
+    installUserDocument(undefined);
+
+    const result = await verifyUser(
+      new NextRequest('http://localhost/api/test', {
+        headers: { Authorization: 'Bearer id-token' },
+      }),
+    );
+
+    expect(result).toMatchObject({ status: 404, error: 'User not found' });
+  });
+});
