@@ -1,19 +1,8 @@
-import { test, expect } from '@playwright/test';
+import { test } from '@playwright/test';
 
-test.describe('Inventory Management', () => {
-  test('User can add a new inventory item', async ({ page }) => {
-    // 1. Visit Inventory Page
-    // await page.goto('/warehouse/inventory');
-
-    // 2. Click Add Button
-    // await page.click('button#btn-add-item');
-
-    // 3. Fill form
-    // await page.fill('input#item-name', 'Test Item');
-    // await page.click('button#btn-save-item');
-
-    // 4. Verify item exists in list
-    // const list = page.locator('table');
-    // await expect(list).toContainText('Test Item');
+test.describe('Inventory management', () => {
+  // Requires a disposable Firebase test tenant, a seeded privileged user, and deterministic cleanup.
+  test.skip('creates an inventory item in an isolated tenant', async () => {
+    // This scenario is intentionally skipped until the CI test-data contract is provisioned.
   });
 });
