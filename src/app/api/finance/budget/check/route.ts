@@ -1,16 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminDb } from '@/lib/firebase-admin'
+import { verifyUser } from '@/lib/api-auth'
+import { RankWeight } from '@/constants/rankWeight'
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json()
-    const { company_code: raw_company_code, deptId, yearMonth, requestedAmount, rankWeight, userEmail } = body
+    const authResult = await verifyUser(req)
+    if (authResult.error || !authResult.userData) {
+      return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 })
+    }
+    const company_code = authResult.userData.company_code
+    const userRankWeight = authResult.userData.role === 'master' ? 100 : (RankWeight[authResult.userData.rank as keyof typeof RankWeight] ?? 0)
+    const userName = authResult.userData.user_name || authResult.userData.name || 'approver'
 
-    if (!raw_company_code || !deptId || !requestedAmount) {
+    const body = await req.json()
+    const { deptId, yearMonth, requestedAmount } = body
+
+    if (!deptId || !requestedAmount) {
       return NextResponse.json({ error: '필수 요청 파라미터 누락' }, { status: 400 })
     }
-
-    const company_code = raw_company_code
 
     const adminDb = getAdminDb()
     const budgetRef = adminDb.doc(`Companies/${company_code}/Budgets/${deptId}_${yearMonth}`)
@@ -43,7 +51,7 @@ export async function POST(req: NextRequest) {
     }
 
     // 2. Soft Block (20% 이내 초과): ABAC 전결권자(RankWeight >= 80) 검증 및 Audit Log 적재
-    const canApproveSoftBlock = (rankWeight || 0) >= 80
+    const canApproveSoftBlock = (userRankWeight || 0) >= 80
 
     if (!canApproveSoftBlock) {
       return NextResponse.json({
@@ -61,7 +69,7 @@ export async function POST(req: NextRequest) {
       requested_amount: requestedAmount,
       excess_amount: excess,
       excess_percent: excessPercent,
-      approved_by: userEmail || 'approver',
+      approved_by: userName || 'approver',
       timestamp: new Date().toISOString(),
       action: 'SOFT_BLOCK_EXCESS_APPROVED',
     })

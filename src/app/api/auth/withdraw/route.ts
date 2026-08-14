@@ -1,19 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminApp, adminDb } from "@/lib/firebase-admin";
 import { getAuth } from "firebase-admin/auth";
+import { verifyUser } from "@/lib/api-auth";
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json().catch(() => null);
-    // eslint-disable-next-line no-restricted-syntax -- 프론트엔드/호환용 필드 파싱
-    const user_id = body?.userId || body?.uid || body?.user_id;
-
-    if (!user_id || typeof user_id !== "string") {
+    const authResult = await verifyUser(req);
+    if (authResult.error || !authResult.uid) {
       return NextResponse.json(
-        { error: "BAD_REQUEST", message: "userId 필드가 유효하지 않습니다." },
-        { status: 400 }
+        { error: authResult.error || "Unauthorized" },
+        { status: authResult.status || 401 }
       );
     }
+    const user_id = authResult.uid;
 
     // 1단계: Firestore 원자적 트랜잭션 (소프트 딜리트 + 감사 적재)
     await adminDb.runTransaction(async (transaction) => {
