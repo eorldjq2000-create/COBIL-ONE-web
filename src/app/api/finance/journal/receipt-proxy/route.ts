@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
 import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
+import { getAdminDb } from '@/lib/firebase-admin';
 
 export async function GET(req: Request) {
   try {
@@ -13,13 +14,25 @@ export async function GET(req: Request) {
     }
 
     const decoded = await verifyFirebaseIdToken(token, process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || 'cobilone');
-    if (!decoded) {
+    if (!decoded || !decoded.uid) {
       return new NextResponse('Unauthorized', { status: 401 });
     }
 
-    // Security check: Make sure the key belongs to the user's company (assuming company_code is in token or we check via DB)
-    // For now, simple path check if company_code is known, but token doesn't always have it. 
-    // We will just fetch it, assuming only authorized users with the valid token can access it.
+    // Security check: Make sure the key belongs to the user's company
+    const adminDb = getAdminDb();
+    const userDoc = await adminDb.collection('Users').doc(decoded.uid).get();
+    if (!userDoc.exists) {
+      return new NextResponse('User not found', { status: 404 });
+    }
+    const userData = userDoc.data();
+    const company_code = userData?.company_code;
+    const isMaster = userData?.role === 'master' || userData?.is_master;
+
+    if (!isMaster) {
+      if (!company_code || !key.startsWith(`${company_code}/`)) {
+        return new NextResponse('Forbidden: Access to another company receipt is denied', { status: 403 });
+      }
+    }
     
     const R2_ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID || 'dummy';
     const s3Client = new S3Client({

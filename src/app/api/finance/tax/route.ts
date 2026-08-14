@@ -6,22 +6,28 @@ import { verifyUser } from '@/lib/api-auth';
 export async function POST(request: NextRequest) {
   try {
     const authResult = await verifyUser(request);
-    if (authResult.status !== 200 || !authResult.uid) {
+    if (authResult.status !== 200 || !authResult.uid || !authResult.userData?.company_code) {
       return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
     }
-    const { uid } = authResult;
+    const { uid, userData } = authResult;
+    const company_code = userData.company_code;
 
     const data = await request.json();
     const { cc, type, client, supply_amount, tax_amount, date, app_no } = data;
 
-    if (!cc || !client || supply_amount === undefined) {
+    // Cross-tenant IDOR 방어: 클라이언트가 보낸 cc가 세션의 company_code와 다르면 즉시 차단
+    if (cc && cc !== company_code) {
+      return NextResponse.json({ error: 'Forbidden: Company code mismatch' }, { status: 403 });
+    }
+
+    if (!client || supply_amount === undefined) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
     const adminDb = getAdminDb();
     
-    // 회사 코드에 세금계산서 등록
-    const invoiceRef = adminDb.collection('Companies').doc(cc).collection('TaxInvoices').doc();
+    // 회사 코드에 세금계산서 등록 (검증된 company_code 사용)
+    const invoiceRef = adminDb.collection('Companies').doc(company_code).collection('TaxInvoices').doc();
     
     await invoiceRef.set({
       type,
