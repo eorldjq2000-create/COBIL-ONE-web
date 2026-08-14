@@ -3,16 +3,16 @@ export const reportError = (error: unknown, context?: { action?: string; severit
   console.error(`[Handled Error - ${context?.action || 'Unknown'}]:`, error);
 
   // 2. 유저 정보 추출 (가능한 경우)
-  let userId = "anonymous";
-  let companyCode = "anonymous";
+  let user_id = "anonymous";
+  let company_code = "anonymous";
   
   if (typeof window !== "undefined") {
     try {
       const cached = localStorage.getItem("cachedAppUser");
       if (cached) {
         const appUser = JSON.parse(cached);
-        userId = appUser.uid || "anonymous";
-        companyCode = appUser.company_code || "anonymous";
+        user_id = appUser.uid || "anonymous";
+        company_code = appUser.company_code || "anonymous";
       }
     } catch (e) {
       // ignore
@@ -30,8 +30,8 @@ export const reportError = (error: unknown, context?: { action?: string; severit
       severity: context?.severity || 'ERROR',
       url: typeof window !== 'undefined' ? window.location.href : '',
       userAgent: typeof window !== 'undefined' ? window.navigator.userAgent : '',
-      userId,
-      companyCode,
+      user_id,
+      company_code,
       timestamp: new Date().toISOString(),
     }),
   }).catch(() => {

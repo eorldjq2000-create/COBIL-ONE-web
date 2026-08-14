@@ -19,19 +19,19 @@ export interface InventoryLot {
  * LOT 번호 생성 및 이력 적재
  */
 export async function createInventoryLot(
-  companyCode: string,
+  company_code: string,
   itemCode: string,
   lotId: string,
   qty: number,
   manufacturedDate?: string,
   expirationDate?: string
 ): Promise<void> {
-  const lotRef = doc(db, "Companies", companyCode, "InventoryLots", lotId);
+  const lotRef = doc(db, "Companies", company_code, "InventoryLots", lotId);
   const now = new Date().toISOString();
   await setDoc(lotRef, {
     lot_id: lotId,
     item_code: itemCode,
-    company_code: companyCode,
+    company_code,
     qty,
     quality_status: "AVAILABLE",
     manufactured_date: manufacturedDate || now,
@@ -46,12 +46,12 @@ export async function createInventoryLot(
  * 품질 하자 발생 시 해당 LOT 재고 원자적 동결 (Quality Hold Lock)
  */
 export async function applyQualityHold(
-  companyCode: string,
+  company_code: string,
   lotId: string,
   reason: string,
   operatorUid: string
 ): Promise<boolean> {
-  const lotRef = doc(db, "Companies", companyCode, "InventoryLots", lotId);
+  const lotRef = doc(db, "Companies", company_code, "InventoryLots", lotId);
   try {
     await runTransaction(db, async (transaction) => {
       const lotDoc = await transaction.get(lotRef);
@@ -76,11 +76,11 @@ export async function applyQualityHold(
  * Firestore Transaction 기반 Race Condition 방어 선입선출(FIFO) LOT 원자적 선점
  */
 export async function getFifoLotCandidateTransaction(
-  companyCode: string,
+  company_code: string,
   itemCode: string,
   requestedQty: number
 ): Promise<InventoryLot | null> {
-  const lotsRef = collection(db, "Companies", companyCode, "InventoryLots");
+  const lotsRef = collection(db, "Companies", company_code, "InventoryLots");
   const q = query(
     lotsRef,
     where("item_code", "==", itemCode),
@@ -100,7 +100,7 @@ export async function getFifoLotCandidateTransaction(
   if (!candidate) return null;
 
   // runTransaction으로 원자적 is_allocated 선점 마킹
-  const targetRef = doc(db, "Companies", companyCode, "InventoryLots", candidate.lot_id);
+  const targetRef = doc(db, "Companies", company_code, "InventoryLots", candidate.lot_id);
   try {
     await runTransaction(db, async (transaction) => {
       const tDoc = await transaction.get(targetRef);

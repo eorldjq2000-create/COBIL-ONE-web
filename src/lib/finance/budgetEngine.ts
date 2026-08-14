@@ -66,12 +66,12 @@ export function calculateBudgetStatus(
  * 2-Phase Commit Phase 1: 예산 가점유 (Commitment) 원자적 락
  */
 export async function reserveBudgetCommitment(
-  companyCode: string,
+  company_code: string,
   deptId: string,
   yearMonth: string,
   amount: number
 ): Promise<boolean> {
-  const budgetRef = doc(db, 'Companies', companyCode, 'Budgets', `${deptId}_${yearMonth}`)
+  const budgetRef = doc(db, 'Companies', company_code, 'Budgets', `${deptId}_${yearMonth}`)
   try {
     await runTransaction(db, async (transaction) => {
       const snap = await transaction.get(budgetRef)
@@ -100,13 +100,13 @@ export async function reserveBudgetCommitment(
  * 2-Phase Commit Phase 2: 결재 완료 시 실제 집행(Actual) 전환 또는 반려 시 릴리즈
  */
 export async function finalizeBudgetCommitment(
-  companyCode: string,
+  company_code: string,
   deptId: string,
   yearMonth: string,
   amount: number,
   approved: boolean
 ): Promise<void> {
-  const budgetRef = doc(db, 'Companies', companyCode, 'Budgets', `${deptId}_${yearMonth}`)
+  const budgetRef = doc(db, 'Companies', company_code, 'Budgets', `${deptId}_${yearMonth}`)
   await runTransaction(db, async (transaction) => {
     const snap = await transaction.get(budgetRef)
     if (!snap.exists()) return
