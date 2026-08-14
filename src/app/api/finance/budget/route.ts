@@ -102,6 +102,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, id: allocRef.id });
       
     } else if (type === 'EXPENSE') {
+      // 권한 검증: 재무 모듈 쓰기 권한이 있어야 예산 지출 트랜잭션 추가 가능
+      if (!hasPermission(serverUser, 'canWriteFinance', defaultWriteRank)) {
+        return NextResponse.json({ error: 'Permission denied. You do not have write access to Finance module.' }, { status: 403 });
+      }
+
       // 기안 상신 등에 의한 지출 트랜잭션 (Append-only)
       const txRef = db.collection('Companies').doc(cc).collection('BudgetTransactions').doc();
       await txRef.set({

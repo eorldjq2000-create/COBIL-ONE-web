@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { verifyUser } from "@/lib/api-auth";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { FieldValue } from "firebase-admin/firestore";
+import { checkWritePermission } from "@/utils/permissions";
 
 export async function POST(request: NextRequest) {
   try {
@@ -24,6 +25,12 @@ export async function POST(request: NextRequest) {
 
     if (!uid || !company_code) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const isMasterOrAdmin = authResult.userData.role === 'master' || authResult.userData.role === 'admin' || Boolean(authResult.userData.is_master);
+    const canWrite = isMasterOrAdmin || await checkWritePermission(uid, company_code, 'canWriteFinance', getAdminDb());
+    if (!canWrite) {
+      return NextResponse.json({ error: "전표 생성 권한이 없습니다. (권한: canWriteFinance)" }, { status: 403 });
     }
 
     const body = await request.json();
