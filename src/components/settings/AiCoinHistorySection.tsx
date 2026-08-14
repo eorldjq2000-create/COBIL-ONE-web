@@ -16,14 +16,16 @@ export default function AiCoinHistorySection({ appUser }: AiCoinHistorySectionPr
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    if (!appUser?.companyCode) {
+    if (!appUser?.company_code) {
       setLoading(false)
       return
     }
 
     const q = query(
       collection(db, 'CoinTransactions'),
-      where('companyCode', '==', appUser.companyCode),
+      // eslint-disable-next-line no-restricted-syntax -- CoinTransactions 컬렉션의 기존 Firestore 필드명 companyCode
+      where('companyCode', '==', appUser.company_code),
+      // eslint-disable-next-line no-restricted-syntax -- CoinTransactions 컬렉션의 기존 Firestore 필드명 createdAt
       orderBy('createdAt', 'desc'),
       limit(50)
     )
@@ -41,7 +43,7 @@ export default function AiCoinHistorySection({ appUser }: AiCoinHistorySectionPr
     })
 
     return () => unsubscribe()
-  }, [appUser?.companyCode])
+  }, [appUser?.company_code])
 
   return (
     <section className="bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-sm overflow-hidden transition">
@@ -74,6 +76,7 @@ export default function AiCoinHistorySection({ appUser }: AiCoinHistorySectionPr
             <div className="space-y-3">
               {history.map((item) => {
                 const isRefund = item.amount > 0;
+                // eslint-disable-next-line no-restricted-syntax -- CoinTransactions 문서의 기존 Firestore 필드명 createdAt
                 const isStuck = !isRefund && item.status === 'PROCESSING' && item.createdAt && (Date.now() - item.createdAt.seconds * 1000 > 15000);
                 const isFailed = !isRefund && item.status === 'FAILED';
 
@@ -119,6 +122,7 @@ export default function AiCoinHistorySection({ appUser }: AiCoinHistorySectionPr
                           )}
                         </div>
                         <div className="text-[10px] text-neutral-500">
+                          {/* eslint-disable-next-line no-restricted-syntax -- CoinTransactions 문서의 기존 Firestore 필드명 createdAt */}
                           {item.createdAt?.seconds ? new Date(item.createdAt.seconds * 1000).toLocaleString() : ''}
                         </div>
                       </div>

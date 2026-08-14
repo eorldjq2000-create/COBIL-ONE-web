@@ -10,8 +10,8 @@ import { useLanguage } from "@/contexts/LanguageContext";
 
 const MASTER_RANK_WEIGHT = 100; // 적절한 마스터 권한 점수로 변경 가능 (예: 100)
 
-const getCollectionsQuery = (db: any, user: any, companyCode: string) => {
-  const baseRef = collection(db, 'Companies', companyCode, 'clientReceivables');
+const getCollectionsQuery = (db: any, user: any, company_code: string) => {
+  const baseRef = collection(db, 'Companies', company_code, 'clientReceivables');
   
   // 본사 마스터 권한이 아닐 때만 지점 필터링 쿼리를 동적으로 추가
   if (user.rankWeight < MASTER_RANK_WEIGHT) {

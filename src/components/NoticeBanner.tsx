@@ -23,11 +23,11 @@ export default function NoticeBanner() {
 
   useEffect(() => {
     if (!db || !appUser?.company_code) return
-    const companyCode = appUser.company_code
+    const company_code = appUser.company_code
     
     try {
       const q = query(
-        collection(db, "Companies", companyCode, "Notices"),
+        collection(db, "Companies", company_code, "Notices"),
         where("is_global", "==", true)
       )
 

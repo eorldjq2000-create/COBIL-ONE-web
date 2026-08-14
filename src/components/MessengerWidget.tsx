@@ -67,7 +67,7 @@ export default function MessengerWidget() {
   // Fetch messages for selected chat
   useEffect(() => {
     if (view !== 'chat' || !selectedChat || !db || !appUser?.company_code) return
-    const companyCode = appUser.company_code
+    const company_code = appUser.company_code
     
     let chatId = "global"
     if (selectedChat !== 'global' && selectedChat !== 'faq') {
@@ -81,7 +81,7 @@ export default function MessengerWidget() {
       endOfDay.setHours(23, 59, 59, 999)
 
       const q = query(
-        collection(db, "Companies", companyCode, "Messenger"),
+        collection(db, "Companies", company_code, "Messenger"),
         where("created_at", ">=", startOfDay),
         where("created_at", "<=", endOfDay)
       )
@@ -137,8 +137,8 @@ export default function MessengerWidget() {
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault()
-    const companyCode = appUser?.company_code
-    if (!text.trim() || !selectedChat || !companyCode) return
+    const company_code = appUser?.company_code
+    if (!text.trim() || !selectedChat || !company_code) return
     const content = text
     setText("")
     
@@ -151,7 +151,7 @@ export default function MessengerWidget() {
 
     try {
       const docData: any = {
-        company_code: companyCode,
+        company_code: company_code,
         sender_uid: appUser?.uid || "unknown",
         sender_name: appUser?.user_name || (appUser?.role === 'admin' ? "관리자" : "사용자"),
         receiver_uid: receiver_uid || null,

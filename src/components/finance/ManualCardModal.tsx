@@ -103,7 +103,7 @@ export default function ManualCardModal({ isOpen, onClose }: ManualCardModalProp
     const idempotencyKey = crypto.randomUUID();
 
     mutation.mutate({
-      companyCode: appUser.company_code,
+      company_code: appUser.company_code,
       cardNo,
       approvedAt: formattedDate,
       merchantName: merchantName.trim(),

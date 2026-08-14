@@ -28,8 +28,8 @@ export const defaultPayrollSettings: PayrollSettings = {
   isFiveOrMore: true,
 };
 
-export default function PayrollSettingsModal({ companyCode, isOpen, onClose, onSaved }: {
-  companyCode: string, isOpen: boolean, onClose: () => void, onSaved: (settings: PayrollSettings) => void
+export default function PayrollSettingsModal({ company_code, isOpen, onClose, onSaved }: {
+  company_code: string, isOpen: boolean, onClose: () => void, onSaved: (settings: PayrollSettings) => void
 }) {
   const { t } = useLanguage();
   const apiFetch = useApiClient();
@@ -41,7 +41,7 @@ export default function PayrollSettingsModal({ companyCode, isOpen, onClose, onS
     const load = async () => {
       setLoading(true);
       try {
-        const d = await getDoc(doc(db, 'Companies', companyCode, 'Settings', 'Payroll'));
+        const d = await getDoc(doc(db, 'Companies', company_code, 'Settings', 'Payroll'));
         if (d.exists()) {
           setSettings({ ...defaultPayrollSettings, ...d.data() });
         }
@@ -52,7 +52,7 @@ export default function PayrollSettingsModal({ companyCode, isOpen, onClose, onS
       }
     };
     load();
-  }, [isOpen, companyCode]);
+  }, [isOpen, company_code]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -53,6 +53,7 @@ export default function DiffViewerModal({ dlqItem, onClose, onResolved }: DiffVi
           "Idempotency-Key": idempotencyKey
         },
         body: JSON.stringify({
+          // eslint-disable-next-line no-restricted-syntax -- /api/system/dlq/resolve API가 기대하는 JSON 페이로드 키 companyCode
           companyCode: appUser.company_code,
           dlqItemId: dlqItem.id,
           originalAction: dlqItem.original_action
@@ -81,6 +82,7 @@ export default function DiffViewerModal({ dlqItem, onClose, onResolved }: DiffVi
           "Idempotency-Key": idempotencyKey
         },
         body: JSON.stringify({
+          // eslint-disable-next-line no-restricted-syntax -- /api/system/dlq/resolve API가 기대하는 JSON 페이로드 키 companyCode
           companyCode: appUser.company_code,
           dlqItemId: dlqItem.id,
           discard: true

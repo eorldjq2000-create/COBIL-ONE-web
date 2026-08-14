@@ -17,14 +17,14 @@ interface ApprovalTimelineWidgetProps {
   steps?: ApprovalStep[];
   currentStepIndex?: number;
   drafterName?: string;
-  createdAt?: string;
+  created_at?: string;
 }
 
 export default function ApprovalTimelineWidget({
   steps = [],
   currentStepIndex = 0,
   drafterName = "",
-  createdAt = ""
+  created_at = ""
 }: ApprovalTimelineWidgetProps) {
   const { t } = useLanguage();
 
@@ -36,7 +36,7 @@ export default function ApprovalTimelineWidget({
           {t('app.approvalTimelineTitle') || "결재 실시간 진행 위치 타임라인"}
         </h4>
         <span className="text-xs text-gray-400">
-          {t('app.drafter') || "기안자"}: {drafterName || t('미지정')} ({typeof createdAt === 'string' ? createdAt.slice(0, 10) : (createdAt && typeof (createdAt as any).toDate === 'function') ? (createdAt as any).toDate().toISOString().slice(0, 10) : "-"})
+          {t('app.drafter') || "기안자"}: {drafterName || t('미지정')} ({typeof created_at === 'string' ? created_at.slice(0, 10) : (created_at && typeof (created_at as any).toDate === 'function') ? (created_at as any).toDate().toISOString().slice(0, 10) : "-"})
         </span>
       </div>
 
