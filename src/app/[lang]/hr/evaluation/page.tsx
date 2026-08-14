@@ -48,8 +48,8 @@ export default function HrEvaluationPage() {
       return;
     }
 
-    const companyCode = appUser.company_code;
-    const q = query(collection(db, 'Companies', companyCode, 'HrEvaluations'));
+    const company_code = appUser.company_code;
+    const q = query(collection(db, 'Companies', company_code, 'HrEvaluations'));
 
     const unsubscribe = onSnapshot(
       q,

@@ -89,7 +89,8 @@ export default function BillingHistoryPage() {
                 {history.map((item) => (
                   <tr key={item.id} className="hover:bg-neutral-50/80 dark:hover:bg-neutral-800/30 transition-colors">
                     <td className="p-4 text-neutral-600 dark:text-neutral-400 whitespace-nowrap">
-                      {new Date(item.createdAt).toLocaleDateString()}
+                      {/* eslint-disable-next-line no-restricted-syntax -- BillingHistory 컬렉션의 기존 Firestore 필드명 createdAt */}
+                      {new Date(item.created_at || item.createdAt).toLocaleDateString()}
                     </td>
                     <td className="p-4 font-medium text-neutral-900 dark:text-white">
                       <div className="font-bold">{item.orderName}</div>
@@ -145,7 +146,8 @@ export default function BillingHistoryPage() {
 
             <div className="space-y-3 text-sm">
               <div className="flex justify-between"><span className="text-neutral-400">{t('주문 번호')}</span><span className="font-mono text-xs">{selectedReceipt.paymentId}</span></div>
-              <div className="flex justify-between"><span className="text-neutral-400">{t('결제 승인일')}</span><span>{new Date(selectedReceipt.createdAt).toLocaleString()}</span></div>
+              {/* eslint-disable-next-line no-restricted-syntax -- BillingHistory 컬렉션의 기존 Firestore 필드명 createdAt */}
+              <div className="flex justify-between"><span className="text-neutral-400">{t('결제 승인일')}</span><span>{new Date(selectedReceipt.created_at || selectedReceipt.createdAt).toLocaleString()}</span></div>
               <div className="flex justify-between"><span className="text-neutral-400">{t('상호명')}</span><span>(주)코빌원 ERP</span></div>
               <div className="flex justify-between border-t border-neutral-100 dark:border-neutral-800 pt-3"><span className="text-neutral-400">{t('공급 가액')}</span><span>{formatCurrency(Math.round((selectedReceipt.finalPaid ?? 0) / 1.1))}</span></div>
               <div className="flex justify-between"><span className="text-neutral-400">{t('부가가치세 (VAT)')}</span><span>{formatCurrency((selectedReceipt.finalPaid - Math.round((selectedReceipt.finalPaid ?? 0) / 1.1)))}</span></div>

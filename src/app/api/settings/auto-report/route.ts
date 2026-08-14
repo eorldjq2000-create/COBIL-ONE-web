@@ -24,8 +24,8 @@ export async function POST(request: Request) {
     if (!userDoc.exists) return NextResponse.json({ error: "User not found" }, { status: 404 });
     
     const userData = userDoc.data()!;
-    const companyCode = userData.company_code;
-    if (!companyCode) return NextResponse.json({ error: "No company associated" }, { status: 400 });
+    const company_code = userData.company_code;
+    if (!company_code) return NextResponse.json({ error: "No company associated" }, { status: 400 });
     
     const body = await request.json();
     const { auto_ai_report_enabled } = body;
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
     }
 
-    await adminDb.collection("Companies").doc(companyCode).update({ auto_ai_report_enabled });
+    await adminDb.collection("Companies").doc(company_code).update({ auto_ai_report_enabled });
 
     return NextResponse.json({ success: true });
   } catch (error: any) {

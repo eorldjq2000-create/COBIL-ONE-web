@@ -82,7 +82,7 @@ export default function EnterpriseMpsPage() {
       const res = await apiFetch('/api/production/mps', {
         method: 'POST',
         body: JSON.stringify({
-          companyCode: appUser.company_code,
+          company_code: appUser.company_code,
           action: 'CONFIRM_MPS',
           planData: {
             scheduledPlans,

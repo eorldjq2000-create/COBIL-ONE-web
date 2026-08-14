@@ -11,12 +11,12 @@ interface Question {
 }
 
 interface ApplyFormProps {
-  companyCode: string;
+  company_code: string;
   jobId: string;
   questions: Question[];
 }
 
-export default function ApplyForm({ companyCode, jobId, questions }: ApplyFormProps) {
+export default function ApplyForm({ company_code, jobId, questions }: ApplyFormProps) {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
@@ -26,7 +26,8 @@ export default function ApplyForm({ companyCode, jobId, questions }: ApplyFormPr
     
     try {
       const fd = new FormData(e.target as HTMLFormElement);
-      fd.append('companyCode', companyCode);
+      // eslint-disable-next-line no-restricted-syntax -- API 요청 바디 기존 키 companyCode
+      fd.append('companyCode', company_code);
       fd.append('jobId', jobId);
 
       // Collect custom answers

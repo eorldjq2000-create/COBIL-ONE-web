@@ -146,7 +146,7 @@ function ApprovalContent() {
             }
             currentStepIndex={selectedDoc.current_step_index || 0}
             drafterName={selectedDoc.requester_name || selectedDoc.employee_name || selectedDoc.drafter_name}
-            createdAt={selectedDoc.created_at}
+            created_at={selectedDoc.created_at}
           />
         </div>
       )}

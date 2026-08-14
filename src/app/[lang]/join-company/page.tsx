@@ -11,7 +11,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function JoinCompanyPage() {
     const { t } = useLanguage();
-  const [companyCode, setCompanyCode] = useState("");
+  const [company_code, setCompany_code] = useState("");
   const [loading, setLoading] = useState(false);
   const router = useRouter();
   const { currentUser } = useAuth();
@@ -32,7 +32,10 @@ export default function JoinCompanyPage() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`
         },
-        body: JSON.stringify({ companyCode })
+        body: JSON.stringify({
+          // eslint-disable-next-line no-restricted-syntax -- API 요청 바디 기존 키 companyCode
+          companyCode: company_code
+        })
       });
 
       const data = await res.json();
@@ -105,8 +108,8 @@ export default function JoinCompanyPage() {
               type="text"
               required
               maxLength={8}
-              value={companyCode}
-              onChange={(e) => setCompanyCode(e.target.value.toUpperCase())}
+              value={company_code}
+              onChange={(e) => setCompany_code(e.target.value.toUpperCase())}
               className="w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-center tracking-widest uppercase transition-shadow"
               placeholder="X7A9B2D4"
             />

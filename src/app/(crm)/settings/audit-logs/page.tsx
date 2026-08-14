@@ -14,7 +14,9 @@ interface AuditLog {
   module: string
   action: string
   document_id: string
-  createdAt: any
+  created_at?: any
+  // eslint-disable-next-line no-restricted-syntax -- 레거시 필드 호환
+  createdAt?: any
   searchTokens?: string[]
 }
 
@@ -64,7 +66,7 @@ export default function AuditLogsPage() {
         constraints.push(where('searchTokens', 'array-contains', normalizedKeyword))
       }
 
-      constraints.push(orderBy('createdAt', 'desc'))
+      constraints.push(orderBy('created_at', 'desc'))
       
       if (!reset && lastVisible) {
         constraints.push(startAfter(lastVisible))
@@ -161,7 +163,7 @@ export default function AuditLogsPage() {
               <tbody>
                 {logs.map(log => (
                   <tr key={log.id} className="bg-white border-b hover:bg-gray-50">
-                    <td className="px-4 py-3">{formatTime(log.createdAt)}</td>
+                    <td className="px-4 py-3">{formatTime(log.created_at)}</td>
                     <td className="px-4 py-3 font-medium text-gray-900">{log.user_name} ({log.user_rank})</td>
                     <td className="px-4 py-3">{log.branch_code}</td>
                     <td className="px-4 py-3">{log.module}</td>

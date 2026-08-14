@@ -65,11 +65,13 @@ export async function POST(req: NextRequest) {
       // 4-2. 코인 사용 내역 기록
       const transactionRef = db.collection('CoinTransactions').doc();
       transaction.set(transactionRef, {
+        // eslint-disable-next-line no-restricted-syntax -- CoinTransactions 컬렉션의 기존 Firestore 필드명 companyCode
         companyCode: cc,
         amount: -subscriptionCost,
         type: 'AUDIT_LOG_SUBSCRIPTION',
         description: '보안 감사 로그 30일 구독',
         status: 'COMPLETED',
+        // eslint-disable-next-line no-restricted-syntax -- CoinTransactions 컬렉션의 기존 Firestore 필드명 createdAt
         createdAt: FieldValue.serverTimestamp(),
         uid: uid
       });

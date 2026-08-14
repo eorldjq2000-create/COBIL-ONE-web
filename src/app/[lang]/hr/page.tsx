@@ -262,7 +262,7 @@ function HRContent() {
       />
 
       <PayrollSettingsModal
-        companyCode={appUser?.company_code || ""}
+        company_code={appUser?.company_code || ""}
         isOpen={hr.showPayrollSettings}
         onClose={() => hr.setShowPayrollSettings(false)}
         onSaved={hr.setPayrollSettings}

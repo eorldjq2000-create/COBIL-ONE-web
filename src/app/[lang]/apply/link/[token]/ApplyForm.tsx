@@ -11,12 +11,16 @@ interface Question {
 }
 
 interface ApplyFormProps {
-  companyCode: string;
+  // eslint-disable-next-line no-restricted-syntax -- 상위 컴포넌트 Props 호환
+  companyCode?: string;
+  company_code?: string;
   jobId: string;
   questions: Question[];
 }
 
-export default function ApplyForm({ companyCode, jobId, questions }: ApplyFormProps) {
+// eslint-disable-next-line no-restricted-syntax -- 상위 컴포넌트 Props 호환
+export default function ApplyForm({ companyCode: rawCompanyCode, company_code: rawCompany_code, jobId, questions }: ApplyFormProps) {
+  const company_code = rawCompany_code || rawCompanyCode || '';
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   
@@ -67,7 +71,8 @@ export default function ApplyForm({ companyCode, jobId, questions }: ApplyFormPr
       const payload: any = {
         resumeFileName: resumeFile.name,
         resumeContentType: resumeFile.type,
-        companyCode,
+        // eslint-disable-next-line no-restricted-syntax -- API 요청 페이로드 기존 키 companyCode
+        companyCode: company_code,
         jobId,
         idempotencyKey
       };
@@ -119,7 +124,8 @@ export default function ApplyForm({ companyCode, jobId, questions }: ApplyFormPr
 
       // 3. Submit application data
       const fd = new FormData(e.target as HTMLFormElement);
-      fd.append('companyCode', companyCode);
+      // eslint-disable-next-line no-restricted-syntax -- API 요청 바디 기존 키 companyCode
+      fd.append('companyCode', company_code);
       fd.append('jobId', jobId);
       fd.append('resumeUrl', resumeReadUrl);
       if (photoFile && photoReadUrl) {

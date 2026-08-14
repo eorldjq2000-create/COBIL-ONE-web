@@ -2,11 +2,15 @@ import { adminDb } from '@/lib/firebase-admin';
 import ApplyForm from './ApplyForm';
 import { notFound } from 'next/navigation';
 
+// eslint-disable-next-line no-restricted-syntax -- Next.js 동적 라우트 [companyCode] 파라미터 타입 정의
 export default async function JobApplyPage({ params }: { params: Promise<{ companyCode: string, jobId: string }> }) {
-  const { companyCode, jobId } = await params;
+  const resolvedParams = await params;
+  // eslint-disable-next-line no-restricted-syntax -- Next.js 동적 라우트 세그먼트 [companyCode]
+  const company_code = resolvedParams.companyCode;
+  const jobId = resolvedParams.jobId;
 
   // Fetch Job Posting
-  const jobDoc = await adminDb.collection('Companies').doc(companyCode).collection('JobPostings').doc(jobId).get();
+  const jobDoc = await adminDb.collection('Companies').doc(company_code).collection('JobPostings').doc(jobId).get();
   
   if (!jobDoc.exists) {
     return notFound();
@@ -32,7 +36,7 @@ export default async function JobApplyPage({ params }: { params: Promise<{ compa
           <p className="text-lg text-indigo-600 dark:text-indigo-400 font-semibold mb-8">{jobData.position}</p>
           
           <ApplyForm 
-            companyCode={companyCode} 
+            company_code={company_code} 
             jobId={jobId} 
             questions={jobData.formSnapshot || []} 
           />

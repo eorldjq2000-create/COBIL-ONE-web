@@ -1,7 +1,11 @@
 export interface AlertContext {
   reqUrl?: string;
   ip?: string;
+  user_id?: string;
+  // eslint-disable-next-line no-restricted-syntax -- 레거시 호출 호환성 유지
   userId?: string;
+  company_code?: string;
+  // eslint-disable-next-line no-restricted-syntax -- 레거시 호출 호환성 유지
   companyCode?: string;
   action?: string;
 }
@@ -16,6 +20,10 @@ export async function sendSecurityAlert(message: string, context?: AlertContext)
   }
 
   const timestamp = new Date().toISOString();
+  // eslint-disable-next-line no-restricted-syntax -- 레거시 호출 호환성 유지
+  const user_id = context?.user_id || context?.userId || 'N/A';
+  // eslint-disable-next-line no-restricted-syntax -- 레거시 호출 호환성 유지
+  const company_code = context?.company_code || context?.companyCode || 'N/A';
   
   // Format for Slack (Blocks)
   const slackPayload = {
@@ -34,8 +42,8 @@ export async function sendSecurityAlert(message: string, context?: AlertContext)
           { type: "mrkdwn", text: `*Time:*\n${timestamp}` },
           { type: "mrkdwn", text: `*IP:*\n${context?.ip || 'Unknown'}` },
           { type: "mrkdwn", text: `*URL:*\n${context?.reqUrl || 'N/A'}` },
-          { type: "mrkdwn", text: `*User ID:*\n${context?.userId || 'N/A'}` },
-          { type: "mrkdwn", text: `*Company Code:*\n${context?.companyCode || 'N/A'}` },
+          { type: "mrkdwn", text: `*User ID:*\n${user_id}` },
+          { type: "mrkdwn", text: `*Company Code:*\n${company_code}` },
           { type: "mrkdwn", text: `*Action:*\n${context?.action || 'N/A'}` }
         ]
       }
@@ -53,8 +61,8 @@ export async function sendSecurityAlert(message: string, context?: AlertContext)
         { name: "Time", value: timestamp, inline: true },
         { name: "IP", value: context?.ip || 'Unknown', inline: true },
         { name: "URL", value: context?.reqUrl || 'N/A', inline: false },
-        { name: "User ID", value: context?.userId || 'N/A', inline: true },
-        { name: "Company Code", value: context?.companyCode || 'N/A', inline: true },
+        { name: "User ID", value: user_id, inline: true },
+        { name: "Company Code", value: company_code, inline: true },
         { name: "Action", value: context?.action || 'N/A', inline: true }
       ]
     }]
