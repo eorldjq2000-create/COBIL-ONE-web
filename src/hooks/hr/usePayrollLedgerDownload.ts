@@ -1,0 +1,111 @@
+import { useState, useEffect, useCallback } from "react";
+import { isCompanyWideScope, getViewableBranchSet } from "@/utils/permissions";
+import { useQuery } from "@tanstack/react-query";
+import { useRouter, useSearchParams } from "next/navigation";
+import { collection, query, where, getDocs, updateDoc, doc, serverTimestamp, getDoc } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import { useAuth } from "@/contexts/AuthContext";
+import { useApiClient } from "@/lib/apiClient";
+import { toast } from "sonner";
+import { PayrollSettings, defaultPayrollSettings } from "@/components/PayrollSettingsModal";
+import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
+import { DEMO_STAFF, DEMO_PAYROLLS } from "@/lib/demoData";
+
+export const DEFAULT_BRANCH = "본사";
+
+interface PayrollLedgerPerson { [key: string]: any; }
+interface UsePayrollLedgerDownloadParams {
+  allStaff: PayrollLedgerPerson[];
+  checkedBranches: string[];
+  employeeAttStats: Record<string, any>;
+  payrollFilterMonth: string;
+  payrollSettings: Record<string, any> | null;
+  payrolls: PayrollLedgerPerson[];
+}
+
+export function usePayrollLedgerDownload({
+  allStaff, checkedBranches, employeeAttStats, payrollFilterMonth, payrollSettings, payrolls,
+}: UsePayrollLedgerDownloadParams) {
+  const handleDownloadPayrollLedger = async () => {
+      const XLSX = await import("xlsx");
+      const kst = new Date(new Date().getTime() + 9 * 60 * 60 * 1000);
+      const targetMonth = payrollFilterMonth || kst.toISOString().slice(0, 7);
+      const ledgerData: any[] = [];
+      ledgerData.push([targetMonth + " 귀속 급여대장 (지점 통합)"]);
+      ledgerData.push([]);
+      ledgerData.push(["이름", "지점", "직종", "직급", "기본급", "성과/수당", "공제액", "실수령액", "지급상태", "비고"]);
+      
+      const activeStaff = allStaff.filter(s => {
+        const hasSaved = payrolls.some(p => p.month === targetMonth && (p.employee_uid === s.uid || p.employee_name === (s.user_name || s.name)));
+        return s.work_type !== "퇴직자" || hasSaved;
+      });
+  
+      const rows = activeStaff.map(staff => {
+        const saved = payrolls.find(p => p.month === targetMonth && (p.employee_uid === staff.uid || p.employee_name === (staff.user_name || staff.name)));
+        if (saved) return saved;
+  
+        const pastPayrolls = payrolls.filter(p => p.employee_name === (staff.user_name || staff.name));
+        const defaultBase = pastPayrolls.length > 0 ? Number(pastPayrolls[0].base_salary) : 2100000;
+        const stats = employeeAttStats[staff.uid] || { overtimeHours: 0, extendedHours: 0, nightHours: 0, holidayHours: 0 };
+        
+        const mult = payrollSettings.isFiveOrMore !== false ? 1.5 : 1.0;
+        const nightMult = payrollSettings.isFiveOrMore !== false ? 0.5 : 0;
+        const hourlyWage = Math.floor(defaultBase / 209);
+        
+        const calculatedBonus = Math.floor(
+          (stats.overtimeHours * hourlyWage * mult) +
+          (stats.extendedHours * hourlyWage * mult) +
+          (stats.nightHours * hourlyWage * nightMult) +
+          (stats.holidayHours * hourlyWage * mult)
+        );
+        
+        const taxable = defaultBase + calculatedBonus;
+        const settings = payrollSettings || defaultPayrollSettings;
+        const pension = Math.floor(taxable * ((settings.nationalPension || 4.5) / 100) / 10) * 10;
+        const health = Math.floor(taxable * ((settings.healthInsurance || 3.545) / 100) / 10) * 10;
+        const longTermCare = Math.floor(health * ((settings.longTermCare || 12.95) / 100) / 10) * 10;
+        const employment = Math.floor(taxable * ((settings.employmentInsurance || 0.9) / 100) / 10) * 10;
+        const incomeTax = Math.floor(taxable * ((settings.incomeTaxRate || 3.0) / 100) / 10) * 10;
+        const localTax = Math.floor(incomeTax * ((settings.localTaxRate || 10.0) / 100) / 10) * 10;
+        const totalDeduction = pension + health + longTermCare + employment + incomeTax + localTax;
+  
+        return {
+          employee_name: staff.user_name || staff.name,
+          branch: staff.branch || DEFAULT_BRANCH,
+          work_type: staff.work_type || "근무자",
+          rank: staff.rank || "사원",
+          base_salary: defaultBase,
+          bonus: calculatedBonus,
+          deduction: totalDeduction,
+          net_pay: taxable - totalDeduction,
+          status: "UNPAID",
+          memo: "미지정"
+        };
+      });
+  
+      const filteredRows = rows.filter(r => checkedBranches.includes(r.branch));
+  
+      filteredRows.forEach(r => {
+        ledgerData.push([
+          r.employee_name,
+          r.branch,
+          r.work_type,
+          r.rank,
+          r.base_salary,
+          r.bonus,
+          r.deduction,
+          r.net_pay,
+          r.status === "PAID" ? "지급완료" : "미지급",
+          r.memo || ""
+        ]);
+      });
+  
+      const ws = XLSX.utils.aoa_to_sheet(ledgerData);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "급여대장");
+      XLSX.writeFile(wb, "급여대장_" + targetMonth + ".xlsx");
+      toast.success("급여대장 엑셀 파일이 저장되었습니다.");
+    };
+
+  return { handleDownloadPayrollLedger };
+}

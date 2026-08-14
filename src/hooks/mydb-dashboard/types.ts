@@ -1,0 +1,33 @@
+export interface Item {
+  item_id: string;
+  list_id: string;
+  folder_id: string;
+  item_name: string;
+  sku_code: string;
+  quantity: number;
+  unit: string;
+  safety_stock: number;
+  status: string;
+  updated_at: any;
+  expiration_date?: string;
+  max_stock?: number;
+  category?: string;
+  price?: number;
+  is_deleted?: boolean;
+}
+
+export interface InventoryList {
+  list_id: string;
+  list_name: string;
+  branch_id?: string;
+}
+
+export type DashboardTabType = "ai" | "calendar" | "inventory" | "custom";
+
+export type InventorySortColumn =
+  | "item_name"
+  | "sku_code"
+  | "status"
+  | "quantity"
+  | "safety_stock"
+  | "list_name";

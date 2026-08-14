@@ -5,19 +5,13 @@ import { collection, query, where, getDocs, doc, getDoc } from "firebase/firesto
 import { db } from "@/lib/firebase";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
+import type { MonthlyMargin } from "./finance/types";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
 import { DEMO_MARGIN_DATA, DEMO_ACCUM_REVENUE, DEMO_EXPECTED_RECEIVABLES } from "@/lib/demoData";
 import { hasPermission } from "@/utils/permissions";
 import { useQuery } from "@tanstack/react-query";
 
-export interface MonthlyMargin {
-  monthStr: string; // "YYYY-MM"
-  month: string; // t('date.month.X')
-  revenue: number;
-  cogs: number;
-  margin: number;
-}
 
 export function useFinanceDashboard() {
   const { appUser } = useAuth();

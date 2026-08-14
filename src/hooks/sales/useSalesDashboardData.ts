@@ -1,0 +1,129 @@
+import { useCallback, useEffect, useState } from 'react'
+import { collection, getDocs, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore'
+import { db } from '@/lib/firebase'
+import { getViewableBranchSet, isCompanyWideScope } from '@/utils/permissions'
+
+interface UseSalesDashboardDataOptions {
+  appUser: any
+  currentViewBranchId: string | null | undefined
+}
+
+export function useSalesDashboardData({ appUser, currentViewBranchId }: UseSalesDashboardDataOptions) {
+  const [salesOrders, setSalesOrders] = useState<any[]>([])
+  const [inventoryOrders, setInventoryOrders] = useState<any[]>([])
+  const [inventoryAlarms, setInventoryAlarms] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+
+  const getFilterBranch = useCallback((): string | string[] | null => {
+    if (isCompanyWideScope(appUser?.rank, appUser?.role)) {
+      return currentViewBranchId === 'ALL' || currentViewBranchId === 'HQ' || !currentViewBranchId
+        ? null
+        : currentViewBranchId
+    }
+
+    const viewableBranches = getViewableBranchSet(
+      appUser?.rank,
+      appUser?.role,
+      appUser?.branch,
+      appUser?.custom_permissions?.allowedBranches
+    )
+    if (viewableBranches === 'ALL') return null
+
+    const branches = Array.from(viewableBranches)
+    return branches.length > 1 ? branches : (branches[0] || appUser?.branch || '본사')
+  }, [appUser, currentViewBranchId])
+
+  const loadSalesOrders = useCallback(async () => {
+    if (!appUser?.company_code) return
+
+    setLoading(true)
+    try {
+      const kstDate = new Date(Date.now() + 9 * 60 * 60 * 1000)
+      const year = kstDate.getUTCFullYear()
+      const month = kstDate.getUTCMonth() + 1
+      const startDate = `${year}-${String(month).padStart(2, '0')}-01`
+      const startOfMonthDate = new Date(`${startDate}T00:00:00+09:00`)
+      const filterBranch = getFilterBranch()
+      let salesOrderQuery = query(
+        collection(db, 'Companies', appUser.company_code, 'SalesOrders'),
+        where('created_at', '>=', startOfMonthDate)
+      )
+      if (filterBranch) {
+        salesOrderQuery = Array.isArray(filterBranch)
+          ? query(salesOrderQuery, where('branch_id', 'in', filterBranch.slice(0, 10)))
+          : query(salesOrderQuery, where('branch_id', '==', filterBranch))
+      }
+
+      const snapshot = await getDocs(salesOrderQuery)
+      const orders = snapshot.docs.map(document => ({ id: document.id, ...(document.data() as any) }))
+      orders.sort((left: any, right: any) =>
+        (right.created_at?.toMillis?.() || 0) - (left.created_at?.toMillis?.() || 0)
+      )
+      setSalesOrders(orders)
+    } catch (error) {
+      console.error(error)
+    } finally {
+      setLoading(false)
+    }
+  }, [appUser?.company_code, getFilterBranch])
+
+  const loadInventoryOrders = useCallback(() => {
+    if (!appUser?.company_code) return
+
+    const filterBranch = getFilterBranch()
+    let inventoryOrderQuery = collection(db, 'Companies', appUser.company_code, 'Orders') as any
+    if (filterBranch) {
+      inventoryOrderQuery = Array.isArray(filterBranch)
+        ? query(inventoryOrderQuery, where('branch_id', 'in', filterBranch.slice(0, 10)))
+        : query(inventoryOrderQuery, where('branch_id', '==', filterBranch))
+    }
+
+    return onSnapshot(inventoryOrderQuery, snapshot => {
+      const orders = snapshot.docs.map(document => ({ id: document.id, ...document.data() })) as any[]
+      orders.sort((left, right) =>
+        (right.created_at?.toMillis?.() || 0) - (left.created_at?.toMillis?.() || 0)
+      )
+      setInventoryOrders(orders)
+    })
+  }, [appUser?.company_code, getFilterBranch])
+
+  const loadInventoryAlarms = useCallback(() => {
+    if (!appUser?.company_code) return
+
+    const filterBranch = getFilterBranch()
+    const constraints: any[] = [where('is_alarm', '==', true)]
+    if (filterBranch) {
+      constraints.push(
+        Array.isArray(filterBranch)
+          ? where('branch_id', 'in', filterBranch.slice(0, 10))
+          : where('branch_id', '==', filterBranch)
+      )
+    }
+    constraints.push(orderBy('created_at', 'desc'), limit(50))
+
+    return onSnapshot(
+      query(collection(db, 'Companies', appUser.company_code, 'Inventory_Transactions'), ...constraints),
+      snapshot => {
+        const alarms = snapshot.docs.map(document => ({ id: document.id, ...(document.data() as any) }))
+        alarms.sort((left: any, right: any) =>
+          (right.created_at?.toMillis?.() || 0) - (left.created_at?.toMillis?.() || 0)
+        )
+        setInventoryAlarms(alarms)
+      }
+    )
+  }, [appUser?.company_code, getFilterBranch])
+
+  useEffect(() => {
+    if (!appUser?.company_code) return
+
+    void loadSalesOrders()
+    const unsubscribeInventoryOrders = loadInventoryOrders()
+    const unsubscribeInventoryAlarms = loadInventoryAlarms()
+    return () => {
+      unsubscribeInventoryOrders?.()
+      unsubscribeInventoryAlarms?.()
+    }
+  }, [appUser?.company_code, loadInventoryAlarms, loadInventoryOrders, loadSalesOrders])
+
+  return { inventoryAlarms, inventoryOrders, loading, loadSalesOrders, salesOrders }
+}

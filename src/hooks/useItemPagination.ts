@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { collection, query, where, orderBy, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { Item } from "./useItemTable";
+import type { Item } from "./item/types";
 import { toast } from "sonner";
 
 export function useItemPagination(company_code: string | undefined, listId: string, folderId: string) {

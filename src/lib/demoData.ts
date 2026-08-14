@@ -1,5 +1,5 @@
-import type { Item } from "@/hooks/useMydbDashboard";
-import type { MonthlyMargin } from "@/hooks/useFinanceDashboard";
+import type { Item } from "@/hooks/mydb-dashboard/types";
+import type { MonthlyMargin } from "@/hooks/finance/types";
 
 // ============================================================
 // 투자 발표용 데모 모드 상수 (demoData.ts)
