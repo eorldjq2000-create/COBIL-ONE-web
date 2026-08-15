@@ -1,50 +1,12 @@
 import { useState, useEffect } from "react"
 import { useAuth, RankWeight } from "@/contexts/AuthContext"
 import { db } from "@/lib/firebase"
-import { collection, query, where, getDocs, addDoc, serverTimestamp, doc, updateDoc, onSnapshot, orderBy, limit, getDoc } from "firebase/firestore"
+import { collection, query, where, getDocs, onSnapshot, orderBy, limit } from "firebase/firestore"
 import { toast } from "sonner"
 import { useApiClient } from "@/lib/apiClient"
+import { Client, ApprovalStep, PurchaseOrder, POItem } from "./purchaseOrders/types"
 
-export interface Client {
-  id: string
-  client_name: string
-}
-
-export interface ApprovalStep {
-  uid: string
-  name: string
-  rank: string
-  status: "PENDING" | "APPROVED" | "SKIPPED"
-  actual_approver_uid?: string
-  actual_approver_name?: string
-  approved_at?: any
-  is_auto_approved?: boolean
-}
-
-export interface PurchaseOrder {
-  id: string
-  po_number: string
-  supplier_id: string
-  supplier_name: string
-  total_amount: number
-  request_date: string
-  status: "PENDING_APPROVAL" | "PENDING_INBOUND" | "COMPLETED" | "CANCELLED"
-  created_at: string
-  created_by: string
-  branch: string
-  memo?: string
-  approval_line: ApprovalStep[]
-  current_step_index: number
-  pending_since?: string // for timeout check
-}
-
-export interface POItem {
-  item_id?: string
-  item_name: string
-  sku_code: string
-  qty: number
-  unit_price: number
-}
+export type { Client, ApprovalStep, PurchaseOrder, POItem }
 
 export function usePurchaseOrders() {
   const { appUser } = { appUser: null, ...useAuth() }
@@ -57,8 +19,6 @@ export function usePurchaseOrders() {
     if (!appUser?.company_code) return
     const company_code = appUser.company_code
 
-    // Firestore Security Rules limit reads based on Custom Claims, so frontend query is simplified.
-    // However, we still supply the correct where clause for good measure if needed.
     const isHQ = RankWeight[appUser.rank || '사원'] >= 50 || appUser.role === 'master'
     const qOrders = isHQ
       ? query(collection(db, "Companies", company_code, "PurchaseOrders"), orderBy("created_at", "desc"), limit(200))

@@ -2,9 +2,10 @@
 
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Edit2, Check, Trash2 } from 'lucide-react';
+import { X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLanguage } from "@/contexts/LanguageContext";
+import { BranchManagementItem } from './BranchManagementItem';
 
 interface BranchManagementModalProps {
   isOpen: boolean;
@@ -137,63 +138,17 @@ export default function BranchManagementModal({
             <li className="text-center py-4 text-xs text-gray-400">등록된 지점이 없습니다.</li>
           ) : (
             companyBranches.map((branch) => (
-              <li
+              <BranchManagementItem
                 key={branch}
-                className="flex items-center justify-between p-3 bg-gray-50 dark:bg-neutral-800/60 border border-gray-100 dark:border-neutral-800 rounded-xl"
-              >
-                <div className="flex items-center gap-2 overflow-hidden flex-1 mr-2">
-                  {editingBranch === branch ? (
-                    <div className="flex items-center gap-1.5 flex-1">
-                      <input
-                        type="text"
-                        value={editingBranchName}
-                        onChange={(e) => setEditingBranchName(e.target.value)}
-                        onKeyDown={(e) => e.key === 'Enter' && handleRename(branch)}
-                        className="flex-1 px-2 py-1 text-xs bg-white dark:bg-neutral-900 border border-indigo-500 rounded-lg text-gray-900 dark:text-white focus:outline-none"
-                        autoFocus
-                      />
-                      <button
-                        onClick={() => handleRename(branch)}
-                        className="p-1 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition"
-                      >
-                        <Check className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ) : (
-                    <>
-                      <span className="text-sm font-bold text-gray-800 dark:text-gray-200 truncate">
-                        {branch}
-                      </span>
-                      {branchCodes[branch] && (
-                        <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 bg-gray-200 dark:bg-neutral-700 text-gray-600 dark:text-gray-300 rounded shrink-0">
-                          {branchCodes[branch]}
-                        </span>
-                      )}
-                    </>
-                  )}
-                </div>
-
-                {/* 지점 액션 버튼 */}
-                {editingBranch !== branch && (
-                  <div className="flex gap-1 shrink-0">
-                    <button
-                      onClick={() => {
-                        setEditingBranch(branch);
-                        setEditingBranchName(branch);
-                      }}
-                      className="p-1.5 text-gray-500 hover:text-indigo-600 dark:text-gray-400 dark:hover:text-indigo-400 transition"
-                    >
-                      <Edit2 className="w-4 h-4" />
-                    </button>
-                    <button
-                      onClick={() => handleDelete(branch)}
-                      className="p-1.5 text-gray-500 hover:text-red-600 dark:text-gray-400 dark:hover:text-red-400 transition"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                )}
-              </li>
+                branch={branch}
+                branchCode={branchCodes[branch]}
+                editingBranch={editingBranch}
+                editingBranchName={editingBranchName}
+                setEditingBranch={setEditingBranch}
+                setEditingBranchName={setEditingBranchName}
+                handleRename={handleRename}
+                handleDelete={handleDelete}
+              />
             ))
           )}
         </ul>

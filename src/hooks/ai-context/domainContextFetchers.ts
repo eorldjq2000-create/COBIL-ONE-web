@@ -1,0 +1,111 @@
+import { collection, query, where, getDocs } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import { getPlanLimits } from "@/lib/planLimits";
+
+const formatCurrency = (val: any) => Number(val || 0).toLocaleString();
+
+export async function fetchInventoryContext(cc: string, hasPermission: (module: string) => boolean): Promise<string> {
+  if (!hasPermission("warehouse")) {
+    return "* [권한 거부] 재고/창고 데이터 열람 권한이 없습니다.\n";
+  }
+  try {
+    const snap = await getDocs(collection(db, "Companies", cc, "Items"));
+    const items = snap.docs.map(doc => doc.data());
+    const lowStock = items.filter((it: any) => Number(it.quantity || 0) < Number(it.safety_stock || 0));
+    if (lowStock.length > 0) {
+      const summary = lowStock.slice(0, 3).map((it: any) => `[자재: ${it.item_name}, 현재고: ${it.quantity}개, 안전재고: ${it.safety_stock}개]`).join(", ");
+      return `* [ERP 재고 경고] 안전재고 미만: ${summary}\n`;
+    }
+  } catch (e) {
+    console.error("ERP 재고 RAG 실패:", e);
+  }
+  return "";
+}
+
+export async function fetchApprovalsContext(cc: string, appUser: any): Promise<string> {
+  try {
+    const appSnap = await getDocs(collection(db, "Companies", cc, "Approvals"));
+    const allApprovals = appSnap.docs.map(d => d.data());
+    const myPendingInbox = allApprovals.filter((d: any) => d.status === "PENDING" && d.approver_name === appUser?.user_name);
+    const myPendingOutbox = allApprovals.filter((d: any) => d.status === "PENDING" && d.drafter_uid === appUser?.uid);
+    const safeInbox = myPendingInbox.filter((d: any) => !/연봉|계약|지출결의/i.test(d.title || ""));
+    const inboxDetails = safeInbox.slice(0, 3).map((d: any) => `[제목: ${d.title}, 기안자: ${d.drafter_name}]`).join(", ");
+    const outboxDetails = myPendingOutbox.slice(0, 3).map((d: any) => `[제목: ${d.title}, 현재결재자: ${d.approver_name}]`).join(", ");
+    
+    let res = `* [ERP 결재 수신함] 내가 결재할 대기 문서: ${myPendingInbox.length}건 ${inboxDetails ? `(요약: ${inboxDetails})` : ''}\n`;
+    res += `* [ERP 결재 발신함] 내가 기안한 진행중 문서: ${myPendingOutbox.length}건 ${outboxDetails ? `(위치: ${outboxDetails})` : ''}\n`;
+    return res;
+  } catch (e) {
+    console.error("ERP 결재 RAG 실패:", e);
+    return "";
+  }
+}
+
+export async function fetchHrContext(cc: string, appUser: any, hasPermission: (module: string) => boolean): Promise<string> {
+  try {
+    const [paySnap, leaveSnap] = await Promise.all([
+      getDocs(collection(db, "Companies", cc, "Payrolls")),
+      getDocs(collection(db, "Companies", cc, "LeaveRequests"))
+    ]);
+    const allPayrolls = paySnap.docs.map(d => d.data());
+    const allLeaves = leaveSnap.docs.map(d => d.data());
+    
+    if (!hasPermission("hr")) {
+      const myPayrolls = allPayrolls.filter((p: any) => p.employee_uid === appUser?.uid || p.employee_name === appUser?.user_name);
+      const myLeaves = allLeaves.filter((l: any) => l.uid === appUser?.uid || l.user_name === appUser?.user_name);
+      const myPendingLeaves = myLeaves.filter((l: any) => l.status === "PENDING");
+      const recentPay = myPayrolls.sort((a: any, b: any) => (b.month || "").localeCompare(a.month || ""))[0];
+      const payInfo = recentPay ? `최근 월급(${recentPay.month}): 기본급 ${formatCurrency(Number(recentPay.base_salary || 0))}` : '정보 없음';
+      
+      let res = `* [인사/급여] 내 급여 요약: ${payInfo}\n`;
+      res += `* [인사/연차] 내 휴가 신청 대기 건수: ${myPendingLeaves.length}건\n`;
+      return res;
+    } else {
+      const pendingLeaves = allLeaves.filter((l: any) => l.status === "PENDING");
+      return `* [HR 관리] 전사 휴가 신청 대기 건수: ${pendingLeaves.length}건\n`;
+    }
+  } catch (e) {
+    console.error("ERP 인사/급여 RAG 실패:", e);
+    return "";
+  }
+}
+
+export async function fetchSettingsContext(appUser: any): Promise<string> {
+  const isMaster = appUser?.role === 'master' || appUser?.role === 'admin';
+  if (!isMaster) {
+    return "* [권한 거부] 시스템 설정 데이터 열람 권한이 없습니다.\n";
+  }
+  try {
+    const planLimits = getPlanLimits(appUser);
+    const planTypeStr = appUser?.planType || 'FREE';
+    let res = `* [시스템 설정] 현재 요금제: ${planTypeStr}\n`;
+    if (planLimits.maxAiSummariesPerMonth > 0) {
+      const maxAi = planLimits.maxAiSummariesPerMonth === Infinity ? '무제한' : `${planLimits.maxAiSummariesPerMonth}회`;
+      res += `* [시스템 설정] 매월 AI 요약 한도: ${maxAi}\n`;
+    }
+    return res;
+  } catch (e) {
+    console.error("ERP 설정 RAG 실패:", e);
+    return "";
+  }
+}
+
+export async function fetchFinanceContext(cc: string, hasPermission: (module: string) => boolean): Promise<string> {
+  if (!hasPermission("finance")) {
+    return "* [권한 거부] 회계/지출 데이터 열람 권한이 없습니다.\n";
+  }
+  try {
+    const filterMonth = new Date().toISOString().slice(0, 7);
+    const startDay = `${filterMonth}-01`;
+    const endDay = `${filterMonth}-31`;
+    const q = query(collection(db, "Companies", cc, "Expenses"), where("date", ">=", startDay), where("date", "<=", endDay));
+    const snap = await getDocs(q);
+    const expenses = snap.docs.map(d => d.data());
+    const fixedTotal = expenses.filter((e: any) => e.category === "FIXED").reduce((sum, e: any) => sum + Number(e.amount || 0), 0);
+    const varTotal = expenses.filter((e: any) => e.category === "VARIABLE").reduce((sum, e: any) => sum + Number(e.amount || 0), 0);
+    return `* [ERP 지출 요약] ${Number(filterMonth.split('-')[1])}월 총 지출: ${formatCurrency((fixedTotal + varTotal))} (고정: ${formatCurrency(fixedTotal)}, 변동: ${formatCurrency(varTotal)})\n`;
+  } catch (e) {
+    console.error("ERP 지출 RAG 실패:", e);
+    return "";
+  }
+}

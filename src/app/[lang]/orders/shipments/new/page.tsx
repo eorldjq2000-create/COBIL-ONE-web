@@ -2,13 +2,14 @@
 
 import { useState, useEffect } from "react";
 import { useShipmentCreator } from "@/hooks/useShipmentCreator";
-import { ArrowLeft, Navigation, MapPin, Truck, ShieldAlert } from "lucide-react";
+import { ArrowLeft, Truck, ShieldAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { classifyLogisticsRegion, RegionClassificationResult } from "@/lib/logistics/regionClassifier";
+import PickingListTable from "./PickingListTable";
 
 export default function NewShipmentPage() {
-    const { t } = useLanguage();
+  const { t } = useLanguage();
   const router = useRouter();
   const {
     orders,
@@ -19,15 +20,13 @@ export default function NewShipmentPage() {
     invoiceNo,
     setInvoiceNo,
     handleOrderChange,
-    handleCreateShipment
+    handleCreateShipment,
   } = useShipmentCreator();
 
   // L/C(신용장) 검증 상태 및 경보 연동 (UI 인터락)
-  const [lcNumber, setLcNumber] = useState("LC-TEST-99281");
   const [isLcCompliant, setIsLcCompliant] = useState(true);
   const [lcAlertDetails, setLcAlertDetails] = useState("");
 
-  // 수주서 선택에 따라 신용장 규격 임의 매칭 및 이중 대조 시뮬레이션
   useEffect(() => {
     if (!selectedOrderId) {
       setIsLcCompliant(true);
@@ -35,11 +34,8 @@ export default function NewShipmentPage() {
       return;
     }
 
-    // 모의 테스트용: 특정 ID 또는 기본 매칭 조건 시 하자가 있는 신용장 감지
-    // 실제 운영 환경에서는 Firestore에서 수주 정보와 결합된 L/C 원장을 직접 fetch
-    const orderNumber = orders.find(o => o.id === selectedOrderId)?.order_number || "";
-    
-    // 모의 테스트용: "ORD"가 포함된 모든 수주에 하자 신용장 연결 모사
+    const orderNumber = orders.find((o) => o.id === selectedOrderId)?.order_number || "";
+
     if (orderNumber.includes("ORD") || selectedOrderId.startsWith("demo")) {
       setIsLcCompliant(false);
       setLcAlertDetails("🚨 UCP 600 D-Day 기한 초과(5영업일 경과) 또는 CIF 적하보험 가입액 110% 미달 상태입니다.");
@@ -94,7 +90,7 @@ export default function NewShipmentPage() {
               className="w-full border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-xl px-4 py-2.5 text-sm"
             >
               <option value="">{t('출고 대기 중인 수주서를 선택하세요')}</option>
-              {orders.map(o => (
+              {orders.map((o) => (
                 <option key={o.id} value={o.id}>{o.client_name} ({o.order_number})</option>
               ))}
             </select>
@@ -158,45 +154,7 @@ export default function NewShipmentPage() {
         </div>
 
         {/* 스마트 피킹 동선 가이드 목록 */}
-        <div className="border-t border-slate-100 dark:border-slate-800 pt-6">
-          <div className="flex justify-between items-center mb-4">
-            <div className="flex items-center space-x-2">
-              <Navigation className="w-5 h-5 text-indigo-500 animate-bounce" />
-              <h3 className="text-lg font-bold">{t('최적 동선 스마트 피킹 가이드 (Bin Sort)')}</h3>
-            </div>
-            <span className="text-xs text-indigo-500 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/20 border border-indigo-100 dark:border-indigo-900/50 px-2.5 py-1 rounded-full font-semibold">
-              {t('자재 창고 왕복 방지 동선 정렬 완료')}</span>
-          </div>
-
-          <table className="w-full text-left text-sm text-slate-600 dark:text-slate-300">
-            <thead>
-              <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-400 dark:text-slate-500 font-semibold">
-                <th className="py-2.5">{t('피킹 순번')}</th>
-                <th className="py-2.5">{t('자재 품목명')}</th>
-                <th className="py-2.5">{t('출고 수량')}</th>
-                <th className="py-2.5">{t('적치 위치 (Bin Location)')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {pickingList.map((item, idx) => (
-                <tr key={idx} className="border-b border-slate-50 dark:border-slate-800/40 hover:bg-slate-50/50 dark:hover:bg-slate-800/20 transition-colors">
-                  <td className="py-3 font-mono font-bold text-slate-400">{idx + 1}</td>
-                  <td className="py-3 font-semibold text-slate-700 dark:text-slate-200">{item.item_name}</td>
-                  <td className="py-3 font-bold text-slate-800 dark:text-white font-mono">{item.qty}{t('개')}</td>
-                  <td className="py-3 font-mono text-indigo-500 dark:text-indigo-400 flex items-center space-x-1">
-                    <MapPin className="w-3.5 h-3.5 flex-shrink-0" />
-                    <span>{item.bin_location_code}</span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          {pickingList.length === 0 && (
-            <div className="text-center py-16 text-slate-400">
-              {t('출고 대기 품목이 없습니다. 상단에서 수주서를 선택해 주세요.')}</div>
-          )}
-        </div>
+        <PickingListTable pickingList={pickingList} />
 
         {pickingList.length > 0 && (
           <div className="flex justify-end border-t border-slate-100 dark:border-slate-800 pt-6">

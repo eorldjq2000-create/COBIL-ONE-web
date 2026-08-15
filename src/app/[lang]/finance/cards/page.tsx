@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
-import { ArrowLeft, CreditCard, Send, CheckCircle2, AlertCircle } from "lucide-react";
+import { ArrowLeft, AlertCircle } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 import { ApiFallbackView } from '@/components/common/ApiFallbackView';
 import { doc, getDoc, collection, query, orderBy, onSnapshot, limit } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { CardTransactionCard } from './CardTransactionCard';
 
 export interface CardTransactionItem {
   id: string;
@@ -23,7 +24,7 @@ export interface CardTransactionItem {
 }
 
 export default function CorporateCardsPage() {
-  const { t, formatCurrency } = useLanguage();
+  const { t } = useLanguage();
   const { appUser } = useAuth();
   const [transactions, setTransactions] = useState<CardTransactionItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -166,31 +167,11 @@ export default function CorporateCardsPage() {
               </div>
             ) : (
               transactions.map((c) => (
-                <div key={c.id} className="p-5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl space-y-3">
-                  <div className="flex justify-between items-center">
-                    <div className="font-bold flex items-center gap-2">
-                      <CreditCard className="w-4 h-4 text-blue-500" />
-                      <span>{c.merchant_name}</span> ({c.card_no})
-                      {c.categoryRecommendation && (
-                        <span className={`px-2 py-0.5 rounded text-[10px] ${c.deductibleStatus === 'DEDUCTIBLE' ? 'bg-emerald-500/10 text-emerald-500 font-bold' : 'bg-rose-500/10 text-rose-500 font-bold'}`}>
-                          {c.categoryRecommendation}
-                        </span>
-                      )}
-                    </div>
-                    <span className="text-neutral-400">{t('승인일시')}: <strong>{c.approved_at}</strong></span>
-                  </div>
-
-                  <div className="flex justify-between items-center pt-1">
-                    <div>{t('결제 금액')}: <strong className="text-sm text-neutral-900 dark:text-white font-mono">{formatCurrency(c.amount)}</strong></div>
-                    {c.claimStatus === 'APPROVAL_NEEDED' ? (
-                      <button onClick={() => handleClaimExpense(c.id, c)} className="px-3 py-1.5 bg-blue-600 text-white font-bold rounded-lg flex items-center gap-1 hover:bg-blue-700 transition">
-                        <Send className="w-3.5 h-3.5" />{t('1-클릭 지출결의서 기안')}
-                      </button>
-                    ) : (
-                      <span className="px-3 py-1 bg-amber-500/10 text-amber-500 font-bold rounded-lg flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5" />{t('결재 대기 중')}</span>
-                    )}
-                  </div>
-                </div>
+                <CardTransactionCard
+                  key={c.id}
+                  transaction={c}
+                  onClaimExpense={handleClaimExpense}
+                />
               ))
             )}
           </div>
@@ -199,4 +180,3 @@ export default function CorporateCardsPage() {
     </SubscriptionGuard>
   );
 }
-

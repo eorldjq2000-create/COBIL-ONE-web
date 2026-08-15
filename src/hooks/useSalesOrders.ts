@@ -1,126 +1,78 @@
-import { useState, useEffect } from "react"
-import { useAuth } from "@/contexts/AuthContext"
-import { db } from "@/lib/firebase"
-import { collection, query, where, getDocs, addDoc, serverTimestamp, doc, updateDoc, onSnapshot, orderBy, limit, startAfter } from "firebase/firestore"
-import { toast } from "sonner"
-import { useApiClient } from "@/lib/apiClient"
+import { useState, useEffect } from "react";
+import { useAuth } from "@/contexts/AuthContext";
+import { db } from "@/lib/firebase";
+import { collection, query, where, getDocs, onSnapshot, orderBy, limit, startAfter } from "firebase/firestore";
+import { toast } from "sonner";
+import { useApiClient } from "@/lib/apiClient";
+import { Client, Estimate, SalesOrder, OrderItem, mapSalesOrderDoc } from "./sales-orders/salesOrderTypes";
 
-export interface Client {
-  id: string
-  client_name: string
-}
-
-export interface Estimate {
-  id: string
-  estimate_number: string
-  client_id: string
-  client_name: string
-  total_amount: number
-}
-
-export interface SalesOrder {
-  id: string
-  order_number: string
-  client_id: string
-  client_name: string
-  estimate_id: string | null
-  estimate_number: string | null
-  total_amount: number
-  delivery_date: string
-  status: "PENDING" | "SHIPPED" | "CANCELLED"
-  created_at: string
-  memo?: string
-}
-
-export interface OrderItem {
-  item_name: string
-  qty: number
-  unit_price: number
-}
+export type { Client, Estimate, SalesOrder, OrderItem };
 
 export function useSalesOrders() {
-  const { appUser } = { appUser: null, ...useAuth() }
+  const { appUser } = { appUser: null, ...useAuth() };
   const apiFetch = useApiClient();
-  const [salesOrders, setSalesOrders] = useState<SalesOrder[]>([])
-  const [clients, setClients] = useState<Client[]>([])
-  const [estimates, setEstimates] = useState<Estimate[]>([])
-  const [loading, setLoading] = useState(true)
+  const [salesOrders, setSalesOrders] = useState<SalesOrder[]>([]);
+  const [clients, setClients] = useState<Client[]>([]);
+  const [estimates, setEstimates] = useState<Estimate[]>([]);
+  const [loading, setLoading] = useState(true);
   
-  const [lastVisible, setLastVisible] = useState<any>(null)
-  const [hasMore, setHasMore] = useState(true)
-  const [isLoadingMore, setIsLoadingMore] = useState(false)
+  const [lastVisible, setLastVisible] = useState<any>(null);
+  const [hasMore, setHasMore] = useState(true);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
 
   useEffect(() => {
-    if (!appUser?.company_code) return
-    const company_code = appUser.company_code
+    if (!appUser?.company_code) return;
+    const company_code = appUser.company_code;
 
     const qOrders = query(
       collection(db, "Companies", company_code, "SalesOrders"),
       orderBy("created_at", "desc"),
       limit(50)
-    )
+    );
     const unsubOrders = onSnapshot(qOrders, (snapshot) => {
-      const ordersData = snapshot.docs.map(d => {
-        const data = d.data()
-        return {
-          id: d.id,
-          order_number: data.order_number || `SO-${d.id.substring(0, 8)}`,
-          client_id: data.client_id || "",
-          client_name: data.client_name || "",
-          estimate_id: data.estimate_id || null,
-          estimate_number: data.estimate_number || null,
-          total_amount: data.total_amount ?? 0,
-          delivery_date: data.delivery_date || "",
-          status: data.status || "PENDING",
-          created_at: data.created_at?.toDate()?.toISOString() || new Date().toISOString(),
-          memo: data.memo || ""
-        }
-      }) as SalesOrder[]
-      setSalesOrders(ordersData)
+      const ordersData = snapshot.docs.map(mapSalesOrderDoc);
+      setSalesOrders(ordersData);
       if (snapshot.docs.length > 0) {
-        setLastVisible(snapshot.docs[snapshot.docs.length - 1])
+        setLastVisible(snapshot.docs[snapshot.docs.length - 1]);
       }
-      setHasMore(snapshot.docs.length === 50)
-      setLoading(false)
-    })
+      setHasMore(snapshot.docs.length === 50);
+      setLoading(false);
+    });
 
-    fetchClientsAndEstimates()
+    fetchClientsAndEstimates();
 
-    return () => unsubOrders()
-  }, [appUser?.company_code])
+    return () => unsubOrders();
+  }, [appUser?.company_code]);
 
   const fetchClientsAndEstimates = async () => {
-    if (!appUser?.company_code) return
-    const company_code = appUser.company_code
+    if (!appUser?.company_code) return;
+    const company_code = appUser.company_code;
     try {
-      const clientsQ = query(collection(db, "Companies", company_code, "Clients"), limit(100))
-      const clientsSnap = await getDocs(clientsQ)
-      setClients(clientsSnap.docs.map(d => ({ id: d.id, client_name: d.data().client_name || "이름 없음" })))
+      const clientsQ = query(collection(db, "Companies", company_code, "Clients"), limit(100));
+      const clientsSnap = await getDocs(clientsQ);
+      setClients(clientsSnap.docs.map(d => ({ id: d.id, client_name: d.data().client_name || "이름 없음" })));
 
-      const estQ = query(collection(db, "Companies", company_code, "Estimates"), where("status", "==", "ACCEPTED"), limit(100))
-      const estSnap = await getDocs(estQ)
+      const estQ = query(collection(db, "Companies", company_code, "Estimates"), where("status", "==", "ACCEPTED"), limit(100));
+      const estSnap = await getDocs(estQ);
       setEstimates(estSnap.docs.map(d => ({
         id: d.id,
         estimate_number: d.data().estimate_number || "",
         client_id: d.data().client_id || "",
         client_name: d.data().client_name || "",
         total_amount: d.data().total_amount || 0
-      })))
+      })));
     } catch (err) {
-      console.error(err)
+      console.error(err);
     }
-  }
+  };
 
   const createOrder = async (clientId: string, estimateId: string, deliveryDate: string, memo: string, items: OrderItem[]) => {
     if (!appUser?.company_code || !clientId || !deliveryDate) {
-      toast.error("필수 정보를 입력해주세요")
-      return false
+      toast.error("필수 정보를 입력해주세요");
+      return false;
     }
 
-    const company_code = appUser.company_code
-    const client = clients.find(c => c.id === clientId)
-    const estimate = estimates.find(e => e.id === estimateId)
-    
+    const client = clients.find(c => c.id === clientId);
     const mappedItems = items.map((item, index) => ({
       item_id: `item_${index}`,
       item_name: item.item_name,
@@ -151,74 +103,59 @@ export function useSalesOrders() {
         throw new Error('API Request Failed');
       }
 
-      toast.success("영업 수주가 성공적으로 등록되었습니다.")
-      return true
+      toast.success("영업 수주가 성공적으로 등록되었습니다.");
+      return true;
     } catch (err) {
-      console.error(err)
-      toast.error("수주 등록 중 오류가 발생했습니다.")
-      return false
+      console.error(err);
+      toast.error("수주 등록 중 오류가 발생했습니다.");
+      return false;
     }
-  }
+  };
 
   const getOrderItems = async (orderId: string) => {
-    if (!appUser?.company_code) return []
+    if (!appUser?.company_code) return [];
     try {
-      const snap = await getDocs(collection(db, "Companies", appUser.company_code, "SalesOrders", orderId, "Items"))
-      return snap.docs.map(d => d.data() as OrderItem)
+      const snap = await getDocs(collection(db, "Companies", appUser.company_code, "SalesOrders", orderId, "Items"));
+      return snap.docs.map(d => d.data() as OrderItem);
     } catch (err) {
-      console.error(err)
-      toast.error("수주서 상세 품목 로드 실패")
-      return []
+      console.error(err);
+      toast.error("수주서 상세 품목 로드 실패");
+      return [];
     }
-  }
+  };
 
   const loadMore = async () => {
-    if (!appUser?.company_code || !lastVisible || !hasMore || isLoadingMore) return
+    if (!appUser?.company_code || !lastVisible || !hasMore || isLoadingMore) return;
 
-    setIsLoadingMore(true)
+    setIsLoadingMore(true);
     try {
       const nextQ = query(
         collection(db, "Companies", appUser.company_code, "SalesOrders"),
         orderBy("created_at", "desc"),
         startAfter(lastVisible),
         limit(50)
-      )
-      const snapshot = await getDocs(nextQ)
-      const ordersData = snapshot.docs.map(d => {
-        const data = d.data()
-        return {
-          id: d.id,
-          order_number: data.order_number || `SO-${d.id.substring(0, 8)}`,
-          client_id: data.client_id || "",
-          client_name: data.client_name || "",
-          estimate_id: data.estimate_id || null,
-          estimate_number: data.estimate_number || null,
-          total_amount: data.total_amount ?? 0,
-          delivery_date: data.delivery_date || "",
-          status: data.status || "PENDING",
-          created_at: data.created_at?.toDate()?.toISOString() || new Date().toISOString(),
-          memo: data.memo || ""
-        }
-      }) as SalesOrder[]
+      );
+      const snapshot = await getDocs(nextQ);
+      const ordersData = snapshot.docs.map(mapSalesOrderDoc);
 
       setSalesOrders(prev => {
-        const newOrders = [...prev]
+        const newOrders = [...prev];
         ordersData.forEach(item => {
-          if (!newOrders.some(e => e.id === item.id)) newOrders.push(item)
-        })
-        return newOrders
-      })
+          if (!newOrders.some(e => e.id === item.id)) newOrders.push(item);
+        });
+        return newOrders;
+      });
 
       if (snapshot.docs.length > 0) {
-        setLastVisible(snapshot.docs[snapshot.docs.length - 1])
+        setLastVisible(snapshot.docs[snapshot.docs.length - 1]);
       }
-      setHasMore(snapshot.docs.length === 50)
+      setHasMore(snapshot.docs.length === 50);
     } catch (err) {
-      console.error(err)
+      console.error(err);
     } finally {
-      setIsLoadingMore(false)
+      setIsLoadingMore(false);
     }
-  }
+  };
 
   return {
     salesOrders,
@@ -230,5 +167,5 @@ export function useSalesOrders() {
     loadMore,
     createOrder,
     getOrderItems
-  }
+  };
 }

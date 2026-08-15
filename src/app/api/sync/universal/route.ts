@@ -1,20 +1,19 @@
 import { NextResponse, NextRequest } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
-import { FieldValue, DocumentReference } from 'firebase-admin/firestore';
-import { logAuditAction } from '@/utils/auditLogger';
+import { FieldValue } from 'firebase-admin/firestore';
 import { checkWritePermission } from '@/utils/permissions';
 import { UserPermissions } from '@/contexts/AuthContext';
+import { executeUniversalSync } from './syncExecutor';
 
 // 🚀 [Phase 7] 서버 사이드 화이트리스트 (클라이언트 임의 컬렉션 접근 원천 차단)
 const COLLECTION_PERMISSION_MAP: Record<string, string> = {
-  'SalesOrders': 'canApproveOrders',
-  'PurchaseOrders': 'canApproveOrders',
-  'Estimates': 'canApproveOrders',
-  'Clients': 'canManageWarehouse', // 예시 권한 매핑
-  'Inventory_Transactions': 'canManageWarehouse',
-  'Projects': 'canWriteFinance', // 프로젝트는 재무/관리 권한 연동 예시
-  // 필요 시 화이트리스트 추가
+  SalesOrders: 'canApproveOrders',
+  PurchaseOrders: 'canApproveOrders',
+  Estimates: 'canApproveOrders',
+  Clients: 'canManageWarehouse',
+  Inventory_Transactions: 'canManageWarehouse',
+  Projects: 'canWriteFinance',
 };
 
 export async function POST(req: NextRequest) {
@@ -24,10 +23,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
     }
 
-    const { company_code: cc, permission_level, role, name, position_name, branch_code } = authResult.userData;
+    const { company_code: cc, role, name, position_name, branch_code } = authResult.userData;
     const uid = authResult.uid;
     const db = getAdminDb();
-    
+
     // 🚀 [Phase 5] 멱등성 검증
     const idempotencyKey = req.headers.get('Idempotency-Key');
     if (!idempotencyKey) {
@@ -36,7 +35,7 @@ export async function POST(req: NextRequest) {
 
     const isOfflineSync = req.headers.get('X-Offline-Sync') === 'true';
     const idempotencyRef = db.collection('Companies').doc(cc).collection('IdempotentKeys').doc(idempotencyKey);
-    
+
     const body = await req.json();
     const { actionType, targetCollection, docId, data, storageUrls } = body;
 
@@ -47,168 +46,50 @@ export async function POST(req: NextRequest) {
     // 🚀 [Phase 7] 화이트리스트 기반 권한 검증 (동적 차단)
     const requiredPermission = COLLECTION_PERMISSION_MAP[targetCollection];
     if (!requiredPermission) {
-      // 화이트리스트에 없는 컬렉션 접근 시도 (해킹 또는 미지원)
-      return NextResponse.json({ error: `Permission Denied: Collection ${targetCollection} is not allowed for universal sync` }, { status: 403 });
+      return NextResponse.json(
+        { error: `Permission Denied: Collection ${targetCollection} is not allowed for universal sync` },
+        { status: 403 }
+      );
     }
 
     // [Phase 4] 매트릭스 기반 권한 검증 (DB에서 실제 확인)
-    const hasAccess = role === 'master' || role === 'ceo'
-      ? true
-      : await checkWritePermission(uid, cc, requiredPermission as keyof UserPermissions, db);
+    const hasAccess =
+      role === 'master' || role === 'ceo'
+        ? true
+        : await checkWritePermission(uid, cc, requiredPermission as keyof UserPermissions, db);
 
     if (!hasAccess) {
       // 🚀 고아 Storage URL 구출: Storage 업로드는 성공했으나 여기서 403 거절될 경우
       if (storageUrls && storageUrls.length > 0) {
-         // DLQ에 보존
-         await db.collection("System_DLQ").add({
-           original_collection: targetCollection,
-           payload_data: data,
-           error_message: "Permission Denied at Universal Sync Route",
-           orphaned_storage_urls: storageUrls,
-           user_uid: uid,
-           company_code: cc,
-           attempted_at: FieldValue.serverTimestamp()
-         });
+        await db.collection('System_DLQ').add({
+          original_collection: targetCollection,
+          payload_data: data,
+          error_message: 'Permission Denied at Universal Sync Route',
+          orphaned_storage_urls: storageUrls,
+          user_uid: uid,
+          company_code: cc,
+          attempted_at: FieldValue.serverTimestamp(),
+        });
       }
-      return NextResponse.json({ error: "Permission Denied: Insufficient dynamic privileges" }, { status: 403 });
+      return NextResponse.json({ error: 'Permission Denied: Insufficient dynamic privileges' }, { status: 403 });
     }
 
-    const result = await db.runTransaction(async (transaction) => {
-      // 중복 요청 확인
-      const ikeyDoc = await transaction.get(idempotencyRef);
-      if (ikeyDoc.exists) {
-        // [Phase 5] isOfflineSync면 바이패스 또는 5분 TTL 점검
-        if (!isOfflineSync) {
-           const data = ikeyDoc.data();
-           const now = Date.now();
-           const created_at = data?.created_at?.toMillis ? data.created_at.toMillis() : 0;
-           if (now - created_at < 300000) {
-             throw new Error(JSON.stringify({ message: 'Already processed', id: data?.id || docId }));
-           }
-        } else {
-           // 오프라인 큐는 무조건 통과 (대조 안 함) -> 단, 상태가 PROCESSING이면 충돌 방어
-           if (ikeyDoc.data()?.status === 'PROCESSING') {
-             throw new Error('PROCESSING_COLLISION');
-           }
-        }
-      }
-
-      // 락(Lock)
-      transaction.set(idempotencyRef, {
-        status: 'PROCESSING',
-        created_at: FieldValue.serverTimestamp(),
-        api: 'universal-sync',
-        uid
-      });
-
-      let targetRef: DocumentReference;
-      let finalDocId = docId;
-
-      if (actionType === 'CREATE') {
-        if (docId) {
-          targetRef = db.collection('Companies').doc(cc).collection(targetCollection).doc(docId);
-        } else {
-          targetRef = db.collection('Companies').doc(cc).collection(targetCollection).doc();
-          finalDocId = targetRef.id;
-        }
-        transaction.set(targetRef, {
-          ...data,
-          created_at: FieldValue.serverTimestamp(),
-          created_by: uid,
-        });
-        
-        logAuditAction(transaction, db, {
-          company_code: cc,
-          branchCode: branch_code || 'HQ',
-          uid,
-          name: name || 'Unknown',
-          rank: position_name || '사원',
-          module: targetCollection,
-          action: 'CREATE',
-          documentId: finalDocId,
-          afterData: data
-        });
-        
-      } else if (actionType === 'UPDATE' && docId) {
-        targetRef = db.collection('Companies').doc(cc).collection(targetCollection).doc(docId);
-        const currentDoc = await transaction.get(targetRef);
-        const beforeData = currentDoc.exists ? currentDoc.data() : {};
-        
-        transaction.update(targetRef, {
-          ...data,
-          updated_at: FieldValue.serverTimestamp()
-        });
-        
-        logAuditAction(transaction, db, {
-          company_code: cc,
-          branchCode: branch_code || 'HQ',
-          uid,
-          name: name || 'Unknown',
-          rank: position_name || '사원',
-          module: targetCollection,
-          action: 'UPDATE',
-          documentId: finalDocId,
-          beforeData: beforeData,
-          afterData: data
-        });
-        
-      } else if (actionType === 'SET' && docId) {
-        targetRef = db.collection('Companies').doc(cc).collection(targetCollection).doc(docId);
-        const currentDoc = await transaction.get(targetRef);
-        const beforeData = currentDoc.exists ? currentDoc.data() : {};
-        
-        transaction.set(targetRef, {
-          ...data,
-          updated_at: FieldValue.serverTimestamp()
-        }, { merge: true });
-        
-        logAuditAction(transaction, db, {
-          company_code: cc,
-          branchCode: branch_code || 'HQ',
-          uid,
-          name: name || 'Unknown',
-          rank: position_name || '사원',
-          module: targetCollection,
-          action: currentDoc.exists ? 'UPDATE' : 'CREATE',
-          documentId: finalDocId,
-          beforeData: currentDoc.exists ? beforeData : undefined,
-          afterData: data
-        });
-        
-      } else if (actionType === 'DELETE' && docId) {
-        targetRef = db.collection('Companies').doc(cc).collection(targetCollection).doc(docId);
-        const currentDoc = await transaction.get(targetRef);
-        const beforeData = currentDoc.exists ? currentDoc.data() : {};
-        
-        transaction.delete(targetRef);
-        
-        logAuditAction(transaction, db, {
-          company_code: cc,
-          branchCode: branch_code || 'HQ',
-          uid,
-          name: name || 'Unknown',
-          rank: position_name || '사원',
-          module: targetCollection,
-          action: 'DELETE',
-          documentId: finalDocId,
-          beforeData: beforeData
-        });
-        
-      } else {
-        throw new Error('Invalid actionType or missing docId for UPDATE/SET/DELETE');
-      }
-
-      // 성공 후 락 완료
-      transaction.update(idempotencyRef, {
-        status: 'COMPLETED',
-        id: finalDocId
-      });
-
-      return { success: true, id: finalDocId };
+    const result = await executeUniversalSync({
+      db,
+      cc,
+      branch_code,
+      uid,
+      name,
+      position_name,
+      actionType,
+      targetCollection,
+      docId,
+      data,
+      idempotencyRef,
+      isOfflineSync,
     });
 
     return NextResponse.json(result);
-
   } catch (error: any) {
     console.error('Universal Sync API error:', error);
     if (error.message.startsWith('{') && error.message.includes('Already processed')) {
