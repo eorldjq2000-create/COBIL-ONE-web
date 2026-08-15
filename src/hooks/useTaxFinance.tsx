@@ -1,42 +1,20 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { db } from "@/lib/firebase";
-import { collection, query, onSnapshot, orderBy, addDoc, serverTimestamp } from "firebase/firestore";
-import { safeOnSnapshot } from "@/utils/firestoreUtils";
 import { toast } from "react-hot-toast";
+import { TaxInvoice, CardTransaction } from "./tax-finance/types";
+import { useApiConfigState } from "./tax-finance/useApiConfigState";
+import { useTaxSubscriptions } from "./tax-finance/useTaxSubscriptions";
 
-export interface TaxInvoice {
-  id: string;
-  date: string;
-  type: string;
-  client: string;
-  supply_amount: number;
-  tax_amount: number;
-  status: string;
-  app_no: string;
-}
-
-export interface CardTransaction {
-  id: string;
-  card_no: string;
-  approved_at: string;
-  merchant_name: string;
-  amount: number;
-  deductibleStatus?: 'DEDUCTIBLE' | 'NON_DEDUCTIBLE';
-  categoryRecommendation?: string;
-}
+export type { TaxInvoice, CardTransaction };
 
 export function useTaxFinance() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
 
   const [activeTab, setActiveTab] = useState<'vat' | 'scraping'>('vat');
-  const [taxInvoices, setTaxInvoices] = useState<TaxInvoice[]>([]);
-  const [cardLogs, setCardLogs] = useState<CardTransaction[]>([]);
-  const [loading, setLoading] = useState(true);
   const [isScraping, setIsScraping] = useState(false);
 
   // 모달 상태
@@ -47,104 +25,11 @@ export function useTaxFinance() {
   const [supplyAmount, setSupplyAmount] = useState<number | "">("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // 글로벌 & 테넌트 API 연동 상태
-  const [isPopbillEnabled, setIsPopbillEnabled] = useState(false);
-  const [isCodefCardEnabled, setIsCodefCardEnabled] = useState(false);
+  // 0. 글로벌 & 테넌트 API 연동 상태
+  const { isPopbillEnabled, isCodefCardEnabled } = useApiConfigState(appUser?.company_code);
 
-  // 0. API 글로벌/테넌트 상태 구독 (Fallback 구조)
-  useEffect(() => {
-    let globalUnsub = () => {};
-    let tenantUnsub = () => {};
-
-    import("firebase/firestore").then(({ doc, onSnapshot }) => {
-      let globalPopbill = false;
-      let globalCodef = false;
-
-      // 1. 글로벌 설정 감시
-      globalUnsub = safeOnSnapshot(doc(db, "system_config", "global_apis"), (snapshot) => {
-        if (snapshot.exists()) {
-          const data = snapshot.data();
-          globalPopbill = data.tax_invoice_enabled ?? false;
-          globalCodef = data.card_enabled ?? false;
-          setIsPopbillEnabled(globalPopbill);
-          setIsCodefCardEnabled(globalCodef);
-        }
-      }, "Global APIs Config");
-
-      // 2. 테넌트(회사)별 설정 감시 (있으면 글로벌 설정 덮어쓰기)
-      if (appUser?.company_code) {
-        tenantUnsub = safeOnSnapshot(doc(db, "Companies", appUser.company_code, "config", "apis"), (snapshot) => {
-          if (snapshot.exists()) {
-            const data = snapshot.data();
-            // 테넌트 설정이 우선 (만약 값이 없다면 글로벌 Fallback)
-            setIsPopbillEnabled(data.tax_invoice_enabled ?? globalPopbill);
-            setIsCodefCardEnabled(data.card_enabled ?? globalCodef);
-          } else {
-            // 테넌트 설정 문서가 아예 없으면 글로벌 설정 따름
-            setIsPopbillEnabled(globalPopbill);
-            setIsCodefCardEnabled(globalCodef);
-          }
-        }, "Tenant APIs Config");
-      }
-    });
-
-    return () => {
-      globalUnsub();
-      tenantUnsub();
-    };
-  }, [appUser?.company_code]);
-
-  // 1. TaxInvoices 실시간 구독
-  useEffect(() => {
-    if (!appUser?.company_code) {
-      setLoading(false);
-      return;
-    }
-    const q = query(
-      collection(db, "Companies", appUser.company_code, "TaxInvoices"),
-      orderBy("created_at", "desc")
-    );
-
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const docs = snapshot.docs.map(d => ({ id: d.id, ...d.data() as TaxInvoice }));
-      setTaxInvoices(docs);
-      setLoading(false);
-    }, (err) => {
-      console.error("TaxInvoices sync error:", err);
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
-  }, [appUser?.company_code]);
-
-  // 2. CardTransactions 실시간 구독
-  useEffect(() => {
-    if (!appUser?.company_code) return;
-    const q = query(
-      collection(db, "Companies", appUser.company_code, "CardTransactions"),
-      orderBy("created_at", "desc")
-    );
-
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const docs = snapshot.docs.map(d => {
-        const data = d.data();
-        const merchant = data.merchant_name || "";
-        const isDeductible = !merchant.includes("스타벅스") && !merchant.includes("김밥천국");
-        return {
-          id: d.id,
-          card_no: data.card_no || "9401-****-****-0000",
-          approved_at: data.approved_at || new Date().toISOString().replace("T", " ").substring(0, 19),
-          merchant_name: merchant || "일반 가맹점",
-          amount: Number(data.amount || 0),
-          deductibleStatus: isDeductible ? 'DEDUCTIBLE' : 'NON_DEDUCTIBLE',
-          categoryRecommendation: isDeductible ? '복리후생비(손금인정)' : '사적경비(불공제 대상)'
-        } as CardTransaction;
-      });
-      setCardLogs(docs);
-    }, (err) => console.error("CardTransactions sync error:", err));
-
-    return () => unsubscribe();
-  }, [appUser?.company_code]);
+  // 1 & 2. Firestore 실시간 구독 (TaxInvoices & CardTransactions)
+  const { taxInvoices, cardLogs, loading } = useTaxSubscriptions(appUser?.company_code);
 
   // 세금계산서 발급 등록
   const handleCreateTaxInvoice = async (e: React.FormEvent) => {
@@ -195,14 +80,9 @@ export function useTaxFinance() {
   const handleRunScraping = async () => {
     setIsScraping(true);
     try {
-      // 향후 실제 API 호출 로직으로 교체될 부분 (현재는 고의로 에러 발생 시뮬레이션)
       await new Promise(resolve => setTimeout(resolve, 1500));
-      
       // 임시로 무조건 에러를 뿜어서 수동 유도 팝업을 테스트하도록 함
       throw new Error("Scraping API not fully implemented yet");
-      
-      // setIsScraping(false);
-      // toast.success(t('국세청 Hometax & 카드사 수집이 완료되었습니다.'));
     } catch (error) {
       setIsScraping(false);
       toast((toastInstance) => (

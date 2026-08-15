@@ -1,57 +1,19 @@
 import { useState, useEffect } from 'react';
 import { db } from '@/lib/firebase';
-import { collection, query, onSnapshot, doc, setDoc, updateDoc, deleteDoc, Timestamp, orderBy } from 'firebase/firestore';
+import { collection, query, onSnapshot, doc, orderBy } from 'firebase/firestore';
 import { useAuth } from '@/contexts/AuthContext';
+import {
+  JobTemplate,
+  JobPosting,
+  Candidate,
+  createRecruitingTemplate,
+  createRecruitingPosting,
+  updateRecruitingCandidateStage,
+  closeRecruitingPosting,
+  updateRecruitingPosting
+} from './recruiting/recruitingAtsActions';
 
-export interface JobTemplate {
-  id: string;
-  name: string;
-  questions: {
-    id: string;
-    type: 'text' | 'longtext' | 'multiple_choice';
-    question: string;
-    isRequired: boolean;
-  }[];
-  // eslint-disable-next-line no-restricted-syntax -- Firestore JobTemplates timestamp schema
-  createdAt: any;
-}
-
-export interface JobPosting {
-  id: string;
-  title: string;
-  position: string;
-  minPay?: number;
-  maxPay?: number;
-  isComplianceChecked: boolean;
-  templateId?: string;
-  publicToken?: string;
-  formSnapshot?: any[];
-  status: 'ACTIVE' | 'CLOSED';
-  deadline: string | null;
-  experienceLevel: string[];
-  education: string;
-  employmentType: string;
-  salaryDesc: string;
-  location: string;
-  // eslint-disable-next-line no-restricted-syntax -- Firestore JobPostings timestamp schema
-  createdAt: any;
-}
-
-export interface Candidate {
-  id: string;
-  name: string;
-  email: string;
-  phone: string;
-  stage: 'APPLIED' | 'SCREENING' | 'INTERVIEW' | 'HIRED' | 'REJECTED';
-  talentPoolConsent: boolean;
-  aiScore?: number;
-  aiDecisionLog?: string;
-  customAnswers?: Record<string, string>;
-  resumeUrl?: string;
-  photoUrl?: string;
-  appliedAt: any;
-  dataRetentionDaysLeft?: number;
-}
+export type { JobTemplate, JobPosting, Candidate };
 
 export function useRecruitingAts() {
   const { appUser } = useAuth();
@@ -91,8 +53,6 @@ export function useRecruitingAts() {
     const unsubPostings = onSnapshot(qPostings, (snap) => {
       const posts = snap.docs.map(d => ({ id: d.id, ...d.data() } as JobPosting));
       setPostings(posts);
-      
-      // Auto-select first posting if none is selected
       setLoading(false);
     });
 
@@ -102,8 +62,6 @@ export function useRecruitingAts() {
       unsubCompany();
     };
   }, [company_code]); 
-
-
 
   // 2. Fetch Candidates for Selected Posting
   useEffect(() => {
@@ -143,102 +101,23 @@ export function useRecruitingAts() {
 
   // Actions via Serverless API (Zero-Trust)
   const createTemplate = async (templateName: string, questions: JobTemplate['questions']) => {
-    if (!company_code) return;
-    try {
-      const res = await fetch('/api/hr/recruiting', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'CREATE_TEMPLATE',
-          payload: { templateName, questions }
-        })
-      });
-      if (!res.ok) throw new Error('Failed to create template');
-    } catch (err) {
-      console.error(err);
-      alert('템플릿 생성 실패');
-    }
+    await createRecruitingTemplate(company_code, templateName, questions);
   };
 
   const createPosting = async (data: Partial<JobPosting>) => {
-    if (!company_code) return;
-    
-    let formSnapshot = [];
-    if (data.templateId) {
-      const tpl = templates.find(t => t.id === data.templateId);
-      if (tpl) formSnapshot = tpl.questions;
-    }
-
-    try {
-      const res = await fetch('/api/hr/recruiting', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'CREATE_POSTING',
-          payload: { data: { ...data, formSnapshot } }
-        })
-      });
-      if (!res.ok) throw new Error('Failed to create posting');
-      const json = await res.json();
-      if (json.id) setSelectedPostingId(json.id);
-    } catch (err) {
-      console.error(err);
-      alert('채용 공고 생성 실패');
-    }
+    await createRecruitingPosting(company_code, data, templates, (newId) => setSelectedPostingId(newId));
   };
 
   const updateCandidateStage = async (candidateId: string, newStage: Candidate['stage'], aiLog?: string) => {
-    if (!company_code || !selectedPostingId) return;
-    try {
-      const res = await fetch('/api/hr/recruiting', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'UPDATE_CANDIDATE_STAGE',
-          payload: { postingId: selectedPostingId, candidateId, stage: newStage, aiDecisionLog: aiLog }
-        })
-      });
-      if (!res.ok) throw new Error('Failed to update stage');
-    } catch (err) {
-      console.error(err);
-      alert('상태 변경 실패');
-    }
+    await updateRecruitingCandidateStage(company_code, selectedPostingId, candidateId, newStage, aiLog);
   };
 
   const closePosting = async (postingId: string, publicToken?: string) => {
-    if (!company_code) return;
-    try {
-      const res = await fetch('/api/hr/recruiting', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'CLOSE_POSTING',
-          payload: { postingId, token: publicToken }
-        })
-      });
-      if (!res.ok) throw new Error('Failed to close posting');
-    } catch (err) {
-      console.error(err);
-      alert('공고 마감 실패');
-    }
+    await closeRecruitingPosting(company_code, postingId, publicToken);
   };
 
   const updatePosting = async (postingId: string, data: any, publicToken?: string) => {
-    if (!company_code) return;
-    try {
-      const res = await fetch('/api/hr/recruiting', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'UPDATE_POSTING',
-          payload: { postingId, data, token: publicToken }
-        })
-      });
-      if (!res.ok) throw new Error('Failed to update posting');
-    } catch (err) {
-      console.error(err);
-      alert('공고 수정 실패');
-    }
+    await updateRecruitingPosting(company_code, postingId, data, publicToken);
   };
 
   return {
