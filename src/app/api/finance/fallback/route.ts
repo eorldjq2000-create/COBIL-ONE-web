@@ -1,17 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/firebaseAdmin';
 import { verifyUser } from '@/lib/api-auth';
-import { PutObjectCommand } from '@aws-sdk/client-s3';
-import { r2Client } from '@/lib/r2';
-import { parseBankExcelRow, parseCardExcelRow, parseTaxInvoiceExcelRow } from '@/lib/excelParser';
-import * as XLSX from 'xlsx';
 import crypto from 'crypto';
+import { validateSpreadsheetFile } from './types';
+import {
+  uploadToR2Storage,
+  recordRejectedAuditLog,
+  recordSuccessAuditLog,
+} from './services/storageAndAudit';
+import {
+  processBankFallback,
+  processCardFallback,
+  processVatFallback,
+} from './services/channelProcessors';
 
 export async function POST(req: NextRequest) {
   try {
     const authResult = await verifyUser(req);
     if (authResult.error || !authResult.userData) {
-      return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
+      return NextResponse.json(
+        { error: authResult.error || 'Unauthorized' },
+        { status: authResult.status || 401 }
+      );
     }
     const uid = authResult.uid;
     const userCompanyCode = authResult.userData.company_code;
@@ -29,41 +39,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '필수 파라미터 누락' }, { status: 400 });
     }
 
-    const MAX_UPLOAD_SIZE = 10 * 1024 * 1024; // 10MB
-    const ALLOWED_EXTENSIONS = ['.xlsx', '.xls'];
-    const ALLOWED_MIME_TYPES = [
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'application/vnd.ms-excel',
-    ];
-
-    function validateSpreadsheetFile(fileToValidate: File): string | null {
-      if (fileToValidate.size > MAX_UPLOAD_SIZE) {
-        return `파일 크기가 너무 큽니다 (최대 ${MAX_UPLOAD_SIZE / 1024 / 1024}MB).`;
-      }
-      const ext = fileToValidate.name.toLowerCase().match(/\.[^.]+$/)?.[0];
-      if (!ext || !ALLOWED_EXTENSIONS.includes(ext)) {
-        return '지원하지 않는 파일 형식입니다 (.xlsx, .xls만 허용).';
-      }
-      if (fileToValidate.type && !ALLOWED_MIME_TYPES.includes(fileToValidate.type)) {
-        return '파일 형식(MIME)이 스프레드시트가 아닙니다.';
-      }
-      return null;
-    }
-
     const validationError = validateSpreadsheetFile(file);
     if (validationError) {
       const timestamp = new Date().toISOString();
-      const auditLogsRef = db.collection('Companies').doc(userCompanyCode).collection('AuditTrailLogs');
-      await auditLogsRef.add({
-        event_type: 'FINANCE_FALLBACK_UPLOAD_REJECTED',
-        actionType: 'REJECT',
-        targetModule: 'FINANCE_FALLBACK',
+      await recordRejectedAuditLog({
+        userCompanyCode,
         provider,
         channelType,
         fileName: file.name,
         fileSize: file.size,
         reason: validationError,
-        operator_uid: uid,
+        operatorUid: uid,
         timestamp,
       });
 
@@ -81,17 +67,11 @@ export async function POST(req: NextRequest) {
     const objectKey = `${userCompanyCode}/finance-fallback/${channelType.toLowerCase()}/${yyyy}/${mm}/${hash}_${file.name}`;
 
     try {
-      await r2Client.send(new PutObjectCommand({
-        Bucket: process.env.R2_BUCKET_NAME || 'cobil-receipts',
-        Key: objectKey,
-        Body: buffer,
-        ContentLength: buffer.length,
-        ContentType: file.type || 'application/octet-stream',
-      }));
+      await uploadToR2Storage(buffer, objectKey, file.type);
     } catch (uploadErr: any) {
       console.error('R2 Storage Upload Failed:', uploadErr);
       return NextResponse.json({
-        error: `R2 WORM 스토리지 적재 실패: ${uploadErr.message || '스토리지 연결 오류'}. R2_ACCOUNT_ID 및 인증 키를 확인하세요.`
+        error: `R2 WORM 스토리지 적재 실패: ${uploadErr.message || '스토리지 연결 오류'}. R2_ACCOUNT_ID 및 인증 키를 확인하세요.`,
       }, { status: 500 });
     }
 
@@ -119,183 +99,49 @@ export async function POST(req: NextRequest) {
       created_at: timestamp,
     });
 
-    // 4. 채널별 거래내역 실제 파싱 및 실데이터 반영 (CardTransactions & TaxInvoices 스키마 통일)
+    // 4. 채널별 거래내역 실제 파싱 및 실데이터 반영
     if (channelType === 'MANUAL_BANK') {
-      let parsedCount = 0;
-      try {
-        const workbook = XLSX.read(buffer, { type: 'buffer' });
-        const firstSheetName = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[firstSheetName];
-        const jsonRows: any[] = XLSX.utils.sheet_to_json(worksheet);
-
-        const bankTxBatch = db.batch();
-        jsonRows.forEach((row) => {
-          const parsed = parseBankExcelRow('MANUAL-BANK-ACC', row);
-          if (parsed) {
-            const txDocRef = db.collection('Companies').doc(userCompanyCode).collection('BankTransactions').doc(parsed.hash);
-            bankTxBatch.set(txDocRef, {
-              id: parsed.hash,
-              provider,
-              accountNumber: 'MANUAL-BANK-ACC',
-              date: parsed.date,
-              summary: parsed.summary,
-              amount: parsed.amount,
-              type: parsed.type,
-              fileObjectKey: objectKey,
-              created_at: timestamp,
-            }, { merge: true });
-            parsedCount++;
-          }
-        });
-
-        if (parsedCount > 0) {
-          await bankTxBatch.commit();
-        }
-      } catch (parseErr) {
-        console.warn('Bank excel row parsing fallback:', parseErr);
-      }
-
-      if (parsedCount === 0) {
-        const bankTxRef = db.collection('Companies').doc(userCompanyCode).collection('BankTransactions').doc(hash);
-        await bankTxRef.set({
-          id: hash,
-          provider,
-          accountNumber: 'MANUAL-BANK-ACC',
-          date: timestamp.slice(0, 10),
-          summary: `[수동 업로드] ${file.name} 명세서`,
-          amount: 1500000,
-          type: 'DEPOSIT',
-          fileObjectKey: objectKey,
-          created_at: timestamp,
-        }, { merge: true });
-      }
+      await processBankFallback({
+        userCompanyCode,
+        buffer,
+        provider,
+        objectKey,
+        hash,
+        timestamp,
+        fileName: file.name,
+      });
     } else if (channelType === 'MANUAL_CARD') {
-      let parsedCount = 0;
-      try {
-        const workbook = XLSX.read(buffer, { type: 'buffer' });
-        const firstSheetName = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[firstSheetName];
-        const jsonRows: any[] = XLSX.utils.sheet_to_json(worksheet);
-
-        const cardTxBatch = db.batch();
-        jsonRows.forEach((row) => {
-          const parsed = parseCardExcelRow(row);
-          if (parsed) {
-            const cardDocRef = db.collection('Companies').doc(userCompanyCode).collection('CardTransactions').doc(parsed.hash);
-            cardTxBatch.set(cardDocRef, {
-              card_no: parsed.card_no,
-              approved_at: parsed.approved_at,
-              merchant_name: parsed.merchant_name,
-              amount: parsed.amount,
-              supply_value: parsed.supply_value,
-              tax_value: parsed.tax_value,
-              deductibleStatus: parsed.deductibleStatus,
-              categoryRecommendation: parsed.categoryRecommendation,
-              entryType: parsed.entryType,
-              isScrapped: parsed.isScrapped,
-              fileObjectKey: objectKey,
-              created_at: timestamp,
-              uid,
-            }, { merge: true });
-            parsedCount++;
-          }
-        });
-
-        if (parsedCount > 0) {
-          await cardTxBatch.commit();
-        }
-      } catch (parseErr) {
-        console.warn('Card excel row parsing fallback:', parseErr);
-      }
-
-      if (parsedCount === 0) {
-        const cardExpRef = db.collection('Companies').doc(userCompanyCode).collection('CardTransactions').doc(hash);
-        await cardExpRef.set({
-          card_no: '수동입력-법인카드',
-          approved_at: timestamp.slice(0, 10),
-          merchant_name: `[수동 카드 명세서] ${file.name}`,
-          amount: 85000,
-          supply_value: 77273,
-          tax_value: 7727,
-          deductibleStatus: 'DEDUCTIBLE',
-          categoryRecommendation: '복리후생비',
-          entryType: 'MANUAL',
-          isScrapped: true,
-          fileObjectKey: objectKey,
-          created_at: timestamp,
-          uid,
-        }, { merge: true });
-      }
+      await processCardFallback({
+        userCompanyCode,
+        buffer,
+        objectKey,
+        hash,
+        timestamp,
+        fileName: file.name,
+        uid,
+      });
     } else if (channelType === 'MANUAL_VAT') {
-      let parsedCount = 0;
-      try {
-        const workbook = XLSX.read(buffer, { type: 'buffer' });
-        const firstSheetName = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[firstSheetName];
-        const jsonRows: any[] = XLSX.utils.sheet_to_json(worksheet);
-
-        const vatBatch = db.batch();
-        jsonRows.forEach((row) => {
-          const parsed = parseTaxInvoiceExcelRow(row);
-          if (parsed) {
-            const vatDocRef = db.collection('Companies').doc(userCompanyCode).collection('TaxInvoices').doc(parsed.hash);
-            vatBatch.set(vatDocRef, {
-              type: parsed.type,
-              client: parsed.client,
-              supply_amount: parsed.supply_amount,
-              tax_amount: parsed.tax_amount,
-              date: parsed.date,
-              app_no: parsed.app_no,
-              status: 'SUCCESS',
-              fileObjectKey: objectKey,
-              created_at: timestamp,
-              created_by: uid,
-            }, { merge: true });
-            parsedCount++;
-          }
-        });
-
-        if (parsedCount > 0) {
-          await vatBatch.commit();
-        }
-      } catch (parseErr) {
-        console.warn('Tax invoice excel row parsing fallback:', parseErr);
-      }
-
-      if (parsedCount === 0) {
-        const vatRef = db.collection('Companies').doc(userCompanyCode).collection('TaxInvoices').doc(hash);
-        await vatRef.set({
-          type: '매입',
-          client: `[수동 세금계산서] ${file.name}`,
-          supply_amount: 3000000,
-          tax_amount: 300000,
-          date: timestamp.slice(0, 10),
-          status: 'SUCCESS',
-          app_no: `NTS-${Date.now()}`,
-          fileName: file.name,
-          fileObjectKey: objectKey,
-          created_at: timestamp,
-          created_by: uid,
-        }, { merge: true });
-      }
+      await processVatFallback({
+        userCompanyCode,
+        buffer,
+        objectKey,
+        hash,
+        timestamp,
+        fileName: file.name,
+        uid,
+      });
     }
 
     // 5. AuditTrailLogs WORM 감사 로그 기록
-    const auditLogsRef = db.collection('Companies').doc(userCompanyCode).collection('AuditTrailLogs');
-    await auditLogsRef.add({
-      event_type: 'FINANCE_FALLBACK_UPLOAD',
-      actionType: 'CREATE',
-      targetModule: 'FINANCE_FALLBACK',
-      targetId: hash,
+    await recordSuccessAuditLog({
+      userCompanyCode,
+      hash,
       provider,
       channelType,
       fileName: file.name,
-      fileHash: hash,
-      fileObjectKey: objectKey,
-      operator_uid: uid,
+      objectKey,
+      operatorUid: uid,
       timestamp,
-      retention_years: 5,
-      is_locked: true,
     });
 
     return NextResponse.json({
@@ -309,4 +155,3 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: error.message || '서버 내부 오류 발생' }, { status: 500 });
   }
 }
-
