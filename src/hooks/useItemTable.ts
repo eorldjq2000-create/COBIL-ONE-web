@@ -8,6 +8,8 @@ import { useOfflineDispatcher } from "./useOfflineDispatcher";
 import { collection, query, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useItemTableActions } from "./item/useItemTableActions";
+export type EditableItemField = "quantity" | "safety_stock" | "max_stock" | "expiration_date" | "price" | "target_client" | "sku_code";
+
 export function useItemTable(listId: string, folderId: string) {
   const { appUser } = useAuth();
   const company_code = appUser?.company_code;
@@ -32,7 +34,7 @@ export function useItemTable(listId: string, folderId: string) {
   }, [company_code]);
   // Inline Edit
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editField, setEditField] = useState<"quantity" | "safety_stock" | "max_stock" | "expiration_date" | "price" | "target_client" | "sku_code" | null>(null);
+  const [editField, setEditField] = useState<EditableItemField | null>(null);
   const [editValue, setEditValue] = useState<string>("");
   const inputRef = useRef<HTMLInputElement>(null);
   // New Item

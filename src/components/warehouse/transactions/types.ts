@@ -1,5 +1,10 @@
 export type TransactionFilterType = 'ALL' | 'IN' | 'OUT' | 'PRODUCTION'
 
+export interface WarehouseListOption {
+  list_id: string
+  list_name: string
+}
+
 export function formatKstTimestamp(timestamp: any) {
   if (!timestamp) return '-'
   try {
