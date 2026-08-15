@@ -1,0 +1,196 @@
+import { getAdminDb } from '@/lib/firebase-admin';
+import { FieldValue } from 'firebase-admin/firestore';
+import { WRITE_PERMISSION_KEYS } from '@/utils/permissions';
+import { logWORMEvent } from '@/lib/audit/wormLogger';
+import { checkDepartmentPermission } from './permissionHelper';
+
+interface AuthContext {
+  authUid: string;
+  company_code: string;
+  userRole?: string;
+  userRank?: string;
+  userBranch?: string;
+}
+
+export async function handleCreateDepartment(body: any, ctx: AuthContext) {
+  const { dept_name, branch, head_uid, executive_uid, allowed_modules } = body;
+  if (!dept_name || !branch) {
+    return { status: 400, data: { error: 'dept_name and branch are required' } };
+  }
+
+  if (allowed_modules !== undefined && Array.isArray(allowed_modules)) {
+    const invalidKey = allowed_modules.find((key: string) => !WRITE_PERMISSION_KEYS.has(key as any));
+    if (invalidKey) {
+      return { status: 400, data: { error: `유효하지 않은 허용 모듈 키입니다: ${invalidKey}` } };
+    }
+  }
+
+  const permCheck = checkDepartmentPermission(ctx.userRole, ctx.userRank, ctx.userBranch, branch);
+  if (!permCheck.allowed) {
+    return { status: 403, data: { error: permCheck.reason } };
+  }
+
+  const db = getAdminDb();
+  const deptsColRef = db.collection('Companies').doc(ctx.company_code).collection('Departments');
+  const newDocRef = deptsColRef.doc();
+  const member_uids = head_uid ? [head_uid] : [];
+
+  const newDeptData = {
+    dept_name: dept_name.trim(),
+    branch,
+    head_uid: head_uid || null,
+    executive_uid: executive_uid || null,
+    member_uids,
+    allowed_modules: Array.isArray(allowed_modules) ? allowed_modules : [],
+    created_by: ctx.authUid,
+    created_at: new Date().toISOString(),
+  };
+
+  await newDocRef.set(newDeptData);
+
+  if (head_uid) {
+    const userDoc = await db.collection('Users').doc(head_uid).get();
+    if (userDoc.exists) {
+      const uData = userDoc.data()!;
+      const existingDeptIds: string[] = Array.isArray(uData.dept_ids)
+        ? uData.dept_ids
+        : uData.dept_id
+        ? [uData.dept_id]
+        : [];
+      const nextDeptIds = Array.from(new Set([...existingDeptIds, newDocRef.id]));
+      await db.collection('Users').doc(head_uid).update({
+        dept_ids: nextDeptIds,
+        dept_id: FieldValue.delete(),
+      });
+    }
+  }
+
+  await logWORMEvent({
+    company_code: ctx.company_code,
+    operator_uid: ctx.authUid,
+    actionType: 'CREATE',
+    targetModule: 'Departments',
+    targetId: newDocRef.id,
+    changesBefore: null,
+    changesAfter: newDeptData,
+  });
+
+  return { status: 200, data: { success: true, dept_id: newDocRef.id } };
+}
+
+export async function handleUpdateDepartment(body: any, ctx: AuthContext) {
+  const { dept_id, dept_name, head_uid, executive_uid, allowed_modules } = body;
+  if (!dept_id) {
+    return { status: 400, data: { error: 'dept_id is required' } };
+  }
+
+  if (allowed_modules !== undefined && Array.isArray(allowed_modules)) {
+    const invalidKey = allowed_modules.find((key: string) => !WRITE_PERMISSION_KEYS.has(key as any));
+    if (invalidKey) {
+      return { status: 400, data: { error: `유효하지 않은 허용 모듈 키입니다: ${invalidKey}` } };
+    }
+  }
+
+  const db = getAdminDb();
+  const deptDocRef = db.collection('Companies').doc(ctx.company_code).collection('Departments').doc(dept_id);
+  const deptDoc = await deptDocRef.get();
+  if (!deptDoc.exists) {
+    return { status: 404, data: { error: '부서를 찾을 수 없습니다.' } };
+  }
+
+  const deptData = deptDoc.data()!;
+  const targetBranch = deptData.branch;
+
+  const permCheck = checkDepartmentPermission(ctx.userRole, ctx.userRank, ctx.userBranch, targetBranch);
+  if (!permCheck.allowed) {
+    return { status: 403, data: { error: permCheck.reason } };
+  }
+
+  const updateData: Record<string, any> = {};
+  if (dept_name !== undefined) updateData.dept_name = dept_name.trim();
+  if (head_uid !== undefined) updateData.head_uid = head_uid || null;
+  if (executive_uid !== undefined) updateData.executive_uid = executive_uid || null;
+  if (allowed_modules !== undefined && Array.isArray(allowed_modules)) {
+    updateData.allowed_modules = allowed_modules;
+  }
+
+  await deptDocRef.set(updateData, { merge: true });
+
+  if (head_uid) {
+    const currentMembers: string[] = deptData.member_uids || [];
+    if (!currentMembers.includes(head_uid)) {
+      await deptDocRef.set({ member_uids: [...currentMembers, head_uid] }, { merge: true });
+    }
+
+    const userDoc = await db.collection('Users').doc(head_uid).get();
+    if (userDoc.exists) {
+      const uData = userDoc.data()!;
+      const existingDeptIds: string[] = Array.isArray(uData.dept_ids)
+        ? uData.dept_ids
+        : uData.dept_id
+        ? [uData.dept_id]
+        : [];
+      const nextDeptIds = Array.from(new Set([...existingDeptIds, dept_id]));
+      await db.collection('Users').doc(head_uid).update({
+        dept_ids: nextDeptIds,
+        dept_id: FieldValue.delete(),
+      });
+    }
+  }
+
+  const updatedDoc = await deptDocRef.get();
+
+  await logWORMEvent({
+    company_code: ctx.company_code,
+    operator_uid: ctx.authUid,
+    actionType: 'UPDATE',
+    targetModule: 'Departments',
+    targetId: dept_id,
+    changesBefore: deptData,
+    changesAfter: updatedDoc.data()!,
+  });
+
+  return { status: 200, data: { success: true } };
+}
+
+export async function handleUpdateAllowedModules(body: any, ctx: AuthContext) {
+  const { dept_id, allowed_modules } = body as { dept_id: string; allowed_modules: string[] };
+  if (!dept_id || !Array.isArray(allowed_modules)) {
+    return { status: 400, data: { error: 'dept_id and allowed_modules array are required' } };
+  }
+
+  const invalidKey = allowed_modules.find((key: string) => !WRITE_PERMISSION_KEYS.has(key as any));
+  if (invalidKey) {
+    return { status: 400, data: { error: `유효하지 않은 허용 모듈 키입니다: ${invalidKey}` } };
+  }
+
+  const db = getAdminDb();
+  const deptDocRef = db.collection('Companies').doc(ctx.company_code).collection('Departments').doc(dept_id);
+  const deptDoc = await deptDocRef.get();
+  if (!deptDoc.exists) {
+    return { status: 404, data: { error: '부서를 찾을 수 없습니다.' } };
+  }
+
+  const deptData = deptDoc.data()!;
+  const targetBranch = deptData.branch;
+
+  const permCheck = checkDepartmentPermission(ctx.userRole, ctx.userRank, ctx.userBranch, targetBranch);
+  if (!permCheck.allowed) {
+    return { status: 403, data: { error: permCheck.reason } };
+  }
+
+  await deptDocRef.update({ allowed_modules });
+  const updatedDoc = await deptDocRef.get();
+
+  await logWORMEvent({
+    company_code: ctx.company_code,
+    operator_uid: ctx.authUid,
+    actionType: 'UPDATE_ALLOWED_MODULES',
+    targetModule: 'Departments',
+    targetId: dept_id,
+    changesBefore: { allowed_modules: deptData.allowed_modules || [] },
+    changesAfter: { allowed_modules: updatedDoc.data()!.allowed_modules },
+  });
+
+  return { status: 200, data: { success: true } };
+}
