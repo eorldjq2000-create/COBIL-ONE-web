@@ -3,19 +3,12 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useApiClient } from "@/lib/apiClient";
-import { Plus, Lock, Calendar, Loader2, Award, CheckCircle } from "lucide-react";
+import { Plus, Award } from "lucide-react";
 import { toast } from "sonner";
+import MboPeriodCreateModal from "./mbo/MboPeriodCreateModal";
+import MboPeriodList, { MboPeriod } from "./mbo/MboPeriodList";
 
-export interface MboPeriod {
-  id: string;
-  name: string;
-  status: "OPEN" | "CLOSED";
-  start_date: string;
-  end_date: string;
-  created_by?: string;
-  created_at?: string;
-  closed_at?: string;
-}
+export type { MboPeriod };
 
 interface MboPeriodManagementSectionProps {
   isDirectorOrAbove: boolean;
@@ -157,146 +150,26 @@ export default function MboPeriodManagementSection({
       </div>
 
       <div className="p-5">
-        {isLoading ? (
-          <div className="flex items-center justify-center py-6 text-neutral-400 gap-2 text-xs">
-            <Loader2 className="w-4 h-4 animate-spin" />
-            <span>{t("평가기간 로딩 중...")}</span>
-          </div>
-        ) : periods.length === 0 ? (
-          <div className="py-6 text-center text-xs text-neutral-400">
-            {t("등록된 MBO 평가기간이 없습니다. 새로운 평가기간을 열어주세요.")}
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {periods.map((period) => (
-              <div
-                key={period.id}
-                className="p-4 border border-neutral-200 dark:border-neutral-800 rounded-xl flex items-center justify-between bg-white dark:bg-neutral-900"
-              >
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-sm text-neutral-800 dark:text-neutral-100">
-                      {period.name}
-                    </span>
-                    <span
-                      className={`px-2 py-0.5 text-[10px] font-bold rounded-full ${
-                        period.status === "OPEN"
-                          ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                          : "bg-neutral-200 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400"
-                      }`}
-                    >
-                      {period.status === "OPEN" ? t("진행중 (OPEN)") : t("마감됨 (CLOSED)")}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
-                    <Calendar className="w-3.5 h-3.5 text-neutral-400" />
-                    <span>
-                      {period.start_date} ~ {period.end_date}
-                    </span>
-                  </div>
-                </div>
-
-                <div>
-                  {period.status === "OPEN" ? (
-                    <button
-                      onClick={() => handleClosePeriod(period.id, period.name)}
-                      disabled={closingId === period.id}
-                      className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white rounded-lg transition-colors shadow-sm disabled:opacity-50"
-                    >
-                      {closingId === period.id ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <Lock className="w-3.5 h-3.5" />
-                      )}
-                      {t("마감하기")}
-                    </button>
-                  ) : (
-                    <span className="text-xs text-neutral-400 flex items-center gap-1 font-medium">
-                      <CheckCircle className="w-3.5 h-3.5 text-neutral-400" />
-                      {t("마감 완료")}
-                    </span>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+        <MboPeriodList
+          periods={periods}
+          isLoading={isLoading}
+          closingId={closingId}
+          onClosePeriod={handleClosePeriod}
+        />
       </div>
 
-      {/* 모달: 새 평가기간 개설 */}
-      {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-5 w-full max-w-md space-y-4 shadow-xl">
-            <h3 className="font-extrabold text-base text-neutral-900 dark:text-white">
-              {t("새 MBO 평가기간 열기")}
-            </h3>
-            <p className="text-xs text-neutral-500">
-              {t("평가기간을 신규 개설하면 전사 임직원 × 소속부서별 MBO 평가 항목이 즉시 생성됩니다.")}
-            </p>
-
-            <form onSubmit={handleCreatePeriod} className="space-y-4">
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-neutral-600 dark:text-neutral-400">
-                  {t("평가기간 명칭")}
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder={t("예: 2026년 상반기 정기 MBO 평가")}
-                  value={periodName}
-                  onChange={(e) => setPeriodName(e.target.value)}
-                  className="w-full text-xs p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 font-medium focus:ring-2 focus:ring-purple-500 focus:outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-neutral-600 dark:text-neutral-400">
-                    {t("시작일")}
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
-                    className="w-full text-xs p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 font-medium"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-neutral-600 dark:text-neutral-400">
-                    {t("종료일")}
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                    className="w-full text-xs p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 font-medium"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowModal(false)}
-                  className="px-3.5 py-2 text-xs font-bold text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-lg transition-colors"
-                >
-                  {t("취소")}
-                </button>
-                <button
-                  type="submit"
-                  disabled={isCreating}
-                  className="px-4 py-2 text-xs font-bold bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white rounded-lg transition-colors flex items-center gap-1.5"
-                >
-                  {isCreating && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  {t("열기 및 평가 일괄생성")}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <MboPeriodCreateModal
+        isOpen={showModal}
+        onClose={() => setShowModal(false)}
+        onSubmit={handleCreatePeriod}
+        periodName={periodName}
+        setPeriodName={setPeriodName}
+        startDate={startDate}
+        setStartDate={setStartDate}
+        endDate={endDate}
+        setEndDate={setEndDate}
+        isCreating={isCreating}
+      />
     </div>
   );
 }

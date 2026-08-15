@@ -2,122 +2,35 @@
 
 import { useState, useEffect } from "react"
 import { createPortal } from "react-dom"
-import { collection, query, where, onSnapshot, orderBy, doc, writeBatch, limit } from "firebase/firestore"
-import { db } from "@/lib/firebase"
-import { useAuth } from "@/contexts/AuthContext"
-import { Bell, X, AlertCircle, PackageX, CalendarX, CheckCircle2, ChevronRight } from "lucide-react"
+import { Bell, X } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useApiClient } from "@/lib/apiClient";
 import DiffViewerModal from "./finance/DiffViewerModal";
 import { toast } from "sonner";
-
-interface Alarm {
-  id: string
-  type: string
-  message: string
-  tx_id?: string
-  item_id: string
-  is_read: boolean
-  created_at: any
-}
+import AlarmItemList, { Alarm } from "./alarm-center/AlarmItemList";
+import { useAlarmCenter } from "./alarm-center/useAlarmCenter";
 
 export default function AlarmCenter() {
-  const { t, formatCurrency } = useLanguage();
-  const { appUser } = useAuth()
+  const { t } = useLanguage();
   const apiFetch = useApiClient()
   const router = useRouter()
   const [isOpen, setIsOpen] = useState(false)
-  const [alarms, setAlarms] = useState<Alarm[]>([])
-  const [dlqAlarms, setDlqAlarms] = useState<Alarm[]>([]) // DLQ state
-  const [selectedDlq, setSelectedDlq] = useState<any>(null) // To open DiffViewer
+  const [selectedDlq, setSelectedDlq] = useState<any>(null)
   const [mounted, setMounted] = useState(false)
 
-  // 권한 체크: 대표, 이사, 부장만 접근 가능 (master 포함)
-  const hasPermission = appUser?.role === "master" || 
-    (appUser?.rank && ["부장", "이사", "대표"].includes(appUser.rank));
+  const { alarms, dlqAlarms, hasPermission } = useAlarmCenter();
 
   useEffect(() => {
     setMounted(true)
   }, [])
 
-  useEffect(() => {
-    if (!db || !appUser?.company_code || !hasPermission) return
-    const company_code = appUser.company_code
-
-    const alarmsRef = collection(db, "Companies", company_code, "Inventory_Transactions")
-    const q = query(
-      alarmsRef,
-      where("is_alarm", "==", true),
-      orderBy("created_at", "desc"),
-      limit(50)
-    )
-
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const data = snapshot.docs.map(d => {
-        const tx = d.data()
-        return { 
-          id: d.id, 
-          type: tx.alarm_type || "ABNORMAL_QTY",
-          message: tx.alarm_message || `이상 수량 감지`,
-          tx_id: d.id,
-          item_id: tx.item_id,
-          is_read: tx.is_read,
-          created_at: tx.created_at
-        } as Alarm
-      })
-      // 클라이언트 측 정렬 (복합 인덱스 에러 방지)
-      data.sort((a, b) => {
-        const timeA = a.created_at?.toMillis?.() || 0
-        const timeB = b.created_at?.toMillis?.() || 0
-        return timeB - timeA
-      })
-      setAlarms(data)
-    }, (error) => {
-      console.error("Failed to fetch alarms:", error)
-    })
-
-    // DLQ Query
-    const dlqRef = collection(db, "Companies", company_code, "System_DLQ")
-    const dlqQ = query(
-      dlqRef, 
-      where("resolved", "==", false),
-      orderBy("created_at", "desc"),
-      limit(50)
-    )
-    const unsubscribeDlq = onSnapshot(dlqQ, (snapshot) => {
-      const data = snapshot.docs.map(d => {
-        const docData = d.data();
-        return {
-          id: d.id,
-          type: "DLQ_ALERT",
-          message: `동기화 실패: ${docData.error_reason}`,
-          item_id: docData.original_action?.id,
-          is_read: false,
-          created_at: docData.created_at,
-          raw_dlq: docData // Store raw data for the modal
-        } as Alarm & { raw_dlq: any }
-      });
-      setDlqAlarms(data);
-    }, (err) => console.error(err));
-
-    return () => {
-      unsubscribe();
-      unsubscribeDlq();
-    }
-  }, [appUser?.company_code])
-
-  const handleReadAlarm = async (alarm: Alarm & { raw_dlq?: any }) => {
-    const company_code = appUser?.company_code
-    if (!company_code) return
-
+  const handleReadAlarm = async (alarm: Alarm) => {
     if (alarm.type === "DLQ_ALERT") {
-      // Open Diff Viewer Modal
       setSelectedDlq({ id: alarm.id, ...alarm.raw_dlq });
       return;
     }
     
-    // Navigate first
     if (alarm.tx_id) {
       router.push(`/warehouse/transactions?highlight=${alarm.tx_id}&t=${Date.now()}`)
     } else {
@@ -141,8 +54,6 @@ export default function AlarmCenter() {
   const handleDismissAlarm = async (e: React.MouseEvent, alarm: Alarm) => {
     e.preventDefault()
     e.stopPropagation()
-    const company_code = appUser?.company_code
-    if (!company_code) return
 
     try {
       await apiFetch("/api/inventory/alarms", {
@@ -155,8 +66,7 @@ export default function AlarmCenter() {
   }
 
   const handleClearAll = async () => {
-    const company_code = appUser?.company_code
-    if (!company_code || alarms.length === 0) return
+    if (alarms.length === 0) return;
     
     try {
       const unreadIds = alarms.map(a => a.id);
@@ -171,7 +81,6 @@ export default function AlarmCenter() {
     }
   }
 
-  // Handle clicking outside to close
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       const target = e.target as HTMLElement
@@ -208,7 +117,6 @@ export default function AlarmCenter() {
 
       {mounted && createPortal(
         <>
-          {/* Slide-over Overlay */}
           {isOpen && (
             <div 
               className="fixed inset-0 bg-black/20 backdrop-blur-sm z-[60] transition-opacity"
@@ -216,7 +124,6 @@ export default function AlarmCenter() {
             />
           )}
 
-          {/* Slide-over Panel */}
           <div id="alarm-panel" className={`fixed top-0 right-0 h-screen w-80 max-w-[90vw] bg-white dark:bg-neutral-900 border-l border-neutral-200 dark:border-neutral-800 shadow-2xl z-[70] transform transition-transform duration-300 flex flex-col ${isOpen ? "translate-x-0" : "translate-x-full"}`}>
             <div className="flex items-center justify-between p-4 border-b border-neutral-100 dark:border-neutral-800">
               <div className="flex items-center gap-2">
@@ -234,46 +141,11 @@ export default function AlarmCenter() {
             </div>
 
             <div className="flex-1 overflow-y-auto p-4 space-y-3 custom-scrollbar">
-              {allAlarms.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-full text-neutral-400 space-y-3">
-                  <CheckCircle2 className="w-12 h-12 text-green-200 dark:text-green-900/50" />
-                  <p className="font-medium text-sm">{t('새로운 알람이 없습니다.')}</p>
-                </div>
-              ) : (
-                allAlarms.map(alarm => (
-                  <div 
-                    key={alarm.id}
-                    onClick={() => handleReadAlarm(alarm)}
-                    className={`group cursor-pointer p-3 border rounded-xl transition-colors flex gap-3 items-center ${
-                      alarm.is_read 
-                        ? "bg-transparent border-transparent opacity-60 hover:bg-neutral-100 dark:hover:bg-neutral-800" 
-                        : "bg-neutral-50 hover:bg-blue-50 dark:bg-neutral-950 dark:hover:bg-blue-900/20 border-neutral-200 dark:border-neutral-800 shadow-sm"
-                    }`}
-                  >
-                    <div className="shrink-0">
-                      {alarm.type === "ABNORMAL_QTY" && <AlertCircle className={`w-5 h-5 ${alarm.is_read ? 'text-neutral-400' : 'text-orange-500'}`} />}
-                      {alarm.type === "LOW_STOCK" && <PackageX className={`w-5 h-5 ${alarm.is_read ? 'text-neutral-400' : 'text-yellow-500'}`} />}
-                      {alarm.type === "EXPIRED" && <CalendarX className={`w-5 h-5 ${alarm.is_read ? 'text-neutral-400' : 'text-red-500'}`} />}
-                      {alarm.type === "DLQ_ALERT" && <AlertCircle className={`w-5 h-5 text-red-600 animate-pulse`} />}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className={`text-sm leading-tight ${alarm.is_read ? 'font-normal text-neutral-600 dark:text-neutral-400' : 'font-medium text-neutral-900 dark:text-neutral-100'}`}>
-                        {alarm.message}
-                      </p>
-                      <p className="text-xs text-neutral-400 mt-1">
-                        {alarm.created_at?.toDate ? alarm.created_at.toDate().toLocaleString() : "방금 전"}
-                      </p>
-                    </div>
-                    <button 
-                      onClick={(e) => handleDismissAlarm(e, alarm)}
-                      className="shrink-0 p-2 text-neutral-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-md transition-colors"
-                      title={t('알람 지우기')}
-                    >
-                      <X className="w-5 h-5" />
-                    </button>
-                  </div>
-                ))
-              )}
+              <AlarmItemList
+                alarms={allAlarms}
+                onReadAlarm={handleReadAlarm}
+                onDismissAlarm={handleDismissAlarm}
+              />
             </div>
 
             {alarms.length > 0 && (

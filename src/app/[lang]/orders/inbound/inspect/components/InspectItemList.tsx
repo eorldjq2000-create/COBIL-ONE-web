@@ -1,0 +1,103 @@
+import { CheckCircle, AlertTriangle } from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
+
+export interface InspectItem {
+  item_id: string;
+  item_name: string;
+  expected_qty: number;
+  good_qty: number;
+  defect_qty: number;
+  barcode: string;
+}
+
+interface InspectItemListProps {
+  items: InspectItem[];
+  onQtyChange: (index: number, key: "good_qty" | "defect_qty", val: number) => void;
+}
+
+export default function InspectItemList({ items, onQtyChange }: InspectItemListProps) {
+  const { t } = useLanguage();
+
+  return (
+    <div className="border-t border-slate-100 dark:border-slate-800 pt-6">
+      <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-4">
+        {t("검수 품목 목록")}
+      </h3>
+      <div className="space-y-3">
+        {items.map((item, idx) => (
+          <div
+            key={idx}
+            className="p-4 bg-slate-50 dark:bg-slate-800/20 rounded-2xl flex items-center justify-between border border-slate-100 dark:border-slate-800/30"
+          >
+            <div>
+              <div className="font-bold text-slate-700 dark:text-slate-200">{item.item_name}</div>
+              <div className="text-xs text-slate-400 font-mono mt-1">
+                {t("바코드:")}{item.barcode} {t("| 지시 수량:")}{item.expected_qty}{t("개")}
+              </div>
+            </div>
+
+            <div className="flex items-center space-x-4">
+              {/* 양품 수량 */}
+              <div className="flex flex-col items-center">
+                <span className="text-[10px] text-slate-400 flex items-center space-x-0.5 mb-1">
+                  <CheckCircle className="w-3 h-3 text-emerald-500" />
+                  <span>{t("합격 수량")}</span>
+                </span>
+                <div className="flex items-center space-x-2">
+                  <button
+                    type="button"
+                    onClick={() => onQtyChange(idx, "good_qty", item.good_qty - 1)}
+                    className="w-7 h-7 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg flex items-center justify-center font-bold text-sm"
+                  >
+                    -
+                  </button>
+                  <span className="w-8 text-center font-bold font-mono">{item.good_qty}</span>
+                  <button
+                    type="button"
+                    onClick={() => onQtyChange(idx, "good_qty", item.good_qty + 1)}
+                    className="w-7 h-7 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg flex items-center justify-center font-bold text-sm"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+
+              {/* 불량 수량 */}
+              <div className="flex flex-col items-center">
+                <span className="text-[10px] text-slate-400 flex items-center space-x-0.5 mb-1">
+                  <AlertTriangle className="w-3 h-3 text-rose-500" />
+                  <span>{t("불량 수량")}</span>
+                </span>
+                <div className="flex items-center space-x-2">
+                  <button
+                    type="button"
+                    onClick={() => onQtyChange(idx, "defect_qty", item.defect_qty - 1)}
+                    className="w-7 h-7 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg flex items-center justify-center font-bold text-sm"
+                  >
+                    -
+                  </button>
+                  <span className={`w-8 text-center font-bold font-mono ${item.defect_qty > 0 ? "text-rose-500" : ""}`}>
+                    {item.defect_qty}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onQtyChange(idx, "defect_qty", item.defect_qty + 1)}
+                    className="w-7 h-7 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg flex items-center justify-center font-bold text-sm"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        ))}
+
+        {items.length === 0 && (
+          <div className="text-center py-12 text-slate-400">
+            {t("조회할 품목 내역이 없습니다. 먼저 상단에서 발주서를 선택해 주세요.")}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
