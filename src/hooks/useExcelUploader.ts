@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { collection, writeBatch, doc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { auth } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 
@@ -15,7 +14,7 @@ export function useExcelUploader() {
   const [detectedType, setDetectedType] = useState<ExcelDataType>(null);
   const [isUploading, setIsUploading] = useState<boolean>(false);
 
-  // 엑셀 파싱 함수
+  // 엑셀 파싱 함수 (클라이언트 순수 파싱)
   const parseExcelFile = (file: File): Promise<any[]> => {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -40,7 +39,7 @@ export function useExcelUploader() {
     });
   };
 
-  // 파이어베이스 일괄 자동 업로드 처리
+  // 서버 API를 통한 일괄 안전 업로드 처리
   const uploadToFirebase = async (): Promise<boolean> => {
     if (!appUser?.company_code) {
       toast.error("소속 회사 코드가 없어 업로드할 수 없습니다.");
@@ -52,65 +51,56 @@ export function useExcelUploader() {
     }
 
     setIsUploading(true);
-    const cc = appUser.company_code;
-    const batch = writeBatch(db);
 
     try {
-      excelData.forEach((row: any) => {
-        let collectionName = "";
-        let payload: any = {};
+      let token: string | null = null;
+      if (auth?.currentUser) {
+        token = await auth.currentUser.getIdToken();
+      }
 
-        // 엑셀 분석된 분류 타입에 따라 적재 필드 표준 매핑
-        if (detectedType === "items") {
-          collectionName = "Items";
-          payload = {
-            item_name: row["자재명"] || row["품목명"] || row["이름"] || "미지정 자재",
-            spec: row["규격"] || row["사이즈"] || "-",
-            quantity: Number(row["현재고"] || row["수량"] || 0),
-            safety_stock: Number(row["안전재고"] || 0),
-            unit: row["단위"] || "EA",
-            created_at: new Date().toISOString()
-          };
-        } else if (detectedType === "entries") {
-          collectionName = "JournalEntries";
-          payload = {
-            date: row["날짜"] || row["전표일자"] || new Date().toISOString().slice(0, 10),
-            description: row["적요"] || row["내용"] || "엑셀 일괄 등록",
-            debit: Number(row["차변"] || row["입금"] || 0),
-            credit: Number(row["대변"] || row["출금"] || 0),
-            account_code: String(row["계정과목코드"] || row["계정코드"] || "101"),
-            created_at: new Date().toISOString()
-          };
-        } else if (detectedType === "clients") {
-          collectionName = "Clients";
-          payload = {
-            client_name: row["거래처명"] || row["상호"] || "미지정 거래처",
-            ceo: row["대표자"] || row["대표"] || "-",
-            biz_no: row["사업자번호"] || row["사업자등록번호"] || "-",
-            phone: row["연락처"] || row["전화번호"] || "-",
-            created_at: new Date().toISOString()
-          };
-        }
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
 
-        if (collectionName) {
-          const newDocRef = doc(collection(db, "Companies", cc, collectionName));
-          batch.set(newDocRef, payload);
-        }
+      const response = await fetch("/api/dashboard/excel-upload", {
+        method: "POST",
+        headers,
+        credentials: "include",
+        body: JSON.stringify({
+          fileName: fileName || "excel_upload.xlsx",
+          detectedType,
+          data: excelData,
+        }),
       });
 
-      await batch.commit();
-      toast.success(`총 ${excelData.length}건의 데이터가 [${
-        detectedType === "items" ? "자재 대장" : detectedType === "entries" ? "일반전표" : "거래처 관리"
-      }]에 일괄 업로드되었습니다.`);
-      
-      // 업로드 후 리셋
+      const resData = await response.json();
+
+      if (!response.ok) {
+        throw new Error(resData.error || `서버 에러 (${response.status})`);
+      }
+
+      const typeLabel =
+        detectedType === "items"
+          ? "자재 대장"
+          : detectedType === "entries"
+          ? "일반전표"
+          : "거래처 관리";
+
+      toast.success(
+        resData.message || `총 ${excelData.length}건의 데이터가 [${typeLabel}]에 일괄 업로드되었습니다.`
+      );
+
+      // 업로드 후 상태 리셋
       setExcelData([]);
       setFileName("");
       setDetectedType(null);
       return true;
-    } catch (err) {
+    } catch (err: any) {
       console.error("엑셀 일괄 업로드 오류:", err);
-      toast.error("파이어베이스 일괄 적재 중 오류가 발생했습니다.");
+      toast.error(err.message || "엑셀 데이터 서버 업로드 중 오류가 발생했습니다.");
       return false;
     } finally {
       setIsUploading(false);
@@ -131,6 +121,6 @@ export function useExcelUploader() {
     isUploading,
     parseExcelFile,
     uploadToFirebase,
-    handleReset
+    handleReset,
   };
 }
