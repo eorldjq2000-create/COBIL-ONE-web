@@ -1,45 +1,19 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { 
-  collection, query, where, getDocs, onSnapshot 
-} from "firebase/firestore"
+import { collection, query, getDocs } from "firebase/firestore"
 import { db } from "@/lib/firebase"
 import { useAuth } from "@/contexts/AuthContext"
 import { toast } from "sonner"
 import { useApiClient } from "@/lib/apiClient"
-import { isCompanyWideScope, getViewableBranchSet } from "@/utils/permissions"
+import { Branch, Product, TransferLog } from "./branch-transfer/types"
+import { useBranchTransferSubscriptions } from "./branch-transfer/useBranchTransferSubscriptions"
 
-export interface Branch {
-  list_id: string
-  list_name: string
-}
-
-export interface Product {
-  item_id: string
-  item_name: string
-  sku_code: string
-  price: number
-  quantity: number
-  list_id: string
-}
-
-export interface TransferLog {
-  id: string
-  from_list_id: string
-  to_list_id: string
-  barcode: string
-  product_name: string
-  amount: number
-  status: string
-  created_at: any
-  created_by_name: string
-}
+export type { Branch, Product, TransferLog }
 
 export function useBranchTransfer() {
   const { appUser, currentViewBranchId } = useAuth()
   const apiFetch = useApiClient()
-  const [branches, setBranches] = useState<Branch[]>([])
   const [fromBranch, setFromBranch] = useState<string>("")
   const [toBranch, setToBranch] = useState<string>("")
   
@@ -49,96 +23,12 @@ export function useBranchTransfer() {
   const [transferAmount, setTransferAmount] = useState<number>(0)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const [logs, setLogs] = useState<TransferLog[]>([])
   const [logSearch, setLogSearch] = useState("")
   const [logMonth, setLogMonth] = useState(() => new Date().toISOString().slice(0, 7))
   const [logSortCol, setLogSortCol] = useState<"created_at" | "product_name" | "amount">("created_at")
   const [logSortDir, setLogSortDir] = useState<"asc" | "desc">("desc")
 
-  useEffect(() => {
-    if (!appUser?.company_code) return
-
-    const q = query(
-      collection(db, "Companies", appUser.company_code, "Inventory_Lists"),
-      where("is_deleted", "==", false)
-    )
-
-    const unsubscribe = onSnapshot(q, (snap) => {
-      const fetched = snap.docs.map(doc => {
-        const data = doc.data()
-        const b = data.branch_id || "공통"
-        const displayName = `[${b}] ${data.list_name}`
-        return {
-          list_id: doc.id,
-          list_name: displayName,
-          branch_id: b
-        }
-      })
-
-      let filteredBranches = fetched
-      const isMaster = isCompanyWideScope(appUser?.rank, appUser?.role);
-      const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ";
-      
-      if (!isMaster || !isHQView) {
-        if (isMaster) {
-          filteredBranches = fetched.filter(item => 
-            item.branch_id === "공통" || item.branch_id === currentViewBranchId
-          );
-        } else {
-          const viewable = getViewableBranchSet(appUser?.rank, appUser?.role, appUser?.branch, appUser?.custom_permissions?.allowedBranches);
-          filteredBranches = fetched.filter(item => 
-            item.branch_id === "공통" || (viewable !== 'ALL' && viewable.has(item.branch_id))
-          );
-        }
-      }
-      const getPriority = (branchId: string) => {
-        if (branchId === '공통' || branchId === '공용') return 1;
-        if (branchId === '본사' || branchId === 'HQ') return 2;
-        return 3;
-      };
-
-      filteredBranches.sort((a, b) => {
-        const pA = getPriority(a.branch_id);
-        const pB = getPriority(b.branch_id);
-        if (pA !== pB) return pA - pB;
-        if (pA === 3 && a.branch_id !== b.branch_id) {
-          return a.branch_id.localeCompare(b.branch_id);
-        }
-        const aName = a.list_name.split('] ')[1] || a.list_name;
-        const bName = b.list_name.split('] ')[1] || b.list_name;
-        return aName.localeCompare(bName);
-      });
-
-      setBranches(filteredBranches)
-    }, (error) => {
-      console.error("Error fetching branches:", error)
-      toast.error("지점 목록 실시간 동기화 중 오류가 발생했습니다.")
-    })
-
-    return () => unsubscribe()
-  }, [appUser?.company_code, appUser?.rank, appUser?.role, appUser?.branch, currentViewBranchId])
-
-  // Fetch Transfer Logs
-  useEffect(() => {
-    if (!appUser?.company_code) return
-    const startDate = new Date(`${logMonth}-01T00:00:00`)
-    const endDate = new Date(startDate.getFullYear(), startDate.getMonth() + 1, 1)
-
-    const logsQuery = query(
-      collection(db, "Companies", appUser.company_code, "Transfer_Logs"),
-      where("created_at", ">=", startDate),
-      where("created_at", "<", endDate)
-    )
-
-    const unsubscribe = onSnapshot(logsQuery, (snapshot) => {
-      const fetchedLogs = snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      })) as TransferLog[]
-      setLogs(fetchedLogs)
-    })
-    return () => unsubscribe()
-  }, [appUser?.company_code, logMonth])
+  const { branches, logs } = useBranchTransferSubscriptions(appUser, currentViewBranchId, logMonth)
 
   // 출발 지점이 변경되면 해당 지점의 상품을 검색할 준비를 함 (자동 검색 또는 빈 배열)
   useEffect(() => {

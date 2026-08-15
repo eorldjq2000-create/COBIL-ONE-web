@@ -2,18 +2,19 @@
 
 import React, { useState, useEffect, useMemo } from 'react'
 import { db } from '@/lib/firebase'
-import { collection, getDocs, updateDoc, doc, serverTimestamp, query, where } from 'firebase/firestore'
+import { collection, getDocs, query, where } from 'firebase/firestore'
 import { toast } from 'sonner'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { useAuth } from '@/contexts/AuthContext'
 import { useFeatureFlags } from '@/contexts/FeatureFlagContext'
-import { hasPermission, isCompanyWideScope, getViewableBranchSet } from '@/utils/permissions'
+import { hasPermission, isCompanyWideScope } from '@/utils/permissions'
 import { DEMO_BOMS } from '@/lib/demoData'
 import { useQuery } from '@tanstack/react-query'
 import dayjs from 'dayjs'
 import { useApiClient } from '@/lib/apiClient'
 import { useBomManagement, BomFormType, BomMaterial } from './production/useBomManagement'
 import { useProductionOrders, OrderFormType } from './production/useProductionOrders'
+import { fetchProductionData } from './production/fetchProductionData'
 
 export type { BomFormType, BomMaterial, OrderFormType }
 
@@ -63,77 +64,17 @@ export function useProduction() {
   const loadAll = async () => {
     if (!appUser?.company_code) return
     setLoading(true)
-    const cc = appUser.company_code
     try {
-      const startDate = dayjs(`${targetMonth}-01`).toDate();
-      const endDate = dayjs(`${targetMonth}-01`).add(1, 'month').toDate();
-      
-      const [whSnap, bomSnap, orderRangeSnap, orderActiveSnap] = await Promise.all([
-        getDocs(query(collection(db, 'Companies', cc, 'Inventory_Lists'), where("is_deleted", "==", false))),
-        getDocs(collection(db, 'Companies', cc, 'BOM')),
-        getDocs(query(collection(db, 'Companies', cc, 'ProductionOrders'), where('created_at', '>=', startDate), where('created_at', '<', endDate))),
-        getDocs(query(collection(db, 'Companies', cc, 'ProductionOrders'), where('status', 'in', ['PLANNED', 'IN_PROGRESS'])))
-      ])
-
-      let fetchedWarehouses: any[] = whSnap.docs.map(d => {
-        const data = d.data() as any;
-        const branchId = data.branch_id || "공통";
-        const displayName = `[${branchId}] ${data.list_name}`;
-        return { id: d.id, name: displayName, ...data, branch_id: branchId }
+      const data = await fetchProductionData({
+        appUser,
+        currentViewBranchId,
+        targetMonth
       })
-      
-      const isMaster = isCompanyWideScope(appUser?.rank, appUser?.role);
-      const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ";
-      
-      if (!isMaster || !isHQView) {
-        if (isMaster) {
-          fetchedWarehouses = fetchedWarehouses.filter(w => 
-            w.branch_id === "공통" || w.branch_id === currentViewBranchId
-          );
-        } else {
-          const viewable = getViewableBranchSet(appUser?.rank, appUser?.role, appUser?.branch, appUser?.custom_permissions?.allowedBranches);
-          fetchedWarehouses = fetchedWarehouses.filter(w => 
-            w.branch_id === "공통" || (viewable !== 'ALL' && viewable.has(w.branch_id))
-          );
-        }
+      if (data) {
+        setWarehouses(data.warehouses)
+        bomMgmt.setBoms(data.boms)
+        orderMgmt.setOrders(data.orders)
       }
-
-      const getPriority = (branchId: string) => {
-        if (branchId === '공통' || branchId === '공용') return 1;
-        if (branchId === '본사' || branchId === 'HQ') return 2;
-        return 3;
-      };
-
-      fetchedWarehouses.sort((a, b) => {
-        const pA = getPriority(a.branch_id);
-        const pB = getPriority(b.branch_id);
-        if (pA !== pB) return pA - pB;
-        if (pA === 3 && a.branch_id !== b.branch_id) {
-          return a.branch_id.localeCompare(b.branch_id);
-        }
-        const aName = a.name.split('] ')[1] || a.name;
-        const bName = b.name.split('] ')[1] || b.name;
-        return aName.localeCompare(bName);
-      });
-      setWarehouses(fetchedWarehouses)
-
-      const bomsData = bomSnap.docs.map(d => ({ id: d.id, ...d.data() }))
-      bomsData.sort((a: any, b: any) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0))
-      bomMgmt.setBoms(bomsData)
-
-      const orderMap = new Map<string, any>()
-      orderRangeSnap.docs.forEach(d => orderMap.set(d.id, { id: d.id, ...d.data() }))
-      orderActiveSnap.docs.forEach(d => orderMap.set(d.id, { id: d.id, ...d.data() }))
-      
-      let ordersData = Array.from(orderMap.values())
-      ordersData.sort((a: any, b: any) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0))
-      
-      if (!isDirectorOrAbove) {
-        const viewableSet = getViewableBranchSet(appUser?.rank, appUser?.role, appUser?.branch, appUser?.custom_permissions?.allowedBranches);
-        const viewableWIds = fetchedWarehouses.filter(w => !w.branch_id || w.branch_id === 'ALL' || (viewableSet !== 'ALL' && viewableSet.has(w.branch_id))).map((w: any) => w.id)
-        if (viewableWIds.length > 0) ordersData = ordersData.filter(o => viewableWIds.includes(o.warehouse_id))
-      }
-      orderMgmt.setOrders(ordersData)
     } catch (err) {
       console.error("Production loadAll error:", err)
       toast.error("생산 데이터 로드 중 오류가 발생했습니다.")

@@ -1,31 +1,19 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
-import { ArrowLeft, Clock, Calendar as CalendarIcon, UserCheck, CheckCircle2, AlertCircle, Save, Plus } from "lucide-react";
-import Link from "next/link";
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from "@/contexts/LanguageContext";
-import { collection, onSnapshot, doc, setDoc, getDocs } from 'firebase/firestore';
+import { collection, onSnapshot, doc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useApiClient } from '@/lib/apiClient';
 import { toast } from 'sonner';
+import { ShiftType, SHIFT_TYPES } from './types';
+import { ShiftHeader } from './ShiftHeader';
+import { ShiftRosterTable } from './ShiftRosterTable';
 
-export type ShiftType = 'DAY' | 'NIGHT' | 'OFF';
-
-export interface ShiftDefinition {
-  type: ShiftType;
-  name: string;
-  checkIn: string; // HH:mm
-  checkOut: string; // HH:mm (익일 퇴근인 경우 다음날 06:00 등)
-  badgeColor: string;
-}
-
-export const SHIFT_TYPES: Record<ShiftType, ShiftDefinition> = {
-  DAY: { type: 'DAY', name: '주간 (09:00~18:00)', checkIn: '09:00', checkOut: '18:00', badgeColor: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-400' },
-  NIGHT: { type: 'NIGHT', name: '야간 (22:00~06:00)', checkIn: '22:00', checkOut: '06:00', badgeColor: 'bg-purple-100 text-purple-700 dark:bg-purple-950/40 dark:text-purple-400' },
-  OFF: { type: 'OFF', name: '휴무 (OFF)', checkIn: '', checkOut: '', badgeColor: 'bg-gray-100 text-gray-600 dark:bg-neutral-800 dark:text-neutral-400' },
-};
+export type { ShiftType, ShiftDefinition } from './types';
+export { SHIFT_TYPES } from './types';
 
 export default function ShiftManagementPage() {
   const { t } = useLanguage();
@@ -41,7 +29,7 @@ export default function ShiftManagementPage() {
   });
 
   // 주차별 날짜 배열 (일~토 7일)
-  const weekDates = React.useMemo(() => {
+  const weekDates = useMemo(() => {
     const start = new Date(selectedWeek);
     return Array.from({ length: 7 }, (_, i) => {
       const d = new Date(start);
@@ -128,44 +116,12 @@ export default function ShiftManagementPage() {
   return (
     <SubscriptionGuard moduleId="production">
       <div className="min-h-screen bg-gray-50 dark:bg-neutral-950 p-6 space-y-6">
-        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm">
-          <div className="flex items-center gap-4">
-            <Link href="/production" className="p-2.5 bg-gray-100 dark:bg-neutral-800 hover:bg-gray-200 dark:hover:bg-neutral-700 rounded-xl transition">
-              <ArrowLeft className="w-5 h-5 text-gray-700 dark:text-gray-200" />
-            </Link>
-            <div>
-              <h1 className="text-xl font-extrabold text-gray-900 dark:text-white flex items-center gap-2">
-                <Clock className="w-6 h-6 text-indigo-600" />
-                {t('교대근무 관리 (Shift Schedule & Attendance Sync)')}
-              </h1>
-              <p className="text-xs text-gray-500 dark:text-neutral-400 mt-0.5">
-                {t('주간/야간 로스터 편성 및 실제 근태(Attendance check_in/out) 자동 생성으로 야간/휴일수당 급여 100% 자동 연동')}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1.5 bg-gray-100 dark:bg-neutral-800 px-3 py-2 rounded-xl text-xs font-bold">
-              <CalendarIcon className="w-4 h-4 text-indigo-600" />
-              <span>주 시작일:</span>
-              <input
-                type="date"
-                value={selectedWeek}
-                onChange={(e) => setSelectedWeek(e.target.value)}
-                className="bg-transparent border-none text-xs font-extrabold text-indigo-600 dark:text-indigo-400 focus:outline-hidden"
-              />
-            </div>
-
-            <button
-              onClick={handleSaveSchedule}
-              disabled={isSaving}
-              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-md shadow-indigo-500/20 flex items-center gap-1.5 transition disabled:opacity-50"
-            >
-              <Save className="w-4 h-4" />
-              {isSaving ? "저장 중..." : t('스케줄 저장 & 급여 연동')}
-            </button>
-          </div>
-        </header>
+        <ShiftHeader
+          selectedWeek={selectedWeek}
+          setSelectedWeek={setSelectedWeek}
+          onSaveSchedule={handleSaveSchedule}
+          isSaving={isSaving}
+        />
 
         {/* 범례 헤더 */}
         <div className="flex flex-wrap items-center gap-4 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 p-4 rounded-2xl text-xs font-bold">
@@ -185,67 +141,13 @@ export default function ShiftManagementPage() {
         </div>
 
         {/* 주간 로스터 그리드 표 */}
-        <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm overflow-hidden">
-          <h2 className="font-extrabold text-base text-gray-900 dark:text-white mb-4 flex items-center gap-2">
-            <UserCheck className="w-5 h-5 text-indigo-600" />
-            {t('주간 교대근무 편성표')} ({weekDates[0]} ~ {weekDates[6]})
-          </h2>
-
-          {loading ? (
-            <div className="p-8 text-center text-gray-400 text-xs font-bold">{t('직원 및 스케줄 로딩 중...')}</div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-center text-xs">
-                <thead className="bg-gray-50 dark:bg-neutral-800 text-gray-500 dark:text-neutral-400 font-bold">
-                  <tr>
-                    <th className="p-3 text-left rounded-l-xl">{t('직원명 / 직급')}</th>
-                    {weekDates.map((d, idx) => {
-                      const dayName = ['일', '월', '화', '수', '목', '금', '토'][new Date(d).getDay()];
-                      const isSun = dayName === '일';
-                      const isSat = dayName === '토';
-                      return (
-                        <th key={d} className={`p-3 min-w-[100px] ${isSun ? 'text-rose-500' : isSat ? 'text-blue-500' : ''}`}>
-                          {d.slice(5)} ({dayName})
-                        </th>
-                      );
-                    })}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-neutral-800 font-medium">
-                  {staffList.map(staff => (
-                    <tr key={staff.uid} className="hover:bg-gray-50/50 dark:hover:bg-neutral-800/30 transition">
-                      <td className="p-3 text-left font-bold text-gray-900 dark:text-white">
-                        {staff.user_name || staff.name || '직원'}
-                        <span className="text-[10px] text-gray-400 block font-normal">{staff.rank || '사원'} · {staff.branch || '본사'}</span>
-                      </td>
-                      {weekDates.map(d => {
-                        const shiftType = scheduleGrid[staff.uid]?.[d] || 'DAY';
-                        const shiftDef = SHIFT_TYPES[shiftType];
-                        return (
-                          <td key={d} className="p-2">
-                            <button
-                              onClick={() => handleCellClick(staff.uid, d)}
-                              className={`w-full py-2.5 px-2 rounded-xl text-xs font-extrabold transition-all shadow-xs hover:scale-105 active:scale-95 ${shiftDef.badgeColor}`}
-                            >
-                              {shiftType === 'DAY' ? '주간' : shiftType === 'NIGHT' ? '야간' : '휴무'}
-                            </button>
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                  {staffList.length === 0 && (
-                    <tr>
-                      <td colSpan={8} className="p-8 text-center text-gray-400 font-bold">
-                        등록된 직원이 없습니다.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+        <ShiftRosterTable
+          loading={loading}
+          staffList={staffList}
+          weekDates={weekDates}
+          scheduleGrid={scheduleGrid}
+          onCellClick={handleCellClick}
+        />
       </div>
     </SubscriptionGuard>
   );
