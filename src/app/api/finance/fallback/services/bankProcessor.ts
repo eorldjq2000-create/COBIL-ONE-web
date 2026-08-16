@@ -1,13 +1,14 @@
 import { db } from '@/lib/firebaseAdmin';
 import { parseBankExcelRow } from '@/lib/excelParser';
 import * as XLSX from 'xlsx';
+import { MAX_ROWS, MAX_SHEETS, BATCH_CHUNK_SIZE } from '../types';
 
 export async function processBankFallback({
   userCompanyCode,
   buffer,
   provider,
   objectKey,
-  hash,
+  hash: _hash,
   timestamp,
   fileName,
 }: {
@@ -19,52 +20,55 @@ export async function processBankFallback({
   timestamp: string;
   fileName: string;
 }) {
+  const workbook = XLSX.read(buffer, { type: 'buffer' });
+  if (workbook.SheetNames.length > MAX_SHEETS) {
+    throw new Error(`과도한 시트 개수입니다 (최대 ${MAX_SHEETS}개 허용).`);
+  }
+  const firstSheetName = workbook.SheetNames[0];
+  if (!firstSheetName) {
+    throw new Error(`PARSE_EMPTY: [${fileName}] 파일에 시트가 존재하지 않습니다.`);
+  }
+  const worksheet = workbook.Sheets[firstSheetName];
+  const jsonRows: any[] = XLSX.utils.sheet_to_json(worksheet);
+
+  if (jsonRows.length > MAX_ROWS) {
+    throw new Error(`처리 가능한 최대 행 수를 초과했습니다 (최대 ${MAX_ROWS}행 허용).`);
+  }
+
   let parsedCount = 0;
-  try {
-    const workbook = XLSX.read(buffer, { type: 'buffer' });
-    const firstSheetName = workbook.SheetNames[0];
-    const worksheet = workbook.Sheets[firstSheetName];
-    const jsonRows: any[] = XLSX.utils.sheet_to_json(worksheet);
+  let batch = db.batch();
+  let opCount = 0;
 
-    const bankTxBatch = db.batch();
-    jsonRows.forEach((row) => {
-      const parsed = parseBankExcelRow('MANUAL-BANK-ACC', row);
-      if (parsed) {
-        const txDocRef = db.collection('Companies').doc(userCompanyCode).collection('BankTransactions').doc(parsed.hash);
-        bankTxBatch.set(txDocRef, {
-          id: parsed.hash,
-          provider,
-          accountNumber: 'MANUAL-BANK-ACC',
-          date: parsed.date,
-          summary: parsed.summary,
-          amount: parsed.amount,
-          type: parsed.type,
-          fileObjectKey: objectKey,
-          created_at: timestamp,
-        }, { merge: true });
-        parsedCount++;
+  for (const row of jsonRows) {
+    const parsed = parseBankExcelRow('MANUAL-BANK-ACC', row);
+    if (parsed) {
+      const txDocRef = db.collection('Companies').doc(userCompanyCode).collection('BankTransactions').doc(parsed.hash);
+      batch.set(txDocRef, {
+        id: parsed.hash,
+        provider,
+        accountNumber: 'MANUAL-BANK-ACC',
+        date: parsed.date,
+        summary: parsed.summary,
+        amount: parsed.amount,
+        type: parsed.type,
+        fileObjectKey: objectKey,
+        created_at: timestamp,
+      }, { merge: true });
+      opCount++;
+      parsedCount++;
+
+      if (opCount % BATCH_CHUNK_SIZE === 0) {
+        await batch.commit();
+        batch = db.batch();
       }
-    });
-
-    if (parsedCount > 0) {
-      await bankTxBatch.commit();
     }
-  } catch (parseErr) {
-    console.warn('Bank excel row parsing fallback:', parseErr);
+  }
+
+  if (opCount % BATCH_CHUNK_SIZE !== 0) {
+    await batch.commit();
   }
 
   if (parsedCount === 0) {
-    const bankTxRef = db.collection('Companies').doc(userCompanyCode).collection('BankTransactions').doc(hash);
-    await bankTxRef.set({
-      id: hash,
-      provider,
-      accountNumber: 'MANUAL-BANK-ACC',
-      date: timestamp.slice(0, 10),
-      summary: `[수동 업로드] ${fileName} 명세서`,
-      amount: 1500000,
-      type: 'DEPOSIT',
-      fileObjectKey: objectKey,
-      created_at: timestamp,
-    }, { merge: true });
+    throw new Error(`PARSE_EMPTY: [${fileName}] 파싱 가능한 은행 거래 데이터가 없습니다. 파일 형식을 확인해주세요.`);
   }
 }

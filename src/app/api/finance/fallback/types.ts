@@ -5,7 +5,36 @@ export const ALLOWED_MIME_TYPES = [
   'application/vnd.ms-excel',
 ];
 
-export function validateSpreadsheetFile(fileToValidate: File): string | null {
+export const MAX_SHEETS = 20;
+export const MAX_ROWS = 10000;
+export const BATCH_CHUNK_SIZE = 400;
+
+export function validateMagicBytes(buffer: Buffer, ext: string): string | null {
+  if (ext === '.xlsx') {
+    // ZIP magic bytes: PK\x03\x04 (0x50, 0x4B, 0x03, 0x04)
+    if (
+      buffer.length < 4 ||
+      buffer[0] !== 0x50 ||
+      buffer[1] !== 0x4b ||
+      buffer[2] !== 0x03 ||
+      buffer[3] !== 0x04
+    ) {
+      return '올바른 .xlsx 파일 시그니처(PK..)가 아닙니다. 손상되었거나 위조된 파일입니다.';
+    }
+  } else if (ext === '.xls') {
+    // OLE Compound File signature: D0 CF 11 E0 A1 B1 1A E1
+    const oleHeader = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
+    if (
+      buffer.length < 8 ||
+      !oleHeader.every((byte, idx) => buffer[idx] === byte)
+    ) {
+      return '올바른 .xls 파일 시그니처(OLE)가 아닙니다. 손상되었거나 위조된 파일입니다.';
+    }
+  }
+  return null;
+}
+
+export function validateSpreadsheetFile(fileToValidate: File, buffer?: Buffer): string | null {
   if (fileToValidate.size > MAX_UPLOAD_SIZE) {
     return `파일 크기가 너무 큽니다 (최대 ${MAX_UPLOAD_SIZE / 1024 / 1024}MB).`;
   }
@@ -15,6 +44,10 @@ export function validateSpreadsheetFile(fileToValidate: File): string | null {
   }
   if (fileToValidate.type && !ALLOWED_MIME_TYPES.includes(fileToValidate.type)) {
     return '파일 형식(MIME)이 스프레드시트가 아닙니다.';
+  }
+  if (buffer) {
+    const magicError = validateMagicBytes(buffer, ext);
+    if (magicError) return magicError;
   }
   return null;
 }

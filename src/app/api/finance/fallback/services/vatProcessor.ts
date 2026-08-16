@@ -1,12 +1,13 @@
 import { db } from '@/lib/firebaseAdmin';
 import { parseTaxInvoiceExcelRow } from '@/lib/excelParser';
 import * as XLSX from 'xlsx';
+import { MAX_ROWS, MAX_SHEETS, BATCH_CHUNK_SIZE } from '../types';
 
 export async function processVatFallback({
   userCompanyCode,
   buffer,
   objectKey,
-  hash,
+  hash: _hash,
   timestamp,
   fileName,
   uid,
@@ -19,55 +20,56 @@ export async function processVatFallback({
   fileName: string;
   uid: string;
 }) {
+  const workbook = XLSX.read(buffer, { type: 'buffer' });
+  if (workbook.SheetNames.length > MAX_SHEETS) {
+    throw new Error(`과도한 시트 개수입니다 (최대 ${MAX_SHEETS}개 허용).`);
+  }
+  const firstSheetName = workbook.SheetNames[0];
+  if (!firstSheetName) {
+    throw new Error(`PARSE_EMPTY: [${fileName}] 파일에 시트가 존재하지 않습니다.`);
+  }
+  const worksheet = workbook.Sheets[firstSheetName];
+  const jsonRows: any[] = XLSX.utils.sheet_to_json(worksheet);
+
+  if (jsonRows.length > MAX_ROWS) {
+    throw new Error(`처리 가능한 최대 행 수를 초과했습니다 (최대 ${MAX_ROWS}행 허용).`);
+  }
+
   let parsedCount = 0;
-  try {
-    const workbook = XLSX.read(buffer, { type: 'buffer' });
-    const firstSheetName = workbook.SheetNames[0];
-    const worksheet = workbook.Sheets[firstSheetName];
-    const jsonRows: any[] = XLSX.utils.sheet_to_json(worksheet);
+  let batch = db.batch();
+  let opCount = 0;
 
-    const vatBatch = db.batch();
-    jsonRows.forEach((row) => {
-      const parsed = parseTaxInvoiceExcelRow(row);
-      if (parsed) {
-        const vatDocRef = db.collection('Companies').doc(userCompanyCode).collection('TaxInvoices').doc(parsed.hash);
-        vatBatch.set(vatDocRef, {
-          type: parsed.type,
-          client: parsed.client,
-          supply_amount: parsed.supply_amount,
-          tax_amount: parsed.tax_amount,
-          date: parsed.date,
-          app_no: parsed.app_no,
-          status: 'SUCCESS',
-          fileObjectKey: objectKey,
-          created_at: timestamp,
-          created_by: uid,
-        }, { merge: true });
-        parsedCount++;
+  for (const row of jsonRows) {
+    const parsed = parseTaxInvoiceExcelRow(row);
+    if (parsed) {
+      const vatDocRef = db.collection('Companies').doc(userCompanyCode).collection('TaxInvoices').doc(parsed.hash);
+      batch.set(vatDocRef, {
+        type: parsed.type,
+        client: parsed.client,
+        supply_amount: parsed.supply_amount,
+        tax_amount: parsed.tax_amount,
+        date: parsed.date,
+        app_no: parsed.app_no,
+        status: 'SUCCESS',
+        fileObjectKey: objectKey,
+        created_at: timestamp,
+        created_by: uid,
+      }, { merge: true });
+      opCount++;
+      parsedCount++;
+
+      if (opCount % BATCH_CHUNK_SIZE === 0) {
+        await batch.commit();
+        batch = db.batch();
       }
-    });
-
-    if (parsedCount > 0) {
-      await vatBatch.commit();
     }
-  } catch (parseErr) {
-    console.warn('Tax invoice excel row parsing fallback:', parseErr);
+  }
+
+  if (opCount % BATCH_CHUNK_SIZE !== 0) {
+    await batch.commit();
   }
 
   if (parsedCount === 0) {
-    const vatRef = db.collection('Companies').doc(userCompanyCode).collection('TaxInvoices').doc(hash);
-    await vatRef.set({
-      type: '매입',
-      client: `[수동 세금계산서] ${fileName}`,
-      supply_amount: 3000000,
-      tax_amount: 300000,
-      date: timestamp.slice(0, 10),
-      status: 'SUCCESS',
-      app_no: `NTS-${Date.now()}`,
-      fileName: fileName,
-      fileObjectKey: objectKey,
-      created_at: timestamp,
-      created_by: uid,
-    }, { merge: true });
+    throw new Error(`PARSE_EMPTY: [${fileName}] 파싱 가능한 세금계산서 데이터가 없습니다. 파일 형식을 확인해주세요.`);
   }
 }

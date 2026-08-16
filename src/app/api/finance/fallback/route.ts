@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/firebaseAdmin';
 import { verifyUser } from '@/lib/api-auth';
+import { checkWritePermission } from '@/utils/permissions';
 import crypto from 'crypto';
 import { validateSpreadsheetFile } from './types';
 import {
@@ -30,6 +31,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '소속 회사 정보가 누락되었습니다.' }, { status: 403 });
     }
 
+    const isMasterOrAdmin = authResult.userData.role === 'master' || authResult.userData.role === 'admin';
+    const canWrite = isMasterOrAdmin || (await checkWritePermission(uid, userCompanyCode, 'canWriteFinance', db));
+    if (!canWrite) {
+      return NextResponse.json(
+        { error: '재무 쓰기 권한이 없습니다. (권한: canWriteFinance)' },
+        { status: 403 }
+      );
+    }
+
     const formData = await req.formData();
     const file = formData.get('file') as File;
     const provider = formData.get('provider') as string;
@@ -39,7 +49,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '필수 파라미터 누락' }, { status: 400 });
     }
 
-    const validationError = validateSpreadsheetFile(file);
+    // 1. 파일 원본 바이트 해시 산출 (SHA-256) 및 파일 검증 (Magic bytes 포함)
+    const arrayBuffer = await file.arrayBuffer();
+    const buffer = Buffer.from(arrayBuffer);
+
+    const validationError = validateSpreadsheetFile(file, buffer);
     if (validationError) {
       const timestamp = new Date().toISOString();
       await recordRejectedAuditLog({
@@ -56,9 +70,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: validationError }, { status: 400 });
     }
 
-    // 1. 파일 원본 바이트 해시 산출 (SHA-256)
-    const arrayBuffer = await file.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
     const hash = crypto.createHash('sha256').update(buffer).digest('hex');
 
     // 2. R2 Object Lock 5년 보존 스토리지 원본 업로드 (실패 시 즉시 500 에러 차단)
@@ -99,37 +110,56 @@ export async function POST(req: NextRequest) {
       created_at: timestamp,
     });
 
-    // 4. 채널별 거래내역 실제 파싱 및 실데이터 반영
-    if (channelType === 'MANUAL_BANK') {
-      await processBankFallback({
+    // 4. 채널별 거래내역 실제 파싱 및 실데이터 반영 (파싱 불가 시 가짜 데이터 생성 없이 422 반환)
+    try {
+      if (channelType === 'MANUAL_BANK') {
+        await processBankFallback({
+          userCompanyCode,
+          buffer,
+          provider,
+          objectKey,
+          hash,
+          timestamp,
+          fileName: file.name,
+        });
+      } else if (channelType === 'MANUAL_CARD') {
+        await processCardFallback({
+          userCompanyCode,
+          buffer,
+          objectKey,
+          hash,
+          timestamp,
+          fileName: file.name,
+          uid,
+        });
+      } else if (channelType === 'MANUAL_VAT') {
+        await processVatFallback({
+          userCompanyCode,
+          buffer,
+          objectKey,
+          hash,
+          timestamp,
+          fileName: file.name,
+          uid,
+        });
+      }
+    } catch (processErr: any) {
+      console.error('Fallback channel processing failed:', processErr);
+      await recordRejectedAuditLog({
         userCompanyCode,
-        buffer,
         provider,
-        objectKey,
-        hash,
-        timestamp,
+        channelType,
         fileName: file.name,
-      });
-    } else if (channelType === 'MANUAL_CARD') {
-      await processCardFallback({
-        userCompanyCode,
-        buffer,
-        objectKey,
-        hash,
+        fileSize: file.size,
+        reason: processErr.message || 'PARSE_EMPTY: 파싱 실패',
+        operatorUid: uid,
         timestamp,
-        fileName: file.name,
-        uid,
       });
-    } else if (channelType === 'MANUAL_VAT') {
-      await processVatFallback({
-        userCompanyCode,
-        buffer,
-        objectKey,
-        hash,
-        timestamp,
-        fileName: file.name,
-        uid,
-      });
+
+      return NextResponse.json(
+        { error: processErr.message || '파싱 가능한 거래 데이터가 없습니다. 파일 형식을 확인해주세요.' },
+        { status: 422 }
+      );
     }
 
     // 5. AuditTrailLogs WORM 감사 로그 기록
