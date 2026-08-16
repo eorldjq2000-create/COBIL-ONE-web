@@ -7,7 +7,7 @@ const PipelineActionSchema = z.object({
   action: z.enum(['APPROVE_SALES', 'REJECT_SALES']),
   orderId: z.string().min(1, 'Order ID is required'),
   reason: z.string().optional(),
-});
+}).strict();
 
 export async function POST(req: NextRequest) {
   try {

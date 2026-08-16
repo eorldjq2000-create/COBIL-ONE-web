@@ -28,18 +28,31 @@ const missingMap = new Map();
 
 for (const filePath of srcFiles) {
   if (filePath.includes('LanguageContext.tsx')) continue;
+  // 1. src/app/api/ 및 테스트 파일 제외
+  const relPath = path.relative(path.join(__dirname, '..'), filePath).replace(/\\/g, '/');
+  if (relPath.startsWith('src/app/api/')) continue;
+  if (relPath.endsWith('.test.ts') || relPath.endsWith('.test.tsx') || relPath.endsWith('.spec.ts') || relPath.endsWith('.spec.tsx')) continue;
+
   const content = fs.readFileSync(filePath, 'utf8');
+
+  // 2. 파일 내용에 useLanguage import가 없는 파일 제외
+  if (!content.includes('useLanguage')) continue;
   
   // t('키값') 형태 정규식 추출
   const matches = content.match(/t\(['"]([^'"]+)['"]\)/g) || [];
   for (const m of matches) {
     const key = m.replace(/^t\(['"]/, '').replace(/['"]\)$/, '');
     if (key.trim().length <= 1 || /^[^a-zA-Z0-9\uac00-\ud7a3]+$/.test(key)) continue;
+
+    // 3. URL 형태나 모듈 경로 형태 (한글/공백 없는 슬래시 포함 경로) 제외
+    if (/^https?:\/\//.test(key)) continue;
+    if (key.includes('/') && !/[\uac00-\ud7a3\s]/.test(key)) continue;
+
     if (!registeredKeys.has(key)) {
       if (!missingMap.has(key)) {
         missingMap.set(key, []);
       }
-      missingMap.get(key).push(path.relative(path.join(__dirname, '..'), filePath));
+      missingMap.get(key).push(relPath);
     }
   }
 }
