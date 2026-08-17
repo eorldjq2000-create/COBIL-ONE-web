@@ -5,6 +5,9 @@ import { auth } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 
+import { loadExcelJsEngine } from "@/lib/excel/excelEngine";
+import { worksheetToJson } from "@/lib/excel/exceljsRead";
+
 export type ExcelDataType = "items" | "entries" | "clients" | null;
 
 export function useExcelUploader() {
@@ -20,13 +23,15 @@ export function useExcelUploader() {
       const reader = new FileReader();
       reader.onload = async (e) => {
         try {
-          const data = e.target?.result;
-          if (!data) throw new Error("파일 읽기 실패");
-          const XLSX = await import("xlsx");
-          const workbook = XLSX.read(data, { type: "binary" });
-          const sheetName = workbook.SheetNames[0];
-          const sheet = workbook.Sheets[sheetName];
-          const json = XLSX.utils.sheet_to_json(sheet);
+          const arrayBuffer = e.target?.result;
+          if (!arrayBuffer || !(arrayBuffer instanceof ArrayBuffer)) {
+            throw new Error("파일 읽기 실패");
+          }
+          const ExcelJS = await loadExcelJsEngine("excel-load-uploader");
+          const workbook = new ExcelJS.Workbook();
+          await workbook.xlsx.load(arrayBuffer);
+          const worksheet = workbook.worksheets[0];
+          const json = worksheet ? worksheetToJson(worksheet) : [];
           setExcelData(json);
           setFileName(file.name);
           resolve(json);
@@ -35,7 +40,7 @@ export function useExcelUploader() {
         }
       };
       reader.onerror = (err) => reject(err);
-      reader.readAsBinaryString(file);
+      reader.readAsArrayBuffer(file);
     });
   };
 

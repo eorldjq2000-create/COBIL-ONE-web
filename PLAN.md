@@ -1,59 +1,68 @@
-# xlsx → exceljs 마이그레이션 2단계 — 서버사이드 읽기 4개 파일 교체
+# xlsx → exceljs 마이그레이션 3단계 — 클라이언트 읽기 2개 파일 교체
 
 **이 워크트리에서만 작업. main 건드리지 말 것. push/병합 금지.**
 
-1단계(공용 헬퍼 `src/lib/excel/exceljsRead.ts`의 `worksheetToJson()`, 커밋 `39cce02f`)는 완료·검증됨. 이번엔 서버사이드에서 `xlsx`로 파일을 파싱하는 4개 API 라우트/서비스를 `exceljs` + `worksheetToJson()`으로 교체한다.
+1단계(공용 헬퍼)와 2단계(서버사이드 읽기 4개 파일, 커밋 `8b67027a`)는 완료·검증됨. 이번엔 브라우저에서 실행되는 클라이언트 읽기 코드 2곳을 교체한다.
 
-## 대상 파일 4개
-1. `src/app/api/finance/fallback/services/bankProcessor.ts`
-2. `src/app/api/finance/fallback/services/cardProcessor.ts`
-3. `src/app/api/finance/fallback/services/vatProcessor.ts`
-4. `src/app/api/inventory/excel-import/route.ts`
+## 대상 파일 2개
+1. `src/hooks/useExcelUploader.ts`의 `parseExcelFile` 함수
+2. `src/lib/excel/moduleTemplates.ts`의 `parseExcelFile` 함수
 
-## 교체 방법 (4개 파일 공통 패턴)
+두 파일 다 `FileReader.readAsBinaryString(file)` → `XLSX.read(bstr, { type: 'binary' })` → `XLSX.utils.sheet_to_json(ws)` 패턴이다.
 
-**Before (xlsx):**
+## 교체 방법
+
+**중요**: 서버(2단계)와 달리 클라이언트는 `npm exceljs` 패키지를 정적 import하지 말 것. 이 프로젝트는 이미 `src/lib/excel/excelEngine.ts`의 `loadExcelJsEngine()`(CDN에서 ExcelJS를 동적 스크립트 태그로 로드, `window.ExcelJS`로 접근)을 쓰는 기존 패턴이 있다(`moduleTemplates.ts`의 `downloadModuleExcelTemplate`가 이미 이렇게 함). **이 기존 패턴을 그대로 재사용할 것.**
+
+**Before:**
 ```ts
-import * as XLSX from 'xlsx';
-...
-const workbook = XLSX.read(buffer, { type: 'buffer' });
-if (workbook.SheetNames.length > MAX_SHEETS) { throw/return ... }
-const firstSheetName = workbook.SheetNames[0];
-if (!firstSheetName) { throw/return ... }
-const worksheet = workbook.Sheets[firstSheetName];
-const jsonRows = XLSX.utils.sheet_to_json(worksheet);
-if (jsonRows.length > MAX_ROWS) { throw/return ... }
+const reader = new FileReader();
+reader.onload = async (e) => {
+  const data = e.target?.result;
+  const XLSX = await import("xlsx");
+  const workbook = XLSX.read(data, { type: "binary" });
+  const wsname = workbook.SheetNames[0];
+  const ws = workbook.Sheets[wsname];
+  const json = XLSX.utils.sheet_to_json(ws);
+  resolve(json);
+};
+reader.readAsBinaryString(file);
 ```
 
-**After (exceljs):**
+**After:**
 ```ts
-import ExcelJS from 'exceljs';
-import { worksheetToJson } from '@/lib/excel/exceljsRead';
+import { loadExcelJsEngine } from "@/lib/excel/excelEngine";
+import { worksheetToJson } from "@/lib/excel/exceljsRead";
 ...
-const workbook = new ExcelJS.Workbook();
-await workbook.xlsx.load(buffer);
-if (workbook.worksheets.length > MAX_SHEETS) { throw/return ... }
-const worksheet = workbook.worksheets[0];
-if (!worksheet) { throw/return ... }
-const jsonRows = worksheetToJson(worksheet);
-if (jsonRows.length > MAX_ROWS) { throw/return ... }
+const reader = new FileReader();
+reader.onload = async (e) => {
+  const arrayBuffer = e.target?.result as ArrayBuffer;
+  const ExcelJS = await loadExcelJsEngine(/* 적절한 loadingToastId */);
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(arrayBuffer);
+  const worksheet = workbook.worksheets[0];
+  const json = worksheet ? worksheetToJson(worksheet) : [];
+  resolve(json);
+};
+reader.readAsArrayBuffer(file); // binary string이 아니라 ArrayBuffer로 읽어야 함
 ```
 
-**절대 지킬 것:**
-- `MAX_SHEETS`/`MAX_ROWS`/`BATCH_CHUNK_SIZE` 상한값과 그 체크 위치(순서)는 그대로 유지 — `src/lib/excelValidation.ts`에서 그대로 import.
-- `validateMagicBytes`/`validateSpreadsheetFile`(파일 바이트 시그니처 검증)은 `xlsx`와 무관하므로 절대 건드리지 말 것 — 그대로 유지.
-- 각 파일의 나머지 비즈니스 로직(행별 파싱 함수 `parseBankExcelRow`/`parseCardExcelRow`/`parseVatExcelRow` 호출, 필드 매핑, Firestore batch 쓰기, 파싱 0건 시 예외 throw하는 fail-closed 로직)은 **절대 값 하나도 바꾸지 말 것** — 오직 "워크북을 열고 JSON 배열을 얻는 방법"만 xlsx에서 exceljs로 바꾸는 것.
-- `XLSX.read(buffer, ...)`는 동기 함수였지만 `workbook.xlsx.load(buffer)`는 **비동기(Promise)** 이므로 각 파일의 워크북 로드 부분을 감싸는 함수가 `async`가 아니었다면 `async`로 바꾸고 `await` 붙일 것 — 이미 4개 파일 다 처음부터 `async function`이므로 큰 문제는 없을 것으로 예상되나 확인할 것.
-- `import * as XLSX from 'xlsx'` 구문을 제거하되, **아직 `xlsx` 패키지 자체는 지우지 말 것**(package.json에서 제거는 5단계에서, 아직 클라이언트 쪽 파일들이 쓰고 있음).
+**주의사항:**
+- `FileReader.readAsBinaryString` → `readAsArrayBuffer`로 바꿔야 exceljs가 읽을 수 있는 타입이 됨(exceljs는 binary string을 안 받음). `e.target?.result`의 타입도 `string`에서 `ArrayBuffer`로 바뀌므로 관련 타입 캐스팅/체크를 맞출 것.
+- `worksheetToJson()`은 `src/lib/excel/exceljsRead.ts`에서 그대로 import해서 재사용(중복 구현 금지) — 1단계에서 만든 것.
+- `loadExcelJsEngine()`은 브라우저 전용(내부에서 `typeof window === "undefined"`면 `null` 반환)이므로 서버 컴포넌트에서 실수로 쓰지 않도록 이 두 파일이 실제로 `"use client"` 클라이언트 코드인지 확인.
+- 두 함수의 반환 타입(`Promise<any[]>`)과 호출부 시그니처는 절대 바꾸지 말 것 — `useExcelUploader.ts`를 쓰는 `AiSearchTab.tsx`, `moduleTemplates.ts`의 `parseExcelFile`을 쓰는 곳들을 건드릴 필요가 없어야 정상.
+- 두 파일에서 `xlsx` import(`await import("xlsx")`)를 완전히 제거할 것.
 
 ## 검증
 1. `rm -rf .next tsconfig.tsbuildinfo` 후 `npx tsc --noEmit` — 에러 0건
 2. `npm run lint` — 0 warnings
-3. `npx vitest run` — 기존 81개 전부 통과. 이 4개 파일에 대한 기존 테스트(`route.test.ts`/`route.guard.test.ts`/`route.success.test.ts` 등, 정상 파싱/파싱실패/행수초과/시트초과 케이스들)가 exceljs로 바뀐 뒤에도 그대로 통과해야 함 — **테스트 파일 자체는 건드릴 필요 없어야 정상**(mock으로 xlsx 워크북을 만들어서 테스트하고 있었다면, 그 mock 생성 방식도 exceljs로 맞춰야 할 수 있음 — 테스트 유틸 파일(`route.test-utils.ts`)에서 mock 엑셀 파일을 실제로 `xlsx`로 만들고 있는지 확인하고, 그렇다면 그것도 exceljs로 바꿔서 실제 운영 코드와 같은 포맷을 검증하도록 맞출 것)
+3. `npx vitest run` — 기존 81개 전부 통과(이 두 함수는 브라우저 `FileReader` API에 의존해서 기존에도 유닛 테스트가 없었을 가능성이 높음 — 있다면 그대로 통과해야 하고, 없다면 새로 만들 필요는 없음)
 4. `npm run build` — 정상 완료
-5. 커밋만 하고 **push/병합 금지**
+5. `AiSearchTab.tsx`, `moduleTemplates.ts`를 사용하는 화면들의 호출부 코드가 안 바뀌었는지(시그니처 유지) 확인
+6. 커밋만 하고 **push/병합 금지**
 
 ## 완료 보고
-- 4개 파일 각각 교체 여부, 비동기 처리(`await`) 추가한 지점
-- 테스트 유틸도 함께 바꿨다면 그 이유
-- 다음(3단계: 클라이언트 읽기 2개 파일)에 참고할 특이사항이 있다면 기록
+- 두 파일 각각 교체 여부
+- `readAsArrayBuffer`로 바꾸면서 생긴 타입 이슈 있었다면 어떻게 해결했는지
+- 4단계(클라이언트 쓰기 8개 파일)에 참고할 특이사항
