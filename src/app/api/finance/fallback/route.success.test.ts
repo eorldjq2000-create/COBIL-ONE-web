@@ -1,0 +1,142 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createMockExcelFile, createRequest } from './route.test-utils';
+
+const mocks = vi.hoisted(() => ({
+  verifyUser: vi.fn(),
+  checkWritePermission: vi.fn(),
+  uploadToR2Storage: vi.fn(),
+  recordRejectedAuditLog: vi.fn(),
+  recordSuccessAuditLog: vi.fn(),
+}));
+
+vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
+vi.mock('@/utils/permissions', () => ({ checkWritePermission: mocks.checkWritePermission }));
+vi.mock('./services/storageAndAudit', () => ({
+  uploadToR2Storage: mocks.uploadToR2Storage,
+  recordRejectedAuditLog: mocks.recordRejectedAuditLog,
+  recordSuccessAuditLog: mocks.recordSuccessAuditLog,
+}));
+
+let mockDb: any;
+let mockBatch: any;
+let mockHashDocGet: any;
+let mockHashDocSet: any;
+let mockTxDocSet: any;
+
+vi.mock('@/lib/firebaseAdmin', () => ({
+  get db() {
+    return mockDb;
+  },
+}));
+
+import { POST } from './route';
+
+describe('POST /api/finance/fallback - Success Cases', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+
+    mockBatch = {
+      set: vi.fn(),
+      commit: vi.fn().mockResolvedValue(undefined),
+    };
+
+    mockHashDocGet = vi.fn().mockResolvedValue({ exists: false });
+    mockHashDocSet = vi.fn().mockResolvedValue(undefined);
+    mockTxDocSet = vi.fn().mockResolvedValue(undefined);
+
+    mockDb = {
+      batch: vi.fn().mockReturnValue(mockBatch),
+      collection: vi.fn().mockImplementation((colName: string) => ({
+        doc: vi.fn().mockImplementation((docId: string) => ({
+          id: docId,
+          collection: vi.fn().mockImplementation((subColName: string) => ({
+            doc: vi.fn().mockImplementation((subDocId: string) => ({
+              id: subDocId,
+              get: mockHashDocGet,
+              set: mockHashDocSet,
+            })),
+          })),
+        })),
+      })),
+    };
+
+    mocks.uploadToR2Storage.mockResolvedValue(undefined);
+    mocks.recordRejectedAuditLog.mockResolvedValue(undefined);
+    mocks.recordSuccessAuditLog.mockResolvedValue(undefined);
+  });
+
+  it('200 성공: 유효한 은행 명세서 정상 처리 및 성공 감사로그 기록', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      status: 200,
+      uid: 'staff-user',
+      userData: { company_code: 'COMP_001', role: 'staff' },
+    });
+    mocks.checkWritePermission.mockResolvedValue(true);
+
+    const validFile = createMockExcelFile([
+      { 거래일시: '2026-08-16', 적요: '거래처 결제대금', 입금액: 5000000, 출금액: 0 },
+      { 거래일시: '2026-08-16', 적요: '서버 호스팅비', 입금액: 0, 출금액: 150000 },
+    ]);
+
+    const formData = new FormData();
+    formData.append('file', validFile);
+    formData.append('provider', 'KB_BANK');
+    formData.append('channelType', 'MANUAL_BANK');
+
+    const res = await POST(createRequest(formData));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.success).toBe(true);
+    expect(mocks.uploadToR2Storage).toHaveBeenCalled();
+    expect(mockBatch.commit).toHaveBeenCalled();
+    expect(mocks.recordSuccessAuditLog).toHaveBeenCalled();
+  });
+
+  it('200 성공: 유효한 법인카드 명세서 정상 처리 (MANUAL_CARD)', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      status: 200,
+      uid: 'staff-user',
+      userData: { company_code: 'COMP_001', role: 'staff' },
+    });
+    mocks.checkWritePermission.mockResolvedValue(true);
+
+    const validFile = createMockExcelFile([
+      { 승인일시: '2026-08-16 12:30:00', 가맹점명: '스타벅스', 승인금액: 15000, 카드번호: '9411-****-****-1234' },
+    ]);
+
+    const formData = new FormData();
+    formData.append('file', validFile);
+    formData.append('provider', 'KB_CARD');
+    formData.append('channelType', 'MANUAL_CARD');
+
+    const res = await POST(createRequest(formData));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.success).toBe(true);
+    expect(mockBatch.commit).toHaveBeenCalled();
+  });
+
+  it('200 성공: 유효한 세금계산서 명세서 정상 처리 (MANUAL_VAT)', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      status: 200,
+      uid: 'staff-user',
+      userData: { company_code: 'COMP_001', role: 'staff' },
+    });
+    mocks.checkWritePermission.mockResolvedValue(true);
+
+    const validFile = createMockExcelFile([
+      { 작성일자: '2026-08-16', 공급받는자상호: '(주)코빌원', 공급가액: 1000000, 세액: 100000, 구분: '매입' },
+    ]);
+
+    const formData = new FormData();
+    formData.append('file', validFile);
+    formData.append('provider', 'HOMETAX');
+    formData.append('channelType', 'MANUAL_VAT');
+
+    const res = await POST(createRequest(formData));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.success).toBe(true);
+    expect(mockBatch.commit).toHaveBeenCalled();
+  });
+});

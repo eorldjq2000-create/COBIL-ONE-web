@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { NextRequest } from 'next/server';
-import * as XLSX from 'xlsx';
+import { createMockExcelFile, createRequest } from './route.test-utils';
 
 const mocks = vi.hoisted(() => ({
   verifyUser: vi.fn(),
@@ -32,7 +31,7 @@ vi.mock('@/lib/firebaseAdmin', () => ({
 
 import { POST } from './route';
 
-describe('POST /api/finance/fallback', () => {
+describe('POST /api/finance/fallback - Validation & Error Guards', () => {
   beforeEach(() => {
     vi.clearAllMocks();
 
@@ -65,23 +64,6 @@ describe('POST /api/finance/fallback', () => {
     mocks.recordRejectedAuditLog.mockResolvedValue(undefined);
     mocks.recordSuccessAuditLog.mockResolvedValue(undefined);
   });
-
-  function createMockExcelFile(rows: any[], filename = 'bank.xlsx'): File {
-    const wb = XLSX.utils.book_new();
-    const ws = XLSX.utils.json_to_sheet(rows);
-    XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
-    const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
-    return new File([buf], filename, {
-      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    });
-  }
-
-  function createRequest(formData: FormData): NextRequest {
-    return new NextRequest('http://localhost/api/finance/fallback', {
-      method: 'POST',
-      body: formData,
-    });
-  }
 
   it('401 반환: 미인증 사용자 요청', async () => {
     mocks.verifyUser.mockResolvedValue({ status: 401, error: 'Unauthorized' });
@@ -167,7 +149,6 @@ describe('POST /api/finance/fallback', () => {
       userData: { company_code: 'COMP_001', role: 'admin' },
     });
 
-    // 아무 유효 거래 컬럼이 없는 엑셀
     const emptyFile = createMockExcelFile([{ 무관한컬럼: '무관한값' }], 'empty.xlsx');
     const formData = new FormData();
     formData.append('file', emptyFile);
@@ -184,83 +165,7 @@ describe('POST /api/finance/fallback', () => {
         channelType: 'MANUAL_BANK',
       })
     );
-    // 가짜 거래 데이터용 mockBatch.commit 또는 set이 호출되지 않음
     expect(mockBatch.commit).not.toHaveBeenCalled();
-  });
-
-  it('200 성공: 유효한 은행 명세서 정상 처리 및 성공 감사로그 기록', async () => {
-    mocks.verifyUser.mockResolvedValue({
-      status: 200,
-      uid: 'staff-user',
-      userData: { company_code: 'COMP_001', role: 'staff' },
-    });
-    mocks.checkWritePermission.mockResolvedValue(true);
-
-    const validFile = createMockExcelFile([
-      { 거래일시: '2026-08-16', 적요: '거래처 결제대금', 입금액: 5000000, 출금액: 0 },
-      { 거래일시: '2026-08-16', 적요: '서버 호스팅비', 입금액: 0, 출금액: 150000 },
-    ]);
-
-    const formData = new FormData();
-    formData.append('file', validFile);
-    formData.append('provider', 'KB_BANK');
-    formData.append('channelType', 'MANUAL_BANK');
-
-    const res = await POST(createRequest(formData));
-    expect(res.status).toBe(200);
-    const body = await res.json();
-    expect(body.success).toBe(true);
-    expect(mocks.uploadToR2Storage).toHaveBeenCalled();
-    expect(mockBatch.commit).toHaveBeenCalled();
-    expect(mocks.recordSuccessAuditLog).toHaveBeenCalled();
-  });
-
-  it('200 성공: 유효한 법인카드 명세서 정상 처리 (MANUAL_CARD)', async () => {
-    mocks.verifyUser.mockResolvedValue({
-      status: 200,
-      uid: 'staff-user',
-      userData: { company_code: 'COMP_001', role: 'staff' },
-    });
-    mocks.checkWritePermission.mockResolvedValue(true);
-
-    const validFile = createMockExcelFile([
-      { 승인일시: '2026-08-16 12:30:00', 가맹점명: '스타벅스', 승인금액: 15000, 카드번호: '9411-****-****-1234' },
-    ]);
-
-    const formData = new FormData();
-    formData.append('file', validFile);
-    formData.append('provider', 'KB_CARD');
-    formData.append('channelType', 'MANUAL_CARD');
-
-    const res = await POST(createRequest(formData));
-    expect(res.status).toBe(200);
-    const body = await res.json();
-    expect(body.success).toBe(true);
-    expect(mockBatch.commit).toHaveBeenCalled();
-  });
-
-  it('200 성공: 유효한 세금계산서 명세서 정상 처리 (MANUAL_VAT)', async () => {
-    mocks.verifyUser.mockResolvedValue({
-      status: 200,
-      uid: 'staff-user',
-      userData: { company_code: 'COMP_001', role: 'staff' },
-    });
-    mocks.checkWritePermission.mockResolvedValue(true);
-
-    const validFile = createMockExcelFile([
-      { 작성일자: '2026-08-16', 공급받는자상호: '(주)코빌원', 공급가액: 1000000, 세액: 100000, 구분: '매입' },
-    ]);
-
-    const formData = new FormData();
-    formData.append('file', validFile);
-    formData.append('provider', 'HOMETAX');
-    formData.append('channelType', 'MANUAL_VAT');
-
-    const res = await POST(createRequest(formData));
-    expect(res.status).toBe(200);
-    const body = await res.json();
-    expect(body.success).toBe(true);
-    expect(mockBatch.commit).toHaveBeenCalled();
   });
 
   it('422 반환: 카드/부가세 파싱 불가 시 가짜 데이터 생성 없이 422 반환', async () => {
