@@ -10,14 +10,28 @@ export async function exportPayrollsData(
 ) {
   setIsExporting("payroll");
   try {
+    interface PayrollItem {
+      month?: string;
+      employee_name?: string;
+      base_salary?: number;
+      meal_allowance?: number;
+      vehicle_allowance?: number;
+      bonus?: number;
+      income_tax?: number;
+      national_pension?: number;
+      health_insurance?: number;
+      employment_insurance?: number;
+      net_pay?: number;
+    }
+
     const targetMonth = `${new Date().getFullYear()}-${String(m).padStart(2, "0")}`;
     const snap = await getDocs(collection(db, "Companies", cc, "Payrolls"));
-    const data = snap.docs.map((doc) => doc.data()).filter((d: any) => d.month === targetMonth);
+    const data = snap.docs.map((doc) => doc.data() as PayrollItem).filter((d) => d.month === targetMonth);
     if (data.length === 0) {
       toast.error(`${m}월 급여대장 데이터가 존재하지 않습니다.`);
       return;
     }
-    const formatted = data.map((d: any) => [
+    const formatted = data.map((d) => [
       d.month || "",
       d.employee_name || "",
       d.base_salary || 0,
@@ -74,8 +88,17 @@ export async function exportAttendanceData(
 ) {
   setIsExporting("attendance");
   try {
+    interface AttendanceItem {
+      date?: string;
+      employee_name?: string;
+      clock_in?: string;
+      clock_out?: string;
+      status?: string;
+      memo?: string;
+    }
+
     const snap = await getDocs(collection(db, "Companies", cc, "Attendance"));
-    const data = snap.docs.map((doc) => doc.data()).filter((d: any) => {
+    const data = snap.docs.map((doc) => doc.data() as AttendanceItem).filter((d) => {
       if (!d.date) return false;
       return parseInt(d.date.split("-")[1]) === m;
     });
@@ -83,7 +106,7 @@ export async function exportAttendanceData(
       toast.error(`${m}월 근태기록 데이터가 존재하지 않습니다.`);
       return;
     }
-    const formatted = data.map((d: any) => [
+    const formatted = data.map((d) => [
       d.date || "",
       d.employee_name || "",
       d.clock_in || "",
@@ -122,13 +145,23 @@ export async function exportLeavesData(
 ) {
   setIsExporting("leave");
   try {
+    interface LeaveItem {
+      employee_name?: string;
+      leave_type?: string;
+      start_date?: string;
+      end_date?: string;
+      duration?: string;
+      status?: string;
+      reason?: string;
+    }
+
     const snap = await getDocs(collection(db, "Companies", cc, "LeaveRequests"));
-    const data = snap.docs.map((doc) => doc.data());
+    const data = snap.docs.map((doc) => doc.data() as LeaveItem);
     if (data.length === 0) {
       toast.error("휴가신청 내역 데이터가 존재하지 않습니다.");
       return;
     }
-    const formatted = data.map((d: any) => [
+    const formatted = data.map((d) => [
       d.employee_name || "",
       d.leave_type || "",
       d.start_date || "",

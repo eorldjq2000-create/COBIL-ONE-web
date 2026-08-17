@@ -4,13 +4,15 @@ import { Search, Package, ArrowUp, ArrowDown } from "lucide-react"
 import { useLanguage } from "@/contexts/LanguageContext"
 import { InventoryItemsMobileList } from "./InventoryItemsMobileList"
 
+import type { Item, InventoryList, InventorySortColumn } from "@/hooks/mydb-dashboard/types"
+
 interface InventoryItemsTableProps {
   allItemsSearch: string
   setAllItemsSearch: (val: string) => void
-  paginatedItems: any[]
-  lists: { list_id: string; list_name: string }[]
-  handleSort: (col: any) => void
-  sortColumn: string
+  paginatedItems: Item[]
+  lists: InventoryList[]
+  handleSort: (col: InventorySortColumn) => void
+  sortColumn: InventorySortColumn
   sortDirection: "asc" | "desc"
   totalPages: number
   currentPage: number

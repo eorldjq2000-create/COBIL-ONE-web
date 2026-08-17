@@ -1,3 +1,4 @@
+import type { AppUser } from "@/contexts/AuthContext";
 import {
   fetchInventoryContext,
   fetchApprovalsContext,
@@ -15,7 +16,7 @@ import {
 
 export async function fetchInternalErpContext(
   userQuery: string,
-  appUser: any,
+  appUser: AppUser | null,
   hasPermission: (module: string) => boolean
 ): Promise<string> {
   const cc = appUser?.company_code;

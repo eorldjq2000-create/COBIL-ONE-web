@@ -89,7 +89,11 @@ export default function ItemTableRowEditableCells({
       >
         {editingId === item.item_id && editField === "target_client" ? (
           <select
-            ref={inputRef as any}
+            ref={(node) => {
+              if (inputRef && 'current' in inputRef) {
+                (inputRef as unknown as React.MutableRefObject<HTMLSelectElement | null>).current = node;
+              }
+            }}
             value={editValue}
             onChange={e => setEditValue(e.target.value)}
             onBlur={() => handleSaveEdit(item, "target_client", editValue)}

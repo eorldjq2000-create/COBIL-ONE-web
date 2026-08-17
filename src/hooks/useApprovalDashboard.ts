@@ -8,17 +8,17 @@ import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
 import { useSearchParams } from "next/navigation";
 import { useLocalizedRouter } from "@/hooks/useLocalizedRouter";
 import { DEMO_APPROVAL_DOCS } from "@/lib/demoData";
-import { ApprovalCategory } from "./approval-dashboard/types";
+import { ApprovalCategory, ApprovalDocItem } from "./approval-dashboard/types";
 import { fetchHybridApprovalDocs } from "./approval-dashboard/fetchApprovalData";
 import { filterSecuredDocs, computeApprovalCategories } from "./approval-dashboard/filterUtils";
-import { createApprovalDocAction, reserveApprovalDocAction, processApprovalDocAction } from "./approval-dashboard/approvalActions";
+import { createApprovalDocAction, reserveApprovalDocAction, processApprovalDocAction, type ApprovalFormData } from "./approval-dashboard/approvalActions";
 
-export type { ApprovalCategory };
+export type { ApprovalCategory, ApprovalDocItem };
 
 export function useApprovalDashboard() {
   const { appUser } = useAuth();
   const { isDemoMode } = useFeatureFlags();
-  const [allDocs, setAllDocs] = useState<any[]>([]);
+  const [allDocs, setAllDocs] = useState<ApprovalDocItem[]>([]);
   const [loading, setLoading] = useState(true);
   const searchParams = useSearchParams();
   const router = useLocalizedRouter();
@@ -35,7 +35,7 @@ export function useApprovalDashboard() {
   }, [router, activeCategory]);
 
   const [showFormModal, setShowFormModal] = useState(false);
-  const [selectedDoc, setSelectedDoc] = useState<any | null>(null);
+  const [selectedDoc, setSelectedDoc] = useState<ApprovalDocItem | null>(null);
   const [comment, setComment] = useState("");
 
   const handleCategoryChange = useCallback((cat: ApprovalCategory) => {
@@ -63,7 +63,7 @@ export function useApprovalDashboard() {
   }, [loadAll]);
 
   // 결재 서류 작성 제출
-  const handleCreateDocument = async (formData: any, approvalLine: ApprovalStep[]) => {
+  const handleCreateDocument = async (formData: ApprovalFormData, approvalLine: ApprovalStep[]) => {
     const success = await createApprovalDocAction(formData, approvalLine, appUser);
     if (success) loadAll();
   };

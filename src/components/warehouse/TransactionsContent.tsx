@@ -9,7 +9,7 @@ import { usePagination } from "@/hooks/usePagination"
 import Pagination from "@/components/common/Pagination"
 import { useLanguage } from "@/contexts/LanguageContext"
 import OfflineWarningBanner from "./OfflineWarningBanner"
-import { useWarehouseTransactions } from "@/hooks/useWarehouseTransactions"
+import { useWarehouseTransactions, type Transaction } from "@/hooks/useWarehouseTransactions"
 import { TransactionRow } from "./TransactionRow"
 import { formatKstTimestamp as formatDate } from "./transactions/types"
 import { filterTransactions } from "./transactions/filterTransactions"
@@ -49,9 +49,8 @@ export default function TransactionsContent() {
     setSelectedDetailTx,
   } = useWarehouseTransactions(appUser, currentViewBranchId, highlightId, tParam)
 
-  const getWarehouseName = (tx: any) => {
-    if (tx.warehouse_name) return tx.warehouse_name
-    const found = lists.find(l => l.list_id === tx.list_id || l.list_id === (tx as any).warehouse_id)
+  const getWarehouseName = (tx: Transaction) => {
+    const found = lists.find(l => l.list_id === tx.list_id || l.list_id === tx.warehouse_id)
     return found ? found.list_name : (t('미지정 창고') || "미지정 창고")
   }
 

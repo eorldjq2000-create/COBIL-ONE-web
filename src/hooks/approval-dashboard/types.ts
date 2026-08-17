@@ -10,3 +10,42 @@ export type ApprovalCategory =
   | "all_docs"         // 전체 문서
   | "ref_docs"         // 참조 문서
   | "form_manage";     // 결재 양식 관리
+
+export interface ApprovalStepItem {
+  step: number;
+  role: string;
+  name: string;
+  uid?: string;
+  status: string;
+  approver_name?: string;
+  approver_uid?: string;
+  comment?: string;
+  acted_at?: string;
+}
+
+export interface ApprovalDocItem {
+  id: string;
+  _originalCollection?: string;
+  doc_type?: string;
+  title?: string;
+  requester_uid?: string;
+  requester_name?: string;
+  drafter_uid?: string;
+  drafter_name?: string;
+  approver_name?: string;
+  approver_uid?: string;
+  approval_line?: ApprovalStepItem[];
+  current_step_index?: number;
+  pending_since?: string;
+  branch?: string;
+  amount?: number | null;
+  content?: string;
+  status?: string;
+  created_at?: { seconds?: number; toDate?: () => Date; toMillis?: () => number };
+  comments?: unknown[];
+  leave_type?: string;
+  start_date?: string;
+  end_date?: string;
+  reason?: string;
+  [key: string]: unknown;
+}

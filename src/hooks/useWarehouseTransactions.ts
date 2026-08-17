@@ -10,17 +10,20 @@ export interface Transaction {
   id: string
   company_code: string
   list_id: string
-  folder_id: string
+  folder_id?: string
   item_id: string
   item_name: string
-  sku_code: string
+  sku_code?: string
   type: "IN" | "OUT" | "ADJUST"
+  sub_type?: string
+  warehouse_id?: string
+  note?: string
   quantity: number
-  target: string
-  memo: string
-  user_name: string
-  created_at: any
-  month: string
+  target?: string
+  memo?: string
+  user_name?: string
+  created_at?: string | number | { seconds?: number; toDate?: () => Date } | null
+  month?: string
 }
 
 export function getKSTMonth(): string {

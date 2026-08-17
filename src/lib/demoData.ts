@@ -153,12 +153,14 @@ export const DEMO_PAYROLLS = [
 // ----------------------------------------------------------
 // 7. 스마트 결재 라인 — 결재 문서 5건
 // ----------------------------------------------------------
-export const DEMO_APPROVAL_DOCS = [
-  { id: "demo-apv-001", title: "2분기 원자재 구매 기안서", category: "purchase", drafter_name: "이서연", drafter_rank: "과장", status: "pending", steps: [{ name: "장현우", rank: "차장", status: "pending" }], created_at: { toMillis: () => Date.now() - 86400000 } },
-  { id: "demo-apv-002", title: "안전교육 이수 보고서", category: "report", drafter_name: "박도윤", drafter_rank: "대리", status: "approved", steps: [{ name: "김민준", rank: "부장", status: "approved" }], created_at: { toMillis: () => Date.now() - 86400000 * 3 } },
-  { id: "demo-apv-003", title: "신규 거래처 등록 요청", category: "request", drafter_name: "최지은", drafter_rank: "사원", status: "pending", steps: [{ name: "이서연", rank: "과장", status: "pending" }, { name: "김민준", rank: "부장", status: "pending" }], created_at: { toMillis: () => Date.now() - 3600000 * 2 } },
-  { id: "demo-apv-004", title: "물류 차량 임차 계약 승인", category: "contract", drafter_name: "장현우", drafter_rank: "차장", status: "approved", steps: [{ name: "김민준", rank: "부장", status: "approved" }], created_at: { toMillis: () => Date.now() - 86400000 * 7 } },
-  { id: "demo-apv-005", title: "긴급 설비 수리 지출 요청", category: "expense", drafter_name: "박도윤", drafter_rank: "대리", status: "rejected", steps: [{ name: "장현우", rank: "차장", status: "rejected" }], created_at: { toMillis: () => Date.now() - 86400000 * 2 } },
+import type { ApprovalDocItem } from "@/hooks/approval-dashboard/types";
+
+export const DEMO_APPROVAL_DOCS: ApprovalDocItem[] = [
+  { id: "demo-apv-001", title: "2분기 원자재 구매 기안서", doc_type: "purchase", requester_name: "이서연", drafter_name: "이서연", status: "PENDING", approval_line: [{ step: 1, name: "장현우", approver_name: "장현우", role: "차장", status: "PENDING" }], created_at: { toMillis: () => Date.now() - 86400000 } },
+  { id: "demo-apv-002", title: "안전교육 이수 보고서", doc_type: "report", requester_name: "박도윤", drafter_name: "박도윤", status: "APPROVED", approval_line: [{ step: 1, name: "김민준", approver_name: "김민준", role: "부장", status: "APPROVED" }], created_at: { toMillis: () => Date.now() - 86400000 * 3 } },
+  { id: "demo-apv-003", title: "신규 거래처 등록 요청", doc_type: "request", requester_name: "최지은", drafter_name: "최지은", status: "PENDING", approval_line: [{ step: 1, name: "이서연", approver_name: "이서연", role: "과장", status: "PENDING" }, { step: 2, name: "김민준", approver_name: "김민준", role: "부장", status: "PENDING" }], created_at: { toMillis: () => Date.now() - 3600000 * 2 } },
+  { id: "demo-apv-004", title: "물류 차량 임차 계약 승인", doc_type: "contract", requester_name: "장현우", drafter_name: "장현우", status: "APPROVED", approval_line: [{ step: 1, name: "김민준", approver_name: "김민준", role: "부장", status: "APPROVED" }], created_at: { toMillis: () => Date.now() - 86400000 * 7 } },
+  { id: "demo-apv-005", title: "긴급 설비 수리 지출 요청", doc_type: "expense", requester_name: "박도윤", drafter_name: "박도윤", status: "REJECTED", approval_line: [{ step: 1, name: "장현우", approver_name: "장현우", role: "차장", status: "REJECTED" }], created_at: { toMillis: () => Date.now() - 86400000 * 2 } },
 ];
 
 // ----------------------------------------------------------

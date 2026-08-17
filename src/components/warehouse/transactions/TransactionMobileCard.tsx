@@ -2,13 +2,14 @@
 
 import { ArrowDownToLine, ArrowUpFromLine } from "lucide-react"
 import { useLanguage } from "@/contexts/LanguageContext"
+import { Transaction } from "@/hooks/useWarehouseTransactions"
 
 interface TransactionMobileCardProps {
-  tx: any
+  tx: Transaction
   activeHighlightId: string | null
-  formatDate: (ts: any) => string
-  getWarehouseName: (tx: any) => string
-  onSelect: (tx: any) => void
+  formatDate: (ts: string | number | { seconds?: number; toDate?: () => Date } | null | undefined) => string
+  getWarehouseName: (tx: Transaction) => string
+  onSelect: (tx: Transaction) => void
 }
 
 export function TransactionMobileCard({

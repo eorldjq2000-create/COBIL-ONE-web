@@ -1,12 +1,38 @@
 import { Transaction, FieldValue } from 'firebase-admin/firestore';
 import { Firestore } from 'firebase-admin/firestore';
 
+interface ProductionOrderData {
+  product_name?: string;
+  order_no?: string;
+  target_qty?: number;
+  planned_qty?: number;
+  warehouse_name?: string;
+  unit?: string;
+  required_materials?: { name: string; required_qty: number; unit?: string }[];
+  [key: string]: unknown;
+}
+
+interface InventoryDocItem {
+  id: string;
+  item_name?: string;
+  sku_code?: string;
+  quantity?: number;
+  unit?: string;
+  [key: string]: unknown;
+}
+
+interface MaterialRefAction {
+  ref: FirebaseFirestore.DocumentReference;
+  decreaseQty: number;
+  invItem: InventoryDocItem;
+}
+
 interface ExecuteProductionCompleteParams {
   db: Firestore;
   targetCompanyCode: string;
   orderId: string;
   idempotencyKey: string;
-  orderData: any;
+  orderData: ProductionOrderData;
   whId: string;
   verifiedUid: string;
 }
@@ -34,10 +60,10 @@ export async function executeProductionComplete({
     const invQuery = companyRef.collection('Lists').doc(whId).collection('Items');
     const invSnap = await transaction.get(invQuery);
     
-    const inventoryDocs: any[] = invSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const inventoryDocs: InventoryDocItem[] = invSnap.docs.map(d => ({ id: d.id, ...d.data() }));
     const requiredMats = orderData.required_materials || [];
 
-    const materialRefs: any[] = [];
+    const materialRefs: MaterialRefAction[] = [];
     let errorMessage: string | null = null;
 
     // 3. 자재 검증
@@ -96,7 +122,7 @@ export async function executeProductionComplete({
     if (productInvItem) {
       const pRef = db.collection('Companies').doc(targetCompanyCode).collection('Lists').doc(whId).collection('Items').doc(productInvItem.id);
       transaction.update(pRef, {
-        quantity: (productInvItem.quantity || 0) + orderData.planned_qty,
+        quantity: (productInvItem.quantity || 0) + Number(orderData.planned_qty || orderData.target_qty || 0),
         updated_at: FieldValue.serverTimestamp()
       });
       

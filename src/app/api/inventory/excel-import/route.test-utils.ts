@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 
-export async function createMockExcelFile(rows: any[], filename = "test.xlsx"): Promise<File> {
+export async function createMockExcelFile(rows: Record<string, unknown>[], filename = "test.xlsx"): Promise<File> {
   const workbook = new ExcelJS.Workbook();
   const worksheet = workbook.addWorksheet("Sheet1");
   if (rows.length > 0) {
@@ -12,11 +12,11 @@ export async function createMockExcelFile(rows: any[], filename = "test.xlsx"): 
     );
     worksheet.addRow(allKeys);
     rows.forEach((row) => {
-      worksheet.addRow(allKeys.map((k) => (row[k] !== undefined ? row[k] : "")));
+      worksheet.addRow(allKeys.map((k) => (row[k] !== undefined ? (row[k] as string | number) : "")));
     });
   }
   const buffer = await workbook.xlsx.writeBuffer();
-  return new File([buffer as any], filename, {
+  return new File([buffer as unknown as BlobPart], filename, {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   });
 }
@@ -29,7 +29,7 @@ export async function createMockExcelFileWithSheets(sheetCount: number, filename
     worksheet.addRow([`자재_${i}`]);
   }
   const buffer = await workbook.xlsx.writeBuffer();
-  return new File([buffer as any], filename, {
+  return new File([buffer as unknown as BlobPart], filename, {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   });
 }

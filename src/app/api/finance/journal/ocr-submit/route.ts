@@ -18,8 +18,24 @@ export async function POST(req: NextRequest) {
 
     const idempotencyKey = req.headers.get('Idempotency-Key');
 
+    interface OcrJournalData {
+      date?: string;
+      entry_date?: string;
+      total_amount?: number;
+      amount?: number;
+      tax_amount?: number;
+      client_name?: string;
+      vendor_name?: string;
+      voucher_type?: string;
+      account_title?: string;
+      description?: string;
+      raw_ocr_text?: string;
+      status?: string;
+      [key: string]: unknown;
+    }
+
     let company_code_str = '';
-    let journalData: any = {};
+    let journalData: OcrJournalData = {};
     let file: File | null = null;
 
     const contentType = req.headers.get('content-type') || '';

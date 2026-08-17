@@ -3,7 +3,9 @@ import { db } from "@/lib/firebase";
 import { toast } from "sonner";
 import { loadExcelJsEngine } from "@/lib/excel/excelEngine";
 
-async function saveExcelFile(workbook: any, fileName: string) {
+import type ExcelJS from "exceljs";
+
+async function saveExcelFile(workbook: ExcelJS.Workbook, fileName: string) {
   const buffer = await workbook.xlsx.writeBuffer();
   const blob = new Blob([buffer], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -43,25 +45,22 @@ export async function exportWarehouseData(
       return [
         doc.id,
         d.item_name || "",
-        d.quantity || 0,
-        d.safety_stock || 0,
+        d.quantity ?? 0,
+        d.safety_stock ?? 0,
         d.unit || "개",
-        d.location || "",
-        d.updated_at ? new Date(d.updated_at.seconds * 1000).toLocaleString() : "",
+        d.location || "-",
+        d.updated_at ? (d.updated_at.toDate ? d.updated_at.toDate().toLocaleString() : String(d.updated_at)) : "-",
       ];
     });
 
     const ExcelJS = await loadExcelJsEngine("excel-export-wh");
     const workbook = new ExcelJS.Workbook();
-    const worksheet = workbook.addWorksheet("자재목록");
+    const worksheet = workbook.addWorksheet(listName.slice(0, 30));
     worksheet.addRow(headers);
-    worksheet.addRows(rows);
+    rows.forEach((r) => worksheet.addRow(r));
 
-    await saveExcelFile(
-      workbook,
-      `[자재백업]_${listName}_${new Date().toISOString().slice(0, 10)}.xlsx`
-    );
-    toast.success(`"${listName}" 자재 내역 엑셀 다운로드 완료!`);
+    await saveExcelFile(workbook, `${listName}_자재목록.xlsx`);
+    toast.success(`"${listName}" 자재 데이터 다운로드 완료!`);
   } catch (e) {
     console.error(e);
     toast.error("자재 데이터 로드에 실패했습니다.");
@@ -72,7 +71,7 @@ export async function exportWarehouseData(
 
 export async function exportAllWarehousesData(
   cc: string,
-  targetLists: any[],
+  targetLists: { id?: string; list_id?: string; list_name?: string }[],
   setIsExporting: (val: string | null) => void
 ) {
   if (targetLists.length === 0) return;
@@ -81,7 +80,8 @@ export async function exportAllWarehousesData(
     const ExcelJS = await loadExcelJsEngine("excel-export-all-wh");
     const workbook = new ExcelJS.Workbook();
     for (const l of targetLists) {
-      const snap = await getDocs(collection(db, "Companies", cc, "Lists", l.list_id, "Items"));
+      const targetId = l.list_id || l.id || "";
+      const snap = await getDocs(collection(db, "Companies", cc, "Lists", targetId, "Items"));
       const sheetName = (l.list_name || "Sheet").slice(0, 30);
       const worksheet = workbook.addWorksheet(sheetName);
 

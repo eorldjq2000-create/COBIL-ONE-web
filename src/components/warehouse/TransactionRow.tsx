@@ -8,14 +8,14 @@ import { Transaction } from "@/hooks/useWarehouseTransactions"
 interface TransactionRowProps {
   tx: Transaction
   activeHighlightId: string | null
-  getWarehouseName: (tx: any) => string
-  formatDate: (timestamp: any) => string
+  getWarehouseName: (tx: Transaction) => string
+  formatDate: (timestamp: string | number | { seconds?: number; toDate?: () => Date } | null | undefined) => string
   onSelect: (tx: Transaction) => void
 }
 
 export function TransactionRow({ tx, activeHighlightId, getWarehouseName, formatDate, onSelect }: TransactionRowProps) {
   const { t } = useLanguage()
-  const isProduction = (tx as any).sub_type === '생산출고' || (tx as any).sub_type === '생산입고' || (tx as any).note?.includes('생산')
+  const isProduction = tx.sub_type === '생산출고' || tx.sub_type === '생산입고' || tx.note?.includes('생산')
 
   return (
     <tr 

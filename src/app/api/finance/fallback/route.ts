@@ -66,8 +66,8 @@ export async function POST(req: NextRequest) {
     // 2. 멱등성 검증 및 원자적 예약 (Idempotent_Hashes) - R2 업로드 전 트랜잭션으로 중복 차단 & PENDING 생성
     const hashDocRef = db.collection('Companies').doc(userCompanyCode).collection('Idempotent_Hashes').doc(hash);
     try {
-      await db.runTransaction(async (transaction: any) => {
-        const hashDocSnap = await transaction.get(hashDocRef);
+      await db.runTransaction(async (transaction: FirebaseFirestore.Transaction) => {
+        const hashDocSnap = await transaction.get(hashDocRef as unknown as FirebaseFirestore.DocumentReference);
         if (hashDocSnap.exists) throw new Error('DUPLICATE_FILE');
         transaction.set(hashDocRef, {
           channelType, provider, fileName: file.name, fileSize: file.size,

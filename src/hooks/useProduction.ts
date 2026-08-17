@@ -28,12 +28,12 @@ export function useProduction() {
   const hasCustomPermission = hasPermission(appUser, 'canViewProduction', appUser?.companyDefaultWriteRank)
   const canWriteProduction = hasPermission(appUser, 'canWriteProduction', appUser?.companyDefaultWriteRank)
   const isDirectorOrAbove = isCompanyWideScope(appUser?.rank, appUser?.role)
-  const myBranch = (appUser as any)?.branch || '본사'
+  const myBranch = appUser?.branch || '본사'
 
   const tab = (searchParams.get('tab') as 'bom' | 'orders') || 'bom'
   const switchTab = (t: string) => router.push(`/production?tab=${t}`, { scroll: false })
 
-  const [warehouses, setWarehouses] = useState<any[]>([])
+  const [warehouses, setWarehouses] = useState<{ id: string; list_name: string; name?: string; branch_id?: string }[]>([])
   const [loading, setLoading] = useState(true)
 
   // 생산지시 현황 필터
@@ -53,7 +53,7 @@ export function useProduction() {
       if (!appUser?.company_code) return null
       const docSnap = await getDocs(query(collection(db, 'Companies', appUser.company_code, 'production_snapshots'), where('__name__', '==', prevMonthStr)))
       if (!docSnap.empty) {
-        return docSnap.docs[0].data() as any
+        return docSnap.docs[0].data() as Record<string, unknown>
       }
       return null
     },

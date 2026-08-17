@@ -27,9 +27,13 @@ export async function POST(req: NextRequest) {
     const companyRef = adminDb.collection('Companies').doc(targetCompanyCode)
 
     if (action === 'CONFIRM_MPS') {
-      const { plans } = payload
+      interface MpsPlanInput {
+        plan_id: string;
+        [key: string]: unknown;
+      }
+      const { plans } = payload as { plans: MpsPlanInput[] }
       const mpsBatch = adminDb.batch()
-      plans.forEach((plan: any) => {
+      plans.forEach((plan) => {
         const pRef = companyRef.collection('MpsPlans').doc(plan.plan_id)
         mpsBatch.set(pRef, { ...plan, created_at: new Date().toISOString() }, { merge: true })
       })

@@ -8,12 +8,13 @@ export interface Item {
   unit: string;
   safety_stock: number;
   status: string;
-  updated_at: any;
+  updated_at?: string | number | { seconds?: number; toDate?: () => Date } | null;
   expiration_date?: string;
   max_stock?: number;
   category?: string;
   price?: number;
   is_deleted?: boolean;
+  _diffDays?: number;
 }
 
 export interface InventoryList {

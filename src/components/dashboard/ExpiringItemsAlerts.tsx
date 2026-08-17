@@ -40,7 +40,7 @@ export default function ExpiringItemsAlerts({ expiringItems, lists }: ExpiringIt
         <div className="flex flex-col gap-3 max-h-[380px] overflow-y-auto pr-2 custom-scrollbar">
           {expiringItems.map((item) => {
             const locationName = lists.find(l => l.list_id === item.list_id)?.list_name || "알 수 없는 창고"
-            const diffDays = (item as any)._diffDays
+            const diffDays = item._diffDays ?? 0
             const isExpired = diffDays < 0
             const riskPercent = isExpired ? 100 : Math.max(0, Math.min(100, ((30 - diffDays) / 30) * 100))
             

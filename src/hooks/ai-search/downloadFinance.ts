@@ -59,10 +59,21 @@ export async function exportJournalEntriesData(
 ) {
   setIsExporting("journal");
   try {
+    interface JournalEntryItem {
+      id: string;
+      date?: string;
+      debitAccount?: string;
+      debitAmount?: number;
+      creditAccount?: string;
+      creditAmount?: number;
+      description?: string;
+      created_at?: { seconds?: number; toDate?: () => Date };
+    }
+
     const snap = await getDocs(collection(db, "Companies", cc, "JournalEntries"));
     const filtered = snap.docs
-      .map((doc) => ({ id: doc.id, ...(doc.data() as any) }))
-      .filter((e: any) => {
+      .map((doc) => ({ id: doc.id, ...(doc.data() as object) } as JournalEntryItem))
+      .filter((e) => {
         if (!e.date) return false;
         const m = parseInt(e.date.split("-")[1]);
         return m >= startM && m <= endM;
@@ -71,7 +82,7 @@ export async function exportJournalEntriesData(
       toast.error(`${startM}월부터 ${endM}월 사이의 전표 데이터가 존재하지 않습니다.`);
       return;
     }
-    const formatted = filtered.map((e: any) => [
+    const formatted = filtered.map((e) => [
       e.date || "",
       e.debitAccount || "",
       e.debitAmount || 0,
@@ -79,7 +90,7 @@ export async function exportJournalEntriesData(
       e.creditAmount || 0,
       e.description || "",
       e.created_at
-        ? new Date(e.created_at.seconds * 1000).toLocaleString()
+        ? (e.created_at.toDate ? e.created_at.toDate().toLocaleString() : (e.created_at.seconds ? new Date(e.created_at.seconds * 1000).toLocaleString() : ""))
         : "",
     ]);
     const ExcelJS = await loadExcelJsEngine("excel-load-journal");

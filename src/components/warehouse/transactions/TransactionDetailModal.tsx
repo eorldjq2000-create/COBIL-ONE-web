@@ -2,12 +2,13 @@
 
 import { ClipboardList, X, ArrowDownToLine, ArrowUpFromLine, Building } from "lucide-react"
 import { useLanguage } from "@/contexts/LanguageContext"
+import { Transaction } from "@/hooks/useWarehouseTransactions"
 
 interface TransactionDetailModalProps {
-  selectedDetailTx: any
+  selectedDetailTx: Transaction | null
   onClose: () => void
-  formatDate: (ts: any) => string
-  getWarehouseName: (tx: any) => string
+  formatDate: (ts: string | number | { seconds?: number; toDate?: () => Date } | null | undefined) => string
+  getWarehouseName: (tx: Transaction) => string
   onNavigateWarehouse?: (listId: string, itemId: string) => void
 }
 

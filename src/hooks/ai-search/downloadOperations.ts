@@ -14,9 +14,23 @@ export async function exportSalesOrdersData(
       getDocs(collection(db, "Companies", cc, "SalesOrders")),
       getDocs(collection(db, "Companies", cc, "Orders")),
     ]);
-    const merged = [
-      ...salesSnap.docs.map((doc) => ({ type: "수주", ...(doc.data() as any) })),
-      ...ordersSnap.docs.map((doc) => ({ type: "발주", ...(doc.data() as any) })),
+    interface SalesMergedItem {
+      type: string;
+      id?: string;
+      order_number?: string;
+      client_name?: string;
+      date?: string;
+      order_date?: string;
+      item_name?: string;
+      quantity?: number;
+      price?: number;
+      total_amount?: number;
+      status?: string;
+    }
+
+    const merged: SalesMergedItem[] = [
+      ...salesSnap.docs.map((doc) => ({ type: "수주", id: doc.id, ...(doc.data() as object) } as SalesMergedItem)),
+      ...ordersSnap.docs.map((doc) => ({ type: "발주", id: doc.id, ...(doc.data() as object) } as SalesMergedItem)),
     ];
     if (merged.length === 0) {
       toast.error("주문서/수발주 데이터가 존재하지 않습니다.");
@@ -33,7 +47,7 @@ export async function exportSalesOrdersData(
       "합계금액",
       "상태",
     ];
-    const rows = merged.map((d: any) => [
+    const rows = merged.map((d) => [
       d.type,
       d.order_number || d.id || "",
       d.client_name || "",
@@ -67,8 +81,18 @@ export async function exportProductionOrdersData(
 ) {
   setIsExporting("production");
   try {
+    interface ProductionOrderItem {
+      instruction_number?: string;
+      product_name?: string;
+      target_quantity?: number;
+      completed_quantity?: number;
+      start_date?: string;
+      status?: string;
+      memo?: string;
+    }
+
     const snap = await getDocs(collection(db, "Companies", cc, "ProductionOrders"));
-    const data = snap.docs.map((doc) => doc.data());
+    const data = snap.docs.map((doc) => doc.data() as ProductionOrderItem);
     if (data.length === 0) {
       toast.error("생산지시 데이터가 존재하지 않습니다.");
       return;
@@ -82,7 +106,7 @@ export async function exportProductionOrdersData(
       "지시 상태",
       "비고",
     ];
-    const rows = data.map((d: any) => [
+    const rows = data.map((d) => [
       d.instruction_number || "",
       d.product_name || "",
       d.target_quantity || 0,
@@ -114,14 +138,23 @@ export async function exportBOMData(
 ) {
   setIsExporting("bom");
   try {
+    interface BomItem {
+      parent_item_name?: string;
+      child_item_name?: string;
+      dosage?: number;
+      unit?: string;
+      level?: number;
+      memo?: string;
+    }
+
     const snap = await getDocs(collection(db, "Companies", cc, "BOM"));
-    const data = snap.docs.map((doc) => doc.data());
+    const data = snap.docs.map((doc) => doc.data() as BomItem);
     if (data.length === 0) {
       toast.error("BOM 데이터가 존재하지 않습니다.");
       return;
     }
     const headers = ["모품목명", "자품목명", "소요량", "단위", "BOM 레벨", "메모"];
-    const rows = data.map((d: any) => [
+    const rows = data.map((d) => [
       d.parent_item_name || "",
       d.child_item_name || "",
       d.dosage || 0,
@@ -152,8 +185,18 @@ export async function exportClientsData(
 ) {
   setIsExporting("client");
   try {
+    interface ClientItem {
+      client_code?: string;
+      client_name?: string;
+      ceo_name?: string;
+      business_number?: string;
+      phone?: string;
+      address?: string;
+      type?: string;
+    }
+
     const snap = await getDocs(collection(db, "Companies", cc, "Clients"));
-    const data = snap.docs.map((doc) => doc.data());
+    const data = snap.docs.map((doc) => doc.data() as ClientItem);
     if (data.length === 0) {
       toast.error("거래처 데이터가 존재하지 않습니다.");
       return;
@@ -167,7 +210,7 @@ export async function exportClientsData(
       "주소",
       "구분",
     ];
-    const rows = data.map((d: any) => [
+    const rows = data.map((d) => [
       d.client_code || "",
       d.client_name || "",
       d.ceo_name || "",

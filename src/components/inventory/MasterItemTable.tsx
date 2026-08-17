@@ -5,7 +5,7 @@ import { Item, Warehouse } from "@/hooks/useMasterItems"
 import { Edit2, Trash2, Check, X, ArrowUp, ArrowDown, DollarSign } from "lucide-react"
 import { useLanguage } from "@/contexts/LanguageContext";
 
-const formatCurrency = (val: any) => Number(val || 0).toLocaleString();
+const formatCurrency = (val: number | string | null | undefined) => Number(val || 0).toLocaleString();
 
 
 interface MasterItemTableProps {

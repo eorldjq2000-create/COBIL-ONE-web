@@ -1,20 +1,40 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 
+interface SpeechRecognitionEvent {
+  results: {
+    [index: number]: {
+      [index: number]: {
+        transcript: string
+      }
+    }
+  }
+}
+
+interface SpeechRecognitionErrorEvent {
+  error: string
+}
+
 type SpeechRecognitionConstructor = new () => {
   lang: string
   interimResults: boolean
   onstart: (() => void) | null
-  onresult: ((event: any) => void) | null
-  onerror: ((event: any) => void) | null
+  onresult: ((event: SpeechRecognitionEvent) => void) | null
+  onerror: ((event: SpeechRecognitionErrorEvent) => void) | null
   onend: (() => void) | null
   start: () => void
+}
+
+interface CustomWindow {
+  SpeechRecognition?: SpeechRecognitionConstructor
+  webkitSpeechRecognition?: SpeechRecognitionConstructor
 }
 
 export function useVoiceInput(setSearchQuery: (query: string) => void) {
   const [isListening, setIsListening] = useState(false)
   const startVoiceInput = () => {
-    const VoiceRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition as SpeechRecognitionConstructor | undefined
+    const customWin = typeof window !== 'undefined' ? (window as unknown as CustomWindow) : undefined
+    const VoiceRecognition = customWin?.SpeechRecognition || customWin?.webkitSpeechRecognition
     if (!VoiceRecognition) {
       toast.error('사용 중인 브라우저는 음성 인식을 지원하지 않거나 보안(HTTPS) 환경이 아닙니다.')
       return

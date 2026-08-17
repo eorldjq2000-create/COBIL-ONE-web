@@ -46,7 +46,16 @@ export default function OfflineReviewModal({ onClose }: OfflineReviewModalProps)
     }
   };
 
-  const handleForceSync = async (id: number, data: any) => {
+interface OfflineQueueItemData {
+  requestData?: {
+    endpoint?: string;
+    method?: string;
+    body?: BodyInit | null;
+  };
+  [key: string]: unknown;
+}
+
+  const handleForceSync = async (id: number, data: OfflineQueueItemData) => {
     try {
       const idempotencyKey = 'offline_' + id + '_' + Date.now();
       

@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
     }
 
     const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.load(buffer as any);
+    await workbook.xlsx.load(Buffer.from(buffer) as unknown as Parameters<typeof workbook.xlsx.load>[0]);
     if (!workbook.worksheets || workbook.worksheets.length === 0) {
       return NextResponse.json({ success: false, error: "엑셀 시트를 찾을 수 없습니다." }, { status: 400 });
     }
@@ -98,10 +98,33 @@ export async function POST(req: NextRequest) {
       safety_stock: Number(d.data().safety_stock) || 10,
     }));
 
+    interface ItemUpdateData {
+      quantity: number;
+      safety_stock: number;
+      status: string;
+      price: number;
+      updated_at: FirebaseFirestore.FieldValue;
+      expiration_date?: string;
+    }
+
+    interface ItemInsertData {
+      company_code: string;
+      folder_id: string;
+      item_name: string;
+      sku_code: string;
+      quantity: number;
+      unit: string;
+      safety_stock: number;
+      price: number;
+      status: string;
+      updated_at: FirebaseFirestore.FieldValue;
+      expiration_date?: string;
+    }
+
     const targetFolderId = folderId === "all" ? "unassigned" : (folderId || "unassigned");
     let countNew = 0;
     let countUpdate = 0;
-    const operations: { type: "set" | "update"; ref: FirebaseFirestore.DocumentReference; data: any }[] = [];
+    const operations: { type: "set" | "update"; ref: FirebaseFirestore.DocumentReference; data: ItemUpdateData | ItemInsertData }[] = [];
 
     for (const row of jsonData) {
       const itemName = String(row["자재명"] || row["item_name"] || "").trim();
@@ -121,7 +144,7 @@ export async function POST(req: NextRequest) {
         if (newQty === 0) status = "품절";
         else if (newQty < safety) status = "부족";
 
-        const updateData: any = {
+        const updateData: ItemUpdateData = {
           quantity: newQty,
           safety_stock: safety,
           status,
@@ -143,7 +166,7 @@ export async function POST(req: NextRequest) {
         else if (qty < safety) status = "부족";
 
         const newDocRef = itemsRef.doc();
-        const insertData: any = {
+        const insertData: ItemInsertData = {
           company_code,
           folder_id: targetFolderId,
           item_name: itemName,

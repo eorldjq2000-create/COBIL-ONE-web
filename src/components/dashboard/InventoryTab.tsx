@@ -12,22 +12,24 @@ import ExpiringItemsAlerts from "@/components/dashboard/ExpiringItemsAlerts"
 import InventoryItemsTable from "@/components/dashboard/InventoryItemsTable"
 import { useLanguage } from "@/contexts/LanguageContext"
 
+import type { Item, InventoryList, InventorySortColumn } from "@/hooks/mydb-dashboard/types"
+
 interface InventoryTabProps {
   isCEO: boolean
   greetingMessage: string
-  lists: { list_id: string; list_name: string }[]
+  lists: InventoryList[]
   listCounts: Record<string, number>
-  allItems: any[]
+  allItems: Item[]
   isDownloading: boolean
   setIsPrintModalOpen: (val: boolean) => void
   handleDownloadBackup: () => void
-  lowStockItems: any[]
-  expiringItems: any[]
+  lowStockItems: Item[]
+  expiringItems: Item[]
   allItemsSearch: string
   setAllItemsSearch: (val: string) => void
-  paginatedItems: any[]
-  handleSort: (col: any) => void
-  sortColumn: string
+  paginatedItems: Item[]
+  handleSort: (col: InventorySortColumn) => void
+  sortColumn: InventorySortColumn
   sortDirection: "asc" | "desc"
   totalPages: number
   currentPage: number

@@ -63,7 +63,9 @@ export function useCustomDashboardData() {
         try {
           const prodRef = collection(db, "Companies", compCode, "ProductionOrders");
           const prodSnap = await getDocs(query(prodRef, limit(10)));
-          const activeOrders = prodSnap.docs.map(d => d.data()).filter((d: any) => d.status === "IN_PROGRESS" || d.status === "PLANNED");
+          const activeOrders = prodSnap.docs
+            .map(d => d.data() as { status?: string; product_name?: string; item_name?: string; progress?: number; completion_rate?: number })
+            .filter(d => d.status === "IN_PROGRESS" || d.status === "PLANNED");
           if (activeOrders.length > 0) {
             setMesSummary({
               activeOrderCount: activeOrders.length,

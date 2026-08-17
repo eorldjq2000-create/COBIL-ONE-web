@@ -41,7 +41,7 @@ export function useProductionRouting() {
       (snapshot) => {
         const list: RoutingStep[] = snapshot.docs.map((d) => ({
           id: d.id,
-          ...(d.data() as any),
+          ...(d.data() as Omit<RoutingStep, 'id'>),
         }));
         list.sort((a, b) => a.stepNumber - b.stepNumber);
         setSteps(list);

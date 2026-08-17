@@ -22,7 +22,7 @@ export async function processCardFallback({
   uid: string;
 }) {
   const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(buffer as any);
+  await workbook.xlsx.load(buffer as unknown as Parameters<typeof workbook.xlsx.load>[0]);
   if (workbook.worksheets.length > MAX_SHEETS) {
     throw new Error(`과도한 시트 개수입니다 (최대 ${MAX_SHEETS}개 허용).`);
   }
@@ -30,7 +30,7 @@ export async function processCardFallback({
   if (!worksheet) {
     throw new Error(`PARSE_EMPTY: [${fileName}] 파일에 시트가 존재하지 않습니다.`);
   }
-  const jsonRows: any[] = worksheetToJson(worksheet);
+  const jsonRows: Record<string, unknown>[] = worksheetToJson(worksheet);
 
   if (jsonRows.length > MAX_ROWS) {
     throw new Error(`처리 가능한 최대 행 수를 초과했습니다 (최대 ${MAX_ROWS}행 허용).`);

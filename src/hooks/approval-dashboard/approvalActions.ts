@@ -1,8 +1,22 @@
-import { RankWeight } from "@/contexts/AuthContext";
+import { RankWeight, type AppUser } from "@/contexts/AuthContext";
 import { ApprovalStep } from "../usePurchaseOrders";
+import type { ApprovalDocItem } from "./types";
 import { toast } from "sonner";
 
-export async function createApprovalDocAction(formData: any, approvalLine: ApprovalStep[], appUser: any): Promise<boolean> {
+export interface ApprovalFormData {
+  is_enterprise_auto?: boolean;
+  amount?: string | number;
+  title?: string;
+  doc_type?: string;
+  leave_type?: string;
+  start_date?: string;
+  end_date?: string;
+  reason?: string;
+  content?: string;
+  [key: string]: unknown;
+}
+
+export async function createApprovalDocAction(formData: ApprovalFormData, approvalLine: ApprovalStep[], appUser: AppUser | null): Promise<boolean> {
   if (!appUser?.company_code) return false;
 
   try {
@@ -17,7 +31,7 @@ export async function createApprovalDocAction(formData: any, approvalLine: Appro
       comments: []
     };
 
-    let payload: any = null;
+    let payload: Record<string, unknown> | null = null;
 
     if (formData.is_enterprise_auto) {
       const { buildApprovalLineByAmount } = await import('@/hooks/useWorkflowEngine');
@@ -29,7 +43,7 @@ export async function createApprovalDocAction(formData: any, approvalLine: Appro
         company_code: appUser.company_code,
         doc_title: formData.title || '엔터프라이즈 자동전결 기안',
         requester_uid: appUser.uid,
-        requester_name: appUser.user_name || (appUser as any)?.name || '기안자',
+        requester_name: appUser.user_name || '기안자',
         total_amount: amountNum,
         current_step_order: 1,
         total_steps: autoLine.length,
@@ -78,7 +92,7 @@ export async function createApprovalDocAction(formData: any, approvalLine: Appro
   }
 }
 
-export async function reserveApprovalDocAction(id: string, allDocs: any[], appUser: any): Promise<boolean> {
+export async function reserveApprovalDocAction(id: string, allDocs: ApprovalDocItem[], appUser: AppUser | null): Promise<boolean> {
   if (!appUser?.company_code) return false;
   const target = allDocs.find(d => d.id === id);
   if (!target) return false;
@@ -110,8 +124,8 @@ export async function processApprovalDocAction(
   id: string,
   action: "APPROVED" | "REJECTED",
   comment: string,
-  allDocs: any[],
-  appUser: any
+  allDocs: ApprovalDocItem[],
+  appUser: AppUser | null
 ): Promise<boolean> {
   if (!appUser?.company_code) return false;
   const target = allDocs.find(d => d.id === id);
@@ -121,10 +135,10 @@ export async function processApprovalDocAction(
   const line = [...(target.approval_line || [])];
   let currentIndex = target.current_step_index || 0;
 
-  const currentStep = line[currentIndex] || {};
-  const isMyTurn = currentStep.uid === appUser.uid;
-  const isBranchManager = (appUser.rank === '지점장' || RankWeight[appUser.rank || '사원'] >= 50) && appUser.branch === target.branch;
-  const isHQAdmin = RankWeight[appUser.rank || '사원'] >= 50 || appUser.role === 'master';
+  const currentStep = line[currentIndex];
+  const isMyTurn = currentStep?.uid === appUser.uid;
+  const isBranchManager = (appUser.rank === '지점장' || (RankWeight[appUser.rank || '사원'] || 0) >= 50) && appUser.branch === target.branch;
+  const isHQAdmin = (RankWeight[appUser.rank || '사원'] || 0) >= 50 || appUser.role === 'master';
 
   let isProxy = false;
   let actualApproverStr = appUser.user_name || "결재자";

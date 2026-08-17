@@ -3,11 +3,19 @@ import { fetchWithRetry } from '@/utils/upstageClient';
 import { generateObject } from 'ai';
 import { createOpenAI } from '@ai-sdk/openai';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
+import type { z } from 'zod';
 import { ocrSchema, systemPrompt } from './ocrConfig';
+
+export type OcrExtractedData = z.infer<typeof ocrSchema>;
 
 interface ExecuteJournalOcrParams {
   activeProvider: string;
-  apiKeys: any;
+  apiKeys?: {
+    upstage_key?: string;
+    openai_key?: string;
+    gemini_key?: string;
+    [key: string]: unknown;
+  } | null;
   buffer: Buffer;
   file: File;
 }
@@ -17,8 +25,8 @@ export async function executeJournalOcr({
   apiKeys,
   buffer,
   file,
-}: ExecuteJournalOcrParams): Promise<{ ocrData: any; ocrRawText: string }> {
-  let ocrData: any = null;
+}: ExecuteJournalOcrParams): Promise<{ ocrData: OcrExtractedData | null; ocrRawText: string }> {
+  let ocrData: OcrExtractedData | null = null;
   let ocrRawText = '';
 
   if (activeProvider === 'upstage') {
@@ -123,11 +131,9 @@ export async function executeJournalOcr({
   if (ocrData) {
     if (typeof ocrData.total_amount === 'string') ocrData.total_amount = Number(String(ocrData.total_amount).replace(/[^0-9.-]+/g, "")) || 0;
     if (typeof ocrData.supply_amount === 'string') ocrData.supply_amount = Number(String(ocrData.supply_amount).replace(/[^0-9.-]+/g, "")) || 0;
-    if (typeof ocrData.vat_amount === 'string') ocrData.vat_amount = Number(String(ocrData.tax_amount).replace(/[^0-9.-]+/g, "")) || 0;
-  } else {
-    ocrData = {};
+    if (typeof ocrData.tax_amount === 'string') ocrData.tax_amount = Number(String(ocrData.tax_amount).replace(/[^0-9.-]+/g, "")) || 0;
+    if (isNaN(ocrData.total_amount)) ocrData.total_amount = 0;
   }
-  if (isNaN(ocrData.total_amount)) ocrData.total_amount = 0;
 
   return { ocrData, ocrRawText };
 }

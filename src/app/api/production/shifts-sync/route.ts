@@ -39,8 +39,15 @@ export async function POST(request: NextRequest) {
     });
 
     // 3. 직원 목록 조회
+    interface StaffUserDoc {
+      uid: string;
+      user_name?: string;
+      name?: string;
+      [key: string]: unknown;
+    }
+
     const usersSnap = await companyRef.collection('Users').get();
-    const staffDocs = usersSnap.docs.map(d => ({ uid: d.id, ...d.data() }));
+    const staffDocs: StaffUserDoc[] = usersSnap.docs.map(d => ({ uid: d.id, ...d.data() }));
 
     const SHIFT_TIMES: Record<string, { checkIn: string; checkOut: string }> = {
       DAY: { checkIn: '09:00', checkOut: '18:00' },
@@ -51,7 +58,7 @@ export async function POST(request: NextRequest) {
 
     // 4. Attendance 문서 안전 동기화 (기존 실제 출퇴근 기록 보존 - getAll & batch 처리)
     interface AttendanceTarget {
-      staff: { uid: string; user_name?: string; name?: string };
+      staff: StaffUserDoc;
       dateStr: string;
       shiftType: string;
       shiftDef: { checkIn: string; checkOut: string };
@@ -70,7 +77,7 @@ export async function POST(request: NextRequest) {
           const attDocId = `${staff.uid}_${dateStr}`;
           const attRef = companyRef.collection('Attendance').doc(attDocId);
           targets.push({
-            staff: staff as any,
+            staff,
             dateStr,
             shiftType,
             shiftDef,

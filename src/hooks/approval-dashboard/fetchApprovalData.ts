@@ -1,7 +1,8 @@
 import { collection, query, where, getDocs, Timestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import type { ApprovalDocItem } from "./types";
 
-export async function fetchHybridApprovalDocs(company_code: string, targetMonth: string): Promise<any[]> {
+export async function fetchHybridApprovalDocs(company_code: string, targetMonth: string): Promise<ApprovalDocItem[]> {
   if (!db || !company_code) return [];
 
   // 1. PENDING (진행 중) 문서 쿼리 - 언제 기안되었든 항상 실시간 노출
@@ -42,11 +43,11 @@ export async function fetchHybridApprovalDocs(company_code: string, targetMonth:
     uniqueLeaves.set(d.id, d);
   });
 
-  const approvals = Array.from(uniqueApprovals.values()).map(d => ({
+  const approvals: ApprovalDocItem[] = Array.from(uniqueApprovals.values()).map(d => ({
     id: d.id,
     _originalCollection: "Approvals",
     ...d.data()
-  })) as any[];
+  }));
 
   const leaves = Array.from(uniqueLeaves.values()).map(d => {
     const data = d.data();

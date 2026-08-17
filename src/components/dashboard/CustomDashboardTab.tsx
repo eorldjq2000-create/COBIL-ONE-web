@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { ComponentProps } from "react";
 import { Package } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import InventoryTab from "@/components/dashboard/InventoryTab";
@@ -9,7 +9,7 @@ import { CustomDashboardMetrics } from "./custom/CustomDashboardMetrics";
 import { CustomDashboardEmpty } from "./custom/CustomDashboardEmpty";
 
 interface CustomDashboardTabProps {
-  inventoryTabProps: any;
+  inventoryTabProps: ComponentProps<typeof InventoryTab>;
 }
 
 export default function CustomDashboardTab({ inventoryTabProps }: CustomDashboardTabProps) {

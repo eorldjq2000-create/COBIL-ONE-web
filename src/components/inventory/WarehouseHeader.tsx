@@ -8,12 +8,20 @@ import { exportToExcel, importFromExcel, downloadExcelTemplate } from '@/lib/exc
 import { useLanguage } from "@/contexts/LanguageContext";
 import PrintOptionModal from "@/components/dashboard/PrintOptionModal";
 
+import type { AppUser } from "@/contexts/AuthContext";
+
+interface WarehouseFolder {
+  folder_id: string;
+  folder_name?: string;
+  folder_type?: "GENERAL" | "CONSUMABLE" | string;
+}
+
 interface WarehouseHeaderProps {
   listName: string
   listId: string
   selectedFolderId: string
-  folders: any[]
-  appUser: any
+  folders: WarehouseFolder[]
+  appUser: AppUser | null
   canUseScanner: boolean
   canUseExcel: boolean
   setIsScannerOpen: (v: boolean) => void
@@ -89,7 +97,8 @@ export default function WarehouseHeader({
           <Upload className="w-4 h-4 md:w-5 md:h-5 shrink-0" />
           <span className="hidden md:inline whitespace-nowrap">{t('엑셀 업로드')}</span>
           <input type="file" accept=".xlsx, .xls" className="hidden" disabled={!canUseExcel} onChange={(e) => {
-            const fType = selectedFolderId === "all" ? "GENERAL" : (folders.find(f => f.folder_id === selectedFolderId)?.folder_type || "GENERAL")
+            const rawType = selectedFolderId === "all" ? "GENERAL" : (folders.find(f => f.folder_id === selectedFolderId)?.folder_type || "GENERAL")
+            const fType: "GENERAL" | "CONSUMABLE" = rawType === "CONSUMABLE" ? "CONSUMABLE" : "GENERAL"
             importFromExcel(e, listId, selectedFolderId, appUser?.company_code || null, fType)
           }} />
         </label>
@@ -100,7 +109,8 @@ export default function WarehouseHeader({
               toast.error("업로드 양식 다운로드는 베이직 요금제 이상에서 제공됩니다.")
               return
             }
-            const fType = selectedFolderId === "all" ? "GENERAL" : (folders.find(f => f.folder_id === selectedFolderId)?.folder_type || "GENERAL")
+            const rawType = selectedFolderId === "all" ? "GENERAL" : (folders.find(f => f.folder_id === selectedFolderId)?.folder_type || "GENERAL")
+            const fType: "GENERAL" | "CONSUMABLE" = rawType === "CONSUMABLE" ? "CONSUMABLE" : "GENERAL"
             downloadExcelTemplate(fType)
           }}
           className="flex items-center justify-center gap-2 px-3 py-2 md:px-4 md:py-2 bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 font-medium rounded-lg hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors border border-neutral-200 dark:border-neutral-700 text-sm md:text-base flex-1 md:flex-none"
@@ -117,7 +127,8 @@ export default function WarehouseHeader({
               return
             }
             const fName = selectedFolderId === "all" ? "전체자재" : (folders.find(f => f.folder_id === selectedFolderId)?.folder_name || "자재")
-            const fType = selectedFolderId === "all" ? "GENERAL" : (folders.find(f => f.folder_id === selectedFolderId)?.folder_type || "GENERAL")
+            const rawType = selectedFolderId === "all" ? "GENERAL" : (folders.find(f => f.folder_id === selectedFolderId)?.folder_type || "GENERAL")
+            const fType: "GENERAL" | "CONSUMABLE" = rawType === "CONSUMABLE" ? "CONSUMABLE" : "GENERAL"
             exportToExcel(listId, selectedFolderId, fName, fType, appUser?.company_code || null)
           }}
           className="flex items-center justify-center gap-2 px-3 py-2 md:px-4 md:py-2 bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 font-medium rounded-lg hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors border border-neutral-200 dark:border-neutral-700 text-sm md:text-base flex-1 md:flex-none"

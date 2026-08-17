@@ -17,7 +17,14 @@ export async function GET(req: NextRequest) {
     const accountsRef = db.collection('Companies').doc(cc).collection('Accounts');
     const accountsSnap = await accountsRef.get();
     
-    let accounts: any[] = [];
+    interface AccountDoc {
+      id?: string;
+      code: string;
+      name?: string;
+      [key: string]: unknown;
+    }
+
+    let accounts: AccountDoc[] = [];
     if (accountsSnap.empty) {
       const batch = db.batch();
       DEFAULT_ACCOUNTS.forEach(acc => {
@@ -28,7 +35,7 @@ export async function GET(req: NextRequest) {
       });
       await batch.commit();
     } else {
-      accounts = accountsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      accounts = accountsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as AccountDoc));
     }
 
     // Deduplicate accounts

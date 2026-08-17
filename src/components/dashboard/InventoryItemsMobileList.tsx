@@ -4,9 +4,11 @@ import React from "react"
 import { useLocalizedRouter } from "@/hooks/useLocalizedRouter"
 import { useLanguage } from "@/contexts/LanguageContext"
 
+import type { Item, InventoryList } from "@/hooks/mydb-dashboard/types"
+
 interface InventoryItemsMobileListProps {
-  paginatedItems: any[]
-  lists: { list_id: string; list_name: string }[]
+  paginatedItems: Item[]
+  lists: InventoryList[]
 }
 
 export function InventoryItemsMobileList({

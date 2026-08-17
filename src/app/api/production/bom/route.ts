@@ -26,6 +26,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '창고를 1개 이상 선택해주세요.' }, { status: 400 });
     }
 
+    interface BomMaterialInput {
+      name: string;
+      qty: number | string;
+      unit: string;
+    }
+
     const adminDb = getAdminDb();
     const bomRef = adminDb.collection('Companies').doc(company_code).collection('BOM').doc();
 
@@ -35,7 +41,7 @@ export async function POST(request: NextRequest) {
       unit: unit || '개',
       warehouse_ids,
       warehouse_name: warehouse_name || '',
-      materials: materials.map((m: any) => ({
+      materials: (materials as BomMaterialInput[]).map((m) => ({
         name: m.name,
         qty: Number(m.qty),
         unit: m.unit

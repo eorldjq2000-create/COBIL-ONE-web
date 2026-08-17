@@ -2,9 +2,10 @@
 
 import { FileSpreadsheet } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import type { InventoryList } from "@/hooks/mydb-dashboard/types";
 
 interface DownloadTriggers {
-  warehouse: any;
+  warehouse: { list_id?: string; list_name?: string } | boolean | null;
   allWarehouses: boolean;
   tax: boolean;
   journal: { startMonth: number; endMonth: number } | null;
@@ -17,13 +18,20 @@ interface DownloadTriggers {
   client: boolean;
 }
 
+export interface QuickActionWarehouseList {
+  id?: string;
+  list_id?: string;
+  list_name?: string;
+  branch_id?: string;
+}
+
 interface AiDownloadQuickActionProps {
   downloadTriggers: DownloadTriggers;
-  viewableLists: any[];
+  viewableLists: QuickActionWarehouseList[];
   isExporting: string | null;
   hasPermission: (type: string) => boolean;
   onDownloadWarehouse: (listId: string, listName: string) => void;
-  onDownloadAllWarehouses: (lists: any[]) => void;
+  onDownloadAllWarehouses: (lists: QuickActionWarehouseList[]) => void;
   onDownloadExpenses: () => void;
   onDownloadJournalEntries: (startM: number, endM: number) => void;
   onDownloadPayrolls: (m: number) => void;

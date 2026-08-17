@@ -72,7 +72,14 @@ export async function POST(req: NextRequest) {
       const safetyStock = itemDoc.data()?.safety_stock || 0;
       const status = newQty <= safetyStock ? (newQty === 0 ? "품절" : "부족") : "정상";
 
-      let updatePayload: any = {
+      interface ItemUpdatePayload {
+        quantity: number;
+        status: string;
+        updated_at: FirebaseFirestore.FieldValue;
+        unit?: string;
+      }
+
+      const updatePayload: ItemUpdatePayload = {
         quantity: newQty,
         status,
         updated_at: FieldValue.serverTimestamp()

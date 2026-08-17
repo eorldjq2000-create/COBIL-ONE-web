@@ -64,13 +64,13 @@ function ApprovalContent() {
       {/* 수신함 AI 결재 브리핑 카드 */}
       {pendingTargetDoc && (
         <ApprovalAiBriefingCard
-          docTitle={pendingTargetDoc.title}
-          drafterName={pendingTargetDoc.requester_name || pendingTargetDoc.employee_name}
-          category={pendingTargetDoc.doc_type || "결재기안"}
-          amount={pendingTargetDoc.amount}
-          aiSummary={pendingTargetDoc.ai_summary || pendingTargetDoc.content}
+          docTitle={String(pendingTargetDoc.title || "")}
+          drafterName={String(pendingTargetDoc.requester_name || pendingTargetDoc.employee_name || "")}
+          category={String(pendingTargetDoc.doc_type || "결재기안")}
+          amount={typeof pendingTargetDoc.amount === 'number' ? pendingTargetDoc.amount : undefined}
+          aiSummary={String(pendingTargetDoc.ai_summary || pendingTargetDoc.content || "")}
           onQuickApprove={
-            (pendingTargetDoc.approver_name === appUser?.user_name || pendingTargetDoc.approver_name === (appUser as any)?.name)
+            (pendingTargetDoc.approver_name === appUser?.user_name)
               ? () => handleProcessDocument(pendingTargetDoc.id, "APPROVED")
               : undefined
           }
@@ -86,20 +86,33 @@ function ApprovalContent() {
           <ApprovalTimelineWidget
             steps={
               Array.isArray(selectedDoc.approval_line) && selectedDoc.approval_line.length > 0
-                ? selectedDoc.approval_line
+                ? selectedDoc.approval_line.map((s, idx) => ({
+                    step: s.step || idx + 1,
+                    approver_name: s.approver_name || s.name || "결재자",
+                    approver_rank: s.role || "",
+                    status: (s.status === "APPROVED" || s.status === "REJECTED") ? (s.status as "APPROVED" | "REJECTED") : "PENDING",
+                    processed_at: s.acted_at || "",
+                    comment: s.comment || ""
+                  }))
                 : [
                     {
                       step: 1,
-                      approver_name: selectedDoc.approver_name || "최고관리자",
+                      approver_name: String(selectedDoc.approver_name || "최고관리자"),
                       status: selectedDoc.status === "APPROVED" ? "APPROVED" : selectedDoc.status === "REJECTED" ? "REJECTED" : "PENDING",
-                      processed_at: selectedDoc.processed_at,
-                      comment: selectedDoc.approver_comment
+                      processed_at: String(selectedDoc.processed_at || ""),
+                      comment: String(selectedDoc.approver_comment || "")
                     }
                   ]
             }
             currentStepIndex={selectedDoc.current_step_index || 0}
-            drafterName={selectedDoc.requester_name || selectedDoc.employee_name || selectedDoc.drafter_name}
-            created_at={selectedDoc.created_at}
+            drafterName={String(selectedDoc.requester_name || selectedDoc.employee_name || selectedDoc.drafter_name || "")}
+            created_at={
+              typeof selectedDoc.created_at === 'string'
+                ? selectedDoc.created_at
+                : selectedDoc.created_at && typeof selectedDoc.created_at === 'object' && 'toDate' in selectedDoc.created_at && typeof selectedDoc.created_at.toDate === 'function'
+                ? selectedDoc.created_at.toDate().toISOString()
+                : ""
+            }
           />
         </div>
       )}

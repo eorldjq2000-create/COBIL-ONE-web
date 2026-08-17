@@ -76,8 +76,35 @@ export async function POST(req: NextRequest) {
       const txOrderSnap = await t.get(orderRef)
       if (!txOrderSnap.exists) throw new Error("Order vanished")
 
-      const requiredMaterials: any[] = []
-      const shortageByVendor: Record<string, any[]> = {}
+      interface MrpRequiredMaterial {
+        sku_code: string;
+        item_name: string;
+        required_qty: number;
+        current_stock: number;
+        shortage: number;
+        preferred_supplier: string;
+      }
+
+      interface BomRecipeMaterial {
+        material_code?: string;
+        sku_code?: string;
+        name?: string;
+        quantity?: number;
+        vendor_id?: string;
+        preferred_supplier?: string;
+        purchase_price?: number;
+      }
+
+      interface VendorShortageItem {
+        item_id: string;
+        item_name: string;
+        quantity: number;
+        price: number;
+        total_price: number;
+      }
+
+      const requiredMaterials: MrpRequiredMaterial[] = []
+      const shortageByVendor: Record<string, VendorShortageItem[]> = {}
 
       if (orderData.items) {
         for (const item of orderData.items) {
@@ -89,9 +116,9 @@ export async function POST(req: NextRequest) {
           const bomRef = adminDb.collection("Companies").doc(company_code).collection("Boms").doc(bomId)
           const bomSnap = await t.get(bomRef)
 
-          let recipeMaterials: any[] = []
+          let recipeMaterials: BomRecipeMaterial[] = []
           if (bomSnap.exists && Array.isArray(bomSnap.data()?.materials)) {
-            recipeMaterials = bomSnap.data()!.materials
+            recipeMaterials = bomSnap.data()!.materials as BomRecipeMaterial[]
           } else {
             // BOM 레시피가 없으면 제품 자체를 단일 자재 항목으로 취급
             recipeMaterials = [{

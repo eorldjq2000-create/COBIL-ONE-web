@@ -4,19 +4,21 @@ import React from "react";
 import { Plus, X } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 
+export interface NewItemFormData {
+  item_name: string;
+  sku_code: string;
+  quantity: number;
+  price: number;
+  unit: string;
+  safety_stock: number;
+  max_stock: number;
+  expiration_date: string;
+  target_client: string;
+}
+
 interface AddItemFormProps {
-  newItem: {
-    item_name: string;
-    sku_code: string;
-    quantity: number;
-    price: number;
-    unit: string;
-    safety_stock: number;
-    max_stock: number;
-    expiration_date: string;
-    target_client: string;
-  };
-  setNewItem: React.Dispatch<React.SetStateAction<any>>;
+  newItem: NewItemFormData;
+  setNewItem: React.Dispatch<React.SetStateAction<NewItemFormData>>;
   isAddingItem: boolean;
   folderType: "GENERAL" | "CONSUMABLE";
   folderId?: string;
@@ -57,7 +59,7 @@ export default function AddItemForm({
             type="text"
             placeholder={t('자재명 입력')}
             value={newItem.item_name}
-            onChange={e => setNewItem((prev: any) => ({ ...prev, item_name: e.target.value }))}
+            onChange={e => setNewItem(prev => ({ ...prev, item_name: e.target.value }))}
             className="w-full p-2.5 bg-white dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50"
           />
         </div>
@@ -67,7 +69,7 @@ export default function AddItemForm({
             type="text"
             placeholder={t('바코드 스캔 또는 입력')}
             value={newItem.sku_code}
-            onChange={e => setNewItem((prev: any) => ({ ...prev, sku_code: e.target.value }))}
+            onChange={e => setNewItem(prev => ({ ...prev, sku_code: e.target.value }))}
             className="w-full p-2.5 bg-white dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50"
           />
         </div>
@@ -76,7 +78,7 @@ export default function AddItemForm({
           <select id="additemform-select-3"
             required
             value={newItem.unit}
-            onChange={e => setNewItem((prev: any) => ({ ...prev, unit: e.target.value }))}
+            onChange={e => setNewItem(prev => ({ ...prev, unit: e.target.value }))}
             className="w-full p-2.5 bg-white dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50"
           >
             <option value={t('개')}>{t('개')}</option>
@@ -97,7 +99,7 @@ export default function AddItemForm({
             type="number"
             min="0"
             value={newItem.quantity}
-            onChange={e => setNewItem((prev: any) => ({ ...prev, quantity: Number(e.target.value) }))}
+            onChange={e => setNewItem(prev => ({ ...prev, quantity: Number(e.target.value) }))}
             className="w-full p-2.5 bg-white dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50"
           />
         </div>
@@ -107,7 +109,7 @@ export default function AddItemForm({
             type="number"
             min="0"
             value={newItem.price}
-            onChange={e => setNewItem((prev: any) => ({ ...prev, price: Number(e.target.value) }))}
+            onChange={e => setNewItem(prev => ({ ...prev, price: Number(e.target.value) }))}
             className="w-full p-2.5 bg-white dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50"
           />
         </div>
@@ -118,7 +120,7 @@ export default function AddItemForm({
             type="number"
             min="0"
             value={newItem.safety_stock}
-            onChange={e => setNewItem((prev: any) => ({ ...prev, safety_stock: Number(e.target.value) }))}
+            onChange={e => setNewItem(prev => ({ ...prev, safety_stock: Number(e.target.value) }))}
             className="w-full p-2.5 bg-white dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50"
           />
         </div>
@@ -128,7 +130,7 @@ export default function AddItemForm({
             type="number"
             min="0"
             value={newItem.max_stock}
-            onChange={e => setNewItem((prev: any) => ({ ...prev, max_stock: Number(e.target.value) }))}
+            onChange={e => setNewItem(prev => ({ ...prev, max_stock: Number(e.target.value) }))}
             className="w-full p-2.5 bg-white dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50"
           />
         </div>
@@ -136,7 +138,7 @@ export default function AddItemForm({
           <label htmlFor="additemform-select-8" className="block text-xs font-bold text-neutral-500 mb-1.5">{t('주요 납품 거래처')}</label>
           <select id="additemform-select-8"
             value={newItem.target_client}
-            onChange={e => setNewItem((prev: any) => ({ ...prev, target_client: e.target.value }))}
+            onChange={e => setNewItem(prev => ({ ...prev, target_client: e.target.value }))}
             className="w-full p-2.5 bg-white dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 font-bold"
           >
             <option value="">{t('선택 안 함')}</option>
@@ -151,7 +153,7 @@ export default function AddItemForm({
             <input id="additemform-input-9"
               type="date"
               value={newItem.expiration_date}
-              onChange={e => setNewItem((prev: any) => ({ ...prev, expiration_date: e.target.value }))}
+              onChange={e => setNewItem(prev => ({ ...prev, expiration_date: e.target.value }))}
               className="w-full p-2.5 bg-white dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 text-neutral-850 dark:text-neutral-100"
             />
           </div>
