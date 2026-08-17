@@ -1,6 +1,7 @@
 import { db } from '@/lib/firebaseAdmin';
 import { parseCardExcelRow } from '@/lib/excelParser';
-import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
+import { worksheetToJson } from '@/lib/excel/exceljsRead';
 import { MAX_ROWS, MAX_SHEETS, BATCH_CHUNK_SIZE } from '../types';
 
 export async function processCardFallback({
@@ -20,16 +21,16 @@ export async function processCardFallback({
   fileName: string;
   uid: string;
 }) {
-  const workbook = XLSX.read(buffer, { type: 'buffer' });
-  if (workbook.SheetNames.length > MAX_SHEETS) {
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(buffer as any);
+  if (workbook.worksheets.length > MAX_SHEETS) {
     throw new Error(`과도한 시트 개수입니다 (최대 ${MAX_SHEETS}개 허용).`);
   }
-  const firstSheetName = workbook.SheetNames[0];
-  if (!firstSheetName) {
+  const worksheet = workbook.worksheets[0];
+  if (!worksheet) {
     throw new Error(`PARSE_EMPTY: [${fileName}] 파일에 시트가 존재하지 않습니다.`);
   }
-  const worksheet = workbook.Sheets[firstSheetName];
-  const jsonRows: any[] = XLSX.utils.sheet_to_json(worksheet);
+  const jsonRows: any[] = worksheetToJson(worksheet);
 
   if (jsonRows.length > MAX_ROWS) {
     throw new Error(`처리 가능한 최대 행 수를 초과했습니다 (최대 ${MAX_ROWS}행 허용).`);
