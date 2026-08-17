@@ -76,7 +76,7 @@ describe("POST /api/inventory/excel-import - Auth & Validation Guards", () => {
     });
     mocks.checkWritePermission.mockResolvedValue(true);
     const formData = new FormData();
-    formData.append("file", createMockExcelFile([{ 자재명: "부품A", 수량: 10 }]));
+    formData.append("file", await createMockExcelFile([{ 자재명: "부품A", 수량: 10 }]));
     const res = await POST(makeReq(formData));
     expect(res.status).toBe(400);
     expect((await res.json()).error).toContain("listId");
@@ -124,7 +124,7 @@ describe("POST /api/inventory/excel-import - Auth & Validation Guards", () => {
     });
     mocks.checkWritePermission.mockResolvedValue(true);
     const formData = new FormData();
-    formData.append("file", createMockExcelFileWithSheets(MAX_SHEETS + 1));
+    formData.append("file", await createMockExcelFileWithSheets(MAX_SHEETS + 1));
     formData.append("listId", "list-1");
     const res = await POST(makeReq(formData));
     expect(res.status).toBe(400);
@@ -140,7 +140,7 @@ describe("POST /api/inventory/excel-import - Auth & Validation Guards", () => {
     mocks.checkWritePermission.mockResolvedValue(true);
     const rows = Array.from({ length: MAX_ROWS + 1 }, (_, i) => ({ 자재명: `자재_${i}`, 수량: 1 }));
     const formData = new FormData();
-    formData.append("file", createMockExcelFile(rows));
+    formData.append("file", await createMockExcelFile(rows));
     formData.append("listId", "list-1");
     const res = await POST(makeReq(formData));
     expect(res.status).toBe(400);

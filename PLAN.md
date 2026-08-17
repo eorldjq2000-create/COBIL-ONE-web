@@ -1,68 +1,55 @@
-# xlsx → exceljs 마이그레이션 3단계 — 클라이언트 읽기 2개 파일 교체
+# xlsx 마이그레이션 5단계 마무리 — 타입 에러 수정 + uuid override 추가
 
-**이 워크트리에서만 작업. main 건드리지 말 것. push/병합 금지.**
+이전 dispatch에서 xlsx 제거와 테스트 유틸 전환은 완료됐으나 `npx tsc --noEmit` 실행 시 실제 타입 에러 2건이 발견됐고, `npm audit`에서 `exceljs`가 오래된 `uuid`를 전이 의존성으로 끌고 와서 moderate 취약점 1건이 새로 생겼다.
 
-1단계(공용 헬퍼)와 2단계(서버사이드 읽기 4개 파일, 커밋 `8b67027a`)는 완료·검증됨. 이번엔 브라우저에서 실행되는 클라이언트 읽기 코드 2곳을 교체한다.
+## 1. 타입 에러 수정 (2개 파일, 동일한 버그)
 
-## 대상 파일 2개
-1. `src/hooks/useExcelUploader.ts`의 `parseExcelFile` 함수
-2. `src/lib/excel/moduleTemplates.ts`의 `parseExcelFile` 함수
-
-두 파일 다 `FileReader.readAsBinaryString(file)` → `XLSX.read(bstr, { type: 'binary' })` → `XLSX.utils.sheet_to_json(ws)` 패턴이다.
-
-## 교체 방법
-
-**중요**: 서버(2단계)와 달리 클라이언트는 `npm exceljs` 패키지를 정적 import하지 말 것. 이 프로젝트는 이미 `src/lib/excel/excelEngine.ts`의 `loadExcelJsEngine()`(CDN에서 ExcelJS를 동적 스크립트 태그로 로드, `window.ExcelJS`로 접근)을 쓰는 기존 패턴이 있다(`moduleTemplates.ts`의 `downloadModuleExcelTemplate`가 이미 이렇게 함). **이 기존 패턴을 그대로 재사용할 것.**
-
-**Before:**
+`src/app/api/finance/fallback/route.test-utils.ts`와 `src/app/api/inventory/excel-import/route.test-utils.ts` 둘 다 다음 패턴에서 타입 에러 발생:
 ```ts
-const reader = new FileReader();
-reader.onload = async (e) => {
-  const data = e.target?.result;
-  const XLSX = await import("xlsx");
-  const workbook = XLSX.read(data, { type: "binary" });
-  const wsname = workbook.SheetNames[0];
-  const ws = workbook.Sheets[wsname];
-  const json = XLSX.utils.sheet_to_json(ws);
-  resolve(json);
-};
-reader.readAsBinaryString(file);
+const allKeys = Array.from(
+  rows.reduce((set, row) => {
+    Object.keys(row).forEach((k) => set.add(k));
+    return set;
+  }, new Set<string>())
+);
 ```
+`allKeys`가 TypeScript에서 `unknown[]`으로 추론되어 `row[k]`(k가 unknown이라 인덱스로 못 씀)에서 에러 발생.
 
-**After:**
+수정: `reduce`의 콜백 파라미터에 명시적 타입을 붙여서 추론이 깨지지 않게 할 것:
 ```ts
-import { loadExcelJsEngine } from "@/lib/excel/excelEngine";
-import { worksheetToJson } from "@/lib/excel/exceljsRead";
-...
-const reader = new FileReader();
-reader.onload = async (e) => {
-  const arrayBuffer = e.target?.result as ArrayBuffer;
-  const ExcelJS = await loadExcelJsEngine(/* 적절한 loadingToastId */);
-  const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(arrayBuffer);
-  const worksheet = workbook.worksheets[0];
-  const json = worksheet ? worksheetToJson(worksheet) : [];
-  resolve(json);
-};
-reader.readAsArrayBuffer(file); // binary string이 아니라 ArrayBuffer로 읽어야 함
+const allKeys: string[] = Array.from(
+  rows.reduce((set: Set<string>, row) => {
+    Object.keys(row).forEach((k) => set.add(k));
+    return set;
+  }, new Set<string>())
+);
 ```
+두 파일 다 동일하게 수정. `npx tsc --noEmit`으로 에러 0건 확인.
 
-**주의사항:**
-- `FileReader.readAsBinaryString` → `readAsArrayBuffer`로 바꿔야 exceljs가 읽을 수 있는 타입이 됨(exceljs는 binary string을 안 받음). `e.target?.result`의 타입도 `string`에서 `ArrayBuffer`로 바뀌므로 관련 타입 캐스팅/체크를 맞출 것.
-- `worksheetToJson()`은 `src/lib/excel/exceljsRead.ts`에서 그대로 import해서 재사용(중복 구현 금지) — 1단계에서 만든 것.
-- `loadExcelJsEngine()`은 브라우저 전용(내부에서 `typeof window === "undefined"`면 `null` 반환)이므로 서버 컴포넌트에서 실수로 쓰지 않도록 이 두 파일이 실제로 `"use client"` 클라이언트 코드인지 확인.
-- 두 함수의 반환 타입(`Promise<any[]>`)과 호출부 시그니처는 절대 바꾸지 말 것 — `useExcelUploader.ts`를 쓰는 `AiSearchTab.tsx`, `moduleTemplates.ts`의 `parseExcelFile`을 쓰는 곳들을 건드릴 필요가 없어야 정상.
-- 두 파일에서 `xlsx` import(`await import("xlsx")`)를 완전히 제거할 것.
+## 2. `exceljs`의 uuid 전이 의존성 override 추가
+
+`npm audit` 확인 결과, `exceljs`(4.4.0)가 내부적으로 오래된 `uuid`(<11.1.1, GHSA-w5hq-g745-h8pq, buffer bounds check 결함)를 물고 옴. 이미 `package.json`에 `firebase-admin > uuid: 11.1.1` nested override가 있으니 같은 방식으로 `exceljs`에도 추가:
+```json
+"overrides": {
+  "jose": "^4.15.9",
+  "firebase-admin": { "uuid": "11.1.1" },
+  "exceljs": { "uuid": "11.1.1" }
+}
+```
+추가 후 `npm install` → `npm audit`로 이 건이 사라졌는지 확인.
 
 ## 검증
-1. `rm -rf .next tsconfig.tsbuildinfo` 후 `npx tsc --noEmit` — 에러 0건
-2. `npm run lint` — 0 warnings
-3. `npx vitest run` — 기존 81개 전부 통과(이 두 함수는 브라우저 `FileReader` API에 의존해서 기존에도 유닛 테스트가 없었을 가능성이 높음 — 있다면 그대로 통과해야 하고, 없다면 새로 만들 필요는 없음)
-4. `npm run build` — 정상 완료
-5. `AiSearchTab.tsx`, `moduleTemplates.ts`를 사용하는 화면들의 호출부 코드가 안 바뀌었는지(시그니처 유지) 확인
-6. 커밋만 하고 **push/병합 금지**
+1. `npm ci` (override 반영 후)
+2. `rm -rf .next tsconfig.tsbuildinfo` 후 `npx tsc --noEmit` — 에러 0건
+3. `npm run lint` — 0 warnings
+4. `npx vitest run` — 81개 전부 통과
+5. `npm run build` — 정상 완료
+6. `npm audit` — 남은 건수 기록(firebase-tools의 opentelemetry 3건만 남아야 함, 전부 devDependency)
+7. `npm audit --omit=dev` — 프로덕션 런타임 0건인지 확인
+8. `git diff --check`
+9. **커밋만 하고 push/병합 금지**
 
 ## 완료 보고
-- 두 파일 각각 교체 여부
-- `readAsArrayBuffer`로 바꾸면서 생긴 타입 이슈 있었다면 어떻게 해결했는지
-- 4단계(클라이언트 쓰기 8개 파일)에 참고할 특이사항
+- 최종 `npm audit` 전체/프로덕션 런타임 건수
+- 타입 에러 수정 확인
+- override 추가 확인

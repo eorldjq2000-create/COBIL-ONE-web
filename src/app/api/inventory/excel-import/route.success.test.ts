@@ -97,7 +97,7 @@ describe("POST /api/inventory/excel-import - Success Cases", () => {
       },
     ];
 
-    const file = createMockExcelFile(excelRows);
+    const file = await createMockExcelFile(excelRows);
     const formData = new FormData();
     formData.append("file", file);
     formData.append("listId", "list-123");
