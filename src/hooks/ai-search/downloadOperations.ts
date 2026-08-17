@@ -1,6 +1,20 @@
 import { collection, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { toast } from "sonner";
+import { loadExcelJsEngine } from "@/lib/excel/excelEngine";
+
+async function saveExcelFile(workbook: any, fileName: string) {
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  window.URL.revokeObjectURL(url);
+}
 
 export async function exportSalesOrdersData(
   cc: string,
@@ -8,7 +22,6 @@ export async function exportSalesOrdersData(
 ) {
   setIsExporting("sales");
   try {
-    const XLSX = await import("xlsx");
     const [salesSnap, ordersSnap] = await Promise.all([
       getDocs(collection(db, "Companies", cc, "SalesOrders")),
       getDocs(collection(db, "Companies", cc, "Orders")),
@@ -21,21 +34,36 @@ export async function exportSalesOrdersData(
       toast.error("주문서/수발주 데이터가 존재하지 않습니다.");
       return;
     }
-    const formatted = merged.map((d: any) => ({
-      "구분": d.type,
-      "주문번호": d.order_number || d.id || "",
-      "거래처명": d.client_name || "",
-      "일자": d.date || d.order_date || "",
-      "자재명": d.item_name || "",
-      "수량": d.quantity || 0,
-      "단가": d.price || 0,
-      "합계금액": d.total_amount || (d.quantity || 0) * (d.price || 0),
-      "상태": d.status || "대기",
-    }));
-    const ws = XLSX.utils.json_to_sheet(formatted);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "수발주현황");
-    XLSX.writeFile(wb, `[영업백업]_주문_수발주현황.xlsx`);
+    const headers = [
+      "구분",
+      "주문번호",
+      "거래처명",
+      "일자",
+      "자재명",
+      "수량",
+      "단가",
+      "합계금액",
+      "상태",
+    ];
+    const rows = merged.map((d: any) => [
+      d.type,
+      d.order_number || d.id || "",
+      d.client_name || "",
+      d.date || d.order_date || "",
+      d.item_name || "",
+      d.quantity || 0,
+      d.price || 0,
+      d.total_amount || (d.quantity || 0) * (d.price || 0),
+      d.status || "대기",
+    ]);
+
+    const ExcelJS = await loadExcelJsEngine("excel-export-sales");
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("수발주현황");
+    worksheet.addRow(headers);
+    worksheet.addRows(rows);
+
+    await saveExcelFile(workbook, `[영업백업]_주문_수발주현황.xlsx`);
     toast.success("수발주현황 다운로드 완료!");
   } catch (e) {
     console.error(e);
@@ -51,26 +79,38 @@ export async function exportProductionOrdersData(
 ) {
   setIsExporting("production");
   try {
-    const XLSX = await import("xlsx");
     const snap = await getDocs(collection(db, "Companies", cc, "ProductionOrders"));
     const data = snap.docs.map((doc) => doc.data());
     if (data.length === 0) {
       toast.error("생산지시 데이터가 존재하지 않습니다.");
       return;
     }
-    const formatted = data.map((d: any) => ({
-      "지시 번호": d.instruction_number || "",
-      "생산 제품": d.product_name || "",
-      "목표 수량": d.target_quantity || 0,
-      "완료 수량": d.completed_quantity || 0,
-      "시작 예정일": d.start_date || "",
-      "지시 상태": d.status || "대기",
-      "비고": d.memo || "",
-    }));
-    const ws = XLSX.utils.json_to_sheet(formatted);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "생산지시");
-    XLSX.writeFile(wb, `[생산백업]_생산지시현황.xlsx`);
+    const headers = [
+      "지시 번호",
+      "생산 제품",
+      "목표 수량",
+      "완료 수량",
+      "시작 예정일",
+      "지시 상태",
+      "비고",
+    ];
+    const rows = data.map((d: any) => [
+      d.instruction_number || "",
+      d.product_name || "",
+      d.target_quantity || 0,
+      d.completed_quantity || 0,
+      d.start_date || "",
+      d.status || "대기",
+      d.memo || "",
+    ]);
+
+    const ExcelJS = await loadExcelJsEngine("excel-export-prod");
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("생산지시");
+    worksheet.addRow(headers);
+    worksheet.addRows(rows);
+
+    await saveExcelFile(workbook, `[생산백업]_생산지시현황.xlsx`);
     toast.success("생산지시현황 다운로드 완료!");
   } catch (e) {
     console.error(e);
@@ -86,25 +126,29 @@ export async function exportBOMData(
 ) {
   setIsExporting("bom");
   try {
-    const XLSX = await import("xlsx");
     const snap = await getDocs(collection(db, "Companies", cc, "BOM"));
     const data = snap.docs.map((doc) => doc.data());
     if (data.length === 0) {
       toast.error("BOM 데이터가 존재하지 않습니다.");
       return;
     }
-    const formatted = data.map((d: any) => ({
-      "모품목명": d.parent_item_name || "",
-      "자품목명": d.child_item_name || "",
-      "소요량": d.dosage || 0,
-      "단위": d.unit || "개",
-      "BOM 레벨": d.level || 1,
-      "메모": d.memo || "",
-    }));
-    const ws = XLSX.utils.json_to_sheet(formatted);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "BOM목록");
-    XLSX.writeFile(wb, `[생산백업]_BOM목록.xlsx`);
+    const headers = ["모품목명", "자품목명", "소요량", "단위", "BOM 레벨", "메모"];
+    const rows = data.map((d: any) => [
+      d.parent_item_name || "",
+      d.child_item_name || "",
+      d.dosage || 0,
+      d.unit || "개",
+      d.level || 1,
+      d.memo || "",
+    ]);
+
+    const ExcelJS = await loadExcelJsEngine("excel-export-bom");
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("BOM목록");
+    worksheet.addRow(headers);
+    worksheet.addRows(rows);
+
+    await saveExcelFile(workbook, `[생산백업]_BOM목록.xlsx`);
     toast.success("BOM 목록 다운로드 완료!");
   } catch (e) {
     console.error(e);
@@ -120,26 +164,38 @@ export async function exportClientsData(
 ) {
   setIsExporting("client");
   try {
-    const XLSX = await import("xlsx");
     const snap = await getDocs(collection(db, "Companies", cc, "Clients"));
     const data = snap.docs.map((doc) => doc.data());
     if (data.length === 0) {
       toast.error("거래처 데이터가 존재하지 않습니다.");
       return;
     }
-    const formatted = data.map((d: any) => ({
-      "거래처 코드": d.client_code || "",
-      "거래처명": d.client_name || "",
-      "대표자명": d.ceo_name || "",
-      "사업자번호": d.business_number || "",
-      "연락처": d.phone || "",
-      "주소": d.address || "",
-      "구분": d.type || "영업/매출",
-    }));
-    const ws = XLSX.utils.json_to_sheet(formatted);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "거래처목록");
-    XLSX.writeFile(wb, `[마스터백업]_거래처목록.xlsx`);
+    const headers = [
+      "거래처 코드",
+      "거래처명",
+      "대표자명",
+      "사업자번호",
+      "연락처",
+      "주소",
+      "구분",
+    ];
+    const rows = data.map((d: any) => [
+      d.client_code || "",
+      d.client_name || "",
+      d.ceo_name || "",
+      d.business_number || "",
+      d.phone || "",
+      d.address || "",
+      d.type || "영업/매출",
+    ]);
+
+    const ExcelJS = await loadExcelJsEngine("excel-export-clients");
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("거래처목록");
+    worksheet.addRow(headers);
+    worksheet.addRows(rows);
+
+    await saveExcelFile(workbook, `[마스터백업]_거래처목록.xlsx`);
     toast.success("거래처 목록 다운로드 완료!");
   } catch (e) {
     console.error(e);

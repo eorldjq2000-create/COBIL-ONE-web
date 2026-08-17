@@ -5,6 +5,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/lib/firebase';
 import { collection, query, where, orderBy, getDocs, Timestamp } from 'firebase/firestore';
+import { loadExcelJsEngine } from '@/lib/excel/excelEngine';
 import { Download, AlertCircle, FileText, Calendar } from 'lucide-react';
 
 interface AuditLog {
@@ -50,17 +51,36 @@ export default function AuditLogsPage() {
   }, [appUser?.company_code]);
 
   const handleExportExcel = async () => {
-    const XLSX = await import('xlsx');
-    const wsData = logs.map(log => ({
-      [t('로그 ID')]: log.id,
-      [t('지원자 식별자(ID)')]: log.applicantId,
-      [t('다운로드 담당자(UID)')]: log.downloadedBy,
-      [t('다운로드 일시')]: log.downloadedAt.toLocaleString(),
-    }));
-    const ws = XLSX.utils.json_to_sheet(wsData);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "AuditLogs");
-    XLSX.writeFile(wb, `AuditLogs_${appUser?.company_code}_${new Date().toISOString().split('T')[0]}.xlsx`);
+    try {
+      const ExcelJS = await loadExcelJsEngine("excel-load-audit-logs");
+      const workbook = new ExcelJS.Workbook();
+      const worksheet = workbook.addWorksheet("AuditLogs");
+      const headers = [
+        t('로그 ID'),
+        t('지원자 식별자(ID)'),
+        t('다운로드 담당자(UID)'),
+        t('다운로드 일시'),
+      ];
+      worksheet.addRow(headers);
+      const rows = logs.map(log => [
+        log.id,
+        log.applicantId,
+        log.downloadedBy,
+        log.downloadedAt.toLocaleString(),
+      ]);
+      worksheet.addRows(rows);
+
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `AuditLogs_${appUser?.company_code}_${new Date().toISOString().split('T')[0]}.xlsx`;
+      a.click();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('Failed to export audit logs:', err);
+    }
   };
 
   return (

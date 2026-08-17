@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { PayrollSettings, defaultPayrollSettings } from "@/components/PayrollSettingsModal";
 import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
 import { DEMO_STAFF, DEMO_PAYROLLS } from "@/lib/demoData";
+import { loadExcelJsEngine } from "@/lib/excel/excelEngine";
 
 export const DEFAULT_BRANCH = "본사";
 
@@ -27,7 +28,6 @@ export function usePayrollLedgerDownload({
   allStaff, checkedBranches, employeeAttStats, payrollFilterMonth, payrollSettings, payrolls,
 }: UsePayrollLedgerDownloadParams) {
   const handleDownloadPayrollLedger = async () => {
-      const XLSX = await import("xlsx");
       const kst = new Date(new Date().getTime() + 9 * 60 * 60 * 1000);
       const targetMonth = payrollFilterMonth || kst.toISOString().slice(0, 7);
       const ledgerData: any[] = [];
@@ -48,8 +48,8 @@ export function usePayrollLedgerDownload({
         const defaultBase = pastPayrolls.length > 0 ? Number(pastPayrolls[0].base_salary) : 2100000;
         const stats = employeeAttStats[staff.uid] || { overtimeHours: 0, extendedHours: 0, nightHours: 0, holidayHours: 0 };
         
-        const mult = payrollSettings.isFiveOrMore !== false ? 1.5 : 1.0;
-        const nightMult = payrollSettings.isFiveOrMore !== false ? 0.5 : 0;
+        const mult = payrollSettings?.isFiveOrMore !== false ? 1.5 : 1.0;
+        const nightMult = payrollSettings?.isFiveOrMore !== false ? 0.5 : 0;
         const hourlyWage = Math.floor(defaultBase / 209);
         
         const calculatedBonus = Math.floor(
@@ -100,10 +100,21 @@ export function usePayrollLedgerDownload({
         ]);
       });
   
-      const ws = XLSX.utils.aoa_to_sheet(ledgerData);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "급여대장");
-      XLSX.writeFile(wb, "급여대장_" + targetMonth + ".xlsx");
+      const ExcelJS = await loadExcelJsEngine("excel-load-payroll");
+      const workbook = new ExcelJS.Workbook();
+      const worksheet = workbook.addWorksheet("급여대장");
+      worksheet.addRows(ledgerData);
+
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([buffer], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "급여대장_" + targetMonth + ".xlsx";
+      a.click();
+      window.URL.revokeObjectURL(url);
       toast.success("급여대장 엑셀 파일이 저장되었습니다.");
     };
 
