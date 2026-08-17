@@ -3,6 +3,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { WRITE_PERMISSION_KEYS } from '@/utils/permissions';
 import { logWORMEvent } from '@/lib/audit/wormLogger';
 import { checkDepartmentPermission } from './permissionHelper';
+import type { UserPermissions } from '@/contexts/AuthContext';
 
 interface AuthContext {
   authUid: string;
@@ -12,14 +13,30 @@ interface AuthContext {
   userBranch?: string;
 }
 
-export async function handleCreateDepartment(body: any, ctx: AuthContext) {
+export interface DepartmentCreateBody {
+  dept_name?: string;
+  branch?: string;
+  head_uid?: string | null;
+  executive_uid?: string | null;
+  allowed_modules?: string[];
+}
+
+export interface DepartmentUpdateBody {
+  dept_id?: string;
+  dept_name?: string;
+  head_uid?: string | null;
+  executive_uid?: string | null;
+  allowed_modules?: string[];
+}
+
+export async function handleCreateDepartment(body: DepartmentCreateBody, ctx: AuthContext) {
   const { dept_name, branch, head_uid, executive_uid, allowed_modules } = body;
   if (!dept_name || !branch) {
     return { status: 400, data: { error: 'dept_name and branch are required' } };
   }
 
   if (allowed_modules !== undefined && Array.isArray(allowed_modules)) {
-    const invalidKey = allowed_modules.find((key: string) => !WRITE_PERMISSION_KEYS.has(key as any));
+    const invalidKey = allowed_modules.find((key: string) => !WRITE_PERMISSION_KEYS.has(key as keyof UserPermissions));
     if (invalidKey) {
       return { status: 400, data: { error: `유효하지 않은 허용 모듈 키입니다: ${invalidKey}` } };
     }
@@ -78,14 +95,14 @@ export async function handleCreateDepartment(body: any, ctx: AuthContext) {
   return { status: 200, data: { success: true, dept_id: newDocRef.id } };
 }
 
-export async function handleUpdateDepartment(body: any, ctx: AuthContext) {
+export async function handleUpdateDepartment(body: DepartmentUpdateBody, ctx: AuthContext) {
   const { dept_id, dept_name, head_uid, executive_uid, allowed_modules } = body;
   if (!dept_id) {
     return { status: 400, data: { error: 'dept_id is required' } };
   }
 
   if (allowed_modules !== undefined && Array.isArray(allowed_modules)) {
-    const invalidKey = allowed_modules.find((key: string) => !WRITE_PERMISSION_KEYS.has(key as any));
+    const invalidKey = allowed_modules.find((key: string) => !WRITE_PERMISSION_KEYS.has(key as keyof UserPermissions));
     if (invalidKey) {
       return { status: 400, data: { error: `유효하지 않은 허용 모듈 키입니다: ${invalidKey}` } };
     }
@@ -153,13 +170,13 @@ export async function handleUpdateDepartment(body: any, ctx: AuthContext) {
   return { status: 200, data: { success: true } };
 }
 
-export async function handleUpdateAllowedModules(body: any, ctx: AuthContext) {
-  const { dept_id, allowed_modules } = body as { dept_id: string; allowed_modules: string[] };
+export async function handleUpdateAllowedModules(body: { dept_id?: string; allowed_modules?: string[] }, ctx: AuthContext) {
+  const { dept_id, allowed_modules } = body;
   if (!dept_id || !Array.isArray(allowed_modules)) {
     return { status: 400, data: { error: 'dept_id and allowed_modules array are required' } };
   }
 
-  const invalidKey = allowed_modules.find((key: string) => !WRITE_PERMISSION_KEYS.has(key as any));
+  const invalidKey = allowed_modules.find((key: string) => !WRITE_PERMISSION_KEYS.has(key as keyof UserPermissions));
   if (invalidKey) {
     return { status: 400, data: { error: `유효하지 않은 허용 모듈 키입니다: ${invalidKey}` } };
   }

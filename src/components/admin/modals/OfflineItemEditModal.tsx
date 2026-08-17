@@ -53,18 +53,18 @@ export default function OfflineItemEditModal({ item, onClose, onUpdated }: Offli
 
         <form onSubmit={handleSave} className="space-y-3 text-xs">
           <div>
-            <label className="text-neutral-400 block mb-1 font-bold">{t('항목 식별 ID')}</label>
-            <input type="text" value={item.id} disabled className="w-full p-2.5 bg-neutral-900/60 border border-white/5 rounded-xl text-neutral-400 font-mono" />
+            <label htmlFor="offlineitemeditmodal-input-1" className="text-neutral-400 block mb-1 font-bold">{t('항목 식별 ID')}</label>
+            <input id="offlineitemeditmodal-input-1" type="text" value={item.id} disabled className="w-full p-2.5 bg-neutral-900/60 border border-white/5 rounded-xl text-neutral-400 font-mono" />
           </div>
 
           <div>
-            <label className="text-neutral-400 block mb-1 font-bold">{t('금액 / 수량')}</label>
-            <input type="number" value={amount} onChange={e => setAmount(e.target.value)} className="w-full p-3 bg-neutral-900 border border-white/10 rounded-xl text-white font-bold outline-none focus:border-blue-500" required />
+            <label htmlFor="offlineitemeditmodal-input-2" className="text-neutral-400 block mb-1 font-bold">{t('금액 / 수량')}</label>
+            <input id="offlineitemeditmodal-input-2" type="number" value={amount} onChange={e => setAmount(e.target.value)} className="w-full p-3 bg-neutral-900 border border-white/10 rounded-xl text-white font-bold outline-none focus:border-blue-500" required />
           </div>
 
           <div>
-            <label className="text-neutral-400 block mb-1 font-bold">{t('내용 / 메모 / 자재코드')}</label>
-            <input type="text" value={memo} onChange={e => setMemo(e.target.value)} className="w-full p-3 bg-neutral-900 border border-white/10 rounded-xl text-white outline-none focus:border-blue-500" required />
+            <label htmlFor="offlineitemeditmodal-input-3" className="text-neutral-400 block mb-1 font-bold">{t('내용 / 메모 / 자재코드')}</label>
+            <input id="offlineitemeditmodal-input-3" type="text" value={memo} onChange={e => setMemo(e.target.value)} className="w-full p-3 bg-neutral-900 border border-white/10 rounded-xl text-white outline-none focus:border-blue-500" required />
           </div>
 
           <button type="submit" className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl shadow-lg transition-colors mt-2">{t('수정 사항 저장')}</button>

@@ -34,9 +34,9 @@ export default function PrintOptionModal({
         
         <div className="p-6 space-y-4">
           <div>
-            <label className="block text-sm font-bold text-neutral-750 dark:text-neutral-300 mb-2">
+            <label htmlFor="printoptionmodal-select-1" className="block text-sm font-bold text-neutral-750 dark:text-neutral-300 mb-2">
               {t('인쇄할 창고 대상')}</label>
-            <select 
+            <select id="printoptionmodal-select-1" 
               value={printSelectedList} 
               onChange={e => setPrintSelectedList(e.target.value)}
               className="w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl focus:outline-none focus:border-blue-500 transition-colors font-bold text-neutral-850 dark:text-neutral-100"

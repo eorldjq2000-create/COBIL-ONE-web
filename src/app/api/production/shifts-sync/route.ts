@@ -49,7 +49,18 @@ export async function POST(request: NextRequest) {
 
     let syncedCount = 0;
 
-    // 4. Attendance 문서 안전 동기화 (기존 실제 출퇴근 기록 보존)
+    // 4. Attendance 문서 안전 동기화 (기존 실제 출퇴근 기록 보존 - getAll & batch 처리)
+    interface AttendanceTarget {
+      staff: { uid: string; user_name?: string; name?: string };
+      dateStr: string;
+      shiftType: string;
+      shiftDef: { checkIn: string; checkOut: string };
+      attRef: FirebaseFirestore.DocumentReference;
+    }
+
+    const targets: AttendanceTarget[] = [];
+    const targetRefs: FirebaseFirestore.DocumentReference[] = [];
+
     for (const staff of staffDocs) {
       const userSchedule = scheduleGrid[staff.uid] || {};
       for (const dateStr of weekDates) {
@@ -58,32 +69,66 @@ export async function POST(request: NextRequest) {
           const shiftDef = SHIFT_TIMES[shiftType];
           const attDocId = `${staff.uid}_${dateStr}`;
           const attRef = companyRef.collection('Attendance').doc(attDocId);
-          const attSnap = await attRef.get();
-
-          // 이미 실제 출퇴근이 기록되어 있고 synced_from_shift가 false인 경우 (실제 서명 출퇴근) 덮어쓰기 안 함
-          if (attSnap.exists) {
-            const existingData = attSnap.data();
-            if (existingData?.synced_from_shift === false && existingData?.check_in && existingData?.check_out) {
-              continue; // 실제 출퇴근 기록 우선 보존
-            }
-          }
-
-          const staffName = (staff as any).user_name || (staff as any).name || '직원';
-          await attRef.set({
-            uid: staff.uid,
-            user_name: staffName,
-            employee_name: staffName,
-            date: dateStr,
-            check_in: shiftDef.checkIn,
-            check_out: shiftDef.checkOut,
-            shift_type: shiftType,
-            status: 'PRESENT',
-            synced_from_shift: true, // 스케줄로 자동 생성된 근태임을 표기
-            updated_at: new Date().toISOString(),
-          }, { merge: true });
-
-          syncedCount++;
+          targets.push({
+            staff: staff as any,
+            dateStr,
+            shiftType,
+            shiftDef,
+            attRef,
+          });
+          targetRefs.push(attRef);
         }
+      }
+    }
+
+    if (targetRefs.length > 0) {
+      // 단일 네트워크 왕복으로 대상 근태 문서 일괄 조회
+      const existingSnaps = await adminDb.getAll(...targetRefs);
+      const existingMap = new Map<string, FirebaseFirestore.DocumentData>();
+      existingSnaps.forEach(snap => {
+        if (snap.exists) {
+          existingMap.set(snap.id, snap.data() || {});
+        }
+      });
+
+      const BATCH_SIZE = 450;
+      let currentBatch = adminDb.batch();
+      let batchOpsCount = 0;
+
+      for (const target of targets) {
+        const existingData = existingMap.get(target.attRef.id);
+        if (existingData) {
+          if (existingData.synced_from_shift === false && existingData.check_in && existingData.check_out) {
+            continue; // 실제 출퇴근 기록 우선 보존
+          }
+        }
+
+        const staffName = target.staff.user_name || target.staff.name || '직원';
+        currentBatch.set(target.attRef, {
+          uid: target.staff.uid,
+          user_name: staffName,
+          employee_name: staffName,
+          date: target.dateStr,
+          check_in: target.shiftDef.checkIn,
+          check_out: target.shiftDef.checkOut,
+          shift_type: target.shiftType,
+          status: 'PRESENT',
+          synced_from_shift: true, // 스케줄로 자동 생성된 근태임을 표기
+          updated_at: new Date().toISOString(),
+        }, { merge: true });
+
+        syncedCount++;
+        batchOpsCount++;
+
+        if (batchOpsCount >= BATCH_SIZE) {
+          await currentBatch.commit();
+          currentBatch = adminDb.batch();
+          batchOpsCount = 0;
+        }
+      }
+
+      if (batchOpsCount > 0) {
+        await currentBatch.commit();
       }
     }
 

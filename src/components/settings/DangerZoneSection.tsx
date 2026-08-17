@@ -96,9 +96,9 @@ export default function DangerZoneSection({
               {t('대표자 계정을 삭제하시면')}<strong>{t('회사 데이터 및 모든 직원의 접근 권한이 상실')}</strong>{t('되며, 절대 복구할 수 없습니다.')}</p>
             
             <div className="mb-6 bg-red-50 dark:bg-red-900/20 p-4 rounded-xl border border-red-100 dark:border-red-900/30">
-              <label className="block text-sm font-bold text-red-800 dark:text-red-400 mb-2">
+              <label htmlFor="dangerzonesection-input-1" className="block text-sm font-bold text-red-800 dark:text-red-400 mb-2">
                 {t('진행하시려면 아래 입력창에')}<span className="bg-white dark:bg-black px-1 rounded select-all text-neutral-900 dark:text-white font-bold">{t('삭제하겠습니다')}</span> {t('라고 정확히 입력해주세요.')}</label>
-              <input 
+              <input id="dangerzonesection-input-1" 
                 type="text" 
                 value={deleteConfirmText}
                 onChange={(e) => setDeleteConfirmText(e.target.value)}
@@ -143,9 +143,9 @@ export default function DangerZoneSection({
 
             <form onSubmit={executeWithdraw} className="space-y-4">
               <div className="bg-red-50 dark:bg-red-900/10 p-4 rounded-xl border border-red-100 dark:border-red-900/20">
-                <label className="block text-xs font-bold text-red-800 dark:text-red-400 mb-2">
+                <label htmlFor="dangerzonesection-input-2" className="block text-xs font-bold text-red-800 dark:text-red-400 mb-2">
                   {t('본인 확인 및 탈퇴 동의를 위해 비밀번호를 입력해 주세요.')}</label>
-                <input 
+                <input id="dangerzonesection-input-2" 
                   type="password" 
                   value={withdrawPassword}
                   onChange={(e) => setWithdrawPassword(e.target.value)}

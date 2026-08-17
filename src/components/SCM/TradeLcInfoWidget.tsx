@@ -31,16 +31,16 @@ export default function TradeLcInfoWidget() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-neutral-500 mb-1">{t('widget.trade.presentationDate')}</label>
-            <input type="date" value={input.presentationDate} onChange={e => setInput({...input, presentationDate: e.target.value})} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
+            <label htmlFor="tradelcinfowidget-input-1" className="block text-xs font-bold text-neutral-500 mb-1">{t('widget.trade.presentationDate')}</label>
+            <input id="tradelcinfowidget-input-1" type="date" value={input.presentationDate} onChange={e => setInput({...input, presentationDate: e.target.value})} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
           </div>
           <div>
-            <label className="block text-xs font-bold text-neutral-500 mb-1">{t('widget.trade.onboardDate')}</label>
-            <input type="date" value={input.onboardDate} onChange={e => setInput({...input, onboardDate: e.target.value})} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
+            <label htmlFor="tradelcinfowidget-input-2" className="block text-xs font-bold text-neutral-500 mb-1">{t('widget.trade.onboardDate')}</label>
+            <input id="tradelcinfowidget-input-2" type="date" value={input.onboardDate} onChange={e => setInput({...input, onboardDate: e.target.value})} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
           </div>
           <div>
-            <label className="block text-xs font-bold text-neutral-500 mb-1">{t('widget.trade.discrepancyCount')}</label>
-            <input type="number" value={input.discrepancyNoticesCount} onChange={e => setInput({...input, discrepancyNoticesCount: parseInt(e.target.value) || 0})} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
+            <label htmlFor="tradelcinfowidget-input-3" className="block text-xs font-bold text-neutral-500 mb-1">{t('widget.trade.discrepancyCount')}</label>
+            <input id="tradelcinfowidget-input-3" type="number" value={input.discrepancyNoticesCount} onChange={e => setInput({...input, discrepancyNoticesCount: parseInt(e.target.value) || 0})} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
           </div>
         </div>
 

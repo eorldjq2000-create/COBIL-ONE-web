@@ -87,28 +87,28 @@ export default function PayrollSettingsModal({ company_code, isOpen, onClose, on
           <form onSubmit={handleSave} className="p-5 space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="text-xs font-medium text-gray-700 dark:text-gray-300">{t('국민연금 (%)')}</label>
-                <input type="number" step="0.001" value={settings.nationalPension} onChange={e => setSettings(s => ({ ...s, nationalPension: Number(e.target.value) }))} className="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-transparent" />
+                <label htmlFor="payrollsettingsmodal-input-1" className="text-xs font-medium text-gray-700 dark:text-gray-300">{t('국민연금 (%)')}</label>
+                <input id="payrollsettingsmodal-input-1" type="number" step="0.001" value={settings.nationalPension} onChange={e => setSettings(s => ({ ...s, nationalPension: Number(e.target.value) }))} className="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-transparent" />
               </div>
               <div>
-                <label className="text-xs font-medium text-gray-700 dark:text-gray-300">{t('건강보험 (%)')}</label>
-                <input type="number" step="0.001" value={settings.healthInsurance} onChange={e => setSettings(s => ({ ...s, healthInsurance: Number(e.target.value) }))} className="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-transparent" />
+                <label htmlFor="payrollsettingsmodal-input-2" className="text-xs font-medium text-gray-700 dark:text-gray-300">{t('건강보험 (%)')}</label>
+                <input id="payrollsettingsmodal-input-2" type="number" step="0.001" value={settings.healthInsurance} onChange={e => setSettings(s => ({ ...s, healthInsurance: Number(e.target.value) }))} className="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-transparent" />
               </div>
               <div>
-                <label className="text-xs font-medium text-gray-700 dark:text-gray-300">{t('장기요양보험 (건보료의 %)')}</label>
-                <input type="number" step="0.001" value={settings.longTermCare} onChange={e => setSettings(s => ({ ...s, longTermCare: Number(e.target.value) }))} className="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-transparent" />
+                <label htmlFor="payrollsettingsmodal-input-3" className="text-xs font-medium text-gray-700 dark:text-gray-300">{t('장기요양보험 (건보료의 %)')}</label>
+                <input id="payrollsettingsmodal-input-3" type="number" step="0.001" value={settings.longTermCare} onChange={e => setSettings(s => ({ ...s, longTermCare: Number(e.target.value) }))} className="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-transparent" />
               </div>
               <div>
-                <label className="text-xs font-medium text-gray-700 dark:text-gray-300">{t('고용보험 (%)')}</label>
-                <input type="number" step="0.001" value={settings.employmentInsurance} onChange={e => setSettings(s => ({ ...s, employmentInsurance: Number(e.target.value) }))} className="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-transparent" />
+                <label htmlFor="payrollsettingsmodal-input-4" className="text-xs font-medium text-gray-700 dark:text-gray-300">{t('고용보험 (%)')}</label>
+                <input id="payrollsettingsmodal-input-4" type="number" step="0.001" value={settings.employmentInsurance} onChange={e => setSettings(s => ({ ...s, employmentInsurance: Number(e.target.value) }))} className="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-transparent" />
               </div>
               <div>
-                <label className="text-xs font-medium text-gray-700 dark:text-gray-300">{t('기본 소득세율 (%)')}</label>
-                <input type="number" step="0.001" value={settings.incomeTaxRate} onChange={e => setSettings(s => ({ ...s, incomeTaxRate: Number(e.target.value) }))} className="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-transparent" />
+                <label htmlFor="payrollsettingsmodal-input-5" className="text-xs font-medium text-gray-700 dark:text-gray-300">{t('기본 소득세율 (%)')}</label>
+                <input id="payrollsettingsmodal-input-5" type="number" step="0.001" value={settings.incomeTaxRate} onChange={e => setSettings(s => ({ ...s, incomeTaxRate: Number(e.target.value) }))} className="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-transparent" />
               </div>
               <div>
-                <label className="text-xs font-medium text-gray-700 dark:text-gray-300">{t('지방소득세 (소득세의 %)')}</label>
-                <input type="number" step="0.001" value={settings.localTaxRate} onChange={e => setSettings(s => ({ ...s, localTaxRate: Number(e.target.value) }))} className="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-transparent" />
+                <label htmlFor="payrollsettingsmodal-input-6" className="text-xs font-medium text-gray-700 dark:text-gray-300">{t('지방소득세 (소득세의 %)')}</label>
+                <input id="payrollsettingsmodal-input-6" type="number" step="0.001" value={settings.localTaxRate} onChange={e => setSettings(s => ({ ...s, localTaxRate: Number(e.target.value) }))} className="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-transparent" />
               </div>
             </div>
             

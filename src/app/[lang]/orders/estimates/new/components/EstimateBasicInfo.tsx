@@ -30,10 +30,10 @@ export function EstimateBasicInfo({
   return (
     <div className="grid grid-cols-2 gap-6">
       <div>
-        <label className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">
+        <label htmlFor="estimatebasicinfo-input-1" className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">
           {t("견적 번호")}
         </label>
-        <input
+        <input id="estimatebasicinfo-input-1"
           type="text"
           value={estimateNo}
           readOnly
@@ -41,10 +41,10 @@ export function EstimateBasicInfo({
         />
       </div>
       <div>
-        <label className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">
+        <label htmlFor="estimatebasicinfo-select-2" className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">
           {t("거래처 선택")}
         </label>
-        <select
+        <select id="estimatebasicinfo-select-2"
           value={selectedClientId}
           onChange={(e) => setSelectedClientId(e.target.value)}
           className="w-full border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-xl px-4 py-2.5 text-sm"
@@ -58,10 +58,10 @@ export function EstimateBasicInfo({
         </select>
       </div>
       <div>
-        <label className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">
+        <label htmlFor="estimatebasicinfo-input-3" className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">
           {t("만료 일자")}
         </label>
-        <input
+        <input id="estimatebasicinfo-input-3"
           type="date"
           value={expiryDate}
           onChange={(e) => setExpiryDate(e.target.value)}
@@ -69,10 +69,10 @@ export function EstimateBasicInfo({
         />
       </div>
       <div>
-        <label className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">
+        <label htmlFor="estimatebasicinfo-input-4" className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">
           {t("비고 (Memo)")}
         </label>
-        <input
+        <input id="estimatebasicinfo-input-4"
           type="text"
           value={memo}
           onChange={(e) => setMemo(e.target.value)}

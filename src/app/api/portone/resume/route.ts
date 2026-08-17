@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
+import { PricingConfigData } from '@/types/payment';
 
 export async function POST(request: NextRequest) {
   try {
@@ -60,11 +61,11 @@ export async function POST(request: NextRequest) {
     const pricingSnap = await pricingRef.get();
     let monthlyPrice = 80000;
     if (pricingSnap.exists) {
-      const pData = pricingSnap.data() as any;
-      if (planType === 'COMPANY_5' || planType === 'BASIC') monthlyPrice = pData.monthlyBasic || 25000;
-      if (planType === 'COMPANY_10' || planType === 'PRO') monthlyPrice = pData.monthlyPro || 40000;
-      if (planType === 'COMPANY_15' || planType === 'PREMIUM' || planType === 'COMPANY_UNLIMITED') monthlyPrice = pData.monthlyPremium || 80000;
-      if (pData.salePercentage > 0) {
+      const pData = pricingSnap.data() as PricingConfigData | undefined;
+      if (planType === 'COMPANY_5' || planType === 'BASIC') monthlyPrice = pData?.monthlyBasic || 25000;
+      if (planType === 'COMPANY_10' || planType === 'PRO') monthlyPrice = pData?.monthlyPro || 40000;
+      if (planType === 'COMPANY_15' || planType === 'PREMIUM' || planType === 'COMPANY_UNLIMITED') monthlyPrice = pData?.monthlyPremium || 80000;
+      if (pData?.salePercentage && pData.salePercentage > 0) {
         monthlyPrice = monthlyPrice * (1 - pData.salePercentage / 100);
       }
     }

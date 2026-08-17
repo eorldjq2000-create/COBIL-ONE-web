@@ -29,20 +29,20 @@ export default function RentalAgingTracker() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-neutral-500 mb-1">{t('widget.rental.billingDate')}</label>
-            <input type="date" value={input.billingDate} onChange={e => setInput({...input, billingDate: e.target.value})} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
+            <label htmlFor="rentalagingtracker-input-1" className="block text-xs font-bold text-neutral-500 mb-1">{t('widget.rental.billingDate')}</label>
+            <input id="rentalagingtracker-input-1" type="date" value={input.billingDate} onChange={e => setInput({...input, billingDate: e.target.value})} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
           </div>
           <div>
-            <label className="block text-xs font-bold text-neutral-500 mb-1">{t('widget.rental.contractType')}</label>
-            <select value={input.contractType} onChange={e => setInput({...input, contractType: e.target.value as ContractType})} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm">
+            <label htmlFor="rentalagingtracker-select-2" className="block text-xs font-bold text-neutral-500 mb-1">{t('widget.rental.contractType')}</label>
+            <select id="rentalagingtracker-select-2" value={input.contractType} onChange={e => setInput({...input, contractType: e.target.value as ContractType})} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm">
               <option value="SimpleRent">{t('widget.rental.simple')}</option>
               <option value="PeriodicRent">{t('widget.rental.periodic')}</option>
               <option value="FinancialLease">{t('widget.rental.lease')}</option>
             </select>
           </div>
           <div>
-            <label className="block text-xs font-bold text-neutral-500 mb-1">{t('widget.rental.demandDate')}</label>
-            <input type="date" value={input.demandSentDate} onChange={e => setInput({...input, demandSentDate: e.target.value})} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
+            <label htmlFor="rentalagingtracker-input-3" className="block text-xs font-bold text-neutral-500 mb-1">{t('widget.rental.demandDate')}</label>
+            <input id="rentalagingtracker-input-3" type="date" value={input.demandSentDate} onChange={e => setInput({...input, demandSentDate: e.target.value})} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
           </div>
         </div>
 

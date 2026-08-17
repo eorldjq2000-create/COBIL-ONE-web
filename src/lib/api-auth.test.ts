@@ -5,13 +5,19 @@ const mocks = vi.hoisted(() => ({
   getAdminDb: vi.fn(),
   verifyFirebaseIdToken: vi.fn(),
   verifySessionCookie: vi.fn(),
+  adminApp: {},
 }));
 
-vi.mock('./firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
-vi.mock('./verify-firebase-token', () => ({ verifyFirebaseIdToken: mocks.verifyFirebaseIdToken }));
-vi.mock('@/services/auth.service', () => ({
-  authService: { verifySessionCookie: mocks.verifySessionCookie },
+vi.mock('./firebase-admin', () => ({
+  getAdminDb: mocks.getAdminDb,
+  adminApp: mocks.adminApp,
 }));
+vi.mock('firebase-admin/auth', () => ({
+  getAuth: vi.fn(() => ({
+    verifySessionCookie: mocks.verifySessionCookie,
+  })),
+}));
+vi.mock('./verify-firebase-token', () => ({ verifyFirebaseIdToken: mocks.verifyFirebaseIdToken }));
 
 import { verifyUser } from './api-auth';
 
@@ -72,7 +78,7 @@ describe('verifyUser', () => {
       }),
     );
 
-    expect(mocks.verifySessionCookie).toHaveBeenCalledWith('valid-session');
+    expect(mocks.verifySessionCookie).toHaveBeenCalledWith('valid-session', true);
     expect(result).toEqual({ uid: 'user-2', userData, status: 200 });
   });
 

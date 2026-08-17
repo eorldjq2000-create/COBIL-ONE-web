@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 
 const NTS_BASE_URL = "https://api.odcloud.kr/api/nts-businessman/v1";
 
@@ -22,14 +23,14 @@ export async function POST(request: Request) {
 
       // data.go.kr URL 파라미터로 serviceKey 전송
       const url = `${NTS_BASE_URL}/status?serviceKey=${SERVICE_KEY}`;
-      const response = await fetch(url, {
+      const response = await fetchWithTimeout(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json'
         },
         body: JSON.stringify({ b_no: cleanNumbers })
-      });
+      }, 10000);
 
       if (!response.ok) {
         const errText = await response.text();
@@ -60,14 +61,14 @@ export async function POST(request: Request) {
       }));
 
       const url = `${NTS_BASE_URL}/validate?serviceKey=${SERVICE_KEY}`;
-      const response = await fetch(url, {
+      const response = await fetchWithTimeout(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json'
         },
         body: JSON.stringify({ businesses: formattedBusinesses })
-      });
+      }, 10000);
 
       if (!response.ok) {
         const errText = await response.text();

@@ -48,8 +48,8 @@ export function MobileQuickExpenseModal({ isOpen, onClose }: QuickModalProps) {
 
         <form onSubmit={handleSubmit} className="space-y-3 text-xs">
           <div>
-            <label className="text-neutral-400 block mb-1 font-bold">{t('지출 금액 (원)')}</label>
-            <input
+            <label htmlFor="mobilequickexpensemodal-input-1" className="text-neutral-400 block mb-1 font-bold">{t('지출 금액 (원)')}</label>
+            <input id="mobilequickexpensemodal-input-1"
               type="number"
               value={amount}
               onChange={e => setAmount(e.target.value)}
@@ -60,8 +60,8 @@ export function MobileQuickExpenseModal({ isOpen, onClose }: QuickModalProps) {
           </div>
 
           <div>
-            <label className="text-neutral-400 block mb-1 font-bold">{t('사용 용도 및 메모')}</label>
-            <input
+            <label htmlFor="mobilequickexpensemodal-input-2" className="text-neutral-400 block mb-1 font-bold">{t('사용 용도 및 메모')}</label>
+            <input id="mobilequickexpensemodal-input-2"
               type="text"
               value={memo}
               onChange={e => setMemo(e.target.value)}

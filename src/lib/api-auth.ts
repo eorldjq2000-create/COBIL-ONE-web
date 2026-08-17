@@ -1,9 +1,29 @@
 import { NextRequest } from 'next/server';
-import { getAdminDb } from './firebase-admin';
+import { getAuth } from 'firebase-admin/auth';
+import { adminApp, getAdminDb } from './firebase-admin';
 import { verifyFirebaseIdToken } from './verify-firebase-token';
-import { authService } from '@/services/auth.service';
 
-export async function verifyUser(request: NextRequest) {
+export interface AppUserData {
+  company_code: string;
+  role?: string;
+  rank?: string;
+  name?: string;
+  user_name?: string;
+  email?: string;
+  branch_code?: string;
+  position_name?: string;
+  permission_level?: number;
+  [key: string]: unknown;
+}
+
+export interface VerifiedAuthResult {
+  uid?: string;
+  userData?: AppUserData;
+  error?: string;
+  status: number;
+}
+
+export async function verifyUser(request: NextRequest): Promise<VerifiedAuthResult> {
   try {
     const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
     if (!projectId) {
@@ -19,7 +39,7 @@ export async function verifyUser(request: NextRequest) {
       try {
         const decodedToken = await verifyFirebaseIdToken(token, projectId);
         uid = decodedToken.uid;
-      } catch (e) { /* Bearer 실패 시 세션쿠키로 폴백 */ }
+      } catch { /* Bearer 실패 시 세션쿠키로 폴백 */ }
     }
 
     // 2) 세션쿠키(session) 폴백 — Firebase Session Cookie는 ID 토큰과 검증 방식이 다름(verifySessionCookie 필요)
@@ -27,9 +47,9 @@ export async function verifyUser(request: NextRequest) {
       const sessionCookie = request.cookies.get('session')?.value;
       if (sessionCookie) {
         try {
-          const decodedClaims = await authService.verifySessionCookie(sessionCookie);
+          const decodedClaims = await getAuth(adminApp).verifySessionCookie(sessionCookie, true);
           uid = decodedClaims.uid;
-        } catch (e) { /* 세션쿠키도 실패 */ }
+        } catch { /* 세션쿠키도 실패 */ }
       }
     }
 
@@ -43,10 +63,11 @@ export async function verifyUser(request: NextRequest) {
       return { error: 'User not found', status: 404 };
     }
 
-    const userData = userDoc.data();
+    const userData = userDoc.data() as AppUserData | undefined;
     return { uid, userData, status: 200 };
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const errorMessage = error instanceof Error ? error.message : '알 수 없는 서버 에러';
     console.error('User verification error:', error);
-    return { error: `Firebase 인증 에러: ${error.message || '알 수 없는 서버 에러'}`, status: 401 };
+    return { error: `Firebase 인증 에러: ${errorMessage}`, status: 401 };
   }
 }

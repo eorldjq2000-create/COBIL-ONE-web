@@ -63,8 +63,8 @@ export default function SidebarUserProfile({
       {/* 본사/마스터 전용: 데이터 조회 지점 선택 드롭다운 */}
       {appUser && (appUser.role === 'master' || appUser.custom_permissions?.canViewAllBranches) && (
         <div className="px-6 py-3 border-b-2 border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-950/50 shrink-0">
-          <label className="block text-xs font-bold text-neutral-500 mb-1">{t('데이터 조회 지점 선택')}</label>
-          <select
+          <label htmlFor="sidebaruserprofile-select-1" className="block text-xs font-bold text-neutral-500 mb-1">{t('데이터 조회 지점 선택')}</label>
+          <select id="sidebaruserprofile-select-1"
             value={currentViewBranchId || ''}
             onChange={(e) => setCurrentViewBranchId(e.target.value || null)}
             className="w-full text-sm p-1.5 border border-neutral-200 dark:border-neutral-700 rounded-md bg-white dark:bg-neutral-900 focus:outline-none focus:ring-2 focus:ring-blue-500"

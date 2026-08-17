@@ -16,11 +16,11 @@ export async function POST(req: NextRequest) {
 
     const { uid: authUid, userData } = authResult;
     const ctx = {
-      authUid,
+      authUid: authUid || '',
       company_code: userData.company_code,
-      userRole: userData.role,
-      userRank: userData.rank,
-      userBranch: userData.branch,
+      userRole: (userData.role as string | undefined) || '',
+      userRank: (userData.rank as string | undefined) || '',
+      userBranch: ((userData.branch_code || userData.branch || '') as string) || undefined,
     };
 
     const body = await req.json();

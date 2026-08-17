@@ -39,9 +39,9 @@ export function BomFormModal({
         </div>
         <form onSubmit={handleBomAdd} className="p-5 space-y-4 overflow-y-auto flex-1">
           <div>
-            <label className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1.5 block">
+            <span className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1.5 block">
               이 BOM 레시피를 사용할 창고 선택 * (다중 선택 가능)
-            </label>
+            </span>
             <div className="grid grid-cols-2 gap-2 max-h-36 overflow-y-auto p-2 bg-gray-50 dark:bg-neutral-950 border border-gray-200 dark:border-neutral-800 rounded-xl">
               <label className={`flex items-center gap-2 p-2.5 rounded-lg border cursor-pointer transition-colors ${bomForm.warehouse_ids.includes('ALL') ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30' : 'border-gray-200 dark:border-neutral-700 hover:bg-gray-50 dark:hover:bg-neutral-800'}`}>
                 <input
@@ -82,8 +82,9 @@ export function BomFormModal({
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="text-sm font-bold text-gray-700 dark:text-gray-300">제품명 *</label>
+              <label htmlFor="bom-product-name-input" className="text-sm font-bold text-gray-700 dark:text-gray-300">제품명 *</label>
               <input
+                id="bom-product-name-input"
                 required
                 value={bomForm.product_name}
                 onChange={(e) => setBomForm((f) => ({ ...f, product_name: e.target.value }))}
@@ -92,8 +93,9 @@ export function BomFormModal({
               />
             </div>
             <div>
-              <label className="text-sm font-bold text-gray-700 dark:text-gray-300">제품 코드</label>
+              <label htmlFor="bom-product-code-input" className="text-sm font-bold text-gray-700 dark:text-gray-300">제품 코드</label>
               <input
+                id="bom-product-code-input"
                 value={bomForm.product_code}
                 onChange={(e) => setBomForm((f) => ({ ...f, product_code: e.target.value }))}
                 className="w-full mt-1.5 px-3 py-2.5 border border-gray-300 dark:border-neutral-700 rounded-xl text-sm bg-transparent focus:ring-2 focus:ring-indigo-500 outline-none"
@@ -103,7 +105,7 @@ export function BomFormModal({
           </div>
           <div className="bg-gray-50 dark:bg-neutral-800/50 p-4 rounded-xl border border-gray-100 dark:border-neutral-800">
             <div className="flex items-center justify-between mb-3">
-              <label className="text-sm font-bold text-gray-700 dark:text-gray-300">투입 자재 (1개 생산 기준)</label>
+              <span className="text-sm font-bold text-gray-700 dark:text-gray-300">투입 자재 (1개 생산 기준)</span>
               <button
                 type="button"
                 onClick={() => setBomForm((f) => ({ ...f, materials: [...f.materials, { name: '', qty: '', unit: 'kg' }] }))}

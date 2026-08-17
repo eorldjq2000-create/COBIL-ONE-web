@@ -3,6 +3,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { FieldValue } from 'firebase-admin/firestore';
 import { hasPermission } from '@/utils/permissions';
+import { AppUser } from '@/contexts/AuthContext';
 
 // GET: 부서별 연간/월간 통합 예산 현황 조회 (실시간 롤링 합산 적용)
 export async function GET(req: NextRequest) {
@@ -77,7 +78,7 @@ export async function POST(req: NextRequest) {
     
     // 유저 권한 검증 (Users 컬렉션에서 데이터 패치)
     const userDoc = await db.collection('Users').doc(uid).get();
-    const serverUser = userDoc.data() as any;
+    const serverUser = userDoc.data() as AppUser | undefined;
     
     // 회사 기본 권한 설정 패치 (옵션, 기본값 4)
     const companyDoc = await db.collection('Companies').doc(cc).get();

@@ -46,10 +46,11 @@ export default function RegisterMasterPage() {
 
         <form onSubmit={handleRegister} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
+            <label htmlFor="reg-company-name" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
               {t('회사명 (또는 상호명)')}
             </label>
             <input
+              id="reg-company-name"
               type="text"
               required
               value={companyName}
@@ -59,10 +60,11 @@ export default function RegisterMasterPage() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
+            <label htmlFor="reg-user-name" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
               {t('대표자 이름')}
             </label>
             <input
+              id="reg-user-name"
               type="text"
               required
               value={name}
@@ -84,10 +86,11 @@ export default function RegisterMasterPage() {
           />
 
           <div>
-            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
+            <label htmlFor="reg-password" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
               {t('비밀번호 (6자리 이상)')}
             </label>
             <input
+              id="reg-password"
               type="password"
               required
               minLength={6}

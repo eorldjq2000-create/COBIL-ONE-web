@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { executeResilientApiCall } from '@/lib/external-apis/apiProxy';
+import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 
 export const revalidate = 3600; // 1시간 캐싱
 
@@ -26,7 +27,7 @@ export async function GET(req: NextRequest) {
       ttlMs: 1000 * 60 * 60 * 2, // 2시간 캐싱
       fetchFn: async () => {
         // 1. 키 필요 없는 실시간 오픈 글로벌 환율 API 호출
-        const res = await fetch('https://open.er-api.com/v6/latest/USD');
+        const res = await fetchWithTimeout('https://open.er-api.com/v6/latest/USD', {}, 10000);
         
         if (!res.ok) {
           throw new Error(`Open Exchange Rates HTTP ${res.status}`);

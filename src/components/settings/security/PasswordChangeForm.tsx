@@ -36,8 +36,8 @@ export default function PasswordChangeForm({
         </h3>
 
         <div>
-          <label className="text-xs font-bold text-neutral-500 dark:text-neutral-400 block mb-1">{t('현재 로그인 비밀번호 (인증용)')}</label>
-          <input 
+          <label htmlFor="passwordchangeform-input-1" className="text-xs font-bold text-neutral-500 dark:text-neutral-400 block mb-1">{t('현재 로그인 비밀번호 (인증용)')}</label>
+          <input id="passwordchangeform-input-1" 
             type="password" 
             value={currentPassword}
             onChange={(e) => setCurrentPassword(e.target.value)}
@@ -48,8 +48,8 @@ export default function PasswordChangeForm({
         </div>
 
         <div>
-          <label className="text-xs font-bold text-neutral-500 dark:text-neutral-400 block mb-1">{t('변경할 새 비밀번호')}</label>
-          <input 
+          <label htmlFor="passwordchangeform-input-2" className="text-xs font-bold text-neutral-500 dark:text-neutral-400 block mb-1">{t('변경할 새 비밀번호')}</label>
+          <input id="passwordchangeform-input-2" 
             type="password" 
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
@@ -61,8 +61,8 @@ export default function PasswordChangeForm({
         </div>
 
         <div>
-          <label className="text-xs font-bold text-neutral-500 dark:text-neutral-400 block mb-1">{t('새 비밀번호 재확인')}</label>
-          <input 
+          <label htmlFor="passwordchangeform-input-3" className="text-xs font-bold text-neutral-500 dark:text-neutral-400 block mb-1">{t('새 비밀번호 재확인')}</label>
+          <input id="passwordchangeform-input-3" 
             type="password" 
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}

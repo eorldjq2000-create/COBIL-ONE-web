@@ -83,8 +83,8 @@ export default function NewShipmentPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div>
-            <label className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">{t('출하 대상 수주서 선택')}</label>
-            <select
+            <label htmlFor="page-select-1" className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">{t('출하 대상 수주서 선택')}</label>
+            <select id="page-select-1"
               value={selectedOrderId}
               onChange={(e) => handleOrderChange(e.target.value)}
               className="w-full border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-xl px-4 py-2.5 text-sm"
@@ -97,8 +97,8 @@ export default function NewShipmentPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">{t('배송 택배사')}</label>
-            <input
+            <label htmlFor="page-input-2" className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">{t('배송 택배사')}</label>
+            <input id="page-input-2"
               type="text"
               value={carrier}
               onChange={(e) => setCarrier(e.target.value)}
@@ -108,8 +108,8 @@ export default function NewShipmentPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">{t('운송장 번호')}</label>
-            <input
+            <label htmlFor="page-input-3" className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">{t('운송장 번호')}</label>
+            <input id="page-input-3"
               type="text"
               value={invoiceNo}
               onChange={(e) => setInvoiceNo(e.target.value)}
@@ -121,9 +121,9 @@ export default function NewShipmentPage() {
 
         {/* 배송지 입력 및 도서산간/제주 권역 자동 운임 계산기 */}
         <div className="border-t border-slate-100 dark:border-slate-800 pt-4 space-y-3">
-          <label className="block text-sm font-semibold text-slate-600 dark:text-slate-400">{t('🚚 배송지 도로명 주소 & 권역별 자동 운임 산출')}</label>
+          <label htmlFor="page-input-101" className="block text-sm font-semibold text-slate-600 dark:text-slate-400">{t('🚚 배송지 도로명 주소 & 권역별 자동 운임 산출')}</label>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-            <input
+            <input id="page-input-101"
               type="text"
               value={shippingZip}
               onChange={(e) => handleAddrChange(shippingAddr, e.target.value)}

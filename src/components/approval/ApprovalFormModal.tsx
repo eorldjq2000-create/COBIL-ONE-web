@@ -94,8 +94,8 @@ export default function ApprovalFormModal({
 
         <form onSubmit={handleSubmit} className="p-5 flex-1 overflow-y-auto custom-scrollbar space-y-4 max-h-[75vh]">
           <div>
-            <label className="text-xs text-gray-400 font-bold block mb-1">{t('결재 문서 양식 *')}</label>
-            <select
+            <label htmlFor="approvalformmodal-select-1" className="text-xs text-gray-400 font-bold block mb-1">{t('결재 문서 양식 *')}</label>
+            <select id="approvalformmodal-select-1"
               value={docType}
               onChange={e => setDocType(e.target.value)}
               className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-white dark:bg-neutral-900 text-gray-800 dark:text-white"

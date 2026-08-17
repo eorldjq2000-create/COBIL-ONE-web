@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
       });
 
     return NextResponse.json({ success: true, id: docRef.id }, { status: 200 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Collaboration Tasks POST error:", error);
     return NextResponse.json({ error: "Task 등록 중 오류가 발생했습니다." }, { status: 500 });
   }
@@ -60,7 +60,7 @@ export async function PATCH(request: NextRequest) {
     const { taskId, nextStatus } = body;
 
     if (!taskId || !nextStatus) {
-      return NextResponse.json({ error: "taskId와 nextStatus가 필요합니다." }, { status: 400 });
+      return NextResponse.json({ error: "taskId 및 nextStatus가 필요합니다." }, { status: 400 });
     }
 
     const adminDb = getAdminDb();
@@ -69,11 +69,14 @@ export async function PATCH(request: NextRequest) {
       .doc(company_code)
       .collection("Tasks")
       .doc(taskId)
-      .update({ status: nextStatus });
+      .update({
+        status: nextStatus,
+        updated_at: new Date().toISOString(),
+      });
 
     return NextResponse.json({ success: true }, { status: 200 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Collaboration Tasks PATCH error:", error);
-    return NextResponse.json({ error: "상태 변경 중 오류가 발생했습니다." }, { status: 500 });
+    return NextResponse.json({ error: "Task 상태 갱신 중 오류가 발생했습니다." }, { status: 500 });
   }
 }

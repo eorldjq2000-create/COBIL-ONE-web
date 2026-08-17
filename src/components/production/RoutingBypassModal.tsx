@@ -90,8 +90,8 @@ export function RoutingBypassModal({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-neutral-500 mb-1">우회 사유 코드</label>
-            <select
+            <label htmlFor="routingbypassmodal-select-1" className="block text-xs font-bold text-neutral-500 mb-1">우회 사유 코드</label>
+            <select id="routingbypassmodal-select-1"
               value={reasonCode}
               onChange={(e) => setReasonCode(e.target.value)}
               className="w-full px-3 py-2 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl text-xs font-bold"
@@ -154,8 +154,8 @@ export function RoutingBypassModal({
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-neutral-500 mb-1">우회 상세 사유 및 비고</label>
-            <textarea
+            <label htmlFor="routingbypassmodal-textarea-2" className="block text-xs font-bold text-neutral-500 mb-1">우회 상세 사유 및 비고</label>
+            <textarea id="routingbypassmodal-textarea-2"
               value={comments}
               onChange={(e) => setComments(e.target.value)}
               placeholder="긴급 우회 사유를 구체적으로 입력하세요."

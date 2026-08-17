@@ -87,7 +87,7 @@ export default function ExpenseAddModal({
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           <div>
-            <label className="text-xs text-gray-450 font-bold block mb-1">{t('지출 분류 *')}</label>
+            <label htmlFor="expenseaddmodal-setform-p-classname-setform-p-classname-1" className="text-xs text-gray-450 font-bold block mb-1">{t('지출 분류 *')}</label>
             <div className="flex gap-2">
               <button
                 type="button"
@@ -107,8 +107,8 @@ export default function ExpenseAddModal({
           </div>
 
           <div>
-            <label className="text-xs text-gray-400 font-bold block mb-1">{t('지출 내역명 *')}</label>
-            <input
+            <label htmlFor="expenseaddmodal-setform-p-classname-setform-p-classname-1" className="text-xs text-gray-400 font-bold block mb-1">{t('지출 내역명 *')}</label>
+            <input id="expenseaddmodal-setform-p-classname-setform-p-classname-1"
               required
               type="text"
               value={form.title}
@@ -120,8 +120,8 @@ export default function ExpenseAddModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-xs text-gray-400 font-bold block mb-1">{t('지출 금액 (원) *')}</label>
-              <input
+              <label htmlFor="expenseaddmodal-input-2" className="text-xs text-gray-400 font-bold block mb-1">{t('지출 금액 (원) *')}</label>
+              <input id="expenseaddmodal-input-2"
                 required
                 type="number"
                 value={form.amount}
@@ -131,8 +131,8 @@ export default function ExpenseAddModal({
               />
             </div>
             <div>
-              <label className="text-xs text-gray-400 font-bold block mb-1">{t('지출 발생일 *')}</label>
-              <input
+              <label htmlFor="expenseaddmodal-input-3" className="text-xs text-gray-400 font-bold block mb-1">{t('지출 발생일 *')}</label>
+              <input id="expenseaddmodal-input-3"
                 required
                 type="date"
                 value={form.date}
@@ -144,7 +144,7 @@ export default function ExpenseAddModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2">
-              <label className="text-xs text-gray-400 font-bold block mb-1">{t('귀속 지점 *')}</label>
+              <label htmlFor="expenseaddmodal-classname-w-full-px-3-py-2-border-border-gray-300-dark-border-neutral-700-rounded-lg-text-sm-bg-white-dark-bg-neutral-900-text-gray-800-dark-text-white-focus-outline-none-4" className="text-xs text-gray-400 font-bold block mb-1">{t('귀속 지점 *')}</label>
               {isHQAuth ? (
                 <select
                   value={form.branch}
@@ -164,8 +164,8 @@ export default function ExpenseAddModal({
           </div>
 
           <div>
-            <label className="text-xs text-gray-400 font-bold block mb-1">{t('비고 (선택)')}</label>
-            <input
+            <label htmlFor="expenseaddmodal-classname-w-full-px-3-py-2-border-border-gray-300-dark-border-neutral-700-rounded-lg-text-sm-bg-white-dark-bg-neutral-900-text-gray-800-dark-text-white-focus-outline-none-4" className="text-xs text-gray-400 font-bold block mb-1">{t('비고 (선택)')}</label>
+            <input id="expenseaddmodal-classname-w-full-px-3-py-2-border-border-gray-300-dark-border-neutral-700-rounded-lg-text-sm-bg-white-dark-bg-neutral-900-text-gray-800-dark-text-white-focus-outline-none-4"
               type="text"
               value={form.memo}
               onChange={e => setForm(p => ({ ...p, memo: e.target.value }))}

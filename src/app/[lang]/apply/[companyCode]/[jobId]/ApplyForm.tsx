@@ -70,16 +70,16 @@ export default function ApplyForm({ company_code, jobId, questions }: ApplyFormP
       <div className="space-y-4 border-b border-gray-200 dark:border-neutral-700 pb-6">
         <h3 className="text-lg font-bold text-gray-900 dark:text-white">기본 정보</h3>
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">이름 *</label>
-          <input type="text" name="name" required className="w-full bg-gray-50 dark:bg-neutral-900 border border-gray-300 dark:border-neutral-700 rounded-lg px-4 py-2" />
+          <label htmlFor="applyform-name-1" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">이름 *</label>
+          <input id="applyform-name-1" type="text" name="name" required className="w-full bg-gray-50 dark:bg-neutral-900 border border-gray-300 dark:border-neutral-700 rounded-lg px-4 py-2" />
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">이메일 *</label>
-          <input type="email" name="email" required className="w-full bg-gray-50 dark:bg-neutral-900 border border-gray-300 dark:border-neutral-700 rounded-lg px-4 py-2" />
+          <label htmlFor="applyform-email-2" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">이메일 *</label>
+          <input id="applyform-email-2" type="email" name="email" required className="w-full bg-gray-50 dark:bg-neutral-900 border border-gray-300 dark:border-neutral-700 rounded-lg px-4 py-2" />
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">연락처 *</label>
-          <input type="tel" name="phone" required className="w-full bg-gray-50 dark:bg-neutral-900 border border-gray-300 dark:border-neutral-700 rounded-lg px-4 py-2" placeholder="010-0000-0000" />
+          <label htmlFor="applyform-phone-3" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">연락처 *</label>
+          <input id="applyform-phone-3" type="tel" name="phone" required className="w-full bg-gray-50 dark:bg-neutral-900 border border-gray-300 dark:border-neutral-700 rounded-lg px-4 py-2" placeholder="010-0000-0000" />
         </div>
       </div>
 
@@ -88,11 +88,11 @@ export default function ApplyForm({ company_code, jobId, questions }: ApplyFormP
           <h3 className="text-lg font-bold text-gray-900 dark:text-white">추가 질문</h3>
           {questions.map(q => (
             <div key={q.id}>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label htmlFor="applyform-textarea-101" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                 {q.question} {q.isRequired && '*'}
               </label>
               {q.type === 'longtext' ? (
-                <textarea name={`custom_${q.id}`} required={q.isRequired} rows={4} className="w-full bg-gray-50 dark:bg-neutral-900 border border-gray-300 dark:border-neutral-700 rounded-lg px-4 py-2" />
+                <textarea id="applyform-textarea-101" name={`custom_${q.id}`} required={q.isRequired} rows={4} className="w-full bg-gray-50 dark:bg-neutral-900 border border-gray-300 dark:border-neutral-700 rounded-lg px-4 py-2" />
               ) : (
                 <input type="text" name={`custom_${q.id}`} required={q.isRequired} className="w-full bg-gray-50 dark:bg-neutral-900 border border-gray-300 dark:border-neutral-700 rounded-lg px-4 py-2" />
               )}

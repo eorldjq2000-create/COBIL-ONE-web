@@ -41,8 +41,8 @@ export default function MoveItemsModal({
         </div>
 
         <div className="p-6 space-y-4">
-          <label className="block text-sm font-bold text-neutral-750 dark:text-neutral-300">{t('이동할 목적지 폴더 선택')}</label>
-          <select
+          <label htmlFor="moveitemsmodal-select-1" className="block text-sm font-bold text-neutral-750 dark:text-neutral-300">{t('이동할 목적지 폴더 선택')}</label>
+          <select id="moveitemsmodal-select-1"
             value={selectedFolder}
             onChange={(e) => setSelectedFolder(e.target.value)}
             className="w-full p-3 bg-neutral-50 dark:bg-neutral-950 border border-neutral-305 dark:border-neutral-700 rounded-xl focus:outline-none focus:border-blue-500 transition-colors font-bold text-neutral-800 dark:text-neutral-100"

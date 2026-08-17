@@ -72,8 +72,8 @@ export function ApprovalFormCreateModal({
         <h3 className="font-extrabold text-base text-gray-900 dark:text-white">✨ {t('신규 결재 양식 추가')}</h3>
         <div className="space-y-3 text-xs">
           <div>
-            <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1">{t('양식 제목')}</label>
-            <input
+            <label htmlFor="approvalformcreatemodal-input-1" className="font-bold text-gray-700 dark:text-gray-300 block mb-1">{t('양식 제목')}</label>
+            <input id="approvalformcreatemodal-input-1"
               type="text"
               value={formTitle}
               onChange={(e) => setFormTitle(e.target.value)}
@@ -82,8 +82,8 @@ export function ApprovalFormCreateModal({
             />
           </div>
           <div>
-            <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1">{t('문서 유형')}</label>
-            <select
+            <label htmlFor="approvalformcreatemodal-select-2" className="font-bold text-gray-700 dark:text-gray-300 block mb-1">{t('문서 유형')}</label>
+            <select id="approvalformcreatemodal-select-2"
               value={docType}
               onChange={(e) => setDocType(e.target.value)}
               className="w-full px-3 py-2 border rounded-xl dark:bg-neutral-950 dark:border-neutral-800 font-bold"
@@ -96,8 +96,8 @@ export function ApprovalFormCreateModal({
             </select>
           </div>
           <div>
-            <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1">{t('양식 설명')}</label>
-            <input
+            <label htmlFor="approvalformcreatemodal-input-3" className="font-bold text-gray-700 dark:text-gray-300 block mb-1">{t('양식 설명')}</label>
+            <input id="approvalformcreatemodal-input-3"
               type="text"
               value={formDesc}
               onChange={(e) => setFormDesc(e.target.value)}
@@ -106,8 +106,8 @@ export function ApprovalFormCreateModal({
             />
           </div>
           <div>
-            <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1">{t('기본 결재선 지정 (구분자: ->)')}</label>
-            <input
+            <label htmlFor="approvalformcreatemodal-input-4" className="font-bold text-gray-700 dark:text-gray-300 block mb-1">{t('기본 결재선 지정 (구분자: ->)')}</label>
+            <input id="approvalformcreatemodal-input-4"
               type="text"
               value={defaultLineText}
               onChange={(e) => setDefaultLineText(e.target.value)}

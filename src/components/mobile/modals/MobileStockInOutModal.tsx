@@ -108,8 +108,8 @@ export function MobileStockInOutModal({ isOpen, onClose }: QuickModalProps) {
             </div>
 
             <div>
-              <label className="text-neutral-400 block mb-1 font-bold">{t('담당 창고')}</label>
-              <select
+              <label htmlFor="mobilestockinoutmodal-select-1" className="text-neutral-400 block mb-1 font-bold">{t('담당 창고')}</label>
+              <select id="mobilestockinoutmodal-select-1"
                 value={listId}
                 onChange={e => setListId(e.target.value)}
                 className="w-full p-3 bg-neutral-900 border border-white/10 rounded-xl text-white outline-none focus:border-blue-500 font-bold"
@@ -124,7 +124,7 @@ export function MobileStockInOutModal({ isOpen, onClose }: QuickModalProps) {
             </div>
 
             <div>
-              <label className="text-neutral-400 block mb-1 font-bold">{t('자재 코드 / 바코드')}</label>
+              <label htmlFor="mobilestockinoutmodal-setmaterialcode-e-target-value-placeholder-mat-001-classname-flex-1-p-3-bg-neutral-900-border-border-white-10-rounded-xl-text-white-outline-none-focus-border-blue-500-font-mono-required-setisscanneropen-true-classname-px-3-bg-blue-600-hover-bg-blue-500-text-white-rounded-xl-flex-items-center-gap-1-font-bold-shadow-md-2" className="text-neutral-400 block mb-1 font-bold">{t('자재 코드 / 바코드')}</label>
               <div className="flex gap-2">
                 <input type="text" value={materialCode} onChange={e => setMaterialCode(e.target.value)} placeholder="MAT-001" className="flex-1 p-3 bg-neutral-900 border border-white/10 rounded-xl text-white outline-none focus:border-blue-500 font-mono" required />
                 <button type="button" onClick={() => setIsScannerOpen(true)} className="px-3 bg-blue-600 hover:bg-blue-500 text-white rounded-xl flex items-center gap-1 font-bold shadow-md"><Camera className="w-4 h-4" /></button>
@@ -132,8 +132,8 @@ export function MobileStockInOutModal({ isOpen, onClose }: QuickModalProps) {
             </div>
 
             <div>
-              <label className="text-neutral-400 block mb-1 font-bold">{t('수량')}</label>
-              <input type="number" value={qty} onChange={e => setQty(e.target.value)} placeholder="1" className="w-full p-3 bg-neutral-900 border border-white/10 rounded-xl text-white outline-none focus:border-blue-500 font-bold" required />
+              <label htmlFor="mobilestockinoutmodal-setmaterialcode-e-target-value-placeholder-mat-001-classname-flex-1-p-3-bg-neutral-900-border-border-white-10-rounded-xl-text-white-outline-none-focus-border-blue-500-font-mono-required-setisscanneropen-true-classname-px-3-bg-blue-600-hover-bg-blue-500-text-white-rounded-xl-flex-items-center-gap-1-font-bold-shadow-md-2" className="text-neutral-400 block mb-1 font-bold">{t('수량')}</label>
+              <input id="mobilestockinoutmodal-setmaterialcode-e-target-value-placeholder-mat-001-classname-flex-1-p-3-bg-neutral-900-border-border-white-10-rounded-xl-text-white-outline-none-focus-border-blue-500-font-mono-required-setisscanneropen-true-classname-px-3-bg-blue-600-hover-bg-blue-500-text-white-rounded-xl-flex-items-center-gap-1-font-bold-shadow-md-2" type="number" value={qty} onChange={e => setQty(e.target.value)} placeholder="1" className="w-full p-3 bg-neutral-900 border border-white/10 rounded-xl text-white outline-none focus:border-blue-500 font-bold" required />
             </div>
 
             <button type="submit" disabled={submitting} className="w-full py-3.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl shadow-lg transition-colors mt-2">

@@ -31,7 +31,7 @@ export default function TaxInvoiceForm({
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <div>
-        <label className="block text-xs font-bold text-neutral-600 dark:text-neutral-400 mb-1">{t('구분')}</label>
+        <label htmlFor="taxinvoiceform-setinvoicetype-classname-setinvoicetype-classname-1" className="block text-xs font-bold text-neutral-600 dark:text-neutral-400 mb-1">{t('구분')}</label>
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
@@ -55,8 +55,8 @@ export default function TaxInvoiceForm({
       </div>
 
       <div>
-        <label className="block text-xs font-bold text-neutral-600 dark:text-neutral-400 mb-1">{t('거래처명')}</label>
-        <input
+        <label htmlFor="taxinvoiceform-setinvoicetype-classname-setinvoicetype-classname-1" className="block text-xs font-bold text-neutral-600 dark:text-neutral-400 mb-1">{t('거래처명')}</label>
+        <input id="taxinvoiceform-setinvoicetype-classname-setinvoicetype-classname-1"
           type="text"
           required
           value={client}
@@ -67,8 +67,8 @@ export default function TaxInvoiceForm({
       </div>
 
       <div>
-        <label className="block text-xs font-bold text-neutral-600 dark:text-neutral-400 mb-1">{t('공급가액 (원)')}</label>
-        <input
+        <label htmlFor="taxinvoiceform-input-2" className="block text-xs font-bold text-neutral-600 dark:text-neutral-400 mb-1">{t('공급가액 (원)')}</label>
+        <input id="taxinvoiceform-input-2"
           type="number"
           required
           min={1}

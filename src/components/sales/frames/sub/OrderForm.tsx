@@ -56,7 +56,7 @@ export default function OrderForm({
               <input type="radio" name="type" checked={form.type === 'PURCHASE'} onChange={() => setForm(p => ({ ...p, type: 'PURCHASE' }))} className="text-indigo-600" /> {t('매입(발주)')}</label>
           </div>
           <div>
-            <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('거래처 *')}</label>
+            <span className="block text-xs font-bold text-neutral-500 mb-1.5">{t('거래처 *')}</span>
             <GooDropdown 
               options={clientOptions}
               value={form.client}
@@ -65,8 +65,8 @@ export default function OrderForm({
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('적요 *')}</label>
-            <input
+            <label htmlFor="sales-order-title" className="block text-xs font-bold text-neutral-500 mb-1.5">{t('적요 *')}</label>
+            <input id="sales-order-title"
               required
               type="text"
               placeholder={t('예: 6월 원자재 납품 건')}
@@ -76,8 +76,8 @@ export default function OrderForm({
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('금액 *')}</label>
-            <input
+            <label htmlFor="sales-order-amount" className="block text-xs font-bold text-neutral-500 mb-1.5">{t('금액 *')}</label>
+            <input id="sales-order-amount"
               required
               type="number"
               placeholder={t('원 단위 입력')}
@@ -87,8 +87,8 @@ export default function OrderForm({
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('메모')}</label>
-            <textarea
+            <label htmlFor="sales-order-memo" className="block text-xs font-bold text-neutral-500 mb-1.5">{t('메모')}</label>
+            <textarea id="sales-order-memo"
               placeholder={t('추가 세부 사항 기재')}
               value={form.memo}
               onChange={e => setForm(p => ({ ...p, memo: e.target.value }))}

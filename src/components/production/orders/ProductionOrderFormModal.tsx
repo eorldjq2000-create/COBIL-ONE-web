@@ -41,8 +41,8 @@ export default function ProductionOrderFormModal({
         </div>
         <form onSubmit={handleOrderCreate} className="p-5 space-y-4">
           <div>
-            <label className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1 block">대상 창고 지정 *</label>
-            <select
+            <label htmlFor="productionorderformmodal-select-1" className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1 block">대상 창고 지정 *</label>
+            <select id="productionorderformmodal-select-1"
               required
               value={orderForm.warehouse_id}
               onChange={(e) => setOrderForm((f) => ({ ...f, warehouse_id: e.target.value }))}
@@ -58,8 +58,8 @@ export default function ProductionOrderFormModal({
             <p className="text-xs text-gray-500 mt-1 pl-1">* 이 창고에서 자재가 출고되고 완성품이 입고됩니다.</p>
           </div>
           <div>
-            <label className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1 block">생산할 제품 (BOM 선택) *</label>
-            <select
+            <label htmlFor="productionorderformmodal-bom-2" className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1 block">생산할 제품 (BOM 선택) *</label>
+            <select id="productionorderformmodal-bom-2"
               required
               value={orderForm.bom_id}
               onChange={(e) => {
@@ -82,8 +82,8 @@ export default function ProductionOrderFormModal({
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1 block">생산 수량 *</label>
-              <input
+              <label htmlFor="productionorderformmodal-input-3" className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1 block">생산 수량 *</label>
+              <input id="productionorderformmodal-input-3"
                 required
                 type="number"
                 min="1"
@@ -94,8 +94,8 @@ export default function ProductionOrderFormModal({
               />
             </div>
             <div>
-              <label className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1 block">완료 목표일 *</label>
-              <input
+              <label htmlFor="productionorderformmodal-input-4" className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1 block">완료 목표일 *</label>
+              <input id="productionorderformmodal-input-4"
                 required
                 type="date"
                 value={orderForm.planned_date}

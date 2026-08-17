@@ -63,8 +63,8 @@ export default function WarehouseCreateModal({
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           <div className="space-y-1">
-            <label className="text-xs font-bold text-neutral-500">{t('창고 이름 *')}</label>
-            <input 
+            <label htmlFor="warehousecreatemodal-input-1" className="text-xs font-bold text-neutral-500">{t('창고 이름 *')}</label>
+            <input id="warehousecreatemodal-input-1" 
               required 
               type="text" 
               value={newListName} 
@@ -75,9 +75,9 @@ export default function WarehouseCreateModal({
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-bold text-neutral-500 block">{t('매핑 지점 지정')}</label>
+            <label htmlFor="warehousecreatemodal-select-101" className="text-xs font-bold text-neutral-500 block">{t('매핑 지점 지정')}</label>
             {isHQAuth ? (
-              <select 
+              <select id="warehousecreatemodal-select-101" 
                 value={newBranchId} 
                 onChange={e => setNewBranchId(e.target.value)}
                 className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-sm bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500"

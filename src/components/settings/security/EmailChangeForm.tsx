@@ -32,8 +32,8 @@ export default function EmailChangeForm({
         </h3>
         
         <div>
-          <label className="text-xs font-bold text-neutral-500 dark:text-neutral-400 block mb-1">{t('현재 로그인 비밀번호 (인증용)')}</label>
-          <input 
+          <label htmlFor="emailchangeform-input-1" className="text-xs font-bold text-neutral-500 dark:text-neutral-400 block mb-1">{t('현재 로그인 비밀번호 (인증용)')}</label>
+          <input id="emailchangeform-input-1" 
             type="password" 
             value={currentPassword}
             onChange={(e) => setCurrentPassword(e.target.value)}
@@ -44,8 +44,8 @@ export default function EmailChangeForm({
         </div>
 
         <div>
-          <label className="text-xs font-bold text-neutral-500 dark:text-neutral-400 block mb-1">{t('변경할 새로운 이메일')}</label>
-          <input 
+          <label htmlFor="emailchangeform-input-2" className="text-xs font-bold text-neutral-500 dark:text-neutral-400 block mb-1">{t('변경할 새로운 이메일')}</label>
+          <input id="emailchangeform-input-2" 
             type="email" 
             value={newEmail}
             onChange={(e) => setNewEmail(e.target.value)}

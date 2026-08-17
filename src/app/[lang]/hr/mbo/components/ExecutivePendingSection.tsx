@@ -57,8 +57,8 @@ export function ExecutivePendingSection({
 
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-center">
                   <div className="space-y-1 md:col-span-1">
-                    <label className="font-bold text-neutral-600 dark:text-neutral-300 block">{t("임원 점수 (0-100)")}: {currentInput.score}점</label>
-                    <input
+                    <label htmlFor="executivependingsection-input-1" className="font-bold text-neutral-600 dark:text-neutral-300 block">{t("임원 점수 (0-100)")}: {currentInput.score}점</label>
+                    <input id="executivependingsection-input-1"
                       type="range"
                       min="0"
                       max="100"
@@ -68,8 +68,8 @@ export function ExecutivePendingSection({
                     />
                   </div>
                   <div className="space-y-1 md:col-span-2">
-                    <label className="font-bold text-neutral-600 dark:text-neutral-300 block">{t("임원 최종 코멘트")}</label>
-                    <input
+                    <label htmlFor="executivependingsection-input-2" className="font-bold text-neutral-600 dark:text-neutral-300 block">{t("임원 최종 코멘트")}</label>
+                    <input id="executivependingsection-input-2"
                       type="text"
                       placeholder={t("임원 최종 평가 의견을 적어주세요.")}
                       value={currentInput.comment}

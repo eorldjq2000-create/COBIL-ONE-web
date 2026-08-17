@@ -57,7 +57,7 @@ export default function BomForm({
             </div>
             <form onSubmit={onSubmit} className="p-5 space-y-4 overflow-y-auto flex-1">
               <div>
-                <label className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1.5 block">{t('사용할 창고 선택 * (다중 선택 가능)')}</label>
+                <span className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1.5 block">{t('사용할 창고 선택 * (다중 선택 가능)')}</span>
                 <div className="grid grid-cols-2 gap-2 max-h-36 overflow-y-auto p-2 bg-gray-50 dark:bg-neutral-950 border border-gray-200 dark:border-neutral-800 rounded-xl">
                   <label className={`flex items-center gap-2 p-2.5 rounded-lg border cursor-pointer transition-colors ${bomForm.warehouse_ids.includes('ALL') ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30' : 'border-gray-200 dark:border-neutral-700 hover:bg-gray-50'}`}>
                     <input type="checkbox" className="w-4 h-4 text-indigo-600 rounded" checked={bomForm.warehouse_ids.includes('ALL')}
@@ -75,17 +75,17 @@ export default function BomForm({
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="text-sm font-bold text-gray-700 dark:text-gray-300">{t('제품명 *')}</label>
-                  <input required value={bomForm.product_name} onChange={e => setBomForm(f => ({ ...f, product_name: e.target.value }))} className="w-full mt-1.5 px-3 py-2.5 border border-gray-300 rounded-xl text-sm outline-none" />
+                  <label htmlFor="bomform-product-name" className="text-sm font-bold text-gray-700 dark:text-gray-300">{t('제품명 *')}</label>
+                  <input id="bomform-product-name" required value={bomForm.product_name} onChange={e => setBomForm(f => ({ ...f, product_name: e.target.value }))} className="w-full mt-1.5 px-3 py-2.5 border border-gray-300 rounded-xl text-sm outline-none" />
                 </div>
                 <div>
-                  <label className="text-sm font-bold text-gray-700 dark:text-gray-300">{t('제품 코드')}</label>
-                  <input value={bomForm.product_code} onChange={e => setBomForm(f => ({ ...f, product_code: e.target.value }))} className="w-full mt-1.5 px-3 py-2.5 border border-gray-300 rounded-xl text-sm outline-none" />
+                  <label htmlFor="bomform-product-code" className="text-sm font-bold text-gray-700 dark:text-gray-300">{t('제품 코드')}</label>
+                  <input id="bomform-product-code" value={bomForm.product_code} onChange={e => setBomForm(f => ({ ...f, product_code: e.target.value }))} className="w-full mt-1.5 px-3 py-2.5 border border-gray-300 rounded-xl text-sm outline-none" />
                 </div>
               </div>
               <div className="bg-gray-50 dark:bg-neutral-800/50 p-4 rounded-xl border border-gray-100 dark:border-neutral-800">
                 <div className="flex items-center justify-between mb-3">
-                  <label className="text-sm font-bold text-gray-700 dark:text-gray-300">{t('투입 자재 (1개 생산 기준)')}</label>
+                  <span className="text-sm font-bold text-gray-700 dark:text-gray-300">{t('투입 자재 (1개 생산 기준)')}</span>
                   <button type="button" onClick={() => setBomForm(f => ({ ...f, materials: [...f.materials, { name: '', qty: '', unit: '개' }] }))} className="text-xs text-indigo-600 font-bold bg-indigo-50 px-3 py-1.5 rounded-lg flex items-center gap-1">{t('열 추가')}</button>
                 </div>
                 <div className="space-y-2">

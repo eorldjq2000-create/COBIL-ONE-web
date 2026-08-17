@@ -75,7 +75,9 @@ export default function EnterpriseCompliancePage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `WORM_Audit_Logs_${new Date().toISOString().slice(0, 10)}.csv`);
+    const now = new Date();
+    const kstDateStr = new Date(now.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    link.setAttribute('download', `WORM_Audit_Logs_${kstDateStr}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

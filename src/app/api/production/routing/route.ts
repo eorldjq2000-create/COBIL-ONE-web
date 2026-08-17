@@ -24,15 +24,22 @@ export async function POST(request: NextRequest) {
     const adminDb = getAdminDb();
     const stepRef = adminDb.collection('Companies').doc(company_code).collection('Production_Routings').doc(stepId);
 
+    interface ProductionRoutingStep {
+      totalQty?: number;
+      completedQty?: number;
+      status?: string;
+      [key: string]: unknown;
+    }
+
     await adminDb.runTransaction(async (transaction) => {
       const stepDoc = await transaction.get(stepRef);
       if (!stepDoc.exists) {
         throw new Error('해당 공정 단계를 찾을 수 없습니다.');
       }
 
-      const data = stepDoc.data() as any;
-      const totalQty = data.totalQty || 0;
-      const completedQty = data.completedQty || 0;
+      const data = stepDoc.data() as ProductionRoutingStep | undefined;
+      const totalQty = data?.totalQty || 0;
+      const completedQty = data?.completedQty || 0;
       const remaining = totalQty - completedQty;
 
       if (moveQty > remaining) {

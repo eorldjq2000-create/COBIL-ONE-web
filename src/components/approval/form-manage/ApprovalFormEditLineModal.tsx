@@ -70,10 +70,10 @@ export function ApprovalFormEditLineModal({
         </h3>
         <div className="space-y-3 text-xs">
           <div>
-            <label className="font-bold text-gray-700 dark:text-gray-300 block mb-1">
+            <label htmlFor="approvalformeditlinemodal-input-1" className="font-bold text-gray-700 dark:text-gray-300 block mb-1">
               {t('기본 결재선 순서 (구분자: ->)')}
             </label>
-            <input
+            <input id="approvalformeditlinemodal-input-1"
               type="text"
               value={defaultLineText}
               onChange={(e) => setDefaultLineText(e.target.value)}

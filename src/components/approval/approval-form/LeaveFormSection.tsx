@@ -34,8 +34,8 @@ export function LeaveFormSection({
   return (
     <div className="space-y-4 border-t dark:border-neutral-800 pt-4 animate-in slide-in-from-top-2">
       <div>
-        <label className="text-xs text-gray-400 font-bold block mb-1">{t('휴가 종류 및 분류 *')}</label>
-        <select
+        <label htmlFor="leaveformsection-select-1" className="text-xs text-gray-400 font-bold block mb-1">{t('휴가 종류 및 분류 *')}</label>
+        <select id="leaveformsection-select-1"
           value={leaveType}
           onChange={e => setLeaveType(e.target.value)}
           className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-white dark:bg-neutral-900 text-gray-800 dark:text-white"
@@ -48,10 +48,10 @@ export function LeaveFormSection({
 
       {leaveType === 'ANNUAL_HOUR' && (
         <div className="animate-in slide-in-from-top-1">
-          <label className="text-xs text-indigo-650 dark:text-indigo-400 font-bold block mb-1">
+          <label htmlFor="leaveformsection-select-2" className="text-xs text-indigo-650 dark:text-indigo-400 font-bold block mb-1">
             {t('⏱️ 연차 사용 시간 (시간 단위)')}
           </label>
-          <select
+          <select id="leaveformsection-select-2"
             value={leaveHours}
             onChange={e => setLeaveHours(e.target.value)}
             className="w-full px-3 py-2 border border-indigo-300 dark:border-indigo-800 rounded-lg text-sm bg-white dark:bg-neutral-900 text-indigo-600 dark:text-indigo-400 font-black"
@@ -65,8 +65,8 @@ export function LeaveFormSection({
 
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="text-xs text-gray-400 font-bold block mb-1">{t('시작일 *')}</label>
-          <input
+          <label htmlFor="leaveformsection-input-3" className="text-xs text-gray-400 font-bold block mb-1">{t('시작일 *')}</label>
+          <input id="leaveformsection-input-3"
             required
             type="date"
             value={startDate}
@@ -76,8 +76,8 @@ export function LeaveFormSection({
         </div>
         {leaveType !== 'ANNUAL_HOUR' && (
           <div>
-            <label className="text-xs text-gray-400 font-bold block mb-1">{t('종료일')}</label>
-            <input
+            <label htmlFor="leaveformsection-input-4" className="text-xs text-gray-400 font-bold block mb-1">{t('종료일')}</label>
+            <input id="leaveformsection-input-4"
               type="date"
               value={endDate}
               onChange={e => setEndDate(e.target.value)}
@@ -88,8 +88,8 @@ export function LeaveFormSection({
       </div>
 
       <div>
-        <label className="text-xs text-gray-400 font-bold block mb-1">{t('휴가 사유')}</label>
-        <textarea
+        <label htmlFor="leaveformsection-textarea-5" className="text-xs text-gray-400 font-bold block mb-1">{t('휴가 사유')}</label>
+        <textarea id="leaveformsection-textarea-5"
           value={reason}
           onChange={e => setReason(e.target.value)}
           placeholder={t('예: 개인 사정 및 가사로 인한 휴가 사용')}

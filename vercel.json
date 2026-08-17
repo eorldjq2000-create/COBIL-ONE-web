@@ -2,11 +2,19 @@
   "crons": [
     {
       "path": "/api/cron/minutely-dispatcher",
-      "schedule": "0 4 * * *"
+      "schedule": "*/5 * * * *"
     },
     {
-      "path": "/api/cron/hourly-dispatcher",
-      "schedule": "0 18 * * *"
+      "path": "/api/cron/sweep-audit-logs",
+      "schedule": "0 17 * * *"
+    },
+    {
+      "path": "/api/cron/purge-expired-sar",
+      "schedule": "0 9 * * *"
+    },
+    {
+      "path": "/api/cron/daily-briefing",
+      "schedule": "0 14 * * *"
     }
   ]
 }

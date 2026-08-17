@@ -21,11 +21,11 @@ export function CustomQuestionsSection({ questions }: CustomQuestionsSectionProp
       <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">추가 질문</h3>
       {questions.map((q) => (
         <div key={q.id}>
-          <label className="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-1">
+          <label htmlFor="customquestionssection-textarea-101" className="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-1">
             {q.question} {q.isRequired && '*'}
           </label>
           {q.type === 'longtext' ? (
-            <textarea 
+            <textarea id="customquestionssection-textarea-101" 
               name={`custom_${q.id}`} 
               required={q.isRequired} 
               rows={4}

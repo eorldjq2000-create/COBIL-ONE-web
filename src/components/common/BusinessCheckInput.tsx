@@ -90,9 +90,9 @@ export function BusinessCheckInput({ lang = 'ko', onVerified, className = '' }: 
 
   return (
     <div className={`space-y-2 p-4 border border-slate-700/50 rounded-xl bg-slate-900/60 backdrop-blur-md ${className}`}>
-      <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider">{t.label}</label>
+      <label htmlFor="businesscheckinput-input-101" className="block text-xs font-semibold text-slate-300 uppercase tracking-wider">{t.label}</label>
       <div className="flex items-center gap-2">
-        <input
+        <input id="businesscheckinput-input-101"
           type="text"
           value={bNo}
           onChange={(e) => setBNo(e.target.value)}

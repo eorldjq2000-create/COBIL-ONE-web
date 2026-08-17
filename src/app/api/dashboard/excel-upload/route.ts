@@ -154,10 +154,10 @@ export async function POST(req: NextRequest) {
     const auditRef = db.collection("Companies").doc(cc).collection("AuditLogs").doc();
     const searchTokens = generateSearchTokens({
       company_code: cc,
-      branchCode: userData.branch_code || userData.branch || "HQ",
+      branchCode: String(userData.branch_code || userData.branch || "HQ"),
       uid,
       name: userName,
-      rank: userData.position_name || userData.rank || "사원",
+      rank: String(userData.position_name || userData.rank || "사원"),
       module: collectionName,
       action: "CREATE",
       documentId: auditRef.id,

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { executeSubscribeTransaction } from './subscribeTransaction';
+import { PendingPaymentData } from '@/types/payment';
 
 export async function POST(request: NextRequest) {
   try {
@@ -13,26 +14,19 @@ export async function POST(request: NextRequest) {
     const { uid: authUid, userData } = authResult;
     const { billingKey, issueId: _issueId, orderId, amount } = await request.json();
 
-    if (!billingKey || !orderId) {
-      return NextResponse.json({ error: '필수 파라미터가 누락되었습니다.' }, { status: 400 });
+    if (!billingKey || !orderId || !amount) {
+      return NextResponse.json({ error: '필수 요청 정보가 누락되었습니다.' }, { status: 400 });
     }
 
-    const portoneSecret = process.env.PORTONE_API_SECRET;
-    if (!portoneSecret) {
-      console.error('PORTONE_API_SECRET is not set');
-      return NextResponse.json({ error: '서버 설정 오류' }, { status: 500 });
-    }
-
-    // 1. PendingPayments 조회
-    const db = getAdminDb();
-    const pendingRef = db.collection('PendingPayments').doc(orderId);
+    // 1. 임시 주문 정보 조회 및 금액 위변조 검증
+    const pendingRef = getAdminDb().collection('PendingPayments').doc(orderId);
     const pendingSnap = await pendingRef.get();
 
     if (!pendingSnap.exists) {
       return NextResponse.json({ error: '해당 결제 요청 정보를 찾을 수 없습니다.' }, { status: 404 });
     }
 
-    const pendingData = pendingSnap.data();
+    const pendingData = pendingSnap.data() as PendingPaymentData | undefined;
 
     if (pendingData?.status === 'SUCCESS') {
       return NextResponse.json({ message: '이미 처리된 결제입니다.' });
@@ -43,10 +37,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '결제 금액이 일치하지 않습니다. 위변조가 의심됩니다.' }, { status: 400 });
     }
 
-    const { company_code, planType, uid, selectedPlan } = pendingData as any;
+    const { company_code, planType, uid, selectedPlan } = pendingData || {};
 
     if (authUid !== uid || userData?.company_code !== company_code || userData?.role !== 'master') {
       return NextResponse.json({ error: '결제 권한이 일치하지 않습니다.' }, { status: 403 });
+    }
+
+    const portoneSecret = process.env.PORTONE_API_SECRET;
+    if (!portoneSecret) {
+      console.error('PORTONE_API_SECRET is not set');
+      return NextResponse.json({ error: '서버 설정 오류' }, { status: 500 });
     }
 
     let newPlanType = planType || 'BASIC';
@@ -118,7 +118,7 @@ export async function POST(request: NextRequest) {
 
     // 3. Firestore 상태 업데이트 (트랜잭션)
     await executeSubscribeTransaction({
-      db,
+      db: getAdminDb(),
       orderId,
       company_code,
       uid,

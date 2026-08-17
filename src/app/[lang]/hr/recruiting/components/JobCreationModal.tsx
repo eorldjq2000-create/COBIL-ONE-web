@@ -21,15 +21,15 @@ export function JobCreationModal({
         
         <form onSubmit={onCreate} className="space-y-4">
           <div>
-            <label className="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-1">{t('포지션명')}</label>
-            <input type="text" required className="w-full bg-gray-50 dark:bg-neutral-800 border border-gray-300 dark:border-neutral-700 rounded-lg px-4 py-2" placeholder={t('예: 시니어 백엔드 개발자')} />
+            <label htmlFor="jobcreationmodal-input-1" className="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-1">{t('포지션명')}</label>
+            <input id="jobcreationmodal-input-1" type="text" required className="w-full bg-gray-50 dark:bg-neutral-800 border border-gray-300 dark:border-neutral-700 rounded-lg px-4 py-2" placeholder={t('예: 시니어 백엔드 개발자')} />
           </div>
           
           <div className="p-4 bg-indigo-50 dark:bg-indigo-900/10 border border-indigo-200 dark:border-indigo-800 rounded-xl">
-            <label className="block text-sm font-bold text-indigo-900 dark:text-indigo-300 mb-3 flex items-center gap-2">
+            <label htmlFor="jobcreationmodal-minPay-101" className="block text-sm font-bold text-indigo-900 dark:text-indigo-300 mb-3 flex items-center gap-2">
               <AlertOctagon className="w-4 h-4" /> {t('필수: 합리적인(Realistic) 급여 밴드 명시')}</label>
             <div className="flex items-center gap-2">
-              <input type="number" name="minPay" className="w-full bg-white dark:bg-neutral-950 border border-indigo-200 dark:border-indigo-800 rounded-lg px-3 py-2 text-sm" placeholder={t('최소 연봉 (만원)')} />
+              <input id="jobcreationmodal-minPay-101" type="number" name="minPay" className="w-full bg-white dark:bg-neutral-950 border border-indigo-200 dark:border-indigo-800 rounded-lg px-3 py-2 text-sm" placeholder={t('최소 연봉 (만원)')} />
               <span className="text-gray-500">~</span>
               <input type="number" name="maxPay" className="w-full bg-white dark:bg-neutral-950 border border-indigo-200 dark:border-indigo-800 rounded-lg px-3 py-2 text-sm" placeholder={t('최대 연봉 (만원)')} />
             </div>

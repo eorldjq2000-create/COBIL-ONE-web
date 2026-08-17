@@ -48,12 +48,12 @@ export function ItemOrderModal({
         </div>
         <div className="p-5 space-y-4">
           <div>
-            <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('발주 품목')}</label>
+            <label htmlFor="itemordermodal-input-1" className="block text-xs font-bold text-neutral-500 mb-1.5">{t('발주 품목')}</label>
             <div className="text-sm font-bold text-neutral-800 dark:text-neutral-200">{item.item_name}</div>
           </div>
           <div>
-            <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('발주 수량 *')}</label>
-            <input
+            <label htmlFor="itemordermodal-input-1" className="block text-xs font-bold text-neutral-500 mb-1.5">{t('발주 수량 *')}</label>
+            <input id="itemordermodal-input-1"
               type="number"
               placeholder={t('발주할 수량 입력')}
               value={orderQty}
@@ -62,8 +62,8 @@ export function ItemOrderModal({
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('수신 거래처')}</label>
-            <select
+            <label htmlFor="itemordermodal-select-2" className="block text-xs font-bold text-neutral-500 mb-1.5">{t('수신 거래처')}</label>
+            <select id="itemordermodal-select-2"
               value={orderClient}
               onChange={e => onClientChange(e.target.value)}
               className="w-full p-2.5 bg-white dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl text-sm focus:outline-none"

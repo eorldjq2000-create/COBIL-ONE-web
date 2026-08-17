@@ -121,11 +121,11 @@ export default function ApprovalSidebar({
       />
 
       <div className="space-y-1">
-        <label className="text-xs font-bold text-gray-400 dark:text-neutral-500 uppercase tracking-wider px-3 flex items-center gap-1.5">
+        <label htmlFor="approvalsidebar-input-1" className="text-xs font-bold text-gray-400 dark:text-neutral-500 uppercase tracking-wider px-3 flex items-center gap-1.5">
           <Calendar className="w-3.5 h-3.5" />
           {t('app.lblTargetMonth') || "조회 귀속월"}
         </label>
-        <input
+        <input id="approvalsidebar-input-1"
           type="month"
           value={targetMonth}
           onChange={(e) => setTargetMonth(e.target.value)}

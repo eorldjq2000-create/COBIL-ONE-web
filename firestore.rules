@@ -10,10 +10,16 @@ service cloud.firestore {
 
     // [system_config] 시스템 공통 UI 설정 조회 허용 (단, 서버 시크릿 키 문서는 분리 관리)
     match /system_config/{docId} {
-      allow read: if true;
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && (isAdmin() || isMaster());
     }
     match /System_Config/{docId} {
-      allow read: if true;
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && (isAdmin() || isMaster());
+    }
+    match /SystemConfig/{docId} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && (isAdmin() || isMaster());
     }
 
     // [FINAL PATCH] CollectionGroup 쿼리용 규칙 (LowStock, Expiring Items Dashboard)
@@ -153,7 +159,7 @@ service cloud.firestore {
 
     // BranchCodes Collection
     match /BranchCodes/{code} {
-      allow read: if true;
+      allow read: if isAuthenticated();
     }
 
     // Users Collection
@@ -536,7 +542,7 @@ service cloud.firestore {
       }
     }
     match /AdminLogs/{logId} {
-      allow read, write: if isAuthenticated() && (isAdmin() || request.auth.token.email == 'eorldjq2000@gmail.com');
+      allow read, write: if isAuthenticated() && (isAdmin() || isMaster() || isClaimMaster() || isClaimAdmin());
     }
     match /AdminChats/{chatId} {
       allow read, write: if isAuthenticated() && isAdmin();
@@ -549,21 +555,9 @@ service cloud.firestore {
       allow read: if isAuthenticated() && (isAdmin() || resource.data.uid == request.auth.uid);
       allow update, delete: if isAuthenticated() && isAdmin();
     }
-    match /system_config/{configId} {
-      allow read: if true; 
-      allow write: if isAuthenticated() && request.auth.token.email == 'eorldjq2000@gmail.com';
-    }
     match /public_config/{configId} {
-      allow read: if true; 
-      allow write: if isAuthenticated() && request.auth.token.email == 'eorldjq2000@gmail.com';
-    }
-    match /SystemConfig/{configId} {
-      allow read: if true; 
-      allow write: if isAuthenticated() && (isAdmin() || request.auth.token.email == 'eorldjq2000@gmail.com');
-    }
-    match /SystemSettings/{settingId} {
-      allow read: if true;
-      allow write: if isAuthenticated() && (isAdmin() || request.auth.token.email == 'eorldjq2000@gmail.com');
+      allow read: if isAuthenticated(); 
+      allow write: if isAuthenticated() && (isAdmin() || isMaster());
     }
     match /SupportTickets/{ticketId} {
       allow read: if isAuthenticated() && (isAdmin() || resource.data.uid == request.auth.uid);

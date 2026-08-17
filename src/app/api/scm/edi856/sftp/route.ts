@@ -111,7 +111,9 @@ export async function POST(req: NextRequest) {
         console.warn(`[EDI 856 SFTP Retry #${attempt}] ${lastError}`);
         try {
           await sftp.end();
-        } catch (_) {}
+        } catch (closeErr) {
+          console.warn('[EDI 856 SFTP End Warning]', closeErr);
+        }
         await new Promise((res) => setTimeout(res, 1000));
       }
     }

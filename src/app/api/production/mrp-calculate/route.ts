@@ -1,12 +1,19 @@
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { getAdminDb } from '@/lib/firebase-admin'
 import { FieldValue } from 'firebase-admin/firestore'
+import { verifyUser } from '@/lib/api-auth'
 
 // Phase 3: FaaS 2원화 분산 라우팅 API
 // 일상 수주(Light)는 Next.js Edge/Serverless에서 즉시 처리하고,
 // 대형 수주(Heavy)는 Vercel 타임아웃을 피해 Firebase Cloud Functions로 오프로딩합니다.
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
+    const authResult = await verifyUser(req);
+    if ('error' in authResult) {
+      return NextResponse.json({ error: authResult.error }, { status: authResult.status });
+    }
+    const userData = authResult.userData;
+
     const adminDb = getAdminDb()
     const body = await req.json()
     // eslint-disable-next-line no-restricted-syntax -- payload body key fallback compatibility for clients sending companyCode
@@ -14,6 +21,10 @@ export async function POST(req: Request) {
     const orderId = body.orderId || body.order_id
     if (!company_code || !orderId) {
       return NextResponse.json({ error: "Missing parameters" }, { status: 400 })
+    }
+
+    if (!userData?.company_code || userData.company_code !== company_code) {
+      return NextResponse.json({ error: "Forbidden: Company code mismatch" }, { status: 403 })
     }
 
     const orderRef = adminDb.collection("Companies").doc(company_code).collection("SalesOrders").doc(orderId)
@@ -176,8 +187,9 @@ export async function POST(req: Request) {
         : "MRP Calculated and Cached (Stock Sufficient)" 
     }, { status: 200 })
 
-  } catch (err: any) {
+  } catch (err: unknown) {
+    const errorMsg = err instanceof Error ? err.message : "Internal Server Error";
     console.error("[MRP Error]", err)
-    return NextResponse.json({ error: err.message }, { status: 500 })
+    return NextResponse.json({ error: errorMsg }, { status: 500 })
   }
 }

@@ -1,11 +1,11 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { hashPin } from '@/lib/production/pinVerification';
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
-    const { status, userData, uid, error } = await verifyUser(request as any);
+    const { status, userData, uid, error } = await verifyUser(request);
     if (status !== 200 || !userData || !uid) {
       return NextResponse.json({ error: error || 'Unauthorized' }, { status: 401 });
     }

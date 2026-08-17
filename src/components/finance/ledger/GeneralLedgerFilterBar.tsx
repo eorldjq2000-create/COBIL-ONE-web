@@ -38,8 +38,8 @@ export function GeneralLedgerFilterBar({
       <div className="flex flex-col sm:flex-row sm:items-center gap-4">
         {/* 계정과목 선택 */}
         <div className="flex items-center gap-2">
-          <label className="text-sm font-semibold text-gray-700 dark:text-gray-300 min-w-max">{t('계정과목')}</label>
-          <select
+          <label htmlFor="generalledgerfilterbar-select-1" className="text-sm font-semibold text-gray-700 dark:text-gray-300 min-w-max">{t('계정과목')}</label>
+          <select id="generalledgerfilterbar-select-1"
             value={selectedAccountCode}
             onChange={(e) => setSelectedAccountCode(e.target.value)}
             className="w-full sm:w-64 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 bg-transparent font-medium text-gray-900 dark:text-white"

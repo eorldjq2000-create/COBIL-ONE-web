@@ -42,8 +42,9 @@ export async function POST(req: NextRequest) {
     try {
       const adminApp = getAdminApp();
       await getAuth(adminApp).deleteUser(user_id);
-    } catch (authErr: any) {
-      console.warn(`[WITHDRAW_AUTH_WARN] Firebase Auth 계정 삭제 경고 (${user_id}):`, authErr?.message);
+    } catch (authErr: unknown) {
+      const msg = authErr instanceof Error ? authErr.message : String(authErr);
+      console.warn(`[WITHDRAW_AUTH_WARN] Firebase Auth 계정 삭제 경고 (${user_id}):`, msg);
     }
 
     // 3단계: 쿠키 삭제 응답
@@ -73,10 +74,11 @@ export async function POST(req: NextRequest) {
     });
 
     return response;
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const errorMsg = error instanceof Error ? error.message : "회원 탈퇴 처리 중 오류가 발생했습니다.";
     console.error("[POST /api/auth/withdraw] 회원탈퇴 오류:", error);
     return NextResponse.json(
-      { error: "INTERNAL_SERVER_ERROR", message: error?.message || "회원 탈퇴 처리 중 오류가 발생했습니다." },
+      { error: "INTERNAL_SERVER_ERROR", message: errorMsg },
       { status: 500 }
     );
   }

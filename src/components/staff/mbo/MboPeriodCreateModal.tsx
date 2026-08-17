@@ -43,10 +43,10 @@ export default function MboPeriodCreateModal({
 
         <form onSubmit={onSubmit} className="space-y-4">
           <div className="space-y-1">
-            <label className="text-xs font-bold text-neutral-600 dark:text-neutral-400">
+            <label htmlFor="mboperiodcreatemodal-input-1" className="text-xs font-bold text-neutral-600 dark:text-neutral-400">
               {t("평가기간 명칭")}
             </label>
-            <input
+            <input id="mboperiodcreatemodal-input-1"
               type="text"
               required
               placeholder={t("예: 2026년 상반기 정기 MBO 평가")}
@@ -58,10 +58,10 @@ export default function MboPeriodCreateModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-xs font-bold text-neutral-600 dark:text-neutral-400">
+              <label htmlFor="mboperiodcreatemodal-input-2" className="text-xs font-bold text-neutral-600 dark:text-neutral-400">
                 {t("시작일")}
               </label>
-              <input
+              <input id="mboperiodcreatemodal-input-2"
                 type="date"
                 required
                 value={startDate}
@@ -70,10 +70,10 @@ export default function MboPeriodCreateModal({
               />
             </div>
             <div className="space-y-1">
-              <label className="text-xs font-bold text-neutral-600 dark:text-neutral-400">
+              <label htmlFor="mboperiodcreatemodal-input-3" className="text-xs font-bold text-neutral-600 dark:text-neutral-400">
                 {t("종료일")}
               </label>
-              <input
+              <input id="mboperiodcreatemodal-input-3"
                 type="date"
                 required
                 value={endDate}

@@ -24,10 +24,11 @@ export function LoginForm({
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <div>
-        <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
+        <label htmlFor="login-email" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
           {t('이메일')}
         </label>
         <input
+          id="login-email"
           type="email"
           required
           value={email}
@@ -37,10 +38,11 @@ export function LoginForm({
         />
       </div>
       <div>
-        <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
+        <label htmlFor="login-password" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
           {t('비밀번호')}
         </label>
         <input
+          id="login-password"
           type="password"
           required
           value={password}

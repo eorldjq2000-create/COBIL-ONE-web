@@ -48,8 +48,8 @@ export function MobileClockInModal({ isOpen, onClose }: QuickModalProps) {
 
         <div className="space-y-3 text-xs">
           <div>
-            <label className="text-neutral-400 block mb-1 font-bold">{t('소속 사업장 지점 선택')}</label>
-            <select
+            <label htmlFor="mobileclockinmodal-select-1" className="text-neutral-400 block mb-1 font-bold">{t('소속 사업장 지점 선택')}</label>
+            <select id="mobileclockinmodal-select-1"
               value={selectedBranch}
               onChange={e => setSelectedBranch(e.target.value)}
               className="w-full p-3 bg-neutral-900 border border-white/10 rounded-xl text-white outline-none focus:border-blue-500 font-bold"
@@ -61,8 +61,8 @@ export function MobileClockInModal({ isOpen, onClose }: QuickModalProps) {
           </div>
 
           <div>
-            <label className="text-neutral-400 block mb-1 font-bold">{t('근무/연장 사유')}</label>
-            <input
+            <label htmlFor="mobileclockinmodal-input-2" className="text-neutral-400 block mb-1 font-bold">{t('근무/연장 사유')}</label>
+            <input id="mobileclockinmodal-input-2"
               type="text"
               value={overrideReason}
               onChange={e => setOverrideReason(e.target.value)}

@@ -102,10 +102,11 @@ export function VatConfigCard({
       <form onSubmit={handleSaveConfig} className="space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
+            <label htmlFor="vat-provider-select" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
               {t('연동 서비스 제공사')}
             </label>
             <select
+              id="vat-provider-select"
               value={provider}
               onChange={(e) => setProvider(e.target.value as any)}
               className="w-full text-sm px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-xl bg-white dark:bg-neutral-800 text-neutral-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
@@ -117,12 +118,13 @@ export function VatConfigCard({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
+            <label htmlFor="vat-api-key-input" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
               {t('API Key (클라이언트 키)')}
             </label>
             <div className="relative">
               <Key className="w-4 h-4 absolute left-3 top-2.5 text-neutral-400" />
               <input
+                id="vat-api-key-input"
                 type="text"
                 placeholder={t('API Key 입력')}
                 value={apiKey}
@@ -133,12 +135,13 @@ export function VatConfigCard({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
+            <label htmlFor="vat-api-secret-input" className="block text-xs font-semibold text-neutral-700 dark:text-neutral-300 mb-1">
               {t('API Secret (비밀키)')}
             </label>
             <div className="relative">
               <ShieldCheck className="w-4 h-4 absolute left-3 top-2.5 text-neutral-400" />
               <input
+                id="vat-api-secret-input"
                 type="password"
                 placeholder={hasSecret ? '••••••••' : t('API Secret 입력')}
                 value={apiSecret}

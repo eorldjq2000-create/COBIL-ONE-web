@@ -46,22 +46,22 @@ export default function FinanceFormulasWidget() {
         <div className="space-y-4 mb-6">
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold text-neutral-500 mb-1">{t('widget.finance.cost')}</label>
-              <input type="number" value={depInput.cost} onChange={e => setDepInput({...depInput, cost: Number(e.target.value)})} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
+              <label htmlFor="financeformulaswidget-input-1" className="block text-xs font-bold text-neutral-500 mb-1">{t('widget.finance.cost')}</label>
+              <input id="financeformulaswidget-input-1" type="number" value={depInput.cost} onChange={e => setDepInput({...depInput, cost: Number(e.target.value)})} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
             </div>
             <div>
-              <label className="block text-xs font-bold text-neutral-500 mb-1">{t('widget.finance.salvage')}</label>
-              <input type="number" value={depInput.salvage} onChange={e => setDepInput({...depInput, salvage: Number(e.target.value)})} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
+              <label htmlFor="financeformulaswidget-input-2" className="block text-xs font-bold text-neutral-500 mb-1">{t('widget.finance.salvage')}</label>
+              <input id="financeformulaswidget-input-2" type="number" value={depInput.salvage} onChange={e => setDepInput({...depInput, salvage: Number(e.target.value)})} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold text-neutral-500 mb-1">{t('widget.finance.life')}</label>
-              <input type="number" value={depInput.life} onChange={e => setDepInput({...depInput, life: Number(e.target.value)})} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
+              <label htmlFor="financeformulaswidget-input-3" className="block text-xs font-bold text-neutral-500 mb-1">{t('widget.finance.life')}</label>
+              <input id="financeformulaswidget-input-3" type="number" value={depInput.life} onChange={e => setDepInput({...depInput, life: Number(e.target.value)})} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
             </div>
             <div>
-              <label className="block text-xs font-bold text-neutral-500 mb-1">{t('widget.finance.currentYear')}</label>
-              <input type="number" value={depInput.currentYear} onChange={e => setDepInput({...depInput, currentYear: Number(e.target.value)})} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
+              <label htmlFor="financeformulaswidget-input-4" className="block text-xs font-bold text-neutral-500 mb-1">{t('widget.finance.currentYear')}</label>
+              <input id="financeformulaswidget-input-4" type="number" value={depInput.currentYear} onChange={e => setDepInput({...depInput, currentYear: Number(e.target.value)})} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
             </div>
           </div>
         </div>
@@ -91,12 +91,12 @@ export default function FinanceFormulasWidget() {
         
         <div className="space-y-4 mb-6">
           <div>
-            <label className="block text-xs font-bold text-neutral-500 mb-1">{t('widget.finance.bankBalance')}</label>
-            <input type="number" value={liqInput.bankBalance} onChange={e => setLiqInput({...liqInput, bankBalance: Number(e.target.value)})} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
+            <label htmlFor="financeformulaswidget-input-5" className="block text-xs font-bold text-neutral-500 mb-1">{t('widget.finance.bankBalance')}</label>
+            <input id="financeformulaswidget-input-5" type="number" value={liqInput.bankBalance} onChange={e => setLiqInput({...liqInput, bankBalance: Number(e.target.value)})} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
           </div>
           <div>
-            <label className="block text-xs font-bold text-neutral-500 mb-1">{t('widget.finance.dailyExpense')}</label>
-            <input type="number" value={liqInput.dailyExpense} onChange={e => setLiqInput({...liqInput, dailyExpense: Number(e.target.value)})} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
+            <label htmlFor="financeformulaswidget-input-6" className="block text-xs font-bold text-neutral-500 mb-1">{t('widget.finance.dailyExpense')}</label>
+            <input id="financeformulaswidget-input-6" type="number" value={liqInput.dailyExpense} onChange={e => setLiqInput({...liqInput, dailyExpense: Number(e.target.value)})} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
           </div>
         </div>
         

@@ -55,8 +55,8 @@ export function PayrollFilterBar({
       </button>
 
       <div className="flex items-center gap-2 ml-auto">
-        <label className="text-sm text-gray-500 font-medium">{t('귀속월:')}</label>
-        <input
+        <label htmlFor="payrollfilterbar-input-1" className="text-sm text-gray-500 font-medium">{t('귀속월:')}</label>
+        <input id="payrollfilterbar-input-1"
           type="month"
           value={payrollFilterMonth}
           onChange={(e) => setPayrollFilterMonth(e.target.value)}

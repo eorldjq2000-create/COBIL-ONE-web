@@ -46,8 +46,8 @@ export default function WarehouseEditModal({
 
         <form onSubmit={handleUpdateWarehouse} className="p-5 space-y-4">
           <div className="space-y-1">
-            <label className="text-xs font-bold text-neutral-500">{t('창고명 *')}</label>
-            <input 
+            <label htmlFor="warehouseeditmodal-input-1" className="text-xs font-bold text-neutral-500">{t('창고명 *')}</label>
+            <input id="warehouseeditmodal-input-1" 
               required 
               type="text" 
               value={editingListForm.name} 
@@ -58,9 +58,9 @@ export default function WarehouseEditModal({
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-bold text-neutral-500 block">{t('매핑 지점 지정')}</label>
+            <label htmlFor="warehouseeditmodal-select-101" className="text-xs font-bold text-neutral-500 block">{t('매핑 지점 지정')}</label>
             {isHQAuth ? (
-              <select 
+              <select id="warehouseeditmodal-select-101" 
                 value={editingListForm.branch_id || ''} 
                 onChange={e => setEditingListForm(f => ({ ...f, branch_id: e.target.value }))}
                 className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-sm bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500"

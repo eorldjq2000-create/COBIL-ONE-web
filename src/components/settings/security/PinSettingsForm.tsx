@@ -39,8 +39,8 @@ export default function PinSettingsForm({
 
         {hasPinSet && (
           <div>
-            <label className="text-xs font-bold text-neutral-500 dark:text-neutral-400 block mb-1">{t('기존 PIN 번호')}</label>
-            <input 
+            <label htmlFor="pinsettingsform-input-1" className="text-xs font-bold text-neutral-500 dark:text-neutral-400 block mb-1">{t('기존 PIN 번호')}</label>
+            <input id="pinsettingsform-input-1" 
               type="password"
               maxLength={6}
               value={pinCurrent}
@@ -53,8 +53,8 @@ export default function PinSettingsForm({
         )}
 
         <div>
-          <label className="text-xs font-bold text-neutral-500 dark:text-neutral-400 block mb-1">{t('새 PIN 번호 (4~6자리 숫자)')}</label>
-          <input 
+          <label htmlFor="pinsettingsform-input-2" className="text-xs font-bold text-neutral-500 dark:text-neutral-400 block mb-1">{t('새 PIN 번호 (4~6자리 숫자)')}</label>
+          <input id="pinsettingsform-input-2" 
             type="password"
             maxLength={6}
             value={pinNew}
@@ -67,8 +67,8 @@ export default function PinSettingsForm({
         </div>
 
         <div>
-          <label className="text-xs font-bold text-neutral-500 dark:text-neutral-400 block mb-1">{t('새 PIN 번호 재확인')}</label>
-          <input 
+          <label htmlFor="pinsettingsform-input-3" className="text-xs font-bold text-neutral-500 dark:text-neutral-400 block mb-1">{t('새 PIN 번호 재확인')}</label>
+          <input id="pinsettingsform-input-3" 
             type="password"
             maxLength={6}
             value={pinConfirm}

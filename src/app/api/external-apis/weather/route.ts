@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { executeResilientApiCall } from '@/lib/external-apis/apiProxy';
+import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 
 export interface MesWeatherData {
   tempCelsius: number;
@@ -13,6 +14,16 @@ export interface MesWeatherData {
   updatedAt: string;
 }
 
+function getKstTimeString(): { dateYmd: string; fullKstStr: string } {
+  const now = new Date();
+  const kst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+  const iso = kst.toISOString();
+  return {
+    dateYmd: iso.slice(0, 10).replace(/-/g, ''),
+    fullKstStr: iso.slice(0, 16).replace('T', ' '),
+  };
+}
+
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
@@ -23,17 +34,17 @@ export async function GET(req: NextRequest) {
       ttlMs: 1000 * 60 * 30, // 30분 캐싱
       fetchFn: async () => {
         const apiKey = process.env.DATA_GO_KR_API_KEY;
+        const { dateYmd, fullKstStr } = getKstTimeString();
 
         // 1. 공공데이터포털 KMA 키가 있는 경우
         if (apiKey) {
           try {
-            const res = await fetch(
+            const res = await fetchWithTimeout(
               `http://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getUltraSrtNcst?serviceKey=${encodeURIComponent(
                 apiKey
-              )}&pageNo=1&numOfRows=10&dataType=JSON&base_date=${new Date()
-                .toISOString()
-                .slice(0, 10)
-                .replace(/-/g, '')}&base_time=0600&nx=60&ny=120`
+              )}&pageNo=1&numOfRows=10&dataType=JSON&base_date=${dateYmd}&base_time=0600&nx=60&ny=120`,
+              {},
+              10000
             );
 
             if (res.ok) {
@@ -56,7 +67,7 @@ export async function GET(req: NextRequest) {
                 airQualityStatus: '좋음',
                 plantLocation: location,
                 // eslint-disable-next-line no-restricted-syntax -- MesWeatherData 인터페이스 규격
-                updatedAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
+                updatedAt: fullKstStr,
               };
             }
           } catch {
@@ -65,8 +76,10 @@ export async function GET(req: NextRequest) {
         }
 
         // 2. 키가 없거나 KMA 점검 시 오픈-메테오(Open-Meteo 0원/무키 라이브 API) 연동
-        const meteoRes = await fetch(
-          `https://api.open-meteo.com/v1/forecast?latitude=37.1995&longitude=126.8313&current=temperature_2m,relative_humidity_2m`
+        const meteoRes = await fetchWithTimeout(
+          `https://api.open-meteo.com/v1/forecast?latitude=37.1995&longitude=126.8313&current=temperature_2m,relative_humidity_2m`,
+          {},
+          10000
         );
 
         if (!meteoRes.ok) {
@@ -85,10 +98,11 @@ export async function GET(req: NextRequest) {
           airQualityStatus: '좋음',
           plantLocation: `${location} (Open-Meteo Live)`,
           // eslint-disable-next-line no-restricted-syntax -- MesWeatherData 인터페이스 규격
-          updatedAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
+          updatedAt: fullKstStr,
         };
       },
       fallbackFn: () => {
+        const { fullKstStr } = getKstTimeString();
         return {
           tempCelsius: 24.0,
           humidityPct: 52,
@@ -98,7 +112,7 @@ export async function GET(req: NextRequest) {
           airQualityStatus: '좋음',
           plantLocation: location,
           // eslint-disable-next-line no-restricted-syntax -- MesWeatherData 인터페이스 규격
-          updatedAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
+          updatedAt: fullKstStr,
         };
       },
     });

@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin'; // Using admin SDK for backend
+import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
+import { PendingPaymentData } from '@/types/payment';
 
 export async function POST(request: Request) {
   try {
@@ -16,13 +18,13 @@ export async function POST(request: Request) {
     }
 
     // 1. 포트원 결제 단건 조회 API 호출
-    const response = await fetch(`https://api.portone.io/payments/${paymentId}`, {
+    const response = await fetchWithTimeout(`https://api.portone.io/payments/${paymentId}`, {
       method: 'GET',
       headers: {
         'Authorization': `PortOne ${portoneSecret}`,
         'Content-Type': 'application/json',
       },
-    });
+    }, 10000);
 
     if (!response.ok) {
       const errorData = await response.json();
@@ -47,7 +49,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: '해당 결제 요청 정보를 찾을 수 없습니다.' }, { status: 404 });
     }
 
-    const pendingData = pendingSnap.data();
+    const pendingData = pendingSnap.data() as PendingPaymentData | undefined;
 
     if (pendingData?.status === 'SUCCESS') {
       return NextResponse.json({ message: '이미 처리된 결제입니다.' });
@@ -58,7 +60,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: '결제 금액이 일치하지 않습니다. 위변조가 의심됩니다.' }, { status: 400 });
     }
 
-    const { company_code, planType, uid, selectedPlan, billingCycle, selectedModules } = pendingData as any;
+    const { company_code, planType, uid, selectedPlan, billingCycle, selectedModules } = pendingData || {};
 
     let newPlanType = planType || 'CUSTOM_MODULES';
     if (newPlanType === 'BASIC') newPlanType = 'COMPANY_5';

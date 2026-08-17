@@ -25,10 +25,10 @@ export function AlbaStaffSelectField({
   return (
     <>
       <div>
-        <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+        <label htmlFor="albastaffselectfield-select-1" className="text-sm font-medium text-gray-700 dark:text-gray-300">
           {t("지급 대상 임직원 *")}
         </label>
-        <select
+        <select id="albastaffselectfield-select-1"
           required
           value={employeeUid}
           onChange={(e) => handleStaffChange(e.target.value)}
@@ -48,10 +48,10 @@ export function AlbaStaffSelectField({
 
       {isDirectInput && (
         <div>
-          <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+          <label htmlFor="albastaffselectfield-input-2" className="text-sm font-medium text-gray-700 dark:text-gray-300">
             {t("지급 대상자명 *")}
           </label>
-          <input
+          <input id="albastaffselectfield-input-2"
             required
             type="text"
             value={employeeName}

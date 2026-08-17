@@ -157,15 +157,16 @@ export async function POST(request: Request) {
       });
     }
 
-    return new Response(zipContent as any, {
+    return new Response(zipContent as BodyInit, {
       headers: {
         'Content-Type': 'application/zip',
         'Content-Disposition': `attachment; filename="${encodeURIComponent(candidateData.name)}_SAR.zip"`
       }
     });
 
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const errorMsg = error instanceof Error ? error.message : 'Internal Server Error';
     console.error('Failed to generate SAR zip:', error);
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+    return NextResponse.json({ error: errorMsg }, { status: 500 });
   }
 }

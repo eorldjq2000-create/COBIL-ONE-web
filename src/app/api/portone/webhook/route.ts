@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { verifyPortOneWebhookSignature } from './verify';
 import { resolvePendingPayment } from './paymentResolver';
+import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 import {
   processAiTokenPurchase,
   processSubscriptionPayment,
@@ -58,13 +59,13 @@ export async function POST(request: Request) {
     }
 
     // 1. 포트원 결제 단건 조회 API 호출 (웹훅 데이터 위조 방지)
-    const response = await fetch(`https://api.portone.io/payments/${paymentId}`, {
+    const response = await fetchWithTimeout(`https://api.portone.io/payments/${paymentId}`, {
       method: 'GET',
       headers: {
         'Authorization': `PortOne ${portoneSecret}`,
         'Content-Type': 'application/json',
       },
-    });
+    }, 10000);
 
     if (!response.ok) {
       return NextResponse.json({ error: 'Failed to verify payment with PortOne' }, { status: 400 });

@@ -74,3 +74,38 @@
 ## 정기 점검 주기
 
 매일은 DLQ와 크론 마지막 성공 시각을 확인하고, 매주는 결제·OCR 실패율과 감사 로그 정리 결과를 검토한다. 매월은 API 통제 매트릭스의 높은 위험도 경로, 의존성 감사 결과, 보존 정책 및 경보 임계값을 재검토한다.
+
+---
+
+## 🚨 긴급 배포 롤백(Rollback) 절차 및 기준
+
+### 1. 롤백 발동 기준 (Trigger Criteria)
+다음 중 어느 하나라도 발생 시 즉각 롤백 절차를 개시한다:
+- **[CRITICAL] 테넌트 격리 오류**: 타 회사의 데이터(재고/회계/인사)가 조회되거나 침범당하는 결함 발생 시
+- **[CRITICAL] 결제/회계 무결성 훼손**: 중복 과금, 잘못된 토큰 차감, 결제 웹훅 처리 실패율 5% 초과 시
+- **[ERROR] 전면 런타임 크래시**: `/api/health` 헬스체크 503 반환 지속 또는 메인 랜딩/대시보드 진입 시 500 에러 발생 시
+- **[ERROR] 빌드/라우팅 치명적 퇴행**: 핵심 모듈(창고, 회계, 인사, 결재 등)의 기능이 전면 중단된 경우
+
+### 2. Vercel 배포 롤백 실행 절차 (Instant Rollback)
+
+#### 방법 A: Vercel Web Dashboard 즉시 롤백 (가장 빠름, 약 5초 소요)
+1. [Vercel Dashboard](https://vercel.com/) 접속 ➡️ 해당 프로젝트(`MY-DB`) 선택
+2. 상단 메뉴의 **Deployments** 탭 진입
+3. 가장 최근 성공했던 정상 Production 배포 항목 우측의 **`···` (More Menu)** 클릭
+4. **`Instant Rollback`** 또는 **`Promote to Production`** 버튼 클릭하여 즉각 트래픽 복구
+5. 실서버 URL 및 `/api/health` 호출하여 200 OK 정상화 확인
+
+#### 방법 B: Git Revert 및 Origin Push (영구 반영)
+1. 로컬 작업 공간에서 이전 정상 커밋으로 Revert 수행:
+   ```bash
+   git revert HEAD --no-edit
+   ```
+2. 검증 후 원격 브랜치로 푸시하여 배포 파이프라인 트리거:
+   ```bash
+   git push origin main
+   ```
+
+### 3. 롤백 후 사후 조치 및 무결성 검증
+1. **헬스체크 검증**: `curl -s https://[DOMAIN]/api/health` 호출하여 `status: "healthy"` 및 DB 연결 여부 확인
+2. **트랜잭션/데이터 정합성 확인**: 결제(`payments`), 회계(`JournalEntries`), 감사로그(`AdminLogs`)에 롤백 전 비정상 기록된 데이터가 있는지 확인하고 필요시 보정 스크립트 실행
+3. **포스트모템 기록**: 장애 원인, 롤백 소요 시간, 영향 범위를 `대화기록_보관소` 및 이슈 트래커에 문서화

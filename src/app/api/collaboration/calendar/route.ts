@@ -30,12 +30,18 @@ export async function POST(request: Request) {
     const company_code = userData.company_code;
     if (!company_code) return NextResponse.json({ error: "No company associated" }, { status: 400 });
 
-    const body = await request.json();
+    interface CalendarEventPayload {
+      action: 'create' | 'update';
+      eventId?: string;
+      eventData?: Record<string, unknown>;
+    }
+
+    const body = (await request.json()) as CalendarEventPayload;
     const { action, eventId, eventData } = body;
 
     const eventsRef = adminDb.collection("Companies").doc(company_code).collection("Events");
 
-    if (action === "create") {
+    if (action === "create" && eventData) {
       await eventsRef.add({
         ...eventData,
         company_code: company_code,
@@ -43,14 +49,14 @@ export async function POST(request: Request) {
         uid,
         created_at: FieldValue.serverTimestamp()
       });
-    } else if (action === "update" && eventId) {
+    } else if (action === "update" && eventId && eventData) {
       await eventsRef.doc(eventId).update(eventData);
     } else {
-      return NextResponse.json({ error: "Invalid action" }, { status: 400 });
+      return NextResponse.json({ error: "Invalid action or missing parameters" }, { status: 400 });
     }
 
     return NextResponse.json({ success: true });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[SECURITY_LOG] Calendar Event Error:", error);
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }

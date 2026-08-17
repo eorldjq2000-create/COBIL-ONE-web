@@ -159,12 +159,12 @@ export default function HrEvaluationPage() {
             <form onSubmit={handleUpdateEvaluation} className="w-full max-w-sm bg-[#121318] text-white rounded-3xl border border-white/10 p-6 space-y-4 text-xs shadow-2xl">
               <h3 className="font-bold text-sm">{selectedEval.workerName} ({selectedEval.rank}) - {t('360도 평가 입력')}</h3>
               <div>
-                <label className="text-neutral-400 block mb-1">{t('업적 성과 점수 (0~50점)')}</label>
-                <input type="number" min="0" max="50" value={achieveInput} onChange={e => setAchieveInput(e.target.value)} className="w-full p-3 bg-neutral-900 border border-white/10 rounded-xl outline-none text-white font-bold" required />
+                <label htmlFor="page-input-1" className="text-neutral-400 block mb-1">{t('업적 성과 점수 (0~50점)')}</label>
+                <input id="page-input-1" type="number" min="0" max="50" value={achieveInput} onChange={e => setAchieveInput(e.target.value)} className="w-full p-3 bg-neutral-900 border border-white/10 rounded-xl outline-none text-white font-bold" required />
               </div>
               <div>
-                <label className="text-neutral-400 block mb-1">{t('역량 점수 (0~50점)')}</label>
-                <input type="number" min="0" max="50" value={compInput} onChange={e => setCompInput(e.target.value)} className="w-full p-3 bg-neutral-900 border border-white/10 rounded-xl outline-none text-white font-bold" required />
+                <label htmlFor="page-input-2" className="text-neutral-400 block mb-1">{t('역량 점수 (0~50점)')}</label>
+                <input id="page-input-2" type="number" min="0" max="50" value={compInput} onChange={e => setCompInput(e.target.value)} className="w-full p-3 bg-neutral-900 border border-white/10 rounded-xl outline-none text-white font-bold" required />
               </div>
               <div className="flex gap-2 pt-2">
                 <button type="button" onClick={() => setSelectedEval(null)} className="flex-1 py-3 bg-neutral-800 text-neutral-300 font-bold rounded-xl">{t('취소')}</button>

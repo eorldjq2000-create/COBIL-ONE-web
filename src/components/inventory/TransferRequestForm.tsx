@@ -46,8 +46,8 @@ export default function TransferRequestForm({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-white dark:bg-neutral-900 p-6 rounded-2xl shadow-sm border border-neutral-200 dark:border-neutral-800">
         {/* From */}
         <div className="space-y-2">
-          <label className="text-sm font-bold text-neutral-700 dark:text-neutral-300">{t('출발 지점 (출고)')}</label>
-          <select
+          <label htmlFor="transferrequestform-select-1" className="text-sm font-bold text-neutral-700 dark:text-neutral-300">{t('출발 지점 (출고)')}</label>
+          <select id="transferrequestform-select-1"
             value={fromBranch}
             onChange={(e) => setFromBranch(e.target.value)}
             className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all"
@@ -63,8 +63,8 @@ export default function TransferRequestForm({
 
         {/* To */}
         <div className="space-y-2">
-          <label className="text-sm font-bold text-neutral-700 dark:text-neutral-300">{t('도착 지점 (입고)')}</label>
-          <select
+          <label htmlFor="transferrequestform-select-2" className="text-sm font-bold text-neutral-700 dark:text-neutral-300">{t('도착 지점 (입고)')}</label>
+          <select id="transferrequestform-select-2"
             value={toBranch}
             onChange={(e) => setToBranch(e.target.value)}
             className="w-full px-4 py-3 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all"
@@ -156,8 +156,8 @@ export default function TransferRequestForm({
                 <ArrowRightLeft className="w-6 h-6 text-neutral-400 hidden md:block" />
 
                 <div className="flex-1 w-full space-y-2">
-                  <label className="text-sm font-bold text-neutral-700 dark:text-neutral-300">{t('이동할 수량')}</label>
-                  <input 
+                  <label htmlFor="transferrequestform-input-3" className="text-sm font-bold text-neutral-700 dark:text-neutral-300">{t('이동할 수량')}</label>
+                  <input id="transferrequestform-input-3" 
                     type="number" 
                     min="1"
                     max={selectedProduct.quantity}

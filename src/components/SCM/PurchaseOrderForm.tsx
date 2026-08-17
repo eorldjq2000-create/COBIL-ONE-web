@@ -75,10 +75,10 @@ export default function PurchaseOrderForm({
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs font-semibold text-neutral-500 mb-1">
+          <label htmlFor="purchaseorderform-select-1" className="block text-xs font-semibold text-neutral-500 mb-1">
             {t("납품 공급처 (Supplier)")}
           </label>
-          <select
+          <select id="purchaseorderform-select-1"
             required
             value={selectedSupplierId}
             disabled={submitting}
@@ -94,10 +94,10 @@ export default function PurchaseOrderForm({
           </select>
         </div>
         <div>
-          <label className="block text-xs font-semibold text-neutral-500 mb-1">
+          <label htmlFor="purchaseorderform-input-2" className="block text-xs font-semibold text-neutral-500 mb-1">
             {t("발주 요구 기한")}
           </label>
-          <input
+          <input id="purchaseorderform-input-2"
             type="date"
             required
             value={requestDate}

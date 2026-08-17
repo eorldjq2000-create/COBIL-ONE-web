@@ -76,22 +76,22 @@ export default function SalesOrderForm({ clients, estimates, onCreate, onClose }
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div>
-          <label className="block text-xs font-semibold text-neutral-500 mb-1">{t('연계할 견적서 선택')}</label>
-          <select value={selectedEstimateId} disabled={submitting} onChange={e => handleEstimateChange(e.target.value)} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm">
+          <label htmlFor="salesorderform-select-1" className="block text-xs font-semibold text-neutral-500 mb-1">{t('연계할 견적서 선택')}</label>
+          <select id="salesorderform-select-1" value={selectedEstimateId} disabled={submitting} onChange={e => handleEstimateChange(e.target.value)} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm">
             <option value="NONE">{t('선택 안 함 (직접 입력)')}</option>
             {estimates.map(e => <option key={e.id} value={e.id}>{e.estimate_number} ({e.client_name})</option>)}
           </select>
         </div>
         <div>
-          <label className="block text-xs font-semibold text-neutral-500 mb-1">{t('고객 거래처')}</label>
-          <select required value={selectedClientId} disabled={submitting} onChange={e => setSelectedClientId(e.target.value)} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm">
+          <label htmlFor="salesorderform-select-2" className="block text-xs font-semibold text-neutral-500 mb-1">{t('고객 거래처')}</label>
+          <select id="salesorderform-select-2" required value={selectedClientId} disabled={submitting} onChange={e => setSelectedClientId(e.target.value)} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm">
             <option value="">{t('거래처 선택')}</option>
             {clients.map(c => <option key={c.id} value={c.id}>{c.client_name}</option>)}
           </select>
         </div>
         <div>
-          <label className="block text-xs font-semibold text-neutral-500 mb-1">{t('납기 요구 기한')}</label>
-          <input type="date" required value={deliveryDate} disabled={submitting} onChange={e => setDeliveryDate(e.target.value)} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
+          <label htmlFor="salesorderform-input-3" className="block text-xs font-semibold text-neutral-500 mb-1">{t('납기 요구 기한')}</label>
+          <input id="salesorderform-input-3" type="date" required value={deliveryDate} disabled={submitting} onChange={e => setDeliveryDate(e.target.value)} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
         </div>
       </div>
 

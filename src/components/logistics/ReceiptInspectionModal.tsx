@@ -66,10 +66,10 @@ export default function ReceiptInspectionModal({ isOpen, onClose, po }: Props) {
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <label className="flex items-center gap-1 text-emerald-600 font-medium text-sm">
+              <label htmlFor="receiptinspectionmodal-Input-1" className="flex items-center gap-1 text-emerald-600 font-medium text-sm">
                 <CheckCircle2 className="w-4 h-4" /> {t('양품 (합격)')}
               </label>
-              <Input 
+              <Input id="receiptinspectionmodal-Input-1" 
                 type="number" 
                 min={0} 
                 max={po.order_quantity}
@@ -82,10 +82,10 @@ export default function ReceiptInspectionModal({ isOpen, onClose, po }: Props) {
               />
             </div>
             <div className="space-y-2">
-              <label className="flex items-center gap-1 text-red-500 font-medium text-sm">
+              <label htmlFor="receiptinspectionmodal-Input-2" className="flex items-center gap-1 text-red-500 font-medium text-sm">
                 <AlertTriangle className="w-4 h-4" /> {t('불량 (반품대기)')}
               </label>
-              <Input 
+              <Input id="receiptinspectionmodal-Input-2" 
                 type="number" 
                 min={0} 
                 max={po.order_quantity}

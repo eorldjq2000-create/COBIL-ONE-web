@@ -130,12 +130,12 @@ export default function HrWbsTimesheetPage() {
             <form onSubmit={handleCreateTimesheet} className="w-full max-w-sm bg-[#121318] text-white rounded-3xl border border-white/10 p-6 space-y-4 text-xs shadow-2xl">
               <h3 className="font-bold text-sm">{t('WBS 일자별 공수 작성')}</h3>
               <div>
-                <label className="text-neutral-400 block mb-1">{t('과제명')}</label>
-                <input type="text" value={taskNameInput} onChange={e => setTaskNameInput(e.target.value)} placeholder={t('예: API 백엔드 모듈 개발')} className="w-full p-3 bg-neutral-900 border border-white/10 rounded-xl outline-none text-white font-bold" required />
+                <label htmlFor="page-input-1" className="text-neutral-400 block mb-1">{t('과제명')}</label>
+                <input id="page-input-1" type="text" value={taskNameInput} onChange={e => setTaskNameInput(e.target.value)} placeholder={t('예: API 백엔드 모듈 개발')} className="w-full p-3 bg-neutral-900 border border-white/10 rounded-xl outline-none text-white font-bold" required />
               </div>
               <div>
-                <label className="text-neutral-400 block mb-1">{t('투입 시간 (시간)')}</label>
-                <input type="number" value={hoursInput} onChange={e => setHoursInput(e.target.value)} className="w-full p-3 bg-neutral-900 border border-white/10 rounded-xl outline-none text-white font-bold" required />
+                <label htmlFor="page-input-2" className="text-neutral-400 block mb-1">{t('투입 시간 (시간)')}</label>
+                <input id="page-input-2" type="number" value={hoursInput} onChange={e => setHoursInput(e.target.value)} className="w-full p-3 bg-neutral-900 border border-white/10 rounded-xl outline-none text-white font-bold" required />
               </div>
               <div className="flex gap-2 pt-2">
                 <button type="button" onClick={() => setShowModal(false)} className="flex-1 py-3 bg-neutral-800 text-neutral-300 font-bold rounded-xl">{t('취소')}</button>

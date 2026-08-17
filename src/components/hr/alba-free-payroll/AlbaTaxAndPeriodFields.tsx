@@ -27,10 +27,10 @@ export function AlbaTaxAndPeriodFields({
       {/* 원천징수/귀속월 */}
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="text-xs text-gray-500">
+          <label htmlFor="albataxandperiodfields-select-1" className="text-xs text-gray-500">
             {t("원천징수/공제 선택")}
           </label>
-          <select
+          <select id="albataxandperiodfields-select-1"
             value={taxType}
             onChange={(e) => setTaxType(e.target.value)}
             className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-white dark:bg-neutral-900 text-gray-800 dark:text-white font-bold"
@@ -41,8 +41,8 @@ export function AlbaTaxAndPeriodFields({
           </select>
         </div>
         <div>
-          <label className="text-xs text-gray-500">{t("정산 귀속월 *")}</label>
-          <input
+          <label htmlFor="albataxandperiodfields-input-2" className="text-xs text-gray-500">{t("정산 귀속월 *")}</label>
+          <input id="albataxandperiodfields-input-2"
             type="month"
             required
             value={month}
@@ -54,10 +54,10 @@ export function AlbaTaxAndPeriodFields({
 
       {/* 추가 수당 */}
       <div>
-        <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+        <label htmlFor="albataxandperiodfields-input-3" className="text-sm font-medium text-gray-700 dark:text-gray-300">
           {t("기타 성과금 / 추가수당")}
         </label>
-        <input
+        <input id="albataxandperiodfields-input-3"
           type="number"
           value={bonus}
           onChange={(e) => setBonus(e.target.value)}

@@ -31,9 +31,9 @@ export default function JournalEntryExtensionModal({ onClose, onConfirm }: Journ
         <h3 className="text-xl font-bold text-gray-900 dark:text-white">{t('영수증 보관 기한 연장')}</h3>
         <div className="space-y-4">
           <div>
-            <label className="text-sm font-bold text-gray-700 dark:text-gray-300">{t('연장할 건수 (건당 +6개월)')}</label>
+            <label htmlFor="journalentryextensionmodal-input-101" className="text-sm font-bold text-gray-700 dark:text-gray-300">{t('연장할 건수 (건당 +6개월)')}</label>
             <div className="mt-2 flex items-center gap-4">
-              <input 
+              <input id="journalentryextensionmodal-input-101" 
                 type="number" 
                 min="1" 
                 value={extensionCount} 

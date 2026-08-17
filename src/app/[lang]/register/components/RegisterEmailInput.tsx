@@ -36,12 +36,13 @@ export default function RegisterEmailInput({
 
   return (
     <div>
-      <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
+      <label htmlFor="reg-email-id" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
         {t('로그인 이메일')}
       </label>
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2">
           <input
+            id="reg-email-id"
             type="text"
             required
             value={emailId}

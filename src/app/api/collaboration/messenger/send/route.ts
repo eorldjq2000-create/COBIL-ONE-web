@@ -23,15 +23,24 @@ export async function POST(request: Request) {
     if (!userDoc.exists) return NextResponse.json({ error: "User not found" }, { status: 404 });
     
     const userData = userDoc.data()!;
-    const body = await request.json();
+    interface MessengerSendPayload {
+      content?: string;
+      chatId?: string;
+      docData?: {
+        content?: string;
+        sender_name?: string;
+        chatId?: string;
+      };
+    }
+
+    const body = (await request.json()) as MessengerSendPayload;
     const rawContent = body.content || body.docData?.content;
 
     if (!rawContent || !rawContent.trim()) {
       return NextResponse.json({ error: "Message content is required" }, { status: 400 });
     }
 
-    // eslint-disable-next-line no-restricted-syntax -- 메신저 바디 호환
-    const company_code = body.companyCode || body.docData?.company_code || userData.company_code || "";
+    const company_code = userData.company_code || "";
     if (!company_code) return NextResponse.json({ error: "No company code" }, { status: 400 });
 
     // Sanitize message payload & BOLA Defense (Bind authenticated user identity)
@@ -45,8 +54,9 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json({ success: true });
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const errorMsg = error instanceof Error ? error.message : "Internal Server Error";
     console.error("[SECURITY_LOG] Messenger Send Error:", error);
-    return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: errorMsg }, { status: 500 });
   }
 }

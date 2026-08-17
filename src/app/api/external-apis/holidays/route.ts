@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 
 export const revalidate = 86400; // 하루 (24시간) 캐싱
 
@@ -17,12 +18,12 @@ export async function GET(request: Request) {
       url += `&solMonth=${solMonth}`;
     }
 
-    const response = await fetch(url, {
+    const response = await fetchWithTimeout(url, {
       method: 'GET',
       headers: {
         'Accept': 'application/json'
       }
-    });
+    }, 10000);
 
     if (!response.ok) {
       const errText = await response.text();

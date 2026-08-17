@@ -41,8 +41,8 @@ export default function BarcodeRegisterForm({
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">{t('자재명')}</label>
-        <input
+        <label htmlFor="barcoderegisterform-input-1" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">{t('자재명')}</label>
+        <input id="barcoderegisterform-input-1"
           autoFocus
           type="text"
           required
@@ -54,8 +54,8 @@ export default function BarcodeRegisterForm({
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">{t('초기 수량')}</label>
-        <input
+        <label htmlFor="barcoderegisterform-input-2" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">{t('초기 수량')}</label>
+        <input id="barcoderegisterform-input-2"
           type="number"
           required
           min={1}

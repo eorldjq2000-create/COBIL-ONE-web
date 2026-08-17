@@ -1,5 +1,6 @@
 import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
+import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 
 export async function processAiTokenPurchase(
   pendingData: any,
@@ -149,7 +150,7 @@ export async function scheduleNextRecurringPayment({
   portoneSecret: string;
 }): Promise<void> {
   try {
-    await fetch(`https://api.portone.io/payments/${nextPaymentId}/schedule`, {
+    await fetchWithTimeout(`https://api.portone.io/payments/${nextPaymentId}/schedule`, {
       method: 'POST',
       headers: {
         'Authorization': `PortOne ${portoneSecret}`,
@@ -165,7 +166,7 @@ export async function scheduleNextRecurringPayment({
         },
         timeToPay: endDate.toISOString()
       })
-    });
+    }, 10000);
   } catch (err) {
     console.error('Failed to schedule next payment in webhook:', err);
   }

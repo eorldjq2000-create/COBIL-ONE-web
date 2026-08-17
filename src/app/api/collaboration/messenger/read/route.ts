@@ -32,7 +32,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "No company associated" }, { status: 400 });
     }
 
-    const body = await request.json();
+    const body = (await request.json()) as { messageIds?: string[] };
     const { messageIds } = body;
 
     if (!messageIds || !Array.isArray(messageIds)) {
@@ -49,7 +49,7 @@ export async function POST(request: Request) {
     await batch.commit();
 
     return NextResponse.json({ success: true });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[SECURITY_LOG] Messenger Read Error:", error);
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }

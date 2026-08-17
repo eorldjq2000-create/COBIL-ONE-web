@@ -33,8 +33,27 @@ export async function GET(req: NextRequest) {
 
     const cc = authResult.userData.company_code;
     const db = getAdminDb();
+    const { searchParams } = new URL(req.url);
+    const limitCount = Math.min(Math.max(parseInt(searchParams.get('limit') || '500', 10), 1), 2000);
+    const startDate = searchParams.get('startDate');
+    const endDate = searchParams.get('endDate');
 
-    const snap = await db.collection('Companies').doc(cc).collection('JournalEntries').get();
+    let journalQuery: FirebaseFirestore.Query = db.collection('Companies').doc(cc).collection('JournalEntries');
+
+    if (startDate) {
+      journalQuery = journalQuery.where('date', '>=', startDate);
+    }
+    if (endDate) {
+      journalQuery = journalQuery.where('date', '<=', endDate);
+    }
+
+    const snap = await journalQuery
+      .orderBy('date', 'desc')
+      .limit(limitCount)
+      .get()
+      .catch(async () => {
+        return db.collection('Companies').doc(cc).collection('JournalEntries').limit(limitCount).get();
+      });
     
     // We cannot send Timestamp objects directly via JSON. We need to convert them.
     const entries = snap.docs.map(doc => {
@@ -115,7 +134,7 @@ export async function POST(req: NextRequest) {
             ...entry,
             created_at: FieldValue.serverTimestamp(),
             created_by: uid,
-            creator_name: userData.name || (userData as any).user_name || '관리자'
+            creator_name: userData.name || userData.user_name || '관리자'
           });
           newIds.push(newEntryRef.id);
           
@@ -138,7 +157,7 @@ export async function POST(req: NextRequest) {
           ...body,
           created_at: FieldValue.serverTimestamp(),
           created_by: uid,
-          creator_name: userData.name || (userData as any).user_name || '관리자'
+          creator_name: userData.name || userData.user_name || '관리자'
         });
         newIds.push(newEntryRef.id);
         

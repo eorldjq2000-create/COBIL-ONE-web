@@ -32,8 +32,8 @@ export default function CollectionFormModal({
         {/* Body */}
         <form id="collection-form" onSubmit={onSubmit} className="p-5 overflow-y-auto flex-1 space-y-4">
           <div className="space-y-1">
-            <label className="text-xs font-bold text-gray-700 dark:text-gray-300">{t('거래처')}<span className="text-red-500">*</span></label>
-            <select
+            <label htmlFor="collectionformmodal-select-1" className="text-xs font-bold text-gray-700 dark:text-gray-300">{t('거래처')}<span className="text-red-500">*</span></label>
+            <select id="collectionformmodal-select-1"
               value={colForm.client}
               onChange={e => setColForm({ ...colForm, client: e.target.value })}
               className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-white dark:bg-neutral-800 focus:ring-2 focus:ring-blue-500 dark:text-white"
@@ -47,8 +47,8 @@ export default function CollectionFormModal({
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-bold text-gray-700 dark:text-gray-300">{t('수금일자')}<span className="text-red-500">*</span></label>
-            <input
+            <label htmlFor="collectionformmodal-input-2" className="text-xs font-bold text-gray-700 dark:text-gray-300">{t('수금일자')}<span className="text-red-500">*</span></label>
+            <input id="collectionformmodal-input-2"
               type="date"
               value={colForm.date}
               onChange={e => setColForm({ ...colForm, date: e.target.value })}
@@ -58,8 +58,8 @@ export default function CollectionFormModal({
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-bold text-gray-700 dark:text-gray-300">{t('수단')}<span className="text-red-500">*</span></label>
-            <select
+            <label htmlFor="collectionformmodal-select-3" className="text-xs font-bold text-gray-700 dark:text-gray-300">{t('수단')}<span className="text-red-500">*</span></label>
+            <select id="collectionformmodal-select-3"
               value={colForm.method}
               onChange={e => setColForm({ ...colForm, method: e.target.value })}
               className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-white dark:bg-neutral-800 focus:ring-2 focus:ring-blue-500 dark:text-white"
@@ -74,8 +74,8 @@ export default function CollectionFormModal({
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-bold text-gray-700 dark:text-gray-300">{t('금액 (원)')}<span className="text-red-500">*</span></label>
-            <input
+            <label htmlFor="collectionformmodal-input-4" className="text-xs font-bold text-gray-700 dark:text-gray-300">{t('금액 (원)')}<span className="text-red-500">*</span></label>
+            <input id="collectionformmodal-input-4"
               type="number"
               value={colForm.amount}
               onChange={e => setColForm({ ...colForm, amount: e.target.value })}
@@ -86,8 +86,8 @@ export default function CollectionFormModal({
           </div>
 
           <div className="space-y-1">
-            <label className="text-xs font-bold text-gray-700 dark:text-gray-300">{t('메모')}</label>
-            <textarea
+            <label htmlFor="collectionformmodal-textarea-5" className="text-xs font-bold text-gray-700 dark:text-gray-300">{t('메모')}</label>
+            <textarea id="collectionformmodal-textarea-5"
               value={colForm.memo}
               onChange={e => setColForm({ ...colForm, memo: e.target.value })}
               placeholder={t('참고사항')}

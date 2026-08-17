@@ -39,8 +39,8 @@ export function HrPayrollFormModal({
         </div>
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           <div>
-            <label className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('직원명 *')}</label>
-            <input
+            <label htmlFor="hrpayrollformmodal-input-1" className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('직원명 *')}</label>
+            <input id="hrpayrollformmodal-input-1"
               type="text"
               required
               placeholder="예: 홍길동"
@@ -50,8 +50,8 @@ export function HrPayrollFormModal({
             />
           </div>
           <div>
-            <label className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('귀속 연월')}</label>
-            <input
+            <label htmlFor="hrpayrollformmodal-input-2" className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('귀속 연월')}</label>
+            <input id="hrpayrollformmodal-input-2"
               type="month"
               value={payrollForm.month}
               onChange={(e) => setPayrollForm((p: any) => ({ ...p, month: e.target.value }))}
@@ -60,8 +60,8 @@ export function HrPayrollFormModal({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('기본급 (원) *')}</label>
-              <input
+              <label htmlFor="hrpayrollformmodal-3000000-3" className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('기본급 (원) *')}</label>
+              <input id="hrpayrollformmodal-3000000-3"
                 type="number"
                 required
                 placeholder="3000000"
@@ -71,8 +71,8 @@ export function HrPayrollFormModal({
               />
             </div>
             <div>
-              <label className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('상여금 (원)')}</label>
-              <input
+              <label htmlFor="hrpayrollformmodal-300000-4" className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('상여금 (원)')}</label>
+              <input id="hrpayrollformmodal-300000-4"
                 type="number"
                 placeholder="300000"
                 value={payrollForm.bonus}
@@ -82,8 +82,8 @@ export function HrPayrollFormModal({
             </div>
           </div>
           <div>
-            <label className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('공제액 (원)')}</label>
-            <input
+            <label htmlFor="hrpayrollformmodal-350000-5" className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('공제액 (원)')}</label>
+            <input id="hrpayrollformmodal-350000-5"
               type="number"
               placeholder="350000"
               value={payrollForm.deduction}
@@ -92,8 +92,8 @@ export function HrPayrollFormModal({
             />
           </div>
           <div>
-            <label className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('비고 (메모)')}</label>
-            <input
+            <label htmlFor="hrpayrollformmodal-input-6" className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('비고 (메모)')}</label>
+            <input id="hrpayrollformmodal-input-6"
               type="text"
               value={payrollForm.memo}
               onChange={(e) => setPayrollForm((prev: any) => ({ ...prev, memo: e.target.value }))}

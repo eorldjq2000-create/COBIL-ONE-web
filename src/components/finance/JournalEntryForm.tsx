@@ -44,7 +44,7 @@ export default function JournalEntryForm({ onSuccess, onCancel, ocrFile, initial
           
           {/* [Phase 13.0] 영수증 원본 보관 선택 UI */}
           <div className="p-4 bg-gray-50 dark:bg-neutral-800/50 rounded-xl border border-gray-200 dark:border-neutral-700 mt-2">
-            <label className="flex items-center cursor-pointer justify-between">
+            <label htmlFor="journalentryform-6-100-b-actions-setisreceiptstored-e-target-checked-1" className="flex items-center cursor-pointer justify-between">
               <div className="flex flex-col">
                 <span className="text-sm font-bold text-gray-900 dark:text-white">원본 증빙 6개월 보관</span>
                 <span className="text-xs text-gray-500 dark:text-gray-400 mt-1">100코인 과금 (옵션 B)</span>
@@ -79,14 +79,14 @@ export default function JournalEntryForm({ onSuccess, onCancel, ocrFile, initial
         <form onSubmit={actions.handleSubmit} className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="col-span-1">
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('발생일자')}</label>
-              <input 
+              <label htmlFor="journalentryform-6-100-b-actions-setisreceiptstored-e-target-checked-1" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('발생일자')}</label>
+              <input id="journalentryform-6-100-b-actions-setisreceiptstored-e-target-checked-1" 
                 type="date" required value={state.date} onChange={(e) => actions.setDate(e.target.value)}
                 className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 bg-transparent transition-colors border-gray-300 dark:border-neutral-700" />
             </div>
 
             <div className="col-span-1">
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('거래유형')}</label>
+              <label htmlFor="journalentryform-actions-settype-in-classname-actions-settype-out-classname-2" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('거래유형')}</label>
               <div className="flex p-1 bg-gray-100 dark:bg-neutral-800 rounded-lg">
                 <button
                   type="button"
@@ -102,8 +102,8 @@ export default function JournalEntryForm({ onSuccess, onCancel, ocrFile, initial
             </div>
 
             <div className="col-span-2">
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('결제수단 (계좌/카드 등)')}</label>
-              <select
+              <label htmlFor="journalentryform-actions-settype-in-classname-actions-settype-out-classname-2" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('결제수단 (계좌/카드 등)')}</label>
+              <select id="journalentryform-actions-settype-in-classname-actions-settype-out-classname-2"
                 value={state.paymentMethod} onChange={(e) => actions.setPaymentMethod(e.target.value)}
                 className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg focus:ring-2 focus:ring-indigo-500 bg-transparent"
               >
@@ -114,8 +114,8 @@ export default function JournalEntryForm({ onSuccess, onCancel, ocrFile, initial
             </div>
 
             <div className="col-span-1 lg:col-span-2">
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('분류 (계정과목)')}</label>
-              <select
+              <label htmlFor="journalentryform-select-3" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('분류 (계정과목)')}</label>
+              <select id="journalentryform-select-3"
                 required value={state.accountCode} onChange={(e) => actions.setAccountCode(e.target.value)}
                 className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg focus:ring-2 focus:ring-indigo-500 bg-transparent"
               >
@@ -131,16 +131,16 @@ export default function JournalEntryForm({ onSuccess, onCancel, ocrFile, initial
             </div>
 
             <div className="col-span-1 lg:col-span-2">
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('금액 (원)')}</label>
-              <input 
+              <label htmlFor="journalentryform-0-4" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('금액 (원)')}</label>
+              <input id="journalentryform-0-4" 
                 type="number" required min="1" placeholder="0"
                 value={state.amount} onChange={(e) => actions.setAmount(Number(e.target.value))}
                 className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 font-bold text-right text-lg transition-colors border-gray-300 dark:border-neutral-700" />
             </div>
 
             <div className="col-span-1 lg:col-span-2">
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('거래처 (Client)')}</label>
-              <select
+              <label htmlFor="journalentryform-select-5" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('거래처 (Client)')}</label>
+              <select id="journalentryform-select-5"
                 value={state.clientId} onChange={(e) => actions.setClientId(e.target.value)}
                 className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg focus:ring-2 focus:ring-indigo-500 bg-transparent"
               >
@@ -152,8 +152,8 @@ export default function JournalEntryForm({ onSuccess, onCancel, ocrFile, initial
             </div>
 
             <div className="col-span-1 lg:col-span-2">
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('프로젝트 (Project)')}</label>
-              <select
+              <label htmlFor="journalentryform-select-6" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('프로젝트 (Project)')}</label>
+              <select id="journalentryform-select-6"
                 value={state.projectId} onChange={(e) => actions.setProjectId(e.target.value)}
                 className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg focus:ring-2 focus:ring-indigo-500 bg-transparent"
               >
@@ -165,8 +165,8 @@ export default function JournalEntryForm({ onSuccess, onCancel, ocrFile, initial
             </div>
 
             <div className="col-span-1 md:col-span-2 lg:col-span-4">
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('적요 / 상세 내용')}</label>
-              <input 
+              <label htmlFor="journalentryform-input-7" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{t('적요 / 상세 내용')}</label>
+              <input id="journalentryform-input-7" 
                 type="text" required placeholder={t('무엇에 대한 입출금인가요?')}
                 value={state.description} onChange={(e) => actions.setDescription(e.target.value)}
                 className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 transition-colors border-gray-300 dark:border-neutral-700" />

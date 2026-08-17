@@ -24,15 +24,40 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: '소속 회사 정보가 누락되었습니다.' }, { status: 403 });
     }
 
-    // 1. SalesOrders 및 Inventory Lists 조회를 통한 (수량 x 자재 단가) 금액 산출
-    const salesSnap = await db.collection('Companies').doc(userCompanyCode).collection('SalesOrders').get();
+    // 1. SalesOrders 조회를 통한 (수량 x 자재 단가) 금액 산출 (최대 1000건 안전 제한)
+    const { searchParams } = new URL(req.url);
+    const limitCount = Math.min(Math.max(parseInt(searchParams.get('limit') || '500', 10), 1), 1000);
+
+    const salesSnap = await db
+      .collection('Companies')
+      .doc(userCompanyCode)
+      .collection('SalesOrders')
+      .orderBy('created_at', 'desc')
+      .limit(limitCount)
+      .get()
+      .catch(async () => {
+        return db
+          .collection('Companies')
+          .doc(userCompanyCode)
+          .collection('SalesOrders')
+          .limit(limitCount)
+          .get();
+      });
     
     const itemMap: Record<string, { name: string; qty: number; unitPrice: number }> = {};
+
+    interface SalesOrderItem {
+      item_id?: string;
+      item_name?: string;
+      qty?: number | string;
+      unit_price?: number | string;
+      [key: string]: unknown;
+    }
 
     salesSnap.forEach((doc) => {
       const data = doc.data();
       if (data.status !== 'CANCELED' && Array.isArray(data.items)) {
-        data.items.forEach((item: any) => {
+        (data.items as SalesOrderItem[]).forEach((item) => {
           const id = item.item_id || item.item_name || 'UNKNOWN';
           const name = item.item_name || '미등록 자재';
           const qty = Number(item.qty) || 1;

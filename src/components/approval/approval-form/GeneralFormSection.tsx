@@ -35,8 +35,8 @@ export function GeneralFormSection({
   return (
     <div className="space-y-4 border-t dark:border-neutral-800 pt-4 animate-in slide-in-from-top-2">
       <div>
-        <label className="text-xs text-gray-400 font-bold block mb-1">{t('기안 제목 *')}</label>
-        <input
+        <label htmlFor="generalformsection-input-1" className="text-xs text-gray-400 font-bold block mb-1">{t('기안 제목 *')}</label>
+        <input id="generalformsection-input-1"
           required
           type="text"
           value={title}
@@ -47,8 +47,8 @@ export function GeneralFormSection({
       </div>
 
       <div>
-        <label className="text-xs text-gray-400 font-bold block mb-1">{t('청구 금액 (선택 - 숫자만 기입)')}</label>
-        <input
+        <label htmlFor="generalformsection-input-2" className="text-xs text-gray-400 font-bold block mb-1">{t('청구 금액 (선택 - 숫자만 기입)')}</label>
+        <input id="generalformsection-input-2"
           type="number"
           value={amount}
           onChange={e => setAmount(e.target.value)}
@@ -72,8 +72,8 @@ export function GeneralFormSection({
       </div>
 
       <div>
-        <label className="text-xs text-gray-400 font-bold block mb-1">{t('기안 상세 내용')}</label>
-        <textarea
+        <label htmlFor="generalformsection-textarea-3" className="text-xs text-gray-400 font-bold block mb-1">{t('기안 상세 내용')}</label>
+        <textarea id="generalformsection-textarea-3"
           value={content}
           onChange={e => setContent(e.target.value)}
           placeholder={t('결재권자가 파악할 수 있도록 구체적인 용도 및 비즈니스 의도를 기재해 주세요.')}

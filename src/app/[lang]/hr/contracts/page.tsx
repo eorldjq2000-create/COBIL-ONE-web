@@ -113,12 +113,12 @@ export default function HrContractsPage() {
             <form onSubmit={handleCreateContract} className="w-full max-w-sm bg-[#121318] text-white rounded-3xl border border-white/10 p-6 space-y-4 text-xs shadow-2xl">
               <h3 className="font-bold text-sm">{t('표준 근로계약서 작성')}</h3>
               <div>
-                <label className="text-neutral-400 block mb-1">{t('사원명')}</label>
-                <input type="text" value={nameInput} onChange={e => setNameInput(e.target.value)} placeholder={t('예: 홍길동')} className="w-full p-3 bg-neutral-900 border border-white/10 rounded-xl outline-none text-white font-bold" required />
+                <label htmlFor="page-input-1" className="text-neutral-400 block mb-1">{t('사원명')}</label>
+                <input id="page-input-1" type="text" value={nameInput} onChange={e => setNameInput(e.target.value)} placeholder={t('예: 홍길동')} className="w-full p-3 bg-neutral-900 border border-white/10 rounded-xl outline-none text-white font-bold" required />
               </div>
               <div>
-                <label className="text-neutral-400 block mb-1">{t('월 기본급 (원)')}</label>
-                <input type="number" value={salaryInput} onChange={e => setSalaryInput(e.target.value)} className="w-full p-3 bg-neutral-900 border border-white/10 rounded-xl outline-none text-white font-bold" required />
+                <label htmlFor="page-input-2" className="text-neutral-400 block mb-1">{t('월 기본급 (원)')}</label>
+                <input id="page-input-2" type="number" value={salaryInput} onChange={e => setSalaryInput(e.target.value)} className="w-full p-3 bg-neutral-900 border border-white/10 rounded-xl outline-none text-white font-bold" required />
               </div>
               <div className="p-3 bg-neutral-900 rounded-xl border border-white/5 text-[11px] text-neutral-400 space-y-1">
                 <div>• {t('소정근로시간: 주 40시간 (1일 8시간)')}</div>

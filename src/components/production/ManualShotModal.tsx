@@ -41,10 +41,10 @@ export default function ManualShotModal({
 
         <form onSubmit={onSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-gray-500 mb-1">
+            <label htmlFor="manualshotmodal-select-1" className="block text-xs font-bold text-gray-500 mb-1">
               {t("대상 설비 선택")}
             </label>
-            <select
+            <select id="manualshotmodal-select-1"
               value={selectedEqId}
               onChange={(e) => setSelectedEqId(e.target.value)}
               className="w-full p-2.5 rounded-xl border border-gray-200 dark:border-neutral-800 bg-transparent text-sm font-medium text-gray-900 dark:text-white"
@@ -58,10 +58,10 @@ export default function ManualShotModal({
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-gray-500 mb-1">
+            <label htmlFor="manualshotmodal-input-2" className="block text-xs font-bold text-gray-500 mb-1">
               {t("누적시킬 타발수 (회)")}
             </label>
-            <input
+            <input id="manualshotmodal-input-2"
               type="number"
               min="1"
               value={inputShots}

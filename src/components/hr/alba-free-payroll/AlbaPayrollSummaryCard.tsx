@@ -50,10 +50,10 @@ export function AlbaPayrollSummaryCard({
       </div>
 
       <div>
-        <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+        <label htmlFor="albapayrollsummarycard-input-1" className="text-sm font-medium text-gray-700 dark:text-gray-300">
           {t("비고 (메모)")}
         </label>
-        <input
+        <input id="albapayrollsummarycard-input-1"
           type="text"
           value={memo}
           onChange={(e) => setMemo(e.target.value)}

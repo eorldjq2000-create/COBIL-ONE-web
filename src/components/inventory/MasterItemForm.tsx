@@ -42,8 +42,8 @@ export default function MasterItemForm({ warehouses, onAdd, onClose }: MasterIte
 
       <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
         <div>
-          <label className="block text-xs font-semibold text-neutral-500 mb-1">{t('소속 창고')}</label>
-          <select
+          <label htmlFor="masteritemform-select-1" className="block text-xs font-semibold text-neutral-500 mb-1">{t('소속 창고')}</label>
+          <select id="masteritemform-select-1"
             value={warehouseId}
             disabled={submitting}
             onChange={e => setWarehouseId(e.target.value)}
@@ -55,8 +55,8 @@ export default function MasterItemForm({ warehouses, onAdd, onClose }: MasterIte
           </select>
         </div>
         <div className="md:col-span-2">
-          <label className="block text-xs font-semibold text-neutral-500 mb-1">{t('품목명')}</label>
-          <input
+          <label htmlFor="masteritemform-input-2" className="block text-xs font-semibold text-neutral-500 mb-1">{t('품목명')}</label>
+          <input id="masteritemform-input-2"
             type="text"
             required
             disabled={submitting}
@@ -67,8 +67,8 @@ export default function MasterItemForm({ warehouses, onAdd, onClose }: MasterIte
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-neutral-500 mb-1">{t('바코드 / SKU')}</label>
-          <input
+          <label htmlFor="masteritemform-input-3" className="block text-xs font-semibold text-neutral-500 mb-1">{t('바코드 / SKU')}</label>
+          <input id="masteritemform-input-3"
             type="text"
             required
             disabled={submitting}
@@ -79,8 +79,8 @@ export default function MasterItemForm({ warehouses, onAdd, onClose }: MasterIte
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-neutral-500 mb-1">{t('단위')}</label>
-          <input
+          <label htmlFor="masteritemform-input-4" className="block text-xs font-semibold text-neutral-500 mb-1">{t('단위')}</label>
+          <input id="masteritemform-input-4"
             type="text"
             required
             disabled={submitting}
@@ -91,8 +91,8 @@ export default function MasterItemForm({ warehouses, onAdd, onClose }: MasterIte
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-neutral-500 mb-1">{t('안전 재고 수량')}</label>
-          <input
+          <label htmlFor="masteritemform-input-5" className="block text-xs font-semibold text-neutral-500 mb-1">{t('안전 재고 수량')}</label>
+          <input id="masteritemform-input-5"
             type="number"
             required
             min={0}
@@ -106,8 +106,8 @@ export default function MasterItemForm({ warehouses, onAdd, onClose }: MasterIte
 
       <div className="flex justify-between items-center pt-2 border-t border-neutral-100 dark:border-neutral-800">
         <div>
-          <label className="block text-xs font-semibold text-neutral-500 mb-0.5">{t('기초 기준 단가 (원)')}</label>
-          <input
+          <label htmlFor="masteritemform-input-6" className="block text-xs font-semibold text-neutral-500 mb-0.5">{t('기초 기준 단가 (원)')}</label>
+          <input id="masteritemform-input-6"
             type="number"
             min={0}
             disabled={submitting}

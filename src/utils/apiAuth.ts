@@ -85,7 +85,21 @@ export async function withApiAuth(
       return { authorized: false, error: NextResponse.json({ error: 'Forbidden: User profile not found' }, { status: 403 }) };
     }
 
-    const userData = userDoc.data() as AppUser;
+    const rawData = userDoc.data();
+    if (!rawData || typeof rawData !== 'object') {
+      return { authorized: false, error: NextResponse.json({ error: 'Forbidden: Invalid user document' }, { status: 403 }) };
+    }
+
+    const userData: AppUser = {
+      uid: userDoc.id,
+      email: rawData.email || '',
+      company_code: rawData.company_code || '',
+      role: rawData.role || 'staff',
+      rank: rawData.rank || '',
+      custom_permissions: rawData.custom_permissions || {},
+      permission_level: rawData.permission_level,
+      ...rawData,
+    } as AppUser;
     
     if (hasPermission(userData, requiredPermission)) {
       return { authorized: true, decodedToken, userData };

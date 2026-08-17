@@ -58,16 +58,16 @@ export default function ApplyForm({ companyCode: rawCompanyCode, company_code: r
     <form onSubmit={handleSubmit} className="space-y-6">
       <div className="space-y-4">
         <div>
-          <label className="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-1">이름 *</label>
-          <input type="text" name="name" required className="w-full bg-gray-50 dark:bg-neutral-900 border border-gray-300 dark:border-neutral-700 rounded-lg px-4 py-2" />
+          <label htmlFor="applyform-name-1" className="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-1">이름 *</label>
+          <input id="applyform-name-1" type="text" name="name" required className="w-full bg-gray-50 dark:bg-neutral-900 border border-gray-300 dark:border-neutral-700 rounded-lg px-4 py-2" />
         </div>
         <div>
-          <label className="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-1">이메일 *</label>
-          <input type="email" name="email" required className="w-full bg-gray-50 dark:bg-neutral-900 border border-gray-300 dark:border-neutral-700 rounded-lg px-4 py-2" />
+          <label htmlFor="applyform-email-2" className="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-1">이메일 *</label>
+          <input id="applyform-email-2" type="email" name="email" required className="w-full bg-gray-50 dark:bg-neutral-900 border border-gray-300 dark:border-neutral-700 rounded-lg px-4 py-2" />
         </div>
         <div>
-          <label className="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-1">연락처 *</label>
-          <input type="tel" name="phone" required className="w-full bg-gray-50 dark:bg-neutral-900 border border-gray-300 dark:border-neutral-700 rounded-lg px-4 py-2" placeholder="010-0000-0000" />
+          <label htmlFor="applyform-phone-3" className="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-1">연락처 *</label>
+          <input id="applyform-phone-3" type="tel" name="phone" required className="w-full bg-gray-50 dark:bg-neutral-900 border border-gray-300 dark:border-neutral-700 rounded-lg px-4 py-2" placeholder="010-0000-0000" />
         </div>
       </div>
 

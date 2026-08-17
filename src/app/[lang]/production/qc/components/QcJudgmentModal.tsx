@@ -46,7 +46,7 @@ export function QcJudgmentModal({
 
         <form onSubmit={onSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-gray-500 mb-1">{t('판정 결과')}</label>
+            <label htmlFor="qcjudgmentmodal-setqcresult-pass-classname-pass-setqcresult-fail-classname-fail-1" className="block text-xs font-bold text-gray-500 mb-1">{t('판정 결과')}</label>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -71,8 +71,8 @@ export function QcJudgmentModal({
 
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="block text-xs font-bold text-gray-500 mb-1">{t('샘플링 수량')}</label>
-              <input
+              <label htmlFor="qcjudgmentmodal-setqcresult-pass-classname-pass-setqcresult-fail-classname-fail-1" className="block text-xs font-bold text-gray-500 mb-1">{t('샘플링 수량')}</label>
+              <input id="qcjudgmentmodal-setqcresult-pass-classname-pass-setqcresult-fail-classname-fail-1"
                 type="number"
                 value={sampleSize}
                 onChange={(e) => setSampleSize(e.target.value)}
@@ -81,8 +81,8 @@ export function QcJudgmentModal({
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-gray-500 mb-1">{t('불량 수량')}</label>
-              <input
+              <label htmlFor="qcjudgmentmodal-input-2" className="block text-xs font-bold text-gray-500 mb-1">{t('불량 수량')}</label>
+              <input id="qcjudgmentmodal-input-2"
                 type="number"
                 value={failCount}
                 onChange={(e) => setFailCount(e.target.value)}
@@ -93,8 +93,8 @@ export function QcJudgmentModal({
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-gray-500 mb-1">{t('검사 특이사항 / 사유')}</label>
-            <textarea
+            <label htmlFor="qcjudgmentmodal-textarea-3" className="block text-xs font-bold text-gray-500 mb-1">{t('검사 특이사항 / 사유')}</label>
+            <textarea id="qcjudgmentmodal-textarea-3"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={3}

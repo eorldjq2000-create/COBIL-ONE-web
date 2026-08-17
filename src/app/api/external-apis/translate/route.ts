@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { executeResilientApiCall } from '@/lib/external-apis/apiProxy';
+import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 
 export interface TranslationResultData {
   originalText: string;
@@ -33,17 +34,21 @@ export async function POST(req: NextRequest) {
           throw new Error('API Key for DeepL / Papago Translation is missing.');
         }
 
-        const res = await fetch(`https://api-free.deepl.com/v2/translate`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-            Authorization: `DeepL-Auth-Key ${apiKey}`,
+        const res = await fetchWithTimeout(
+          `https://api-free.deepl.com/v2/translate`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/x-www-form-urlencoded',
+              Authorization: `DeepL-Auth-Key ${apiKey}`,
+            },
+            body: new URLSearchParams({
+              text: cleanText,
+              target_lang: targetLang.toUpperCase(),
+            }),
           },
-          body: new URLSearchParams({
-            text: cleanText,
-            target_lang: targetLang.toUpperCase(),
-          }),
-        });
+          10000
+        );
 
         if (!res.ok) {
           throw new Error(`DeepL HTTP ${res.status}`);

@@ -52,7 +52,7 @@ export default function TreasuryModal({
 
         <form onSubmit={onSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-neutral-600 dark:text-neutral-400 mb-1">{t('입출금 구분')}</label>
+            <label htmlFor="treasurymodal-classname-classname-1" className="block text-xs font-bold text-neutral-600 dark:text-neutral-400 mb-1">{t('입출금 구분')}</label>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -76,8 +76,8 @@ export default function TreasuryModal({
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-neutral-600 dark:text-neutral-400 mb-1">{t('금액 (원)')}</label>
-            <input
+            <label htmlFor="treasurymodal-classname-classname-1" className="block text-xs font-bold text-neutral-600 dark:text-neutral-400 mb-1">{t('금액 (원)')}</label>
+            <input id="treasurymodal-classname-classname-1"
               type="number"
               required
               min={1}
@@ -89,8 +89,8 @@ export default function TreasuryModal({
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-neutral-600 dark:text-neutral-400 mb-1">{t('분류')}</label>
-            <input
+            <label htmlFor="treasurymodal-input-2" className="block text-xs font-bold text-neutral-600 dark:text-neutral-400 mb-1">{t('분류')}</label>
+            <input id="treasurymodal-input-2"
               type="text"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
@@ -100,8 +100,8 @@ export default function TreasuryModal({
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-neutral-600 dark:text-neutral-400 mb-1">{t('메모/적요')}</label>
-            <input
+            <label htmlFor="treasurymodal-input-3" className="block text-xs font-bold text-neutral-600 dark:text-neutral-400 mb-1">{t('메모/적요')}</label>
+            <input id="treasurymodal-input-3"
               type="text"
               value={memo}
               onChange={(e) => setMemo(e.target.value)}

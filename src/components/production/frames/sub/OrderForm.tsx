@@ -66,7 +66,7 @@ export default function OrderForm({
             </div>
             <form onSubmit={onSubmit} className="p-5 space-y-4">
               <div>
-                <label className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1 block">{t('대상 창고 지정 *')}</label>
+                <span className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1 block">{t('대상 창고 지정 *')}</span>
                 <GooDropdown 
                   options={warehouseOptions}
                   value={orderForm.warehouse_id}
@@ -76,7 +76,7 @@ export default function OrderForm({
                 <p className="text-xs text-gray-500 mt-1 pl-1">{t('* 이 창고에서 자재가 출고되고 완성품이 입고됩니다.')}</p>
               </div>
               <div>
-                <label className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1 block">{t('생산할 제품 (BOM 선택) *')}</label>
+                <span className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1 block">{t('생산할 제품 (BOM 선택) *')}</span>
                 <GooDropdown 
                   options={bomOptions}
                   value={orderForm.bom_id}
@@ -89,12 +89,12 @@ export default function OrderForm({
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1 block">{t('생산 수량 *')}</label>
-                  <input required type="number" min="1" value={orderForm.qty} onChange={e => setOrderForm(f => ({ ...f, qty: e.target.value }))} className="w-full px-3 py-2.5 border rounded-xl text-sm font-bold text-indigo-600 outline-none bg-transparent" placeholder={t('예: 100')} />
+                  <label htmlFor="orderform-qty" className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1 block">{t('생산 수량 *')}</label>
+                  <input id="orderform-qty" required type="number" min="1" value={orderForm.qty} onChange={e => setOrderForm(f => ({ ...f, qty: e.target.value }))} className="w-full px-3 py-2.5 border rounded-xl text-sm font-bold text-indigo-600 outline-none bg-transparent" placeholder={t('예: 100')} />
                 </div>
                 <div>
-                  <label className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1 block">{t('완료 목표일 *')}</label>
-                  <input required type="date" value={orderForm.planned_date} onChange={e => setOrderForm(f => ({ ...f, planned_date: e.target.value }))} className="w-full px-3 py-2.5 border rounded-xl text-sm outline-none bg-transparent" />
+                  <label htmlFor="orderform-planned-date" className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1 block">{t('완료 목표일 *')}</label>
+                  <input id="orderform-planned-date" required type="date" value={orderForm.planned_date} onChange={e => setOrderForm(f => ({ ...f, planned_date: e.target.value }))} className="w-full px-3 py-2.5 border rounded-xl text-sm outline-none bg-transparent" />
                 </div>
               </div>
               

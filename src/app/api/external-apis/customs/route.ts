@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { executeResilientApiCall } from '@/lib/external-apis/apiProxy';
+import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 
 export interface CustomsClearanceItem {
   cargMtNo: string; // 화물관리번호
@@ -33,10 +34,12 @@ export async function GET(req: NextRequest) {
           throw new Error('API Key for Customs Clearance is missing.');
         }
 
-        const res = await fetch(
+        const res = await fetchWithTimeout(
           `https://unipass.customs.go.kr:38015/openapi/service/CargPrgrSrv/getCargPrgrInfo?crkyCn=${encodeURIComponent(
             apiKey
-          )}&cargMtNo=${cleanCargNo}`
+          )}&cargMtNo=${cleanCargNo}`,
+          {},
+          10000
         );
 
         if (!res.ok) {

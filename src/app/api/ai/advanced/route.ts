@@ -84,9 +84,9 @@ export async function POST(req: NextRequest) {
         get_today_sales: tool({
           description: '오늘의 총 매출액과 전표 요약 데이터를 조회합니다.',
           parameters: z.object({
-            date: z.string().describe('조회할 날짜 (YYYY-MM-DD 형식, 예: 2026-07-30). 비워두면 오늘 날짜.'),
+            date: z.string().optional().describe('조회할 날짜 (YYYY-MM-DD 형식, 예: 2026-07-30). 비워두면 오늘 날짜.'),
           }),
-          execute: async ({ date }: any) => {
+          execute: async ({ date }: { date?: string }) => {
             // 권한 체크 (Fallback UX 원칙)
             if (!hasFinanceAccess) {
               return "현재 해당 데이터(매출/전표)를 직접 불러올 권한이 없습니다. 사용자에게 '관리자에게 요청하여 엑셀 파일을 다운로드 받아 이곳에 드래그 앤 드롭해 주시면, 제가 즉시 분석하고 요약해 드리겠습니다!' 라고 안내하세요.";
@@ -106,7 +106,7 @@ export async function POST(req: NextRequest) {
                 .get();
               
               let totalSales = 0;
-              const details = entriesSnap.docs.map((doc: any) => {
+              const details = entriesSnap.docs.map((doc) => {
                 const data = doc.data();
                 totalSales += (data.total_amount || 0);
                 return `${data.description} (${data.total_amount}원)`;
@@ -118,8 +118,9 @@ export async function POST(req: NextRequest) {
                 count: entriesSnap.size,
                 entries: details
               });
-            } catch (err: any) {
-              return JSON.stringify({ error: `데이터베이스 오류 발생: ${err.message}` });
+            } catch (err: unknown) {
+              const errMsg = err instanceof Error ? err.message : String(err);
+              return JSON.stringify({ error: `데이터베이스 오류 발생: ${errMsg}` });
             }
           }
         } as any),
@@ -128,8 +129,9 @@ export async function POST(req: NextRequest) {
 
     return result.toTextStreamResponse();
 
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const errorMsg = error instanceof Error ? error.message : 'Internal Server Error';
     console.error('[AI Advanced] Processing Failed:', error);
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+    return NextResponse.json({ error: errorMsg }, { status: 500 });
   }
 }

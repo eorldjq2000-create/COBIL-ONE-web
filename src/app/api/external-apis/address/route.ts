@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { executeResilientApiCall } from '@/lib/external-apis/apiProxy';
+import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 
 export interface AddressItem {
   zipNo: string;
@@ -28,10 +29,12 @@ export async function GET(req: NextRequest) {
           throw new Error('API Key for Address search is missing.');
         }
 
-        const res = await fetch(
+        const res = await fetchWithTimeout(
           `https://business.juso.go.kr/addrlink/addrLinkApi.do?confmKey=${encodeURIComponent(
             apiKey
-          )}&currentPage=1&countPerPage=10&keyword=${encodeURIComponent(cleanKeyword)}&resultType=json`
+          )}&currentPage=1&countPerPage=10&keyword=${encodeURIComponent(cleanKeyword)}&resultType=json`,
+          {},
+          10000
         );
 
         if (!res.ok) {

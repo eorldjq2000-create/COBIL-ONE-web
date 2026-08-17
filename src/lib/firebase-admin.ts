@@ -7,9 +7,6 @@ export function getAdminApp() {
     return getApp();
   }
 
-  const dummyCredential = {
-    getAccessToken: () => Promise.resolve({ access_token: 'fake-token', expires_in: 3600 })
-  };
 
   const rawPrivateKey = process.env.FIREBASE_PRIVATE_KEY;
   const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
@@ -36,21 +33,13 @@ export function getAdminApp() {
     }
   }
 
-  // 진단 및 가드: 환경변수 누락 사유 명시 로그
+  // 진단 및 가드: 환경변수 누락 사유 명시 및 예외 발생
   if (!privateKey || privateKey.includes('YOUR-PRIVATE-KEY')) {
-    console.warn('[FIREBASE_ADMIN_WARN] FIREBASE_PRIVATE_KEY 환경변수가 없거나 기본값입니다. Dummy App으로 초기화합니다.');
-    return initializeApp({
-      projectId: projectId || 'demo-project',
-      credential: dummyCredential
-    });
+    throw new Error('[FIREBASE_ADMIN_FATAL] FIREBASE_PRIVATE_KEY 환경변수가 누락되었거나 기본값입니다.');
   }
 
   if (!clientEmail) {
-    console.warn('[FIREBASE_ADMIN_WARN] FIREBASE_CLIENT_EMAIL 환경변수가 누락되었습니다. Dummy App으로 초기화합니다.');
-    return initializeApp({
-      projectId: projectId || 'demo-project',
-      credential: dummyCredential
-    });
+    throw new Error('[FIREBASE_ADMIN_FATAL] FIREBASE_CLIENT_EMAIL 환경변수가 누락되었습니다.');
   }
 
   try {
@@ -68,17 +57,14 @@ export function getAdminApp() {
     return initializeApp({
       credential: cert(serviceAccount),
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error('[FIREBASE_ADMIN_FATAL] Firebase Admin 초기화 실패:', error);
-    return initializeApp({
-      projectId: projectId || 'demo-project',
-      credential: dummyCredential
-    });
+    throw new Error(`[FIREBASE_ADMIN_FATAL] Firebase Admin 초기화 오류: ${error?.message || error}`);
   }
 }
 
 export const adminApp = getAdminApp();
-export const isDummyAdmin = adminApp.options.projectId === 'demo-project';
+export const isDummyAdmin = false;
 
 export const getAdminDb = () => getFirestore(adminApp);
 export const adminDb = getFirestore(adminApp);

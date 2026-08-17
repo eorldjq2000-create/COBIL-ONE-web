@@ -39,8 +39,8 @@ export function HrLeaveFormModal({
         </div>
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           <div>
-            <label className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('신청자명 *')}</label>
-            <input
+            <label htmlFor="hrleaveformmodal-input-1" className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('신청자명 *')}</label>
+            <input id="hrleaveformmodal-input-1"
               required
               value={leaveForm.employee_name}
               onChange={(e) => setLeaveForm((f: any) => ({ ...f, employee_name: e.target.value }))}
@@ -49,8 +49,8 @@ export function HrLeaveFormModal({
             />
           </div>
           <div>
-            <label className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('휴가 구분')}</label>
-            <select
+            <label htmlFor="hrleaveformmodal-select-2" className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('휴가 구분')}</label>
+            <select id="hrleaveformmodal-select-2"
               value={leaveForm.type}
               onChange={(e) => setLeaveForm((f: any) => ({ ...f, type: e.target.value }))}
               className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-white dark:bg-neutral-900"
@@ -62,8 +62,8 @@ export function HrLeaveFormModal({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('시작일 *')}</label>
-              <input
+              <label htmlFor="hrleaveformmodal-input-3" className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('시작일 *')}</label>
+              <input id="hrleaveformmodal-input-3"
                 required
                 type="date"
                 value={leaveForm.start_date}
@@ -72,8 +72,8 @@ export function HrLeaveFormModal({
               />
             </div>
             <div>
-              <label className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('종료일')}</label>
-              <input
+              <label htmlFor="hrleaveformmodal-input-4" className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('종료일')}</label>
+              <input id="hrleaveformmodal-input-4"
                 type="date"
                 value={leaveForm.end_date}
                 onChange={(e) => setLeaveForm((f: any) => ({ ...f, end_date: e.target.value }))}
@@ -82,8 +82,8 @@ export function HrLeaveFormModal({
             </div>
           </div>
           <div>
-            <label className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('사유')}</label>
-            <input
+            <label htmlFor="hrleaveformmodal-input-5" className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('사유')}</label>
+            <input id="hrleaveformmodal-input-5"
               value={leaveForm.reason}
               onChange={(e) => setLeaveForm((f: any) => ({ ...f, reason: e.target.value }))}
               className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent"

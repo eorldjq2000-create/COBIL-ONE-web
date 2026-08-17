@@ -40,8 +40,8 @@ export default function BudgetModal({
 
         <form onSubmit={onSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-neutral-600 dark:text-neutral-400 mb-1">{t('부서/팀 명칭')}</label>
-            <input
+            <label htmlFor="budgetmodal-input-1" className="block text-xs font-bold text-neutral-600 dark:text-neutral-400 mb-1">{t('부서/팀 명칭')}</label>
+            <input id="budgetmodal-input-1"
               type="text"
               required
               value={newAlloc.department}
@@ -52,8 +52,8 @@ export default function BudgetModal({
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-neutral-600 dark:text-neutral-400 mb-1">{t('총 할당 예산액 (원)')}</label>
-            <input
+            <label htmlFor="budgetmodal-input-2" className="block text-xs font-bold text-neutral-600 dark:text-neutral-400 mb-1">{t('총 할당 예산액 (원)')}</label>
+            <input id="budgetmodal-input-2"
               type="number"
               required
               min={1}

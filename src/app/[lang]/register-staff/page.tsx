@@ -46,10 +46,11 @@ export default function RegisterStaffPage() {
 
         <form onSubmit={handleRegister} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
+            <label htmlFor="staff-company-code" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
               {t('회사 또는 지점 식별 코드')}
             </label>
             <input
+              id="staff-company-code"
               type="text"
               required
               maxLength={15}
@@ -61,10 +62,11 @@ export default function RegisterStaffPage() {
           </div>
 
           <div className="pt-4 border-t border-neutral-100 dark:border-neutral-800">
-            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
+            <label htmlFor="staff-user-name" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
               {t('이름 (사내 표출용)')}
             </label>
             <input
+              id="staff-user-name"
               type="text"
               required
               value={name}
@@ -86,10 +88,11 @@ export default function RegisterStaffPage() {
           />
 
           <div>
-            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
+            <label htmlFor="staff-password" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
               {t('비밀번호 (6자리 이상)')}
             </label>
             <input
+              id="staff-password"
               type="password"
               required
               minLength={6}

@@ -71,8 +71,8 @@ export function NoticeModal({
         <h2 className="text-2xl font-bold mb-6 text-neutral-900 dark:text-white">{t('새 공지사항 작성')}</h2>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-bold text-neutral-700 dark:text-neutral-300 mb-1">{t('제목')}</label>
-            <input 
+            <label htmlFor="noticemodal-input-1" className="block text-sm font-bold text-neutral-700 dark:text-neutral-300 mb-1">{t('제목')}</label>
+            <input id="noticemodal-input-1" 
               type="text" 
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -81,8 +81,8 @@ export function NoticeModal({
             />
           </div>
           <div>
-            <label className="block text-sm font-bold text-neutral-700 dark:text-neutral-300 mb-1">{t('내용')}</label>
-            <textarea 
+            <label htmlFor="noticemodal-textarea-2" className="block text-sm font-bold text-neutral-700 dark:text-neutral-300 mb-1">{t('내용')}</label>
+            <textarea id="noticemodal-textarea-2" 
               value={content}
               onChange={(e) => setContent(e.target.value)}
               rows={6}

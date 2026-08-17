@@ -16,7 +16,9 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const targetMonth = searchParams.get('month') || new Date().toISOString().slice(0, 7);
+    const now = new Date();
+    const kstMonth = new Date(now.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 7);
+    const targetMonth = searchParams.get('month') || kstMonth;
 
     // Get all companies
     const companiesSnap = await adminDb.collection('Companies').get();

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { executeResilientApiCall } from '@/lib/external-apis/apiProxy';
+import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 
 export interface TrackingStep {
   time: string;
@@ -142,11 +143,11 @@ export async function GET(req: NextRequest) {
           apiUrl += `&carrier=${encodeURIComponent(rawCourier.trim().toLowerCase())}`;
         }
 
-        const res = await fetch(apiUrl, {
+        const res = await fetchWithTimeout(apiUrl, {
           headers: {
             Authorization: `Bearer ${trackingApiKey.trim()}`,
           },
-        });
+        }, 10000);
 
         if (!res.ok) {
           throw new Error(`taekbae.net HTTP ${res.status}`);

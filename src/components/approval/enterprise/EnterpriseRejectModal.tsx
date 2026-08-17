@@ -35,8 +35,8 @@ export default function EnterpriseRejectModal({
         </h3>
 
         <div>
-          <label className="block text-xs font-bold text-gray-500 mb-1">{t('반려 사유 *')}</label>
-          <textarea
+          <label htmlFor="enterpriserejectmodal-textarea-1" className="block text-xs font-bold text-gray-500 mb-1">{t('반려 사유 *')}</label>
+          <textarea id="enterpriserejectmodal-textarea-1"
             value={rejectReason}
             onChange={(e) => onRejectReasonChange(e.target.value)}
             rows={3}

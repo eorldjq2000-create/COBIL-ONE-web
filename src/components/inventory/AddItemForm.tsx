@@ -51,8 +51,8 @@ export default function AddItemForm({
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div>
-          <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('품명 *')}</label>
-          <input
+          <label htmlFor="additemform-input-1" className="block text-xs font-bold text-neutral-500 mb-1.5">{t('품명 *')}</label>
+          <input id="additemform-input-1"
             required
             type="text"
             placeholder={t('자재명 입력')}
@@ -62,8 +62,8 @@ export default function AddItemForm({
           />
         </div>
         <div>
-          <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('바코드/SKU')}</label>
-          <input
+          <label htmlFor="additemform-input-2" className="block text-xs font-bold text-neutral-500 mb-1.5">{t('바코드/SKU')}</label>
+          <input id="additemform-input-2"
             type="text"
             placeholder={t('바코드 스캔 또는 입력')}
             value={newItem.sku_code}
@@ -72,8 +72,8 @@ export default function AddItemForm({
           />
         </div>
         <div>
-          <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('단위 *')}</label>
-          <select
+          <label htmlFor="additemform-select-3" className="block text-xs font-bold text-neutral-500 mb-1.5">{t('단위 *')}</label>
+          <select id="additemform-select-3"
             required
             value={newItem.unit}
             onChange={e => setNewItem((prev: any) => ({ ...prev, unit: e.target.value }))}
@@ -91,8 +91,8 @@ export default function AddItemForm({
           </select>
         </div>
         <div>
-          <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('초기 수량 *')}</label>
-          <input
+          <label htmlFor="additemform-input-4" className="block text-xs font-bold text-neutral-500 mb-1.5">{t('초기 수량 *')}</label>
+          <input id="additemform-input-4"
             required
             type="number"
             min="0"
@@ -102,8 +102,8 @@ export default function AddItemForm({
           />
         </div>
         <div>
-          <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('단가 (원)')}</label>
-          <input
+          <label htmlFor="additemform-input-5" className="block text-xs font-bold text-neutral-500 mb-1.5">{t('단가 (원)')}</label>
+          <input id="additemform-input-5"
             type="number"
             min="0"
             value={newItem.price}
@@ -112,8 +112,8 @@ export default function AddItemForm({
           />
         </div>
         <div>
-          <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('안전 재고 수량 *')}</label>
-          <input
+          <label htmlFor="additemform-input-6" className="block text-xs font-bold text-neutral-500 mb-1.5">{t('안전 재고 수량 *')}</label>
+          <input id="additemform-input-6"
             required
             type="number"
             min="0"
@@ -123,8 +123,8 @@ export default function AddItemForm({
           />
         </div>
         <div>
-          <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('최대 재고 수량 (0은 설정 안 함)')}</label>
-          <input
+          <label htmlFor="additemform-input-7" className="block text-xs font-bold text-neutral-500 mb-1.5">{t('최대 재고 수량 (0은 설정 안 함)')}</label>
+          <input id="additemform-input-7"
             type="number"
             min="0"
             value={newItem.max_stock}
@@ -133,8 +133,8 @@ export default function AddItemForm({
           />
         </div>
         <div>
-          <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('주요 납품 거래처')}</label>
-          <select
+          <label htmlFor="additemform-select-8" className="block text-xs font-bold text-neutral-500 mb-1.5">{t('주요 납품 거래처')}</label>
+          <select id="additemform-select-8"
             value={newItem.target_client}
             onChange={e => setNewItem((prev: any) => ({ ...prev, target_client: e.target.value }))}
             className="w-full p-2.5 bg-white dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 font-bold"
@@ -147,8 +147,8 @@ export default function AddItemForm({
         </div>
         {showExpiration && (
           <div>
-            <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('유통기한')}</label>
-            <input
+            <label htmlFor="additemform-input-9" className="block text-xs font-bold text-neutral-500 mb-1.5">{t('유통기한')}</label>
+            <input id="additemform-input-9"
               type="date"
               value={newItem.expiration_date}
               onChange={e => setNewItem((prev: any) => ({ ...prev, expiration_date: e.target.value }))}

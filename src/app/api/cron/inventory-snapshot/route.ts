@@ -5,7 +5,7 @@ import { createMonthlyInventorySnapshot } from "@/services/snapshot.service";
 export async function POST(request: Request) {
   // Cron 비밀키 검증 (보안)
   const authHeader = request.headers.get("authorization");
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET_KEY}`) {
+  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

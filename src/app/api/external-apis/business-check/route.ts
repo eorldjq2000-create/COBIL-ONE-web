@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { executeResilientApiCall } from '@/lib/external-apis/apiProxy';
+import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 
 export interface BusinessStatusResult {
   b_no: string;
@@ -29,13 +30,14 @@ export async function POST(req: NextRequest) {
           throw new Error('API Key for NTS Business Check is missing.');
         }
 
-        const res = await fetch(
+        const res = await fetchWithTimeout(
           `https://api.odcloud.kr/api/nts-businessman/v1/status?serviceKey=${encodeURIComponent(apiKey)}`,
           {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ b_no: [cleanBno] }),
-          }
+          },
+          10000
         );
 
         if (!res.ok) {

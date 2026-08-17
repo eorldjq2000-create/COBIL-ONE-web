@@ -105,9 +105,9 @@ export default function AlarmCenterSection({
 
         {enableAbnormalQty && (
           <div className="pl-8 flex items-center gap-3">
-            <label className="text-sm font-bold text-neutral-700 dark:text-neutral-300">{t('기준 수량:')}</label>
+            <label htmlFor="abnormal-qty-threshold-input" className="text-sm font-bold text-neutral-700 dark:text-neutral-300">{t('기준 수량:')}</label>
             <div className="relative">
-              <input 
+              <input id="abnormal-qty-threshold-input" 
                 type="number" 
                 value={abnormalQtyThreshold}
                 onChange={(e) => setAbnormalQtyThreshold(Number(e.target.value))}

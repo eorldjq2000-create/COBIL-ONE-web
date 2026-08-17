@@ -43,8 +43,8 @@ export default function ManualCardFormFields({
   return (
     <div className="space-y-4">
       <div>
-        <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('승인 일시')}</label>
-        <input 
+        <label htmlFor="manualcardformfields-input-1" className="block text-xs font-bold text-neutral-500 mb-1.5">{t('승인 일시')}</label>
+        <input id="manualcardformfields-input-1" 
           type="datetime-local" 
           value={approvedAt} 
           onChange={(e) => setApprovedAt(e.target.value)} 
@@ -53,8 +53,8 @@ export default function ManualCardFormFields({
         />
       </div>
       <div>
-        <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('가맹점명')}</label>
-        <input 
+        <label htmlFor="manualcardformfields-input-2" className="block text-xs font-bold text-neutral-500 mb-1.5">{t('가맹점명')}</label>
+        <input id="manualcardformfields-input-2" 
           type="text" 
           value={merchantName} 
           onChange={(e) => setMerchantName(e.target.value)} 
@@ -64,8 +64,8 @@ export default function ManualCardFormFields({
         />
       </div>
       <div>
-        <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('승인 금액 (원)')}</label>
-        <input 
+        <label htmlFor="manualcardformfields-input-3" className="block text-xs font-bold text-neutral-500 mb-1.5">{t('승인 금액 (원)')}</label>
+        <input id="manualcardformfields-input-3" 
           type="number" 
           value={amount} 
           onChange={(e) => handleAmountChange(Number(e.target.value))} 
@@ -78,8 +78,8 @@ export default function ManualCardFormFields({
       
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('공급가액')}</label>
-          <input 
+          <label htmlFor="manualcardformfields-input-4" className="block text-xs font-bold text-neutral-500 mb-1.5">{t('공급가액')}</label>
+          <input id="manualcardformfields-input-4" 
             type="number" 
             value={supplyValue} 
             onChange={(e) => setSupplyValue(Number(e.target.value) || 0)} 
@@ -87,8 +87,8 @@ export default function ManualCardFormFields({
           />
         </div>
         <div>
-          <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('부가세')}</label>
-          <input 
+          <label htmlFor="manualcardformfields-input-5" className="block text-xs font-bold text-neutral-500 mb-1.5">{t('부가세')}</label>
+          <input id="manualcardformfields-input-5" 
             type="number" 
             value={taxValue} 
             onChange={(e) => setTaxValue(Number(e.target.value) || 0)} 
@@ -99,8 +99,8 @@ export default function ManualCardFormFields({
 
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('매입세액 공제')}</label>
-          <select 
+          <label htmlFor="manualcardformfields-select-6" className="block text-xs font-bold text-neutral-500 mb-1.5">{t('매입세액 공제')}</label>
+          <select id="manualcardformfields-select-6" 
             value={deductibleStatus}
             onChange={(e) => setDeductibleStatus(e.target.value as 'DEDUCTIBLE' | 'NON_DEDUCTIBLE')}
             className="w-full bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl px-4 py-2.5 text-sm font-medium focus:ring-2 focus:ring-blue-500 outline-none transition appearance-none"
@@ -110,8 +110,8 @@ export default function ManualCardFormFields({
           </select>
         </div>
         <div>
-          <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('계정과목')}</label>
-          <select 
+          <label htmlFor="manualcardformfields-select-7" className="block text-xs font-bold text-neutral-500 mb-1.5">{t('계정과목')}</label>
+          <select id="manualcardformfields-select-7" 
             value={categoryRecommendation}
             onChange={(e) => setCategoryRecommendation(e.target.value)}
             className="w-full bg-neutral-50 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-xl px-4 py-2.5 text-sm font-medium focus:ring-2 focus:ring-blue-500 outline-none transition appearance-none"
@@ -127,8 +127,8 @@ export default function ManualCardFormFields({
       </div>
 
       <div>
-        <label className="block text-xs font-bold text-neutral-500 mb-1.5">{t('카드 번호 (선택)')}</label>
-        <input 
+        <label htmlFor="manualcardformfields-input-8" className="block text-xs font-bold text-neutral-500 mb-1.5">{t('카드 번호 (선택)')}</label>
+        <input id="manualcardformfields-input-8" 
           type="text" 
           value={cardNo} 
           onChange={(e) => setCardNo(e.target.value)} 

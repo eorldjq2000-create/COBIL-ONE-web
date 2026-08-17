@@ -159,7 +159,7 @@ export default function MeetingRoomPage({ params }: { params: Promise<{ meeting_
       {meeting.status === 'ongoing' && (
         <div className="bg-white dark:bg-neutral-900 border-t border-neutral-200 dark:border-neutral-800 p-4 shrink-0">
           <form onSubmit={handleSendMessage} className="flex items-end gap-2">
-            <label className="shrink-0 p-3 text-neutral-400 hover:text-blue-500 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl cursor-pointer transition-colors">
+            <label htmlFor="page-textarea-101" className="shrink-0 p-3 text-neutral-400 hover:text-blue-500 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl cursor-pointer transition-colors">
               <input 
                 type="file" 
                 accept="image/*" 
@@ -170,7 +170,7 @@ export default function MeetingRoomPage({ params }: { params: Promise<{ meeting_
             </label>
             
             <div className="flex-1 bg-neutral-100 dark:bg-neutral-800 rounded-2xl border border-transparent focus-within:border-blue-500 transition-colors overflow-hidden flex items-end">
-              <textarea
+              <textarea id="page-textarea-101"
                 value={newMessage}
                 onChange={(e) => setNewMessage(e.target.value)}
                 onKeyDown={(e) => {

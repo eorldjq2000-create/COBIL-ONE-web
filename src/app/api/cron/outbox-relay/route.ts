@@ -10,7 +10,7 @@ export const maxDuration = 60;
 export async function GET(request: NextRequest) {
   // 크론 트리거 전용 헤더 토큰 검증 수행
   const authHeader = request.headers.get("Authorization");
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET_TOKEN}`) {
+  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
     return NextResponse.json({ error: "Unauthorized scheduling call." }, { status: 401 });
   }
 

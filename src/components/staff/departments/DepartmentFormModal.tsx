@@ -46,9 +46,10 @@ export function DepartmentFormModal({
         <form onSubmit={onSubmit} className="space-y-4">
           {isCreateMode && (
             <div className="space-y-1">
-              <label className="text-xs font-bold text-neutral-600 dark:text-neutral-400">{t('소속 지점')}</label>
+              <label htmlFor="department-branch-input" className="text-xs font-bold text-neutral-600 dark:text-neutral-400">{t('소속 지점')}</label>
               {isBranchManager ? (
                 <input
+                  id="department-branch-input"
                   type="text"
                   disabled
                   value={appUser?.branch || '본사'}
@@ -56,6 +57,7 @@ export function DepartmentFormModal({
                 />
               ) : (
                 <select
+                  id="department-branch-input"
                   value={formValues.branch}
                   onChange={event => onChange('branch', event.target.value)}
                   className="w-full text-xs p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 font-medium"
@@ -66,8 +68,9 @@ export function DepartmentFormModal({
             </div>
           )}
           <div className="space-y-1">
-            <label className="text-xs font-bold text-neutral-600 dark:text-neutral-400">{t('부서/팀 명칭')}</label>
+            <label htmlFor="department-name-input" className="text-xs font-bold text-neutral-600 dark:text-neutral-400">{t('부서/팀 명칭')}</label>
             <input
+              id="department-name-input"
               type="text"
               required
               placeholder={isCreateMode ? t('예: 영업1팀, 개발팀, 인사재무팀') : undefined}
@@ -77,21 +80,21 @@ export function DepartmentFormModal({
             />
           </div>
           <div className="space-y-1">
-            <label className="text-xs font-bold text-neutral-600 dark:text-neutral-400">{t(isCreateMode ? '부서장 지정 (선택)' : '부서장 변경')}</label>
-            <select value={formValues.headUid} onChange={event => onChange('headUid', event.target.value)} className="w-full text-xs p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 font-medium">
+            <label htmlFor="department-head-select" className="text-xs font-bold text-neutral-600 dark:text-neutral-400">{t(isCreateMode ? '부서장 지정 (선택)' : '부서장 변경')}</label>
+            <select id="department-head-select" value={formValues.headUid} onChange={event => onChange('headUid', event.target.value)} className="w-full text-xs p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 font-medium">
               <option value="">-- {t('부서장 미지정')} --</option>
               {availableStaff.map(member => <option key={member.uid} value={member.uid}>{member.user_name} ({member.rank || '사원'})</option>)}
             </select>
           </div>
           <div className="space-y-1">
-            <label className="text-xs font-bold text-neutral-600 dark:text-neutral-400">{t(isCreateMode ? '담당 임원 지정 (선택)' : '담당 임원 변경')}</label>
-            <select value={formValues.executiveUid} onChange={event => onChange('executiveUid', event.target.value)} className="w-full text-xs p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 font-medium">
+            <label htmlFor="department-executive-select" className="text-xs font-bold text-neutral-600 dark:text-neutral-400">{t(isCreateMode ? '담당 임원 지정 (선택)' : '담당 임원 변경')}</label>
+            <select id="department-executive-select" value={formValues.executiveUid} onChange={event => onChange('executiveUid', event.target.value)} className="w-full text-xs p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 font-medium">
               <option value="">-- {t('미지정 (지점장/이사 이상 동적 판정)')} --</option>
               {availableStaff.map(member => <option key={member.uid} value={member.uid}>{member.user_name} ({member.rank || '사원'})</option>)}
             </select>
           </div>
           <div className="space-y-1.5 pt-1">
-            <label className="text-xs font-bold text-neutral-600 dark:text-neutral-400 block">{t('부서 허용 모듈 (쓰기 권한 근거)')}</label>
+            <span className="text-xs font-bold text-neutral-600 dark:text-neutral-400 block">{t('부서 허용 모듈 (쓰기 권한 근거)')}</span>
             <div className="grid grid-cols-2 gap-2 p-2.5 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/50">
               {MODULE_OPTIONS.map(module => (
                 <label key={module.key} className="flex items-center gap-2 text-xs cursor-pointer select-none">

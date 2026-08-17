@@ -86,8 +86,8 @@ export function NewClaimModal({
 
         <div className="space-y-4 mb-6">
           <div>
-            <label className="block text-xs font-semibold text-slate-400 mb-1.5">{t('발주서 번호')}</label>
-            <input
+            <label htmlFor="newclaimmodal-input-1" className="block text-xs font-semibold text-slate-400 mb-1.5">{t('발주서 번호')}</label>
+            <input id="newclaimmodal-input-1"
               type="text"
               value={orderNo}
               onChange={(e) => setOrderNo(e.target.value)}
@@ -96,8 +96,8 @@ export function NewClaimModal({
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-400 mb-1.5">{t('불량 자재명')}</label>
-            <input
+            <label htmlFor="newclaimmodal-input-2" className="block text-xs font-semibold text-slate-400 mb-1.5">{t('불량 자재명')}</label>
+            <input id="newclaimmodal-input-2"
               type="text"
               value={itemName}
               onChange={(e) => setItemName(e.target.value)}
@@ -106,8 +106,8 @@ export function NewClaimModal({
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-400 mb-1.5">{t('결함 수량')}</label>
-            <input
+            <label htmlFor="newclaimmodal-input-3" className="block text-xs font-semibold text-slate-400 mb-1.5">{t('결함 수량')}</label>
+            <input id="newclaimmodal-input-3"
               type="number"
               min={1}
               value={defectQty}
@@ -116,8 +116,8 @@ export function NewClaimModal({
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-400 mb-1.5">{t('구체적인 불량 사유')}</label>
-            <textarea
+            <label htmlFor="newclaimmodal-textarea-4" className="block text-xs font-semibold text-slate-400 mb-1.5">{t('구체적인 불량 사유')}</label>
+            <textarea id="newclaimmodal-textarea-4"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder={t('자재 크랙 결함 발생...')}

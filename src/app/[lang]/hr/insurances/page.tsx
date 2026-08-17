@@ -32,8 +32,8 @@ export default function HrInsurancesPage() {
         </header>
 
         <div className="p-5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl space-y-3">
-          <label className="block text-xs font-bold text-neutral-400">{t('월 과세 급여 입력 (원)')}</label>
-          <input
+          <label htmlFor="page-input-1" className="block text-xs font-bold text-neutral-400">{t('월 과세 급여 입력 (원)')}</label>
+          <input id="page-input-1"
             type="number"
             value={salaryInput}
             onChange={e => setSalaryInput(e.target.value)}

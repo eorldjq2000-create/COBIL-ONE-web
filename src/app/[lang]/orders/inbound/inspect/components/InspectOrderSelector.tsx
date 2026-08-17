@@ -30,10 +30,10 @@ export default function InspectOrderSelector({
   return (
     <div className="grid grid-cols-2 gap-4">
       <div>
-        <label className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">
+        <label htmlFor="inspectorderselector-select-1" className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">
           {t("구매 발주서(PO) 선택")}
         </label>
-        <select
+        <select id="inspectorderselector-select-1"
           value={selectedOrderId}
           onChange={(e) => onOrderChange(e.target.value)}
           className="w-full border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-xl px-4 py-2.5 text-sm"
@@ -50,12 +50,12 @@ export default function InspectOrderSelector({
       {/* 바코드 모의 입력 스캐너 */}
       <div>
         <form onSubmit={onBarcodeSubmit}>
-          <label className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2 flex items-center space-x-1">
+          <label htmlFor="inspectorderselector-input-101" className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2 flex items-center space-x-1">
             <Barcode className="w-4 h-4 text-indigo-500" />
             <span>{t("바코드 스캐너 모사 입력")}</span>
           </label>
           <div className="flex space-x-2">
-            <input
+            <input id="inspectorderselector-input-101"
               type="text"
               value={barcodeInput}
               onChange={(e) => onBarcodeInput(e.target.value)}

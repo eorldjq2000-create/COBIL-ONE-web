@@ -54,8 +54,8 @@ export default function TaskModal({
 
         <form onSubmit={onSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-neutral-600 dark:text-neutral-400 mb-1">{t('Task 업무 제목')}</label>
-            <input
+            <label htmlFor="taskmodal-input-1" className="block text-xs font-bold text-neutral-600 dark:text-neutral-400 mb-1">{t('Task 업무 제목')}</label>
+            <input id="taskmodal-input-1"
               type="text"
               required
               value={newTitle}
@@ -66,8 +66,8 @@ export default function TaskModal({
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-neutral-600 dark:text-neutral-400 mb-1">{t('담당자')}</label>
-            <input
+            <label htmlFor="taskmodal-input-2" className="block text-xs font-bold text-neutral-600 dark:text-neutral-400 mb-1">{t('담당자')}</label>
+            <input id="taskmodal-input-2"
               type="text"
               value={newAssignee}
               onChange={(e) => setNewAssignee(e.target.value)}
@@ -77,8 +77,8 @@ export default function TaskModal({
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-neutral-600 dark:text-neutral-400 mb-1">{t('담당 지점')}</label>
-            <select 
+            <label htmlFor="taskmodal-select-3" className="block text-xs font-bold text-neutral-600 dark:text-neutral-400 mb-1">{t('담당 지점')}</label>
+            <select id="taskmodal-select-3" 
               value={newBranchId} 
               onChange={(e) => setNewBranchId && setNewBranchId(e.target.value)} 
               className="w-full px-3 py-2 text-sm bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -91,8 +91,8 @@ export default function TaskModal({
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-neutral-600 dark:text-neutral-400 mb-1">{t('마감 일자')}</label>
-            <input
+            <label htmlFor="taskmodal-input-4" className="block text-xs font-bold text-neutral-600 dark:text-neutral-400 mb-1">{t('마감 일자')}</label>
+            <input id="taskmodal-input-4"
               type="date"
               value={newDueDate}
               onChange={(e) => setNewDueDate(e.target.value)}

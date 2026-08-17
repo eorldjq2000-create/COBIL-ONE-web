@@ -98,8 +98,9 @@ export default function ForgotPassword() {
 
         <form onSubmit={handleResetPassword} className="space-y-4">
           <div className="space-y-1">
-            <label className="text-sm font-semibold text-neutral-700 dark:text-neutral-300 ml-1">{t('이메일 주소')}</label>
+            <label htmlFor="forgot-email" className="text-sm font-semibold text-neutral-700 dark:text-neutral-300 ml-1">{t('이메일 주소')}</label>
             <input
+              id="forgot-email"
               type="email"
               placeholder="example@company.com"
               value={email}

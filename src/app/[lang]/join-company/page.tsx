@@ -102,9 +102,10 @@ export default function JoinCompanyPage() {
 
         <form onSubmit={handleJoin} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
+            <label htmlFor="join-company-code" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
               {t('회사 식별 코드 (8자리)')}</label>
             <input
+              id="join-company-code"
               type="text"
               required
               maxLength={8}

@@ -75,7 +75,9 @@ export default function AuditLogsPage() {
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `AuditLogs_${appUser?.company_code}_${new Date().toISOString().split('T')[0]}.xlsx`;
+      const now = new Date();
+      const kstDateStr = new Date(now.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      a.download = `AuditLogs_${appUser?.company_code}_${kstDateStr}.xlsx`;
       a.click();
       window.URL.revokeObjectURL(url);
     } catch (err) {

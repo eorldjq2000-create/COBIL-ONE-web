@@ -135,8 +135,8 @@ function AuthActionContent() {
 
       <form onSubmit={handleResetPassword} className="space-y-5">
         <div className="space-y-1">
-          <label className="text-sm font-bold text-neutral-700 dark:text-neutral-300 ml-1">{t('새 비밀번호')}</label>
-          <input
+          <label htmlFor="page-input-1" className="text-sm font-bold text-neutral-700 dark:text-neutral-300 ml-1">{t('새 비밀번호')}</label>
+          <input id="page-input-1"
             type="password"
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
@@ -148,8 +148,8 @@ function AuthActionContent() {
         </div>
 
         <div className="space-y-1">
-          <label className="text-sm font-bold text-neutral-700 dark:text-neutral-300 ml-1">{t('새 비밀번호 확인')}</label>
-          <input
+          <label htmlFor="page-input-2" className="text-sm font-bold text-neutral-700 dark:text-neutral-300 ml-1">{t('새 비밀번호 확인')}</label>
+          <input id="page-input-2"
             type="password"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}

@@ -122,10 +122,10 @@ export default function BarcodeActionForm({
 
       {/* Quantity Output */}
       <div>
-        <label className="block text-sm font-bold text-neutral-700 dark:text-neutral-300 mb-2">
+        <label htmlFor="barcodeactionform-input-1" className="block text-sm font-bold text-neutral-700 dark:text-neutral-300 mb-2">
           {actionType === 'add' ? '입고 수량 (자동 계산)' : '출고 수량 (자동 계산)'}
         </label>
-        <input 
+        <input id="barcodeactionform-input-1" 
           type="number" 
           readOnly
           required
