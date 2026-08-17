@@ -69,7 +69,7 @@ describe('POST /api/finance/fallback - Validation & Error Guards', () => {
     mocks.verifyUser.mockResolvedValue({ status: 401, error: 'Unauthorized' });
 
     const formData = new FormData();
-    const file = createMockExcelFile([{ 거래일시: '2026-08-16', 적요: '입금', 입금액: 1000 }]);
+    const file = await createMockExcelFile([{ 거래일시: '2026-08-16', 적요: '입금', 입금액: 1000 }]);
     formData.append('file', file);
     formData.append('provider', 'KB_BANK');
     formData.append('channelType', 'MANUAL_BANK');
@@ -87,7 +87,7 @@ describe('POST /api/finance/fallback - Validation & Error Guards', () => {
     mocks.checkWritePermission.mockResolvedValue(false);
 
     const formData = new FormData();
-    const file = createMockExcelFile([{ 거래일시: '2026-08-16', 적요: '입금', 입금액: 1000 }]);
+    const file = await createMockExcelFile([{ 거래일시: '2026-08-16', 적요: '입금', 입금액: 1000 }]);
     formData.append('file', file);
     formData.append('provider', 'KB_BANK');
     formData.append('channelType', 'MANUAL_BANK');
@@ -130,7 +130,7 @@ describe('POST /api/finance/fallback - Validation & Error Guards', () => {
     });
     mockHashDocGet.mockResolvedValue({ exists: true });
 
-    const file = createMockExcelFile([{ 거래일시: '2026-08-16', 적요: '입금', 입금액: 1000 }]);
+    const file = await createMockExcelFile([{ 거래일시: '2026-08-16', 적요: '입금', 입금액: 1000 }]);
     const formData = new FormData();
     formData.append('file', file);
     formData.append('provider', 'KB_BANK');
@@ -149,7 +149,7 @@ describe('POST /api/finance/fallback - Validation & Error Guards', () => {
       userData: { company_code: 'COMP_001', role: 'admin' },
     });
 
-    const emptyFile = createMockExcelFile([{ 무관한컬럼: '무관한값' }], 'empty.xlsx');
+    const emptyFile = await createMockExcelFile([{ 무관한컬럼: '무관한값' }], 'empty.xlsx');
     const formData = new FormData();
     formData.append('file', emptyFile);
     formData.append('provider', 'KB_BANK');
@@ -175,7 +175,7 @@ describe('POST /api/finance/fallback - Validation & Error Guards', () => {
       userData: { company_code: 'COMP_001', role: 'admin' },
     });
 
-    const emptyFile = createMockExcelFile([{ 아무내용: '123' }], 'bad.xlsx');
+    const emptyFile = await createMockExcelFile([{ 아무내용: '123' }], 'bad.xlsx');
     const formData = new FormData();
     formData.append('file', emptyFile);
     formData.append('provider', 'HOMETAX');

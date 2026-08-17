@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
+import { worksheetToJson } from "@/lib/excel/exceljsRead";
 import { FieldValue } from "firebase-admin/firestore";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { verifyUser } from "@/lib/api-auth";
@@ -62,19 +63,20 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: magicError }, { status: 400 });
     }
 
-    const workbook = XLSX.read(buffer, { type: "buffer" });
-    if (!workbook.SheetNames || workbook.SheetNames.length === 0) {
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(buffer as any);
+    if (!workbook.worksheets || workbook.worksheets.length === 0) {
       return NextResponse.json({ success: false, error: "엑셀 시트를 찾을 수 없습니다." }, { status: 400 });
     }
-    if (workbook.SheetNames.length > MAX_SHEETS) {
+    if (workbook.worksheets.length > MAX_SHEETS) {
       return NextResponse.json(
         { success: false, error: `과도한 시트 개수입니다 (최대 ${MAX_SHEETS}개 허용).` },
         { status: 400 }
       );
     }
 
-    const worksheet = workbook.Sheets[workbook.SheetNames[0]];
-    const jsonData = XLSX.utils.sheet_to_json<ExcelInventoryRow>(worksheet);
+    const worksheet = workbook.worksheets[0];
+    const jsonData = worksheetToJson<ExcelInventoryRow>(worksheet);
 
     if (!jsonData || jsonData.length === 0) {
       return NextResponse.json({ success: false, error: "엑셀 파일에 데이터가 없습니다." }, { status: 400 });

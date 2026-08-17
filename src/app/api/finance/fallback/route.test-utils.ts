@@ -1,12 +1,23 @@
-import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
 import { NextRequest } from 'next/server';
 
-export function createMockExcelFile(rows: any[], filename = 'bank.xlsx'): File {
-  const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.json_to_sheet(rows);
-  XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
-  const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
-  return new File([buf], filename, {
+export async function createMockExcelFile(rows: any[], filename = 'bank.xlsx'): Promise<File> {
+  const workbook = new ExcelJS.Workbook();
+  const worksheet = workbook.addWorksheet('Sheet1');
+  if (rows.length > 0) {
+    const allKeys: string[] = Array.from(
+      rows.reduce((set: Set<string>, row) => {
+        Object.keys(row).forEach((k) => set.add(k));
+        return set;
+      }, new Set<string>())
+    );
+    worksheet.addRow(allKeys);
+    rows.forEach((row) => {
+      worksheet.addRow(allKeys.map((k) => (row[k] !== undefined ? row[k] : '')));
+    });
+  }
+  const buffer = await workbook.xlsx.writeBuffer();
+  return new File([buffer as any], filename, {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   });
 }

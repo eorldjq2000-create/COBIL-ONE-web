@@ -73,7 +73,7 @@ describe('POST /api/finance/fallback - Success Cases', () => {
     });
     mocks.checkWritePermission.mockResolvedValue(true);
 
-    const validFile = createMockExcelFile([
+    const validFile = await createMockExcelFile([
       { 거래일시: '2026-08-16', 적요: '거래처 결제대금', 입금액: 5000000, 출금액: 0 },
       { 거래일시: '2026-08-16', 적요: '서버 호스팅비', 입금액: 0, 출금액: 150000 },
     ]);
@@ -100,7 +100,7 @@ describe('POST /api/finance/fallback - Success Cases', () => {
     });
     mocks.checkWritePermission.mockResolvedValue(true);
 
-    const validFile = createMockExcelFile([
+    const validFile = await createMockExcelFile([
       { 승인일시: '2026-08-16 12:30:00', 가맹점명: '스타벅스', 승인금액: 15000, 카드번호: '9411-****-****-1234' },
     ]);
 
@@ -124,7 +124,7 @@ describe('POST /api/finance/fallback - Success Cases', () => {
     });
     mocks.checkWritePermission.mockResolvedValue(true);
 
-    const validFile = createMockExcelFile([
+    const validFile = await createMockExcelFile([
       { 작성일자: '2026-08-16', 공급받는자상호: '(주)코빌원', 공급가액: 1000000, 세액: 100000, 구분: '매입' },
     ]);
 

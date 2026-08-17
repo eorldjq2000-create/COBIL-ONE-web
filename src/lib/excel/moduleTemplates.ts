@@ -1,5 +1,6 @@
 import { toast } from "sonner";
 import { loadExcelJsEngine } from "./excelEngine";
+import { worksheetToJson } from "./exceljsRead";
 
 export const parseExcelFile = async (e: React.ChangeEvent<HTMLInputElement>): Promise<any[]> => {
   return new Promise((resolve, reject) => {
@@ -11,19 +12,22 @@ export const parseExcelFile = async (e: React.ChangeEvent<HTMLInputElement>): Pr
     const reader = new FileReader();
     reader.onload = async (evt) => {
       try {
-        const bstr = evt.target?.result;
-        const XLSX = await import("xlsx");
-        const wb = XLSX.read(bstr, { type: "binary" });
-        const wsname = wb.SheetNames[0];
-        const ws = wb.Sheets[wsname];
-        const data = XLSX.utils.sheet_to_json(ws);
+        const arrayBuffer = evt.target?.result;
+        if (!arrayBuffer || !(arrayBuffer instanceof ArrayBuffer)) {
+          throw new Error("파일 읽기 실패");
+        }
+        const ExcelJS = await loadExcelJsEngine("excel-load-module");
+        const wb = new ExcelJS.Workbook();
+        await wb.xlsx.load(arrayBuffer);
+        const worksheet = wb.worksheets[0];
+        const data = worksheet ? worksheetToJson(worksheet) : [];
         resolve(data);
       } catch (err) {
         reject(err);
       }
     };
     reader.onerror = (err) => reject(err);
-    reader.readAsBinaryString(file);
+    reader.readAsArrayBuffer(file);
     
     // 파일 인풋 초기화
     e.target.value = '';

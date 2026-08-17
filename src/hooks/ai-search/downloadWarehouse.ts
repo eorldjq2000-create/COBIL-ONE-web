@@ -1,6 +1,20 @@
 import { collection, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { toast } from "sonner";
+import { loadExcelJsEngine } from "@/lib/excel/excelEngine";
+
+async function saveExcelFile(workbook: any, fileName: string) {
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  window.URL.revokeObjectURL(url);
+}
 
 export async function exportWarehouseData(
   cc: string,
@@ -10,28 +24,43 @@ export async function exportWarehouseData(
 ) {
   setIsExporting(listId);
   try {
-    const XLSX = await import("xlsx");
     const snap = await getDocs(collection(db, "Companies", cc, "Lists", listId, "Items"));
-    const items = snap.docs.map((doc) => {
-      const d = doc.data();
-      return {
-        "자재 ID": doc.id,
-        "자재명": d.item_name || "",
-        "현재고": d.quantity || 0,
-        "안전재고": d.safety_stock || 0,
-        "단위": d.unit || "개",
-        "위치/구역": d.location || "",
-        "최종수정": d.updated_at ? new Date(d.updated_at.seconds * 1000).toLocaleString() : "",
-      };
-    });
-    if (items.length === 0) {
+    if (snap.empty) {
       toast.error(`"${listName}" 창고에 자재 데이터가 없습니다.`);
       return;
     }
-    const ws = XLSX.utils.json_to_sheet(items);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "자재목록");
-    XLSX.writeFile(wb, `[자재백업]_${listName}_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    const headers = [
+      "자재 ID",
+      "자재명",
+      "현재고",
+      "안전재고",
+      "단위",
+      "위치/구역",
+      "최종수정",
+    ];
+    const rows = snap.docs.map((doc) => {
+      const d = doc.data();
+      return [
+        doc.id,
+        d.item_name || "",
+        d.quantity || 0,
+        d.safety_stock || 0,
+        d.unit || "개",
+        d.location || "",
+        d.updated_at ? new Date(d.updated_at.seconds * 1000).toLocaleString() : "",
+      ];
+    });
+
+    const ExcelJS = await loadExcelJsEngine("excel-export-wh");
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("자재목록");
+    worksheet.addRow(headers);
+    worksheet.addRows(rows);
+
+    await saveExcelFile(
+      workbook,
+      `[자재백업]_${listName}_${new Date().toISOString().slice(0, 10)}.xlsx`
+    );
     toast.success(`"${listName}" 자재 내역 엑셀 다운로드 완료!`);
   } catch (e) {
     console.error(e);
@@ -49,29 +78,46 @@ export async function exportAllWarehousesData(
   if (targetLists.length === 0) return;
   setIsExporting("all_warehouses");
   try {
-    const XLSX = await import("xlsx");
-    const workbook = XLSX.utils.book_new();
+    const ExcelJS = await loadExcelJsEngine("excel-export-all-wh");
+    const workbook = new ExcelJS.Workbook();
     for (const l of targetLists) {
       const snap = await getDocs(collection(db, "Companies", cc, "Lists", l.list_id, "Items"));
-      const items = snap.docs.map((doc) => {
-        const d = doc.data();
-        return {
-          "자재 ID": doc.id,
-          "자재명": d.item_name || "",
-          "현재고": d.quantity || 0,
-          "안전재고": d.safety_stock || 0,
-          "단위": d.unit || "개",
-          "위치/구역": d.location || "",
-          "최종수정": d.updated_at ? new Date(d.updated_at.seconds * 1000).toLocaleString() : "",
-        };
-      });
-      XLSX.utils.book_append_sheet(
-        workbook,
-        XLSX.utils.json_to_sheet(items.length > 0 ? items : [{ "자재 ID": "데이터 없음" }]),
-        l.list_name.slice(0, 30)
-      );
+      const sheetName = (l.list_name || "Sheet").slice(0, 30);
+      const worksheet = workbook.addWorksheet(sheetName);
+
+      if (snap.empty) {
+        worksheet.addRow(["자재 ID"]);
+        worksheet.addRow(["데이터 없음"]);
+      } else {
+        const headers = [
+          "자재 ID",
+          "자재명",
+          "현재고",
+          "안전재고",
+          "단위",
+          "위치/구역",
+          "최종수정",
+        ];
+        const rows = snap.docs.map((doc) => {
+          const d = doc.data();
+          return [
+            doc.id,
+            d.item_name || "",
+            d.quantity || 0,
+            d.safety_stock || 0,
+            d.unit || "개",
+            d.location || "",
+            d.updated_at ? new Date(d.updated_at.seconds * 1000).toLocaleString() : "",
+          ];
+        });
+        worksheet.addRow(headers);
+        worksheet.addRows(rows);
+      }
     }
-    XLSX.writeFile(workbook, `[전체창고통합백업]_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    await saveExcelFile(
+      workbook,
+      `[전체창고통합백업]_${new Date().toISOString().slice(0, 10)}.xlsx`
+    );
     toast.success("전체 창고 자재 내역 통합 엑셀 다운로드 완료!");
   } catch (e) {
     console.error(e);

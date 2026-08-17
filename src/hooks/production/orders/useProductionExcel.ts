@@ -1,5 +1,6 @@
 import { toast } from 'sonner'
 import { parseExcelFile } from '@/lib/excelUtils'
+import { loadExcelJsEngine } from '@/lib/excel/excelEngine'
 
 interface UseProductionExcelProps {
   orders: any[]
@@ -62,19 +63,31 @@ export function useProductionExcel({
   }
 
   const downloadOrdersExcel = async () => {
-    const XLSX = await import('xlsx')
-    const rows = orders.map(o => ({
-      제품명: o.product_name,
-      '생산라인/창고': o.warehouse_name || '미지정',
-      계획수량: o.planned_qty,
-      계획일: o.planned_date,
-      상태: STATUS_MAP[o.status] || o.status,
-      메모: o.memo || '',
-    }))
-    const ws = XLSX.utils.json_to_sheet(rows)
-    const wb = XLSX.utils.book_new()
-    XLSX.utils.book_append_sheet(wb, ws, '생산지시')
-    XLSX.writeFile(wb, `생산지시_${new Date().toISOString().slice(0,10)}.xlsx`)
+    const ExcelJS = await loadExcelJsEngine('excel-load-prod-orders')
+    const workbook = new ExcelJS.Workbook()
+    const worksheet = workbook.addWorksheet('생산지시')
+    const headers = ['제품명', '생산라인/창고', '계획수량', '계획일', '상태', '메모']
+    worksheet.addRow(headers)
+    const rows = orders.map(o => [
+      o.product_name,
+      o.warehouse_name || '미지정',
+      o.planned_qty,
+      o.planned_date,
+      STATUS_MAP[o.status] || o.status,
+      o.memo || '',
+    ])
+    worksheet.addRows(rows)
+
+    const buffer = await workbook.xlsx.writeBuffer()
+    const blob = new Blob([buffer], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    })
+    const url = window.URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `생산지시_${new Date().toISOString().slice(0, 10)}.xlsx`
+    a.click()
+    window.URL.revokeObjectURL(url)
     toast.success('엑셀 파일이 다운로드되었습니다.')
   }
 

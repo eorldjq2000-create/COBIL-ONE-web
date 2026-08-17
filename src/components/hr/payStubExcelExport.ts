@@ -1,3 +1,5 @@
+import { loadExcelJsEngine } from '@/lib/excel/excelEngine';
+
 export interface PayStubExcelData {
   payroll: any;
   companyName: string;
@@ -27,7 +29,10 @@ export interface PayStubExcelData {
 }
 
 export async function exportPayStubToExcel(data: PayStubExcelData) {
-  const XLSX = await import('xlsx');
+  const ExcelJS = await loadExcelJsEngine("excel-load-paystub");
+  const workbook = new ExcelJS.Workbook();
+  const worksheet = workbook.addWorksheet('급여명세서');
+
   const wsData: any[][] = [];
   wsData.push(['급여명세서']);
   wsData.push([]);
@@ -85,8 +90,14 @@ export async function exportPayStubToExcel(data: PayStubExcelData) {
     `휴일근로시간 * 통상시급${data.isFive ? ' * 1.5' : ''}`,
   ]);
 
-  const ws = XLSX.utils.aoa_to_sheet(wsData);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, '급여명세서');
-  XLSX.writeFile(wb, `급여명세서_${data.payroll.employee_name}_${data.payroll.month}.xlsx`);
+  worksheet.addRows(wsData);
+
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `급여명세서_${data.payroll.employee_name}_${data.payroll.month}.xlsx`;
+  a.click();
+  window.URL.revokeObjectURL(url);
 }

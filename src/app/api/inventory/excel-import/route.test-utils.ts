@@ -1,23 +1,35 @@
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
 
-export function createMockExcelFile(rows: any[], filename = "test.xlsx") {
-  const ws = XLSX.utils.json_to_sheet(rows);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "Sheet1");
-  const buffer = XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
-  return new File([buffer], filename, {
+export async function createMockExcelFile(rows: any[], filename = "test.xlsx"): Promise<File> {
+  const workbook = new ExcelJS.Workbook();
+  const worksheet = workbook.addWorksheet("Sheet1");
+  if (rows.length > 0) {
+    const allKeys: string[] = Array.from(
+      rows.reduce((set: Set<string>, row) => {
+        Object.keys(row).forEach((k) => set.add(k));
+        return set;
+      }, new Set<string>())
+    );
+    worksheet.addRow(allKeys);
+    rows.forEach((row) => {
+      worksheet.addRow(allKeys.map((k) => (row[k] !== undefined ? row[k] : "")));
+    });
+  }
+  const buffer = await workbook.xlsx.writeBuffer();
+  return new File([buffer as any], filename, {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   });
 }
 
-export function createMockExcelFileWithSheets(sheetCount: number, filename = "test.xlsx") {
-  const wb = XLSX.utils.book_new();
+export async function createMockExcelFileWithSheets(sheetCount: number, filename = "test.xlsx"): Promise<File> {
+  const workbook = new ExcelJS.Workbook();
   for (let i = 0; i < sheetCount; i++) {
-    const ws = XLSX.utils.json_to_sheet([{ 자재명: `자재_${i}` }]);
-    XLSX.utils.book_append_sheet(wb, ws, `Sheet${i + 1}`);
+    const worksheet = workbook.addWorksheet(`Sheet${i + 1}`);
+    worksheet.addRow(["자재명"]);
+    worksheet.addRow([`자재_${i}`]);
   }
-  const buffer = XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
-  return new File([buffer], filename, {
+  const buffer = await workbook.xlsx.writeBuffer();
+  return new File([buffer as any], filename, {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   });
 }
