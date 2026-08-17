@@ -3,6 +3,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
+export const version = '2026.08.18-v1';
 
 export async function GET() {
   const startTime = Date.now();
