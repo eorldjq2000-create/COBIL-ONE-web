@@ -2,7 +2,7 @@ import { db } from '@/lib/firebaseAdmin';
 import { parseCardExcelRow } from '@/lib/excelParser';
 import ExcelJS from 'exceljs';
 import { worksheetToJson } from '@/lib/excel/exceljsRead';
-import { MAX_ROWS, MAX_SHEETS, BATCH_CHUNK_SIZE } from '../types';
+import { MAX_ROWS, MAX_SHEETS, BATCH_CHUNK_SIZE, FallbackProcessingError } from '../types';
 
 export async function processCardFallback({
   userCompanyCode,
@@ -39,6 +39,8 @@ export async function processCardFallback({
   let parsedCount = 0;
   let batch = db.batch();
   let opCount = 0;
+  let committedCount = 0;
+  let committedBatches = 0;
 
   for (const row of jsonRows) {
     const parsed = parseCardExcelRow(row);
@@ -63,14 +65,36 @@ export async function processCardFallback({
       parsedCount++;
 
       if (opCount % BATCH_CHUNK_SIZE === 0) {
-        await batch.commit();
-        batch = db.batch();
+        try {
+          await batch.commit();
+          committedBatches++;
+          committedCount = opCount;
+          batch = db.batch();
+        } catch (commitErr: any) {
+          throw new FallbackProcessingError(
+            `청크 #${committedBatches + 1} 커밋 실패: ${commitErr.message || commitErr} (${committedBatches}개 청크, ${committedCount}건 커밋 후 실패, 부분 반영됨)`,
+            committedCount,
+            committedBatches,
+            parsedCount
+          );
+        }
       }
     }
   }
 
   if (opCount % BATCH_CHUNK_SIZE !== 0) {
-    await batch.commit();
+    try {
+      await batch.commit();
+      committedBatches++;
+      committedCount = opCount;
+    } catch (commitErr: any) {
+      throw new FallbackProcessingError(
+        `마지막 청크 #${committedBatches + 1} 커밋 실패: ${commitErr.message || commitErr} (${committedBatches}개 청크, ${committedCount}건 커밋 후 실패, 부분 반영됨)`,
+        committedCount,
+        committedBatches,
+        parsedCount
+      );
+    }
   }
 
   if (parsedCount === 0) {

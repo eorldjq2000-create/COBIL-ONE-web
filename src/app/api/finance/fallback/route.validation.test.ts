@@ -21,7 +21,7 @@ let mockDb: any;
 let mockBatch: any;
 let mockHashDocGet: any;
 let mockHashDocSet: any;
-let mockTxDocSet: any;
+let mockTxSet: any;
 
 vi.mock('@/lib/firebaseAdmin', () => ({
   get db() {
@@ -42,10 +42,16 @@ describe('POST /api/finance/fallback - Validation & Error Guards', () => {
 
     mockHashDocGet = vi.fn().mockResolvedValue({ exists: false });
     mockHashDocSet = vi.fn().mockResolvedValue(undefined);
-    mockTxDocSet = vi.fn().mockResolvedValue(undefined);
+    mockTxSet = vi.fn().mockResolvedValue(undefined);
 
     mockDb = {
       batch: vi.fn().mockReturnValue(mockBatch),
+      runTransaction: vi.fn().mockImplementation(async (callback: any) => {
+        return await callback({
+          get: mockHashDocGet,
+          set: mockTxSet,
+        });
+      }),
       collection: vi.fn().mockImplementation((colName: string) => ({
         doc: vi.fn().mockImplementation((docId: string) => ({
           id: docId,
@@ -122,7 +128,7 @@ describe('POST /api/finance/fallback - Validation & Error Guards', () => {
     expect(mocks.recordRejectedAuditLog).toHaveBeenCalled();
   });
 
-  it('409 반환: 이미 처리된 중복 파일 (Idempotent_Hashes 존재)', async () => {
+  it('409 반환: 이미 처리된 중복 파일 (Idempotent_Hashes 존재 시 R2 업로드 방어 및 즉시 409 반환)', async () => {
     mocks.verifyUser.mockResolvedValue({
       status: 200,
       uid: 'admin-user',
@@ -140,6 +146,32 @@ describe('POST /api/finance/fallback - Validation & Error Guards', () => {
     expect(res.status).toBe(409);
     const body = await res.json();
     expect(body.error).toContain('중복 감지');
+    expect(mocks.uploadToR2Storage).not.toHaveBeenCalled();
+  });
+
+  it('500 반환: R2 스토리지 업로드 실패 시 status: FAILED 기록 및 거부 감사로그 기록', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      status: 200,
+      uid: 'admin-user',
+      userData: { company_code: 'COMP_001', role: 'admin' },
+    });
+    mocks.uploadToR2Storage.mockRejectedValue(new Error('S3 network error'));
+
+    const file = await createMockExcelFile([{ 거래일시: '2026-08-16', 적요: '입금', 입금액: 1000 }]);
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('provider', 'KB_BANK');
+    formData.append('channelType', 'MANUAL_BANK');
+
+    const res = await POST(createRequest(formData));
+    expect(res.status).toBe(500);
+    const body = await res.json();
+    expect(body.error).toContain('R2 WORM 스토리지 적재 실패');
+    expect(mockHashDocSet).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'FAILED' }),
+      { merge: true }
+    );
+    expect(mocks.recordRejectedAuditLog).toHaveBeenCalled();
   });
 
   it('422 반환: 파싱 가능한 거래 데이터가 0건인 경우 가짜 데이터 미생성 및 REJECTED 감사로그 기록', async () => {
@@ -159,6 +191,10 @@ describe('POST /api/finance/fallback - Validation & Error Guards', () => {
     expect(res.status).toBe(422);
     const body = await res.json();
     expect(body.error).toContain('PARSE_EMPTY');
+    expect(mockHashDocSet).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'FAILED' }),
+      { merge: true }
+    );
     expect(mocks.recordRejectedAuditLog).toHaveBeenCalledWith(
       expect.objectContaining({
         reason: expect.stringContaining('PARSE_EMPTY'),
@@ -187,4 +223,54 @@ describe('POST /api/finance/fallback - Validation & Error Guards', () => {
     expect(body.error).toContain('PARSE_EMPTY');
     expect(mockBatch.commit).not.toHaveBeenCalled();
   });
+
+  it('422 반환: 대용량 청크 처리 중 일부 커밋 후 실패 시 부분 반영 관측성 기록', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      status: 200,
+      uid: 'admin-user',
+      userData: { company_code: 'COMP_001', role: 'admin' },
+    });
+
+    // 450 rows -> 1st chunk (400) succeeds, 2nd chunk (50) fails
+    const rows = Array.from({ length: 450 }, (_, i) => ({
+      거래일시: `2026-08-16 10:${String(i % 60).padStart(2, '0')}:00`,
+      적요: `거래_${i}`,
+      입금액: 1000 + i,
+      출금액: 0,
+    }));
+
+    let callCount = 0;
+    mockBatch.commit.mockImplementation(async () => {
+      callCount++;
+      if (callCount === 2) {
+        throw new Error('Firestore timeout on chunk 2');
+      }
+    });
+
+    const file = await createMockExcelFile(rows, 'bank_large.xlsx');
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('provider', 'KB_BANK');
+    formData.append('channelType', 'MANUAL_BANK');
+
+    const res = await POST(createRequest(formData));
+    expect(res.status).toBe(422);
+    const body = await res.json();
+    expect(body.error).toContain('부분 반영됨');
+    expect(body.error).toContain('400건 커밋 후 실패');
+    expect(mockHashDocSet).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: 'FAILED',
+        committedCount: 400,
+        committedBatches: 1,
+      }),
+      { merge: true }
+    );
+    expect(mocks.recordRejectedAuditLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reason: expect.stringContaining('부분 반영됨'),
+      })
+    );
+  });
 });
+

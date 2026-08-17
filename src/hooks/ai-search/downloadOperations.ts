@@ -2,19 +2,7 @@ import { collection, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { toast } from "sonner";
 import { loadExcelJsEngine } from "@/lib/excel/excelEngine";
-
-async function saveExcelFile(workbook: any, fileName: string) {
-  const buffer = await workbook.xlsx.writeBuffer();
-  const blob = new Blob([buffer], {
-    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  });
-  const url = window.URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = fileName;
-  a.click();
-  window.URL.revokeObjectURL(url);
-}
+import { downloadWorkbook } from "@/lib/excel/downloadWorkbook";
 
 export async function exportSalesOrdersData(
   cc: string,
@@ -63,7 +51,7 @@ export async function exportSalesOrdersData(
     worksheet.addRow(headers);
     worksheet.addRows(rows);
 
-    await saveExcelFile(workbook, `[영업백업]_주문_수발주현황.xlsx`);
+    await downloadWorkbook(workbook, `[영업백업]_주문_수발주현황.xlsx`);
     toast.success("수발주현황 다운로드 완료!");
   } catch (e) {
     console.error(e);
@@ -110,7 +98,7 @@ export async function exportProductionOrdersData(
     worksheet.addRow(headers);
     worksheet.addRows(rows);
 
-    await saveExcelFile(workbook, `[생산백업]_생산지시현황.xlsx`);
+    await downloadWorkbook(workbook, `[생산백업]_생산지시현황.xlsx`);
     toast.success("생산지시현황 다운로드 완료!");
   } catch (e) {
     console.error(e);
@@ -148,7 +136,7 @@ export async function exportBOMData(
     worksheet.addRow(headers);
     worksheet.addRows(rows);
 
-    await saveExcelFile(workbook, `[생산백업]_BOM목록.xlsx`);
+    await downloadWorkbook(workbook, `[생산백업]_BOM목록.xlsx`);
     toast.success("BOM 목록 다운로드 완료!");
   } catch (e) {
     console.error(e);
@@ -195,7 +183,7 @@ export async function exportClientsData(
     worksheet.addRow(headers);
     worksheet.addRows(rows);
 
-    await saveExcelFile(workbook, `[마스터백업]_거래처목록.xlsx`);
+    await downloadWorkbook(workbook, `[마스터백업]_거래처목록.xlsx`);
     toast.success("거래처 목록 다운로드 완료!");
   } catch (e) {
     console.error(e);

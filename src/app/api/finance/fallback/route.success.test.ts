@@ -21,7 +21,7 @@ let mockDb: any;
 let mockBatch: any;
 let mockHashDocGet: any;
 let mockHashDocSet: any;
-let mockTxDocSet: any;
+let mockTxSet: any;
 
 vi.mock('@/lib/firebaseAdmin', () => ({
   get db() {
@@ -42,10 +42,16 @@ describe('POST /api/finance/fallback - Success Cases', () => {
 
     mockHashDocGet = vi.fn().mockResolvedValue({ exists: false });
     mockHashDocSet = vi.fn().mockResolvedValue(undefined);
-    mockTxDocSet = vi.fn().mockResolvedValue(undefined);
+    mockTxSet = vi.fn().mockResolvedValue(undefined);
 
     mockDb = {
       batch: vi.fn().mockReturnValue(mockBatch),
+      runTransaction: vi.fn().mockImplementation(async (callback: any) => {
+        return await callback({
+          get: mockHashDocGet,
+          set: mockTxSet,
+        });
+      }),
       collection: vi.fn().mockImplementation((colName: string) => ({
         doc: vi.fn().mockImplementation((docId: string) => ({
           id: docId,
@@ -87,8 +93,16 @@ describe('POST /api/finance/fallback - Success Cases', () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.success).toBe(true);
+    expect(mockTxSet).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ status: 'PENDING' })
+    );
     expect(mocks.uploadToR2Storage).toHaveBeenCalled();
     expect(mockBatch.commit).toHaveBeenCalled();
+    expect(mockHashDocSet).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'COMPLETED' }),
+      { merge: true }
+    );
     expect(mocks.recordSuccessAuditLog).toHaveBeenCalled();
   });
 
@@ -114,6 +128,10 @@ describe('POST /api/finance/fallback - Success Cases', () => {
     const body = await res.json();
     expect(body.success).toBe(true);
     expect(mockBatch.commit).toHaveBeenCalled();
+    expect(mockHashDocSet).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'COMPLETED' }),
+      { merge: true }
+    );
   });
 
   it('200 성공: 유효한 세금계산서 명세서 정상 처리 (MANUAL_VAT)', async () => {
@@ -138,5 +156,9 @@ describe('POST /api/finance/fallback - Success Cases', () => {
     const body = await res.json();
     expect(body.success).toBe(true);
     expect(mockBatch.commit).toHaveBeenCalled();
+    expect(mockHashDocSet).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'COMPLETED' }),
+      { merge: true }
+    );
   });
 });
