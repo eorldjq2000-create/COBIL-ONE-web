@@ -4,37 +4,14 @@ import { FieldValue } from "firebase-admin/firestore";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { verifyUser } from "@/lib/api-auth";
 import { checkWritePermission } from "@/utils/permissions";
-
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
-const ALLOWED_EXTENSIONS = [".xlsx", ".xls"];
-
-interface ExcelRow {
-  자재명?: string;
-  item_name?: string;
-  "바코드(SKU)"?: string;
-  바코드?: string;
-  sku_code?: string;
-  유통기한?: string;
-  expiration_date?: string;
-  수량?: number | string;
-  quantity?: number | string;
-  안전재고?: number | string;
-  safety_stock?: number | string;
-  단가?: number | string;
-  price?: number | string;
-  단위?: string;
-  unit?: string;
-  [key: string]: any;
-}
-
-function validateFile(file: File | null): string | null {
-  if (!file) return "업로드할 엑셀 파일이 누락되었습니다.";
-  if (file.size > MAX_FILE_SIZE) return "파일 크기는 최대 10MB까지 가능합니다.";
-  const lowerName = file.name.toLowerCase();
-  const hasValidExt = ALLOWED_EXTENSIONS.some(ext => lowerName.endsWith(ext));
-  if (!hasValidExt) return "엑셀 파일(.xlsx, .xls)만 업로드할 수 있습니다.";
-  return null;
-}
+import {
+  validateSpreadsheetFile,
+  validateMagicBytes,
+  MAX_SHEETS,
+  MAX_ROWS,
+  BATCH_CHUNK_SIZE,
+  type ExcelInventoryRow,
+} from "@/lib/excelValidation";
 
 export async function POST(req: NextRequest) {
   try {
@@ -48,10 +25,7 @@ export async function POST(req: NextRequest) {
 
     const company_code = authResult.userData.company_code;
     if (!company_code) {
-      return NextResponse.json(
-        { success: false, error: "소속 회사 정보(company_code)가 없습니다." },
-        { status: 400 }
-      );
+      return NextResponse.json({ success: false, error: "소속 회사 정보(company_code)가 없습니다." }, { status: 400 });
     }
 
     const db = getAdminDb();
@@ -72,23 +46,44 @@ export async function POST(req: NextRequest) {
     if (!listId) {
       return NextResponse.json({ success: false, error: "listId가 누락되었습니다." }, { status: 400 });
     }
+    if (!file) {
+      return NextResponse.json({ success: false, error: "업로드할 엑셀 파일이 누락되었습니다." }, { status: 400 });
+    }
 
-    const fileError = validateFile(file);
-    if (fileError || !file) {
-      return NextResponse.json({ success: false, error: fileError || "파일이 유효하지 않습니다." }, { status: 400 });
+    const basicFileError = validateSpreadsheetFile(file);
+    if (basicFileError) {
+      return NextResponse.json({ success: false, error: basicFileError }, { status: 400 });
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
+    const ext = file.name.toLowerCase().match(/\.[^.]+$/)?.[0] || "";
+    const magicError = validateMagicBytes(buffer, ext);
+    if (magicError) {
+      return NextResponse.json({ success: false, error: magicError }, { status: 400 });
+    }
+
     const workbook = XLSX.read(buffer, { type: "buffer" });
     if (!workbook.SheetNames || workbook.SheetNames.length === 0) {
       return NextResponse.json({ success: false, error: "엑셀 시트를 찾을 수 없습니다." }, { status: 400 });
     }
+    if (workbook.SheetNames.length > MAX_SHEETS) {
+      return NextResponse.json(
+        { success: false, error: `과도한 시트 개수입니다 (최대 ${MAX_SHEETS}개 허용).` },
+        { status: 400 }
+      );
+    }
 
     const worksheet = workbook.Sheets[workbook.SheetNames[0]];
-    const jsonData = XLSX.utils.sheet_to_json<ExcelRow>(worksheet);
+    const jsonData = XLSX.utils.sheet_to_json<ExcelInventoryRow>(worksheet);
 
     if (!jsonData || jsonData.length === 0) {
       return NextResponse.json({ success: false, error: "엑셀 파일에 데이터가 없습니다." }, { status: 400 });
+    }
+    if (jsonData.length > MAX_ROWS) {
+      return NextResponse.json(
+        { success: false, error: `처리 가능한 최대 행 수를 초과했습니다 (최대 ${MAX_ROWS}행 허용).` },
+        { status: 400 }
+      );
     }
 
     const itemsRef = db.collection("Companies").doc(company_code).collection("Lists").doc(listId).collection("Items");
@@ -120,14 +115,13 @@ export async function POST(req: NextRequest) {
 
       if (existingMatch) {
         const newQty = existingMatch.quantity + qty;
-        const newSafety = safety;
         let status = "정상";
         if (newQty === 0) status = "품절";
-        else if (newQty < newSafety) status = "부족";
+        else if (newQty < safety) status = "부족";
 
         const updateData: any = {
           quantity: newQty,
-          safety_stock: newSafety,
+          safety_stock: safety,
           status,
           price,
           updated_at: FieldValue.serverTimestamp(),
@@ -139,7 +133,7 @@ export async function POST(req: NextRequest) {
 
         operations.push({ type: "update", ref: itemsRef.doc(existingMatch.id), data: updateData });
         existingMatch.quantity = newQty;
-        existingMatch.safety_stock = newSafety;
+        existingMatch.safety_stock = safety;
         countUpdate++;
       } else {
         let status = "정상";
@@ -175,9 +169,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "유효한 자재 데이터(자재명)를 찾을 수 없습니다." }, { status: 400 });
     }
 
-    const BATCH_SIZE = 400;
-    for (let i = 0; i < operations.length; i += BATCH_SIZE) {
-      const chunk = operations.slice(i, i + BATCH_SIZE);
+    for (let i = 0; i < operations.length; i += BATCH_CHUNK_SIZE) {
+      const chunk = operations.slice(i, i + BATCH_CHUNK_SIZE);
       const batch = db.batch();
       for (const op of chunk) {
         if (op.type === "set") {
