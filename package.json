@@ -104,6 +104,9 @@
         },
         "exceljs": {
             "uuid": "11.1.1"
+        },
+        "gaxios": {
+            "uuid": "^9.0.1"
         }
     },
     "lint-staged": {
