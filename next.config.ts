@@ -26,7 +26,7 @@ const nextConfig: NextConfig = {
       },
     ],
   },
-  serverExternalPackages: ['ssh2', 'ssh2-sftp-client', 'better-sqlite3'],
+  serverExternalPackages: ['better-sqlite3', 'pg'],
   experimental: {
     optimizePackageImports: ['lucide-react'],
   },

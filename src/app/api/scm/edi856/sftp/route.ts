@@ -62,77 +62,61 @@ export async function POST(req: NextRequest) {
     // 3. EDI 856 텍스트 생성
     const ediText = generateEdi856AsnText(header, items);
 
-    // 4. 관리자 토글 및 SFTP 정보 확인 (system_config/global_apis)
+    // 4. 관리자 토글 및 SFTP/전송 정보 확인 (system_config/global_apis)
     const configSnap = await adminDb.doc('system_config/global_apis').get();
     const configData = configSnap.data();
 
     const sftpEnabled = Boolean(configData?.edi856_sftp_enabled);
+    const sftpEndpointUrl = (configData?.edi856_sftp_endpoint_url as string) || (configData?.edi856_webhook_url as string) || '';
 
-    // 수동 모드 (sftpEnabled가 false 또는 미설정일 때)
-    if (!sftpEnabled) {
-      return NextResponse.json({
-        success: true,
-        mode: 'manual',
-        message: '수동 모드: EDI 856 ASN 텍스트 생성 완료',
-        ediText,
-      });
-    }
-
-    // 자동 모드 (sftpEnabled가 true일 때)
-    const sftpHost = (configData?.edi856_sftp_host as string) || '';
-    const sftpPort = Number(configData?.edi856_sftp_port) || 22;
-    const sftpUsername = (configData?.edi856_sftp_username as string) || '';
-    const sftpPassword = (configData?.edi856_sftp_password_encrypted as string) || (configData?.edi856_sftp_password as string) || '';
-
-    let isSuccess = false;
-    let lastError = '';
-
-    const SftpClient = (await import('ssh2-sftp-client')).default;
-    const sftp = new SftpClient();
-
-    for (let attempt = 1; attempt <= 3; attempt++) {
+    // 자동 전송 모드 (외부 SFTP 릴레이 또는 Webhook 엔드포인트가 등록되어 있고 활성화된 경우)
+    if (sftpEnabled && sftpEndpointUrl) {
       try {
-        await sftp.connect({
-          host: sftpHost,
-          port: sftpPort,
-          username: sftpUsername,
-          password: sftpPassword,
+        const relayRes = await fetch(sftpEndpointUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Company-Code': company_code,
+          },
+          body: JSON.stringify({
+            asn_number: header.asn_number,
+            filename: `EDI856_ASN_${header.asn_number}.edi`,
+            ediText,
+            header,
+            items,
+          }),
+          signal: AbortSignal.timeout(10000),
         });
 
-        const remoteFilePath = `/upload/EDI856_ASN_${header.asn_number}.edi`;
-        const buffer = Buffer.from(ediText, 'utf-8');
-        await sftp.put(buffer, remoteFilePath);
-        await sftp.end();
-
-        isSuccess = true;
-        break;
-      } catch (retryErr: any) {
-        lastError = retryErr.message || 'SFTP 전송 실패';
-        console.warn(`[EDI 856 SFTP Retry #${attempt}] ${lastError}`);
-        try {
-          await sftp.end();
-        } catch (closeErr) {
-          console.warn('[EDI 856 SFTP End Warning]', closeErr);
+        if (!relayRes.ok) {
+          const errText = await relayRes.text().catch(() => 'Relay error');
+          throw new Error(`SFTP 릴레이 서버 응답 오류 (${relayRes.status}): ${errText}`);
         }
-        await new Promise((res) => setTimeout(res, 1000));
+
+        return NextResponse.json({
+          success: true,
+          mode: 'auto',
+          message: `ASN #${header.asn_number} EDI 856 SFTP 릴레이 전송 완료`,
+          ediText,
+        });
+      } catch (sendErr: any) {
+        console.error('[EDI 856 SFTP Relay Error]', sendErr);
+        return NextResponse.json(
+          {
+            success: false,
+            error: `EDI 856 SFTP 자동 전송 실패: ${sendErr?.message || '전송 오류'}`,
+            ediText,
+          },
+          { status: 502 }
+        );
       }
     }
 
-    if (!isSuccess) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: `EDI 856 SFTP 전송 3회 시도 실패: ${lastError}`,
-          ediText,
-        },
-        { status: 502 }
-      );
-    }
-
+    // 기본/수동 모드: EDI 856 텍스트 반환 (클라이언트 다운로드)
     return NextResponse.json({
       success: true,
-      mode: 'auto',
-      message: `ASN #${header.asn_number} EDI 856 SFTP 전송 완료`,
+      mode: 'manual',
+      message: '수동 모드: EDI 856 ASN 텍스트 생성 완료',
       ediText,
     });
   } catch (error: any) {
