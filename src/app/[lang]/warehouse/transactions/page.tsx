@@ -1,5 +1,3 @@
-"use client";
-
 // /warehouse/transactions 전용 독립 페이지
 // TransactionsContent 컴포넌트를 직접 렌더링합니다.
 

@@ -1,5 +1,3 @@
-"use client";
-
 import React from 'react';
 import ShadowTrackerPage from '@/app/[lang]/production/shadow-tracker/page';
 

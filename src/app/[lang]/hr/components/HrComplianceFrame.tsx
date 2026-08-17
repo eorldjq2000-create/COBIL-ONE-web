@@ -1,5 +1,3 @@
-"use client";
-
 import React from "react";
 import EducationComplianceWidget from "@/components/hr/EducationComplianceWidget";
 

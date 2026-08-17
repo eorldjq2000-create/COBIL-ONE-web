@@ -1,5 +1,3 @@
-"use client";
-
 import React from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
 import ExpenseCalendarTab from "@/components/finance/ExpenseCalendarTab";

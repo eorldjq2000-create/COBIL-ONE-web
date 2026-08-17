@@ -24,12 +24,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Missing targetUid or rankWeight' }, { status: 400 })
     }
 
-    // Set custom claims
-    await adminAuth.setCustomUserClaims(targetUid, {
-      ...decodedToken, // preserve existing claims? Wait, decodedToken is the CALLER's token. We need the TARGET's existing claims.
-    })
-
-    // To be safer, get the target user's existing custom claims first
+    // Get the target user's existing custom claims first
     const targetUserRecord = await adminAuth.getUser(targetUid)
     const currentClaims = targetUserRecord.customClaims || {}
     

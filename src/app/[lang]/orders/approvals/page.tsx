@@ -1,11 +1,11 @@
-"use client";
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { useLanguage } from "@/contexts/LanguageContext";
+import { redirect } from "next/navigation";
 
-export default function OrdersApprovalsRedirect() {
-    const { t } = useLanguage();
-  const router = useRouter();
-  useEffect(() => { router.replace("/sales?tab=approvals"); }, []);
-  return <div className="p-8 text-center text-gray-400">{t('페이지를 이동하는 중입니다...')}</div>;
+export default async function OrdersApprovalsRedirect({
+  params,
+}: {
+  params: Promise<{ lang?: string }>;
+}) {
+  const resolvedParams = await params;
+  const lang = resolvedParams?.lang || "ko";
+  redirect(`/${lang}/sales?tab=approvals`);
 }

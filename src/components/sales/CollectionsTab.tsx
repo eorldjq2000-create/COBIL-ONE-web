@@ -1,5 +1,3 @@
-"use client";
-
 import React from 'react';
 import CollectionSummaryCards from './collections/CollectionSummaryCards';
 import ClientReceivablesAccordion from './collections/ClientReceivablesAccordion';

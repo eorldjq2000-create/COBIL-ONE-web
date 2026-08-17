@@ -109,6 +109,7 @@
     "lint-staged": {
         "*.{js,jsx,ts,tsx}": [
             "npx eslint --max-warnings=0",
+            "npx vitest related --run --passWithNoTests",
             "bash -c 'tsc --noEmit'"
         ]
     }

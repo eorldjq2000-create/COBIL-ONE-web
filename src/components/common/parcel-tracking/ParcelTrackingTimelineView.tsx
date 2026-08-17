@@ -1,5 +1,3 @@
-'use client';
-
 import React from 'react';
 import { ParcelTrackingData } from '@/app/api/external-apis/tracking/route';
 import { SyncStatus } from '@/lib/external-apis/apiProxy';

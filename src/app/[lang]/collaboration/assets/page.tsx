@@ -1,5 +1,3 @@
-"use client";
-
 import React, { Suspense } from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
 import { Car } from "lucide-react";
