@@ -12,9 +12,9 @@ export function getOperationModules(t: any, hasModule: (id: string) => boolean):
       groups: [
         {
           key: "w-group-1",
-          label: t('group.warehouse.inventory') || "재고 & 관제",
+          label: t('group.warehouse.inventory') || "재고 관리",
           items: [
-            { key: "dashboard", href: "/dashboard?tab=inventory", label: t('sub.warehouse.dashboard') },
+            { key: "dashboard", href: "/warehouse", label: t('sub.warehouse.dashboard') },
             { key: "listsMaster", href: "/warehouse/lists/master", label: t('sub.warehouse.listsMaster') || t('wh.listsMaster') || '전체 재고 목록' },
             { key: "shorts", href: "/warehouse/shorts", label: t('sub.warehouse.shorts') || t('wh.shorts') || '재고 부족 리포트' }
           ]

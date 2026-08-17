@@ -1,11 +1,11 @@
 'use client';
 
-import { redirect } from 'next/navigation';
 import React, { use } from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
 import ClientsContent from '@/components/warehouse/ClientsContent';
 import BranchTransferContent from '@/components/warehouse/BranchTransferContent';
 import TransactionsContent from '@/components/warehouse/TransactionsContent';
+import WarehouseDashboardContent from '@/components/warehouse/WarehouseDashboardContent';
 
 interface DynamicWarehousePageProps {
   params: Promise<{
@@ -46,6 +46,6 @@ export default function DynamicWarehousePage({ params }: DynamicWarehousePagePro
     );
   }
 
-  // 매칭 안 되는 경우 (dashboard, bins 등) 대시보드로 리다이렉트
-  redirect(`/${resolvedParams.lang || 'ko'}/dashboard?tab=inventory`);
+  // 4. 재고 대시보드 동적 라우팅 연동 (/warehouse, /warehouse/dashboard 및 기타 창고 하위 경로)
+  return <WarehouseDashboardContent />;
 }
