@@ -1,0 +1,98 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
+
+const mocks = vi.hoisted(() => ({
+  verifyUser: vi.fn(),
+  createRequest: vi.fn(),
+  processRequest: vi.fn(),
+}));
+
+vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
+vi.mock('@/services/approval.service', () => ({
+  approvalService: {
+    createRequest: mocks.createRequest,
+    processRequest: mocks.processRequest,
+  },
+}));
+
+import { POST } from './route';
+
+describe('POST /api/approval/approve', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.NEXT_PUBLIC_SITE_URL = 'http://localhost:3000';
+  });
+
+  it('rejects unauthenticated requests with 401', async () => {
+    mocks.verifyUser.mockResolvedValue({ status: 401, error: 'Unauthorized' });
+
+    const res = await POST(
+      new NextRequest('http://localhost:3000/api/approval/approve', {
+        method: 'POST',
+        body: JSON.stringify({ approvalId: 'appr-1' }),
+      })
+    );
+    expect(res.status).toBe(401);
+  });
+
+  it('creates an approval request when action is CREATE', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      status: 200,
+      uid: 'user-1',
+      userData: { company_code: 'COMP-A' },
+    });
+
+    mocks.createRequest.mockResolvedValue({ approvalId: 'appr-new-123' });
+
+    const res = await POST(
+      new NextRequest('http://localhost:3000/api/approval/approve', {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'CREATE',
+          payload: { title: 'Expense Request', amount: 500000 },
+        }),
+      })
+    );
+
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.success).toBe(true);
+    expect(body.approvalId).toBe('appr-new-123');
+  });
+
+  it('processes an approval request (APPROVE)', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      status: 200,
+      uid: 'user-1',
+      userData: { company_code: 'COMP-A' },
+    });
+
+    mocks.processRequest.mockResolvedValue({ status: 'APPROVED', isFinal: true });
+
+    const res = await POST(
+      new NextRequest('http://localhost:3000/api/approval/approve', {
+        method: 'POST',
+        body: JSON.stringify({
+          approvalId: 'appr-123',
+          approvalAction: 'APPROVED',
+          comment: 'Approved by Manager',
+        }),
+      })
+    );
+
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.success).toBe(true);
+    expect(body.status).toBe('APPROVED');
+    expect(mocks.processRequest).toHaveBeenCalledWith(
+      'COMP-A',
+      'Approvals',
+      'appr-123',
+      'user-1',
+      'APPROVED',
+      'Approved by Manager',
+      undefined,
+      undefined
+    );
+  });
+});
