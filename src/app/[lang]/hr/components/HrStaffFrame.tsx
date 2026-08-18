@@ -1,5 +1,3 @@
-"use client";
-
 import React from "react";
 import { HrTabNavigation } from "@/components/hr/HrTabNavigation";
 import StaffManagement from "@/components/StaffManagement";

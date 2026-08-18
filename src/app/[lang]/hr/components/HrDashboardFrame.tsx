@@ -1,5 +1,3 @@
-"use client";
-
 import React from "react";
 import { HrHeader } from "@/components/hr/HrHeader";
 import { HrKpiCards } from "@/components/hr/HrKpiCards";

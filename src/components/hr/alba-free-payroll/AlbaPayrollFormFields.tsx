@@ -1,5 +1,3 @@
-"use client";
-
 import React from "react";
 import { AlbaStaffSelectField } from "./AlbaStaffSelectField";
 import { AlbaWorkingDetailsFields } from "./AlbaWorkingDetailsFields";

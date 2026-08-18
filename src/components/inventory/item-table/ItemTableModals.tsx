@@ -1,5 +1,3 @@
-"use client"
-
 import MoveItemsModal from "../MoveItemsModal"
 import { ItemTransactionModal } from "./ItemTransactionModal"
 import { ItemDeleteModal } from "./ItemDeleteModal"

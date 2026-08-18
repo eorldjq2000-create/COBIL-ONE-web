@@ -1,6 +1,4 @@
-'use client';
-
-import React, { use } from 'react';
+import React from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
 import ClientsContent from '@/components/warehouse/ClientsContent';
 import BranchTransferContent from '@/components/warehouse/BranchTransferContent';
@@ -14,8 +12,8 @@ interface DynamicWarehousePageProps {
   }>;
 }
 
-export default function DynamicWarehousePage({ params }: DynamicWarehousePageProps) {
-  const resolvedParams = use(params);
+export default async function DynamicWarehousePage({ params }: DynamicWarehousePageProps) {
+  const resolvedParams = await params;
   const slug = resolvedParams.slug || [];
   const activeSubRoute = slug[0] || '';
 

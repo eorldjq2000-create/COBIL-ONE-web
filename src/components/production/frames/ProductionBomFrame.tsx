@@ -1,5 +1,3 @@
-"use client"
-
 import React from 'react'
 import BomList from './sub/BomList'
 import BomForm from './sub/BomForm'
