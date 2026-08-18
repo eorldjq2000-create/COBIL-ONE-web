@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
+import { getPlanLimits } from '@/lib/planLimits';
 
 export async function POST(req: NextRequest) {
   try {
@@ -81,7 +82,6 @@ export async function POST(req: NextRequest) {
         currentStaffCount = usersSnap.size;
       }
 
-      const { getPlanLimits } = require('@/lib/planLimits');
       const planLimits = getPlanLimits(companyData);
       let maxStaff = planLimits.maxStaff;
 
