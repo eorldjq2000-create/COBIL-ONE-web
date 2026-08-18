@@ -1,9 +1,8 @@
 'use client';
 
-import React from 'react';
 import { CreditCard, Send, CheckCircle2 } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { CardTransactionItem } from "./page";
+import { CardTransactionItem } from "./components/CardsContent";
 
 interface CardTransactionCardProps {
   transaction: CardTransactionItem;
