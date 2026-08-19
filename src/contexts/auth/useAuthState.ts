@@ -27,6 +27,7 @@ export function useAuthState() {
     }
 
     const unsubscribeAuth = onIdTokenChanged(auth, (user) => {
+      console.log('[AUTH_STATE] onIdTokenChanged', { hasUser: !!user, uid: user?.uid, isInitialAuth: isInitialAuth.current });
       setCurrentUser(user);
 
       if (user) {

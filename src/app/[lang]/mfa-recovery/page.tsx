@@ -23,6 +23,7 @@ export default function MfaRecoveryPage() {
 
   useEffect(() => {
     const run = async () => {
+      console.log('[MFA_RECOVERY] effect start', { href: window.location.href, isLink: isSignInWithEmailLink(auth, window.location.href) });
       if (!isSignInWithEmailLink(auth, window.location.href)) {
         toast.error(t("유효하지 않은 복구 링크입니다."));
         router.push("/ko/login");
@@ -39,9 +40,11 @@ export default function MfaRecoveryPage() {
   }, []);
 
   const completeSignIn = async (emailToUse: string) => {
+    console.log('[MFA_RECOVERY] completeSignIn start', emailToUse);
     setLoading(true);
     try {
       await signInWithEmailLink(auth, emailToUse, window.location.href);
+      console.log('[MFA_RECOVERY] completeSignIn success, currentUser:', auth.currentUser?.uid);
       window.localStorage.removeItem("mfaRecoveryEmail");
       await generateSecret();
     } catch (err: any) {
@@ -63,6 +66,7 @@ export default function MfaRecoveryPage() {
   };
 
   const generateSecret = async () => {
+    console.log('[MFA_RECOVERY] generateSecret start, user:', auth.currentUser?.uid);
     const user = auth.currentUser;
     if (!user) {
       toast.error(t("사용자 인증 정보를 찾을 수 없습니다."));
@@ -85,6 +89,7 @@ export default function MfaRecoveryPage() {
       }
       setSecretKey(data.secret);
       setOtpauthUrl(data.otpauthUrl);
+      console.log('[MFA_RECOVERY] generateSecret success, status set to ready');
       setStatus("ready");
     } catch (err: any) {
       console.error("MFA secret setup error:", err);
