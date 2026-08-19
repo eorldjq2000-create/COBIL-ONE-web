@@ -36,7 +36,7 @@ function isPublicPage(pathname: string | null): boolean {
   if (!pathname) return false;
   if (pathname === '/') return true;
   if (/^\/[a-z]{2}\/?$/.test(pathname)) return true; // 언어 루트(랜딩)
-  return /^\/[a-z]{2}\/(login|register|terms|privacy|forgot-password|board\/notice)(\/|$)/.test(pathname);
+  return /^\/[a-z]{2}\/(login|register|terms|privacy|forgot-password|mfa-recovery|board\/notice)(\/|$)/.test(pathname);
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {

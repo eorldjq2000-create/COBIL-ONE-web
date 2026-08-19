@@ -2,9 +2,10 @@
 
 import React, { useState } from "react";
 import { auth } from "@/lib/firebase";
-import { KeyRound } from "lucide-react";
+import { KeyRound, Mail } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { sendSignInLinkToEmail } from "firebase/auth";
 
 interface MfaChallengeModalProps {
   isOpen: boolean;
@@ -22,6 +23,29 @@ export default function MfaChallengeModal({
   const [loading, setLoading] = useState(false);
 
   if (!isOpen) return null;
+
+  const handleRequestRecovery = async () => {
+    const user = auth.currentUser;
+    if (!user?.email) {
+      toast.error(t("사용자 이메일 정보를 찾을 수 없습니다."));
+      return;
+    }
+    setLoading(true);
+    try {
+      const actionCodeSettings = {
+        url: `${window.location.origin}/ko/mfa-recovery`,
+        handleCodeInApp: true,
+      };
+      await sendSignInLinkToEmail(auth, user.email, actionCodeSettings);
+      window.localStorage.setItem("mfaRecoveryEmail", user.email);
+      toast.success(t("복구 링크를 이메일로 보냈습니다. 메일함을 확인해주세요."));
+    } catch (err: any) {
+      console.error("MFA recovery email error:", err);
+      toast.error(err.message || t("메일 발송에 실패했습니다."));
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -130,6 +154,18 @@ export default function MfaChallengeModal({
                 ←
               </button>
             </div>
+          </div>
+
+          <div className="text-center pt-1">
+            <button
+              type="button"
+              onClick={handleRequestRecovery}
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 text-xs text-neutral-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors font-medium"
+            >
+              <Mail className="w-3.5 h-3.5" />
+              {t("인증 앱을 분실하셨나요? 이메일로 2차인증 재등록")}
+            </button>
           </div>
 
           <div className="flex items-center gap-3 pt-2">

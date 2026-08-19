@@ -18,7 +18,7 @@ export function useRouteProtection(currentUser: User | null, appUser: AppUser | 
         cleanPath = cleanPath.replace(new RegExp(`^/${langMatch[1]}`), '') || '/';
       }
 
-      const isAuthRoute = cleanPath === "/login" || cleanPath === "/register" || cleanPath === "/register-staff" || cleanPath === "/register-personal" || cleanPath === "/forgot-password" || cleanPath === "/signup";
+      const isAuthRoute = cleanPath === "/login" || cleanPath === "/register" || cleanPath === "/register-staff" || cleanPath === "/register-personal" || cleanPath === "/forgot-password" || cleanPath === "/signup" || cleanPath === "/mfa-recovery";
       const isJoinRoute = cleanPath === "/join-company";
       const isVerifyRoute = cleanPath === "/verify-email";
       const isPublicRoute = cleanPath === "/" || cleanPath === "/terms" || cleanPath === "/privacy" || cleanPath === "/refund" || cleanPath === "/pricing" || cleanPath === "/hero-test" || cleanPath.startsWith("/apply");
