@@ -17,7 +17,9 @@ export async function fetchExternalContext(userQuery: string): Promise<string> {
   // 환율 수급
   promises.push((async () => {
     try {
-      const res = await fetch("https://open.er-api.com/v6/latest/USD");
+      const res = await fetch("https://open.er-api.com/v6/latest/USD", {
+        signal: AbortSignal.timeout(5000)
+      });
       if (res.ok) {
         const data = await res.json();
         const krwRate = data.rates?.KRW || 1320;

@@ -25,7 +25,8 @@ export async function trackFedexShipment(trackingNumber: string, apiKey?: string
       },
       body: JSON.stringify({
         trackingInfo: [{ trackingNumberInfo: { trackingNumber } }]
-      })
+      }),
+      signal: AbortSignal.timeout(10000)
     });
     if (!res.ok) throw new Error(`FedEx API Error: ${res.status}`);
     const data = await res.json();

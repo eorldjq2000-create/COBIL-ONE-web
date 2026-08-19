@@ -26,7 +26,8 @@ export async function trackDhlShipment(trackingNumber: string, apiKey?: string):
 
   try {
     const res = await fetch(`https://api-eu.dhl.com/track/shipments?trackingNumber=${trackingNumber}`, {
-      headers: { "DHL-API-Key": apiKey }
+      headers: { "DHL-API-Key": apiKey },
+      signal: AbortSignal.timeout(10000)
     });
     if (!res.ok) throw new Error(`DHL API Error: ${res.status}`);
     const data = await res.json();

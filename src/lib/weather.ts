@@ -19,7 +19,7 @@ export async function fetchRealTimeWeather(lat: number, lon: number, apiKey?: st
 
   try {
     const url = `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${apiKey}&units=metric&lang=kr`;
-    const res = await fetch(url);
+    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
     if (!res.ok) {
       throw new Error(`OpenWeather API returned status ${res.status}`);
     }
