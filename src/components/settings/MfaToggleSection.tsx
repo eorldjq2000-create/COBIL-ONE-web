@@ -15,11 +15,17 @@ interface MfaToggleSectionProps {
 export default function MfaToggleSection({ appUser }: MfaToggleSectionProps) {
   const { t } = useLanguage();
   const [isSetupOpen, setIsSetupOpen] = useState<boolean>(false);
+  const [isReauthRequired, setIsReauthRequired] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
 
   const userRankWeight = appUser?.rank ? RankWeight[appUser.rank] || 0 : 0;
   const isMandatory = userRankWeight >= 80 || appUser?.role === "master";
   const isEnrolled = appUser?.mfa_enabled === true;
+
+  const handleOpenSetup = (reauth: boolean = false) => {
+    setIsReauthRequired(reauth);
+    setIsSetupOpen(true);
+  };
 
   const handleUnenroll = async () => {
     const user = auth.currentUser;
@@ -89,7 +95,7 @@ export default function MfaToggleSection({ appUser }: MfaToggleSectionProps) {
             </span>
           ) : (
             <button
-              onClick={() => setIsSetupOpen(true)}
+              onClick={() => handleOpenSetup(false)}
               className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow transition"
             >
               {t("2차인증 설정하기")}
@@ -114,7 +120,7 @@ export default function MfaToggleSection({ appUser }: MfaToggleSectionProps) {
           </div>
           <div className="flex items-center gap-3">
             <button
-              onClick={() => setIsSetupOpen(true)}
+              onClick={() => handleOpenSetup(true)}
               disabled={loading}
               className="text-indigo-600 hover:text-indigo-700 dark:hover:text-indigo-400 font-medium underline"
             >
@@ -139,6 +145,7 @@ export default function MfaToggleSection({ appUser }: MfaToggleSectionProps) {
           setIsSetupOpen(false);
         }}
         isMandatory={isMandatory}
+        isReauthRequired={isReauthRequired}
       />
     </div>
   );
