@@ -83,16 +83,6 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     >
       <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} dragOffset={dragOffset} />
 
-      {/* Mobile Header for Hamburger */}
-      <div className="md:hidden fixed top-0 left-0 w-full h-14 bg-white/80 dark:bg-neutral-900/80 backdrop-blur-md z-40 border-b border-neutral-200 dark:border-neutral-800 flex items-center px-4 justify-between">
-        <span className="font-bold bg-gradient-to-br from-blue-600 to-blue-400 bg-clip-text text-transparent">{t('코빌원')}</span>
-        <button onClick={() => setIsSidebarOpen(true)} className="p-2">
-          <svg className="w-6 h-6 text-neutral-800 dark:text-neutral-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-          </svg>
-        </button>
-      </div>
-
       {/* Desktop Hamburger (Visible when sidebar is closed) */}
       <button
         onClick={() => setIsSidebarOpen(true)}
@@ -105,7 +95,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
 
       {/* Main Content Area */}
       <div className={`flex-1 transition-all duration-300 min-w-0 min-h-screen flex flex-col relative z-0 ${isSidebarOpen ? 'md:ml-80' : 'md:ml-0'}`}>
-        <TopNav isSidebarOpen={isSidebarOpen} />
+        <TopNav isSidebarOpen={isSidebarOpen} onToggleSidebar={() => setIsSidebarOpen(prev => !prev)} />
         <div className="flex-1 flex flex-col bg-neutral-50 dark:bg-neutral-950 z-10 shadow-[0_20px_50px_rgba(0,0,0,0.3)] min-w-0">
           <div className="flex-shrink-0">
             <NoticeBanner />

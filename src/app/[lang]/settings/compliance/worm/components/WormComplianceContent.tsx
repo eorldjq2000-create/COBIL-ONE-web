@@ -108,50 +108,56 @@ export default function WormComplianceContent() {
         <div className="p-8 text-center text-slate-400 font-bold">{t('감사 로그를 불러오는 중...')}</div>
       ) : (
         <div className="bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 rounded-2xl overflow-hidden shadow-sm">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-100 dark:bg-neutral-800/50 text-slate-600 dark:text-neutral-400 border-b border-slate-200 dark:border-neutral-800">
-              <tr>
-                <th className="p-3.5">{t('시각')}</th>
-                <th className="p-3.5">{t('행위 유형')}</th>
-                <th className="p-3.5">{t('모듈 및 대상ID')}</th>
-                <th className="p-3.5">{t('작업자 UID')}</th>
-                <th className="p-3.5">{t('SHA-256 WORM 체크섬')}</th>
-                <th className="p-3.5">{t('잠금 상태')}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-neutral-800">
-              {logs.length === 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[750px] text-left text-xs">
+              <thead className="bg-slate-100 dark:bg-neutral-800/50 text-slate-600 dark:text-neutral-400 border-b border-slate-200 dark:border-neutral-800">
                 <tr>
-                  <td colSpan={6} className="p-6 text-center text-slate-400">{t('적재된 WORM 감사 로그가 없습니다.')}</td>
+                  <th className="p-3.5">{t('시각')}</th>
+                  <th className="p-3.5">{t('행위 유형')}</th>
+                  <th className="p-3.5">{t('모듈 및 대상ID')}</th>
+                  <th className="p-3.5">{t('작업자 UID')}</th>
+                  <th className="p-3.5">{t('SHA-256 WORM 체크섬')}</th>
+                  <th className="p-3.5">{t('잠금 상태')}</th>
                 </tr>
-              ) : (
-                logs.map((l) => (
-                  <tr key={l.id} className="hover:bg-slate-50 dark:hover:bg-neutral-850">
-                    <td className="p-3.5 text-slate-500 font-mono">{l.timestamp}</td>
-                    <td className="p-3.5 font-bold">
-                      <span className={`px-2 py-0.5 rounded text-[11px] ${
-                        l.actionType === 'DELETE' ? 'bg-rose-100 text-rose-700' :
-                        l.actionType === 'CREATE' ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700'
-                      }`}>
-                        {l.actionType}
-                      </span>
-                    </td>
-                    <td className="p-3.5 font-medium text-slate-800 dark:text-white">[{l.targetModule}] {l.targetId}</td>
-                    <td className="p-3.5 text-slate-500 font-mono">{l.operator_uid}</td>
-                    <td className="p-3.5 font-mono text-[10px] text-indigo-600 dark:text-indigo-400 truncate max-w-[200px]" title={l.worm_hash}>
-                      {l.worm_hash}
-                    </td>
-                    <td className="p-3.5">
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600">
-                        <Lock className="w-3 h-3" />
-                        {t('영구 잠금(WORM)')}
-                      </span>
+              </thead>
+              <tbody className="divide-y divide-slate-200 dark:divide-neutral-800">
+                {logs.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="p-8 text-center text-slate-400">
+                      {t('기록된 WORM 감사 로그가 없습니다.')}
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                ) : (
+                  logs.map((l) => (
+                    <tr key={l.id} className="hover:bg-slate-50 dark:hover:bg-neutral-850">
+                      <td className="p-3.5 text-slate-500 font-mono">
+                        {l.timestamp}
+                      </td>
+                      <td className="p-3.5 font-bold">
+                        <span className={`px-2 py-0.5 rounded text-[11px] ${
+                          l.actionType === 'DELETE' ? 'bg-rose-100 text-rose-700' :
+                          l.actionType === 'CREATE' ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700'
+                        }`}>
+                          {l.actionType}
+                        </span>
+                      </td>
+                      <td className="p-3.5 font-medium text-slate-800 dark:text-white">[{l.targetModule}] {l.targetId}</td>
+                      <td className="p-3.5 text-slate-500 font-mono">{l.operator_uid}</td>
+                      <td className="p-3.5 font-mono text-[10px] text-indigo-600 dark:text-indigo-400 truncate max-w-[200px]" title={l.worm_hash}>
+                        {l.worm_hash}
+                      </td>
+                      <td className="p-3.5">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600">
+                          <Lock className="w-3 h-3" />
+                          {t('영구 잠금(WORM)')}
+                        </span>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </div>

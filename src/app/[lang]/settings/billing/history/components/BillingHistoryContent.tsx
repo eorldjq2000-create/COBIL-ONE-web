@@ -74,7 +74,7 @@ export default function BillingHistoryContent() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-sm">
+            <table className="w-full min-w-[650px] text-left border-collapse text-sm">
               <thead>
                 <tr className="bg-neutral-50 dark:bg-neutral-800/50 text-neutral-500 border-b border-neutral-200 dark:border-neutral-800 font-semibold">
                   <th className="p-4">{t('결제 일시')}</th>

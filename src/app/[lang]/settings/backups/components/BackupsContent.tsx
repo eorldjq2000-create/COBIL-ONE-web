@@ -154,7 +154,7 @@ export default function BackupsContent() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-sm">
+            <table className="w-full min-w-[700px] border-collapse text-left text-sm">
               <thead className="bg-neutral-50 dark:bg-neutral-800/50 text-neutral-500 uppercase font-semibold text-xs border-b border-neutral-200 dark:border-neutral-800">
                 <tr>
                   <th className="p-4">{t('백업 ID')}</th>

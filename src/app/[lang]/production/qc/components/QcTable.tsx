@@ -30,7 +30,7 @@ export function QcTable({
         <div className="p-8 text-center text-gray-400 text-xs font-bold">{t('생산 지시 로딩 중...')}</div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full min-w-[650px] text-left text-xs">
             <thead className="bg-gray-50 dark:bg-neutral-800 text-gray-500 dark:text-neutral-400 font-bold">
               <tr>
                 <th className="p-3 rounded-l-xl">{t('지시 ID')}</th>

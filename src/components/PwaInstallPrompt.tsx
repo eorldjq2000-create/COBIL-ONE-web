@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { Share, PlusSquare, X } from 'lucide-react';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 export default function PwaInstallPrompt() {
   const [showPrompt, setShowPrompt] = useState(false);
+  const { t } = useLanguage();
 
   useEffect(() => {
     // Only run on client
@@ -35,16 +37,16 @@ export default function PwaInstallPrompt() {
     <div className="fixed bottom-0 inset-x-0 z-[100] pb-safe px-4 pt-4 pb-6 bg-gray-900/95 backdrop-blur-xl border-t border-white/10 shadow-2xl animate-in slide-in-from-bottom-full duration-500">
       <div className="flex items-start gap-4">
         <div className="flex-1">
-          <h3 className="text-white font-medium mb-1">앱 설치하고 알림 받기</h3>
+          <h3 className="text-white font-medium mb-1">{t('pwa.installTitle') || '앱 설치하고 알림 받기'}</h3>
           <p className="text-gray-400 text-sm leading-relaxed mb-3">
-            iOS 정책상 홈 화면에 앱을 추가해야 100% 무료 푸시 알림을 받을 수 있습니다.
+            {t('pwa.installDesc') || 'iOS 정책상 홈 화면에 앱을 추가해야 100% 무료 푸시 알림을 받을 수 있습니다.'}
           </p>
           <div className="flex items-center gap-2 text-sm text-gray-300 bg-white/5 p-2 rounded-lg inline-flex">
-            <span>하단의</span>
+            <span>{t('pwa.step1') || '하단의'}</span>
             <Share className="w-4 h-4 text-blue-400" />
-            <span>누르고</span>
+            <span>{t('pwa.step2') || '누르고'}</span>
             <PlusSquare className="w-4 h-4 text-blue-400" />
-            <span className="font-medium text-white">홈 화면에 추가</span>
+            <span className="font-medium text-white">{t('pwa.step3') || '홈 화면에 추가'}</span>
           </div>
         </div>
         <button 

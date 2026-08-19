@@ -39,15 +39,16 @@ export default function InventoryAuditContent() {
               </button>
             </div>
 
-            <table className="w-full text-left text-sm text-slate-600 dark:text-slate-300">
-              <thead>
-                <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-400 dark:text-slate-500 font-semibold">
-                  <th className="py-3 px-2">{t('자재 품목명')}</th>
-                  <th className="py-3 px-2 w-40">{t('전산 재고 수량')}</th>
-                  <th className="py-3 px-2 w-48">{t('실물 계수 수량')}</th>
-                  <th className="py-3 px-2 w-40 text-right">{t('조정 차이량')}</th>
-                </tr>
-              </thead>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[600px] text-left text-sm text-slate-600 dark:text-slate-300">
+                <thead>
+                  <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-400 dark:text-slate-500 font-semibold">
+                    <th className="py-3 px-2">{t('자재 품목명')}</th>
+                    <th className="py-3 px-2 w-40">{t('전산 재고 수량')}</th>
+                    <th className="py-3 px-2 w-48">{t('실물 계수 수량')}</th>
+                    <th className="py-3 px-2 w-40 text-right">{t('조정 차이량')}</th>
+                  </tr>
+                </thead>
               <tbody>
                 {auditInputs.map((input) => {
                   const diff = input.physical_qty - input.system_qty;
@@ -85,6 +86,7 @@ export default function InventoryAuditContent() {
               </tbody>
             </table>
           </div>
+        </div>
 
           <div className="bg-white dark:bg-slate-900 rounded-[24px] border border-slate-100 dark:border-slate-800 p-6 shadow-sm space-y-4">
             <h3 className="text-lg font-bold flex items-center space-x-2">
@@ -92,7 +94,7 @@ export default function InventoryAuditContent() {
               <span>{t('CFO 결재 대기 실사 목록 (50만 원 이상 고액 오차 건)')}</span>
             </h3>
             
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {drafts.map((draft) => (
                 <div key={draft.id} className="p-4 bg-slate-50 dark:bg-slate-800/30 border border-slate-100 dark:border-slate-800/50 rounded-2xl space-y-3">
                   <div className="flex justify-between items-center text-xs">

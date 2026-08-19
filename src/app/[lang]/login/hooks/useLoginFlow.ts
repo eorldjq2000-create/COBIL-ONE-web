@@ -127,7 +127,7 @@ export function useLoginFlow() {
 
         toast.success(t("로그인되었습니다."));
         sessionStorage.removeItem("isLoggingIn");
-        router.push(data.targetPath);
+        router.replace(data.targetPath);
       } catch (dbError) {
         console.error("Account recovery operation failed during login:", dbError);
         const isMobileDevice =
@@ -139,7 +139,7 @@ export function useLoginFlow() {
           : `/${getRouteLocale(lang)}/dashboard`;
         toast.success(t("로그인되었습니다."));
         sessionStorage.removeItem("isLoggingIn");
-        router.push(targetPath);
+        router.replace(targetPath);
       }
     } finally {
       setLoading(false);

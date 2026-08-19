@@ -31,17 +31,18 @@ export function useSidebarSwipe({
   }, [])
 
   const handleTouchStart = (e: React.TouchEvent) => {
-    if (disabled) return
+    if (disabled || (typeof window !== "undefined" && window.innerWidth >= 768)) return
     const touch = e.touches[0]
     if (touch) {
-      if (!isSidebarOpen && touch.clientX > 50) return
+      // 닫혀 있을 때는 화면 좌측 가장자리(28px 이내) 터치만 감지
+      if (!isSidebarOpen && touch.clientX > 28) return
       setTouchStart({ x: touch.clientX, y: touch.clientY })
       setDragOffset(0)
     }
   }
 
   const handleTouchMove = (e: React.TouchEvent) => {
-    if (!touchStart || disabled) return
+    if (!touchStart || disabled || (typeof window !== "undefined" && window.innerWidth >= 768)) return
     const touch = e.touches[0]
     if (!touch) return
 
@@ -60,7 +61,7 @@ export function useSidebarSwipe({
   }
 
   const handleTouchEnd = (e: React.TouchEvent) => {
-    if (!touchStart || disabled) return
+    if (!touchStart || disabled || (typeof window !== "undefined" && window.innerWidth >= 768)) return
     const touch = e.changedTouches[0]
     if (touch && dragOffset !== null) {
       const diffX = touch.clientX - touchStart.x

@@ -20,7 +20,17 @@ const coreStrengths = [
 ]
 
 function ModalShell({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
-  return <div className="fixed inset-0 z-[100] flex items-center justify-center p-4"><div className="absolute inset-0 bg-black/60 backdrop-blur-md cursor-pointer transition-opacity duration-300" onClick={onClose} /><div className="relative w-full max-w-2xl bg-zinc-950/80 backdrop-blur-2xl border border-zinc-800/80 rounded-2xl p-6 md:p-8 shadow-[0_0_50px_rgba(0,0,0,0.8)] animate-in fade-in zoom-in-95 duration-300"><button onClick={onClose} className="absolute top-6 right-6 text-zinc-400 hover:text-white transition-colors"><svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg></button>{children}</div></div>
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4" role="dialog">
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-md cursor-pointer transition-opacity duration-300" onClick={onClose} />
+      <div className="relative w-full max-w-2xl max-h-[88dvh] overflow-y-auto custom-scrollbar bg-zinc-950/90 backdrop-blur-2xl border border-zinc-800/80 rounded-2xl p-6 md:p-8 shadow-[0_0_50px_rgba(0,0,0,0.8)] animate-in fade-in zoom-in-95 duration-300">
+        <button onClick={onClose} className="absolute top-6 right-6 text-zinc-400 hover:text-white transition-colors z-10">
+          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+        {children}
+      </div>
+    </div>
+  );
 }
 
 export function LandingDetailModals({

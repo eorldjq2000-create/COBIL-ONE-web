@@ -84,7 +84,7 @@ export default function InboundContent() {
       </div>
 
       {/* 요약 현황 그리드 */}
-      <div className="grid grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="p-5 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-[24px] shadow-sm flex items-center space-x-4">
           <div className="p-3 bg-indigo-50 dark:bg-indigo-950/20 rounded-xl text-indigo-500">
             <ClipboardList className="w-6 h-6" />
@@ -118,15 +118,15 @@ export default function InboundContent() {
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* 입고 로그 목록 */}
-        <div className="col-span-2 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-[24px] shadow-sm p-6 space-y-4">
+        <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-[24px] shadow-sm p-6 space-y-4">
           <h3 className="text-lg font-bold">{t('입고 검하 로그')}</h3>
           {loading ? (
             <div className="text-center py-12 text-slate-400">{t('로그를 가져오는 중입니다...')}</div>
           ) : (
-            <div className="overflow-hidden rounded-xl border border-slate-100 dark:border-slate-800">
-              <table className="w-full text-left text-sm text-slate-600 dark:text-slate-300">
+            <div className="overflow-x-auto rounded-xl border border-slate-100 dark:border-slate-800">
+              <table className="w-full min-w-[500px] text-left text-sm text-slate-600 dark:text-slate-300">
                 <thead>
                   <tr className="bg-slate-50 dark:bg-slate-800/40 border-b border-slate-100 dark:border-slate-800 text-slate-400 dark:text-slate-500 font-semibold">
                     <th className="px-4 py-3">{t('발주서 번호')}</th>

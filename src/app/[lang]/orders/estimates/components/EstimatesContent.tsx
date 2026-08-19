@@ -101,40 +101,42 @@ export default function EstimatesContent() {
         <div className="text-center py-12 text-slate-400">{t('견적 목록을 로딩 중입니다...')}</div>
       ) : (
         <div className="bg-white dark:bg-slate-900 rounded-[24px] border border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden">
-          <table className="w-full text-left text-sm text-slate-600 dark:text-slate-300">
-            <thead>
-              <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800 text-slate-400 dark:text-slate-500 font-semibold">
-                <th className="px-6 py-4">{t('견적서 번호')}</th>
-                <th className="px-6 py-4">{t('거래처명')}</th>
-                <th className="px-6 py-4">{t('총액')}</th>
-                <th className="px-6 py-4">{t('만료 일자')}</th>
-                <th className="px-6 py-4">{t('상태')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {estimates.map((est) => (
-                <tr 
-                  key={est.id} 
-                  onClick={() => handleRowClick(est)}
-                  className="border-b border-slate-50 dark:border-slate-800 hover:bg-slate-50/50 dark:hover:bg-slate-800/30 cursor-pointer transition-colors"
-                >
-                  <td className="px-6 py-4 font-mono font-semibold text-slate-800 dark:text-slate-100">{est.estimate_number}</td>
-                  <td className="px-6 py-4">{est.client_name}</td>
-                  <td className="px-6 py-4 font-bold text-indigo-600 dark:text-indigo-400">{formatCurrency((est.total_amount || 0))}</td>
-                  <td className="px-6 py-4">{est.expiry_date}</td>
-                  <td className="px-6 py-4">
-                    <span className={`px-2.5 py-1 text-xs font-semibold rounded-full border ${
-                      est.status === "ACCEPTED"
-                        ? "bg-emerald-50 text-emerald-600 border-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20"
-                        : "bg-amber-50 text-amber-600 border-amber-100 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/20"
-                    }`}>
-                      {est.status === "ACCEPTED" ? "승인 완료" : "검토 대기"}
-                    </span>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[650px] text-left text-sm text-slate-600 dark:text-slate-300">
+              <thead>
+                <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800 text-slate-400 dark:text-slate-500 font-semibold">
+                  <th className="px-6 py-4">{t('견적서 번호')}</th>
+                  <th className="px-6 py-4">{t('거래처명')}</th>
+                  <th className="px-6 py-4">{t('총액')}</th>
+                  <th className="px-6 py-4">{t('만료 일자')}</th>
+                  <th className="px-6 py-4">{t('상태')}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {estimates.map((est) => (
+                  <tr 
+                    key={est.id} 
+                    onClick={() => handleRowClick(est)}
+                    className="border-b border-slate-50 dark:border-slate-800 hover:bg-slate-50/50 dark:hover:bg-slate-800/30 cursor-pointer transition-colors"
+                  >
+                    <td className="px-6 py-4 font-mono font-semibold text-slate-800 dark:text-slate-100">{est.estimate_number}</td>
+                    <td className="px-6 py-4">{est.client_name}</td>
+                    <td className="px-6 py-4 font-bold text-indigo-600 dark:text-indigo-400">{formatCurrency((est.total_amount || 0))}</td>
+                    <td className="px-6 py-4">{est.expiry_date}</td>
+                    <td className="px-6 py-4">
+                      <span className={`px-2.5 py-1 text-xs font-semibold rounded-full border ${
+                        est.status === "ACCEPTED"
+                          ? "bg-emerald-50 text-emerald-600 border-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20"
+                          : "bg-amber-50 text-amber-600 border-amber-100 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/20"
+                      }`}>
+                        {est.status === "ACCEPTED" ? "승인 완료" : "검토 대기"}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
 
           {estimates.length === 0 && (
             <div className="text-center py-20 text-slate-400">

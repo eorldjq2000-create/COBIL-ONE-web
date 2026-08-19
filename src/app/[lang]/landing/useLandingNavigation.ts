@@ -60,7 +60,11 @@ export function useLandingNavigation() {
       touchStartY.current = event.touches[0].clientY
     }
     const handleTouchEnd = (event: TouchEvent) => {
-      if (window.innerWidth >= 768) return
+      if (window.innerWidth >= 768 || isModalOpen || isAnimating) return
+      const target = event.target as HTMLElement | null
+      if (target && (target.closest('.custom-scrollbar') || target.closest('[role="dialog"]') || innerScrollRef.current?.contains(target))) {
+        return
+      }
       const deltaY = touchStartY.current - event.changedTouches[0].clientY
       if (Math.abs(deltaY) <= 50) return
       setStep(previous => Math.max(0, Math.min(5, previous + (deltaY > 0 ? 1 : -1))))

@@ -33,7 +33,7 @@ export function ShiftRosterTable({
         <div className="p-8 text-center text-gray-400 text-xs font-bold">{t('직원 및 스케줄 로딩 중...')}</div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-center text-xs">
+          <table className="w-full min-w-[850px] text-center text-xs">
             <thead className="bg-gray-50 dark:bg-neutral-800 text-gray-500 dark:text-neutral-400 font-bold">
               <tr>
                 <th className="p-3 text-left rounded-l-xl">{t('직원명 / 직급')}</th>

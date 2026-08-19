@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { action = 'PROCESS', collectionName = 'Approvals', approvalId, payload, comment, isProxy, actualApproverStr, approvalAction } = body;
+    const { action = 'PROCESS', collectionName = 'Approvals', approvalId, payload, comment, isProxy, actualApproverStr, approvalAction, signatureDataUrl } = body;
 
     if (action === 'CREATE') {
       if (!payload) {
@@ -48,7 +48,8 @@ export async function POST(request: NextRequest) {
       processAct,
       comment,
       isProxy,
-      actualApproverStr
+      actualApproverStr,
+      signatureDataUrl
     );
 
     return NextResponse.json({ success: true, ...result }, { status: 200 });

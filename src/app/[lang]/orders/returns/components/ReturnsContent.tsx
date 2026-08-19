@@ -32,40 +32,42 @@ export default function ReturnsContent() {
         <div className="text-center py-12 text-slate-400">{t('반품 내역을 가져오는 중입니다...')}</div>
       ) : (
         <div className="bg-white dark:bg-slate-900 rounded-[24px] border border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden">
-          <table className="w-full text-left text-sm text-slate-600 dark:text-slate-300">
-            <thead>
-              <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800 text-slate-400 dark:text-slate-500 font-semibold">
-                <th className="px-6 py-4">{t('반품 전표 ID')}</th>
-                <th className="px-6 py-4">{t('연계 발주서')}</th>
-                <th className="px-6 py-4">{t('불량 판정일')}</th>
-                <th className="px-6 py-4">{t('처리 상태')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {returns.map((ret) => (
-                <tr 
-                  key={ret.id} 
-                  onClick={() => setSelectedReturn(ret)}
-                  className="border-b border-slate-50 dark:border-slate-800 hover:bg-slate-50/50 dark:hover:bg-slate-800/30 cursor-pointer transition-colors"
-                >
-                  <td className="px-6 py-4 font-mono font-semibold text-slate-800 dark:text-slate-100">
-                    RET-{ret.id.slice(0, 8).toUpperCase()}
-                  </td>
-                  <td className="px-6 py-4 font-mono">{ret.order_number}</td>
-                  <td className="px-6 py-4">{new Date(ret.inspect_date).toLocaleDateString()}</td>
-                  <td className="px-6 py-4">
-                    <span className={`px-2.5 py-1 text-xs font-semibold rounded-full border ${
-                      ret.status === "COMPLETED"
-                        ? "bg-emerald-50 text-emerald-600 border-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20"
-                        : "bg-amber-50 text-amber-600 border-amber-100 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/20"
-                    }`}>
-                      {ret.status === "COMPLETED" ? "반품 완료/환불 완료" : "회수 대기"}
-                    </span>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[650px] text-left text-sm text-slate-600 dark:text-slate-300">
+              <thead>
+                <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800 text-slate-400 dark:text-slate-500 font-semibold">
+                  <th className="px-6 py-4">{t('반품 전표 ID')}</th>
+                  <th className="px-6 py-4">{t('연계 발주서')}</th>
+                  <th className="px-6 py-4">{t('불량 판정일')}</th>
+                  <th className="px-6 py-4">{t('처리 상태')}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {returns.map((ret) => (
+                  <tr 
+                    key={ret.id} 
+                    onClick={() => setSelectedReturn(ret)}
+                    className="border-b border-slate-50 dark:border-slate-800 hover:bg-slate-50/50 dark:hover:bg-slate-800/30 cursor-pointer transition-colors"
+                  >
+                    <td className="px-6 py-4 font-mono font-semibold text-slate-800 dark:text-slate-100">
+                      RET-{ret.id.slice(0, 8).toUpperCase()}
+                    </td>
+                    <td className="px-6 py-4 font-mono">{ret.order_number}</td>
+                    <td className="px-6 py-4">{new Date(ret.inspect_date).toLocaleDateString()}</td>
+                    <td className="px-6 py-4">
+                      <span className={`px-2.5 py-1 text-xs font-semibold rounded-full border ${
+                        ret.status === "COMPLETED"
+                          ? "bg-emerald-50 text-emerald-600 border-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20"
+                          : "bg-amber-50 text-amber-600 border-amber-100 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/20"
+                      }`}>
+                        {ret.status === "COMPLETED" ? "반품 완료/환불 완료" : "회수 대기"}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
 
           {returns.length === 0 && (
             <div className="text-center py-20 text-slate-400">

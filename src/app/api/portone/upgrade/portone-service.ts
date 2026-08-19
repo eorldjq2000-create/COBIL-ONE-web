@@ -25,7 +25,8 @@ export async function executeImmediateUpgradePayment({
       amount: { total: finalAmount },
       currency: 'KRW',
       customer: { id: uid }
-    })
+    }),
+    signal: AbortSignal.timeout(10000)
   });
 
   if (!paymentResponse.ok) {
@@ -49,7 +50,8 @@ export async function executeImmediateUpgradePayment({
 export async function revokeOldPortOneSchedules(billingKey: string, portoneSecret: string): Promise<void> {
   try {
     const scheduleFetchRes = await fetch(`https://api.portone.io/payment-schedules?billingKey=${billingKey}`, {
-      headers: { 'Authorization': `PortOne ${portoneSecret}` }
+      headers: { 'Authorization': `PortOne ${portoneSecret}` },
+      signal: AbortSignal.timeout(10000)
     });
     if (scheduleFetchRes.ok) {
       const scheduleData = await scheduleFetchRes.json();
@@ -64,7 +66,8 @@ export async function revokeOldPortOneSchedules(billingKey: string, portoneSecre
           body: JSON.stringify({
             billingKey: billingKey,
             scheduleIds: scheduleIds
-          })
+          }),
+          signal: AbortSignal.timeout(10000)
         });
       }
     }
@@ -106,7 +109,8 @@ export async function schedulePortOneNextRenewal({
           customer: { id: uid }
         },
         timeToPay: endDate.toISOString()
-      })
+      }),
+      signal: AbortSignal.timeout(10000)
     });
   } catch (err) {
     console.error('Failed to schedule next payment in upgrade:', err);

@@ -115,7 +115,7 @@ export default function RecruitingLogsContent() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full min-w-[600px] text-left text-sm">
               <thead className="bg-gray-50 dark:bg-gray-900 text-gray-600 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">
                 <tr>
                   <th className="px-6 py-4 font-medium">{t('다운로드 일시')}</th>

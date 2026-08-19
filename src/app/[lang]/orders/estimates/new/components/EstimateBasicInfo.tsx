@@ -28,7 +28,7 @@ export function EstimateBasicInfo({
   const { t } = useLanguage();
 
   return (
-    <div className="grid grid-cols-2 gap-6">
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
       <div>
         <label htmlFor="estimatebasicinfo-input-1" className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">
           {t("견적 번호")}

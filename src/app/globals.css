@@ -45,6 +45,18 @@ body {
   transition: background 0.4s ease, color 0.4s ease;
 }
 
+@layer base {
+  /* iOS Safari 16px 미만 폰트 포커스 시 자동 확대(Auto-Zoom) 방지 */
+  input, select, textarea {
+    font-size: 16px;
+  }
+  @media (min-width: 640px) {
+    input, select, textarea {
+      font-size: inherit;
+    }
+  }
+}
+
 /* Custom Scrollbar for alert lists */
 .custom-scrollbar::-webkit-scrollbar {
   width: 6px;

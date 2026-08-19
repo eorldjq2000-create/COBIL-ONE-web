@@ -66,7 +66,7 @@ export default function ShadowTrackerContent() {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+                <table className="w-full min-w-[600px] text-left text-xs">
                   <thead>
                     <tr className="border-b border-neutral-200 dark:border-neutral-800 text-neutral-400 font-extrabold uppercase">
                       <th className="py-3 px-3">{t('공정 ID')}</th>

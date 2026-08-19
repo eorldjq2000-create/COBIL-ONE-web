@@ -28,7 +28,7 @@ export default function InspectOrderSelector({
   const { t } = useLanguage();
 
   return (
-    <div className="grid grid-cols-2 gap-4">
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
       <div>
         <label htmlFor="inspectorderselector-select-1" className="block text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">
           {t("구매 발주서(PO) 선택")}

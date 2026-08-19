@@ -29,35 +29,37 @@ export default function PickingListTable({ pickingList }: PickingListTableProps)
         </span>
       </div>
 
-      <table className="w-full text-left text-sm text-slate-600 dark:text-slate-300">
-        <thead>
-          <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-400 dark:text-slate-500 font-semibold">
-            <th className="py-2.5">{t('피킹 순번')}</th>
-            <th className="py-2.5">{t('자재 품목명')}</th>
-            <th className="py-2.5">{t('출고 수량')}</th>
-            <th className="py-2.5">{t('적치 위치 (Bin Location)')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {pickingList.map((item, idx) => (
-            <tr
-              key={idx}
-              className="border-b border-slate-50 dark:border-slate-800/40 hover:bg-slate-50/50 dark:hover:bg-slate-800/20 transition-colors"
-            >
-              <td className="py-3 font-mono font-bold text-slate-400">{idx + 1}</td>
-              <td className="py-3 font-semibold text-slate-700 dark:text-slate-200">{item.item_name}</td>
-              <td className="py-3 font-bold text-slate-800 dark:text-white font-mono">
-                {item.qty}
-                {t('개')}
-              </td>
-              <td className="py-3 font-mono text-indigo-500 dark:text-indigo-400 flex items-center space-x-1">
-                <MapPin className="w-3.5 h-3.5 flex-shrink-0" />
-                <span>{item.bin_location_code}</span>
-              </td>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[600px] text-left text-sm text-slate-600 dark:text-slate-300">
+          <thead>
+            <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-400 dark:text-slate-500 font-semibold">
+              <th className="py-2.5">{t('피킹 순번')}</th>
+              <th className="py-2.5">{t('자재 품목명')}</th>
+              <th className="py-2.5">{t('출고 수량')}</th>
+              <th className="py-2.5">{t('적치 위치 (Bin Location)')}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {pickingList.map((item, idx) => (
+              <tr
+                key={idx}
+                className="border-b border-slate-50 dark:border-slate-800/40 hover:bg-slate-50/50 dark:hover:bg-slate-800/20 transition-colors"
+              >
+                <td className="py-3 font-mono font-bold text-slate-400">{idx + 1}</td>
+                <td className="py-3 font-semibold text-slate-700 dark:text-slate-200">{item.item_name}</td>
+                <td className="py-3 font-bold text-slate-800 dark:text-white font-mono">
+                  {item.qty}
+                  {t('개')}
+                </td>
+                <td className="py-3 font-mono text-indigo-500 dark:text-indigo-400 flex items-center space-x-1">
+                  <MapPin className="w-3.5 h-3.5 flex-shrink-0" />
+                  <span>{item.bin_location_code}</span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       {pickingList.length === 0 && (
         <div className="text-center py-16 text-slate-400">

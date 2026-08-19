@@ -44,68 +44,70 @@ export function EstimateItemsTable({
           </button>
         </div>
 
-        <table className="w-full text-left text-sm text-slate-600 dark:text-slate-300">
-          <thead>
-            <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-400 dark:text-slate-500 font-semibold">
-              <th className="py-2">{t("품목명")}</th>
-              <th className="py-2 w-28">{t("수량")}</th>
-              <th className="py-2 w-40">{t("견적 단가")}</th>
-              <th className="py-2 w-40">{t("합계")}</th>
-              <th className="py-2 w-16"></th>
-            </tr>
-          </thead>
-          <tbody>
-            {selectedItems.map((item, index) => (
-              <tr key={index} className="border-b border-slate-50 dark:border-slate-800/50">
-                <td className="py-3 pr-4">
-                  <select
-                    value={item.item_id}
-                    onChange={(e) => onItemChange(index, e.target.value)}
-                    className="w-full border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-lg px-2 py-1.5 text-sm"
-                  >
-                    <option value="">{t("품목을 선택하세요")}</option>
-                    {items.map((it) => (
-                      <option key={it.id} value={it.id}>
-                        {it.item_name} {t("(표준가:")}
-                        {(it.price || 0).toLocaleString()}
-                        {t("원)")}
-                      </option>
-                    ))}
-                  </select>
-                </td>
-                <td className="py-3 pr-4">
-                  <input
-                    type="number"
-                    value={item.qty}
-                    min={1}
-                    onChange={(e) => onValueChange(index, "qty", Number(e.target.value))}
-                    className="w-full border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-lg px-2 py-1.5 text-sm"
-                  />
-                </td>
-                <td className="py-3 pr-4">
-                  <input
-                    type="number"
-                    value={item.estimated_price}
-                    min={0}
-                    onChange={(e) => onValueChange(index, "estimated_price", Number(e.target.value))}
-                    className="w-full border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-lg px-2 py-1.5 text-sm"
-                  />
-                </td>
-                <td className="py-3 font-semibold text-slate-800 dark:text-white">
-                  {formatCurrency(item.qty * item.estimated_price)}
-                </td>
-                <td className="py-3 text-center">
-                  <button
-                    onClick={() => onRemoveItem(index)}
-                    className="p-1 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/20 rounded-lg"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </td>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[550px] text-left text-sm text-slate-600 dark:text-slate-300">
+            <thead>
+              <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-400 dark:text-slate-500 font-semibold">
+                <th className="py-2">{t("품목명")}</th>
+                <th className="py-2 w-28">{t("수량")}</th>
+                <th className="py-2 w-40">{t("견적 단가")}</th>
+                <th className="py-2 w-40">{t("합계")}</th>
+                <th className="py-2 w-16"></th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {selectedItems.map((item, index) => (
+                <tr key={index} className="border-b border-slate-50 dark:border-slate-800/50">
+                  <td className="py-3 pr-4">
+                    <select
+                      value={item.item_id}
+                      onChange={(e) => onItemChange(index, e.target.value)}
+                      className="w-full border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-lg px-2 py-1.5 text-sm"
+                    >
+                      <option value="">{t("품목을 선택하세요")}</option>
+                      {items.map((it) => (
+                        <option key={it.id} value={it.id}>
+                          {it.item_name} {t("(표준가:")}
+                          {(it.price || 0).toLocaleString()}
+                          {t("원)")}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td className="py-3 pr-4">
+                    <input
+                      type="number"
+                      value={item.qty}
+                      min={1}
+                      onChange={(e) => onValueChange(index, "qty", Number(e.target.value))}
+                      className="w-full border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-lg px-2 py-1.5 text-sm"
+                    />
+                  </td>
+                  <td className="py-3 pr-4">
+                    <input
+                      type="number"
+                      value={item.estimated_price}
+                      min={0}
+                      onChange={(e) => onValueChange(index, "estimated_price", Number(e.target.value))}
+                      className="w-full border border-slate-200 dark:border-slate-700 dark:bg-slate-800 rounded-lg px-2 py-1.5 text-sm"
+                    />
+                  </td>
+                  <td className="py-3 font-semibold text-slate-800 dark:text-white">
+                    {formatCurrency(item.qty * item.estimated_price)}
+                  </td>
+                  <td className="py-3 text-center">
+                    <button
+                      onClick={() => onRemoveItem(index)}
+                      className="p-1 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/20 rounded-lg"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
 
         {selectedItems.length === 0 && (
           <div className="text-center py-12 text-slate-400">

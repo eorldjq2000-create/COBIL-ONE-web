@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function PendingApprovalContent() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const { appUser } = useAuth();
   const router = useRouter();
   const [isApprovedRealtime, setIsApprovedRealtime] = useState<boolean | null>(null);
@@ -29,7 +29,7 @@ export default function PendingApprovalContent() {
           
           // 약간의 지연 후 리다이렉트
           setTimeout(() => {
-            router.push("/dashboard");
+            router.push(`/${(lang || 'ko').toLowerCase()}/dashboard`);
           }, 1500);
         } else {
           setIsApprovedRealtime(false);

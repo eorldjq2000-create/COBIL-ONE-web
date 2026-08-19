@@ -31,7 +31,7 @@ export function LandingPricingSection({ basePrice, onSelectCoreStrength, onSelec
     <div className={`absolute inset-0 z-30 flex items-center justify-center transition-all duration-1000 ease-[cubic-bezier(0.16,1,0.3,1)] overflow-hidden ${step >= 3 ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'} ${step >= 4 ? '-translate-y-full opacity-0' : 'translate-y-0'}`}>
       <div className="absolute inset-0 bg-zinc-950" />
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-cyan-900/10 via-zinc-950/80 to-zinc-950" />
-      <div className="relative z-10 w-full max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
+      <div className="relative z-10 w-full max-w-7xl mx-auto px-4 md:px-6 max-h-[85dvh] overflow-y-auto custom-scrollbar grid grid-cols-1 lg:grid-cols-2 gap-8 items-center py-6">
         <div className="flex flex-col items-center justify-center gap-6">
           <div className="text-center mb-4"><h2 className="text-3xl md:text-5xl font-black text-white mb-4 tracking-tight drop-shadow-md break-keep whitespace-pre-line">{t('landing.step3.title1')}</h2><p className="text-zinc-400 text-lg max-w-lg mx-auto break-keep">{t('landing.step3.desc')}</p></div>
           <div className="relative flex flex-col items-center w-full max-w-xl">

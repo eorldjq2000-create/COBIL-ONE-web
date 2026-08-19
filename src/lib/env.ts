@@ -11,15 +11,26 @@ const serverEnvSchema = z.object({
   MFA_ENCRYPTION_SECRET: z.string().min(32),
   PORTONE_API_SECRET: z.string().optional(),
   PORTONE_WEBHOOK_SECRET: z.string().optional(),
+  UPSTASH_REDIS_REST_URL: z.string().url().optional(),
+  UPSTASH_REDIS_REST_TOKEN: z.string().min(1).optional(),
+  DATABASE_URL: z.string().optional(),
+  CRON_SECRET: z.string().optional(),
 });
 
 const clientEnvSchema = z.object({
   NEXT_PUBLIC_FIREBASE_API_KEY: z.string().optional(),
   NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: z.string().optional(),
   NEXT_PUBLIC_FIREBASE_PROJECT_ID: z.string().optional(),
+  NEXT_PUBLIC_SITE_URL: z.string().optional(),
+  NEXT_PUBLIC_PORTONE_STORE_ID: z.string().optional(),
+  NEXT_PUBLIC_PORTONE_CHANNEL_KEY: z.string().optional(),
 });
 
+let isEnvValidated = false;
+
 export function validateEnv() {
+  if (isEnvValidated) return { isValid: true };
+
   const isServer = typeof window === "undefined";
 
   if (isServer) {
@@ -37,8 +48,14 @@ export function validateEnv() {
     console.error("❌ [ENV_VALIDATION_ERROR] Invalid client environment variables:", parsedClient.error.format());
   }
 
+  isEnvValidated = true;
   return {
     isServer,
     isValid: true,
   };
+}
+
+// Auto-run validation once on initial module import
+if (typeof process !== "undefined" && process.env) {
+  validateEnv();
 }

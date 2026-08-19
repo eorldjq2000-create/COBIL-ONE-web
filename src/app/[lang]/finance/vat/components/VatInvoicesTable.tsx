@@ -29,7 +29,7 @@ export function VatInvoicesTable({ taxInvoices, loading }: VatInvoicesTableProps
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full min-w-[600px] text-left text-xs">
             <thead>
               <tr className="border-b border-neutral-200 dark:border-neutral-800 text-neutral-400 font-extrabold uppercase">
                 <th className="py-2.5 px-3">{t('발행/등록일')}</th>

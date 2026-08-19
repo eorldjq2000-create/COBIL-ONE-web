@@ -117,7 +117,7 @@ export default function TaxFinanceContent() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full min-w-[550px] text-left text-xs">
                 <thead>
                   <tr className="border-b border-neutral-200 dark:border-neutral-800 text-neutral-400 font-extrabold uppercase">
                     <th className="py-2.5 px-3">{t('승인번호')}</th>
@@ -145,7 +145,7 @@ export default function TaxFinanceContent() {
       ) : (
         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 shadow-sm space-y-4">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full min-w-[550px] text-left text-xs">
               <thead>
                 <tr className="border-b border-neutral-200 dark:border-neutral-800 text-neutral-400 font-extrabold uppercase">
                   <th className="py-2.5 px-3">{t('승인일시')}</th>

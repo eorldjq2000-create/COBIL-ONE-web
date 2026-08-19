@@ -92,7 +92,45 @@ describe('POST /api/approval/approve', () => {
       'APPROVED',
       'Approved by Manager',
       undefined,
+      undefined,
       undefined
+    );
+  });
+
+  it('processes an approval request with signatureDataUrl', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      status: 200,
+      uid: 'user-1',
+      userData: { company_code: 'COMP-A' },
+    });
+
+    mocks.processRequest.mockResolvedValue({ status: 'APPROVED', isFinal: true });
+
+    const res = await POST(
+      new NextRequest('http://localhost:3000/api/approval/approve', {
+        method: 'POST',
+        body: JSON.stringify({
+          approvalId: 'appr-123',
+          approvalAction: 'APPROVED',
+          comment: 'Approved with signature',
+          signatureDataUrl: 'data:image/png;base64,sample-signature',
+        }),
+      })
+    );
+
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.success).toBe(true);
+    expect(mocks.processRequest).toHaveBeenCalledWith(
+      'COMP-A',
+      'Approvals',
+      'appr-123',
+      'user-1',
+      'APPROVED',
+      'Approved with signature',
+      undefined,
+      undefined,
+      'data:image/png;base64,sample-signature'
     );
   });
 });

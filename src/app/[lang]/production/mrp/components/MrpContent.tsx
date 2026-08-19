@@ -106,34 +106,36 @@ export default function MrpContent() {
           </div>
 
           <div className="bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 rounded-2xl overflow-hidden shadow-sm">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-slate-100 dark:bg-neutral-800/50 text-slate-600 dark:text-neutral-400 border-b border-slate-200 dark:border-neutral-800">
-                <tr>
-                  <th className="p-3.5">{t('자재명')}</th>
-                  <th className="p-3.5">{t('총 소요 수량(Gross)')}</th>
-                  <th className="p-3.5">{t('현재 보유 재고')}</th>
-                  <th className="p-3.5">{t('부족 발주 수량(Net)')}</th>
-                  <th className="p-3.5">{t('단가')}</th>
-                  <th className="p-3.5">{t('예상 비용')}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-neutral-800">
-                {materials.map((m) => (
-                  <tr key={m.itemId} className="hover:bg-slate-50 dark:hover:bg-neutral-850">
-                    <td className="p-3.5 font-medium text-slate-800 dark:text-white">{m.itemName}</td>
-                    <td className="p-3.5 text-slate-600 dark:text-neutral-400">{m.grossRequiredQty.toLocaleString()}{t('개')}</td>
-                    <td className="p-3.5 text-slate-600 dark:text-neutral-400">{m.currentStockQty.toLocaleString()}{t('개')}</td>
-                    <td className="p-3.5 font-bold">
-                      <span className={m.netRequiredQty > 0 ? 'text-rose-500' : 'text-emerald-500'}>
-                        {m.netRequiredQty.toLocaleString()}{t('개')}
-                      </span>
-                    </td>
-                    <td className="p-3.5 text-slate-500">₩{m.unitPrice.toLocaleString()}</td>
-                    <td className="p-3.5 font-semibold text-slate-800 dark:text-white">₩{m.estimatedCost.toLocaleString()}</td>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[700px] text-left text-sm">
+                <thead className="bg-slate-100 dark:bg-neutral-800/50 text-slate-600 dark:text-neutral-400 border-b border-slate-200 dark:border-neutral-800">
+                  <tr>
+                    <th className="p-3.5">{t('자재명')}</th>
+                    <th className="p-3.5">{t('총 소요 수량(Gross)')}</th>
+                    <th className="p-3.5">{t('현재 보유 재고')}</th>
+                    <th className="p-3.5">{t('부족 발주 수량(Net)')}</th>
+                    <th className="p-3.5">{t('단가')}</th>
+                    <th className="p-3.5">{t('예상 비용')}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-slate-200 dark:divide-neutral-800">
+                  {materials.map((m) => (
+                    <tr key={m.itemId} className="hover:bg-slate-50 dark:hover:bg-neutral-850">
+                      <td className="p-3.5 font-medium text-slate-800 dark:text-white">{m.itemName}</td>
+                      <td className="p-3.5 text-slate-600 dark:text-neutral-400">{m.grossRequiredQty.toLocaleString()}{t('개')}</td>
+                      <td className="p-3.5 text-slate-600 dark:text-neutral-400">{m.currentStockQty.toLocaleString()}{t('개')}</td>
+                      <td className="p-3.5 font-bold">
+                        <span className={m.netRequiredQty > 0 ? 'text-rose-500' : 'text-emerald-500'}>
+                          {m.netRequiredQty.toLocaleString()}{t('개')}
+                        </span>
+                      </td>
+                      <td className="p-3.5 text-slate-500">₩{m.unitPrice.toLocaleString()}</td>
+                      <td className="p-3.5 font-semibold text-slate-800 dark:text-white">₩{m.estimatedCost.toLocaleString()}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}

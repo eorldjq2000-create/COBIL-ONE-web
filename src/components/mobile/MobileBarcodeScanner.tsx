@@ -74,7 +74,7 @@ export default function MobileBarcodeScanner({ isOpen, onClose, onScanSuccess }:
 
       {/* Footer Info */}
       <div className="w-full max-w-sm bg-neutral-900/80 border border-white/10 p-3 rounded-2xl flex flex-col items-center gap-2 text-center text-xs text-neutral-300">
-        <span className="text-[10px] text-blue-400 font-bold">지원 포맷: QR, EAN-13, DataMatrix, PDF417, Code128</span>
+        <span className="text-[10px] text-blue-400 font-bold">{t('지원 포맷: QR, EAN-13, DataMatrix, PDF417, Code128')}</span>
       </div>
     </div>
   );
