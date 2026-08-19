@@ -18,10 +18,9 @@ export function LoginCard() {
     setPassword,
     loading,
     handleLogin,
-    mfaResolver,
     isMfaOpen,
-    setIsMfaOpen,
-    handleMfaSuccess
+    handleMfaSuccess,
+    handleMfaCancel,
   } = useLoginFlow();
 
   return (
@@ -50,9 +49,8 @@ export function LoginCard() {
 
       <MfaChallengeModal
         isOpen={isMfaOpen}
-        resolver={mfaResolver}
         onSuccess={handleMfaSuccess}
-        onCancel={() => setIsMfaOpen(false)}
+        onCancel={handleMfaCancel}
       />
     </div>
   );

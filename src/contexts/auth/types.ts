@@ -54,4 +54,6 @@ export interface AppUser {
   serviceCredits?: number;
   ai_token_balance?: number;
   companyDefaultWriteRank?: number;
+  mfa_enabled?: boolean;
+  mfa_enrolled_at?: any;
 }

@@ -1,0 +1,74 @@
+import { NextRequest, NextResponse } from "next/server";
+import { verifyUser } from "@/lib/api-auth";
+import { verifyTotpToken } from "@/lib/totp";
+import { getAdminDb } from "@/lib/firebase-admin";
+import { apiError } from "@/lib/apiErrorResponse";
+import { checkRateLimit } from "@/lib/rateLimit";
+import { encryptMfaSecret } from "@/lib/mfaSecretCrypto";
+
+export async function POST(req: NextRequest) {
+  try {
+    const authResult = await verifyUser(req);
+    if (!authResult.uid) {
+      return NextResponse.json(
+        { error: authResult.error || "Unauthorized" },
+        { status: authResult.status || 401 }
+      );
+    }
+
+    const rateLimit = await checkRateLimit(`mfa_enroll_${authResult.uid}`, 5, 900);
+    if (!rateLimit.success) {
+      return NextResponse.json(
+        { error: "너무 많은 인증 시도가 있었습니다. 15분 후 다시 시도해주세요." },
+        { status: 429 }
+      );
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const { secret, code } = body;
+
+    if (!secret || typeof secret !== "string") {
+      return NextResponse.json(
+        { success: false, message: "보안키가 올바르지 않습니다." },
+        { status: 400 }
+      );
+    }
+
+    if (!code || typeof code !== "string" || code.trim().length !== 6) {
+      return NextResponse.json(
+        { success: false, message: "6자리 인증 코드를 올바르게 입력해주세요." },
+        { status: 400 }
+      );
+    }
+
+    const isValid = verifyTotpToken(secret, code.trim());
+    if (!isValid) {
+      return NextResponse.json(
+        { success: false, message: "인증 코드가 올바르지 않거나 만료되었습니다." },
+        { status: 400 }
+      );
+    }
+
+    const encryptedSecret = encryptMfaSecret(secret);
+
+    const adminDb = getAdminDb();
+    await adminDb.collection("Users").doc(authResult.uid).set(
+      {
+        mfa_enabled: true,
+        mfa_secret: encryptedSecret,
+        mfa_enrolled_at: new Date(),
+      },
+      { merge: true }
+    );
+
+    return NextResponse.json(
+      {
+        success: true,
+        message: "2차인증이 성공적으로 등록되었습니다.",
+      },
+      { status: 200 }
+    );
+  } catch (error: any) {
+    return apiError(error);
+  }
+}

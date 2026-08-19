@@ -1,21 +1,19 @@
 "use client";
 
 import React, { useState } from "react";
-import { MultiFactorResolver, TotpMultiFactorGenerator } from "firebase/auth";
-import { ShieldCheck, KeyRound } from "lucide-react";
+import { auth } from "@/lib/firebase";
+import { KeyRound } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 interface MfaChallengeModalProps {
   isOpen: boolean;
-  resolver: MultiFactorResolver | null;
-  onSuccess: (userCredential: any) => void;
+  onSuccess: () => void;
   onCancel: () => void;
 }
 
 export default function MfaChallengeModal({
   isOpen,
-  resolver,
   onSuccess,
   onCancel,
 }: MfaChallengeModalProps) {
@@ -23,7 +21,7 @@ export default function MfaChallengeModal({
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
 
-  if (!isOpen || !resolver) return null;
+  if (!isOpen) return null;
 
   const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,34 +30,36 @@ export default function MfaChallengeModal({
       return;
     }
 
+    const user = auth.currentUser;
+    if (!user) {
+      toast.error(t("로그인 정보가 유효하지 않습니다. 다시 시도해주세요."));
+      return;
+    }
+
     setLoading(true);
     try {
-      // TOTP hint 선택
-      const totpHint = resolver.hints.find(
-        (hint) => hint.factorId === TotpMultiFactorGenerator.FACTOR_ID
-      );
+      const idToken = await user.getIdToken();
+      const res = await fetch("/api/auth/mfa/verify-login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({
+          code: code.trim(),
+        }),
+      });
 
-      if (!totpHint) {
-        toast.error(t("TOTP multi-factor hint를 찾을 수 없습니다."));
-        setLoading(false);
-        return;
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || data.error || t("2차인증 실패"));
       }
 
-      const assertion = TotpMultiFactorGenerator.assertionForSignIn(
-        totpHint.uid,
-        code.trim()
-      );
-
-      const userCredential = await resolver.resolveSignIn(assertion);
-      toast.success(t("2차 인증이 완료되었습니다."));
-      onSuccess(userCredential);
+      toast.success(t("2차인증이 완료되었습니다."));
+      onSuccess();
     } catch (err: any) {
       console.error("MFA Sign-in verification error:", err);
-      if (err.code === "auth/invalid-verification-code") {
-        toast.error(t("인증 코드가 올바르지 않습니다. 다시 확인해주세요."));
-      } else {
-        toast.error(err.message || t("2차인증 실패"));
-      }
+      toast.error(err.message || t("2차인증 실패"));
     } finally {
       setLoading(false);
     }
@@ -74,7 +74,7 @@ export default function MfaChallengeModal({
           </div>
           <div>
             <h2 className="text-xl font-bold text-neutral-900 dark:text-white">
-              {t("2차 인증 (TOTP)")}
+              {t("2차인증 (TOTP)")}
             </h2>
             <p className="text-xs text-neutral-500 dark:text-neutral-400">
               {t("인증 앱에 표시된 6자리 보안 코드를 입력하세요.")}

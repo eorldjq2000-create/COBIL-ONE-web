@@ -121,6 +121,8 @@ export function buildAppUserFromData(
       custom_permissions: merged.custom_permissions || null,
       companyDefaultWriteRank:
         companyDataCache?.permissionSettings?.defaultWriteRankLevel ?? 4,
+      mfa_enabled: merged.mfa_enabled === true,
+      mfa_enrolled_at: merged.mfa_enrolled_at || null,
     };
   }
 

@@ -2,10 +2,10 @@
 
 import React, { useState, useEffect } from "react";
 import { auth } from "@/lib/firebase";
-import { multiFactor, TotpMultiFactorGenerator, TotpSecret } from "firebase/auth";
-import { ShieldCheck, Copy, Check, AlertCircle, QrCode } from "lucide-react";
+import { ShieldCheck, Copy, Check, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { QRCodeSVG } from "qrcode.react";
 
 interface MfaSetupModalProps {
   isOpen: boolean;
@@ -16,14 +16,16 @@ interface MfaSetupModalProps {
 export default function MfaSetupModal({ isOpen, onClose, isMandatory = false }: MfaSetupModalProps) {
   const { t } = useLanguage();
   const [step, setStep] = useState<"init" | "qr" | "success">("init");
-  const [totpSecret, setTotpSecret] = useState<TotpSecret | null>(null);
-  const [qrCodeUrl, setQrCodeUrl] = useState<string>("");
+  const [secretKey, setSecretKey] = useState<string>("");
+  const [otpauthUrl, setOtpauthUrl] = useState<string>("");
   const [verificationCode, setVerificationCode] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
 
   useEffect(() => {
-    if (isOpen && step === "init") {
+    if (isOpen) {
+      setStep("init");
+      setVerificationCode("");
       generateSecret();
     }
   }, [isOpen]);
@@ -36,17 +38,25 @@ export default function MfaSetupModal({ isOpen, onClose, isMandatory = false }: 
     }
     setLoading(true);
     try {
-      const multiFactorSession = await multiFactor(user).getSession();
-      const secret = await TotpMultiFactorGenerator.generateSecret(multiFactorSession);
-      setTotpSecret(secret);
-      
-      const appName = "COBIL-ONE";
-      const accountName = user.email || "User";
-      const qrUrl = secret.generateQrCodeUrl(accountName, appName);
-      setQrCodeUrl(qrUrl);
+      const idToken = await user.getIdToken();
+      const res = await fetch("/api/auth/mfa/setup", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`,
+        },
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || data.error || t("2차인증 설정 준비 중 오류가 발생했습니다."));
+      }
+
+      setSecretKey(data.secret);
+      setOtpauthUrl(data.otpauthUrl);
       setStep("qr");
     } catch (err: any) {
-      console.error("MFA secret generation error:", err);
+      console.error("MFA secret setup error:", err);
       toast.error(err.message || t("2차인증 설정 준비 중 오류가 발생했습니다."));
     } finally {
       setLoading(false);
@@ -56,7 +66,7 @@ export default function MfaSetupModal({ isOpen, onClose, isMandatory = false }: 
   const handleVerifyAndEnroll = async (e: React.FormEvent) => {
     e.preventDefault();
     const user = auth.currentUser;
-    if (!user || !totpSecret) return;
+    if (!user || !secretKey) return;
 
     if (verificationCode.trim().length !== 6) {
       toast.error(t("6자리 인증 코드를 올바르게 입력해주세요."));
@@ -65,11 +75,24 @@ export default function MfaSetupModal({ isOpen, onClose, isMandatory = false }: 
 
     setLoading(true);
     try {
-      const assertion = TotpMultiFactorGenerator.assertionForEnrollment(
-        totpSecret,
-        verificationCode.trim()
-      );
-      await multiFactor(user).enroll(assertion, "Authenticator App");
+      const idToken = await user.getIdToken();
+      const res = await fetch("/api/auth/mfa/verify-and-enroll", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({
+          secret: secretKey,
+          code: verificationCode.trim(),
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || data.error || t("2차인증 등록 실패"));
+      }
+
       toast.success(t("2차인증이 성공적으로 등록되었습니다."));
       setStep("success");
       setTimeout(() => {
@@ -77,19 +100,15 @@ export default function MfaSetupModal({ isOpen, onClose, isMandatory = false }: 
       }, 1500);
     } catch (err: any) {
       console.error("MFA enrollment error:", err);
-      if (err.code === "auth/invalid-verification-code") {
-        toast.error(t("인증 코드가 올바르지 않습니다. 다시 확인해주세요."));
-      } else {
-        toast.error(err.message || t("2차인증 등록 실패"));
-      }
+      toast.error(err.message || t("2차인증 등록 실패"));
     } finally {
       setLoading(false);
     }
   };
 
   const handleCopySecret = () => {
-    if (totpSecret?.secretKey) {
-      navigator.clipboard.writeText(totpSecret.secretKey);
+    if (secretKey) {
+      navigator.clipboard.writeText(secretKey);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
       toast.success(t("보안키가 복사되었습니다."));
@@ -138,12 +157,13 @@ export default function MfaSetupModal({ isOpen, onClose, isMandatory = false }: 
         {step === "qr" && (
           <div className="space-y-5">
             <div className="flex flex-col items-center justify-center p-4 bg-neutral-50 dark:bg-neutral-950 rounded-2xl border border-neutral-200 dark:border-neutral-800">
-              {qrCodeUrl ? (
-                <div className="p-3 bg-white rounded-xl shadow-sm flex flex-col items-center">
-                  <img
-                    src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(qrCodeUrl)}`}
-                    alt="MFA QR Code"
-                    className="w-40 h-40"
+              {otpauthUrl ? (
+                <div className="p-4 bg-white rounded-2xl shadow-sm flex flex-col items-center">
+                  <QRCodeSVG
+                    value={otpauthUrl}
+                    size={160}
+                    level="M"
+                    includeMargin={false}
                   />
                 </div>
               ) : (
@@ -156,14 +176,14 @@ export default function MfaSetupModal({ isOpen, onClose, isMandatory = false }: 
               </p>
             </div>
 
-            {totpSecret?.secretKey && (
+            {secretKey && (
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">
                   {t("수동 입력용 보안키")}
                 </label>
                 <div className="flex items-center gap-2 p-2.5 bg-neutral-100 dark:bg-neutral-800 rounded-xl">
                   <code className="text-xs font-mono break-all flex-1 text-neutral-800 dark:text-neutral-200">
-                    {totpSecret.secretKey}
+                    {secretKey}
                   </code>
                   <button
                     type="button"

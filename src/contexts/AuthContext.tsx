@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, useEffect, useMemo } from "react";
-import { User, signOut, multiFactor } from "firebase/auth";
+import { User, signOut } from "firebase/auth";
 import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import MfaSetupModal from "@/components/settings/MfaSetupModal";
@@ -123,7 +123,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const userRankWeight = appUser?.rank ? RankWeight[appUser.rank] || 0 : 0;
   const isMandatoryMfaRequired = currentUser && appUser && (userRankWeight >= 80 || appUser.role === "master");
-  const isMfaEnrolled = currentUser ? multiFactor(currentUser).enrolledFactors.length > 0 : false;
+  const isMfaEnrolled = appUser?.mfa_enabled === true;
   const needsMandatoryMfaModal = isMandatoryMfaRequired && !isMfaEnrolled;
 
   return (

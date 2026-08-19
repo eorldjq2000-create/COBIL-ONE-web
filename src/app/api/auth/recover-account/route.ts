@@ -157,6 +157,7 @@ export async function POST(req: NextRequest) {
         role: userData?.role || "user",
         isRecovered,
         sessionId,
+        mfa_enabled: userData?.mfa_enabled === true,
         message: isRecovered
           ? "기존 계정 권한이 성공적으로 복구되었습니다!"
           : "계정 확인 완료",

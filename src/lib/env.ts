@@ -8,6 +8,7 @@ const serverEnvSchema = z.object({
   FIREBASE_PRIVATE_KEY: z.string().optional(),
   VAT_ENCRYPTION_SECRET: z.string().min(32),
   CARRIER_ENCRYPTION_SECRET: z.string().min(32),
+  MFA_ENCRYPTION_SECRET: z.string().min(32),
   PORTONE_API_SECRET: z.string().optional(),
   PORTONE_WEBHOOK_SECRET: z.string().optional(),
 });

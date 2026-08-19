@@ -1,8 +1,7 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { auth } from "@/lib/firebase";
-import { multiFactor } from "firebase/auth";
 import { ShieldCheck, ShieldAlert, CheckCircle2, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -15,28 +14,14 @@ interface MfaToggleSectionProps {
 
 export default function MfaToggleSection({ appUser }: MfaToggleSectionProps) {
   const { t } = useLanguage();
-  const [isEnrolled, setIsEnrolled] = useState<boolean>(false);
-  const [enrolledFactors, setEnrolledFactors] = useState<any[]>([]);
   const [isSetupOpen, setIsSetupOpen] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
 
   const userRankWeight = appUser?.rank ? RankWeight[appUser.rank] || 0 : 0;
   const isMandatory = userRankWeight >= 80 || appUser?.role === "master";
+  const isEnrolled = appUser?.mfa_enabled === true;
 
-  const checkMfaStatus = () => {
-    const user = auth.currentUser;
-    if (user) {
-      const factors = multiFactor(user).enrolledFactors;
-      setEnrolledFactors(factors);
-      setIsEnrolled(factors.length > 0);
-    }
-  };
-
-  useEffect(() => {
-    checkMfaStatus();
-  }, [appUser]);
-
-  const handleUnenroll = async (factorUid: string) => {
+  const handleUnenroll = async () => {
     const user = auth.currentUser;
     if (!user) return;
 
@@ -51,9 +36,21 @@ export default function MfaToggleSection({ appUser }: MfaToggleSectionProps) {
 
     setLoading(true);
     try {
-      await multiFactor(user).unenroll(factorUid);
+      const idToken = await user.getIdToken();
+      const res = await fetch("/api/auth/mfa/unenroll", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`,
+        },
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || data.error || t("2차인증 해제 중 오류가 발생했습니다."));
+      }
+
       toast.success(t("2차인증 해제가 완료되었습니다."));
-      checkMfaStatus();
     } catch (err: any) {
       console.error("MFA unenroll error:", err);
       toast.error(err.message || t("2차인증 해제 중 오류가 발생했습니다."));
@@ -110,14 +107,14 @@ export default function MfaToggleSection({ appUser }: MfaToggleSectionProps) {
         </div>
       )}
 
-      {isEnrolled && enrolledFactors.length > 0 && (
+      {isEnrolled && (
         <div className="pt-2 border-t border-neutral-100 dark:border-neutral-800 flex items-center justify-between text-xs">
           <div className="text-neutral-600 dark:text-neutral-400">
-            {t("등록된 인증 방식")}: <span className="font-semibold text-neutral-800 dark:text-neutral-200">{enrolledFactors[0].displayName || "TOTP Authenticator"}</span>
+            {t("등록된 인증 방식")}: <span className="font-semibold text-neutral-800 dark:text-neutral-200">{t("Google Authenticator / TOTP")}</span>
           </div>
           {!isMandatory && (
             <button
-              onClick={() => handleUnenroll(enrolledFactors[0].uid)}
+              onClick={handleUnenroll}
               disabled={loading}
               className="text-red-500 hover:text-red-600 dark:hover:text-red-400 font-medium underline"
             >
@@ -131,7 +128,6 @@ export default function MfaToggleSection({ appUser }: MfaToggleSectionProps) {
         isOpen={isSetupOpen}
         onClose={() => {
           setIsSetupOpen(false);
-          checkMfaStatus();
         }}
         isMandatory={isMandatory}
       />
