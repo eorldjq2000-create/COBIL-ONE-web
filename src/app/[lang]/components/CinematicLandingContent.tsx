@@ -1,16 +1,21 @@
 "use client";
 
 import React from 'react';
+import dynamic from 'next/dynamic';
 import { Globe } from 'lucide-react';
 import { useFeatureFlags } from '@/contexts/FeatureFlagContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { LandingBackgroundMedia } from '../landing/LandingBackgroundMedia';
 import { LandingCtaAndFooter } from '../landing/LandingCtaAndFooter';
-import { LandingDetailModals } from '../landing/LandingDetailModals';
 import { LandingModulePanel } from '../landing/LandingModulePanel';
 import { LandingPricingSection } from '../landing/LandingPricingSection';
 import { useLandingNavigation } from '../landing/useLandingNavigation';
 import { useLandingPrice } from '../landing/useLandingPrice';
+
+const LandingDetailModals = dynamic(
+  () => import('../landing/LandingDetailModals').then((mod) => mod.LandingDetailModals),
+  { ssr: false }
+);
 
 export default function CinematicLandingContent() {
   const { t, lang, setLang } = useLanguage();

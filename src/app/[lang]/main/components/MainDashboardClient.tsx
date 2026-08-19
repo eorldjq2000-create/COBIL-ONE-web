@@ -1,12 +1,21 @@
 'use client';
 
 import React from 'react';
+import dynamic from 'next/dynamic';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useMainDashboard, Academy } from "@/hooks/useMainDashboard";
-import GoogleMapView from "@/components/main/GoogleMapView";
 import MainHeader from "./MainHeader";
 import AcademyFilterSection from "./AcademyFilterSection";
 import AcademyListSection from "./AcademyListSection";
+
+const GoogleMapView = dynamic(() => import("@/components/main/GoogleMapView"), {
+  ssr: false,
+  loading: () => (
+    <div className="w-full h-80 bg-neutral-100 dark:bg-neutral-900 rounded-2xl animate-pulse flex items-center justify-center text-sm text-neutral-400">
+      지도를 불러오는 중...
+    </div>
+  ),
+});
 
 export default function MainDashboardClient() {
   const { t } = useLanguage();

@@ -1,12 +1,16 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import { X, Camera, PackagePlus } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useStockInOutTransaction } from '@/hooks/useStockInOutTransaction';
-import MobileBarcodeScanner from '../MobileBarcodeScanner';
 import { toast } from 'sonner';
+
+const MobileBarcodeScanner = dynamic(() => import('../MobileBarcodeScanner'), {
+  ssr: false,
+});
 import { db } from '@/lib/firebase';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 

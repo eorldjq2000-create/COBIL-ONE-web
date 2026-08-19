@@ -16,13 +16,17 @@ import {
   Boxes,
   Sparkles,
   BookOpen,
+  ShieldAlert,
 } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { toast } from 'sonner';
-import MobileBarcodeScanner from '@/components/mobile/MobileBarcodeScanner';
+
+const MobileBarcodeScanner = dynamic(() => import('@/components/mobile/MobileBarcodeScanner'), {
+  ssr: false,
+});
 import HelpTooltip from '@/components/common/HelpTooltip';
 import { useGuideTour } from '@/contexts/GuideTourContext';
 import { isDocumentAccessible } from '@/lib/retentionAccess';
-import { ShieldAlert } from 'lucide-react';
 
 export default function QmsDashboardView() {
   const { t } = useLanguage();

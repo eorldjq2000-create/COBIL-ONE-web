@@ -1,10 +1,19 @@
 "use client";
 
 import React, { useState } from 'react';
+import dynamic from 'next/dynamic';
 import { Send } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { toast } from 'sonner';
-import DigitalSignaturePad from '../DigitalSignaturePad';
+
+const DigitalSignaturePad = dynamic(() => import('../DigitalSignaturePad'), {
+  ssr: false,
+  loading: () => (
+    <div className="h-44 flex items-center justify-center text-sm text-neutral-400 animate-pulse">
+      서명 패드 로딩 중...
+    </div>
+  ),
+});
 
 interface ApprovalActionFooterProps {
   comment: string;
