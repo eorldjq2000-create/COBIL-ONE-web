@@ -11,16 +11,18 @@ const sessionSchema = z.object({
   message: "idToken 또는 token 필드가 필요합니다.",
 });
 
+function decodeTokenSubject(token: string): string | null {
+  try {
+    const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8'));
+    return payload.email || payload.sub || payload.user_id || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function POST(request: NextRequest) {
   try {
     const ip = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || '127.0.0.1';
-    const rateLimit = await checkRateLimit(`session_${ip}`, 5, 900);
-    if (!rateLimit.success) {
-      return NextResponse.json(
-        { error: '요청이 너무 많습니다. 잠시 후 다시 시도해주세요.' },
-        { status: 429 }
-      );
-    }
 
     // 1단계: Firebase Admin 초기화 미완료(dummyCredential) 조기 반환 (503 Service Unavailable)
     if (isDummyAdmin) {
@@ -97,6 +99,16 @@ export async function POST(request: NextRequest) {
       return response;
     } catch (authError: any) {
       console.error("[AUTH_SESSION_401] 토큰 검증 및 세션 쿠키 생성 실패:", authError?.message || authError);
+
+      const key = decodeTokenSubject(authToken!) || `ip_${ip}`;
+      const rateLimit = await checkRateLimit(`session_fail_${key}`, 10, 900);
+      if (!rateLimit.success) {
+        return NextResponse.json(
+          { error: "로그인 실패가 너무 많습니다. 15분 후 다시 시도해주세요." },
+          { status: 429 }
+        );
+      }
+
       return NextResponse.json(
         {
           error: "UNAUTHORIZED",

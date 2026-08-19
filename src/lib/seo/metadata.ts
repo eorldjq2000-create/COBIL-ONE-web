@@ -1,6 +1,6 @@
 import { Metadata } from 'next';
 
-const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://cobil-one.com';
+const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://cobilone.cobil.kr';
 
 const translations: Record<string, { title: string; description: string }> = {
   ko: {
@@ -53,7 +53,7 @@ export function generateLocalizedMetadata(lang: string, path: string = ''): Meta
       type: 'website',
       images: [
         {
-          url: `${BASE_URL}/og-image-${currentLang}.png`,
+          url: `${BASE_URL}/logo.png`,
           width: 1200,
           height: 630,
           alt: t.title,
@@ -64,7 +64,7 @@ export function generateLocalizedMetadata(lang: string, path: string = ''): Meta
       card: 'summary_large_image',
       title: t.title,
       description: t.description,
-      images: [`${BASE_URL}/og-image-${currentLang}.png`],
+      images: [`${BASE_URL}/logo.png`],
     },
   };
 }

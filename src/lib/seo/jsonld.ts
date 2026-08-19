@@ -5,6 +5,8 @@ export interface JsonLdDataArgs {
   email: string;
 }
 
+const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://cobilone.cobil.kr';
+
 export function generateJsonLdData({ lang, price, contact, email }: JsonLdDataArgs) {
   const descriptions: Record<string, string> = {
     ko: '코빌원은 재고/SCM부터 영업, 인사(HR), 재무회계, MES 생산관리까지 기업의 모든 프로세스를 한 번에 관리하는 차세대 AI 통합 ERP 솔루션입니다.',
@@ -20,10 +22,10 @@ export function generateJsonLdData({ lang, price, contact, email }: JsonLdDataAr
     '@graph': [
       {
         '@type': 'Organization',
-        '@id': 'https://cobil-one.com/#organization',
+        '@id': `${BASE_URL}/#organization`,
         name: 'COBIL-ONE',
-        url: 'https://cobil-one.com',
-        logo: 'https://cobil-one.com/logo.png',
+        url: BASE_URL,
+        logo: `${BASE_URL}/logo.png`,
         contactPoint: {
           '@type': 'ContactPoint',
           telephone: contact,
@@ -33,7 +35,7 @@ export function generateJsonLdData({ lang, price, contact, email }: JsonLdDataAr
       },
       {
         '@type': 'SoftwareApplication',
-        '@id': 'https://cobil-one.com/#software',
+        '@id': `${BASE_URL}/#software`,
         name: 'COBIL-ONE AI Integrated ERP',
         applicationCategory: 'BusinessApplication',
         operatingSystem: 'All',

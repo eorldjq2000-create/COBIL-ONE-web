@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next';
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = 'https://cobil-one.com';
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://cobilone.cobil.kr';
   const publicPaths = [
     '',
     '/ko/login',

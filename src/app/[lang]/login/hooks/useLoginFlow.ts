@@ -47,7 +47,7 @@ export function useLoginFlow() {
   const processPostLogin = async (userCredential: any) => {
     setLoading(true);
     try {
-      // 서버사이드 쿠키 동기화 시도 (Race Condition 방지)
+      // 서버사이드 쿠키 동기화 시도
       try {
         const token = await userCredential.user.getIdToken();
         const res = await fetch("/api/auth/session", {
@@ -55,11 +55,22 @@ export function useLoginFlow() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ idToken: token, token }),
         });
+
         if (!res.ok) {
-          console.warn("서버 세션 생성 응답 경고:", res.status);
+          const errData = await res.json().catch(() => ({}));
+          toast.error(errData.error || t("세션 생성에 실패했습니다. 다시 로그인해주세요."));
+          sessionStorage.removeItem("isLoggingIn");
+          await auth.signOut();
+          setLoading(false);
+          return;
         }
       } catch (sessionErr) {
-        console.warn("서버 세션 생성 실패 (클라이언트 인증으로 진행):", sessionErr);
+        console.error("서버 세션 생성 실패:", sessionErr);
+        toast.error(t("서버와 통신 중 오류가 발생했습니다. 다시 시도해주세요."));
+        sessionStorage.removeItem("isLoggingIn");
+        await auth.signOut();
+        setLoading(false);
+        return;
       }
 
       try {

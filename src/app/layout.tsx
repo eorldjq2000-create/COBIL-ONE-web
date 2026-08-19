@@ -35,11 +35,51 @@ export const viewport: Viewport = {
   viewportFit: 'cover', // 노치 영역까지 화면 채우기 핵심!
 };
 
+const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://cobilone.cobil.kr';
+
 export const metadata: Metadata = {
-  title: "코빌원 (COBIL-ONE) - 글로벌 AI 기반 통합 ERP & SCM·MES 솔루션",
+  metadataBase: new URL(BASE_URL),
+  title: {
+    default: "코빌원 (COBIL-ONE) - 글로벌 AI 기반 통합 ERP & SCM·MES 솔루션",
+    template: "%s | 코빌원 (COBIL-ONE)"
+  },
   description: "코빌원은 재고/SCM부터 영업, 인사(HR), 재무회계, MES 생산관리까지 기업의 모든 프로세스를 한 번에 관리하는 차세대 AI 통합 ERP 솔루션입니다. 글로벌 스탠다드 B2B SaaS로 비즈니스를 혁신하세요.",
-  keywords: ['ERP', '통합 ERP', 'SCM', 'MES', 'HR', '재무회계', 'B2B SaaS', '코빌원', 'COBIL-ONE', 'AI ERP', '물류', '영업', '생산관리'],
-  manifest: "/manifest.json",
+  keywords: [
+    "COBIL-ONE", "코빌원", "ERP", "AI ERP", "통합 ERP", "SCM", "재고관리", "MES", "생산관리",
+    "인사관리", "HRM", "회계프로그램", "재무회계", "전자결재", "B2B SaaS", "스마트공장",
+    "Enterprise Resource Planning", "Cloud ERP", "Inventory Management"
+  ],
+  authors: [{ name: "COBIL Team", url: BASE_URL }],
+  creator: "COBIL-ONE",
+  publisher: "COBIL-ONE",
+  formatDetection: {
+    email: false,
+    address: false,
+    telephone: false,
+  },
+  openGraph: {
+    type: "website",
+    locale: "ko_KR",
+    alternateLocale: ["en_US", "ja_JP", "zh_CN"],
+    url: BASE_URL,
+    siteName: "COBIL-ONE",
+    title: "코빌원 (COBIL-ONE) - 글로벌 AI 기반 통합 ERP & SCM·MES 솔루션",
+    description: "차세대 AI 통합 ERP 솔루션 코빌원. 재고, 영업, 인사, 회계, MES를 단 하나의 플랫폼에서.",
+    images: [
+      {
+        url: `${BASE_URL}/logo.png`,
+        width: 1200,
+        height: 630,
+        alt: "COBIL-ONE AI Integrated ERP Platform",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "코빌원 (COBIL-ONE) - 글로벌 AI 기반 통합 ERP",
+    description: "차세대 AI 통합 ERP 솔루션 코빌원. 글로벌 스탠다드 B2B SaaS.",
+    images: [`${BASE_URL}/logo.png`],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
@@ -51,12 +91,12 @@ export const metadata: Metadata = {
     apple: '/icon-192x192.png',
   },
   alternates: {
-    canonical: 'https://cobil-one.com',
+    canonical: BASE_URL,
     languages: {
-      'ko-KR': 'https://cobil-one.com/ko',
-      'en-US': 'https://cobil-one.com/en',
-      'ja-JP': 'https://cobil-one.com/ja',
-      'zh-CN': 'https://cobil-one.com/zh',
+      'ko-KR': `${BASE_URL}/ko`,
+      'en-US': `${BASE_URL}/en`,
+      'ja-JP': `${BASE_URL}/ja`,
+      'zh-CN': `${BASE_URL}/zh`,
     },
   },
   other: {

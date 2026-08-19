@@ -10,7 +10,7 @@ interface JsonLdProps {
 export default async function JsonLd({ lang }: JsonLdProps) {
   let price = 10000;
   let contact = '+82-2-1234-5678';
-  let email = 'contact@cobil-one.com';
+  let email = 'contact@cobil.kr';
 
   try {
     const db = getAdminDb();
