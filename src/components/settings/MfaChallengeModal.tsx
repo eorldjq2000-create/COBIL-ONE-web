@@ -58,7 +58,7 @@ export default function MfaChallengeModal({
       if (err.code === "auth/invalid-verification-code") {
         toast.error(t("인증 코드가 올바르지 않습니다. 다시 확인해주세요."));
       } else {
-        toast.error(err.message || t("MFA 인증 실패"));
+        toast.error(err.message || t("2차인증 실패"));
       }
     } finally {
       setLoading(false);

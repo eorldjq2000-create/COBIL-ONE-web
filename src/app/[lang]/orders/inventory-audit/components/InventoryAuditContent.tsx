@@ -116,7 +116,7 @@ export default function InventoryAuditContent() {
                     onClick={() => handleCfoApprove(draft.id)}
                     className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition-colors shadow-sm"
                   >
-                    {t('CFO 2차 승인 (MFA 가상 인증)')}</button>
+                    {t('CFO 2차 승인 (2차인증 가상 인증)')}</button>
                 </div>
               ))}
 

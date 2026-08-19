@@ -41,22 +41,22 @@ export default function MfaToggleSection({ appUser }: MfaToggleSectionProps) {
     if (!user) return;
 
     if (isMandatory) {
-      toast.error(t("지점장 이상 계정은 MFA 해제가 불가능합니다."));
+      toast.error(t("지점장 이상 계정은 2차인증 해제가 불가능합니다."));
       return;
     }
 
-    if (!confirm(t("다단계 인증(MFA)을 해제하시겠습니까? 계정 보안이 약화될 수 있습니다."))) {
+    if (!confirm(t("2차인증을 해제하시겠습니까? 계정 보안이 약화될 수 있습니다."))) {
       return;
     }
 
     setLoading(true);
     try {
       await multiFactor(user).unenroll(factorUid);
-      toast.success(t("MFA 해제가 완료되었습니다."));
+      toast.success(t("2차인증 해제가 완료되었습니다."));
       checkMfaStatus();
     } catch (err: any) {
       console.error("MFA unenroll error:", err);
-      toast.error(err.message || t("MFA 해제 중 오류가 발생했습니다."));
+      toast.error(err.message || t("2차인증 해제 중 오류가 발생했습니다."));
     } finally {
       setLoading(false);
     }
@@ -71,7 +71,7 @@ export default function MfaToggleSection({ appUser }: MfaToggleSectionProps) {
           </div>
           <div>
             <h3 className="font-bold text-neutral-900 dark:text-white text-base flex items-center gap-2">
-              {t("다단계 인증 (MFA / TOTP)")}
+              {t("2차인증(인증앱)")}
               {isMandatory && (
                 <span className="px-2 py-0.5 text-[10px] font-semibold bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300 rounded-full border border-red-200 dark:border-red-800">
                   {t("필수 규정")}
@@ -95,7 +95,7 @@ export default function MfaToggleSection({ appUser }: MfaToggleSectionProps) {
               onClick={() => setIsSetupOpen(true)}
               className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow transition"
             >
-              {t("MFA 설정하기")}
+              {t("2차인증 설정하기")}
             </button>
           )}
         </div>
@@ -105,7 +105,7 @@ export default function MfaToggleSection({ appUser }: MfaToggleSectionProps) {
         <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 rounded-xl flex items-center gap-2 text-xs text-red-800 dark:text-red-300">
           <AlertTriangle className="w-4 h-4 shrink-0 text-red-600 dark:text-red-400" />
           <span>
-            {t("RankWeight 80 이상(지점장/이사/대표) 계정은 보안 강화를 위해 MFA 등록이 필수입니다.")}
+            {t("RankWeight 80 이상(지점장/이사/대표) 계정은 보안 강화를 위해 2차인증 등록이 필수입니다.")}
           </span>
         </div>
       )}
@@ -121,7 +121,7 @@ export default function MfaToggleSection({ appUser }: MfaToggleSectionProps) {
               disabled={loading}
               className="text-red-500 hover:text-red-600 dark:hover:text-red-400 font-medium underline"
             >
-              {t("MFA 해제")}
+              {t("2차인증 해제")}
             </button>
           )}
         </div>

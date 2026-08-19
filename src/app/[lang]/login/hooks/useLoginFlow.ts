@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import { signInWithEmailAndPassword, getMultiFactorResolver } from "firebase/auth";
-import { auth, db } from "@/lib/firebase";
-import { doc, updateDoc, getDoc, collection, query, where, getDocs, setDoc, deleteDoc } from "firebase/firestore";
+import { auth } from "@/lib/firebase";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -43,92 +42,50 @@ export function useLoginFlow() {
       }
       
       try {
-        const sessionId = Math.random().toString(36).substring(2) + Date.now().toString(36);
-        localStorage.setItem("sessionId", sessionId);
-        await setDoc(doc(db, "Users", userCredential.user.uid), {
-          sessionId: sessionId,
-          email: email
-        }, { merge: true });
-
-        // Check Admins collection first
-        const adminDoc = await getDoc(doc(db, "Admins", userCredential.user.uid));
-        
-        if (adminDoc.exists() || email === 'eorldjq2000@gmail.com') {
-          toast.error("관리자 전용 웹앱을 통해 로그인해주세요.");
-          sessionStorage.removeItem("isLoggingIn");
-          await auth.signOut();
-          return;
-        }
-
-        let userDoc = await getDoc(doc(db, "Users", userCredential.user.uid));
-        let userData = userDoc.data();
-        
-        if (userData && userData.is_withdrawn === true) {
-          toast.error("탈퇴 처리된 계정입니다. 고객센터로 문의해 주세요.");
-          sessionStorage.removeItem("isLoggingIn");
-          await auth.signOut();
-          return;
-        }
-        
-        // --- BULLETPROOF ACCOUNT RECOVERY LOGIC ---
-        const q = query(collection(db, "Users"), where("email", "==", email));
-        const querySnapshot = await getDocs(q);
-        
-        let bestDoc = null;
-        let highestLevel = -1;
-        
-        for (const d of querySnapshot.docs) {
-           const data = d.data();
-           let level = data.permission_level || 0;
-           if (data.role === 'admin') level = 999;
-           else if (data.role === 'master' || data.role === 'personal') level = Math.max(level, 99);
-           
-           if (level > highestLevel || (level === highestLevel && d.id !== userCredential.user.uid)) {
-              highestLevel = level;
-              bestDoc = d;
-           }
-        }
-        
-        if (bestDoc && bestDoc.id !== userCredential.user.uid) {
-           const oldData = bestDoc.data();
-           
-           await setDoc(doc(db, "Users", userCredential.user.uid), {
-             ...oldData,
-             uid: userCredential.user.uid,
-             sessionId: sessionId,
-             migrated_from_uid: bestDoc.id
-           });
-           
-           if (oldData.role === 'master' || oldData.role === 'personal' || oldData.role === 'admin') {
-             if (oldData.company_code) {
-               await updateDoc(doc(db, "Companies", oldData.company_code), {
-                 master_uid: userCredential.user.uid
-               }).catch(console.error);
-             }
-           }
-           
-           await deleteDoc(bestDoc.ref).catch(console.error);
-           
-           toast.success("기존 계정 권한이 성공적으로 복구되었습니다!");
-           userDoc = await getDoc(doc(db, "Users", userCredential.user.uid));
-        }
-        // ------------------------------
-        
         const isMobileDevice = typeof window !== 'undefined' && (/Mobile|Android|iP(hone|od|ad)/i.test(navigator.userAgent) || window.innerWidth < 768);
-        const targetPath = isMobileDevice 
-          ? `/${getRouteLocale(lang)}/mobile/dashboard` 
-          : `/${getRouteLocale(lang)}/dashboard`;
+        const idToken = await userCredential.user.getIdToken();
 
-        if (userData?.role === 'admin') {
-          toast.error("관리자 전용 웹앱을 통해 로그인해주세요.");
+        const recoverRes = await fetch("/api/auth/recover-account", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${idToken}`
+          },
+          body: JSON.stringify({
+            email,
+            isMobile: isMobileDevice,
+            lang
+          })
+        });
+
+        const data = await recoverRes.json();
+
+        if (data.code === "ADMIN_REDIRECT" || data.code === "USER_WITHDRAWN") {
+          toast.error(data.message);
+          sessionStorage.removeItem("isLoggingIn");
           await auth.signOut();
           return;
-        } else {
-          toast.success("계정 확인 중...");
-          router.push(targetPath);
         }
+
+        if (!data.success) {
+          toast.error(data.message || "계정 확인 실패");
+          sessionStorage.removeItem("isLoggingIn");
+          await auth.signOut();
+          return;
+        }
+
+        if (data.sessionId) {
+          localStorage.setItem("sessionId", data.sessionId);
+        }
+
+        if (data.isRecovered) {
+          toast.success("기존 계정 권한이 성공적으로 복구되었습니다!");
+        }
+
+        toast.success("계정 확인 중...");
+        router.push(data.targetPath);
       } catch (dbError) {
-        console.error("Database operation failed during login:", dbError);
+        console.error("Account recovery operation failed during login:", dbError);
         const isMobileDevice = typeof window !== 'undefined' && (/Mobile|Android|iP(hone|od|ad)/i.test(navigator.userAgent) || window.innerWidth < 768);
         const targetPath = isMobileDevice 
           ? `/${getRouteLocale(lang)}/mobile/dashboard` 

@@ -47,7 +47,7 @@ export default function MfaSetupModal({ isOpen, onClose, isMandatory = false }: 
       setStep("qr");
     } catch (err: any) {
       console.error("MFA secret generation error:", err);
-      toast.error(err.message || t("MFA 설정 준비 중 오류가 발생했습니다."));
+      toast.error(err.message || t("2차인증 설정 준비 중 오류가 발생했습니다."));
     } finally {
       setLoading(false);
     }
@@ -70,7 +70,7 @@ export default function MfaSetupModal({ isOpen, onClose, isMandatory = false }: 
         verificationCode.trim()
       );
       await multiFactor(user).enroll(assertion, "Authenticator App");
-      toast.success(t("다단계 인증(MFA)이 성공적으로 등록되었습니다."));
+      toast.success(t("2차인증이 성공적으로 등록되었습니다."));
       setStep("success");
       setTimeout(() => {
         if (onClose) onClose();
@@ -80,7 +80,7 @@ export default function MfaSetupModal({ isOpen, onClose, isMandatory = false }: 
       if (err.code === "auth/invalid-verification-code") {
         toast.error(t("인증 코드가 올바르지 않습니다. 다시 확인해주세요."));
       } else {
-        toast.error(err.message || t("MFA 등록 실패"));
+        toast.error(err.message || t("2차인증 등록 실패"));
       }
     } finally {
       setLoading(false);
@@ -107,7 +107,7 @@ export default function MfaSetupModal({ isOpen, onClose, isMandatory = false }: 
           </div>
           <div>
             <h2 className="text-xl font-bold text-neutral-900 dark:text-white">
-              {t("다단계 인증(MFA) 등록")}
+              {t("2차인증 등록")}
             </h2>
             <p className="text-xs text-neutral-500 dark:text-neutral-400">
               {isMandatory
@@ -121,7 +121,7 @@ export default function MfaSetupModal({ isOpen, onClose, isMandatory = false }: 
           <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/50 rounded-xl flex items-start gap-2 text-xs text-amber-800 dark:text-amber-300">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>
-              {t("지점장 이상 또는 마스터 계정은 MFA 등록을 완료해야 시스템 사용이 가능합니다.")}
+              {t("지점장 이상 또는 마스터 계정은 2차인증 등록을 완료해야 시스템 사용이 가능합니다.")}
             </span>
           </div>
         )}
@@ -223,10 +223,10 @@ export default function MfaSetupModal({ isOpen, onClose, isMandatory = false }: 
               <Check className="w-8 h-8" />
             </div>
             <h3 className="text-lg font-bold text-neutral-900 dark:text-white">
-              {t("MFA 등록 완료")}
+              {t("2차인증 등록 완료")}
             </h3>
             <p className="text-xs text-neutral-500 dark:text-neutral-400">
-              {t("다단계 인증 설정이 안전하게 완료되었습니다.")}
+              {t("2차인증 설정이 안전하게 완료되었습니다.")}
             </p>
           </div>
         )}
