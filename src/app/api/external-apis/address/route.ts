@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { executeResilientApiCall } from '@/lib/external-apis/apiProxy';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 
+export const revalidate = 3600; // 1시간 캐싱
+
 export interface AddressItem {
   zipNo: string;
   roadAddr: string;

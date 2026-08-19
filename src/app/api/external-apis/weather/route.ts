@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { executeResilientApiCall } from '@/lib/external-apis/apiProxy';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 
+export const revalidate = 1800; // 30분 캐싱
+
 export interface MesWeatherData {
   tempCelsius: number;
   humidityPct: number;

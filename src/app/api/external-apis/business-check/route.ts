@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { executeResilientApiCall } from '@/lib/external-apis/apiProxy';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 
+export const revalidate = 86400; // 24시간 캐싱
+
 export interface BusinessStatusResult {
   b_no: string;
   b_stt: '계속사업자' | '휴업자' | '폐업자' | '미등록';

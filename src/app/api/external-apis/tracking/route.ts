@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { executeResilientApiCall } from '@/lib/external-apis/apiProxy';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 
+export const revalidate = 900; // 15분 캐싱
+
 export interface TrackingStep {
   time: string;
   location: string;

@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { executeResilientApiCall } from '@/lib/external-apis/apiProxy';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 
+export const revalidate = 604800; // 7일 캐싱
+
 export interface TranslationResultData {
   originalText: string;
   translatedText: string;

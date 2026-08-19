@@ -4,7 +4,6 @@ import { executeResilientApiCall } from '@/lib/external-apis/apiProxy';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 
 export const revalidate = 3600; // 1시간 캐싱
-export const dynamic = 'force-dynamic';
 
 export interface ExchangeRateItem {
   currency: string;
