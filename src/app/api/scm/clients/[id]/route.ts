@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { verifyUser } from "@/lib/api-auth";
@@ -28,8 +29,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
     return NextResponse.json({ message: "Client updated successfully" }, { status: 200 });
   } catch (error: any) {
-    console.error("[SECURITY_LOG] Update Client Error:", error);
-    return NextResponse.json({ error: "Internal Server Error (Code: 500-A)" }, { status: 500 });
+    return apiError(error);
   }
 }
 
@@ -53,7 +53,6 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
 
     return NextResponse.json({ message: "Client deleted successfully" }, { status: 200 });
   } catch (error: any) {
-    console.error("[SECURITY_LOG] Delete Client Error:", error);
-    return NextResponse.json({ error: "Internal Server Error (Code: 500-A)" }, { status: 500 });
+    return apiError(error);
   }
 }

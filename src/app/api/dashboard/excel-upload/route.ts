@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { FieldValue } from "firebase-admin/firestore";
@@ -188,7 +189,6 @@ export async function POST(req: NextRequest) {
       message: `총 ${data.length}건의 데이터가 성공적으로 적재되었습니다.`,
     });
   } catch (error: any) {
-    console.error("Excel bulk upload error:", error);
-    return NextResponse.json({ error: error.message || "서버 내부 오류가 발생했습니다." }, { status: 500 });
+    return apiError(error);
   }
 }

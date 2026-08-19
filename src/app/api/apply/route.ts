@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse } from 'next/server';
 import { adminDb, adminStorage } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -54,7 +55,6 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ success: true, candidateId: candidateIdFromClient });
   } catch (error: any) {
-    console.error('Failed to submit application:', error);
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+    return apiError(error);
   }
 }

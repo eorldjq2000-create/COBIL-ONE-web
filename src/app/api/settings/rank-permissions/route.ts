@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
@@ -56,8 +57,7 @@ export async function GET(req: NextRequest) {
     const matrix = buildMatrixFromThreshold(threshold);
     return NextResponse.json({ matrix, migrated: false });
   } catch (error: any) {
-    console.error('[rank-permissions GET error]', error);
-    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+    return apiError(error);
   }
 }
 
@@ -109,8 +109,7 @@ export async function PUT(req: NextRequest) {
 
     return NextResponse.json({ success: true });
   } catch (error: any) {
-    console.error('[rank-permissions PUT error]', error);
-    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+    return apiError(error);
   }
 }
 

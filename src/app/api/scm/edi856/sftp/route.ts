@@ -1,7 +1,9 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { generateEdi856AsnText, Edi856AsnHeader, Edi856AsnItem } from '@/lib/scm/edi856';
+import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 
 export async function POST(req: NextRequest) {
   try {
@@ -43,7 +45,7 @@ export async function POST(req: NextRequest) {
         item_name: data.item_name || data.itemName || '품목',
         lot_number: data.lot_number || data.lotNo || 'LOT-DEFAULT',
         shipped_qty: data.quantity ?? data.shipped_qty ?? 1,
-        unit_price: data.unit_price ?? data.price ?? 0,
+unit_price: data.unit_price ?? data.price ?? 0,
       };
     });
 
@@ -72,7 +74,7 @@ export async function POST(req: NextRequest) {
     // 자동 전송 모드 (외부 SFTP 릴레이 또는 Webhook 엔드포인트가 등록되어 있고 활성화된 경우)
     if (sftpEnabled && sftpEndpointUrl) {
       try {
-        const relayRes = await fetch(sftpEndpointUrl, {
+        const relayRes = await fetchWithTimeout(sftpEndpointUrl, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -85,8 +87,7 @@ export async function POST(req: NextRequest) {
             header,
             items,
           }),
-          signal: AbortSignal.timeout(10000),
-        });
+        }, 10000);
 
         if (!relayRes.ok) {
           const errText = await relayRes.text().catch(() => 'Relay error');
@@ -120,7 +121,6 @@ export async function POST(req: NextRequest) {
       ediText,
     });
   } catch (error: any) {
-    console.error('[EDI 856 Route Exception]', error);
-    return NextResponse.json({ error: error.message || '서버 오류' }, { status: 500 });
+    return apiError(error);
   }
 }

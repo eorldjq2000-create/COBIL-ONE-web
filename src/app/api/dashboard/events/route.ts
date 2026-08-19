@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { verifyUser } from "@/lib/api-auth";
@@ -29,10 +30,6 @@ export async function DELETE(request: NextRequest) {
 
     return NextResponse.json({ success: true, message: "Event deleted successfully" });
   } catch (error: any) {
-    console.error("Error in DELETE /api/dashboard/events:", error);
-    return NextResponse.json(
-      { error: "Internal Server Error", details: error.message },
-      { status: 500 }
-    );
+    return apiError(error);
   }
 }

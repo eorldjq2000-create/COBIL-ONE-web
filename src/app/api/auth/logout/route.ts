@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server";
 import { authService } from "@/services/auth.service";
 
@@ -26,8 +27,7 @@ export async function POST(request: NextRequest) {
     response.cookies.delete("session");
 
     return response;
-  } catch (error) {
-    console.error("Logout error:", error);
-    return NextResponse.json({ error: "시스템 처리 중 오류가 발생했습니다. (Err-500)" }, { status: 500 });
+  } catch (error: any) {
+    return apiError(error);
   }
 }

@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server";
 import ExcelJS from "exceljs";
 import { worksheetToJson } from "@/lib/excel/exceljsRead";
@@ -209,10 +210,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, countNew, countUpdate, totalProcessed }, { status: 200 });
   } catch (error: any) {
-    console.error("Inventory Excel Import API Error:", error);
-    return NextResponse.json(
-      { success: false, error: error.message || "엑셀 임포트 중 서버 오류가 발생했습니다." },
-      { status: 500 }
-    );
+    return apiError(error);
   }
 }

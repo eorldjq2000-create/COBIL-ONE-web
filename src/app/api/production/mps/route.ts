@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminDb } from '@/lib/firebase-admin'
 import { verifyUser } from '@/lib/api-auth'
@@ -72,7 +73,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid MPS Action' }, { status: 400 })
   } catch (err: any) {
-    console.error('[MPS Route Exception]', err)
-    return NextResponse.json({ error: err.message || '서버 오류' }, { status: 500 })
+    return apiError(err);
   }
 }

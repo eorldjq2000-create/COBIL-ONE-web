@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -69,7 +70,6 @@ export async function GET(req: Request) {
 
     return NextResponse.json({ success: true, message: 'Swept stuck jobs', count: refundedCount });
   } catch (error: any) {
-    console.error('Sweep CRON Error:', error);
-    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+    return apiError(error);
   }
 }

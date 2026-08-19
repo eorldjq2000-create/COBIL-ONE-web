@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server"
 import { GoogleGenerativeAI } from "@google/generative-ai"
 import { verifyUser } from '@/lib/api-auth';
@@ -113,8 +114,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, summary, tokensUsed: 10 })
   } catch (error: any) {
-    // 3. 실패 시 0개 차감 보장 (catch 블록에서 차감 안 함)
-    console.error("Summarization error (0 tokens deducted):", error)
-    return NextResponse.json({ error: error.message || "Failed to summarize" }, { status: 500 })
+    return apiError(error);
   }
 }

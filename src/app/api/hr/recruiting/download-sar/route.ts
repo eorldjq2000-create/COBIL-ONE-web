@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase-admin';
 import { verifyFirebaseIdToken } from "@/lib/verify-firebase-token";
@@ -164,9 +165,7 @@ export async function POST(request: Request) {
       }
     });
 
-  } catch (error: unknown) {
-    const errorMsg = error instanceof Error ? error.message : 'Internal Server Error';
-    console.error('Failed to generate SAR zip:', error);
-    return NextResponse.json({ error: errorMsg }, { status: 500 });
+  } catch (error: any) {
+    return apiError(error);
   }
 }

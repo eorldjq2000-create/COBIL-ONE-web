@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
@@ -132,7 +133,6 @@ export async function POST(request: NextRequest) {
       remainingCredits
     });
   } catch (error: any) {
-    console.error('Credit payment error:', error);
-    return NextResponse.json({ error: error.message || '서버 오류' }, { status: 500 });
+    return apiError(error);
   }
 }

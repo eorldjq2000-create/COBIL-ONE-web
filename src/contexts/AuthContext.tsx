@@ -1,9 +1,10 @@
 "use client";
 
 import { createContext, useContext, useState, useEffect, useMemo } from "react";
-import { User, signOut } from "firebase/auth";
+import { User, signOut, multiFactor } from "firebase/auth";
 import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
+import MfaSetupModal from "@/components/settings/MfaSetupModal";
 import { AppUser, RankType, RankWeight, UserPermissions } from "./auth/types";
 import { useAuthState } from "./auth/useAuthState";
 import { useRouteProtection } from "./auth/useRouteProtection";
@@ -120,6 +121,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setCurrentViewBranchId
   }), [currentUser, appUser, loading, currentViewBranchId]);
 
+  const userRankWeight = appUser?.rank ? RankWeight[appUser.rank] || 0 : 0;
+  const isMandatoryMfaRequired = currentUser && appUser && (userRankWeight >= 80 || appUser.role === "master");
+  const isMfaEnrolled = currentUser ? multiFactor(currentUser).enrolledFactors.length > 0 : false;
+  const needsMandatoryMfaModal = isMandatoryMfaRequired && !isMfaEnrolled;
+
   return (
     <AuthContext.Provider value={memoizedValue}>
       {loading && !appUser ? (
@@ -147,7 +153,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           </p>
         </div>
       ) : (
-        children
+        <>
+          {children}
+          <MfaSetupModal isOpen={needsMandatoryMfaModal} isMandatory={true} />
+        </>
       )}
     </AuthContext.Provider>
   );

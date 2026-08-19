@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
@@ -52,8 +53,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, id: bomRef.id, message: 'BOM이 성공적으로 등록되었습니다.' });
   } catch (error: any) {
-    console.error('[API /api/production/bom POST Error]', error);
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+    return apiError(error);
   }
 }
 
@@ -86,7 +86,6 @@ export async function PUT(request: NextRequest) {
 
     return NextResponse.json({ success: true, message: 'BOM 창고 설정이 변경되었습니다.' });
   } catch (error: any) {
-    console.error('[API /api/production/bom PUT Error]', error);
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+    return apiError(error);
   }
 }

@@ -79,6 +79,7 @@ export default function AlarmItemList({
             onClick={(e) => onDismissAlarm(e, alarm)}
             className="shrink-0 p-2 text-neutral-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-md transition-colors"
             title={t("알람 지우기")}
+            aria-label={t("알람 지우기")}
           >
             <X className="w-5 h-5" />
           </button>

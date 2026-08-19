@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse, NextRequest } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -44,7 +45,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, id: invoiceRef.id });
 
   } catch (error: any) {
-    console.error('Tax invoice creation error:', error);
-    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+    return apiError(error);
   }
 }

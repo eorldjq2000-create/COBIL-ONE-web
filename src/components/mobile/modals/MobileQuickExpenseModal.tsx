@@ -43,7 +43,7 @@ export function MobileQuickExpenseModal({ isOpen, onClose }: QuickModalProps) {
             <DollarSign className="w-4 h-4 text-emerald-400" />
             {t('간이 지출전표 & 결재 기안')}
           </h3>
-          <button onClick={onClose} className="p-1 text-neutral-400 hover:text-white"><X className="w-5 h-5" /></button>
+          <button onClick={onClose} aria-label={t('닫기')} className="p-1 text-neutral-400 hover:text-white"><X className="w-5 h-5" /></button>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-3 text-xs">

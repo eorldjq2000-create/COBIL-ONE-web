@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { verifyUser } from "@/lib/api-auth";
@@ -51,7 +52,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ message: "Status updated successfully" }, { status: 200 });
   } catch (error: any) {
-    console.error("Journal Status Update Error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return apiError(error);
   }
 }

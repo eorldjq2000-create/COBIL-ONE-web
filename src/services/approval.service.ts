@@ -20,9 +20,10 @@ export const approvalService = {
     action: 'APPROVED' | 'REJECTED' | 'RESERVE',
     comment?: string,
     isProxy?: boolean,
-    actualApproverStr?: string
+    actualApproverStr?: string,
+    signatureDataUrl?: string
   ) {
-    return processApprovalRequest(company_code, collectionName, docId, approverUid, action, comment, isProxy, actualApproverStr);
+    return processApprovalRequest(company_code, collectionName, docId, approverUid, action, comment, isProxy, actualApproverStr, signatureDataUrl);
   },
 
   /**

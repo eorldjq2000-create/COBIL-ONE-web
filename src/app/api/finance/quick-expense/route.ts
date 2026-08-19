@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { verifyFirebaseIdToken } from "@/lib/verify-firebase-token";
@@ -71,7 +72,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, expenseId: expRef.id, approvalId: appRef.id }, { status: 200 });
   } catch (error: any) {
-    console.error("Quick Expense API Error:", error);
-    return NextResponse.json({ error: "간이지출 작성 중 서버 오류가 발생했습니다." }, { status: 500 });
+    return apiError(error);
   }
 }

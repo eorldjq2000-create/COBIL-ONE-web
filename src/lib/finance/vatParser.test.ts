@@ -6,15 +6,29 @@ describe('finance/vatParser', () => {
     process.env.VAT_ENCRYPTION_SECRET = 'super-secret-vat-encryption-key-32b';
   });
 
-  it('encrypts and decrypts API secrets using AES-256-CBC symmetrically', () => {
+  it('encrypts and decrypts API secrets using AES-256-GCM symmetrically', () => {
     const rawSecret = 'popbill-secret-key-123456';
     const encrypted = encryptSecret(rawSecret);
 
-    expect(encrypted).toContain(':');
+    expect(encrypted.split(':').length).toBe(3);
     expect(encrypted).not.toBe(rawSecret);
 
     const decrypted = decryptSecret(encrypted);
     expect(decrypted).toBe(rawSecret);
+  });
+
+  it('decrypts legacy AES-256-CBC encrypted strings correctly', () => {
+    // Generate legacy CBC format: iv:ciphertext
+    const crypto = require('crypto');
+    const secretKey = 'super-secret-vat-encryption-key-32b';
+    const iv = crypto.randomBytes(16);
+    const cipher = crypto.createCipheriv('aes-256-cbc', Buffer.from(secretKey.padEnd(32).slice(0, 32)), iv);
+    let encrypted = cipher.update('legacy-cbc-secret');
+    encrypted = Buffer.concat([encrypted, cipher.final()]);
+    const legacyEncrypted = iv.toString('hex') + ':' + encrypted.toString('hex');
+
+    expect(legacyEncrypted.split(':').length).toBe(2);
+    expect(decryptSecret(legacyEncrypted)).toBe('legacy-cbc-secret');
   });
 
   it('calculates VAT summary accurately for sales and purchases', () => {

@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb, getAdminApp } from "@/lib/firebase-admin";
 import { verifyUser } from "@/lib/api-auth";
@@ -102,7 +103,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ message: "Batch job started", jobId }, { status: 202 });
   } catch (error: any) {
-    console.error("Batch Job API Error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return apiError(error);
   }
 }

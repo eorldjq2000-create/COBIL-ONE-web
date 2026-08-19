@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
@@ -50,8 +51,7 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
     }
   } catch (error: any) {
-    console.error('[API /api/production/orders PATCH Error]', error);
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+    return apiError(error);
   }
 }
 
@@ -117,7 +117,6 @@ export async function POST(request: NextRequest) {
     await batch.commit();
     return NextResponse.json({ success: true, count, message: `${count}건의 생산지시가 등록되었습니다.` });
   } catch (error: any) {
-    console.error('[API /api/production/orders POST Error]', error);
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+    return apiError(error);
   }
 }

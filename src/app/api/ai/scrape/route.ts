@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server'
 import { scrapeWebToMarkdown } from '@/lib/ai/firecrawl'
 
@@ -25,6 +26,6 @@ export async function POST(req: NextRequest) {
       markdown: result.markdown,
     })
   } catch (err: any) {
-    return NextResponse.json({ error: err.message || '서버 오류' }, { status: 500 })
+    return apiError(err);
   }
 }

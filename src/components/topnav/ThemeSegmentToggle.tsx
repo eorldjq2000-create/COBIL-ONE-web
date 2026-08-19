@@ -39,6 +39,7 @@ export default function ThemeSegmentToggle() {
       <button
         onClick={() => applyTheme('light')}
         title={t('라이트 모드')}
+        aria-label={t('라이트 모드로 전환')}
         className={`p-1.5 rounded-lg transition-all ${
           theme === 'light'
             ? 'bg-white text-amber-500 shadow-sm font-bold'
@@ -51,6 +52,7 @@ export default function ThemeSegmentToggle() {
       <button
         onClick={() => applyTheme('dark')}
         title={t('다크 모드')}
+        aria-label={t('다크 모드로 전환')}
         className={`p-1.5 rounded-lg transition-all ${
           theme === 'dark'
             ? 'bg-neutral-900 text-indigo-400 shadow-sm font-bold'
@@ -63,6 +65,7 @@ export default function ThemeSegmentToggle() {
       <button
         onClick={() => applyTheme('system')}
         title={t('시스템 모드')}
+        aria-label={t('시스템 모드로 전환')}
         className={`p-1.5 rounded-lg transition-all ${
           theme === 'system'
             ? 'bg-white dark:bg-neutral-900 text-indigo-600 dark:text-indigo-300 shadow-sm font-bold'

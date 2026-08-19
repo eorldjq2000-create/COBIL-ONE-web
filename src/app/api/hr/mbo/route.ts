@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
@@ -42,8 +43,7 @@ export async function GET(req: NextRequest) {
     const evaluations = await getMboEvaluations(companyRef, authUid, userData);
     return NextResponse.json({ evaluations });
   } catch (err: any) {
-    console.error('[HR MBO GET Route Exception]', err);
-    return NextResponse.json({ error: err.message || 'Internal Server Error' }, { status: 500 });
+    return apiError(err);
   }
 }
 
@@ -118,7 +118,6 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: `Unknown MBO Action: ${action}` }, { status: 400 });
     }
   } catch (err: any) {
-    console.error('[HR MBO POST Route Exception]', err);
-    return NextResponse.json({ error: err.message || 'Internal Server Error' }, { status: 500 });
+    return apiError(err);
   }
 }

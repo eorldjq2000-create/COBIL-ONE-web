@@ -14,7 +14,8 @@ export async function processApprovalRequest(
   action: 'APPROVED' | 'REJECTED' | 'RESERVE',
   comment?: string,
   isProxy?: boolean,
-  actualApproverStr?: string
+  actualApproverStr?: string,
+  signatureDataUrl?: string
 ) {
   const db = getAdminDb();
   const targetCol = collectionName || 'Approvals';
@@ -50,7 +51,8 @@ export async function processApprovalRequest(
             status: statusVal,
             skip_reason: isProxyStep ? authResult.skipReason : undefined,
             comment: comment || (action === 'APPROVED' ? (isProxyStep ? `${authResult.skipReason || '직권/대리'} 승인합니다.` : '승인합니다.') : '반려합니다.'),
-            actedAt: new Date().toISOString()
+            actedAt: new Date().toISOString(),
+            ...(action === 'APPROVED' && signatureDataUrl ? { stamp_url: signatureDataUrl } : {})
           };
         }
         return step;
@@ -121,6 +123,10 @@ export async function processApprovalRequest(
     } else {
       line[currentIndex].status = action;
       line[currentIndex].actual_approver_name = actualApproverStr || authResult.approverName;
+    }
+
+    if (action === 'APPROVED' && signatureDataUrl) {
+      line[currentIndex].stamp_url = signatureDataUrl;
     }
 
     if (action === 'REJECTED') {

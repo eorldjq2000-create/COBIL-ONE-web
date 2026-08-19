@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server";
 import { verifyUser } from "@/lib/api-auth";
 import { getAdminDb } from "@/lib/firebase-admin";
@@ -54,6 +55,6 @@ export async function GET(request: NextRequest) {
     const result = await trackKoreaPostShipment(carrierParam as "CJ" | "EPOST", trackingNumber);
     return NextResponse.json({ success: true, tracking: result });
   } catch (error: any) {
-    return NextResponse.json({ error: "Failed to track shipment: " + error.message }, { status: 500 });
+    return apiError(error);
   }
 }

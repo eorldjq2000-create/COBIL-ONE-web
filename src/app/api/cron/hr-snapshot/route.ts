@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase-admin';
 import { generateHrSnapshot } from '@/services/hr-snapshot.service';
@@ -36,10 +37,6 @@ export async function GET(request: Request) {
     });
 
   } catch (error: any) {
-    console.error('HR Snapshot CRON Error:', error);
-    return NextResponse.json(
-      { success: false, error: error.message },
-      { status: 500 }
-    );
+    return apiError(error);
   }
 }

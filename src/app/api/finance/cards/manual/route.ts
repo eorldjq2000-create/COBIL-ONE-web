@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server";
 import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
 import { adminDb } from "@/lib/firebaseAdmin";
@@ -87,7 +88,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ message: "Manual card transaction created successfully" }, { status: 200 });
   } catch (error: any) {
-    console.error("Manual Card Create Error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return apiError(error);
   }
 }

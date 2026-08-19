@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { verifyFirebaseIdToken } from "@/lib/verify-firebase-token";
@@ -77,8 +78,7 @@ export async function POST(request: Request) {
     }, { status: 202 });
 
   } catch (error: any) {
-    console.error("Backup trigger API error:", error);
-    return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 });
+    return apiError(error);
   }
 }
 
@@ -130,7 +130,6 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ backups });
   } catch (error: any) {
-    console.error("Backup history API error:", error);
-    return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 });
+    return apiError(error);
   }
 }

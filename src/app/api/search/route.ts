@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 
 export async function GET(req: NextRequest) {
   try {
@@ -9,11 +10,11 @@ export async function GET(req: NextRequest) {
     }
 
     // DuckDuckGo HTML Lite 검색 채널 fetch (안정적이고 빠른 RAG 전용)
-    const res = await fetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(q.trim())}`, {
+    const res = await fetchWithTimeout(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(q.trim())}`, {
       headers: {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
       }
-    })
+    }, 10000)
 
     if (!res.ok) {
       console.warn("DuckDuckGo fetch failed, status:", res.status)

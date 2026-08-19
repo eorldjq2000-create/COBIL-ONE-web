@@ -10,12 +10,14 @@ import ApprovalAiBriefingCard from '@/components/approval/ApprovalAiBriefingCard
 import ApprovalTimelineWidget from '@/components/approval/ApprovalTimelineWidget';
 import ApprovalFormManage from '@/components/approval/ApprovalFormManage';
 import { ApprovalKpiCards } from '@/components/approval/ApprovalKpiCards';
-import { FileText, Plus } from "lucide-react";
+import { FileText, Plus, Sparkles, BookOpen } from "lucide-react";
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useGuideTour } from '@/contexts/GuideTourContext';
 
 export function ApprovalClientWrapper() {
   const { appUser } = useAuth();
   const { t } = useLanguage();
+  const { startTour, openManual } = useGuideTour();
   const {
     loading,
     activeCategory,
@@ -37,6 +39,26 @@ export function ApprovalClientWrapper() {
 
   const pendingTargetDoc = filteredDocs.find(d => d.status === "PENDING");
 
+  const handleStartApprovalTour = () => {
+    startTour([
+      {
+        title: t("📑 스마트 전자결재 1분 가이드"),
+        description: t("다단계 승인선, 모바일 터치 전자서명 및 부재 시 대리 결재(Proxy) 위임을 지원하는 스마트 결재 시스템입니다."),
+        moduleKey: "approval",
+      },
+      {
+        title: t("✍️ 디지털 서명 날인 & 원터치 승인"),
+        description: t("PC 마우스 또는 스마트폰 터치 화면에서 캔버스에 직접 서명을 날인하여 법적 효력을 갖춘 결재를 완료합니다."),
+        moduleKey: "approval",
+      },
+      {
+        title: t("✈️ 부재자 대결(Proxy) 위임"),
+        description: t("출장 및 휴가 기간 동안 대리 결재자에게 권한을 위임하여 결재 병목 현상을 방지합니다."),
+        moduleKey: "approval",
+      },
+    ]);
+  };
+
   return (
     <div className="p-4 md:p-6 w-full max-w-7xl mx-auto space-y-6">
       {/* 상단 헤더 */}
@@ -51,12 +73,32 @@ export function ApprovalClientWrapper() {
           </div>
         </div>
 
-        <button
-          onClick={() => setShowFormModal(true)}
-          className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs shadow-sm flex items-center gap-1 transition"
-        >
-          <Plus className="w-4 h-4" /> {t('app.createDraft') || "결재 기안서 작성"}
-        </button>
+        <div className="flex items-center flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={handleStartApprovalTour}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 rounded-xl transition shadow-xs"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+            {t("✨ 결재 1분 투어 ?")}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => openManual("approval")}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-200 rounded-xl transition"
+          >
+            <BookOpen className="w-3.5 h-3.5 text-neutral-500" />
+            {t("📖 결재 매뉴얼")}
+          </button>
+
+          <button
+            onClick={() => setShowFormModal(true)}
+            className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs shadow-sm flex items-center gap-1 transition"
+          >
+            <Plus className="w-4 h-4" /> {t('app.createDraft') || "결재 기안서 작성"}
+          </button>
+        </div>
       </div>
 
       {/* 수신함 AI 결재 브리핑 카드 */}

@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse } from 'next/server';
 import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
@@ -44,7 +45,6 @@ export async function GET(request: Request) {
     
     return NextResponse.redirect(signedUrl);
   } catch (err: any) {
-    console.error('Failed to generate read URL:', err);
-    return NextResponse.json({ error: err.message || 'Internal Server Error' }, { status: 500 });
+    return apiError(err);
   }
 }

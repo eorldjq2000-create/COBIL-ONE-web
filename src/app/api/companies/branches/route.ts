@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { verifyFirebaseIdToken } from "@/lib/verify-firebase-token";
@@ -37,8 +38,7 @@ export async function GET(request: Request) {
 
     return await handleGetBranches(adminDb, uid, userData);
   } catch (error: any) {
-    console.error("Branch fetch error:", error);
-    return NextResponse.json({ error: "서버 오류가 발생했습니다." }, { status: 500 });
+    return apiError(error);
   }
 }
 
@@ -101,7 +101,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid action" }, { status: 400 });
     }
   } catch (error: any) {
-    console.error("Branch management error:", error);
-    return NextResponse.json({ error: error.message || "서버 오류가 발생했습니다." }, { status: 500 });
+    return apiError(error);
   }
 }

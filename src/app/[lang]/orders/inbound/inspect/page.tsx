@@ -1,6 +1,6 @@
 import React from "react";
-import InboundInspectContent from "./components/InboundInspectContent";
+import QmsDashboardView from "@/components/qms/QmsDashboardView";
 
 export default function InboundInspectPage() {
-  return <InboundInspectContent />;
+  return <QmsDashboardView />;
 }

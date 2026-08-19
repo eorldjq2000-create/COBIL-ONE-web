@@ -1,5 +1,7 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
+import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 
 const BACKEND_INTERNAL_API_URL = process.env.BACKEND_API_URL || "https://api.cobilone.internal";
 
@@ -35,14 +37,14 @@ export async function POST(req: NextRequest, context: { params: Promise<{ path: 
     }
 
     // 2. 백엔드 내부 보안 서브시스템으로 인증 정보를 헤더에 바인딩하여 요청 프록싱
-    const backendResponse = await fetch(targetUrl, {
+    const backendResponse = await fetchWithTimeout(targetUrl, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "Authorization": `Bearer ${token}`,
       },
       body: JSON.stringify(payload),
-    });
+    }, 10000);
 
     if (backendResponse.status === 401) {
       return NextResponse.json({ error: "Session Expired. Please Re-authenticate." }, { status: 401 });
@@ -50,8 +52,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ path: 
 
     const data = await backendResponse.json();
     return NextResponse.json(data, { status: backendResponse.status });
-  } catch (error) {
-    const err = error as Error;
-    return NextResponse.json({ error: "BFF Proxy Gate Exception: " + err.message }, { status: 500 });
+  } catch (error: any) {
+    return apiError(error);
   }
 }

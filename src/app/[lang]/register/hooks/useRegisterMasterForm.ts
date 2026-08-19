@@ -60,7 +60,7 @@ export function useRegisterMasterForm() {
       const userCredential = await createUserWithEmailAndPassword(auth, finalEmail, password);
       const user = userCredential.user;
 
-      const sessionId = Math.random().toString(36).substring(2) + Date.now().toString(36);
+      const sessionId = crypto.randomUUID();
       localStorage.setItem("sessionId", sessionId);
 
       const token = await user.getIdToken();

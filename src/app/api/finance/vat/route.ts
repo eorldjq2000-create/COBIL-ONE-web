@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
@@ -36,7 +37,7 @@ export async function GET(request: NextRequest) {
       items,
     });
   } catch (error: any) {
-    return NextResponse.json({ error: 'Failed to fetch VAT data: ' + error.message }, { status: 500 });
+    return apiError(error);
   }
 }
 
@@ -95,6 +96,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ error: 'Invalid action parameter' }, { status: 400 });
   } catch (error: any) {
-    return NextResponse.json({ error: 'VAT API execution failed: ' + error.message }, { status: 500 });
+    return apiError(error);
   }
 }

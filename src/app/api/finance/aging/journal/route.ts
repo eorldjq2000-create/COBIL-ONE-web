@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server";
 import { verifyUser } from "@/lib/api-auth";
 import { getAdminDb } from "@/lib/firebase-admin";
@@ -61,8 +62,7 @@ export async function POST(request: NextRequest) {
     });
 
     return NextResponse.json({ success: true, id: docRef.id }, { status: 200 });
-  } catch (error) {
-    console.error("Aging Journal API Error:", error);
-    return NextResponse.json({ error: "시스템 처리 중 오류가 발생했습니다. (Err-500)" }, { status: 500 });
+  } catch (error: any) {
+    return apiError(error);
   }
 }

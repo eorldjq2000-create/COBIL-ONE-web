@@ -1,5 +1,6 @@
 import FormData from 'form-data';
 import { fetchWithRetry } from '@/utils/upstageClient';
+import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 
 export interface ExtractOcrParams {
   activeProvider: string;
@@ -20,7 +21,7 @@ export async function extractTaxInvoiceWithAi({
     const openAiKey = apiKeys?.openai_key;
     if (!openAiKey) throw new Error('OpenAI key missing');
 
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+    const response = await fetchWithTimeout('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -46,7 +47,7 @@ Strip all commas and currency symbols from the amount and return as an integer. 
           }
         ]
       })
-    });
+    }, 10000);
 
     if (!response.ok) throw new Error(`OpenAI error: ${await response.text()}`);
     const jsonRes = await response.json();
@@ -57,7 +58,7 @@ Strip all commas and currency symbols from the amount and return as an integer. 
     const geminiKey = apiKeys?.gemini_api_key;
     if (!geminiKey) throw new Error('Gemini key missing');
 
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`, {
+    const response = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -68,7 +69,7 @@ Strip all commas and currency symbols from the amount and return as an integer. 
           ]
         }]
       })
-    });
+    }, 10000);
 
     if (!response.ok) throw new Error(`Gemini error`);
     const jsonRes = await response.json();

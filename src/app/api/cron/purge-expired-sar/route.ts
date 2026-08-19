@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -108,7 +109,6 @@ export async function GET(request: Request) {
     
     return NextResponse.json({ success: true, purgedCount });
   } catch (error: any) {
-    console.error('Purge cron failed:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return apiError(error);
   }
 }

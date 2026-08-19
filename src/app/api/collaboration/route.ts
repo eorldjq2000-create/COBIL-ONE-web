@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
  import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { verifyFirebaseIdToken } from "@/lib/verify-firebase-token";
@@ -167,7 +168,6 @@ export async function POST(request: Request) {
     }
 
   } catch (error: any) {
-    console.error("Collaboration API Gate error:", error);
-    return NextResponse.json({ error: error.message || "협업 서버 처리 오류 발생" }, { status: 500 });
+    return apiError(error);
   }
 }

@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebaseAdmin';
 
@@ -21,7 +22,6 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ success: true, id: feedbackRef.id });
   } catch (error: any) {
-    console.error('AI Feedback API Error:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return apiError(error);
   }
 }

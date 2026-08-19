@@ -3,6 +3,7 @@ import { executeResilientApiCall } from '@/lib/external-apis/apiProxy';
 import { getAdaptiveTimeoutMs, OcrDocType } from '@/utils/adaptiveTimeout';
 import { resilientOcrFallback } from '@/services/ocrResilientService';
 import { logOcrMetric } from '@/services/metrics.service';
+import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 
 export interface OcrFieldItem {
   name: string; // e.g. '승인번호', '공급가액', '부가세', '대표자명', '상호명'
@@ -59,7 +60,7 @@ export async function POST(req: NextRequest) {
             const apiKey = process.env.CLOVA_OCR_API_KEY || process.env.GOOGLE_CLOUD_OCR_KEY;
             if (!apiKey) throw new Error('API Key for OCR engine is missing.');
 
-            const res = await fetch(`https://ocr.api.clova.ai/external/v1/ocr`, {
+            const res = await fetchWithTimeout(`https://ocr.api.clova.ai/external/v1/ocr`, {
               method: 'POST',
               headers: {
                 'Content-Type': 'application/json',
@@ -71,7 +72,7 @@ export async function POST(req: NextRequest) {
                 version: 'V2',
                 timestamp: Date.now(),
               }),
-            });
+            }, 10000);
 
             if (!res.ok) throw new Error(`Clova OCR HTTP ${res.status}`);
 

@@ -25,7 +25,7 @@ export function useApplySubmission({
   const idempotencyKeyRef = useRef<string>('');
 
   useEffect(() => {
-    idempotencyKeyRef.current = 'cand_' + Date.now() + Math.random().toString(36).substring(2, 7);
+    idempotencyKeyRef.current = 'cand_' + crypto.randomUUID();
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {

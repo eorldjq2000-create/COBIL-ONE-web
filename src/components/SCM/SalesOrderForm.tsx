@@ -71,7 +71,7 @@ export default function SalesOrderForm({ clients, estimates, onCreate, onClose }
     <form onSubmit={handleSubmit} className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-6 mb-8 shadow-sm flex flex-col gap-5 animate-in slide-in-from-top-4 duration-200">
       <div className="flex justify-between items-center">
         <h3 className="font-bold text-lg text-neutral-800 dark:text-white">{t('신규 수주 등록 기안서')}</h3>
-        <button type="button" onClick={onClose} className="p-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-full transition-colors"><X className="w-5 h-5" /></button>
+        <button type="button" onClick={onClose} aria-label={t('닫기')} className="p-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-full transition-colors"><X className="w-5 h-5" /></button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

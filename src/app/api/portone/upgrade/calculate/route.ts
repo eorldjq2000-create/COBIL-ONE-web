@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
@@ -106,7 +107,6 @@ export async function POST(request: NextRequest) {
     });
 
   } catch (error: any) {
-    console.error('Upgrade Calculate Exception:', error);
-    return NextResponse.json({ error: '계산 중 서버 오류가 발생했습니다.' }, { status: 500 });
+    return apiError(error);
   }
 }

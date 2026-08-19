@@ -1,5 +1,7 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse, NextRequest } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 
 // Lambert Conformal Conic coordinate projection formula for KMA grid (nx, ny)
 function mapToGrid(lat: number, lon: number) {
@@ -85,7 +87,7 @@ export async function GET(req: NextRequest) {
     let status = '맑음';
 
     try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(3000) });
+      const res = await fetchWithTimeout(url, {}, 10000);
       if (!res.ok) throw new Error(`KMA fetch failed: ${res.statusText}`);
       
       const json = await res.json();
@@ -112,7 +114,7 @@ export async function GET(req: NextRequest) {
     if (finalTemp === null) {
       console.log('Falling back to Open-Meteo...');
       const meteoUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true`;
-      const meteoRes = await fetch(meteoUrl, { signal: AbortSignal.timeout(3000) });
+      const meteoRes = await fetchWithTimeout(meteoUrl, {}, 10000);
       if (meteoRes.ok) {
         const meteoData = await meteoRes.json();
         if (meteoData && meteoData.current_weather) {
@@ -138,7 +140,6 @@ export async function GET(req: NextRequest) {
       tmfc: `${base_date}${base_time}`
     });
   } catch (error: any) {
-    console.error('GET weather API error:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return apiError(error);
   }
 }

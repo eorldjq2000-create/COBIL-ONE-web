@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
 import { adminDb } from '@/lib/firebaseAdmin';
@@ -94,7 +95,6 @@ export async function GET(req: NextRequest) {
     }, { status: 200 });
 
   } catch (error: any) {
-    console.error("Dashboard Stats Error:", error);
-    return NextResponse.json({ success: false, error: "서버 내부 오류가 발생했습니다." }, { status: 500 });
+    return apiError(error);
   }
 }

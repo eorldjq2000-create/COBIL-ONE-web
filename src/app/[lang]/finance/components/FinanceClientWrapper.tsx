@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
-import { Calculator } from "lucide-react";
+import { Calculator, Sparkles, BookOpen } from "lucide-react";
 import Footer from '@/components/Footer';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useExpenseDashboard } from "@/hooks/useExpenseDashboard";
@@ -10,6 +10,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import SnapScrollContainer from "@/components/common/SnapScrollContainer";
 import { useSearchParams, useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
+import { useGuideTour } from "@/contexts/GuideTourContext";
 
 import ExpenseSummaryCards from "@/components/finance/ExpenseSummaryCards";
 import FinanceFormulasWidget from "@/components/finance/FinanceFormulasWidget";
@@ -26,6 +27,7 @@ const ExpenseCategoryPieChart = dynamic(() => import("@/components/finance/Expen
 export function FinanceClientWrapper() {
   const router = useRouter();
   const { t } = useLanguage();
+  const { startTour, openManual } = useGuideTour();
   const { appUser } = useAuth();
   const { expenses, loading: expLoading } = useExpenseDashboard();
   const { marginData, expectedReceivables, netIncome, netIncomeGrowthRate, loading: dashLoading } = useFinanceDashboard();
@@ -34,6 +36,26 @@ export function FinanceClientWrapper() {
   const [, setMounted] = useState(false);
 
   const initialId = `finance-${tabParam}`;
+
+  const handleStartFinanceTour = () => {
+    startTour([
+      {
+        title: t("💰 스마트 회계 & 세무 1분 가이드"),
+        description: t("실시간 전표 분개장, 매출/지출 및 부가세/원천세 세무 신고를 자동 집계하는 통합 재무 시스템입니다."),
+        moduleKey: "finance",
+      },
+      {
+        title: t("📈 당기순이익 & 매출 총이익 분석"),
+        description: t("매출액에서 매출원가와 고정비/변동비 지출을 실시간 차감하여 정확한 순이익과 성장률을 도출합니다."),
+        moduleKey: "finance",
+      },
+      {
+        title: t("💧 30/60/90일 현금흐름(Cash Flow) 유동성 예측"),
+        description: t("매출채권(수금)과 매입채무(지급)의 만기일자를 대조하여 향후 3개월간의 일자별 잉여 현금 잔고를 시뮬레이션합니다."),
+        moduleKey: "finance",
+      },
+    ]);
+  };
 
   useEffect(() => {
     setMounted(true);
@@ -90,6 +112,26 @@ export function FinanceClientWrapper() {
                 <h1 className="text-xl font-extrabold text-gray-900 dark:text-white">{t('fin.title') || "회계 및 세무 대시보드"}</h1>
                 <p className="text-xs text-gray-400 mt-0.5">{t('fin.subtitle') || "실시간 현금 흐름 및 세무/지출 통합 요약"}</p>
               </div>
+            </div>
+
+            <div className="flex items-center flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={handleStartFinanceTour}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 rounded-xl transition shadow-xs"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                {t("✨ 회계 1분 투어 ?")}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => openManual("finance")}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-200 rounded-xl transition"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-neutral-500" />
+                {t("📖 회계 매뉴얼")}
+              </button>
             </div>
           </div>
 

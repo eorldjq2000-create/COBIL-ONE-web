@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(req: NextRequest) {
@@ -28,10 +29,6 @@ export async function POST(req: NextRequest) {
 
     return response;
   } catch (error: any) {
-    console.error("[POST /api/auth/set-token-cookie] 토큰 쿠키 동기화 오류:", error);
-    return NextResponse.json(
-      { error: "INTERNAL_SERVER_ERROR", message: "토큰 쿠키 동기화 실패" },
-      { status: 500 }
-    );
+    return apiError(error);
   }
 }

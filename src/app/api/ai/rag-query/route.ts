@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 
@@ -48,13 +49,7 @@ export async function POST(req: NextRequest) {
         timestamp: new Date().toISOString()
       }
     });
-  } catch (error) {
-    // ⚠️ 답변을 생성하지 못하거나 오류 발생 시 토큰 차감 로직을 전혀 실행하지 않음 (0 차감 안심 보장)
-    console.error('[AI RAG] Processing Failed - Token Deduction Cancelled:', error);
-    return NextResponse.json({ 
-      success: false, 
-      error: 'AI 답변 생성에 실패했습니다. (소진된 토큰은 0개입니다)', 
-      tokensDeducted: 0 
-    }, { status: 500 });
+  } catch (error: any) {
+    return apiError(error);
   }
 }

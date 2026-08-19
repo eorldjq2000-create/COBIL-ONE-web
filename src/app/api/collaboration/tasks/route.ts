@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server";
 import { verifyUser } from "@/lib/api-auth";
 import { getAdminDb } from "@/lib/firebase-admin";
@@ -37,9 +38,8 @@ export async function POST(request: NextRequest) {
       });
 
     return NextResponse.json({ success: true, id: docRef.id }, { status: 200 });
-  } catch (error: unknown) {
-    console.error("Collaboration Tasks POST error:", error);
-    return NextResponse.json({ error: "Task 등록 중 오류가 발생했습니다." }, { status: 500 });
+  } catch (error: any) {
+    return apiError(error);
   }
 }
 
@@ -75,8 +75,7 @@ export async function PATCH(request: NextRequest) {
       });
 
     return NextResponse.json({ success: true }, { status: 200 });
-  } catch (error: unknown) {
-    console.error("Collaboration Tasks PATCH error:", error);
-    return NextResponse.json({ error: "Task 상태 갱신 중 오류가 발생했습니다." }, { status: 500 });
+  } catch (error: any) {
+    return apiError(error);
   }
 }

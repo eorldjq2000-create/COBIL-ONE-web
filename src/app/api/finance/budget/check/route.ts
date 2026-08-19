@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminDb } from '@/lib/firebase-admin'
 import { verifyUser } from '@/lib/api-auth'
@@ -81,7 +82,6 @@ export async function POST(req: NextRequest) {
       message: `[Soft Block 승인] 전결권자 권한으로 예산 ${excessPercent.toFixed(1)}% 초과 기안이 승인되었습니다.`,
     })
   } catch (err: any) {
-    console.error('[Budget Check Route Exception]', err)
-    return NextResponse.json({ error: err.message || '서버 오류' }, { status: 500 })
+    return apiError(err);
   }
 }

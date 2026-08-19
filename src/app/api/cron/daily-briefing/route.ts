@@ -1,5 +1,7 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebaseAdmin';
+import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 
 export async function GET(req: Request) {
   try {
@@ -61,7 +63,7 @@ ${negativeCount > 0 ? `- 주요 보완 사유:\n  • ${correctionReasons.slice(
     const telegramChatId = process.env.TELEGRAM_CHAT_ID;
 
     if (telegramBotToken && telegramChatId) {
-      await fetch(`https://api.telegram.org/bot${telegramBotToken}/sendMessage`, {
+      await fetchWithTimeout(`https://api.telegram.org/bot${telegramBotToken}/sendMessage`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -69,14 +71,13 @@ ${negativeCount > 0 ? `- 주요 보완 사유:\n  • ${correctionReasons.slice(
           text: message,
           parse_mode: 'Markdown'
         })
-      });
+      }, 10000);
     } else {
       console.warn("텔레그램 봇 토큰이나 챗 ID가 설정되지 않아 발송을 건너뜁니다.");
     }
 
     return NextResponse.json({ success: true, message: 'Briefing sent' });
   } catch (error: any) {
-    console.error('Daily Briefing Error:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return apiError(error);
   }
 }

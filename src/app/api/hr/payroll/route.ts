@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server";
 import { hrService } from "@/services/hr.service";
 import { verifyUser } from "@/lib/api-auth";
@@ -66,8 +67,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, id: result.id }, { status: 200 });
   } catch (error: any) {
-    console.error("Payroll POST Error:", error);
-    return NextResponse.json({ error: "급여 등록 처리 중 오류가 발생했습니다." }, { status: 500 });
+    return apiError(error);
   }
 }
 
@@ -109,8 +109,7 @@ export async function PUT(request: NextRequest) {
 
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (error: any) {
-    console.error("Payroll PUT Error:", error);
-    return NextResponse.json({ error: "급여명세서 수정 중 오류가 발생했습니다." }, { status: 500 });
+    return apiError(error);
   }
 }
 

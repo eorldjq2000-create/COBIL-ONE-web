@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { verifyFirebaseIdToken } from "@/lib/verify-firebase-token";
@@ -108,7 +109,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unsupported SCM action" }, { status: 400 });
 
   } catch (error: any) {
-    console.error("[SECURITY_LOG] SCM Gate error:", error);
-    return NextResponse.json({ error: error.message || "Internal Server Error (Code: 500-A)" }, { status: 500 });
+    return apiError(error);
   }
 }

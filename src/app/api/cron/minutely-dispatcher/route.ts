@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse } from 'next/server';
 import { GET as sweepOcrJobs } from '../sweep-ocr-jobs/route';
 import { GET as outboxRelay } from '../outbox-relay/route';
@@ -18,7 +19,6 @@ export async function GET(request: any) {
 
     return NextResponse.json({ success: true, results });
   } catch (error: any) {
-    console.error('[Minutely Dispatcher] Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return apiError(error);
   }
 }

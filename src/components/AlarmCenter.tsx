@@ -107,6 +107,7 @@ export default function AlarmCenter() {
       <button 
         id="alarm-trigger"
         onClick={() => setIsOpen(!isOpen)}
+        aria-label={t("알림 센터 열기")}
         className="relative p-2 text-neutral-500 hover:bg-neutral-200 dark:hover:bg-neutral-800 rounded-full transition-colors"
       >
         <Bell className="w-5 h-5" />
@@ -135,7 +136,7 @@ export default function AlarmCenter() {
                   </span>
                 )}
               </div>
-              <button onClick={() => setIsOpen(false)} className="p-1 text-neutral-400 hover:text-neutral-800 dark:hover:text-neutral-200 rounded-md">
+              <button onClick={() => setIsOpen(false)} aria-label={t("알림 센터 닫기")} className="p-1 text-neutral-400 hover:text-neutral-800 dark:hover:text-neutral-200 rounded-md">
                 <X className="w-5 h-5" />
               </button>
             </div>

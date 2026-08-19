@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse } from "next/server";
 import { createMonthlyFinanceSnapshots } from "@/services/finance-snapshot.service";
 
@@ -13,8 +14,7 @@ export async function GET(request: Request) {
     await createMonthlyFinanceSnapshots();
 
     return NextResponse.json({ success: true, message: "Finance snapshots created successfully." });
-  } catch (error) {
-    console.error("[CRON Finance Snapshot Error]:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+  } catch (error: any) {
+    return apiError(error);
   }
 }

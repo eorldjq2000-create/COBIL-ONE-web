@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { executeResilientApiCall } from '@/lib/external-apis/apiProxy';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
@@ -73,10 +74,7 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json(result);
-  } catch (err) {
-    return NextResponse.json(
-      { success: false, message: err instanceof Error ? err.message : '서버 오류가 발생했습니다.' },
-      { status: 500 }
-    );
+  } catch (err: any) {
+    return apiError(err);
   }
 }

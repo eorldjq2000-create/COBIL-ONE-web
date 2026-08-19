@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse } from 'next/server';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 
@@ -61,7 +62,6 @@ export async function GET(request: Request) {
     });
 
   } catch (error: any) {
-    console.error('Korea Holiday API Route Error:', error);
-    return NextResponse.json({ error: error.message || '공휴일 정보 조회 중 오류 발생' }, { status: 500 });
+    return apiError(error);
   }
 }

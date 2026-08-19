@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
@@ -37,7 +38,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, paymentId });
   } catch (error: any) {
-    console.error('Prepare Token Purchase Error:', error);
-    return NextResponse.json({ error: 'Failed to prepare token purchase' }, { status: 500 });
+    return apiError(error);
   }
 }

@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse, NextRequest } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 
@@ -51,7 +52,6 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ success: true, deletedCount, message: `Successfully deleted ${deletedCount} old audit logs.` });
   } catch (error: any) {
-    console.error('Sweep audit logs error:', error);
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+    return apiError(error);
   }
 }

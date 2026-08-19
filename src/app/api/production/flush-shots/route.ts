@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminDb } from '@/lib/firebase-admin'
 import { FieldValue } from 'firebase-admin/firestore'
@@ -49,6 +50,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, message: "Shots flushed and logged to Edge DB securely" }, { status: 200 })
 
   } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 })
+    return apiError(err);
   }
 }

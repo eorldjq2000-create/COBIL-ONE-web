@@ -15,7 +15,7 @@ interface ApprovalDocTableProps {
   setSelectedDoc: (doc: any | null) => void;
   comment: string;
   setComment: (val: string) => void;
-  onProcess: (id: string, action: "APPROVED" | "REJECTED") => Promise<void>;
+  onProcess: (id: string, action: "APPROVED" | "REJECTED", signatureDataUrl?: string) => Promise<void>;
   onReserve: (id: string) => Promise<void>;
   appUser: any;
 }

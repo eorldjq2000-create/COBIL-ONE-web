@@ -1,14 +1,16 @@
 "use client";
 
-import React from 'react';
+import React, { useState } from 'react';
 import { Send } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { toast } from 'sonner';
+import DigitalSignaturePad from '../DigitalSignaturePad';
 
 interface ApprovalActionFooterProps {
   comment: string;
   setComment: (val: string) => void;
   processing: boolean;
-  onAction: (action: "APPROVED" | "REJECTED") => Promise<void>;
+  onAction: (action: "APPROVED" | "REJECTED", signatureDataUrl?: string) => Promise<void>;
 }
 
 export default function ApprovalActionFooter({
@@ -18,9 +20,37 @@ export default function ApprovalActionFooter({
   onAction,
 }: ApprovalActionFooterProps) {
   const { t } = useLanguage();
+  const [showSignaturePad, setShowSignaturePad] = useState(false);
+  const [signatureDataUrl, setSignatureDataUrl] = useState<string>('');
+
+  const handleApproveClick = () => {
+    if (!signatureDataUrl) {
+      setShowSignaturePad(true);
+      toast.error(t('전자서명 날인 후 승인할 수 있습니다.') || '전자서명 날인 후 승인할 수 있습니다.');
+      return;
+    }
+    onAction('APPROVED', signatureDataUrl);
+  };
+
+  const handleSaveSignature = (dataUrl: string) => {
+    setSignatureDataUrl(dataUrl);
+    toast.success(t('서명이 적용되었습니다.') || '서명이 적용되었습니다.');
+  };
+
+  const handleClearSignature = () => {
+    setSignatureDataUrl('');
+  };
 
   return (
     <div className="p-4 bg-gray-50/80 dark:bg-neutral-950/80 border-t dark:border-neutral-850 shrink-0 space-y-3">
+      {showSignaturePad && (
+        <div className="flex justify-center pb-2">
+          <DigitalSignaturePad
+            onSaveSignature={handleSaveSignature}
+            onClear={handleClearSignature}
+          />
+        </div>
+      )}
       <input 
         type="text" 
         placeholder={t('결재/반려 의견 (반려 시 필수 입력)...') || '결재/반려 의견 (반려 시 필수 입력)...'} 
@@ -38,7 +68,7 @@ export default function ApprovalActionFooter({
           {processing ? '처리 중...' : (t('app.btnReject') || '반려')}
         </button>
         <button 
-          onClick={() => onAction('APPROVED')}
+          onClick={handleApproveClick}
           disabled={processing}
           className="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold rounded-xl text-xs shadow-md transition disabled:opacity-50 flex items-center justify-center gap-1 cursor-pointer"
         >

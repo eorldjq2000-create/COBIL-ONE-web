@@ -1,8 +1,10 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { executeSubscribeTransaction } from './subscribeTransaction';
 import { PendingPaymentData } from '@/types/payment';
+import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 
 export async function POST(request: NextRequest) {
   try {
@@ -56,7 +58,7 @@ export async function POST(request: NextRequest) {
 
     // 2. 포트원 빌링키로 실제 첫 결제 요청 API 호출
     const paymentId = `pay_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
-    const paymentResponse = await fetch(`https://api.portone.io/payments/${paymentId}/billing-key`, {
+    const paymentResponse = await fetchWithTimeout(`https://api.portone.io/payments/${paymentId}/billing-key`, {
       method: 'POST',
       headers: {
         'Authorization': `PortOne ${portoneSecret}`,
@@ -69,7 +71,7 @@ export async function POST(request: NextRequest) {
         currency: 'KRW',
         customer: { id: uid }
       })
-    });
+    }, 10000);
 
     if (!paymentResponse.ok) {
       const errorData = await paymentResponse.json();
@@ -93,7 +95,7 @@ export async function POST(request: NextRequest) {
 
     // 2.5. 다음 달 결제 예약 (Schedule) API 호출
     const nextPaymentId = `pay_${Date.now()}_${Math.random().toString(36).substring(2, 9)}_renew`;
-    const scheduleResponse = await fetch(`https://api.portone.io/payments/${nextPaymentId}/schedule`, {
+    const scheduleResponse = await fetchWithTimeout(`https://api.portone.io/payments/${nextPaymentId}/schedule`, {
       method: 'POST',
       headers: {
         'Authorization': `PortOne ${portoneSecret}`,
@@ -109,7 +111,7 @@ export async function POST(request: NextRequest) {
         },
         timeToPay: endDate.toISOString()
       })
-    });
+    }, 10000);
 
     if (!scheduleResponse.ok) {
       const scheduleError = await scheduleResponse.json();
@@ -142,8 +144,8 @@ export async function POST(request: NextRequest) {
          return NextResponse.json({ message: '이미 처리된 결제입니다.' });
       }
       return NextResponse.json({ error: `서버 내부 오류: ${error?.message || '알 수 없는 에러'}` }, { status: 500 });
-    } catch (fallbackError) {
-      return NextResponse.json({ error: '치명적인 서버 오류가 발생했습니다.' }, { status: 500 });
-    }
+    } catch (fallbackError: any) {
+    return apiError(fallbackError);
+  }
   }
 }

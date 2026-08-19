@@ -1,7 +1,9 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { PricingConfigData } from '@/types/payment';
+import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 
 export async function POST(request: NextRequest) {
   try {
@@ -72,7 +74,7 @@ export async function POST(request: NextRequest) {
 
     // 3. 포트원에 결제 스케줄 재생성 (만료일에 결제되도록)
     const nextPaymentId = `pay_${Date.now()}_${Math.random().toString(36).substring(2, 9)}_resume`;
-    const scheduleResponse = await fetch(`https://api.portone.io/payments/${nextPaymentId}/schedule`, {
+    const scheduleResponse = await fetchWithTimeout(`https://api.portone.io/payments/${nextPaymentId}/schedule`, {
       method: 'POST',
       headers: {
         'Authorization': `PortOne ${portoneSecret}`,
@@ -88,7 +90,7 @@ export async function POST(request: NextRequest) {
         },
         timeToPay: endDate.toISOString()
       })
-    });
+    }, 10000);
 
     if (!scheduleResponse.ok) {
       const errorData = await scheduleResponse.json();
@@ -119,7 +121,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ message: '구독 해지가 철회되고 정상적으로 재구독 처리되었습니다.' });
 
   } catch (error: any) {
-    console.error('Resume Subscription Exception:', error);
-    return NextResponse.json({ error: '서버 오류로 인해 재구독 처리에 실패했습니다.' }, { status: 500 });
+    return apiError(error);
   }
 }

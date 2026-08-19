@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { authService } from "@/services/auth.service";
 import { isDummyAdmin } from "@/lib/firebase-admin";
 import { z } from "zod";
+import { checkRateLimit } from "@/lib/rateLimit";
 
 const sessionSchema = z.object({
   idToken: z.string().optional(),
@@ -12,6 +13,15 @@ const sessionSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
+    const ip = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || '127.0.0.1';
+    const rateLimit = await checkRateLimit(`session_${ip}`, 5, 900);
+    if (!rateLimit.success) {
+      return NextResponse.json(
+        { error: '요청이 너무 많습니다. 잠시 후 다시 시도해주세요.' },
+        { status: 429 }
+      );
+    }
+
     // 1단계: Firebase Admin 초기화 미완료(dummyCredential) 조기 반환 (503 Service Unavailable)
     if (isDummyAdmin) {
       console.error("[AUTH_SESSION_503] Firebase Admin 환경 변수가 설정되지 않았습니다.");

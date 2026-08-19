@@ -125,7 +125,8 @@ export async function processApprovalDocAction(
   action: "APPROVED" | "REJECTED",
   comment: string,
   allDocs: ApprovalDocItem[],
-  appUser: AppUser | null
+  appUser: AppUser | null,
+  signatureDataUrl?: string
 ): Promise<boolean> {
   if (!appUser?.company_code) return false;
   const target = allDocs.find(d => d.id === id);
@@ -166,7 +167,8 @@ export async function processApprovalDocAction(
         approvalAction: action,
         comment,
         isProxy,
-        actualApproverStr
+        actualApproverStr,
+        signatureDataUrl
       })
     });
 

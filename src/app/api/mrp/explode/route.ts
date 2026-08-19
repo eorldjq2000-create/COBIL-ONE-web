@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/firebaseAdmin';
 import { verifyUser } from '@/lib/api-auth';
@@ -60,10 +61,6 @@ export async function POST(req: NextRequest) {
       hasCircularRef,
     });
   } catch (error: any) {
-    console.error('[MRP Explosion API Error]:', error);
-    return NextResponse.json(
-      { error: error.message || 'MRP 전개 중 오류 발생', materials: [], totalEstimatedCost: 0 },
-      { status: 500 }
-    );
+    return apiError(error);
   }
 }

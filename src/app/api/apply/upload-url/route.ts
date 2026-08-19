@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse } from 'next/server';
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
@@ -52,7 +53,6 @@ export async function POST(request: Request) {
 
     return NextResponse.json(result);
   } catch (err: any) {
-    console.error('Failed to generate upload URL:', err);
-    return NextResponse.json({ error: err.message || 'Internal Server Error' }, { status: 500 });
+    return apiError(err);
   }
 }

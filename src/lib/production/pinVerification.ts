@@ -2,11 +2,16 @@ import crypto from 'crypto';
 import type { Firestore } from 'firebase-admin/firestore';
 
 /**
- * PIN 단방향 SHA-256 해시 생성 (PIN_SALT 환경변수 사용)
+ * 사용자별 salt가 주어진 경우 scryptKey 반환, 없는 경우(legacy or user salt)
  */
-export function hashPin(pin: string): string {
-  const salt = process.env.PIN_SALT || 'cobil_default_pin_salt';
-  return crypto.createHash('sha256').update(pin + salt).digest('hex');
+export function hashPin(pin: string, userSalt?: string): string {
+  const salt = userSalt || process.env.PIN_SALT || 'cobil_default_pin_salt';
+  const key = crypto.scryptSync(pin, salt, 32);
+  return key.toString('hex');
+}
+
+export function generatePinSalt(): string {
+  return crypto.randomBytes(16).toString('hex');
 }
 
 export interface VerifyPinResult {
@@ -55,7 +60,14 @@ export async function resolveAndVerifyPin(
     return { ok: false, reason: 'NO_PIN_SET' };
   }
 
-  const hashedAttempt = hashPin(plainPin);
+  // 사용자 개별 salt가 있는 경우 scrypt 해시 검증
+  const userSalt = secData.pin_salt;
+  if (!userSalt) {
+    // salt 필드가 없는 기존 PIN 사용자 -> 강제 재설정 권유 (또는 INVALID_PIN)
+    return { ok: false, reason: 'NO_PIN_SET' };
+  }
+
+  const hashedAttempt = hashPin(plainPin, userSalt);
   if (secData.pin_hash !== hashedAttempt) {
     return { ok: false, reason: 'INVALID_PIN' };
   }

@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
@@ -74,7 +75,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, message: '생산 처리가 성공적으로 완료되었습니다.' }, { status: 200 });
 
   } catch (error: any) {
-    console.error('API Error [Production Complete]:', error);
-    return NextResponse.json({ error: error.message || '서버 오류가 발생했습니다.' }, { status: 500 });
+    return apiError(error);
   }
 }

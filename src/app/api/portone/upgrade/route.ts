@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
@@ -151,7 +152,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ message: '업그레이드가 성공적으로 완료되었습니다.' });
 
   } catch (error: any) {
-    console.error('Upgrade Exception:', error);
-    return NextResponse.json({ error: '서버 오류로 인해 업그레이드에 실패했습니다.' }, { status: 500 });
+    return apiError(error);
   }
 }

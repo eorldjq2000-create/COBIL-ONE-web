@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/firebaseAdmin';
 import { verifyUser } from '@/lib/api-auth';
@@ -56,7 +57,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, shipmentId: shipmentRef.id });
   } catch (error: any) {
-    console.error('[Shipments API Error]:', error);
-    return NextResponse.json({ error: error.message || '출하 처리 중 내부 오류가 발생했습니다.' }, { status: 500 });
+    return apiError(error);
   }
 }

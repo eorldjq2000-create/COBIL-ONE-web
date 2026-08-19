@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
 import { logWORMEvent } from '@/lib/audit/wormLogger';
@@ -43,8 +44,7 @@ export async function POST(req: NextRequest) {
       wormHash: result.wormHash,
     });
   } catch (error: any) {
-    console.error('[WORM Audit Log API Error]:', error);
-    return NextResponse.json({ error: error.message || '감사 로그 적재 실패' }, { status: 500 });
+    return apiError(error);
   }
 }
 

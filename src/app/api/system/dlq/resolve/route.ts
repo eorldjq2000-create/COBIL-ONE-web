@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server";
 import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
 import { adminDb } from "@/lib/firebaseAdmin";
@@ -80,7 +81,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ message: "DLQ item resolved successfully" }, { status: 200 });
   } catch (error: any) {
-    console.error("DLQ Resolve Error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return apiError(error);
   }
 }

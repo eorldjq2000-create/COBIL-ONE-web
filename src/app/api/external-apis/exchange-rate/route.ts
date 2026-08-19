@@ -1,8 +1,10 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { executeResilientApiCall } from '@/lib/external-apis/apiProxy';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 
 export const revalidate = 3600; // 1시간 캐싱
+export const dynamic = 'force-dynamic';
 
 export interface ExchangeRateItem {
   currency: string;
@@ -76,10 +78,7 @@ export async function GET(req: NextRequest) {
         'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=7200',
       },
     });
-  } catch (err) {
-    return NextResponse.json(
-      { success: false, message: err instanceof Error ? err.message : '서버 오류가 발생했습니다.' },
-      { status: 500 }
-    );
+  } catch (err: any) {
+    return apiError(err);
   }
 }

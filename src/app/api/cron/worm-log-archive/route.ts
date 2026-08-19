@@ -1,0 +1,75 @@
+import { apiError } from "@/lib/apiErrorResponse";
+import { getAdminDb } from "@/lib/firebase-admin";
+import { FieldValue } from "firebase-admin/firestore";
+import { NextResponse } from "next/server";
+
+export async function GET(request: Request) {
+  try {
+    const authHeader = request.headers.get("authorization");
+    if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+      return NextResponse.json({ error: "Unauthorized: Invalid CRON_SECRET" }, { status: 401 });
+    }
+
+    const db = getAdminDb();
+    const companiesSnapshot = await db.collection("Companies").get();
+
+    const now = new Date();
+    const fiveYearsAgo = new Date(now.getTime());
+    fiveYearsAgo.setFullYear(fiveYearsAgo.getFullYear() - 5);
+
+    let totalArchivedCount = 0;
+
+    for (const companyDoc of companiesSnapshot.docs) {
+      const companyCode = companyDoc.id;
+      const auditLogsRef = db
+        .collection("Companies")
+        .doc(companyCode)
+        .collection("AuditLogs");
+      const archiveRef = db
+        .collection("Companies")
+        .doc(companyCode)
+        .collection("AuditLogsArchive");
+
+      let hasMore = true;
+
+      while (hasMore) {
+        const snapshot = await auditLogsRef
+          .where("created_at", "<", fiveYearsAgo)
+          .limit(500)
+          .get();
+
+        if (snapshot.empty) {
+          hasMore = false;
+          break;
+        }
+
+        const batch = db.batch();
+        snapshot.docs.forEach((doc) => {
+          const data = doc.data();
+          const targetRef = archiveRef.doc(doc.id);
+
+          batch.set(targetRef, {
+            ...data,
+            archived_at: FieldValue.serverTimestamp(),
+          });
+          batch.delete(doc.ref);
+        });
+
+        await batch.commit();
+        totalArchivedCount += snapshot.size;
+
+        if (snapshot.size < 500) {
+          hasMore = false;
+        }
+      }
+    }
+
+    return NextResponse.json({
+      success: true,
+      archivedCount: totalArchivedCount,
+      message: `Successfully archived ${totalArchivedCount} audit logs.`,
+    });
+  } catch (error: any) {
+    return apiError(error);
+  }
+}

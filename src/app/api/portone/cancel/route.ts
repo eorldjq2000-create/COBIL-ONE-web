@@ -1,6 +1,8 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyFirebaseIdToken } from "@/lib/verify-firebase-token";
+import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 
 export async function POST(request: Request) {
   try {
@@ -49,7 +51,7 @@ export async function POST(request: Request) {
     }
 
     // 1. 포트원 결제 취소 API 호출
-    const response = await fetch(`https://api.portone.io/payments/${paymentId}/cancel`, {
+    const response = await fetchWithTimeout(`https://api.portone.io/payments/${paymentId}/cancel`, {
       method: 'POST',
       headers: {
         'Authorization': `PortOne ${portoneSecret}`,
@@ -60,7 +62,7 @@ export async function POST(request: Request) {
         reason: reason || '구독 중도 해지 (사용일수 및 위약금 차감)',
         requester: 'customer'
       })
-    });
+    }, 10000);
 
     const data = await response.json();
 
@@ -86,7 +88,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: true, message: 'Successfully cancelled and refunded', data }, { status: 200 });
 
   } catch (error: any) {
-    console.error('Cancel Processing Exception:', error);
-    return NextResponse.json({ error: 'Internal Server Error', message: error.message }, { status: 500 });
+    return apiError(error);
   }
 }

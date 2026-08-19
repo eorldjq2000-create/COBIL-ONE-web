@@ -15,6 +15,14 @@
     {
       "path": "/api/cron/daily-briefing",
       "schedule": "0 14 * * *"
+    },
+    {
+      "path": "/api/cron/worm-log-archive",
+      "schedule": "0 2 * * *"
+    },
+    {
+      "path": "/api/cron/worm-log-purge",
+      "schedule": "0 3 * * *"
     }
   ]
 }

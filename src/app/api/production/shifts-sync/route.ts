@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
@@ -144,6 +145,6 @@ export async function POST(request: NextRequest) {
       message: `스케줄이 저장되었으며, ${syncedCount}건의 근태(Attendance) 스케줄 데이터가 보존/연동되었습니다.`
     });
   } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Server error' }, { status: 500 });
+    return apiError(err);
   }
 }

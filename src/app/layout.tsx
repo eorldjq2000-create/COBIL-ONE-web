@@ -64,6 +64,8 @@ export const metadata: Metadata = {
   }
 };
 
+import { GuideTourProvider } from "@/contexts/GuideTourContext";
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -91,11 +93,13 @@ export default function RootLayout({
                   <CoinConfirmProvider>
                     <SecurityWrapper>
                       <OfflineSyncQueueProvider>
-                        <PrototypeFreeze />
-                        <DemoBadge />
-                        <MainLayout>
-                          {children}
-                        </MainLayout>
+                        <GuideTourProvider>
+                          <PrototypeFreeze />
+                          <DemoBadge />
+                          <MainLayout>
+                            {children}
+                          </MainLayout>
+                        </GuideTourProvider>
                       </OfflineSyncQueueProvider>
                     </SecurityWrapper>
                   </CoinConfirmProvider>

@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse } from 'next/server';
 import { complianceRegistry } from '@/lib/compliance/ValidationRegistry';
 import { OvertimePremiumRule } from '@/lib/compliance/rules/OvertimePremiumRule';
@@ -50,7 +51,6 @@ export async function POST(req: Request) {
     }, { status: 200 });
 
   } catch (error: any) {
-    console.error('Compliance validation error:', error);
-    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+    return apiError(error);
   }
 }

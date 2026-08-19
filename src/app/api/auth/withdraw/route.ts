@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminApp, adminDb } from "@/lib/firebase-admin";
 import { getAuth } from "firebase-admin/auth";
@@ -74,12 +75,7 @@ export async function POST(req: NextRequest) {
     });
 
     return response;
-  } catch (error: unknown) {
-    const errorMsg = error instanceof Error ? error.message : "회원 탈퇴 처리 중 오류가 발생했습니다.";
-    console.error("[POST /api/auth/withdraw] 회원탈퇴 오류:", error);
-    return NextResponse.json(
-      { error: "INTERNAL_SERVER_ERROR", message: errorMsg },
-      { status: 500 }
-    );
+  } catch (error: any) {
+    return apiError(error);
   }
 }

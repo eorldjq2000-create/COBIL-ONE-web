@@ -1,11 +1,11 @@
 import React from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
-import QcContent from "./components/QcContent";
+import QmsDashboardView from "@/components/qms/QmsDashboardView";
 
 export default function QualityControlPage() {
   return (
     <SubscriptionGuard moduleId="production">
-      <QcContent />
+      <QmsDashboardView />
     </SubscriptionGuard>
   );
 }

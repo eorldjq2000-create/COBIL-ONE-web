@@ -75,8 +75,8 @@ export function useApprovalDashboard() {
   };
 
   // 결재 처리 (승인 / 반려)
-  const handleProcessDocument = async (id: string, action: "APPROVED" | "REJECTED") => {
-    const success = await processApprovalDocAction(id, action, comment, allDocs, appUser);
+  const handleProcessDocument = async (id: string, action: "APPROVED" | "REJECTED", signatureDataUrl?: string) => {
+    const success = await processApprovalDocAction(id, action, comment, allDocs, appUser, signatureDataUrl);
     if (success) {
       setSelectedDoc(null);
       setComment("");

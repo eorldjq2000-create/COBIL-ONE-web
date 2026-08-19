@@ -131,6 +131,7 @@ export default function JournalEntriesFrame() {
         entries={entries} 
         onStatusChange={handleStatusChange} 
         onViewImage={setViewImage} 
+        appUser={appUser}
       />
 
       {viewImage && (

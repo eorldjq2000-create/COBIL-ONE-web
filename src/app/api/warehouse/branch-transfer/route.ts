@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
@@ -97,7 +98,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, message: '재고 이동이 완료되었습니다.' });
   } catch (error: any) {
-    console.error('[API /api/warehouse/branch-transfer POST Error]', error);
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+    return apiError(error);
   }
 }

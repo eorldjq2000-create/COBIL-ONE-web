@@ -7,10 +7,22 @@ import { useLoginFlow } from "../hooks/useLoginFlow";
 import { LoginHeader } from "./LoginHeader";
 import { LoginForm } from "./LoginForm";
 import { LoginSignupActions } from "./LoginSignupActions";
+import MfaChallengeModal from "@/components/settings/MfaChallengeModal";
 
 export function LoginCard() {
   const { t } = useLanguage();
-  const { email, setEmail, password, setPassword, loading, handleLogin } = useLoginFlow();
+  const {
+    email,
+    setEmail,
+    password,
+    setPassword,
+    loading,
+    handleLogin,
+    mfaResolver,
+    isMfaOpen,
+    setIsMfaOpen,
+    handleMfaSuccess
+  } = useLoginFlow();
 
   return (
     <div className="w-full max-w-md bg-white dark:bg-neutral-900 rounded-3xl p-8 shadow-xl border border-neutral-200 dark:border-neutral-800">
@@ -35,6 +47,13 @@ export function LoginCard() {
       </div>
 
       <LoginSignupActions />
+
+      <MfaChallengeModal
+        isOpen={isMfaOpen}
+        resolver={mfaResolver}
+        onSuccess={handleMfaSuccess}
+        onCancel={() => setIsMfaOpen(false)}
+      />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { verifyUser } from "@/lib/api-auth";
@@ -31,7 +32,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ message: "Client added successfully", id: newClientRef.id }, { status: 201 });
   } catch (error: any) {
-    console.error("[SECURITY_LOG] Add Client Error:", error);
-    return NextResponse.json({ error: "Internal Server Error (Code: 500-A)" }, { status: 500 });
+    return apiError(error);
   }
 }

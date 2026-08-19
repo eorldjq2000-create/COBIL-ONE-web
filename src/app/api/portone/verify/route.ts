@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin'; // Using admin SDK for backend
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 import { PendingPaymentData } from '@/types/payment';
+import { checkRateLimit } from '@/lib/rateLimit';
 
 export async function POST(request: Request) {
   try {
@@ -61,6 +62,16 @@ export async function POST(request: Request) {
     }
 
     const { company_code, planType, uid, selectedPlan, billingCycle, selectedModules } = pendingData || {};
+
+    if (uid) {
+      const rateLimit = await checkRateLimit(`portone_verify_${uid}`, 10, 3600);
+      if (!rateLimit.success) {
+        return NextResponse.json(
+          { error: '요청이 너무 많습니다. 잠시 후 다시 시도해주세요.' },
+          { status: 429 }
+        );
+      }
+    }
 
     let newPlanType = planType || 'CUSTOM_MODULES';
     if (newPlanType === 'BASIC') newPlanType = 'COMPANY_5';

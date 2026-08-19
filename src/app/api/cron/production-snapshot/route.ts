@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse } from 'next/server';
 import { generateProductionSnapshot } from '@/services/production-snapshot.service';
 import { adminDb } from '@/lib/firebase-admin';
@@ -38,7 +39,6 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ success: true, targetMonth, results });
   } catch (error: any) {
-    console.error('[ProductionSnapshot Cron Error]', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return apiError(error);
   }
 }

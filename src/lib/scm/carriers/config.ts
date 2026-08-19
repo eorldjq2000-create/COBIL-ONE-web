@@ -16,18 +16,34 @@ export function encryptCarrierKey(plainText: string): string {
   if (!plainText) return ''
   const iv = crypto.randomBytes(16)
   const key = crypto.scryptSync(getMasterSecret(), 'salt', 32)
-  const cipher = crypto.createCipheriv('aes-256-cbc', key, iv)
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv)
   let encrypted = cipher.update(plainText, 'utf8', 'hex')
   encrypted += cipher.final('hex')
-  return `${iv.toString('hex')}:${encrypted}`
+  const authTag = cipher.getAuthTag().toString('hex')
+  return `${iv.toString('hex')}:${authTag}:${encrypted}`
 }
 
 export function decryptCarrierKey(encryptedText: string): string {
   if (!encryptedText || !encryptedText.includes(':')) return encryptedText
   try {
-    const [ivHex, cipherHex] = encryptedText.split(':')
-    const iv = Buffer.from(ivHex, 'hex')
+    const parts = encryptedText.split(':')
     const key = crypto.scryptSync(getMasterSecret(), 'salt', 32)
+
+    if (parts.length === 3) {
+      // AES-256-GCM (iv:authTag:ciphertext)
+      const [ivHex, authTagHex, cipherHex] = parts
+      const iv = Buffer.from(ivHex, 'hex')
+      const authTag = Buffer.from(authTagHex, 'hex')
+      const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv)
+      decipher.setAuthTag(authTag)
+      let decrypted = decipher.update(cipherHex, 'hex', 'utf8')
+      decrypted += decipher.final('utf8')
+      return decrypted
+    }
+
+    // Fallback to AES-256-CBC (iv:ciphertext)
+    const [ivHex, cipherHex] = parts
+    const iv = Buffer.from(ivHex, 'hex')
     const decipher = crypto.createDecipheriv('aes-256-cbc', key, iv)
     let decrypted = decipher.update(cipherHex, 'hex', 'utf8')
     decrypted += decipher.final('utf8')

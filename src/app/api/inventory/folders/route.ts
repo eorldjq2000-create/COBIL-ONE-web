@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
@@ -44,8 +45,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, id: folderRef.id, message: '폴더가 추가되었습니다.' });
   } catch (error: any) {
-    console.error('[API /api/inventory/folders POST Error]', error);
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+    return apiError(error);
   }
 }
 
@@ -87,8 +87,7 @@ export async function PUT(request: NextRequest) {
 
     return NextResponse.json({ success: true, message: '폴더 이름이 변경되었습니다.' });
   } catch (error: any) {
-    console.error('[API /api/inventory/folders PUT Error]', error);
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+    return apiError(error);
   }
 }
 
@@ -150,7 +149,6 @@ export async function DELETE(request: NextRequest) {
 
     return NextResponse.json({ success: true, message: '폴더가 삭제되었습니다.' });
   } catch (error: any) {
-    console.error('[API /api/inventory/folders DELETE Error]', error);
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+    return apiError(error);
   }
 }

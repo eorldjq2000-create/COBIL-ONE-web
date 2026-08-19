@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse } from 'next/server';
 import { adminMessaging, adminDb } from '@/lib/firebaseAdmin';
 
@@ -63,7 +64,6 @@ export async function POST(req: Request) {
     });
 
   } catch (error: any) {
-    console.error('Error sending push notification:', error);
-    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+    return apiError(error);
   }
 }

@@ -4,6 +4,7 @@ import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
 import { validateFileMagicNumber } from '@/utils/fileValidator';
 import { acquireCardLock, completeCardLock, refundCardLock } from './cardLockService';
 import { extractBusinessCardData } from './cardOcrEngine';
+import { checkRateLimit } from '@/lib/rateLimit';
 
 export const maxDuration = 60;
 
@@ -18,6 +19,14 @@ export async function POST(req: Request) {
     const decoded = await verifyFirebaseIdToken(token, process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || 'cobilone');
     if (!decoded) {
       return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
+    }
+
+    const rateLimit = await checkRateLimit(`business_card_ocr_${decoded.uid}`, 20, 3600);
+    if (!rateLimit.success) {
+      return NextResponse.json(
+        { error: '요청이 너무 많습니다. 잠시 후 다시 시도해주세요.' },
+        { status: 429 }
+      );
     }
 
     // 2. 헤더 및 입력값 검증

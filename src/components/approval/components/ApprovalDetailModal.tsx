@@ -15,7 +15,7 @@ interface ApprovalDetailModalProps {
   onClose: () => void;
   comment: string;
   setComment: (val: string) => void;
-  onProcess: (id: string, action: "APPROVED" | "REJECTED") => Promise<void>;
+  onProcess: (id: string, action: "APPROVED" | "REJECTED", signatureDataUrl?: string) => Promise<void>;
   onReserve: (id: string) => Promise<void>;
   appUser: any;
 }
@@ -47,7 +47,7 @@ export default function ApprovalDetailModal({
   
   const canProcess = selectedDoc?.status === 'PENDING' && (isMyTurn || isBranchManager || isHQAdmin || isTimeout);
 
-  const handleAction = async (action: "APPROVED" | "REJECTED") => {
+  const handleAction = async (action: "APPROVED" | "REJECTED", signatureDataUrl?: string) => {
     if (!selectedDoc || processing) return;
 
     if (action === "REJECTED") {
@@ -62,7 +62,7 @@ export default function ApprovalDetailModal({
 
     setProcessing(true);
     try {
-      await onProcess(selectedDoc.id, action);
+      await onProcess(selectedDoc.id, action, signatureDataUrl);
     } finally {
       setProcessing(false);
     }

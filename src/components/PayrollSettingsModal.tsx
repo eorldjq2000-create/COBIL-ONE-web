@@ -78,7 +78,7 @@ export default function PayrollSettingsModal({ company_code, isOpen, onClose, on
       <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-md border border-gray-200 dark:border-neutral-800">
         <div className="flex items-center justify-between p-5 border-b dark:border-neutral-800">
           <h2 className="font-bold dark:text-white">{t('급여 공제율(%) 설정')}</h2>
-          <button onClick={onClose}><X className="w-5 h-5 text-gray-400" /></button>
+          <button onClick={onClose} aria-label={t('닫기')}><X className="w-5 h-5 text-gray-400" /></button>
         </div>
         
         {loading ? (

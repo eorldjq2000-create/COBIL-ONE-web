@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       deductedCoins: requiredCoins,
-      message: `전표 ${count}건의 보관 기한이 1년 연장되었습니다. (${requiredCoins} 코인 차감 완료)`,
+      message: `전표 ${count}건의 보관 기한이 연장되었습니다. (${requiredCoins} 코인 차감 완료)`,
     });
   } catch (error: any) {
     console.error('Journal extend API error:', error);

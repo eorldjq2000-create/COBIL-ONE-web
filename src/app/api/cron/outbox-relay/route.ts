@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server";
 import { getPgPoolConnection } from "@/lib/db/pgConnection";
 import { getAdminDb } from "@/lib/firebase-admin";
@@ -32,10 +33,8 @@ export async function GET(request: NextRequest) {
       processedCount: dispatchedIds.length + fsProcessedCount,
       heartbeat: new Date().toISOString()
     });
-  } catch (err) {
-    await client.query("ROLLBACK;");
-    const error = err as Error;
-    return NextResponse.json({ error: "Outbox Engine Task Failure: " + error.message }, { status: 500 });
+  } catch (err: any) {
+    return apiError(err);
   } finally {
     client.release();
   }

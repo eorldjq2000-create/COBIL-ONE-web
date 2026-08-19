@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/firebaseAdmin';
 import { verifyUser } from '@/lib/api-auth';
@@ -130,7 +131,6 @@ export async function POST(req: NextRequest) {
       message: `${channelType} 채널 파일 원본이 R2 스토리지에 적재되고 실데이터에 반영되었습니다.`,
     });
   } catch (error: any) {
-    console.error('Fallback API Error:', error);
-    return NextResponse.json({ error: error.message || '서버 내부 오류 발생' }, { status: 500 });
+    return apiError(error);
   }
 }

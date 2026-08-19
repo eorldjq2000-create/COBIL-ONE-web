@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useMemo } from 'react';
-import { CreditCard, ArrowUpRight } from "lucide-react";
+import { CreditCard, ArrowUpRight, Sparkles, BookOpen, ShoppingBag } from "lucide-react";
 import dynamic from 'next/dynamic';
 import SalesCopilotSection from './sub/SalesCopilotSection';
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useGuideTour } from "@/contexts/GuideTourContext";
 
 const SalesRevenueChart = dynamic(() => import('./sub/SalesRevenueChart'), {
   ssr: false,
@@ -26,7 +27,28 @@ export default function SalesDashboardFrame({
   onMoveToOrders,
   branch = "본사"
 }: SalesDashboardFrameProps) {
-    const { t, formatCurrency } = useLanguage();
+  const { t, formatCurrency } = useLanguage();
+  const { startTour, openManual } = useGuideTour();
+
+  const handleStartSalesTour = () => {
+    startTour([
+      {
+        title: t("🛍️ 스마트 영업 & 수주 파이프라인 1분 가이드"),
+        description: t("리드 발굴부터 견적서 작성, 수주 승인, 수금 채권 관리까지 원스톱으로 처리하는 영업 관리 시스템입니다."),
+        moduleKey: "sales",
+      },
+      {
+        title: t("📝 견적 ➔ 수주 원터치 자동 전환"),
+        description: t("고객사가 승인한 견적서를 버튼 클릭 한 번으로 수주 주문서로 전환하고 다단계 BOM 마진율을 즉시 분석합니다."),
+        moduleKey: "sales",
+      },
+      {
+        title: t("🛡️ 고객사 신용한도(Credit Limit) 가드"),
+        description: t("거래처별 미수금 한도를 실시간 대조하여 한도 초과 시 안전하게 주문을 일시 보류합니다."),
+        moduleKey: "sales",
+      },
+    ]);
+  };
   // 이번 달 통계 계산
   const { currentMonthRevenue, orderCount, newClientRate, rateChange } = useMemo(() => {
     const now = new Date();
@@ -74,8 +96,41 @@ export default function SalesDashboardFrame({
   return (
     <div className="w-full h-full bg-gray-50 dark:bg-[#0a0a0a] overflow-y-auto no-scrollbar">
       <div className="flex flex-col min-h-full p-4 md:p-6 gap-4">
-      {/* Top Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 shrink-0">
+        {/* 상단 컨트롤 바 */}
+        <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-indigo-50 dark:bg-indigo-900/30 rounded-xl text-indigo-600 dark:text-indigo-400">
+              <ShoppingBag className="w-6 h-6" />
+            </div>
+            <div>
+              <h1 className="text-base font-bold text-neutral-900 dark:text-white">{t('스마트 영업 & 수주 파이프라인')}</h1>
+              <p className="text-xs text-neutral-400">{t('견적-수주 전환, 고객사 여신 한도 및 실시간 수금 채권 관리')}</p>
+            </div>
+          </div>
+
+          <div className="flex items-center flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={handleStartSalesTour}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 rounded-xl transition shadow-xs"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+              {t("✨ 영업 1분 투어 ?")}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openManual("sales")}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-200 rounded-xl transition"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-neutral-500" />
+              {t("📖 영업 매뉴얼")}
+            </button>
+          </div>
+        </div>
+
+        {/* Top Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 shrink-0">
         <div 
           onClick={onMoveToOrders}
           className="md:col-span-2 bg-[#5244e0] text-white rounded-2xl p-6 shadow-sm flex flex-col justify-between cursor-pointer hover:bg-[#4639c4] transition-colors h-40 group relative overflow-hidden"

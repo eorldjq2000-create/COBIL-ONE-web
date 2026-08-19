@@ -59,7 +59,7 @@ export function useRegisterStaffForm() {
       const user = userCredential.user;
       authCreated = true;
 
-      const sessionId = Math.random().toString(36).substring(2) + Date.now().toString(36);
+      const sessionId = crypto.randomUUID();
       localStorage.setItem("sessionId", sessionId);
 
       const token = await user.getIdToken();

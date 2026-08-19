@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server";
 import { verifyUser } from "@/lib/api-auth";
 import { getAdminDb } from "@/lib/firebase-admin";
@@ -43,7 +44,6 @@ export async function GET(req: NextRequest) {
       permissions: results,
     });
   } catch (error: any) {
-    console.error("[GET /api/hr/staff/effective-permissions] 오류:", error);
-    return NextResponse.json({ error: error.message || "서버 내부 오류" }, { status: 500 });
+    return apiError(error);
   }
 }

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { calculateMpsSchedule, SalesOrderDemand, ProductionLineCapacity } from './mpsEngine';
 import { hashPin, resolveAndVerifyPin } from './pinVerification';
 import { evaluateMesClimateSafeguard } from './mesClimateSafeguard';
@@ -35,22 +35,24 @@ describe('production/mpsEngine', () => {
 });
 
 describe('production/pinVerification', () => {
-  it('generates consistent sha256 hash for PIN', () => {
-    const hash1 = hashPin('1234');
-    const hash2 = hashPin('1234');
-    const hash3 = hashPin('5678');
+  it('generates consistent scrypt hash for PIN with salt', () => {
+    const salt = 'test_salt_123';
+    const hash1 = hashPin('1234', salt);
+    const hash2 = hashPin('1234', salt);
+    const hash3 = hashPin('5678', salt);
 
     expect(hash1).toBe(hash2);
     expect(hash1).not.toBe(hash3);
-    expect(hash1).toHaveLength(64); // hex sha256
+    expect(hash1).toHaveLength(64); // 32 bytes hex
   });
 
   it('verifies employee PIN against Firestore Private security collection', async () => {
-    const hashedPin = hashPin('1234');
+    const salt = 'user_salt_abc';
+    const hashedPin = hashPin('1234', salt);
 
     const secGet = vi.fn().mockResolvedValue({
       exists: true,
-      data: () => ({ pin_hash: hashedPin }),
+      data: () => ({ pin_hash: hashedPin, pin_salt: salt }),
     });
     const secDoc = vi.fn(() => ({ get: secGet }));
     const privCollection = vi.fn(() => ({ doc: secDoc }));

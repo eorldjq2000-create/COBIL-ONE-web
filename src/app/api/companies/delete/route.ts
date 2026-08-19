@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
@@ -71,7 +72,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, message: '폐업 처리가 시작되었습니다. 백그라운드에서 모든 데이터가 영구 삭제됩니다.' });
 
   } catch (error: any) {
-    console.error('company delete error:', error);
-    return NextResponse.json({ error: error.message || '서버 오류가 발생했습니다.' }, { status: 500 });
+    return apiError(error);
   }
 }

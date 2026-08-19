@@ -1,0 +1,68 @@
+const fs = require('fs');
+const path = require('path');
+
+const koPath = path.join(__dirname, '../src/locales/ko.json');
+const enPath = path.join(__dirname, '../src/locales/en.json');
+const jaPath = path.join(__dirname, '../src/locales/ja.json');
+const zhPath = path.join(__dirname, '../src/locales/zh.json');
+
+const ko = JSON.parse(fs.readFileSync(koPath, 'utf8'));
+const en = JSON.parse(fs.readFileSync(enPath, 'utf8'));
+const ja = JSON.parse(fs.readFileSync(jaPath, 'utf8'));
+const zh = JSON.parse(fs.readFileSync(zhPath, 'utf8'));
+
+// 2. src 디렉토리 스캔하여 누락 키 수집
+function scanDir(dir, fileList = []) {
+  const files = fs.readdirSync(dir);
+  for (const file of files) {
+    const filePath = path.join(dir, file);
+    const stat = fs.statSync(filePath);
+    if (stat.isDirectory()) {
+      scanDir(filePath, fileList);
+    } else if (file.endsWith('.tsx') || file.endsWith('.ts')) {
+      fileList.push(filePath);
+    }
+  }
+  return fileList;
+}
+
+const srcFiles = scanDir(path.join(__dirname, '../src'));
+const missingKeys = new Set();
+
+for (const filePath of srcFiles) {
+  if (filePath.includes('LanguageContext.tsx')) continue;
+  const relPath = path.relative(path.join(__dirname, '..'), filePath).replace(/\\/g, '/');
+  if (relPath.startsWith('src/app/api/')) continue;
+  if (relPath.endsWith('.test.ts') || relPath.endsWith('.test.tsx') || relPath.endsWith('.spec.ts')) continue;
+
+  const content = fs.readFileSync(filePath, 'utf8');
+  if (!content.includes('useLanguage')) continue;
+
+  const matches = content.match(/t\(['"]([^'"]+)['"]\)/g) || [];
+  for (const m of matches) {
+    const key = m.replace(/^t\(['"]/, '').replace(/['"]\)$/, '');
+    if (key.trim().length <= 1) continue;
+    if (/^https?:\/\//.test(key)) continue;
+    if (key.includes('/') && !/[\uac00-\ud7a3\s]/.test(key)) continue;
+
+    if (!ko[key]) {
+      missingKeys.add(key);
+    }
+  }
+}
+
+console.log(`Found ${missingKeys.size} missing keys to sync...`);
+
+for (const key of missingKeys) {
+  ko[key] = key;
+  if (!en[key]) en[key] = key;
+  if (!ja[key]) ja[key] = key;
+  if (!zh[key]) zh[key] = key;
+}
+
+fs.writeFileSync(koPath, JSON.stringify(ko, null, 2), 'utf8');
+fs.writeFileSync(enPath, JSON.stringify(en, null, 2), 'utf8');
+fs.writeFileSync(jaPath, JSON.stringify(ja, null, 2), 'utf8');
+fs.writeFileSync(zhPath, JSON.stringify(zh, null, 2), 'utf8');
+
+console.log('Successfully synced all i18n locales!');

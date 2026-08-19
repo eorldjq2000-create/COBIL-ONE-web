@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminDb } from '@/lib/firebase-admin'
 import { FieldValue } from 'firebase-admin/firestore'
@@ -214,9 +215,7 @@ export async function POST(req: NextRequest) {
         : "MRP Calculated and Cached (Stock Sufficient)" 
     }, { status: 200 })
 
-  } catch (err: unknown) {
-    const errorMsg = err instanceof Error ? err.message : "Internal Server Error";
-    console.error("[MRP Error]", err)
-    return NextResponse.json({ error: errorMsg }, { status: 500 })
+  } catch (err: any) {
+    return apiError(err);
   }
 }

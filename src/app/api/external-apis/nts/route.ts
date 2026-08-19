@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse } from 'next/server';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 
@@ -83,7 +84,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: '유효하지 않은 action입니다. (status 또는 validate)' }, { status: 400 });
 
   } catch (error: any) {
-    console.error('NTS Business API Route Error:', error);
-    return NextResponse.json({ error: error.message || '국세청 API 호출 중 서버 오류가 발생했습니다.' }, { status: 500 });
+    return apiError(error);
   }
 }

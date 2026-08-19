@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse } from 'next/server'
 import { getAdminApp } from '@/lib/firebase-admin'
 import { getAuth } from 'firebase-admin/auth'
@@ -36,7 +37,6 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ success: true, message: `Claims updated for ${targetUid}` })
   } catch (err: any) {
-    console.error('set-claims API error:', err)
-    return NextResponse.json({ error: err.message }, { status: 500 })
+    return apiError(err);
   }
 }

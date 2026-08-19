@@ -3,6 +3,7 @@ import { ShieldCheck } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import AlarmCenterSection from "@/components/settings/AlarmCenterSection"
 import SecuritySettingsSection from "@/components/settings/SecuritySettingsSection"
+import MfaToggleSection from "@/components/settings/MfaToggleSection"
 import { useLanguage } from "@/contexts/LanguageContext"
 
 interface SecurityTabContentProps {
@@ -97,6 +98,7 @@ export function SecurityTabContent({
         isSavingAlarms={isSavingAlarms}
         handleSaveAlarmSettings={handleSaveAlarmSettings}
       />
+      <MfaToggleSection appUser={appUser} />
       <SecuritySettingsSection
         currentPassword={currentPassword}
         setCurrentPassword={setCurrentPassword}

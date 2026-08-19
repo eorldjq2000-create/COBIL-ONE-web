@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
@@ -60,10 +61,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true });
   } catch (err: any) {
-    console.error('[API set-pin error]:', err);
-    return NextResponse.json(
-      { error: err.message || 'PIN 설정 중 오류가 발생했습니다.' },
-      { status: 500 }
-    );
+    return apiError(err);
   }
 }

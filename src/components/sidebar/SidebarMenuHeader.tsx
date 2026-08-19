@@ -34,6 +34,7 @@ export default function SidebarMenuHeader({
       </Link>
       <button 
         onClick={onClose}
+        aria-label={t('사이드바 닫기')}
         className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-lg transition-colors text-neutral-500"
       >
         <X className="w-5 h-5" />

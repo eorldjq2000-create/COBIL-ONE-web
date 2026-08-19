@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/firebaseAdmin';
 import { verifyUser } from '@/lib/api-auth';
@@ -103,15 +104,6 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ success: true, grandTotalValue, data: abcResult });
   } catch (error: any) {
-    console.error('[ABC Analytics Server Error]:', error);
-    // 3. API Safe Fallback 방어 구조 (500 발생 시 UI 브레이킹 방지)
-    return NextResponse.json(
-      { 
-        error: error.message || '서버 연산 중 오류 발생', 
-        grandTotalValue: 0, 
-        data: [] 
-      }, 
-      { status: 500 }
-    );
+    return apiError(error);
   }
 }

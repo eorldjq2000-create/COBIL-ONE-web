@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server";
 import { verifyUser } from "@/lib/api-auth";
 import { getAdminDb } from "@/lib/firebase-admin";
@@ -45,8 +46,7 @@ export async function DELETE(request: NextRequest) {
     await adminDb.collection("Companies").doc(company_code).collection(collectionName).doc(id).delete();
 
     return NextResponse.json({ success: true, message: "성공적으로 삭제되었습니다." }, { status: 200 });
-  } catch (error) {
-    console.error("Sales Delete API Error:", error);
-    return NextResponse.json({ error: "시스템 처리 중 오류가 발생했습니다. (Err-500)" }, { status: 500 });
+  } catch (error: any) {
+    return apiError(error);
   }
 }

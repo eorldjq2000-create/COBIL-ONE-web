@@ -48,7 +48,7 @@ export default function OfflineItemEditModal({ item, onClose, onUpdated }: Offli
             <Edit3 className="w-4 h-4 text-blue-400" />
             {t('오프라인 내역 핀셋 수정')}
           </h3>
-          <button onClick={onClose} className="p-1 text-neutral-400 hover:text-white"><X className="w-5 h-5" /></button>
+          <button onClick={onClose} aria-label={t('닫기')} className="p-1 text-neutral-400 hover:text-white"><X className="w-5 h-5" /></button>
         </div>
 
         <form onSubmit={handleSave} className="space-y-3 text-xs">

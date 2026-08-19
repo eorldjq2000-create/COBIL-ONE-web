@@ -47,7 +47,7 @@ export default function OfflineQueueModal({ isOpen, onClose, onQueueUpdated }: O
               <AlertCircle className="w-4 h-4 text-amber-400" />
               {t('오프라인 대기 항목 핀셋 관리')} ({items.length})
             </h3>
-            <button onClick={onClose} className="p-1 text-neutral-400 hover:text-white"><X className="w-5 h-5" /></button>
+            <button onClick={onClose} aria-label={t('닫기')} className="p-1 text-neutral-400 hover:text-white"><X className="w-5 h-5" /></button>
           </div>
 
           <div className="max-h-80 overflow-y-auto space-y-2 pr-1 text-xs">

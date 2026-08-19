@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
 
@@ -77,8 +78,7 @@ export async function POST(req: NextRequest) {
         registered_at: new Date().toISOString(),
       },
     });
-  } catch (err: unknown) {
-    const errorMsg = err instanceof Error ? err.message : String(err);
-    return NextResponse.json({ success: false, error: errorMsg }, { status: 500 });
+  } catch (err: any) {
+    return apiError(err);
   }
 }

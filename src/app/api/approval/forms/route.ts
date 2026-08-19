@@ -1,3 +1,4 @@
+import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
 import { approvalFormService } from '@/services/approvalForm.service';
@@ -50,7 +51,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: '유효하지 않은 요청 액션입니다.' }, { status: 400 });
   } catch (err: any) {
-    console.error(err);
-    return NextResponse.json({ error: err.message || '결재 양식 처리 중 오류가 발생했습니다.' }, { status: 500 });
+    return apiError(err);
   }
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { signInWithEmailAndPassword } from "firebase/auth";
+import { signInWithEmailAndPassword, getMultiFactorResolver } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
 import { doc, updateDoc, getDoc, collection, query, where, getDocs, setDoc, deleteDoc } from "firebase/firestore";
 import { useRouter } from "next/navigation";
@@ -14,16 +14,19 @@ export function useLoginFlow() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [mfaResolver, setMfaResolver] = useState<any>(null);
+  const [isMfaOpen, setIsMfaOpen] = useState(false);
   const router = useRouter();
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleMfaSuccess = async (userCredential: any) => {
+    setIsMfaOpen(false);
+    setMfaResolver(null);
+    await processPostLogin(userCredential);
+  };
+
+  const processPostLogin = async (userCredential: any) => {
     setLoading(true);
-    sessionStorage.setItem("isLoggingIn", "true");
-    sessionStorage.setItem("loginTimestamp", Date.now().toString());
     try {
-      const userCredential = await signInWithEmailAndPassword(auth, email, password);
-      
       // 페이지 이동 전 서버사이드 쿠키 동기화 시도 (Race Condition 방지)
       try {
         const token = await userCredential.user.getIdToken();
@@ -68,7 +71,6 @@ export function useLoginFlow() {
         }
         
         // --- BULLETPROOF ACCOUNT RECOVERY LOGIC ---
-        // Always check if there is a better orphaned document for this email
         const q = query(collection(db, "Users"), where("email", "==", email));
         const querySnapshot = await getDocs(q);
         
@@ -81,19 +83,15 @@ export function useLoginFlow() {
            if (data.role === 'admin') level = 999;
            else if (data.role === 'master' || data.role === 'personal') level = Math.max(level, 99);
            
-           // If levels are equal, prefer the one with a role, or if both have roles, prefer the one that is NOT the newly created shell doc
            if (level > highestLevel || (level === highestLevel && d.id !== userCredential.user.uid)) {
               highestLevel = level;
               bestDoc = d;
            }
         }
         
-        // If the best document we found is NOT the current user's UID, it means they have an older, better orphaned account!
-        // We MUST migrate it to their current UID!
         if (bestDoc && bestDoc.id !== userCredential.user.uid) {
            const oldData = bestDoc.data();
            
-           // Migrate to new UID
            await setDoc(doc(db, "Users", userCredential.user.uid), {
              ...oldData,
              uid: userCredential.user.uid,
@@ -101,7 +99,6 @@ export function useLoginFlow() {
              migrated_from_uid: bestDoc.id
            });
            
-           // If they are a master or admin, update the Companies document to point to the new UID
            if (oldData.role === 'master' || oldData.role === 'personal' || oldData.role === 'admin') {
              if (oldData.company_code) {
                await updateDoc(doc(db, "Companies", oldData.company_code), {
@@ -110,7 +107,6 @@ export function useLoginFlow() {
              }
            }
            
-           // Delete the old document to prevent duplicates
            await deleteDoc(bestDoc.ref).catch(console.error);
            
            toast.success("기존 계정 권한이 성공적으로 복구되었습니다!");
@@ -140,8 +136,30 @@ export function useLoginFlow() {
         toast.success("로그인 성공 (일부 정보 불러오기 실패)");
         router.push(targetPath);
       }
+    } finally {
+      sessionStorage.removeItem("isLoggingIn");
+      setLoading(false);
+    }
+  };
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    sessionStorage.setItem("isLoggingIn", "true");
+    sessionStorage.setItem("loginTimestamp", Date.now().toString());
+    try {
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      await processPostLogin(userCredential);
     } catch (error: any) {
       console.error("Login auth error:", error);
+      if (error.code === "auth/multi-factor-auth-required") {
+        const resolver = getMultiFactorResolver(auth, error);
+        setMfaResolver(resolver);
+        setIsMfaOpen(true);
+        setLoading(false);
+        return;
+      }
+
       if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
         toast.error("로그인 실패: 이메일이나 비밀번호를 확인해주세요.");
       } else if (error.code === 'auth/too-many-requests') {
@@ -149,7 +167,6 @@ export function useLoginFlow() {
       } else {
         toast.error("로그인 처리 중 오류가 발생했습니다: " + (error.message || "알 수 없는 오류"));
       }
-    } finally {
       sessionStorage.removeItem("isLoggingIn");
       setLoading(false);
     }
@@ -161,6 +178,10 @@ export function useLoginFlow() {
     password,
     setPassword,
     loading,
-    handleLogin
+    handleLogin,
+    mfaResolver,
+    isMfaOpen,
+    setIsMfaOpen,
+    handleMfaSuccess
   };
 }
