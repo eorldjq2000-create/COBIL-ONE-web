@@ -145,6 +145,9 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, result });
   } catch (error: any) {
+    if (error?.message && (error.message.includes('보류 수량') || error.message.includes('hold_qty') || error.message.includes('Target LOT') || error.message.includes('RELEASE') || error.message.includes('초과할 수 없습니다'))) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     return apiError(error);
   }
 }

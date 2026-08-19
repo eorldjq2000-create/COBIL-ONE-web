@@ -106,6 +106,19 @@
    ```
 
 ### 3. 롤백 후 사후 조치 및 무결성 검증
-1. **헬스체크 검증**: `curl -s https://[DOMAIN]/api/health` 호출하여 `status: "healthy"` 및 DB 연결 여부 확인
+1. **헬스체크 검증**: `curl -s https://[DOMAIN]/api/health` 호출하여 `status: "healthy"` 및 DB/Redis/Storage 상태 확인
 2. **트랜잭션/데이터 정합성 확인**: 결제(`payments`), 회계(`JournalEntries`), 감사로그(`AdminLogs`)에 롤백 전 비정상 기록된 데이터가 있는지 확인하고 필요시 보정 스크립트 실행
 3. **포스트모템 기록**: 장애 원인, 롤백 소요 시간, 영향 범위를 `대화기록_보관소` 및 이슈 트래커에 문서화
+
+---
+
+## 🩺 4. 서비스 헬스체크 API 규격 (`GET /api/health`)
+
+| 항목 | 정상 응답 예시 | 비정상/폴백 동작 |
+|---|---|---|
+| `status` | `"healthy"` (HTTP 200) | `"degraded"` 또는 `"unhealthy"` (HTTP 503) |
+| `services.database` | `"connected"` (Firestore ping 완료) | `"disconnected"` |
+| `services.redis` | `"connected"` (Upstash REST ping 성공) | `"fallback_in_memory"` (자동 우회 슬라이딩 윈도우 인메모리 폴백 가동) |
+| `services.storage` | `"configured"` (Cloudflare R2 인증 키 완비) | `"unconfigured"` |
+| `latencyMs` | < 100ms | 지연 증가 시 알림 |
+
