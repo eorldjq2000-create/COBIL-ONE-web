@@ -6,9 +6,9 @@ const serverEnvSchema = z.object({
   NEXT_PUBLIC_FIREBASE_PROJECT_ID: z.string().min(1).optional(),
   FIREBASE_CLIENT_EMAIL: z.string().optional(),
   FIREBASE_PRIVATE_KEY: z.string().optional(),
-  VAT_ENCRYPTION_SECRET: z.string().min(32).optional(),
-  CARRIER_ENCRYPTION_SECRET: z.string().min(32).optional(),
-  MFA_ENCRYPTION_SECRET: z.string().min(32).optional(),
+  VAT_ENCRYPTION_SECRET: z.string().min(32),
+  CARRIER_ENCRYPTION_SECRET: z.string().min(32),
+  MFA_ENCRYPTION_SECRET: z.string().min(32),
   PORTONE_API_SECRET: z.string().optional(),
   PORTONE_WEBHOOK_SECRET: z.string().optional(),
   UPSTASH_REDIS_REST_URL: z.string().url().optional(),
@@ -31,13 +31,18 @@ let isEnvValidated = false;
 export function validateEnv() {
   if (isEnvValidated) return { isValid: true };
 
+  // 정적 빌드 프리렌더링 단계(phase-production-build)에서는 런타임 시크릿 미주입 상태이므로 스킵
+  if (process.env.NEXT_PHASE === "phase-production-build") {
+    return { isServer: true, isValid: true, isBuildPhase: true };
+  }
+
   const isServer = typeof window === "undefined";
 
   if (isServer) {
     const parsedServer = serverEnvSchema.safeParse(process.env);
     if (!parsedServer.success) {
       console.error("❌ [ENV_VALIDATION_ERROR] Invalid server environment variables:", parsedServer.error.format());
-      if (process.env.NODE_ENV === "production" && process.env.NEXT_PHASE !== "phase-production-build") {
+      if (process.env.NODE_ENV === "production") {
         throw new Error("Invalid server environment configuration");
       }
     }
@@ -55,7 +60,7 @@ export function validateEnv() {
   };
 }
 
-// Auto-run validation once on initial module import
-if (typeof process !== "undefined" && process.env) {
+// Auto-run validation once on initial module import (runtime only)
+if (typeof process !== "undefined" && process.env && process.env.NEXT_PHASE !== "phase-production-build") {
   validateEnv();
 }
