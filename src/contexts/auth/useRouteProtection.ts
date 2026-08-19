@@ -99,6 +99,10 @@ export function useRouteProtection(currentUser: User | null, appUser: AppUser | 
            return;
         }
 
+        if (isMfaRecoveryRoute) {
+          return;
+        }
+
         if (!currentUser.emailVerified) {
           if (!isVerifyRoute) {
             console.log('[ROUTE_GUARD] -> /verify-email (no appUser, unverified)', { pathname });
