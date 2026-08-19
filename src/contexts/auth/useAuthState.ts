@@ -43,6 +43,11 @@ export function useAuthState() {
           isSyncingRef.current = false;
         });
       } else {
+        if (typeof window !== "undefined") {
+          Object.keys(localStorage)
+            .filter((k) => k.startsWith("mfa_verified_"))
+            .forEach((k) => localStorage.removeItem(k));
+        }
         setAppUser(null);
         setLoading(false);
         isInitialAuth.current = true;

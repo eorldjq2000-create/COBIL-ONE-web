@@ -151,6 +151,11 @@ export function useLoginFlow() {
     setLoading(true);
     sessionStorage.setItem("isLoggingIn", "true");
     sessionStorage.setItem("loginTimestamp", Date.now().toString());
+    if (typeof window !== "undefined") {
+      Object.keys(localStorage)
+        .filter((k) => k.startsWith("mfa_verified_"))
+        .forEach((k) => localStorage.removeItem(k));
+    }
     try {
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
       await processPostLogin(userCredential);

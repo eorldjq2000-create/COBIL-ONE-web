@@ -115,6 +115,9 @@ export default function MfaRecoveryPage() {
         toast.error(data.message || t("인증에 실패했습니다."));
         return;
       }
+      if (auth.currentUser) {
+        localStorage.setItem(`mfa_verified_${auth.currentUser.uid}`, String(Date.now()));
+      }
       setStatus("success");
       toast.success(t("2차인증이 재등록되었습니다. 다시 로그인해주세요."));
       setTimeout(() => router.push("/ko/login"), 2000);

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { auth } from "@/lib/firebase";
 import { KeyRound, Mail } from "lucide-react";
 import { toast } from "sonner";
@@ -21,6 +21,20 @@ export default function MfaChallengeModal({
   const { t } = useLanguage();
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const user = auth.currentUser;
+    if (!user) return;
+    const key = `mfa_verified_${user.uid}`;
+    const handler = (e: StorageEvent) => {
+      if (e.key === key && e.newValue) {
+        onSuccess();
+      }
+    };
+    window.addEventListener("storage", handler);
+    return () => window.removeEventListener("storage", handler);
+  }, [isOpen, onSuccess]);
 
   if (!isOpen) return null;
 
@@ -80,6 +94,9 @@ export default function MfaChallengeModal({
       }
 
       toast.success(t("2차인증이 완료되었습니다."));
+      if (auth.currentUser) {
+        localStorage.setItem(`mfa_verified_${auth.currentUser.uid}`, String(Date.now()));
+      }
       onSuccess();
     } catch (err: any) {
       console.error("MFA Sign-in verification error:", err);

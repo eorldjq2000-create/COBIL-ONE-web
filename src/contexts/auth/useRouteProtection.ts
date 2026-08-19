@@ -70,6 +70,14 @@ export function useRouteProtection(currentUser: User | null, appUser: AppUser | 
           return;
         }
 
+        if (appUser.mfa_enabled === true) {
+          const verified = typeof window !== "undefined" && localStorage.getItem(`mfa_verified_${currentUser.uid}`);
+          if (!verified && !isAuthRoute && !isMfaRecoveryRoute && !isPublicRoute) {
+            router.push(`${langPrefix}/login`);
+            return;
+          }
+        }
+
         if (!isMfaRecoveryRoute && (isAuthRoute || isJoinRoute || pathname === "/")) {
           router.push("/dashboard");
           return;
