@@ -112,15 +112,24 @@ export default function MfaToggleSection({ appUser }: MfaToggleSectionProps) {
           <div className="text-neutral-600 dark:text-neutral-400">
             {t("등록된 인증 방식")}: <span className="font-semibold text-neutral-800 dark:text-neutral-200">{t("Google Authenticator / TOTP")}</span>
           </div>
-          {!isMandatory && (
+          <div className="flex items-center gap-3">
             <button
-              onClick={handleUnenroll}
+              onClick={() => setIsSetupOpen(true)}
               disabled={loading}
-              className="text-red-500 hover:text-red-600 dark:hover:text-red-400 font-medium underline"
+              className="text-indigo-600 hover:text-indigo-700 dark:hover:text-indigo-400 font-medium underline"
             >
-              {t("2차인증 해제")}
+              {t("보안키 재설정")}
             </button>
-          )}
+            {!isMandatory && (
+              <button
+                onClick={handleUnenroll}
+                disabled={loading}
+                className="text-red-500 hover:text-red-600 dark:hover:text-red-400 font-medium underline"
+              >
+                {t("2차인증 해제")}
+              </button>
+            )}
+          </div>
         </div>
       )}
 
