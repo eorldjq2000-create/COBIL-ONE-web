@@ -5,6 +5,7 @@ import { getAdminDb } from "@/lib/firebase-admin";
 import { apiError } from "@/lib/apiErrorResponse";
 import { checkRateLimit } from "@/lib/rateLimit";
 import { encryptMfaSecret } from "@/lib/mfaSecretCrypto";
+import { generateBackupCodes, hashBackupCode } from "@/lib/mfaBackupCodes";
 
 export async function POST(req: NextRequest) {
   try {
@@ -50,6 +51,8 @@ export async function POST(req: NextRequest) {
     }
 
     const encryptedSecret = encryptMfaSecret(secret);
+    const backupCodes = generateBackupCodes();
+    const backupCodeHashes = backupCodes.map(hashBackupCode);
 
     const adminDb = getAdminDb();
     await adminDb.collection("Users").doc(authResult.uid).set(
@@ -61,10 +64,16 @@ export async function POST(req: NextRequest) {
       { merge: true }
     );
 
+    await adminDb.collection("Users").doc(authResult.uid).collection("Private").doc("security").set(
+      { mfa_backup_code_hashes: backupCodeHashes },
+      { merge: true }
+    );
+
     return NextResponse.json(
       {
         success: true,
         message: "2차인증이 성공적으로 등록되었습니다.",
+        backupCodes,
       },
       { status: 200 }
     );

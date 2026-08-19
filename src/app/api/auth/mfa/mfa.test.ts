@@ -15,10 +15,18 @@ const mockUserDoc = {
   exists: true,
 };
 
+const mockSecurityDocRef = {
+  get: vi.fn().mockResolvedValue({ exists: false, data: () => undefined }),
+  set: vi.fn().mockResolvedValue(true),
+};
+
 const mockDocRef = {
   get: vi.fn().mockResolvedValue(mockUserDoc),
   set: vi.fn().mockResolvedValue(true),
   update: vi.fn().mockResolvedValue(true),
+  collection: vi.fn().mockReturnValue({
+    doc: vi.fn().mockReturnValue(mockSecurityDocRef),
+  }),
 };
 
 const mockCollection = {
@@ -109,6 +117,13 @@ describe('Custom TOTP MFA API Routes (100% Free)', () => {
       const savedSecret = mockDocRef.set.mock.calls[0][0].mfa_secret;
       expect(savedSecret).not.toBe(secret);
       expect(decryptMfaSecret(savedSecret)).toBe(secret);
+      expect(mockSecurityDocRef.set).toHaveBeenCalledWith(
+        expect.objectContaining({ mfa_backup_code_hashes: expect.arrayContaining([expect.any(String)]) }),
+        { merge: true }
+      );
+      const savedHashes = mockSecurityDocRef.set.mock.calls[0][0].mfa_backup_code_hashes;
+      expect(savedHashes).toHaveLength(10);
+      expect(data.backupCodes).toHaveLength(10);
     });
 
     it('잘못된 코드를 입력하면 400 에러를 반환해야 한다', async () => {

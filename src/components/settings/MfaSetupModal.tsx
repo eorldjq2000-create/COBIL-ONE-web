@@ -15,12 +15,14 @@ interface MfaSetupModalProps {
 
 export default function MfaSetupModal({ isOpen, onClose, isMandatory = false }: MfaSetupModalProps) {
   const { t } = useLanguage();
-  const [step, setStep] = useState<"init" | "qr" | "success">("init");
+  const [step, setStep] = useState<"init" | "qr" | "backup-codes" | "success">("init");
   const [secretKey, setSecretKey] = useState<string>("");
   const [otpauthUrl, setOtpauthUrl] = useState<string>("");
   const [verificationCode, setVerificationCode] = useState<string>("");
+  const [backupCodes, setBackupCodes] = useState<string[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
+  const [codesCopied, setCodesCopied] = useState<boolean>(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -94,16 +96,51 @@ export default function MfaSetupModal({ isOpen, onClose, isMandatory = false }: 
       }
 
       toast.success(t("2차인증이 성공적으로 등록되었습니다."));
-      setStep("success");
-      setTimeout(() => {
-        if (onClose) onClose();
-      }, 1500);
+
+      if (data.backupCodes && Array.isArray(data.backupCodes)) {
+        setBackupCodes(data.backupCodes);
+        setStep("backup-codes");
+      } else {
+        setStep("success");
+        setTimeout(() => {
+          if (onClose) onClose();
+        }, 1500);
+      }
     } catch (err: any) {
       console.error("MFA enrollment error:", err);
       toast.error(err.message || t("2차인증 등록 실패"));
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleCopyBackupCodes = () => {
+    if (backupCodes.length > 0) {
+      navigator.clipboard.writeText(backupCodes.join("\n"));
+      setCodesCopied(true);
+      setTimeout(() => setCodesCopied(false), 2000);
+      toast.success(t("백업 코드가 복사되었습니다."));
+    }
+  };
+
+  const handleDownloadBackupCodes = () => {
+    if (backupCodes.length > 0) {
+      const text = `[COBIL-ONE MFA Backup Codes]\nGenerated: ${new Date().toLocaleString()}\n\n${backupCodes.join("\n")}\n\n* Keep these codes safe. Each code can only be used once.`;
+      const blob = new Blob([text], { type: "text/plain" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "cobil_mfa_backup_codes.txt";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+  };
+
+  const handleFinishBackupCodes = () => {
+    setStep("success");
+    setTimeout(() => {
+      if (onClose) onClose();
+    }, 1500);
   };
 
   const handleCopySecret = () => {
@@ -267,6 +304,51 @@ export default function MfaSetupModal({ isOpen, onClose, isMandatory = false }: 
                 </button>
               </div>
             </form>
+          </div>
+        )}
+
+        {step === "backup-codes" && (
+          <div className="space-y-5">
+            <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/50 rounded-xl flex items-start gap-2 text-xs text-amber-800 dark:text-amber-300">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>
+                {t("백업 코드(1회용 복구 코드)입니다. 안전한 곳에 보관하세요. 이 모달을 닫으면 다시 확인할 수 없습니다.")}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 p-4 bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl font-mono text-xs text-center text-neutral-800 dark:text-neutral-200">
+              {backupCodes.map((c, i) => (
+                <div key={i} className="py-1 px-2 bg-white dark:bg-neutral-800 rounded-lg shadow-sm">
+                  {c}
+                </div>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleCopyBackupCodes}
+                className="flex-1 py-2.5 px-3 bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 text-xs font-semibold rounded-xl transition flex items-center justify-center gap-1.5"
+              >
+                {codesCopied ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4" />}
+                {t("코드 전체 복사")}
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadBackupCodes}
+                className="flex-1 py-2.5 px-3 bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 text-xs font-semibold rounded-xl transition flex items-center justify-center gap-1.5"
+              >
+                {t("텍스트 파일 다운로드")}
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleFinishBackupCodes}
+              className="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm rounded-xl shadow-lg shadow-indigo-500/20 transition"
+            >
+              {t("안전하게 저장했습니다")}
+            </button>
           </div>
         )}
 
