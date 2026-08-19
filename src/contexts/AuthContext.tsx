@@ -32,6 +32,13 @@ const AuthContext = createContext<AuthContextType>({
   setCurrentViewBranchId: () => {},
 });
 
+function isPublicPage(pathname: string | null): boolean {
+  if (!pathname) return false;
+  if (pathname === '/') return true;
+  if (/^\/[a-z]{2}\/?$/.test(pathname)) return true; // 언어 루트(랜딩)
+  return /^\/[a-z]{2}\/(login|register|terms|privacy|forgot-password|board\/notice)(\/|$)/.test(pathname);
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const { currentUser, appUser, loading } = useAuthState();
   const [currentViewBranchId, setCurrentViewBranchId] = useState<string | null>(null);
@@ -124,7 +131,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const userRankWeight = appUser?.rank ? RankWeight[appUser.rank] || 0 : 0;
   const isMandatoryMfaRequired = currentUser && appUser && (userRankWeight >= 80 || appUser.role === "master");
   const isMfaEnrolled = appUser?.mfa_enabled === true;
-  const needsMandatoryMfaModal = isMandatoryMfaRequired && !isMfaEnrolled;
+  const needsMandatoryMfaModal = isMandatoryMfaRequired && !isMfaEnrolled && !isPublicPage(pathname);
 
   return (
     <AuthContext.Provider value={memoizedValue}>
