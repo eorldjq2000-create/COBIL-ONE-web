@@ -23,7 +23,7 @@ const LanguageContext = createContext<LanguageContextType>({
   lang: 'KO',
   setLang: () => {},
   t: (key: string) => key,
-  formatCurrency: (amount: number) => String(amount),
+  formatCurrency: (amount: unknown) => String(amount ?? 0),
 });
 
 export const LanguageProvider = ({ children }: { children: React.ReactNode }) => {

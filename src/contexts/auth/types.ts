@@ -46,7 +46,7 @@ export interface AppUser {
   maxStaff?: number;
   maxLists?: number;
   is_blocked?: boolean;
-  custom_permissions?: UserPermissions;
+  custom_permissions?: UserPermissions | null;
   is_approved?: boolean;
   hasPinSet?: boolean;
   employee_id?: string;

@@ -1,5 +1,4 @@
-import type { Item } from "@/hooks/mydb-dashboard/types";
-import type { MonthlyMargin } from "@/hooks/finance/types";
+import type { Item, MonthlyMargin, ApprovalDocItem } from "@/types/domain/dashboardDto";
 
 // ============================================================
 // 투자 발표용 데모 모드 상수 (demoData.ts)
@@ -153,7 +152,6 @@ export const DEMO_PAYROLLS = [
 // ----------------------------------------------------------
 // 7. 스마트 결재 라인 — 결재 문서 5건
 // ----------------------------------------------------------
-import type { ApprovalDocItem } from "@/hooks/approval-dashboard/types";
 
 export const DEMO_APPROVAL_DOCS: ApprovalDocItem[] = [
   { id: "demo-apv-001", title: "2분기 원자재 구매 기안서", doc_type: "purchase", requester_name: "이서연", drafter_name: "이서연", status: "PENDING", approval_line: [{ step: 1, name: "장현우", approver_name: "장현우", role: "차장", status: "PENDING" }], created_at: { toMillis: () => Date.now() - 86400000 } },

@@ -162,7 +162,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       ) : (
         <>
           {children}
-          <MfaSetupModal isOpen={needsMandatoryMfaModal} isMandatory={true} />
+          <MfaSetupModal isOpen={Boolean(needsMandatoryMfaModal)} isMandatory={true} />
         </>
       )}
     </AuthContext.Provider>
