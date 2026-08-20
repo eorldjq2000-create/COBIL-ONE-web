@@ -62,6 +62,9 @@ export async function POST(request: Request) {
     }
 
     const { company_code, planType, uid, selectedPlan, billingCycle, selectedModules } = pendingData || {};
+    if (!company_code || !uid) {
+      return NextResponse.json({ error: '결제 정보가 올바르지 않습니다.' }, { status: 400 });
+    }
 
     if (uid) {
       const rateLimit = await checkRateLimit(`portone_verify_${uid}`, 10, 3600);
@@ -92,7 +95,7 @@ export async function POST(request: Request) {
     }
 
     // 4. Firestore 상태 업데이트 (트랜잭션)
-    await getAdminDb().runTransaction(async (transaction) => {
+    await getAdminDb().runTransaction(async (transaction: FirebaseFirestore.Transaction) => {
       const pRef = getAdminDb().collection('PendingPayments').doc(paymentId);
       const cRef = getAdminDb().collection('Companies').doc(company_code);
       const uRef = getAdminDb().collection('Users').doc(uid);

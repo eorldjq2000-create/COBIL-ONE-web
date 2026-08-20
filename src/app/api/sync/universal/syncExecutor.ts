@@ -59,7 +59,7 @@ export async function executeUniversalSync({
     });
 
     let targetRef: DocumentReference;
-    let finalDocId = docId;
+    let finalDocId: string = docId || '';
 
     if (actionType === 'CREATE') {
       if (docId) {

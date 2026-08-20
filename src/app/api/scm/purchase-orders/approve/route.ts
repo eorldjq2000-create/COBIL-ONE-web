@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { verifyUser } from "@/lib/api-auth";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { FieldValue } from "firebase-admin/firestore";
-import { RankWeight } from "@/contexts/AuthContext";
+import { RankWeight, RankType } from "@/contexts/AuthContext";
 import { checkWritePermission } from "@/utils/permissions";
 
 export async function POST(request: NextRequest) {
@@ -34,11 +34,11 @@ export async function POST(request: NextRequest) {
 
     const adminDb = getAdminDb();
 
-    const callerRank = userData.rank || "사원";
+    const callerRank = (userData.rank as RankType) || "사원";
     const callerRole = userData.role || "user";
     const callerBranch = userData.branch || "HQ";
     const callerName = userData.user_name || userData.name || "담당자";
-    const callerRankWeight = RankWeight[callerRank] ?? 0;
+    const callerRankWeight = (callerRank in RankWeight ? RankWeight[callerRank] : 0);
 
     const body = await request.json();
     const { poId, action } = body;

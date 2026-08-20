@@ -40,6 +40,9 @@ export async function POST(request: NextRequest) {
     }
 
     const { company_code, planType, uid, selectedPlan } = pendingData || {};
+    if (!company_code || !uid) {
+      return NextResponse.json({ error: '결제 정보가 올바르지 않습니다.' }, { status: 400 });
+    }
 
     if (authUid !== uid || userData?.company_code !== company_code || userData?.role !== 'master') {
       return NextResponse.json({ error: '결제 권한이 일치하지 않습니다.' }, { status: 403 });

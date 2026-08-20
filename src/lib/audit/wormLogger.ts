@@ -7,8 +7,11 @@ export interface WORMLogInput {
   actionType: 'CREATE' | 'UPDATE' | 'DELETE' | 'APPROVAL' | 'LOGIN' | 'ASSIGN_MEMBERS' | 'UPDATE_ALLOWED_MODULES';
   targetModule: string;
   targetId: string;
+  reason?: string;
   changesBefore?: any;
   changesAfter?: any;
+  before_state?: any;
+  after_state?: any;
   userIp?: string;
   userAgent?: string;
 }

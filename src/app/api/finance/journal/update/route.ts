@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
       .collection("JournalEntries")
       .doc(id);
 
-    await adminDb.runTransaction(async (transaction) => {
+    await adminDb.runTransaction(async (transaction: any) => {
       const docSnapshot = await transaction.get(docRef);
       if (!docSnapshot.exists) {
         throw new Error("Journal entry not found");

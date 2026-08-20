@@ -55,7 +55,7 @@ export async function GET(req: NextRequest) {
       [key: string]: unknown;
     }
 
-    salesSnap.forEach((doc) => {
+    salesSnap.forEach((doc: FirebaseFirestore.QueryDocumentSnapshot) => {
       const data = doc.data();
       if (data.status !== 'CANCELED' && Array.isArray(data.items)) {
         (data.items as SalesOrderItem[]).forEach((item) => {

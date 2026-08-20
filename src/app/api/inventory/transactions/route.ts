@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
     
     let isDuplicate = false;
     
-    await adminDb.runTransaction(async (transaction) => {
+    await adminDb.runTransaction(async (transaction: any) => {
       const idempDoc = await transaction.get(idempotencyRef);
       if (idempDoc.exists) {
         isDuplicate = true;

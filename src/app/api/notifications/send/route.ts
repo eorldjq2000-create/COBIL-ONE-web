@@ -2,8 +2,6 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse } from 'next/server';
 import { adminMessaging, adminDb } from '@/lib/firebaseAdmin';
 
-// Default is Node.js serverless runtime for App Router, no edge export
-
 export async function POST(req: Request) {
   try {
     const { targetUid, title, body, data } = await req.json();
@@ -20,10 +18,14 @@ export async function POST(req: Request) {
     }
 
     const tokens: string[] = [];
-    tokensSnapshot.forEach(doc => {
-      const t = doc.data().token;
-      if (t) tokens.push(t);
+    tokensSnapshot.forEach((doc: FirebaseFirestore.QueryDocumentSnapshot) => {
+      const t = doc.data()?.token;
+      if (typeof t === 'string' && t.length > 0) tokens.push(t);
     });
+
+    if (tokens.length === 0) {
+      return NextResponse.json({ message: 'No valid FCM tokens found' }, { status: 200 });
+    }
 
     const message = {
       notification: { title, body },
@@ -31,21 +33,22 @@ export async function POST(req: Request) {
       tokens
     };
 
-    // Use the latest standard method sendEachForMulticast
     const response = await adminMessaging.sendEachForMulticast(message);
     
     const failedTokens: string[] = [];
     if (response.failureCount > 0) {
-      const deletePromises: Promise<any>[] = [];
-      response.responses.forEach((resp, idx) => {
+      const deletePromises: Promise<FirebaseFirestore.WriteResult>[] = [];
+      response.responses.forEach((resp: import('firebase-admin/messaging').SendResponse, idx: number) => {
         if (!resp.success) {
-          failedTokens.push(tokens[idx]);
-          const errCode = resp.error?.code;
-          if (errCode === 'messaging/invalid-registration-token' || errCode === 'messaging/registration-token-not-registered') {
-            const zombieToken = tokens[idx];
-            deletePromises.push(
-              adminDb.collection('Users').doc(targetUid).collection('fcmTokens').doc(zombieToken).delete()
-            );
+          const failedToken = tokens[idx];
+          if (failedToken) {
+            failedTokens.push(failedToken);
+            const errCode = resp.error?.code;
+            if (errCode === 'messaging/invalid-registration-token' || errCode === 'messaging/registration-token-not-registered') {
+              deletePromises.push(
+                adminDb.collection('Users').doc(targetUid).collection('fcmTokens').doc(failedToken).delete()
+              );
+            }
           }
         }
       });

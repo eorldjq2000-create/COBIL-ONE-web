@@ -13,6 +13,7 @@
     "src/types/**/*",
     "src/lib/**/*",
     "src/services/**/*",
-    "src/utils/**/*"
+    "src/utils/**/*",
+    "src/app/api/**/*"
   ]
 }

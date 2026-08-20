@@ -65,8 +65,9 @@ export async function handleDeleteBranch(
     delete branchCodes[branchName];
 
     t.update(hrRef, { branches, branch_codes: branchCodes });
-    if (codeToDelete || branchCodeToDelete) {
-      t.delete(adminDb.collection("BranchCodes").doc(codeToDelete || branchCodeToDelete));
+    const targetCode = codeToDelete || branchCodeToDelete;
+    if (targetCode) {
+      t.delete(adminDb.collection("BranchCodes").doc(targetCode));
     }
   });
 

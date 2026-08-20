@@ -25,7 +25,8 @@ export async function acquireCardLock({
     const now = Date.now();
     
     if (rateLimitDoc.exists) {
-      const lastRequestTime = rateLimitDoc.data()?.lastRequestTime?.toMillis ? rateLimitDoc.data().lastRequestTime.toMillis() : 0;
+      const rateData = rateLimitDoc.data();
+      const lastRequestTime = rateData?.lastRequestTime?.toMillis ? rateData.lastRequestTime.toMillis() : 0;
       if (now - lastRequestTime < 10000) {
         // 10초 이내 중복 요청 차단
         throw new Error('RATE_LIMIT_EXCEEDED');

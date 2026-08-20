@@ -4,24 +4,35 @@ import { adminApp, getAdminDb } from './firebase-admin';
 import { verifyFirebaseIdToken } from './verify-firebase-token';
 
 export interface AppUserData {
+  uid: string;
   company_code: string;
   role?: string;
   rank?: string;
   name?: string;
   user_name?: string;
   email?: string;
+  branch?: string;
   branch_code?: string;
   position_name?: string;
   permission_level?: number;
   [key: string]: unknown;
 }
 
-export interface VerifiedAuthResult {
-  uid?: string;
-  userData?: AppUserData;
-  error?: string;
+export interface VerifiedAuthSuccess {
+  uid: string;
+  userData: AppUserData;
+  error?: undefined;
+  status: 200;
+}
+
+export interface VerifiedAuthFailure {
+  uid?: undefined;
+  userData?: undefined;
+  error: string;
   status: number;
 }
+
+export type VerifiedAuthResult = VerifiedAuthSuccess | VerifiedAuthFailure;
 
 export async function verifyUser(request: NextRequest): Promise<VerifiedAuthResult> {
   try {
@@ -42,7 +53,7 @@ export async function verifyUser(request: NextRequest): Promise<VerifiedAuthResu
       } catch { /* Bearer 실패 시 세션쿠키로 폴백 */ }
     }
 
-    // 2) 세션쿠키(session) 폴백 — Firebase Session Cookie는 ID 토큰과 검증 방식이 다름(verifySessionCookie 필요)
+    // 2) 세션쿠키(session) 폴백
     if (!uid) {
       const sessionCookie = request.cookies.get('session')?.value;
       if (sessionCookie) {
@@ -63,7 +74,7 @@ export async function verifyUser(request: NextRequest): Promise<VerifiedAuthResu
       return { error: 'User not found', status: 404 };
     }
 
-    const userData = userDoc.data() as AppUserData | undefined;
+    const userData = (userDoc.data() || {}) as AppUserData;
     return { uid, userData, status: 200 };
   } catch (error: unknown) {
     const errorMessage = error instanceof Error ? error.message : '알 수 없는 서버 에러';

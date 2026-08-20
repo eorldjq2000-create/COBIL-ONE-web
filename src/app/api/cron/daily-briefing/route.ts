@@ -27,7 +27,7 @@ export async function GET(req: Request) {
     let negativeCount = 0;
     let correctionReasons: string[] = [];
 
-    feedbacksSnap.forEach(doc => {
+    feedbacksSnap.forEach((doc: FirebaseFirestore.QueryDocumentSnapshot) => {
       const data = doc.data();
       // In-memory filter for upper bound
       if (data.created_at && data.created_at.toDate() >= today) return;

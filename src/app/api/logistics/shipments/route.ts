@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
     const shipmentRef = db.collection('Companies').doc(userCompanyCode).collection('Shipments').doc();
     const salesOrderRef = db.collection('Companies').doc(userCompanyCode).collection('SalesOrders').doc(salesOrderId);
 
-    await db.runTransaction(async (transaction) => {
+    await db.runTransaction(async (transaction: any) => {
       const salesOrderDoc = await transaction.get(salesOrderRef);
       if (!salesOrderDoc.exists) {
         throw new Error('해당 수주 건을 찾을 수 없습니다.');

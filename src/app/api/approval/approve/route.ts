@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
       signatureDataUrl
     );
 
-    return NextResponse.json({ success: true, ...result }, { status: 200 });
+    return NextResponse.json({ ...result, success: true }, { status: 200 });
   } catch (error: any) {
     console.error("Approval API Error:", error);
     if (error.message === '결재 권한이 없습니다.' || error.message === '이미 처리된 결재입니다.' || error.message === '이미 처리 완료된 결재 문서입니다.' || error.message === '결재 문서를 찾을 수 없습니다.') {
