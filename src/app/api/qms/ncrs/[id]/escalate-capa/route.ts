@@ -1,0 +1,103 @@
+export const dynamic = 'force-dynamic';
+
+import { NextRequest, NextResponse } from 'next/server';
+import { verifyUser } from '@/lib/api-auth';
+import { getAdminDb } from '@/lib/firebase-admin';
+import { generateDocNumber } from '@/lib/counters/docCounters';
+import { apiError } from '@/lib/apiErrorResponse';
+
+// POST /api/qms/ncrs/[id]/escalate-capa - NCR을 8D 시정조치(CAPA)로 상향 발의
+export async function POST(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const authResult = await verifyUser(req);
+    if ('error' in authResult) {
+      return NextResponse.json({ error: authResult.error }, { status: authResult.status });
+    }
+    const { company_code, uid, user_name } = authResult.userData;
+    if (!company_code) {
+      return NextResponse.json({ error: 'Company code missing' }, { status: 401 });
+    }
+
+    const { id: ncrId } = await params;
+    const body = await req.json().catch(() => ({}));
+    const {
+      title,
+      d1_team = ['품질보증팀', '생산기술팀'],
+      d3_containment = '해당 LOT 즉시 출고 보류 및 전수 선별 검사',
+      target_date,
+    } = body;
+
+    const adminDb = getAdminDb();
+    const companyRef = adminDb.collection('Companies').doc(company_code);
+    const ncrRef = companyRef.collection('qms_ncrs').doc(ncrId);
+    const ncrSnap = await ncrRef.get();
+
+    if (!ncrSnap.exists) {
+      return NextResponse.json({ error: '해당 NCR 문서를 찾을 수 없습니다.' }, { status: 404 });
+    }
+
+    const ncrData = ncrSnap.data()!;
+    const itemCode = ncrData.item?.matCode || ncrData.item?.canonicalCode || ncrData.item?.item_code || '';
+    const itemName = ncrData.item?.itemName || ncrData.item?.item_name || '부적합 품목';
+    const lotNumber = ncrData.lot?.lotNumber || ncrData.lot?.lot_number || '';
+    const defectDesc = ncrData.notes || ncrData.defect_description || ncrData.title || '';
+
+    // 1. CAPA 문서 번호 원자적 채번
+    const capaDocNo = await generateDocNumber({
+      companyCode: company_code,
+      prefix: 'CAPA',
+    });
+
+    // 2. qms_capas 신규 문서 생성
+    const capaRef = companyRef.collection('qms_capas').doc();
+    const capaRecord = {
+      capa_number: capaDocNo,
+      title: title || `[${ncrData.ncr_number || ncrId}] ${itemName} 부적합 시정조치 요구서`,
+      source: 'NCR_ESCALATION',
+      ncr_id: ncrId,
+      ncr_number: ncrData.ncr_number || '',
+      item_code: itemCode,
+      item_name: itemName,
+      lot_number: lotNumber,
+      affected_qty: Number(ncrData.affected_qty || 0),
+      status: 'D1_TEAM_ASSIGNED', // D1_TEAM_ASSIGNED -> D2_D3_CONTAINMENT -> D4_ROOT_CAUSE -> D5_D6_ACTION -> D7_PREVENTION -> CLOSED
+      d1_team: Array.isArray(d1_team) ? d1_team : [d1_team],
+      d2_problem: `[${itemName} / LOT: ${lotNumber}] ${defectDesc}`,
+      d3_containment,
+      d4_root_cause_5why: '',
+      d5_corrective_action: '',
+      d6_implementation_plan: '',
+      d7_prevent_recurrence: '',
+      target_date: target_date || new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+      issuer_id: uid,
+      issuer_name: user_name || '품질관리자',
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+
+    await capaRef.set(capaRecord);
+
+    // 3. 원본 NCR 문서 상태를 'CAPA_ESCALATED'로 전이 및 CAPA ID 연계
+    await ncrRef.set(
+      {
+        stage: 'CAPA_ESCALATED',
+        capa_id: capaRef.id,
+        capa_number: capaDocNo,
+        updated_at: new Date().toISOString(),
+      },
+      { merge: true }
+    );
+
+    return NextResponse.json({
+      success: true,
+      id: capaRef.id,
+      capaNumber: capaDocNo,
+      capa: { id: capaRef.id, ...capaRecord },
+    }, { status: 201 });
+  } catch (error: any) {
+    return apiError(error);
+  }
+}

@@ -1,9 +1,12 @@
+export const dynamic = 'force-dynamic';
+
 import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { checkWritePermission } from '@/utils/permissions';
+import { normalizeItemIdentifier } from '@/lib/scm/itemIdentifierAdapter';
 
 export async function PATCH(request: NextRequest) {
   const authResult = await verifyUser(request);
@@ -74,6 +77,7 @@ export async function POST(request: NextRequest) {
   if (!canWrite) {
     return NextResponse.json({ error: '생산/MES 쓰기 권한이 없습니다. (권한: canWriteProduction)' }, { status: 403 });
   }
+
   try {
     const { items } = await request.json();
 
@@ -85,23 +89,27 @@ export async function POST(request: NextRequest) {
     const ordersCol = adminDb.collection('Companies').doc(company_code).collection('ProductionOrders');
 
     let count = 0;
-    for (const item of items) {
-      const product_name = String(item.product_name || '').trim();
-      const quantity = Number(item.quantity) || 0;
-      const warehouse_id = String(item.warehouse_id || '').trim();
-      const status = String(item.status || 'PLANNED').trim();
+    for (const rawItem of items) {
+      const canonical = normalizeItemIdentifier(rawItem);
+      const product_name = canonical.itemName || String(rawItem.product_name || '').trim();
+      const quantity = Number(rawItem.quantity) || 0;
+      const warehouse_id = String(rawItem.warehouse_id || '').trim();
+      const status = String(rawItem.status || 'PLANNED').trim();
 
-      if (product_name && quantity > 0) {
+      if (product_name && product_name !== '미지정 품목' && quantity > 0) {
         const newRef = ordersCol.doc();
         batch.set(newRef, {
+          canonical_code: canonical.canonicalCode,
+          mat_code: canonical.matCode,
+          sku_code: canonical.skuCode,
           product_name,
-          product_code: '',
+          product_code: canonical.canonicalCode !== 'UNKNOWN' ? canonical.canonicalCode : '',
           warehouse_id,
           warehouse_name: warehouse_id === 'ALL' ? '전체 공용' : '',
-          unit: '개',
+          unit: canonical.unit || '개',
           quantity,
           status,
-          materials: [],
+          materials: rawItem.materials || [],
           created_by: uid,
           creator_name: userName,
           created_at: FieldValue.serverTimestamp()

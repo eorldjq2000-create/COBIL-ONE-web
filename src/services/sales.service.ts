@@ -1,5 +1,6 @@
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { SalesOrderPayload } from '@/validators/scm.schema';
+import { normalizeItemIdentifier } from '@/lib/scm/itemIdentifierAdapter';
 
 export class SalesService {
   /**
@@ -48,8 +49,16 @@ export class SalesService {
         const finalAmount = Math.floor(finalPrice * clientItem.quantity);
         totalOrderAmount += finalAmount;
         
+        const canonical = normalizeItemIdentifier({
+          item_id: clientItem.item_id,
+          itemName: clientItem.item_name,
+        });
+
         return {
           ...clientItem,
+          canonical_code: canonical.canonicalCode,
+          mat_code: canonical.matCode,
+          sku_code: canonical.skuCode,
           price: finalPrice,
           total_price: finalAmount
         };
