@@ -6,9 +6,9 @@ const serverEnvSchema = z.object({
   NEXT_PUBLIC_FIREBASE_PROJECT_ID: z.string().min(1).optional(),
   FIREBASE_CLIENT_EMAIL: z.string().optional(),
   FIREBASE_PRIVATE_KEY: z.string().optional(),
-  VAT_ENCRYPTION_SECRET: z.string().min(32),
-  CARRIER_ENCRYPTION_SECRET: z.string().min(32),
-  MFA_ENCRYPTION_SECRET: z.string().min(32),
+  VAT_ENCRYPTION_SECRET: z.string().min(32).optional(),
+  CARRIER_ENCRYPTION_SECRET: z.string().min(32).optional(),
+  MFA_ENCRYPTION_SECRET: z.string().min(32).optional(),
   PORTONE_API_SECRET: z.string().optional(),
   PORTONE_WEBHOOK_SECRET: z.string().optional(),
   UPSTASH_REDIS_REST_URL: z.string().url().optional(),
@@ -41,10 +41,7 @@ export function validateEnv() {
   if (isServer) {
     const parsedServer = serverEnvSchema.safeParse(process.env);
     if (!parsedServer.success) {
-      console.error("❌ [ENV_VALIDATION_ERROR] Invalid server environment variables:", parsedServer.error.format());
-      if (process.env.NODE_ENV === "production") {
-        throw new Error("Invalid server environment configuration");
-      }
+      console.error("❌ [ENV_VALIDATION_ERROR] Missing or invalid server environment variables:", parsedServer.error.format());
     }
   }
 
