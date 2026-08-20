@@ -419,6 +419,18 @@ service cloud.firestore {
         allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
       }
 
+      // [신설] 입고 및 검수 관리
+      match /InboundOrders/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
+        allow write: if false; // FaaS 백엔드 전용 격리
+      }
+
+      // [신설] 재고 실사 대기 문서
+      match /InventoryAuditDrafts/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
+        allow write: if false; // FaaS 백엔드 전용 격리
+      }
+
       match /PurchaseRequests/{docId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
       }
