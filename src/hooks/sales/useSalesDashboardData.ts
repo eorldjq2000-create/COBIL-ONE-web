@@ -78,8 +78,8 @@ export function useSalesDashboardData({ appUser, currentViewBranchId }: UseSales
         : query(inventoryOrderQuery, where('branch_id', '==', filterBranch))
     }
 
-    return onSnapshot(inventoryOrderQuery, snapshot => {
-      const orders = snapshot.docs.map(document => ({ id: document.id, ...document.data() })) as any[]
+    return onSnapshot(inventoryOrderQuery, (snapshot: any) => {
+      const orders = snapshot.docs.map((document: any) => ({ id: document.id, ...document.data() })) as any[]
       orders.sort((left, right) =>
         (right.created_at?.toMillis?.() || 0) - (left.created_at?.toMillis?.() || 0)
       )

@@ -22,7 +22,7 @@ export function useTaxSubscriptions(company_code?: string) {
     );
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
-      const docs = snapshot.docs.map(d => ({ id: d.id, ...d.data() as TaxInvoice }));
+      const docs = snapshot.docs.map(d => ({ ...(d.data() as TaxInvoice), id: d.id }));
       setTaxInvoices(docs);
       setLoading(false);
     }, (err) => {

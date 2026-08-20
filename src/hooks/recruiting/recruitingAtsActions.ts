@@ -78,7 +78,7 @@ export async function createRecruitingPosting(
 ) {
   if (!company_code) return;
   
-  let formSnapshot = [];
+  let formSnapshot: any[] = [];
   if (data.templateId) {
     const tpl = templates.find(t => t.id === data.templateId);
     if (tpl) formSnapshot = tpl.questions;

@@ -29,7 +29,7 @@ export function useItemTableSubmitActions(params: UseItemTableSubmitActionsParam
             memo: memo.trim() || null,
             idempotencyKey
           });
-          setItems(prev => prev.map(p => {
+          setItems((prev: Item[]) => prev.map((p: Item) => {
             if (p.item_id === item.item_id) {
               let newQty = p.quantity;
               if (type === "IN") newQty += qty;

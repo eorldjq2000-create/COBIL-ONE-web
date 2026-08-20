@@ -26,10 +26,10 @@ export function useTaxFinance() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // 0. 글로벌 & 테넌트 API 연동 상태
-  const { isPopbillEnabled, isCodefCardEnabled } = useApiConfigState(appUser?.company_code);
+  const { isPopbillEnabled, isCodefCardEnabled } = useApiConfigState(appUser?.company_code ?? undefined);
 
   // 1 & 2. Firestore 실시간 구독 (TaxInvoices & CardTransactions)
-  const { taxInvoices, cardLogs, loading } = useTaxSubscriptions(appUser?.company_code);
+  const { taxInvoices, cardLogs, loading } = useTaxSubscriptions(appUser?.company_code ?? undefined);
 
   // 세금계산서 발급 등록
   const handleCreateTaxInvoice = async (e: React.FormEvent) => {

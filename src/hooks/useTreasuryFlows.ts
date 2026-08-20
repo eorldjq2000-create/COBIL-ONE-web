@@ -43,7 +43,7 @@ export function useTreasuryFlows() {
     );
     
     const unsubscribe = onSnapshot(q, (snapshot) => {
-      const docs = snapshot.docs.map(d => ({ id: d.id, ...d.data() as CashFlow }));
+      const docs = snapshot.docs.map(d => ({ ...(d.data() as CashFlow), id: d.id }));
       setFlows(docs);
       setLoading(false);
     }, (err) => {

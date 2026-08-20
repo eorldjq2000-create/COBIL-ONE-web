@@ -9,7 +9,7 @@ import { Client, Estimate, SalesOrder, OrderItem, mapSalesOrderDoc } from "./sal
 export type { Client, Estimate, SalesOrder, OrderItem };
 
 export function useSalesOrders() {
-  const { appUser } = { appUser: null, ...useAuth() };
+  const { appUser } = useAuth();
   const apiFetch = useApiClient();
   const [salesOrders, setSalesOrders] = useState<SalesOrder[]>([]);
   const [clients, setClients] = useState<Client[]>([]);

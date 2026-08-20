@@ -9,7 +9,7 @@ import { Warehouse, Item, calculateItemStatus, fetchMasterData } from "./masterI
 export type { Warehouse, Item }
 
 export function useMasterItems() {
-  const { appUser } = { appUser: null, ...useAuth() }
+  const { appUser } = useAuth()
   const apiFetch = useApiClient()
   const [warehouses, setWarehouses] = useState<Warehouse[]>([])
   const [items, setItems] = useState<Item[]>([])

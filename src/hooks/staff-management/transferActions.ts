@@ -11,7 +11,8 @@ export async function requestTransferAction(
   callApi: (url: string, body: object) => Promise<any>
 ) {
   if (!showTransferModal || !targetBranch || !appUser?.company_code) return;
-  const isDirectorOrAbove = RankWeight[appUser.rank || "사원"] >= RankWeight["이사"] || appUser.role === "master";
+  const userRank = (appUser.rank as any) || "사원";
+  const isDirectorOrAbove = (RankWeight[userRank as keyof typeof RankWeight] ?? 10) >= RankWeight["이사"] || appUser.role === "master";
 
   if (isDirectorOrAbove) {
     if (!confirm(`'${showTransferModal.user_name}'님을 즉시 '${targetBranch}'(으)로 발령하겠습니까?\n(기존 권한은 기본값으로 리셋됩니다)`)) return;

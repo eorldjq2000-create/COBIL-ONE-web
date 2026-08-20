@@ -5,7 +5,7 @@ import { toast } from "sonner"
 import type { Client } from "./types"
 
 interface UseClientMutationsParams {
-  company_code?: string
+  company_code?: string | null
   apiFetch: (url: string, init?: RequestInit) => Promise<Response>
   clearOcrPreview: () => void
 }

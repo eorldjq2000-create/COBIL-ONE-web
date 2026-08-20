@@ -122,15 +122,15 @@ export function useDashboardInventoryTable({
         if (listItems.length > 0) {
           hasData = true;
           const headerRow = worksheet.addRow(['품명', '바코드/SKU', '분류', '단위', '재고수량', '입고단가', '상태', '유통기한', '등록일', '최근수정일', '담당자']);
-          headerRow.eachCell((cell) => {
+          headerRow.eachCell((cell: any) => {
             cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF4F81BD' } };
             cell.font = { color: { argb: 'FFFFFFFF' }, bold: true };
             cell.alignment = { vertical: 'middle', horizontal: 'center' };
           });
           worksheet.addRows(listItems);
-          worksheet.eachRow((row, rowNumber) => {
+          worksheet.eachRow((row: any, rowNumber: number) => {
             if (rowNumber > 1) {
-              row.eachCell((cell) => { cell.alignment = { vertical: 'middle', horizontal: 'left' }; });
+              row.eachCell((cell: any) => { cell.alignment = { vertical: 'middle', horizontal: 'left' }; });
             }
           });
           worksheet.autoFilter = `A1:K${listItems.length + 1}`;

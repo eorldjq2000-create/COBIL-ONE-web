@@ -8,12 +8,12 @@ import type { RankType } from "@/contexts/AuthContext"
 import type { Client, WarehouseOption } from "./types"
 
 interface UseClientsDataParams {
-  company_code?: string
+  company_code?: string | null
   rank?: RankType | null
-  role?: string
-  branch?: string
-  allowedBranches?: string[]
-  currentViewBranchId?: string
+  role?: string | null
+  branch?: string | null
+  allowedBranches?: string[] | null
+  currentViewBranchId?: string | null
 }
 
 export function useClientsData({

@@ -125,7 +125,7 @@ export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null
         date,
         isReceiptStored,
         ocrFile,
-        company_code: appUser?.company_code,
+        company_code: appUser?.company_code ?? undefined,
         apiFetch,
         enqueueAction
       })

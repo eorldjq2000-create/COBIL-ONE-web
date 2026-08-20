@@ -16,7 +16,7 @@ export const useJournalEntries = () => {
   const [isLoadingMore, setIsLoadingMore] = useState(false);
 
   const { isUploading, handleFileUpload, runOcrScan } = useJournalOcr({
-    company_code: appUser?.company_code,
+    company_code: appUser?.company_code ?? undefined,
     apiFetch
   });
 
@@ -28,7 +28,7 @@ export const useJournalEntries = () => {
     uploadJournalEntries,
     handleStatusChange
   } = useJournalApi({
-    company_code: appUser?.company_code,
+    company_code: appUser?.company_code ?? undefined,
     apiFetch
   });
 

@@ -78,16 +78,16 @@ export function hasPermission(
 /**
  * 지점 조회 범위 판정 (쓰기 권한 매트릭스와는 별개 축 — 이사 이상/master는 전사 조회, 그 외는 자기 지점만)
  */
-export function isCompanyWideScope(rank: RankType | undefined, role: string | undefined): boolean {
+export function isCompanyWideScope(rank?: RankType | null, role?: string | null): boolean {
   if (role === 'master' || role === 'admin') return true;
   if (!rank) return false;
-  return RankWeight[rank] >= RankWeight["이사"];
+  return (RankWeight[rank] ?? 0) >= RankWeight["이사"];
 }
 
 export function getViewableBranchSet(
-  rank: RankType | undefined,
-  role: string | undefined,
-  myBranch: string | undefined,
+  rank?: RankType | null,
+  role?: string | null,
+  myBranch?: string | null,
   allowedBranches?: string[] | null
 ): 'ALL' | Set<string> {
   if (isCompanyWideScope(rank, role)) return 'ALL';

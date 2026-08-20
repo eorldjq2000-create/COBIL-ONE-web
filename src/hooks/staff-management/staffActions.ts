@@ -53,7 +53,8 @@ export async function changeWorkTypeAction(callApi: any, user: StaffUser, type: 
 }
 
 export async function changeRankAction(callApi: any, user: StaffUser, rank: string, appUser: any) {
-  const myRankWeight = RankWeight[appUser?.rank || "사원"];
+  const myRank = (appUser?.rank as RankType) || "사원";
+  const myRankWeight = RankWeight[myRank] ?? 10;
   const isMasterUser = appUser?.role === 'master';
   if (!isMasterUser && myRankWeight <= (RankWeight[rank as RankType] || 1)) {
     toast.error("본인과 같거나 높은 직급으로는 승급 변경 권한이 없습니다.");

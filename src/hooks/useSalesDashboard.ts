@@ -72,7 +72,7 @@ export function useSalesDashboard() {
   const clientReceivables = useClientReceivables({
     clients,
     collections,
-    company_code: appUser?.company_code,
+    company_code: appUser?.company_code ?? undefined,
     isDemoMode,
     salesOrders,
   })

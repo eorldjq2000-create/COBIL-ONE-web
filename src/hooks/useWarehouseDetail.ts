@@ -79,7 +79,7 @@ export function useWarehouseDetail(paramsPromise: Promise<{ id: string }>) {
   }, [list_id, company_code])
 
   const { handleDrop } = useWarehouseFolderDnD({
-    company_code,
+    company_code: company_code ?? undefined,
     list_id,
     folders,
     selectedFolderId,
@@ -92,7 +92,7 @@ export function useWarehouseDetail(paramsPromise: Promise<{ id: string }>) {
     handleSaveFolderName: executeSaveFolderName,
     handleDeleteFolder: executeDeleteFolder
   } = useWarehouseFolderOperations({
-    company_code,
+    company_code: company_code ?? undefined,
     list_id,
     apiFetch
   })

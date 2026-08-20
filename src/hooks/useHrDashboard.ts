@@ -132,10 +132,11 @@ useEffect(() => {
 
   // Load Settings
   useEffect(() => {
-    if (!appUser?.company_code) return;
+    const cc = appUser?.company_code;
+    if (!cc) return;
     const loadSettings = async () => {
       try {
-        const d = await getDoc(doc(db, "Companies", appUser.company_code, "Settings", "Payroll"));
+        const d = await getDoc(doc(db, "Companies", cc, "Settings", "Payroll"));
         if (d.exists()) {
           setPayrollSettings({ ...defaultPayrollSettings, ...d.data() });
         }

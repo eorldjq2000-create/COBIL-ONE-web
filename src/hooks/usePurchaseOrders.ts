@@ -9,7 +9,7 @@ import { Client, ApprovalStep, PurchaseOrder, POItem } from "./purchaseOrders/ty
 export type { Client, ApprovalStep, PurchaseOrder, POItem }
 
 export function usePurchaseOrders() {
-  const { appUser } = { appUser: null, ...useAuth() }
+  const { appUser } = useAuth()
   const apiFetch = useApiClient();
   const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>([])
   const [suppliers, setSuppliers] = useState<Client[]>([])
@@ -19,7 +19,8 @@ export function usePurchaseOrders() {
     if (!appUser?.company_code) return
     const company_code = appUser.company_code
 
-    const isHQ = RankWeight[appUser.rank || '사원'] >= 50 || appUser.role === 'master'
+    const rank = appUser.rank || '사원'
+    const isHQ = (RankWeight[rank] ?? 10) >= 50 || appUser.role === 'master'
     const qOrders = isHQ
       ? query(collection(db, "Companies", company_code, "PurchaseOrders"), orderBy("created_at", "desc"), limit(200))
       : query(collection(db, "Companies", company_code, "PurchaseOrders"), where("branch", "==", appUser.branch || 'HQ'), orderBy("created_at", "desc"), limit(200))

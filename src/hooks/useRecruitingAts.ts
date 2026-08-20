@@ -101,22 +101,27 @@ export function useRecruitingAts() {
 
   // Actions via Serverless API (Zero-Trust)
   const createTemplate = async (templateName: string, questions: JobTemplate['questions']) => {
+    if (!company_code) return;
     await createRecruitingTemplate(company_code, templateName, questions);
   };
 
   const createPosting = async (data: Partial<JobPosting>) => {
+    if (!company_code) return;
     await createRecruitingPosting(company_code, data, templates, (newId) => setSelectedPostingId(newId));
   };
 
   const updateCandidateStage = async (candidateId: string, newStage: Candidate['stage'], aiLog?: string) => {
+    if (!company_code || !selectedPostingId) return;
     await updateRecruitingCandidateStage(company_code, selectedPostingId, candidateId, newStage, aiLog);
   };
 
   const closePosting = async (postingId: string, publicToken?: string) => {
+    if (!company_code) return;
     await closeRecruitingPosting(company_code, postingId, publicToken);
   };
 
   const updatePosting = async (postingId: string, data: any, publicToken?: string) => {
+    if (!company_code) return;
     await updateRecruitingPosting(company_code, postingId, data, publicToken);
   };
 

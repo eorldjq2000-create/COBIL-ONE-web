@@ -68,7 +68,7 @@ export function useHrDashboardLoader(params: UseHrDashboardLoaderParams) {
         if (hrSettingsData.branches) {
           hrSettingsData.branches.forEach((b: string) => branches.add(b));
         }
-        usersData.forEach(u => {
+        usersData.forEach((u: any) => {
           const uBranch = u.branch || DEFAULT_BRANCH;
           bMap[u.uid] = uBranch;
           bMap[u.user_name] = uBranch;
@@ -83,7 +83,7 @@ export function useHrDashboardLoader(params: UseHrDashboardLoaderParams) {
         const allBranches = Array.from(branches);
         setUniqueBranches(allBranches);
         setCheckedBranches(allBranches);
-        setExpandedBranches(prev => {
+        setExpandedBranches((prev: Record<string, boolean>) => {
           const next = { ...prev };
           allBranches.forEach(b => { if (next[b] === undefined) next[b] = true; });
           return next;
@@ -101,7 +101,7 @@ export function useHrDashboardLoader(params: UseHrDashboardLoaderParams) {
         // Attendance calculations
         const attRecords = attSnap.docs.map(d => d.data());
         const statsMap: Record<string, any> = {};
-        mappedStaff.forEach(staff => {
+        mappedStaff.forEach((staff: any) => {
           const staffRecords = attRecords.filter(r => {
             if (staff.uid && r.uid) return r.uid === staff.uid;
             const empName = (r.employee_name || r.user_name || r.name || "").trim();

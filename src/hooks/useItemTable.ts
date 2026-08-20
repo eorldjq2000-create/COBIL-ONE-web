@@ -13,7 +13,7 @@ export type EditableItemField = "quantity" | "safety_stock" | "max_stock" | "exp
 export function useItemTable(listId: string, folderId: string) {
   const { appUser } = useAuth();
   const company_code = appUser?.company_code;
-  const { items, loading, indexError, refresh, setItems } = useItemPagination(company_code, listId, folderId);
+  const { items, loading, indexError, refresh, setItems } = useItemPagination(company_code ?? undefined, listId, folderId);
   const { dispatchApi } = useOfflineDispatcher();
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 50;

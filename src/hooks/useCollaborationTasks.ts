@@ -68,7 +68,7 @@ export function useCollaborationTasks() {
     }
     const q = query(collection(db, "Companies", appUser.company_code, "Tasks"), orderBy("created_at", "desc"));
     const unsub = onSnapshot(q, (snap) => {
-      const docs = snap.docs.map(d => ({ id: d.id, ...d.data() as TaskItem }));
+      const docs = snap.docs.map(d => ({ ...(d.data() as TaskItem), id: d.id }));
       setTasks(docs);
       setLoadingTasks(false);
     }, (err) => {

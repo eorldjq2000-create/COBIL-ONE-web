@@ -25,7 +25,7 @@ export function useItemTableActions(params: UseItemTableActionsParams) {
           itemId: item.item_id,
           updateData: updatePayload
         });
-        setItems(prev => prev.map(p => p.item_id === item.item_id ? { ...p, ...updatePayload } : p));
+        setItems((prev: Item[]) => prev.map((p: Item) => p.item_id === item.item_id ? { ...p, ...updatePayload } : p));
         toast.success("수정 사항이 저장되었습니다.");
       } catch (e: any) {
         console.error(e);
@@ -52,7 +52,7 @@ export function useItemTableActions(params: UseItemTableActionsParams) {
           memo: "관리자 직접 재고수정",
           idempotencyKey
         });
-        setItems(prev => prev.map(p => p.item_id === item.item_id ? { ...p, quantity: qty, unit: unit || p.unit } : p));
+        setItems((prev: Item[]) => prev.map((p: Item) => p.item_id === item.item_id ? { ...p, quantity: qty, unit: unit || p.unit } : p));
         toast.success("수량 및 단위가 저장되었습니다.");
       } catch (e: any) {
         console.error(e);
@@ -89,7 +89,7 @@ export function useItemTableActions(params: UseItemTableActionsParams) {
         };
         const res = await dispatchApi("/api/inventory/items", "POST", payload);
         if (res.id) {
-          setItems(prev => [{ ...payload, item_id: res.id, updated_at: new Date() } as unknown as Item, ...prev]);
+          setItems((prev: Item[]) => [{ ...payload, item_id: res.id, updated_at: new Date() } as unknown as Item, ...prev]);
         }
         toast.success("신규 자재가 성공적으로 등록되었습니다.");
         setIsAdding(false);
@@ -119,7 +119,7 @@ export function useItemTableActions(params: UseItemTableActionsParams) {
           listId,
           itemId: item.item_id
         });
-        setItems(prev => prev.filter(p => p.item_id !== item.item_id));
+        setItems((prev: Item[]) => prev.filter((p: Item) => p.item_id !== item.item_id));
         toast.success(`"${item.item_name}" 자재가 삭제되었습니다.`);
         const newSelected = new Set(selectedItemIds);
         newSelected.delete(item.item_id);

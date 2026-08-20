@@ -79,7 +79,7 @@ export function useMeetingRoom(meetingId: string) {
   const { isSending, sendMessage, uploadImage } = useMeetingMessages({
     meetingId,
     meeting,
-    company_code: appUser?.company_code,
+    company_code: appUser?.company_code ?? undefined,
     userUid: appUser?.uid,
     userName: appUser?.user_name
   });
@@ -87,7 +87,7 @@ export function useMeetingRoom(meetingId: string) {
   const { isSummarizing, endMeeting, summarizeMeeting } = useMeetingAiSummary({
     meetingId,
     messages,
-    company_code: appUser?.company_code,
+    company_code: appUser?.company_code ?? undefined,
     apiFetch
   });
 
