@@ -49,15 +49,15 @@ export default function TreasuryDashboardContent() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-gray-500">{t('현재 총 가용 자금')}</CardTitle></CardHeader>
-          <CardContent><div className="text-3xl font-bold text-gray-900 dark:text-white font-mono">{formatCurrency ? formatCurrency(currentBalance) : `${formatCurrency(currentBalance)}`}</div></CardContent>
+          <CardContent><div className="text-3xl font-bold text-gray-900 dark:text-white font-mono">{formatCurrency(currentBalance)}</div></CardContent>
         </Card>
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-green-500 flex items-center gap-1"><TrendingUp className="h-4 w-4" />{t('총 수금(입금) 합계')}</CardTitle></CardHeader>
-          <CardContent><div className="text-3xl font-bold text-green-600 font-mono">{formatCurrency ? formatCurrency(totalIn) : `${formatCurrency(totalIn)}`}</div></CardContent>
+          <CardContent><div className="text-3xl font-bold text-green-600 font-mono">{formatCurrency(totalIn)}</div></CardContent>
         </Card>
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm font-medium text-red-500 flex items-center gap-1"><TrendingDown className="h-4 w-4" />{t('총 지출(출금) 합계')}</CardTitle></CardHeader>
-          <CardContent><div className="text-3xl font-bold text-red-600 font-mono">{formatCurrency ? formatCurrency(totalOut) : `${formatCurrency(totalOut)}`}</div></CardContent>
+          <CardContent><div className="text-3xl font-bold text-red-600 font-mono">{formatCurrency(totalOut)}</div></CardContent>
         </Card>
       </div>
 
@@ -94,7 +94,7 @@ export default function TreasuryDashboardContent() {
                     <td className="py-3 px-3 font-bold text-neutral-900 dark:text-white">{f.category}</td>
                     <td className="py-3 px-3 text-neutral-600 dark:text-neutral-400">{f.memo || "-"}</td>
                     <td className={`py-3 px-3 text-right font-black ${f.type === "IN" ? "text-emerald-600" : "text-rose-600"}`}>
-                      {f.type === "IN" ? "+" : "-"}{formatCurrency ? formatCurrency(f.amount) : `${formatCurrency(f.amount)}`}
+                      {f.type === "IN" ? "+" : "-"}{formatCurrency(f.amount)}
                     </td>
                   </tr>
                 ))}

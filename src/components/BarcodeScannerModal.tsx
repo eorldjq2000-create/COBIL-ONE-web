@@ -87,7 +87,7 @@ export default function BarcodeScannerModal({ onClose, listId }: BarcodeScannerM
             </div>
           ) : isRegistering ? (
             <BarcodeRegisterForm
-              scanResult={scanResult}
+              scanResult={scanResult || ""}
               newItemName={newItemName}
               setNewItemName={setNewItemName}
               newItemQty={newItemQty}
@@ -98,7 +98,7 @@ export default function BarcodeScannerModal({ onClose, listId }: BarcodeScannerM
             />
           ) : scannedItem ? (
             <BarcodeActionForm
-              scanResult={scanResult}
+              scanResult={scanResult || ""}
               scannedItem={scannedItem}
               folderName={folderName}
               actionType={actionType}

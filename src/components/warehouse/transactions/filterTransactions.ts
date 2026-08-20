@@ -1,11 +1,12 @@
 import type { TransactionFilterType } from './types'
 
 export interface WarehouseTransaction {
+  id?: string
   list_id?: string
   warehouse_id?: string
   warehouse_name?: string
   date?: string
-  created_at?: { toDate?: () => Date; toMillis?: () => number } | Date | string | number
+  created_at?: any
   sub_type?: string
   note?: string
   type?: string

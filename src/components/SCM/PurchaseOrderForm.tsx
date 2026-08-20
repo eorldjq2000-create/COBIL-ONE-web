@@ -111,7 +111,7 @@ export default function PurchaseOrderForm({
       <POApprovalLineSection
         availableStaff={availableStaff}
         selectedApproverIds={selectedApproverIds}
-        branch={appUser?.branch}
+        branch={appUser?.branch ?? undefined}
         onSelectApprover={handleApproverSelect}
         onRemoveApprover={handleRemoveApprover}
       />

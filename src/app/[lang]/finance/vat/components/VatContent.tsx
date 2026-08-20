@@ -155,7 +155,7 @@ export default function VatContent() {
 
         {/* VAT API 연동 설정 폼 */}
         <VatConfigCard
-          company_code={appUser?.company_code}
+          company_code={appUser?.company_code ?? undefined}
           configEnabled={configEnabled}
           setConfigEnabled={setConfigEnabled}
           provider={provider}

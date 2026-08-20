@@ -15,7 +15,7 @@ interface QuickModalProps {
 export function MobileClockInModal({ isOpen, onClose }: QuickModalProps) {
   const { t } = useLanguage();
   const { appUser } = useAuth();
-  const { branches, loading, executeClockIn } = useClockInGps(appUser?.company_code, appUser?.uid);
+  const { branches, loading, executeClockIn } = useClockInGps(appUser?.company_code ?? undefined, appUser?.uid ?? undefined);
   const [selectedBranch, setSelectedBranch] = useState<string>('');
   const [overrideReason, setOverrideReason] = useState('연장 근무');
   const [gpsError, setGpsError] = useState(false);

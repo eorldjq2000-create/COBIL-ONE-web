@@ -13,7 +13,8 @@ export function useDepartments({ appUser, companyBranches }: UseDepartmentsOptio
   const [departments, setDepartments] = useState<Department[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const company_code = appUser?.company_code
-  const userRankWeight = RankWeight[appUser?.rank || '사원'] ?? 0
+  const uRank = (appUser?.rank as keyof typeof RankWeight) || '사원'
+  const userRankWeight = RankWeight[uRank] ?? 0
   const isBranchManager = userRankWeight === RankWeight['지점장']
   const isDirectorOrAbove = userRankWeight >= RankWeight['이사'] || appUser?.role === 'master'
 

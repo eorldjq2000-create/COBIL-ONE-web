@@ -87,15 +87,15 @@ export default function TaxFinanceContent() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="p-5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-sm">
           <p className="text-xs text-neutral-400 font-bold">{t('매출 세액 (예상 수금)')}</p>
-          <h3 className="text-2xl font-black text-blue-600 font-mono mt-1">{formatCurrency ? formatCurrency(salesTax) : `${formatCurrency(salesTax)}`}</h3>
+          <h3 className="text-2xl font-black text-blue-600 font-mono mt-1">{formatCurrency(salesTax)}</h3>
         </div>
         <div className="p-5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-sm">
           <p className="text-xs text-neutral-400 font-bold">{t('매입 세액 (공제 대상)')}</p>
-          <h3 className="text-2xl font-black text-purple-600 font-mono mt-1">{formatCurrency ? formatCurrency(purchaseTax) : `${formatCurrency(purchaseTax)}`}</h3>
+          <h3 className="text-2xl font-black text-purple-600 font-mono mt-1">{formatCurrency(purchaseTax)}</h3>
         </div>
         <div className="p-5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-sm">
           <p className="text-xs text-neutral-400 font-bold">{t('추정 납부 부가가치세')}</p>
-          <h3 className="text-2xl font-black text-emerald-600 font-mono mt-1">{formatCurrency ? formatCurrency(estimatedVatPayable) : `${formatCurrency(estimatedVatPayable)}`}</h3>
+          <h3 className="text-2xl font-black text-emerald-600 font-mono mt-1">{formatCurrency(estimatedVatPayable)}</h3>
         </div>
       </div>
 

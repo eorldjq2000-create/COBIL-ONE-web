@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 
 interface WeatherInfo { temp: number; status: string; location: string }
-interface UserInfo { user_name?: string; rank?: string; role?: string; company_code?: string }
+interface UserInfo { user_name?: string | null; rank?: string | null; role?: string | null; company_code?: string | null }
 
 export function useDynamicSystemPrompt(weather: WeatherInfo | null, appUser: UserInfo | null | undefined, branches: string[]) {
   return useMemo(() => {

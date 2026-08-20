@@ -21,7 +21,7 @@ interface AuditLog {
 }
 
 export default function AuditLogsContent() {
-  const { appUser } = { appUser: null, ...useAuth() }
+  const { appUser } = useAuth()
   const [logs, setLogs] = useState<AuditLog[]>([])
   const [loading, setLoading] = useState(true)
   const [lastVisible, setLastVisible] = useState<any>(null)

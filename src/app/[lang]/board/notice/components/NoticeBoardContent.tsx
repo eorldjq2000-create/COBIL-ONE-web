@@ -11,7 +11,7 @@ import { useNotices } from "../useNotices";
 export default function NoticeBoardContent() {
   const { t, lang } = useLanguage();
   const { appUser } = useAuth();
-  const { notices, users, loading, handleDelete, handleTogglePin } = useNotices(appUser?.company_code);
+  const { notices, users, loading, handleDelete, handleTogglePin } = useNotices(appUser?.company_code ?? undefined);
   
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
@@ -157,11 +157,11 @@ export default function NoticeBoardContent() {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         canPostGlobal={!!canPostGlobal}
-        company_code={appUser?.company_code}
-        userName={appUser?.user_name}
-        userRank={appUser?.rank}
-        userRole={appUser?.role}
-        userUid={appUser?.uid}
+        company_code={appUser?.company_code ?? undefined}
+        userName={appUser?.user_name ?? undefined}
+        userRank={appUser?.rank ?? undefined}
+        userRole={appUser?.role ?? undefined}
+        userUid={appUser?.uid ?? undefined}
       />
     </main>
   );

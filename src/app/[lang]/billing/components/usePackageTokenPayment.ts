@@ -2,7 +2,7 @@ import { toast } from 'sonner'
 import type { AiTokenPackage } from './packageData'
 
 interface UsePackageTokenPaymentOptions {
-  apiFetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
+  apiFetch: (url: string, options?: RequestInit) => Promise<Response>
   appUser: any
   selectedPackage: AiTokenPackage | undefined
   setIsChargingTokens: (isCharging: boolean) => void

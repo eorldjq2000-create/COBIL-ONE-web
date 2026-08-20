@@ -12,7 +12,7 @@ declare global {
 interface UseBillingPaymentActionsOptions {
   agreePenalty: boolean
   aiPricingConfig: AiPricingConfig
-  apiFetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
+  apiFetch: (url: string, options?: RequestInit) => Promise<Response>
   appUser: any
   selectedModules: Record<string, boolean>
   setAiTokenAmount: (amount: number) => void

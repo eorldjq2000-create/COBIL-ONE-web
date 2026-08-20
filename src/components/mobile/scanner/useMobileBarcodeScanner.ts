@@ -13,7 +13,7 @@ interface UseMobileBarcodeScannerProps {
 export function useMobileBarcodeScanner({ isOpen, onClose, onScanSuccess }: UseMobileBarcodeScannerProps) {
   const { t } = useLanguage();
   const html5QrCodeRef = useRef<Html5Qrcode | null>(null);
-  const startPromiseRef = useRef<Promise<void> | null>(null);
+  const startPromiseRef = useRef<Promise<any> | null>(null);
   const isScanningRef = useRef(false);
   const isMountedRef = useRef(false);
   const scanCooldownRef = useRef(false);

@@ -40,9 +40,13 @@ export function ScmDashboardContent() {
     }
     
     const fetchKpi = async () => {
+      const cc = appUser?.company_code;
+      if (!cc) {
+        setLoading(false);
+        return;
+      }
       setLoading(true);
       try {
-        const cc = appUser.company_code;
         const [shipSnap, inSnap, retSnap, claimSnap] = await Promise.all([
           getDocs(query(collection(db, 'Companies', cc, 'Shipments'), limit(50))),
           getDocs(query(collection(db, 'Companies', cc, 'InboundOrders'), limit(50))),

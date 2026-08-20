@@ -35,7 +35,7 @@ export default function PayStubDeductionRows({
             <input 
               type="number" 
               value={editValues.employment} 
-              onChange={e => setEditValues(p => ({ ...p, employment: Number(e.target.value) }))} 
+              onChange={e => setEditValues((p: any) => ({ ...p, employment: Number(e.target.value) }))} 
               className="w-full text-right bg-transparent outline-none font-bold" 
             />
           ) : (
@@ -52,7 +52,7 @@ export default function PayStubDeductionRows({
             <input 
               type="number" 
               value={editValues.incomeTax} 
-              onChange={e => setEditValues(p => ({ ...p, incomeTax: Number(e.target.value) }))} 
+              onChange={e => setEditValues((p: any) => ({ ...p, incomeTax: Number(e.target.value) }))} 
               className="w-full text-right bg-transparent outline-none font-bold" 
             />
           ) : (
@@ -69,7 +69,7 @@ export default function PayStubDeductionRows({
             <input 
               type="number" 
               value={editValues.localTax} 
-              onChange={e => setEditValues(p => ({ ...p, localTax: Number(e.target.value) }))} 
+              onChange={e => setEditValues((p: any) => ({ ...p, localTax: Number(e.target.value) }))} 
               className="w-full text-right bg-transparent outline-none font-bold" 
             />
           ) : (
@@ -87,7 +87,7 @@ export default function PayStubDeductionRows({
               <input 
                 type="number" 
                 value={editValues.otherDeduction} 
-                onChange={e => setEditValues(p => ({ ...p, otherDeduction: Number(e.target.value) }))} 
+                onChange={e => setEditValues((p: any) => ({ ...p, otherDeduction: Number(e.target.value) }))} 
                 className="w-full text-right bg-transparent outline-none font-bold" 
               />
             ) : (

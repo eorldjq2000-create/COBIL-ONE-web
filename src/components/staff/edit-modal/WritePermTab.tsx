@@ -26,8 +26,8 @@ export function WritePermTab({
   setCustomPermissions
 }: WritePermTabProps) {
   const getRankMatrixValue = (key: string): boolean => {
-    if (!matrix || !matrix[userRank]) return false
-    return (matrix[userRank] as any)?.[key] === true
+    if (!matrix || !(userRank in matrix)) return false
+    return (matrix as Record<string, any>)[userRank]?.[key] === true
   }
 
   const handleWriteStateChange = (key: string, state: "default" | "allow" | "block") => {

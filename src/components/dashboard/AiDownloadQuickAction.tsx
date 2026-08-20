@@ -85,7 +85,7 @@ export default function AiDownloadQuickAction({
               </button>
             )}
             {viewableLists.map(l => (
-              <button key={l.list_id} onClick={() => onDownloadWarehouse(l.list_id, l.list_name)} disabled={isExporting !== null}
+              <button key={l.list_id || l.id} onClick={() => onDownloadWarehouse(l.list_id || l.id || '', l.list_name || '')} disabled={isExporting !== null}
                 className="flex-1 sm:flex-none flex items-center justify-center gap-1 px-3 py-1.5 text-[10px] font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:bg-neutral-400 rounded-lg shadow-sm transition-all">
                 {isExporting === l.list_id ? "생성중..." : `📥 ${l.list_name} 받기`}
               </button>

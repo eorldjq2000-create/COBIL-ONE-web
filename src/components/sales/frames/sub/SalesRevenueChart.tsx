@@ -12,7 +12,12 @@ export default function SalesRevenueChart({ salesOrders }: SalesRevenueChartProp
     const { t, formatCurrency } = useLanguage();
   const chartData = useMemo(() => {
     // 1. Calculate dates (last 7 days)
-    const data = [];
+    interface RevenueDayItem {
+      name: string;
+      revenue: number;
+      newClients: number;
+    }
+    const data: RevenueDayItem[] = [];
     const now = new Date();
     
     for (let i = 6; i >= 0; i--) {
@@ -38,7 +43,7 @@ export default function SalesRevenueChart({ salesOrders }: SalesRevenueChartProp
 
       // Track first order time per client
       if (order.client) {
-        if (!clientFirstOrderMap.has(order.client) || clientFirstOrderMap.get(order.client)! > orderTime) {
+        if (!clientFirstOrderMap.has(order.client) || (clientFirstOrderMap.get(order.client) ?? Infinity) > orderTime) {
           clientFirstOrderMap.set(order.client, orderTime);
         }
       }

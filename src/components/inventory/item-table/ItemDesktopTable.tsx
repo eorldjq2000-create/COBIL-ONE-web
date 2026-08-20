@@ -14,7 +14,7 @@ interface ItemDesktopTableProps {
   handleRowClick: (e: React.MouseEvent, itemId: string) => void
   sortColumn: keyof Item | null
   sortDirection: "asc" | "desc"
-  handleSort: (col: keyof Item) => void
+  handleSort: (col: any) => void
   folderType: "GENERAL" | "CONSUMABLE"
   folderId: string
   clients: { id: string; name: string }[]
@@ -23,8 +23,8 @@ interface ItemDesktopTableProps {
   editValue: string
   setEditValue: (v: string) => void
   inputRef: React.RefObject<HTMLInputElement | null>
-  handleDoubleClick: (item: Item, field: string) => void
-  handleSaveEdit: (item: Item, field: string, value: string) => void
+  handleDoubleClick: (item: Item, field: any) => void
+  handleSaveEdit: (item: Item, field: any, value: string) => void
   handleKeyDown: (e: React.KeyboardEvent, item: Item) => void
   setTransactionItem: (item: Item | null) => void
   setTransactionType: (type: "IN" | "OUT") => void

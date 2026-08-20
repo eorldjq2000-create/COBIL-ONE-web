@@ -85,7 +85,7 @@ export default function PayStubDetailTable({
               <input 
                 type="number" 
                 value={editValues.health} 
-                onChange={e => setEditValues(p => ({ ...p, health: Number(e.target.value) }))} 
+                onChange={e => setEditValues((p: any) => ({ ...p, health: Number(e.target.value) }))} 
                 className="w-full text-right bg-transparent outline-none font-bold" 
               />
             ) : (
@@ -100,7 +100,7 @@ export default function PayStubDetailTable({
               <input 
                 type="number" 
                 value={editValues.bonus} 
-                onChange={e => setEditValues(p => updateCalculatedTaxes({ ...p, bonus: Number(e.target.value) }))} 
+                onChange={e => setEditValues((p: any) => updateCalculatedTaxes({ ...p, bonus: Number(e.target.value) }))} 
                 className="w-full text-right bg-transparent outline-none font-bold text-indigo-600" 
               />
             ) : (
@@ -113,7 +113,7 @@ export default function PayStubDetailTable({
               <input 
                 type="number" 
                 value={editValues.longTermCare} 
-                onChange={e => setEditValues(p => ({ ...p, longTermCare: Number(e.target.value) }))} 
+                onChange={e => setEditValues((p: any) => ({ ...p, longTermCare: Number(e.target.value) }))} 
                 className="w-full text-right bg-transparent outline-none font-bold" 
               />
             ) : (
@@ -128,7 +128,7 @@ export default function PayStubDetailTable({
               <input 
                 type="number" 
                 value={editValues.meals} 
-                onChange={e => setEditValues(p => ({ ...p, meals: Number(e.target.value) }))} 
+                onChange={e => setEditValues((p: any) => ({ ...p, meals: Number(e.target.value) }))} 
                 className="w-full text-right bg-transparent outline-none font-bold" 
               />
             ) : (
@@ -141,7 +141,7 @@ export default function PayStubDetailTable({
               <input 
                 type="number" 
                 value={editValues.pension} 
-                onChange={e => setEditValues(p => ({ ...p, pension: Number(e.target.value) }))} 
+                onChange={e => setEditValues((p: any) => ({ ...p, pension: Number(e.target.value) }))} 
                 className="w-full text-right bg-transparent outline-none font-bold" 
               />
             ) : (

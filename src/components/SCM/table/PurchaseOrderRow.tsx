@@ -3,7 +3,7 @@
 import React from "react"
 import { Eye, Check, Clock } from "lucide-react"
 import { PurchaseOrder } from "@/hooks/usePurchaseOrders"
-import { RankWeight } from "@/contexts/AuthContext"
+import { RankWeight, type RankType } from "@/constants/rankWeight"
 import { useLanguage } from "@/contexts/LanguageContext"
 
 interface PurchaseOrderRowProps {
@@ -71,8 +71,9 @@ export default function PurchaseOrderRow({
     const myFutureStep = po.approval_line.find((s, idx) => idx > po.current_step_index && s.uid === appUser.uid && s.status === 'PENDING')
     const hasReserved = myFutureStep?.is_auto_approved
 
-    const isBranchManager = (appUser.rank === '지점장' || RankWeight[appUser.rank || '사원'] >= 50) && appUser.branch === po.branch
-    const isHQAdmin = RankWeight[appUser.rank || '사원'] >= 50 || appUser.role === 'master'
+    const userRank = (appUser.rank as RankType) || '사원'
+    const isBranchManager = (appUser.rank === '지점장' || (RankWeight[userRank] ?? 10) >= 50) && appUser.branch === po.branch
+    const isHQAdmin = (RankWeight[userRank] ?? 10) >= 50 || appUser.role === 'master'
     const hoursPending = po.pending_since ? (Date.now() - new Date(po.pending_since).getTime()) / 3600000 : 0
     const canProxy = !isMyTurn && (hoursPending >= 24)
 

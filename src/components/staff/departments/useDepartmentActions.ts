@@ -3,7 +3,7 @@ import { toast } from 'sonner'
 import { Department, DepartmentFormValues, DepartmentTranslator } from './types'
 
 interface UseDepartmentActionsOptions {
-  apiFetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
+  apiFetch: (url: string, options?: RequestInit) => Promise<Response>
   formValues: DepartmentFormValues
   setEditingDept: (department: Department | null) => void
   setIsSubmitting: (isSubmitting: boolean) => void

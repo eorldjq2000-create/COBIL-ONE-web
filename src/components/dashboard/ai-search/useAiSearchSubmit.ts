@@ -11,7 +11,7 @@ interface UseAiSearchSubmitOptions {
   isGenerating: boolean
   isContextProcessing: boolean
   systemPrompt: string
-  appUser: { company_code?: string; uid?: string } | null | undefined
+  appUser: { company_code?: string | null; uid?: string | null } | null | undefined
   excelData: ExcelRow[]
   excelFileName: string
   matchedShortcuts: DashboardShortcut[]

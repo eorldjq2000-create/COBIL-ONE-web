@@ -4,7 +4,9 @@ import { useState, useEffect } from "react";
 import { Client, POItem, ApprovalStep } from "@/hooks/usePurchaseOrders";
 import { db } from "@/lib/firebase";
 import { collection, query, where, getDocs } from "firebase/firestore";
-import { useAuth, RankWeight } from "@/contexts/AuthContext";
+import { useAuth } from "@/contexts/AuthContext";
+import { RankWeight, type RankType } from "@/constants/rankWeight";
+import type { Item } from "@/hooks/useItemTable";
 import { usePOCreditRisk } from "./usePOCreditRisk";
 
 interface UsePurchaseOrderFormLogicProps {
@@ -24,7 +26,7 @@ export function usePurchaseOrderFormLogic({
   onCreate,
   onClose,
 }: UsePurchaseOrderFormLogicProps) {
-  const { appUser } = { appUser: null, ...useAuth() };
+  const { appUser } = useAuth();
   const [selectedSupplierId, setSelectedSupplierId] = useState("");
   const [requestDate, setRequestDate] = useState("");
   const [memo, setMemo] = useState("");
@@ -59,15 +61,17 @@ export function usePurchaseOrderFormLogic({
         );
         const snap = await getDocs(q);
         const staff = snap.docs
-          .map((d) => ({ id: d.id, ...d.data() }))
+          .map((d: any) => ({ id: d.id, ...d.data() }))
           .filter((s: any) => {
             if (s.id === appUser.uid) return false;
+            const staffRank = (s.rank as RankType) || "사원";
+            const userRank = (appUser.rank as RankType) || "사원";
             const isHQAdmin =
-              RankWeight[s.rank || "사원"] >= 50 || s.role === "master";
+              (RankWeight[staffRank] ?? 10) >= 50 || s.role === "master";
             const isSameBranchHigherRank =
               s.branch === appUser.branch &&
-              RankWeight[s.rank || "사원"] >=
-                RankWeight[appUser.rank || "사원"];
+              (RankWeight[staffRank] ?? 10) >=
+                (RankWeight[userRank] ?? 10);
             return isHQAdmin || isSameBranchHigherRank;
           });
         setAvailableStaff(staff);
@@ -78,14 +82,32 @@ export function usePurchaseOrderFormLogic({
     fetchStaff();
   }, [appUser]);
 
-  const handleItemChange = (idx: number, field: keyof POItem, value: any) => {
+  const handleItemChange = (
+    index: number,
+    field: keyof POItem,
+    value: string | number
+  ) => {
     const updated = [...items];
-    updated[idx] = {
-      ...updated[idx],
-      [field]:
-        field === "item_name" || field === "sku_code"
-          ? value
-          : Number(value) || 0,
+    updated[index] = { ...updated[index], [field]: value };
+    setItems(updated);
+  };
+
+  const handleAddItem = () => {
+    setItems([...items, { item_name: "", sku_code: "", qty: 1, unit_price: 0 }]);
+  };
+
+  const handleRemoveItem = (index: number) => {
+    if (items.length <= 1) return;
+    setItems(items.filter((_, i) => i !== index));
+  };
+
+  const handleSelectPredefinedItem = (index: number, item: Item) => {
+    const updated = [...items];
+    updated[index] = {
+      ...updated[index],
+      item_name: item.item_name,
+      sku_code: item.sku_code || "",
+      unit_price: item.price || 0,
     };
     setItems(updated);
   };
@@ -97,8 +119,10 @@ export function usePurchaseOrderFormLogic({
     newIds.sort((a, b) => {
       const staffA = availableStaff.find((s) => s.id === a);
       const staffB = availableStaff.find((s) => s.id === b);
+      const rankA = (staffA?.rank as RankType) || "사원";
+      const rankB = (staffB?.rank as RankType) || "사원";
       return (
-        RankWeight[staffA?.rank || "사원"] - RankWeight[staffB?.rank || "사원"]
+        (RankWeight[rankA] ?? 10) - (RankWeight[rankB] ?? 10)
       );
     });
     setSelectedApproverIds(newIds);

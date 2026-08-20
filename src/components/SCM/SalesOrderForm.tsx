@@ -18,7 +18,7 @@ interface SalesOrderFormProps {
 
 export default function SalesOrderForm({ clients, estimates, onCreate, onClose }: SalesOrderFormProps) {
     const { t, formatCurrency } = useLanguage();
-  const { appUser } = { appUser: null, ...useAuth() }
+  const { appUser } = useAuth()
   const [selectedClientId, setSelectedClientId] = useState("")
   const [selectedEstimateId, setSelectedEstimateId] = useState("NONE")
   const [deliveryDate, setDeliveryDate] = useState("")

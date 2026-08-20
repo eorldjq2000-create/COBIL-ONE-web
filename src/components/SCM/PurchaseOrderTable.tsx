@@ -26,7 +26,7 @@ export default function PurchaseOrderTable({
   onReserve,
 }: PurchaseOrderTableProps) {
   const { t } = useLanguage()
-  const { appUser } = { appUser: null, ...useAuth() }
+  const { appUser } = useAuth()
   const [selectedPO, setSelectedPO] = useState<PurchaseOrder | null>(null)
   const [items, setItems] = useState<POItem[]>([])
   const [loading, setLoading] = useState(false)

@@ -22,7 +22,7 @@ export default function GeneralLedgerFrame() {
   const [selectedAccountCode, setSelectedAccountCode] = useState<string>('');
 
   const { isLoading, accounts, ledgerData } = useGeneralLedger(
-    appUser?.company_code,
+    appUser?.company_code ?? undefined,
     startDate,
     endDate,
     isRecentWeek,

@@ -164,7 +164,7 @@ export default function QcContent() {
 
       <QcCoaModal
         coaModalOrder={coaModalOrder}
-        company_code={appUser?.company_code}
+        company_code={appUser?.company_code ?? undefined}
         onClose={() => setCoaModalOrder(null)}
         onPrint={handlePrintCOA}
       />

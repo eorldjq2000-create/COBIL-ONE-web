@@ -60,7 +60,7 @@ export default function StaffManagement() {
       {/* 회사 식별 코드 및 지점 개설 제어부 */}
       {isManagerOrAbove && (
         <CompanyCodeCard
-          company_code={appUser?.company_code}
+          company_code={appUser?.company_code ?? undefined}
           isDirectorOrAbove={isDirectorOrAbove}
           onOpenBranchModal={() => setShowBranchModal(true)}
           onCopyCompanyCode={copyCompanyCode}
@@ -72,7 +72,7 @@ export default function StaffManagement() {
         <TransferAlertBanner
           transfers={transfers}
           isDirectorOrAbove={isDirectorOrAbove}
-          userBranch={appUser?.branch}
+          userBranch={appUser?.branch ?? undefined}
           onAcceptTransfer={handleAcceptTransfer}
           onRejectTransfer={handleRejectTransfer}
         />

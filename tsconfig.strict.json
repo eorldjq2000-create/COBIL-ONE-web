@@ -10,12 +10,6 @@
     "alwaysStrict": true
   },
   "include": [
-    "src/types/**/*",
-    "src/lib/**/*",
-    "src/services/**/*",
-    "src/utils/**/*",
-    "src/app/api/**/*",
-    "src/hooks/**/*",
-    "src/contexts/**/*"
+    "src/**/*"
   ]
 }

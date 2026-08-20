@@ -107,7 +107,7 @@ export default function ExpenseCalendarTab() {
         isHQAuth={!!isHQAuth}
         branches={branches}
         defaultBranch={activeBranch !== '전체' ? activeBranch : '본사'}
-        appUserBranch={appUser?.branch}
+        appUserBranch={appUser?.branch ?? undefined}
       />
     </div>
   );

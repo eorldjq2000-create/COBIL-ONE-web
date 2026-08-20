@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { db } from '@/lib/firebase';
 import { collection, query, where, getDocs } from 'firebase/firestore';
-import { RankWeight } from '@/contexts/AuthContext';
+import { RankWeight, type RankType } from '@/constants/rankWeight';
 
 export function useApprovalFormData(isOpen: boolean, appUser: any) {
   const [availableStaff, setAvailableStaff] = useState<any[]>([]);
@@ -17,8 +17,10 @@ export function useApprovalFormData(isOpen: boolean, appUser: any) {
         const snap = await getDocs(q);
         const staff = snap.docs.map(d => ({ id: d.id, ...d.data() } as any)).filter((s: any) => {
           if (s.id === appUser.uid) return false;
-          const isHQAdmin = RankWeight[s.rank || '사원'] >= 50 || s.role === 'master';
-          const isSameBranchHigherRank = s.branch === appUser.branch && RankWeight[s.rank || '사원'] >= RankWeight[appUser.rank || '사원'];
+          const sRank = (s.rank as RankType) || '사원';
+          const uRank = (appUser.rank as RankType) || '사원';
+          const isHQAdmin = (RankWeight[sRank] ?? 10) >= 50 || s.role === 'master';
+          const isSameBranchHigherRank = s.branch === appUser.branch && (RankWeight[sRank] ?? 10) >= (RankWeight[uRank] ?? 10);
           return isHQAdmin || isSameBranchHigherRank;
         });
         setAvailableStaff(staff);
@@ -28,7 +30,9 @@ export function useApprovalFormData(isOpen: boolean, appUser: any) {
         defaultIds.sort((a, b) => {
           const staffA = staff.find((s: any) => s.id === a);
           const staffB = staff.find((s: any) => s.id === b);
-          return RankWeight[staffA?.rank || '사원'] - RankWeight[staffB?.rank || '사원'];
+          const rankA = (staffA?.rank as RankType) || '사원';
+          const rankB = (staffB?.rank as RankType) || '사원';
+          return (RankWeight[rankA] ?? 10) - (RankWeight[rankB] ?? 10);
         });
         setSelectedApproverIds(defaultIds);
       } catch (err) {
@@ -44,7 +48,9 @@ export function useApprovalFormData(isOpen: boolean, appUser: any) {
     newIds.sort((a, b) => {
       const staffA = availableStaff.find(s => s.id === a);
       const staffB = availableStaff.find(s => s.id === b);
-      return RankWeight[staffA?.rank || '사원'] - RankWeight[staffB?.rank || '사원'];
+      const rankA = (staffA?.rank as RankType) || '사원';
+      const rankB = (staffB?.rank as RankType) || '사원';
+      return (RankWeight[rankA] ?? 10) - (RankWeight[rankB] ?? 10);
     });
     setSelectedApproverIds(newIds);
   };

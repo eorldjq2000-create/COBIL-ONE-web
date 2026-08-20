@@ -37,14 +37,15 @@ export function MobileStockInOutModal({ isOpen, onClose }: QuickModalProps) {
   const [isScannerOpen, setIsScannerOpen] = useState(false);
 
   useEffect(() => {
-    if (!isOpen || !appUser?.company_code) return;
+    const cc = appUser?.company_code;
+    if (!isOpen || !cc) return;
 
     let isMounted = true;
     const fetchWarehouses = async () => {
       setLoadingWarehouses(true);
       try {
         const q = query(
-          collection(db, "Companies", appUser.company_code, "Inventory_Lists"),
+          collection(db, "Companies", cc, "Inventory_Lists"),
           where("is_deleted", "==", false)
         );
         const snap = await getDocs(q);

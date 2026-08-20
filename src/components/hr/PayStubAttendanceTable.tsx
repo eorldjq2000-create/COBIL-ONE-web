@@ -51,7 +51,7 @@ export default function PayStubAttendanceTable({
                 <input 
                   type="number" 
                   value={editValues.workingDays} 
-                  onChange={e => setEditValues(p => ({ ...p, workingDays: Number(e.target.value) }))} 
+                  onChange={e => setEditValues((p: any) => ({ ...p, workingDays: Number(e.target.value) }))} 
                   className="w-16 text-center bg-transparent outline-none font-bold border-b border-gray-300" 
                 />{t('일')}</div>
             ) : (
@@ -65,7 +65,7 @@ export default function PayStubAttendanceTable({
                   type="number" 
                   step="0.1" 
                   value={editValues.totalWorkingHours} 
-                  onChange={e => setEditValues(p => ({ ...p, totalWorkingHours: Number(e.target.value) }))} 
+                  onChange={e => setEditValues((p: any) => ({ ...p, totalWorkingHours: Number(e.target.value) }))} 
                   className="w-16 text-center bg-transparent outline-none font-bold border-b border-gray-300" 
                 />{t('시간')}</div>
             ) : (
@@ -155,7 +155,7 @@ export default function PayStubAttendanceTable({
                 <input 
                   type="number" 
                   value={editValues.dependents} 
-                  onChange={e => setEditValues(p => ({ ...p, dependents: Number(e.target.value) }))} 
+                  onChange={e => setEditValues((p: any) => ({ ...p, dependents: Number(e.target.value) }))} 
                   className="w-12 text-center bg-transparent outline-none font-bold border-b border-gray-300" 
                 />{t('명')}</div>
             ) : (

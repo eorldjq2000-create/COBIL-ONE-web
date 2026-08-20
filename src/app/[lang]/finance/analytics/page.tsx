@@ -23,7 +23,7 @@ export default function FinanceAnalyticsPage() {
   const { t, formatCurrency } = useLanguage();
   const { appUser } = useAuth();
   const { data: valuation, isLoading: isValuationLoading } = useInventoryValuation({
-    company_code: appUser?.company_code,
+    company_code: appUser?.company_code ?? undefined,
     branchName: appUser?.branch || "전체",
     isExecutive: true
   });

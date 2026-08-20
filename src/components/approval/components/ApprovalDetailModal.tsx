@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, FastForward } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { RankWeight } from '@/contexts/AuthContext';
+import { RankWeight, type RankType } from '@/constants/rankWeight';
 import { toast } from 'sonner';
 import WorkflowApprovalStampBox from '@/components/workflow/WorkflowApprovalStampBox';
 import ApprovalCommentHistory from './ApprovalCommentHistory';
@@ -40,8 +40,9 @@ export default function ApprovalDetailModal({
   
   const currentStepUid = selectedDoc?.approval_line?.[selectedDoc.current_step_index]?.uid;
   const isMyTurn = currentStepUid === appUser?.uid;
-  const isBranchManager = (appUser?.rank === '지점장' || RankWeight[appUser?.rank || '사원'] >= 50) && appUser?.branch === selectedDoc?.branch;
-  const isHQAdmin = RankWeight[appUser?.rank || '사원'] >= 50 || appUser?.role === 'master';
+  const uRank = (appUser?.rank as RankType) || '사원';
+  const isBranchManager = (appUser?.rank === '지점장' || (RankWeight[uRank] ?? 10) >= 50) && appUser?.branch === selectedDoc?.branch;
+  const isHQAdmin = (RankWeight[uRank] ?? 10) >= 50 || appUser?.role === 'master';
   const hoursPending = selectedDoc?.pending_since ? (Date.now() - new Date(selectedDoc.pending_since).getTime()) / 3600000 : 0;
   const isTimeout = hoursPending >= 24;
   

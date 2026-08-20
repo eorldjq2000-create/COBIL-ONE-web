@@ -28,7 +28,7 @@ export default function AnalyticsAreaChart({ dailyTrend }: AnalyticsAreaChartPro
         <XAxis dataKey="day" stroke="#888888" fontSize={11} />
         <YAxis stroke="#888888" fontSize={12} tickFormatter={(v) => `₩${(v / 1000000).toFixed(0)}M`} />
         <Tooltip
-          formatter={(value: number, name: string) => [`₩${Number(value).toLocaleString()}`, name === 'revenue' ? t('누적 매출') : t('누적 지출')]}
+          formatter={(value: any, name: any) => [`₩${Number(value || 0).toLocaleString()}`, name === 'revenue' ? t('누적 매출') : t('누적 지출')]}
         />
         <Area type="monotone" dataKey="revenue" name="revenue" stroke="#6366f1" strokeWidth={2} fill="url(#revGrad)" />
         <Area type="monotone" dataKey="expense" name="expense" stroke="#f43f5e" strokeWidth={2} fill="url(#expGrad)" />
