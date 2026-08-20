@@ -13,8 +13,8 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { ManualModuleKey } from "./SlideOverManualDrawer";
 
 export interface TourStep {
-  targetId?: string; // DOM 요소 id
-  targetSelector?: string; // CSS selector
+  targetId?: string;
+  targetSelector?: string;
   title: string;
   description: string;
   moduleKey?: ManualModuleKey;
@@ -38,25 +38,40 @@ export default function InteractiveGuideTour({
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [targetRect, setTargetRect] = useState<DOMRect | null>(null);
 
-  const currentStep = steps[currentStepIndex];
+  // 투어 열릴 때 인덱스 0으로 초기화
+  useEffect(() => {
+    if (isOpen) {
+      setCurrentStepIndex(0);
+      setTargetRect(null);
+    }
+  }, [isOpen, steps]);
+
+  const currentStep = steps[currentStepIndex] || steps[0];
 
   // 대상 요소 위치 계산
   useEffect(() => {
     if (!isOpen || !currentStep) return;
 
     const findTarget = () => {
-      let el: HTMLElement | null = null;
-      if (currentStep.targetId) {
-        el = document.getElementById(currentStep.targetId);
-      } else if (currentStep.targetSelector) {
-        el = document.querySelector(currentStep.targetSelector);
-      }
+      try {
+        let el: HTMLElement | null = null;
+        if (currentStep.targetId) {
+          el = document.getElementById(currentStep.targetId);
+        } else if (currentStep.targetSelector) {
+          el = document.querySelector(currentStep.targetSelector);
+        }
 
-      if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "center" });
-        const rect = el.getBoundingClientRect();
-        setTargetRect(rect);
-      } else {
+        if (el && typeof el.getBoundingClientRect === "function") {
+          if (typeof el.scrollIntoView === "function") {
+            el.scrollIntoView({ behavior: "smooth", block: "center" });
+          }
+          const rect = el.getBoundingClientRect();
+          setTargetRect(rect);
+        } else {
+          setTargetRect(null);
+        }
+      } catch (err) {
+        console.warn("[InteractiveGuideTour] Target calculation skipped:", err);
         setTargetRect(null);
       }
     };
@@ -66,52 +81,31 @@ export default function InteractiveGuideTour({
     return () => window.removeEventListener("resize", findTarget);
   }, [isOpen, currentStepIndex, currentStep]);
 
-  if (!isOpen || !currentStep) return null;
+  if (!isOpen || !currentStep || steps.length === 0) return null;
 
   const isFirst = currentStepIndex === 0;
-  const isLast = currentStepIndex === steps.length - 1;
+  const isLast = currentStepIndex >= steps.length - 1;
 
   const handleNext = () => {
     if (isLast) {
       onClose();
     } else {
-      setCurrentStepIndex(prev => prev + 1);
+      setCurrentStepIndex(prev => Math.min(prev + 1, steps.length - 1));
     }
   };
 
   const handlePrev = () => {
     if (!isFirst) {
-      setCurrentStepIndex(prev => prev - 1);
+      setCurrentStepIndex(prev => Math.max(prev - 1, 0));
     }
   };
-
-  // 키보드 단축키 (Esc: 닫기, ArrowRight/Enter: 다음, ArrowLeft: 이전)
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onClose();
-      } else if (e.key === "ArrowRight" || e.key === "Enter") {
-        e.preventDefault();
-        handleNext();
-      } else if (e.key === "ArrowLeft") {
-        e.preventDefault();
-        handlePrev();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, currentStepIndex, isLast, isFirst]);
 
   return (
     <div className="fixed inset-0 z-50 pointer-events-auto">
       {/* 1. 어두운 배경 오버레이 */}
       <div className="absolute inset-0 bg-black/65 backdrop-blur-xs transition-opacity duration-300" />
 
-      {/* 2. 대상 요소 스포트라이트 하이라이트 박스 */}
+      {/* 2. 대상 요소 스포트라이트 박스 */}
       {targetRect && (
         <div
           style={{
@@ -135,9 +129,6 @@ export default function InteractiveGuideTour({
               </span>
               <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400 font-mono">
                 STEP {currentStepIndex + 1} / {steps.length}
-              </span>
-              <span className="hidden sm:inline-block text-[10px] px-1.5 py-0.5 bg-neutral-100 dark:bg-neutral-800 text-neutral-400 rounded font-mono">
-                {t("단축키: ← / → / Esc")}
               </span>
             </div>
             <button

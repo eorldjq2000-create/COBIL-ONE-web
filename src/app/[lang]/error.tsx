@@ -1,65 +1,55 @@
 "use client";
 
 import React, { useEffect } from "react";
-import { AlertTriangle, RotateCcw, Home } from "lucide-react";
-import { useLanguage } from "@/contexts/LanguageContext";
-import { useRouter } from "next/navigation";
-import { getRouteLocale } from "@/utils/locale";
+import { AlertCircle, RotateCcw, Home } from "lucide-react";
+import Link from "next/link";
 
-interface ErrorProps {
+interface LangErrorProps {
   error: Error & { digest?: string };
   reset: () => void;
 }
 
-export default function LocalizedError({ error, reset }: ErrorProps) {
-  const { t, lang } = useLanguage();
-  const router = useRouter();
-
+export default function LangError({ error, reset }: LangErrorProps) {
   useEffect(() => {
-    console.error("[Route Error Caught]:", error);
+    console.error("[COBIL-ONE Runtime Error]:", error);
   }, [error]);
 
-  const handleGoHome = () => {
-    router.replace(`/${getRouteLocale(lang)}/dashboard`);
-  };
-
   return (
-    <main className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-center">
-      <div className="w-16 h-16 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-850 flex items-center justify-center mb-6 text-rose-600 dark:text-rose-400 shadow-sm animate-pulse">
-        <AlertTriangle className="w-8 h-8" />
+    <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-center">
+      <div className="w-16 h-16 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 flex items-center justify-center mb-6 text-rose-600 dark:text-rose-400 shadow-sm animate-pulse">
+        <AlertCircle className="w-8 h-8" />
       </div>
 
-      <h1 className="text-2xl font-bold text-neutral-900 dark:text-neutral-50 mb-2">
-        {t("오류가 발생했습니다")}
-      </h1>
+      <h2 className="text-2xl font-bold text-neutral-900 dark:text-white mb-2">
+        화면을 불러오는 중 오류가 발생했습니다
+      </h2>
 
       <p className="text-sm text-neutral-500 dark:text-neutral-400 max-w-md mb-6 leading-relaxed">
-        {t("페이지를 불러오는 도중 예기치 못한 문제가 발생했습니다. 다시 시도하거나 대시보드로 이동해 주세요.")}
+        일시적인 통신 오류이거나 데이터 처리 중 문제가 발생했습니다. 다시 시도하시거나 메인 대시보드로 이동해 주세요.
       </p>
 
       {error.digest && (
         <div className="mb-6 px-3 py-1.5 rounded-lg bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-xs font-mono text-neutral-400">
-          Code: {error.digest}
+          오류 코드: {error.digest}
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-center gap-3">
+      <div className="flex items-center gap-3">
         <button
           onClick={() => reset()}
-          className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm transition-colors shadow-sm flex items-center gap-2 cursor-pointer"
+          className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm transition-colors shadow-sm flex items-center gap-2"
         >
           <RotateCcw className="w-4 h-4" />
-          {t("다시 시도")}
+          다시 시도
         </button>
-
-        <button
-          onClick={handleGoHome}
-          className="px-5 py-2.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-200 font-semibold text-sm transition-colors flex items-center gap-2 cursor-pointer"
+        <Link
+          href="/ko"
+          className="px-5 py-2.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-200 font-semibold text-sm transition-colors flex items-center gap-2"
         >
           <Home className="w-4 h-4" />
-          {t("대시보드로 이동")}
-        </button>
+          대시보드로 이동
+        </Link>
       </div>
-    </main>
+    </div>
   );
 }
