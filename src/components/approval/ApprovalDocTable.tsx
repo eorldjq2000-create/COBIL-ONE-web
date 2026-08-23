@@ -8,6 +8,8 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import ApprovalLineBadges from './components/ApprovalLineBadges';
 import ApprovalDetailModal from './components/ApprovalDetailModal';
 
+import { ApprovalPolicyConfig } from '@/types/approvalPolicy';
+
 interface ApprovalDocTableProps {
   filteredDocs: any[];
   loading: boolean;
@@ -18,6 +20,7 @@ interface ApprovalDocTableProps {
   onProcess: (id: string, action: "APPROVED" | "REJECTED", signatureDataUrl?: string) => Promise<void>;
   onReserve: (id: string) => Promise<void>;
   appUser: any;
+  policy?: ApprovalPolicyConfig;
 }
 
 export default function ApprovalDocTable({
@@ -29,7 +32,8 @@ export default function ApprovalDocTable({
   setComment,
   onProcess,
   onReserve,
-  appUser
+  appUser,
+  policy
 }: ApprovalDocTableProps) {
   const { t, formatCurrency } = useLanguage();
   const [mounted, setMounted] = useState(false);
@@ -133,6 +137,7 @@ export default function ApprovalDocTable({
           onProcess={onProcess}
           onReserve={onReserve}
           appUser={appUser}
+          policy={policy}
         />
       )}
     </div>

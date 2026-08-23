@@ -9,6 +9,8 @@ import ApprovalFormModal from '@/components/approval/ApprovalFormModal';
 import ApprovalAiBriefingCard from '@/components/approval/ApprovalAiBriefingCard';
 import ApprovalTimelineWidget from '@/components/approval/ApprovalTimelineWidget';
 import ApprovalFormManage from '@/components/approval/ApprovalFormManage';
+import ApprovalPolicyManage from '@/components/approval/policy/ApprovalPolicyManage';
+import { useApprovalPolicy } from '@/hooks/useApprovalPolicy';
 import { ApprovalKpiCards } from '@/components/approval/ApprovalKpiCards';
 import { FileText, Plus, Sparkles, BookOpen } from "lucide-react";
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -58,6 +60,8 @@ export function ApprovalClientWrapper() {
       },
     ]);
   };
+
+  const { policy } = useApprovalPolicy();
 
   return (
     <div className="p-4 md:p-6 w-full max-w-7xl mx-auto space-y-6">
@@ -124,35 +128,17 @@ export function ApprovalClientWrapper() {
       {selectedDoc && (
         <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-4 shadow-sm">
           <ApprovalTimelineWidget
-            steps={
-              Array.isArray(selectedDoc.approval_line) && selectedDoc.approval_line.length > 0
-                ? selectedDoc.approval_line.map((s, idx) => ({
-                    step: s.step || idx + 1,
-                    approver_name: s.approver_name || s.name || "결재자",
-                    approver_rank: s.role || "",
-                    status: (s.status === "APPROVED" || s.status === "REJECTED") ? (s.status as "APPROVED" | "REJECTED") : "PENDING",
-                    processed_at: s.acted_at || "",
-                    comment: s.comment || ""
-                  }))
-                : [
-                    {
-                      step: 1,
-                      approver_name: String(selectedDoc.approver_name || "최고관리자"),
-                      status: selectedDoc.status === "APPROVED" ? "APPROVED" : selectedDoc.status === "REJECTED" ? "REJECTED" : "PENDING",
-                      processed_at: String(selectedDoc.processed_at || ""),
-                      comment: String(selectedDoc.approver_comment || "")
-                    }
-                  ]
-            }
+            steps={Array.isArray(selectedDoc.approval_line) ? selectedDoc.approval_line.map((s: any, idx: number) => ({
+              step: s.step || idx + 1,
+              approver_name: s.approver_name || s.name || "결재자",
+              approver_rank: s.rank || s.role || "사원",
+              status: s.status === "APPROVED" || s.status === "REJECTED" ? s.status : "PENDING",
+              processed_at: s.actedAt || s.approved_at || "",
+              comment: s.comment || ""
+            })) : []}
             currentStepIndex={selectedDoc.current_step_index || 0}
             drafterName={String(selectedDoc.requester_name || selectedDoc.employee_name || selectedDoc.drafter_name || "")}
-            created_at={
-              typeof selectedDoc.created_at === 'string'
-                ? selectedDoc.created_at
-                : selectedDoc.created_at && typeof selectedDoc.created_at === 'object' && 'toDate' in selectedDoc.created_at && typeof selectedDoc.created_at.toDate === 'function'
-                ? selectedDoc.created_at.toDate().toISOString()
-                : ""
-            }
+            created_at={typeof selectedDoc.created_at === 'string' ? selectedDoc.created_at : selectedDoc.created_at?.toDate?.()?.toISOString?.() || ""}
           />
         </div>
       )}
@@ -168,6 +154,8 @@ export function ApprovalClientWrapper() {
         />
         {activeCategory === 'form_manage' ? (
           <ApprovalFormManage />
+        ) : activeCategory === 'policy_settings' ? (
+          <ApprovalPolicyManage />
         ) : (
           <ApprovalDocTable
             filteredDocs={filteredDocs}
@@ -179,6 +167,7 @@ export function ApprovalClientWrapper() {
             onProcess={handleProcessDocument}
             onReserve={handleReserveDocument}
             appUser={appUser}
+            policy={policy}
           />
         )}
       </div>

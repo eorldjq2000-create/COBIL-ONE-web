@@ -91,7 +91,8 @@ export function useApprovalFormSubmit({
           leave_hours: finalHours,
           title: `${appUser?.user_name || '기안자'} 휴가 신청 (${selectedLeaveLabel})`,
           content: `유형: ${selectedLeaveLabel}\n기간: ${startDate} ~ ${isAnnualHour ? startDate : (endDate || startDate)}\n사용 시간: ${finalHours}시간\n사유: ${reason}`,
-          amount: null
+          amount: null,
+          requester_stamp_url: appUser?.stamp_url || null
         }, approvalLine);
       } else {
         if (!title.trim()) {
@@ -110,7 +111,8 @@ export function useApprovalFormSubmit({
           leave_type: null,
           start_date: '',
           end_date: '',
-          reason: ''
+          reason: '',
+          requester_stamp_url: appUser?.stamp_url || null
         }, approvalLine);
       }
       onClose();

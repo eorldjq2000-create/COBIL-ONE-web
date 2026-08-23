@@ -103,10 +103,11 @@ export default function ApprovalSidebar({
       ]
     },
     {
-      title: t('app.menuManage') || "관리",
+      title: t('app.menuManage') || "관리 & 설정",
       icon: Settings,
       items: [
-        { id: "form_manage" as ApprovalCategory, label: t('app.lblManageForms') || "결재 양식 관리" }
+        { id: "form_manage" as ApprovalCategory, label: t('app.lblManageForms') || "결재 양식 관리" },
+        { id: "policy_settings" as ApprovalCategory, label: t('결재 승인 정책 설정') || "결재 승인 정책 설정" }
       ]
     }
   ];

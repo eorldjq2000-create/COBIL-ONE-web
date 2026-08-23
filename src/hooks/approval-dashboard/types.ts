@@ -9,7 +9,8 @@ export type ApprovalCategory =
   | "my_temp"          // 임시 저장
   | "all_docs"         // 전체 문서
   | "ref_docs"         // 참조 문서
-  | "form_manage";     // 결재 양식 관리
+  | "form_manage"      // 결재 양식 관리
+  | "policy_settings"; // 결재 정책 설정
 
 export interface ApprovalStepItem {
   step: number;
@@ -21,6 +22,7 @@ export interface ApprovalStepItem {
   approver_uid?: string;
   comment?: string;
   acted_at?: string;
+  stamp_url?: string;
 }
 
 export interface ApprovalDocItem {

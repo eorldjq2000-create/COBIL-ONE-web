@@ -2,6 +2,14 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { FinanceService } from '../finance.service';
 import { resolveApproverAuth } from './approvalAuth';
+import { ApprovalPolicyConfig, DEFAULT_APPROVAL_POLICY } from '@/types/approvalPolicy';
+
+function isSignatureRequired(policy: ApprovalPolicyConfig, docType: string, amount: number): boolean {
+  const effectiveMode = policy.form_policies?.[docType] || policy.signPolicyMode;
+  if (effectiveMode === 'SIGNATURE_REQUIRED') return true;
+  if (effectiveMode === 'AMOUNT_THRESHOLD') return amount >= policy.thresholdAmount;
+  return false; // FLEXIBLE, STAMP_ONLY는 서명 강제 없음
+}
 
 /**
  * 결재 승인/반려/예약 처리 및 알림 생성 (단일 트랜잭션)
@@ -28,6 +36,19 @@ export async function processApprovalRequest(
     const data = docSnap.data()!;
     if (action !== 'RESERVE' && data.status !== 'PENDING' && data.status !== 'IN_PROGRESS') {
       throw new Error('이미 처리 완료된 결재 문서입니다.');
+    }
+
+    const policyRef = db.collection('Companies').doc(company_code).collection('Settings').doc('approval_policy');
+    const policySnap = await t.get(policyRef);
+    const policy: ApprovalPolicyConfig = policySnap.exists
+      ? { ...DEFAULT_APPROVAL_POLICY, ...(policySnap.data() as ApprovalPolicyConfig) }
+      : DEFAULT_APPROVAL_POLICY;
+
+    const docType = data.doc_type || data.type || '';
+    const docAmount = Number(data.amount || data.total_amount || 0);
+
+    if (action === 'APPROVED' && isSignatureRequired(policy, docType, docAmount) && !signatureDataUrl) {
+      throw new Error('이 결재 문서는 회사 정책상 자필 서명이 필수입니다. 서명 후 다시 시도해주세요.');
     }
 
     if (targetCol === 'Workflow_Docs') {

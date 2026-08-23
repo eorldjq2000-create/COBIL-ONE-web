@@ -19,6 +19,7 @@ export function useApprovalDashboard() {
   const { appUser } = useAuth();
   const { isDemoMode } = useFeatureFlags();
   const [allDocs, setAllDocs] = useState<ApprovalDocItem[]>([]);
+  const [demoDocs, setDemoDocs] = useState<ApprovalDocItem[]>(DEMO_APPROVAL_DOCS);
   const [loading, setLoading] = useState(true);
   const searchParams = useSearchParams();
   const router = useLocalizedRouter();
@@ -78,6 +79,27 @@ export function useApprovalDashboard() {
   const handleProcessDocument = async (id: string, action: "APPROVED" | "REJECTED", signatureDataUrl?: string) => {
     const success = await processApprovalDocAction(id, action, comment, allDocs, appUser, signatureDataUrl);
     if (success) {
+      if (id.startsWith('demo-') || demoDocs.some(d => d.id === id)) {
+        setDemoDocs(prev => prev.map(doc => {
+          if (doc.id === id) {
+            const updatedLine = doc.approval_line ? [...doc.approval_line] : [];
+            const stepIdx = doc.current_step_index || 0;
+            if (updatedLine[stepIdx]) {
+              updatedLine[stepIdx] = {
+                ...updatedLine[stepIdx],
+                status: action,
+                stamp_url: signatureDataUrl || (appUser as any)?.stamp_url
+              };
+            }
+            return {
+              ...doc,
+              status: action,
+              approval_line: updatedLine
+            };
+          }
+          return doc;
+        }));
+      }
       setSelectedDoc(null);
       setComment("");
       loadAll();
@@ -85,6 +107,23 @@ export function useApprovalDashboard() {
   };
 
   const { getFilteredList, counts } = computeApprovalCategories(allDocs, appUser);
+
+  const getFilteredDemoDocs = (cat: ApprovalCategory) => {
+    if (!isDemoMode) return [];
+    switch (cat) {
+      case "pending":
+        return demoDocs.filter(d => d.status === "PENDING");
+      case "processed":
+      case "my_completed":
+        return demoDocs.filter(d => d.status === "APPROVED");
+      case "my_rejected":
+        return demoDocs.filter(d => d.status === "REJECTED");
+      case "all_docs":
+        return demoDocs;
+      default:
+        return demoDocs;
+    }
+  };
 
   return {
     loading,
@@ -99,9 +138,14 @@ export function useApprovalDashboard() {
     comment,
     setComment,
     filteredDocs: isDemoMode
-      ? [...DEMO_APPROVAL_DOCS, ...getFilteredList(activeCategory)]
+      ? [...getFilteredDemoDocs(activeCategory), ...getFilteredList(activeCategory)]
       : getFilteredList(activeCategory),
-    counts,
+    counts: {
+      pending: counts.pending + (isDemoMode ? demoDocs.filter(d => d.status === "PENDING").length : 0),
+      processed: counts.processed + (isDemoMode ? demoDocs.filter(d => d.status === "APPROVED").length : 0),
+      my_progress: counts.my_progress + (isDemoMode ? demoDocs.filter(d => d.status === "PENDING").length : 0),
+      all_docs: counts.all_docs + (isDemoMode ? demoDocs.length : 0)
+    },
 
     handleCreateDocument,
     handleProcessDocument,

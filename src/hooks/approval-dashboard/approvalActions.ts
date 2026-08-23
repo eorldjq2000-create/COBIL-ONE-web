@@ -92,10 +92,23 @@ export async function createApprovalDocAction(formData: ApprovalFormData, approv
   }
 }
 
+import { DEMO_APPROVAL_DOCS } from "@/lib/demoData";
+
 export async function reserveApprovalDocAction(id: string, allDocs: ApprovalDocItem[], appUser: AppUser | null): Promise<boolean> {
-  if (!appUser?.company_code) return false;
+  if (id.startsWith('demo-') || DEMO_APPROVAL_DOCS.some(d => d.id === id)) {
+    toast.success("결재 예약이 완료되었습니다. 내 차례가 오면 자동 승인됩니다. (데모 체험)");
+    return true;
+  }
+
+  if (!appUser?.company_code) {
+    toast.error("로그인 정보 또는 회사 코드를 확인할 수 없습니다.");
+    return false;
+  }
   const target = allDocs.find(d => d.id === id);
-  if (!target) return false;
+  if (!target) {
+    toast.error("해당 결재 문서를 찾을 수 없습니다.");
+    return false;
+  }
 
   try {
     const res = await fetch("/api/approval/approve", {
@@ -128,9 +141,32 @@ export async function processApprovalDocAction(
   appUser: AppUser | null,
   signatureDataUrl?: string
 ): Promise<boolean> {
-  if (!appUser?.company_code) return false;
+  const isDemo = id.startsWith('demo-') || DEMO_APPROVAL_DOCS.some(d => d.id === id);
+  if (isDemo) {
+    const demoTarget = DEMO_APPROVAL_DOCS.find(d => d.id === id) || allDocs.find(d => d.id === id);
+    if (demoTarget) {
+      demoTarget.status = action;
+      if (demoTarget.approval_line && demoTarget.approval_line.length > 0) {
+        const stepIdx = demoTarget.current_step_index || 0;
+        if (demoTarget.approval_line[stepIdx]) {
+          demoTarget.approval_line[stepIdx].status = action;
+          (demoTarget.approval_line[stepIdx] as any).stamp_url = signatureDataUrl || (appUser as any)?.stamp_url;
+        }
+      }
+    }
+    toast.success(action === "APPROVED" ? "✅ 결재 승인이 완료되었습니다. (데모 체험)" : "❌ 결재가 반려되었습니다. (데모 체험)");
+    return true;
+  }
+
+  if (!appUser?.company_code) {
+    toast.error("로그인 정보 또는 회사 코드를 확인할 수 없습니다.");
+    return false;
+  }
   const target = allDocs.find(d => d.id === id);
-  if (!target) return false;
+  if (!target) {
+    toast.error("해당 결재 문서를 찾을 수 없습니다.");
+    return false;
+  }
 
   const collectionName = target._originalCollection || "Approvals";
   const line = [...(target.approval_line || [])];

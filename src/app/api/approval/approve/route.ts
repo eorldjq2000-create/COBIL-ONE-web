@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ...result, success: true }, { status: 200 });
   } catch (error: any) {
     console.error("Approval API Error:", error);
-    if (error.message === '결재 권한이 없습니다.' || error.message === '이미 처리된 결재입니다.' || error.message === '이미 처리 완료된 결재 문서입니다.' || error.message === '결재 문서를 찾을 수 없습니다.') {
+    if (error.message === '결재 권한이 없습니다.' || error.message === '이미 처리된 결재입니다.' || error.message === '이미 처리 완료된 결재 문서입니다.' || error.message === '결재 문서를 찾을 수 없습니다.' || error.message === '이 결재 문서는 회사 정책상 자필 서명이 필수입니다. 서명 후 다시 시도해주세요.') {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
     if (error.message === 'Unauthorized') {
