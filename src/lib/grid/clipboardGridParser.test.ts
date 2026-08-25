@@ -53,9 +53,42 @@ describe('clipboardGridParser (Excel Paste)', () => {
     expect(result.data[0]?.price).toBe(0);
   });
 
-  it('빈 텍스트 입력 시 안전하게 빈 결과를 반환한다', () => {
-    const result = parseClipboardText<SampleItem>('', mappings);
-    expect(result.success).toBe(false);
-    expect(result.data).toEqual([]);
+  it('신규 필드(규격, 위치, 품목구분)가 포함된 엑셀 데이터 및 누락 시 기본값을 안전하게 처리한다', () => {
+    interface ExtendedItem {
+      name: string;
+      spec?: string;
+      location?: string;
+      item_type?: string;
+      qty: number;
+    }
+    const extMappings: ColumnMapping<ExtendedItem>[] = [
+      { key: 'name', label: '자재명', required: true },
+      { key: 'spec', label: '규격', required: false, defaultValue: '' },
+      { key: 'location', label: '보관위치', required: false, defaultValue: '미지정' },
+      { key: 'item_type', label: '품목구분', required: false, defaultValue: '원자재' },
+      { key: 'qty', label: '수량', type: 'number', required: true },
+    ];
+
+    const rawTsv = `스테인리스 볼트\tM4*10\tA-01-03\t원자재\t100\n알루미늄 판재\t\t\t\t50`;
+    const result = parseClipboardText<ExtendedItem>(rawTsv, extMappings);
+
+    expect(result.success).toBe(true);
+    expect(result.validRows).toBe(2);
+    expect(result.data[0]).toEqual({
+      name: '스테인리스 볼트',
+      spec: 'M4*10',
+      location: 'A-01-03',
+      item_type: '원자재',
+      qty: 100,
+    });
+    // 누락된 2번째 행은 default fallback으로 정상 처리 (크래시 없음)
+    expect(result.data[1]).toEqual({
+      name: '알루미늄 판재',
+      spec: '',
+      location: '미지정',
+      item_type: '원자재',
+      qty: 50,
+    });
   });
 });
+

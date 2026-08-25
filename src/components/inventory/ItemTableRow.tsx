@@ -86,6 +86,21 @@ export default function ItemTableRow({
       </td>
       <td className="py-3 px-4">
         <div className="font-bold text-neutral-900 dark:text-neutral-100">{item.item_name}</div>
+        {(item.spec || item.location || item.item_type) && (
+          <div className="flex items-center flex-wrap gap-1.5 mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
+            {item.item_type && (
+              <span className="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 text-[10px] font-semibold text-neutral-600 dark:text-neutral-300 border border-neutral-200 dark:border-neutral-700">
+                {item.item_type}
+              </span>
+            )}
+            {item.spec && <span className="font-medium text-neutral-600 dark:text-neutral-300">{item.spec}</span>}
+            {item.location && (
+              <span className="inline-flex items-center gap-0.5 text-blue-600 dark:text-blue-400 font-medium">
+                📍 {item.location}
+              </span>
+            )}
+          </div>
+        )}
       </td>
 
       <ItemTableRowEditableCells

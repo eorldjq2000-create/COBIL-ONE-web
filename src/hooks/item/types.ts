@@ -8,6 +8,9 @@ export interface Item {
   safety_stock: number;
   status: string;
   updated_at: any;
+  spec?: string;
+  location?: string;
+  item_type?: string;
   expiration_date?: string;
   target_client?: string;
   max_stock?: number;

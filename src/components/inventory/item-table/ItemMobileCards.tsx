@@ -39,6 +39,17 @@ export function ItemMobileCards({
             }
           >
             <div className="space-y-2 text-sm">
+              {(item.spec || item.location || item.item_type) && (
+                <div className="flex items-center flex-wrap gap-1.5 pb-1 border-b border-neutral-100 dark:border-neutral-800 text-[11px] text-neutral-500">
+                  {item.item_type && (
+                    <span className="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 font-semibold text-neutral-600 dark:text-neutral-300">
+                      {item.item_type}
+                    </span>
+                  )}
+                  {item.spec && <span>{item.spec}</span>}
+                  {item.location && <span className="text-blue-500 font-medium">📍 {item.location}</span>}
+                </div>
+              )}
               <div className="flex justify-between items-center text-neutral-600 dark:text-neutral-300">
                 <span>{t('보유 수량')}</span>
                 <span className="font-extrabold text-base text-blue-600 dark:text-blue-400 font-mono">

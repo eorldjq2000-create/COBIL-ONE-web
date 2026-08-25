@@ -15,6 +15,14 @@ export interface ExcelInventoryRow {
   "바코드(SKU)"?: string;
   바코드?: string;
   sku_code?: string;
+  규격?: string;
+  spec?: string;
+  보관위치?: string;
+  위치?: string;
+  location?: string;
+  품목구분?: string;
+  자재유형?: string;
+  item_type?: string;
   유통기한?: string;
   expiration_date?: string;
   수량?: number | string;

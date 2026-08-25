@@ -11,6 +11,9 @@ export interface Item {
   updated_at?: string | number | { seconds?: number; toDate?: () => Date } | null;
   expiration_date?: string;
   max_stock?: number;
+  spec?: string;
+  location?: string;
+  item_type?: string;
   category?: string;
   price?: number;
   is_deleted?: boolean;

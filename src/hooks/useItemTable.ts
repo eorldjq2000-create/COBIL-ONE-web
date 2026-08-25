@@ -8,7 +8,7 @@ import { useOfflineDispatcher } from "./useOfflineDispatcher";
 import { collection, query, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useItemTableActions } from "./item/useItemTableActions";
-export type EditableItemField = "quantity" | "safety_stock" | "max_stock" | "expiration_date" | "price" | "target_client" | "sku_code";
+export type EditableItemField = "quantity" | "safety_stock" | "max_stock" | "expiration_date" | "price" | "target_client" | "sku_code" | "spec" | "location";
 
 export function useItemTable(listId: string, folderId: string) {
   const { appUser } = useAuth();
@@ -42,6 +42,9 @@ export function useItemTable(listId: string, folderId: string) {
   const [isAddingItem, setIsAddingItem] = useState(false);
   const [newItem, setNewItem] = useState({
     item_name: "",
+    spec: "",
+    location: "",
+    item_type: "원자재",
     sku_code: "",
     quantity: 0,
     price: 0,

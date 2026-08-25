@@ -11,7 +11,7 @@ export function useItemTableActions(params: UseItemTableActionsParams) {
   const handleSaveEdit = async (item: Item, field: typeof editField, value: string) => {
       if (!company_code || !listId) return;
       const cleanVal = value.trim();
-      if (!cleanVal && field !== "expiration_date" && field !== "target_client" && field !== "sku_code") {
+      if (!cleanVal && field !== "expiration_date" && field !== "target_client" && field !== "sku_code" && field !== "spec" && field !== "location") {
         toast.error("값을 입력해주세요.");
         return;
       }
@@ -77,6 +77,9 @@ export function useItemTableActions(params: UseItemTableActionsParams) {
           listId,
           folderId,
           item_name: newItem.item_name.trim(),
+          spec: (newItem.spec || "").trim(),
+          location: (newItem.location || "").trim(),
+          item_type: (newItem.item_type || "원자재").trim(),
           sku_code: newItem.sku_code.trim(),
           quantity: newItem.quantity,
           price: newItem.price,
@@ -95,6 +98,9 @@ export function useItemTableActions(params: UseItemTableActionsParams) {
         setIsAdding(false);
         setNewItem({
           item_name: "",
+          spec: "",
+          location: "",
+          item_type: "원자재",
           sku_code: "",
           quantity: 0,
           price: 0,
