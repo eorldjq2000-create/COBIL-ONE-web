@@ -6,7 +6,7 @@ export interface UseVirtualScrollOptions {
   totalItems: number;
   itemHeight: number;
   containerHeight: number;
-  overscan?: number; // 화면 위아래 버퍼 개수
+  overscan?: number; // 화면 위아래 버퍼 개수 (기본 8개로 확장하여 안전 여백 확보)
 }
 
 export interface VirtualScrollResult {
@@ -22,7 +22,7 @@ export function calculateVirtualWindow(
   totalItems: number,
   itemHeight: number,
   containerHeight: number,
-  overscan = 5
+  overscan = 8
 ) {
   if (totalItems === 0 || containerHeight === 0 || itemHeight === 0) {
     return { startIndex: 0, endIndex: 0, totalHeight: 0, items: [] };
@@ -55,24 +55,29 @@ export function useVirtualScroll({
   totalItems,
   itemHeight,
   containerHeight,
-  overscan = 5,
+  overscan = 8,
 }: UseVirtualScrollOptions): VirtualScrollResult {
   const [scrollTop, setScrollTop] = useState(0);
-
-  const { startIndex, endIndex, totalHeight, items } = useMemo(
-    () => calculateVirtualWindow(scrollTop, totalItems, itemHeight, containerHeight, overscan),
-    [scrollTop, totalItems, itemHeight, containerHeight, overscan]
-  );
 
   const onScroll = useCallback((newScrollTop: number) => {
     setScrollTop(newScrollTop);
   }, []);
 
+  const windowResult = useMemo(() => {
+    return calculateVirtualWindow(
+      scrollTop,
+      totalItems,
+      itemHeight,
+      containerHeight,
+      overscan
+    );
+  }, [scrollTop, totalItems, itemHeight, containerHeight, overscan]);
+
   return {
-    virtualItems: items,
-    totalHeight,
-    startIndex,
-    endIndex,
+    virtualItems: windowResult.items,
+    totalHeight: windowResult.totalHeight,
+    startIndex: windowResult.startIndex,
+    endIndex: windowResult.endIndex,
     onScroll,
   };
 }

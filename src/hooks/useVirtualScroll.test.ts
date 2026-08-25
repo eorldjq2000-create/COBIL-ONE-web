@@ -1,34 +1,40 @@
 import { describe, it, expect } from 'vitest';
 import { calculateVirtualWindow } from './useVirtualScroll';
 
-describe('calculateVirtualWindow (SAP-grade Table Virtualization)', () => {
-  it('초기 스크롤(0px) 위치에서 첫 화면 인덱스를 정상 계산한다', () => {
-    const result = calculateVirtualWindow(0, 10000, 40, 400, 5);
+describe('calculateVirtualWindow (Virtual Scroll Window Calculation)', () => {
+  it('10만 개의 아이템 중 현재 뷰포트에 해당하는 슬라이스만 정확히 계산한다', () => {
+    const totalItems = 100000;
+    const itemHeight = 40; // 40px
+    const containerHeight = 400; // 10개 보임
+    const scrollTop = 4000; // 100번째 아이템 위치
+    const overscan = 8;
 
-    expect(result.totalHeight).toBe(400000);
-    expect(result.startIndex).toBe(0);
-    expect(result.endIndex).toBe(15); // 10 visible + 5 overscan
-    expect(result.items.length).toBe(15);
-    expect(result.items[0].index).toBe(0);
-    expect(result.items[0].offsetTop).toBe(0);
+    const result = calculateVirtualWindow(
+      scrollTop,
+      totalItems,
+      itemHeight,
+      containerHeight,
+      overscan
+    );
+
+    expect(result.totalHeight).toBe(4000000);
+    expect(result.startIndex).toBe(92); // 100 - 8 = 92
+    expect(result.endIndex).toBe(118); // 100 + 10 + 8 = 118
+    expect(result.items.length).toBe(26);
+    expect(result.items[0].offsetTop).toBe(92 * 40);
   });
 
-  it('4000px 스크롤 이동 시 노출 인덱스를 실시간으로 재계산한다', () => {
-    // 4000px = 100번째 아이템
-    const result = calculateVirtualWindow(4000, 10000, 40, 400, 5);
-
-    expect(result.startIndex).toBe(95); // 100 - 5
-    expect(result.endIndex).toBe(115); // 100 + 10 + 5
-    expect(result.items[0].index).toBe(95);
-    expect(result.items[0].offsetTop).toBe(95 * 40);
-  });
-
-  it('아이템이 0개일 때 안전하게 빈 배열을 반환한다', () => {
-    const result = calculateVirtualWindow(0, 0, 40, 400);
-
-    expect(result.totalHeight).toBe(0);
-    expect(result.items).toEqual([]);
+  it('아이템 수가 0개일 때 빈 결과를 안전하게 반환한다', () => {
+    const result = calculateVirtualWindow(0, 0, 40, 400, 8);
     expect(result.startIndex).toBe(0);
     expect(result.endIndex).toBe(0);
+    expect(result.totalHeight).toBe(0);
+    expect(result.items).toEqual([]);
+  });
+
+  it('스크롤이 상단(0)일 때 startIndex는 음수가 되지 않고 0을 유지한다', () => {
+    const result = calculateVirtualWindow(0, 50, 40, 400, 8);
+    expect(result.startIndex).toBe(0);
+    expect(result.endIndex).toBe(18); // 0 + 10 + 8
   });
 });
