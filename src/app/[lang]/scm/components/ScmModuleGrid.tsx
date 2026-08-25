@@ -18,12 +18,20 @@ export function ScmModuleGrid({ t }: { t: (key: string) => string }) {
 
   const scmModules = [
     {
-      title: '견적서 관리',
-      desc: '거래처 수신 견적 검토 및 승인 수주 연동',
+      title: '견적서 관리 (파이프라인)',
+      desc: '고객 견적 작성, 리비전 이력 관리 및 1클릭 수주 전환',
       icon: FileText,
-      href: '/orders/estimates',
+      href: '/orders/quotations',
       badge: '견적',
       color: 'bg-blue-50 text-blue-600 border-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-800'
+    },
+    {
+      title: '수주 및 매출 관리',
+      desc: '정식 수주 주문 승인 및 분할 출하 지시 연계',
+      icon: Boxes,
+      href: '/orders/sales-orders',
+      badge: '수주',
+      color: 'bg-purple-50 text-purple-600 border-purple-200 dark:bg-purple-900/30 dark:text-purple-400 dark:border-purple-800'
     },
     {
       title: '입고 및 검수',
@@ -34,8 +42,8 @@ export function ScmModuleGrid({ t }: { t: (key: string) => string }) {
       color: 'bg-indigo-50 text-indigo-600 border-indigo-200 dark:bg-indigo-900/30 dark:text-indigo-400 dark:border-indigo-800'
     },
     {
-      title: '출하 및 배송추적',
-      desc: 'Zone/Col 피킹 동선 최적화 및 타임라인 추적',
+      title: '출하 및 배송추적 (바코드 검수)',
+      desc: '웹캠 바코드 실시간 검수, 오출하 방지 및 거래명세표 인쇄',
       icon: Truck,
       href: '/orders/shipments',
       badge: '출하',
