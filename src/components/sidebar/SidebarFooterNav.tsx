@@ -3,6 +3,8 @@
 import React from 'react'
 import { MessageSquare, Bell, CreditCard, Settings, LogOut } from 'lucide-react'
 import { useLocalizedRouter } from '@/hooks/useLocalizedRouter'
+import { useAuth } from '@/contexts/AuthContext'
+import { isBillingAdmin } from '@/components/billing/billingAccessGuard'
 import { NavItem } from './SidebarNavItem'
 
 interface SidebarFooterNavProps {
@@ -19,6 +21,8 @@ export function SidebarFooterNav({
   t
 }: SidebarFooterNavProps) {
   const localizedRouter = useLocalizedRouter()
+  const { appUser } = useAuth()
+  const canManageBilling = isBillingAdmin(appUser)
 
   return (
     <div className="shrink-0 p-2.5 border-t-2 border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 space-y-0.5 shadow-lg">
@@ -29,7 +33,7 @@ export function SidebarFooterNav({
         <NavItem 
           href="/board/notice" 
           icon={MessageSquare} 
-          label={t('nav.companyNotice')} 
+          label={t('nav.boardNotice')} 
           pathname={pathname} 
           onClose={onClose} 
         />
@@ -47,18 +51,20 @@ export function SidebarFooterNav({
         />
       </button>
       <div className="my-1 border-t border-neutral-200 dark:border-neutral-800" />
-      <button
-        onClick={() => { localizedRouter.push('/settings/billing'); onClose(); }}
-        className="w-full text-left"
-      >
-        <NavItem 
-          href="/settings/billing" 
-          icon={CreditCard} 
-          label={t('nav.billing')} 
-          pathname={pathname} 
-          onClose={onClose} 
-        />
-      </button>
+      {canManageBilling && (
+        <button
+          onClick={() => { localizedRouter.push('/settings/billing'); onClose(); }}
+          className="w-full text-left"
+        >
+          <NavItem 
+            href="/settings/billing" 
+            icon={CreditCard} 
+            label={t('nav.billing')} 
+            pathname={pathname} 
+            onClose={onClose} 
+          />
+        </button>
+      )}
       <button
         onClick={() => { localizedRouter.push('/settings'); onClose(); }}
         className="w-full text-left"
@@ -71,12 +77,17 @@ export function SidebarFooterNav({
           onClose={onClose} 
         />
       </button>
-      <button 
+      <button
         onClick={handleLogout}
-        className="w-full flex items-center gap-3.5 px-3 py-2 rounded-xl font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors text-sm"
+        className="w-full text-left"
       >
-        <LogOut className="w-4.5 h-4.5 shrink-0" />
-        <span>{t('nav.logout')}</span>
+        <NavItem 
+          href="#" 
+          icon={LogOut} 
+          label={t('nav.logout')} 
+          pathname={pathname} 
+          onClose={onClose} 
+        />
       </button>
     </div>
   )

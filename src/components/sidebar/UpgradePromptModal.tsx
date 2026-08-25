@@ -1,8 +1,11 @@
 "use client"
 
 import React from 'react'
-import { Lock, ChevronRight, X } from 'lucide-react'
+import { Lock, ChevronRight, X, Send } from 'lucide-react'
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useAuth } from "@/contexts/AuthContext";
+import { isBillingAdmin } from "@/components/billing/billingAccessGuard";
+import { toast } from "sonner";
 
 interface UpgradePromptModalProps {
   upgradeFeature: string | null
@@ -16,9 +19,19 @@ export default function UpgradePromptModal({
   router
 }: UpgradePromptModalProps) {
   const { t } = useLanguage();
+  const { appUser } = useAuth();
+  const canManageBilling = isBillingAdmin(appUser);
+
   if (!upgradeFeature) return null
 
   const isScm = upgradeFeature.toLowerCase().includes('scm') || upgradeFeature.includes('물류');
+
+  const handleRequestToAdmin = () => {
+    toast.success(
+      t('대표자(관리자) 계정에서 모듈을 추가 결제한 후 이용해 주세요.')
+    );
+    onClose();
+  };
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
@@ -47,18 +60,28 @@ export default function UpgradePromptModal({
         </p>
 
         <div className="flex flex-col gap-2">
-          <button 
-            onClick={() => {
-              router.push('/billing')
-              onClose()
-            }}
-            className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition-colors flex items-center justify-center gap-1.5 shadow-md shadow-blue-500/10"
-          >
-            {t('구독 요금제 보러가기')}<ChevronRight className="w-4.5 h-4.5" />
-          </button>
+          {canManageBilling ? (
+            <button 
+              onClick={() => {
+                router.push('/billing')
+                onClose()
+              }}
+              className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition-colors flex items-center justify-center gap-1.5 shadow-md shadow-blue-500/10"
+            >
+              {t('구독 요금제 보러가기')}<ChevronRight className="w-4.5 h-4.5" />
+            </button>
+          ) : (
+            <button 
+              onClick={handleRequestToAdmin}
+              className="w-full py-3 bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-bold rounded-xl transition-colors flex items-center justify-center gap-2 shadow-md"
+            >
+              <Send className="w-4 h-4" />
+              {t('대표이사(관리자)에게 기능 요청하기')}
+            </button>
+          )}
           <button 
             onClick={onClose}
-            className="w-full py-3 bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 font-bold rounded-xl transition-colors text-sm"
+            className="w-full py-2.5 bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-600 dark:text-neutral-300 font-medium rounded-xl transition-colors text-sm"
           >
             {t('닫기')}
           </button>

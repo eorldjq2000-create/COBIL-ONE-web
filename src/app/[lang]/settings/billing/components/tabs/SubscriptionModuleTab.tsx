@@ -1,0 +1,141 @@
+'use client';
+
+import React from 'react';
+import { Check, Layers } from 'lucide-react';
+import type { BillingModule } from '../billingData';
+import { BillingSummaryCard } from '../BillingSummaryCard';
+
+interface SubscriptionModuleTabProps {
+  modules: BillingModule[];
+  selectedModules: Record<string, boolean>;
+  onToggleModule: (moduleId: string) => void;
+  subscriptionTotal: {
+    basePrice: number;
+    discountRate: number;
+    discountAmount: number;
+    appliedCredits: number;
+    finalPrice: number;
+  };
+  serviceCredits: number;
+  agreePenalty: boolean;
+  onAgreePenaltyChange: (val: boolean) => void;
+  onSubscribe: () => void;
+  formatCurrency: (value: number) => string;
+  t: (key: string) => string;
+}
+
+export function SubscriptionModuleTab({
+  modules,
+  selectedModules,
+  onToggleModule,
+  subscriptionTotal,
+  serviceCredits,
+  agreePenalty,
+  onAgreePenaltyChange,
+  onSubscribe,
+  formatCurrency,
+  t,
+}: SubscriptionModuleTabProps) {
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+      {/* 좌측 2칸: 모듈 선택 목록 */}
+      <div className="lg:col-span-2 space-y-4">
+        <div className="flex items-center gap-2 mb-4">
+          <Layers className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+          <h2 className="text-xl font-bold">{t('선택 가능한 ERP 모듈')}</h2>
+        </div>
+
+        {modules.map((module) => {
+          const isSelected = selectedModules[module.id];
+          return (
+            <div
+              key={module.id}
+              onClick={() => onToggleModule(module.id)}
+              className={`p-5 border-2 rounded-2xl transition-all flex items-start gap-4 ${
+                module.required
+                  ? 'opacity-90 bg-neutral-50 dark:bg-neutral-900/50 cursor-default'
+                  : 'cursor-pointer hover:border-blue-400'
+              } ${
+                isSelected
+                  ? 'border-blue-600 bg-blue-50/50 dark:bg-blue-900/10 shadow-sm'
+                  : 'border-neutral-200 dark:border-neutral-800'
+              }`}
+            >
+              <div
+                className={`mt-1 w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 transition-colors ${
+                  isSelected
+                    ? 'bg-blue-600 border-blue-600 text-white shadow-sm'
+                    : 'border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900'
+                }`}
+              >
+                {isSelected && <Check className="w-4 h-4 stroke-[3]" />}
+              </div>
+
+              <div className="flex-1">
+                <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center mb-1 gap-2">
+                  <div className="flex items-center gap-2">
+                    <div className="text-blue-600 dark:text-blue-400">{module.icon}</div>
+                    <h3 className="font-bold text-lg">
+                      {module.nameKey && t(module.nameKey) !== module.nameKey
+                        ? t(module.nameKey)
+                        : t(module.name)}
+                    </h3>
+                    {isSelected && (
+                      <span className="px-2 py-0.5 bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 rounded-md text-xs font-bold">
+                        ✓ {t('선택됨')}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                    {(module.discountRate || 0) > 0 && (
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-bold text-red-500 bg-red-50 dark:bg-red-900/20 px-2 py-0.5 rounded-full">
+                          {module.discountRate}
+                          {t('% 할인')}
+                        </span>
+                        <span className="text-sm text-neutral-400 line-through">
+                          {module.originalPrice ? formatCurrency(module.originalPrice) : ''}
+                        </span>
+                      </div>
+                    )}
+                    <span className="font-bold text-lg whitespace-nowrap">
+                      {formatCurrency(module.price)}
+                      <span className="text-sm text-neutral-500 font-normal">{t('/월')}</span>
+                    </span>
+                  </div>
+                </div>
+
+                <p className="text-sm text-neutral-500 dark:text-neutral-400">
+                  {module.descKey && t(module.descKey) !== module.descKey
+                    ? t(module.descKey)
+                    : t(module.desc)}
+                </p>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* 우측 1칸: 구독 결제 요약 카드 */}
+      <div className="sticky top-6">
+        <BillingSummaryCard
+          agreePenalty={agreePenalty}
+          aiTokenAmount={0}
+          appliedCredits={subscriptionTotal.appliedCredits}
+          basePrice={subscriptionTotal.basePrice}
+          discountAmount={subscriptionTotal.discountAmount}
+          discountRate={subscriptionTotal.discountRate}
+          finalPrice={subscriptionTotal.finalPrice}
+          formatCurrency={formatCurrency}
+          isChargingTokens={false}
+          onAgreePenaltyChange={onAgreePenaltyChange}
+          onChargeTokens={() => {}}
+          onSubscribe={onSubscribe}
+          serviceCredits={serviceCredits}
+          t={t}
+        />
+      </div>
+    </div>
+  );
+}

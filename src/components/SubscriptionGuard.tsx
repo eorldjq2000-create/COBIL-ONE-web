@@ -2,9 +2,11 @@
 
 import { useAuth } from "@/contexts/AuthContext";
 import { useEffect, useState } from "react";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, Send } from "lucide-react";
 import Link from "next/link";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { isBillingAdmin } from "@/components/billing/billingAccessGuard";
+import { toast } from "sonner";
 
 interface SubscriptionGuardProps {
   children: React.ReactNode;
@@ -16,6 +18,8 @@ export default function SubscriptionGuard({ children, moduleId, fallback }: Subs
   const { t } = useLanguage();
   const { appUser, loading } = useAuth();
   const [isAuthorized, setIsAuthorized] = useState<boolean | null>(null);
+
+  const canManageBilling = isBillingAdmin(appUser);
 
   const getModuleName = (id: string) => {
     const names: Record<string, string> = {
@@ -29,6 +33,10 @@ export default function SubscriptionGuard({ children, moduleId, fallback }: Subs
       core: '기본 플랫폼'
     };
     return names[id] || id;
+  };
+
+  const handleRequestToAdmin = () => {
+    toast.success(t('대표자(관리자) 계정에서 모듈을 추가 결제한 후 이용해 주세요.'));
   };
 
   useEffect(() => {
@@ -72,30 +80,39 @@ export default function SubscriptionGuard({ children, moduleId, fallback }: Subs
   if (!isAuthorized) {
     if (fallback) return <>{fallback}</>;
     return (
-      <div className="flex flex-col items-center justify-center p-8 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl max-w-lg mx-auto mt-12 text-center shadow-sm">
-        <div className="w-16 h-16 bg-blue-100 dark:bg-blue-900/30 rounded-full flex items-center justify-center mb-4">
-          <AlertCircle className="w-8 h-8 text-blue-600" />
+      <div className="flex flex-col items-center justify-center p-8 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl max-w-lg mx-auto mt-12 text-center shadow-sm space-y-4">
+        <div className="w-16 h-16 bg-blue-100 dark:bg-blue-900/30 rounded-2xl flex items-center justify-center text-blue-600">
+          <AlertCircle className="w-8 h-8" />
         </div>
-        <h2 className="text-xl font-bold mb-2">{t('프리미엄 모듈 구독 필요')}</h2>
-        <p className="text-neutral-500 dark:text-neutral-400 mb-6 leading-relaxed">
+        <h2 className="text-xl font-bold">{t('프리미엄 모듈 구독 필요')}</h2>
+        <p className="text-neutral-500 dark:text-neutral-400 leading-relaxed text-sm">
           {t('이 메뉴는')} <strong className="text-blue-600 dark:text-blue-400">[{getModuleName(moduleId)}]</strong> {t('모듈을 구독 중인 기업만 이용하실 수 있습니다.')}<br/>
           {t('대표자(관리자) 계정에서 모듈을 추가 결제한 후 이용해 주세요.')}
         </p>
-        {appUser?.role === 'master' ? (
-          <Link 
-            href="/settings/billing" 
-            className="px-6 py-2.5 bg-blue-600 text-white font-medium rounded-xl hover:bg-blue-700 transition-colors shadow-sm"
-          >
-            {t('모듈 추가 구독하기')}
-          </Link>
-        ) : (
-          <div className="px-6 py-2.5 bg-neutral-100 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400 font-medium rounded-xl">
-            {t('권한이 없습니다 (대표자에게 요청)')}
-          </div>
-        )}
+        <div className="pt-2">
+          {canManageBilling ? (
+            <Link 
+              href="/settings/billing" 
+              className="px-6 py-2.5 bg-blue-600 text-white font-medium rounded-xl hover:bg-blue-700 transition-colors shadow-sm inline-block"
+            >
+              {t('모듈 추가 구독하기')}
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={handleRequestToAdmin}
+              className="px-6 py-2.5 bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 text-white font-medium rounded-xl transition-colors shadow-sm inline-flex items-center gap-2"
+            >
+              <Send className="w-4 h-4" />
+              <span>{t('대표이사(관리자)에게 기능 요청하기')}</span>
+            </button>
+          )}
+        </div>
       </div>
     );
   }
 
   return <>{children}</>;
 }
+
+export { SubscriptionGuard };

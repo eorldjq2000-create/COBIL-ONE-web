@@ -15,11 +15,18 @@ import { PackageBillingSummary } from './PackageBillingSummary';
 import { useAiTokenPackages } from './useAiTokenPackages';
 import { usePackageTokenPayment } from './usePackageTokenPayment';
 
+import { isBillingAdmin } from '@/components/billing/billingAccessGuard';
+import BillingAccessRestrictedView from '@/components/billing/BillingAccessRestrictedView';
+
 export default function BillingSettingsContent() {
   const { t, formatCurrency } = useLanguage();
   const apiFetch = useApiClient();
   const { isAutoScrapingReady } = useFeatureFlags();
   const { appUser } = useAuth();
+
+  if (!isBillingAdmin(appUser)) {
+    return <BillingAccessRestrictedView />;
+  }
   const {
     aiPricingConfig,
     modules,
