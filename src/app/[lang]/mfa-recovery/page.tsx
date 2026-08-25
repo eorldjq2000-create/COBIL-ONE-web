@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { auth } from "@/lib/firebase";
 import { isSignInWithEmailLink, signInWithEmailLink } from "firebase/auth";
 import { useRouter } from "next/navigation";
+import { useLocalizedRouter } from "@/hooks/useLocalizedRouter";
 import { toast } from "sonner";
 import { QRCodeSVG } from "qrcode.react";
 import { ShieldCheck, Copy, Check } from "lucide-react";
@@ -13,7 +14,7 @@ import { MfaBackupCodesDisplay } from "@/components/settings/mfa/MfaBackupCodesD
 import { MfaRecoveryEmailForm } from "@/components/settings/mfa/MfaRecoveryEmailForm";
 
 export default function MfaRecoveryPage() {
-  const router = useRouter();
+  const router = useLocalizedRouter();
   const { t } = useLanguage();
 
   const [status, setStatus] = useState<"verifying" | "need-email" | "ready" | "backup-codes" | "success">("verifying");
@@ -30,7 +31,7 @@ export default function MfaRecoveryPage() {
     const run = async () => {
       if (!isSignInWithEmailLink(auth, window.location.href)) {
         toast.error(t("유효하지 않은 복구 링크입니다."));
-        router.push("/ko/login");
+        router.push("/login");
         return;
       }
       const email = window.localStorage.getItem("mfaRecoveryEmail");
@@ -129,7 +130,7 @@ export default function MfaRecoveryPage() {
       } else {
         setStatus("success");
         toast.success(t("2차인증이 재등록되었습니다. 다시 로그인해주세요."));
-        setTimeout(() => router.push("/ko/login"), 2000);
+        setTimeout(() => router.push("/login"), 2000);
       }
     } catch (err: any) {
       console.error("MFA verify and enroll error:", err);
@@ -286,7 +287,7 @@ export default function MfaRecoveryPage() {
             onFinish={() => {
               setStatus("success");
               toast.success(t("2차인증이 재등록되었습니다. 다시 로그인해주세요."));
-              setTimeout(() => router.push("/ko/login"), 1500);
+              setTimeout(() => router.push("/login"), 1500);
             }}
           />
         )}

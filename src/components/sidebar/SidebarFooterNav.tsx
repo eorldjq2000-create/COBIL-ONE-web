@@ -78,16 +78,12 @@ export function SidebarFooterNav({
         />
       </button>
       <button
-        onClick={handleLogout}
-        className="w-full text-left"
+        type="button"
+        onClick={() => { handleLogout(); onClose(); }}
+        className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
       >
-        <NavItem 
-          href="#" 
-          icon={LogOut} 
-          label={t('nav.logout')} 
-          pathname={pathname} 
-          onClose={onClose} 
-        />
+        <LogOut className="w-4 h-4" />
+        <span>{t('nav.logout')}</span>
       </button>
     </div>
   )
