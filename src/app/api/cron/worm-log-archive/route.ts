@@ -20,14 +20,14 @@ export async function GET(request: Request) {
     let totalArchivedCount = 0;
 
     for (const companyDoc of companiesSnapshot.docs) {
-      const companyCode = companyDoc.id;
+      const company_code = companyDoc.id;
       const auditLogsRef = db
         .collection("Companies")
-        .doc(companyCode)
+        .doc(company_code)
         .collection("AuditLogs");
       const archiveRef = db
         .collection("Companies")
-        .doc(companyCode)
+        .doc(company_code)
         .collection("AuditLogsArchive");
 
       let hasMore = true;

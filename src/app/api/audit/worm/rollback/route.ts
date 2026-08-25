@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
     }
 
     const rollbackResult = await executeWormRollback({
-      companyCode: company_code,
+      company_code: company_code,
       docPath,
       targetEventId,
       operatorUid: String(uid || ''),

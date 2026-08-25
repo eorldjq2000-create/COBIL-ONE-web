@@ -29,7 +29,7 @@ vi.mock('@/lib/api-auth', () => ({
 }));
 
 vi.mock('@/lib/audit/wormRollbackEngine', () => ({
-  executeWormRollback: vi.fn(async ({ companyCode, docPath, reason }) => ({
+  executeWormRollback: vi.fn(async ({ company_code, docPath, reason }) => ({
     success: true,
     docPath,
     restoredData: { status: 'PREVIOUS_STATE', amount: 50000 },

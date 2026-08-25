@@ -2,7 +2,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import crypto from 'crypto';
 
 export interface RollbackOptions {
-  companyCode: string;
+  company_code: string;
   docPath: string; // 예: 'Companies/COMP-001/SalesOpportunities/OPP-123'
   targetEventId?: string; // 특정 감사로그 이벤트 ID
   operatorUid: string;
@@ -22,17 +22,17 @@ export interface RollbackResult {
  * WORM 감사로그 기반 데이터 원복/되돌리기 엔진 (Idempotent Rollback)
  */
 export async function executeWormRollback(options: RollbackOptions): Promise<RollbackResult> {
-  const { companyCode, docPath, targetEventId, operatorUid, operatorName, reason } = options;
+  const { company_code, docPath, targetEventId, operatorUid, operatorName, reason } = options;
 
-  if (!companyCode || !docPath) {
-    throw new Error('companyCode and docPath are required for rollback.');
+  if (!company_code || !docPath) {
+    throw new Error('company_code and docPath are required for rollback.');
   }
 
   const adminDb = getAdminDb();
   const targetDocRef = adminDb.doc(docPath);
 
   // 1. 감사로그 컬렉션에서 해당 문서의 직전 변경 스냅샷 조회
-  const auditLogsRef = adminDb.collection('Companies').doc(companyCode).collection('AuditLogs');
+  const auditLogsRef = adminDb.collection('Companies').doc(company_code).collection('AuditLogs');
   let auditQuery = auditLogsRef.where('target_path', '==', docPath).orderBy('created_at', 'desc').limit(5);
 
   if (targetEventId) {

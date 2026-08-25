@@ -19,10 +19,10 @@ export async function GET(request: Request) {
     let totalPurgedCount = 0;
 
     for (const companyDoc of companiesSnapshot.docs) {
-      const companyCode = companyDoc.id;
+      const company_code = companyDoc.id;
       const archiveRef = db
         .collection("Companies")
-        .doc(companyCode)
+        .doc(company_code)
         .collection("AuditLogsArchive");
 
       let hasMore = true;
@@ -41,7 +41,7 @@ export async function GET(request: Request) {
 
         const countInBatch = snapshot.size;
         console.log(
-          `[WORM Purge] Purging ${countInBatch} archived audit logs for company ${companyCode} older than 10 years.`
+          `[WORM Purge] Purging ${countInBatch} archived audit logs for company ${company_code} older than 10 years.`
         );
 
         const batch = db.batch();

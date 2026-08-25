@@ -68,7 +68,7 @@ describe('wormRollbackEngine - Audit-based Rollback & Undo', () => {
 
   it('WORM 감사로그의 before_state를 기반으로 직전 상태를 정상 복원한다', async () => {
     const res = await executeWormRollback({
-      companyCode: 'COMP-001',
+      company_code: 'COMP-001',
       docPath: 'Companies/COMP-001/SalesOpportunities/OPP-123',
       operatorUid: 'USER-ADMIN',
       operatorName: '최고관리자',
@@ -85,7 +85,7 @@ describe('wormRollbackEngine - Audit-based Rollback & Undo', () => {
 
     await expect(
       executeWormRollback({
-        companyCode: 'COMP-001',
+        company_code: 'COMP-001',
         docPath: 'Companies/COMP-001/Items/ITEM-999',
         operatorUid: 'USER-ADMIN',
         operatorName: '최고관리자',
