@@ -15,19 +15,29 @@ export async function POST(request: NextRequest) {
   const company_code = authResult.userData.company_code;
 
   try {
-    const { stepId, moveQty } = await request.json();
+    const { stepId, moveQty, goodQty, reworkQty, scrapQty, workerName, memo } = await request.json();
 
-    if (!stepId || typeof moveQty !== 'number' || moveQty <= 0) {
-      return NextResponse.json({ error: '유효한 stepId와 moveQty를 입력하세요.' }, { status: 400 });
+    const gQty = typeof goodQty === 'number' ? goodQty : (typeof moveQty === 'number' ? moveQty : 0);
+    const rQty = typeof reworkQty === 'number' ? reworkQty : 0;
+    const sQty = typeof scrapQty === 'number' ? scrapQty : 0;
+    const totalProcessed = gQty + rQty + sQty;
+
+    if (!stepId || totalProcessed <= 0) {
+      return NextResponse.json({ error: '유효한 stepId와 실적 수량(양품/재작업/폐기)을 입력하세요.' }, { status: 400 });
     }
 
     const adminDb = getAdminDb();
     const stepRef = adminDb.collection('Companies').doc(company_code).collection('Production_Routings').doc(stepId);
+    const logsRef = adminDb.collection('Companies').doc(company_code).collection('Production_WorkLogs').doc();
 
     interface ProductionRoutingStep {
       totalQty?: number;
       completedQty?: number;
+      reworkQty?: number;
+      scrapQty?: number;
       status?: string;
+      stationName?: string;
+      item?: string;
       [key: string]: unknown;
     }
 
@@ -39,26 +49,55 @@ export async function POST(request: NextRequest) {
 
       const data = stepDoc.data() as ProductionRoutingStep | undefined;
       const totalQty = data?.totalQty || 0;
-      const completedQty = data?.completedQty || 0;
-      const remaining = totalQty - completedQty;
+      const prevCompleted = data?.completedQty || 0;
+      const prevRework = data?.reworkQty || 0;
+      const prevScrap = data?.scrapQty || 0;
 
-      if (moveQty > remaining) {
-        throw new Error(`이동 수량이 잔여 수량(${remaining}개)을 초과할 수 없습니다.`);
+      const remaining = totalQty - prevCompleted - prevScrap;
+
+      if (gQty + sQty > remaining) {
+        throw new Error(`완료/폐기 수량 합계(${gQty + sQty}개)가 잔여 공정 수량(${remaining}개)을 초과할 수 없습니다.`);
       }
 
-      const nextCompleted = completedQty + moveQty;
-      const nextStatus = nextCompleted >= totalQty ? 'COMPLETED' : 'IN_PROGRESS';
+      const nextCompleted = prevCompleted + gQty;
+      const nextRework = prevRework + rQty;
+      const nextScrap = prevScrap + sQty;
+      const nextStatus = (nextCompleted + nextScrap) >= totalQty ? 'COMPLETED' : 'IN_PROGRESS';
+
+      // 공정 수율(Yield Rate) = (양품 수량 / (양품 + 폐기)) * 100
+      const totalDefinitive = nextCompleted + nextScrap;
+      const yieldRate = totalDefinitive > 0 ? Math.round((nextCompleted / totalDefinitive) * 1000) / 10 : 100;
 
       transaction.update(stepRef, {
         completedQty: nextCompleted,
+        reworkQty: nextRework,
+        scrapQty: nextScrap,
+        yieldRate,
         status: nextStatus,
+        lastWorker: workerName || authResult.userData.name || '작업자',
         updated_at: FieldValue.serverTimestamp()
+      });
+
+      transaction.set(logsRef, {
+        routing_step_id: stepId,
+        station_name: data?.stationName || '',
+        item: data?.item || '',
+        good_qty: gQty,
+        rework_qty: rQty,
+        scrap_qty: sQty,
+        worker_name: workerName || authResult.userData.name || '작업자',
+        memo: memo || '',
+        created_at: FieldValue.serverTimestamp(),
+        created_by: authResult.uid
       });
     });
 
-    return NextResponse.json({ success: true, message: '성공적으로 공정 수량이 이동되었습니다.' });
+    return NextResponse.json({
+      success: true,
+      message: '공정 실적 및 불량/수율이 성공적으로 집계되었습니다.'
+    });
   } catch (error: any) {
     console.error('[API /api/production/routing POST Error]', error);
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 400 });
+    return NextResponse.json({ error: error.message || 'Server Error' }, { status: 500 });
   }
 }

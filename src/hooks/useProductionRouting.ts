@@ -13,6 +13,10 @@ export interface RoutingStep {
   item: string;
   totalQty: number;
   completedQty: number;
+  reworkQty?: number;
+  scrapQty?: number;
+  yieldRate?: number;
+  lastWorker?: string;
   status: 'PENDING' | 'IN_PROGRESS' | 'COMPLETED';
 }
 
@@ -58,11 +62,19 @@ export function useProductionRouting() {
     };
   }, [appUser?.company_code]);
 
-  // 2. 수량 이동 트랜잭션 (초과 수량 검증 포함)
-  const advanceStep = async (stepId: string, moveQty: number) => {
+  // 2. 수량 이동 트랜잭션 (양품/재작업/폐기 세부 실적 입력)
+  const recordWorkResult = async (params: {
+    stepId: string;
+    goodQty: number;
+    reworkQty?: number;
+    scrapQty?: number;
+    workerName?: string;
+    memo?: string;
+  }) => {
     if (!appUser?.company_code) return;
-    if (moveQty <= 0) {
-      toast.error(t('유효한 이동 수량을 입력하세요.'));
+    const total = (params.goodQty || 0) + (params.reworkQty || 0) + (params.scrapQty || 0);
+    if (total <= 0) {
+      toast.error(t('최소 1개 이상의 실적 수량을 입력하세요.'));
       return;
     }
 
@@ -71,21 +83,25 @@ export function useProductionRouting() {
     try {
       const res = await apiFetch('/api/production/routing', {
         method: 'POST',
-        body: JSON.stringify({ stepId, moveQty })
+        body: JSON.stringify(params)
       });
 
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || t('수량 이동 처리 중 오류가 발생했습니다.'));
+        throw new Error(data.error || t('실적 등록 중 오류가 발생했습니다.'));
       }
 
-      toast.success(t('성공적으로 공정 수량이 이동되었습니다.'));
+      toast.success(t('성공적으로 공정 실적이 등록되었습니다.'));
     } catch (err: any) {
-      console.error('[advanceStep Error]:', err);
-      toast.error(err.message || t('수량 이동 처리 중 오류가 발생했습니다.'));
+      console.error('[recordWorkResult Error]:', err);
+      toast.error(err.message || t('실적 등록 중 오류가 발생했습니다.'));
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const advanceStep = async (stepId: string, moveQty: number) => {
+    return recordWorkResult({ stepId, goodQty: moveQty, reworkQty: 0, scrapQty: 0 });
   };
 
   return {
@@ -93,5 +109,7 @@ export function useProductionRouting() {
     loading,
     isSubmitting,
     advanceStep,
+    recordWorkResult,
   };
 }
+
