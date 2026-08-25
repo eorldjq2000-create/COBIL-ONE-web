@@ -98,7 +98,7 @@ export default function ApprovalActionFooter({
             </span>
           </div>
           <span className="text-[10px] opacity-75 font-mono">
-            {isHighAmount ? '자필 서명 모드' : '도장 날인 모드'}
+            {isHighAmount ? t('자필 서명 모드') : t('도장 날인 모드')}
           </span>
         </div>
       )}

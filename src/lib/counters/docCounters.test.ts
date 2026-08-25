@@ -53,7 +53,7 @@ describe('docCounters - Atomic Document Numbering Engine', () => {
   it('첫 번째 문서 번호 생성 시 00001로 채번한다', async () => {
     const fixedDate = new Date('2026-08-19T00:00:00Z');
     const docNumber = await generateDocNumber({
-      companyCode: 'COMP-001',
+      company_code: 'COMP-001',
       prefix: 'NCR',
       date: fixedDate,
     });
@@ -76,7 +76,7 @@ describe('docCounters - Atomic Document Numbering Engine', () => {
 
     const fixedDate = new Date('2026-08-19T00:00:00Z');
     const docNumber = await generateDocNumber({
-      companyCode: 'COMP-001',
+      company_code: 'COMP-001',
       prefix: 'SO',
       date: fixedDate,
     });
@@ -98,7 +98,7 @@ describe('docCounters - Atomic Document Numbering Engine', () => {
     };
 
     const docNumber = await generateDocNumber({
-      companyCode: 'COMP-001',
+      company_code: 'COMP-001',
       prefix: 'CAPA',
       transaction: customTx as any,
       date: new Date('2026-08-19T00:00:00Z'),
@@ -112,16 +112,53 @@ describe('docCounters - Atomic Document Numbering Engine', () => {
   it('companyCode 또는 prefix 누락 시 예외를 던진다', async () => {
     await expect(
       generateDocNumber({
-        companyCode: '',
+        company_code: '',
         prefix: 'NCR',
       })
-    ).rejects.toThrow('companyCode and prefix are required');
+    ).rejects.toThrow('prefix are required');
 
     await expect(
       generateDocNumber({
-        companyCode: 'COMP-001',
+        company_code: 'COMP-001',
         prefix: '',
       })
-    ).rejects.toThrow('companyCode and prefix are required');
+    ).rejects.toThrow('prefix are required');
+  });
+
+  describe('KST 타임존 경계 및 포맷 단언', () => {
+    it('UTC 기준 2026-08-31T15:30:00Z는 KST 기준 2026-09-01 00:30이므로 연월이 202609로 채번된다', async () => {
+      const utcDate = new Date('2026-08-31T15:30:00Z');
+      const docNumber = await generateDocNumber({
+        company_code: 'COMP-001',
+        prefix: 'INV',
+        date: utcDate,
+      });
+
+      expect(docNumber).toBe('INV-202609-00001');
+    });
+
+    it('UTC 기준 2026-08-31T14:00:00Z는 KST 기준 2026-08-31 23:00이므로 연월이 202608로 채번된다', async () => {
+      const utcDate = new Date('2026-08-31T14:00:00Z');
+      const docNumber = await generateDocNumber({
+        company_code: 'COMP-001',
+        prefix: 'INV',
+        date: utcDate,
+      });
+
+      expect(docNumber).toBe('INV-202608-00001');
+    });
+
+    it('생성되는 문서번호 포맷이 {PREFIX}-{YYYYMM}-{00001} 형태이며 기본 5자리 패딩인지 확인한다', async () => {
+      const fixedDate = new Date('2026-08-19T00:00:00Z');
+      const docNumber = await generateDocNumber({
+        company_code: 'COMP-001',
+        prefix: 'ORD',
+        date: fixedDate,
+      });
+
+      expect(docNumber).toMatch(/^ORD-202608-\d{5}$/);
+      expect(docNumber).toBe('ORD-202608-00001');
+    });
   });
 });
+

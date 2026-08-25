@@ -2,7 +2,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { Transaction } from 'firebase-admin/firestore';
 
 export interface GenerateDocNumberOptions {
-  companyCode: string;
+  company_code: string;
   prefix: string; // 예: 'SO', 'PO', 'NCR', 'CAPA', 'EST', 'ASN'
   date?: Date;
   padding?: number; // 기본 5자리 (예: 00001)
@@ -15,15 +15,15 @@ export interface GenerateDocNumberOptions {
  */
 export async function generateDocNumber(options: GenerateDocNumberOptions): Promise<string> {
   const {
-    companyCode,
+    company_code,
     prefix,
     date = new Date(),
     padding = 5,
     transaction: externalTx,
   } = options;
 
-  if (!companyCode || !prefix) {
-    throw new Error('companyCode and prefix are required for doc numbering.');
+  if (!company_code || !prefix) {
+    throw new Error('company_code and prefix are required for doc numbering.');
   }
 
   // KST 기준 연월 계산 (YYYYMM)
@@ -36,7 +36,7 @@ export async function generateDocNumber(options: GenerateDocNumberOptions): Prom
   const adminDb = getAdminDb();
   const counterRef = adminDb
     .collection('Companies')
-    .doc(companyCode)
+    .doc(company_code)
     .collection('DocCounters')
     .doc(counterDocId);
 
