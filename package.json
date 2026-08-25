@@ -14,7 +14,9 @@
         "prepare": "husky",
         "test:e2e": "playwright test",
         "lint": "eslint . --ext .ts,.tsx,.js,.jsx --max-warnings=0",
-        "size": "size-limit"
+        "size": "size-limit",
+        "sync:brain": "node scripts/sync-second-brain.mjs",
+        "harness": "node scripts/harness.mjs"
     },
     "dependencies": {
         "@ai-sdk/google": "^4.0.24",
