@@ -6,6 +6,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { isCompanyWideScope, getViewableBranchSet } from "@/utils/permissions"
 import { warehouseQueryKeys } from "./warehouseQueryKeys"
 import { useWarehouseMutations, ListSchema } from "./useWarehouseMutations"
+import { sortWarehouseLists } from "@/lib/warehouse/warehouseSort"
 
 export { warehouseQueryKeys, ListSchema }
 
@@ -36,31 +37,13 @@ export function useSidebarWarehouse(appUser: any, currentViewBranchId: string | 
           list_name: `[${b}] ${d.list_name}`
         }
       }) as any[]
-      const getPriority = (branchId: string | null | undefined) => {
-        if (!branchId || branchId === '공용') return 1;
-        if (branchId === '본사' || branchId === 'HQ') return 2;
-        return 3;
-      };
 
-      data.sort((a, b) => {
-        const priorityA = getPriority(a.branch_id);
-        const priorityB = getPriority(b.branch_id);
-
-        if (priorityA !== priorityB) {
-          return priorityA - priorityB;
-        }
-
-        if (priorityA === 3 && a.branch_id !== b.branch_id) {
-          return (a.branch_id || '').localeCompare(b.branch_id || '');
-        }
-
-        return a.list_name.localeCompare(b.list_name);
-      });
+      const sortedData = sortWarehouseLists(data);
       
       const isMaster = isCompanyWideScope(appUser?.rank, appUser?.role);
       const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ";
 
-      const filteredData = data.filter(item => {
+      const filteredData = sortedData.filter(item => {
         if (!item.branch_id) return true
         
         if (isMaster && !isHQView) {
@@ -106,8 +89,7 @@ export function useSidebarWarehouse(appUser: any, currentViewBranchId: string | 
        }
     })
     
-    result.sort((a, b) => (a.list_name || '').localeCompare(b.list_name || ''))
-    return result
+    return sortWarehouseLists(result)
   }, [lists, pendingQueue])
 
   const { createListMutation, updateListMutation, deleteListMutation } = useWarehouseMutations(appUser?.company_code)

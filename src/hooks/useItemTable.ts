@@ -123,8 +123,8 @@ export function useItemTable(listId: string, folderId: string) {
         return sortDirection === "asc" ? aVal - bVal : bVal - aVal;
       }
       return sortDirection === "asc"
-        ? String(aVal || "").localeCompare(String(bVal || ""))
-        : String(bVal || "").localeCompare(String(aVal || ""));
+        ? String(aVal || "").localeCompare(String(bVal || ""), "ko", { numeric: true })
+        : String(bVal || "").localeCompare(String(aVal || ""), "ko", { numeric: true });
     });
   }, [filteredItems, sortColumn, sortDirection]);
   const paginatedItems = useMemo(() => {

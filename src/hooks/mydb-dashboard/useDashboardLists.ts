@@ -3,6 +3,7 @@ import { collection, onSnapshot, query, where } from "firebase/firestore";
 import type { AppUser } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase";
 import { getViewableBranchSet, isCompanyWideScope } from "@/utils/permissions";
+import { sortWarehouseLists } from "@/lib/warehouse/warehouseSort";
 import type { InventoryList } from "./types";
 
 interface UseDashboardListsParams {
@@ -53,24 +54,7 @@ export function useDashboardLists({
         }
       }
 
-      const getPriority = (branchId: string) => {
-        if (branchId === '공통' || branchId === '공용') return 1;
-        if (branchId === '본사' || branchId === 'HQ') return 2;
-        return 3;
-      };
-
-      fetchedLists.sort((a, b) => {
-        const pA = getPriority(a.branch_id);
-        const pB = getPriority(b.branch_id);
-        if (pA !== pB) return pA - pB;
-        if (pA === 3 && a.branch_id !== b.branch_id) {
-          return a.branch_id.localeCompare(b.branch_id);
-        }
-        // If same branch, sort by list_name
-        const aName = a.list_name.split('] ')[1] || a.list_name;
-        const bName = b.list_name.split('] ')[1] || b.list_name;
-        return aName.localeCompare(bName);
-      });
+      fetchedLists = sortWarehouseLists(fetchedLists);
 
       if (isDemoMode) {
         fetchedLists.unshift({

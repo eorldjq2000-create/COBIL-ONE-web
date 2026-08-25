@@ -69,6 +69,7 @@ export function useWarehouseDetail(paramsPromise: Promise<{ id: string }>) {
     const foldersRef = collection(db, "Companies", company_code, "Lists", list_id, "Folders")
     const unsubscribeFolders = onSnapshot(query(foldersRef, orderBy("folder_name")), (snapshot) => {
       const data = snapshot.docs.map(doc => ({ folder_id: doc.id, ...doc.data() })) as Folder[]
+      data.sort((a, b) => (a.folder_name || '').localeCompare(b.folder_name || '', 'ko', { numeric: true }))
       setFolders(data)
     }, (error) => {
       console.error(error)
