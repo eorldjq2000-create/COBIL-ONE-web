@@ -11,6 +11,12 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],
+      thresholds: {
+        statements: 8.5,
+        branches: 7.6,
+        functions: 3.8,
+        lines: 9.0,
+      },
     },
   },
   resolve: {

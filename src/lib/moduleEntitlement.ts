@@ -11,7 +11,7 @@ export interface EntitlementResult {
  * 서버측 모듈 구독 검증. SubscriptionGuard.tsx의 클라이언트 로직과 반드시 동일한 규칙을 유지할 것.
  */
 export async function checkModuleEntitlement(
-  companyCode: string,
+  company_code: string,
   moduleId: ModuleId,
   role?: string
 ): Promise<EntitlementResult> {
@@ -20,7 +20,7 @@ export async function checkModuleEntitlement(
   }
 
   const adminDb = getAdminDb();
-  const companySnap = await adminDb.collection('Companies').doc(companyCode).get();
+  const companySnap = await adminDb.collection('Companies').doc(company_code).get();
   if (!companySnap.exists) {
     return { allowed: false, reason: 'Company not found' };
   }
