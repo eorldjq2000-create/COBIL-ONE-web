@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
         }
 
         const holdDocNo = await generateDocNumber({
-          companyCode: company_code,
+          company_code: company_code,
           prefix: 'HOLD',
           transaction: tx,
         });

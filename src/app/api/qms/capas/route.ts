@@ -85,7 +85,7 @@ export async function POST(req: NextRequest) {
     }
 
     const capaDocNo = await generateDocNumber({
-      companyCode: company_code,
+      company_code: company_code,
       prefix: 'CAPA',
     });
 

@@ -47,7 +47,7 @@ export async function POST(
 
     // 1. CAPA 문서 번호 원자적 채번
     const capaDocNo = await generateDocNumber({
-      companyCode: company_code,
+      company_code: company_code,
       prefix: 'CAPA',
     });
 

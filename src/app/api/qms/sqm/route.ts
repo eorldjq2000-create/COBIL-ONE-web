@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
     const supplierId = searchParams.get('supplierId') || '';
 
     const report = await evaluateSupplierQuality({
-      companyCode: company_code,
+      company_code: company_code,
       supplierId,
     });
 

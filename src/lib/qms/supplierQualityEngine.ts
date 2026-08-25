@@ -16,20 +16,20 @@ export interface SupplierQualityReport {
  * 공급사 수입검사 이력 기반 품질 평가(SQM) 엔진
  */
 export async function evaluateSupplierQuality(params: {
-  companyCode: string;
+  company_code: string;
   supplierId: string;
 }): Promise<SupplierQualityReport> {
-  const { companyCode, supplierId } = params;
+  const { company_code, supplierId } = params;
 
   const adminDb = getAdminDb();
 
-  // 공급사 실제 이름 조회 (Companies/{companyCode}/Clients/{supplierId})
+  // 공급사 실제 이름 조회 (Companies/{company_code}/Clients/{supplierId})
   let supplierName = '공급사';
   if (supplierId) {
     try {
       const clientSnap = await adminDb
         .collection('Companies')
-        .doc(companyCode)
+        .doc(company_code)
         .collection('Clients')
         .doc(supplierId)
         .get();
@@ -47,7 +47,7 @@ export async function evaluateSupplierQuality(params: {
 
   const inspSnap = await adminDb
     .collection('Companies')
-    .doc(companyCode)
+    .doc(company_code)
     .collection('qms_inspection_results')
     .where('inspection_type', '==', 'INCOMING')
     .limit(200)
