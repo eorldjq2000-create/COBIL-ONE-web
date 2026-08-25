@@ -7,13 +7,23 @@ import { useApiClient } from "@/lib/apiClient";
 import { toast } from "sonner";
 import { FileText, Plus, Search, Printer, CheckCircle, ArrowRight, X, Trash2, Building, Calendar, DollarSign } from "lucide-react";
 import { Quotation, QuotationItem } from "@/types/orders/quotations";
+import { collection, query, limit, getDocs } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import Link from "next/link";
+import { useParams } from "next/navigation";
 
 export default function QuotationsPage() {
+  const params = useParams();
+  const lang = (params?.lang as string) || "ko";
   const { t } = useLanguage();
   const { appUser } = useAuth();
   const apiFetch = useApiClient();
 
   const [quotations, setQuotations] = useState<Quotation[]>([]);
+  const [clients, setClients] = useState<any[]>([]);
+  const [masterItems, setMasterItems] = useState<any[]>([]);
+  const [priceContracts, setPriceContracts] = useState<any[]>([]);
+
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [isCreating, setIsCreating] = useState(false);
@@ -21,6 +31,7 @@ export default function QuotationsPage() {
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
 
   // Form State
+  const [selectedClientId, setSelectedClientId] = useState("");
   const [clientName, setClientName] = useState("");
   const [clientBizNo, setClientBizNo] = useState("");
   const [clientCeo, setClientCeo] = useState("");
@@ -30,13 +41,74 @@ export default function QuotationsPage() {
   const [paymentTerms, setPaymentTerms] = useState("납품 후 30일 이내 현금");
   const [vatIncluded, setVatIncluded] = useState(false);
   const [memo, setMemo] = useState("");
-  const [items, setItems] = useState<Array<{ item_name: string; spec: string; qty: number; unit_price: number; remark: string }>>([
+  const [items, setItems] = useState<Array<{ item_id?: string; item_name: string; spec: string; qty: number; unit_price: number; is_contract?: boolean; remark: string }>>([
     { item_name: "", spec: "", qty: 1, unit_price: 0, remark: "" }
   ]);
 
   useEffect(() => {
     fetchQuotations();
+    fetchMasterData();
   }, [appUser?.company_code]);
+
+  const fetchMasterData = async () => {
+    if (!appUser?.company_code) return;
+    const cc = appUser.company_code;
+    try {
+      // 1. 거래처 목록
+      const cSnap = await getDocs(query(collection(db, "Companies", cc, "Clients"), limit(100)));
+      setClients(cSnap.docs.map(d => ({ id: d.id, ...d.data() })));
+
+      // 2. 품목 마스터
+      const iSnap = await getDocs(query(collection(db, "Companies", cc, "Items"), limit(200)));
+      setMasterItems(iSnap.docs.map(d => ({ id: d.id, ...d.data() })));
+
+      // 3. 단가 계약표 (Price Master)
+      const pSnap = await getDocs(query(collection(db, "Companies", cc, "PriceContracts"), limit(200)));
+      setPriceContracts(pSnap.docs.map(d => ({ id: d.id, ...d.data() })));
+    } catch (err) {
+      console.error("마스터 데이터 로드 실패:", err);
+    }
+  };
+
+  const handleSelectClient = (clientId: string) => {
+    setSelectedClientId(clientId);
+    const client = clients.find(c => c.id === clientId);
+    if (client) {
+      setClientName(client.client_name || client.name || "");
+      setClientBizNo(client.biz_no || client.business_number || "");
+      setClientCeo(client.ceo || client.representative || client.contact_person || "");
+      setClientPhone(client.phone || client.contact_phone || "");
+    }
+  };
+
+  const handleSelectItemMaster = (index: number, itemId: string) => {
+    const mItem = masterItems.find(it => it.id === itemId || it.sku === itemId);
+    if (!mItem) return;
+
+    // 해당 거래처와의 전용 단가 계약(Price Master)이 있는지 확인
+    const contract = priceContracts.find(
+      p => (p.vendor_id === selectedClientId || p.client_id === selectedClientId) && (p.item_id === mItem.id || p.item_name === mItem.name)
+    );
+
+    const unitPrice = contract?.contract_unit_price || mItem.price || mItem.unit_price || 0;
+    const isContract = Boolean(contract);
+
+    const updated = [...items];
+    updated[index] = {
+      ...updated[index],
+      item_id: mItem.id,
+      item_name: mItem.name || mItem.item_name || "",
+      spec: mItem.spec || mItem.specification || "",
+      unit_price: unitPrice,
+      is_contract: isContract,
+      remark: isContract ? "단가계약 적용" : ""
+    };
+    setItems(updated);
+    if (isContract) {
+      toast.info(`[${mItem.name}] 거래처 우대 계약 단가(${unitPrice.toLocaleString()}원)가 자동 적용되었습니다.`);
+    }
+  };
+
 
   const fetchQuotations = async () => {
     try {
@@ -192,14 +264,28 @@ export default function QuotationsPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
             <div>
-              <label className="block text-xs font-bold text-neutral-500 mb-1">거래처명 *</label>
+              <div className="flex justify-between items-center mb-1">
+                <label className="block text-xs font-bold text-neutral-500">거래처 선택 / 직접 입력 *</label>
+                {clients.length > 0 && (
+                  <select
+                    value={selectedClientId}
+                    onChange={e => handleSelectClient(e.target.value)}
+                    className="text-xs bg-neutral-100 dark:bg-neutral-800 rounded px-2 py-0.5 font-semibold text-blue-600 outline-none cursor-pointer"
+                  >
+                    <option value="">거래처 불러오기 ▾</option>
+                    {clients.map(c => (
+                      <option key={c.id} value={c.id}>{c.client_name || c.name}</option>
+                    ))}
+                  </select>
+                )}
+              </div>
               <input
                 type="text"
                 required
                 value={clientName}
                 onChange={e => setClientName(e.target.value)}
                 placeholder="(주)고객사 상호"
-                className="w-full px-4 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm"
+                className="w-full px-4 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm font-semibold"
               />
             </div>
             <div>
@@ -209,7 +295,7 @@ export default function QuotationsPage() {
                 value={clientBizNo}
                 onChange={e => setClientBizNo(e.target.value)}
                 placeholder="123-45-67890"
-                className="w-full px-4 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm"
+                className="w-full px-4 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm font-mono"
               />
             </div>
             <div>
@@ -228,7 +314,7 @@ export default function QuotationsPage() {
                 type="date"
                 value={validUntil}
                 onChange={e => setValidUntil(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm"
+                className="w-full px-4 py-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm font-mono"
               />
             </div>
             <div>
@@ -254,7 +340,7 @@ export default function QuotationsPage() {
           {/* Items Table */}
           <div className="mb-6">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-bold">견적 품목 목록</h3>
+              <h3 className="text-sm font-bold">견적 품목 목록 (단가계약 자동 연동)</h3>
               <div className="flex items-center gap-4">
                 <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer">
                   <input
@@ -279,7 +365,7 @@ export default function QuotationsPage() {
               <table className="w-full text-left text-xs">
                 <thead className="bg-neutral-50 dark:bg-neutral-800/50 font-bold border-b border-neutral-200 dark:border-neutral-800">
                   <tr>
-                    <th className="p-3">품목명 *</th>
+                    <th className="p-3">품목 선택 / 품목명 *</th>
                     <th className="p-3">규격 / 사양</th>
                     <th className="p-3 w-20 text-right">수량 *</th>
                     <th className="p-3 w-32 text-right">단가 (원) *</th>
@@ -305,21 +391,43 @@ export default function QuotationsPage() {
                     return (
                       <tr key={idx}>
                         <td className="p-2">
-                          <input
-                            type="text"
-                            required
-                            value={it.item_name}
-                            onChange={e => handleItemChange(idx, 'item_name', e.target.value)}
-                            placeholder="예: 정밀 알루미늄 가공품"
-                            className="w-full px-2 py-1 rounded bg-transparent border border-neutral-200 dark:border-neutral-800"
-                          />
+                          <div className="space-y-1">
+                            {masterItems.length > 0 && (
+                              <select
+                                onChange={e => handleSelectItemMaster(idx, e.target.value)}
+                                className="w-full text-[11px] bg-neutral-100 dark:bg-neutral-800 rounded px-1.5 py-0.5 text-neutral-600 dark:text-neutral-300 outline-none cursor-pointer"
+                              >
+                                <option value="">품목 마스터에서 선택 ▾</option>
+                                {masterItems.map(m => (
+                                  <option key={m.id} value={m.id}>
+                                    {m.name || m.item_name} {m.spec ? `(${m.spec})` : ''}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="text"
+                                required
+                                value={it.item_name}
+                                onChange={e => handleItemChange(idx, 'item_name', e.target.value)}
+                                placeholder="품목명 직접 입력"
+                                className="w-full px-2 py-1 rounded bg-transparent border border-neutral-200 dark:border-neutral-800 font-semibold"
+                              />
+                              {it.is_contract && (
+                                <span className="shrink-0 bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 text-[10px] font-extrabold px-1.5 py-0.5 rounded">
+                                  계약단가
+                                </span>
+                              )}
+                            </div>
+                          </div>
                         </td>
                         <td className="p-2">
                           <input
                             type="text"
                             value={it.spec}
                             onChange={e => handleItemChange(idx, 'spec', e.target.value)}
-                            placeholder="AL6061-T6"
+                            placeholder="규격"
                             className="w-full px-2 py-1 rounded bg-transparent border border-neutral-200 dark:border-neutral-800"
                           />
                         </td>
@@ -329,7 +437,7 @@ export default function QuotationsPage() {
                             min="1"
                             value={it.qty}
                             onChange={e => handleItemChange(idx, 'qty', e.target.value)}
-                            className="w-full px-2 py-1 rounded bg-transparent border border-neutral-200 dark:border-neutral-800 text-right"
+                            className="w-full px-2 py-1 rounded bg-transparent border border-neutral-200 dark:border-neutral-800 text-right font-mono"
                           />
                         </td>
                         <td className="p-2">
@@ -338,12 +446,12 @@ export default function QuotationsPage() {
                             min="0"
                             value={it.unit_price}
                             onChange={e => handleItemChange(idx, 'unit_price', e.target.value)}
-                            className="w-full px-2 py-1 rounded bg-transparent border border-neutral-200 dark:border-neutral-800 text-right"
+                            className="w-full px-2 py-1 rounded bg-transparent border border-neutral-200 dark:border-neutral-800 text-right font-mono font-bold text-blue-600"
                           />
                         </td>
-                        <td className="p-3 text-right font-medium">{supply.toLocaleString()}원</td>
-                        <td className="p-3 text-right text-neutral-500">{vat.toLocaleString()}원</td>
-                        <td className="p-3 text-right font-bold text-blue-600">{total.toLocaleString()}원</td>
+                        <td className="p-3 text-right font-medium font-mono">{supply.toLocaleString()}원</td>
+                        <td className="p-3 text-right text-neutral-500 font-mono">{vat.toLocaleString()}원</td>
+                        <td className="p-3 text-right font-bold text-blue-600 font-mono">{total.toLocaleString()}원</td>
                         <td className="p-2 text-center">
                           <button
                             type="button"
@@ -457,9 +565,14 @@ export default function QuotationsPage() {
                   </td>
                   <td className="p-4 text-center">
                     {q.sales_order_no ? (
-                      <span className="font-mono text-xs bg-purple-50 dark:bg-purple-950/30 text-purple-600 dark:text-purple-400 px-2 py-1 rounded-md font-semibold">
+                      <Link
+                        href={`/${lang}/orders/sales-orders`}
+                        className="font-mono text-xs bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/30 dark:hover:bg-purple-900/50 text-purple-600 dark:text-purple-400 px-2.5 py-1 rounded-md font-bold transition-all inline-flex items-center gap-1 group shadow-sm"
+                        title="수주서 상세 관리로 바로 이동"
+                      >
                         {q.sales_order_no}
-                      </span>
+                        <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
+                      </Link>
                     ) : (
                       <span className="text-xs text-neutral-400">-</span>
                     )}
