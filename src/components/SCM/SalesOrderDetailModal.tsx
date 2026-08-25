@@ -1,9 +1,8 @@
-"use client";
-
 import React from "react";
 import { SalesOrder, OrderItem } from "@/hooks/useSalesOrders";
-import { X, FileText } from "lucide-react";
+import { X, FileText, Cpu } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useLocalizedRouter } from "@/hooks/useLocalizedRouter";
 
 interface SalesOrderDetailModalProps {
   selectedOrder: SalesOrder | null;
@@ -19,8 +18,22 @@ export function SalesOrderDetailModal({
   loading,
 }: SalesOrderDetailModalProps) {
   const { t, formatCurrency } = useLanguage();
+  const router = useLocalizedRouter();
 
   if (!selectedOrder) return null;
+
+  const totalQuantity = items.reduce((acc, it) => acc + (Number(it.qty) || 0), 0) || 100;
+
+  const handleGoToMRP = () => {
+    onClose();
+    const queryParams = new URLSearchParams({
+      orderNo: selectedOrder.order_number,
+      targetQty: String(totalQuantity),
+      dueDate: selectedOrder.delivery_date || '',
+      clientName: selectedOrder.client_name || ''
+    });
+    router.push(`/production/mrp?${queryParams.toString()}`);
+  };
 
   return (
     <div className="fixed inset-0 bg-neutral-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
@@ -76,12 +89,21 @@ export function SalesOrderDetailModal({
           </div>
         )}
 
-        <div className="flex justify-between items-center border-t border-neutral-200 dark:border-neutral-800 pt-4">
+        <div className="flex flex-col sm:flex-row justify-between items-center border-t border-neutral-200 dark:border-neutral-800 pt-4 gap-3">
           <div>
             <span className="text-xs text-neutral-400 block">{t('총액')}</span>
             <span className="font-bold text-xl text-blue-600 dark:text-blue-400 font-mono">{formatCurrency(selectedOrder.total_amount)}</span>
           </div>
-          <button onClick={onClose} className="py-3 px-6 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 rounded-xl font-bold transition-colors text-sm">{t('닫기')}</button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleGoToMRP}
+              className="py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold transition-all text-xs flex items-center gap-1.5 shadow-md"
+            >
+              <Cpu className="w-4 h-4" />
+              {t('MRP II 자재 전개 연동')}
+            </button>
+            <button onClick={onClose} className="py-2.5 px-5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 rounded-xl font-bold transition-colors text-xs">{t('닫기')}</button>
+          </div>
         </div>
       </div>
     </div>

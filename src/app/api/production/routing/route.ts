@@ -90,6 +90,24 @@ export async function POST(request: NextRequest) {
         created_at: FieldValue.serverTimestamp(),
         created_by: authResult.uid
       });
+
+      // 공정 폐기(Scrap) 발생 시 품질 하자 클레임(QualityClaims) 자동 연동
+      if (sQty > 0) {
+        const claimRef = adminDb.collection('Companies').doc(company_code).collection('QualityClaims').doc();
+        transaction.set(claimRef, {
+          claim_no: `QC-ROUTING-${Date.now()}`,
+          claim_type: 'INTERNAL_DEFECT',
+          item_name: data?.item || '공정 부품',
+          defect_qty: sQty,
+          station_name: data?.stationName || '가공/조립',
+          status: 'SUBMITTED',
+          severity: sQty >= 5 ? 'HIGH' : 'MEDIUM',
+          defect_reason: memo || '제조 공정 중 불량 폐기 판정',
+          reported_by: workerName || authResult.userData.name || '작업자',
+          created_at: FieldValue.serverTimestamp(),
+          updated_at: FieldValue.serverTimestamp()
+        });
+      }
     });
 
     return NextResponse.json({

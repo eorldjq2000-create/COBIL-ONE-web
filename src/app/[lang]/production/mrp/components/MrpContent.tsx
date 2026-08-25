@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from 'react';
-import { Cpu, Play, ShoppingCart, Calendar, Clock, Building, Send, CheckCircle2 } from "lucide-react";
+import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Cpu, Play, ShoppingCart, Calendar, Clock, Building, Send, CheckCircle2, ShoppingBag } from "lucide-react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { useAuth } from '@/contexts/AuthContext';
@@ -14,14 +15,28 @@ export default function MrpContent() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
   const apiFetch = useApiClient();
-  const [targetQty, setTargetQty] = useState<number>(500);
+  const searchParams = useSearchParams();
+
+  const linkedOrderNo = searchParams.get('orderNo');
+  const linkedQty = searchParams.get('targetQty');
+  const linkedDueDate = searchParams.get('dueDate');
+  const linkedClientName = searchParams.get('clientName');
+
+  const [targetQty, setTargetQty] = useState<number>(linkedQty ? Number(linkedQty) : 500);
   const [targetDueDate, setTargetDueDate] = useState<string>(
-    new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10)
+    linkedDueDate || new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10)
   );
   const [materials, setMaterials] = useState<ExplodedMaterial[]>([]);
   const [totalCost, setTotalCost] = useState<number>(0);
   const [loading, setLoading] = useState(false);
   const [isGeneratingPo, setIsGeneratingPo] = useState(false);
+
+  // 수주 연동 파라미터가 있을 시 자동 1회 연산 실행
+  useEffect(() => {
+    if (linkedOrderNo && linkedQty) {
+      toast.info(`수주 [${linkedOrderNo}](${linkedClientName || '거래처'}) 기반 생산 목표 수량이 자동 동기화되었습니다.`);
+    }
+  }, [linkedOrderNo]);
 
   const handleRunMRP = async () => {
     if (targetQty <= 0) {
