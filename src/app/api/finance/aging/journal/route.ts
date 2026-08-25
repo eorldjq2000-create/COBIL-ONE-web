@@ -4,6 +4,7 @@ import { verifyUser } from "@/lib/api-auth";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { FieldValue } from "firebase-admin/firestore";
 import { checkWritePermission } from "@/utils/permissions";
+import { isAllowedOrigin } from "@/lib/security/originGuard";
 
 export async function POST(request: NextRequest) {
   try {
@@ -11,7 +12,7 @@ export async function POST(request: NextRequest) {
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
     
     // CSRF Protection
-    if (origin && !origin.startsWith(siteUrl) && !origin.includes("cobil.kr") && !origin.includes("localhost")) {
+    if (!isAllowedOrigin(origin, siteUrl)) {
       return NextResponse.json({ error: "CSRF Token missing or invalid origin" }, { status: 403 });
     }
 
@@ -22,47 +23,44 @@ export async function POST(request: NextRequest) {
 
     const uid = authResult.uid;
     const company_code = authResult.userData.company_code;
-    const employeeName = authResult.userData.user_name || authResult.userData.name || "";
 
     if (!uid || !company_code) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const isMasterOrAdmin = authResult.userData.role === 'master' || authResult.userData.role === 'admin' || Boolean(authResult.userData.is_master);
-    const canWrite = isMasterOrAdmin || await checkWritePermission(uid, company_code, 'canWriteFinance', getAdminDb());
-    if (!canWrite) {
-      return NextResponse.json({ error: "전표 생성 권한이 없습니다. (권한: canWriteFinance)" }, { status: 403 });
+    const adminDb = getAdminDb();
+    const hasPerm = await checkWritePermission(uid, company_code, 'canWriteFinance', adminDb);
+    if (!hasPerm) {
+      return NextResponse.json({ error: "canWriteFinance 권한이 필요합니다." }, { status: 403 });
     }
 
     const body = await request.json();
-    const { totalAllowance } = body;
+    const { totalAllowance, reason } = body;
 
-    if (!totalAllowance || typeof totalAllowance !== "number" || totalAllowance <= 0) {
-      return NextResponse.json({ error: "유효하지 않은 대손충당금 금액입니다." }, { status: 400 });
+    if (typeof totalAllowance !== 'number' || totalAllowance <= 0) {
+      return NextResponse.json({ error: "유효한 설정 금액(totalAllowance)이 필요합니다." }, { status: 400 });
     }
 
-    // KST 날짜 계산 (UTC+9)
-    const nowUtc = new Date();
-    const kstDate = new Date(nowUtc.getTime() + 9 * 60 * 60 * 1000);
-    const dateStr = kstDate.toISOString().split("T")[0];
+    const journalRef = adminDb.collection("Companies").doc(company_code).collection("Journals").doc();
 
-    const adminDb = getAdminDb();
-    const docRef = adminDb.collection("Companies").doc(company_code).collection("JournalEntries").doc();
-
-    await docRef.set({
-      date: dateStr,
-      title: "기말 대손충당금 결산 분개",
+    const journalData = {
+      id: journalRef.id,
+      company_code,
+      created_by: uid,
+      created_at: FieldValue.serverTimestamp(),
+      status: 'APPROVED',
       debit: totalAllowance,
       credit: totalAllowance,
-      debitAccount: "대손상각비",
-      creditAccount: "대손충당금",
-      status: "APPROVED",
-      created_at: FieldValue.serverTimestamp(),
-      created_by: employeeName || "담당자"
-    });
+      debitAccount: '대손상각비',
+      creditAccount: '대손충당금',
+      reason: reason || '연령분석 기반 대손충당금 설정',
+    };
 
-    return NextResponse.json({ success: true, id: docRef.id }, { status: 200 });
+    await journalRef.set(journalData);
+
+    return NextResponse.json({ success: true, id: journalRef.id, message: "대손충당금 전표가 승인 등록되었습니다." }, { status: 200 });
+
   } catch (error: any) {
-    return apiError(error);
+    return apiError(error, "aging_journal_create_error");
   }
 }

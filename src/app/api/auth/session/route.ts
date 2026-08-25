@@ -3,6 +3,7 @@ import { authService } from "@/services/auth.service";
 import { isDummyAdmin } from "@/lib/firebase-admin";
 import { z } from "zod";
 import { checkRateLimit } from "@/lib/rateLimit";
+import { isAllowedOrigin } from "@/lib/security/originGuard";
 
 const sessionSchema = z.object({
   idToken: z.string().optional(),
@@ -40,23 +41,13 @@ export async function POST(request: NextRequest) {
     // 2단계: CSRF 엄격 검증 유지 (비인증/외부 크롤러 요청 403 Forbidden 차단)
     const origin = request.headers.get("origin") || request.headers.get("referer");
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
-    const host = request.headers.get("host");
 
-    if (origin && host) {
-      try {
-        const originHost = new URL(origin).host;
-        const isSameHost = originHost === host;
-        const isAllowedDomain = origin.includes("cobil.kr") || origin.includes("localhost") || origin.includes("vercel.app");
-        if (!isSameHost && !isAllowedDomain && !origin.startsWith(siteUrl)) {
-          console.warn(`[CSRF_BLOCKED] 허용되지 않은 Origin 요청 차단: ${origin}, host: ${host}`);
-          return NextResponse.json(
-            { error: "FORBIDDEN", code: "CSRF_BLOCKED", message: "허용되지 않은 출처의 요청입니다." },
-            { status: 403 }
-          );
-        }
-      } catch (e) {
-        // URL parsing fallback
-      }
+    if (!isAllowedOrigin(origin, siteUrl)) {
+      console.warn(`[CSRF_BLOCKED] 허용되지 않은 Origin 요청 차단: ${origin}`);
+      return NextResponse.json(
+        { error: "FORBIDDEN", code: "CSRF_BLOCKED", message: "허용되지 않은 출처의 요청입니다." },
+        { status: 403 }
+      );
     }
 
     // 3단계: 요청 바디 파싱 (400 Bad Request)

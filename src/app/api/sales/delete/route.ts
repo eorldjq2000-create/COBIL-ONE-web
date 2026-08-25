@@ -2,6 +2,7 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server";
 import { verifyUser } from "@/lib/api-auth";
 import { getAdminDb } from "@/lib/firebase-admin";
+import { isAllowedOrigin } from "@/lib/security/originGuard";
 
 export async function DELETE(request: NextRequest) {
   try {
@@ -9,7 +10,7 @@ export async function DELETE(request: NextRequest) {
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
     
     // CSRF Protection
-    if (origin && !origin.startsWith(siteUrl) && !origin.includes("cobil.kr") && !origin.includes("localhost")) {
+    if (!isAllowedOrigin(origin, siteUrl)) {
       return NextResponse.json({ error: "CSRF Token missing or invalid origin" }, { status: 403 });
     }
 
@@ -46,7 +47,8 @@ export async function DELETE(request: NextRequest) {
     await adminDb.collection("Companies").doc(company_code).collection(collectionName).doc(id).delete();
 
     return NextResponse.json({ success: true, message: "성공적으로 삭제되었습니다." }, { status: 200 });
+
   } catch (error: any) {
-    return apiError(error);
+    return apiError(error, "sales_delete_error");
   }
 }
