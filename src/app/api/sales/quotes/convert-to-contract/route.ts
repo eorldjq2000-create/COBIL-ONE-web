@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
     const totalAmount = quoteData.total_amount || 0;
 
     const contractNumber = await generateDocNumber({
-      companyCode: company_code,
+      company_code: company_code,
       prefix: 'CT',
     });
 

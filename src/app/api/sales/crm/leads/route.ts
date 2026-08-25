@@ -84,7 +84,7 @@ export async function POST(req: NextRequest) {
     }
 
     const leadDocNo = await generateDocNumber({
-      companyCode: company_code,
+      company_code: company_code,
       prefix: 'LEAD',
     });
 

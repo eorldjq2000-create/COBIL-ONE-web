@@ -85,7 +85,7 @@ export async function POST(req: NextRequest) {
     }
 
     const oppDocNo = await generateDocNumber({
-      companyCode: company_code,
+      company_code: company_code,
       prefix: 'OPP',
     });
 

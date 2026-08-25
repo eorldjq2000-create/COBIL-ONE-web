@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
     // 2. 신용 한도 검증 가드 (Credit Limit Check)
     if (customer_id) {
       const creditCheck = await checkCustomerCreditLimit({
-        companyCode: company_code,
+        company_code: company_code,
         customerId: customer_id,
         orderAmount: totalSalesAmount,
       });
@@ -69,7 +69,7 @@ export async function POST(req: NextRequest) {
 
     // 3. 원자적 SO 채번 및 수주 문서 생성
     const orderNumber = await generateDocNumber({
-      companyCode: company_code,
+      company_code: company_code,
       prefix: 'SO',
     });
 

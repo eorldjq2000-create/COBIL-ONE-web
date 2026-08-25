@@ -65,7 +65,7 @@ describe('Sales Enterprise Features - Credit Limit, Price Book, Quote-to-Order C
 
   it('신용한도 이내 주문은 허용(allowed: true)된다', async () => {
     const res = await checkCustomerCreditLimit({
-      companyCode: 'COMP-001',
+      company_code: 'COMP-001',
       customerId: 'CUST-001',
       orderAmount: 5000000, // 300만 + 500만 = 800만 <= 1000만
     });
@@ -76,7 +76,7 @@ describe('Sales Enterprise Features - Credit Limit, Price Book, Quote-to-Order C
 
   it('신용한도를 초과하는 주문은 차단(allowed: false)된다', async () => {
     const res = await checkCustomerCreditLimit({
-      companyCode: 'COMP-001',
+      company_code: 'COMP-001',
       customerId: 'CUST-001',
       orderAmount: 8000000, // 300만 + 800만 = 1100만 > 1000만
     });

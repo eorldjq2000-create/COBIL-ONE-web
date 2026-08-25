@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
     }
 
     const result = await checkCustomerCreditLimit({
-      companyCode: company_code,
+      company_code: company_code,
       customerId: customer_id,
       orderAmount: Number(order_amount || 0),
     });

@@ -15,20 +15,20 @@ export interface CreditCheckResult {
  * 고객사 신용 한도(Credit Limit) & 미수금 잔액 원자적 검증 가드
  */
 export async function checkCustomerCreditLimit(params: {
-  companyCode: string;
+  company_code: string;
   customerId: string;
   orderAmount: number;
 }): Promise<CreditCheckResult> {
-  const { companyCode, customerId, orderAmount } = params;
+  const { company_code, customerId, orderAmount } = params;
 
-  if (!companyCode || !customerId) {
-    throw new Error('companyCode and customerId are required.');
+  if (!company_code || !customerId) {
+    throw new Error('company_code and customerId are required.');
   }
 
   const adminDb = getAdminDb();
   const custDoc = await adminDb
     .collection('Companies')
-    .doc(companyCode)
+    .doc(company_code)
     .collection('crm_customers')
     .doc(customerId)
     .get();
