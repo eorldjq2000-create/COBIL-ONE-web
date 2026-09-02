@@ -1,3 +1,5 @@
+import { kstDateStringAfterDays } from '../kst';
+
 export interface BOMNode {
   itemId: string;
   itemName: string;
@@ -37,7 +39,7 @@ const MAX_DEPTH = 10; // Max Depth 가드 (무한 재귀 방지)
 export function explodeBOM(
   rootNodes: BOMNode[],
   targetOrderQty: number,
-  targetDueDate: string = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10)
+  targetDueDate: string = kstDateStringAfterDays(14)
 ): { materials: ExplodedMaterial[]; hasCircularRef: boolean; totalEstimatedCost: number } {
   const map: Record<string, ExplodedMaterial> = {};
   const visited = new Set<string>();

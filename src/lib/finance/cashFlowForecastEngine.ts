@@ -1,3 +1,5 @@
+import { toKstDateString } from '../kst';
+
 export interface CashFlowInflow {
   dueDate: string; // YYYY-MM-DD
   amount: number;
@@ -48,7 +50,7 @@ export function forecastCashFlow(input: CashFlowForecastInput): CashFlowForecast
 
   let currentBalance = initialCashBalance;
   let minProjectedBalance = initialCashBalance;
-  let minBalanceDate = new Date().toISOString().split('T')[0];
+  let minBalanceDate = toKstDateString();
 
   const dailyProjections: DailyCashProjection[] = [];
 

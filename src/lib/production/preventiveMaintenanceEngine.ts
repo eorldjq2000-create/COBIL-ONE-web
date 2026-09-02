@@ -9,13 +9,14 @@ import {
   PmStatus,
   MaintenanceLogEntry
 } from '@/types/preventiveMaintenance';
+import { toKstDateString } from '../kst';
 
 /**
  * 1. 설비별 다음 예방점검일(Next PM) 도래 여부 및 D-Day 판정
  */
 export function evaluateEquipmentPmStatus(
   equipment: EquipmentPmMetadata,
-  currentDateStr = new Date().toISOString().slice(0, 10)
+  currentDateStr = toKstDateString()
 ): PmEvaluationResult {
   const {
     equipment_id,

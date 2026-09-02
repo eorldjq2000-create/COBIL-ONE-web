@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { FieldValue } from 'firebase-admin/firestore';
+import { fetchTokenPricing, calculateTokenPurchaseAmount, TokenPricing } from './tokenPricing';
 
 export async function POST(request: NextRequest) {
   try {
@@ -18,18 +19,59 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { paymentId, tokenAmount, amount } = await request.json();
+    const body = await request.json();
+    const { paymentId, tokenAmount } = body || {};
 
-    if (!paymentId || !tokenAmount || !amount) {
+    if (!paymentId || typeof paymentId !== 'string' || paymentId.trim() === '') {
       return NextResponse.json({ error: 'Missing required parameters' }, { status: 400 });
     }
 
+    if (
+      tokenAmount === undefined ||
+      tokenAmount === null ||
+      typeof tokenAmount === 'boolean'
+    ) {
+      return NextResponse.json({ error: 'Invalid token amount' }, { status: 400 });
+    }
+
+    const numTokenAmount = Number(tokenAmount);
+    if (typeof numTokenAmount !== 'number' || Number.isNaN(numTokenAmount) || !Number.isInteger(numTokenAmount) || numTokenAmount <= 0) {
+      return NextResponse.json({ error: 'Invalid token amount' }, { status: 400 });
+    }
+
+    let pricing: TokenPricing;
+    try {
+      pricing = await fetchTokenPricing(getAdminDb());
+    } catch (err: any) {
+      if (err.message === 'TOKEN_PRICING_UNAVAILABLE') {
+        return NextResponse.json({ error: 'TOKEN_PRICING_UNAVAILABLE' }, { status: 503 });
+      }
+      throw err;
+    }
+
+    let calculatedAmount: number;
+    try {
+      calculatedAmount = calculateTokenPurchaseAmount(numTokenAmount, pricing);
+    } catch (err: any) {
+      return NextResponse.json({ error: err.message || 'Invalid token amount' }, { status: 400 });
+    }
+
     const pendingRef = getAdminDb().collection('PendingPayments').doc(paymentId);
+    const existingSnap = await pendingRef.get();
+    if (existingSnap.exists) {
+      const existingData = existingSnap.data();
+      if (existingData && existingData.status && existingData.status !== 'PENDING') {
+        return NextResponse.json({ error: 'Payment already processed' }, { status: 409 });
+      }
+    }
+
     await pendingRef.set({
       type: 'ai_token_purchase',
       paymentId,
-      tokenAmount: Number(tokenAmount),
-      amount: Number(amount),
+      tokenAmount: numTokenAmount,
+      amount: calculatedAmount,
+      amount_source: 'server',
+      unit_price: pricing.pricePerToken,
       uid,
       company_code,
       status: 'PENDING',

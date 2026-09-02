@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { FieldValue } from "firebase-admin/firestore";
 import { processConfirmShipment } from "@/lib/db/processConfirmShipment";
+import { toKstDateString } from "@/lib/kst";
 import type { ScmActionContext } from "./types";
 
 export async function handleVisionFeedback(context: ScmActionContext) {
@@ -45,7 +46,7 @@ export async function handleProcessReturn(context: ScmActionContext) {
   
           const entryRef = companyRef.collection("JournalEntries").doc();
           transaction.set(entryRef, {
-            date: new Date().toISOString().slice(0, 10),
+            date: toKstDateString(),
             description: `반품 처리 전표 연동 (${returnId})`,
             debit: Number(retData.qty * 1000),
             credit: 0,

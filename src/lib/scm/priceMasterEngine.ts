@@ -7,13 +7,14 @@ import {
   VendorItemPriceContract,
   BestVendorRecommendation
 } from '@/types/priceMaster';
+import { toKstDateString } from '../kst';
 
 /**
  * 1. 특정 발주 일자 기준 계약 유효성 검증
  */
 export function isContractValid(
   contract: VendorItemPriceContract,
-  orderDateStr = new Date().toISOString().slice(0, 10)
+  orderDateStr = toKstDateString()
 ): boolean {
   if (!contract.is_active) return false;
   if (contract.valid_from && contract.valid_from > orderDateStr) return false;
@@ -27,7 +28,7 @@ export function isContractValid(
 export function recommendBestVendor(
   contracts: VendorItemPriceContract[],
   orderQuantity: number,
-  orderDateStr = new Date().toISOString().slice(0, 10)
+  orderDateStr = toKstDateString()
 ): BestVendorRecommendation {
   const qty = Math.max(1, orderQuantity);
 

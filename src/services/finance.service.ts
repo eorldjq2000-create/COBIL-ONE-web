@@ -1,5 +1,6 @@
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { ExpensePayload } from '@/validators/finance.schema';
+import { toKstDateString } from '@/lib/kst';
 
 export class FinanceService {
   /**
@@ -68,7 +69,7 @@ export class FinanceService {
     const journalRef = db.collection('Companies').doc(company_code).collection('JournalEntries').doc();
 
     const safeAmount = Math.floor(payload.amount || 0);
-    const todayStr = payload.date || new Date().toISOString().split('T')[0];
+    const todayStr = payload.date || toKstDateString();
 
     // 1. Expense Document
     t.set(expenseRef, {

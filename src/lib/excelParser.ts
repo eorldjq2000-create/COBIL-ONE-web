@@ -7,6 +7,7 @@ export interface StandardTransaction {
 }
 
 import { classifyMerchant } from './cardClassifier';
+import { toKstDateString } from './kst';
 
 export interface StandardCardTransaction {
   hash: string;
@@ -37,7 +38,7 @@ export function generateTxHash(accountNo: string, date: string, amount: number, 
 }
 
 export function parseBankExcelRow(accountNo: string, row: Record<string, any>): StandardTransaction | null {
-  const date = row['거래일시'] || row['처리일자'] || row['Date'] || new Date().toISOString().split('T')[0];
+  const date = row['거래일시'] || row['처리일자'] || row['Date'] || toKstDateString();
   const summary = row['적요'] || row['내용'] || row['Summary'] || '입출금 거래';
   const deposit = Number(row['입금액'] || row['맡기신금액'] || row['Deposit'] || 0);
   const withdrawal = Number(row['출금액'] || row['찾으신금액'] || row['Withdrawal'] || 0);
@@ -57,7 +58,7 @@ export function parseCardExcelRow(row: Record<string, any>): StandardCardTransac
 
   if (!rawAmount && !merchantRaw) return null;
 
-  const approved_at = row['승인일시'] || row['이용일시'] || row['거래일시'] || row['승인일자'] || row['Date'] || new Date().toISOString().split('T')[0];
+  const approved_at = row['승인일시'] || row['이용일시'] || row['거래일시'] || row['승인일자'] || row['Date'] || toKstDateString();
   const merchant_name = String(merchantRaw || '수동 카드 거래처').trim();
   const amount = Math.abs(rawAmount);
   const supply_value = Number(row['공급가액'] || row['공급가'] || Math.round(amount / 1.1));
@@ -87,7 +88,7 @@ export function parseTaxInvoiceExcelRow(row: Record<string, any>): StandardTaxIn
 
   if (!supply_amount && !clientRaw) return null;
 
-  const date = row['작성일자'] || row['발급일자'] || row['거래일자'] || row['Date'] || new Date().toISOString().split('T')[0];
+  const date = row['작성일자'] || row['발급일자'] || row['거래일자'] || row['Date'] || toKstDateString();
   const client = String(clientRaw || '수동 세금계산서 거래처').trim();
   const tax_amount = Number(row['세액'] || row['부가세액'] || row['TaxAmount'] || Math.round(supply_amount * 0.1));
   const rawType = row['구분'] || row['유형'] || row['Type'] || '';
