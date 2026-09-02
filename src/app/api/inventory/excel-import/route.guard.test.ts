@@ -131,6 +131,7 @@ describe("POST /api/inventory/excel-import - Auth & Validation Guards", () => {
     expect((await res.json()).error).toContain("과도한 시트 개수");
   });
 
+  // 10,001행 워크북을 ExcelJS로 실제 직렬화하느라 단독 ~5s. 하네스 8게이트 병렬 실행 시 CPU 경합으로 기본 5s를 넘겨 플레이크 → 여유를 둔다(2026-09-02).
   it("400 반환: 행 수가 MAX_ROWS를 초과할 때", async () => {
     mocks.verifyUser.mockResolvedValue({
       status: 200,
@@ -145,5 +146,5 @@ describe("POST /api/inventory/excel-import - Auth & Validation Guards", () => {
     const res = await POST(makeReq(formData));
     expect(res.status).toBe(400);
     expect((await res.json()).error).toContain("최대 행 수");
-  });
+  }, 30_000);
 });
