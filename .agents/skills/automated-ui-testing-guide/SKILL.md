@@ -1,5 +1,5 @@
 ---
-name: 자동화된 UI 및 E2E 테스트 규격
+name: automated-ui-testing-guide
 description: 대규모 리팩토링 후 시스템의 무결성을 자가 검증하기 위해 Playwright 또는 Cypress 기반의 핵심 시나리오 테스트 코드를 구성하고 구동하는 테스트 규격입니다.
 ---
 

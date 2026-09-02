@@ -1,3 +1,12 @@
+---
+title: 03_security_function.md
+date: '2026-08-02'
+category: ai-agent
+project: 코빌원
+tags:
+  - cobil/erp
+  - ai-agent
+---
 # 보안기능 (S-01 ~ S-16)
 
 인증·인가·암호·비밀번호·세션 관련 보안약점. 각 항목은
@@ -117,3 +126,6 @@
 - **PASS**: 시도 횟수 제한·계정 잠금·지연·CAPTCHA.
 - **VULNERABLE**: 인증 시도 제한 없음.
 - **수정**: 시도 카운트·잠금·백오프, IP/계정 단위 제한.
+
+---
+🔗 **Related**: [[00. COBIL 전사 마스터 허브]] | [[코빌원]]

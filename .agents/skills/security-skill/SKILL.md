@@ -1,3 +1,7 @@
+---
+name: security-skill
+description: Use when auditing a codebase for security vulnerabilities against the KISA (Korea Internet & Security Agency) 2021 secure coding guide — 20 design-stage criteria plus 49 implementation-stage weaknesses across input validation, security functions, time/state, error handling, code errors, encapsulation, and API misuse.
+---
 # Secure Code Audit Skill — KISA 2021 기반
 
 「소프트웨어 보안약점 진단가이드(2021, KISA/행정안전부)」의
@@ -51,3 +55,6 @@
 - **VULNERABLE**: 약점이 실제 존재하거나 방어 부재. 즉시 수정 대상.
 - **NEEDS_REVIEW**: 코드만으로 판단 불가(런타임/외부 의존) → 수동 확인.
 - **N/A**: 기술스택상 존재 불가. 사유 필수.
+
+---
+🔗 **Related**: [[00. COBIL 전사 마스터 허브]] | [[코빌원]]

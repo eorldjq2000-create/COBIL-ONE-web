@@ -1,3 +1,12 @@
+---
+title: kisa_00_master_checklist.md
+date: '2026-08-02'
+category: ai-agent
+project: 코빌원
+tags:
+  - cobil/erp
+  - ai-agent
+---
 # KISA 2021 마스터 체크리스트 (Master Checklist)
 
 이 파일은 「소프트웨어 보안약점 진단가이드(2021, KISA/행정안전부)」의
@@ -133,3 +142,6 @@
 - **N/A**: 해당 기술스택에 존재할 수 없는 약점(예: 메모리 안전 언어의 버퍼 오버플로우). 사유를 반드시 명시.
 
 전체 진단 결과는 `09_report_template.md`의 49개 항목 결과표로 강제 출력한다.
+
+---
+🔗 **Related**: [[00. COBIL 전사 마스터 허브]] | [[코빌원]]

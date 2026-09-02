@@ -1,3 +1,12 @@
+---
+title: 06_code_error.md
+date: '2026-08-02'
+category: ai-agent
+project: 코빌원
+tags:
+  - cobil/erp
+  - ai-agent
+---
 # 코드오류 (C-01 ~ C-05)
 
 ## C-01 Null Pointer 역참조 (CWE-476)
@@ -38,3 +47,6 @@
 - **PASS**: 신뢰 데이터만 역직렬화, 스키마 검증, 안전 파서, 프로토타입 오염 방어.
 - **VULNERABLE**: 신뢰 불가 입력을 위험 역직렬화 API로 처리.
 - **수정**: 안전 포맷(JSON+스키마), 허용 타입 제한, `Object.create(null)`, 검증 라이브러리.
+
+---
+🔗 **Related**: [[00. COBIL 전사 마스터 허브]] | [[코빌원]]

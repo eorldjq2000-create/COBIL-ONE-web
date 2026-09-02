@@ -1,3 +1,12 @@
+---
+title: 05_error_handling.md
+date: '2026-08-02'
+category: ai-agent
+project: 코빌원
+tags:
+  - cobil/erp
+  - ai-agent
+---
 # 에러처리 (E-01 ~ E-03)
 
 ## E-01 오류 메시지 정보노출 (CWE-209)
@@ -23,3 +32,6 @@
 - **PASS**: 구체 예외 처리, finally/리소스 정리, 트랜잭션 롤백.
 - **VULNERABLE**: 광범위 포착으로 오류 은폐, 정리 누락.
 - **수정**: 구체 예외 캐치, 리소스 정리 보장, 보안 예외는 재전파.
+
+---
+🔗 **Related**: [[00. COBIL 전사 마스터 허브]] | [[코빌원]]

@@ -1,3 +1,12 @@
+---
+title: 07_encapsulation.md
+date: '2026-08-02'
+category: ai-agent
+project: 코빌원
+tags:
+  - cobil/erp
+  - ai-agent
+---
 # 캡슐화 (P-01 ~ P-04)
 
 ## P-01 잘못된 세션에 의한 데이터 정보 노출 (CWE-488)
@@ -31,3 +40,6 @@
 - **PASS**: 입력 복사 후 저장.
 - **VULNERABLE**: 외부 참조를 내부 상태로 직접 보관.
 - **수정**: 방어적 복사 후 할당.
+
+---
+🔗 **Related**: [[00. COBIL 전사 마스터 허브]] | [[코빌원]]

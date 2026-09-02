@@ -1,3 +1,12 @@
+---
+title: 08_api_misuse.md
+date: '2026-08-02'
+category: ai-agent
+project: 코빌원
+tags:
+  - cobil/erp
+  - ai-agent
+---
 # API 오용 (A-01 ~ A-02)
 
 ## A-01 DNS lookup에 의존한 보안 결정 (CWE-350)
@@ -18,3 +27,6 @@
 - **VULNERABLE**: 폐기/취약 API 또는 알려진 취약 의존성 사용.
 - **NEEDS_REVIEW**: 취약점은 있으나 영향 경로 미확정인 전이 의존성.
 - **수정**: 권장 대체 API, 의존성 업그레이드, SCA를 CI에 통합.
+
+---
+🔗 **Related**: [[00. COBIL 전사 마스터 허브]] | [[코빌원]]

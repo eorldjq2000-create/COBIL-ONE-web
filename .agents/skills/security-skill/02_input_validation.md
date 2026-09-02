@@ -1,3 +1,12 @@
+---
+title: 02_input_validation.md
+date: '2026-08-02'
+category: ai-agent
+project: 코빌원
+tags:
+  - cobil/erp
+  - ai-agent
+---
 # 입력데이터 검증 및 표현 (I-01 ~ I-17)
 
 각 항목은 다음 필드로 진단한다:
@@ -142,3 +151,6 @@
 - **PASS**: 포맷 문자열은 상수, 입력은 인자로만 전달.
 - **VULNERABLE**: 입력을 포맷 문자열 자리에 전달.
 - **수정**: `printf("%s", input)`, 구조적 로깅.
+
+---
+🔗 **Related**: [[00. COBIL 전사 마스터 허브]] | [[코빌원]]

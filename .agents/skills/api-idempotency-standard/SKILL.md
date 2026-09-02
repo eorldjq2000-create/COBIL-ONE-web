@@ -1,5 +1,5 @@
 ---
-name: API 및 트랜잭션 멱등성 규격
+name: api-idempotency-standard
 description: 중복 클릭, 네트워크 재시도 및 PG사/서버리스 분산 결제 처리 시 중복 트랜잭션을 원천 차단하고 데이터를 보호하기 위한 멱등성 설계 표준입니다.
 ---
 
