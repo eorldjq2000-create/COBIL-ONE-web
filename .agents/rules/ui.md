@@ -1,8 +1,5 @@
 ---
-trigger: glob
-globs:
-  - "src/components/**"
-  - "src/app/**"
+trigger: always_on
 ---
 
 ## 스냅 스크롤 UX 저항감 표준 (Snap Scroll UX Threshold Rule)
