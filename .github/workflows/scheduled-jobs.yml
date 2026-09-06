@@ -1,0 +1,134 @@
+name: Scheduled Cron Jobs
+
+on:
+  schedule:
+    # 1. Firestore 일일 백업 (매일 UTC 18:00 = KST 03:00)
+    - cron: '0 18 * * *'
+    # 2. 월간 스냅샷 5종 순차 실행 (매일 UTC 18:30 = KST 03:30)
+    - cron: '30 18 * * *'
+    # 3. 디스패처 실행 (매 10분마다)
+    - cron: '*/10 * * * *'
+    # 4. Outbox 릴레이 및 OCR 스윕 독립 실행 (매 시간 정각 UTC)
+    - cron: '0 * * * *'
+  workflow_dispatch:
+    inputs:
+      job:
+        description: '실행할 크론 작업 선택'
+        required: true
+        default: 'firestore-backup'
+        type: choice
+        options:
+          - all
+          - firestore-backup
+          - snapshots
+          - minutely-dispatcher
+          - outbox-relay
+          - sweep-ocr-jobs
+          - finance-snapshot
+          - hr-snapshot
+          - inventory-snapshot
+          - production-snapshot
+          - sales-snapshot
+
+jobs:
+  cron:
+    name: Execute Scheduled Cron
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Firestore Backup
+        if: (github.event_name == 'schedule' && github.event.schedule == '0 18 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.job == 'all' || inputs.job == 'firestore-backup'))
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          PROD_URL: ${{ secrets.PROD_URL }}
+        run: |
+          echo "Triggering /api/cron/firestore-backup..."
+          RESPONSE=$(curl -sS -f -X POST "$PROD_URL/api/cron/firestore-backup" -H "Authorization: Bearer $CRON_SECRET")
+          OPERATION_NAME=$(echo "$RESPONSE" | jq -r '.operationName // .operation.name // "UNKNOWN"')
+          echo "### Firestore Backup Completed" >> $GITHUB_STEP_SUMMARY
+          echo "- **Status**: Success" >> $GITHUB_STEP_SUMMARY
+          echo "- **Operation Name**: \`$OPERATION_NAME\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Timestamp**: $(date -u '+%Y-%m-%d %H:%M:%S UTC')" >> $GITHUB_STEP_SUMMARY
+
+      - name: Trigger Monthly Snapshots (5 Engines Sequentially)
+        if: (github.event_name == 'schedule' && github.event.schedule == '30 18 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.job == 'all' || inputs.job == 'snapshots'))
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          PROD_URL: ${{ secrets.PROD_URL }}
+        run: |
+          echo "Triggering 5 Monthly Snapshots sequentially..."
+          echo "1/5: finance-snapshot..."
+          curl -sS -f -X POST "$PROD_URL/api/cron/finance-snapshot" -H "Authorization: Bearer $CRON_SECRET"
+          echo "2/5: hr-snapshot..."
+          curl -sS -f -X POST "$PROD_URL/api/cron/hr-snapshot" -H "Authorization: Bearer $CRON_SECRET"
+          echo "3/5: inventory-snapshot..."
+          curl -sS -f -X POST "$PROD_URL/api/cron/inventory-snapshot" -H "Authorization: Bearer $CRON_SECRET"
+          echo "4/5: production-snapshot..."
+          curl -sS -f -X POST "$PROD_URL/api/cron/production-snapshot" -H "Authorization: Bearer $CRON_SECRET"
+          echo "5/5: sales-snapshot..."
+          curl -sS -f -X POST "$PROD_URL/api/cron/sales-snapshot" -H "Authorization: Bearer $CRON_SECRET"
+          echo "All 5 monthly snapshots completed successfully."
+
+      - name: Trigger Minutely Dispatcher
+        if: (github.event_name == 'schedule' && github.event.schedule == '*/10 * * * *') || (github.event_name == 'workflow_dispatch' && (inputs.job == 'all' || inputs.job == 'minutely-dispatcher'))
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          PROD_URL: ${{ secrets.PROD_URL }}
+        run: |
+          echo "Triggering /api/cron/minutely-dispatcher..."
+          curl -sS -f -X POST "$PROD_URL/api/cron/minutely-dispatcher" -H "Authorization: Bearer $CRON_SECRET"
+
+      - name: Trigger Outbox Relay & OCR Sweep
+        if: (github.event_name == 'schedule' && github.event.schedule == '0 * * * *') || (github.event_name == 'workflow_dispatch' && (inputs.job == 'all' || inputs.job == 'outbox-relay' || inputs.job == 'sweep-ocr-jobs'))
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          PROD_URL: ${{ secrets.PROD_URL }}
+        run: |
+          echo "Triggering /api/cron/outbox-relay..."
+          curl -sS -f -X POST "$PROD_URL/api/cron/outbox-relay" -H "Authorization: Bearer $CRON_SECRET"
+          echo "Triggering /api/cron/sweep-ocr-jobs..."
+          curl -sS -f -X POST "$PROD_URL/api/cron/sweep-ocr-jobs" -H "Authorization: Bearer $CRON_SECRET"
+
+      - name: Trigger Single Finance Snapshot
+        if: github.event_name == 'workflow_dispatch' && inputs.job == 'finance-snapshot'
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          PROD_URL: ${{ secrets.PROD_URL }}
+        run: |
+          echo "Triggering /api/cron/finance-snapshot..."
+          curl -sS -f -X POST "$PROD_URL/api/cron/finance-snapshot" -H "Authorization: Bearer $CRON_SECRET"
+
+      - name: Trigger Single HR Snapshot
+        if: github.event_name == 'workflow_dispatch' && inputs.job == 'hr-snapshot'
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          PROD_URL: ${{ secrets.PROD_URL }}
+        run: |
+          echo "Triggering /api/cron/hr-snapshot..."
+          curl -sS -f -X POST "$PROD_URL/api/cron/hr-snapshot" -H "Authorization: Bearer $CRON_SECRET"
+
+      - name: Trigger Single Inventory Snapshot
+        if: github.event_name == 'workflow_dispatch' && inputs.job == 'inventory-snapshot'
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          PROD_URL: ${{ secrets.PROD_URL }}
+        run: |
+          echo "Triggering /api/cron/inventory-snapshot..."
+          curl -sS -f -X POST "$PROD_URL/api/cron/inventory-snapshot" -H "Authorization: Bearer $CRON_SECRET"
+
+      - name: Trigger Single Production Snapshot
+        if: github.event_name == 'workflow_dispatch' && inputs.job == 'production-snapshot'
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          PROD_URL: ${{ secrets.PROD_URL }}
+        run: |
+          echo "Triggering /api/cron/production-snapshot..."
+          curl -sS -f -X POST "$PROD_URL/api/cron/production-snapshot" -H "Authorization: Bearer $CRON_SECRET"
+
+      - name: Trigger Single Sales Snapshot
+        if: github.event_name == 'workflow_dispatch' && inputs.job == 'sales-snapshot'
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          PROD_URL: ${{ secrets.PROD_URL }}
+        run: |
+          echo "Triggering /api/cron/sales-snapshot..."
+          curl -sS -f -X POST "$PROD_URL/api/cron/sales-snapshot" -H "Authorization: Bearer $CRON_SECRET"

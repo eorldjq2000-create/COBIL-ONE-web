@@ -1,24 +1,50 @@
-import { apiError } from '@/lib/apiErrorResponse';
 export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
 import { GoogleAuth } from 'google-auth-library';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
+import { getAdminDb } from '@/lib/firebase-admin';
+
+async function logBackupResult(data: {
+  status: 'SUCCESS' | 'FAIL';
+  success: boolean;
+  operationName: string | null;
+  outputUriPrefix?: string | null;
+  error?: string | null;
+}) {
+  try {
+    const db = getAdminDb();
+    const now = new Date();
+    await db.collection('SystemLogs').add({
+      type: 'backup',
+      status: data.status,
+      success: data.success,
+      operationName: data.operationName,
+      outputUriPrefix: data.outputUriPrefix || null,
+      error: data.error || null,
+      timestamp: now.toISOString(),
+      created_at: now,
+    });
+  } catch (logErr) {
+    console.error('[CRON_FIRESTORE_BACKUP_LOG_ERROR]', logErr);
+  }
+}
 
 export async function POST(request: Request) {
-  // Cron 비밀키 검증
-  const authHeader = request.headers.get('authorization');
+  // 1. Cron 비밀키 검증
+  const authHeader = request.headers.get('authorization') || request.headers.get('Authorization');
   if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+  // 2. FIRESTORE_BACKUP_BUCKET 미설정이면 명시적 503 반환
   const backupBucket = process.env.FIRESTORE_BACKUP_BUCKET;
   if (!backupBucket) {
-    console.log('[CRON_FIRESTORE_BACKUP] FIRESTORE_BACKUP_BUCKET 환경변수가 설정되지 않아 백업을 스킵합니다.');
-    return NextResponse.json({
-      skipped: true,
-      reason: 'FIRESTORE_BACKUP_BUCKET_NOT_CONFIGURED',
-    });
+    console.warn('[CRON_FIRESTORE_BACKUP] FIRESTORE_BACKUP_BUCKET 환경변수가 설정되지 않았습니다.');
+    return NextResponse.json(
+      { error: 'BACKUP_BUCKET_NOT_CONFIGURED' },
+      { status: 503 }
+    );
   }
 
   const rawPrivateKey = process.env.FIREBASE_PRIVATE_KEY;
@@ -27,7 +53,14 @@ export async function POST(request: Request) {
 
   if (!projectId || !clientEmail || !rawPrivateKey) {
     console.error('[CRON_FIRESTORE_BACKUP_ERROR] Firebase 자격 증명이 올바르지 않습니다.');
-    return NextResponse.json({ error: 'Missing firebase credentials' }, { status: 500 });
+    const errorMsg = 'Missing firebase credentials';
+    await logBackupResult({
+      status: 'FAIL',
+      success: false,
+      operationName: null,
+      error: errorMsg,
+    });
+    return NextResponse.json({ error: errorMsg }, { status: 500 });
   }
 
   let privateKey = rawPrivateKey;
@@ -44,6 +77,10 @@ export async function POST(request: Request) {
   if (privateKey) {
     privateKey = privateKey.replace(/\\n/g, '\n').replace(/^"(.*)"$/, '$1');
   }
+
+  const outputUriPrefix = backupBucket.startsWith('gs://')
+    ? backupBucket
+    : `gs://${backupBucket}`;
 
   try {
     const auth = new GoogleAuth({
@@ -62,10 +99,6 @@ export async function POST(request: Request) {
     if (!accessToken) {
       throw new Error('Access token acquisition failed');
     }
-
-    const outputUriPrefix = backupBucket.startsWith('gs://')
-      ? backupBucket
-      : `gs://${backupBucket}`;
 
     const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default):exportDocuments`;
     const response = await fetchWithTimeout(
@@ -86,15 +119,59 @@ export async function POST(request: Request) {
     if (!response.ok) {
       const errorText = await response.text();
       console.error('[CRON_FIRESTORE_BACKUP_ERROR] Firestore REST export call failed:', errorText);
+      let parsedDetails: any = null;
+      try {
+        parsedDetails = JSON.parse(errorText);
+      } catch {
+        parsedDetails = errorText;
+      }
+      const message = parsedDetails?.error?.message || errorText || 'Google API export failed';
+      await logBackupResult({
+        status: 'FAIL',
+        success: false,
+        operationName: null,
+        outputUriPrefix,
+        error: message,
+      });
       return NextResponse.json(
-        { error: 'Export failed', details: errorText },
+        {
+          error: 'Export failed',
+          status: response.status,
+          message,
+          details: parsedDetails,
+        },
         { status: response.status }
       );
     }
 
     const data = await response.json();
-    return NextResponse.json({ success: true, operation: data });
+    const operationName = data?.name || data?.operationName || 'unknown';
+
+    await logBackupResult({
+      status: 'SUCCESS',
+      success: true,
+      operationName,
+      outputUriPrefix,
+    });
+
+    return NextResponse.json({
+      ok: true,
+      operationName,
+      outputUriPrefix,
+    });
   } catch (error: any) {
-    return apiError(error);
+    const errorMsg = error?.message || 'Internal server error during backup';
+    console.error('[CRON_FIRESTORE_BACKUP_EXCEPTION]', error);
+    await logBackupResult({
+      status: 'FAIL',
+      success: false,
+      operationName: null,
+      outputUriPrefix,
+      error: errorMsg,
+    });
+    return NextResponse.json(
+      { error: 'Internal Server Error', message: errorMsg },
+      { status: 500 }
+    );
   }
 }
