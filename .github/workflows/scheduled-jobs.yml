@@ -56,16 +56,33 @@ jobs:
           PROD_URL: ${{ secrets.PROD_URL }}
         run: |
           echo "Triggering 5 Monthly Snapshots sequentially..."
-          echo "1/5: finance-snapshot..."
-          curl -sS -f -X POST "$PROD_URL/api/cron/finance-snapshot" -H "Authorization: Bearer $CRON_SECRET"
-          echo "2/5: hr-snapshot..."
-          curl -sS -f -X POST "$PROD_URL/api/cron/hr-snapshot" -H "Authorization: Bearer $CRON_SECRET"
-          echo "3/5: inventory-snapshot..."
-          curl -sS -f -X POST "$PROD_URL/api/cron/inventory-snapshot" -H "Authorization: Bearer $CRON_SECRET"
-          echo "4/5: production-snapshot..."
-          curl -sS -f -X POST "$PROD_URL/api/cron/production-snapshot" -H "Authorization: Bearer $CRON_SECRET"
-          echo "5/5: sales-snapshot..."
-          curl -sS -f -X POST "$PROD_URL/api/cron/sales-snapshot" -H "Authorization: Bearer $CRON_SECRET"
+          echo "### Monthly Snapshots Summary" >> $GITHUB_STEP_SUMMARY
+
+          echo "1/5: finance-snapshot (GET)..."
+          CODE1=$(curl -sS -f -o /dev/null -w '%{http_code}' -X GET "$PROD_URL/api/cron/finance-snapshot" -H "Authorization: Bearer $CRON_SECRET")
+          echo "finance-snapshot response: HTTP $CODE1"
+          echo "- **finance-snapshot**: HTTP $CODE1" >> $GITHUB_STEP_SUMMARY
+
+          echo "2/5: hr-snapshot (GET)..."
+          CODE2=$(curl -sS -f -o /dev/null -w '%{http_code}' -X GET "$PROD_URL/api/cron/hr-snapshot" -H "Authorization: Bearer $CRON_SECRET")
+          echo "hr-snapshot response: HTTP $CODE2"
+          echo "- **hr-snapshot**: HTTP $CODE2" >> $GITHUB_STEP_SUMMARY
+
+          echo "3/5: inventory-snapshot (POST)..."
+          CODE3=$(curl -sS -f -o /dev/null -w '%{http_code}' -X POST "$PROD_URL/api/cron/inventory-snapshot" -H "Authorization: Bearer $CRON_SECRET")
+          echo "inventory-snapshot response: HTTP $CODE3"
+          echo "- **inventory-snapshot**: HTTP $CODE3" >> $GITHUB_STEP_SUMMARY
+
+          echo "4/5: production-snapshot (GET)..."
+          CODE4=$(curl -sS -f -o /dev/null -w '%{http_code}' -X GET "$PROD_URL/api/cron/production-snapshot" -H "Authorization: Bearer $CRON_SECRET")
+          echo "production-snapshot response: HTTP $CODE4"
+          echo "- **production-snapshot**: HTTP $CODE4" >> $GITHUB_STEP_SUMMARY
+
+          echo "5/5: sales-snapshot (GET)..."
+          CODE5=$(curl -sS -f -o /dev/null -w '%{http_code}' -X GET "$PROD_URL/api/cron/sales-snapshot" -H "Authorization: Bearer $CRON_SECRET")
+          echo "sales-snapshot response: HTTP $CODE5"
+          echo "- **sales-snapshot**: HTTP $CODE5" >> $GITHUB_STEP_SUMMARY
+
           echo "All 5 monthly snapshots completed successfully."
 
       - name: Trigger Minutely Dispatcher
@@ -75,7 +92,10 @@ jobs:
           PROD_URL: ${{ secrets.PROD_URL }}
         run: |
           echo "Triggering /api/cron/minutely-dispatcher..."
-          curl -sS -f -X POST "$PROD_URL/api/cron/minutely-dispatcher" -H "Authorization: Bearer $CRON_SECRET"
+          HTTP_CODE=$(curl -sS -f -o /dev/null -w '%{http_code}' -X POST "$PROD_URL/api/cron/minutely-dispatcher" -H "Authorization: Bearer $CRON_SECRET")
+          echo "minutely-dispatcher response: HTTP $HTTP_CODE"
+          echo "### Minutely Dispatcher Summary" >> $GITHUB_STEP_SUMMARY
+          echo "- **Status**: HTTP $HTTP_CODE" >> $GITHUB_STEP_SUMMARY
 
       - name: Trigger Outbox Relay & OCR Sweep
         if: (github.event_name == 'schedule' && github.event.schedule == '0 * * * *') || (github.event_name == 'workflow_dispatch' && (inputs.job == 'all' || inputs.job == 'outbox-relay' || inputs.job == 'sweep-ocr-jobs'))
@@ -83,10 +103,15 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           PROD_URL: ${{ secrets.PROD_URL }}
         run: |
-          echo "Triggering /api/cron/outbox-relay..."
-          curl -sS -f -X POST "$PROD_URL/api/cron/outbox-relay" -H "Authorization: Bearer $CRON_SECRET"
-          echo "Triggering /api/cron/sweep-ocr-jobs..."
-          curl -sS -f -X POST "$PROD_URL/api/cron/sweep-ocr-jobs" -H "Authorization: Bearer $CRON_SECRET"
+          echo "Triggering /api/cron/outbox-relay (GET)..."
+          CODE1=$(curl -sS -f -o /dev/null -w '%{http_code}' -X GET "$PROD_URL/api/cron/outbox-relay" -H "Authorization: Bearer $CRON_SECRET")
+          echo "outbox-relay response: HTTP $CODE1"
+          echo "Triggering /api/cron/sweep-ocr-jobs (GET)..."
+          CODE2=$(curl -sS -f -o /dev/null -w '%{http_code}' -X GET "$PROD_URL/api/cron/sweep-ocr-jobs" -H "Authorization: Bearer $CRON_SECRET")
+          echo "sweep-ocr-jobs response: HTTP $CODE2"
+          echo "### Outbox Relay & OCR Sweep Summary" >> $GITHUB_STEP_SUMMARY
+          echo "- **outbox-relay**: HTTP $CODE1" >> $GITHUB_STEP_SUMMARY
+          echo "- **sweep-ocr-jobs**: HTTP $CODE2" >> $GITHUB_STEP_SUMMARY
 
       - name: Trigger Single Finance Snapshot
         if: github.event_name == 'workflow_dispatch' && inputs.job == 'finance-snapshot'
@@ -94,8 +119,11 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           PROD_URL: ${{ secrets.PROD_URL }}
         run: |
-          echo "Triggering /api/cron/finance-snapshot..."
-          curl -sS -f -X POST "$PROD_URL/api/cron/finance-snapshot" -H "Authorization: Bearer $CRON_SECRET"
+          echo "Triggering /api/cron/finance-snapshot (GET)..."
+          HTTP_CODE=$(curl -sS -f -o /dev/null -w '%{http_code}' -X GET "$PROD_URL/api/cron/finance-snapshot" -H "Authorization: Bearer $CRON_SECRET")
+          echo "finance-snapshot response: HTTP $HTTP_CODE"
+          echo "### Finance Snapshot Summary" >> $GITHUB_STEP_SUMMARY
+          echo "- **Status**: HTTP $HTTP_CODE" >> $GITHUB_STEP_SUMMARY
 
       - name: Trigger Single HR Snapshot
         if: github.event_name == 'workflow_dispatch' && inputs.job == 'hr-snapshot'
@@ -103,8 +131,11 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           PROD_URL: ${{ secrets.PROD_URL }}
         run: |
-          echo "Triggering /api/cron/hr-snapshot..."
-          curl -sS -f -X POST "$PROD_URL/api/cron/hr-snapshot" -H "Authorization: Bearer $CRON_SECRET"
+          echo "Triggering /api/cron/hr-snapshot (GET)..."
+          HTTP_CODE=$(curl -sS -f -o /dev/null -w '%{http_code}' -X GET "$PROD_URL/api/cron/hr-snapshot" -H "Authorization: Bearer $CRON_SECRET")
+          echo "hr-snapshot response: HTTP $HTTP_CODE"
+          echo "### HR Snapshot Summary" >> $GITHUB_STEP_SUMMARY
+          echo "- **Status**: HTTP $HTTP_CODE" >> $GITHUB_STEP_SUMMARY
 
       - name: Trigger Single Inventory Snapshot
         if: github.event_name == 'workflow_dispatch' && inputs.job == 'inventory-snapshot'
@@ -112,8 +143,11 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           PROD_URL: ${{ secrets.PROD_URL }}
         run: |
-          echo "Triggering /api/cron/inventory-snapshot..."
-          curl -sS -f -X POST "$PROD_URL/api/cron/inventory-snapshot" -H "Authorization: Bearer $CRON_SECRET"
+          echo "Triggering /api/cron/inventory-snapshot (POST)..."
+          HTTP_CODE=$(curl -sS -f -o /dev/null -w '%{http_code}' -X POST "$PROD_URL/api/cron/inventory-snapshot" -H "Authorization: Bearer $CRON_SECRET")
+          echo "inventory-snapshot response: HTTP $HTTP_CODE"
+          echo "### Inventory Snapshot Summary" >> $GITHUB_STEP_SUMMARY
+          echo "- **Status**: HTTP $HTTP_CODE" >> $GITHUB_STEP_SUMMARY
 
       - name: Trigger Single Production Snapshot
         if: github.event_name == 'workflow_dispatch' && inputs.job == 'production-snapshot'
@@ -121,8 +155,11 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           PROD_URL: ${{ secrets.PROD_URL }}
         run: |
-          echo "Triggering /api/cron/production-snapshot..."
-          curl -sS -f -X POST "$PROD_URL/api/cron/production-snapshot" -H "Authorization: Bearer $CRON_SECRET"
+          echo "Triggering /api/cron/production-snapshot (GET)..."
+          HTTP_CODE=$(curl -sS -f -o /dev/null -w '%{http_code}' -X GET "$PROD_URL/api/cron/production-snapshot" -H "Authorization: Bearer $CRON_SECRET")
+          echo "production-snapshot response: HTTP $HTTP_CODE"
+          echo "### Production Snapshot Summary" >> $GITHUB_STEP_SUMMARY
+          echo "- **Status**: HTTP $HTTP_CODE" >> $GITHUB_STEP_SUMMARY
 
       - name: Trigger Single Sales Snapshot
         if: github.event_name == 'workflow_dispatch' && inputs.job == 'sales-snapshot'
@@ -130,5 +167,8 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           PROD_URL: ${{ secrets.PROD_URL }}
         run: |
-          echo "Triggering /api/cron/sales-snapshot..."
-          curl -sS -f -X POST "$PROD_URL/api/cron/sales-snapshot" -H "Authorization: Bearer $CRON_SECRET"
+          echo "Triggering /api/cron/sales-snapshot (GET)..."
+          HTTP_CODE=$(curl -sS -f -o /dev/null -w '%{http_code}' -X GET "$PROD_URL/api/cron/sales-snapshot" -H "Authorization: Bearer $CRON_SECRET")
+          echo "sales-snapshot response: HTTP $HTTP_CODE"
+          echo "### Sales Snapshot Summary" >> $GITHUB_STEP_SUMMARY
+          echo "- **Status**: HTTP $HTTP_CODE" >> $GITHUB_STEP_SUMMARY

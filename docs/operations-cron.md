@@ -10,22 +10,22 @@
 
 ## 2. 등록된 크론 작업 전체 목록
 
-| 잡 이름 | 스케줄러 | 주기 (UTC / KST) | API 엔드포인트 | 주요 기능 및 역할 |
-|---|---|---|---|---|
-| `firestore-backup` | **GitHub Actions** | `0 18 * * *`<br>(매일 KST 03:00) | `POST /api/cron/firestore-backup` | Firestore 전체 데이터를 GCS 버킷(`gs://$FIRESTORE_BACKUP_BUCKET`)으로 익스포트 백업 및 `SystemLogs` 기록 |
-| `finance-snapshot` | **GitHub Actions** | `30 18 * * *`<br>(매일 KST 03:30, 1/5) | `POST /api/cron/finance-snapshot` | 전사 월간 재무/회계 마감 스냅샷 생성 |
-| `hr-snapshot` | **GitHub Actions** | `30 18 * * *`<br>(매일 KST 03:30, 2/5) | `POST /api/cron/hr-snapshot` | 전사 월간 인사/근태 통계 스냅샷 생성 |
-| `inventory-snapshot` | **GitHub Actions** | `30 18 * * *`<br>(매일 KST 03:30, 3/5) | `POST /api/cron/inventory-snapshot` | 배치 커서 기반 전사 월간 재고 수불 스냅샷 생성 |
-| `production-snapshot` | **GitHub Actions** | `30 18 * * *`<br>(매일 KST 03:30, 4/5) | `POST /api/cron/production-snapshot` | 전사 월간 MES 생산 실적 및 BOM 통계 스냅샷 생성 |
-| `sales-snapshot` | **GitHub Actions** | `30 18 * * *`<br>(매일 KST 03:30, 5/5) | `POST /api/cron/sales-snapshot` | 전사 월간 영업 수주/매출 실적 스냅샷 생성 |
-| `minutely-dispatcher` | **GitHub Actions** / Vercel | `*/10 * * * *`<br>(매 10분마다) | `POST /api/cron/minutely-dispatcher` | 오프라인 트랜잭션(Outbox) 릴레이 및 OCR 타임아웃 환불 스윕 일괄 트리거 |
-| `outbox-relay` | **GitHub Actions** / 디스패처 | `0 * * * *`<br>(매 시간 정각) | `POST /api/cron/outbox-relay` | 오프라인 큐 트랜잭션(PostgreSQL/Firestore) 동기화 릴레이 |
-| `sweep-ocr-jobs` | **GitHub Actions** / 디스패처 | `0 * * * *`<br>(매 시간 정각) | `POST /api/cron/sweep-ocr-jobs` | 타임아웃 미완료 OCR 작업 감지 및 AI 토큰 자동 환불 |
-| `sweep-audit-logs` | **Vercel** | `0 17 * * *`<br>(매일 KST 02:00) | `GET /api/cron/sweep-audit-logs` | 30일 경과 일반 감사로그 정리 |
-| `daily-briefing` | **Vercel** | `0 14 * * *`<br>(매일 KST 23:00) | `GET /api/cron/daily-briefing` | 경영진 일일 비즈니스 요약 브리핑 생성 |
-| `purge-expired-sar` | **Vercel** | `0 9 * * *`<br>(매일 KST 18:00) | `GET /api/cron/purge-expired-sar` | 만료된 개인정보 열람청구(SAR) 데이터 영구 파기 |
-| `worm-log-archive` | **Vercel** | `0 2 * * *`<br>(매일 KST 11:00) | `GET /api/cron/worm-log-archive` | 5년 경과 WORM 불변 로그 아카이브로 이전 |
-| `worm-log-purge` | **Vercel** | `0 3 * * *`<br>(매일 KST 12:00) | `GET /api/cron/worm-log-purge` | 10년 법정 보존 기한 경과 WORM 로그 최종 파기 |
+| 잡 이름 | 메서드 | 스케줄러 | 주기 (UTC / KST) | API 엔드포인트 | 주요 기능 및 역할 |
+|---|---|---|---|---|---|
+| `firestore-backup` | `POST` | **GitHub Actions** | `0 18 * * *`<br>(매일 KST 03:00) | `/api/cron/firestore-backup` | Firestore 전체 데이터를 GCS 버킷(`gs://$FIRESTORE_BACKUP_BUCKET`)으로 익스포트 백업 및 `SystemLogs` 기록 |
+| `finance-snapshot` | `GET` | **GitHub Actions** | `30 18 * * *`<br>(매일 KST 03:30, 1/5) | `/api/cron/finance-snapshot` | 전사 월간 재무/회계 마감 스냅샷 생성 |
+| `hr-snapshot` | `GET` | **GitHub Actions** | `30 18 * * *`<br>(매일 KST 03:30, 2/5) | `/api/cron/hr-snapshot` | 전사 월간 인사/근태 통계 스냅샷 생성 |
+| `inventory-snapshot` | `POST` | **GitHub Actions** | `30 18 * * *`<br>(매일 KST 03:30, 3/5) | `/api/cron/inventory-snapshot` | 배치 커서 기반 전사 월간 재고 수불 스냅샷 생성 |
+| `production-snapshot` | `GET` | **GitHub Actions** | `30 18 * * *`<br>(매일 KST 03:30, 4/5) | `/api/cron/production-snapshot` | 전사 월간 MES 생산 실적 및 BOM 통계 스냅샷 생성 |
+| `sales-snapshot` | `GET` | **GitHub Actions** | `30 18 * * *`<br>(매일 KST 03:30, 5/5) | `/api/cron/sales-snapshot` | 전사 월간 영업 수주/매출 실적 스냅샷 생성 |
+| `minutely-dispatcher` | `GET` / `POST` | **GitHub Actions** / Vercel | `*/10 * * * *`<br>(매 10분마다) | `/api/cron/minutely-dispatcher` | 오프라인 트랜잭션(Outbox) 릴레이 및 OCR 타임아웃 환불 스윕 일괄 트리거 |
+| `outbox-relay` | `GET` | **GitHub Actions** / 디스패처 | `0 * * * *`<br>(매 시간 정각) | `/api/cron/outbox-relay` | 오프라인 큐 트랜잭션(PostgreSQL/Firestore) 동기화 릴레이 |
+| `sweep-ocr-jobs` | `GET` | **GitHub Actions** / 디스패처 | `0 * * * *`<br>(매 시간 정각) | `/api/cron/sweep-ocr-jobs` | 타임아웃 미완료 OCR 작업 감지 및 AI 토큰 자동 환불 |
+| `sweep-audit-logs` | `GET` | **Vercel** | `0 17 * * *`<br>(매일 KST 02:00) | `/api/cron/sweep-audit-logs` | 30일 경과 일반 감사로그 정리 |
+| `daily-briefing` | `GET` | **Vercel** | `0 14 * * *`<br>(매일 KST 23:00) | `/api/cron/daily-briefing` | 경영진 일일 비즈니스 요약 브리핑 생성 |
+| `purge-expired-sar` | `GET` | **Vercel** | `0 9 * * *`<br>(매일 KST 18:00) | `/api/cron/purge-expired-sar` | 만료된 개인정보 열람청구(SAR) 데이터 영구 파기 |
+| `worm-log-archive` | `GET` | **Vercel** | `0 2 * * *`<br>(매일 KST 11:00) | `/api/cron/worm-log-archive` | 5년 경과 WORM 불변 로그 아카이브로 이전 |
+| `worm-log-purge` | `GET` | **Vercel** | `0 3 * * *`<br>(매일 KST 12:00) | `/api/cron/worm-log-purge` | 10년 법정 보존 기한 경과 WORM 로그 최종 파기 |
 
 ---
 
@@ -117,5 +117,8 @@ GitHub Actions 워크플로가 실패하거나 실패 알림 메일을 받았을
 
 ---
 
-## 6. 발견 사항 및 권고사항 (Architecture Notes)
-- `finance-snapshot`, `hr-snapshot`, `production-snapshot`, `sales-snapshot`은 현재 GET 메서드 핸들러만 선언되어 있습니다. 본 PLAN의 "다른 크론 라우트 수정 금지" 제약에 따라 해당 라우트 코드는 수정하지 않았으며, 향후 필요 시 POST 핸들러 추가 또는 공통 모듈화 작업이 권장됩니다.
+## 6. 워크플로 HTTP 메서드 정합 및 자동 검증 (B0-2)
+- **메서드 정합**: `finance-snapshot`, `hr-snapshot`, `production-snapshot`, `sales-snapshot` 4개 스냅샷 및 `outbox-relay`, `sweep-ocr-jobs` 라우트의 `GET` 메서드 핸들러 구현에 맞추어 GitHub Actions 워크플로(`.github/workflows/scheduled-jobs.yml`)의 curl 트리거 옵션을 `-X GET`으로 정합 완료.
+- **상태 코드 요약**: 스냅샷 실행 각 스텝에 `-w '%{http_code}'`를 추가하여 GitHub Actions 실행 요약(`$GITHUB_STEP_SUMMARY`) 및 콘솔 로그에 HTTP 응답 코드를 투명하게 기록.
+- **기계적 무결성 검증**: `scripts/check-workflow-methods.mjs` 스크립트를 통해 워크플로에 선언된 모든 크론 curl 호출(14개)의 HTTP 메서드가 실제 백엔드 라우트 핸들러의 export 함수와 100% 일치함을 기계적으로 자동 검증.
+
