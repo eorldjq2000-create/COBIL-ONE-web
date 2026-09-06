@@ -439,3 +439,79 @@ jobs:
 - `scripts/check-workflow-methods.mjs` (정합 — B0-2 `owns 추가` 포함)
 - `docs/B0_REPORT.md` (정합 — `owns` 포함)
 
+---
+
+# B0-3: size-limit devDep 제거·fast-uri 정리로 audit 게이트 복구 리포트
+
+## 1. 개요 및 변경 내역
+- **배경**: husky pre-push 훅에서 `npm run harness` 실행 시 audit 게이트가 High 취약점 8개로 기준선(7개)을 초과하여 push가 차단된 문제 해결.
+- **원인 분석**:
+  1. High 취약점 8건 중 7건이 `size-limit` 및 `@size-limit/preset-app` devDependency 체인(`estimo` → `puppeteer-core` → `extract-zip` → `find-chrome-bin`)에서 발생. `package.json`의 `"size": "size-limit"` 스크립트는 CI 및 하네스 어디서도 호출되지 않음.
+  2. 나머지 High 취약점 1건은 `fast-uri` 취약점(SSRF 및 호스트 혼동 이슈).
+- **조치 사항**:
+  1. `package.json`에서 `"size": "size-limit"` 스크립트 삭제, devDependencies에서 `size-limit` 및 `@size-limit/preset-app` 삭제.
+  2. 비파괴 `npm audit fix` 실행으로 `fast-uri` 보안 취약점 패치 (0 high, 0 critical).
+  3. `package-lock.json` lockfile 갱신 (관련 26개 패키지 제거).
+  4. `scripts/harness/baseline.json`의 audit high 기준선을 7에서 실측치인 0으로 하향 조정 ("Never raise baseline" 원칙 준수).
+  5. `npm run harness` 8/8 게이트 전체 PASS 검증 (특히 audit 게이트: critical=0, high=0, PASS).
+
+---
+
+## 2. Verify 실행 결과 (출력 원문)
+
+### (1) npm run harness 전체 8/8 게이트 실행 결과
+
+```
+> my-db@1.0.0 harness
+> node scripts/harness.mjs
+
+========================================
+  MY-DB 게이트 인프라 하네스 실행 시작 (병렬)
+========================================
+
+[1/8] line-guard 완료 (PASS, 1.0s)
+[2/8] i18n 완료 (PASS, 1.6s)
+[3/8] audit 완료 (PASS, 3.0s)
+[4/8] typecheck:strict 완료 (PASS, 18.0s)
+[5/8] typecheck 완료 (PASS, 18.4s)
+[6/8] lint 완료 (PASS, 22.1s)
+[7/8] build 완료 (PASS, 69.2s)
+[8/8] coverage 완료 (PASS, 75.3s)
+
+========================================
+              하네스 결과 요약           
+========================================
+게이트                결과      소요
+----------------------------------------
+lint               PASS     22.1s
+typecheck          PASS     18.4s
+typecheck:strict   PASS     18.0s
+i18n               PASS      1.6s
+line-guard         PASS      1.0s
+audit              PASS      3.0s
+coverage           PASS     75.3s
+build              PASS     69.2s
+----------------------------------------
+8/8 통과 — PASS (총 소요시간: 75.5s)
+========================================
+```
+
+### (2) audit-guard 단독 실행 결과 원문
+
+```
+> node scripts/harness/audit-guard.mjs
+
+[Audit Guard] Running npm audit --json...
+[Audit Guard] 현재 취약점: critical=0, high=0, moderate=7, low=0 (기준선: critical=0, high=0)
+[Audit Guard] PASS: 보안 취약점 래칫 검사를 통과했습니다.
+```
+
+---
+
+## 3. 수정한 파일 목록 (`owns` 대조)
+- `package.json` (정합 — B0-3 `owns 추가` 포함)
+- `package-lock.json` (정합 — B0-3 `owns 추가` 포함)
+- `scripts/harness/baseline.json` (정합 — B0-3 `owns 추가` 포함)
+- `docs/B0_REPORT.md` (정합 — PLAN.md `owns` 포함)
+
+

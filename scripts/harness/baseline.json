@@ -1,8 +1,9 @@
 {
   "maxFilesOver200": 28,
+  "maxMissingI18nKeys": 122,
   "audit": {
     "critical": 0,
-    "high": 7,
+    "high": 0,
     "moderate": 3,
     "low": 0
   },

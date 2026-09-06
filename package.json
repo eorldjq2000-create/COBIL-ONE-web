@@ -14,7 +14,6 @@
         "prepare": "husky",
         "test:e2e": "playwright test",
         "lint": "eslint . --ext .ts,.tsx,.js,.jsx --max-warnings=0",
-        "size": "size-limit",
         "sync:brain": "node scripts/sync-second-brain.mjs",
         "harness": "node scripts/harness.mjs"
     },
@@ -83,7 +82,6 @@
     "devDependencies": {
         "@next/bundle-analyzer": "^16.3.1",
         "@playwright/test": "^1.62.1",
-        "@size-limit/preset-app": "^13.0.3",
         "@types/better-sqlite3": "^7.6.13",
         "@types/file-saver": "^2.0.7",
         "@types/form-data": "^2.2.1",
@@ -101,7 +99,6 @@
         "lint-staged": "^17.2.0",
         "postcss": "^8.5.16",
         "sharp": "^0.35.3",
-        "size-limit": "^13.0.3",
         "tailwindcss": "^3.4.19",
         "typescript": "^5",
         "vitest": "^4.1.10"
