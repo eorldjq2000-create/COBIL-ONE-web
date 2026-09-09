@@ -140,13 +140,13 @@ describe('calculateUpgradeAmount', () => {
     expect(res.finalAmount).toBe(0);
   });
 
-  it('알 수 없는 플랜명을 넣으면 매칭되는 가격이 없어 0원(또는 0원 산정 결과)이 계산된다', async () => {
+  it('알 수 없는 플랜명을 넣으면 예외를 던진다', async () => {
     const getDocMock = vi.fn().mockResolvedValue({ exists: false });
     mocks.getAdminDb.mockReturnValue({
       collection: () => ({ doc: () => ({ get: getDocMock }) }),
     });
 
-    const res = await calculateUpgradeAmount({ planType: 'FREE' }, 'UNKNOWN_PLAN', 'billingKey123');
-    expect(res).toEqual({ finalAmount: 0, monthlyPrice: 0 });
+    await expect(calculateUpgradeAmount({ planType: 'FREE' }, 'UNKNOWN_PLAN', 'billingKey123'))
+      .rejects.toThrow(/INVALID_PLAN/);
   });
 });

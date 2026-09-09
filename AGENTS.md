@@ -35,6 +35,7 @@ Claude Code는 `.agents/rules/`를 직접 읽지 못하므로 여기서 import �
 @../.agents/rules/payments.md
 @../.agents/rules/firestore.md
 @../.agents/rules/harness.md
+@../.agents/rules/security.md
 @.agents/rules/handoff.md
 
 ### MY-DB 전용 규칙

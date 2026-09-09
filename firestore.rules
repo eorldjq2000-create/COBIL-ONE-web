@@ -8,18 +8,44 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // [system_config] 시스템 공통 UI 설정 조회 허용 (단, 서버 시크릿 키 문서는 분리 관리)
+    // [system_config] 시스템 공통 UI 설정 — 단, API 키 문서는 최고관리자(master) 전용
     match /system_config/{docId} {
-      allow read: if isAuthenticated();
-      allow write: if isAuthenticated() && (isAdmin() || isMaster());
+      allow read: if isAuthenticated()
+        && !(docId in ['global_apis', 'dashboard_apis']);
+      allow write: if isAuthenticated() && (isAdmin() || isMaster())
+        && !(docId in ['global_apis', 'dashboard_apis']);
     }
+    match /system_config/global_apis {
+      allow read, write: if isAuthenticated() && isSuperAdmin();
+    }
+    match /system_config/dashboard_apis {
+      allow read, write: if isAuthenticated() && isSuperAdmin();
+    }
+
     match /System_Config/{docId} {
-      allow read: if isAuthenticated();
-      allow write: if isAuthenticated() && (isAdmin() || isMaster());
+      allow read: if isAuthenticated()
+        && !(docId in ['global_apis', 'dashboard_apis']);
+      allow write: if isAuthenticated() && (isAdmin() || isMaster())
+        && !(docId in ['global_apis', 'dashboard_apis']);
     }
+    match /System_Config/global_apis {
+      allow read, write: if isAuthenticated() && isSuperAdmin();
+    }
+    match /System_Config/dashboard_apis {
+      allow read, write: if isAuthenticated() && isSuperAdmin();
+    }
+
     match /SystemConfig/{docId} {
-      allow read: if isAuthenticated();
-      allow write: if isAuthenticated() && (isAdmin() || isMaster());
+      allow read: if isAuthenticated()
+        && !(docId in ['global_apis', 'dashboard_apis']);
+      allow write: if isAuthenticated() && (isAdmin() || isMaster())
+        && !(docId in ['global_apis', 'dashboard_apis']);
+    }
+    match /SystemConfig/global_apis {
+      allow read, write: if isAuthenticated() && isSuperAdmin();
+    }
+    match /SystemConfig/dashboard_apis {
+      allow read, write: if isAuthenticated() && isSuperAdmin();
     }
 
     // [FINAL PATCH] CollectionGroup 쿼리용 규칙 (LowStock, Expiring Items Dashboard)
@@ -116,6 +142,10 @@ service cloud.firestore {
       return profile != null && profile.get('role', null) == 'master';
     }
     function isAdmin() { return exists(/databases/$(database)/documents/Admins/$(request.auth.uid)); }
+    function isSuperAdmin() {
+      let profile = getUserProfile();
+      return isAdmin() && profile != null && profile.get('permission_level', 0) == 99;
+    }
     function belongsToCompany(companyCode) { return companyCode == getUserCompanyCode(); }
     function canWriteNotice() {
       let profile = getUserProfile();

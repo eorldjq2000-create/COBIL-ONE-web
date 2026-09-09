@@ -22,9 +22,13 @@ export async function calculateUpgradeAmount(
 
   const getPlanPrice = (plan: string) => {
     let price = 0;
-    if (plan === 'BASIC' || plan === 'COMPANY_5') price = pricingConfig.monthlyBasic;
-    if (plan === 'PRO' || plan === 'COMPANY_10') price = pricingConfig.monthlyPro;
-    if (plan === 'PREMIUM' || plan === 'COMPANY_15' || plan === 'COMPANY_UNLIMITED') price = pricingConfig.monthlyPremium;
+    let matched = false;
+    if (plan === 'BASIC' || plan === 'COMPANY_5') { price = pricingConfig.monthlyBasic; matched = true; }
+    if (plan === 'PRO' || plan === 'COMPANY_10') { price = pricingConfig.monthlyPro; matched = true; }
+    if (plan === 'PREMIUM' || plan === 'COMPANY_15' || plan === 'COMPANY_UNLIMITED') { price = pricingConfig.monthlyPremium; matched = true; }
+
+    // 알 수 없는 플랜명이 0원으로 통과하면 결제 우회가 된다.
+    if (!matched) throw new Error(`INVALID_PLAN: unknown plan type "${plan}"`);
 
     if (pricingConfig.salePercentage > 0) {
       price = price * (1 - pricingConfig.salePercentage / 100);
