@@ -149,4 +149,44 @@ describe('calculateUpgradeAmount', () => {
     await expect(calculateUpgradeAmount({ planType: 'FREE' }, 'UNKNOWN_PLAN', 'billingKey123'))
       .rejects.toThrow(/INVALID_PLAN/);
   });
+
+  it('목표 플랜이 "NOPE_PLAN"(목록 밖)이면 throw 하고 메시지에 INVALID_PLAN을 포함한다', async () => {
+    const getDocMock = vi.fn().mockResolvedValue({ exists: false });
+    mocks.getAdminDb.mockReturnValue({ collection: () => ({ doc: () => ({ get: getDocMock }) }) });
+    await expect(calculateUpgradeAmount({ planType: 'FREE' }, 'NOPE_PLAN', 'billingKey123'))
+      .rejects.toThrow(/INVALID_PLAN/);
+  });
+
+  it('현재 플랜이 "TRIAL"(목록 밖)이고 billingKey와 남은 기간이 있어도 throw 하지 않고 정가 전액(크레딧 0원) 청구된다', async () => {
+    const getDocMock = vi.fn().mockResolvedValue({ exists: false });
+    mocks.getAdminDb.mockReturnValue({ collection: () => ({ doc: () => ({ get: getDocMock }) }) });
+    const companyData = {
+      planType: 'TRIAL',
+      subscription_end_date: { toDate: () => new Date('2026-09-04T12:00:00Z') },
+    };
+    const res = await calculateUpgradeAmount(companyData, 'PRO', 'billingKey123');
+    expect(res.finalAmount).toBe(40000);
+    expect(res.monthlyPrice).toBe(40000);
+  });
+
+  it('현재 플랜이 "PRO"(목록 안)이고 남은 기간이 있으면 크레딧이 차감되어 finalAmount < 목표 정가가 된다', async () => {
+    const getDocMock = vi.fn().mockResolvedValue({ exists: false });
+    mocks.getAdminDb.mockReturnValue({ collection: () => ({ doc: () => ({ get: getDocMock }) }) });
+    const companyData = {
+      planType: 'PRO',
+      subscription_end_date: { toDate: () => new Date('2026-09-04T12:00:00Z') },
+    };
+    const res = await calculateUpgradeAmount(companyData, 'PREMIUM', 'billingKey123');
+    expect(res.finalAmount).toBeLessThan(80000);
+    expect(res.monthlyPrice).toBe(80000);
+  });
+
+  it('salePercentage가 설정된 경우 목표가에 할인이 반영된다', async () => {
+    const getDocMock = vi.fn().mockResolvedValue({ exists: true, data: () => ({ salePercentage: 10 }) });
+    mocks.getAdminDb.mockReturnValue({ collection: () => ({ doc: () => ({ get: getDocMock }) }) });
+    const res = await calculateUpgradeAmount({ planType: 'FREE' }, 'PRO', 'billingKey123');
+    expect(res.monthlyPrice).toBe(36000);
+    expect(res.finalAmount).toBe(36000);
+  });
 });
+

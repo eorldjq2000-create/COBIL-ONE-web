@@ -2,6 +2,7 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
+import { resolveTargetPrice, resolveCurrentPriceForCredit } from '../pricing';
 
 export async function POST(request: NextRequest) {
   try {
@@ -36,17 +37,15 @@ export async function POST(request: NextRequest) {
       pricingConfig = { ...pricingConfig, ...pricingSnap.data() };
     }
 
-    const getPlanPrice = (plan: string) => {
-      let price = 0;
-      if (plan === "BASIC" || plan === "COMPANY_5") price = pricingConfig.monthlyBasic;
-      if (plan === "PRO" || plan === "COMPANY_10") price = pricingConfig.monthlyPro;
-      if (plan === "PREMIUM" || plan === "COMPANY_15" || plan === "COMPANY_UNLIMITED") price = pricingConfig.monthlyPremium;
-      
-      if (pricingConfig.salePercentage > 0) {
-        price = price * (1 - pricingConfig.salePercentage / 100);
+    let targetPrice: number;
+    try {
+      targetPrice = resolveTargetPrice(targetPlanType, pricingConfig);
+    } catch (e: any) {
+      if (e?.message?.startsWith('INVALID_PLAN')) {
+        return NextResponse.json({ error: '지원하지 않는 요금제입니다.' }, { status: 400 });
       }
-      return price;
-    };
+      throw e;
+    }
 
     // 2. 현재 사용자(회사) 정보 가져오기
     const companyRef = getAdminDb().collection('Companies').doc(company_code);
@@ -60,8 +59,6 @@ export async function POST(request: NextRequest) {
     const currentPlanType = companyData?.planType || 'FREE';
     const endDateTimestamp = companyData?.subscription_end_date;
     
-    const targetPrice = getPlanPrice(targetPlanType);
-    
     if (currentPlanType === 'FREE' || !endDateTimestamp || !companyData?.billingKey) {
       // 무료 요금제거나 빌링키가 없으면 차감액 0, 전액 결제
       return NextResponse.json({ 
@@ -73,7 +70,7 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    const currentPrice = getPlanPrice(currentPlanType);
+    const currentPrice = resolveCurrentPriceForCredit(currentPlanType, pricingConfig);
     const endDate = endDateTimestamp.toDate();
     const now = new Date();
 

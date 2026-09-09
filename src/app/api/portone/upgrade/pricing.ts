@@ -1,5 +1,69 @@
 import { getAdminDb } from '@/lib/firebase-admin';
 
+export interface PricingConfig {
+  monthlyBasic?: number;
+  monthlyPro?: number;
+  monthlyPremium?: number;
+  salePercentage?: number;
+  [key: string]: any;
+}
+
+export const DEFAULT_PRICING_CONFIG: PricingConfig = {
+  monthlyBasic: 25000,
+  monthlyPro: 40000,
+  monthlyPremium: 80000,
+  salePercentage: 0,
+};
+
+function resolvePlanPriceInternal(
+  plan: string,
+  pricingConfig: PricingConfig = DEFAULT_PRICING_CONFIG,
+  strict: boolean
+): number {
+  let price = 0;
+  let matched = false;
+  if (plan === 'BASIC' || plan === 'COMPANY_5') {
+    price = pricingConfig.monthlyBasic ?? DEFAULT_PRICING_CONFIG.monthlyBasic!;
+    matched = true;
+  }
+  if (plan === 'PRO' || plan === 'COMPANY_10') {
+    price = pricingConfig.monthlyPro ?? DEFAULT_PRICING_CONFIG.monthlyPro!;
+    matched = true;
+  }
+  if (plan === 'PREMIUM' || plan === 'COMPANY_15' || plan === 'COMPANY_UNLIMITED') {
+    price = pricingConfig.monthlyPremium ?? DEFAULT_PRICING_CONFIG.monthlyPremium!;
+    matched = true;
+  }
+
+  if (!matched) {
+    if (strict) {
+      throw new Error(`INVALID_PLAN: unknown plan type "${plan}"`);
+    }
+    console.warn(`[pricing] unknown current plan "${plan}" — credit treated as 0`);
+    return 0;
+  }
+
+  const salePercentage = pricingConfig.salePercentage ?? 0;
+  if (salePercentage > 0) {
+    price = price * (1 - salePercentage / 100);
+  }
+  return price;
+}
+
+export function resolveTargetPrice(
+  plan: string,
+  pricingConfig: PricingConfig = DEFAULT_PRICING_CONFIG
+): number {
+  return resolvePlanPriceInternal(plan, pricingConfig, true);
+}
+
+export function resolveCurrentPriceForCredit(
+  plan: string,
+  pricingConfig: PricingConfig = DEFAULT_PRICING_CONFIG
+): number {
+  return resolvePlanPriceInternal(plan, pricingConfig, false);
+}
+
 export async function calculateUpgradeAmount(
   companyData: any,
   targetPlanType: string,
@@ -9,36 +73,15 @@ export async function calculateUpgradeAmount(
   const pricingRef = getAdminDb().collection('SystemConfig').doc('Pricing');
   const pricingSnap = await pricingRef.get();
 
-  let pricingConfig = {
-    monthlyBasic: 25000,
-    monthlyPro: 40000,
-    monthlyPremium: 80000,
-    salePercentage: 0
-  };
+  let pricingConfig: PricingConfig = { ...DEFAULT_PRICING_CONFIG };
 
   if (pricingSnap.exists) {
     pricingConfig = { ...pricingConfig, ...pricingSnap.data() };
   }
 
-  const getPlanPrice = (plan: string) => {
-    let price = 0;
-    let matched = false;
-    if (plan === 'BASIC' || plan === 'COMPANY_5') { price = pricingConfig.monthlyBasic; matched = true; }
-    if (plan === 'PRO' || plan === 'COMPANY_10') { price = pricingConfig.monthlyPro; matched = true; }
-    if (plan === 'PREMIUM' || plan === 'COMPANY_15' || plan === 'COMPANY_UNLIMITED') { price = pricingConfig.monthlyPremium; matched = true; }
-
-    // 알 수 없는 플랜명이 0원으로 통과하면 결제 우회가 된다.
-    if (!matched) throw new Error(`INVALID_PLAN: unknown plan type "${plan}"`);
-
-    if (pricingConfig.salePercentage > 0) {
-      price = price * (1 - pricingConfig.salePercentage / 100);
-    }
-    return price;
-  };
-
   const currentPlanType = companyData?.planType || 'FREE';
   const endDateTimestamp = companyData?.subscription_end_date;
-  const targetPrice = getPlanPrice(targetPlanType);
+  const targetPrice = resolveTargetPrice(targetPlanType, pricingConfig);
 
   let finalAmount: number;
 
@@ -46,7 +89,7 @@ export async function calculateUpgradeAmount(
     // 무료 요금제거나 구독 만료일이 없으면 전액 결제
     finalAmount = targetPrice;
   } else {
-    const currentPrice = getPlanPrice(currentPlanType);
+    const currentPrice = resolveCurrentPriceForCredit(currentPlanType, pricingConfig);
     const endDate = endDateTimestamp.toDate();
     const now = new Date();
 
