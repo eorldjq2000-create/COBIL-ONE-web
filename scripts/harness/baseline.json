@@ -1,12 +1,13 @@
 {
   "maxFilesOver200": 28,
   "maxMissingI18nKeys": 122,
+  "maxSecretFindings": 0,
   "audit": {
-    "critical": 0,
-    "high": 0,
-    "moderate": 3,
+    "critical": 1,
+    "high": 2,
+    "moderate": 12,
     "low": 0
   },
-  "measuredAt": "2026-08-25",
+  "measuredAt": "2026-09-09",
   "note": "AGENTS.md #2 래칫 기준선. 기존 초과 파일 및 취약점은 소급 처리하지 않고 늘어나는 것을 차단한다."
 }

@@ -15,6 +15,8 @@ const gates = [
   { name: 'audit', cmd: 'node scripts/harness/audit-guard.mjs' },
   { name: 'coverage', cmd: 'npx vitest run --coverage' },
   { name: 'build', cmd: 'npm run build' },
+  { name: 'secret', cmd: 'node scripts/harness/secret-guard.mjs' },
+  { name: 'api-smoke', cmd: 'node scripts/harness/api-smoke.mjs' },
 ];
 
 let completedCount = 0;
