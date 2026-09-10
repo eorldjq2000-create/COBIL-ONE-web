@@ -1,10 +1,20 @@
 import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { verifyUser } from '@/lib/api-auth';
 
 export async function POST(req: NextRequest) {
   try {
+    const authResult = await verifyUser(req);
+    if (authResult.error || !authResult.userData) {
+      return NextResponse.json({ error: authResult.error || "Unauthorized" }, { status: authResult.status || 401 });
+    }
+
     const { query, companyId } = await req.json();
+
+    if (companyId && companyId !== authResult.userData.company_code) {
+      return NextResponse.json({ error: '이 회사의 AI 토큰을 사용할 권한이 없습니다.' }, { status: 403 });
+    }
 
     // 1. 하이브리드 RAG (Semantic + Lexical) 시뮬레이션
     console.log(`[AI RAG] Processing query: "${query}" for company: ${companyId || 'default'}`);

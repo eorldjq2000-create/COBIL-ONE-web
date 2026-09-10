@@ -1,13 +1,27 @@
 import { apiError } from '@/lib/apiErrorResponse';
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { adminMessaging, adminDb } from '@/lib/firebaseAdmin';
+import { verifyUser } from '@/lib/api-auth';
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
+    const authResult = await verifyUser(req);
+    if (authResult.error || !authResult.userData) {
+      return NextResponse.json({ error: authResult.error || "Unauthorized" }, { status: authResult.status || 401 });
+    }
+
     const { targetUid, title, body, data } = await req.json();
 
     if (!targetUid || !title || !body) {
       return NextResponse.json({ error: 'Missing required parameters' }, { status: 400 });
+    }
+
+    const targetSnap = await adminDb.collection('Users').doc(targetUid).get();
+    if (!targetSnap.exists) {
+      return NextResponse.json({ error: '대상 사용자를 찾을 수 없습니다.' }, { status: 404 });
+    }
+    if (!authResult.userData.company_code || targetSnap.data()?.company_code !== authResult.userData.company_code) {
+      return NextResponse.json({ error: '이 사용자에게 알림을 보낼 권한이 없습니다.' }, { status: 403 });
     }
 
     // Fetch FCM tokens for the user
