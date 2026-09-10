@@ -3,6 +3,7 @@
  * Integrated with National Tax Service (국세청_사업자등록정보 진위확인 및 상태조회 서비스) via data.go.kr
  */
 
+import { apiFetch } from '@/lib/apiClient';
 export interface NtsStatusItem {
   b_no: string;
   b_stt: string; // '계속사업자' | '휴업자' | '폐업자' | '미등록'
@@ -59,9 +60,8 @@ export interface NtsValidateResponse {
 export async function fetchNtsBusinessStatus(b_no: string | string[]): Promise<NtsStatusResponse> {
   try {
     const bizNumbers = Array.isArray(b_no) ? b_no : [b_no];
-    const res = await fetch('/api/external-apis/nts', {
+    const res = await apiFetch('/api/external-apis/nts', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'status', b_no: bizNumbers })
     });
 
@@ -83,9 +83,8 @@ export async function fetchNtsBusinessStatus(b_no: string | string[]): Promise<N
  */
 export async function validateNtsBusiness(items: NtsValidateItem[]): Promise<NtsValidateResponse> {
   try {
-    const res = await fetch('/api/external-apis/nts', {
+    const res = await apiFetch('/api/external-apis/nts', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'validate', businesses: items })
     });
 

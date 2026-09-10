@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { OcrResultData } from '@/app/api/external-apis/ocr/route';
 import { SyncStatus } from '@/lib/external-apis/apiProxy';
+import { apiFetch } from '@/lib/apiClient';
 import { compressOcrImage } from '@/utils/ocrCompressor';
 import { cleanAmount, sanitizeDate, sanitizeBusinessNumber } from '@/utils/ocrSanitizer';
 import { OcrScannerResultView } from './OcrScannerResultView';
@@ -71,9 +72,8 @@ export function OcrDocumentScannerModal({ lang = 'ko', onApply, onClose }: OcrDo
     try {
       const targetFile = selectedFile;
 
-      const res = await fetch('/api/external-apis/ocr', {
+      const res = await apiFetch('/api/external-apis/ocr', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           sample: true,
           documentType: docType,

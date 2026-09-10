@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { SyncStatus } from '@/lib/external-apis/apiProxy';
+import { apiFetch } from '@/lib/apiClient';
 
 interface AutoTranslateBadgeProps {
   text: string;
@@ -24,9 +25,8 @@ export function AutoTranslateBadge({
     if (!text || loading) return;
     setLoading(true);
     try {
-      const res = await fetch('/api/external-apis/translate', {
+      const res = await apiFetch('/api/external-apis/translate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text, sourceLang, targetLang }),
       });
       const json = await res.json();

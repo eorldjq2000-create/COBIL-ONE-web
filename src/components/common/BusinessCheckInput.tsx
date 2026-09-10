@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { SyncStatus } from '@/lib/external-apis/apiProxy';
+import { apiFetch } from '@/lib/apiClient';
 
 interface BusinessCheckInputProps {
   lang?: string;
@@ -57,9 +58,8 @@ export function BusinessCheckInput({ lang = 'ko', onVerified, className = '' }: 
     setResult(null);
 
     try {
-      const res = await fetch('/api/external-apis/business-check', {
+      const res = await apiFetch('/api/external-apis/business-check', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ b_no: cleanNo }),
       });
 
