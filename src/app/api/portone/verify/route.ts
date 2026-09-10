@@ -1,11 +1,17 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin'; // Using admin SDK for backend
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 import { PendingPaymentData } from '@/types/payment';
 import { checkRateLimit } from '@/lib/rateLimit';
+import { verifyUser } from '@/lib/api-auth';
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
+    const authResult = await verifyUser(request);
+    if (authResult.error || !authResult.userData) {
+      return NextResponse.json({ error: authResult.error || "Unauthorized" }, { status: authResult.status || 401 });
+    }
+
     const { paymentId } = await request.json();
 
     if (!paymentId) {
@@ -51,6 +57,10 @@ export async function POST(request: Request) {
     }
 
     const pendingData = pendingSnap.data() as PendingPaymentData | undefined;
+
+    if (pendingData?.uid && authResult.uid !== pendingData.uid) {
+      return NextResponse.json({ error: '이 결제 건에 대한 권한이 없습니다.' }, { status: 403 });
+    }
 
     if (pendingData?.status === 'SUCCESS') {
       return NextResponse.json({ message: '이미 처리된 결제입니다.' });
