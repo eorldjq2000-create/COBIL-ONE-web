@@ -142,9 +142,12 @@ service cloud.firestore {
       return profile != null && profile.get('role', null) == 'master';
     }
     function isAdmin() { return exists(/databases/$(database)/documents/Admins/$(request.auth.uid)); }
+    // 관리팀 팀장(최고관리자) — Admins 문서 내 superAdmin 판정 (기본값 true)
+    // isAdmin() 단축 평가로 Admins 문서 존재 선행 확인 (Users 문서 미참조)
     function isSuperAdmin() {
-      let profile = getUserProfile();
-      return isAdmin() && profile != null && profile.get('permission_level', 0) == 99;
+      return isAdmin()
+        && get(/databases/$(database)/documents/Admins/$(request.auth.uid))
+             .data.get('superAdmin', true) == true;
     }
     function belongsToCompany(companyCode) { return companyCode == getUserCompanyCode(); }
     function canWriteNotice() {
