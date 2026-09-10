@@ -1,11 +1,26 @@
 import { apiError } from '@/lib/apiErrorResponse';
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
+import { verifyUser } from '@/lib/api-auth';
+import { checkRateLimit } from '@/lib/rateLimit';
 
 const NTS_BASE_URL = "https://api.odcloud.kr/api/nts-businessman/v1";
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
+    const authResult = await verifyUser(request);
+    if (authResult.error || !authResult.userData) {
+      return NextResponse.json({ error: authResult.error || "Unauthorized" }, { status: authResult.status || 401 });
+    }
+
+    const rateLimit = await checkRateLimit(`extapi_nts_${authResult.uid}`, 60, 3600);
+    if (!rateLimit.success) {
+      return NextResponse.json(
+        { error: '요청이 너무 많습니다. 잠시 후 다시 시도해주세요.' },
+        { status: 429 }
+      );
+    }
+
     const SERVICE_KEY = process.env.NTS_API_KEY || process.env.DATA_GO_KR_API_KEY;
     if (!SERVICE_KEY) {
       return NextResponse.json({ error: "Missing NTS_API_KEY or DATA_GO_KR_API_KEY configuration." }, { status: 500 });

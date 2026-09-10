@@ -2,6 +2,8 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { executeResilientApiCall } from '@/lib/external-apis/apiProxy';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
+import { verifyUser } from '@/lib/api-auth';
+import { checkRateLimit } from '@/lib/rateLimit';
 
 export const revalidate = 86400; // 24시간 캐싱
 
@@ -15,6 +17,19 @@ export interface BusinessStatusResult {
 
 export async function POST(req: NextRequest) {
   try {
+    const authResult = await verifyUser(req);
+    if (authResult.error || !authResult.userData) {
+      return NextResponse.json({ error: authResult.error || "Unauthorized" }, { status: authResult.status || 401 });
+    }
+
+    const rateLimit = await checkRateLimit(`extapi_bizcheck_${authResult.uid}`, 60, 3600);
+    if (!rateLimit.success) {
+      return NextResponse.json(
+        { error: '요청이 너무 많습니다. 잠시 후 다시 시도해주세요.' },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json();
     const { b_no } = body; // 사업자등록번호 (10자리)
 

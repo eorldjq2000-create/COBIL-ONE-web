@@ -4,6 +4,8 @@ import { getAdaptiveTimeoutMs, OcrDocType } from '@/utils/adaptiveTimeout';
 import { resilientOcrFallback } from '@/services/ocrResilientService';
 import { logOcrMetric } from '@/services/metrics.service';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
+import { verifyUser } from '@/lib/api-auth';
+import { checkRateLimit } from '@/lib/rateLimit';
 
 export interface OcrFieldItem {
   name: string; // e.g. '승인번호', '공급가액', '부가세', '대표자명', '상호명'
@@ -26,8 +28,23 @@ export async function POST(req: NextRequest) {
   const startTime = Date.now();
   let body: any = {};
   let documentType = 'RECEIPT';
+  let authResult = { uid: '', userData: { company_code: 'DEFAULT' } };
 
   try {
+    const auth = await verifyUser(req);
+    if (auth.error || !auth.userData) {
+      return NextResponse.json({ error: auth.error || "Unauthorized" }, { status: auth.status || 401 });
+    }
+    authResult = auth;
+
+    const rateLimit = await checkRateLimit(`extapi_ocr_${authResult.uid}`, 30, 3600);
+    if (!rateLimit.success) {
+      return NextResponse.json(
+        { error: '요청이 너무 많습니다. 잠시 후 다시 시도해주세요.' },
+        { status: 429 }
+      );
+    }
+
     body = await req.json();
     documentType = body.documentType || 'RECEIPT';
     const { imageBase64 } = body;
@@ -142,7 +159,7 @@ export async function POST(req: NextRequest) {
     logOcrMetric({
       requestId: `req_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
       // eslint-disable-next-line no-restricted-syntax -- OcrMetricLog 인터페이스 필드(metrics.service.ts)
-      companyCode: body.companyCode || 'DEFAULT',
+      companyCode: authResult.userData.company_code || 'DEFAULT',
       providerUsed: actualProvider,
       docType: documentType,
       latencyMs: Date.now() - startTime,
@@ -156,7 +173,7 @@ export async function POST(req: NextRequest) {
     logOcrMetric({
       requestId: `req_err_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
       // eslint-disable-next-line no-restricted-syntax -- OcrMetricLog 인터페이스 필드(metrics.service.ts)
-      companyCode: body.companyCode || 'DEFAULT',
+      companyCode: authResult.userData.company_code || 'DEFAULT',
       providerUsed: 'upstage',
       docType: documentType,
       latencyMs: Date.now() - startTime,
