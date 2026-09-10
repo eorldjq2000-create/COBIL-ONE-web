@@ -10,9 +10,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 코빌원 공통 규칙은 이 폴더 `.agents/rules/common-*.md` 복사본으로 적용된다(원본 `../.agents/rules/`, 린트가 동일성 강제). 아래는 MY-DB 프로젝트 특화 지침입니다.
 
-## 1. 완료 선언 전 8개 게이트 기계적 검증
-- 작업 완료 선언 전 반드시 `npm run harness`를 실행하여 8개 게이트(lint, typecheck, strict typecheck, i18n, 200줄 래칫, audit 보안 래칫, 커버리지 래칫, build)의 **exit 0 (전체 통과)**를 직접 확인해야 합니다.
-- 8개 게이트를 통과하지 않은 상태에서 "완료했다"고 보고하지 마세요.
+## 1. 완료 선언 전 11개 게이트 기계적 검증
+- 작업 완료 선언 전 반드시 `npm run harness`를 실행하여 11개 게이트(lint, typecheck, strict typecheck, i18n, 200줄 래칫, audit 보안 래칫, 커버리지 래칫, build, secret, api-smoke, rules-parity)의 **exit 0 (전체 통과)**를 직접 확인해야 합니다.
+- 11개 게이트를 통과하지 않은 상태에서 "완료했다"고 보고하지 마세요.
 
 ## 2. API 및 비즈니스 트랜잭션 전담
 - 재고 수불, 회계 전표, 결제 처리 등 상태 변동은 반드시 `/api/*` (Next.js Serverless API Route) + `firebase-admin` 트랜잭션으로 처리합니다.

@@ -55,3 +55,16 @@ export function toKstYearMonth(date: Date = new Date()): string {
   const { year, month } = getKstDateParts(date);
   return `${year}-${month}`;
 }
+
+/**
+ * KST 기준 자정을 나타내는 Date(UTC 시각)를 만든다.
+ * Firestore 쿼리에 넘길 경계값용 — 문자열 유틸과 달리 Date 를 반환한다.
+ * @param daysAgo 0 이면 오늘 KST 자정, 1 이면 어제 KST 자정
+ */
+export function kstMidnight(daysAgo = 0, from: Date = new Date()): Date {
+  const shifted = new Date(from.getTime() + KST_OFFSET_MS);
+  shifted.setUTCHours(0, 0, 0, 0);
+  shifted.setUTCDate(shifted.getUTCDate() - daysAgo);
+  return new Date(shifted.getTime() - KST_OFFSET_MS);
+}
+

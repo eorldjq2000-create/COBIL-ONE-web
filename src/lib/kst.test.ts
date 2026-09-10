@@ -5,6 +5,7 @@ import {
   kstDateStringAfterDays,
   toKstWorkDateString,
   toKstYearMonth,
+  kstMidnight,
 } from './kst';
 
 describe('KST 날짜 유틸리티 경계값 테스트', () => {
@@ -62,4 +63,27 @@ describe('KST 날짜 유틸리티 경계값 테스트', () => {
     expect(kstResult).toBe('2026-01-02');
     expect(utcResult).toBe('2026-01-01');
   });
+
+  describe('kstMidnight', () => {
+    it('1. 오늘 KST 자정 - from: UTC 00:30 (2026-09-11T00:30:00Z -> 2026-09-10T15:00:00Z)', () => {
+      const result = kstMidnight(0, new Date('2026-09-11T00:30:00Z'));
+      expect(result.toISOString()).toBe('2026-09-10T15:00:00.000Z');
+    });
+
+    it('2. 오늘 KST 자정 - from: UTC 전날 15:30 (2026-09-10T15:30:00Z -> 2026-09-10T15:00:00Z)', () => {
+      const result = kstMidnight(0, new Date('2026-09-10T15:30:00Z'));
+      expect(result.toISOString()).toBe('2026-09-10T15:00:00.000Z');
+    });
+
+    it('3. 어제 KST 자정 - from: UTC 00:30 (2026-09-11T00:30:00Z -> 2026-09-09T15:00:00Z)', () => {
+      const result = kstMidnight(1, new Date('2026-09-11T00:30:00Z'));
+      expect(result.toISOString()).toBe('2026-09-09T15:00:00.000Z');
+    });
+
+    it('4. 월 경계 어제 KST 자정 - from: 2026-10-01T02:00:00Z -> 2026-09-29T15:00:00Z', () => {
+      const result = kstMidnight(1, new Date('2026-10-01T02:00:00Z'));
+      expect(result.toISOString()).toBe('2026-09-29T15:00:00.000Z');
+    });
+  });
 });
+

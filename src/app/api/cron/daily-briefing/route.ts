@@ -2,6 +2,7 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebaseAdmin';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
+import { kstMidnight } from '@/lib/kst';
 
 export async function GET(req: Request) {
   try {
@@ -12,12 +13,9 @@ export async function GET(req: Request) {
     }
 
     // Get feedbacks from yesterday
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    yesterday.setHours(0, 0, 0, 0);
+    const yesterday = kstMidnight(1);
+    const today = kstMidnight(0);
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
 
     const feedbacksSnap = await adminDb.collection('AiFeedbacks')
       .where('created_at', '>=', yesterday)
