@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { db } from "@/lib/firebase";
+import { db, auth } from "@/lib/firebase";
 import { safeOnSnapshot } from "@/utils/firestoreUtils";
 
 export function useApiConfigState(company_code?: string) {
@@ -9,43 +9,94 @@ export function useApiConfigState(company_code?: string) {
   const [isCodefCardEnabled, setIsCodefCardEnabled] = useState(false);
 
   useEffect(() => {
-    let globalUnsub = () => {};
+    let isCancelled = false;
     let tenantUnsub = () => {};
+    const abortController = new AbortController();
 
-    import("firebase/firestore").then(({ doc }) => {
+    async function init() {
       let globalPopbill = false;
       let globalCodef = false;
 
-      // 1. 글로벌 설정 감시
-      globalUnsub = safeOnSnapshot(doc(db, "system_config", "global_apis"), (snapshot) => {
-        if (snapshot.exists()) {
-          const data = snapshot.data();
-          globalPopbill = data.tax_invoice_enabled ?? false;
-          globalCodef = data.card_enabled ?? false;
-          setIsPopbillEnabled(globalPopbill);
-          setIsCodefCardEnabled(globalCodef);
+      try {
+        // 1. 서버 라우트에서 글로벌 토글 조회
+        let token: string | null = null;
+        if (auth?.currentUser) {
+          token = await auth.currentUser.getIdToken();
+        } else if (auth) {
+          token = await new Promise<string | null>((resolve) => {
+            const unsubAuth = auth.onAuthStateChanged(async (u) => {
+              unsubAuth();
+              if (u) {
+                try {
+                  resolve(await u.getIdToken());
+                } catch {
+                  resolve(null);
+                }
+              } else {
+                resolve(null);
+              }
+            });
+          });
         }
-      }, "Global APIs Config");
 
-      // 2. 테넌트(회사)별 설정 감시 (있으면 글로벌 설정 덮어쓰기)
-      if (company_code) {
-        tenantUnsub = safeOnSnapshot(doc(db, "Companies", company_code, "config", "apis"), (snapshot) => {
-          if (snapshot.exists()) {
-            const data = snapshot.data();
-            // 테넌트 설정이 우선 (만약 값이 없다면 글로벌 Fallback)
-            setIsPopbillEnabled(data.tax_invoice_enabled ?? globalPopbill);
-            setIsCodefCardEnabled(data.card_enabled ?? globalCodef);
-          } else {
-            // 테넌트 설정 문서가 아예 없으면 글로벌 설정 따름
-            setIsPopbillEnabled(globalPopbill);
-            setIsCodefCardEnabled(globalCodef);
+        if (isCancelled) return;
+
+        if (token) {
+          const res = await fetch("/api/system/feature-toggles", {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+            signal: abortController.signal,
+          });
+
+          if (res.ok) {
+            const data = await res.json();
+            globalPopbill = Boolean(data.taxInvoiceEnabled);
+            globalCodef = Boolean(data.cardEnabled);
           }
-        }, "Tenant APIs Config");
+        }
+
+        if (isCancelled) return;
+
+        // 글로벌 값 반영
+        setIsPopbillEnabled(globalPopbill);
+        setIsCodefCardEnabled(globalCodef);
+
+        // 2. 테넌트(회사)별 설정 감시 (있으면 글로벌 설정 덮어쓰기)
+        if (company_code) {
+          const { doc } = await import("firebase/firestore");
+          if (isCancelled) return;
+
+          tenantUnsub = safeOnSnapshot(
+            doc(db, "Companies", company_code, "config", "apis"),
+            (snapshot) => {
+              if (isCancelled) return;
+              if (snapshot.exists()) {
+                const data = snapshot.data();
+                // 테넌트 설정이 우선 (만약 값이 없다면 글로벌 Fallback)
+                setIsPopbillEnabled(data.tax_invoice_enabled ?? globalPopbill);
+                setIsCodefCardEnabled(data.card_enabled ?? globalCodef);
+              } else {
+                // 테넌트 설정 문서가 아예 없으면 글로벌 설정 따름
+                setIsPopbillEnabled(globalPopbill);
+                setIsCodefCardEnabled(globalCodef);
+              }
+            },
+            "Tenant APIs Config"
+          );
+        }
+      } catch (err: unknown) {
+        if ((err as any)?.name !== "AbortError") {
+          console.error("[useApiConfigState] Failed to initialize API config:", err);
+        }
       }
-    });
+    }
+
+    init();
 
     return () => {
-      globalUnsub();
+      isCancelled = true;
+      abortController.abort();
       tenantUnsub();
     };
   }, [company_code]);
