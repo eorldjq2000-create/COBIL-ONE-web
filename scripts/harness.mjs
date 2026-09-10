@@ -17,6 +17,7 @@ const gates = [
   { name: 'build', cmd: 'npm run build' },
   { name: 'secret', cmd: 'node scripts/harness/secret-guard.mjs' },
   { name: 'api-smoke', cmd: 'node scripts/harness/api-smoke.mjs' },
+  { name: 'rules-parity', cmd: 'node scripts/harness/rules-parity.mjs' },
 ];
 
 let completedCount = 0;

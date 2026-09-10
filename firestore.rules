@@ -160,7 +160,7 @@ service cloud.firestore {
 
     // 🚀 [Phase 9.0] System_DLQ (독성 큐 어드민 관제)
     match /System_DLQ/{docId} {
-      allow read: if request.auth.token.role in ['admin', 'master', 'ADMIN', 'MASTER'];
+      allow read: if isAuthenticated() && isAdmin();
       allow write: if false; // 🔒 백엔드 Admin SDK만 작성 가능
     }
 
@@ -177,8 +177,12 @@ service cloud.firestore {
     match /SystemSettings/ApiKeys {
       allow read, write: if false; // Only accessible via Firebase Admin SDK
     }
-    match /SystemSettings/{document=**} {
-      allow read: if document != 'ApiKeys';
+    match /SystemSettings/FeatureFlags {
+      allow read: if true; // 고객앱이 비로그인에서도 읽는다
+      allow write: if false;
+    }
+    match /SystemSettings/{docId} {
+      allow read: if isAuthenticated() && isAdmin();
       allow write: if false;
     }
 
@@ -632,7 +636,7 @@ service cloud.firestore {
       }
     }
     match /AdminLogs/{logId} {
-      allow read: if isAuthenticated() && (isAdmin() || isMaster() || isClaimMaster() || isClaimAdmin());
+      allow read: if isAuthenticated() && isAdmin();
       allow write: if false; // 백엔드 Admin SDK만 작성 가능
     }
     match /AdminChats/{chatId} {
