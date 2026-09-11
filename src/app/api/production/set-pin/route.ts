@@ -2,17 +2,26 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
-import { hashPin } from '@/lib/production/pinVerification';
+import { hashPin, generatePinSalt } from '@/lib/production/pinVerification';
 
 export async function POST(request: NextRequest) {
   try {
-    const { status, userData, uid, error } = await verifyUser(request);
-    if (status !== 200 || !userData || !uid) {
-      return NextResponse.json({ error: error || 'Unauthorized' }, { status: 401 });
+    const authResult = await verifyUser(request);
+    if (authResult.status !== 200 || !authResult.userData || !authResult.uid) {
+      return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
     }
+    const uid = authResult.uid;
 
     const body = await request.json();
     const { currentPin, newPin } = body;
+
+    const targetUid = body.targetUid || body.uid || body.user_id;
+    if (targetUid && targetUid !== uid) {
+      return NextResponse.json(
+        { error: '본인의 PIN만 설정할 수 있습니다.' },
+        { status: 403 }
+      );
+    }
 
     if (!newPin || typeof newPin !== 'string' || !/^\d{4,6}$/.test(newPin)) {
       return NextResponse.json(
@@ -41,7 +50,8 @@ export async function POST(request: NextRequest) {
           { status: 400 }
         );
       }
-      const hashedCurrentAttempt = hashPin(currentPin);
+      const existingSalt = secSnap.exists ? secSnap.data()?.pin_salt : undefined;
+      const hashedCurrentAttempt = hashPin(currentPin, existingSalt);
       if (existingPinHash !== hashedCurrentAttempt) {
         return NextResponse.json(
           { error: '현재 PIN이 일치하지 않습니다.' },
@@ -50,10 +60,12 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const newPinHash = hashPin(newPin);
+    const newSalt = generatePinSalt();
+    const newPinHash = hashPin(newPin, newSalt);
     await secRef.set(
       {
         pin_hash: newPinHash,
+        pin_salt: newSalt,
         updated_at: new Date()
       },
       { merge: true }

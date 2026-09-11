@@ -2,14 +2,18 @@ import crypto from 'crypto';
 import type { Firestore } from 'firebase-admin/firestore';
 
 /**
- * 사용자별 salt가 주어진 경우 scryptKey 반환, 없는 경우(legacy or user salt)
+ * 사용자별 salt가 주어진 경우 scryptKey 반환, 없는 경우 레거시 PIN 확인 전용 폴백
  */
 export function hashPin(pin: string, userSalt?: string): string {
+  // 레거시 PIN 확인 전용 폴백: userSalt가 없을 때 전역 salt 사용 (기존 사용자 PIN 변경 마이그레이션 지원)
   const salt = userSalt || process.env.PIN_SALT || 'cobil_default_pin_salt';
   const key = crypto.scryptSync(pin, salt, 32);
   return key.toString('hex');
 }
 
+/**
+ * PIN 설정 시 사용자별로 생성해 pin_salt 에 저장한다
+ */
 export function generatePinSalt(): string {
   return crypto.randomBytes(16).toString('hex');
 }
