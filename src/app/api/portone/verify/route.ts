@@ -56,10 +56,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '해당 결제 요청 정보를 찾을 수 없습니다.' }, { status: 404 });
     }
 
-    const pendingData = pendingSnap.data() as PendingPaymentData | undefined;
+    const pendingData = pendingSnap.data() as (PendingPaymentData & { type?: string }) | undefined;
 
     if (pendingData?.uid && authResult.uid !== pendingData.uid) {
       return NextResponse.json({ error: '이 결제 건에 대한 권한이 없습니다.' }, { status: 403 });
+    }
+
+    if (pendingData?.type === 'ai_token_purchase') {
+      return NextResponse.json(
+        { error: '토큰 구매 결제는 이 경로로 확정할 수 없습니다.' },
+        { status: 400 }
+      );
     }
 
     if (pendingData?.status === 'SUCCESS') {

@@ -138,30 +138,55 @@ describe('POST /api/portone/verify', () => {
 
   it('rejects with 403 when a third party calls verify for an already SUCCESS payment', async () => {
     mocks.verifyUser.mockResolvedValue({ uid: 'user-attacker', userData: { company_code: 'COMP-ATTACKER' }, status: 200 });
-    mocks.fetchWithTimeout.mockResolvedValue({
-      ok: true,
-      json: vi.fn().mockResolvedValue({ status: 'PAID', amount: { total: 100000 } }),
-    });
+    mocks.fetchWithTimeout.mockResolvedValue({ ok: true, json: vi.fn().mockResolvedValue({ status: 'PAID', amount: { total: 100000 } }) });
     const { runTransaction } = mockDbSnap({ status: 'SUCCESS', amount: 100000, company_code: 'COMP-A', uid: 'user-victim' });
 
     const res = await POST(makeReq({ paymentId: 'pay-already-success' }));
     expect(res.status).toBe(403);
-    const body = await res.json();
-    expect(body.error).toBe('이 결제 건에 대한 권한이 없습니다.');
+    expect((await res.json()).error).toBe('이 결제 건에 대한 권한이 없습니다.');
     expect(runTransaction).not.toHaveBeenCalled();
   });
 
   it('returns 400 when pending payment document lacks uid', async () => {
-    mocks.fetchWithTimeout.mockResolvedValue({
-      ok: true,
-      json: vi.fn().mockResolvedValue({ status: 'PAID', amount: { total: 100000 } }),
-    });
+    mocks.fetchWithTimeout.mockResolvedValue({ ok: true, json: vi.fn().mockResolvedValue({ status: 'PAID', amount: { total: 100000 } }) });
     const { runTransaction } = mockDbSnap({ status: 'PENDING', amount: 100000, company_code: 'COMP-A' });
 
     const res = await POST(makeReq({ paymentId: 'pay-missing-uid' }));
     expect(res.status).toBe(400);
-    const body = await res.json();
-    expect(body.error).toContain('결제 정보가 올바르지 않습니다');
+    expect((await res.json()).error).toContain('결제 정보가 올바르지 않습니다');
+    expect(runTransaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects ai_token_purchase with 400 and leaves pending payments and transaction untouched', async () => {
+    mocks.fetchWithTimeout.mockResolvedValue({ ok: true, json: vi.fn().mockResolvedValue({ status: 'PAID', amount: { total: 50000 } }) });
+    const { runTransaction } = mockDbSnap({
+      status: 'PENDING',
+      amount: 50000,
+      company_code: 'COMP-A',
+      uid: 'user-1',
+      type: 'ai_token_purchase',
+    });
+
+    const res = await POST(makeReq({ paymentId: 'pay-token-owner' }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('토큰 구매 결제는 이 경로로 확정할 수 없습니다.');
+    expect(runTransaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects ai_token_purchase with 403 when caller is not owner before type check', async () => {
+    mocks.verifyUser.mockResolvedValue({ uid: 'user-attacker', userData: { company_code: 'COMP-ATTACKER' }, status: 200 });
+    mocks.fetchWithTimeout.mockResolvedValue({ ok: true, json: vi.fn().mockResolvedValue({ status: 'PAID', amount: { total: 50000 } }) });
+    const { runTransaction } = mockDbSnap({
+      status: 'PENDING',
+      amount: 50000,
+      company_code: 'COMP-A',
+      uid: 'user-victim',
+      type: 'ai_token_purchase',
+    });
+
+    const res = await POST(makeReq({ paymentId: 'pay-token-attacker' }));
+    expect(res.status).toBe(403);
+    expect((await res.json()).error).toBe('이 결제 건에 대한 권한이 없습니다.');
     expect(runTransaction).not.toHaveBeenCalled();
   });
 });

@@ -104,17 +104,34 @@ export function useBillingPaymentActions({
     setIsChargingTokens(true)
     try {
       const { finalPrice } = calculateAiTokenPrice(aiTokenAmount, aiPricingConfig)
-      const response = await requestCardPayment(
-        `tokens_${new Date().getTime()}`,
-        `AI 토큰 충전 (${aiTokenAmount.toLocaleString()} Tokens)`,
-        finalPrice
-      )
+      const paymentId = `tokens_${new Date().getTime()}`
+      const prepareResponse = await apiFetch('/api/portone/prepare-token-purchase', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ paymentId, tokenAmount: aiTokenAmount, amount: finalPrice }),
+      })
+
+      let prepareData: any = null
+      try {
+        prepareData = await prepareResponse.json()
+      } catch {
+        prepareData = null
+      }
+
+      if (!prepareResponse.ok) {
+        toast.error(prepareData?.error || t('결제 중 오류가 발생했습니다.'))
+        return
+      }
+
+      const targetPrice = typeof prepareData?.amount === 'number' ? prepareData.amount : finalPrice
+      const orderName = `AI 토큰 충전 (${aiTokenAmount.toLocaleString()} Tokens)`
+      const response = await requestCardPayment(paymentId, orderName, targetPrice)
       if (response?.code != null) {
         toast.error(`결제 실패: ${response.message}`)
         return
       }
       if (response) {
-        toast.success(t(`${aiTokenAmount.toLocaleString()} Tokens 충전 결제가 완료되었습니다! (토큰 잔액이 곧 업데이트됩니다.)`))
+        toast.success(t(`${aiTokenAmount.toLocaleString()} Tokens 충전 결제가 접수되었습니다. 토큰은 잠시 후 반영됩니다.`))
         setTimeout(() => window.location.reload(), 1500)
       }
     } catch (error) {
