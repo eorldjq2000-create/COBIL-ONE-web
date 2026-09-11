@@ -63,9 +63,14 @@ export function useBillingPaymentActions({
 
     if (subscriptionTotal.finalPrice === 0) {
       try {
+        const idempotencyKey = crypto.randomUUID();
         const response = await apiFetch('/api/portone/pay-with-credits', {
           method: 'POST',
-          body: JSON.stringify({ selectedModules, totalAmount: subscriptionTotal.appliedCredits }),
+          body: JSON.stringify({
+            selectedModules,
+            totalAmount: subscriptionTotal.appliedCredits,
+            idempotencyKey,
+          }),
         })
         const data = await response.json()
         if (!response.ok) throw new Error(data.error || t('크레딧 결제 실패'))
