@@ -3,45 +3,29 @@
 import React, { useEffect, useState } from 'react';
 import { Sun, Moon, Monitor } from 'lucide-react';
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useTheme } from "next-themes";
 
 type ThemeMode = 'light' | 'dark' | 'system';
 
 export default function ThemeSegmentToggle() {
-    const { t } = useLanguage();
-  const [theme, setTheme] = useState<ThemeMode>('system');
+  const { t } = useLanguage();
+  const { theme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    const saved = (localStorage.getItem('theme_preference') as ThemeMode) || 'system';
-    setTheme(saved);
-    applyTheme(saved);
+    setMounted(true);
   }, []);
 
-  const applyTheme = (mode: ThemeMode) => {
-    localStorage.setItem('theme_preference', mode);
-    setTheme(mode);
-
-    if (mode === 'dark') {
-      document.documentElement.classList.add('dark');
-    } else if (mode === 'light') {
-      document.documentElement.classList.remove('dark');
-    } else {
-      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      if (prefersDark) {
-        document.documentElement.classList.add('dark');
-      } else {
-        document.documentElement.classList.remove('dark');
-      }
-    }
-  };
+  const currentTheme = mounted ? (theme as ThemeMode) : undefined;
 
   return (
     <div className="flex items-center bg-gray-100 dark:bg-neutral-800 p-1 rounded-xl border border-gray-200 dark:border-neutral-700">
       <button
-        onClick={() => applyTheme('light')}
+        onClick={() => setTheme('light')}
         title={t('라이트 모드')}
         aria-label={t('라이트 모드로 전환')}
         className={`p-1.5 rounded-lg transition-all ${
-          theme === 'light'
+          currentTheme === 'light'
             ? 'bg-white text-amber-500 shadow-sm font-bold'
             : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-200'
         }`}
@@ -50,11 +34,11 @@ export default function ThemeSegmentToggle() {
       </button>
 
       <button
-        onClick={() => applyTheme('dark')}
+        onClick={() => setTheme('dark')}
         title={t('다크 모드')}
         aria-label={t('다크 모드로 전환')}
         className={`p-1.5 rounded-lg transition-all ${
-          theme === 'dark'
+          currentTheme === 'dark'
             ? 'bg-neutral-900 text-indigo-400 shadow-sm font-bold'
             : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-200'
         }`}
@@ -63,11 +47,11 @@ export default function ThemeSegmentToggle() {
       </button>
 
       <button
-        onClick={() => applyTheme('system')}
+        onClick={() => setTheme('system')}
         title={t('시스템 모드')}
         aria-label={t('시스템 모드로 전환')}
         className={`p-1.5 rounded-lg transition-all ${
-          theme === 'system'
+          currentTheme === 'system'
             ? 'bg-white dark:bg-neutral-900 text-indigo-600 dark:text-indigo-300 shadow-sm font-bold'
             : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-200'
         }`}

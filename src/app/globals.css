@@ -7,8 +7,48 @@ html {
 }
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: 0 0% 100%;
+  --foreground: 0 0% 9%;
+  --primary: 200 98% 39%;            /* #0284c7 — cobil-600, 기존 브랜드색 */
+  --primary-foreground: 0 0% 100%;
+  --secondary: 0 0% 96%;             /* neutral-100 */
+  --secondary-foreground: 0 0% 9%;
+  --muted: 0 0% 96%;
+  --muted-foreground: 0 0% 45%;      /* neutral-500 */
+  --accent: 0 0% 96%;
+  --accent-foreground: 0 0% 9%;
+  --destructive: 0 72% 51%;          /* #dc2626 red-600 */
+  --destructive-foreground: 0 0% 100%;
+  --card: 0 0% 100%;
+  --card-foreground: 0 0% 9%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 0 0% 9%;
+  --border: 0 0% 90%;                /* neutral-200 */
+  --input: 0 0% 90%;
+  --ring: 200 98% 39%;
+  --radius-md: 0.5rem;
+}
+
+.dark {
+  --background: 0 0% 4%;             /* #0a0a0a, 기존 미디어쿼리 값과 동일 */
+  --foreground: 0 0% 93%;            /* #ededed, 동일 */
+  --primary: 199 89% 48%;            /* #0ea5e9 sky-500 — 어두운 배경에서 대비 확보 */
+  --primary-foreground: 0 0% 100%;
+  --secondary: 0 0% 15%;             /* neutral-800 */
+  --secondary-foreground: 0 0% 98%;
+  --muted: 0 0% 15%;
+  --muted-foreground: 0 0% 64%;      /* neutral-400 */
+  --accent: 0 0% 15%;
+  --accent-foreground: 0 0% 98%;
+  --destructive: 0 72% 51%;
+  --destructive-foreground: 0 0% 100%;
+  --card: 0 0% 9%;                   /* neutral-900 */
+  --card-foreground: 0 0% 98%;
+  --popover: 0 0% 9%;
+  --popover-foreground: 0 0% 98%;
+  --border: 0 0% 15%;
+  --input: 0 0% 15%;
+  --ring: 199 89% 48%;
 }
 
 /* Liquid Glass Theme Variations */
@@ -30,16 +70,9 @@ html.dark.liquid-glass .dark\:bg-neutral-900 {
   backdrop-filter: blur(12px) !important;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
   overflow-y: scroll; /* 스크롤바 공간 확보 (좌우 깜빡임 방지) */
   word-break: keep-all; /* 한글 단어 단위 줄바꿈 유지 — 좁아질 때 글자 단위로 쪼개지는 것 방지 */
   transition: background 0.4s ease, color 0.4s ease;
