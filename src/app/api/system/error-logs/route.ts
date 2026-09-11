@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { FieldValue } from "firebase-admin/firestore";
 import crypto from "crypto";
+import { verifyUser } from "@/lib/api-auth";
+import { checkRateLimit } from "@/lib/rateLimit";
 
 const PII_REGEX = /(password|token|secret|auth|rrn|jumin|social|key|credential)["'\s:=]+([^"'\s,&}]+)/gi;
 
@@ -12,6 +14,22 @@ function sanitizeError(errorString: string): string {
 
 export async function POST(req: NextRequest) {
   try {
+    const authResult = await verifyUser(req);
+    if (authResult.error || !authResult.userData) {
+      return NextResponse.json(
+        { error: authResult.error || "Unauthorized" },
+        { status: authResult.status || 401 }
+      );
+    }
+
+    const rateLimit = await checkRateLimit(`errlog_${authResult.uid}`, 100, 3600);
+    if (!rateLimit.success) {
+      return NextResponse.json(
+        { error: "요청이 너무 많습니다. 잠시 후 다시 시도해주세요." },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json().catch(() => ({}));
     const message = body?.message || "Unknown error";
     const stack = body?.stack || "";
@@ -22,8 +40,8 @@ export async function POST(req: NextRequest) {
     const userAgent = body?.userAgent || "";
 
     // 스네이크케이스와 카멜케이스 이중 호환
-    const user_id = body?.user_id || body?.user_id || "anonymous";
-    const company_code = body?.company_code || body?.company_code || "anonymous";
+    const user_id = body?.user_id || authResult.uid || "anonymous";
+    const company_code = body?.company_code || authResult.userData.company_code || "anonymous";
 
     const ip = req.headers.get("x-forwarded-for") || "unknown";
 
