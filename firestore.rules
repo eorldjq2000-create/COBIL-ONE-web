@@ -8,11 +8,11 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // [system_config] 시스템 공통 UI 설정 — 단, API 키 문서는 최고관리자(master) 전용
+    // [system_config] 시스템 공통 UI 설정 조회 허용 (단, 글로벌/대시보드 API 키 문서는 최고관리자 전용)
     match /system_config/{docId} {
       allow read: if isAuthenticated()
         && !(docId in ['global_apis', 'dashboard_apis']);
-      allow write: if isAuthenticated() && (isAdmin() || isMaster())
+      allow write: if isAuthenticated() && isAdmin()
         && !(docId in ['global_apis', 'dashboard_apis']);
     }
     match /system_config/global_apis {
@@ -25,7 +25,7 @@ service cloud.firestore {
     match /System_Config/{docId} {
       allow read: if isAuthenticated()
         && !(docId in ['global_apis', 'dashboard_apis']);
-      allow write: if isAuthenticated() && (isAdmin() || isMaster())
+      allow write: if isAuthenticated() && isAdmin()
         && !(docId in ['global_apis', 'dashboard_apis']);
     }
     match /System_Config/global_apis {
@@ -38,7 +38,7 @@ service cloud.firestore {
     match /SystemConfig/{docId} {
       allow read: if isAuthenticated()
         && !(docId in ['global_apis', 'dashboard_apis']);
-      allow write: if isAuthenticated() && (isAdmin() || isMaster())
+      allow write: if isAuthenticated() && isAdmin()
         && !(docId in ['global_apis', 'dashboard_apis']);
     }
     match /SystemConfig/global_apis {
@@ -169,8 +169,8 @@ service cloud.firestore {
 
     // SystemLogs Collection (클라이언트 에러 로그 모니터링 등)
     match /SystemLogs/{document=**} {
-      // 시스템 관리자(Admin) 또는 최고 관리자(Master)만 에러 로그 조회 가능
-      allow read: if isAuthenticated() && (isAdmin() || isMaster());
+      // 시스템 관리자(Admin)만 에러 로그 조회 가능
+      allow read: if isAuthenticated() && isAdmin();
       
       // 쓰기는 Next.js 서버(firebase-admin SDK)에서만 가능하도록 차단
       allow write: if false;
@@ -655,7 +655,7 @@ service cloud.firestore {
     }
     match /public_config/{configId} {
       allow read: if isAuthenticated(); 
-      allow write: if isAuthenticated() && (isAdmin() || isMaster());
+      allow write: if isAuthenticated() && isAdmin();
     }
     match /SupportTickets/{ticketId} {
       allow read: if isAuthenticated() && (isAdmin() || resource.data.uid == request.auth.uid);
