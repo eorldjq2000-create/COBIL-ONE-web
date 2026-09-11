@@ -2,6 +2,29 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse } from 'next/server';
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import path from 'path';
+import { checkRateLimit } from '@/lib/rateLimit';
+
+const ALLOWED_RESUME = new Set([
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+]);
+const ALLOWED_PHOTO = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+function safeFileName(raw: unknown): string | null {
+  if (typeof raw !== 'string' || raw.length === 0) return null;
+  const base = path.basename(raw.replace(/\\/g, '/'));   // 경로 제거 (윈도 구분자 포함)
+  const cleaned = base.replace(/[^A-Za-z0-9._-]/g, '_'); // 허용 문자만
+  if (!cleaned || cleaned === '.' || cleaned === '..') return null;
+  return cleaned.slice(0, 120);                          // 길이 상한
+}
+
+function safeSegment(raw: unknown): string | null {
+  if (typeof raw !== 'string' || raw.length === 0) return null;
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(raw)) return null;
+  return raw;
+}
 
 const s3Client = new S3Client({
   region: 'auto',
@@ -25,14 +48,50 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
+    if (!safeSegment(company_code) || !safeSegment(jobId)) {
+      return NextResponse.json({ error: 'Invalid company code or job ID format' }, { status: 400 });
+    }
+
+    const safeResume = safeFileName(resumeFileName);
+    if (!safeResume) {
+      return NextResponse.json({ error: 'Invalid resume file name' }, { status: 400 });
+    }
+
+    let safePhoto: string | null = null;
+    if (photoFileName || photoContentType) {
+      if (!photoFileName || !photoContentType || !ALLOWED_PHOTO.has(photoContentType)) {
+        return NextResponse.json({
+          error: 'Invalid photoContentType. Allowed types: image/jpeg, image/png, image/webp'
+        }, { status: 400 });
+      }
+      safePhoto = safeFileName(photoFileName);
+      if (!safePhoto) {
+        return NextResponse.json({ error: 'Invalid photo file name' }, { status: 400 });
+      }
+    }
+
+    if (!resumeContentType || !ALLOWED_RESUME.has(resumeContentType)) {
+      return NextResponse.json({
+        error: 'Invalid resumeContentType. Allowed types: application/pdf, application/msword, application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      }, { status: 400 });
+    }
+
+    const rateLimit = await checkRateLimit(`apply_upload_${company_code}_${jobId}`, 30, 3600);
+    if (!rateLimit.success) {
+      return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+    }
+
+    if (!process.env.R2_PUBLIC_DOMAIN) {
+      return NextResponse.json({ error: 'R2_PUBLIC_DOMAIN is not configured' }, { status: 503 });
+    }
+
     const candidateId = idempotencyKey || ('cand_' + Date.now() + Math.random().toString(36).substring(2, 7));
     const bucketName = 'cobilone-assets';
-    const publicDomain = process.env.R2_PUBLIC_DOMAIN || `https://pub-placeholder.r2.dev`;
 
     const result: any = { candidateId };
 
     // Resume URL
-    const resumePath = `public/코빌원/${company_code}/${jobId}/${candidateId}_resume_${resumeFileName}`;
+    const resumePath = `public/코빌원/${company_code}/${jobId}/${candidateId}_resume_${safeResume}`;
     result.resumeUploadUrl = await getSignedUrl(s3Client, new PutObjectCommand({
       Bucket: bucketName,
       Key: resumePath,
@@ -41,8 +100,8 @@ export async function POST(request: Request) {
     result.resumeReadUrl = resumePath;
 
     // Photo URL (Optional)
-    if (photoFileName && photoContentType) {
-      const photoPath = `public/코빌원/${company_code}/${jobId}/${candidateId}_photo_${photoFileName}`;
+    if (safePhoto && photoContentType) {
+      const photoPath = `public/코빌원/${company_code}/${jobId}/${candidateId}_photo_${safePhoto}`;
       result.photoUploadUrl = await getSignedUrl(s3Client, new PutObjectCommand({
         Bucket: bucketName,
         Key: photoPath,
