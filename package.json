@@ -119,7 +119,8 @@
         },
         "glob": "^10.5.0",
         "nanoid": "^5.1.16",
-        "extract-zip": "^2.0.1"
+        "extract-zip": "^2.0.1",
+        "qs": "^6.16.0"
     },
     "lint-staged": {
         "*.{js,jsx,ts,tsx}": [

@@ -5,7 +5,7 @@
   "audit": {
     "critical": 0,
     "high": 0,
-    "moderate": 7,
+    "moderate": 5,
     "low": 0
   },
   "measuredAt": "2026-09-11",
