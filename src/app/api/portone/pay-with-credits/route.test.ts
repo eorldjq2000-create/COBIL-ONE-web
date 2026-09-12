@@ -15,6 +15,8 @@ describe('POST /api/portone/pay-with-credits', () => {
   let createdKeys: Set<string>;
   let mockTx: { get: any; set: any };
   let runTransactionMock: any;
+  let mockLockCreate: any;
+  let mockLockDelete: any;
 
   const postReq = (body: any) =>
     POST(new NextRequest('http://localhost/api/portone/pay-with-credits', {
@@ -22,22 +24,34 @@ describe('POST /api/portone/pay-with-credits', () => {
       body: JSON.stringify(body),
     }));
 
+  const setCreditsMock = (comp: number, user = 0, extra: Record<string, any> = {}) => {
+    mockTx.get.mockImplementation(async (ref: any) => ({
+      exists: ref.path?.includes('SystemConfig') ? Object.keys(extra).length > 0 : false,
+      data: () => ref.path?.includes('Companies') ? { serviceCredits: comp } : ref.path?.includes('Users') ? { serviceCredits: user } : extra,
+    }));
+  };
+
   beforeEach(() => {
     vi.clearAllMocks();
     createdKeys = new Set<string>();
     mockTx = { get: vi.fn(), set: vi.fn() };
     runTransactionMock = vi.fn(async (cb: any) => cb(mockTx));
+    mockLockCreate = vi.fn(async (id: string) => {
+      if (createdKeys.has(id)) throw Object.assign(new Error('Already exists'), { code: 6 });
+      createdKeys.add(id);
+      return { writeTime: new Date() };
+    });
+    mockLockDelete = vi.fn(async (id: string) => {
+      createdKeys.delete(id);
+      return { writeTime: new Date() };
+    });
 
     mocks.verifyUser.mockResolvedValue({
       uid: 'dummy-uid-1',
       userData: { company_code: 'dummy-comp-1', role: 'master' },
     });
 
-    mockTx.get.mockImplementation(async (ref: any) => {
-      if (ref.path?.includes('Companies')) return { data: () => ({ serviceCredits: 50000 }) };
-      if (ref.path?.includes('Users')) return { data: () => ({ serviceCredits: 50000 }) };
-      return { exists: false, data: () => ({}) };
-    });
+    setCreditsMock(50000, 50000);
 
     mocks.getAdminDb.mockReturnValue({
       collection: vi.fn((colName: string) => ({
@@ -47,15 +61,8 @@ describe('POST /api/portone/pay-with-credits', () => {
           if (colName === 'IdempotencyKeys') {
             return {
               ...docRef,
-              create: vi.fn(async () => {
-                if (createdKeys.has(actualId)) {
-                  const err: any = new Error('Already exists');
-                  err.code = 6;
-                  throw err;
-                }
-                createdKeys.add(actualId);
-                return { writeTime: new Date() };
-              }),
+              create: vi.fn(async () => mockLockCreate(actualId)),
+              delete: vi.fn(async () => mockLockDelete(actualId)),
             };
           }
           return docRef;
@@ -73,10 +80,7 @@ describe('POST /api/portone/pay-with-credits', () => {
   });
 
   it('1. 🔴 잔액 부족: 400 반환, tx.set 호출 0회', async () => {
-    mockTx.get.mockImplementation(async (ref: any) => {
-      if (ref.path.includes('Users')) return { data: () => ({ serviceCredits: 5000 }) };
-      return { data: () => ({ serviceCredits: 0 }), exists: false };
-    });
+    setCreditsMock(0, 5000);
     const res = await postReq({ selectedModules: { core: true }, idempotencyKey: 'k-insufficient' });
     expect(res.status).toBe(400);
     expect((await res.json()).error).toContain('부족합니다');
@@ -104,6 +108,7 @@ describe('POST /api/portone/pay-with-credits', () => {
     expect((await res2.json()).message).toBe('Already processed');
     expect(runTransactionMock).toHaveBeenCalledTimes(0);
     expect(mockTx.set).toHaveBeenCalledTimes(0);
+    expect(mockLockDelete).toHaveBeenCalledTimes(0);
   });
 
   it('4. 🔴 idempotencyKey 없음 시 400 반환, 차감 0회', async () => {
@@ -115,11 +120,7 @@ describe('POST /api/portone/pay-with-credits', () => {
   });
 
   it('5. 🔴 회사 크레딧 우선, 회사 문서에 없으면 사용자 크레딧', async () => {
-    mockTx.get.mockImplementation(async (ref: any) => {
-      if (ref.path.includes('Companies')) return { data: () => ({ serviceCredits: 100000 }) };
-      if (ref.path.includes('Users')) return { data: () => ({ serviceCredits: 0 }) };
-      return { exists: false, data: () => ({}) };
-    });
+    setCreditsMock(100000, 0);
     const res = await postReq({ selectedModules: { core: true }, idempotencyKey: 'k-comp-first' });
     expect(res.status).toBe(200);
     expect((await res.json()).remainingCredits).toBe(90000);
@@ -137,16 +138,12 @@ describe('POST /api/portone/pay-with-credits', () => {
   });
 
   it('8. priceCore: "abc" -> 400, tx.set 0회, lockRef.create 는 1회', async () => {
-    mockTx.get.mockImplementation(async (ref: any) => {
-      if (ref.path?.includes('Companies')) return { data: () => ({ serviceCredits: 50000 }) };
-      if (ref.path?.includes('Users')) return { data: () => ({ serviceCredits: 50000 }) };
-      if (ref.path?.includes('SystemConfig')) return { exists: true, data: () => ({ priceCore: 'abc' }) };
-      return { exists: false, data: () => ({}) };
-    });
+    setCreditsMock(50000, 50000, { priceCore: 'abc' });
     const res = await postReq({ selectedModules: { core: true }, idempotencyKey: 'k-nan-price' });
     expect(res.status).toBe(400);
     expect(mockTx.set).toHaveBeenCalledTimes(0);
-    expect(createdKeys.has('k-nan-price')).toBe(true);
+    expect(mockLockCreate).toHaveBeenCalledTimes(1);
+    expect(mockLockDelete).toHaveBeenCalledTimes(1);
   });
 
   it('9. role: "staff" -> 403, lockRef.create 0회, tx.set 0회', async () => {
@@ -156,16 +153,12 @@ describe('POST /api/portone/pay-with-credits', () => {
     });
     const res = await postReq({ selectedModules: { core: true }, idempotencyKey: 'k-staff-reject' });
     expect(res.status).toBe(403);
-    expect(createdKeys.has('k-staff-reject')).toBe(false);
+    expect(mockLockCreate).toHaveBeenCalledTimes(0);
     expect(mockTx.set).toHaveBeenCalledTimes(0);
   });
 
   it('10. 정상 결제: 차감액이 discountedPrice와 같고 remainingCredits = credits - discountedPrice (모듈 3개 10% 할인)', async () => {
-    mockTx.get.mockImplementation(async (ref: any) => {
-      if (ref.path?.includes('Companies')) return { data: () => ({ serviceCredits: 100000 }) };
-      if (ref.path?.includes('Users')) return { data: () => ({ serviceCredits: 100000 }) };
-      return { exists: false, data: () => ({}) };
-    });
+    setCreditsMock(100000, 100000);
     const res = await postReq({
       selectedModules: { core: true, scm: true, production: true, sales: true },
       idempotencyKey: 'k-discount-10',
@@ -182,6 +175,20 @@ describe('POST /api/portone/pay-with-credits', () => {
     });
     expect(res.status).toBe(400);
     expect((await res.json()).error).toContain('Unknown module');
+    expect(mockTx.set).toHaveBeenCalledTimes(0);
+  });
+
+  it('12. 잔액 부족 400 후 같은 idempotencyKey 재요청 시 다시 400, lockRef.delete 1회', async () => {
+    setCreditsMock(0, 5000);
+    const payload = { selectedModules: { core: true }, idempotencyKey: 'k-retry-insufficient' };
+    const res1 = await postReq(payload);
+    expect(res1.status).toBe(400);
+    expect(mockLockDelete).toHaveBeenCalledTimes(1);
+
+    const res2 = await postReq(payload);
+    expect(res2.status).toBe(400);
+    expect((await res2.json()).error).toContain('부족합니다');
+    expect(mockLockDelete).toHaveBeenCalledTimes(2);
     expect(mockTx.set).toHaveBeenCalledTimes(0);
   });
 });

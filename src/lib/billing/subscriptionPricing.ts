@@ -75,9 +75,15 @@ export function computeSubscriptionTotal(
     return makeInvalidResult('INVALID_SELECTION');
   }
 
-  const allowedSet = allowedKeys
+  const safeModules = Array.isArray(modules) ? modules : [];
+
+  const isIterable =
+    allowedKeys &&
+    typeof (allowedKeys as any)[Symbol.iterator] === 'function';
+
+  const allowedSet = isIterable
     ? (allowedKeys instanceof Set ? allowedKeys : new Set(allowedKeys))
-    : new Set((modules || []).map((m) => m?.id));
+    : new Set(safeModules.map((m) => m?.id));
 
   const invalidModules: string[] = [];
   // 상속 키 / 프로토타입 오염 방지를 위해 Object.keys로 own property만 검사
@@ -90,8 +96,10 @@ export function computeSubscriptionTotal(
   let basePrice = 0;
   let optionalCount = 0;
 
-  for (const module of (Array.isArray(modules) ? modules : [])) {
-    if (!module || !selectedModules[module.id]) continue;
+  for (const module of safeModules) {
+    if (!module || !(Object.prototype.hasOwnProperty.call(selectedModules, module.id) && selectedModules[module.id])) {
+      continue;
+    }
     if (typeof module.price !== 'number' || !Number.isFinite(module.price) || module.price < 0) {
       return makeInvalidResult('INVALID_PRICE', invalidModules);
     }

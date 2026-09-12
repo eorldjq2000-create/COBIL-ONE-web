@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  computeSubscriptionTotal,
-  normalizeCredits,
-  SubscriptionPricingModule,
-} from './subscriptionPricing';
+import { computeSubscriptionTotal, normalizeCredits, SubscriptionPricingModule } from './subscriptionPricing';
 
 const TEST_MODULES: SubscriptionPricingModule[] = [
   { id: 'core', price: 10000, required: true },
@@ -120,10 +116,7 @@ describe('computeSubscriptionTotal', () => {
     expect(resConstructor.finalPrice).toBe(0);
 
     const resMixed = computeSubscriptionTotal(TEST_MODULES, {
-      core: true,
-      constructor: true,
-      toString: true,
-      unknown_mod: true,
+      core: true, constructor: true, toString: true, unknown_mod: true,
     } as any);
     expect(resMixed.invalidModules).toEqual(['constructor', 'toString', 'unknown_mod']);
     expect(resMixed.basePrice).toBe(10000);
@@ -163,8 +156,7 @@ describe('computeSubscriptionTotal', () => {
 
   it('priceCore=1e308 + priceScm=1e308 두 모듈 -> throw 없이 invalid: true, invalidReason: AMOUNT_OVERFLOW', () => {
     const overflowModules: SubscriptionPricingModule[] = [
-      { id: 'core', price: 1e308, required: true },
-      { id: 'scm', price: 1e308, required: false },
+      { id: 'core', price: 1e308, required: true }, { id: 'scm', price: 1e308, required: false },
     ];
     expect(() => {
       const res = computeSubscriptionTotal(overflowModules, { core: true, scm: true });
@@ -189,5 +181,18 @@ describe('computeSubscriptionTotal', () => {
       expect(res.invalid).toBe(false);
       expect(res.finalPrice).toBe(0);
     }).not.toThrow();
+  });
+
+  it('computeSubscriptionTotal({} as any, {}) -> not.toThrow()', () => {
+    expect(() => {
+      computeSubscriptionTotal({} as any, {});
+    }).not.toThrow();
+  });
+
+  it('Object.create({core:true}) 상속 키 전달 시 core 미선택 (basePrice 0)', () => {
+    const protoInherited = Object.create({ core: true });
+    const res = computeSubscriptionTotal(TEST_MODULES, protoInherited);
+    expect(res.basePrice).toBe(0);
+    expect(res.finalPrice).toBe(0);
   });
 });

@@ -103,7 +103,7 @@ export default function BillingSettingsContent() {
           })}
           <AiTokenPackageSelection packages={aiTokenPackages} selectedPackageId={selectedAiTokenPkg} onSelectPackage={setSelectedAiTokenPkg} formatCurrency={formatCurrency} t={t} />
         </div>
-        <PackageBillingSummary agreePenalty={agreePenalty} appliedCredits={subscriptionTotal.appliedCredits} basePrice={subscriptionTotal.basePrice} discountAmount={subscriptionTotal.discountAmount} discountRate={subscriptionTotal.discountRate} finalPrice={subscriptionTotal.finalPrice} isChargingTokens={isChargingTokens} onAgreePenaltyChange={setAgreePenalty} onChargeTokens={handleChargeTokens} onSubscribe={handleSubscribe} selectedPackage={selectedPackage} serviceCredits={serviceCredits} formatCurrency={formatCurrency} t={t} />
+        <PackageBillingSummary agreePenalty={agreePenalty} appliedCredits={subscriptionTotal.appliedCredits} basePrice={subscriptionTotal.basePrice} discountAmount={subscriptionTotal.discountAmount} discountRate={subscriptionTotal.discountRate} finalPrice={subscriptionTotal.finalPrice} invalid={subscriptionTotal.invalid} isChargingTokens={isChargingTokens} onAgreePenaltyChange={setAgreePenalty} onChargeTokens={handleChargeTokens} onSubscribe={handleSubscribe} selectedPackage={selectedPackage} serviceCredits={serviceCredits} formatCurrency={formatCurrency} t={t} />
       </div>
     </div>
   );
