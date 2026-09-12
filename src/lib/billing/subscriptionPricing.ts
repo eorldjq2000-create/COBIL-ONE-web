@@ -17,17 +17,17 @@ export interface SubscriptionTotalResult {
   discountRate: number;
   discountedPrice: number;
   finalPrice: number;
+  invalidModules: string[];
 }
 
 /**
  * 서비스 크레딧 정규화
- * 유한한 양수 number만 인정하며 Math.floor 적용, 그 외(문자열, 음수, NaN, null 등)는 0 반환
+ * 유효한 숫자 및 숫자 형식 문자열(Math.floor 적용)만 인정하며, 그 외는 0 반환
  */
 export function normalizeCredits(raw: unknown): number {
-  if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) {
-    return Math.floor(raw);
-  }
-  return 0;
+  const n = typeof raw === 'string' ? Number(raw.trim()) : raw;
+  if (typeof n !== 'number' || !Number.isFinite(n) || n <= 0) return 0;
+  return Math.floor(n);
 }
 
 /**
@@ -51,10 +51,11 @@ export function computeSubscriptionTotal(
     ? (allowedKeys instanceof Set ? allowedKeys : new Set(allowedKeys))
     : new Set(modules.map((m) => m.id));
 
+  const invalidModules: string[] = [];
   // 상속 키 / 프로토타입 오염 방지를 위해 Object.keys로 own property만 검사
   for (const k of Object.keys(selectedModules)) {
     if (!allowedSet.has(k)) {
-      throw new Error(`Unknown module: ${k}`);
+      invalidModules.push(k);
     }
   }
 
@@ -100,5 +101,6 @@ export function computeSubscriptionTotal(
     discountRate,
     discountedPrice,
     finalPrice,
+    invalidModules,
   };
 }

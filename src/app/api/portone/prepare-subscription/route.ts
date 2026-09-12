@@ -89,6 +89,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: err.message || 'Invalid subscription request' }, { status: 400 });
     }
 
+    if (totalResult.invalidModules.length > 0) {
+      return NextResponse.json({ error: `Unknown module: ${totalResult.invalidModules[0]}` }, { status: 400 });
+    }
+
     const finalAmount = totalResult.finalPrice;
     if (finalAmount <= 0) {
       return NextResponse.json({ error: 'Use pay-with-credits' }, { status: 400 });

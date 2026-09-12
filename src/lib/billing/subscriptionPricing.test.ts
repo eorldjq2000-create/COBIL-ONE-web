@@ -38,9 +38,15 @@ describe('normalizeCredits', () => {
     expect(normalizeCredits(-Infinity)).toBe(0);
   });
 
-  it('문자열, null, undefined, 객체 등 비숫자 타입은 0 반환', () => {
-    expect(normalizeCredits('3000')).toBe(0);
+  it("문자열 4종('3000', ' 3000.5 ', 'abc', '') -> 3000/3000/0/0 및 Number('3000') 일치 단언", () => {
+    expect(normalizeCredits('3000')).toBe(3000);
+    expect(normalizeCredits(' 3000.5 ')).toBe(3000);
     expect(normalizeCredits('abc')).toBe(0);
+    expect(normalizeCredits('')).toBe(0);
+    expect(normalizeCredits('3000')).toBe(Number('3000'));
+  });
+
+  it('기타 비숫자 타입(null, undefined, 객체 등)은 0 반환', () => {
     expect(normalizeCredits(null)).toBe(0);
     expect(normalizeCredits(undefined)).toBe(0);
     expect(normalizeCredits({})).toBe(0);
@@ -59,6 +65,7 @@ describe('computeSubscriptionTotal', () => {
     expect(res.appliedCredits).toBe(0);
     expect(res.creditsApplied).toBe(0);
     expect(res.finalPrice).toBe(10000);
+    expect(res.invalidModules).toEqual([]);
   });
 
   it('선택 모듈 3개 이상 시 10% 할인율 적용', () => {
@@ -98,8 +105,14 @@ describe('computeSubscriptionTotal', () => {
     expect(res.finalPrice).toBe(7000);
   });
 
-  it('문자열/음수/NaN 크레딧 -> 0 차감', () => {
-    const resStr = computeSubscriptionTotal(TEST_MODULES, { core: true }, '5000');
+  it('문자열(숫자/비숫자)/음수/NaN 크레딧 적용 확인', () => {
+    // 숫자 문자열 '5000' -> 5000 크레딧 정상 반영
+    const resNumStr = computeSubscriptionTotal(TEST_MODULES, { core: true }, '5000');
+    expect(resNumStr.appliedCredits).toBe(5000);
+    expect(resNumStr.finalPrice).toBe(5000);
+
+    // 비숫자 문자열 'abc' -> 0 차감
+    const resStr = computeSubscriptionTotal(TEST_MODULES, { core: true }, 'abc');
     expect(resStr.appliedCredits).toBe(0);
     expect(resStr.finalPrice).toBe(10000);
 
@@ -112,18 +125,21 @@ describe('computeSubscriptionTotal', () => {
     expect(resNan.finalPrice).toBe(10000);
   });
 
-  it('상속 키 및 프로토타입 키 거부', () => {
-    expect(() =>
-      computeSubscriptionTotal(TEST_MODULES, { constructor: true } as any)
-    ).toThrow('Unknown module: constructor');
+  it('{ constructor: true } 입력 -> throw 없이 invalidModules=[\'constructor\'] 및 금액은 유효 모듈만 계산', () => {
+    const resConstructor = computeSubscriptionTotal(TEST_MODULES, { constructor: true } as any);
+    expect(resConstructor.invalidModules).toEqual(['constructor']);
+    expect(resConstructor.basePrice).toBe(0);
+    expect(resConstructor.finalPrice).toBe(0);
 
-    expect(() =>
-      computeSubscriptionTotal(TEST_MODULES, { toString: true } as any)
-    ).toThrow('Unknown module: toString');
-
-    expect(() =>
-      computeSubscriptionTotal(TEST_MODULES, { unknown_mod: true } as any)
-    ).toThrow('Unknown module: unknown_mod');
+    const resMixed = computeSubscriptionTotal(TEST_MODULES, {
+      core: true,
+      constructor: true,
+      toString: true,
+      unknown_mod: true,
+    } as any);
+    expect(resMixed.invalidModules).toEqual(['constructor', 'toString', 'unknown_mod']);
+    expect(resMixed.basePrice).toBe(10000);
+    expect(resMixed.finalPrice).toBe(10000);
   });
 
   it('전액 충당 시 0 반환', () => {
