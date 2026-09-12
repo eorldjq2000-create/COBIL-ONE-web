@@ -185,7 +185,7 @@ export async function POST(request: NextRequest) {
         await lockRef.delete();
         return NextResponse.json({ error: error.message }, { status: 400 });
       }
-      await lockRef.delete();
+      // 커밋 여부를 모르는 오류(예: 커밋 뒤 DEADLINE_EXCEEDED)에서는 락을 남긴다 — 지우면 같은 키 재요청이 이중 차감될 수 있다(fail-closed).
       return apiError(error);
     }
   } catch (error: any) {

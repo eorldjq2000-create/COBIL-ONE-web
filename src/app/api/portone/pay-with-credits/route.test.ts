@@ -46,10 +46,7 @@ describe('POST /api/portone/pay-with-credits', () => {
       return { writeTime: new Date() };
     });
 
-    mocks.verifyUser.mockResolvedValue({
-      uid: 'dummy-uid-1',
-      userData: { company_code: 'dummy-comp-1', role: 'master' },
-    });
+    mocks.verifyUser.mockResolvedValue({ uid: 'dummy-uid-1', userData: { company_code: 'dummy-comp-1', role: 'master' } });
 
     setCreditsMock(50000, 50000);
 
@@ -147,10 +144,7 @@ describe('POST /api/portone/pay-with-credits', () => {
   });
 
   it('9. role: "staff" -> 403, lockRef.create 0회, tx.set 0회', async () => {
-    mocks.verifyUser.mockResolvedValue({
-      uid: 'staff-uid',
-      userData: { company_code: 'dummy-comp-1', role: 'staff' },
-    });
+    mocks.verifyUser.mockResolvedValue({ uid: 'staff-uid', userData: { company_code: 'dummy-comp-1', role: 'staff' } });
     const res = await postReq({ selectedModules: { core: true }, idempotencyKey: 'k-staff-reject' });
     expect(res.status).toBe(403);
     expect(mockLockCreate).toHaveBeenCalledTimes(0);
@@ -159,20 +153,14 @@ describe('POST /api/portone/pay-with-credits', () => {
 
   it('10. 정상 결제: 차감액이 discountedPrice와 같고 remainingCredits = credits - discountedPrice (모듈 3개 10% 할인)', async () => {
     setCreditsMock(100000, 100000);
-    const res = await postReq({
-      selectedModules: { core: true, scm: true, production: true, sales: true },
-      idempotencyKey: 'k-discount-10',
-    });
+    const res = await postReq({ selectedModules: { core: true, scm: true, production: true, sales: true }, idempotencyKey: 'k-discount-10' });
     expect(res.status).toBe(200);
     expect((await res.json()).remainingCredits).toBe(32500);
     expect(mockTx.set).toHaveBeenCalledTimes(4);
   });
 
   it('11. selectedModules: { constructor: true } -> 400 Unknown module, tx.set 0회', async () => {
-    const res = await postReq({
-      selectedModules: { constructor: true },
-      idempotencyKey: 'k-unknown-mod',
-    });
+    const res = await postReq({ selectedModules: { constructor: true }, idempotencyKey: 'k-unknown-mod' });
     expect(res.status).toBe(400);
     expect((await res.json()).error).toContain('Unknown module');
     expect(mockTx.set).toHaveBeenCalledTimes(0);
@@ -189,6 +177,19 @@ describe('POST /api/portone/pay-with-credits', () => {
     expect(res2.status).toBe(400);
     expect((await res2.json()).error).toContain('부족합니다');
     expect(mockLockDelete).toHaveBeenCalledTimes(2);
+    expect(mockTx.set).toHaveBeenCalledTimes(0);
+  });
+
+  it('13. runTransaction DEADLINE_EXCEEDED: 5xx, lockRef.delete 0회, 재요청 시 200 Already processed, 차감 0회', async () => {
+    runTransactionMock.mockRejectedValueOnce(new Error('DEADLINE_EXCEEDED'));
+    const payload = { selectedModules: { core: true }, idempotencyKey: 'k-deadline' };
+    const res1 = await postReq(payload);
+    expect(res1.status).toBeGreaterThanOrEqual(500);
+    expect(mockLockDelete).toHaveBeenCalledTimes(0);
+
+    const res2 = await postReq(payload);
+    expect(res2.status).toBe(200);
+    expect((await res2.json()).message).toBe('Already processed');
     expect(mockTx.set).toHaveBeenCalledTimes(0);
   });
 });
