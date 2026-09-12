@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { ShieldAlert } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
 
 interface CifInsurancePanelProps {
   onboardDate?: string;
@@ -10,6 +11,7 @@ interface CifInsurancePanelProps {
 
 export function CifInsurancePanel({ onboardDate = '2026-07-01' }: CifInsurancePanelProps) {
   const { t } = useLanguage();
+  const { currentUser } = useAuth();
   const [invoiceAmount, setInvoiceAmount] = useState('10000');
   const [insuranceAmount, setInsuranceAmount] = useState('11000');
   const [coverEffectiveDate, setCoverEffectiveDate] = useState('2026-06-30');
@@ -17,15 +19,22 @@ export function CifInsurancePanel({ onboardDate = '2026-07-01' }: CifInsurancePa
   const [apiLoading, setApiLoading] = useState(false);
 
   const handleVerifyCifInsurance = async () => {
+    if (!currentUser) {
+      setInsuranceResult('로그인이 필요합니다');
+      return;
+    }
+
     setApiLoading(true);
     setInsuranceResult('');
-    const reqInsurance = Number(invoiceAmount) * 1.1;
-    const isPassing = Number(insuranceAmount) >= reqInsurance && coverEffectiveDate <= onboardDate;
 
     try {
-      const res = await fetch('/api/proxy/trade', {
+      const token = await currentUser.getIdToken();
+      const res = await fetch('/api/trade', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({
           action: 'VERIFY_CIF_INSURANCE',
           payload: {
@@ -43,11 +52,14 @@ export function CifInsurancePanel({ onboardDate = '2026-07-01' }: CifInsurancePa
         } else {
           setInsuranceResult(`🚨 검증 안내: ${data.errorMsg || '적하보험 요율 재검토 필요'}`);
         }
+      } else if (res.status === 401) {
+        setInsuranceResult('로그인이 필요합니다');
       } else {
-        setInsuranceResult(isPassing ? '검증 통과: 110% 최소 부보 조건 충족 (적하보험 효력 적합)' : '검증 안내: CIF 부보액 110% 미달 (증액 필요)');
+        const data = await res.json().catch(() => null);
+        setInsuranceResult(data?.error ? `검증 실패: ${data.error}` : '검증에 실패했습니다.');
       }
-    } catch {
-      setInsuranceResult(isPassing ? '검증 통과: 110% 최소 부보 조건 충족 (적하보험 효력 적합)' : '검증 안내: CIF 부보액 110% 미달 (증액 필요)');
+    } catch (err: any) {
+      setInsuranceResult(err?.message ? `검증에 실패했습니다: ${err.message}` : '검증에 실패했습니다.');
     } finally {
       setApiLoading(false);
     }

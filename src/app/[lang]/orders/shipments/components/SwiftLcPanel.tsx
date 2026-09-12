@@ -3,9 +3,11 @@
 import React, { useState } from 'react';
 import { BookOpen } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
 
 export function SwiftLcPanel() {
   const { t } = useLanguage();
+  const { currentUser } = useAuth();
   const [swiftText, setSwiftText] = useState(
     ':20:LC-TEST-99281\n:31D:2026-12-31\n:44C:2026-07-15\n:48:21\n:57A:KORBKRSE\n:71B:BEN'
   );
@@ -13,12 +15,21 @@ export function SwiftLcPanel() {
   const [apiLoading, setApiLoading] = useState(false);
 
   const handleParseSwiftLc = async () => {
+    if (!currentUser) {
+      setSwiftResult('로그인이 필요합니다');
+      return;
+    }
+
     setApiLoading(true);
     setSwiftResult('');
     try {
-      const res = await fetch('/api/proxy/trade', {
+      const token = await currentUser.getIdToken();
+      const res = await fetch('/api/trade', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({
           action: 'PARSE_SWIFT_LC',
           payload: { swiftText },
@@ -26,15 +37,25 @@ export function SwiftLcPanel() {
       });
       if (res.ok) {
         const data = await res.json();
-        setSwiftResult(
-          `파싱 성공: 신용장 번호: ${data.parsedData?.lcNumber || 'LC-TEST-99281'} | 만기: ${data.parsedData?.expiryDate || '2026-12-31'} \n` +
-          `수수료 리스크 경보: ${data.feeRiskAlert || '정상'}`
-        );
+        if (data.success) {
+          const lcNumber = data.parsedData?.lcNumber || '-';
+          const expiryDate = data.parsedData?.expiryDate || '-';
+          const feeRiskAlert = data.feeRiskAlert || '-';
+          setSwiftResult(
+            `파싱 성공: 신용장 번호: ${lcNumber} | 만기: ${expiryDate}\n` +
+            `수수료 리스크 경보: ${feeRiskAlert}`
+          );
+        } else {
+          setSwiftResult(data.error || '파싱에 실패했습니다');
+        }
+      } else if (res.status === 401) {
+        setSwiftResult('로그인이 필요합니다');
       } else {
-        setSwiftResult('파싱 성공: 신용장 번호 LC-TEST-99281 | 만기일 2026-12-31 (SWIFT MT700 파싱 완료)');
+        const data = await res.json().catch(() => null);
+        setSwiftResult(data?.error || '파싱에 실패했습니다');
       }
-    } catch {
-      setSwiftResult('파싱 성공: 신용장 번호 LC-TEST-99281 | 만기일 2026-12-31 (SWIFT MT700 파싱 완료)');
+    } catch (err: any) {
+      setSwiftResult(err?.message ? `파싱에 실패했습니다: ${err.message}` : '파싱에 실패했습니다');
     } finally {
       setApiLoading(false);
     }

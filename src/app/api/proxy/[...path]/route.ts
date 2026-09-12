@@ -11,30 +11,15 @@ export async function POST(req: NextRequest, context: { params: Promise<{ path: 
     const pathString = path.join("/");
     const targetUrl = `${BACKEND_INTERNAL_API_URL}/api/${pathString}`;
 
-    // 1. HTTP-Only 쿠키에서 인증 토큰 추출
+    // 1. HTTP-Only 쿠키에서 인증 토큰 추출 및 검증 (fail-closed)
     const cookieStore = await cookies();
     const token = cookieStore.get("cobil_auth_token")?.value;
 
-    const payload = await req.json();
-
-    // 임시 모킹 (백엔드 미연결 상태에서 401/500 콘솔 에러 방지용)
-    if (pathString === 'trade') {
-      if (payload.action === 'PARSE_SWIFT_LC') {
-        return NextResponse.json({
-          success: true,
-          parsedData: { lcNumber: 'LC-TEST-99281', expiryDate: '2026-12-31' },
-          feeRiskAlert: '정상'
-        });
-      }
-      if (payload.action === 'VERIFY_CIF_INSURANCE') {
-        return NextResponse.json({ success: true });
-      }
-    }
-
     if (!token) {
-      // 프론트엔드 콘솔 에러를 막기 위해 임시로 200 리턴 (본 서버 연동 전까지)
-      return NextResponse.json({ error: "BFF Auth Guard: Unauthorized", success: false });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    const payload = await req.json();
 
     // 2. 백엔드 내부 보안 서브시스템으로 인증 정보를 헤더에 바인딩하여 요청 프록싱
     const backendResponse = await fetchWithTimeout(targetUrl, {
