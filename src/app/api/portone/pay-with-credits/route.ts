@@ -2,6 +2,7 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
+import { computeSubscriptionTotal } from '@/lib/billing/subscriptionPricing';
 
 const formatCurrency = (val: any) => Number(val || 0).toLocaleString();
 
@@ -9,6 +10,13 @@ class InsufficientCreditsError extends Error {
   constructor(message: string) {
     super(message);
     this.name = 'InsufficientCreditsError';
+  }
+}
+
+class InvalidSubscriptionError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'InvalidSubscriptionError';
   }
 }
 
@@ -20,8 +28,12 @@ export async function POST(request: NextRequest) {
     }
 
     const { uid, userData } = authResult;
-    const body = await request.json();
-    const { selectedModules, idempotencyKey } = body;
+    if (userData.role !== 'master') {
+      return NextResponse.json({ error: '결제 관리 권한이 없습니다.' }, { status: 403 });
+    }
+
+    const body = await request.json().catch(() => ({}));
+    const { selectedModules, idempotencyKey } = body || {};
 
     if (!idempotencyKey || typeof idempotencyKey !== 'string') {
       return NextResponse.json({ error: 'idempotencyKey is required' }, { status: 400 });
@@ -59,6 +71,8 @@ export async function POST(request: NextRequest) {
       approval:   { price: 15000, priceKey: 'priceApproval',   discountKey: 'discountApproval' },
     };
 
+    const ALLOWED = new Set(Object.keys(MODULE_DEFAULTS));
+
     const txResult = await adminDb.runTransaction(async (tx) => {
       // (1) 읽기를 전부 먼저 한다 — Firestore 트랜잭션 규칙
       const companySnap = await tx.get(companyRef);
@@ -66,45 +80,49 @@ export async function POST(request: NextRequest) {
       const pricingDocSnap = await tx.get(pricingRef);
 
       const companyData = companySnap.data() || {};
-      const userCredits = userSnap.data()?.serviceCredits ?? companyData.serviceCredits ?? 0;
+      const userDocData = userSnap.data() || {};
+      const rawCredits = companyData.serviceCredits ?? userDocData.serviceCredits ?? userData.serviceCredits ?? 0;
 
       const pricingConfig = pricingDocSnap.exists ? (pricingDocSnap.data() as Record<string, any>) : {};
 
-      // 선택된 모듈의 기본가 합산 (billing/page.tsx 122번 줄과 동일)
-      const selectedModuleIds = selectedModules
-        ? Object.keys(selectedModules).filter(modId => selectedModules[modId])
-        : [];
+      const modules = Object.entries(MODULE_DEFAULTS).map(([id, def]) => {
+        const unitPrice = (pricingConfig[def.priceKey] ?? def.price) * (1 - (pricingConfig[def.discountKey] ?? 0) / 100);
+        return {
+          id,
+          price: unitPrice,
+          required: def.required,
+        };
+      });
 
-      let basePrice = 0;
-      for (const modId of selectedModuleIds) {
-        const mod = MODULE_DEFAULTS[modId];
-        if (!mod) continue;
-        const unitPrice = (pricingConfig[mod.priceKey] ?? mod.price) * (1 - (pricingConfig[mod.discountKey] ?? 0) / 100);
-        basePrice += unitPrice;
+      let totalResult;
+      try {
+        totalResult = computeSubscriptionTotal(modules, selectedModules, rawCredits, ALLOWED);
+      } catch (err: any) {
+        throw new InvalidSubscriptionError(err.message || 'Invalid subscription request');
       }
 
-      // 벌크 할인 (billing/page.tsx 122-130번 줄과 동일)
-      const optionalSelectedCount = selectedModuleIds.filter(modId => !MODULE_DEFAULTS[modId]?.required).length;
-      let discountRate = 0;
-      if (optionalSelectedCount >= 6) {
-        discountRate = 0.25;
-      } else if (optionalSelectedCount >= 3) {
-        discountRate = 0.10;
+      if (totalResult.invalidModules.length > 0) {
+        throw new InvalidSubscriptionError(`Unknown module: ${totalResult.invalidModules[0]}`);
       }
 
-      const discountAmount = Math.floor(basePrice * discountRate);
-      const finalPrice = basePrice - discountAmount;
-      const amountToDeduct = finalPrice;
+      if (totalResult.invalid) {
+        throw new InvalidSubscriptionError(totalResult.invalidReason || 'Invalid subscription request');
+      }
+
+      const amountToDeduct = totalResult.discountedPrice;
+      if (amountToDeduct <= 0) {
+        throw new InvalidSubscriptionError('Invalid subscription amount');
+      }
 
       // (2) 잔액 검사 — 트랜잭션 안에서 수행
-      if (userCredits < amountToDeduct) {
+      if (rawCredits < amountToDeduct) {
         throw new InsufficientCreditsError(
-          `보유 크레딧(${formatCurrency(userCredits)})이 결제 금액(${formatCurrency(amountToDeduct)})보다 부족합니다.`
+          `보유 크레딧(${formatCurrency(rawCredits)})이 결제 금액(${formatCurrency(amountToDeduct)})보다 부족합니다.`
         );
       }
 
       // (3) 쓰기
-      const remainingCredits = userCredits - amountToDeduct;
+      const remainingCredits = rawCredits - amountToDeduct;
       const now = new Date().toISOString();
 
       const activeModulesData: Record<string, any> = {};
@@ -167,7 +185,7 @@ export async function POST(request: NextRequest) {
       remainingCredits: txResult.remainingCredits,
     });
   } catch (error: any) {
-    if (error instanceof InsufficientCreditsError) {
+    if (error instanceof InsufficientCreditsError || error instanceof InvalidSubscriptionError) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
     return apiError(error);

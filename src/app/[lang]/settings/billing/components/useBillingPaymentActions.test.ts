@@ -23,7 +23,7 @@ describe('useBillingPaymentActions - handleChargeTokens', () => {
     selectedModules: {},
     setAiTokenAmount: mocks.setAiTokenAmount,
     setIsChargingTokens: mocks.setIsChargingTokens,
-    subscriptionTotal: { appliedCredits: 0, finalPrice: 0 },
+    subscriptionTotal: { appliedCredits: 0, finalPrice: 0, invalid: false },
     t: (k: string) => k,
   }
 

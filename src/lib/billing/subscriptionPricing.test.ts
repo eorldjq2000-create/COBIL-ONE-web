@@ -182,4 +182,12 @@ describe('computeSubscriptionTotal', () => {
       expect(res.finalPrice).toBe(0);
     }).not.toThrow();
   });
+
+  it('modules = [null, undefined] -> not.toThrow(), invalid: false, 금액 0', () => {
+    expect(() => {
+      const res = computeSubscriptionTotal([null as any, undefined as any], { core: true });
+      expect(res.invalid).toBe(false);
+      expect(res.finalPrice).toBe(0);
+    }).not.toThrow();
+  });
 });

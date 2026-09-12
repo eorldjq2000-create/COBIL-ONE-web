@@ -15,6 +15,7 @@ interface SubscriptionModuleTabProps {
     discountAmount: number;
     appliedCredits: number;
     finalPrice: number;
+    invalid: boolean;
   };
   serviceCredits: number;
   agreePenalty: boolean;
@@ -128,6 +129,7 @@ export function SubscriptionModuleTab({
           discountRate={subscriptionTotal.discountRate}
           finalPrice={subscriptionTotal.finalPrice}
           formatCurrency={formatCurrency}
+          invalid={subscriptionTotal.invalid}
           isChargingTokens={false}
           onAgreePenaltyChange={onAgreePenaltyChange}
           onChargeTokens={() => {}}

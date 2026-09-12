@@ -30,7 +30,7 @@ describe('POST /api/portone/pay-with-credits', () => {
 
     mocks.verifyUser.mockResolvedValue({
       uid: 'dummy-uid-1',
-      userData: { company_code: 'dummy-comp-1' },
+      userData: { company_code: 'dummy-comp-1', role: 'master' },
     });
 
     mockTx.get.mockImplementation(async (ref: any) => {
@@ -114,16 +114,16 @@ describe('POST /api/portone/pay-with-credits', () => {
     expect(mockTx.set).toHaveBeenCalledTimes(0);
   });
 
-  it('5. 🔴 사용자 크레딧이 정확히 0, 회사 크레딧 10만일 때 회사 크레딧으로 넘어가지 않는다 -> 400', async () => {
+  it('5. 🔴 회사 크레딧 우선, 회사 문서에 없으면 사용자 크레딧', async () => {
     mockTx.get.mockImplementation(async (ref: any) => {
       if (ref.path.includes('Companies')) return { data: () => ({ serviceCredits: 100000 }) };
       if (ref.path.includes('Users')) return { data: () => ({ serviceCredits: 0 }) };
       return { exists: false, data: () => ({}) };
     });
-    const res = await postReq({ selectedModules: { core: true }, idempotencyKey: 'k-zero' });
-    expect(res.status).toBe(400);
-    expect((await res.json()).error).toContain('부족합니다');
-    expect(mockTx.set).toHaveBeenCalledTimes(0);
+    const res = await postReq({ selectedModules: { core: true }, idempotencyKey: 'k-comp-first' });
+    expect(res.status).toBe(200);
+    expect((await res.json()).remainingCredits).toBe(90000);
+    expect(mockTx.set).toHaveBeenCalledTimes(4);
   });
 
   it('6. 정상 결제: remainingCredits가 맞고 응답 필드 3개(success, message, remainingCredits) 그대로', async () => {
@@ -135,5 +135,53 @@ describe('POST /api/portone/pay-with-credits', () => {
     expect(json).toHaveProperty('remainingCredits', 20000);
     expect(mockTx.set).toHaveBeenCalledTimes(4);
   });
-});
 
+  it('8. priceCore: "abc" -> 400, tx.set 0회, lockRef.create 는 1회', async () => {
+    mockTx.get.mockImplementation(async (ref: any) => {
+      if (ref.path?.includes('Companies')) return { data: () => ({ serviceCredits: 50000 }) };
+      if (ref.path?.includes('Users')) return { data: () => ({ serviceCredits: 50000 }) };
+      if (ref.path?.includes('SystemConfig')) return { exists: true, data: () => ({ priceCore: 'abc' }) };
+      return { exists: false, data: () => ({}) };
+    });
+    const res = await postReq({ selectedModules: { core: true }, idempotencyKey: 'k-nan-price' });
+    expect(res.status).toBe(400);
+    expect(mockTx.set).toHaveBeenCalledTimes(0);
+    expect(createdKeys.has('k-nan-price')).toBe(true);
+  });
+
+  it('9. role: "staff" -> 403, lockRef.create 0회, tx.set 0회', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      uid: 'staff-uid',
+      userData: { company_code: 'dummy-comp-1', role: 'staff' },
+    });
+    const res = await postReq({ selectedModules: { core: true }, idempotencyKey: 'k-staff-reject' });
+    expect(res.status).toBe(403);
+    expect(createdKeys.has('k-staff-reject')).toBe(false);
+    expect(mockTx.set).toHaveBeenCalledTimes(0);
+  });
+
+  it('10. 정상 결제: 차감액이 discountedPrice와 같고 remainingCredits = credits - discountedPrice (모듈 3개 10% 할인)', async () => {
+    mockTx.get.mockImplementation(async (ref: any) => {
+      if (ref.path?.includes('Companies')) return { data: () => ({ serviceCredits: 100000 }) };
+      if (ref.path?.includes('Users')) return { data: () => ({ serviceCredits: 100000 }) };
+      return { exists: false, data: () => ({}) };
+    });
+    const res = await postReq({
+      selectedModules: { core: true, scm: true, production: true, sales: true },
+      idempotencyKey: 'k-discount-10',
+    });
+    expect(res.status).toBe(200);
+    expect((await res.json()).remainingCredits).toBe(32500);
+    expect(mockTx.set).toHaveBeenCalledTimes(4);
+  });
+
+  it('11. selectedModules: { constructor: true } -> 400 Unknown module, tx.set 0회', async () => {
+    const res = await postReq({
+      selectedModules: { constructor: true },
+      idempotencyKey: 'k-unknown-mod',
+    });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toContain('Unknown module');
+    expect(mockTx.set).toHaveBeenCalledTimes(0);
+  });
+});

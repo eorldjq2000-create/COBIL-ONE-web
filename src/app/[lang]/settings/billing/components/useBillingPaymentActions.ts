@@ -17,7 +17,7 @@ interface UseBillingPaymentActionsOptions {
   selectedModules: Record<string, boolean>
   setAiTokenAmount: (amount: number) => void
   setIsChargingTokens: (isCharging: boolean) => void
-  subscriptionTotal: { appliedCredits: number; finalPrice: number; invalid?: boolean; invalidReason?: string }
+  subscriptionTotal: { appliedCredits: number; finalPrice: number; invalid: boolean; invalidReason?: string }
   t: (key: string) => string
 }
 
@@ -57,8 +57,7 @@ export function useBillingPaymentActions({
 
   const handleSubscribe = async () => {
     if (subscriptionTotal.invalid) {
-      const invalidMsg = '가격 정보를 불러오지 못했습니다.'
-      toast.error(t(invalidMsg))
+      toast.error(t('가격 정보를 불러오지 못했습니다.'))
       return
     }
 
@@ -108,14 +107,12 @@ export function useBillingPaymentActions({
       }
 
       if (!prepareData || typeof prepareData.amount !== 'number' || !prepareData.paymentId) {
-        const prepFailedMsg = '결제 정보를 준비하지 못했습니다.'
-        toast.error(t(prepFailedMsg))
+        toast.error(t('결제 정보를 준비하지 못했습니다.'))
         return
       }
 
       if (prepareData.amount !== subscriptionTotal.finalPrice) {
-        const priceChangedMsg = '가격이 변경되었습니다. 새로고침 후 다시 시도해 주세요.'
-        toast.error(t(priceChangedMsg))
+        toast.error(t('가격이 변경되었습니다. 새로고침 후 다시 시도해 주세요.'))
         return
       }
 
@@ -166,7 +163,11 @@ export function useBillingPaymentActions({
 
       const targetPrice = typeof prepareData?.amount === 'number' ? prepareData.amount : finalPrice
       const orderName = `AI 토큰 충전 (${aiTokenAmount.toLocaleString()} Tokens)`
-      const response = await requestCardPayment(paymentId, orderName, targetPrice)
+      const response = await requestCardPayment(
+        paymentId,
+        orderName,
+        targetPrice
+      )
       if (response?.code != null) {
         toast.error(`결제 실패: ${response.message}`)
         return

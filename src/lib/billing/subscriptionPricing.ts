@@ -90,8 +90,8 @@ export function computeSubscriptionTotal(
   let basePrice = 0;
   let optionalCount = 0;
 
-  for (const module of (modules || [])) {
-    if (!selectedModules[module.id]) continue;
+  for (const module of (Array.isArray(modules) ? modules : [])) {
+    if (!module || !selectedModules[module.id]) continue;
     if (typeof module.price !== 'number' || !Number.isFinite(module.price) || module.price < 0) {
       return makeInvalidResult('INVALID_PRICE', invalidModules);
     }

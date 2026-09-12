@@ -4790,5 +4790,9 @@
   "🟢 승인 처리": "🟢 Approval Processing",
   "🟢 예약됨": "🟢 Reserved",
   "🤖 안드로이드 (Chrome) 수동 설치": "🤖 Manual installation of Android (Chrome)",
-  "🧮 알바/3.3% 원천징수 계산": "🧮 알바/3.3% 원천징수 계산"
+  "🧮 알바/3.3% 원천징수 계산": "🧮 알바/3.3% 원천징수 계산",
+  "가격 정보를 불러오지 못했습니다.": "Failed to load pricing information.",
+  "결제 정보를 준비하지 못했습니다.": "Failed to prepare payment information.",
+  "가격이 변경되었습니다. 새로고침 후 다시 시도해 주세요.": "Price has changed. Please refresh and try again.",
+  "가격 정보를 불러오지 못했습니다": "Failed to load pricing information"
 }
