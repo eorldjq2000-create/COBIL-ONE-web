@@ -1,11 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import crypto from 'crypto';
 
-const mocks = vi.hoisted(() => ({
-  verifyUser: vi.fn(),
-  getAdminDb: vi.fn(),
-}));
-
+const mocks = vi.hoisted(() => ({ verifyUser: vi.fn(), getAdminDb: vi.fn() }));
 vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
 vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
 
@@ -18,34 +15,26 @@ const postReq = (body: any) =>
   });
 
 describe('POST /api/portone/prepare-subscription', () => {
-  let mockCreate: any;
-  let mockSet: any;
-  let mockUpdate: any;
-  let mockPricingGet: any;
-  let mockCompanyGet: any;
+  let pendingDocsMap: Map<string, any>;
+  let mockCreate: any, mockSet: any, mockUpdate: any, mockPricingGet: any, mockCompanyGet: any;
   let capturedDocIds: string[];
 
   beforeEach(() => {
     vi.clearAllMocks();
+    pendingDocsMap = new Map();
     capturedDocIds = [];
-    mockCreate = vi.fn().mockResolvedValue(undefined);
+    mockCreate = vi.fn();
     mockSet = vi.fn().mockResolvedValue(undefined);
     mockUpdate = vi.fn().mockResolvedValue(undefined);
-
     mocks.verifyUser.mockResolvedValue({
       uid: 'user_master_123',
       userData: { company_code: 'AUTH_COMPANY', role: 'master' },
     });
-
     mockPricingGet = vi.fn().mockResolvedValue({
       exists: true,
       data: () => ({ priceCore: 10000, discountCore: 0, priceScm: 20000, discountScm: 0 }),
     });
-
-    mockCompanyGet = vi.fn().mockResolvedValue({
-      exists: true,
-      data: () => ({ serviceCredits: 0 }),
-    });
+    mockCompanyGet = vi.fn().mockResolvedValue({ exists: true, data: () => ({ serviceCredits: 0 }) });
 
     mocks.getAdminDb.mockReturnValue({
       collection: (col: string) => ({
@@ -54,7 +43,20 @@ describe('POST /api/portone/prepare-subscription', () => {
           if (col === 'Companies') return { get: mockCompanyGet };
           if (col === 'PendingPayments') {
             capturedDocIds.push(id);
-            return { create: mockCreate, set: mockSet, update: mockUpdate };
+            return {
+              create: vi.fn(async (data: any) => {
+                mockCreate(data);
+                if (pendingDocsMap.has(id)) {
+                  const err: any = new Error('Document already exists');
+                  err.code = 6;
+                  throw err;
+                }
+                pendingDocsMap.set(id, { ...data });
+              }),
+              set: mockSet,
+              update: mockUpdate,
+              get: vi.fn(async () => ({ exists: pendingDocsMap.has(id), data: () => pendingDocsMap.get(id) })),
+            };
           }
           return { get: vi.fn().mockResolvedValue({ exists: false }) };
         },
@@ -73,10 +75,7 @@ describe('POST /api/portone/prepare-subscription', () => {
   });
 
   it('2. 인증 있음, master 아님 -> 403 + 쓰기 0회', async () => {
-    mocks.verifyUser.mockResolvedValue({
-      uid: 'user_normal',
-      userData: { company_code: 'AUTH_COMPANY', role: 'member' },
-    });
+    mocks.verifyUser.mockResolvedValue({ uid: 'user_normal', userData: { company_code: 'AUTH_COMPANY', role: 'member' } });
     const res = await POST(postReq({ selectedModules: { core: true } }));
     expect(res.status).toBe(403);
     expect(mockCreate).toHaveBeenCalledTimes(0);
@@ -86,11 +85,7 @@ describe('POST /api/portone/prepare-subscription', () => {
   });
 
   it('3. 본문에 amount: 1 및 client paymentId 를 넣어 보냄 -> 저장된 docId가 subscription_ 서버 생성값, amount가 서버 계산값', async () => {
-    const res = await POST(postReq({
-      selectedModules: { core: true },
-      amount: 1,
-      paymentId: 'evil_other_company_order',
-    }));
+    const res = await POST(postReq({ selectedModules: { core: true }, amount: 1, paymentId: 'evil_other_company_order' }));
     const json = await res.json();
     expect(res.status).toBe(200);
     expect(json.success).toBe(true);
@@ -111,14 +106,9 @@ describe('POST /api/portone/prepare-subscription', () => {
   });
 
   it('4. 본문에 남의 company_code 를 넣어 보냄 -> 저장된 company_code 가 토큰의 값', async () => {
-    const res = await POST(postReq({
-      selectedModules: { core: true },
-      company_code: 'HACKER_COMPANY',
-      uid: 'HACKER_UID',
-    }));
+    const res = await POST(postReq({ selectedModules: { core: true }, company_code: 'HACKER_COMPANY', uid: 'HACKER_UID' }));
     expect(res.status).toBe(200);
     expect(mockCreate).toHaveBeenCalledTimes(1);
-
     const saved = mockCreate.mock.calls[0][0];
     expect(saved.company_code).toBe('AUTH_COMPANY');
     expect(saved.company_code).not.toBe('HACKER_COMPANY');
@@ -133,25 +123,30 @@ describe('POST /api/portone/prepare-subscription', () => {
     expect(res.status).toBe(200);
     expect(json.amount).toBe(30000);
     expect(mockCreate).toHaveBeenCalledTimes(1);
-
     const saved = mockCreate.mock.calls[0][0];
     expect(saved.type).toBe('subscription');
     expect(saved.status).toBe('PENDING');
     expect(saved.amount).toBe(30000);
     expect(saved.amount_source).toBe('server');
     expect(saved.credits_applied).toBe(0);
+    expect(pendingDocsMap.has(saved.paymentId)).toBe(true);
     console.log('[Normal Check #5] Saved PendingPayments with amount:', saved.amount, 'amount_source:', saved.amount_source);
   });
 
-  it('6. create 가 ALREADY_EXISTS(code 6) 던지는 상황 -> 409 + set/update 호출 0회', async () => {
-    mockCreate.mockRejectedValueOnce({ code: 6, message: 'Document already exists' });
+  it('6. docId별 Map 목: 이미 존재하는 id 충돌 시 409 + set/update 0회 + 기존 문서 내용 보존', async () => {
+    const existingDoc = { type: 'subscription', paymentId: 'subscription_x', amount: 99999, status: 'SUCCESS', company_code: 'AUTH_COMPANY' };
+    pendingDocsMap.set('subscription_x', { ...existingDoc });
+
+    const uuidSpy = vi.spyOn(crypto, 'randomUUID').mockReturnValue('x' as any);
     const res = await POST(postReq({ selectedModules: { core: true } }));
     expect(res.status).toBe(409);
     const json = await res.json();
     expect(json.error).toBe('Payment already exists');
     expect(mockSet).toHaveBeenCalledTimes(0);
     expect(mockUpdate).toHaveBeenCalledTimes(0);
-    console.log('[Side-effect Check #6] 409 Conflict -> mockSet called times:', mockSet.mock.calls.length, 'mockUpdate called times:', mockUpdate.mock.calls.length);
+    expect(pendingDocsMap.get('subscription_x')).toEqual(existingDoc);
+    console.log('[Side-effect Check #6] 409 Conflict -> existing doc preserved in Map, mockSet: 0, mockUpdate: 0');
+    uuidSpy.mockRestore();
   });
 
   it('7. 모듈 0개 선택 -> 400 + 쓰기 0회', async () => {
@@ -175,7 +170,7 @@ describe('POST /api/portone/prepare-subscription', () => {
   });
 
   it('9. 서비스 크레딧 적용 -> 차감 후 금액 저장/응답, 크레딧 전액 시 400 Use pay-with-credits', async () => {
-    mockCompanyGet.mockResolvedValueOnce({ exists: true, data: () => ({ serviceCredits: 3000 }) });
+    mockCompanyGet.mockResolvedValueOnce({ exists: true, data: () => ({ serviceCredits: 3000.5 }) });
     const resPartial = await POST(postReq({ selectedModules: { core: true } }));
     expect(resPartial.status).toBe(200);
     const jsonPartial = await resPartial.json();
@@ -184,7 +179,7 @@ describe('POST /api/portone/prepare-subscription', () => {
     const savedPartial = mockCreate.mock.calls[0][0];
     expect(savedPartial.amount).toBe(7000);
     expect(savedPartial.credits_applied).toBe(3000);
-    console.log('[Credit Check #9a] Partial credits: Base 10,000 - Credits 3,000 = Saved/Response', savedPartial.amount);
+    console.log('[Credit Check #9a] Partial credits 3000.5 -> 3000 normalized: Base 10,000 - 3,000 = Saved/Response', savedPartial.amount);
 
     mockCompanyGet.mockResolvedValueOnce({ exists: true, data: () => ({ serviceCredits: 50000 }) });
     const resFull = await POST(postReq({ selectedModules: { core: true } }));

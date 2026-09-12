@@ -4,6 +4,7 @@ import { verifyUser } from '@/lib/api-auth';
 import { FieldValue } from 'firebase-admin/firestore';
 import { apiError } from '@/lib/apiErrorResponse';
 import crypto from 'crypto';
+import { computeSubscriptionTotal } from '@/lib/billing/subscriptionPricing';
 
 // billing/page.tsx 및 pay-with-credits의 MODULES 상수와 동일한 매핑
 const MODULE_DEFAULTS: Record<string, { price: number; priceKey: string; discountKey: string; required?: boolean }> = {
@@ -71,42 +72,26 @@ export async function POST(request: NextRequest) {
     const companyData = companySnap.exists ? (companySnap.data() || {}) : {};
 
     const rawCredits = companyData.serviceCredits ?? (userData as any).serviceCredits ?? 0;
-    const serviceCredits = typeof rawCredits === 'number' && Number.isFinite(rawCredits) && rawCredits > 0
-      ? Math.floor(rawCredits)
-      : 0;
 
-    let basePrice = 0;
-    for (const modId of selectedModuleIds) {
-      const mod = MODULE_DEFAULTS[modId];
-      if (!mod) continue;
-      const unitPrice = (pricingConfig[mod.priceKey] ?? mod.price) * (1 - (pricingConfig[mod.discountKey] ?? 0) / 100);
-      basePrice += unitPrice;
+    const modules = Object.entries(MODULE_DEFAULTS).map(([id, def]) => {
+      const unitPrice = (pricingConfig[def.priceKey] ?? def.price) * (1 - (pricingConfig[def.discountKey] ?? 0) / 100);
+      return {
+        id,
+        price: unitPrice,
+        required: def.required,
+      };
+    });
+
+    let totalResult;
+    try {
+      totalResult = computeSubscriptionTotal(modules, selectedModules, rawCredits, ALLOWED);
+    } catch (err: any) {
+      return NextResponse.json({ error: err.message || 'Invalid subscription request' }, { status: 400 });
     }
 
-    const optionalSelectedCount = selectedModuleIds.filter((modId) => !MODULE_DEFAULTS[modId]?.required).length;
-    let discountRate = 0;
-    if (optionalSelectedCount >= 6) {
-      discountRate = 0.25;
-    } else if (optionalSelectedCount >= 3) {
-      discountRate = 0.10;
-    }
-
-    const discountAmount = Math.floor(basePrice * discountRate);
-    const discountedPrice = basePrice - discountAmount;
-
-    if (!Number.isFinite(discountedPrice) || discountedPrice <= 0) {
-      return NextResponse.json({ error: 'Invalid amount' }, { status: 400 });
-    }
-
-    const appliedCredits = Math.min(serviceCredits, discountedPrice);
-    const finalAmount = discountedPrice - appliedCredits;
-
+    const finalAmount = totalResult.finalPrice;
     if (finalAmount <= 0) {
       return NextResponse.json({ error: 'Use pay-with-credits' }, { status: 400 });
-    }
-
-    if (!Number.isFinite(finalAmount)) {
-      return NextResponse.json({ error: 'Invalid amount' }, { status: 400 });
     }
 
     const paymentId = `subscription_${crypto.randomUUID()}`;
@@ -122,7 +107,7 @@ export async function POST(request: NextRequest) {
         company_code,
         selectedModules,
         status: 'PENDING',
-        credits_applied: appliedCredits,
+        credits_applied: totalResult.appliedCredits,
         created_at: FieldValue.serverTimestamp(),
       });
     } catch (err: any) {

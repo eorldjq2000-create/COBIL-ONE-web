@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Box, Calculator, CreditCard, FileText, Truck, Users } from 'lucide-react'
+import { computeSubscriptionTotal } from '@/lib/billing/subscriptionPricing'
 
 export interface BillingModule {
   id: string
@@ -78,22 +79,6 @@ export function calculateAiTokenPrice(amount: number, config: AiPricingConfig) {
 }
 
 export function calculateSubscriptionTotal(modules: BillingModule[], selectedModules: Record<string, boolean>, serviceCredits: number) {
-  let basePrice = 0
-  let optionalCount = 0
-  modules.forEach(module => {
-    if (!selectedModules[module.id]) return
-    basePrice += module.price
-    if (!module.required) optionalCount++
-  })
-  const discountRate = optionalCount >= 6 ? 0.25 : optionalCount >= 3 ? 0.1 : 0
-  const discountAmount = Math.floor(basePrice * discountRate)
-  const discountedPrice = basePrice - discountAmount
-  const appliedCredits = Math.min(serviceCredits, discountedPrice)
-  return {
-    appliedCredits,
-    basePrice,
-    discountAmount,
-    discountRate,
-    finalPrice: discountedPrice - appliedCredits,
-  }
+  return computeSubscriptionTotal(modules, selectedModules, serviceCredits)
 }
+
