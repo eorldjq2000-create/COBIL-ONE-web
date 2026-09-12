@@ -1,6 +1,7 @@
 import React from "react";
 import { AlertCircle, PackageX, CalendarX, X, CheckCircle2 } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { formatKstDateTime } from "@/lib/kst";
 
 export interface Alarm {
   id: string;
@@ -72,7 +73,7 @@ export default function AlarmItemList({
               {alarm.message}
             </p>
             <p className="text-xs text-neutral-400 mt-1">
-              {alarm.created_at?.toDate ? alarm.created_at.toDate().toLocaleString() : "방금 전"}
+              {formatKstDateTime(alarm.created_at, 'locale') || "방금 전"}
             </p>
           </div>
           <button

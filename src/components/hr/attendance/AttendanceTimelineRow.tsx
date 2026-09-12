@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { useLanguage } from "@/contexts/LanguageContext";
+import { toKstDateString, formatKstTime } from "@/lib/kst";
 
 interface AttendanceTimelineRowProps {
   staff: any;
@@ -36,10 +37,8 @@ export function AttendanceTimelineRow({
         workDuration = `(전일) ${Math.floor(mins / 60)}시간 ${mins % 60}분 근무`;
       } else {
         const now = new Date();
-        const kst = new Date(now.getTime() + (9 * 60 * 60 * 1000));
-        if (attendanceFilterDate === kst.toISOString().split('T')[0]) {
-          const currentH = Number(kst.toISOString().split('T')[1].slice(0, 2));
-          const currentM = Number(kst.toISOString().split('T')[1].slice(3, 5));
+        if (attendanceFilterDate === toKstDateString(now)) {
+          const [currentH, currentM] = formatKstTime(now).split(':').map(Number);
           endPct = timeToPercent(`${currentH}:${currentM}`);
           let mins = (currentH * 60 + currentM) - (inH * 60 + inM);
           if (mins < 0) mins += 24 * 60;
@@ -62,11 +61,9 @@ export function AttendanceTimelineRow({
         workDuration = `${Math.floor(mins / 60)}시간 ${mins % 60}분 근무`;
       } else {
         const now = new Date();
-        const kst = new Date(now.getTime() + (9 * 60 * 60 * 1000));
-        const isToday = attendanceFilterDate === kst.toISOString().split('T')[0];
+        const isToday = attendanceFilterDate === toKstDateString(now);
         if (isToday) {
-          const currentH = Number(kst.toISOString().split('T')[1].slice(0, 2));
-          const currentM = Number(kst.toISOString().split('T')[1].slice(3, 5));
+          const [currentH, currentM] = formatKstTime(now).split(':').map(Number);
           endPct = timeToPercent(`${currentH}:${currentM}`);
           let mins = (currentH * 60 + currentM) - (inH * 60 + inM);
           if (mins < 0) {

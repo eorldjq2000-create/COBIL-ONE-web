@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { collection, query, orderBy, limit, onSnapshot, doc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { formatKstTime } from '@/lib/kst';
 
 interface NotificationItem {
   id: string;
@@ -133,7 +134,7 @@ export default function MobileNotificationsContent() {
                 <div className="flex justify-between items-start mb-1.5">
                   <span className="font-bold text-sm text-blue-600 dark:text-blue-400">{item.title}</span>
                   <span className="text-[10px] text-neutral-400">
-                    {item.created_at?.toDate ? new Date(item.created_at.toDate()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
+                    {formatKstTime(item.created_at)}
                   </span>
                 </div>
                 <p className="text-xs text-neutral-600 dark:text-neutral-300 leading-relaxed">{item.body}</p>

@@ -19,6 +19,7 @@ const gates = [
   { name: 'api-smoke', cmd: 'node scripts/harness/api-smoke.mjs' },
   { name: 'rules-parity', cmd: 'node scripts/harness/rules-parity.mjs' },
   { name: 'indexes-parity', cmd: 'node scripts/harness/indexes-parity.mjs' },
+  { name: 'kst-guard', cmd: 'node scripts/harness/kst-guard.mjs' },
 ];
 
 let completedCount = 0;

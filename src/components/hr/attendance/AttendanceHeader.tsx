@@ -3,6 +3,7 @@
 import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLanguage } from "@/contexts/LanguageContext";
+import { toKstDateString } from '@/lib/kst';
 
 interface AttendanceHeaderProps {
   uniqueBranches: string[];
@@ -27,13 +28,11 @@ export function AttendanceHeader({
     if (!attendanceFilterDate) return;
     const d = new Date(attendanceFilterDate);
     d.setDate(d.getDate() + days);
-    setAttendanceFilterDate(d.toISOString().split('T')[0]);
+    setAttendanceFilterDate(toKstDateString(d));
   };
 
   const goToToday = () => {
-    const now = new Date();
-    const nowKST = new Date(now.getTime() + (9 * 60 * 60 * 1000));
-    setAttendanceFilterDate(nowKST.toISOString().split('T')[0]);
+    setAttendanceFilterDate(toKstDateString());
   };
 
   return (

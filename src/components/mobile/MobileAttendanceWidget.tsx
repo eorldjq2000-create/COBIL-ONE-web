@@ -8,6 +8,7 @@ import { Clock, LogIn, LogOut, CheckCircle2, Loader2 } from "lucide-react";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { toast } from "sonner";
+import { toKstWorkDateString } from "@/lib/kst";
 
 export default function MobileAttendanceWidget() {
   const { t } = useLanguage();
@@ -23,11 +24,7 @@ export default function MobileAttendanceWidget() {
     status?: string;
   } | null>(null);
 
-  const kstNow = new Date(new Date().getTime() + 9 * 60 * 60 * 1000);
-  if (kstNow.getUTCHours() < 6) {
-    kstNow.setUTCDate(kstNow.getUTCDate() - 1);
-  }
-  const todayStr = kstNow.toISOString().split("T")[0];
+  const todayStr = toKstWorkDateString();
 
   useEffect(() => {
     fetchTodayAttendance();

@@ -3,6 +3,7 @@
 import React from "react";
 import { CheckCircle2, Clock, XCircle, User } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { formatKstDate } from "@/lib/kst";
 
 export interface ApprovalStep {
   step: number;
@@ -36,7 +37,7 @@ export default function ApprovalTimelineWidget({
           {t('app.approvalTimelineTitle') || "결재 실시간 진행 위치 타임라인"}
         </h4>
         <span className="text-xs text-gray-400">
-          {t('app.drafter') || "기안자"}: {drafterName || t('미지정')} ({typeof created_at === 'string' ? created_at.slice(0, 10) : (created_at && typeof (created_at as any).toDate === 'function') ? (created_at as any).toDate().toISOString().slice(0, 10) : "-"})
+          {t('app.drafter') || "기안자"}: {drafterName || t('미지정')} ({formatKstDate(created_at) || "-"})
         </span>
       </div>
 

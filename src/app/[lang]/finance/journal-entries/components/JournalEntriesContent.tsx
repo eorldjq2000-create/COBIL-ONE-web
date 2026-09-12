@@ -16,6 +16,7 @@ import { JournalFilterBar } from './JournalFilterBar';
 import type { JournalEntry, JournalFilters } from './types';
 import { useJournalExcelUpload } from './useJournalExcelUpload';
 import { useJournalOcrScan } from './useJournalOcrScan';
+import { toKstDateString } from '@/lib/kst';
 
 export function JournalEntriesContent() {
   const { t } = useLanguage();
@@ -23,8 +24,8 @@ export function JournalEntriesContent() {
   const { apiEntries, isLoadingApi, loadEntries, uploadJournalEntries, runOcrScan } = useJournalEntries();
   const [showForm, setShowForm] = useState(false);
   const [filteredEntries, setFilteredEntries] = useState<JournalEntry[]>([]);
-  const [startDate, setStartDate] = useState(new Date().toISOString().split('T')[0]);
-  const [endDate, setEndDate] = useState(new Date().toISOString().split('T')[0]);
+  const [startDate, setStartDate] = useState(toKstDateString());
+  const [endDate, setEndDate] = useState(toKstDateString());
   const [isRecentWeek, setIsRecentWeek] = useState(false);
   const [keyword, setKeyword] = useState('');
   const [sortOrder, setSortOrder] = useState<JournalFilters['sortOrder']>('desc');
@@ -32,7 +33,7 @@ export function JournalEntriesContent() {
   const searchParams = useSearchParams();
   const highlightId = searchParams.get('highlight');
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
-  const today = new Date().toISOString().split('T')[0];
+  const today = toKstDateString();
   const excelUpload = useJournalExcelUpload({ uploadJournalEntries });
   const ocr = useJournalOcrScan({ runOcrScan });
   const hasCustomPermission = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewFinance !== false;

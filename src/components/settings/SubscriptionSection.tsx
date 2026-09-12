@@ -5,6 +5,7 @@ import { doc } from "firebase/firestore"
 import { toast } from "sonner"
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useApiClient } from "@/lib/apiClient";
+import { formatKstDate } from "@/lib/kst";
 
 interface SubscriptionSectionProps {
   appUser: any
@@ -143,7 +144,7 @@ export default function SubscriptionSection({
             {appUser?.subscription_end_date && (
               <span>
                 {t('다음 결제일(만료일):')}<span className="font-bold text-neutral-900 dark:text-neutral-200">
-                  {new Date(appUser.subscription_end_date.seconds ? appUser.subscription_end_date.seconds * 1000 : appUser.subscription_end_date).toLocaleDateString()}
+                  {formatKstDate(appUser.subscription_end_date, 'dots')}
                 </span>
               </span>
             )}
