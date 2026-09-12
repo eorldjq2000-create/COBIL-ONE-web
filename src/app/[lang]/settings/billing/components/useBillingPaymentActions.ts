@@ -83,10 +83,40 @@ export function useBillingPaymentActions({
     }
 
     try {
+      const prepareResponse = await apiFetch('/api/portone/prepare-subscription', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ selectedModules }),
+      })
+
+      let prepareData: any = null
+      try {
+        prepareData = await prepareResponse.json()
+      } catch {
+        prepareData = null
+      }
+
+      if (!prepareResponse.ok) {
+        toast.error(prepareData?.error || t('결제 중 오류가 발생했습니다.'))
+        return
+      }
+
+      if (!prepareData || typeof prepareData.amount !== 'number' || !prepareData.paymentId) {
+        const prepFailedMsg = '결제 정보를 준비하지 못했습니다.'
+        toast.error(t(prepFailedMsg))
+        return
+      }
+
+      if (prepareData.amount !== subscriptionTotal.finalPrice) {
+        const priceChangedMsg = '가격이 변경되었습니다. 새로고침 후 다시 시도해 주세요.'
+        toast.error(t(priceChangedMsg))
+        return
+      }
+
       const response = await requestCardPayment(
-        `subscription_${new Date().getTime()}`,
+        prepareData.paymentId,
         '코빌원 모듈 구독 결제 (크레딧 차감 적용)',
-        subscriptionTotal.finalPrice
+        prepareData.amount
       )
       if (response?.code != null) {
         toast.error(`결제 실패: ${response.message}`)
