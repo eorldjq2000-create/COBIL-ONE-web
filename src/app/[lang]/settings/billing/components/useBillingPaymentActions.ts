@@ -17,7 +17,7 @@ interface UseBillingPaymentActionsOptions {
   selectedModules: Record<string, boolean>
   setAiTokenAmount: (amount: number) => void
   setIsChargingTokens: (isCharging: boolean) => void
-  subscriptionTotal: { appliedCredits: number; finalPrice: number }
+  subscriptionTotal: { appliedCredits: number; finalPrice: number; invalid?: boolean; invalidReason?: string }
   t: (key: string) => string
 }
 
@@ -56,6 +56,12 @@ export function useBillingPaymentActions({
   }
 
   const handleSubscribe = async () => {
+    if (subscriptionTotal.invalid) {
+      const invalidMsg = '가격 정보를 불러오지 못했습니다.'
+      toast.error(t(invalidMsg))
+      return
+    }
+
     if (!agreePenalty) {
       toast.error(t('중도 해지 및 환불 불가 정책에 동의해 주세요.'))
       return

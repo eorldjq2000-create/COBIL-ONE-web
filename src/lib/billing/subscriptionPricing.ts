@@ -9,6 +9,13 @@ export interface SubscriptionPricingModule {
   required?: boolean;
 }
 
+export type SubscriptionInvalidReason =
+  | 'INVALID_SELECTION'
+  | 'INVALID_PRICE'
+  | 'AMOUNT_OVERFLOW'
+  | 'INVALID_DISCOUNTED'
+  | 'INVALID_CREDITS';
+
 export interface SubscriptionTotalResult {
   appliedCredits: number;
   creditsApplied: number;
@@ -18,6 +25,8 @@ export interface SubscriptionTotalResult {
   discountedPrice: number;
   finalPrice: number;
   invalidModules: string[];
+  invalid: boolean;
+  invalidReason?: SubscriptionInvalidReason | string;
 }
 
 /**
@@ -30,8 +39,27 @@ export function normalizeCredits(raw: unknown): number {
   return Math.floor(n);
 }
 
+function makeInvalidResult(
+  reason: SubscriptionInvalidReason | string,
+  invalidModules: string[] = []
+): SubscriptionTotalResult {
+  return {
+    appliedCredits: 0,
+    creditsApplied: 0,
+    basePrice: 0,
+    discountAmount: 0,
+    discountRate: 0,
+    discountedPrice: 0,
+    finalPrice: 0,
+    invalidModules,
+    invalid: true,
+    invalidReason: reason,
+  };
+}
+
 /**
  * 구독 모듈 결제 금액 계산
+ * - 어떤 입력에도 throw 하지 않고 결과 객체(invalid, invalidReason)로 반환
  * - Object.keys + Set 기반 허용목록 검사로 상속 및 프로토타입 키 차단
  * - Number.isFinite 기반 유한수 검증
  * - 선택 모듈별 할인율(3개 이상 10%, 6개 이상 25%) 적용
@@ -44,12 +72,12 @@ export function computeSubscriptionTotal(
   allowedKeys?: Set<string> | Iterable<string>
 ): SubscriptionTotalResult {
   if (!selectedModules || typeof selectedModules !== 'object' || Array.isArray(selectedModules)) {
-    throw new Error('선택된 모듈 정보가 올바르지 않습니다.');
+    return makeInvalidResult('INVALID_SELECTION');
   }
 
   const allowedSet = allowedKeys
     ? (allowedKeys instanceof Set ? allowedKeys : new Set(allowedKeys))
-    : new Set(modules.map((m) => m.id));
+    : new Set((modules || []).map((m) => m?.id));
 
   const invalidModules: string[] = [];
   // 상속 키 / 프로토타입 오염 방지를 위해 Object.keys로 own property만 검사
@@ -62,10 +90,10 @@ export function computeSubscriptionTotal(
   let basePrice = 0;
   let optionalCount = 0;
 
-  for (const module of modules) {
+  for (const module of (modules || [])) {
     if (!selectedModules[module.id]) continue;
-    if (!Number.isFinite(module.price) || module.price < 0) {
-      throw new Error('Invalid amount');
+    if (typeof module.price !== 'number' || !Number.isFinite(module.price) || module.price < 0) {
+      return makeInvalidResult('INVALID_PRICE', invalidModules);
     }
     basePrice += module.price;
     if (!module.required) {
@@ -74,7 +102,7 @@ export function computeSubscriptionTotal(
   }
 
   if (!Number.isFinite(basePrice) || basePrice < 0) {
-    throw new Error('Invalid amount');
+    return makeInvalidResult('AMOUNT_OVERFLOW', invalidModules);
   }
 
   const discountRate = optionalCount >= 6 ? 0.25 : optionalCount >= 3 ? 0.1 : 0;
@@ -82,7 +110,7 @@ export function computeSubscriptionTotal(
   const discountedPrice = basePrice - discountAmount;
 
   if (!Number.isFinite(discountedPrice) || discountedPrice < 0) {
-    throw new Error('Invalid amount');
+    return makeInvalidResult('INVALID_DISCOUNTED', invalidModules);
   }
 
   const serviceCredits = normalizeCredits(rawCredits);
@@ -90,7 +118,7 @@ export function computeSubscriptionTotal(
   const finalPrice = discountedPrice - appliedCredits;
 
   if (!Number.isFinite(finalPrice) || finalPrice < 0) {
-    throw new Error('Invalid amount');
+    return makeInvalidResult('INVALID_CREDITS', invalidModules);
   }
 
   return {
@@ -102,5 +130,6 @@ export function computeSubscriptionTotal(
     discountedPrice,
     finalPrice,
     invalidModules,
+    invalid: false,
   };
 }

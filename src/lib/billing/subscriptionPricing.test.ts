@@ -71,12 +71,7 @@ describe('computeSubscriptionTotal', () => {
   it('선택 모듈 3개 이상 시 10% 할인율 적용', () => {
     // core(10000, req) + scm(20000) + production(25000) + sales(20000) = 75000
     // optional 3개 -> 10% 할인 (7500원) -> 67500원
-    const res = computeSubscriptionTotal(TEST_MODULES, {
-      core: true,
-      scm: true,
-      production: true,
-      sales: true,
-    });
+    const res = computeSubscriptionTotal(TEST_MODULES, { core: true, scm: true, production: true, sales: true });
     expect(res.basePrice).toBe(75000);
     expect(res.discountRate).toBe(0.10);
     expect(res.discountAmount).toBe(7500);
@@ -85,15 +80,8 @@ describe('computeSubscriptionTotal', () => {
   });
 
   it('선택 모듈 6개 이상 시 25% 할인율 적용', () => {
-    // optional 6개 전부 선택
     const res = computeSubscriptionTotal(TEST_MODULES, {
-      core: true,
-      scm: true,
-      production: true,
-      sales: true,
-      finance: true,
-      hr: true,
-      approval: true,
+      core: true, scm: true, production: true, sales: true, finance: true, hr: true, approval: true,
     });
     expect(res.discountRate).toBe(0.25);
   });
@@ -151,12 +139,47 @@ describe('computeSubscriptionTotal', () => {
     expect(res.finalPrice).toBe(0);
   });
 
-  it('비유한수(NaN/Infinity) 가격 모듈에 대해 Invalid amount 에러 발생', () => {
-    const badModules: SubscriptionPricingModule[] = [
-      { id: 'core', price: NaN, required: true },
+  it('NaN 가격 모듈 -> throw 없이 invalid: true, invalidReason: INVALID_PRICE, 금액 0 반환', () => {
+    const badModules: SubscriptionPricingModule[] = [{ id: 'core', price: NaN, required: true }];
+    expect(() => {
+      const res = computeSubscriptionTotal(badModules, { core: true });
+      expect(res.invalid).toBe(true);
+      expect(res.invalidReason).toBe('INVALID_PRICE');
+      expect(res.basePrice).toBe(0);
+      expect(res.finalPrice).toBe(0);
+      expect(res.creditsApplied).toBe(0);
+    }).not.toThrow();
+  });
+
+  it('discountCore=101로 인한 음수 가격 모듈 -> throw 없이 invalid: true, invalidReason: INVALID_PRICE', () => {
+    const badModules: SubscriptionPricingModule[] = [{ id: 'core', price: -100, required: true }];
+    expect(() => {
+      const res = computeSubscriptionTotal(badModules, { core: true });
+      expect(res.invalid).toBe(true);
+      expect(res.invalidReason).toBe('INVALID_PRICE');
+      expect(res.finalPrice).toBe(0);
+    }).not.toThrow();
+  });
+
+  it('priceCore=1e308 + priceScm=1e308 두 모듈 -> throw 없이 invalid: true, invalidReason: AMOUNT_OVERFLOW', () => {
+    const overflowModules: SubscriptionPricingModule[] = [
+      { id: 'core', price: 1e308, required: true },
+      { id: 'scm', price: 1e308, required: false },
     ];
-    expect(() =>
-      computeSubscriptionTotal(badModules, { core: true })
-    ).toThrow('Invalid amount');
+    expect(() => {
+      const res = computeSubscriptionTotal(overflowModules, { core: true, scm: true });
+      expect(res.invalid).toBe(true);
+      expect(res.invalidReason).toBe('AMOUNT_OVERFLOW');
+      expect(res.finalPrice).toBe(0);
+    }).not.toThrow();
+  });
+
+  it('null selectedModules -> throw 없이 invalid: true, invalidReason: INVALID_SELECTION', () => {
+    expect(() => {
+      const res = computeSubscriptionTotal(TEST_MODULES, null as any);
+      expect(res.invalid).toBe(true);
+      expect(res.invalidReason).toBe('INVALID_SELECTION');
+      expect(res.finalPrice).toBe(0);
+    }).not.toThrow();
   });
 });

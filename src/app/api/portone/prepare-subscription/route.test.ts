@@ -69,8 +69,7 @@ describe('POST /api/portone/prepare-subscription', () => {
     const res = await POST(postReq({ selectedModules: { core: true } }));
     expect(res.status).toBe(401);
     expect(mockCreate).toHaveBeenCalledTimes(0);
-    expect(mockSet).toHaveBeenCalledTimes(0);
-    expect(mockUpdate).toHaveBeenCalledTimes(0);
+    expect(mockSet).toHaveBeenCalledTimes(0); expect(mockUpdate).toHaveBeenCalledTimes(0);
     console.log('[Side-effect Check #1] 401 Unauthorized -> mockCreate: 0, mockSet: 0, mockUpdate: 0');
   });
 
@@ -79,8 +78,7 @@ describe('POST /api/portone/prepare-subscription', () => {
     const res = await POST(postReq({ selectedModules: { core: true } }));
     expect(res.status).toBe(403);
     expect(mockCreate).toHaveBeenCalledTimes(0);
-    expect(mockSet).toHaveBeenCalledTimes(0);
-    expect(mockUpdate).toHaveBeenCalledTimes(0);
+    expect(mockSet).toHaveBeenCalledTimes(0); expect(mockUpdate).toHaveBeenCalledTimes(0);
     console.log('[Side-effect Check #2] 403 Forbidden -> mockCreate: 0, mockSet: 0, mockUpdate: 0');
   });
 
@@ -94,13 +92,11 @@ describe('POST /api/portone/prepare-subscription', () => {
     const capturedId = capturedDocIds[0];
     expect(capturedId).toMatch(/^subscription_/);
     expect(capturedId).not.toBe('evil_other_company_order');
-
     const saved = mockCreate.mock.calls[0][0];
     expect(saved.paymentId).toBe(capturedId);
     expect(saved.paymentId).toMatch(/^subscription_/);
     expect(saved.paymentId).not.toBe('evil_other_company_order');
-    expect(saved.amount).toBe(10000);
-    expect(saved.amount).not.toBe(1);
+    expect(saved.amount).toBe(10000); expect(saved.amount).not.toBe(1);
     expect(saved.amount_source).toBe('server');
     console.log('[Tamper Check #3] Client sent amount: 1 vs Server saved amount:', saved.amount, '(amount_source:', saved.amount_source, ') | Client paymentId: evil_other_company_order vs Server docId:', capturedId);
   });
@@ -110,10 +106,8 @@ describe('POST /api/portone/prepare-subscription', () => {
     expect(res.status).toBe(200);
     expect(mockCreate).toHaveBeenCalledTimes(1);
     const saved = mockCreate.mock.calls[0][0];
-    expect(saved.company_code).toBe('AUTH_COMPANY');
-    expect(saved.company_code).not.toBe('HACKER_COMPANY');
-    expect(saved.uid).toBe('user_master_123');
-    expect(saved.uid).not.toBe('HACKER_UID');
+    expect(saved.company_code).toBe('AUTH_COMPANY'); expect(saved.company_code).not.toBe('HACKER_COMPANY');
+    expect(saved.uid).toBe('user_master_123'); expect(saved.uid).not.toBe('HACKER_UID');
     console.log('[Isolation Check #4] Client sent company_code: HACKER_COMPANY vs Server saved company_code:', saved.company_code);
   });
 
@@ -136,14 +130,12 @@ describe('POST /api/portone/prepare-subscription', () => {
   it('6. docId별 Map 목: 이미 존재하는 id 충돌 시 409 + set/update 0회 + 기존 문서 내용 보존', async () => {
     const existingDoc = { type: 'subscription', paymentId: 'subscription_x', amount: 99999, status: 'SUCCESS', company_code: 'AUTH_COMPANY' };
     pendingDocsMap.set('subscription_x', { ...existingDoc });
-
     const uuidSpy = vi.spyOn(crypto, 'randomUUID').mockReturnValue('x' as any);
     const res = await POST(postReq({ selectedModules: { core: true } }));
     expect(res.status).toBe(409);
     const json = await res.json();
     expect(json.error).toBe('Payment already exists');
-    expect(mockSet).toHaveBeenCalledTimes(0);
-    expect(mockUpdate).toHaveBeenCalledTimes(0);
+    expect(mockSet).toHaveBeenCalledTimes(0); expect(mockUpdate).toHaveBeenCalledTimes(0);
     expect(pendingDocsMap.get('subscription_x')).toEqual(existingDoc);
     console.log('[Side-effect Check #6] 409 Conflict -> existing doc preserved in Map, mockSet: 0, mockUpdate: 0');
     uuidSpy.mockRestore();
@@ -153,8 +145,7 @@ describe('POST /api/portone/prepare-subscription', () => {
     const res = await POST(postReq({ selectedModules: {} }));
     expect(res.status).toBe(400);
     expect(mockCreate).toHaveBeenCalledTimes(0);
-    expect(mockSet).toHaveBeenCalledTimes(0);
-    expect(mockUpdate).toHaveBeenCalledTimes(0);
+    expect(mockSet).toHaveBeenCalledTimes(0); expect(mockUpdate).toHaveBeenCalledTimes(0);
     console.log('[Side-effect Check #7] 400 Bad Request -> mockCreate: 0, mockSet: 0, mockUpdate: 0');
   });
 
@@ -164,8 +155,7 @@ describe('POST /api/portone/prepare-subscription', () => {
     const json = await res.json();
     expect(json.error).toBe('Unknown module: constructor');
     expect(mockCreate).toHaveBeenCalledTimes(0);
-    expect(mockSet).toHaveBeenCalledTimes(0);
-    expect(mockUpdate).toHaveBeenCalledTimes(0);
+    expect(mockSet).toHaveBeenCalledTimes(0); expect(mockUpdate).toHaveBeenCalledTimes(0);
     console.log('[Side-effect Check #8] 400 Bad Request (Prototype Key) -> mockCreate: 0, mockSet: 0, mockUpdate: 0');
   });
 
@@ -187,8 +177,18 @@ describe('POST /api/portone/prepare-subscription', () => {
     const jsonFull = await resFull.json();
     expect(jsonFull.error).toBe('Use pay-with-credits');
     expect(mockCreate).toHaveBeenCalledTimes(1);
-    expect(mockSet).toHaveBeenCalledTimes(0);
-    expect(mockUpdate).toHaveBeenCalledTimes(0);
+    expect(mockSet).toHaveBeenCalledTimes(0); expect(mockUpdate).toHaveBeenCalledTimes(0);
     console.log('[Credit Check #9b] Full credits covered -> 400 Use pay-with-credits, additional writes: 0');
+  });
+
+  it('10. invalid 결과 (예: discountCore=101로 인한 음수 가격) -> 400 + 쓰기 0회', async () => {
+    mockPricingGet.mockResolvedValueOnce({ exists: true, data: () => ({ priceCore: 10000, discountCore: 101 }) });
+    const res = await POST(postReq({ selectedModules: { core: true } }));
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.error).toBe('INVALID_PRICE');
+    expect(mockCreate).toHaveBeenCalledTimes(0);
+    expect(mockSet).toHaveBeenCalledTimes(0); expect(mockUpdate).toHaveBeenCalledTimes(0);
+    console.log('[Invalid Check #10] 400 Bad Request (INVALID_PRICE) -> mockCreate: 0, mockSet: 0, mockUpdate: 0');
   });
 });
