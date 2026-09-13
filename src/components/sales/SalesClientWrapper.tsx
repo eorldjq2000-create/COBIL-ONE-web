@@ -8,6 +8,7 @@ import SalesApprovalsFrame from '@/components/sales/frames/SalesApprovalsFrame';
 import SalesCollectionsFrame from '@/components/sales/frames/SalesCollectionsFrame';
 import SalesShipmentFrame from '@/components/sales/frames/SalesShipmentFrame';
 import SalesCrmFrame from '@/components/sales/frames/SalesCrmFrame';
+import SalesTargetCard from '@/components/sales/SalesTargetCard';
 import { useSalesDashboard } from '@/hooks/useSalesDashboard';
 import { Lock, CreditCard } from 'lucide-react';
 import Footer from '@/components/Footer';
@@ -110,6 +111,7 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
       >
       {/* 1. 영업 대시보드 */}
       <section id="sales-dashboard" className="w-full h-[100dvh] shrink-0 overflow-hidden" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
+        <SalesTargetCard role={appUser?.role} />
         <SalesDashboardFrame 
           salesOrders={salesOrders} 
           collections={collections} 

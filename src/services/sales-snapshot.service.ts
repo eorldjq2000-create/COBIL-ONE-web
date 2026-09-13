@@ -166,3 +166,21 @@ export async function generateSalesSnapshot(company_code: string, targetMonth: s
   console.log(`[SalesSnapshot] ${company_code} - ${targetMonth} 생성 완료.`);
   return snapshotData;
 }
+
+/**
+ * 특정 월(YYYY-MM)의 영업 실적 스냅샷을 읽어옵니다.
+ * 스냅샷 문서가 없으면 null을 반환합니다. (0으로 지어내지 않음)
+ */
+export async function getMonthlySalesActual(
+  company_code: string,
+  month: string
+): Promise<{ amount: number; updated_at: Date | null } | null> {
+  const doc = await adminDb.collection('Companies').doc(company_code).collection('sales_snapshots').doc(month).get();
+  if (!doc.exists) return null;
+  const data = doc.data();
+  if (!data) return null;
+  const amount = typeof data.monthly_sales_amount === 'number' ? data.monthly_sales_amount : 0;
+  const rawUpdated = data.updated_at;
+  const updated_at = rawUpdated && typeof rawUpdated.toDate === 'function' ? rawUpdated.toDate() : rawUpdated instanceof Date ? rawUpdated : null;
+  return { amount, updated_at };
+}

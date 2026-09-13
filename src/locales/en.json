@@ -4794,5 +4794,14 @@
   "가격 정보를 불러오지 못했습니다.": "Failed to load pricing information.",
   "결제 정보를 준비하지 못했습니다.": "Failed to prepare payment information.",
   "가격이 변경되었습니다. 새로고침 후 다시 시도해 주세요.": "Price has changed. Please refresh and try again.",
-  "가격 정보를 불러오지 못했습니다": "Failed to load pricing information"
+  "가격 정보를 불러오지 못했습니다": "Failed to load pricing information",
+  "월 영업 목표 및 실적": "Monthly Sales Target & Performance",
+  "이번 달 목표": "This Month's Target",
+  "목표 미설정": "Target Not Set",
+  "실적": "Actual Sales",
+  "집계 전": "Pending Aggregation",
+  "달성률": "Achievement Rate",
+  "스냅샷 갱신 시각": "Snapshot Update Time",
+  "목표 설정": "Set Target",
+  "목표 금액 입력 (원)": "Enter target amount (KRW)"
 }
