@@ -1,0 +1,6 @@
+# OWASP ZAP Baseline Scan Rules
+# Format: <Rule ID>\t<THRESHOLD>\t[<regex>]
+# Thresholds: IGNORE, INFO, LOW, MEDIUM, HIGH
+
+# 10021: X-Content-Type-Options Header Missing (Baseline report ignore)
+10021	IGNORE

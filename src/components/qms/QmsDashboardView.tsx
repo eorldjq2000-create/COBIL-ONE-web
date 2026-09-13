@@ -21,6 +21,7 @@ import { QmsHoldsTab } from "./tabs/QmsHoldsTab";
 import { QmsInspectionModal } from "./modals/QmsInspectionModal";
 import { QmsNcrModal } from "./modals/QmsNcrModal";
 import { QmsHoldModal } from "./modals/QmsHoldModal";
+import { QmsInstrumentsTab } from "./instruments/QmsInstrumentsTab";
 
 const MobileBarcodeScanner = dynamic(
   () => import("@/components/mobile/MobileBarcodeScanner"),
@@ -30,7 +31,7 @@ const MobileBarcodeScanner = dynamic(
 export default function QmsDashboardView() {
   const { t } = useLanguage();
   const { startTour, openManual } = useGuideTour();
-  const [activeTab, setActiveTab] = useState<"inspections" | "ncrs" | "holds">("inspections");
+  const [activeTab, setActiveTab] = useState<"inspections" | "ncrs" | "holds" | "instruments">("inspections");
 
   const [inspections, setInspections] = useState<any[]>([]);
   const [ncrs, setNcrs] = useState<any[]>([]);
@@ -311,6 +312,16 @@ export default function QmsDashboardView() {
           >
             {t("LOT 보류 격리 센터")}
           </button>
+          <button
+            onClick={() => setActiveTab("instruments")}
+            className={`px-4 py-2 text-xs font-semibold rounded-md transition ${
+              activeTab === "instruments"
+                ? "bg-white dark:bg-neutral-700 text-indigo-600 dark:text-indigo-300 shadow"
+                : "text-neutral-600 dark:text-neutral-400"
+            }`}
+          >
+            {t("계측기 교정 이력")}
+          </button>
         </div>
 
         <div className="flex items-center flex-wrap gap-2">
@@ -376,6 +387,7 @@ export default function QmsDashboardView() {
       {activeTab === "inspections" && <QmsInspectionsTab inspections={inspections} />}
       {activeTab === "ncrs" && <QmsNcrsTab ncrs={ncrs} onDisposition={handleDisposition} />}
       {activeTab === "holds" && <QmsHoldsTab ncrs={ncrs} onReleaseHold={handleReleaseHold} />}
+      {activeTab === "instruments" && <QmsInstrumentsTab />}
 
       {/* 5. 모달 컴포넌트 */}
       <QmsInspectionModal
