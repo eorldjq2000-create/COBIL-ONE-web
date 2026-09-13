@@ -4,10 +4,17 @@ import crypto from 'crypto';
 
 const mocks = vi.hoisted(() => ({
   getAdminDb: vi.fn(),
+  fetchWithTimeout: vi.fn(),
 }));
 
 vi.mock('@/lib/firebase-admin', () => ({
   getAdminDb: mocks.getAdminDb,
+}));
+vi.mock('@/lib/fetchWithTimeout', () => ({
+  fetchWithTimeout: mocks.fetchWithTimeout,
+}));
+vi.mock('firebase-admin/firestore', () => ({
+  FieldValue: { serverTimestamp: vi.fn(() => 'server-timestamp') },
 }));
 
 import { POST } from './route';
@@ -113,5 +120,62 @@ describe('POST /api/portone/webhook', () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.message).toBe('Unhandled webhook type');
+  });
+
+  it('processes paid transaction and saves subscription with KST end of day expiry', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-09-12T05:00:00Z'));
+    try {
+      const paymentId = 'pay_webhook_valid';
+      const payload = JSON.stringify({ type: 'Transaction.StatusChanged', data: { paymentId } });
+      const headers = createSignedHeaders(payload);
+      const req = new NextRequest('http://localhost/api/portone/webhook', {
+        method: 'POST',
+        headers,
+        body: payload,
+      });
+
+      mocks.fetchWithTimeout.mockResolvedValue({
+        ok: true,
+        json: vi.fn().mockResolvedValue({ status: 'PAID', amount: { total: 50000 } }),
+      });
+
+      const pendingSnap = {
+        exists: true,
+        data: () => ({ status: 'PENDING', amount: 50000, company_code: 'COMP-A', uid: 'user-1', planType: 'BASIC', selectedPlan: 5 }),
+      };
+
+      const updateMock = vi.fn();
+      const setMock = vi.fn();
+      const runTransaction = vi.fn(async (cb) => {
+        return await cb({
+          get: vi.fn().mockImplementation((ref) => (ref?.path?.includes?.('processedPayments') ? { exists: false } : pendingSnap)),
+          update: updateMock,
+          set: setMock,
+        });
+      });
+
+      mocks.getAdminDb.mockReturnValue({
+        collection: vi.fn((coll) => ({
+          doc: vi.fn((docId) => ({
+            get: vi.fn().mockResolvedValue(pendingSnap),
+            path: `${coll}/${docId}`,
+            collection: vi.fn((sub) => ({ doc: vi.fn((subId) => ({ path: `${coll}/${docId}/${sub}/${subId}` })) })),
+          })),
+        })),
+        runTransaction,
+      });
+
+      const res = await POST(req);
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.message).toContain('Webhook processed successfully');
+      expect(updateMock).toHaveBeenCalled();
+      const expiryCall = updateMock.mock.calls.find((call) => call[1]?.subscription_end_date);
+      expect(expiryCall).toBeDefined();
+      expect(expiryCall![1].subscription_end_date.toISOString().endsWith('14:59:59.999Z')).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -5,6 +5,7 @@ import { verifyUser } from '@/lib/api-auth';
 import { executeSubscribeTransaction } from './subscribeTransaction';
 import { PendingPaymentData } from '@/types/payment';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
+import { kstEndOfDayAfter } from '@/lib/kst';
 
 export async function POST(request: NextRequest) {
   try {
@@ -93,8 +94,7 @@ export async function POST(request: NextRequest) {
     }
 
     const now = new Date();
-    const endDate = new Date();
-    endDate.setMonth(endDate.getMonth() + 1);
+    const endDate = kstEndOfDayAfter(now, { months: 1 });
 
     // 2.5. 다음 달 결제 예약 (Schedule) API 호출
     const nextPaymentId = `pay_${Date.now()}_${Math.random().toString(36).substring(2, 9)}_renew`;

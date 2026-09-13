@@ -4,6 +4,7 @@ import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 import { PendingPaymentData } from '@/types/payment';
 import { checkRateLimit } from '@/lib/rateLimit';
 import { verifyUser } from '@/lib/api-auth';
+import { kstEndOfDayAfter } from '@/lib/kst';
 
 export async function POST(request: NextRequest) {
   try {
@@ -99,8 +100,7 @@ export async function POST(request: NextRequest) {
     if (newPlanType === 'PREMIUM') newPlanType = 'COMPANY_15';
 
     const now = new Date();
-    const endDate = new Date();
-    endDate.setMonth(endDate.getMonth() + 1);
+    const endDate = kstEndOfDayAfter(now, { months: 1 });
 
     const activeModulesData: Record<string, any> = {};
     if (selectedModules) {

@@ -8,6 +8,7 @@ import {
   revokeOldPortOneSchedules,
   schedulePortOneNextRenewal,
 } from './portone-service';
+import { kstEndOfDayAfter } from '@/lib/kst';
 
 export async function POST(request: NextRequest) {
   try {
@@ -78,8 +79,7 @@ export async function POST(request: NextRequest) {
 
     // 4. 오늘 기준 한 달 뒤 새로운 예약 스케줄 세팅
     const now = new Date();
-    const endDate = new Date();
-    endDate.setMonth(endDate.getMonth() + 1);
+    const endDate = kstEndOfDayAfter(now, { months: 1 });
     
     // 타겟 요금제 매핑
     let newPlanType = targetPlanType;

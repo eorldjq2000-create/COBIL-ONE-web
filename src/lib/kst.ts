@@ -5,6 +5,21 @@
 
 export const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 
+/**
+ * KST 기준으로 개월/일을 더한 뒤, 그 날의 23:59:59.999(KST)를 나타내는 Date 를 만든다.
+ * 구독 만료일처럼 "고객이 보는 날짜의 끝"을 저장할 때 쓴다.
+ */
+export function kstEndOfDayAfter(
+  from: Date,
+  opts: { months?: number; days?: number } = {}
+): Date {
+  const shifted = new Date(from.getTime() + KST_OFFSET_MS);
+  if (opts.months) shifted.setUTCMonth(shifted.getUTCMonth() + opts.months);
+  if (opts.days) shifted.setUTCDate(shifted.getUTCDate() + opts.days);
+  shifted.setUTCHours(23, 59, 59, 999);
+  return new Date(shifted.getTime() - KST_OFFSET_MS);
+}
+
 function getKstDateParts(date: Date) {
   const kstDate = new Date(date.getTime() + KST_OFFSET_MS);
   const year = kstDate.getUTCFullYear();
@@ -37,16 +52,10 @@ export function kstDateStringAfterDays(days: number, from: Date = new Date()): s
 /** 근무일 바인딩: KST 시각이 cutoffHour(기본 6) 이전이면 전날 날짜. hr.service의 06시 규칙과 동일 의미 */
 export function toKstWorkDateString(date: Date = new Date(), cutoffHour = 6): string {
   const kstDate = new Date(date.getTime() + KST_OFFSET_MS);
-  if (kstDate.getUTCHours() < cutoffHour) {
-    const prevDate = new Date(kstDate.getTime() - 24 * 60 * 60 * 1000);
-    const year = prevDate.getUTCFullYear();
-    const month = String(prevDate.getUTCMonth() + 1).padStart(2, '0');
-    const day = String(prevDate.getUTCDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  }
-  const year = kstDate.getUTCFullYear();
-  const month = String(kstDate.getUTCMonth() + 1).padStart(2, '0');
-  const day = String(kstDate.getUTCDate()).padStart(2, '0');
+  const target = kstDate.getUTCHours() < cutoffHour ? new Date(kstDate.getTime() - 24 * 60 * 60 * 1000) : kstDate;
+  const year = target.getUTCFullYear();
+  const month = String(target.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(target.getUTCDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
 }
 
@@ -127,9 +136,7 @@ export function toKstDate(input: DateLike): Date | null {
   if (input === null || input === undefined || input === '') return null;
   try {
     if (typeof input === 'object') {
-      if (input instanceof Date) {
-        return isNaN(input.getTime()) ? null : input;
-      }
+      if (input instanceof Date) return isNaN(input.getTime()) ? null : input;
       if ('toDate' in input && typeof (input as any).toDate === 'function') {
         const d = (input as any).toDate();
         return d instanceof Date && !isNaN(d.getTime()) ? d : null;
@@ -187,5 +194,3 @@ export function formatKstTime(input: DateLike): string {
     return '';
   }
 }
-
-

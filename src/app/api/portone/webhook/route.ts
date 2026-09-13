@@ -7,6 +7,7 @@ import {
   processSubscriptionPayment,
   scheduleNextRecurringPayment,
 } from './paymentProcessor';
+import { kstEndOfDayAfter } from '@/lib/kst';
 
 export async function POST(request: Request) {
   try {
@@ -97,8 +98,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: 'AI token purchase processed successfully' }, { status: 200 });
     }
 
-    const endDate = new Date();
-    endDate.setMonth(endDate.getMonth() + 1);
+    const endDate = kstEndOfDayAfter(new Date(), { months: 1 });
 
     const isRenewal = pendingData?.isRenewal;
     const billingKey = pendingData?.billingKey;

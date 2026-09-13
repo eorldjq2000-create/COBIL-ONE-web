@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
+  kstEndOfDayAfter,
+  KST_OFFSET_MS,
   toKstDateString,
   toKstDateTimeString,
   kstDateStringAfterDays,
@@ -153,5 +155,32 @@ describe('KST 날짜 유틸리티 경계값 테스트', () => {
       expect(formatKstTime(input)).toBe('00:00');
     });
   });
-});
 
+  describe('kstEndOfDayAfter', () => {
+    it('1. 월말(1/31 UTC 15:30) -> 2026-03-01T14:59:59.999Z', () => {
+      const res = kstEndOfDayAfter(new Date('2026-01-31T15:30:00Z'), { months: 1 });
+      expect(res.toISOString()).toBe('2026-03-01T14:59:59.999Z');
+    });
+
+    it('2. 월중(9/12 UTC 15:00 및 KST 자정 직전) -> 말일 23:59:59.999 KST', () => {
+      const resA = kstEndOfDayAfter(new Date('2026-09-12T15:00:00Z'), { months: 1 });
+      expect(resA.toISOString()).toBe('2026-10-13T14:59:59.999Z');
+      const resB = kstEndOfDayAfter(new Date('2026-09-12T14:59:59.999Z'), { months: 1 });
+      expect(resB.toISOString()).toBe('2026-10-12T14:59:59.999Z');
+    });
+
+    it('3. 연말(12/31) -> 연초 KST 23:59:59.999', () => {
+      const resA = kstEndOfDayAfter(new Date('2026-12-31T15:30:00Z'), { months: 1 });
+      expect(resA.toISOString()).toBe('2027-02-01T14:59:59.999Z');
+      const resB = kstEndOfDayAfter(new Date('2026-12-31T05:00:00Z'), { months: 1 });
+      expect(resB.toISOString()).toBe('2027-01-31T14:59:59.999Z');
+    });
+
+    it('4. admin 호환성 및 원본 불변', () => {
+      const input = new Date('2026-09-11T00:30:00Z');
+      const res = kstEndOfDayAfter(input, { days: 1 });
+      expect(res.toISOString()).toBe('2026-09-12T14:59:59.999Z');
+      expect(input.toISOString()).toBe('2026-09-11T00:30:00.000Z');
+    });
+  });
+});
