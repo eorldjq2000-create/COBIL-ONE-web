@@ -1,8 +1,8 @@
 {
   "maxFilesOver200": 28,
-  "maxMissingI18nKeys": 122,
-  "maxHardcodedKoreanJsx": 390,
-  "maxDynamicI18nCalls": 57,
+  "maxMissingI18nKeys": 129,
+  "maxHardcodedKoreanJsx": 697,
+  "maxDynamicI18nCalls": 97,
   "maxSecretFindings": 0,
   "audit": {
     "critical": 0,
@@ -10,6 +10,6 @@
     "moderate": 5,
     "low": 0
   },
-  "measuredAt": "2026-09-11",
+  "measuredAt": "2026-09-13",
   "note": "AGENTS.md #2 래칫 기준선. 기존 초과 파일 및 취약점은 소급 처리하지 않고 늘어나는 것을 차단한다."
 }

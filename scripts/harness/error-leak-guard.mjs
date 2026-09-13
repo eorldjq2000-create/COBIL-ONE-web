@@ -15,7 +15,7 @@ if (!fs.existsSync(baselinePath)) {
 }
 
 const baselineData = JSON.parse(fs.readFileSync(baselinePath, 'utf8'));
-const maxAllowed = baselineData.maxFiles;
+const maxAllowed = baselineData.maxMatches ?? baselineData.maxFiles;
 
 function findRouteFiles(dir) {
   let results = [];
@@ -34,29 +34,31 @@ function findRouteFiles(dir) {
 }
 
 const routeFiles = findRouteFiles(apiDir);
-const leakRegex = /err(or)?\??\.message/;
-const matchedFiles = [];
+const leakRegex = /\b(e|err|error)\s*(\?\.|\.)\s*(message\b|\[\s*['"]message['"]\s*\])|\b(e|err|error)\s*\[\s*['"]message['"]\s*\]/g;
+let totalMatches = 0;
+const matchedDetails = [];
 
 for (const file of routeFiles) {
   const content = fs.readFileSync(file, 'utf8');
-  if (leakRegex.test(content)) {
+  const matches = content.match(leakRegex);
+  if (matches && matches.length > 0) {
+    totalMatches += matches.length;
     const relPath = path.relative(rootDir, file).replace(/\\/g, '/');
-    matchedFiles.push(relPath);
+    matchedDetails.push({ file: relPath, count: matches.length });
   }
 }
 
-const currentCount = matchedFiles.length;
-console.log(`[Error Leak Guard] 에러 원문 노출 route.ts 파일 수: ${currentCount} (기준선: ${maxAllowed})`);
+console.log(`[Error Leak Guard] 에러 원문 노출 매치 건수: ${totalMatches} (기준선: ${maxAllowed})`);
 
-if (currentCount > maxAllowed) {
-  console.error(`❌ [Error Leak Guard] FAIL: 에러 원문 노출 파일 수(${currentCount})가 기준선(${maxAllowed})을 초과했습니다.`);
+if (totalMatches > maxAllowed) {
+  console.error(`❌ [Error Leak Guard] FAIL: 에러 원문 노출 매치 건수(${totalMatches})가 기준선(${maxAllowed})을 초과했습니다.`);
   console.error('[Error Leak Guard] 매칭된 파일 목록:');
-  matchedFiles.forEach((f) => console.error(`  - ${f}`));
+  matchedDetails.forEach((d) => console.error(`  - ${d.file} (${d.count}건)`));
   process.exit(1);
 }
 
-if (currentCount < maxAllowed) {
-  console.log(`[Error Leak Guard] PASS: 기준선을 ${currentCount}로 낮출 수 있습니다. (현재: ${currentCount} / 기존: ${maxAllowed})`);
+if (totalMatches < maxAllowed) {
+  console.log(`[Error Leak Guard] PASS: 기준선을 ${totalMatches}로 낮출 수 있습니다. (현재: ${totalMatches} / 기존: ${maxAllowed})`);
 } else {
   console.log('[Error Leak Guard] PASS: 에러 원문 노출 래칫 기준선 검사를 통과했습니다.');
 }

@@ -37,4 +37,12 @@ describe('calibrationStatus', () => {
     const nextDue = new Date(baseNow.getTime() + 5.5 * 24 * 60 * 60 * 1000);
     expect(calibrationStatus(nextDue, baseNow)).toBe('due_soon');
   });
+
+  it('returns "out_of_service" when instStatus is "out_of_service" regardless of nextDueAt', () => {
+    const futureDue = new Date(baseNow.getTime() + 100 * 24 * 60 * 60 * 1000);
+    expect(calibrationStatus(futureDue, baseNow, 'out_of_service')).toBe('out_of_service');
+    expect(calibrationStatus(null, baseNow, 'out_of_service')).toBe('out_of_service');
+    const pastDue = new Date(baseNow.getTime() - 10 * 24 * 60 * 60 * 1000);
+    expect(calibrationStatus(pastDue, baseNow, 'out_of_service')).toBe('out_of_service');
+  });
 });

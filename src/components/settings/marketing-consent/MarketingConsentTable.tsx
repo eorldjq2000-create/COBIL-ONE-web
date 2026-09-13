@@ -3,6 +3,7 @@
 import React from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { CheckCircle2, XCircle } from "lucide-react";
+import { maskEmail } from "@/lib/security/masking";
 import { MarketingConsentUser } from "./types";
 
 interface MarketingConsentTableProps {
@@ -74,7 +75,7 @@ export function MarketingConsentTable({
                       {u.user_name}
                     </td>
                     <td className="px-5 py-3.5 text-neutral-600 dark:text-neutral-300 font-mono text-[11px]">
-                      {u.email}
+                      {u.email ? maskEmail(u.email) : "-"}
                     </td>
                     <td className="px-5 py-3.5 text-neutral-500">
                       <span className="font-semibold text-neutral-700 dark:text-neutral-300">

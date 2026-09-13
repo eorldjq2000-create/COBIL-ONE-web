@@ -54,9 +54,9 @@ const dynamicCalls = [];
 let hardcodedKoreanJsxCount = 0;
 const koreanObjCandidates = [];
 
-const rKoreanJsxText = />\s*[\uac00-\ud7a3][^<{]*</g;
-const rKoreanPlaceholder = /placeholder=['"][^'"]*[\uac00-\ud7a3][^'"]*['"]/g;
-const rKoreanTitle = /title=['"][^'"]*[\uac00-\ud7a3][^'"]*['"]/g;
+const rKoreanJsxText = />\s*[^<{]*[\uac00-\ud7a3]/g;
+const rKoreanAttr = /(?:aria-label|placeholder|title|alt)=(?:["'][^"']*[\uac00-\ud7a3]|(?:(?!\{\s*t\()\{[^"}>]*[\uac00-\ud7a3]))/g;
+const rKoreanExpr = /\{\s*["'][^"']*[가-힣]/g;
 const rKoreanConstObj = /const\s+\w+\s*=\s*\{[^}]*['"][\uac00-\ud7a3]/;
 
 for (const filePath of srcFiles) {
@@ -68,33 +68,42 @@ for (const filePath of srcFiles) {
 
   const content = fs.readFileSync(filePath, 'utf8');
 
-  // 검사 A: \bt\(\s*[A-Za-z_$][\w$.]*\s*\) (t(식별자) 호출 추출)
-  const lines = content.split(/\r?\n/);
-  lines.forEach((line, idx) => {
-    const dMatches = line.match(/\bt\(\s*([A-Za-z_$][\w$.]*)\s*\)/g);
-    if (dMatches) {
-      for (const dm of dMatches) {
-        dynamicCalls.push({ file: relPath, line: idx + 1, text: dm.trim() });
-      }
-    }
-  });
+  // 검사 A: \bt\s*\(\s*(?![\s'"]) (동적 t() 호출: 템플릿, 식별자, 다중행, 2인자 모두 포착, t( 'known') 오탐 방지)
+  const rDynamic = /\bt\s*\(\s*(?![\s'"])/g;
+  let dMatch;
+  while ((dMatch = rDynamic.exec(content)) !== null) {
+    const lineNum = content.slice(0, dMatch.index).split('\n').length;
+    const snippet = content.slice(dMatch.index, Math.min(dMatch.index + 50, content.length)).replace(/\r?\n/g, ' ');
+    dynamicCalls.push({ file: relPath, line: lineNum, text: snippet.trim() });
+  }
 
   // 검사 B & C: .tsx 파일 대상 한글 JSX 및 한글 상수 객체 패턴 검사
   if (filePath.endsWith('.tsx')) {
     const mText = content.match(rKoreanJsxText) || [];
-    const mPlaceholder = content.match(rKoreanPlaceholder) || [];
-    const mTitle = content.match(rKoreanTitle) || [];
-    hardcodedKoreanJsxCount += mText.length + mPlaceholder.length + mTitle.length;
+    const mAttr = content.match(rKoreanAttr) || [];
+    const mExpr = content.match(rKoreanExpr) || [];
+    hardcodedKoreanJsxCount += mText.length + mAttr.length + mExpr.length;
 
     if (rKoreanConstObj.test(content)) {
       koreanObjCandidates.push(relPath);
     }
   }
 
-  // 기존 검사: t('키값') 형태 정규식 추출 (\bt 사용으로 get('...') 등 오탐 방지)
-  const matches = content.match(/\bt\(['"]([^'"]+)['"]\)/g) || [];
-  for (const m of matches) {
-    const key = m.replace(/^t\(['"]/, '').replace(/['"]\)$/, '');
+  // 정적 키 추출 및 문자열 연결(+) 동적 호출 판별:
+  // \bt\s*\(\s*(['"])((?:\\.|(?!\1)[^\\])*?)\1 (여는 괄호 뒤 공백 허용 및 이스케이프 따옴표 지원)
+  // 닫는 따옴표 뒤가 \s*\+ 이면 동적으로 분류(dynamicCalls에 추가하고 정적 키에서 제외)
+  const rStatic = /\bt\s*\(\s*(['"])((?:\\.|(?!\1)[^\\])*?)\1/g;
+  let sMatch;
+  while ((sMatch = rStatic.exec(content)) !== null) {
+    const afterQuote = content.slice(rStatic.lastIndex);
+    if (/^\s*\+/.test(afterQuote)) {
+      const lineNum = content.slice(0, sMatch.index).split('\n').length;
+      const snippet = content.slice(sMatch.index, Math.min(sMatch.index + 50, content.length)).replace(/\r?\n/g, ' ');
+      dynamicCalls.push({ file: relPath, line: lineNum, text: snippet.trim() });
+      continue;
+    }
+
+    const key = sMatch[2];
     if (key.trim().length <= 1 || /^[^a-zA-Z0-9\uac00-\ud7a3]+$/.test(key)) continue;
 
     // URL 형태나 모듈 경로 형태 (한글/공백 없는 슬래시 포함 경로) 제외

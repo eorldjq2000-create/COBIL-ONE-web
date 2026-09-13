@@ -4859,5 +4859,8 @@
   "개월": " mo",
   "만기 초과": "Overdue",
   "만기 임박": "Due Soon",
-  "미교정": "Uncalibrated"
+  "미교정": "Uncalibrated",
+  "숫자만 입력하세요": "Numbers only",
+  "0 ~ 1조 원 사이의 금액을 입력하세요.": "Enter an amount between 0 and 1 trillion KRW.",
+  "사용 중지": "Out of service"
 }

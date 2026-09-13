@@ -2,6 +2,7 @@
 
 import React from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { maskPhoneNumber, maskEmail } from "@/lib/security/masking";
 
 interface CrmLeadsTabProps {
   leads: any[];
@@ -39,7 +40,13 @@ export function CrmLeadsTab({ leads }: CrmLeadsTabProps) {
                 </td>
                 <td className="p-3 font-semibold">{lead.company_name}</td>
                 <td className="p-3">{lead.contact_name}</td>
-                <td className="p-3 font-mono">{lead.contact_phone || lead.contact_email || "-"}</td>
+                <td className="p-3 font-mono">
+                  {lead.contact_phone
+                    ? maskPhoneNumber(lead.contact_phone)
+                    : lead.contact_email
+                    ? maskEmail(lead.contact_email)
+                    : "-"}
+                </td>
                 <td className="p-3">{lead.interest_item || "-"}</td>
                 <td className="p-3 font-mono font-semibold">
                   ₩{(lead.estimated_budget || 0).toLocaleString()}

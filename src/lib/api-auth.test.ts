@@ -134,4 +134,47 @@ describe('verifyUser', () => {
       status: 503,
     });
   });
+
+  it('returns 503 when Firestore error has lowercase hyphenated code (e.g. resource-exhausted, deadline-exceeded)', async () => {
+    for (const code of ['resource-exhausted', 'deadline-exceeded']) {
+      mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: `user-${code}` });
+      const transientError = Object.assign(new Error('Transient failure'), { code });
+      const get = vi.fn().mockRejectedValue(transientError);
+      const doc = vi.fn(() => ({ get }));
+      const collection = vi.fn(() => ({ doc }));
+      mocks.getAdminDb.mockReturnValue({ collection });
+
+      const result = await verifyUser(
+        new NextRequest('http://localhost/api/test', {
+          headers: { Authorization: 'Bearer id-token' },
+        }),
+      );
+
+      expect(result).toEqual({
+        error: '일시적 장애입니다. 잠시 후 다시 시도해 주세요.',
+        status: 503,
+      });
+    }
+  });
+
+  it('returns 401 with fixed message and does not leak raw error.message on non-transient errors', async () => {
+    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user-internal' });
+    const internalError = Object.assign(new Error('Sensitive database internals leaked'), { code: 13 });
+    const get = vi.fn().mockRejectedValue(internalError);
+    const doc = vi.fn(() => ({ get }));
+    const collection = vi.fn(() => ({ doc }));
+    mocks.getAdminDb.mockReturnValue({ collection });
+
+    const result = await verifyUser(
+      new NextRequest('http://localhost/api/test', {
+        headers: { Authorization: 'Bearer id-token' },
+      }),
+    );
+
+    expect(result).toEqual({
+      error: 'Firebase 인증 에러: 알 수 없는 서버 에러',
+      status: 401,
+    });
+    expect((result as any).error).not.toContain('Sensitive database internals');
+  });
 });

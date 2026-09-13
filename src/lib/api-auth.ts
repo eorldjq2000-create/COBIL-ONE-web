@@ -75,20 +75,14 @@ export async function verifyUser(request: NextRequest): Promise<VerifiedAuthResu
     } catch (firestoreError: unknown) {
       const err = firestoreError as { code?: number | string; message?: string };
       const code = err?.code;
+      const normalizedCode = code !== undefined ? String(code).toUpperCase().replace(/-/g, '_') : '';
       const isTransient =
-        code === 8 ||
-        code === 14 ||
-        code === 4 ||
-        code === '8' ||
-        code === '14' ||
-        code === '4' ||
-        code === 'RESOURCE_EXHAUSTED' ||
-        code === 'UNAVAILABLE' ||
-        code === 'DEADLINE_EXCEEDED' ||
-        (typeof code === 'string' &&
-          (code.toUpperCase().includes('RESOURCE_EXHAUSTED') ||
-            code.toUpperCase().includes('UNAVAILABLE') ||
-            code.toUpperCase().includes('DEADLINE_EXCEEDED')));
+        normalizedCode === '8' ||
+        normalizedCode === '14' ||
+        normalizedCode === '4' ||
+        normalizedCode.includes('RESOURCE_EXHAUSTED') ||
+        normalizedCode.includes('UNAVAILABLE') ||
+        normalizedCode.includes('DEADLINE_EXCEEDED');
 
       if (isTransient) {
         console.error('Firestore transient error in verifyUser:', firestoreError);
@@ -104,8 +98,7 @@ export async function verifyUser(request: NextRequest): Promise<VerifiedAuthResu
     const userData = (userDoc.data() || {}) as AppUserData;
     return { uid, userData, status: 200 };
   } catch (error: unknown) {
-    const errorMessage = error instanceof Error ? error.message : '알 수 없는 서버 에러';
     console.error('User verification error:', error);
-    return { error: `Firebase 인증 에러: ${errorMessage}`, status: 401 };
+    return { error: 'Firebase 인증 에러: 알 수 없는 서버 에러', status: 401 };
   }
 }

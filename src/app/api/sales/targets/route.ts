@@ -7,7 +7,7 @@ import { toKstYearMonth } from '@/lib/kst';
 import { getMonthlySalesActual } from '@/services/sales-snapshot.service';
 
 const putBodySchema = z.object({
-  month: z.string().regex(/^\d{4}-\d{2}$/, '올바른 년월(YYYY-MM) 형식이 아닙니다.'),
+  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, '올바른 년월(YYYY-MM) 형식이 아닙니다.'),
   targetRevenue: z.number().int().min(0).max(1e12),
   note: z.string().max(200).optional(),
 });
@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
     const monthParam = searchParams.get('month');
     const month = monthParam && monthParam.trim() ? monthParam.trim() : toKstYearMonth(new Date());
 
-    if (!/^\d{4}-\d{2}$/.test(month)) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
       return NextResponse.json({ error: '올바른 년월(YYYY-MM) 형식이 아닙니다.' }, { status: 400 });
     }
 
@@ -48,7 +48,7 @@ export async function GET(request: NextRequest) {
     }
 
     const actual = await getMonthlySalesActual(company_code, month);
-    const actualRevenue = actual !== null ? actual.amount : null;
+    const actualRevenue = actual !== null && actual.amount !== null && Number.isFinite(actual.amount) ? actual.amount : null;
     const snapshotUpdatedAt = actual?.updated_at ? actual.updated_at.toISOString() : null;
 
     let achievementRate: number | null = null;
@@ -56,13 +56,18 @@ export async function GET(request: NextRequest) {
       achievementRate = Math.round((actualRevenue / targetRevenue) * 1000) / 10;
     }
 
-    return NextResponse.json({
+    const resPayload: Record<string, any> = {
       month,
       targetRevenue,
       actualRevenue,
       achievementRate,
       snapshotUpdatedAt,
-    });
+    };
+    if (actual?.invalidSnapshot) {
+      resPayload.invalidSnapshot = true;
+    }
+
+    return NextResponse.json(resPayload);
   } catch (error) {
     console.error('[API sales/targets GET error]:', error);
     return NextResponse.json({ error: '영업 목표 조회 중 오류가 발생했습니다.' }, { status: 500 });

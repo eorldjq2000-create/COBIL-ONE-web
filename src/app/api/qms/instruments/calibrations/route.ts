@@ -4,7 +4,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { toKstDate, kstEndOfDayAfter } from '@/lib/kst';
+import { toKstDate } from '@/lib/kst';
+import { addMonthsClamped } from '@/lib/qms/addMonthsClamped';
 
 const createCalibrationSchema = z.object({
   instrumentId: z.string().min(1, '계측기 ID는 필수입니다.'),
@@ -67,6 +68,18 @@ export async function GET(req: NextRequest) {
   }
 }
 
+function isValidRealDate(dateStr: string): boolean {
+  if (!/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(dateStr)) return false;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return d >= 1 && d <= new Date(Date.UTC(y, m, 0)).getUTCDate();
+}
+
+function isFutureKstDate(dateStr: string): boolean {
+  const nowKst = new Date(Date.now() + 9 * 60 * 60 * 1000);
+  const todayKst = `${nowKst.getUTCFullYear()}-${String(nowKst.getUTCMonth() + 1).padStart(2, '0')}-${String(nowKst.getUTCDate()).padStart(2, '0')}`;
+  return dateStr > todayKst;
+}
+
 export async function POST(req: NextRequest) {
   try {
     const authResult = await verifyUser(req);
@@ -87,6 +100,14 @@ export async function POST(req: NextRequest) {
     const parsed = createCalibrationSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: '입력 파라미터가 올바르지 않습니다.' }, { status: 400 });
+    }
+
+    if (!isValidRealDate(parsed.data.calibratedAt)) {
+      return NextResponse.json({ error: '올바른 실존 교정일자를 입력해 주세요.' }, { status: 400 });
+    }
+
+    if (isFutureKstDate(parsed.data.calibratedAt)) {
+      return NextResponse.json({ error: '미래 일자로 교정 이력을 등록할 수 없습니다.' }, { status: 400 });
     }
 
     const calDate = toKstDate(parsed.data.calibratedAt);
@@ -112,7 +133,7 @@ export async function POST(req: NextRequest) {
 
       const instData = instSnap.data() || {};
       const intervalMonths = typeof instData.intervalMonths === 'number' ? instData.intervalMonths : 12;
-      const nextDueDate = kstEndOfDayAfter(calDate, { months: intervalMonths });
+      const nextDueDate = addMonthsClamped(calDate, intervalMonths);
 
       const calRef = instRef.collection('calibrations').doc();
       const calData = {
@@ -127,11 +148,39 @@ export async function POST(req: NextRequest) {
       };
 
       transaction.set(calRef, calData);
-      transaction.update(instRef, {
-        lastCalibratedAt: calDate,
-        nextDueAt: nextDueDate,
-        updated_at: new Date(),
-      });
+
+      const existingLastCal = instData.lastCalibratedAt;
+      let existingLastCalTime = 0;
+      if (existingLastCal) {
+        if (typeof existingLastCal.toDate === 'function') existingLastCalTime = existingLastCal.toDate().getTime();
+        else if (existingLastCal instanceof Date) existingLastCalTime = existingLastCal.getTime();
+        else if (typeof existingLastCal.seconds === 'number') existingLastCalTime = existingLastCal.seconds * 1000;
+        else if (typeof existingLastCal === 'string' || typeof existingLastCal === 'number') existingLastCalTime = new Date(existingLastCal).getTime();
+        if (Number.isNaN(existingLastCalTime)) existingLastCalTime = 0;
+      }
+
+      const isNewerOrEqual = calDate.getTime() >= existingLastCalTime;
+
+      if (isNewerOrEqual) {
+        const updatePayload: Record<string, any> = {
+          lastCalibratedAt: calDate,
+          updated_at: new Date(),
+        };
+
+        if (instData.status !== 'retired') {
+          if (parsed.data.result === 'fail') {
+            updatePayload.status = 'out_of_service';
+          } else {
+            updatePayload.status = 'active';
+          }
+        }
+
+        if (parsed.data.result !== 'fail') {
+          updatePayload.nextDueAt = nextDueDate;
+        }
+
+        transaction.update(instRef, updatePayload);
+      }
     });
 
     if (notFound) {

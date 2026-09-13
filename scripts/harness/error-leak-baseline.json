@@ -1,5 +1,5 @@
 {
-  "maxFiles": 53,
+  "maxMatches": 136,
   "measuredAt": "2026-09-13",
-  "note": "CO-5 ERR1 API route 에러 원문(err.message / error.message) 노출 래칫 기준선. 신규 추가 차단."
+  "note": "CO-5 ERR1 API route 에러 원문(e.message / err.message / error.message) 노출 래칫 기준선 (매치 건수 기준). 신규 추가 차단."
 }

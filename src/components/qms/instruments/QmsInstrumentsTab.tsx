@@ -128,7 +128,7 @@ export function QmsInstrumentsTab() {
               <tr><td colSpan={8} className="p-6 text-center text-neutral-500">{t("등록된 계측기가 없습니다.")}</td></tr>
             ) : (
               instruments.map((inst) => {
-                const status = inst.status === "retired" ? "retired" : calibrationStatus(inst.nextDueAt ? new Date(inst.nextDueAt) : null, now);
+                const status = inst.status === "retired" ? "retired" : calibrationStatus(inst.nextDueAt ? new Date(inst.nextDueAt) : null, now, inst.status);
                 return (
                   <tr key={inst.id} onClick={() => setHistoryTarget(inst)} className="hover:bg-neutral-50/70 dark:hover:bg-neutral-800/50 cursor-pointer">
                     <td className="p-3 font-semibold text-indigo-600 dark:text-indigo-400">{inst.code}</td>
@@ -140,11 +140,12 @@ export function QmsInstrumentsTab() {
                     <td className="p-3">
                       <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${
                         status === "retired" ? "bg-neutral-200 text-neutral-700 dark:bg-neutral-700 dark:text-neutral-300" :
+                        status === "out_of_service" ? "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300" :
                         status === "overdue" ? "bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300" :
                         status === "due_soon" ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300" :
                         status === "ok" ? "bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300" : "bg-neutral-100 text-neutral-500"
                       }`}>
-                        {status === "retired" ? t("폐기") : status === "overdue" ? t("만기 초과") : status === "due_soon" ? t("만기 임박") : status === "ok" ? t("정상") : t("미교정")}
+                        {status === "retired" ? t("폐기") : status === "out_of_service" ? t("사용 중지") : status === "overdue" ? t("만기 초과") : status === "due_soon" ? t("만기 임박") : status === "ok" ? t("정상") : t("미교정")}
                       </span>
                     </td>
                     <td className="p-3 text-right" onClick={(e) => e.stopPropagation()}>

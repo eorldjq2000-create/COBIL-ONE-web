@@ -174,13 +174,15 @@ export async function generateSalesSnapshot(company_code: string, targetMonth: s
 export async function getMonthlySalesActual(
   company_code: string,
   month: string
-): Promise<{ amount: number; updated_at: Date | null } | null> {
+): Promise<{ amount: number | null; updated_at: Date | null; invalidSnapshot?: boolean } | null> {
   const doc = await adminDb.collection('Companies').doc(company_code).collection('sales_snapshots').doc(month).get();
   if (!doc.exists) return null;
   const data = doc.data();
   if (!data) return null;
-  const amount = typeof data.monthly_sales_amount === 'number' ? data.monthly_sales_amount : 0;
+  const rawAmount = data.monthly_sales_amount;
+  const isFinite = typeof rawAmount === 'number' && Number.isFinite(rawAmount);
+  const amount = isFinite ? rawAmount : null;
   const rawUpdated = data.updated_at;
   const updated_at = rawUpdated && typeof rawUpdated.toDate === 'function' ? rawUpdated.toDate() : rawUpdated instanceof Date ? rawUpdated : null;
-  return { amount, updated_at };
+  return { amount, updated_at, invalidSnapshot: !isFinite };
 }

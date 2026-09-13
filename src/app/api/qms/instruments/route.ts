@@ -21,7 +21,7 @@ const patchInstrumentSchema = z.object({
   serial: z.string().trim().optional(),
   location: z.string().trim().optional(),
   intervalMonths: z.number().int().min(1).max(60).optional(),
-  status: z.enum(['active', 'retired']).optional(),
+  status: z.enum(['active', 'retired', 'out_of_service']).optional(),
 });
 
 export async function GET(req: NextRequest) {
@@ -69,6 +69,17 @@ export async function GET(req: NextRequest) {
   }
 }
 
+export function normalizeCode(code: string): string {
+  return code
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, '-')
+    .replace(/[^A-Z0-9_-]/g, '_')
+    .replace(/-+/g, '-')
+    .replace(/_+/g, '_')
+    .replace(/^[-_]+|[-_]+$/g, '');
+}
+
 export async function POST(req: NextRequest) {
   try {
     const authResult = await verifyUser(req);
@@ -94,12 +105,11 @@ export async function POST(req: NextRequest) {
     const adminDb = getAdminDb();
     const collRef = adminDb.collection('Companies').doc(company_code).collection('qms_instruments');
 
-    const dupCheck = await collRef.where('code', '==', parsed.data.code).limit(1).get();
-    if (!dupCheck.empty) {
-      return NextResponse.json({ error: '이미 등록된 계측기 관리번호입니다.' }, { status: 409 });
+    const id = normalizeCode(parsed.data.code);
+    if (!id) {
+      return NextResponse.json({ error: '관리번호에 영문·숫자가 1자 이상 필요합니다.' }, { status: 400 });
     }
-
-    const newDocRef = collRef.doc();
+    const docRef = collRef.doc(id);
     const now = new Date();
     const newRecord = {
       code: parsed.data.code,
@@ -116,9 +126,20 @@ export async function POST(req: NextRequest) {
       createdBy: uid,
     };
 
-    await newDocRef.set(newRecord);
-    return NextResponse.json({ success: true, instrument: { id: newDocRef.id, ...newRecord } }, { status: 201 });
-  } catch {
+    await docRef.create(newRecord);
+    return NextResponse.json({ success: true, instrument: { id: docRef.id, ...newRecord } }, { status: 201 });
+  } catch (err: any) {
+    const code = err?.code;
+    const str = String(err);
+    if (
+      code === 6 ||
+      code === 'already-exists' ||
+      code === 'ALREADY_EXISTS' ||
+      str.includes('already exists') ||
+      str.includes('ALREADY_EXISTS')
+    ) {
+      return NextResponse.json({ error: '이미 등록된 계측기 관리번호입니다.' }, { status: 409 });
+    }
     return NextResponse.json({ error: '계측기 등록 중 오류가 발생했습니다.' }, { status: 500 });
   }
 }

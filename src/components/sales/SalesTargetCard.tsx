@@ -51,10 +51,20 @@ export default function SalesTargetCard({ role }: SalesTargetCardProps) {
     setIsEditing(true);
   };
 
+  const isIntegerString = /^\d{1,13}$/.test(inputVal.trim());
+  const numValue = isIntegerString ? Number(inputVal.trim()) : NaN;
+  const isValid = isIntegerString && Number.isFinite(numValue) && numValue >= 0 && numValue <= 1e12;
+  const validationHint = inputVal.trim().length > 0 && !isIntegerString ? t('숫자만 입력하세요') : null;
+
   const handleSave = async () => {
-    const num = parseInt(inputVal.replace(/[^0-9]/g, ''), 10);
-    if (isNaN(num) || num < 0 || num > 1e12) {
-      setErrorMsg('0 ~ 1조 원 사이의 금액을 입력하세요.');
+    const trimmed = inputVal.trim();
+    if (!/^\d{1,13}$/.test(trimmed)) {
+      setErrorMsg(t('숫자만 입력하세요'));
+      return;
+    }
+    const num = Number(trimmed);
+    if (!Number.isFinite(num) || num < 0 || num > 1e12) {
+      setErrorMsg(t('0 ~ 1조 원 사이의 금액을 입력하세요.'));
       return;
     }
     try {
@@ -114,15 +124,18 @@ export default function SalesTargetCard({ role }: SalesTargetCardProps) {
       {isEditing && (
         <div className="mb-2 p-2 rounded-lg bg-neutral-50 dark:bg-neutral-800/60 border border-neutral-200 dark:border-neutral-700 flex flex-wrap items-center gap-2">
           <input
-            type="number"
+            type="text"
             value={inputVal}
-            onChange={(e) => setInputVal(e.target.value)}
+            onChange={(e) => {
+              setInputVal(e.target.value);
+              setErrorMsg(null);
+            }}
             placeholder={t('목표 금액 입력 (원)')}
             className="flex-1 min-w-[140px] text-xs px-2.5 py-1.5 rounded border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white"
           />
           <button
             onClick={handleSave}
-            disabled={saving}
+            disabled={saving || !isValid}
             className="flex items-center gap-1 text-xs px-2.5 py-1.5 rounded bg-indigo-600 hover:bg-indigo-700 text-white font-medium disabled:opacity-50"
           >
             <Check className="w-3 h-3" />
@@ -136,6 +149,7 @@ export default function SalesTargetCard({ role }: SalesTargetCardProps) {
             <X className="w-3 h-3" />
             <span>{t('취소')}</span>
           </button>
+          {validationHint && <p className="w-full text-[11px] text-amber-600 dark:text-amber-400 mt-1">{validationHint}</p>}
           {errorMsg && <p className="w-full text-[11px] text-red-500 mt-1">{errorMsg}</p>}
         </div>
       )}
