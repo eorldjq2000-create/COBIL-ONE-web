@@ -94,4 +94,44 @@ describe('verifyUser', () => {
 
     expect(result).toMatchObject({ status: 404, error: 'User not found' });
   });
+
+  it('returns 503 when Firestore user document query fails with transient error (code 8: RESOURCE_EXHAUSTED)', async () => {
+    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user-transient' });
+    const transientError = Object.assign(new Error('Quota exceeded'), { code: 8 });
+    const get = vi.fn().mockRejectedValue(transientError);
+    const doc = vi.fn(() => ({ get }));
+    const collection = vi.fn(() => ({ doc }));
+    mocks.getAdminDb.mockReturnValue({ collection });
+
+    const result = await verifyUser(
+      new NextRequest('http://localhost/api/test', {
+        headers: { Authorization: 'Bearer id-token' },
+      }),
+    );
+
+    expect(result).toEqual({
+      error: '일시적 장애입니다. 잠시 후 다시 시도해 주세요.',
+      status: 503,
+    });
+  });
+
+  it('returns 503 when Firestore user document query fails with code 14 (UNAVAILABLE)', async () => {
+    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user-unavailable' });
+    const transientError = Object.assign(new Error('Service unavailable'), { code: 'UNAVAILABLE' });
+    const get = vi.fn().mockRejectedValue(transientError);
+    const doc = vi.fn(() => ({ get }));
+    const collection = vi.fn(() => ({ doc }));
+    mocks.getAdminDb.mockReturnValue({ collection });
+
+    const result = await verifyUser(
+      new NextRequest('http://localhost/api/test', {
+        headers: { Authorization: 'Bearer id-token' },
+      }),
+    );
+
+    expect(result).toEqual({
+      error: '일시적 장애입니다. 잠시 후 다시 시도해 주세요.',
+      status: 503,
+    });
+  });
 });

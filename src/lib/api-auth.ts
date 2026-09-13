@@ -69,7 +69,34 @@ export async function verifyUser(request: NextRequest): Promise<VerifiedAuthResu
     }
 
     // company_code/role/rank 등은 항상 Firestore에서 조회 — claims를 신뢰하지 않음
-    const userDoc = await getAdminDb().collection('Users').doc(uid).get();
+    let userDoc;
+    try {
+      userDoc = await getAdminDb().collection('Users').doc(uid).get();
+    } catch (firestoreError: unknown) {
+      const err = firestoreError as { code?: number | string; message?: string };
+      const code = err?.code;
+      const isTransient =
+        code === 8 ||
+        code === 14 ||
+        code === 4 ||
+        code === '8' ||
+        code === '14' ||
+        code === '4' ||
+        code === 'RESOURCE_EXHAUSTED' ||
+        code === 'UNAVAILABLE' ||
+        code === 'DEADLINE_EXCEEDED' ||
+        (typeof code === 'string' &&
+          (code.toUpperCase().includes('RESOURCE_EXHAUSTED') ||
+            code.toUpperCase().includes('UNAVAILABLE') ||
+            code.toUpperCase().includes('DEADLINE_EXCEEDED')));
+
+      if (isTransient) {
+        console.error('Firestore transient error in verifyUser:', firestoreError);
+        return { error: '일시적 장애입니다. 잠시 후 다시 시도해 주세요.', status: 503 };
+      }
+      throw firestoreError;
+    }
+
     if (!userDoc.exists) {
       return { error: 'User not found', status: 404 };
     }

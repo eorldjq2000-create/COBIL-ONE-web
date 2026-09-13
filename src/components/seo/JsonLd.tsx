@@ -7,6 +7,10 @@ interface JsonLdProps {
   lang: string;
 }
 
+export function serializeJsonLd(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, '\\u003c');
+}
+
 export default async function JsonLd({ lang }: JsonLdProps) {
   let price = 10000;
   let contact = '+82-2-1234-5678';
@@ -30,7 +34,7 @@ export default async function JsonLd({ lang }: JsonLdProps) {
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
     />
   );
 }
