@@ -6,6 +6,7 @@ import { RankWeight } from "@/contexts/AuthContext";
 import { StaffRowActions } from "./StaffRowActions";
 import { EmployeeIdCell } from "./EmployeeIdCell";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { maskEmail } from "@/lib/security/masking";
 
 interface StaffTableRowProps {
   user: StaffUser;
@@ -72,7 +73,7 @@ export function StaffTableRow({
           onEmployeeIdChange={handleEmployeeIdChange}
         />
       </td>
-      <td className="py-3 px-4 text-gray-500 font-mono text-xs">{user.email}</td>
+      <td className="py-3 px-4 text-gray-500 font-mono text-xs">{user.email ? maskEmail(user.email) : ""}</td>
       <td className="py-3 px-4">
         {isDirectorOrAbove && !isTargetHigherOrEqual ? (
           <select
