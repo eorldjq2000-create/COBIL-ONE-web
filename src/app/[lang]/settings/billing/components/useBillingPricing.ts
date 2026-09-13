@@ -13,7 +13,7 @@ export function useBillingPricing(appUser: any, isAutoScrapingReady: boolean) {
   const [modules, setModules] = useState<BillingModule[]>(DEFAULT_MODULES)
   const [aiPricingConfig, setAiPricingConfig] = useState<AiPricingConfig>(DEFAULT_AI_PRICING_CONFIG)
   const [selectedModules, setSelectedModules] = useState<Record<string, boolean>>({ core: true })
-  const serviceCredits = appUser?.serviceCredits ?? appUser?.companyCredits ?? 0
+  const serviceCredits = appUser?.serviceCredits ?? 0
   const trialDaysLeft = useMemo(() => {
     if (!appUser?.subscription_end_date) return 14
     const subscriptionEndDate = appUser.subscription_end_date

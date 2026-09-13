@@ -65,6 +65,7 @@ export function buildAppUserFromData(
         companyDataCache.companyName ||
         companyDataCache.name ||
         merged.company_name;
+      // 크레딧 출처는 회사 문서 우선(서버 prepare-subscription·pay-with-credits 와 동일). 순서를 바꾸면 화면≠서버로 결제가 막힌다.
       merged.serviceCredits =
         companyDataCache.serviceCredits ?? merged.serviceCredits;
       merged.ai_token_balance =
