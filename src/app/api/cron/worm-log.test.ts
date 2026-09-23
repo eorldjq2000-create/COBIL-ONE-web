@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { GET as archiveGET } from "./worm-log-archive/route";
 import { GET as purgeGET } from "./worm-log-purge/route";
 import { NextResponse } from "next/server";
@@ -73,7 +73,20 @@ describe("WORM Audit Log Archive and Purge Cron Routes", () => {
     process.env.CRON_SECRET = "test_cron_secret";
   });
 
+  afterEach(() => {
+    process.env.CRON_SECRET = originalEnv;
+  });
+
   describe("worm-log-archive", () => {
+    it("should return 401 if CRON_SECRET is not configured", async () => {
+      delete process.env.CRON_SECRET;
+      const req = new Request("http://localhost/api/cron/worm-log-archive", {
+        headers: { authorization: "Bearer test_cron_secret" },
+      });
+      const res = await archiveGET(req);
+      expect(res.status).toBe(401);
+    });
+
     it("should return 401 if CRON_SECRET is invalid", async () => {
       const req = new Request("http://localhost/api/cron/worm-log-archive", {
         headers: { authorization: "Bearer wrong_secret" },
@@ -113,6 +126,15 @@ describe("WORM Audit Log Archive and Purge Cron Routes", () => {
   });
 
   describe("worm-log-purge", () => {
+    it("should return 401 if CRON_SECRET is not configured", async () => {
+      delete process.env.CRON_SECRET;
+      const req = new Request("http://localhost/api/cron/worm-log-purge", {
+        headers: { authorization: "Bearer test_cron_secret" },
+      });
+      const res = await purgeGET(req);
+      expect(res.status).toBe(401);
+    });
+
     it("should return 401 if CRON_SECRET is invalid", async () => {
       const req = new Request("http://localhost/api/cron/worm-log-purge", {
         headers: { authorization: "Bearer wrong_secret" },

@@ -1,5 +1,6 @@
 import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server";
+import { isAuthorizedCron } from "@/lib/cronAuth";
 import { getPgPoolConnection } from "@/lib/db/pgConnection";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { processPostgresOutboxRelay } from "./outboxPostgresRelay";
@@ -10,8 +11,7 @@ export const maxDuration = 60;
 
 export async function GET(request: NextRequest) {
   // 크론 트리거 전용 헤더 토큰 검증 수행
-  const authHeader = request.headers.get("Authorization");
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!isAuthorizedCron(request)) {
     return NextResponse.json({ error: "Unauthorized scheduling call." }, { status: 401 });
   }
 

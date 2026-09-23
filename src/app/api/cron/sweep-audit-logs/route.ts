@@ -1,12 +1,12 @@
 import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse, NextRequest } from 'next/server';
+import { isAuthorizedCron } from '@/lib/cronAuth';
 import { getAdminDb } from '@/lib/firebase-admin';
 
 export async function GET(req: NextRequest) {
   try {
     // 🚨 [Phase 5] Vercel CRON_SECRET 검증 (무단 DB 삭제 방어)
-    const authHeader = req.headers.get('authorization');
-    if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+    if (!isAuthorizedCron(req)) {
       return NextResponse.json({ error: 'Unauthorized: Invalid CRON_SECRET' }, { status: 401 });
     }
 

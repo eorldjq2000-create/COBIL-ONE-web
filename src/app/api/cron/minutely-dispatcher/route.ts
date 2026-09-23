@@ -1,5 +1,6 @@
 import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse } from 'next/server';
+import { isAuthorizedCron } from '@/lib/cronAuth';
 import { GET as sweepOcrJobs } from '../sweep-ocr-jobs/route';
 import { GET as outboxRelay } from '../outbox-relay/route';
 
@@ -7,8 +8,7 @@ export const dynamic = 'force-dynamic';
 
 async function dispatchCron(request: Request) {
   // Cron 비밀키 검증
-  const authHeader = request.headers.get('authorization') || request.headers.get('Authorization');
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!isAuthorizedCron(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
