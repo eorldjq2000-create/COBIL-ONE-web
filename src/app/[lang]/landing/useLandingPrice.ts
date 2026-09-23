@@ -1,21 +1,38 @@
-import { useEffect, useState } from 'react'
-import { doc, onSnapshot } from 'firebase/firestore'
-import { db } from '@/lib/firebase'
+import { useEffect, useState } from 'react';
 
 export function useLandingPrice() {
-  const [basePrice, setBasePrice] = useState(10000)
+  const [basePrice, setBasePrice] = useState(10000);
 
-  useEffect(() => onSnapshot(doc(db, 'SystemConfig', 'Pricing'), snapshot => {
-    if (!snapshot.exists()) {
-      setBasePrice(10000)
-      return
+  useEffect(() => {
+    let alive = true;
+
+    async function fetchPrice() {
+      try {
+        const res = await fetch('/api/public/site-config');
+        if (!res.ok) {
+          return;
+        }
+        const data = await res.json();
+        if (
+          alive &&
+          typeof data?.corePrice === 'number' &&
+          Number.isFinite(data.corePrice) &&
+          data.corePrice > 0
+        ) {
+          setBasePrice(data.corePrice);
+        }
+      } catch {
+        // 네트워크 또는 파싱 에러 시 기본값 10000 유지
+      }
     }
 
-    const pricing = snapshot.data()
-    const price = pricing.priceCore ?? 10000
-    const discount = pricing.discountCore ?? 0
-    setBasePrice(Math.floor(price * (1 - discount / 100)))
-  }), [])
+    void fetchPrice();
 
-  return basePrice
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  return basePrice;
 }
+
