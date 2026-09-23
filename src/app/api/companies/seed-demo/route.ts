@@ -1,6 +1,7 @@
 export const dynamic = 'force-dynamic';
 
 import { NextRequest, NextResponse } from 'next/server';
+import { FieldValue } from 'firebase-admin/firestore';
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import {
@@ -22,14 +23,23 @@ export async function POST(req: NextRequest) {
     if ('error' in authResult) {
       return NextResponse.json({ error: authResult.error }, { status: authResult.status });
     }
-    const { company_code, uid, user_name } = authResult.userData;
+    const { company_code, uid, user_name, role } = authResult.userData;
     if (!company_code) {
       return NextResponse.json({ error: 'Company code missing' }, { status: 401 });
+    }
+    if (role !== 'master' && role !== 'admin') {
+      return NextResponse.json({ error: '권한이 없습니다. (master 또는 admin 전용)' }, { status: 403 });
     }
 
     const adminDb = getAdminDb();
     const companyRef = adminDb.collection('Companies').doc(company_code);
+    const companySnap = await companyRef.get();
+    if (companySnap.exists && companySnap.data()?.demo_seeded_at) {
+      return NextResponse.json({ error: '이미 데모 데이터가 시딩된 회사입니다.' }, { status: 409 });
+    }
+
     const batch = adminDb.batch();
+    batch.set(companyRef, { demo_seeded_at: FieldValue.serverTimestamp() }, { merge: true });
 
     // 1. CRM 리드 시딩
     DEMO_CRM_LEADS.forEach((lead) => {
