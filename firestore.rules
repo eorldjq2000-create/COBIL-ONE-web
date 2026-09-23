@@ -196,7 +196,7 @@ service cloud.firestore {
 
     // BranchCodes Collection
     match /BranchCodes/{code} {
-      allow read: if isAuthenticated();
+      allow read: if isAuthenticated() && belongsToCompany(resource.data.company_code);
     }
 
     // Users Collection
@@ -205,7 +205,7 @@ service cloud.firestore {
         request.auth.uid == userId || 
         resource.data.email == request.auth.token.email ||
         isAdmin() || 
-        isMaster() || 
+        (isMaster() && getUserCompanyCode() == resource.data.company_code) || 
         (getUserCompanyCode() != null && getUserCompanyCode() == resource.data.company_code)
       );
       
