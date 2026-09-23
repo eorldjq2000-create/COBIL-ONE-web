@@ -1,5 +1,6 @@
 import { verifyUser } from '@/lib/api-auth';
 import { apiError } from '@/lib/apiErrorResponse';
+import { generateDocNumber } from '@/lib/counters/docCounters';
 import { db } from '@/lib/firebaseAdmin';
 import { NextRequest, NextResponse } from 'next/server';
 
@@ -59,9 +60,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '거래처와 최소 1개 이상의 품목을 입력해주세요.' }, { status: 400 });
     }
 
-    const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-    const quotation_no = `QT-${dateStr}-${randomSuffix}`;
+    const quotation_no = await generateDocNumber({
+      company_code,
+      prefix: 'QT',
+    });
 
     let total_supply_amount = 0;
     let total_vat = 0;
