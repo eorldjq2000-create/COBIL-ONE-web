@@ -16,7 +16,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
     }
 
-    const { prompt, systemPrompt, company_code, uid } = await req.json();
+    const { prompt, systemPrompt } = await req.json();
+    const company_code = authResult.userData.company_code;
+    const uid = authResult.uid;
     const db = getAdminDb();
 
     // 1. 시스템 전역 API 키 조회 (시스템 관리자 DB)

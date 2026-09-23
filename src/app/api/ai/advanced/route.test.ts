@@ -1,0 +1,176 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
+
+const mocks = vi.hoisted(() => ({
+  verifyUser: vi.fn(),
+  getAdminDb: vi.fn(),
+  streamText: vi.fn(),
+  createGoogleGenerativeAI: vi.fn(),
+}));
+
+vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
+vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
+vi.mock('@ai-sdk/google', () => ({
+  createGoogleGenerativeAI: mocks.createGoogleGenerativeAI.mockReturnValue(vi.fn()),
+}));
+vi.mock('ai', () => ({
+  streamText: mocks.streamText.mockResolvedValue({
+    toTextStreamResponse: vi.fn().mockReturnValue(new Response('streamed text', { status: 200 })),
+  }),
+  tool: vi.fn((config) => config),
+}));
+
+import { POST } from './route';
+
+describe('POST /api/ai/advanced (SEC-6: 타사 AI 코인 차감 차단)', () => {
+  let mockDb: any;
+  let companiesDocCalls: string[];
+  let usersDocCalls: string[];
+  let transactionUpdates: Array<{ ref: any; data: any }>;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    companiesDocCalls = [];
+    usersDocCalls = [];
+    transactionUpdates = [];
+
+    const mockSystemConfigDoc = {
+      get: vi.fn().mockResolvedValue({
+        exists: true,
+        data: () => ({ gemini: [{ status: 'ACTIVE', key: 'test-gemini-key' }] }),
+      }),
+    };
+
+    const mockUserDoc = (uid: string) => ({
+      get: vi.fn().mockResolvedValue({
+        data: () => ({ role: 'ADMIN', rank: '대표' }),
+      }),
+    });
+
+    const mockCompDoc = (companyId: string) => ({
+      companyId,
+      collection: vi.fn((subCol: string) => {
+        if (subCol === 'Users') {
+          return {
+            doc: vi.fn((uid: string) => {
+              usersDocCalls.push(uid);
+              return mockUserDoc(uid);
+            }),
+          };
+        }
+        return {
+          where: vi.fn().mockReturnThis(),
+          get: vi.fn().mockResolvedValue({ docs: [], size: 0 }),
+        };
+      }),
+    });
+
+    mockDb = {
+      collection: vi.fn((colName: string) => {
+        if (colName === 'system_config') return { doc: vi.fn().mockReturnValue(mockSystemConfigDoc) };
+        if (colName === 'Companies') {
+          return {
+            doc: vi.fn((id: string) => {
+              companiesDocCalls.push(id);
+              return mockCompDoc(id);
+            }),
+          };
+        }
+        return { doc: vi.fn() };
+      }),
+      runTransaction: vi.fn(async (cb: (tx: any) => Promise<void>) => {
+        const tx = {
+          get: vi.fn(async () => ({ exists: true, data: () => ({ ai_token_balance: 100 }) })),
+          update: vi.fn((ref: any, data: any) => { transactionUpdates.push({ ref, data }); }),
+        };
+        await cb(tx);
+      }),
+    };
+
+    mocks.getAdminDb.mockReturnValue(mockDb);
+  });
+
+  function makeReq(body: any) {
+    return new NextRequest('http://localhost/api/ai/advanced', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  }
+
+  it('거부(부수효과 0회): A회사 사용자가 본문에 B회사 company_code 주입 시 B회사에 대한 update 0회 및 A회사 차감', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      status: 200,
+      uid: 'user-a',
+      userData: { company_code: 'COMPANY_A', role: 'ADMIN' },
+    });
+
+    const req = makeReq({
+      prompt: '안녕하세요',
+      systemPrompt: '도우미',
+      company_code: 'COMPANY_B',
+      uid: 'user-b',
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+
+    // B회사에 대한 Companies 문서 호출 및 update 호출 0회 검증
+    expect(companiesDocCalls).not.toContain('COMPANY_B');
+    expect(companiesDocCalls).toContain('COMPANY_A');
+    expect(transactionUpdates.length).toBe(1);
+    expect(transactionUpdates[0].ref.companyId).toBe('COMPANY_A');
+    expect(transactionUpdates[0].data).toEqual({ ai_token_balance: 90 });
+  });
+
+  it('정상: 본문에 company_code 없이 호출 시 인증된 A회사 기준으로 처리', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      status: 200,
+      uid: 'user-auth',
+      userData: { company_code: 'COMPANY_A', role: 'ADMIN' },
+    });
+
+    const res = await POST(makeReq({ prompt: '매출 알려줘' }));
+    expect(res.status).toBe(200);
+    expect(companiesDocCalls).toContain('COMPANY_A');
+    expect(transactionUpdates[0].ref.companyId).toBe('COMPANY_A');
+  });
+
+  it('변형 1: 존재하지 않는 회사코드(NON_EXISTENT) 본문 주입 -> 무시되고 인증된 A회사 기준 처리', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      status: 200,
+      uid: 'user-123',
+      userData: { company_code: 'COMPANY_A', role: 'ADMIN' },
+    });
+
+    const res = await POST(makeReq({ prompt: 'test', company_code: 'NON_EXISTENT_COMPANY' }));
+    expect(res.status).toBe(200);
+    expect(companiesDocCalls).not.toContain('NON_EXISTENT_COMPANY');
+    expect(companiesDocCalls).toContain('COMPANY_A');
+  });
+
+  it('변형 2: 빈 문자열 company_code: "" 본문 주입 -> 무시되고 인증된 A회사 기준 처리', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      status: 200,
+      uid: 'user-123',
+      userData: { company_code: 'COMPANY_A', role: 'ADMIN' },
+    });
+
+    const res = await POST(makeReq({ prompt: 'test', company_code: '' }));
+    expect(res.status).toBe(200);
+    expect(companiesDocCalls).toContain('COMPANY_A');
+  });
+
+  it('변형 3: 다른 사람 uid 위조 본문 주입 -> 무시되고 authResult.uid 기준으로 사원 조회', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      status: 200,
+      uid: 'real-auth-user',
+      userData: { company_code: 'COMPANY_A', role: 'ADMIN' },
+    });
+
+    const res = await POST(makeReq({ prompt: 'test', uid: 'evil-victim-user' }));
+    expect(res.status).toBe(200);
+    expect(usersDocCalls).not.toContain('evil-victim-user');
+    expect(usersDocCalls).toContain('real-auth-user');
+  });
+});
