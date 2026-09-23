@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isAuthorizedCron } from "@/lib/cronAuth";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { createMonthlyInventorySnapshot } from "@/services/snapshot.service";
 
@@ -6,8 +7,7 @@ export const maxDuration = 60; // 60 seconds max timeout for Vercel Cron
 
 export async function POST(request: Request) {
   // Cron 비밀키 검증 (보안)
-  const authHeader = request.headers.get("authorization");
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!isAuthorizedCron(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

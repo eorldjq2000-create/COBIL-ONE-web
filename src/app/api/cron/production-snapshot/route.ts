@@ -1,5 +1,6 @@
 import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse } from 'next/server';
+import { isAuthorizedCron } from '@/lib/cronAuth';
 import { generateProductionSnapshot } from '@/services/production-snapshot.service';
 import { adminDb } from '@/lib/firebase-admin';
 
@@ -8,9 +9,8 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
   try {
-    const authHeader = request.headers.get('authorization');
-    if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
-      return new NextResponse('Unauthorized', { status: 401 });
+    if (!isAuthorizedCron(request)) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     // Get current KST date

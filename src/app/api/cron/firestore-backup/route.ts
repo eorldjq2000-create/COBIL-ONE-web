@@ -1,6 +1,7 @@
 export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
+import { isAuthorizedCron } from '@/lib/cronAuth';
 import { GoogleAuth } from 'google-auth-library';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 import { getAdminDb } from '@/lib/firebase-admin';
@@ -32,8 +33,7 @@ async function logBackupResult(data: {
 
 export async function POST(request: Request) {
   // 1. Cron 비밀키 검증
-  const authHeader = request.headers.get('authorization') || request.headers.get('Authorization');
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (!isAuthorizedCron(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

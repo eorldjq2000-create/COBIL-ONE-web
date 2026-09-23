@@ -1,5 +1,6 @@
 import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse } from 'next/server';
+import { isAuthorizedCron } from '@/lib/cronAuth';
 import { adminDb } from '@/lib/firebase-admin';
 import { generateHrSnapshot } from '@/services/hr-snapshot.service';
 
@@ -8,15 +9,11 @@ export const revalidate = 0;
 
 export async function GET(request: Request) {
   try {
-    const authHeader = request.headers.get('authorization');
-    const { searchParams } = new URL(request.url);
-    const force = searchParams.get('force') === 'true';
-
-    // Verify Vercel Cron authentication (only if not forced)
-    if (!force && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+    if (!isAuthorizedCron(request)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    const { searchParams } = new URL(request.url);
     const now = new Date();
     const kstMonth = new Date(now.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 7);
     const targetMonth = searchParams.get('month') || kstMonth;
