@@ -8,29 +8,27 @@ const mocks = vi.hoisted(() => ({
   adminApp: {},
 }));
 
-vi.mock('./firebase-admin', () => ({
-  getAdminDb: mocks.getAdminDb,
-  adminApp: mocks.adminApp,
-}));
-vi.mock('firebase-admin/auth', () => ({
-  getAuth: vi.fn(() => ({
-    verifySessionCookie: mocks.verifySessionCookie,
-  })),
-}));
+vi.mock('./firebase-admin', () => ({ getAdminDb: mocks.getAdminDb, adminApp: mocks.adminApp }));
+vi.mock('firebase-admin/auth', () => ({ getAuth: vi.fn(() => ({ verifySessionCookie: mocks.verifySessionCookie })) }));
 vi.mock('./verify-firebase-token', () => ({ verifyFirebaseIdToken: mocks.verifyFirebaseIdToken }));
 
-import { verifyUser } from './api-auth';
+import { verifyUser, verifyIdentity } from './api-auth';
 
 function installUserDocument(userData: Record<string, unknown> | undefined) {
-  const get = vi.fn().mockResolvedValue({
-    exists: userData !== undefined,
-    data: () => userData,
-  });
+  const get = vi.fn().mockResolvedValue({ exists: userData !== undefined, data: () => userData });
   const doc = vi.fn(() => ({ get }));
-  const collection = vi.fn(() => ({ doc }));
-  mocks.getAdminDb.mockReturnValue({ collection });
-  return { get, doc, collection };
+  mocks.getAdminDb.mockReturnValue({ collection: vi.fn(() => ({ doc })) });
+  return { get, doc };
 }
+
+function installUserError(err: unknown) {
+  const get = vi.fn().mockRejectedValue(err);
+  const doc = vi.fn(() => ({ get }));
+  mocks.getAdminDb.mockReturnValue({ collection: vi.fn(() => ({ doc })) });
+}
+
+const authReq = (authHeader?: string) =>
+  new NextRequest('http://localhost/api/test', authHeader ? { headers: { Authorization: authHeader } } : undefined);
 
 describe('verifyUser', () => {
   beforeEach(() => {
@@ -40,25 +38,18 @@ describe('verifyUser', () => {
   });
 
   it('returns 401 when neither a bearer token nor a session cookie is provided', async () => {
-    const result = await verifyUser(new NextRequest('http://localhost/api/test'));
-
+    const result = await verifyUser(authReq());
     expect(result).toMatchObject({ status: 401 });
     expect(mocks.verifyFirebaseIdToken).not.toHaveBeenCalled();
     expect(mocks.getAdminDb).not.toHaveBeenCalled();
   });
 
   it('loads the authoritative user document after a valid bearer token', async () => {
-    process.env.FIREBASE_PROJECT_ID = 'test-project';
     mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user-1' });
     const userData = { company_code: 'company-a', role: 'staff', is_approved: true };
     installUserDocument(userData);
 
-    const result = await verifyUser(
-      new NextRequest('http://localhost/api/test', {
-        headers: { Authorization: 'Bearer id-token' },
-      }),
-    );
-
+    const result = await verifyUser(authReq('Bearer id-token'));
     expect(mocks.verifyFirebaseIdToken).toHaveBeenCalledWith('id-token', 'test-project');
     expect(result).toEqual({ uid: 'user-1', userData, status: 200 });
   });
@@ -69,15 +60,9 @@ describe('verifyUser', () => {
     const userData = { company_code: 'company-b', role: 'admin', is_approved: true };
     installUserDocument(userData);
 
-    const result = await verifyUser(
-      new NextRequest('http://localhost/api/test', {
-        headers: {
-          Authorization: 'Bearer expired-token',
-          Cookie: 'session=valid-session',
-        },
-      }),
-    );
-
+    const result = await verifyUser(new NextRequest('http://localhost/api/test', {
+      headers: { Authorization: 'Bearer expired-token', Cookie: 'session=valid-session' },
+    }));
     expect(mocks.verifySessionCookie).toHaveBeenCalledWith('valid-session', true);
     expect(result).toEqual({ uid: 'user-2', userData, status: 200 });
   });
@@ -85,96 +70,90 @@ describe('verifyUser', () => {
   it('returns 404 instead of trusting a token whose user document no longer exists', async () => {
     mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'deleted-user' });
     installUserDocument(undefined);
-
-    const result = await verifyUser(
-      new NextRequest('http://localhost/api/test', {
-        headers: { Authorization: 'Bearer id-token' },
-      }),
-    );
-
+    const result = await verifyUser(authReq('Bearer id-token'));
     expect(result).toMatchObject({ status: 404, error: 'User not found' });
   });
 
   it('returns 503 when Firestore user document query fails with transient error (code 8: RESOURCE_EXHAUSTED)', async () => {
     mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user-transient' });
-    const transientError = Object.assign(new Error('Quota exceeded'), { code: 8 });
-    const get = vi.fn().mockRejectedValue(transientError);
-    const doc = vi.fn(() => ({ get }));
-    const collection = vi.fn(() => ({ doc }));
-    mocks.getAdminDb.mockReturnValue({ collection });
-
-    const result = await verifyUser(
-      new NextRequest('http://localhost/api/test', {
-        headers: { Authorization: 'Bearer id-token' },
-      }),
-    );
-
-    expect(result).toEqual({
-      error: '일시적 장애입니다. 잠시 후 다시 시도해 주세요.',
-      status: 503,
-    });
+    installUserError(Object.assign(new Error('Quota exceeded'), { code: 8 }));
+    const result = await verifyUser(authReq('Bearer id-token'));
+    expect(result).toEqual({ error: '일시적 장애입니다. 잠시 후 다시 시도해 주세요.', status: 503 });
   });
 
   it('returns 503 when Firestore user document query fails with code 14 (UNAVAILABLE)', async () => {
     mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user-unavailable' });
-    const transientError = Object.assign(new Error('Service unavailable'), { code: 'UNAVAILABLE' });
-    const get = vi.fn().mockRejectedValue(transientError);
-    const doc = vi.fn(() => ({ get }));
-    const collection = vi.fn(() => ({ doc }));
-    mocks.getAdminDb.mockReturnValue({ collection });
-
-    const result = await verifyUser(
-      new NextRequest('http://localhost/api/test', {
-        headers: { Authorization: 'Bearer id-token' },
-      }),
-    );
-
-    expect(result).toEqual({
-      error: '일시적 장애입니다. 잠시 후 다시 시도해 주세요.',
-      status: 503,
-    });
+    installUserError(Object.assign(new Error('Service unavailable'), { code: 'UNAVAILABLE' }));
+    const result = await verifyUser(authReq('Bearer id-token'));
+    expect(result).toEqual({ error: '일시적 장애입니다. 잠시 후 다시 시도해 주세요.', status: 503 });
   });
 
   it('returns 503 when Firestore error has lowercase hyphenated code (e.g. resource-exhausted, deadline-exceeded)', async () => {
     for (const code of ['resource-exhausted', 'deadline-exceeded']) {
       mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: `user-${code}` });
-      const transientError = Object.assign(new Error('Transient failure'), { code });
-      const get = vi.fn().mockRejectedValue(transientError);
-      const doc = vi.fn(() => ({ get }));
-      const collection = vi.fn(() => ({ doc }));
-      mocks.getAdminDb.mockReturnValue({ collection });
-
-      const result = await verifyUser(
-        new NextRequest('http://localhost/api/test', {
-          headers: { Authorization: 'Bearer id-token' },
-        }),
-      );
-
-      expect(result).toEqual({
-        error: '일시적 장애입니다. 잠시 후 다시 시도해 주세요.',
-        status: 503,
-      });
+      installUserError(Object.assign(new Error('Transient failure'), { code }));
+      const result = await verifyUser(authReq('Bearer id-token'));
+      expect(result).toEqual({ error: '일시적 장애입니다. 잠시 후 다시 시도해 주세요.', status: 503 });
     }
   });
 
   it('returns 401 with fixed message and does not leak raw error.message on non-transient errors', async () => {
     mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user-internal' });
-    const internalError = Object.assign(new Error('Sensitive database internals leaked'), { code: 13 });
-    const get = vi.fn().mockRejectedValue(internalError);
-    const doc = vi.fn(() => ({ get }));
-    const collection = vi.fn(() => ({ doc }));
-    mocks.getAdminDb.mockReturnValue({ collection });
-
-    const result = await verifyUser(
-      new NextRequest('http://localhost/api/test', {
-        headers: { Authorization: 'Bearer id-token' },
-      }),
-    );
-
-    expect(result).toEqual({
-      error: 'Firebase 인증 에러: 알 수 없는 서버 에러',
-      status: 401,
-    });
+    installUserError(Object.assign(new Error('Sensitive database internals leaked'), { code: 13 }));
+    const result = await verifyUser(authReq('Bearer id-token'));
+    expect(result).toEqual({ error: 'Firebase 인증 에러: 알 수 없는 서버 에러', status: 401 });
     expect((result as any).error).not.toContain('Sensitive database internals');
+  });
+
+  it('returns 403 ACCOUNT_BLOCKED for blocked users with a valid Bearer token', async () => {
+    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user-blocked' });
+    installUserDocument({ company_code: 'company-a', role: 'staff', is_approved: true, is_blocked: true });
+    const result = await verifyUser(authReq('Bearer id-token'));
+    expect(result).toEqual({ error: 'ACCOUNT_BLOCKED', status: 403 });
+  });
+
+  it('returns 403 APPROVAL_PENDING for staff with is_approved === false', async () => {
+    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user-pending' });
+    installUserDocument({ company_code: 'company-a', role: 'staff', is_approved: false });
+    const result = await verifyUser(authReq('Bearer id-token'));
+    expect(result).toEqual({ error: 'APPROVAL_PENDING', status: 403 });
+  });
+
+  it('returns 200 for normal staff user with is_approved === true', async () => {
+    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user-normal' });
+    const userData = { company_code: 'company-a', role: 'staff', is_approved: true };
+    installUserDocument(userData);
+    const result = await verifyUser(authReq('Bearer id-token'));
+    expect(result).toEqual({ uid: 'user-normal', userData, status: 200 });
+  });
+});
+
+describe('verifyIdentity', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env.FIREBASE_PROJECT_ID = 'test-project';
+    delete process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+  });
+
+  it('returns 200 when user document does not exist (pre-registration / join flow)', async () => {
+    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'new-user' });
+    installUserDocument(undefined);
+    const result = await verifyIdentity(authReq('Bearer id-token'));
+    expect(result).toEqual({ uid: 'new-user', status: 200 });
+  });
+
+  it('returns 403 ACCOUNT_BLOCKED for blocked users', async () => {
+    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'blocked-id' });
+    installUserDocument({ company_code: 'company-a', role: 'staff', is_blocked: true });
+    const result = await verifyIdentity(authReq('Bearer id-token'));
+    expect(result).toEqual({ error: 'ACCOUNT_BLOCKED', status: 403 });
+  });
+
+  it('returns 200 for user with pending approval (is_approved === false allowed)', async () => {
+    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'pending-id' });
+    const userData = { company_code: 'company-a', role: 'staff', is_approved: false };
+    installUserDocument(userData);
+    const result = await verifyIdentity(authReq('Bearer id-token'));
+    expect(result).toEqual({ uid: 'pending-id', userData, status: 200 });
   });
 });
