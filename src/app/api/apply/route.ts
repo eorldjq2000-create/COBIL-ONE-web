@@ -1,59 +1,174 @@
 import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse } from 'next/server';
-import { adminDb, adminStorage } from '@/lib/firebase-admin';
+import { adminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
+import { checkRateLimit } from '@/lib/rateLimit';
+import { z } from 'zod';
+
+const idField = z
+  .string()
+  .min(1)
+  .max(128)
+  .refine((val) => !val.includes('/'), {
+    message: 'Slash is not allowed',
+  });
+
+const applySchema = z
+  .object({
+    company_code: idField,
+    jobId: idField,
+    candidateId: idField,
+    name: z
+      .string()
+      .transform((v) => v.trim())
+      .pipe(z.string().min(1).max(50)),
+    email: z.string().email().max(254),
+    phone: z.string().max(30).regex(/^[\d+\-\s()]*$/).optional().or(z.literal('')),
+    talentPoolAgreed: z.boolean().optional(),
+    customAnswers: z.string().max(20000).optional().or(z.literal('')),
+    resumeUrl: z.string().min(1),
+    photoUrl: z.string().optional().or(z.literal('')),
+  })
+  .superRefine((data, ctx) => {
+    const expectedPrefix = `/${data.company_code}/${data.jobId}/${data.candidateId}_`;
+    if (!data.resumeUrl.includes(expectedPrefix)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Invalid resumeUrl format',
+        path: ['resumeUrl'],
+      });
+    }
+
+    if (data.photoUrl && data.photoUrl.trim() !== '') {
+      if (!data.photoUrl.includes(expectedPrefix)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Invalid photoUrl format',
+          path: ['photoUrl'],
+        });
+      }
+    }
+
+    if (data.customAnswers && data.customAnswers.trim() !== '') {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(data.customAnswers);
+      } catch {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'customAnswers is not valid JSON',
+          path: ['customAnswers'],
+        });
+        return;
+      }
+
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'customAnswers must be a plain object',
+          path: ['customAnswers'],
+        });
+        return;
+      }
+
+      const keys = Object.keys(parsed);
+      if (keys.length > 50) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'customAnswers must have at most 50 keys',
+          path: ['customAnswers'],
+        });
+        return;
+      }
+
+      for (const key of keys) {
+        const val = (parsed as Record<string, unknown>)[key];
+        if (typeof val !== 'string' || val.length > 2000) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `customAnswers value for key "${key}" must be a string <= 2000 chars`,
+            path: ['customAnswers'],
+          });
+          return;
+        }
+      }
+    }
+  });
+
+function getFormString(entry: FormDataEntryValue | null): string | undefined {
+  if (typeof entry === 'string') return entry;
+  return undefined;
+}
 
 export async function POST(request: Request) {
   try {
     const formData = await request.formData();
-    const company_code = formData.get('companyCode') as string;
-    const jobId = formData.get('jobId') as string;
-    const name = formData.get('name') as string;
-    const email = formData.get('email') as string;
-    const phone = formData.get('phone') as string;
-    const talentPoolAgreed = formData.get('talentPoolAgreed') === 'true';
-    const customAnswersStr = formData.get('customAnswers') as string;
-    const resumeUrl = formData.get('resumeUrl') as string;
-    const photoUrl = formData.get('photoUrl') as string;
-    const candidateIdFromClient = formData.get('candidateId') as string;
+    const raw = {
+      // eslint-disable-next-line no-restricted-syntax -- ApplyForm.tsx가 formData 필드로 companyCode 전송
+      company_code: getFormString(formData.get('companyCode')),
+      jobId: getFormString(formData.get('jobId')),
+      candidateId: getFormString(formData.get('candidateId')),
+      name: getFormString(formData.get('name')),
+      email: getFormString(formData.get('email')),
+      phone: getFormString(formData.get('phone')),
+      talentPoolAgreed: formData.get('talentPoolAgreed') === 'true',
+      customAnswers: getFormString(formData.get('customAnswers')),
+      resumeUrl: getFormString(formData.get('resumeUrl')),
+      photoUrl: getFormString(formData.get('photoUrl')),
+    };
 
-    if (!company_code || !jobId || !name || !email || !resumeUrl || !candidateIdFromClient) {
-      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+    const parseResult = applySchema.safeParse(raw);
+    if (!parseResult.success) {
+      return NextResponse.json({ error: 'INVALID_INPUT' }, { status: 400 });
     }
 
-    let customAnswers = {};
-    if (customAnswersStr) {
-      try {
-        customAnswers = JSON.parse(customAnswersStr);
-      } catch (e) {
-        console.warn('Failed to parse custom answers', e);
-      }
+    const data = parseResult.data;
+    const company_code = data.company_code;
+    const jobId = data.jobId;
+    const candidateId = data.candidateId;
+
+    // 레이트리밋
+    const rateLimit = await checkRateLimit(`apply_submit_${company_code}_${jobId}`, 30, 3600);
+    if (!rateLimit.success) {
+      return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
     }
 
-    const candidateRef = adminDb.collection('Companies').doc(company_code).collection('JobPostings').doc(jobId).collection('Candidates').doc(candidateIdFromClient);
-    
+    // 공고 존재 확인
+    const jobRef = adminDb.collection('Companies').doc(company_code).collection('JobPostings').doc(jobId);
+    const jobDoc = await jobRef.get();
+    if (!jobDoc.exists) {
+      return NextResponse.json({ error: 'JOB_NOT_FOUND' }, { status: 404 });
+    }
+
+    const candidateRef = jobRef.collection('Candidates').doc(candidateId);
+
     // 멱등성 검증 (Idempotency Check)
     const docSnapshot = await candidateRef.get();
     if (docSnapshot.exists) {
-      console.log(`Idempotency: Candidate ${candidateIdFromClient} already processed. Bypassing.`);
-      return NextResponse.json({ success: true, candidateId: candidateIdFromClient, message: 'Already processed' });
+      console.log(`Idempotency: Candidate ${candidateId} already processed. Bypassing.`);
+      return NextResponse.json({ success: true, candidateId, message: 'Already processed' });
+    }
+
+    let customAnswers = {};
+    if (data.customAnswers && data.customAnswers.trim() !== '') {
+      customAnswers = JSON.parse(data.customAnswers);
     }
 
     await candidateRef.set({
-      name,
-      email,
-      phone,
+      name: data.name,
+      email: data.email,
+      phone: data.phone || null,
       stage: 'APPLIED',
-      talentPoolAgreed,
+      talentPoolAgreed: data.talentPoolAgreed ?? false,
       customAnswers,
-      resumeUrl,
-      photoUrl,
+      resumeUrl: data.resumeUrl,
+      photoUrl: data.photoUrl || null,
       aiScore: 0,
       aiDecisionLog: '',
       appliedAt: FieldValue.serverTimestamp(),
     });
 
-    return NextResponse.json({ success: true, candidateId: candidateIdFromClient });
+    return NextResponse.json({ success: true, candidateId });
   } catch (error: any) {
     return apiError(error);
   }
