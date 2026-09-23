@@ -1,36 +1,21 @@
 import { apiError } from '@/lib/apiErrorResponse';
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
-import { verifyFirebaseIdToken } from "@/lib/verify-firebase-token";
+import { verifyUser } from "@/lib/api-auth";
 import { FieldValue } from "firebase-admin/firestore";
 import { RankWeight } from "@/constants/rankWeight";
 import { executeStaffUpdate } from "./staffUpdateExecutor";
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
-    const authHeader = request.headers.get("Authorization");
-    if (!authHeader?.startsWith("Bearer ")) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await verifyUser(request);
+    if (auth.error || !auth.uid || !auth.userData) {
+      return NextResponse.json({ error: auth.error || "Unauthorized" }, { status: auth.status || 401 });
     }
 
-    const token = authHeader.split("Bearer ")[1];
-    const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "";
-
-    let decodedToken;
-    try {
-      decodedToken = await verifyFirebaseIdToken(token, projectId);
-    } catch (e) {
-      return NextResponse.json({ error: "Invalid token" }, { status: 401 });
-    }
-
-    const uid = decodedToken.uid;
+    const uid = auth.uid;
     const adminDb = getAdminDb();
-
-    const userDoc = await adminDb.collection("Users").doc(uid).get();
-    if (!userDoc.exists) {
-      return NextResponse.json({ error: "User not found" }, { status: 404 });
-    }
-    const userData = userDoc.data()!;
+    const userData = auth.userData;
     const company_code = userData.company_code;
 
     if (!company_code) {
@@ -40,12 +25,13 @@ export async function POST(request: Request) {
     const isMaster = userData.role === "master";
     const isAdmin = userData.role === "admin";
     const permissionLevel = userData.permission_level || 10;
+    const customPermissions = (userData.custom_permissions || {}) as Record<string, any>;
     const hasHrPermission =
       isMaster ||
       isAdmin ||
       permissionLevel >= 80 ||
-      userData.custom_permissions?.canViewHR === true ||
-      userData.custom_permissions?.canViewAllPayroll === true;
+      customPermissions.canViewHR === true ||
+      customPermissions.canViewAllPayroll === true;
 
     if (!hasHrPermission) {
       return NextResponse.json({ error: "HR 관리 권한이 없습니다." }, { status: 403 });
@@ -93,7 +79,7 @@ export async function POST(request: Request) {
 
     // employee_id 수정 시 권한 및 중복 검증
     if (safeUpdates.employee_id !== undefined) {
-      const canManageEmpId = userData.custom_permissions?.canManageEmployeeId === true || isDirectorOrAbove;
+      const canManageEmpId = customPermissions.canManageEmployeeId === true || isDirectorOrAbove;
       if (!canManageEmpId) {
         return NextResponse.json({ error: "사번 관리 권한이 없습니다." }, { status: 403 });
       }

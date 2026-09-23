@@ -2,16 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
 const mocks = vi.hoisted(() => ({
-  verifyFirebaseIdToken: vi.fn(),
-  getAdminDb: vi.fn(),
+  verifyUser: vi.fn(),
   send: vi.fn(),
 }));
 
-vi.mock('@/lib/verify-firebase-token', () => ({
-  verifyFirebaseIdToken: mocks.verifyFirebaseIdToken,
-}));
-vi.mock('@/lib/firebase-admin', () => ({
-  getAdminDb: mocks.getAdminDb,
+vi.mock('@/lib/api-auth', () => ({
+  verifyUser: mocks.verifyUser,
 }));
 vi.mock('@aws-sdk/client-s3', () => {
   return {
@@ -36,7 +32,7 @@ describe('GET /api/finance/journal/receipt-proxy', () => {
   });
 
   it('rejects invalid or unauthorized tokens with 401', async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue(null);
+    mocks.verifyUser.mockResolvedValue({ error: 'Unauthorized', status: 401 });
 
     const req = new NextRequest('http://localhost/api/finance/journal/receipt-proxy?key=COMP_A/receipt.jpg&token=bad');
     const res = await GET(req);
@@ -44,16 +40,10 @@ describe('GET /api/finance/journal/receipt-proxy', () => {
   });
 
   it('rejects cross-company access with 403 when key does not start with user company_code', async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user_1' });
-    mocks.getAdminDb.mockReturnValue({
-      collection: vi.fn().mockReturnValue({
-        doc: vi.fn().mockReturnValue({
-          get: vi.fn().mockResolvedValue({
-            exists: true,
-            data: () => ({ company_code: 'COMPANY_A', role: 'staff' }),
-          }),
-        }),
-      }),
+    mocks.verifyUser.mockResolvedValue({
+      uid: 'user_1',
+      userData: { company_code: 'COMPANY_A', role: 'staff' },
+      status: 200,
     });
 
     const req = new NextRequest('http://localhost/api/finance/journal/receipt-proxy?key=COMPANY_B/receipts/2026/08/1.jpg&token=valid');
@@ -62,16 +52,10 @@ describe('GET /api/finance/journal/receipt-proxy', () => {
   });
 
   it('allows access when key matches user company_code', async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user_1' });
-    mocks.getAdminDb.mockReturnValue({
-      collection: vi.fn().mockReturnValue({
-        doc: vi.fn().mockReturnValue({
-          get: vi.fn().mockResolvedValue({
-            exists: true,
-            data: () => ({ company_code: 'COMPANY_A', role: 'staff' }),
-          }),
-        }),
-      }),
+    mocks.verifyUser.mockResolvedValue({
+      uid: 'user_1',
+      userData: { company_code: 'COMPANY_A', role: 'staff' },
+      status: 200,
     });
 
     mocks.send.mockResolvedValue({

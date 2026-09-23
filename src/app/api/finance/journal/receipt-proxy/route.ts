@@ -1,9 +1,8 @@
-import { NextResponse } from 'next/server';
-import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
+import { NextRequest, NextResponse } from 'next/server';
+import { verifyUser } from '@/lib/api-auth';
 import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
-import { getAdminDb } from '@/lib/firebase-admin';
 
-export async function GET(req: Request) {
+export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const key = searchParams.get('key');
@@ -13,19 +12,16 @@ export async function GET(req: Request) {
       return new NextResponse('Missing key or token', { status: 400 });
     }
 
-    const decoded = await verifyFirebaseIdToken(token, process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || 'cobilone');
-    if (!decoded || !decoded.uid) {
-      return new NextResponse('Unauthorized', { status: 401 });
+    const authReq = (!req.headers.get('authorization') && token)
+      ? new NextRequest(req.url, { headers: { authorization: `Bearer ${token}` } })
+      : req;
+    const auth = await verifyUser(authReq);
+    if (auth.error || !auth.uid || !auth.userData) {
+      return new NextResponse(auth.error || 'Unauthorized', { status: auth.status || 401 });
     }
 
     // Security check: Make sure the key belongs to the user's company
-    const adminDb = getAdminDb();
-    const userDoc = await adminDb.collection('Users').doc(decoded.uid).get();
-    if (!userDoc.exists) {
-      return new NextResponse('User not found', { status: 404 });
-    }
-    const userData = userDoc.data();
-    const company_code = userData?.company_code;
+    const company_code = auth.userData.company_code;
 
     if (!company_code || !key.startsWith(`${company_code}/`)) {
       return new NextResponse('Forbidden: Access to another company receipt is denied', { status: 403 });

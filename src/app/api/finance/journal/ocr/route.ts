@@ -1,24 +1,19 @@
 import { apiError } from '@/lib/apiErrorResponse';
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
+import { verifyUser } from '@/lib/api-auth';
 import { validateFileMagicNumber } from '@/utils/fileValidator';
 import { acquireJournalOcrLock, completeJournalOcrLock, refundJournalOcrLock } from './journalOcrCoinService';
 import { executeJournalOcr } from './journalOcrEngine';
 
 export const maxDuration = 60;
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
     // 1. 인증 검증 (상단 분리)
-    const authHeader = req.headers.get('authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-    const token = authHeader.split('Bearer ')[1];
-    const decoded = await verifyFirebaseIdToken(token, process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || 'cobilone');
-    if (!decoded) {
-      return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
+    const auth = await verifyUser(req);
+    if (auth.error || !auth.uid || !auth.userData) {
+      return NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: auth.status || 401 });
     }
 
     // 2. 헤더 및 입력값 검증

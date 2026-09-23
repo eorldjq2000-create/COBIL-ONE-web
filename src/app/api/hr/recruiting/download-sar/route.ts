@@ -1,7 +1,7 @@
 import { apiError } from '@/lib/apiErrorResponse';
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase-admin';
-import { verifyFirebaseIdToken } from "@/lib/verify-firebase-token";
+import { verifyUser } from "@/lib/api-auth";
 import JSZip from 'jszip';
 import { FieldValue } from 'firebase-admin/firestore';
 import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
@@ -51,26 +51,14 @@ function parseObjectKey(urlOrKey: string): string {
   return urlOrKey;
 }
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
-    const authHeader = request.headers.get("Authorization");
-    if (!authHeader?.startsWith("Bearer ")) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await verifyUser(request);
+    if (auth.error || !auth.uid || !auth.userData) {
+      return NextResponse.json({ error: auth.error || "Unauthorized" }, { status: auth.status || 401 });
     }
-    const token = authHeader.split("Bearer ")[1];
-    const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "";
-    
-    let decodedToken;
-    try {
-      decodedToken = await verifyFirebaseIdToken(token, projectId);
-    } catch (e) {
-      return NextResponse.json({ error: "Invalid token" }, { status: 401 });
-    }
-    const requestedByUid = decodedToken.uid;
-    
-    const userDoc = await adminDb.collection("Users").doc(requestedByUid).get();
-    if (!userDoc.exists) return NextResponse.json({ error: "User not found" }, { status: 404 });
-    const company_code = userDoc.data()?.company_code;
+    const requestedByUid = auth.uid;
+    const company_code = auth.userData.company_code;
     if (!company_code) return NextResponse.json({ error: "No company associated" }, { status: 400 });
 
     const { applicantId } = await request.json();

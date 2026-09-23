@@ -1,24 +1,14 @@
 import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server";
-import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
+import { verifyUser } from '@/lib/api-auth';
 import { adminDb } from "@/lib/firebaseAdmin";
 import { FieldValue } from 'firebase-admin/firestore';
 
 export async function POST(req: NextRequest) {
   try {
-    const authHeader = req.headers.get("Authorization");
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const token = authHeader.split("Bearer ")[1];
-    let decodedToken;
-    try {
-      const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
-    if (!projectId) throw new Error('Project ID missing');
-    decodedToken = await verifyFirebaseIdToken(token, projectId);
-    } catch (err) {
-      return NextResponse.json({ error: "Invalid token" }, { status: 401 });
+    const auth = await verifyUser(req);
+    if (auth.error || !auth.uid || !auth.userData) {
+      return NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: auth.status || 401 });
     }
 
     const { 
@@ -39,8 +29,7 @@ export async function POST(req: NextRequest) {
     }
 
     // [Multi-tenant Isolation]
-    const userDoc = await adminDb.collection("Users").doc(decodedToken.uid).get();
-    const user_company_code = userDoc.data()?.company_code;
+    const user_company_code = auth.userData.company_code;
     
     if (user_company_code !== raw_company_code) {
       return NextResponse.json({ error: "Forbidden: Company code mismatch" }, { status: 403 });
@@ -83,7 +72,7 @@ export async function POST(req: NextRequest) {
       entryType: "MANUAL",
       isScrapped: false,
       created_at: FieldValue.serverTimestamp(),
-      uid: decodedToken.uid
+      uid: auth.uid
     });
 
     return NextResponse.json({ message: "Manual card transaction created successfully" }, { status: 200 });
