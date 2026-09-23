@@ -2,9 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
 const mocks = vi.hoisted(() => ({
-  verifyFirebaseIdToken: vi.fn(),
+  verifyUser: vi.fn(),
   checkWritePermission: vi.fn(),
-  mockDocGet: vi.fn(),
   mockBatchSet: vi.fn(),
   mockBatchCommit: vi.fn(),
   adminDb: {
@@ -14,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/firebaseAdmin', () => ({ adminDb: mocks.adminDb }));
-vi.mock('@/lib/verify-firebase-token', () => ({ verifyFirebaseIdToken: mocks.verifyFirebaseIdToken }));
+vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
 vi.mock('@/utils/permissions', () => ({ checkWritePermission: mocks.checkWritePermission }));
 vi.mock('firebase-admin/firestore', () => ({
   FieldValue: { serverTimestamp: vi.fn(() => 'server-timestamp') },
@@ -27,26 +26,17 @@ describe('POST /api/inventory/items (Branch/Company Scope Isolation)', () => {
     vi.clearAllMocks();
     process.env.FIREBASE_PROJECT_ID = 'test-project';
 
-    mocks.adminDb.collection.mockImplementation((collName: string) => {
-      if (collName === 'Users') {
-        return {
+    mocks.adminDb.collection.mockImplementation(() => ({
+      doc: vi.fn(() => ({
+        collection: vi.fn(() => ({
           doc: vi.fn(() => ({
-            get: mocks.mockDocGet,
-          })),
-        };
-      }
-      return {
-        doc: vi.fn(() => ({
-          collection: vi.fn(() => ({
-            doc: vi.fn(() => ({
-              collection: vi.fn(() => ({
-                doc: vi.fn(() => ({ id: 'new-item-doc' })),
-              })),
+            collection: vi.fn(() => ({
+              doc: vi.fn(() => ({ id: 'new-item-doc' })),
             })),
           })),
         })),
-      };
-    });
+      })),
+    }));
 
     mocks.adminDb.batch.mockReturnValue({
       set: mocks.mockBatchSet,
@@ -55,6 +45,8 @@ describe('POST /api/inventory/items (Branch/Company Scope Isolation)', () => {
   });
 
   it('rejects unauthenticated request when Authorization header is missing', async () => {
+    mocks.verifyUser.mockResolvedValue({ error: 'Unauthorized: 유효한 인증 정보가 없습니다', status: 401 });
+
     const req = new NextRequest('http://localhost:3000/api/inventory/items', {
       method: 'POST',
       body: JSON.stringify({ company_code: 'COMPANY_A', listId: 'list1', folderId: 'folder1', item_name: '자재' }),
@@ -65,9 +57,10 @@ describe('POST /api/inventory/items (Branch/Company Scope Isolation)', () => {
   });
 
   it('rejects cross-company/cross-tenant request when user company does not match payload company_code', async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user_123' });
-    mocks.mockDocGet.mockResolvedValue({
-      data: () => ({ company_code: 'COMPANY_B', user_name: '다른회사직원' }),
+    mocks.verifyUser.mockResolvedValue({
+      uid: 'user_123',
+      userData: { company_code: 'COMPANY_B', user_name: '다른회사직원' },
+      status: 200,
     });
 
     const req = new NextRequest('http://localhost:3000/api/inventory/items', {
@@ -88,9 +81,10 @@ describe('POST /api/inventory/items (Branch/Company Scope Isolation)', () => {
   });
 
   it('rejects request when user does not have canManageWarehouse permission', async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user_123' });
-    mocks.mockDocGet.mockResolvedValue({
-      data: () => ({ company_code: 'COMPANY_A', user_name: '직원' }),
+    mocks.verifyUser.mockResolvedValue({
+      uid: 'user_123',
+      userData: { company_code: 'COMPANY_A', user_name: '직원' },
+      status: 200,
     });
     mocks.checkWritePermission.mockResolvedValue(false);
 

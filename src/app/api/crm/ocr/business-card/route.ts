@@ -1,6 +1,6 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
+import { verifyUser } from '@/lib/api-auth';
 import { validateFileMagicNumber } from '@/utils/fileValidator';
 import { acquireCardLock, completeCardLock, refundCardLock } from './cardLockService';
 import { extractBusinessCardData } from './cardOcrEngine';
@@ -8,20 +8,17 @@ import { checkRateLimit } from '@/lib/rateLimit';
 
 export const maxDuration = 60;
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
     // 1. 인증 검증 (상단 분리)
-    const authHeader = req.headers.get('authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-    const token = authHeader.split('Bearer ')[1];
-    const decoded = await verifyFirebaseIdToken(token, process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || 'cobilone');
-    if (!decoded) {
-      return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
+    const auth = await verifyUser(req);
+    if (auth.error || !auth.uid || !auth.userData) {
+      return NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: auth.status || 401 });
     }
 
-    const rateLimit = await checkRateLimit(`business_card_ocr_${decoded.uid}`, 20, 3600);
+    const uid = auth.uid;
+
+    const rateLimit = await checkRateLimit(`business_card_ocr_${uid}`, 20, 3600);
     if (!rateLimit.success) {
       return NextResponse.json(
         { error: '요청이 너무 많습니다. 잠시 후 다시 시도해주세요.' },
@@ -74,7 +71,7 @@ export async function POST(req: Request) {
         adminDb,
         company_code: company_code,
         idempotencyKey,
-        uid: decoded.uid
+        uid: uid
       });
       coinLogId = lockResult.coinLogId;
       lockAcquired = true;

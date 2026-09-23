@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
 const mocks = vi.hoisted(() => ({
-  verifyFirebaseIdToken: vi.fn(),
+  verifyUser: vi.fn(),
   mockDocGet: vi.fn(),
   mockMessengerAdd: vi.fn(),
   adminDb: {
@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: () => mocks.adminDb }));
-vi.mock('@/lib/verify-firebase-token', () => ({ verifyFirebaseIdToken: mocks.verifyFirebaseIdToken }));
+vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
 vi.mock('firebase-admin/firestore', () => ({
   FieldValue: { serverTimestamp: vi.fn(() => 'server-timestamp') },
 }));
@@ -45,6 +45,8 @@ describe('POST /api/collaboration/messenger/send (Tenant Isolation & BOLA Defens
   });
 
   it('rejects unauthenticated request when Authorization header is missing', async () => {
+    mocks.verifyUser.mockResolvedValue({ error: 'Unauthorized: 유효한 인증 정보가 없습니다', status: 401 });
+
     const req = new NextRequest('http://localhost:3000/api/collaboration/messenger/send', {
       method: 'POST',
       body: JSON.stringify({ content: '안녕하세요' }),
@@ -55,10 +57,10 @@ describe('POST /api/collaboration/messenger/send (Tenant Isolation & BOLA Defens
   });
 
   it('ignores body companyCode and forces authenticated user company_code for messenger document path', async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user_123' });
-    mocks.mockDocGet.mockResolvedValue({
-      exists: true,
-      data: () => ({ company_code: 'AUTHENTICATED_COMPANY', user_name: '테스트사용자' }),
+    mocks.verifyUser.mockResolvedValue({
+      uid: 'user_123',
+      userData: { company_code: 'AUTHENTICATED_COMPANY', user_name: '테스트사용자' },
+      status: 200,
     });
     mocks.mockMessengerAdd.mockResolvedValue({ id: 'msg_1' });
 

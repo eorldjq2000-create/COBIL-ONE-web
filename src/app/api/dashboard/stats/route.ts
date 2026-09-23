@@ -1,28 +1,18 @@
 import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
-import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
+import { verifyUser } from '@/lib/api-auth';
 import { adminDb } from '@/lib/firebaseAdmin';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
   try {
-    // 1. Bearer Token Extract & Trust Boundary
-    const authHeader = req.headers.get("Authorization");
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+    const auth = await verifyUser(req);
+    if (auth.error || !auth.uid || !auth.userData) {
+      return NextResponse.json({ success: false, error: auth.error || 'Unauthorized' }, { status: auth.status || 401 });
     }
-    const token = authHeader.split("Bearer ")[1];
     
-    // Validate token and extract true identity
-    const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
-    if (!projectId) throw new Error('Project ID missing');
-    const decodedToken = await verifyFirebaseIdToken(token, projectId);
-    
-    // Fetch user doc directly from admin backend
-    const userDoc = await adminDb.collection("Users").doc(decodedToken.uid).get();
-    const userProfile = userDoc.data();
-    
+    const userProfile = auth.userData;
     const company_code = userProfile?.company_code;
     
     if (!company_code) {

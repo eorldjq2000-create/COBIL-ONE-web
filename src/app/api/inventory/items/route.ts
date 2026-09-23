@@ -1,23 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { FieldValue } from 'firebase-admin/firestore';
-import { verifyFirebaseIdToken } from "@/lib/verify-firebase-token";
+import { verifyUser } from "@/lib/api-auth";
 import { checkWritePermission } from "@/utils/permissions";
-
-async function verifyAuth(req: NextRequest) {
-  const authHeader = req.headers.get("Authorization");
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    throw new Error("Unauthorized");
-  }
-  const token = authHeader.split("Bearer ")[1];
-  const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
-  if (!projectId) throw new Error("Project ID missing");
-  return await verifyFirebaseIdToken(token, projectId);
-}
 
 export async function POST(req: NextRequest) {
   try {
-    const decodedToken = await verifyAuth(req);
+    const auth = await verifyUser(req);
+    if (auth.error || !auth.uid || !auth.userData) {
+      return NextResponse.json({ success: false, error: auth.error || 'Unauthorized' }, { status: auth.status || 401 });
+    }
+    const uid = auth.uid;
+    const userData = auth.userData;
+
     const body = await req.json();
     const { company_code, listId, folderId, ...itemData } = body;
 
@@ -25,21 +20,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Missing required fields" }, { status: 400 });
     }
 
-    const userDoc = await adminDb.collection("Users").doc(decodedToken.uid).get();
-    if (userDoc.data()?.company_code !== company_code) {
+    if (userData.company_code !== company_code) {
       return NextResponse.json({ success: false, error: "Forbidden: Company code mismatch" }, { status: 403 });
     }
 
     // 품목 등록/수정은 canManageWarehouse 필수 — 매트릭스 기반 서버 검증
-    const canWrite = await checkWritePermission(decodedToken.uid, company_code, 'canManageWarehouse', adminDb);
+    const canWrite = await checkWritePermission(uid, company_code, 'canManageWarehouse', adminDb);
     if (!canWrite) {
       return NextResponse.json({ success: false, error: '사창/재고 관리 권한이 없습니다. (권한: canManageWarehouse)' }, { status: 403 });
     }
 
     const batch = adminDb.batch();
     const docRef = adminDb.collection("Companies").doc(company_code).collection("Lists").doc(listId).collection("Items").doc();
-    const userData = userDoc.data();
-    const userName = userData?.user_name || userData?.name || decodedToken.email || "시스템 사용자";
+    const userName = userData.user_name || userData.name || userData.email || "시스템 사용자";
 
     batch.set(docRef, {
       ...itemData,
@@ -59,7 +52,7 @@ export async function POST(req: NextRequest) {
 
       batch.set(txRef, {
         company_code: company_code,
-        branch_id: userData?.branch || "공통",
+        branch_id: userData.branch || "공통",
         list_id: listId,
         folder_id: folderId,
         item_id: docRef.id,
@@ -69,7 +62,7 @@ export async function POST(req: NextRequest) {
         quantity: initQty,
         memo: "신규 자재 직접 등록 (초기 입고)",
         user_name: userName,
-        created_by: decodedToken.uid,
+        created_by: uid,
         date: kstDate,
         month: kstMonth,
         created_at: FieldValue.serverTimestamp()
@@ -86,7 +79,13 @@ export async function POST(req: NextRequest) {
 
 export async function PUT(req: NextRequest) {
   try {
-    const decodedToken = await verifyAuth(req);
+    const auth = await verifyUser(req);
+    if (auth.error || !auth.uid || !auth.userData) {
+      return NextResponse.json({ success: false, error: auth.error || 'Unauthorized' }, { status: auth.status || 401 });
+    }
+    const uid = auth.uid;
+    const userData = auth.userData;
+
     const body = await req.json();
     const { company_code, listId, itemId, updateData, isMultiMove } = body;
 
@@ -94,12 +93,11 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Missing required fields" }, { status: 400 });
     }
 
-    const userDoc = await adminDb.collection("Users").doc(decodedToken.uid).get();
-    if (userDoc.data()?.company_code !== company_code) {
+    if (userData.company_code !== company_code) {
       return NextResponse.json({ success: false, error: "Forbidden: Company code mismatch" }, { status: 403 });
     }
 
-    const canWrite = await checkWritePermission(decodedToken.uid, company_code, 'canManageWarehouse', adminDb);
+    const canWrite = await checkWritePermission(uid, company_code, 'canManageWarehouse', adminDb);
     if (!canWrite) {
       return NextResponse.json({ success: false, error: '사창/재고 관리 권한이 없습니다. (권한: canManageWarehouse)' }, { status: 403 });
     }
@@ -129,7 +127,13 @@ export async function PUT(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
-    const decodedToken = await verifyAuth(req);
+    const auth = await verifyUser(req);
+    if (auth.error || !auth.uid || !auth.userData) {
+      return NextResponse.json({ success: false, error: auth.error || 'Unauthorized' }, { status: auth.status || 401 });
+    }
+    const uid = auth.uid;
+    const userData = auth.userData;
+
     const body = await req.json();
     const { company_code, listId, itemId } = body;
 
@@ -137,12 +141,11 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Missing required fields" }, { status: 400 });
     }
 
-    const userDoc = await adminDb.collection("Users").doc(decodedToken.uid).get();
-    if (userDoc.data()?.company_code !== company_code) {
+    if (userData.company_code !== company_code) {
       return NextResponse.json({ success: false, error: "Forbidden: Company code mismatch" }, { status: 403 });
     }
 
-    const canWrite = await checkWritePermission(decodedToken.uid, company_code, 'canManageWarehouse', adminDb);
+    const canWrite = await checkWritePermission(uid, company_code, 'canManageWarehouse', adminDb);
     if (!canWrite) {
       return NextResponse.json({ success: false, error: '사창/재고 관리 권한이 없습니다. (권한: canManageWarehouse)' }, { status: 403 });
     }
@@ -152,7 +155,7 @@ export async function DELETE(req: NextRequest) {
       is_deleted: true,
       deletedAt: FieldValue.serverTimestamp(),
       updated_at: FieldValue.serverTimestamp(),
-      deletedBy: decodedToken.uid
+      deletedBy: uid
     });
 
     return NextResponse.json({ success: true, message: "Item deleted successfully" }, { status: 200 });
