@@ -15,8 +15,31 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '소속 회사 정보가 누락되었습니다.' }, { status: 403 });
     }
 
-    const body = await req.json().catch(() => ({ count: 1 }));
-    const count = body.count || 1;
+    const isMaster = authResult.userData.role === 'master';
+    const customPermissions = authResult.userData.custom_permissions as Record<string, boolean> | undefined;
+    const canWriteFinance = customPermissions?.canWriteFinance === true;
+    if (!isMaster && !canWriteFinance) {
+      return NextResponse.json(
+        { error: '권한이 없습니다. (대표 또는 canWriteFinance 필요)' },
+        { status: 403 }
+      );
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const rawCount = body?.count;
+
+    if (
+      typeof rawCount !== 'number' ||
+      !Number.isInteger(rawCount) ||
+      rawCount < 1 ||
+      rawCount > 100
+    ) {
+      return NextResponse.json(
+        { error: 'count는 1 이상 100 이하의 정수여야 합니다.' },
+        { status: 400 }
+      );
+    }
+    const count = rawCount;
     let discountRate = 0;
     if (count >= 100) discountRate = 0.3;
     else if (count >= 50) discountRate = 0.2;

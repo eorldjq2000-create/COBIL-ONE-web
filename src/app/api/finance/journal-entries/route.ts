@@ -8,20 +8,35 @@ import { logAuditAction } from '@/utils/auditLogger';
 import { checkWritePermission } from '@/utils/permissions';
 
 // 🚀 [Phase 5] 클라이언트 변조 방어 Zod 스키마 (엄격한 타입 검증)
+const JournalLineSchema = z.object({
+  account_code: z.string().min(1).max(20),
+  account_name: z.string().optional().nullable(),
+  debit: z.number().int().nonnegative('Debit must be a non-negative integer'),
+  credit: z.number().int().nonnegative('Credit must be a non-negative integer'),
+  memo: z.string().optional().nullable(),
+}).strip().refine(
+  (line) => (line.debit > 0 && line.credit === 0) || (line.credit > 0 && line.debit === 0),
+  { message: '한 줄은 차변(debit) 또는 대변(credit) 중 하나만 0보다 커야 합니다.' }
+);
+
 const JournalEntrySchema = z.object({
-  type: z.enum(['income', 'expense', 'transfer']),
+  type: z.enum(['income', 'expense', 'transfer', 'MANUAL']),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)'),
   total_amount: z.number().int().nonnegative('Amount must be a positive integer or 0'),
-  client_id: z.string().optional().nullable(),
-  project_id: z.string().optional().nullable(),
   description: z.string().min(1, 'Description is required'),
+  status: z.enum(['DRAFT', 'POSTED']).optional().default('POSTED'),
+  client_id: z.string().optional().nullable(),
+  client_name: z.string().optional().nullable(),
+  project_id: z.string().optional().nullable(),
+  project_name: z.string().optional().nullable(),
+  lines: z.array(JournalLineSchema).optional(),
   receipt_url: z.string().url().optional().nullable(),
   method: z.string().optional().nullable(),
   tax_amount: z.number().optional().nullable(),
   supply_amount: z.number().optional().nullable(),
   category: z.string().optional().nullable(),
-  notes: z.string().optional().nullable()
-}).passthrough(); // 허용되지 않은 추가 필드에 대해서는 통과시키되 필수 필드는 검증 (유연성 확보)
+  notes: z.string().optional().nullable(),
+}).strip();
 
 const PayloadSchema = z.union([JournalEntrySchema, z.array(JournalEntrySchema)]);
 
@@ -111,6 +126,21 @@ export async function POST(req: NextRequest) {
     
     // 검증된 깨끗한 데이터로 치환 (정제)
     body = validationResult.data;
+
+    // lines 가 있으면 Σdebit == Σcredit == total_amount 가 아니면 400 + 쓰기 0회
+    const entriesToCheck = Array.isArray(body) ? body : [body];
+    for (const entry of entriesToCheck) {
+      if (entry.lines !== undefined && entry.lines !== null) {
+        const sumDebit = entry.lines.reduce((acc: number, l: { debit: number }) => acc + l.debit, 0);
+        const sumCredit = entry.lines.reduce((acc: number, l: { credit: number }) => acc + l.credit, 0);
+        if (entry.lines.length === 0 || sumDebit !== sumCredit || sumDebit !== entry.total_amount) {
+          return NextResponse.json(
+            { error: '차변과 대변 합계가 일치하지 않습니다.' },
+            { status: 400 }
+          );
+        }
+      }
+    }
 
     const result = await db.runTransaction(async (transaction) => {
       // 1. 중복 요청 확인

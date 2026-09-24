@@ -93,7 +93,44 @@ describe('apiClient', () => {
     expect(customInit.headers['X-Custom-Header']).toBe('custom-val');
   });
 
-  it('5. useApiClient() 가 apiFetch 와 같은 함수를 반환', () => {
+  it('5. FormData 바디: Content-Type 헤더 생략 (브라우저가 boundary 주입하도록)', async () => {
+    const formData = new FormData();
+    formData.append('key', 'value');
+
+    await apiFetch('/api/upload', {
+      method: 'POST',
+      body: formData,
+    });
+
+    const callInit = fetchMock.mock.calls[0][1];
+    expect(callInit.headers['Content-Type']).toBeUndefined();
+  });
+
+  it('6. JSON 문자열 바디: Content-Type application/json 기본 적용', async () => {
+    await apiFetch('/api/json', {
+      method: 'POST',
+      body: JSON.stringify({ message: 'hello' }),
+    });
+
+    const callInit = fetchMock.mock.calls[0][1];
+    expect(callInit.headers['Content-Type']).toBe('application/json');
+  });
+
+  it('7. FormData 바디에 호출자가 Content-Type 명시 시 해당 값 유지', async () => {
+    const formData = new FormData();
+    await apiFetch('/api/upload-custom', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'multipart/form-data; boundary=custom-boundary',
+      },
+      body: formData,
+    });
+
+    const callInit = fetchMock.mock.calls[0][1];
+    expect(callInit.headers['Content-Type']).toBe('multipart/form-data; boundary=custom-boundary');
+  });
+
+  it('8. useApiClient() 가 apiFetch 와 같은 함수를 반환', () => {
     const client = useApiClient();
     expect(client).toBe(apiFetch);
   });

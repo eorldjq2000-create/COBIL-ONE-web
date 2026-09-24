@@ -33,6 +33,9 @@ export function useJournalApi({ company_code, apiFetch }: UseJournalApiProps) {
     try {
       const res = await apiFetch('/api/finance/journal-entries', {
         method: 'POST',
+        headers: {
+          'Idempotency-Key': crypto.randomUUID(),
+        },
         body: JSON.stringify(validEntries)
       });
       const result = await res.json();

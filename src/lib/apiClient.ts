@@ -13,10 +13,30 @@ export async function apiFetch(url: string, options: RequestInit = {}): Promise<
     }
   }
 
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    ...(options.headers as Record<string, string>),
-  };
+  const isAutoContentTypeBody =
+    Boolean(options.body) &&
+    ((typeof FormData !== 'undefined' && options.body instanceof FormData) ||
+      (typeof Blob !== 'undefined' && options.body instanceof Blob) ||
+      (typeof URLSearchParams !== 'undefined' && options.body instanceof URLSearchParams));
+
+  const headers: Record<string, string> = {};
+  if (!isAutoContentTypeBody) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  if (options.headers) {
+    if (typeof Headers !== 'undefined' && options.headers instanceof Headers) {
+      options.headers.forEach((value, key) => {
+        headers[key] = value;
+      });
+    } else if (Array.isArray(options.headers)) {
+      for (const [k, v] of options.headers) {
+        headers[k] = v;
+      }
+    } else {
+      Object.assign(headers, options.headers as Record<string, string>);
+    }
+  }
 
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
