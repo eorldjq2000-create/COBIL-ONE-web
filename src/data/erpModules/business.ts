@@ -78,7 +78,7 @@ export function getBusinessModules(t: any, hasModule: (id: string) => boolean): 
     },
     {
       key: "hr",
-      permissionKey: "canViewHr",
+      permissionKey: "canViewHR",
       label: t('mod.hr'),
       icon: Users,
       enabled: hasModule("hr"),

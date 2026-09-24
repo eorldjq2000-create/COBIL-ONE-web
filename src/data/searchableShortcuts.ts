@@ -20,27 +20,26 @@ export const searchableShortcuts: SearchItem[] = [
 
   // SCM
   { name: "스마트 SCM 대시보드", path: "/scm", desc: "수발주, 물류, 입출고 종합 관제", moduleId: "scm", permissionKey: "canViewLogistics", keywords: ["scm", "물류", "수발주", "공급망"] },
-  { name: "발주/매입 관리", path: "/scm?tab=purchase-orders", desc: "구매 발주서 작성 및 매입 관리", moduleId: "scm", permissionKey: "canViewLogistics", keywords: ["발주", "매입", "구매", "발주서"] },
-  { name: "수주/매출 관리", path: "/scm?tab=sales-orders", desc: "고객 수주 접수 및 매출 처리", moduleId: "scm", permissionKey: "canViewLogistics", keywords: ["수주", "매출", "판매", "주문"] },
-  { name: "견적서 관리", path: "/scm?tab=estimates", desc: "견적서 작성 및 승인/발송 관리", moduleId: "scm", permissionKey: "canViewLogistics", keywords: ["견적", "견적서", "단가견적"] },
-  { name: "입고 관리", path: "/scm?tab=inbound", desc: "입고 검수 및 QR 마핑 입고 처리", moduleId: "scm", permissionKey: "canViewLogistics", keywords: ["입고", "검수", "QR", "입고처리"] },
-  { name: "출고 관리", path: "/scm?tab=shipments", desc: "출하 지시 및 배송/출고 관리", moduleId: "scm", permissionKey: "canViewLogistics", keywords: ["출고", "출하", "배송", "출하지시"] },
-  { name: "재고 실사/감사", path: "/scm?tab=inventory-audit", desc: "바코드 실사 및 실재고 오차 대사", moduleId: "scm", permissionKey: "canViewLogistics", keywords: ["실사", "감사", "바코드", "오차"] },
+  { name: "발주/매입 관리", path: "/orders/purchase-orders", desc: "구매 발주서 작성 및 매입 관리", moduleId: "scm", permissionKey: "canViewLogistics", keywords: ["발주", "매입", "구매", "발주서"] },
+  { name: "수주/매출 관리", path: "/orders/sales-orders", desc: "고객 수주 접수 및 매출 처리", moduleId: "scm", permissionKey: "canViewLogistics", keywords: ["수주", "매출", "판매", "주문"] },
+  { name: "견적서 관리", path: "/orders/estimates", desc: "견적서 작성 및 승인/발송 관리", moduleId: "scm", permissionKey: "canViewLogistics", keywords: ["견적", "견적서", "단가견적"] },
+  { name: "입고 관리", path: "/orders/inbound", desc: "입고 검수 및 QR 마핑 입고 처리", moduleId: "scm", permissionKey: "canViewLogistics", keywords: ["입고", "검수", "QR", "입고처리"] },
+  { name: "출고 관리", path: "/orders/shipments", desc: "출하 지시 및 배송/출고 관리", moduleId: "scm", permissionKey: "canViewLogistics", keywords: ["출고", "출하", "배송", "출하지시"] },
+  { name: "재고 실사/감사", path: "/orders/inventory-audit", desc: "바코드 실사 및 실재고 오차 대사", moduleId: "scm", permissionKey: "canViewLogistics", keywords: ["실사", "감사", "바코드", "오차"] },
 
   // Production MES
   { name: "MES 생산 대시보드", path: "/production", desc: "생산 종합 진행률 및 라인 관제", moduleId: "production", permissionKey: "canViewProduction", keywords: ["생산", "MES", "라인", "공장"] },
-  { name: "기준 생산 계획 (MPS)", path: "/production?tab=mps", desc: "주간/월간 기준 생산 계획 수립", moduleId: "production", permissionKey: "canViewProduction", keywords: ["MPS", "생산계획", "기준계획"] },
+  { name: "기준 생산 계획 (MPS)", path: "/production/mps", desc: "주간/월간 기준 생산 계획 수립", moduleId: "production", permissionKey: "canViewProduction", keywords: ["MPS", "생산계획", "기준계획"] },
   { name: "BOM 레시피 관리", path: "/production?tab=boms", desc: "다단계 자재 명세서(Bill of Materials) 설정", moduleId: "production", permissionKey: "canViewProduction", keywords: ["BOM", "봄", "명세서", "자재명세서", "레시피"] },
-  { name: "자재소요량 (MRP)", path: "/production?tab=mrp", desc: "BOM 기반 필요 자재 자동 계산 및 SCM 발주 연동", moduleId: "production", permissionKey: "canViewProduction", keywords: ["MRP", "자재소요량", "소요량계산"] },
-  { name: "공정/라우팅 관리", path: "/production?tab=routing", desc: "제조 공정 순서 및 라우팅 설정", moduleId: "production", permissionKey: "canViewProduction", keywords: ["공정", "라우팅", "순서", "제조공정"] },
+  { name: "자재소요량 (MRP)", path: "/production/mrp", desc: "BOM 기반 필요 자재 자동 계산 및 SCM 발주 연동", moduleId: "production", permissionKey: "canViewProduction", keywords: ["MRP", "자재소요량", "소요량계산"] },
+  { name: "공정/라우팅 관리", path: "/production/routing", desc: "제조 공정 순서 및 라우팅 설정", moduleId: "production", permissionKey: "canViewProduction", keywords: ["공정", "라우팅", "순서", "제조공정"] },
   { name: "생산 지시서", path: "/production?tab=orders", desc: "작업 지시서 발행 및 공정 진행률 모니터링", moduleId: "production", permissionKey: "canViewProduction", keywords: ["지시", "생산지시", "작업지시", "진행률"] },
 
   // Sales
   { name: "스마트 영업 대시보드", path: "/sales", desc: "영업 실적, 수주 및 파이프라인 관제", moduleId: "sales", permissionKey: "canViewSales", keywords: ["영업", "수주", "실적", "파이프라인"] },
-  { name: "견적 관리", path: "/sales?tab=quotes", desc: "영업 견적서 발행 및 단가 승인", moduleId: "sales", permissionKey: "canViewSales", keywords: ["견적", "영업견적", "견적서"] },
+  { name: "견적 관리", path: "/orders/quotations", desc: "영업 견적서 발행 및 단가 승인", moduleId: "sales", permissionKey: "canViewSales", keywords: ["견적", "영업견적", "견적서"] },
   { name: "수주 등록", path: "/sales?tab=orders", desc: "신규 수주 건 등록 및 진행 상태 조회", moduleId: "sales", permissionKey: "canViewSales", keywords: ["수주", "수주등록", "주문"] },
   { name: "수금 관리 / 미수금 현황", path: "/sales?tab=collections", desc: "거래처별 매출 수금 등록 및 미수금 현황", moduleId: "sales", permissionKey: "canViewSales", keywords: ["수금", "미수금", "수금액", "수금등록", "돈", "매출수금"] },
-  { name: "거래처별 단가표", path: "/sales?tab=pricing", desc: "거래처별 공급 단가 및 할인율 관리", moduleId: "sales", permissionKey: "canViewSales", keywords: ["단가", "단가표", "할인율", "공급단가"] },
 
   // Finance
   { name: "스마트 회계 대시보드", path: "/finance", desc: "자금 현황 및 재무 통합 대시보드", moduleId: "finance", permissionKey: "canViewFinance", keywords: ["돈", "장부", "회계", "자금", "지출", "매출", "재무", "금융"] },

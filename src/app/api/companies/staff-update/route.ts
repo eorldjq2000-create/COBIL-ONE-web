@@ -2,6 +2,7 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
+import { migrateCustomPermissions } from '@/utils/permissions/clientPermissions';
 
 const RankWeight: Record<string, number> = {
   "사원": 1, "대리": 3, "과장": 4, "차장": 5,
@@ -110,15 +111,16 @@ export async function POST(req: NextRequest) {
         }
         const { custom_permissions, birth_date } = payload;
         if (!custom_permissions) return NextResponse.json({ error: '권한 정보가 필요합니다.' }, { status: 400 });
+        const cleanPermissions = migrateCustomPermissions(custom_permissions);
         // 대표 전용 권한은 master만 부여 가능
-        if (custom_permissions.canViewAllPayroll === true && !isMaster) {
+        if (cleanPermissions.canViewAllPayroll === true && !isMaster) {
           return NextResponse.json({ error: '전체 급여 열람 권한은 대표만 부여할 수 있습니다.' }, { status: 403 });
         }
-        if (custom_permissions.canViewEvaluations === true && !isDirectorOrAbove) {
+        if (cleanPermissions.canViewEvaluations === true && !isDirectorOrAbove) {
           return NextResponse.json({ error: '인사평가 열람 권한은 대표·이사 이상만 부여할 수 있습니다.' }, { status: 403 });
         }
         await targetRef.update({ 
-          custom_permissions,
+          custom_permissions: cleanPermissions,
           birth_date: birth_date || null
         });
         return NextResponse.json({ success: true });

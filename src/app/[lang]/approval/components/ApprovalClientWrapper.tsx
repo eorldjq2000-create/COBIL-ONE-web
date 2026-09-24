@@ -1,6 +1,7 @@
 "use client";
 
-import React from 'react';
+import React, { useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useApprovalDashboard } from '@/hooks/useApprovalDashboard';
 import ApprovalSidebar from '@/components/approval/ApprovalSidebar';
@@ -20,6 +21,7 @@ export function ApprovalClientWrapper() {
   const { appUser } = useAuth();
   const { t } = useLanguage();
   const { startTour, openManual } = useGuideTour();
+  const searchParams = useSearchParams();
   const {
     loading,
     activeCategory,
@@ -38,6 +40,15 @@ export function ApprovalClientWrapper() {
     targetMonth,
     setTargetMonth
   } = useApprovalDashboard();
+
+  useEffect(() => {
+    const tab = searchParams?.get("tab");
+    if (tab === "mine") {
+      setActiveCategory("my_drafts");
+    } else if (tab === "pending") {
+      setActiveCategory("pending");
+    }
+  }, [searchParams, setActiveCategory]);
 
   const pendingTargetDoc = filteredDocs.find(d => d.status === "PENDING");
 

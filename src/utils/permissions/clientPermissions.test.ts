@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { buildMatrixFromThreshold, hasPermission } from './clientPermissions';
-import type { AppUser } from '@/contexts/AuthContext';
+import {
+  buildMatrixFromThreshold,
+  hasPermission,
+  isPermissionChecked,
+  migrateCustomPermissions
+} from './clientPermissions';
+import type { AppUser, UserPermissions } from '@/contexts/AuthContext';
 
 describe('utils/permissions/clientPermissions', () => {
   it('builds rank permission matrix correctly from a numeric threshold', () => {
@@ -60,5 +65,78 @@ describe('utils/permissions/clientPermissions', () => {
   it('returns false for null or undefined user', () => {
     expect(hasPermission(null, 'canWriteFinance')).toBe(false);
     expect(hasPermission(undefined, 'canWriteFinance')).toBe(false);
+  });
+
+  describe('isPermissionChecked & default permissions parity', () => {
+    it('canViewHR true -> check', () => {
+      expect(isPermissionChecked({ canViewHR: true }, 'canViewHR')).toBe(true);
+      expect(isPermissionChecked({ canViewHR: false }, 'canViewHR')).toBe(false);
+    });
+
+    it('값 없음 -> hasPermission 과 같은 결과 (키별 기본값 일치)', () => {
+      const moduleKeys: string[] = [
+        'canViewProduction',
+        'canViewHR',
+        'canViewFinance',
+        'canViewSales',
+        'canViewLogistics',
+        'canViewCollaboration',
+        'canManageEmployeeId',
+        'canViewAllPayroll',
+        'canViewEvaluations'
+      ];
+
+      const staffWithEmptyPerms: AppUser = {
+        uid: 'u-staff-default',
+        email: 'staff@cobil.kr',
+        company_code: 'COMP-A',
+        company_name: 'Corp A',
+        user_name: 'Staff Default',
+        role: 'staff',
+        rank: '사원',
+        is_approved: true,
+        custom_permissions: {}
+      };
+
+      for (const key of moduleKeys) {
+        const checkedResult = isPermissionChecked({}, key);
+        const hasPermResult = hasPermission(staffWithEmptyPerms, key as any);
+        expect(checkedResult).toBe(hasPermResult);
+      }
+
+      // View 계열은 기본값 true
+      expect(isPermissionChecked({}, 'canViewHR')).toBe(true);
+      expect(isPermissionChecked({}, 'canViewFinance')).toBe(true);
+      expect(isPermissionChecked({}, 'canViewSales')).toBe(true);
+      expect(isPermissionChecked({}, 'canViewProduction')).toBe(true);
+      expect(isPermissionChecked({}, 'canViewLogistics')).toBe(true);
+      expect(isPermissionChecked({}, 'canViewCollaboration')).toBe(true);
+
+      // 민감/특수 관리 권한은 기본값 false
+      expect(isPermissionChecked({}, 'canManageEmployeeId')).toBe(false);
+      expect(isPermissionChecked({}, 'canViewAllPayroll')).toBe(false);
+      expect(isPermissionChecked({}, 'canViewEvaluations')).toBe(false);
+    });
+  });
+
+  describe('migrateCustomPermissions', () => {
+    it('옛 키 canViewHr 만 있는 데이터 -> 서버 이관 함수가 canViewHR 로 옮김', () => {
+      const legacyTrue = { canViewHr: true, canViewFinance: true };
+      const migratedTrue = migrateCustomPermissions(legacyTrue);
+      expect(migratedTrue.canViewHR).toBe(true);
+      expect((migratedTrue as any).canViewHr).toBeUndefined();
+      expect(migratedTrue.canViewFinance).toBe(true);
+
+      const legacyFalse = { canViewHr: false };
+      const migratedFalse = migrateCustomPermissions(legacyFalse);
+      expect(migratedFalse.canViewHR).toBe(false);
+      expect((migratedFalse as any).canViewHr).toBeUndefined();
+
+      // canViewHR가 이미 존재하면 유지하고 canViewHr만 제거
+      const alreadyHasBoth = { canViewHr: false, canViewHR: true };
+      const migratedBoth = migrateCustomPermissions(alreadyHasBoth);
+      expect(migratedBoth.canViewHR).toBe(true);
+      expect((migratedBoth as any).canViewHr).toBeUndefined();
+    });
   });
 });
