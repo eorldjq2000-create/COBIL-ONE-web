@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, it, beforeAll, afterAll } from 'vitest';
+import { describe, it, beforeAll, afterAll, expect } from 'vitest';
 import {
   initializeTestEnvironment,
   assertFails,
@@ -156,6 +156,41 @@ export async function seedRulesTestData(testEnv: RulesTestEnvironment): Promise<
     await db.collection('Companies').doc('COMPANY_A').collection('Items').doc('item_1').set({
       name: '아이템1',
       company_code: 'COMPANY_A',
+    });
+
+    // PAY-10 결제 테스트용 계정 및 문서
+    // 결제 0건 회사 C 대표
+    await db.collection('Users').doc('master_c').set({
+      role: 'master',
+      company_code: 'COMPANY_C',
+      email: 'master_c@cobil.com',
+    });
+
+    // payments 시드
+    await db.collection('payments').doc('payment_a').set({
+      company_code: 'COMPANY_A',
+      amount: 50000,
+      plan_type: 'PRO',
+      billing_cycle: 'MONTHLY',
+      status: 'success',
+      portone_data: { imp_uid: 'imp_123', pay_method: 'card' },
+      created_at: Date.now(),
+    });
+    await db.collection('payments').doc('payment_b').set({
+      company_code: 'COMPANY_B',
+      amount: 50000,
+      plan_type: 'PRO',
+      billing_cycle: 'MONTHLY',
+      status: 'success',
+      portone_data: { imp_uid: 'imp_456', pay_method: 'card' },
+      created_at: Date.now(),
+    });
+    await db.collection('payments').doc('payment_legacy').set({
+      amount: 30000,
+      plan_type: 'BASIC',
+      status: 'success',
+      created_at: Date.now(),
+      // company_code 필드 부재
     });
   });
 }
@@ -547,6 +582,67 @@ describe('SEC-2 Firestore Security Rules', () => {
         action: 'MANUAL_WRITE',
         timestamp: Date.now(),
       }));
+    });
+  });
+
+  describe('PAY-10 payments Access Control', () => {
+    it('정상: 회사 A 대표가 where company_code == A 로 payments list', async () => {
+      const db = testEnv.authenticatedContext('master_a').firestore();
+      const snapshot = await assertSucceeds(
+        db.collection('payments').where('company_code', '==', 'COMPANY_A').get()
+      );
+      expect(snapshot.empty).toBe(false);
+    });
+
+    it('정상: 회사 A 대표가 A 결제 get', async () => {
+      const db = testEnv.authenticatedContext('master_a').firestore();
+      await assertSucceeds(db.collection('payments').doc('payment_a').get());
+    });
+
+    it('정상: 관리자(isAdmin) read', async () => {
+      const db = testEnv.authenticatedContext('admin_user').firestore();
+      await assertSucceeds(db.collection('payments').doc('payment_a').get());
+      await assertSucceeds(db.collection('payments').get());
+    });
+
+    it('거부: 회사 A 일반 직원의 A 결제 get', async () => {
+      const db = testEnv.authenticatedContext('staff_a').firestore();
+      await assertFails(db.collection('payments').doc('payment_a').get());
+    });
+
+    it('거부: 회사 A 대표의 B 결제 get', async () => {
+      const db = testEnv.authenticatedContext('master_a').firestore();
+      await assertFails(db.collection('payments').doc('payment_b').get());
+    });
+
+    it('거부: 회사 A 대표의 B 결제 list', async () => {
+      const db = testEnv.authenticatedContext('master_a').firestore();
+      await assertFails(
+        db.collection('payments').where('company_code', '==', 'COMPANY_B').get()
+      );
+    });
+
+    it('거부: company_code 없는 레거시 결제 문서를 대표가 get', async () => {
+      const db = testEnv.authenticatedContext('master_a').firestore();
+      await assertFails(db.collection('payments').doc('payment_legacy').get());
+    });
+
+    it('거부: 대표의 payments write', async () => {
+      const db = testEnv.authenticatedContext('master_a').firestore();
+      await assertFails(
+        db.collection('payments').doc('payment_new').set({
+          company_code: 'COMPANY_A',
+          amount: 10000,
+        })
+      );
+    });
+
+    it('변형: 결제 0건 회사 대표의 list → 허용(빈 결과, 에러 아님)', async () => {
+      const db = testEnv.authenticatedContext('master_c').firestore();
+      const snapshot = await assertSucceeds(
+        db.collection('payments').where('company_code', '==', 'COMPANY_C').get()
+      );
+      expect(snapshot.empty).toBe(true);
     });
   });
 });

@@ -661,7 +661,10 @@ service cloud.firestore {
       allow read, write: if isAuthenticated() && isAdmin();
     }
     match /payments/{paymentId} {
-      allow read, write: if isAuthenticated() && isAdmin();
+      // 결제 기록은 서버(admin SDK)만 쓴다. 같은 회사 대표만 읽는다(PG 원문 portone_data 포함)
+      allow read: if isAuthenticated() && (isAdmin()
+        || (isMaster() && resource.data.company_code == getUserCompanyCode()));
+      allow write: if isAuthenticated() && isAdmin();
     }
     match /PendingPayments/{paymentId} {
       allow create: if false; // 서버 admin SDK 만 생성
