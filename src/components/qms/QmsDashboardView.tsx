@@ -22,6 +22,7 @@ import { QmsInspectionModal } from "./modals/QmsInspectionModal";
 import { QmsNcrModal } from "./modals/QmsNcrModal";
 import { QmsHoldModal } from "./modals/QmsHoldModal";
 import { QmsInstrumentsTab } from "./instruments/QmsInstrumentsTab";
+import { parseQmsList, buildDispositionRequest } from "./qmsDashboardData";
 
 const MobileBarcodeScanner = dynamic(
   () => import("@/components/mobile/MobileBarcodeScanner"),
@@ -80,11 +81,11 @@ export default function QmsDashboardView() {
 
       if (inspRes.ok) {
         const data = await inspRes.json();
-        setInspections(data.inspections || []);
+        setInspections(parseQmsList(data));
       }
       if (ncrRes.ok) {
         const data = await ncrRes.json();
-        setNcrs(data.ncrs || []);
+        setNcrs(parseQmsList(data));
       }
     } catch (err) {
       console.error("QMS data fetch failed", err);
@@ -219,14 +220,11 @@ export default function QmsDashboardView() {
 
   const handleDisposition = async (ncrId: string, action: string) => {
     try {
-      const res = await fetch(`/api/qms/ncrs/${ncrId}/disposition`, {
-        method: "POST",
+      const req = buildDispositionRequest(ncrId, action, 1, "품질 관리자 현장 승인 처분");
+      const res = await fetch(req.url, {
+        method: req.method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action,
-          quantity: 1,
-          reason: "품질 관리자 현장 승인 처분",
-        }),
+        body: JSON.stringify(req.body),
       });
       if (!res.ok) {
         const data = await res.json();
