@@ -114,6 +114,9 @@ export async function POST(req: NextRequest) {
         if (custom_permissions.canViewAllPayroll === true && !isMaster) {
           return NextResponse.json({ error: '전체 급여 열람 권한은 대표만 부여할 수 있습니다.' }, { status: 403 });
         }
+        if (custom_permissions.canViewEvaluations === true && !isDirectorOrAbove) {
+          return NextResponse.json({ error: '인사평가 열람 권한은 대표·이사 이상만 부여할 수 있습니다.' }, { status: 403 });
+        }
         await targetRef.update({ 
           custom_permissions,
           birth_date: birth_date || null

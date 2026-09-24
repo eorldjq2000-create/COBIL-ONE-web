@@ -198,6 +198,75 @@ export async function seedRulesTestData(testEnv: RulesTestEnvironment): Promise<
       created_at: Date.now(),
       // company_code 필드 부재
     });
+
+    // SEC-10 테스트용 계정 및 문서
+    // COMPANY_A: 이사
+    await db.collection('Users').doc('director_a').set({
+      role: 'staff',
+      rank: '이사',
+      company_code: 'COMPANY_A',
+      email: 'director_a@cobil.com',
+    });
+    // COMPANY_A: 직급 대표
+    await db.collection('Users').doc('rep_staff_a').set({
+      role: 'staff',
+      rank: '대표',
+      company_code: 'COMPANY_A',
+      email: 'rep_staff_a@cobil.com',
+    });
+    // COMPANY_A: canViewEvaluations true 직원
+    await db.collection('Users').doc('eval_staff_a').set({
+      role: 'staff',
+      rank: '과장',
+      company_code: 'COMPANY_A',
+      email: 'eval_staff_a@cobil.com',
+      custom_permissions: { canViewEvaluations: true },
+    });
+    // COMPANY_A: canViewHR true 직원
+    await db.collection('Users').doc('hr_staff_a').set({
+      role: 'staff',
+      rank: '과장',
+      company_code: 'COMPANY_A',
+      email: 'hr_staff_a@cobil.com',
+      custom_permissions: { canViewHR: true },
+    });
+    // COMPANY_A: 일반 직원 (rank 과장, 권한 없음)
+    await db.collection('Users').doc('manager_staff_a').set({
+      role: 'staff',
+      rank: '과장',
+      company_code: 'COMPANY_A',
+      email: 'manager_staff_a@cobil.com',
+    });
+    // COMPANY_A: permission_level 80 인데 rank 과장·권한 없음
+    await db.collection('Users').doc('high_perm_staff_a').set({
+      role: 'staff',
+      rank: '과장',
+      permission_level: 80,
+      company_code: 'COMPANY_A',
+      email: 'high_perm_staff_a@cobil.com',
+    });
+    // COMPANY_B: 이사
+    await db.collection('Users').doc('director_b').set({
+      role: 'staff',
+      rank: '이사',
+      company_code: 'COMPANY_B',
+      email: 'director_b@cobil.com',
+    });
+
+    // SEC-10 컬렉션 및 문서 시드
+    await db.collection('Companies').doc('COMPANY_A').collection('HrEvaluations').doc('eval_1').set({
+      title: '2026 하반기 인사평가',
+      company_code: 'COMPANY_A',
+    });
+    await db.collection('Companies').doc('COMPANY_A').collection('JobPostings').doc('job_1').set({
+      title: '프론트엔드 개발자 채용',
+      company_code: 'COMPANY_A',
+    });
+    await db.collection('Companies').doc('COMPANY_A').collection('JobPostings').doc('job_1').collection('Candidates').doc('cand_1').set({
+      name: '홍길동',
+      email: 'hong@cobil.com',
+      company_code: 'COMPANY_A',
+    });
   });
 }
 
@@ -790,6 +859,98 @@ describe('SEC-2 Firestore Security Rules', () => {
           { merge: true }
         )
       );
+    });
+  });
+
+  describe('SEC-10: 인사평가 및 채용 지원자 개인정보 열람 권한 분리', () => {
+    describe('HrEvaluations 열람 권한', () => {
+      it('허용: master 계정', async () => {
+        const db = testEnv.authenticatedContext('master_a', { email: 'master_a@cobil.com' }).firestore();
+        await assertSucceeds(
+          db.collection('Companies').doc('COMPANY_A').collection('HrEvaluations').doc('eval_1').get()
+        );
+      });
+
+      it('허용: rank 이사 직원', async () => {
+        const db = testEnv.authenticatedContext('director_a', { email: 'director_a@cobil.com' }).firestore();
+        await assertSucceeds(
+          db.collection('Companies').doc('COMPANY_A').collection('HrEvaluations').doc('eval_1').get()
+        );
+      });
+
+      it('허용: rank 대표 직원', async () => {
+        const db = testEnv.authenticatedContext('rep_staff_a', { email: 'rep_staff_a@cobil.com' }).firestore();
+        await assertSucceeds(
+          db.collection('Companies').doc('COMPANY_A').collection('HrEvaluations').doc('eval_1').get()
+        );
+      });
+
+      it('허용: canViewEvaluations true 직원', async () => {
+        const db = testEnv.authenticatedContext('eval_staff_a', { email: 'eval_staff_a@cobil.com' }).firestore();
+        await assertSucceeds(
+          db.collection('Companies').doc('COMPANY_A').collection('HrEvaluations').doc('eval_1').get()
+        );
+      });
+
+      it('거부: 일반 직원 (rank 과장, 권한 없음)', async () => {
+        const db = testEnv.authenticatedContext('manager_staff_a', { email: 'manager_staff_a@cobil.com' }).firestore();
+        await assertFails(
+          db.collection('Companies').doc('COMPANY_A').collection('HrEvaluations').doc('eval_1').get()
+        );
+      });
+
+      it('거부: permission_level 80 인데 rank 과장·권한 없음', async () => {
+        const db = testEnv.authenticatedContext('high_perm_staff_a', { email: 'high_perm_staff_a@cobil.com' }).firestore();
+        await assertFails(
+          db.collection('Companies').doc('COMPANY_A').collection('HrEvaluations').doc('eval_1').get()
+        );
+      });
+
+      it('거부: 다른 회사 이사', async () => {
+        const db = testEnv.authenticatedContext('director_b', { email: 'director_b@cobil.com' }).firestore();
+        await assertFails(
+          db.collection('Companies').doc('COMPANY_A').collection('HrEvaluations').doc('eval_1').get()
+        );
+      });
+    });
+
+    describe('Candidates 열람 권한', () => {
+      it('허용: canViewHR true 직원', async () => {
+        const db = testEnv.authenticatedContext('hr_staff_a', { email: 'hr_staff_a@cobil.com' }).firestore();
+        await assertSucceeds(
+          db.collection('Companies').doc('COMPANY_A').collection('JobPostings').doc('job_1').collection('Candidates').doc('cand_1').get()
+        );
+      });
+
+      it('허용: 이사 계정', async () => {
+        const db = testEnv.authenticatedContext('director_a', { email: 'director_a@cobil.com' }).firestore();
+        await assertSucceeds(
+          db.collection('Companies').doc('COMPANY_A').collection('JobPostings').doc('job_1').collection('Candidates').doc('cand_1').get()
+        );
+      });
+
+      it('거부: 일반 직원', async () => {
+        const db = testEnv.authenticatedContext('manager_staff_a', { email: 'manager_staff_a@cobil.com' }).firestore();
+        await assertFails(
+          db.collection('Companies').doc('COMPANY_A').collection('JobPostings').doc('job_1').collection('Candidates').doc('cand_1').get()
+        );
+      });
+
+      it('거부: 다른 회사 master', async () => {
+        const db = testEnv.authenticatedContext('master_b', { email: 'master_b@cobil.com' }).firestore();
+        await assertFails(
+          db.collection('Companies').doc('COMPANY_A').collection('JobPostings').doc('job_1').collection('Candidates').doc('cand_1').get()
+        );
+      });
+    });
+
+    describe('JobPostings 열람 회귀 검증', () => {
+      it('허용(회귀): 같은 회사 일반 직원 read', async () => {
+        const db = testEnv.authenticatedContext('manager_staff_a', { email: 'manager_staff_a@cobil.com' }).firestore();
+        await assertSucceeds(
+          db.collection('Companies').doc('COMPANY_A').collection('JobPostings').doc('job_1').get()
+        );
+      });
     });
   });
 });

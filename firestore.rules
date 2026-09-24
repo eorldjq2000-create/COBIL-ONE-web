@@ -169,6 +169,20 @@ service cloud.firestore {
       );
     }
 
+    // 인사평가 열람: 대표·이사 이상 또는 상세권한 canViewEvaluations
+    function canReadHrEvaluations() {
+      let p = getUserProfile();
+      return p != null && (p.get('role', '') == 'master'
+        || p.get('rank', '') in ['이사', '대표']
+        || p.get('custom_permissions', {}).get('canViewEvaluations', false) == true);
+    }
+    // 지원자 개인정보: 위 조건 또는 인사 권한(canViewHR)
+    function canReadCandidates() {
+      let p = getUserProfile();
+      return canReadHrEvaluations()
+        || (p != null && p.get('custom_permissions', {}).get('canViewHR', false) == true);
+    }
+
     // 🚀 [Phase 9.0] System_DLQ (독성 큐 어드민 관제)
     match /System_DLQ/{docId} {
       allow read: if isAuthenticated() && isAdmin();
@@ -431,7 +445,7 @@ service cloud.firestore {
 
       // 인사평가 (같은 회사 소속 인증 사용자만 조회 가능)
       match /HrEvaluations/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && canReadHrEvaluations();
       }
 
       // 전자결재
@@ -552,7 +566,7 @@ service cloud.firestore {
       match /JobTemplates/{docId} { allow read: if isAuthenticated() && belongsToCompany(companyCode); }
       match /JobPostings/{docId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
-        match /Candidates/{candId} { allow read: if isAuthenticated() && belongsToCompany(companyCode); }
+        match /Candidates/{candId} { allow read: if isAuthenticated() && belongsToCompany(companyCode) && canReadCandidates(); }
       }
       match /config/{docId} { allow read: if isAuthenticated() && belongsToCompany(companyCode); }
       match /Sales/{docId} { allow read: if isAuthenticated() && belongsToCompany(companyCode); }

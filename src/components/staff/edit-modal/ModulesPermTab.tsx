@@ -15,7 +15,8 @@ const MODULE_PERMISSIONS = [
   { key: 'canViewLogistics', label: '물류 / 배송 관리' },
   { key: 'canViewCollaboration', label: '협업 / 메신저' },
   { key: 'canManageEmployeeId', label: '사번 관리 권한' },
-  { key: 'canViewAllPayroll', label: '급여 전체 열람 권한 (경리팀 등)' }
+  { key: 'canViewAllPayroll', label: '급여 전체 열람 권한 (경리팀 등)' },
+  { key: 'canViewEvaluations', label: '인사평가 열람 권한' }
 ] as const
 
 export function ModulesPermTab({
@@ -37,7 +38,9 @@ export function ModulesPermTab({
                 ? customPermissions?.canManageEmployeeId === true
                 : key === 'canViewAllPayroll'
                   ? customPermissions?.canViewAllPayroll === true
-                  : customPermissions?.[key] !== false
+                  : key === 'canViewEvaluations'
+                    ? customPermissions?.canViewEvaluations === true
+                    : customPermissions?.[key] !== false
             }
             onChange={(e) =>
               setCustomPermissions((prev: any) => ({

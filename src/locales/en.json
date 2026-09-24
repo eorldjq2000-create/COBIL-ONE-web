@@ -4868,5 +4868,7 @@
   "미교정": "Uncalibrated",
   "숫자만 입력하세요": "Numbers only",
   "0 ~ 1조 원 사이의 금액을 입력하세요.": "Enter an amount between 0 and 1 trillion KRW.",
-  "사용 중지": "Out of service"
+  "사용 중지": "Out of service",
+  "인사평가 열람 권한": "HR Evaluation View Permission",
+  "인사평가 열람 권한은 대표·이사 이상만 부여할 수 있습니다.": "Only the CEO or directors and above can grant HR evaluation view permissions."
 }
