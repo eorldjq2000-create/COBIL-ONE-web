@@ -63,7 +63,7 @@ export async function seedRulesTestData(testEnv: RulesTestEnvironment): Promise<
       email: 'no_company@cobil.com',
     });
 
-    // 전사 관리자 (Admins 컬렉션 등록)
+    // 전사 관리자 (Admins 컬렉션 등록 - superAdmin: true)
     await db.collection('Users').doc('admin_user').set({
       role: 'staff',
       company_code: 'COMPANY_A',
@@ -71,6 +71,33 @@ export async function seedRulesTestData(testEnv: RulesTestEnvironment): Promise<
     });
     await db.collection('Admins').doc('admin_user').set({
       superAdmin: true,
+    });
+
+    // 일반 관리자 (superAdmin: false)
+    await db.collection('Users').doc('admin_non_super').set({
+      role: 'staff',
+      company_code: 'COMPANY_A',
+      email: 'admin_non_super@cobil.com',
+    });
+    await db.collection('Admins').doc('admin_non_super').set({
+      superAdmin: false,
+    });
+
+    // 일반 관리자 (superAdmin 필드 없음 -> 기본값 true)
+    await db.collection('Users').doc('admin_no_super_field').set({
+      role: 'staff',
+      company_code: 'COMPANY_A',
+      email: 'admin_no_super_field@cobil.com',
+    });
+    await db.collection('Admins').doc('admin_no_super_field').set({
+      role: 'admin',
+    });
+
+    // AdminLogs 시드
+    await db.collection('AdminLogs').doc('log_1').set({
+      action: 'LOGIN',
+      target: 'system',
+      timestamp: Date.now(),
     });
 
     // BranchCodes
@@ -492,4 +519,35 @@ describe('SEC-2 Firestore Security Rules', () => {
       await assertSucceeds(db.collection('DocumentLocks').doc(docId).collection('Presences').doc('blocked_user').delete());
     });
   });
+
+  describe('SEC-9 AdminLogs Access Control', () => {
+    it('거부: superAdmin: false 인 관리자의 AdminLogs read', async () => {
+      const db = testEnv.authenticatedContext('admin_non_super').firestore();
+      await assertFails(db.collection('AdminLogs').doc('log_1').get());
+    });
+
+    it('거부: 관리자 아닌 일반 사용자의 AdminLogs read', async () => {
+      const db = testEnv.authenticatedContext('staff_a').firestore();
+      await assertFails(db.collection('AdminLogs').doc('log_1').get());
+    });
+
+    it('정상: superAdmin: true 관리자의 AdminLogs read', async () => {
+      const db = testEnv.authenticatedContext('admin_user').firestore();
+      await assertSucceeds(db.collection('AdminLogs').doc('log_1').get());
+    });
+
+    it('정상: superAdmin 필드 없는 관리자의 AdminLogs read (기본값 true 유지 확인)', async () => {
+      const db = testEnv.authenticatedContext('admin_no_super_field').firestore();
+      await assertSucceeds(db.collection('AdminLogs').doc('log_1').get());
+    });
+
+    it('거부: 최고관리자라도 AdminLogs write (기존 allow write: if false 유지 확인)', async () => {
+      const db = testEnv.authenticatedContext('admin_user').firestore();
+      await assertFails(db.collection('AdminLogs').doc('log_new').set({
+        action: 'MANUAL_WRITE',
+        timestamp: Date.now(),
+      }));
+    });
+  });
 });
+

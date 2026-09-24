@@ -654,7 +654,7 @@ service cloud.firestore {
       }
     }
     match /AdminLogs/{logId} {
-      allow read: if isAuthenticated() && isAdmin();
+      allow read: if isAuthenticated() && isSuperAdmin();
       allow write: if false; // 백엔드 Admin SDK만 작성 가능
     }
     match /AdminChats/{chatId} {
