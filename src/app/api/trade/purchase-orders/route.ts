@@ -29,8 +29,13 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error('API /trade/purchase-orders POST error:', error);
     if (error.message?.includes('Idempotency collision')) {
-       return NextResponse.json({ error: 'Duplicate request blocked' }, { status: 409 });
+      return NextResponse.json({ error: 'Duplicate request blocked' }, { status: 409 });
     }
-    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+    const rawStatus = error?.status ?? error?.statusCode;
+    const isValidStatus = typeof rawStatus === 'number' && Number.isInteger(rawStatus) && rawStatus >= 400 && rawStatus <= 599;
+    if (isValidStatus) {
+      return NextResponse.json({ error: error.message || '요청 처리 실패' }, { status: rawStatus });
+    }
+    return NextResponse.json({ error: '서버 내부 오류가 발생했습니다.' }, { status: 500 });
   }
 }

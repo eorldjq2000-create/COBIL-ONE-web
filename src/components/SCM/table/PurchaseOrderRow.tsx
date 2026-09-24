@@ -26,16 +26,17 @@ export default function PurchaseOrderRow({
   const { t, formatCurrency } = useLanguage()
 
   const renderStatusBadge = () => {
-    if (po.status === 'COMPLETED') {
+    const status = po.status as string
+    if (status === 'COMPLETED' || status === 'RECEIVED') {
       return (
         <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-green-100 text-green-700 dark:bg-green-950/30 dark:text-green-400">
           {t('입고 완료')}
         </span>
       )
     }
-    if (po.status === 'PENDING_INBOUND') {
-      const isProxyFinal = po.approval_line.length > 0 && po.approval_line[po.approval_line.length - 1].status === 'SKIPPED'
-      const finalApprover = po.approval_line[po.approval_line.length - 1]?.actual_approver_name
+    if (status === 'PENDING_INBOUND' || status === 'APPROVED') {
+      const isProxyFinal = po.approval_line && po.approval_line.length > 0 && po.approval_line[po.approval_line.length - 1]?.status === 'SKIPPED'
+      const finalApprover = po.approval_line && po.approval_line[po.approval_line.length - 1]?.actual_approver_name
       return (
         <div className="flex flex-col items-center gap-1">
           <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400">
@@ -45,9 +46,9 @@ export default function PurchaseOrderRow({
         </div>
       )
     }
-    if (po.status === 'PENDING_APPROVAL') {
-      const currentStep = po.approval_line[po.current_step_index]
-      if (!currentStep) return <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-neutral-100">{t('알 수 없음')}</span>
+    if (status === 'PENDING_APPROVAL' || status === 'PENDING') {
+      const currentStep = po.approval_line && po.approval_line[po.current_step_index]
+      if (!currentStep) return <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-blue-100 text-blue-700 dark:bg-blue-950/30 dark:text-blue-400">{t('결재 대기 중')}</span>
 
       const isMyTurn = currentStep.uid === appUser?.uid
       return (
@@ -58,24 +59,38 @@ export default function PurchaseOrderRow({
         </div>
       )
     }
-    return <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-neutral-100 text-neutral-700">{t('취소됨')}</span>
+    if (status === 'CANCELLED') {
+      return <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-neutral-100 text-neutral-700">{t('취소됨')}</span>
+    }
+    return <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-neutral-100 text-neutral-700">{status || t('알 수 없음')}</span>
   }
 
   const renderActionButtons = () => {
-    if (po.status !== 'PENDING_APPROVAL' || !appUser) return null
+    const status = po.status as string
+    if ((status !== 'PENDING_APPROVAL' && status !== 'PENDING') || !appUser) return null
     if (po.created_by === appUser.uid) return <span className="text-[10px] text-neutral-400">{t('본인 기안')}</span>
 
-    const currentStep = po.approval_line[po.current_step_index]
+    const currentStep = po.approval_line && po.approval_line[po.current_step_index]
     const isMyTurn = currentStep?.uid === appUser.uid
 
-    const myFutureStep = po.approval_line.find((s, idx) => idx > po.current_step_index && s.uid === appUser.uid && s.status === 'PENDING')
+    const myFutureStep = po.approval_line && po.approval_line.find((s, idx) => idx > po.current_step_index && s.uid === appUser.uid && s.status === 'PENDING')
     const hasReserved = myFutureStep?.is_auto_approved
 
     const userRank = (appUser.rank as RankType) || '사원'
-    const isBranchManager = (appUser.rank === '지점장' || (RankWeight[userRank] ?? 10) >= 50) && appUser.branch === po.branch
-    const isHQAdmin = (RankWeight[userRank] ?? 10) >= 50 || appUser.role === 'master'
+    const userBranch = appUser.branch_id || appUser.branch || ''
+    const poBranch = (po as any).branch_id || po.branch || ''
+    const isUserHQ = userBranch === 'HQ' || userBranch === '본사'
+    const isPoHQ = poBranch === 'HQ' || poBranch === '본사' || !poBranch
+    const isSameBranch = (userBranch && userBranch === poBranch) || (isUserHQ && isPoHQ)
+    const isBranchManager = (userRank === '지점장' || (isSameBranch && (RankWeight[userRank] ?? 10) >= 80)) && isSameBranch
+
+    const isMasterOrCEO = appUser.role === 'master' || userRank === '대표' || (RankWeight[userRank] ?? 10) >= 100
+    const isHQDirectorOrAbove = isUserHQ && (userRank === '이사' || userRank === '대표' || (RankWeight[userRank] ?? 10) >= 90)
+    const isHQAdmin = isMasterOrCEO || isHQDirectorOrAbove
+
     const hoursPending = po.pending_since ? (Date.now() - new Date(po.pending_since).getTime()) / 3600000 : 0
-    const canProxy = !isMyTurn && (hoursPending >= 24)
+    const isSubsequentApprover = !!myFutureStep
+    const canProxy = !isMyTurn && isSubsequentApprover && isSameBranch && (hoursPending >= 24)
 
     return (
       <div className="flex gap-1 justify-end flex-wrap">

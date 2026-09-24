@@ -87,7 +87,7 @@ export default function PurchaseOrderDetailModal({
                   <div className="text-right flex flex-col items-end gap-1">
                     <div className="font-bold text-neutral-900 dark:text-white font-mono">{formatCurrency((item.qty * item.unit_price))}</div>
                     <div className="text-[10px] text-neutral-400 font-mono">{t('단가:')}{formatCurrency(item.unit_price)}</div>
-                    {selectedPO.status === 'PENDING_INBOUND' && (
+                    {(selectedPO.status === 'APPROVED' || selectedPO.status === 'PENDING_INBOUND') && (
                       <button
                         onClick={() => onOpenTracking(item)}
                         className="mt-1 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/60 font-bold px-2.5 py-1 rounded-lg text-xs flex items-center gap-1 border border-blue-200 dark:border-blue-800 transition-colors"

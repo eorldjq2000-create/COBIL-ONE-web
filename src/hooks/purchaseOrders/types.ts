@@ -21,10 +21,12 @@ export interface PurchaseOrder {
   supplier_name: string;
   total_amount: number;
   request_date: string;
-  status: "PENDING_APPROVAL" | "PENDING_INBOUND" | "COMPLETED" | "CANCELLED";
+  status: "PENDING_APPROVAL" | "PENDING_INBOUND" | "APPROVED" | "RECEIVED" | "COMPLETED" | "CANCELLED";
   created_at: string;
   created_by: string;
   branch: string;
+  branch_id?: string;
+  vendor_id?: string;
   memo?: string;
   approval_line: ApprovalStep[];
   current_step_index: number;

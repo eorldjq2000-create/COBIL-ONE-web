@@ -51,6 +51,7 @@ export async function POST(request: NextRequest) {
     const SENSITIVE_ACTION_PERMISSIONS: Record<string, keyof UserPermissions> = {
       CREATE_WORKORDER: 'canWriteProduction',
       CFO_RESOLVE_AUDIT: 'canWriteFinance',
+      INBOUND_CHECK: 'canManageWarehouse',
     };
 
     const requiredPermission = SENSITIVE_ACTION_PERMISSIONS[action];
@@ -88,6 +89,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Unsupported SCM action" }, { status: 400 });
 
   } catch (error: any) {
-    return apiError(error);
+    const rawStatus = error?.status ?? error?.statusCode;
+    const isValidStatus = typeof rawStatus === 'number' && Number.isInteger(rawStatus) && rawStatus >= 400 && rawStatus <= 599;
+    if (isValidStatus) {
+      return NextResponse.json({ error: error.message || '요청 처리 실패' }, { status: rawStatus });
+    }
+    return NextResponse.json({ error: '서버 내부 오류가 발생했습니다.' }, { status: 500 });
   }
 }

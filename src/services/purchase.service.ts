@@ -1,5 +1,6 @@
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { PurchaseOrderPayload } from '@/validators/scm.schema';
+import { generateDocNumber } from '@/lib/counters/docCounters';
 
 export class PurchaseService {
   /**
@@ -39,54 +40,85 @@ export class PurchaseService {
         }
       }
 
-      // 2. 단가 검증을 위한 품목 정보 로드
-      const itemIds = payload.items.map(i => i.item_id);
-      const itemsSnapshot = await transaction.get(
-        db.collection('Companies').doc(company_code).collection('Master_Items').where('__name__', 'in', itemIds)
-      );
+      // [품목 ID 가드레일]: 실제 품목 ID 필수(공백 아닌 문자열 1~100자) 및 중복 검증
+      if (!payload.items || !Array.isArray(payload.items) || payload.items.length === 0) {
+        const err: any = new Error('Items list cannot be empty');
+        err.status = 400;
+        err.statusCode = 400;
+        throw err;
+      }
 
-      const masterCosts = new Map<string, number>();
-      itemsSnapshot.forEach(doc => {
-        masterCosts.set(doc.id, doc.data().cost || doc.data().price || 0); // 매입가(cost) 기준
-      });
+      for (const clientItem of payload.items) {
+        if (
+          !clientItem.item_id ||
+          typeof clientItem.item_id !== 'string' ||
+          clientItem.item_id.trim().length < 1 ||
+          clientItem.item_id.trim().length > 100
+        ) {
+          const err: any = new Error('Invalid item_id: item ID must be a non-empty string between 1 and 100 characters');
+          err.status = 400;
+          err.statusCode = 400;
+          throw err;
+        }
+      }
+
+      // 같은 item_id 두 줄이면 400
+      const itemIds = payload.items.map(i => i.item_id.trim());
+      if (new Set(itemIds).size !== itemIds.length) {
+        const err: any = new Error('Duplicate item_id in items');
+        err.status = 400;
+        err.statusCode = 400;
+        throw err;
+      }
 
       let totalOrderAmount = 0;
       const itemsToSave = payload.items.map(clientItem => {
-        const masterCost = masterCosts.get(clientItem.item_id) || 0;
-        // 구매 발주 시 특별한 사유가 없다면 기본적으로 마스터 매입가를 강제
-        const finalCost = clientItem.price !== undefined && clientItem.price > 0 ? clientItem.price : masterCost;
-        
-        const finalAmount = Math.floor(finalCost * clientItem.quantity);
+        const cost = typeof clientItem.price === 'number' && clientItem.price >= 0 ? clientItem.price : 0;
+        const finalAmount = Math.floor(cost * clientItem.quantity);
         totalOrderAmount += finalAmount;
         
         return {
           ...clientItem,
-          price: finalCost,
+          item_id: clientItem.item_id.trim(),
+          price: cost,
           total_price: finalAmount
         };
       });
 
-      // 3. 발주서 본체 기록
+      // 3. 발주번호 원자적 채번
+      const poNumber = await generateDocNumber({
+        company_code,
+        prefix: 'PO',
+        transaction
+      });
+
+      // 4. 발주서 본체 기록
       const orderData = {
+        po_number: poNumber,
+        supplier_id: payload.vendor_id,
+        supplier_name: payload.vendor_name,
         vendor_id: payload.vendor_id,
         vendor_name: payload.vendor_name,
         branch_id: payload.branch_id,
+        branch: payload.branch_id,
+        request_date: payload.expected_date,
         expected_date: payload.expected_date,
         total_amount: totalOrderAmount,
-        status: "PENDING",
+        status: "PENDING_APPROVAL",
         created_at: FieldValue.serverTimestamp(),
-        created_by: uid
+        created_by: uid,
+        pending_since: FieldValue.serverTimestamp()
       };
 
       transaction.set(orderRef, orderData);
 
-      // 4. 발주서 품목 기록 (원자성 확보)
+      // 5. 발주서 품목 기록 (실제 품목 ID 문서명 사용 및 원자성 확보)
       itemsToSave.forEach(item => {
-        const itemRef = orderRef.collection('Items').doc();
+        const itemRef = orderRef.collection('Items').doc(item.item_id);
         transaction.set(itemRef, item);
       });
 
-      // 5. 멱등성 로그 기록
+      // 6. 멱등성 로그 기록
       transaction.set(idempotencyRef, {
         action: 'CREATE_PURCHASE_ORDER',
         created_at: FieldValue.serverTimestamp(),

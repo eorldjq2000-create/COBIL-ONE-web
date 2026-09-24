@@ -4,9 +4,12 @@ import { db } from "@/lib/firebase"
 import { collection, query, where, getDocs, onSnapshot, orderBy, limit } from "firebase/firestore"
 import { toast } from "sonner"
 import { useApiClient } from "@/lib/apiClient"
-import { Client, ApprovalStep, PurchaseOrder, POItem } from "./purchaseOrders/types"
+import { Client, ApprovalStep, PurchaseOrder as BasePurchaseOrder, POItem } from "./purchaseOrders/types"
 
-export type { Client, ApprovalStep, PurchaseOrder, POItem }
+export type { Client, ApprovalStep, POItem }
+export type PurchaseOrder = Omit<BasePurchaseOrder, "status"> & {
+  status: BasePurchaseOrder["status"] | "RECEIVED" | "APPROVED" | "PENDING" | (string & {});
+}
 
 export function usePurchaseOrders() {
   const { appUser } = useAuth()
@@ -19,11 +22,17 @@ export function usePurchaseOrders() {
     if (!appUser?.company_code) return
     const company_code = appUser.company_code
 
-    const rank = appUser.rank || '사원'
-    const isHQ = (RankWeight[rank] ?? 10) >= 50 || appUser.role === 'master'
-    const qOrders = isHQ
+    const userRank = (appUser.rank as any) || '사원'
+    const userBranch = (appUser as any).branch_id || appUser.branch || ''
+    const isBranchHQ = userBranch === 'HQ' || userBranch === '본사'
+    const rankWeight = userRank in RankWeight ? (RankWeight as any)[userRank] : 10
+    const isMasterOrCEO = appUser.role === 'master' || userRank === '대표' || rankWeight >= 100
+    const isHQDirectorOrAbove = isBranchHQ && (userRank === '이사' || userRank === '대표' || rankWeight >= 90)
+    const isHQAdmin = isMasterOrCEO || isHQDirectorOrAbove
+
+    const qOrders = isHQAdmin
       ? query(collection(db, "Companies", company_code, "PurchaseOrders"), orderBy("created_at", "desc"), limit(200))
-      : query(collection(db, "Companies", company_code, "PurchaseOrders"), where("branch", "==", appUser.branch || 'HQ'), orderBy("created_at", "desc"), limit(200))
+      : query(collection(db, "Companies", company_code, "PurchaseOrders"), where("branch_id", "==", userBranch), limit(200))
 
     const unsubOrders = onSnapshot(qOrders, (snapshot) => {
       const ordersData = snapshot.docs.map(d => {
@@ -31,20 +40,25 @@ export function usePurchaseOrders() {
         return {
           id: d.id,
           po_number: data.po_number || `PO-${d.id.substring(0, 8)}`,
-          supplier_id: data.supplier_id || "",
-          supplier_name: data.supplier_name || "",
+          supplier_id: data.supplier_id || data.vendor_id || "",
+          supplier_name: data.supplier_name || data.vendor_name || "",
           total_amount: data.total_amount ?? 0,
-          request_date: data.request_date || "",
+          request_date: data.request_date || data.expected_date || "",
           status: data.status || "PENDING_APPROVAL",
-          created_at: data.created_at?.toDate()?.toISOString() || new Date().toISOString(),
+          created_at: data.created_at?.toDate?.()?.toISOString?.() || (typeof data.created_at === 'string' ? data.created_at : new Date().toISOString()),
           created_by: data.created_by || "",
-          branch: data.branch || "HQ",
+          branch: data.branch_id || data.branch || "",
+          branch_id: data.branch_id || data.branch || "",
           memo: data.memo || "",
           approval_line: data.approval_line || [],
           current_step_index: data.current_step_index || 0,
-          pending_since: data.pending_since?.toDate()?.toISOString() || null
+          pending_since: data.pending_since?.toDate?.()?.toISOString?.() || (typeof data.pending_since === 'string' ? data.pending_since : null)
         }
       }) as PurchaseOrder[]
+
+      // 클라이언트 정렬로 복합 인덱스 요구 차단
+      ordersData.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+
       setPurchaseOrders(ordersData)
       setLoading(false)
     }, (err) => {
@@ -70,12 +84,20 @@ export function usePurchaseOrders() {
     
     const supplier = suppliers.find(s => s.id === supplierId)
     
-    const mappedItems = items.map((item, index) => ({
-      item_id: `po_item_${index}`, 
-      item_name: item.item_name,
-      quantity: item.qty,
-      price: item.unit_price
-    }));
+    const mappedItems = items.map((item) => {
+      const realItemId = item.item_id || item.sku_code;
+      return {
+        item_id: realItemId || "",
+        item_name: item.item_name,
+        quantity: item.qty,
+        price: item.unit_price
+      };
+    });
+
+    if (mappedItems.some(i => !i.item_id || i.item_id.trim() === '')) {
+      toast.error("유효한 품목 ID가 필요합니다.");
+      return false;
+    }
 
     try {
       const idempotency_key = crypto.randomUUID();
@@ -86,7 +108,7 @@ export function usePurchaseOrders() {
           idempotency_key,
           vendor_id: supplierId,
           vendor_name: supplier?.client_name || "Unknown",
-          branch_id: appUser.branch || 'HQ',
+          branch_id: (appUser as any).branch_id || appUser.branch || '',
           expected_date: requestDate,
           items: mappedItems
         })
