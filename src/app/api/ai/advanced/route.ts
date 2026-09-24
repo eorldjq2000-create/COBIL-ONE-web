@@ -1,6 +1,7 @@
 import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { getGeminiKeys } from '@/lib/geminiKeys';
 import { verifyUser } from '@/lib/api-auth';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { streamText, tool } from 'ai';
@@ -27,13 +28,7 @@ export async function POST(req: NextRequest) {
     // 하지만 현재 COBIL-admin에서 저장하는 경로는 'system_config/global_apis' 입니다.
     let geminiKeys: string[] = [];
     try {
-      const apiDoc = await db.collection('system_config').doc('global_apis').get();
-      if (apiDoc.exists) {
-        const data = apiDoc.data();
-        if (data?.gemini && Array.isArray(data.gemini)) {
-          geminiKeys = data.gemini.filter((k: any) => k.status === 'ACTIVE').map((k: any) => k.key);
-        }
-      }
+      geminiKeys = await getGeminiKeys(db);
     } catch(e) {
       console.warn("Failed to fetch global APIs", e);
     }

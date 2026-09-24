@@ -2,6 +2,7 @@ import FormData from 'form-data';
 import { fetchWithRetry } from '@/utils/upstageClient';
 import { sanitizeOcrData, BusinessCardSchema } from '@/utils/ocrSchemas';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
+import { extractGeminiKeys } from '@/lib/geminiKeys';
 
 interface ExtractCardDataParams {
   activeProvider: string;
@@ -56,7 +57,7 @@ If a field is missing, set to null.`
     ocrData = JSON.parse(jsonRes.choices[0].message.content);
 
   } else if (activeProvider === 'gemini') {
-    const geminiKey = apiKeys?.gemini_api_key;
+    const geminiKey = extractGeminiKeys(apiKeys)[0];
     if (!geminiKey) throw new Error('Gemini key missing');
 
     const response = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`, {

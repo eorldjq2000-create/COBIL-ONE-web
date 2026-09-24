@@ -4,24 +4,9 @@ import { GoogleGenerativeAI } from "@google/generative-ai"
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
+import { getGeminiKeys } from '@/lib/geminiKeys';
 
 import { Redis } from '@upstash/redis';
-
-let cachedGeminiKeys: string[] = [];
-let lastFetchTime = 0;
-
-async function getGeminiApiKeys(adminDb: any) {
-  const now = Date.now();
-  // 5분(300초)간 DB Read 스킵 및 캐시 반환 ($0 과금, 0ms 지연)
-  if (cachedGeminiKeys.length > 0 && now - lastFetchTime < 5 * 60 * 1000) {
-    return cachedGeminiKeys;
-  }
-  const snap = await adminDb.collection("system_config").doc("global_apis").get();
-  const keys = snap.data()?.gemini_api_keys;
-  cachedGeminiKeys = Array.isArray(keys) ? keys : [];
-  lastFetchTime = now;
-  return cachedGeminiKeys;
-}
 
 // 환경변수에서 Redis 정보를 가져옵니다.
 const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
@@ -55,7 +40,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Missing or invalid contents parameter" }, { status: 400 })
     }
 
-    const apiKeys = await getGeminiApiKeys(adminDb);
+    const apiKeys = await getGeminiKeys(adminDb);
     if (apiKeys.length === 0) {
       return NextResponse.json({ error: "Gemini API Keys are not configured in Admin." }, { status: 500 })
     }
