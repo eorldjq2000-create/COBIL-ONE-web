@@ -221,6 +221,16 @@ service cloud.firestore {
         allow write: if false; // Admin SDK(서버)만 쓰기 가능
       }
       
+      // 푸시 토큰: 서버(admin SDK)가 읽어 발송한다. 클라이언트는 자기 토큰만 저장·삭제
+      match /fcmTokens/{tokenId} {
+        allow create, update: if isAuthenticated() && request.auth.uid == userId
+          && request.resource.data.keys().hasOnly(['token', 'userAgent', 'updated_at'])
+          && request.resource.data.token == tokenId;
+        // 정지·탈퇴 직후 차단 화면·로그아웃에서도 정리할 수 있게 delete 는 로그인만 확인
+        allow delete: if isSignedIn() && request.auth.uid == userId;
+        allow read: if false;
+      }
+      
       // [FINAL PATCH] Perfect Create Validation -> ALL CREATIONS ARE NOW HANDLED BY ADMIN SDK API
       allow create, delete: if false;
       

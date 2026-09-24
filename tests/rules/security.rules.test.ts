@@ -7,6 +7,7 @@ import {
   assertSucceeds,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
+import firebase from 'firebase/compat/app';
 
 export async function setupRulesTestEnvironment(): Promise<RulesTestEnvironment> {
   const [envHost, envPort] = (process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080').split(':');
@@ -643,6 +644,135 @@ describe('SEC-2 Firestore Security Rules', () => {
         db.collection('payments').where('company_code', '==', 'COMPANY_C').get()
       );
       expect(snapshot.empty).toBe(true);
+    });
+  });
+
+  describe('FCM Tokens Access Control', () => {
+    it('정상: 자기 fcmTokens/tokA 에 { token: "tokA", userAgent: "x", updated_at: serverTimestamp() } set(merge)', async () => {
+      const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+      await assertSucceeds(
+        db.collection('Users').doc('staff_a').collection('fcmTokens').doc('tokA').set(
+          {
+            token: 'tokA',
+            userAgent: 'x',
+            updated_at: firebase.firestore.FieldValue.serverTimestamp(),
+          },
+          { merge: true }
+        )
+      );
+    });
+
+    it('정상: 자기 토큰 delete', async () => {
+      await testEnv.withSecurityRulesDisabled(async (context) => {
+        await context.firestore().collection('Users').doc('staff_a').collection('fcmTokens').doc('tokA').set({
+          token: 'tokA',
+          userAgent: 'x',
+          updated_at: Date.now(),
+        });
+      });
+      const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+      await assertSucceeds(
+        db.collection('Users').doc('staff_a').collection('fcmTokens').doc('tokA').delete()
+      );
+    });
+
+    it('정상: 정지(is_blocked) 사용자의 자기 토큰 delete', async () => {
+      await testEnv.withSecurityRulesDisabled(async (context) => {
+        await context.firestore().collection('Users').doc('blocked_user').collection('fcmTokens').doc('tokBlocked').set({
+          token: 'tokBlocked',
+          userAgent: 'x',
+          updated_at: Date.now(),
+        });
+      });
+      const db = testEnv.authenticatedContext('blocked_user', { email: 'blocked@cobil.com' }).firestore();
+      await assertSucceeds(
+        db.collection('Users').doc('blocked_user').collection('fcmTokens').doc('tokBlocked').delete()
+      );
+    });
+
+    it('거부: 남의 uid fcmTokens 쓰기', async () => {
+      const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+      await assertFails(
+        db.collection('Users').doc('user_a_target').collection('fcmTokens').doc('tokA').set(
+          {
+            token: 'tokA',
+            userAgent: 'x',
+            updated_at: firebase.firestore.FieldValue.serverTimestamp(),
+          },
+          { merge: true }
+        )
+      );
+    });
+
+    it('거부: 문서 ID 와 다른 token 값', async () => {
+      const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+      await assertFails(
+        db.collection('Users').doc('staff_a').collection('fcmTokens').doc('tokA').set(
+          {
+            token: 'different_token',
+            userAgent: 'x',
+            updated_at: firebase.firestore.FieldValue.serverTimestamp(),
+          },
+          { merge: true }
+        )
+      );
+    });
+
+    it('거부: 허용 밖 필드(uid) 포함', async () => {
+      const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+      await assertFails(
+        db.collection('Users').doc('staff_a').collection('fcmTokens').doc('tokA').set(
+          {
+            token: 'tokA',
+            userAgent: 'x',
+            updated_at: firebase.firestore.FieldValue.serverTimestamp(),
+            uid: 'staff_a',
+          },
+          { merge: true }
+        )
+      );
+    });
+
+    it('거부: 정지 사용자의 자기 토큰 create', async () => {
+      const db = testEnv.authenticatedContext('blocked_user', { email: 'blocked@cobil.com' }).firestore();
+      await assertFails(
+        db.collection('Users').doc('blocked_user').collection('fcmTokens').doc('tokBlockedNew').set(
+          {
+            token: 'tokBlockedNew',
+            userAgent: 'x',
+            updated_at: firebase.firestore.FieldValue.serverTimestamp(),
+          },
+          { merge: true }
+        )
+      );
+    });
+
+    it('거부: 자기 토큰 read', async () => {
+      await testEnv.withSecurityRulesDisabled(async (context) => {
+        await context.firestore().collection('Users').doc('staff_a').collection('fcmTokens').doc('tokA').set({
+          token: 'tokA',
+          userAgent: 'x',
+          updated_at: Date.now(),
+        });
+      });
+      const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+      await assertFails(
+        db.collection('Users').doc('staff_a').collection('fcmTokens').doc('tokA').get()
+      );
+    });
+
+    it('거부: 비로그인 쓰기', async () => {
+      const db = testEnv.unauthenticatedContext().firestore();
+      await assertFails(
+        db.collection('Users').doc('staff_a').collection('fcmTokens').doc('tokA').set(
+          {
+            token: 'tokA',
+            userAgent: 'x',
+            updated_at: firebase.firestore.FieldValue.serverTimestamp(),
+          },
+          { merge: true }
+        )
+      );
     });
   });
 });
