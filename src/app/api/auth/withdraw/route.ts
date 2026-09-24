@@ -15,12 +15,36 @@ export async function POST(req: NextRequest) {
     }
     const user_id = authResult.uid;
 
+    const userDoc = await adminDb.collection("Users").doc(user_id).get();
+    const userData = userDoc.data() || authResult.userData;
+
+    if (userData?.company_code) {
+      const companyDoc = await adminDb.collection("Companies").doc(userData.company_code).get();
+      if (companyDoc.exists) {
+        const companyData = companyDoc.data();
+        const isMaster =
+          userData.role === "master" ||
+          companyData?.master_uid === user_id ||
+          companyData?.owner_uid === user_id ||
+          companyData?.owner_id === user_id;
+        const isClosed =
+          companyData?.status === "DELETED" || Boolean(companyData?.deleted_at);
+
+        if (isMaster && !isClosed) {
+          return NextResponse.json(
+            { error: "먼저 회사 폐업 또는 대표 이양을 진행해주세요." },
+            { status: 409 }
+          );
+        }
+      }
+    }
+
     // 1단계: Firestore 원자적 트랜잭션 (소프트 딜리트 + 감사 적재)
     await adminDb.runTransaction(async (transaction) => {
       const userRef = adminDb.collection("Users").doc(user_id);
-      const userDoc = await transaction.get(userRef);
+      const userSnap = await transaction.get(userRef);
 
-      if (userDoc.exists) {
+      if (userSnap.exists) {
         transaction.update(userRef, {
           status: "WITHDRAWN",
           is_withdrawn: true,

@@ -6,6 +6,7 @@ import { apiError } from "@/lib/apiErrorResponse";
 import { checkRateLimit } from "@/lib/rateLimit";
 import { encryptMfaSecret } from "@/lib/mfaSecretCrypto";
 import { generateBackupCodes, hashBackupCode } from "@/lib/mfaBackupCodes";
+import { verifyCurrentMfaCode } from "@/lib/mfaCurrentCode";
 
 export async function POST(req: NextRequest) {
   try {
@@ -25,8 +26,29 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const adminDb = getAdminDb();
+    const userDoc = await adminDb.collection("Users").doc(authResult.uid).get();
+    const userData = userDoc.data();
+    const isAlreadyEnrolled = userData?.mfa_enabled === true;
+
     const body = await req.json().catch(() => ({}));
-    const { secret, code } = body;
+    const { secret, code, current_code } = body;
+
+    if (isAlreadyEnrolled) {
+      if (!current_code || typeof current_code !== "string" || current_code.trim().length === 0) {
+        return NextResponse.json(
+          { success: false, message: "기존 2차인증 코드를 입력해주세요." },
+          { status: 400 }
+        );
+      }
+      const isCurrentValid = await verifyCurrentMfaCode(adminDb, authResult.uid, current_code.trim());
+      if (!isCurrentValid) {
+        return NextResponse.json(
+          { success: false, message: "현재 인증 코드가 올바르지 않습니다." },
+          { status: 400 }
+        );
+      }
+    }
 
     if (!secret || typeof secret !== "string") {
       return NextResponse.json(
@@ -54,7 +76,6 @@ export async function POST(req: NextRequest) {
     const backupCodes = generateBackupCodes();
     const backupCodeHashes = backupCodes.map(hashBackupCode);
 
-    const adminDb = getAdminDb();
     await adminDb.collection("Users").doc(authResult.uid).set(
       {
         mfa_enabled: true,

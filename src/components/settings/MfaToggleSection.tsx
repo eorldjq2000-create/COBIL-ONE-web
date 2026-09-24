@@ -40,6 +40,11 @@ export default function MfaToggleSection({ appUser }: MfaToggleSectionProps) {
       return;
     }
 
+    const code = window.prompt(t("현재 OTP 6자리 또는 백업 코드를 입력해주세요."));
+    if (!code || !code.trim()) {
+      return;
+    }
+
     setLoading(true);
     try {
       const idToken = await user.getIdToken();
@@ -49,6 +54,7 @@ export default function MfaToggleSection({ appUser }: MfaToggleSectionProps) {
           "Content-Type": "application/json",
           Authorization: `Bearer ${idToken}`,
         },
+        body: JSON.stringify({ code: code.trim() }),
       });
 
       const data = await res.json();

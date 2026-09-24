@@ -3,6 +3,8 @@ import { verifyUser } from "@/lib/api-auth";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { RankWeight, RankType } from "@/constants/rankWeight";
 import { apiError } from "@/lib/apiErrorResponse";
+import { checkRateLimit } from "@/lib/rateLimit";
+import { verifyCurrentMfaCode } from "@/lib/mfaCurrentCode";
 
 export async function POST(req: NextRequest) {
   try {
@@ -11,6 +13,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: authResult.error || "Unauthorized" },
         { status: authResult.status || 401 }
+      );
+    }
+
+    const rateLimit = await checkRateLimit(`mfa_unenroll_${authResult.uid}`, 5, 900);
+    if (!rateLimit.success) {
+      return NextResponse.json(
+        { error: "너무 많은 인증 시도가 있었습니다. 15분 후 다시 시도해주세요." },
+        { status: 429 }
       );
     }
 
@@ -36,11 +46,36 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const body = await req.json().catch(() => ({}));
+    const { code } = body;
+
+    if (!code || typeof code !== "string" || code.trim().length === 0) {
+      return NextResponse.json(
+        { success: false, message: "인증 코드를 입력해주세요." },
+        { status: 400 }
+      );
+    }
+
+    const isCurrentValid = await verifyCurrentMfaCode(adminDb, authResult.uid, code.trim());
+    if (!isCurrentValid) {
+      return NextResponse.json(
+        { success: false, message: "인증 코드가 올바르지 않거나 만료되었습니다." },
+        { status: 400 }
+      );
+    }
+
     await adminDb.collection("Users").doc(authResult.uid).update({
       mfa_enabled: false,
       mfa_secret: null,
       mfa_enrolled_at: null,
     });
+
+    await adminDb
+      .collection("Users")
+      .doc(authResult.uid)
+      .collection("Private")
+      .doc("security")
+      .set({ mfa_backup_code_hashes: [] }, { merge: true });
 
     return NextResponse.json(
       {

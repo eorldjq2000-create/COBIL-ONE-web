@@ -4,6 +4,7 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { useAuth } from "@/contexts/AuthContext"
 import { useRouter } from "next/navigation"
+import { apiFetch } from "@/lib/apiClient"
 
 export function useCompanyManagement() {
   const { appUser } = useAuth()
@@ -23,9 +24,8 @@ export function useCompanyManagement() {
     setIsDeleting(true)
 
     try {
-      const res = await fetch('/api/auth/leave-company', {
+      const res = await apiFetch('/api/auth/leave-company', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
       })
 
       const data = await res.json()

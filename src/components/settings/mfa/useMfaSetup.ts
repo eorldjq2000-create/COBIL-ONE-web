@@ -89,13 +89,27 @@ export function useMfaSetup(isOpen: boolean, isReauthRequired: boolean, onClose?
     if (!user || !secretKey) return;
     if (verificationCode.trim().length !== 6) return toast.error(t("6자리 인증 코드를 올바르게 입력해주세요."));
 
+    let currentCodeToSend: string | undefined = undefined;
+    if (isReauthRequired) {
+      const input = window.prompt(t("보안키 재설정을 위해 현재 OTP 6자리 또는 백업 코드를 입력해주세요."));
+      if (!input || !input.trim()) {
+        toast.error(t("현재 인증 코드가 필요합니다."));
+        return;
+      }
+      currentCodeToSend = input.trim();
+    }
+
     setLoading(true);
     try {
       const idToken = await user.getIdToken();
       const res = await fetch("/api/auth/mfa/verify-and-enroll", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
-        body: JSON.stringify({ secret: secretKey, code: verificationCode.trim() }),
+        body: JSON.stringify({
+          secret: secretKey,
+          code: verificationCode.trim(),
+          ...(currentCodeToSend ? { current_code: currentCodeToSend } : {}),
+        }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.message || data.error || t("2차인증 등록 실패"));

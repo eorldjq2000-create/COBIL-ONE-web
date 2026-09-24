@@ -163,7 +163,7 @@ describe('SEC-AUTH-5: Sales, SCM, Settings, System, Trade Auth Wiring Assertions
       expect(mockDocUpdate).not.toHaveBeenCalled();
     });
 
-    it('returns 202 and performs backup write when user is authenticated admin/master', async () => {
+    it('returns 501 and performs 0 writes when user is authenticated admin/master (backup unavailable)', async () => {
       mockVerifyUser.mockResolvedValue({
         uid: 'admin_uid_1',
         userData: { company_code: 'COMP_A', role: 'admin', user_name: '관리자' },
@@ -177,10 +177,10 @@ describe('SEC-AUTH-5: Sales, SCM, Settings, System, Trade Auth Wiring Assertions
       });
 
       const res = await postSettingsBackups(req);
-      expect(res.status).toBe(202);
+      expect(res.status).toBe(501);
       const data = await res.json();
-      expect(data.status).toBe('PROCESSING');
-      expect(mockDocSet).toHaveBeenCalledTimes(1);
+      expect(data.error).toBe('BACKUP_NOT_AVAILABLE');
+      expect(mockDocSet).not.toHaveBeenCalled();
     });
   });
 });

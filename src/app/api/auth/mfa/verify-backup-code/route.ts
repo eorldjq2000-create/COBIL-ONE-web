@@ -34,36 +34,45 @@ export async function POST(req: NextRequest) {
     }
 
     const adminDb = getAdminDb();
-    const secDocRef = adminDb.collection("Users").doc(authResult.uid).collection("Private").doc("security");
-    const secDoc = await secDocRef.get();
+    const result = await adminDb.runTransaction(async (transaction) => {
+      const secDocRef = adminDb.collection("Users").doc(authResult.uid).collection("Private").doc("security");
+      const secDoc = await transaction.get(secDocRef);
 
-    if (!secDoc.exists) {
+      if (!secDoc.exists) {
+        return { success: false };
+      }
+
+      const backupCodeHashes: string[] = secDoc.data()?.mfa_backup_code_hashes || [];
+      const inputHash = hashBackupCode(code);
+
+      const index = backupCodeHashes.indexOf(inputHash);
+      if (index === -1) {
+        return { success: false };
+      }
+
+      // Remove used hash (one-time use) atomically
+      const updatedHashes = [...backupCodeHashes];
+      updatedHashes.splice(index, 1);
+      transaction.set(secDocRef, { mfa_backup_code_hashes: updatedHashes }, { merge: true });
+
+      return {
+        success: true,
+        remainingCodesCount: updatedHashes.length,
+      };
+    });
+
+    if (!result.success) {
       return NextResponse.json(
         { success: false, message: "유효하지 않거나 이미 사용된 코드입니다." },
         { status: 400 }
       );
     }
-
-    const backupCodeHashes: string[] = secDoc.data()?.mfa_backup_code_hashes || [];
-    const inputHash = hashBackupCode(code);
-
-    const index = backupCodeHashes.indexOf(inputHash);
-    if (index === -1) {
-      return NextResponse.json(
-        { success: false, message: "유효하지 않거나 이미 사용된 코드입니다." },
-        { status: 400 }
-      );
-    }
-
-    // Remove used hash (one-time use)
-    backupCodeHashes.splice(index, 1);
-    await secDocRef.set({ mfa_backup_code_hashes: backupCodeHashes }, { merge: true });
 
     return NextResponse.json(
       {
         success: true,
         verified: true,
-        remainingCodesCount: backupCodeHashes.length,
+        remainingCodesCount: result.remainingCodesCount,
         message: "백업 코드로 인증되었습니다.",
       },
       { status: 200 }
