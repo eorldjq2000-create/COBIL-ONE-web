@@ -3,6 +3,7 @@
 import React from "react";
 import { Coins } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { expenseHealth } from "./financeCardCopy";
 
 interface ExpenseRiskCardProps {
   totalExpense: number;
@@ -11,6 +12,7 @@ interface ExpenseRiskCardProps {
 
 export function ExpenseRiskCard({ totalExpense, fixedExpense }: ExpenseRiskCardProps) {
   const { t, formatCurrency } = useLanguage();
+  const health = expenseHealth(totalExpense, fixedExpense);
 
   return (
     <div className="md:col-span-6 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-3xl p-6 shadow-sm flex flex-col justify-between min-h-[280px]">
@@ -43,14 +45,38 @@ export function ExpenseRiskCard({ totalExpense, fixedExpense }: ExpenseRiskCardP
             </span>
           </div>
 
-          <div className="flex items-center justify-between p-3 bg-emerald-50/60 dark:bg-emerald-950/30 rounded-2xl border border-emerald-100 dark:border-emerald-900/40">
-            <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
-              {t("fin.financialHealthStatus") || "재무 건전성 평가"}
-            </span>
-            <span className="text-xs font-extrabold px-2.5 py-1 bg-emerald-600 text-white rounded-full">
-              {t("fin.statusHealthy") || "양호 (Stable)"}
-            </span>
-          </div>
+          {health === "healthy" && (
+            <div className="flex items-center justify-between p-3 bg-emerald-50/60 dark:bg-emerald-950/30 rounded-2xl border border-emerald-100 dark:border-emerald-900/40">
+              <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                {t("fin.financialHealthStatus") || "재무 건전성 평가"}
+              </span>
+              <span className="text-xs font-extrabold px-2.5 py-1 bg-emerald-600 text-white rounded-full">
+                {t("fin.statusHealthy") || "양호 (Stable)"}
+              </span>
+            </div>
+          )}
+
+          {health === "warning" && (
+            <div className="flex items-center justify-between p-3 bg-amber-50/60 dark:bg-amber-950/30 rounded-2xl border border-amber-100 dark:border-amber-900/40">
+              <span className="text-xs font-bold text-amber-700 dark:text-amber-300">
+                {t("fin.financialHealthStatus") || "재무 건전성 평가"}
+              </span>
+              <span className="text-xs font-extrabold px-2.5 py-1 bg-amber-600 text-white rounded-full">
+                {t("fin.statusWarning") || "주의 (Warning)"}
+              </span>
+            </div>
+          )}
+
+          {health === "critical" && (
+            <div className="flex items-center justify-between p-3 bg-rose-50/60 dark:bg-rose-950/30 rounded-2xl border border-rose-100 dark:border-rose-900/40">
+              <span className="text-xs font-bold text-rose-700 dark:text-rose-300">
+                {t("fin.financialHealthStatus") || "재무 건전성 평가"}
+              </span>
+              <span className="text-xs font-extrabold px-2.5 py-1 bg-rose-600 text-white rounded-full">
+                {t("fin.statusCritical") || "위험 (Critical)"}
+              </span>
+            </div>
+          )}
         </div>
       </div>
     </div>

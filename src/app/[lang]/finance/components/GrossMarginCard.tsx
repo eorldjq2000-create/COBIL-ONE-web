@@ -4,6 +4,7 @@ import React from "react";
 import { PieChart } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { marginVerdict } from "./financeCardCopy";
 
 const ResponsiveLineChart = dynamic(
   () =>
@@ -48,6 +49,8 @@ interface GrossMarginCardProps {
 
 export function GrossMarginCard({ marginData }: GrossMarginCardProps) {
   const { t } = useLanguage();
+  const numericMargins = marginData.map((d) => (typeof d === "number" ? d : d?.margin ?? 0));
+  const verdict = marginVerdict(numericMargins);
 
   return (
     <div className="md:col-span-4 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-3xl p-8 shadow-sm flex flex-col justify-between min-h-[280px]">
@@ -68,7 +71,11 @@ export function GrossMarginCard({ marginData }: GrossMarginCardProps) {
             </span>
           </div>
           <div className="flex items-center gap-1.5 text-neutral-500 font-bold text-xs">
-            <span>{t("fin.aboveAvg") || "업계 평균(35%) 상회"}</span>
+            <span>
+              {verdict === "above"
+                ? t("fin.aboveAvg") || "업계 평균(35%) 상회"
+                : t("fin.belowAvg") || "업계 평균(35%) 하회"}
+            </span>
           </div>
         </div>
       </div>

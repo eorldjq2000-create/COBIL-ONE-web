@@ -54,7 +54,7 @@ export default function SalesCopilotSection({ salesOrders, clientReceivables, br
     <div className="bg-[#111] border border-neutral-800 rounded-2xl p-5 w-full shadow-lg h-full">
       <h3 className="font-bold text-sm text-white flex items-center gap-2 mb-4">
         <Sparkles className="w-4 h-4 text-indigo-400" />
-        {t('AI 영업 코파일럿 제안')}</h3>
+        {t('영업 인사이트 제안')}</h3>
       <ul className="space-y-3">
         {insights.map((insight, idx) => (
           <li key={idx} className="text-xs text-neutral-300 leading-relaxed font-medium">
