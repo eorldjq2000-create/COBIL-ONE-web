@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
     const pricingConfig = pricingDocSnap.exists ? (pricingDocSnap.data() as Record<string, any>) : {};
     const companyData = companySnap.exists ? (companySnap.data() || {}) : {};
 
-    const rawCredits = companyData.serviceCredits ?? (userData as any).serviceCredits ?? 0;
+    const rawCredits = companyData.serviceCredits ?? 0;
 
     const modules = Object.entries(MODULE_DEFAULTS).map(([id, def]) => {
       const unitPrice = (pricingConfig[def.priceKey] ?? def.price) * (1 - (pricingConfig[def.discountKey] ?? 0) / 100);

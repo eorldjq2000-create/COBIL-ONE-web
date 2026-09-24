@@ -15,9 +15,7 @@ const postReq = (body: any) =>
   });
 
 describe('POST /api/portone/prepare-subscription', () => {
-  let pendingDocsMap: Map<string, any>;
-  let mockCreate: any, mockSet: any, mockUpdate: any, mockPricingGet: any, mockCompanyGet: any;
-  let capturedDocIds: string[];
+  let pendingDocsMap: Map<string, any>, mockCreate: any, mockSet: any, mockUpdate: any, mockPricingGet: any, mockCompanyGet: any, capturedDocIds: string[];
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -26,14 +24,8 @@ describe('POST /api/portone/prepare-subscription', () => {
     mockCreate = vi.fn();
     mockSet = vi.fn().mockResolvedValue(undefined);
     mockUpdate = vi.fn().mockResolvedValue(undefined);
-    mocks.verifyUser.mockResolvedValue({
-      uid: 'user_master_123',
-      userData: { company_code: 'AUTH_COMPANY', role: 'master' },
-    });
-    mockPricingGet = vi.fn().mockResolvedValue({
-      exists: true,
-      data: () => ({ priceCore: 10000, discountCore: 0, priceScm: 20000, discountScm: 0 }),
-    });
+    mocks.verifyUser.mockResolvedValue({ uid: 'user_master_123', userData: { company_code: 'AUTH_COMPANY', role: 'master' } });
+    mockPricingGet = vi.fn().mockResolvedValue({ exists: true, data: () => ({ priceCore: 10000, discountCore: 0, priceScm: 20000, discountScm: 0 }) });
     mockCompanyGet = vi.fn().mockResolvedValue({ exists: true, data: () => ({ serviceCredits: 0 }) });
 
     mocks.getAdminDb.mockReturnValue({
@@ -46,11 +38,7 @@ describe('POST /api/portone/prepare-subscription', () => {
             return {
               create: vi.fn(async (data: any) => {
                 mockCreate(data);
-                if (pendingDocsMap.has(id)) {
-                  const err: any = new Error('Document already exists');
-                  err.code = 6;
-                  throw err;
-                }
+                if (pendingDocsMap.has(id)) { const err: any = new Error('Document already exists'); err.code = 6; throw err; }
                 pendingDocsMap.set(id, { ...data });
               }),
               set: mockSet,
@@ -85,16 +73,12 @@ describe('POST /api/portone/prepare-subscription', () => {
   it('3. 본문에 amount: 1 및 client paymentId 를 넣어 보냄 -> 저장된 docId가 subscription_ 서버 생성값, amount가 서버 계산값', async () => {
     const res = await POST(postReq({ selectedModules: { core: true }, amount: 1, paymentId: 'evil_other_company_order' }));
     const json = await res.json();
-    expect(res.status).toBe(200);
-    expect(json.success).toBe(true);
+    expect(res.status).toBe(200); expect(json.success).toBe(true);
     expect(mockCreate).toHaveBeenCalledTimes(1);
-
     const capturedId = capturedDocIds[0];
-    expect(capturedId).toMatch(/^subscription_/);
-    expect(capturedId).not.toBe('evil_other_company_order');
+    expect(capturedId).toMatch(/^subscription_/); expect(capturedId).not.toBe('evil_other_company_order');
     const saved = mockCreate.mock.calls[0][0];
-    expect(saved.paymentId).toBe(capturedId);
-    expect(saved.paymentId).toMatch(/^subscription_/);
+    expect(saved.paymentId).toBe(capturedId); expect(saved.paymentId).toMatch(/^subscription_/);
     expect(saved.paymentId).not.toBe('evil_other_company_order');
     expect(saved.amount).toBe(10000); expect(saved.amount).not.toBe(1);
     expect(saved.amount_source).toBe('server');
@@ -103,8 +87,7 @@ describe('POST /api/portone/prepare-subscription', () => {
 
   it('4. 본문에 남의 company_code 를 넣어 보냄 -> 저장된 company_code 가 토큰의 값', async () => {
     const res = await POST(postReq({ selectedModules: { core: true }, company_code: 'HACKER_COMPANY', uid: 'HACKER_UID' }));
-    expect(res.status).toBe(200);
-    expect(mockCreate).toHaveBeenCalledTimes(1);
+    expect(res.status).toBe(200); expect(mockCreate).toHaveBeenCalledTimes(1);
     const saved = mockCreate.mock.calls[0][0];
     expect(saved.company_code).toBe('AUTH_COMPANY'); expect(saved.company_code).not.toBe('HACKER_COMPANY');
     expect(saved.uid).toBe('user_master_123'); expect(saved.uid).not.toBe('HACKER_UID');
@@ -114,16 +97,12 @@ describe('POST /api/portone/prepare-subscription', () => {
   it('5. 정상 요청 -> PendingPayments 문서 1건 생성, amount_source === server', async () => {
     const res = await POST(postReq({ selectedModules: { core: true, scm: true } }));
     const json = await res.json();
-    expect(res.status).toBe(200);
-    expect(json.amount).toBe(30000);
+    expect(res.status).toBe(200); expect(json.amount).toBe(30000);
     expect(mockCreate).toHaveBeenCalledTimes(1);
     const saved = mockCreate.mock.calls[0][0];
-    expect(saved.type).toBe('subscription');
-    expect(saved.status).toBe('PENDING');
-    expect(saved.amount).toBe(30000);
-    expect(saved.amount_source).toBe('server');
-    expect(saved.credits_applied).toBe(0);
-    expect(pendingDocsMap.has(saved.paymentId)).toBe(true);
+    expect(saved.type).toBe('subscription'); expect(saved.status).toBe('PENDING');
+    expect(saved.amount).toBe(30000); expect(saved.amount_source).toBe('server');
+    expect(saved.credits_applied).toBe(0); expect(pendingDocsMap.has(saved.paymentId)).toBe(true);
     console.log('[Normal Check #5] Saved PendingPayments with amount:', saved.amount, 'amount_source:', saved.amount_source);
   });
 
@@ -143,8 +122,7 @@ describe('POST /api/portone/prepare-subscription', () => {
 
   it('7. 모듈 0개 선택 -> 400 + 쓰기 0회', async () => {
     const res = await POST(postReq({ selectedModules: {} }));
-    expect(res.status).toBe(400);
-    expect(mockCreate).toHaveBeenCalledTimes(0);
+    expect(res.status).toBe(400); expect(mockCreate).toHaveBeenCalledTimes(0);
     expect(mockSet).toHaveBeenCalledTimes(0); expect(mockUpdate).toHaveBeenCalledTimes(0);
     console.log('[Side-effect Check #7] 400 Bad Request -> mockCreate: 0, mockSet: 0, mockUpdate: 0');
   });
@@ -164,11 +142,9 @@ describe('POST /api/portone/prepare-subscription', () => {
     const resPartial = await POST(postReq({ selectedModules: { core: true } }));
     expect(resPartial.status).toBe(200);
     const jsonPartial = await resPartial.json();
-    expect(jsonPartial.amount).toBe(7000);
-    expect(mockCreate).toHaveBeenCalledTimes(1);
+    expect(jsonPartial.amount).toBe(7000); expect(mockCreate).toHaveBeenCalledTimes(1);
     const savedPartial = mockCreate.mock.calls[0][0];
-    expect(savedPartial.amount).toBe(7000);
-    expect(savedPartial.credits_applied).toBe(3000);
+    expect(savedPartial.amount).toBe(7000); expect(savedPartial.credits_applied).toBe(3000);
     console.log('[Credit Check #9a] Partial credits 3000.5 -> 3000 normalized: Base 10,000 - 3,000 = Saved/Response', savedPartial.amount);
 
     mockCompanyGet.mockResolvedValueOnce({ exists: true, data: () => ({ serviceCredits: 50000 }) });
@@ -190,5 +166,29 @@ describe('POST /api/portone/prepare-subscription', () => {
     expect(mockCreate).toHaveBeenCalledTimes(0);
     expect(mockSet).toHaveBeenCalledTimes(0); expect(mockUpdate).toHaveBeenCalledTimes(0);
     console.log('[Invalid Check #10] 400 Bad Request (INVALID_PRICE) -> mockCreate: 0, mockSet: 0, mockUpdate: 0');
+  });
+
+  it('11. 회사 문서엔 serviceCredits 없음 + 사용자 데이터에 serviceCredits 9,999,999 -> 크레딧 0 으로 계산(저장·응답 amount 가 크레딧 미적용 금액과 같음, Use pay-with-credits 400 이 아님)', async () => {
+    mockCompanyGet.mockResolvedValueOnce({ exists: true, data: () => ({}) });
+    mocks.verifyUser.mockResolvedValueOnce({ uid: 'user_master_123', userData: { company_code: 'AUTH_COMPANY', role: 'master', serviceCredits: 9999999 } });
+    const res = await POST(postReq({ selectedModules: { core: true } }));
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.amount).toBe(10000); expect(mockCreate).toHaveBeenCalledTimes(1);
+    const saved = mockCreate.mock.calls[0][0];
+    expect(saved.amount).toBe(10000); expect(saved.credits_applied).toBe(0);
+    console.log('[Credit Fallback Check #11] User has 9,999,999 credits, Company has none -> rawCredits: 0, finalPrice: 10000 (not 400 Use pay-with-credits)');
+  });
+
+  it('12. 회사 문서에 serviceCredits 3000 + 사용자 데이터에 9,999,999 -> 3000 만 차감된 금액', async () => {
+    mockCompanyGet.mockResolvedValueOnce({ exists: true, data: () => ({ serviceCredits: 3000 }) });
+    mocks.verifyUser.mockResolvedValueOnce({ uid: 'user_master_123', userData: { company_code: 'AUTH_COMPANY', role: 'master', serviceCredits: 9999999 } });
+    const res = await POST(postReq({ selectedModules: { core: true } }));
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.amount).toBe(7000); expect(mockCreate).toHaveBeenCalledTimes(1);
+    const saved = mockCreate.mock.calls[0][0];
+    expect(saved.amount).toBe(7000); expect(saved.credits_applied).toBe(3000);
+    console.log('[Credit Single-Source Check #12] User has 9,999,999 credits, Company has 3000 -> only 3000 deducted, finalPrice: 7000');
   });
 });
