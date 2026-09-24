@@ -272,6 +272,30 @@ export async function seedRulesTestData(testEnv: RulesTestEnvironment): Promise<
       email: 'hong@cobil.com',
       company_code: 'COMPANY_A',
     });
+
+    // 창고 관리 권한 직원 (canManageWarehouse)
+    await db.collection('Users').doc('warehouse_staff_a').set({
+      role: 'staff',
+      company_code: 'COMPANY_A',
+      email: 'warehouse_staff_a@cobil.com',
+      custom_permissions: { canManageWarehouse: true },
+    });
+
+    // 회의 시드 (meeting_1)
+    await db.collection('Companies').doc('COMPANY_A').collection('Meetings').doc('meeting_1').set({
+      title: '주간 전략 회의',
+      company_code: 'COMPANY_A',
+      host_uid: 'master_a',
+    });
+
+    // staff_a 모바일 알림 시드 (notif_1)
+    await db.collection('Users').doc('staff_a').collection('Notifications').doc('notif_1').set({
+      type: 'dlq_alert',
+      title: '오프라인 전표 등록 실패',
+      message: '권한 문제 또는 에러로 기안이 취소되었습니다.',
+      is_read: false,
+      status: 'unread',
+    });
   });
 }
 
@@ -993,5 +1017,163 @@ describe('SEC-2 Firestore Security Rules', () => {
       );
     });
   });
+
+  describe('기능 전수검사(2026-09-25) 저장 실패 4곳 규칙 검증', () => {
+    describe('1. 창고 (Inventory_Lists)', () => {
+      it('허용: canManageWarehouse 직원이 {company_code, list_name, branch_id} create', async () => {
+        const db = testEnv.authenticatedContext('warehouse_staff_a', { email: 'warehouse_staff_a@cobil.com' }).firestore();
+        await assertSucceeds(
+          db.collection('Companies').doc('COMPANY_A').collection('Inventory_Lists').doc('list_new').set({
+            company_code: 'COMPANY_A',
+            list_name: '신규 자재창고',
+            branch_id: 'HQ',
+          })
+        );
+      });
+
+      it('거부: 이름 없음 (name도 list_name도 없음) create', async () => {
+        const db = testEnv.authenticatedContext('warehouse_staff_a', { email: 'warehouse_staff_a@cobil.com' }).firestore();
+        await assertFails(
+          db.collection('Companies').doc('COMPANY_A').collection('Inventory_Lists').doc('list_no_name').set({
+            company_code: 'COMPANY_A',
+            branch_id: 'HQ',
+          })
+        );
+      });
+
+      it('거부: 다른 회사 company_code create', async () => {
+        const db = testEnv.authenticatedContext('warehouse_staff_a', { email: 'warehouse_staff_a@cobil.com' }).firestore();
+        await assertFails(
+          db.collection('Companies').doc('COMPANY_A').collection('Inventory_Lists').doc('list_wrong_comp').set({
+            company_code: 'COMPANY_B',
+            list_name: '타사 창고',
+            branch_id: 'HQ',
+          })
+        );
+      });
+
+      it('거부: 권한 없는 직원 (canManageWarehouse 없음) create', async () => {
+        const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+        await assertFails(
+          db.collection('Companies').doc('COMPANY_A').collection('Inventory_Lists').doc('list_unauthorized').set({
+            company_code: 'COMPANY_A',
+            list_name: '무권한 창고',
+            branch_id: 'HQ',
+          })
+        );
+      });
+    });
+
+    describe('2. 재고 폴더 (Inventory_Folders)', () => {
+      it('허용: 새 payload {folder_name, order, company_code, branch_id, created_at} create', async () => {
+        const db = testEnv.authenticatedContext('warehouse_staff_a', { email: 'warehouse_staff_a@cobil.com' }).firestore();
+        await assertSucceeds(
+          db.collection('Companies').doc('COMPANY_A').collection('Inventory_Folders').doc('folder_new').set({
+            folder_name: '원자재 폴더',
+            order: 0,
+            company_code: 'COMPANY_A',
+            branch_id: 'HQ',
+            created_at: firebase.firestore.FieldValue.serverTimestamp(),
+          })
+        );
+      });
+
+      it('거부: company_code 없음 create', async () => {
+        const db = testEnv.authenticatedContext('warehouse_staff_a', { email: 'warehouse_staff_a@cobil.com' }).firestore();
+        await assertFails(
+          db.collection('Companies').doc('COMPANY_A').collection('Inventory_Folders').doc('folder_no_company').set({
+            folder_name: '회사코드 없는 폴더',
+            order: 0,
+            created_at: firebase.firestore.FieldValue.serverTimestamp(),
+          })
+        );
+      });
+    });
+
+    describe('3. 회의 채팅 (Meetings/{id}/Messages)', () => {
+      it('허용: 본인 text 메시지 create', async () => {
+        const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+        await assertSucceeds(
+          db.collection('Companies').doc('COMPANY_A').collection('Meetings').doc('meeting_1').collection('Messages').doc('msg_text').set({
+            text: '안녕하세요, 회의 참석했습니다.',
+            sender_id: 'staff_a',
+            sender_name: '직원A',
+            created_at: firebase.firestore.FieldValue.serverTimestamp(),
+          })
+        );
+      });
+
+      it('거부: sender_id 가 남인 메시지 create', async () => {
+        const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+        await assertFails(
+          db.collection('Companies').doc('COMPANY_A').collection('Meetings').doc('meeting_1').collection('Messages').doc('msg_impersonate').set({
+            text: '사칭 메시지',
+            sender_id: 'master_a',
+            sender_name: '대표A',
+            created_at: firebase.firestore.FieldValue.serverTimestamp(),
+          })
+        );
+      });
+
+      it('허용: 이미지 메시지 create', async () => {
+        const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+        await assertSucceeds(
+          db.collection('Companies').doc('COMPANY_A').collection('Meetings').doc('meeting_1').collection('Messages').doc('msg_img').set({
+            text: '[이미지 업로드됨]',
+            image_url: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+            sender_id: 'staff_a',
+            sender_name: '직원A',
+            created_at: firebase.firestore.FieldValue.serverTimestamp(),
+          })
+        );
+      });
+
+      it('거부: 다른 회사 사용자가 회의 메시지 create', async () => {
+        const db = testEnv.authenticatedContext('master_b', { email: 'master_b@cobil.com' }).firestore();
+        await assertFails(
+          db.collection('Companies').doc('COMPANY_A').collection('Meetings').doc('meeting_1').collection('Messages').doc('msg_b').set({
+            text: '타사 침입 메시지',
+            sender_id: 'master_b',
+            created_at: firebase.firestore.FieldValue.serverTimestamp(),
+          })
+        );
+      });
+    });
+
+    describe('4. 모바일 알림함 (Users/{uid}/Notifications)', () => {
+      it('허용: 본인 알림 read', async () => {
+        const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+        await assertSucceeds(
+          db.collection('Users').doc('staff_a').collection('Notifications').doc('notif_1').get()
+        );
+      });
+
+      it('거부: 남의 알림 read', async () => {
+        const db = testEnv.authenticatedContext('master_b', { email: 'master_b@cobil.com' }).firestore();
+        await assertFails(
+          db.collection('Users').doc('staff_a').collection('Notifications').doc('notif_1').get()
+        );
+      });
+
+      it('허용: 본인 읽음 update', async () => {
+        const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+        await assertSucceeds(
+          db.collection('Users').doc('staff_a').collection('Notifications').doc('notif_1').update({
+            is_read: true,
+          })
+        );
+      });
+
+      it('거부: 본인 알림 title 변경 update', async () => {
+        const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+        await assertFails(
+          db.collection('Users').doc('staff_a').collection('Notifications').doc('notif_1').update({
+            title: '해킹된 알림 제목',
+          })
+        );
+      });
+    });
+  });
 });
+
 

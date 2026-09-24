@@ -74,11 +74,49 @@ service cloud.firestore {
     }
     
     function validateInventoryListSchema(data) {
-      return data.keys().hasAll(['name', 'company_code'])
-        && isValidString(data.name, 200)
+      return ('company_code' in data)
         && isValidString(data.company_code, 100)
-        && (!('branch_id' in data) || isValidString(data.branch_id, 100));
+        && (
+          (('name' in data) && isValidString(data.name, 200) && data.name.size() >= 1) ||
+          (('list_name' in data) && isValidString(data.list_name, 200) && data.list_name.size() >= 1)
+        )
+        && (!('branch_id' in data) || data.branch_id == null || isValidString(data.branch_id, 100));
     }
+
+    function validateInventoryFolderSchema(data) {
+      return data.keys().hasOnly(['folder_name', 'order', 'company_code', 'branch_id', 'created_at', 'updated_at'])
+        && data.keys().hasAll(['folder_name', 'company_code'])
+        && isValidString(data.folder_name, 200) && data.folder_name.size() >= 1
+        && isValidString(data.company_code, 100)
+        && (!('order' in data) || isValidNumber(data.order))
+        && (!('branch_id' in data) || data.branch_id == null || isValidString(data.branch_id, 100))
+        && (!('created_at' in data) || data.created_at is timestamp)
+        && (!('updated_at' in data) || data.updated_at is timestamp);
+    }
+
+    function validateMeetingMessageSchema(data) {
+      return data.keys().hasOnly(['text', 'sender_id', 'sender_name', 'created_at', 'image_url'])
+        && data.keys().hasAll(['text', 'sender_id'])
+        && isValidString(data.text, 2000) && data.text.size() >= 1
+        && data.sender_id == request.auth.uid
+        && (!('sender_name' in data) || data.sender_name == null || isValidString(data.sender_name, 100))
+        && (!('created_at' in data) || data.created_at is timestamp)
+        && (!('image_url' in data) || data.image_url is string);
+    }
+
+    function validateDlqNotificationSchema(data) {
+      return data.keys().hasOnly(['type', 'title', 'message', 'payload_data', 'collectionName', 'status', 'created_at', 'auto_restore_available'])
+        && data.keys().hasAll(['type', 'title', 'message'])
+        && isValidString(data.type, 100) && data.type.size() >= 1
+        && isValidString(data.title, 200) && data.title.size() >= 1
+        && isValidString(data.message, 2000)
+        && (!('status' in data) || isValidString(data.status, 50))
+        && (!('collectionName' in data) || isValidString(data.collectionName, 100))
+        && (!('created_at' in data) || data.created_at is timestamp)
+        && (!('auto_restore_available' in data) || data.auto_restore_available is bool)
+        && (!('payload_data' in data) || data.payload_data is map);
+    }
+
 
     // 🚀 [NEXT-GEN ARCHITECTURE] Custom Claims 기반 권한 검증 (DB Read 0회 - 점진적 마이그레이션용 뼈대)
     // 추후 서버 단에서 발행된 토큰의 claim 값을 우선 사용하여 get() 횟수를 획기적으로 줄입니다.
@@ -245,6 +283,15 @@ service cloud.firestore {
         allow read: if false;
       }
       
+      // [신설] 모바일 알림함 (Users/{userId}/Notifications)
+      match /Notifications/{notificationId} {
+        allow read, delete: if isSignedIn() && request.auth.uid == userId;
+        allow update: if isSignedIn() && request.auth.uid == userId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['is_read', 'read', 'read_at', 'status']);
+        allow create: if isSignedIn() && request.auth.uid == userId
+          && validateDlqNotificationSchema(request.resource.data);
+      }
+      
       // [FINAL PATCH] Perfect Create Validation -> ALL CREATIONS ARE NOW HANDLED BY ADMIN SDK API
       allow create, delete: if false;
       
@@ -348,12 +395,14 @@ service cloud.firestore {
         match /Messages/{messageId} {
           allow read: if isAuthenticated() && belongsToCompany(companyCode);
           allow create: if isAuthenticated() && belongsToCompany(companyCode) &&
-                        (request.resource.data.get('sender_uid', null) == request.auth.uid || request.resource.data.get('uid', null) == request.auth.uid) &&
-                        validateMessengerSchema(request.resource.data);
+                        validateMeetingMessageSchema(request.resource.data);
           // [FINAL PATCH] Sender Immutability Check
-          allow update, delete: if isAuthenticated() && belongsToCompany(companyCode) &&
-                                (resource.data.get('sender_uid', null) == request.auth.uid || resource.data.get('uid', null) == request.auth.uid) &&
-                                request.resource.data.get('sender_uid', resource.data.get('sender_uid', null)) == resource.data.get('sender_uid', null);
+          allow update: if isAuthenticated() && belongsToCompany(companyCode) &&
+                        (resource.data.get('sender_uid', null) == request.auth.uid || resource.data.get('sender_id', null) == request.auth.uid || resource.data.get('uid', null) == request.auth.uid) &&
+                        request.resource.data.get('sender_uid', resource.data.get('sender_uid', null)) == resource.data.get('sender_uid', null) &&
+                        request.resource.data.get('sender_id', resource.data.get('sender_id', null)) == resource.data.get('sender_id', null);
+          allow delete: if isAuthenticated() && belongsToCompany(companyCode) &&
+                        (resource.data.get('sender_uid', null) == request.auth.uid || resource.data.get('sender_id', null) == request.auth.uid || resource.data.get('uid', null) == request.auth.uid);
         }
       }
       
@@ -556,7 +605,7 @@ service cloud.firestore {
       // [신설] 재고폴더
       match /Inventory_Folders/{docId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));
-        allow create, update: if isAuthenticated() && belongsToCompany(companyCode) && canManageWarehouse() && request.resource.data.get('company_code', null) == getUserCompanyCode() && hasBranchAccess(request.resource.data.get('branch_id', null)) && validateInventoryListSchema(request.resource.data);
+        allow create, update: if isAuthenticated() && belongsToCompany(companyCode) && canManageWarehouse() && request.resource.data.get('company_code', null) == getUserCompanyCode() && hasBranchAccess(request.resource.data.get('branch_id', null)) && validateInventoryFolderSchema(request.resource.data);
       }
 
       // [신설] 협업 타스크 및 기타 컬렉션

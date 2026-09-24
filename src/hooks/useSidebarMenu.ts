@@ -89,6 +89,8 @@ export function useSidebarMenu(onClose: () => void) {
       await addDoc(collection(db, "Companies", auth.appUser.company_code, "Inventory_Folders"), {
         folder_name: ui.newFolderName.trim(),
         order: warehouse.folders.length,
+        company_code: auth.appUser.company_code,
+        branch_id: (auth.appUser as any).branch_id ?? auth.appUser.branch ?? null,
         created_at: serverTimestamp()
       })
       toast.success("새 폴더가 추가되었습니다.")
