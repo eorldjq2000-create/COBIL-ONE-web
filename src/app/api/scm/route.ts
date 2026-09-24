@@ -1,8 +1,7 @@
 import { apiError } from '@/lib/apiErrorResponse';
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
-import { verifyFirebaseIdToken } from "@/lib/verify-firebase-token";
-import { cookies } from "next/headers";
+import { verifyUser } from "@/lib/api-auth";
 import { handleScmAction } from "@/services/scm/scm.service";
 import { checkWritePermission } from "@/utils/permissions";
 import type { UserPermissions } from "@/contexts/AuthContext";
@@ -15,46 +14,26 @@ function normalizeAction(action: string): string {
   return actionMap[action] || action;
 }
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
-    const authHeader = request.headers.get("Authorization");
-    let token = authHeader?.startsWith("Bearer ") ? authHeader.split("Bearer ")[1] : undefined;
-    if (!token) {
-      const cookieStore = await cookies();
-      token = cookieStore.get("cobil_auth_token")?.value || cookieStore.get("session")?.value || cookieStore.get("session_token")?.value;
+    const auth = await verifyUser(request);
+    if (auth.error || !auth.uid || !auth.userData) {
+      return NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: auth.status || 401 });
     }
 
-    if (!token) {
-      return NextResponse.json({ error: "Unauthorized: Session token missing" }, { status: 401 });
-    }
-
-    const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "";
-    
-    let decodedToken;
-    try {
-      decodedToken = await verifyFirebaseIdToken(token, projectId);
-    } catch (e) {
-      return NextResponse.json({ error: "Invalid token" }, { status: 401 });
-    }
-
-    const uid = decodedToken.uid;
-    const adminDb = getAdminDb();
-
-    // 1. JWT 토큰 uid 기반 사용자 조회 및 회사 식별
-    const userDoc = await adminDb.collection("Users").doc(uid).get();
-    if (!userDoc.exists) {
-      return NextResponse.json({ error: "User not found" }, { status: 404 });
-    }
-    const userData = userDoc.data()!;
+    const uid = auth.uid;
+    const userData = auth.userData;
     const company_code = userData.company_code;
 
     if (!company_code) {
       return NextResponse.json({ error: "No company associated" }, { status: 400 });
     }
 
+    const adminDb = getAdminDb();
+
     // Backend Double RBAC Guard
     const userRole = userData.role || "staff";
-    const permissions = userData.custom_permissions || {};
+    const permissions = (userData.custom_permissions || {}) as UserPermissions;
     if (userRole !== "admin" && userRole !== "master" && permissions.canViewOrders === false) {
       return NextResponse.json({ error: "Access Denied: Insufficient SCM privileges." }, { status: 403 });
     }

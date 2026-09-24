@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 const mocks = vi.hoisted(() => ({
-  verifyFirebaseIdToken: vi.fn(),
+  verifyUser: vi.fn(),
   mockDocGet: vi.fn(),
   adminDb: {
     collection: vi.fn(),
@@ -10,8 +10,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/firebaseAdmin", () => ({ adminDb: mocks.adminDb }));
-vi.mock("@/lib/verify-firebase-token", () => ({
-  verifyFirebaseIdToken: mocks.verifyFirebaseIdToken,
+vi.mock("@/lib/api-auth", () => ({
+  verifyUser: mocks.verifyUser,
 }));
 
 import { GET } from "./route";
@@ -37,6 +37,8 @@ describe("GET /api/system/feature-toggles", () => {
   });
 
   it("rejects unauthorized requests without Authorization header (returns 401)", async () => {
+    mocks.verifyUser.mockResolvedValue({ error: "Unauthorized", status: 401 });
+
     const req = new NextRequest("http://localhost:3000/api/system/feature-toggles", {
       method: "GET",
     });
@@ -48,7 +50,7 @@ describe("GET /api/system/feature-toggles", () => {
   });
 
   it("rejects invalid Bearer token with 401", async () => {
-    mocks.verifyFirebaseIdToken.mockRejectedValue(new Error("Invalid token signature"));
+    mocks.verifyUser.mockResolvedValue({ error: "Unauthorized", status: 401 });
 
     const req = new NextRequest("http://localhost:3000/api/system/feature-toggles", {
       method: "GET",
@@ -62,7 +64,7 @@ describe("GET /api/system/feature-toggles", () => {
   });
 
   it("returns only taxInvoiceEnabled and cardEnabled without leaking sensitive raw API keys", async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: "caller-uid" });
+    mocks.verifyUser.mockResolvedValue({ uid: "caller-uid", userData: { company_code: "COMP-A" }, status: 200 });
 
     mocks.mockDocGet.mockResolvedValue({
       exists: true,
@@ -102,7 +104,7 @@ describe("GET /api/system/feature-toggles", () => {
   });
 
   it("returns fail-closed { taxInvoiceEnabled: false, cardEnabled: false } when document does not exist", async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: "caller-uid" });
+    mocks.verifyUser.mockResolvedValue({ uid: "caller-uid", userData: { company_code: "COMP-A" }, status: 200 });
     mocks.mockDocGet.mockResolvedValue({
       exists: false,
       data: () => undefined,
@@ -123,7 +125,7 @@ describe("GET /api/system/feature-toggles", () => {
   });
 
   it("returns fail-closed { taxInvoiceEnabled: false, cardEnabled: false } when document exists but fields are missing or undefined", async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: "caller-uid" });
+    mocks.verifyUser.mockResolvedValue({ uid: "caller-uid", userData: { company_code: "COMP-A" }, status: 200 });
     mocks.mockDocGet.mockResolvedValue({
       exists: true,
       data: () => ({}),
@@ -144,7 +146,7 @@ describe("GET /api/system/feature-toggles", () => {
   });
 
   it("returns 500 error when firestore read fails (distinguishing read failure from disabled flags)", async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: "caller-uid" });
+    mocks.verifyUser.mockResolvedValue({ uid: "caller-uid", userData: { company_code: "COMP-A" }, status: 200 });
     mocks.mockDocGet.mockRejectedValue(new Error("Firestore database connection failure"));
 
     const req = new NextRequest("http://localhost:3000/api/system/feature-toggles", {

@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
 
 const mocks = vi.hoisted(() => ({
-  verifyFirebaseIdToken: vi.fn(),
+  verifyUser: vi.fn(),
   createOrder: vi.fn(),
 }));
 
-vi.mock('@/lib/verify-firebase-token', () => ({
-  verifyFirebaseIdToken: mocks.verifyFirebaseIdToken,
+vi.mock('@/lib/api-auth', () => ({
+  verifyUser: mocks.verifyUser,
 }));
 vi.mock('@/services/sales.service', () => ({
   SalesService: { createOrder: mocks.createOrder },
@@ -24,8 +25,10 @@ describe('POST /api/trade/sales-orders', () => {
   });
 
   it('rejects unauthenticated requests without Bearer token', async () => {
+    mocks.verifyUser.mockResolvedValue({ error: 'Unauthorized', status: 401 });
+
     const res = await POST(
-      new Request('http://localhost:3000/api/trade/sales-orders', {
+      new NextRequest('http://localhost:3000/api/trade/sales-orders', {
         method: 'POST',
         body: JSON.stringify({}),
       })
@@ -34,10 +37,14 @@ describe('POST /api/trade/sales-orders', () => {
   });
 
   it('rejects tokens missing company_code with 403', async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user-1' });
+    mocks.verifyUser.mockResolvedValue({
+      uid: 'user-1',
+      userData: { uid: 'user-1' } as any,
+      status: 200,
+    });
 
     const res = await POST(
-      new Request('http://localhost:3000/api/trade/sales-orders', {
+      new NextRequest('http://localhost:3000/api/trade/sales-orders', {
         method: 'POST',
         headers: { Authorization: 'Bearer valid-token' },
         body: JSON.stringify({}),
@@ -47,16 +54,20 @@ describe('POST /api/trade/sales-orders', () => {
   });
 
   it('handles idempotency collision with 409 status', async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue({
+    mocks.verifyUser.mockResolvedValue({
       uid: 'user-1',
-      company_code: 'COMP-A',
-      role: 'staff',
+      userData: {
+        uid: 'user-1',
+        company_code: 'COMP-A',
+        role: 'staff',
+      },
+      status: 200,
     });
 
     mocks.createOrder.mockRejectedValue(new Error('Idempotency collision detected'));
 
     const res = await POST(
-      new Request('http://localhost:3000/api/trade/sales-orders', {
+      new NextRequest('http://localhost:3000/api/trade/sales-orders', {
         method: 'POST',
         headers: { Authorization: 'Bearer valid-token' },
         body: JSON.stringify({
@@ -74,16 +85,20 @@ describe('POST /api/trade/sales-orders', () => {
   });
 
   it('creates sales order successfully and returns orderId', async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue({
+    mocks.verifyUser.mockResolvedValue({
       uid: 'user-1',
-      company_code: 'COMP-A',
-      role: 'master',
+      userData: {
+        uid: 'user-1',
+        company_code: 'COMP-A',
+        role: 'master',
+      },
+      status: 200,
     });
 
     mocks.createOrder.mockResolvedValue('SO-2026-0001');
 
     const res = await POST(
-      new Request('http://localhost:3000/api/trade/sales-orders', {
+      new NextRequest('http://localhost:3000/api/trade/sales-orders', {
         method: 'POST',
         headers: { Authorization: 'Bearer valid-token' },
         body: JSON.stringify({

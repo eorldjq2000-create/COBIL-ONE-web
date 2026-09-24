@@ -1,23 +1,13 @@
 import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server";
-import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
+import { verifyUser } from '@/lib/api-auth';
 import { adminDb } from "@/lib/firebaseAdmin";
 
 export async function POST(req: NextRequest) {
   try {
-    const authHeader = req.headers.get("Authorization");
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const token = authHeader.split("Bearer ")[1];
-    let decodedToken;
-    try {
-      const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
-    if (!projectId) throw new Error('Project ID missing');
-    decodedToken = await verifyFirebaseIdToken(token, projectId);
-    } catch (err) {
-      return NextResponse.json({ error: "Invalid token" }, { status: 401 });
+    const auth = await verifyUser(req);
+    if (auth.error || !auth.uid || !auth.userData) {
+      return NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: auth.status || 401 });
     }
 
     // eslint-disable-next-line no-restricted-syntax -- DiffViewerModal.tsx가 JSON 바디로 companyCode를 전송함
@@ -32,8 +22,7 @@ export async function POST(req: NextRequest) {
     }
 
     // [Multi-tenant Isolation]
-    const userDoc = await adminDb.collection("Users").doc(decodedToken.uid).get();
-    const userCompanyCode = userDoc.data()?.company_code;
+    const userCompanyCode = auth.userData.company_code;
     
     if (userCompanyCode !== company_code) {
       return NextResponse.json({ error: "Forbidden: Company code mismatch" }, { status: 403 });
@@ -75,7 +64,7 @@ export async function POST(req: NextRequest) {
       .collection("System_DLQ")
       .doc(dlqItemId);
     
-    batch.update(dlqRef, { resolved: true, resolved_at: new Date().toISOString(), resolved_by: decodedToken.uid });
+    batch.update(dlqRef, { resolved: true, resolved_at: new Date().toISOString(), resolved_by: auth.uid });
 
     await batch.commit();
 
