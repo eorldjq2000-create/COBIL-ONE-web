@@ -1,10 +1,11 @@
-import { apiError } from '@/lib/apiErrorResponse';
+import { apiError } from "@/lib/apiErrorResponse";
 import { NextRequest, NextResponse } from "next/server";
 import { isAuthorizedCron } from "@/lib/cronAuth";
 import { getPgPoolConnection } from "@/lib/db/pgConnection";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { processPostgresOutboxRelay } from "./outboxPostgresRelay";
 import { processFirestoreOutboxRelay } from "./outboxFirestoreRelay";
+import type { PoolClient } from "pg";
 
 // Vercel Serverless Function 최대 실행 시간 60초 명시
 export const maxDuration = 60;
@@ -15,27 +16,59 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized scheduling call." }, { status: 401 });
   }
 
-  const pool = getPgPoolConnection();
-  const client = await pool.connect();
   const adminDb = getAdminDb();
+  let client: PoolClient | null = null;
+  let postgresError: string | null = null;
+  let pgDispatchedIds: string[] = [];
 
   try {
-    await client.query("BEGIN;");
+    const pool = getPgPoolConnection();
+    client = await pool.connect();
+    let hasBegun = false;
+    try {
+      await client.query("BEGIN;");
+      hasBegun = true;
+      pgDispatchedIds = await processPostgresOutboxRelay(client, adminDb);
+      await client.query("COMMIT;");
+    } catch (innerErr) {
+      if (hasBegun) {
+        try {
+          await client.query("ROLLBACK;");
+        } catch {
+          // 실패해도 삼킴
+        }
+      }
+      throw innerErr;
+    }
+  } catch (err: any) {
+    postgresError = "POSTGRES_UNAVAILABLE";
+  } finally {
+    if (client) {
+      client.release();
+    }
+  }
 
-    const dispatchedIds = await processPostgresOutboxRelay(client, adminDb);
-
-    await client.query("COMMIT;");
-
-    const fsProcessedCount = await processFirestoreOutboxRelay(adminDb);
-
-    return NextResponse.json({
-      success: true,
-      processedCount: dispatchedIds.length + fsProcessedCount,
-      heartbeat: new Date().toISOString()
-    });
+  let fsProcessedCount = 0;
+  try {
+    fsProcessedCount = await processFirestoreOutboxRelay(adminDb);
   } catch (err: any) {
     return apiError(err);
-  } finally {
-    client.release();
   }
+
+  const heartbeat = new Date().toISOString();
+
+  if (postgresError) {
+    return NextResponse.json({
+      success: false,
+      postgresError,
+      processedCount: fsProcessedCount,
+      heartbeat,
+    }, { status: 200 });
+  }
+
+  return NextResponse.json({
+    success: true,
+    processedCount: pgDispatchedIds.length + fsProcessedCount,
+    heartbeat,
+  });
 }
