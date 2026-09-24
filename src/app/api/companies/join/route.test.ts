@@ -19,54 +19,47 @@ vi.mock('firebase-admin/firestore', () => ({
 
 import { POST } from './route';
 
+function setupDb(getImpl: (ref: any) => any, updateMock = vi.fn(), setMock = vi.fn()) {
+  const runTransaction = vi.fn(async (cb) => cb({
+    get: vi.fn().mockImplementation(getImpl),
+    update: updateMock,
+    set: setMock,
+  }));
+  mocks.getAdminDb.mockReturnValue({
+    collection: vi.fn(() => ({ doc: vi.fn((id: string) => ({ id })) })),
+    runTransaction,
+  });
+  return { updateMock, setMock, runTransaction };
+}
+
+function createReq(code: string, token?: string) {
+  return new NextRequest('http://localhost:3000/api/companies/join', {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    body: JSON.stringify({ companyCode: code }),
+  });
+}
+
 describe('POST /api/companies/join', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
   it('rejects without bearer token with 401', async () => {
-    const res = await POST(
-      new NextRequest('http://localhost:3000/api/companies/join', {
-        method: 'POST',
-        body: JSON.stringify({ companyCode: 'COMP-A' }),
-      })
-    );
+    const res = await POST(createReq('COMP-A'));
     expect(res.status).toBe(401);
   });
 
   it('rejects joining a PERSONAL plan company', async () => {
     mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user-1' });
-
-    const runTransaction = vi.fn(async (cb) => {
-      const transaction = {
-        get: vi.fn().mockImplementation(async (ref: any) => {
-          if (ref.id === 'COMP-PERSONAL') {
-            return {
-              exists: true,
-              data: () => ({ planType: 'PERSONAL', company_name: 'Solo Corp' }),
-            };
-          }
-          return { exists: true, data: () => ({}) };
-        }),
-        update: vi.fn(),
-      };
-      return await cb(transaction);
+    setupDb(async (ref: any) => {
+      if (ref.id === 'COMP-PERSONAL') {
+        return { exists: true, data: () => ({ planType: 'PERSONAL', company_name: 'Solo Corp' }) };
+      }
+      return { exists: true, data: () => ({}) };
     });
 
-    const docMock = vi.fn((id: string) => ({ id }));
-    mocks.getAdminDb.mockReturnValue({
-      collection: vi.fn(() => ({ doc: docMock })),
-      runTransaction,
-    });
-
-    const res = await POST(
-      new NextRequest('http://localhost:3000/api/companies/join', {
-        method: 'POST',
-        headers: { Authorization: 'Bearer valid-token' },
-        body: JSON.stringify({ companyCode: 'COMP-PERSONAL' }),
-      })
-    );
-
+    const res = await POST(createReq('COMP-PERSONAL', 'valid-token'));
     expect(res.status).toBe(400);
     const body = await res.json();
     expect(body.error).toContain('개인용 체험판');
@@ -74,45 +67,14 @@ describe('POST /api/companies/join', () => {
 
   it('allows joining valid enterprise company and sets user to pending approval', async () => {
     mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user-1' });
-
-    const updateMock = vi.fn();
-    const setMock = vi.fn();
-    const runTransaction = vi.fn(async (cb) => {
-      const transaction = {
-        get: vi.fn().mockImplementation(async (ref: any) => {
-          if (ref.id === 'COMP-CORP') {
-            return {
-              exists: true,
-              data: () => ({
-                planType: 'COMPANY_15',
-                company_name: 'Corp Inc',
-                is_blocked: false,
-                currentStaffCount: 5,
-              }),
-            };
-          }
-          return { exists: true, data: () => ({}) };
-        }),
-        update: updateMock,
-        set: setMock,
-      };
-      return await cb(transaction);
+    const { setMock } = setupDb(async (ref: any) => {
+      if (ref.id === 'COMP-CORP') {
+        return { exists: true, data: () => ({ planType: 'COMPANY_15', company_name: 'Corp Inc', is_blocked: false, currentStaffCount: 5 }) };
+      }
+      return { exists: true, data: () => ({}) };
     });
 
-    const docMock = vi.fn((id: string) => ({ id }));
-    mocks.getAdminDb.mockReturnValue({
-      collection: vi.fn(() => ({ doc: docMock })),
-      runTransaction,
-    });
-
-    const res = await POST(
-      new NextRequest('http://localhost:3000/api/companies/join', {
-        method: 'POST',
-        headers: { Authorization: 'Bearer valid-token' },
-        body: JSON.stringify({ companyCode: 'comp-corp' }),
-      })
-    );
-
+    const res = await POST(createReq('comp-corp', 'valid-token'));
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.success).toBe(true);
@@ -122,8 +84,60 @@ describe('POST /api/companies/join', () => {
       expect.objectContaining({
         company_code: 'COMP-CORP',
         is_approved: false,
+        rank: '사원',
+        custom_permissions: {},
+        branch: null,
+        branch_id: null,
+        permission_level: 1,
       }),
       { merge: true }
     );
+  });
+
+  it('resets rank to 사원, custom_permissions to {}, branch to null for users having previous master/branch data', async () => {
+    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user-master-prev' });
+    const { setMock } = setupDb(async (ref: any) => {
+      if (ref.id === 'user-master-prev') {
+        return { exists: true, data: () => ({ rank: '대표', custom_permissions: { canViewAllPayroll: true }, branch: '부산', branch_id: 'b-1', email: 'p@e.com', user_name: '홍길동' }) };
+      }
+      if (ref.id === 'COMP-NEW') {
+        return { exists: true, data: () => ({ planType: 'COMPANY_15', company_name: 'New Corp', is_blocked: false, currentStaffCount: 2 }) };
+      }
+      return { exists: true, data: () => ({}) };
+    });
+
+    const res = await POST(createReq('COMP-NEW', 'valid-token'));
+    expect(res.status).toBe(200);
+    expect(setMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        company_code: 'COMP-NEW',
+        role: 'staff',
+        rank: '사원',
+        custom_permissions: {},
+        branch: null,
+        branch_id: null,
+        permission_level: 1,
+        is_approved: false,
+      }),
+      { merge: true }
+    );
+  });
+
+  it('rejects joining a DELETED company with 404 and does 0 writes', async () => {
+    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user-1' });
+    const { updateMock, setMock } = setupDb(async (ref: any) => {
+      if (ref.id === 'COMP-DELETED') {
+        return { exists: true, data: () => ({ status: 'DELETED', deleted_at: new Date(), company_name: 'Closed Corp' }) };
+      }
+      return { exists: true, data: () => ({}) };
+    });
+
+    const res = await POST(createReq('COMP-DELETED', 'valid-token'));
+    expect(res.status).toBe(404);
+    const body = await res.json();
+    expect(body.error).toContain('유효하지 않은 회사 코드입니다');
+    expect(updateMock).not.toHaveBeenCalled();
+    expect(setMock).not.toHaveBeenCalled();
   });
 });

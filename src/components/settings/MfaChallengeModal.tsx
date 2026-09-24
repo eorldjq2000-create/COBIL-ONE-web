@@ -171,7 +171,7 @@ export default function MfaChallengeModal({
           </div>
           <div>
             <h2 className="text-xl font-bold text-neutral-900 dark:text-white">
-              {mode === "totp" ? t("2차인증 (TOTP)") : t("백업 코드로 로그인")}
+              {mode === "totp" ? t("2차 인증 (OTP)") : t("백업 코드로 로그인")}
             </h2>
             <p className="text-xs text-neutral-500 dark:text-neutral-400">
               {mode === "totp"

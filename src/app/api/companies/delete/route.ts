@@ -23,42 +23,42 @@ export async function POST(req: NextRequest) {
     }
 
     const db = getAdminDb();
-    // 1. 회사 문서를 DELETED로 표시
+    const now = new Date();
+    const purgeAfter = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+
+    // 1. 회사 문서를 DELETED 및 purge_after로 표시
+    // 영구 삭제는 purge_after 이후 예약 작업이 한다(아직 없음).
     await db.collection('Companies').doc(company_code).update({
       status: 'DELETED',
-      deleted_at: new Date()
+      deleted_at: now,
+      purge_after: purgeAfter
     });
 
-    const bulkWriter = db.bulkWriter();
-
-    // 2. 백그라운드 삭제 작업 등록
-    Promise.resolve().then(async () => {
-      try {
-        // 소속 직원 전체 개인 모드로 강등
-        const usersSnap = await db.collection('Users').where('company_code', '==', company_code).get();
-        usersSnap.docs.forEach(userDoc => {
-          bulkWriter.update(userDoc.ref, {
-            company_code: null,
-            company_name: null,
-            role: 'personal',
-            // eslint-disable-next-line no-restricted-syntax -- Users 문서의 기존 planType 필드(클라이언트 및 AuthContext에서 읽음)
-            planType: 'PERSONAL',
-            permission_level: 0
-          });
+    // 2. 소속 직원 전체 개인 모드로 즉시 전환 (await, 500개 단위 batch 분할)
+    const usersSnap = await db.collection('Users').where('company_code', '==', company_code).get();
+    const userDocs = usersSnap.docs;
+    const CHUNK_SIZE = 500;
+    for (let i = 0; i < userDocs.length; i += CHUNK_SIZE) {
+      const batch = db.batch();
+      const chunk = userDocs.slice(i, i + CHUNK_SIZE);
+      chunk.forEach(userDoc => {
+        batch.update(userDoc.ref, {
+          company_code: null,
+          company_name: null,
+          role: 'personal',
+          // eslint-disable-next-line no-restricted-syntax -- Users 문서의 기존 planType 필드(클라이언트 및 AuthContext에서 읽음)
+          planType: 'PERSONAL',
+          permission_level: 1,
+          rank: '사원',
+          custom_permissions: {},
+          branch: null,
+          branch_id: null
         });
+      });
+      await batch.commit();
+    }
 
-        // Companies/{company_code} 이하의 모든 하위 컬렉션 O(N) 병렬 삭제
-        const companyRef = db.collection('Companies').doc(company_code);
-        await db.recursiveDelete(companyRef, bulkWriter);
-
-        await bulkWriter.close();
-        console.log(`[BACKGROUND TASK] Company ${company_code} deleted successfully.`);
-      } catch (error) {
-        console.error(`[BACKGROUND TASK] Error deleting company ${company_code}:`, error);
-      }
-    });
-
-    return NextResponse.json({ success: true, message: '폐업 처리가 시작되었습니다. 백그라운드에서 모든 데이터가 영구 삭제됩니다.' });
+    return NextResponse.json({ success: true, message: '폐업 처리되었습니다. 30일 동안 데이터가 보존되며 이후 영구 삭제됩니다.' });
 
   } catch (error: any) {
     return apiError(error);

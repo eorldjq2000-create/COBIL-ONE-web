@@ -67,7 +67,7 @@ export default function MfaSetupModal({
             </h2>
             <p className="text-xs text-neutral-500 dark:text-neutral-400">
               {isMandatory
-                ? t("고위험 권한 계정은 TOTP 보안 인증이 필수입니다.")
+                ? t("고위험 권한 계정은 OTP 보안 인증이 필수입니다.")
                 : t("구글 OTP / MS Authenticator 앱을 등록하세요.")}
             </p>
           </div>

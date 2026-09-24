@@ -48,7 +48,7 @@ export function MfaBackupCodeForm({
           className="inline-flex items-center gap-1.5 text-xs text-neutral-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors font-medium"
         >
           <KeyRound className="w-3.5 h-3.5" />
-          {t("TOTP 6자리 코드로 돌아가기")}
+          {t("OTP 6자리 코드로 돌아가기")}
         </button>
       </div>
 

@@ -158,10 +158,10 @@ export default function MfaRecoveryPage() {
           </div>
           <div>
             <h2 className="text-xl font-bold text-neutral-900 dark:text-white">
-              {t("2차인증 (TOTP) 복구 및 재등록")}
+              {t("2차 인증 (OTP) 복구 및 재등록")}
             </h2>
             <p className="text-xs text-neutral-500 dark:text-neutral-400">
-              {t("이메일 인증을 통해 TOTP 보안키를 재설정합니다.")}
+              {t("이메일 인증을 통해 OTP 보안키를 재설정합니다.")}
             </p>
           </div>
         </div>

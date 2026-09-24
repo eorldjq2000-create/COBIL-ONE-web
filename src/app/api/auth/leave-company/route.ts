@@ -56,8 +56,11 @@ export async function POST(req: NextRequest) {
         company_name: null,
         role: 'personal',
         planType: 'PERSONAL',
-        permission_level: 0,
+        permission_level: 1,
         rank: '사원',
+        custom_permissions: {},
+        branch: null,
+        branch_id: null,
         is_approved: null // Clear approval state
       });
     });

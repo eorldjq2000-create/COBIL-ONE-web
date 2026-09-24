@@ -82,7 +82,7 @@ export default function MfaToggleSection({ appUser }: MfaToggleSectionProps) {
               )}
             </h3>
             <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-              {t("로그인 시 1차 비밀번호 외에 Google Authenticator 등의 6자리 TOTP 보안 코드를 추가 검증합니다.")}
+              {t("로그인 시 1차 비밀번호 외에 Google Authenticator 등의 6자리 OTP 보안 코드를 추가 검증합니다.")}
             </p>
           </div>
         </div>
@@ -116,7 +116,7 @@ export default function MfaToggleSection({ appUser }: MfaToggleSectionProps) {
       {isEnrolled && (
         <div className="pt-2 border-t border-neutral-100 dark:border-neutral-800 flex items-center justify-between text-xs">
           <div className="text-neutral-600 dark:text-neutral-400">
-            {t("등록된 인증 방식")}: <span className="font-semibold text-neutral-800 dark:text-neutral-200">{t("Google Authenticator / TOTP")}</span>
+            {t("등록된 인증 방식")}: <span className="font-semibold text-neutral-800 dark:text-neutral-200">{t("Google Authenticator / OTP")}</span>
           </div>
           <div className="flex items-center gap-3">
             <button
