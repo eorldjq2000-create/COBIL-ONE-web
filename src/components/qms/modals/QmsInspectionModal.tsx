@@ -12,6 +12,7 @@ interface QmsInspectionModalProps {
     item_code: string;
     item_name: string;
     lot_number: string;
+    lot_size: number | string;
     sample_size: number;
     defect_count: number;
     notes: string;
@@ -87,6 +88,20 @@ export function QmsInspectionModal({
           <div className="grid grid-cols-2 gap-2">
             <div>
               <label className="block text-neutral-600 dark:text-neutral-300 font-semibold mb-1">
+                {t("수량")}
+              </label>
+              <input
+                type="number"
+                min="1"
+                step="1"
+                value={inspForm.lot_size}
+                onChange={(e) => setInspForm((prev: any) => ({ ...prev, lot_size: e.target.value }))}
+                placeholder="100"
+                className="w-full p-2 border rounded-lg dark:bg-neutral-900 dark:border-neutral-700 font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-neutral-600 dark:text-neutral-300 font-semibold mb-1">
                 {t("시료 채취 수량 (Sample Size)")}
               </label>
               <input
@@ -97,18 +112,18 @@ export function QmsInspectionModal({
                 className="w-full p-2 border rounded-lg dark:bg-neutral-900 dark:border-neutral-700 font-mono"
               />
             </div>
-            <div>
-              <label className="block text-neutral-600 dark:text-neutral-300 font-semibold mb-1">
-                {t("발견 불량 수량")}
-              </label>
-              <input
-                type="number"
-                min="0"
-                value={inspForm.defect_count}
-                onChange={(e) => setInspForm((prev: any) => ({ ...prev, defect_count: Number(e.target.value) }))}
-                className="w-full p-2 border rounded-lg dark:bg-neutral-900 dark:border-neutral-700 font-mono"
-              />
-            </div>
+          </div>
+          <div>
+            <label className="block text-neutral-600 dark:text-neutral-300 font-semibold mb-1">
+              {t("발견 불량 수량")}
+            </label>
+            <input
+              type="number"
+              min="0"
+              value={inspForm.defect_count}
+              onChange={(e) => setInspForm((prev: any) => ({ ...prev, defect_count: Number(e.target.value) }))}
+              className="w-full p-2 border rounded-lg dark:bg-neutral-900 dark:border-neutral-700 font-mono"
+            />
           </div>
           <div>
             <label className="block text-neutral-600 dark:text-neutral-300 font-semibold mb-1">

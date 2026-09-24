@@ -50,9 +50,32 @@ export async function POST(req: NextRequest) {
     }
 
     const inspData = inspSnap.data()!;
-    if (inspData.judgment !== 'PASS') {
+    let finalJudgment = inspData.judgment;
+
+    // WORM 정정 하위컬렉션(corrections) 이력 확인: 가장 최근 정정 판정으로 최종 판정 판단
+    const correctionsRef = inspRef.collection('corrections');
+    const correctionsSnap = await correctionsRef.orderBy('created_at', 'desc').get();
+
+    if (correctionsSnap && !correctionsSnap.empty) {
+      const docs = [...correctionsSnap.docs].sort((a: any, b: any) => {
+        const dateA = a.data()?.created_at || '';
+        const dateB = b.data()?.created_at || '';
+        return dateB.localeCompare(dateA);
+      });
+
+      for (const cDoc of docs) {
+        const cData = cDoc.data() || {};
+        const correctedJudgment = cData.corrected_fields?.judgment ?? cData.judgment;
+        if (correctedJudgment !== undefined && correctedJudgment !== null) {
+          finalJudgment = correctedJudgment;
+          break;
+        }
+      }
+    }
+
+    if (finalJudgment !== 'PASS') {
       return NextResponse.json(
-        { error: `합격(PASS) 판정된 검사만 CoA를 발행할 수 있습니다. (현재 판정: ${inspData.judgment || '미정'})` },
+        { error: `합격(PASS) 판정된 검사만 CoA를 발행할 수 있습니다. (현재 판정: ${finalJudgment || '미정'})` },
         { status: 400 }
       );
     }

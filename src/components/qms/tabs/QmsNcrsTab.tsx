@@ -71,20 +71,20 @@ export function QmsNcrsTab({ ncrs, onDisposition }: QmsNcrsTabProps) {
                   <td className="p-3 font-mono font-bold text-rose-500">{n.affected_qty} EA</td>
                   <td className="p-3">
                     <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                      {n.status}
+                      {n.stage || n.status || "UNDER_REVIEW"}
                     </span>
                   </td>
                   <td className="p-3">
                     {n.disposition ? (
                       <span className="px-2 py-0.5 text-[10px] font-bold rounded bg-neutral-200 dark:bg-neutral-700 text-neutral-800 dark:text-neutral-200">
-                        {n.disposition.action}
+                        {n.disposition.disposition_type || n.disposition.action}
                       </span>
                     ) : (
                       <span className="text-neutral-400 text-[11px]">{t("미결정")}</span>
                     )}
                   </td>
                   <td className="p-3 text-right">
-                    {n.status !== "CLOSED" && (
+                    {n.stage !== "CLOSED" && n.status !== "CLOSED" && (
                       <div className="flex items-center justify-end gap-1">
                         <button
                           onClick={() => onDisposition(n.id, "SCRAP")}

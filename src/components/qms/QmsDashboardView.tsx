@@ -22,7 +22,12 @@ import { QmsInspectionModal } from "./modals/QmsInspectionModal";
 import { QmsNcrModal } from "./modals/QmsNcrModal";
 import { QmsHoldModal } from "./modals/QmsHoldModal";
 import { QmsInstrumentsTab } from "./instruments/QmsInstrumentsTab";
-import { parseQmsList, buildDispositionRequest } from "./qmsDashboardData";
+import {
+  parseQmsList,
+  buildDispositionRequest,
+  buildInspectionRequest,
+  buildReleaseHoldRequest,
+} from "./qmsDashboardData";
 
 const MobileBarcodeScanner = dynamic(
   () => import("@/components/mobile/MobileBarcodeScanner"),
@@ -36,6 +41,7 @@ export default function QmsDashboardView() {
 
   const [inspections, setInspections] = useState<any[]>([]);
   const [ncrs, setNcrs] = useState<any[]>([]);
+  const [holds, setHolds] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
 
   // 모달 제어
@@ -50,6 +56,7 @@ export default function QmsDashboardView() {
     item_code: "",
     item_name: "",
     lot_number: "",
+    lot_size: "" as number | string,
     sample_size: 50,
     defect_count: 0,
     notes: "",
@@ -74,9 +81,10 @@ export default function QmsDashboardView() {
   const fetchQmsData = async () => {
     setLoading(true);
     try {
-      const [inspRes, ncrRes] = await Promise.all([
+      const [inspRes, ncrRes, holdsRes] = await Promise.all([
         fetch("/api/qms/inspections"),
         fetch("/api/qms/ncrs"),
+        fetch("/api/qms/lots/holds").catch(() => null),
       ]);
 
       if (inspRes.ok) {
@@ -86,6 +94,10 @@ export default function QmsDashboardView() {
       if (ncrRes.ok) {
         const data = await ncrRes.json();
         setNcrs(parseQmsList(data));
+      }
+      if (holdsRes && holdsRes.ok) {
+        const data = await holdsRes.json();
+        setHolds(parseQmsList(data));
       }
     } catch (err) {
       console.error("QMS data fetch failed", err);
@@ -113,17 +125,11 @@ export default function QmsDashboardView() {
       return;
     }
     try {
-      const res = await fetch("/api/qms/inspections", {
-        method: "POST",
+      const req = buildInspectionRequest(inspForm);
+      const res = await fetch(req.url, {
+        method: req.method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          inspection_type: inspForm.inspection_type,
-          item: { matCode: inspForm.item_code, itemName: inspForm.item_name || inspForm.item_code },
-          lot: { lot_number: inspForm.lot_number || "LOT-DEFAULT" },
-          sample_size: Number(inspForm.sample_size),
-          defect_count: Number(inspForm.defect_count),
-          notes: inspForm.notes,
-        }),
+        body: JSON.stringify(req.body),
       });
       if (!res.ok) {
         const data = await res.json();
@@ -197,15 +203,13 @@ export default function QmsDashboardView() {
     }
   };
 
-  const handleReleaseHold = async (lotId: string) => {
+  const handleReleaseHold = async (lotId: string, holdId: string) => {
     try {
-      const res = await fetch("/api/qms/lots/holds", {
-        method: "POST",
+      const req = buildReleaseHoldRequest(lotId, holdId);
+      const res = await fetch(req.url, {
+        method: req.method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          lot_id: lotId,
-          action: "RELEASE",
-        }),
+        body: JSON.stringify(req.body),
       });
       if (!res.ok) {
         const data = await res.json();
@@ -384,7 +388,7 @@ export default function QmsDashboardView() {
       {/* 4. 탭별 뷰 컴포넌트 */}
       {activeTab === "inspections" && <QmsInspectionsTab inspections={inspections} />}
       {activeTab === "ncrs" && <QmsNcrsTab ncrs={ncrs} onDisposition={handleDisposition} />}
-      {activeTab === "holds" && <QmsHoldsTab ncrs={ncrs} onReleaseHold={handleReleaseHold} />}
+      {activeTab === "holds" && <QmsHoldsTab holds={holds} onReleaseHold={handleReleaseHold} />}
       {activeTab === "instruments" && <QmsInstrumentsTab />}
 
       {/* 5. 모달 컴포넌트 */}
