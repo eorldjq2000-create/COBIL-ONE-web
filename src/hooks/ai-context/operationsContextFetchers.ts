@@ -1,6 +1,7 @@
-import { collection, query, where, getDocs } from "firebase/firestore";
+import { collection, query, where, getDocs, Timestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import type { AppUser } from "@/contexts/AuthContext";
+import { normalizeSalesOrder } from "@/lib/sales/salesAggregation";
 
 const formatCurrency = (val: number | string | null | undefined) => Number(val || 0).toLocaleString();
 
@@ -73,14 +74,28 @@ export async function fetchSalesContext(cc: string, hasPermission: (module: stri
   if (!hasPermission("sales")) {
     return "* [권한 거부] 영업/매출 데이터 열람 권한이 없습니다.\n";
   }
+  if (!db || !cc) return "";
   try {
-    const filterMonth = new Date().toISOString().slice(0, 7);
-    const startDay = `${filterMonth}-01`;
-    const endDay = `${filterMonth}-31`;
-    const q = query(collection(db, "Companies", cc, "Sales"), where("date", ">=", startDay), where("date", "<=", endDay));
+    const filterMonth = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 7);
+    const [yearStr, monthStr] = filterMonth.split("-");
+    const year = parseInt(yearStr, 10);
+    const month = parseInt(monthStr, 10);
+    const nextMonthYear = month === 12 ? year + 1 : year;
+    const nextMonthVal = month === 12 ? 1 : month + 1;
+    const nextMonthStr = `${nextMonthYear}-${String(nextMonthVal).padStart(2, "0")}`;
+    const startOfMonth = new Date(`${filterMonth}-01T00:00:00+09:00`);
+    const endOfMonth = new Date(`${nextMonthStr}-01T00:00:00+09:00`);
+
+    const q = query(
+      collection(db, "Companies", cc, "SalesOrders"),
+      where("created_at", ">=", Timestamp.fromDate(startOfMonth)),
+      where("created_at", "<", Timestamp.fromDate(endOfMonth))
+    );
     const snap = await getDocs(q);
-    const sales = snap.docs.map(doc => doc.data() as { amount?: number });
-    const total = sales.reduce((sum, s) => sum + Number(s.amount || 0), 0);
+    const total = snap.docs.reduce((sum, doc) => {
+      const norm = normalizeSalesOrder(doc.data());
+      return norm.isEligible ? sum + norm.amount : sum;
+    }, 0);
     return `* [ERP 영업/매출] 이번 달 전체 매출액: ${formatCurrency(total)}\n`;
   } catch (e) {
     console.error("ERP 영업 RAG 실패:", e);

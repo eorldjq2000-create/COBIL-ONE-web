@@ -5,6 +5,7 @@ import { doc, getDoc, setDoc, collection, query, where, getDocs, limit } from "f
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
+import { fetchHybridApprovalDocs } from "@/hooks/approval-dashboard/fetchApprovalData";
 
 export interface DashboardWidgetVisibility {
   finance: boolean;
@@ -94,11 +95,18 @@ export function useCustomDashboardData() {
           console.error("MES summary fetch error:", e);
         }
 
-        // 4. 결재 대기 문서 요약 조회
+        // 4. 결재 대기 문서 요약 조회 (로그인 사용자가 현재 결재 차례인 건수)
         try {
-          const appRef = collection(db, "Companies", compCode, "ApprovalDocuments");
-          const appSnap = await getDocs(query(appRef, where("status", "==", "PENDING"), limit(10)));
-          setApprovalSummary({ pendingCount: appSnap.size });
+          const currentMonthStr = new Date().toISOString().slice(0, 7);
+          const docs = await fetchHybridApprovalDocs(compCode, currentMonthStr);
+          const myTurnDocs = docs.filter(d => {
+            if (d.status !== "PENDING") return false;
+            const line = d.approval_line;
+            if (!Array.isArray(line) || line.length === 0) return false;
+            const currentStep = line[d.current_step_index || 0];
+            return currentStep?.uid === appUser.uid;
+          });
+          setApprovalSummary({ pendingCount: myTurnDocs.length });
         } catch (e) {
           console.error("Approval summary fetch error:", e);
         }

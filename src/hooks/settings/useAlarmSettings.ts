@@ -1,13 +1,15 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { doc, updateDoc, getDoc } from "firebase/firestore"
+import { doc, getDoc } from "firebase/firestore"
 import { db } from "@/lib/firebase"
 import { toast } from "sonner"
 import { useAuth } from "@/contexts/AuthContext"
+import { useApiClient } from "@/lib/apiClient"
 
 export function useAlarmSettings() {
   const { appUser } = useAuth()
+  const apiFetch = useApiClient()
   const [enableAbnormalQty, setEnableAbnormalQty] = useState(true)
   const [abnormalQtyThreshold, setAbnormalQtyThreshold] = useState(100)
   const [isSavingAlarms, setIsSavingAlarms] = useState(false)
@@ -34,18 +36,28 @@ export function useAlarmSettings() {
 
   const handleSaveAlarmSettings = async () => {
     if (!appUser?.company_code) return
+    const thresholdNum = Number(abnormalQtyThreshold)
+    if (!Number.isInteger(thresholdNum) || thresholdNum < 1 || thresholdNum > 1000000) {
+      toast.error("비정상 수량 임계값은 1 ~ 1,000,000 사이의 정수여야 합니다.")
+      return
+    }
     setIsSavingAlarms(true)
     try {
-      await updateDoc(doc(db, "Companies", appUser.company_code), {
-        alarmSettings: {
-          enableAbnormalQty,
-          abnormalQtyThreshold: Number(abnormalQtyThreshold) || 100
-        }
+      const res = await apiFetch("/api/settings/alarms", {
+        method: "POST",
+        body: JSON.stringify({
+          enableAbnormalQty: Boolean(enableAbnormalQty),
+          abnormalQtyThreshold: thresholdNum,
+        }),
       })
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}))
+        throw new Error(errData.error || "알람 설정 저장에 실패했습니다.")
+      }
       toast.success("알람 설정이 저장되었습니다.")
-    } catch (e) {
+    } catch (e: any) {
       console.error(e)
-      toast.error("알람 설정 저장에 실패했습니다.")
+      toast.error(e.message || "알람 설정 저장에 실패했습니다.")
     } finally {
       setIsSavingAlarms(false)
     }
