@@ -75,8 +75,7 @@ export async function POST(request: NextRequest) {
         const pricingDocSnap = await tx.get(pricingRef);
 
         const companyData = companySnap.data() || {};
-        const userDocData = userSnap.data() || {};
-        const rawCredits = companyData.serviceCredits ?? userDocData.serviceCredits ?? userData.serviceCredits ?? 0;
+        const rawCredits = companyData.serviceCredits ?? 0;
         const credits = normalizeCredits(rawCredits);
 
         const pricingConfig = pricingDocSnap.exists ? (pricingDocSnap.data() as Record<string, any>) : {};

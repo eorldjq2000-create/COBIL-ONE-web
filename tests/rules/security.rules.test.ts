@@ -162,4 +162,69 @@ describe('SEC-2 Firestore Security Rules', () => {
       await assertSucceeds(aMasterDb.collection('BranchCodes').doc('code_a').get());
     });
   });
+
+  describe('SEC-4 Users Self-Update Whitelist (C3/C4)', () => {
+    it('거부: 자기 mfa_enabled false 로 변경 시도', async () => {
+      const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+      await assertFails(db.collection('Users').doc('staff_a').update({ mfa_enabled: false }));
+    });
+
+    it('거부: 자기 custom_permissions.canApproveOrders true 로 변경 시도', async () => {
+      const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+      await assertFails(db.collection('Users').doc('staff_a').update({
+        'custom_permissions.canApproveOrders': true,
+      }));
+    });
+
+    it('거부: 자기 serviceCredits 1e9 로 변경 시도', async () => {
+      const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+      await assertFails(db.collection('Users').doc('staff_a').update({ serviceCredits: 1e9 }));
+    });
+
+    it('거부: 자기 is_approved true 로 변경 시도', async () => {
+      const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+      await assertFails(db.collection('Users').doc('staff_a').update({ is_approved: true }));
+    });
+
+    it('거부: 자기 branch_id 변경 시도', async () => {
+      const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+      await assertFails(db.collection('Users').doc('staff_a').update({ branch_id: 'BRANCH_MALICIOUS' }));
+    });
+
+    it('정상: 자기 dashboard_widgets 변경', async () => {
+      const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+      await assertSucceeds(db.collection('Users').doc('staff_a').update({
+        dashboard_widgets: ['widget_revenue', 'widget_orders'],
+      }));
+    });
+
+    it('정상: 자기 email 을 토큰 이메일과 같은 값으로 변경', async () => {
+      const db = testEnv.authenticatedContext('staff_a', { email: 'new_staff_a@cobil.com' }).firestore();
+      await assertSucceeds(db.collection('Users').doc('staff_a').update({
+        email: 'new_staff_a@cobil.com',
+      }));
+    });
+
+    it('변형: 허용 필드 + 금지 필드를 한 번에 변경 -> 전체 거부', async () => {
+      const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+      await assertFails(db.collection('Users').doc('staff_a').update({
+        dashboard_widgets: ['widget_revenue'],
+        mfa_enabled: false,
+      }));
+    });
+
+    it('변형: email 을 토큰과 다른 값으로 변경 -> 거부', async () => {
+      const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+      await assertFails(db.collection('Users').doc('staff_a').update({
+        email: 'attacker@cobil.com',
+      }));
+    });
+
+    it('변형: 남의 문서 dashboard_widgets 변경 -> 거부', async () => {
+      const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+      await assertFails(db.collection('Users').doc('user_a_target').update({
+        dashboard_widgets: ['widget_revenue'],
+      }));
+    });
+  });
 });

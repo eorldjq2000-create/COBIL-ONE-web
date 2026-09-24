@@ -219,9 +219,9 @@ service cloud.firestore {
       
       // [SECURITY] 자기 권한 승격(Privilege Escalation) 차단
       allow update: if request.auth.uid == userId
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-          'role', 'isMaster', 'company_code', 'permission_level', 'permissions', 'planType', 'subscriptionStatus', 'rank', 'maxStaff', 'maxLists', 'activeModules'
-        ]);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dashboard_widgets', 'email'])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['email'])
+            || request.resource.data.email == request.auth.token.email);
     }
 
     // Companies Collection

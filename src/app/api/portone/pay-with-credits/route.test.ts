@@ -1,11 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
-const mocks = vi.hoisted(() => ({
-  verifyUser: vi.fn(),
-  getAdminDb: vi.fn(),
-}));
-
+const mocks = vi.hoisted(() => ({ verifyUser: vi.fn(), getAdminDb: vi.fn() }));
 vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
 vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
 
@@ -41,13 +37,9 @@ describe('POST /api/portone/pay-with-credits', () => {
       createdKeys.add(id);
       return { writeTime: new Date() };
     });
-    mockLockDelete = vi.fn(async (id: string) => {
-      createdKeys.delete(id);
-      return { writeTime: new Date() };
-    });
+    mockLockDelete = vi.fn(async (id: string) => { createdKeys.delete(id); return { writeTime: new Date() }; });
 
     mocks.verifyUser.mockResolvedValue({ uid: 'dummy-uid-1', userData: { company_code: 'dummy-comp-1', role: 'master' } });
-
     setCreditsMock(50000, 50000);
 
     mocks.getAdminDb.mockReturnValue({
@@ -190,6 +182,18 @@ describe('POST /api/portone/pay-with-credits', () => {
     const res2 = await postReq(payload);
     expect(res2.status).toBe(200);
     expect((await res2.json()).message).toBe('Already processed');
+    expect(mockTx.set).toHaveBeenCalledTimes(0);
+  });
+
+  it('14. SEC-4: Users 문서에만 serviceCredits 9,999,999 가 있고 회사 문서엔 없을 때 -> 크레딧 0 처리 (잔액 부족 400, 차감 쓰기 0회)', async () => {
+    mockTx.get.mockImplementation(async (ref: any) => ({
+      exists: false,
+      data: () => ref.path?.includes('Companies') ? {} : ref.path?.includes('Users') ? { serviceCredits: 9999999 } : {},
+    }));
+    const res = await postReq({ selectedModules: { core: true }, idempotencyKey: 'k-user-credit-bypass-attempt' });
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.error).toContain('부족합니다');
     expect(mockTx.set).toHaveBeenCalledTimes(0);
   });
 });
