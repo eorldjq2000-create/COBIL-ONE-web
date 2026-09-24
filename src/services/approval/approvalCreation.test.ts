@@ -95,4 +95,73 @@ describe('services/approval/approvalCreation', () => {
       })
     );
   });
+
+  it('overwrites client-specified uid, status, pending_since with server-determined values', async () => {
+    const addMock = vi.fn().mockResolvedValue({ id: 'appr-new-888' });
+    mocks.getAdminDb.mockReturnValue({
+      collection: vi.fn((name: string) => {
+        if (name === 'Users') {
+          return {
+            doc: vi.fn(() => ({
+              get: vi.fn().mockResolvedValue({
+                exists: true,
+                data: () => ({ company_code: 'COMP-A' }),
+              }),
+            })),
+          };
+        }
+        return {
+          doc: vi.fn(() => ({
+            collection: vi.fn(() => ({
+              add: addMock,
+            })),
+          })),
+        };
+      }),
+    });
+
+    const maliciousPayload = {
+      title: 'Vacation',
+      uid: 'victim-uid',
+      requester_uid: 'victim-uid',
+      status: 'APPROVED',
+      pending_since: '2020-01-01T00:00:00.000Z',
+      current_step_index: 99,
+      approval_line: [{ approverUid: 'manager-1', status: 'PENDING' }],
+    };
+
+    const result = await createApprovalRequest('COMP-A', maliciousPayload, 'real-requester-uid');
+
+    expect(result.id).toBe('appr-new-888');
+    expect(addMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        uid: 'real-requester-uid',
+        requester_uid: 'real-requester-uid',
+        status: 'PENDING',
+        current_step_index: 0,
+        pending_since: expect.any(String),
+      })
+    );
+    const savedData = addMock.mock.calls[0][0];
+    expect(savedData.pending_since).not.toBe('2020-01-01T00:00:00.000Z');
+  });
+
+  it('rejects creation when requester is included in the approval line with 400', async () => {
+    const payload = {
+      title: 'Self-approval Attempt',
+      approval_line: [{ approverUid: 'requester-1', status: 'PENDING' }],
+    };
+
+    mocks.getAdminDb.mockReturnValue({
+      collection: vi.fn(),
+    });
+
+    try {
+      await createApprovalRequest('COMP-A', payload, 'requester-1');
+      expect.fail('Should have thrown 400 error');
+    } catch (err: any) {
+      expect(err.status).toBe(400);
+      expect(err.message).toContain('기안자 본인은 결재선에 포함될 수 없습니다.');
+    }
+  });
 });

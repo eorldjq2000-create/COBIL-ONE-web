@@ -462,7 +462,7 @@ service cloud.firestore {
       // 엔터프라이즈 자동 전결 (Workflow_Docs)
       match /Workflow_Docs/{docId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
-        allow create, update: if isAuthenticated() && belongsToCompany(companyCode);
+        allow write: if false; // 🔒 API-First 백엔드 전용 (클라이언트 직접 쓰기 차단)
       }
 
       // 회계 계정과목

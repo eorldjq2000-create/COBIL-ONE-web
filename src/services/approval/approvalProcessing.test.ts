@@ -24,13 +24,19 @@ describe('services/approval/approvalProcessing', () => {
     vi.clearAllMocks();
   });
 
-  const setupMocks = (docData: any, policyData: any = null) => {
+  const setupMocks = (docData: any, policyData: any = null, userData: any = null) => {
     const mockTransaction = {
       get: vi.fn().mockImplementation((ref: any) => {
         if (ref.docId === 'approval_policy') {
           return Promise.resolve({
             exists: !!policyData,
             data: () => policyData,
+          });
+        }
+        if (ref._type === 'Users') {
+          return Promise.resolve({
+            exists: userData?.exists !== false,
+            data: () => userData || { company_code: 'COMP-A', is_approved: true, rank: '사원', role: 'STAFF' },
           });
         }
         return Promise.resolve({
@@ -155,5 +161,37 @@ describe('services/approval/approvalProcessing', () => {
 
     expect(result.success).toBe(true);
     expect(mockTransaction.update).toHaveBeenCalled();
+  });
+
+  it('rejects collectionName Expenses with 400', async () => {
+    setupMocks({});
+    await expect(
+      processApprovalRequest('COMP-A', 'Expenses', 'd1', 'u1', 'APPROVED')
+    ).rejects.toThrow('허용되지 않은 결재 대상 컬렉션');
+  });
+
+  it('rejects simple approval when approver is requester with 403', async () => {
+    setupMocks({ status: 'PENDING', requester_uid: 'u1', approval_line: [] });
+    await expect(
+      processApprovalRequest('COMP-A', 'Approvals', 'd1', 'u1', 'APPROVED')
+    ).rejects.toThrow('기안자 본인은 결재를 승인할 수 없습니다');
+  });
+
+  it('rejects simple approval when approver is staff with 403', async () => {
+    setupMocks({ status: 'PENDING', requester_uid: 'req1', approval_line: [] }, null, {
+      company_code: 'COMP-A', is_approved: true, rank: '사원', role: 'STAFF'
+    });
+    await expect(
+      processApprovalRequest('COMP-A', 'Approvals', 'd1', 'staff1', 'APPROVED')
+    ).rejects.toThrow('단순 결재는 대표(master) 또는 직급 가중치 이사 이상만');
+  });
+
+  it('allows simple approval when approver is CEO with 200', async () => {
+    const mockTx = setupMocks({ status: 'PENDING', requester_uid: 'req1', approval_line: [] }, null, {
+      company_code: 'COMP-A', is_approved: true, rank: '대표', role: 'master', user_name: 'CEO'
+    });
+    const res = await processApprovalRequest('COMP-A', 'Approvals', 'd1', 'ceo1', 'APPROVED');
+    expect(res.success).toBe(true);
+    expect(mockTx.update).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ status: 'APPROVED' }));
   });
 });

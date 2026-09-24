@@ -65,7 +65,7 @@ describe('services/approval/approvalAuth', () => {
     ).rejects.toThrow('타 회사의 사용자 문서입니다');
   });
 
-  it('allows HQ Admin / Master to execute immediate skip approval', async () => {
+  it('allows Master / CEO to execute immediate skip approval', async () => {
     const approverUid = 'master-1';
     const mockTransaction = {
       get: vi.fn().mockResolvedValue({
@@ -91,6 +91,61 @@ describe('services/approval/approvalAuth', () => {
     );
 
     expect(result.isMyTurn).toBe(false);
-    expect(result.skipReason).toMatch(/대리결재|직권승인/);
+    expect(result.skipReason).toMatch(/직권승인/);
+  });
+
+  it('rejects skip approval when approver is 차장 (non-master) with 403', async () => {
+    const approverUid = 'deputy-1';
+    const mockTransaction = {
+      get: vi.fn().mockResolvedValue({
+        data: () => ({
+          company_code: 'COMP-A',
+          is_approved: true,
+          role: 'staff',
+          rank: '차장',
+          user_name: 'Deputy Kim',
+        }),
+      }),
+    } as any;
+
+    mocks.getAdminDb.mockReturnValue({
+      collection: vi.fn(() => ({ doc: vi.fn() })),
+    });
+
+    try {
+      await resolveApproverAuth(
+        mockTransaction,
+        'COMP-A',
+        approverUid,
+        'user-step-different'
+      );
+      expect.fail('Should have thrown 403 error');
+    } catch (err: any) {
+      expect(err.status).toBe(403);
+      expect(err.message).toContain('순번 외 직권 승인은 대표(master)만 가능합니다.');
+    }
+  });
+
+  it('rejects approval when approver is the original requester with 403', async () => {
+    const requesterUid = 'user-requester';
+    const mockTransaction = {
+      get: vi.fn(),
+    } as any;
+
+    try {
+      await resolveApproverAuth(
+        mockTransaction,
+        'COMP-A',
+        requesterUid,
+        requesterUid,
+        undefined,
+        undefined,
+        requesterUid
+      );
+      expect.fail('Should have thrown 403 error');
+    } catch (err: any) {
+      expect(err.status).toBe(403);
+      expect(err.message).toContain('기안자 본인은 결재를 승인할 수 없습니다.');
+    }
   });
 });

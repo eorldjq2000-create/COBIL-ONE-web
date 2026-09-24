@@ -133,4 +133,53 @@ describe('POST /api/approval/approve', () => {
       'data:image/png;base64,sample-signature'
     );
   });
+
+  it('rejects unallowed collectionName Expenses with 400', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      status: 200,
+      uid: 'user-1',
+      userData: { company_code: 'COMP-A' },
+    });
+
+    const res = await POST(
+      new NextRequest('http://localhost:3000/api/approval/approve', {
+        method: 'POST',
+        body: JSON.stringify({
+          approvalId: 'appr-123',
+          collectionName: 'Expenses',
+        }),
+      })
+    );
+
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error).toContain('허용되지 않은 결재 대상 컬렉션');
+    expect(mocks.processRequest).not.toHaveBeenCalled();
+  });
+
+  it('returns 403 when processRequest throws 403 forbidden error', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      status: 200,
+      uid: 'user-1',
+      userData: { company_code: 'COMP-A' },
+    });
+
+    const forbiddenErr: any = new Error('기안자 본인은 결재를 승인할 수 없습니다.');
+    forbiddenErr.status = 403;
+    mocks.processRequest.mockRejectedValue(forbiddenErr);
+
+    const res = await POST(
+      new NextRequest('http://localhost:3000/api/approval/approve', {
+        method: 'POST',
+        body: JSON.stringify({
+          approvalId: 'appr-123',
+          collectionName: 'Approvals',
+        }),
+      })
+    );
+
+    expect(res.status).toBe(403);
+    const body = await res.json();
+    expect(body.error).toContain('기안자 본인은 결재를 승인할 수 없습니다.');
+  });
 });

@@ -35,6 +35,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true, ...result }, { status: 200 });
     }
 
+    const ALLOWED_APPROVAL_COLLECTIONS = ['Approvals', 'LeaveRequests', 'Workflow_Docs'] as const;
+    if (action !== 'CREATE') {
+      if (!collectionName || !ALLOWED_APPROVAL_COLLECTIONS.includes(collectionName as any)) {
+        return NextResponse.json({ error: "허용되지 않은 결재 대상 컬렉션입니다." }, { status: 400 });
+      }
+    }
+
     if (!approvalId) {
       return NextResponse.json({ error: "결재 문서 ID가 없습니다." }, { status: 400 });
     }
@@ -56,12 +63,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ...result, success: true }, { status: 200 });
   } catch (error: any) {
     console.error("Approval API Error:", error);
-    if (error.message === '결재 권한이 없습니다.' || error.message === '이미 처리된 결재입니다.' || error.message === '이미 처리 완료된 결재 문서입니다.' || error.message === '결재 문서를 찾을 수 없습니다.' || error.message === '이 결재 문서는 회사 정책상 자필 서명이 필수입니다. 서명 후 다시 시도해주세요.') {
-      return NextResponse.json({ error: error.message }, { status: 400 });
+    const msg = String(error?.message || '');
+    if (error.status === 403 || error.code === 403 || msg.includes('기안자 본인') || msg.includes('대표(master)만') || msg.includes('대표(master) 또는')) {
+      return NextResponse.json({ error: msg }, { status: 403 });
     }
-    if (error.message === 'Unauthorized') {
+    if (error.status === 400 || error.code === 400 || msg.includes('허용되지 않은 결재') || msg.includes('결재선') || msg === '결재 권한이 없습니다.' || msg === '이미 처리된 결재입니다.' || msg === '이미 처리 완료된 결재 문서입니다.' || msg === '결재 문서를 찾을 수 없습니다.' || msg === '이 결재 문서는 회사 정책상 자필 서명이 필수입니다. 서명 후 다시 시도해주세요.') {
+      return NextResponse.json({ error: msg }, { status: 400 });
+    }
+    if (msg === 'Unauthorized') {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    return NextResponse.json({ error: error.message || "시스템 처리 중 오류가 발생했습니다. (Err-500)" }, { status: 500 });
+    return NextResponse.json({ error: msg || "시스템 처리 중 오류가 발생했습니다. (Err-500)" }, { status: error.status || 500 });
   }
 }

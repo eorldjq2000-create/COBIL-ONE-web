@@ -3,6 +3,10 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { FinanceService } from '../finance.service';
 import { resolveApproverAuth } from './approvalAuth';
 import { ApprovalPolicyConfig, DEFAULT_APPROVAL_POLICY } from '@/types/approvalPolicy';
+import { RankWeight, RankType } from '@/constants/rankWeight';
+
+export const ALLOWED_APPROVAL_COLLECTIONS = ['Approvals', 'LeaveRequests', 'Workflow_Docs'] as const;
+export type AllowedApprovalCollection = typeof ALLOWED_APPROVAL_COLLECTIONS[number];
 
 function isSignatureRequired(policy: ApprovalPolicyConfig, docType: string, amount: number): boolean {
   const effectiveMode = policy.form_policies?.[docType] || policy.signPolicyMode;
@@ -25,8 +29,13 @@ export async function processApprovalRequest(
   actualApproverStr?: string,
   signatureDataUrl?: string
 ) {
+  if (!collectionName || !ALLOWED_APPROVAL_COLLECTIONS.includes(collectionName as any)) {
+    const err: any = new Error(`허용되지 않은 결재 대상 컬렉션입니다: ${collectionName}`);
+    err.status = 400;
+    throw err;
+  }
   const db = getAdminDb();
-  const targetCol = collectionName || 'Approvals';
+  const targetCol = collectionName;
   const docRef = db.collection('Companies').doc(company_code).collection(targetCol).doc(docId);
 
   return db.runTransaction(async (t) => {
@@ -36,6 +45,14 @@ export async function processApprovalRequest(
     const data = docSnap.data()!;
     if (action !== 'RESERVE' && data.status !== 'PENDING' && data.status !== 'IN_PROGRESS') {
       throw new Error('이미 처리 완료된 결재 문서입니다.');
+    }
+
+    // 기안자 본인은 어떤 경우에도 승인 불가 (403)
+    const docRequester = data.requester_uid || data.uid;
+    if (docRequester && approverUid === docRequester) {
+      const err: any = new Error('기안자 본인은 결재를 승인할 수 없습니다.');
+      err.status = 403;
+      throw err;
     }
 
     const policyRef = db.collection('Companies').doc(company_code).collection('Settings').doc('approval_policy');
@@ -58,7 +75,7 @@ export async function processApprovalRequest(
 
       // Workflow_Docs BOLA 재검증 (pending_since 우선 사용)
       const pendingTime = data.pending_since || (typeof data.created_at?.toDate === 'function' ? data.created_at.toDate().toISOString() : typeof data.created_at === 'string' ? data.created_at : undefined);
-      const authResult = await resolveApproverAuth(t, company_code, approverUid, currentStep?.approverUid, pendingTime, data.branch);
+      const authResult = await resolveApproverAuth(t, company_code, approverUid, currentStep?.approverUid, pendingTime, data.branch, docRequester);
 
       const updatedLine = line.map((step: any) => {
         if (step.stepOrder === currentOrder) {
@@ -117,10 +134,36 @@ export async function processApprovalRequest(
       return { success: true };
     }
 
-    // 단순 결재
+    // 단순 결재 (결재선 없는 문서: 기안자 403, 대표/이사 이상만 허용)
     if (line.length === 0) {
+      const approverDocSnap = await t.get(db.collection('Users').doc(approverUid));
+      const approverData = approverDocSnap.data() || {};
+
+      if (approverData.company_code && approverData.company_code !== company_code) {
+        const err: any = new Error('타 회사의 사용자 문서입니다.');
+        err.status = 403;
+        throw err;
+      }
+
+      if (approverData.is_approved !== true) {
+        const err: any = new Error('미승인 계정은 결재를 수행할 수 없습니다.');
+        err.status = 403;
+        throw err;
+      }
+
+      const approverRank: RankType = (approverData.rank as RankType) || '사원';
+      const approverRole = approverData.role || 'STAFF';
+      const approverWeight = RankWeight[approverRank] || 10;
+      const isDirectorOrMaster = approverRole === 'master' || approverRank === '대표' || approverWeight >= (RankWeight['이사'] || 90);
+
+      if (!isDirectorOrMaster) {
+        const err: any = new Error('단순 결재는 대표(master) 또는 직급 가중치 이사 이상만 승인할 수 있습니다.');
+        err.status = 403;
+        throw err;
+      }
+
       const newComment = {
-        author: actualApproverStr || '결재자',
+        author: actualApproverStr || approverData.user_name || '결재자',
         text: comment || (action === 'APPROVED' ? '승인합니다.' : '반려합니다.'),
         action,
         time: new Date().toISOString()
@@ -135,7 +178,7 @@ export async function processApprovalRequest(
 
     // 다단계 결재 권한 검증 (BOLA & 타임아웃 서버 이중 검증)
     const currentStep = line[currentIndex] || {};
-    const authResult = await resolveApproverAuth(t, company_code, approverUid, currentStep.uid, data.pending_since, data.branch);
+    const authResult = await resolveApproverAuth(t, company_code, approverUid, currentStep.uid, data.pending_since, data.branch, docRequester);
 
     if (!authResult.isMyTurn) {
       line[currentIndex].status = 'SKIPPED';

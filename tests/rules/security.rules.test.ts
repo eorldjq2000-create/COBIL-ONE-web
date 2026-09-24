@@ -163,6 +163,11 @@ export async function seedRulesTestData(testEnv: RulesTestEnvironment): Promise<
       name: '아이템1',
       company_code: 'COMPANY_A',
     });
+    await db.collection('Companies').doc('COMPANY_A').collection('Workflow_Docs').doc('wf_1').set({
+      title: '기안서1',
+      status: 'IN_PROGRESS',
+      company_code: 'COMPANY_A',
+    });
 
     // PAY-10 결제 테스트용 계정 및 문서
     // 결제 0건 회사 C 대표
@@ -951,6 +956,41 @@ describe('SEC-2 Firestore Security Rules', () => {
           db.collection('Companies').doc('COMPANY_A').collection('JobPostings').doc('job_1').get()
         );
       });
+    });
+  });
+
+  describe('Workflow_Docs: 클라이언트 직접 쓰기 차단 및 읽기 허용', () => {
+    it('허용: 같은 회사 직원의 Workflow_Docs read', async () => {
+      const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+      await assertSucceeds(
+        db.collection('Companies').doc('COMPANY_A').collection('Workflow_Docs').doc('wf_1').get()
+      );
+    });
+
+    it('거부: 같은 회사 직원의 Workflow_Docs create (status COMPLETED)', async () => {
+      const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+      await assertFails(
+        db.collection('Companies').doc('COMPANY_A').collection('Workflow_Docs').doc('wf_new').set({
+          status: 'COMPLETED',
+          title: '임의완료 기안',
+        })
+      );
+    });
+
+    it('거부: 같은 회사 직원의 Workflow_Docs update (status COMPLETED)', async () => {
+      const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+      await assertFails(
+        db.collection('Companies').doc('COMPANY_A').collection('Workflow_Docs').doc('wf_1').update({
+          status: 'COMPLETED',
+        })
+      );
+    });
+
+    it('거부: 다른 회사 직원의 Workflow_Docs read', async () => {
+      const db = testEnv.authenticatedContext('master_b', { email: 'master_b@cobil.com' }).firestore();
+      await assertFails(
+        db.collection('Companies').doc('COMPANY_A').collection('Workflow_Docs').doc('wf_1').get()
+      );
     });
   });
 });
