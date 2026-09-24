@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLanguage } from "@/contexts/LanguageContext";
+import { toKstDateString } from "@/lib/kst";
 
 interface ExpenseAddModalProps {
   isOpen: boolean;
@@ -36,7 +37,7 @@ export default function ExpenseAddModal({
     title: '',
     category: 'FIXED' as 'FIXED' | 'VARIABLE',
     amount: '',
-    date: new Date().toISOString().slice(0, 10),
+    date: toKstDateString(),
     branch: defaultBranch,
     memo: ''
   });
@@ -69,7 +70,7 @@ export default function ExpenseAddModal({
       title: '',
       category: 'FIXED',
       amount: '',
-      date: new Date().toISOString().slice(0, 10),
+      date: toKstDateString(),
       branch: defaultBranch,
       memo: ''
     });

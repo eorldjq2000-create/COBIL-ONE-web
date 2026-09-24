@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from "react-hot-toast";
+import { toKstDateString } from "@/lib/kst";
 import { TaxInvoice, CardTransaction } from "./tax-finance/types";
 import { useApiConfigState } from "./tax-finance/useApiConfigState";
 import { useTaxSubscriptions } from "./tax-finance/useTaxSubscriptions";
@@ -43,8 +44,7 @@ export function useTaxFinance() {
     try {
       const sup = Number(supplyAmount);
       const tax = Math.round(sup * 0.1);
-      const dateStr = new Date().toISOString().split("T")[0];
-      const appNo = `${dateStr.replace(/-/g, "")}-410000${Math.floor(Math.random()*900+100)}`;
+      const dateStr = toKstDateString();
 
       const response = await fetch('/api/finance/tax', {
         method: 'POST',
@@ -56,7 +56,7 @@ export function useTaxFinance() {
           supply_amount: sup,
           tax_amount: tax,
           date: dateStr,
-          app_no: appNo
+          app_no: ''
         })
       });
 
@@ -65,7 +65,7 @@ export function useTaxFinance() {
         throw new Error(result.error || 'Failed to create tax invoice');
       }
 
-      toast.success(t('전자세금계산서가 승인 발급되었습니다.'));
+      toast.success('전자세금계산서 발행 연동 준비 중 — 발행 대기로 저장되었습니다.');
       setClient("");
       setSupplyAmount("");
       setIsModalOpen(false);

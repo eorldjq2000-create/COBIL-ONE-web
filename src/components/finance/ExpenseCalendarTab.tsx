@@ -49,14 +49,24 @@ export default function ExpenseCalendarTab() {
   // 이전 달/다음 달 이동
   const handlePrevMonth = () => {
     const [year, month] = filterMonth.split('-').map(Number);
-    const prevDate = new Date(year, month - 2, 1);
-    setFilterMonth(prevDate.toISOString().slice(0, 7));
+    let newYear = year;
+    let newMonth = month - 1;
+    if (newMonth < 1) {
+      newMonth = 12;
+      newYear -= 1;
+    }
+    setFilterMonth(`${newYear}-${String(newMonth).padStart(2, '0')}`);
   };
 
   const handleNextMonth = () => {
     const [year, month] = filterMonth.split('-').map(Number);
-    const nextDate = new Date(year, month, 1);
-    setFilterMonth(nextDate.toISOString().slice(0, 7));
+    let newYear = year;
+    let newMonth = month + 1;
+    if (newMonth > 12) {
+      newMonth = 1;
+      newYear += 1;
+    }
+    setFilterMonth(`${newYear}-${String(newMonth).padStart(2, '0')}`);
   };
 
   const handleBranchChange = (newBranch: string) => {

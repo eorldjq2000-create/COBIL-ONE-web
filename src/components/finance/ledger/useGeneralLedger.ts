@@ -1,7 +1,28 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { db } from '@/lib/firebase';
-import { collection, getDocs } from 'firebase/firestore';
+import {
+  collection,
+  getDocs,
+  query,
+  where,
+  orderBy,
+  limit,
+  startAfter,
+  DocumentSnapshot,
+  QueryConstraint
+} from 'firebase/firestore';
+import { toKstDateString, kstDateStringAfterDays } from '@/lib/kst';
 import { AccountItem, DEFAULT_KOREAN_ACCOUNTS, LedgerCalculationResult } from './types';
+
+function buildLedgerQuery(company_code: string, start: string, end: string, afterDoc?: DocumentSnapshot | null) {
+  const constraints: QueryConstraint[] = [];
+  if (start) constraints.push(where('date', '>=', start));
+  if (end) constraints.push(where('date', '<=', end));
+  constraints.push(orderBy('date', 'asc'));
+  if (afterDoc) constraints.push(startAfter(afterDoc));
+  constraints.push(limit(100));
+  return query(collection(db, 'Companies', company_code, 'JournalEntries'), ...constraints);
+}
 
 export function useGeneralLedger(
   company_code?: string,
@@ -11,9 +32,15 @@ export function useGeneralLedger(
   selectedAccountCode: string = ''
 ) {
   const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [lastDoc, setLastDoc] = useState<DocumentSnapshot | null>(null);
   const [accounts, setAccounts] = useState<AccountItem[]>([]);
   const [allEntries, setAllEntries] = useState<any[]>([]);
-  const today = new Date().toISOString().split('T')[0];
+  const today = toKstDateString();
+
+  const filterStart = isRecentWeek ? kstDateStringAfterDays(-7) : startDate;
+  const filterEnd = isRecentWeek ? today : endDate;
 
   useEffect(() => {
     if (!company_code) return;
@@ -22,22 +49,28 @@ export function useGeneralLedger(
     const loadInitialData = async () => {
       setIsLoading(true);
       try {
-        const [accSnap, entSnap] = await Promise.all([
-          getDocs(collection(db, 'Companies', company_code, 'Accounts')),
-          getDocs(collection(db, 'Companies', company_code, 'JournalEntries'))
-        ]);
+        const accPromise = accounts.length === 0
+          ? getDocs(collection(db, 'Companies', company_code, 'Accounts'))
+          : Promise.resolve(null);
 
+        const [accSnap, entSnap] = await Promise.all([
+          accPromise,
+          getDocs(buildLedgerQuery(company_code, filterStart, filterEnd))
+        ]);
         if (!isMounted) return;
 
-        const loadedAccounts = accSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })) as AccountItem[];
-        const uniqueAccounts = Array.from(new Map(loadedAccounts.map(item => [item.code, item])).values());
-        const finalAccounts = uniqueAccounts.length > 0 ? uniqueAccounts : DEFAULT_KOREAN_ACCOUNTS;
-        setAccounts(finalAccounts.sort((a, b) => a.code.localeCompare(b.code)));
+        if (accSnap) {
+          const loaded = accSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })) as AccountItem[];
+          const unique = Array.from(new Map(loaded.map(i => [i.code, i])).values());
+          const finalAcc = unique.length > 0 ? unique : DEFAULT_KOREAN_ACCOUNTS;
+          setAccounts(finalAcc.sort((a, b) => a.code.localeCompare(b.code)));
+        }
 
-        const data = entSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-        setAllEntries(data);
+        setAllEntries(entSnap.docs.map(d => ({ id: d.id, ...d.data() })));
+        setLastDoc(entSnap.docs.length > 0 ? entSnap.docs[entSnap.docs.length - 1] : null);
+        setHasMore(entSnap.docs.length === 100);
       } catch (error) {
-        console.error(error);
+        console.error('Error fetching general ledger data:', error);
       } finally {
         if (isMounted) setIsLoading(false);
       }
@@ -45,98 +78,78 @@ export function useGeneralLedger(
 
     loadInitialData();
     return () => { isMounted = false; };
-  }, [company_code]);
+  }, [company_code, filterStart, filterEnd]);
+
+  const loadMore = useCallback(async () => {
+    if (!company_code || !lastDoc || !hasMore || isLoadingMore) return;
+    setIsLoadingMore(true);
+    try {
+      const snap = await getDocs(buildLedgerQuery(company_code, filterStart, filterEnd, lastDoc));
+      const moreData = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      setAllEntries(prev => [...prev, ...moreData]);
+      setLastDoc(snap.docs.length > 0 ? snap.docs[snap.docs.length - 1] : null);
+      setHasMore(snap.docs.length === 100);
+    } catch (err) {
+      console.error('Failed to load more ledger entries:', err);
+    } finally {
+      setIsLoadingMore(false);
+    }
+  }, [company_code, lastDoc, hasMore, isLoadingMore, filterStart, filterEnd]);
 
   const ledgerData: LedgerCalculationResult | null = useMemo(() => {
     if (!selectedAccountCode) return null;
-
     const accountInfo = accounts.find(a => a.code === selectedAccountCode);
     if (!accountInfo) return null;
 
-    const isAssetOrExpense = accountInfo.code.startsWith('1') || accountInfo.code.startsWith('2') || accountInfo.code.startsWith('5') || accountInfo.code.startsWith('8');
-
-    let filterStart = startDate;
-    let filterEnd = endDate;
-    if (isRecentWeek) {
-      const weekAgo = new Date();
-      weekAgo.setDate(weekAgo.getDate() - 7);
-      filterStart = weekAgo.toISOString().split('T')[0];
-      filterEnd = today;
-    }
+    // 계정 성격: 코드 첫자리 1(자산)·5(비용)·6,7,8류는 차변 잔액, 2(부채)·3(자본)·4(수익)는 대변 잔액
+    const codePrefix = accountInfo.code.charAt(0);
+    const isDebit = ['1', '5', '6', '7', '8'].includes(codePrefix) || accountInfo.category === '자산' || accountInfo.category === '비용';
 
     const allLines: any[] = [];
     allEntries.forEach(entry => {
+      const st = entry.status ? String(entry.status).toUpperCase() : 'POSTED';
+      if (st !== 'POSTED' && st !== 'APPROVED') return;
       if (!entry.lines) return;
-      const targetLines = entry.lines.filter((l: any) => l.account_code === selectedAccountCode);
-      targetLines.forEach((tLine: any) => {
+
+      entry.lines.filter((l: any) => l.account_code === selectedAccountCode).forEach((tLine: any) => {
         allLines.push({
           date: entry.date,
           created_at: new Date(entry.created_at || 0).getTime() || 0,
           description: entry.description,
           client_name: entry.client_name,
-          debit: tLine.debit || 0,
-          credit: tLine.credit || 0,
+          debit: Number(tLine.debit) || 0,
+          credit: Number(tLine.credit) || 0,
           entryId: entry.id
         });
       });
     });
 
     allLines.sort((a, b) => {
-      const dateA = new Date(a.date).getTime();
-      const dateB = new Date(b.date).getTime();
-      if (dateA !== dateB) return dateA - dateB;
-      return a.created_at - b.created_at;
+      const diff = new Date(a.date).getTime() - new Date(b.date).getTime();
+      return diff !== 0 ? diff : a.created_at - b.created_at;
     });
 
-    let carriedForwardBalance = 0;
-    let carriedForwardDebit = 0;
-    let carriedForwardCredit = 0;
+    let carriedDebit = 0, carriedCredit = 0;
+    const prevLines = filterStart ? allLines.filter(l => l.date < filterStart) : [];
+    prevLines.forEach(l => { carriedDebit += l.debit; carriedCredit += l.credit; });
+    const carriedForwardBalance = isDebit ? carriedDebit - carriedCredit : carriedCredit - carriedDebit;
 
-    const previousLines = filterStart ? allLines.filter(l => l.date < filterStart) : [];
-    previousLines.forEach(l => {
-      carriedForwardDebit += l.debit;
-      carriedForwardCredit += l.credit;
-    });
-
-    if (isAssetOrExpense) {
-      carriedForwardBalance = carriedForwardDebit - carriedForwardCredit;
-    } else {
-      carriedForwardBalance = carriedForwardCredit - carriedForwardDebit;
-    }
-
-    const currentLines = allLines.filter(l => {
-      if (filterStart && l.date < filterStart) return false;
-      if (filterEnd && l.date > filterEnd) return false;
-      return true;
-    });
-
+    const currentLines = allLines.filter(l => (!filterStart || l.date >= filterStart) && (!filterEnd || l.date <= filterEnd));
     let runningBalance = carriedForwardBalance;
     const displayLines = currentLines.map(l => {
-      if (isAssetOrExpense) {
-        runningBalance += (l.debit - l.credit);
-      } else {
-        runningBalance += (l.credit - l.debit);
-      }
+      runningBalance += isDebit ? (l.debit - l.credit) : (l.credit - l.debit);
       return { ...l, balance: runningBalance };
     });
-
-    const periodDebit = currentLines.reduce((sum, l) => sum + l.debit, 0);
-    const periodCredit = currentLines.reduce((sum, l) => sum + l.credit, 0);
 
     return {
       accountInfo,
       carriedForwardBalance,
       displayLines,
-      periodDebit,
-      periodCredit,
+      periodDebit: currentLines.reduce((s, l) => s + l.debit, 0),
+      periodCredit: currentLines.reduce((s, l) => s + l.credit, 0),
       finalBalance: runningBalance
     };
-  }, [selectedAccountCode, allEntries, startDate, endDate, isRecentWeek, accounts, today]);
+  }, [selectedAccountCode, allEntries, filterStart, filterEnd, accounts]);
 
-  return {
-    isLoading,
-    accounts,
-    ledgerData,
-    today
-  };
+  return { isLoading, isLoadingMore, hasMore, loadMore, accounts, ledgerData, today };
 }

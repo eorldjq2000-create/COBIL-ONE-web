@@ -5,6 +5,7 @@ import { Lock } from "lucide-react";
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { hasPermission } from '@/utils/permissions';
+import { toKstDateString } from '@/lib/kst';
 import { useGeneralLedger } from './ledger/useGeneralLedger';
 import { GeneralLedgerFilterBar } from './ledger/GeneralLedgerFilterBar';
 import { GeneralLedgerTable } from './ledger/GeneralLedgerTable';
@@ -14,14 +15,14 @@ export default function GeneralLedgerFrame() {
   const { appUser } = useAuth();
   const hasCustomPermission = hasPermission(appUser, 'canViewFinance', appUser?.companyDefaultWriteRank);
 
-  const today = new Date().toISOString().split('T')[0];
+  const today = toKstDateString();
   const [startDate, setStartDate] = useState(today);
   const [endDate, setEndDate] = useState(today);
   const [isRecentWeek, setIsRecentWeek] = useState(false);
   const [monthInput, setMonthInput] = useState('');
   const [selectedAccountCode, setSelectedAccountCode] = useState<string>('');
 
-  const { isLoading, accounts, ledgerData } = useGeneralLedger(
+  const { isLoading, isLoadingMore, hasMore, loadMore, accounts, ledgerData } = useGeneralLedger(
     appUser?.company_code ?? undefined,
     startDate,
     endDate,
@@ -109,6 +110,19 @@ export default function GeneralLedgerFrame() {
         formatCurrency={formatCurrency}
         t={t}
       />
+
+      {hasMore && (
+        <div className="flex justify-center pt-2 pb-4">
+          <button
+            type="button"
+            onClick={loadMore}
+            disabled={isLoadingMore}
+            className="px-6 py-2.5 bg-white dark:bg-neutral-800 border border-gray-300 dark:border-neutral-700 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-neutral-700 transition disabled:opacity-50 shadow-sm"
+          >
+            {isLoadingMore ? t('불러오는 중...') : `${t('개 더보기')} (100)`}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

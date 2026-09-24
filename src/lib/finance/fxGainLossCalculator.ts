@@ -24,8 +24,13 @@ export interface FxCalculationResult {
 export function calculateFxGainLoss(input: FxCalculationInput): FxCalculationResult {
   const { currency, foreignAmount, bookingRate, settlementRate, transactionType } = input;
 
-  const bookingAmountKrw = Math.round(foreignAmount * bookingRate);
-  const settlementAmountKrw = Math.round(foreignAmount * settlementRate);
+  const isJpy = currency === 'JPY';
+  const bookingAmountKrw = isJpy
+    ? Math.round((foreignAmount / 100) * bookingRate)
+    : Math.round(foreignAmount * bookingRate);
+  const settlementAmountKrw = isJpy
+    ? Math.round((foreignAmount / 100) * settlementRate)
+    : Math.round(foreignAmount * settlementRate);
 
   let fxDiffKrw = 0;
   let fxType: 'FX_GAIN' | 'FX_LOSS' | 'EVEN' = 'EVEN';

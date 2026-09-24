@@ -3,6 +3,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useApiClient } from '@/lib/apiClient'
 import { AccountModel } from '@/lib/defaultAccounts'
 import { toast } from 'sonner'
+import { toKstDateString } from '@/lib/kst'
 import { useOfflineSyncQueueContext } from '@/contexts/OfflineSyncQueueContext'
 import { ClientModel, ProjectModel } from './journal-form/types'
 import { selectBestAccountCategory } from './journal-form/accountCategoryMatcher'
@@ -20,7 +21,7 @@ export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null
   const [clients, setClients] = useState<ClientModel[]>([])
   const [projects, setProjects] = useState<ProjectModel[]>([])
 
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0])
+  const [date, setDate] = useState(toKstDateString())
   const [type, setType] = useState<'IN' | 'OUT'>('OUT')
   const [amount, setAmount] = useState<number | ''>('')
   const [paymentMethod, setPaymentMethod] = useState('101') 

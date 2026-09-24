@@ -61,9 +61,34 @@ export function parseCardExcelRow(row: Record<string, any>): StandardCardTransac
   const approved_at = row['승인일시'] || row['이용일시'] || row['거래일시'] || row['승인일자'] || row['Date'] || toKstDateString();
   const merchant_name = String(merchantRaw || '수동 카드 거래처').trim();
   const amount = Math.abs(rawAmount);
-  const supply_value = Number(row['공급가액'] || row['공급가'] || Math.round(amount / 1.1));
-  const tax_value = Number(row['부가세'] || row['세금'] || row['부가세액'] || (amount - supply_value));
+
+  const rawSupply = row['공급가액'] ?? row['공급가'] ?? row['SupplyValue'];
+  const supply_value = (rawSupply !== undefined && rawSupply !== null && rawSupply !== '')
+    ? Number(rawSupply)
+    : Math.round(amount / 1.1);
+
+  // 세액 칸이 숫자 0 이면 0 그대로 (빈 칸일 때만 추정)
+  const rawTax = row['부가세'] ?? row['세금'] ?? row['부가세액'] ?? row['TaxValue'];
+  let tax_value: number;
+  if (rawTax !== undefined && rawTax !== null && String(rawTax).trim() !== '') {
+    tax_value = Number(rawTax);
+  } else {
+    tax_value = amount - supply_value;
+  }
+
   const card_no = row['카드번호'] || row['카드'] || '수동입력-법인카드';
+
+  // 카드 거래 공제 여부는 원본 칸이 있으면 그 값, 없을 때만 기본값 ('DEDUCTIBLE')
+  const rawDeductible = row['공제여부'] ?? row['공제구분'] ?? row['과세구분'] ?? row['DeductibleStatus'] ?? row['공제'];
+  let deductibleStatus: 'DEDUCTIBLE' | 'NON_DEDUCTIBLE' = 'DEDUCTIBLE';
+  if (rawDeductible !== undefined && rawDeductible !== null && String(rawDeductible).trim() !== '') {
+    const dStr = String(rawDeductible).trim();
+    if (dStr.includes('불공제') || dStr.toUpperCase().includes('NON') || dStr.includes('비공제') || dStr === 'N') {
+      deductibleStatus = 'NON_DEDUCTIBLE';
+    } else {
+      deductibleStatus = 'DEDUCTIBLE';
+    }
+  }
 
   const hash = `CARD_${approved_at.replace(/\s+/g, '')}_${amount}_${merchant_name}`;
 
@@ -75,7 +100,7 @@ export function parseCardExcelRow(row: Record<string, any>): StandardCardTransac
     amount,
     supply_value,
     tax_value,
-    deductibleStatus: 'DEDUCTIBLE',
+    deductibleStatus,
     categoryRecommendation: classifyMerchant(merchant_name).name,
     entryType: 'MANUAL',
     isScrapped: true,
@@ -83,14 +108,24 @@ export function parseCardExcelRow(row: Record<string, any>): StandardCardTransac
 }
 
 export function parseTaxInvoiceExcelRow(row: Record<string, any>): StandardTaxInvoice | null {
-  const supply_amount = Number(row['공급가액'] || row['공급가'] || row['SupplyAmount'] || 0);
+  const rawSupply = row['공급가액'] ?? row['공급가'] ?? row['SupplyAmount'];
+  const supply_amount = Number(rawSupply || 0);
   const clientRaw = row['공급받는자상호'] || row['공급자상호'] || row['거래처명'] || row['거래처'] || row['Client'];
 
   if (!supply_amount && !clientRaw) return null;
 
   const date = row['작성일자'] || row['발급일자'] || row['거래일자'] || row['Date'] || toKstDateString();
   const client = String(clientRaw || '수동 세금계산서 거래처').trim();
-  const tax_amount = Number(row['세액'] || row['부가세액'] || row['TaxAmount'] || Math.round(supply_amount * 0.1));
+
+  // 세액 칸이 숫자 0 이면 0 그대로 (빈 칸일 때만 10% 추정)
+  const rawTax = row['세액'] ?? row['부가세액'] ?? row['TaxAmount'];
+  let tax_amount: number;
+  if (rawTax !== undefined && rawTax !== null && String(rawTax).trim() !== '') {
+    tax_amount = Number(rawTax);
+  } else {
+    tax_amount = Math.round(supply_amount * 0.1);
+  }
+
   const rawType = row['구분'] || row['유형'] || row['Type'] || '';
   const type: '매출' | '매입' = (String(rawType).includes('매출') || String(rawType).toUpperCase().includes('SALES')) ? '매출' : '매입';
   const app_no = row['승인번호'] || row['문서번호'] || row['국세청승인번호'] || `NTS-${Date.now()}`;

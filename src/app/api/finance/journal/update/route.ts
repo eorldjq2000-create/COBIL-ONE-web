@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { verifyUser } from "@/lib/api-auth";
+import { checkWritePermission } from "@/utils/permissions";
+import { apiError } from "@/lib/apiErrorResponse";
 
 export async function POST(req: NextRequest) {
   try {
@@ -21,17 +23,65 @@ export async function POST(req: NextRequest) {
       console.warn(`[SECURITY] BOLA Attack detected: User ${uid} tried to update journal for company ${raw_company_code} but belongs to ${company_code}`);
     }
 
-    // [멱등성 검증 - idempotencyKey가 전달된 경우]
+    // 대표 또는 canWriteFinance 권한자만 수정 가능 (403)
+    const isMasterOrAdmin = userData.role === 'master' || userData.role === 'admin';
+    const canWrite = isMasterOrAdmin || await checkWritePermission(uid, company_code, 'canWriteFinance', adminDb);
+    if (!canWrite) {
+      return NextResponse.json({ error: "재무/회계 수정 권한이 없습니다. (권한: canWriteFinance)" }, { status: 403 });
+    }
+
+    // [멱등성 검증 - idempotencyKey가 전달된 경우 사전 확인]
     if (idempotencyKey) {
       const lockRef = adminDb.collection("IdempotencyKeys").doc(idempotencyKey);
       const lockDoc = await lockRef.get();
       if (lockDoc.exists) {
         return NextResponse.json({ message: "Already processed" }, { status: 200 });
       }
-      await lockRef.set({
-        created_at: new Date().toISOString(),
-        action: "finance_journal_update"
-      });
+    }
+
+    // payload 는 허용 필드만 (status, company_code, created_by 등 주입 방어)
+    const allowedKeys = [
+      'date',
+      'description',
+      'lines',
+      'client',
+      'client_id',
+      'client_name',
+      'project',
+      'project_id',
+      'project_name',
+      'type',
+      'total_amount',
+      'paymentMethod',
+      'method',
+      'category',
+      'memo',
+      'notes',
+      'receipt_url',
+      'version'
+    ];
+
+    const sanitizedPayload: Record<string, any> = {};
+    for (const key of allowedKeys) {
+      if (payload[key] !== undefined) {
+        sanitizedPayload[key] = payload[key];
+      }
+    }
+
+    // lines 가 있으면 차대 합계 일치 검증
+    if (sanitizedPayload.lines !== undefined && sanitizedPayload.lines !== null) {
+      const lines = sanitizedPayload.lines;
+      if (!Array.isArray(lines) || lines.length === 0) {
+        return NextResponse.json({ error: "전표 분개 라인이 올바르지 않습니다." }, { status: 400 });
+      }
+      const sumDebit = lines.reduce((acc: number, l: any) => acc + (Number(l.debit) || 0), 0);
+      const sumCredit = lines.reduce((acc: number, l: any) => acc + (Number(l.credit) || 0), 0);
+      if (sumDebit !== sumCredit) {
+        return NextResponse.json({ error: "차변과 대변 합계가 일치하지 않습니다." }, { status: 400 });
+      }
+      if (sanitizedPayload.total_amount !== undefined && Number(sanitizedPayload.total_amount) !== sumDebit) {
+        sanitizedPayload.total_amount = sumDebit;
+      }
     }
 
     const docRef = adminDb
@@ -43,14 +93,23 @@ export async function POST(req: NextRequest) {
     await adminDb.runTransaction(async (transaction: any) => {
       const docSnapshot = await transaction.get(docRef);
       if (!docSnapshot.exists) {
-        throw new Error("Journal entry not found");
+        const notFoundErr: any = new Error("Journal entry not found");
+        notFoundErr.status = 404;
+        throw notFoundErr;
       }
 
       const existingData = docSnapshot.data() || {};
+
+      // 승인된 전표(APPROVED) 수정 잠금 -> 409
+      if (existingData.status === 'APPROVED') {
+        const approvedErr: any = new Error("승인된 전표는 직접 수정할 수 없습니다. 역분개 전표를 발행해 주세요.");
+        approvedErr.status = 409;
+        throw approvedErr;
+      }
       
       // Optimistic Locking: version 대조
-      if (typeof payload.version === 'number' && typeof existingData.version === 'number') {
-        if (payload.version !== existingData.version) {
+      if (typeof sanitizedPayload.version === 'number' && typeof existingData.version === 'number') {
+        if (sanitizedPayload.version !== existingData.version) {
           const conflictError: any = new Error("Data conflict detected");
           conflictError.status = 409;
           conflictError.serverData = existingData;
@@ -59,19 +118,29 @@ export async function POST(req: NextRequest) {
       }
 
       transaction.set(docRef, {
-        ...payload,
+        ...sanitizedPayload,
         version: (existingData.version || 0) + 1,
         updated_at: new Date().toISOString(),
         last_modified_by: userData.displayName || userData.email || "Unknown"
       }, { merge: true });
     });
 
+    if (idempotencyKey) {
+      const lockRef = adminDb.collection("IdempotencyKeys").doc(idempotencyKey);
+      await lockRef.set({
+        created_at: new Date().toISOString(),
+        action: "finance_journal_update"
+      });
+    }
+
     return NextResponse.json({ message: "Journal updated successfully" }, { status: 200 });
   } catch (error: any) {
-    console.error("Journal Update Error:", error);
     if (error.status === 409) {
       return NextResponse.json({ error: error.message, serverData: error.serverData }, { status: 409 });
     }
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error.status === 404) {
+      return NextResponse.json({ error: error.message }, { status: 404 });
+    }
+    return apiError(error);
   }
 }
