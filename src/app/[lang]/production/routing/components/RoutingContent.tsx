@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
+import { useParams } from "next/navigation";
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useProductionRouting, RoutingStep } from '@/hooks/useProductionRouting';
@@ -11,6 +12,8 @@ import { RoutingBypassModal } from '@/components/production/RoutingBypassModal';
 import { ShieldAlert } from 'lucide-react';
 
 export default function RoutingContent() {
+  const params = useParams();
+  const lang = (params?.lang as string) || 'ko';
   const { t } = useLanguage();
   const { appUser } = useAuth();
   const { steps, loading, isSubmitting, advanceStep, recordWorkResult } = useProductionRouting();
@@ -48,7 +51,7 @@ export default function RoutingContent() {
       )}
 
       <header className="flex items-center gap-3">
-        <Link href={`/${appUser?.company_code || 'ko'}/dashboard`} className="p-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl hover:bg-neutral-100">
+        <Link href={`/${lang}/dashboard`} className="p-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl hover:bg-neutral-100">
           <ArrowLeft className="w-5 h-5" />
         </Link>
         <div>

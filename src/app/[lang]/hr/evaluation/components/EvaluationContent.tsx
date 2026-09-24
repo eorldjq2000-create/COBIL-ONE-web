@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
+import { useParams } from "next/navigation";
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from 'sonner';
@@ -32,6 +33,8 @@ function calculateGrade(totalScore: number): Grade {
 }
 
 export default function EvaluationContent() {
+  const params = useParams();
+  const lang = (params?.lang as string) || 'ko';
   const { t } = useLanguage();
   const { appUser } = useAuth();
   const [evaluations, setEvaluations] = useState<EvaluationItem[]>([]);
@@ -106,7 +109,7 @@ export default function EvaluationContent() {
     <div className="min-h-screen bg-[#F8F9FB] dark:bg-[#090A0F] text-neutral-900 dark:text-neutral-100 p-6 space-y-6 font-jakarta">
       <header className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <Link href={`/${appUser?.company_code || 'ko'}/dashboard`} className="p-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl hover:bg-neutral-100">
+          <Link href={`/${lang}/dashboard`} className="p-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl hover:bg-neutral-100">
             <ArrowLeft className="w-5 h-5" />
           </Link>
           <div>
