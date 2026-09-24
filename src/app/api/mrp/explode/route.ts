@@ -16,53 +16,76 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '소속 회사 정보가 누락되었습니다.' }, { status: 403 });
     }
 
-    const { targetOrderQty, targetDueDate, bomTree } = await req.json();
+    const { targetOrderQty, targetDueDate, bomTree, productId } = await req.json();
 
     if (!targetOrderQty || targetOrderQty <= 0) {
       return NextResponse.json({ error: '유효한 목표 생산 수량을 입력해야 합니다.' }, { status: 400 });
     }
 
-    // 기본 가상 BOM 트리가 전달되지 않은 경우 폴백 구조 생성
-    const defaultBOMTree: BOMNode[] = bomTree || [
-      {
-        itemId: 'ITEM-FRAME-01',
-        itemName: '메인 프레임 하우징',
-        qtyPerParent: 1,
-        unitPrice: 45000,
-        currentStock: 120,
-        safetyStock: 30,
-        inFlightQty: 50,
-        leadTimeDays: 7,
-        moq: 50,
-        packSize: 10,
-        preferredVendorName: '(주)한국알루미늄',
-        children: [
-          { itemId: 'RAW-ALU-6061', itemName: '알루미늄 6061 원자재판', qtyPerParent: 2, unitPrice: 12000, currentStock: 50, safetyStock: 20, leadTimeDays: 5, moq: 100, packSize: 50, preferredVendorName: '(주)한일금속' },
-          { itemId: 'BOLT-M5-20', itemName: '스테인리스 M5 볼트', qtyPerParent: 8, unitPrice: 350, currentStock: 1500, safetyStock: 500, leadTimeDays: 2, moq: 500, packSize: 500, preferredVendorName: '(주)정밀볼트' }
-        ]
-      },
-      {
-        itemId: 'ITEM-PCB-MAIN',
-        itemName: '산업용 제어 메인보드',
-        qtyPerParent: 1,
-        unitPrice: 185000,
-        currentStock: 30,
-        safetyStock: 15,
-        inFlightQty: 20,
-        leadTimeDays: 14,
-        moq: 20,
-        packSize: 5,
-        preferredVendorName: '(주)동양전자',
-        children: [
-          { itemId: 'IC-MCU-STM32', itemName: 'STM32 MCU 칩셋', qtyPerParent: 1, unitPrice: 8500, currentStock: 10, safetyStock: 50, leadTimeDays: 21, moq: 100, packSize: 100, preferredVendorName: '한국ST전자' },
-          { itemId: 'RES-10K-0805', itemName: 'SMD 10K 칩 저항', qtyPerParent: 15, unitPrice: 50, currentStock: 2000, safetyStock: 1000, leadTimeDays: 3, moq: 1000, packSize: 1000, preferredVendorName: '(주)삼화전기' }
-        ]
+    let effectiveBOMTree: BOMNode[] | null = null;
+
+    if (bomTree && Array.isArray(bomTree) && bomTree.length > 0) {
+      effectiveBOMTree = bomTree;
+    } else {
+      const targetProductId = productId ? String(productId).trim() : '';
+      if (!targetProductId) {
+        return NextResponse.json({ error: 'bomTree 또는 제품 ID(productId)가 필요합니다.' }, { status: 400 });
       }
-    ];
+
+      const companyRef = db.collection('Companies').doc(userCompanyCode);
+      let bomSnap = await companyRef.collection('BOM').doc(targetProductId).get();
+      let bomData = bomSnap.exists ? bomSnap.data() : null;
+
+      if (!bomData) {
+        const querySnap = await companyRef.collection('BOM').where('product_id', '==', targetProductId).limit(1).get();
+        if (!querySnap.empty) {
+          bomData = querySnap.docs[0].data();
+        } else {
+          const codeSnap = await companyRef.collection('BOM').where('product_code', '==', targetProductId).limit(1).get();
+          if (!codeSnap.empty) {
+            bomData = codeSnap.docs[0].data();
+          }
+        }
+      }
+
+      if (!bomData) {
+        return NextResponse.json({ error: '해당 제품의 BOM 정보를 찾을 수 없습니다.' }, { status: 400 });
+      }
+
+      const rawMaterials = bomData.materials || [];
+      if (!Array.isArray(rawMaterials) || rawMaterials.length === 0) {
+        return NextResponse.json({ error: '등록된 BOM 하위 자재 목록이 없습니다.' }, { status: 400 });
+      }
+
+      effectiveBOMTree = [
+        {
+          itemId: targetProductId,
+          itemName: bomData.product_name || '완제품',
+          qtyPerParent: 1,
+          unitPrice: Number(bomData.price || 0),
+          currentStock: Number(bomData.current_stock || 0),
+          children: rawMaterials.map((m: any, idx: number) => ({
+            itemId: m.raw_material_id || m.item_id || `RAW-${idx + 1}`,
+            itemName: m.name || m.raw_material_name || `자재 ${idx + 1}`,
+            qtyPerParent: Number(m.qty ?? m.required_quantity ?? 1),
+            unitPrice: Number(m.price ?? m.unit_price ?? 0),
+            currentStock: Number(m.current_stock || 0),
+            safetyStock: Number(m.safety_stock || 0),
+            leadTimeDays: Number(m.lead_time_days || 7),
+            moq: Number(m.moq || 1),
+            preferredVendorName: m.vendor_name || m.preferred_vendor_name || '협력사'
+          }))
+        }
+      ];
+    }
+
+    if (!effectiveBOMTree || effectiveBOMTree.length === 0) {
+      return NextResponse.json({ error: '유효한 BOM 구조가 없습니다.' }, { status: 400 });
+    }
 
     // 1. MRP BOM Explosion 엔진 실행
     const { materials, hasCircularRef, totalEstimatedCost } = explodeBOM(
-      defaultBOMTree,
+      effectiveBOMTree,
       targetOrderQty,
       targetDueDate || new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10)
     );

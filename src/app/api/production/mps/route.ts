@@ -2,6 +2,7 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminDb } from '@/lib/firebase-admin'
 import { verifyUser } from '@/lib/api-auth'
+import { checkWritePermission } from '@/utils/permissions'
 
 export async function POST(req: NextRequest) {
   try {
@@ -25,6 +26,11 @@ export async function POST(req: NextRequest) {
     }
 
     const adminDb = getAdminDb()
+    const canWrite = await checkWritePermission(authResult.uid, targetCompanyCode, 'canWriteProduction', adminDb);
+    if (!canWrite) {
+      return NextResponse.json({ error: '생산/MES 쓰기 권한이 없습니다. (권한: canWriteProduction)' }, { status: 403 });
+    }
+
     const companyRef = adminDb.collection('Companies').doc(targetCompanyCode)
 
     if (action === 'CONFIRM_MPS') {
@@ -32,7 +38,18 @@ export async function POST(req: NextRequest) {
         plan_id: string;
         [key: string]: unknown;
       }
-      const { plans } = payload as { plans: MpsPlanInput[] }
+      const rawPlans = body.planData?.scheduledPlans ?? body.planData?.plans ?? body.payload?.plans ?? body.plans;
+      if (!Array.isArray(rawPlans) || rawPlans.length === 0) {
+        return NextResponse.json({ error: '유효한 MPS 계획 목록이 누락되었거나 비어있습니다.' }, { status: 400 });
+      }
+
+      for (const p of rawPlans) {
+        if (!p || typeof p !== 'object' || !p.plan_id || String(p.plan_id).trim() === '') {
+          return NextResponse.json({ error: 'MPS 계획 항목의 plan_id가 유효하지 않습니다.' }, { status: 400 });
+        }
+      }
+
+      const plans = rawPlans as MpsPlanInput[];
       const mpsBatch = adminDb.batch()
       plans.forEach((plan) => {
         const pRef = companyRef.collection('MpsPlans').doc(plan.plan_id)

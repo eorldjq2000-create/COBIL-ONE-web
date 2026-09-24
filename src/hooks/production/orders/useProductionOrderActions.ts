@@ -52,6 +52,8 @@ export function useProductionOrderActions({
           product_id: orderForm.bom_id,
           product_name: bom?.product_name || "Unknown",
           branch_id: orderForm.warehouse_id,
+          warehouse_id: orderForm.warehouse_id,
+          user_branch: appUser?.branch || 'HQ',
           quantity: Number(orderForm.qty),
           due_date: orderForm.planned_date,
           bom_items: requiredMaterials || []

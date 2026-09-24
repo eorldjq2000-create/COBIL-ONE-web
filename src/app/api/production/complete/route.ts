@@ -2,6 +2,7 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
+import { checkWritePermission } from '@/utils/permissions';
 import { executeProductionComplete } from './executeProductionComplete';
 
 export async function POST(request: NextRequest) {
@@ -32,6 +33,10 @@ export async function POST(request: NextRequest) {
     }
 
     const db = getAdminDb();
+    const canWrite = await checkWritePermission(verifiedUid, targetCompanyCode, 'canWriteProduction', db);
+    if (!canWrite) {
+      return NextResponse.json({ error: '생산/MES 쓰기 권한이 없습니다. (권한: canWriteProduction)' }, { status: 403 });
+    }
     
     // 1. 오더 정보 조회
     const companyRef = db.collection('Companies').doc(targetCompanyCode);
@@ -46,7 +51,7 @@ export async function POST(request: NextRequest) {
     if (!orderData) throw new Error('Data not found');
     
     if (orderData.status === 'COMPLETED') {
-      return NextResponse.json({ error: '이미 생산이 완료된 지시입니다.' }, { status: 400 });
+      return NextResponse.json({ error: '이미 생산이 완료된 지시입니다.' }, { status: 409 });
     }
 
     const whId = orderData.warehouse_id;
@@ -68,6 +73,12 @@ export async function POST(request: NextRequest) {
     } catch (err: any) {
       if (err.message === "ALREADY_PROCESSED") {
         return NextResponse.json({ success: true, message: 'Already processed' }, { status: 200 });
+      }
+      if (err.message === "ALREADY_COMPLETED") {
+        return NextResponse.json({ error: '이미 생산이 완료된 지시입니다.' }, { status: 409 });
+      }
+      if (err.message?.startsWith("VALIDATION_ERROR:")) {
+        return NextResponse.json({ error: err.message.replace("VALIDATION_ERROR: ", "") }, { status: 400 });
       }
       throw err;
     }

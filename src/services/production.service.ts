@@ -17,21 +17,36 @@ export class ProductionService {
         throw new Error('Idempotency collision: Duplicate request detected');
       }
 
-      // 2. 지시서 본체 기록
+      // 2. BOM 하위 원자재 및 소요량 계산
+      const requiredMaterials = payload.bom_items && payload.bom_items.length > 0
+        ? payload.bom_items.map((bom: any) => ({
+            name: bom.raw_material_name || bom.name,
+            required_qty: Math.floor((bom.required_quantity || bom.qty || 1) * payload.quantity),
+            unit: bom.unit || '개'
+          }))
+        : [];
+
+      // 3. 지시서 본체 기록
+      const targetWarehouseId = (payload as any).warehouse_id || payload.branch_id;
+      const targetBranchId = (payload as any).user_branch || payload.branch_id;
+
       const orderData = {
         product_id: payload.product_id,
         product_name: payload.product_name,
-        branch_id: payload.branch_id,
+        branch_id: targetBranchId,
+        warehouse_id: targetWarehouseId,
         quantity: Math.floor(payload.quantity),
+        planned_qty: Math.floor(payload.quantity),
         due_date: payload.due_date,
-        status: "PENDING",
+        status: "PLANNED",
+        required_materials: requiredMaterials,
         created_at: FieldValue.serverTimestamp(),
         created_by: uid
       };
 
       transaction.set(orderRef, orderData);
 
-      // 3. BOM 하위 원자재 (Allocated Stock 뼈대)
+      // 4. BOM 하위 원자재 (Allocated Stock 뼈대)
       if (payload.bom_items && payload.bom_items.length > 0) {
         payload.bom_items.forEach(bom => {
           const bomRef = orderRef.collection('BOM_Items').doc();

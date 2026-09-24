@@ -87,6 +87,9 @@ export default function MpsContent() {
           planData: {
             scheduledPlans,
             confirmedAt: new Date().toISOString()
+          },
+          payload: {
+            plans: scheduledPlans
           }
         })
       });

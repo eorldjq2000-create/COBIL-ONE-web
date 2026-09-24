@@ -21,7 +21,9 @@ export default function MrpContent() {
   const linkedQty = searchParams.get('targetQty');
   const linkedDueDate = searchParams.get('dueDate');
   const linkedClientName = searchParams.get('clientName');
+  const linkedProductId = searchParams.get('productId') || searchParams.get('product_id') || searchParams.get('bomId');
 
+  const [selectedProductId, setSelectedProductId] = useState<string>(linkedProductId || '');
   const [targetQty, setTargetQty] = useState<number>(linkedQty ? Number(linkedQty) : 500);
   const [targetDueDate, setTargetDueDate] = useState<string>(
     linkedDueDate || new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10)
@@ -44,11 +46,20 @@ export default function MrpContent() {
       return;
     }
 
+    if (!selectedProductId.trim()) {
+      toast.error(t('BOM을 선택하세요'));
+      return;
+    }
+
     setLoading(true);
     try {
       const res = await apiFetch('/api/mrp/explode', {
         method: 'POST',
-        body: JSON.stringify({ targetOrderQty: targetQty, targetDueDate })
+        body: JSON.stringify({
+          targetOrderQty: targetQty,
+          targetDueDate,
+          productId: selectedProductId.trim()
+        })
       });
 
       const data = await res.json();
@@ -82,6 +93,9 @@ export default function MrpContent() {
     try {
       const res = await apiFetch('/api/mrp/generate-po', {
         method: 'POST',
+        headers: {
+          'Idempotency-Key': crypto.randomUUID()
+        },
         body: JSON.stringify({ materials })
       });
 
@@ -125,6 +139,16 @@ export default function MrpContent() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2 bg-slate-50 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 px-3 py-1.5 rounded-xl text-xs font-semibold">
+              <span>{t('제품 코드')}:</span>
+              <input
+                type="text"
+                value={selectedProductId}
+                onChange={(e) => setSelectedProductId(e.target.value)}
+                placeholder={t('제품명 / 코드 검색...')}
+                className="w-28 font-mono outline-none bg-transparent"
+              />
+            </div>
             <div className="flex items-center gap-2 bg-slate-50 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700 px-3 py-1.5 rounded-xl text-xs font-semibold">
               <Calendar className="w-4 h-4 text-neutral-400" />
               <span>완제품 목표일:</span>
