@@ -84,7 +84,7 @@ export async function seedRulesTestData(testEnv: RulesTestEnvironment): Promise<
       superAdmin: false,
     });
 
-    // 일반 관리자 (superAdmin 필드 없음 -> 기본값 true)
+    // 일반 관리자 (superAdmin 필드 없음 -> 기본값 false)
     await db.collection('Users').doc('admin_no_super_field').set({
       role: 'staff',
       company_code: 'COMPANY_A',
@@ -99,6 +99,11 @@ export async function seedRulesTestData(testEnv: RulesTestEnvironment): Promise<
       action: 'LOGIN',
       target: 'system',
       timestamp: Date.now(),
+    });
+
+    // system_config 시드
+    await db.collection('system_config').doc('global_apis').set({
+      api_key: 'test_key',
     });
 
     // BranchCodes
@@ -572,9 +577,9 @@ describe('SEC-2 Firestore Security Rules', () => {
       await assertSucceeds(db.collection('AdminLogs').doc('log_1').get());
     });
 
-    it('정상: superAdmin 필드 없는 관리자의 AdminLogs read (기본값 true 유지 확인)', async () => {
+    it('거부: superAdmin 필드 없는 관리자의 AdminLogs read (기본값 false 확인)', async () => {
       const db = testEnv.authenticatedContext('admin_no_super_field').firestore();
-      await assertSucceeds(db.collection('AdminLogs').doc('log_1').get());
+      await assertFails(db.collection('AdminLogs').doc('log_1').get());
     });
 
     it('거부: 최고관리자라도 AdminLogs write (기존 allow write: if false 유지 확인)', async () => {
@@ -583,6 +588,18 @@ describe('SEC-2 Firestore Security Rules', () => {
         action: 'MANUAL_WRITE',
         timestamp: Date.now(),
       }));
+    });
+  });
+
+  describe('SEC-9 system_config/global_apis Access Control', () => {
+    it('거부: superAdmin 필드 없는 관리자의 system_config/global_apis read', async () => {
+      const db = testEnv.authenticatedContext('admin_no_super_field').firestore();
+      await assertFails(db.collection('system_config').doc('global_apis').get());
+    });
+
+    it('정상: superAdmin: true 관리자의 system_config/global_apis read', async () => {
+      const db = testEnv.authenticatedContext('admin_user').firestore();
+      await assertSucceeds(db.collection('system_config').doc('global_apis').get());
     });
   });
 

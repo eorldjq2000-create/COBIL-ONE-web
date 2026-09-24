@@ -155,7 +155,7 @@ service cloud.firestore {
     function isSuperAdmin() {
       return isAdmin()
         && get(/databases/$(database)/documents/Admins/$(request.auth.uid))
-             .data.get('superAdmin', true) == true;
+             .data.get('superAdmin', false) == true;
     }
     function belongsToCompany(companyCode) { return companyCode == getUserCompanyCode(); }
     function canWriteNotice() {
