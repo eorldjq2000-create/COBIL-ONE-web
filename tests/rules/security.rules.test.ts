@@ -227,4 +227,135 @@ describe('SEC-2 Firestore Security Rules', () => {
       }));
     });
   });
+
+  describe('SEC-5 PendingPayments & DocumentLocks Isolation', () => {
+    const docId = 'COMPANY_A~collab-x';
+    const otherCompanyDocId = 'COMPANY_B~collab-x';
+    const noPrefixDocId = 'collaboration-x';
+
+    it('거부: 로그인 사용자가 PendingPayments 를 자기 uid 로 create 시도', async () => {
+      const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+      await assertFails(db.collection('PendingPayments').doc('pay_attempt_1').set({
+        uid: 'staff_a',
+        amount: 50000,
+        created_at: Date.now(),
+      }));
+    });
+
+    it('거부: DocumentLocks 부모 문서 쓰기 시도', async () => {
+      const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+      await assertFails(db.collection('DocumentLocks').doc(docId).set({
+        locked: true,
+        company_code: 'COMPANY_A',
+      }));
+    });
+
+    it('거부: DocumentLocks 부모 문서 읽기 시도', async () => {
+      const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+      await assertFails(db.collection('DocumentLocks').doc(docId).get());
+    });
+
+    it('거부: 접두어 없는 collaboration-x/Presences/{자기uid} 쓰기', async () => {
+      const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+      await assertFails(db.collection('DocumentLocks').doc(noPrefixDocId).collection('Presences').doc('staff_a').set({
+        uid: 'staff_a',
+        userName: 'staff_a',
+        userEmail: 'staff_a@cobil.com',
+        editingTarget: noPrefixDocId,
+        lastActive: Date.now(),
+      }));
+    });
+
+    it('거부: 다른 회사 사용자가 A~collab-x/Presences/* 읽기', async () => {
+      const bDb = testEnv.authenticatedContext('master_b', { email: 'master_b@cobil.com' }).firestore();
+      await assertFails(bDb.collection('DocumentLocks').doc(docId).collection('Presences').doc('staff_a').get());
+    });
+
+    it('거부: 다른 회사 사용자가 A~collab-x/Presences 컬렉션 목록 읽기', async () => {
+      const bDb = testEnv.authenticatedContext('master_b', { email: 'master_b@cobil.com' }).firestore();
+      await assertFails(bDb.collection('DocumentLocks').doc(docId).collection('Presences').get());
+    });
+
+    it('거부: 비로그인 Presences 읽기', async () => {
+      const unauthedDb = testEnv.unauthenticatedContext().firestore();
+      await assertFails(unauthedDb.collection('DocumentLocks').doc(docId).collection('Presences').doc('staff_a').get());
+    });
+
+    it('거부: 같은 회사 사용자가 남의 uid Presences 문서 쓰기', async () => {
+      const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+      await assertFails(db.collection('DocumentLocks').doc(docId).collection('Presences').doc('user_a_target').set({
+        uid: 'user_a_target',
+        userName: 'target',
+        userEmail: 'user_a_target@cobil.com',
+        editingTarget: docId,
+        lastActive: Date.now(),
+      }));
+    });
+
+    it('거부: 같은 회사 사용자가 남의 uid Presences 문서 삭제', async () => {
+      const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+      await assertFails(db.collection('DocumentLocks').doc(docId).collection('Presences').doc('user_a_target').delete());
+    });
+
+    it('거부: 회사 A 사용자가 B~collab-x/Presences/{자기uid} 에 쓰기', async () => {
+      const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+      await assertFails(db.collection('DocumentLocks').doc(otherCompanyDocId).collection('Presences').doc('staff_a').set({
+        uid: 'staff_a',
+        userName: 'staff_a',
+        userEmail: 'staff_a@cobil.com',
+        editingTarget: otherCompanyDocId,
+        lastActive: Date.now(),
+      }));
+    });
+
+    it('변형 거부: 자기 uid 경로에 본문 uid 를 남의 uid 로 쓰기', async () => {
+      const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+      await assertFails(db.collection('DocumentLocks').doc(docId).collection('Presences').doc('staff_a').set({
+        uid: 'user_a_target',
+        userName: 'staff_a',
+        userEmail: 'staff_a@cobil.com',
+        editingTarget: docId,
+        lastActive: Date.now(),
+      }));
+    });
+
+    it('변형 거부: userEmail 을 토큰과 다른 값으로 쓰기', async () => {
+      const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+      await assertFails(db.collection('DocumentLocks').doc(docId).collection('Presences').doc('staff_a').set({
+        uid: 'staff_a',
+        userName: 'staff_a',
+        userEmail: 'attacker@cobil.com',
+        editingTarget: docId,
+        lastActive: Date.now(),
+      }));
+    });
+
+    it('정상: 자기 uid Presences 문서 create', async () => {
+      const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+      await assertSucceeds(db.collection('DocumentLocks').doc(docId).collection('Presences').doc('staff_a').set({
+        uid: 'staff_a',
+        userName: 'staff_a',
+        userEmail: 'staff_a@cobil.com',
+        editingTarget: docId,
+        lastActive: Date.now(),
+      }));
+    });
+
+    it('정상: 자기 uid Presences 문서 update', async () => {
+      const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+      await assertSucceeds(db.collection('DocumentLocks').doc(docId).collection('Presences').doc('staff_a').update({
+        lastActive: Date.now() + 1000,
+      }));
+    });
+
+    it('정상: 같은 회사 사용자가 A~collab-x/Presences 컬렉션 목록 읽기', async () => {
+      const masterDb = testEnv.authenticatedContext('master_a', { email: 'master_a@cobil.com' }).firestore();
+      await assertSucceeds(masterDb.collection('DocumentLocks').doc(docId).collection('Presences').get());
+    });
+
+    it('정상: 자기 uid Presences 문서 delete', async () => {
+      const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+      await assertSucceeds(db.collection('DocumentLocks').doc(docId).collection('Presences').doc('staff_a').delete());
+    });
+  });
 });

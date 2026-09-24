@@ -16,9 +16,13 @@ export function useRealtimePresence(docId: string, currentUser: any) {
   const [activeUsers, setActiveUsers] = useState<ActiveUserPresence[]>([]);
 
   useEffect(() => {
-    if (!docId || !currentUser?.uid) return;
+    setActiveUsers([]);
+    if (!docId || !currentUser?.uid || !currentUser?.company_code || currentUser.company_code.includes("~")) {
+      return;
+    }
 
-    const presenceRef = doc(db, "DocumentLocks", docId, "Presences", currentUser.uid);
+    const actualDocId = `${currentUser.company_code}~${docId}`;
+    const presenceRef = doc(db, "DocumentLocks", actualDocId, "Presences", currentUser.uid);
 
     const updatePresence = async () => {
       try {
@@ -51,7 +55,7 @@ export function useRealtimePresence(docId: string, currentUser: any) {
 
     window.addEventListener("beforeunload", handleBeforeUnload);
 
-    const presencesCol = collection(db, "DocumentLocks", docId, "Presences");
+    const presencesCol = collection(db, "DocumentLocks", actualDocId, "Presences");
     const unsubscribe = onSnapshot(presencesCol, (snap) => {
       const users: ActiveUserPresence[] = [];
       const now = Date.now();
@@ -70,7 +74,7 @@ export function useRealtimePresence(docId: string, currentUser: any) {
       cleanup();
       unsubscribe();
     };
-  }, [docId, currentUser?.uid]);
+  }, [docId, currentUser?.uid, currentUser?.company_code]);
 
   const otherEditors = activeUsers.filter(u => u.uid !== currentUser?.uid);
   const isLockedByOthers = otherEditors.length > 0;

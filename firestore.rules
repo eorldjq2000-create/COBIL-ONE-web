@@ -632,10 +632,18 @@ service cloud.firestore {
 
 
     match /DocumentLocks/{docId} {
-      allow read, update, delete: if isAuthenticated() && (resource == null || !('company_code' in resource.data) || resource.data.company_code == getUserCompanyCode());
-      allow create: if isAuthenticated() && (!('company_code' in request.resource.data) || request.resource.data.company_code == getUserCompanyCode());
+      // 부모 문서는 클라이언트가 쓰지 않는다. 접속표시는 하위 Presences 만 쓴다
+      allow read, write: if false;
+      // 문서 ID 는 "<회사코드>~<대상>" — 같은 회사만 보고, 자기 uid 문서만 쓴다
       match /Presences/{uid} {
-        allow read, write: if isAuthenticated();
+        allow read: if isAuthenticated() && docId.split('~')[0] == getUserCompanyCode();
+        allow create, update: if isAuthenticated() && uid == request.auth.uid
+          && docId.split('~')[0] == getUserCompanyCode()
+          && request.resource.data.uid == request.auth.uid
+          && (!('userEmail' in request.resource.data) || request.resource.data.userEmail == ''
+              || request.resource.data.userEmail == request.auth.token.email);
+        allow delete: if isAuthenticated() && uid == request.auth.uid
+          && docId.split('~')[0] == getUserCompanyCode();
       }
     }
     match /AdminLogs/{logId} {
@@ -649,7 +657,7 @@ service cloud.firestore {
       allow read, write: if isAuthenticated() && isAdmin();
     }
     match /PendingPayments/{paymentId} {
-      allow create: if isAuthenticated() && request.resource.data.uid == request.auth.uid;
+      allow create: if false; // 서버 admin SDK 만 생성
       allow read: if isAuthenticated() && (isAdmin() || resource.data.uid == request.auth.uid);
       allow update, delete: if isAuthenticated() && isAdmin();
     }
