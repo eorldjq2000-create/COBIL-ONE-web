@@ -2,12 +2,22 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { adminMessaging, adminDb } from '@/lib/firebaseAdmin';
 import { verifyUser } from '@/lib/api-auth';
+import { checkRateLimit } from '@/lib/rateLimit';
 
 export async function POST(req: NextRequest) {
   try {
     const authResult = await verifyUser(req);
     if (authResult.error || !authResult.userData) {
       return NextResponse.json({ error: authResult.error || "Unauthorized" }, { status: authResult.status || 401 });
+    }
+
+    // Rate Limit: 요청자별 30회/시간 (초과 시 429 + 발송 0회)
+    const rateLimitResult = await checkRateLimit(`notifications:send:${authResult.uid}`, 30, 3600);
+    if (!rateLimitResult.success) {
+      return NextResponse.json(
+        { error: "Too Many Requests: 알림 발송 한도를 초과했습니다 (시간당 30회)" },
+        { status: 429 }
+      );
     }
 
     const { targetUid, title, body, data } = await req.json();
@@ -49,14 +59,12 @@ export async function POST(req: NextRequest) {
 
     const response = await adminMessaging.sendEachForMulticast(message);
     
-    const failedTokens: string[] = [];
     if (response.failureCount > 0) {
       const deletePromises: Promise<FirebaseFirestore.WriteResult>[] = [];
       response.responses.forEach((resp: import('firebase-admin/messaging').SendResponse, idx: number) => {
         if (!resp.success) {
           const failedToken = tokens[idx];
           if (failedToken) {
-            failedTokens.push(failedToken);
             const errCode = resp.error?.code;
             if (errCode === 'messaging/invalid-registration-token' || errCode === 'messaging/registration-token-not-registered') {
               deletePromises.push(
@@ -77,7 +85,7 @@ export async function POST(req: NextRequest) {
       success: true, 
       successCount: response.successCount,
       failureCount: response.failureCount,
-      failedTokens
+      failedTokenCount: response.failureCount,
     });
 
   } catch (error: any) {

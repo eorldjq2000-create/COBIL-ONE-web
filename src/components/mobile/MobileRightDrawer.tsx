@@ -53,8 +53,14 @@ export default function MobileRightDrawer() {
       chatId = [appUser.uid, selectedChat.uid].sort().join('_');
     }
 
+    const constraints: any[] = [where("chatId", "==", chatId)];
+    if (chatId !== "global") {
+      constraints.push(where("participants", "array-contains", appUser.uid));
+    }
+    constraints.push(orderBy("created_at", "desc"), limit(30));
+
     const unsub = onSnapshot(
-      query(collection(db, "Companies", appUser.company_code, "Messenger"), where("chatId", "==", chatId), orderBy("created_at", "desc"), limit(30)),
+      query(collection(db, "Companies", appUser.company_code, "Messenger"), ...constraints),
       snap => setMessages(snap.docs.map(d => ({ id: d.id, ...d.data() } as MessageItem)).reverse())
     );
     return () => unsub();

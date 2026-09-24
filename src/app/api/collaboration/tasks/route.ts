@@ -2,6 +2,7 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server";
 import { verifyUser } from "@/lib/api-auth";
 import { getAdminDb } from "@/lib/firebase-admin";
+import { isLeaderOrMaster } from "@/lib/noticePermission";
 
 // POST: 협업 태스크 신규 생성
 export async function POST(request: NextRequest) {
@@ -35,6 +36,8 @@ export async function POST(request: NextRequest) {
         branch_id: branch_id || "공통",
         status: "IN_PROGRESS",
         created_at: new Date().toISOString(),
+        created_by: auth.userData.user_name || "담당자",
+        created_by_uid: auth.uid,
       });
 
     return NextResponse.json({ success: true, id: docRef.id }, { status: 200 });
@@ -64,15 +67,56 @@ export async function PATCH(request: NextRequest) {
     }
 
     const adminDb = getAdminDb();
-    await adminDb
+    const taskRef = adminDb
       .collection("Companies")
       .doc(company_code)
       .collection("Tasks")
-      .doc(taskId)
-      .update({
-        status: nextStatus,
-        updated_at: new Date().toISOString(),
-      });
+      .doc(taskId);
+
+    const taskDoc = await taskRef.get();
+    if (!taskDoc.exists) {
+      return NextResponse.json({ error: "Task not found" }, { status: 404 });
+    }
+
+    const taskData = taskDoc.data();
+    const userName = auth.userData.user_name;
+    const uid = auth.uid;
+
+    const hasUidField = Boolean(taskData?.created_by_uid || taskData?.uid || taskData?.assignee_uid);
+
+    let isCreator = false;
+    let isAssignee = false;
+
+    if (hasUidField) {
+      isCreator = Boolean(
+        (taskData?.created_by_uid && taskData.created_by_uid === uid) ||
+        (taskData?.uid && taskData.uid === uid)
+      );
+      isAssignee = Boolean(
+        taskData?.assignee_uid && taskData.assignee_uid === uid
+      );
+    } else {
+      isCreator = Boolean(
+        taskData?.created_by && (taskData.created_by === userName || taskData.created_by === uid)
+      );
+      isAssignee = Boolean(
+        taskData?.assignee && (taskData.assignee === userName || taskData.assignee === uid)
+      );
+    }
+
+    const isPrivileged = isLeaderOrMaster(auth.userData);
+
+    if (!isCreator && !isAssignee && !isPrivileged) {
+      return NextResponse.json(
+        { error: "Forbidden: 작업 작성자, 담당자 또는 팀장급 이상만 상태를 변경할 수 있습니다" },
+        { status: 403 }
+      );
+    }
+
+    await taskRef.update({
+      status: nextStatus,
+      updated_at: new Date().toISOString(),
+    });
 
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (error: any) {

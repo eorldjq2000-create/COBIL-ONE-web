@@ -296,6 +296,23 @@ export async function seedRulesTestData(testEnv: RulesTestEnvironment): Promise<
       is_read: false,
       status: 'unread',
     });
+
+    // Messenger 시드 (global 방 및 1:1 대화방)
+    await db.collection('Companies').doc('COMPANY_A').collection('Messenger').doc('msg_global').set({
+      text: '전체 공지 메시지',
+      chatId: 'global',
+      sender_uid: 'master_a',
+      readBy: ['master_a'],
+      created_at: firebase.firestore.FieldValue.serverTimestamp(),
+    });
+    await db.collection('Companies').doc('COMPANY_A').collection('Messenger').doc('msg_1on1').set({
+      text: '비밀 1:1 메시지',
+      chatId: 'staff_a_user_a_target',
+      participants: ['staff_a', 'user_a_target'],
+      sender_uid: 'staff_a',
+      readBy: ['staff_a'],
+      created_at: firebase.firestore.FieldValue.serverTimestamp(),
+    });
   });
 }
 
@@ -1170,6 +1187,160 @@ describe('SEC-2 Firestore Security Rules', () => {
           db.collection('Users').doc('staff_a').collection('Notifications').doc('notif_1').update({
             title: '해킹된 알림 제목',
           })
+        );
+      });
+    });
+
+    describe('5. 회의 host_uid 및 협업 Tasks·Events 클라 쓰기 차단 규칙 검증', () => {
+      it('허용: Meetings create 시 본인 host_uid 포함', async () => {
+        const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+        await assertSucceeds(
+          db.collection('Companies').doc('COMPANY_A').collection('Meetings').doc('meeting_by_staff_a').set({
+            title: '신규 전략 회의',
+            company_code: 'COMPANY_A',
+            host_uid: 'staff_a',
+            host: '직원A',
+          })
+        );
+      });
+
+      it('거부: Meetings create 시 남의 host_uid 로 생성', async () => {
+        const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+        await assertFails(
+          db.collection('Companies').doc('COMPANY_A').collection('Meetings').doc('meeting_impersonate').set({
+            title: '사칭 회의',
+            company_code: 'COMPANY_A',
+            host_uid: 'master_a',
+            host: '대표A',
+          })
+        );
+      });
+
+      it('거부: Meetings create 시 host_uid 누락', async () => {
+        const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+        await assertFails(
+          db.collection('Companies').doc('COMPANY_A').collection('Meetings').doc('meeting_no_host').set({
+            title: '주최자 없는 회의',
+            company_code: 'COMPANY_A',
+          })
+        );
+      });
+
+      it('거부: 클라이언트에서 Tasks 문서 직접 create (allow write: if false)', async () => {
+        const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+        await assertFails(
+          db.collection('Companies').doc('COMPANY_A').collection('Tasks').doc('task_direct_write').set({
+            title: '클라이언트 직접 등록 작업',
+            company_code: 'COMPANY_A',
+          })
+        );
+      });
+
+      it('거부: 클라이언트에서 Tasks 문서 직접 update (allow write: if false)', async () => {
+        const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+        await assertFails(
+          db.collection('Companies').doc('COMPANY_A').collection('Tasks').doc('task_1').update({
+            status: 'COMPLETED',
+          })
+        );
+      });
+
+      it('거부: 클라이언트에서 Events 문서 직접 create (allow write: if false)', async () => {
+        const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+        await assertFails(
+          db.collection('Companies').doc('COMPANY_A').collection('Events').doc('event_direct_write').set({
+            title: '클라이언트 직접 등록 일정',
+            company_code: 'COMPANY_A',
+          })
+        );
+      });
+
+      it('거부: 클라이언트에서 Events 문서 직접 delete (allow write: if false)', async () => {
+        const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+        await assertFails(
+          db.collection('Companies').doc('COMPANY_A').collection('Events').doc('event_1').delete()
+        );
+      });
+
+      it('허용: 같은 회사 사용자의 Tasks 및 Events 문서 읽기(read)는 유지', async () => {
+        const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+        await assertSucceeds(
+          db.collection('Companies').doc('COMPANY_A').collection('Tasks').get()
+        );
+        await assertSucceeds(
+          db.collection('Companies').doc('COMPANY_A').collection('Events').get()
+        );
+      });
+    });
+
+    describe('6. 협업 Messenger 1:1 대화 격리 규칙 (participants 방식)', () => {
+      it('허용: 1:1 메시지 참여자의 get 조회', async () => {
+        const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+        await assertSucceeds(
+          db.collection('Companies').doc('COMPANY_A').collection('Messenger').doc('msg_1on1').get()
+        );
+      });
+
+      it('허용: 1:1 메시지 참여자의 list 쿼리 (chatId 등호 + participants array-contains)', async () => {
+        const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+        await assertSucceeds(
+          db.collection('Companies').doc('COMPANY_A').collection('Messenger')
+            .where('chatId', '==', 'staff_a_user_a_target')
+            .where('participants', 'array-contains', 'staff_a')
+            .get()
+        );
+      });
+
+      it('거부: 1:1 대화 외부인의 get 조회', async () => {
+        const db = testEnv.authenticatedContext('master_a', { email: 'master_a@cobil.com' }).firestore();
+        await assertFails(
+          db.collection('Companies').doc('COMPANY_A').collection('Messenger').doc('msg_1on1').get()
+        );
+      });
+
+      it('거부: 1:1 대화 외부인의 list 쿼리 (chatId 만으로 조회 시도)', async () => {
+        const db = testEnv.authenticatedContext('master_a', { email: 'master_a@cobil.com' }).firestore();
+        await assertFails(
+          db.collection('Companies').doc('COMPANY_A').collection('Messenger')
+            .where('chatId', '==', 'staff_a_user_a_target')
+            .get()
+        );
+      });
+
+      it('거부: 1:1 대화 외부인의 같은 쿼리 (참여자 uid 로 array-contains 쿼리 시도)', async () => {
+        const db = testEnv.authenticatedContext('master_a', { email: 'master_a@cobil.com' }).firestore();
+        await assertFails(
+          db.collection('Companies').doc('COMPANY_A').collection('Messenger')
+            .where('chatId', '==', 'staff_a_user_a_target')
+            .where('participants', 'array-contains', 'staff_a')
+            .get()
+        );
+      });
+
+      it('거부: 1:1 대화 외부인의 readBy 수정 update', async () => {
+        const db = testEnv.authenticatedContext('master_a', { email: 'master_a@cobil.com' }).firestore();
+        await assertFails(
+          db.collection('Companies').doc('COMPANY_A').collection('Messenger').doc('msg_1on1').update({
+            readBy: ['staff_a', 'master_a'],
+          })
+        );
+      });
+
+      it('허용: 1:1 대화 참여자의 readBy 수정 update', async () => {
+        const db = testEnv.authenticatedContext('user_a_target', { email: 'target@cobil.com' }).firestore();
+        await assertSucceeds(
+          db.collection('Companies').doc('COMPANY_A').collection('Messenger').doc('msg_1on1').update({
+            readBy: ['staff_a', 'user_a_target'],
+          })
+        );
+      });
+
+      it('허용: 전체 공지 메시지(global)는 회사원 누구나 list(chatId==global) 조회 가능', async () => {
+        const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+        await assertSucceeds(
+          db.collection('Companies').doc('COMPANY_A').collection('Messenger')
+            .where('chatId', '==', 'global')
+            .get()
         );
       });
     });

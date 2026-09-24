@@ -7,6 +7,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { NoticeCard } from "../NoticeCard";
 import { NoticeModal } from "../NoticeModal";
 import { useNotices } from "../useNotices";
+import { canWriteNotice, canPostCompanyWideNotice } from "@/lib/noticePermission";
 
 export default function NoticeBoardContent() {
   const { t, lang } = useLanguage();
@@ -22,7 +23,8 @@ export default function NoticeBoardContent() {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const canPostGlobal = appUser?.role === "master" || (appUser?.permission_level && appUser.permission_level >= 70);
+  const canWrite = canWriteNotice(appUser);
+  const canPostGlobal = canPostCompanyWideNotice(appUser);
 
   const formatDate = (timestamp: any) => {
     if (!timestamp) return "";
@@ -82,13 +84,15 @@ export default function NoticeBoardContent() {
               className="w-full pl-10 pr-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm transition-all"
             />
           </div>
-          <button 
-            onClick={() => setIsModalOpen(true)}
-            className="w-full sm:w-auto flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-5 py-3 rounded-xl font-bold transition-colors shadow-lg shadow-blue-500/20"
-          >
-            <Plus className="w-5 h-5" />
-            {t('공지 작성')}
-          </button>
+          {canWrite && (
+            <button 
+              onClick={() => setIsModalOpen(true)}
+              className="w-full sm:w-auto flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-5 py-3 rounded-xl font-bold transition-colors shadow-lg shadow-blue-500/20"
+            >
+              <Plus className="w-5 h-5" />
+              {t('공지 작성')}
+            </button>
+          )}
         </div>
       </header>
 

@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { verifyUser } from "@/lib/api-auth";
 import { FieldValue } from "firebase-admin/firestore";
+import { isLeaderOrMaster } from '@/lib/noticePermission';
 
 export async function POST(request: NextRequest) {
   try {
@@ -38,7 +39,33 @@ export async function POST(request: NextRequest) {
         created_at: FieldValue.serverTimestamp()
       });
     } else if (action === "update" && eventId && eventData) {
-      await eventsRef.doc(eventId).update(eventData);
+      const eventRef = eventsRef.doc(eventId);
+      const eventDoc = await eventRef.get();
+      if (!eventDoc.exists) {
+        return NextResponse.json({ error: "Event not found" }, { status: 404 });
+      }
+      const existing = eventDoc.data();
+      const hasUidField = Boolean(existing?.uid || existing?.created_by_uid || existing?.assignee_uid);
+
+      let isCreator = false;
+      if (hasUidField) {
+        isCreator = Boolean(
+          (existing?.uid && existing.uid === uid) ||
+          (existing?.created_by_uid && existing.created_by_uid === uid)
+        );
+      } else {
+        isCreator = Boolean(
+          existing?.created_by && (existing.created_by === userData.user_name || existing.created_by === uid)
+        );
+      }
+      const isPrivileged = isLeaderOrMaster(userData);
+      if (!isCreator && !isPrivileged) {
+        return NextResponse.json(
+          { error: "Forbidden: 일정 작성자 또는 팀장급 이상만 일정을 수정할 수 있습니다" },
+          { status: 403 }
+        );
+      }
+      await eventRef.update(eventData);
     } else {
       return NextResponse.json({ error: "Invalid action or missing parameters" }, { status: 400 });
     }

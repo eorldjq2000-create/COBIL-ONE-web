@@ -60,29 +60,27 @@ export function useMessengerChat({
       const endOfDay = new Date(selectedDate)
       endOfDay.setHours(23, 59, 59, 999)
 
-      const q = query(
-        collection(db, "Companies", company_code, "Messenger"),
+      const constraints: any[] = [
+        where("chatId", "==", chatId),
         where("created_at", ">=", startOfDay),
         where("created_at", "<=", endOfDay)
+      ]
+      if (chatId !== "global") {
+        constraints.push(where("participants", "array-contains", appUser.uid))
+      }
+
+      const q = query(
+        collection(db, "Companies", company_code, "Messenger"),
+        ...constraints
       )
       
       const unsubscribe = onSnapshot(q, (snapshot) => {
         let data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data({ serverTimestamps: "estimate" }) })) as Message[]
         
-        // Client-side filtering for chatId
-        data = data.filter(msg => {
-          if (chatId === "global") {
-            return !msg.chatId || msg.chatId === "global"
-          } else {
-            return msg.chatId === chatId
-          }
-        })
-        
         // Auto-read logic
         const unreadDocs = snapshot.docs.filter(docSnap => {
           const d = docSnap.data()
-          const isCurrentChat = (chatId === "global" && (!d.chatId || d.chatId === "global")) || (chatId !== "global" && d.chatId === chatId)
-          return isCurrentChat && (!d.readBy || !d.readBy.includes(appUser?.uid || "unknown"))
+          return !d.readBy || !d.readBy.includes(appUser?.uid || "unknown")
         })
 
         const unreadIds = unreadDocs.map(d => d.id)

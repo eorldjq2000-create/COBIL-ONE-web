@@ -87,4 +87,88 @@ describe('POST /api/collaboration/messenger/send (Tenant Isolation & BOLA Defens
       })
     );
   });
+
+  it('rejects message to others chat room with 403 and 0 writes', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      uid: 'user_123',
+      userData: { company_code: 'COMP_A', user_name: '사용자1' },
+      status: 200,
+    });
+
+    // Request with chatId not including user_123
+    const req = new NextRequest('http://localhost:3000/api/collaboration/messenger/send', {
+      method: 'POST',
+      body: JSON.stringify({
+        content: '남의 대화방 침입 시도',
+        chatId: 'user_456_user_789',
+      }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(403);
+    expect(mocks.mockMessengerAdd).toHaveBeenCalledTimes(0);
+  });
+
+  it('rejects message when target user belongs to different company with 403', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      uid: 'user_123',
+      userData: { company_code: 'COMP_A', user_name: '사용자1' },
+      status: 200,
+    });
+
+    // Target user in different company
+    mocks.mockDocGet.mockResolvedValue({
+      exists: true,
+      data: () => ({ company_code: 'COMP_B' }),
+    });
+
+    const req = new NextRequest('http://localhost:3000/api/collaboration/messenger/send', {
+      method: 'POST',
+      body: JSON.stringify({
+        content: '타사 직원과의 대화 시도',
+        chatId: 'user_123_user_target',
+      }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(403);
+    expect(mocks.mockMessengerAdd).toHaveBeenCalledTimes(0);
+  });
+
+  it('allows message for valid 1:1 chat with same company user with 200', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      uid: 'user_123',
+      userData: { company_code: 'COMP_A', user_name: '사용자1' },
+      status: 200,
+    });
+
+    // Target user in same company
+    mocks.mockDocGet.mockResolvedValue({
+      exists: true,
+      data: () => ({ company_code: 'COMP_A' }),
+    });
+    mocks.mockMessengerAdd.mockResolvedValue({ id: 'msg_new' });
+
+    const req = new NextRequest('http://localhost:3000/api/collaboration/messenger/send', {
+      method: 'POST',
+      body: JSON.stringify({
+        content: '정상 1:1 메시지',
+        chatId: 'user_123_user_target',
+      }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+    expect(mocks.mockMessengerAdd).toHaveBeenCalledTimes(1);
+    expect(mocks.mockMessengerAdd).toHaveBeenCalledWith(
+      'COMP_A',
+      'Messenger',
+      expect.objectContaining({
+        sender_uid: 'user_123',
+        chatId: 'user_123_user_target',
+        content: '정상 1:1 메시지',
+        participants: ['user_123', 'user_target'],
+      })
+    );
+  });
 });

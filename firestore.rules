@@ -361,11 +361,13 @@ service cloud.firestore {
         allow list: if isAuthenticated() && belongsToCompany(companyCode) && request.query.limit <= 100;
       }
       match /Events/{eventId} {
-        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow write: if false;
       }
 
       match /Messenger/{msgId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) &&
+                      (resource.data.get('chatId', 'global') == 'global' || request.auth.uid in resource.data.get('participants', []));
         // [FINAL PATCH] Sender Immutability Check & ReadBy Update
         allow update: if isAuthenticated() && belongsToCompany(companyCode) &&
                       (
@@ -377,7 +379,8 @@ service cloud.firestore {
                         ) ||
                         // Any company member can update 'readBy'
                         (
-                          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy'])
+                          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy']) &&
+                          (resource.data.get('chatId', 'global') == 'global' || request.auth.uid in resource.data.get('participants', []))
                         )
                       );
         allow delete: if isAuthenticated() && belongsToCompany(companyCode) &&
@@ -388,7 +391,9 @@ service cloud.firestore {
       }
       
       match /Meetings/{meetingId} {
-        allow read, create: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow create: if isAuthenticated() && belongsToCompany(companyCode) &&
+                      request.resource.data.get('host_uid', null) == request.auth.uid;
         allow update, delete: if isAuthenticated() && belongsToCompany(companyCode) &&
                               (resource.data.get('host_uid', null) == request.auth.uid || resource.data.get('uid', null) == request.auth.uid || getPermissionLevel() >= 6);
         
@@ -621,7 +626,8 @@ service cloud.firestore {
       match /Sales/{docId} { allow read: if isAuthenticated() && belongsToCompany(companyCode); }
       match /Notifications/{docId} { allow read, write: if isAuthenticated() && belongsToCompany(companyCode); }
       match /Tasks/{docId} {
-        allow read, write: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow write: if false;
       }
       match /Equipments/{docId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode) && hasBranchAccess(resource.data.get('branch_id', null));

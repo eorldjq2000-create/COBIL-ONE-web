@@ -26,16 +26,43 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
     }
 
-    const batch = adminDb.batch();
-    for (const msgId of messageIds) {
-      const msgRef = adminDb.collection("Companies").doc(company_code).collection("Messenger").doc(msgId);
-      batch.update(msgRef, {
-        readBy: FieldValue.arrayUnion(uid)
-      });
+    if (messageIds.length === 0) {
+      return NextResponse.json({ success: true, updatedCount: 0 });
     }
-    await batch.commit();
 
-    return NextResponse.json({ success: true });
+    // Read all target messages first (read before write)
+    const messengerColl = adminDb.collection("Companies").doc(company_code).collection("Messenger");
+    const docSnaps = await Promise.all(
+      messageIds.map((msgId) => (typeof msgId === "string" && msgId.trim() ? messengerColl.doc(msgId.trim()).get() : null))
+    );
+
+    const batch = adminDb.batch();
+    let updatedCount = 0;
+
+    for (const snap of docSnaps) {
+      if (!snap || !snap.exists) continue;
+      const data = snap.data();
+      const msgChatId = data?.chatId || "global";
+
+      // Verify user has access to this chat room
+      const canRead = msgChatId === "global" ||
+        (Array.isArray(data?.participants)
+          ? data.participants.includes(uid)
+          : (msgChatId.startsWith(`${uid}_`) || msgChatId.endsWith(`_${uid}`)));
+
+      if (canRead) {
+        batch.update(snap.ref, {
+          readBy: FieldValue.arrayUnion(uid)
+        });
+        updatedCount++;
+      }
+    }
+
+    if (updatedCount > 0) {
+      await batch.commit();
+    }
+
+    return NextResponse.json({ success: true, updatedCount });
   } catch (error: any) {
     return apiError(error);
   }

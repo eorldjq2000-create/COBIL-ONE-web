@@ -43,6 +43,7 @@ export function useCompanyMeetings() {
         const meetingRef = await addDoc(collection(db, "Companies", company_code, "Meetings"), {
           title: params.title.trim(),
           time: "종일",
+          host_uid: appUser?.uid || "",
           host: appUser?.user_name || "담당자",
           status: "ongoing",
           date: params.startDate,
