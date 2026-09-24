@@ -16,8 +16,6 @@ export function useRouteProtection(currentUser: User | null, appUser: AppUser | 
         return;
       }
 
-      console.log('[ROUTE_GUARD]', { pathname, loading, hasCurrentUser: !!currentUser, hasAppUser: !!appUser, mfaEnabled: appUser?.mfa_enabled });
-
       let cleanPath = pathname || '/';
       const langMatch = cleanPath.match(/^\/([a-z]{2})(?:\/|$)/);
       const safeLang = langMatch ? langMatch[1] : 'ko';
@@ -34,7 +32,6 @@ export function useRouteProtection(currentUser: User | null, appUser: AppUser | 
       const isPendingRoute = cleanPath === "/pending-approval";
       
       if (!currentUser && !isAuthRoute && !isPublicRoute && !isPendingRoute && !isMfaRecoveryRoute) {
-        console.log('[ROUTE_GUARD] -> /login (no currentUser)', { pathname });
         router.replace(`${langPrefix}/login`);
         return;
       }
@@ -43,7 +40,6 @@ export function useRouteProtection(currentUser: User | null, appUser: AppUser | 
         if (appUser.role === "admin") {
           signOut(auth).then(() => {
             toast.error("관리자 계정은 일반 사용자 웹앱에 접근할 수 없습니다.");
-            console.log('[ROUTE_GUARD] -> /login (admin user signOut)', { pathname });
             window.location.href = `${langPrefix}/login`;
           });
           return;
@@ -51,35 +47,30 @@ export function useRouteProtection(currentUser: User | null, appUser: AppUser | 
 
         if (appUser.role === "staff" && appUser.is_approved === false) {
           if (!isPendingRoute) {
-            console.log('[ROUTE_GUARD] -> /pending-approval (staff unapproved)', { pathname });
             router.replace(`${langPrefix}/pending-approval`);
           }
           return;
         }
 
         if ((appUser.role !== "staff" || appUser.is_approved !== false) && isPendingRoute) {
-          console.log('[ROUTE_GUARD] -> /dashboard (approved staff on pending route)', { pathname });
           router.replace(`${langPrefix}/dashboard`);
           return;
         }
 
         if (!currentUser.emailVerified) {
           if (!isVerifyRoute) {
-            console.log('[ROUTE_GUARD] -> /verify-email (email unverified)', { pathname });
             router.replace(`${langPrefix}/verify-email`);
           }
           return;
         }
 
         if (currentUser.emailVerified && isVerifyRoute) {
-          console.log('[ROUTE_GUARD] -> /dashboard (email verified on verify route)', { pathname });
           router.replace(`${langPrefix}/dashboard`);
           return;
         }
 
         if (!appUser.company_code) {
           if (!isJoinRoute) {
-            console.log('[ROUTE_GUARD] -> /join-company (no company code)', { pathname });
             router.replace(`${langPrefix}/join-company`);
           }
           return;
@@ -90,13 +81,11 @@ export function useRouteProtection(currentUser: User | null, appUser: AppUser | 
           !(typeof window !== "undefined" && localStorage.getItem(`mfa_verified_${currentUser.uid}`));
 
         if (needsMfaVerification && !isAuthRoute && !isMfaRecoveryRoute && !isPublicRoute) {
-          console.log('[ROUTE_GUARD] -> /login (needsMfaVerification)', { pathname, uid: currentUser.uid });
           router.replace(`${langPrefix}/login`);
           return;
         }
 
         if (!isMfaRecoveryRoute && !needsMfaVerification && (isAuthRoute || isJoinRoute || pathname === "/")) {
-          console.log('[ROUTE_GUARD] -> /dashboard (authenticated user on auth/join/root route)', { pathname });
           router.replace(`${langPrefix}/dashboard`);
           return;
         }
@@ -107,15 +96,13 @@ export function useRouteProtection(currentUser: User | null, appUser: AppUser | 
 
         if (!currentUser.emailVerified) {
           if (!isVerifyRoute) {
-            console.log('[ROUTE_GUARD] -> /verify-email (no appUser, unverified)', { pathname });
             router.replace(`${langPrefix}/verify-email`);
           }
           return;
         }
 
         if (!isJoinRoute) {
-           console.log('[ROUTE_GUARD] -> /join-company (no appUser)', { pathname });
-           router.replace(`${langPrefix}/join-company`);
+          router.replace(`${langPrefix}/join-company`);
         }
       }
     }

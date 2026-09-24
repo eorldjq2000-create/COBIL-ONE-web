@@ -4,7 +4,6 @@ import React from 'react';
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from '@/contexts/AuthContext';
-import ValidationGuardConsole from '@/components/ai/ValidationGuardConsole';
 import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function AiGovernanceContent() {
@@ -37,10 +36,10 @@ export default function AiGovernanceContent() {
         </div>
       </div>
 
-      <div className="bg-gradient-to-br from-indigo-900 to-slate-900 rounded-3xl p-1 mb-8 shadow-2xl">
-        <div className="bg-white dark:bg-neutral-950 rounded-[22px] overflow-hidden">
-          <ValidationGuardConsole />
-        </div>
+      <div className="flex flex-col items-center justify-center p-12 text-center bg-gray-50 dark:bg-neutral-900 rounded-2xl border border-gray-200 dark:border-neutral-800">
+        <p className="text-base text-gray-600 dark:text-neutral-400">
+          {t('이 기능은 준비 중입니다')}
+        </p>
       </div>
     </div>
   );
