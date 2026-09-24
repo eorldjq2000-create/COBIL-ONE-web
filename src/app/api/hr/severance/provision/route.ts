@@ -5,6 +5,14 @@ import { calculateSeverancePay } from '@/lib/hr/laborComplianceEngine';
 
 export const dynamic = 'force-dynamic';
 
+function hasSeveranceAccess(userData: any): boolean {
+  if (!userData) return false;
+  if (userData.role === 'master' || userData.role === 'admin') return true;
+  if (userData.rank === '대표') return true;
+  if (userData.custom_permissions?.canViewAllPayroll === true) return true;
+  return false;
+}
+
 export async function GET(req: NextRequest) {
   try {
     const authHeader = req.headers.get('Authorization');
@@ -12,20 +20,39 @@ export async function GET(req: NextRequest) {
     const token = authHeader.split('Bearer ')[1];
     const decoded = await adminAuth.verifyIdToken(token);
     const userDoc = await adminDb.collection('Users').doc(decoded.uid).get();
-    const company_code = userDoc.data()?.company_code;
+    const userData = userDoc.data();
+    const company_code = userData?.company_code;
     if (!company_code) return NextResponse.json({ error: 'No company' }, { status: 400 });
 
-    const companyRef = adminDb.collection('Companies').doc(company_code);
-    const staffSnap = await companyRef.collection('Staffs').get();
+    if (!hasSeveranceAccess(userData)) {
+      return NextResponse.json({ error: '퇴직충당금 접근 권한이 없습니다.' }, { status: 403 });
+    }
+
+    const staffSnap = await adminDb.collection('Users').where('company_code', '==', company_code).get();
     const baseDate = new Date().toISOString().slice(0, 10);
 
     let totalSeveranceEstimated = 0;
     const staffSeveranceList = staffSnap.docs.map((doc: FirebaseFirestore.QueryDocumentSnapshot) => {
       const d = doc.data();
       const joinDate = d.join_date || d.created_at?.slice?.(0, 10) || baseDate;
-      const salary = Number(d.base_salary || d.salary || 3000000);
-      const recent3MonthsTotal = salary * 3;
+      const rawSalary = d.base_salary !== undefined ? d.base_salary : d.salary;
+      const salary = Number(rawSalary);
+      const hasSalary = !isNaN(salary) && salary > 0;
 
+      if (!hasSalary) {
+        return {
+          staff_id: doc.id,
+          staff_name: d.name || d.user_name || '임직원',
+          department: d.department || '미지정',
+          join_date: joinDate,
+          service_days: 0,
+          is_eligible: false,
+          severance_pay: 0,
+          salary_info: '급여 정보 없음',
+        };
+      }
+
+      const recent3MonthsTotal = salary * 3;
       const result = calculateSeverancePay({
         joinDate,
         retireDate: baseDate,
@@ -44,6 +71,7 @@ export async function GET(req: NextRequest) {
         service_days: result.serviceDays,
         is_eligible: isEligible,
         severance_pay: result.severancePay,
+        salary_info: `${salary.toLocaleString()}원`,
       };
     });
 
@@ -67,8 +95,13 @@ export async function POST(req: NextRequest) {
     const token = authHeader.split('Bearer ')[1];
     const decoded = await adminAuth.verifyIdToken(token);
     const userDoc = await adminDb.collection('Users').doc(decoded.uid).get();
-    const company_code = userDoc.data()?.company_code;
+    const userData = userDoc.data();
+    const company_code = userData?.company_code;
     if (!company_code) return NextResponse.json({ error: 'No company' }, { status: 400 });
+
+    if (!hasSeveranceAccess(userData)) {
+      return NextResponse.json({ error: '퇴직충당금 전표 설정 권한이 없습니다.' }, { status: 403 });
+    }
 
     const body = await req.json();
     const { provision_amount, description = '기말 퇴직급여충당부채 자동 설정 전표' } = body;

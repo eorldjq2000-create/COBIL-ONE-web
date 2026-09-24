@@ -162,7 +162,7 @@ export function useHrDashboardLoader(params: UseHrDashboardLoaderParams) {
             workingDays,
             totalWorkingHours: Number(totalWorkingHours.toFixed(1)),
             overtimeHours: Number((dailyOvertimeTotal + weeklyOvertimeTotal).toFixed(1)),
-            extendedHours: Number((dailyOvertimeTotal + weeklyOvertimeTotal).toFixed(1)),
+            extendedHours: 0,
             nightHours: Number(nightHours.toFixed(1)),
             holidayHours: Number(holidayHours.toFixed(1))
           };

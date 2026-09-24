@@ -1,8 +1,9 @@
-"use client";
-
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useAuth } from "@/contexts/AuthContext";
+import { collection, query, where, getDocs } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 
 interface HrPayrollFormModalProps {
   isOpen: boolean;
@@ -10,6 +11,7 @@ interface HrPayrollFormModalProps {
   onSubmit: (data: any) => void;
   payrollForm: any;
   setPayrollForm: React.Dispatch<React.SetStateAction<any>>;
+  staffList?: any[];
 }
 
 export function HrPayrollFormModal({
@@ -18,13 +20,48 @@ export function HrPayrollFormModal({
   onSubmit,
   payrollForm,
   setPayrollForm,
+  staffList,
 }: HrPayrollFormModalProps) {
   const { t, formatCurrency } = useLanguage();
+  const { appUser } = useAuth();
+  const [internalStaff, setInternalStaff] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (!isOpen || !appUser?.company_code || !db) return;
+    if (staffList && staffList.length > 0) return;
+
+    let isMounted = true;
+    const fetchStaff = async () => {
+      try {
+        const q = query(collection(db, "Users"), where("company_code", "==", appUser.company_code));
+        const snap = await getDocs(q);
+        if (isMounted) {
+          setInternalStaff(snap.docs.map(doc => {
+            const d = doc.data();
+            return {
+              uid: doc.id,
+              name: d.name || d.user_name || "직원",
+              user_name: d.user_name || d.name || "직원",
+              rank: d.rank || "사원",
+              branch: d.branch || "본사",
+            };
+          }));
+        }
+      } catch (err) {
+        console.error("Failed to fetch staff for payroll modal:", err);
+      }
+    };
+    fetchStaff();
+    return () => { isMounted = false; };
+  }, [isOpen, appUser?.company_code, staffList]);
 
   if (!isOpen) return null;
 
+  const availableStaff = (staffList && staffList.length > 0) ? staffList : internalStaff;
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!payrollForm.employee_uid) return;
     onSubmit(payrollForm);
   };
 
@@ -39,15 +76,36 @@ export function HrPayrollFormModal({
         </div>
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           <div>
-            <label htmlFor="hrpayrollformmodal-input-1" className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('직원명 *')}</label>
-            <input id="hrpayrollformmodal-input-1"
-              type="text"
+            <label htmlFor="hrpayrollformmodal-select-staff" className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('지급 대상 임직원 *')}</label>
+            <select
+              id="hrpayrollformmodal-select-staff"
               required
-              placeholder="예: 홍길동"
-              value={payrollForm.employee_name}
-              onChange={(e) => setPayrollForm((p: any) => ({ ...p, employee_name: e.target.value }))}
+              value={payrollForm.employee_uid || ""}
+              onChange={(e) => {
+                const selectedUid = e.target.value;
+                const found = availableStaff.find((s: any) => (s.uid || s.id) === selectedUid);
+                const sName = found ? (found.user_name || found.name || "") : "";
+                setPayrollForm((p: any) => ({
+                  ...p,
+                  employee_uid: selectedUid,
+                  employee_name: sName,
+                }));
+              }}
               className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent"
-            />
+            >
+              <option value="">{t('선택하세요')}</option>
+              {availableStaff.map((s: any) => {
+                const sUid = s.uid || s.id;
+                const sName = s.user_name || s.name || "직원";
+                const sRank = s.rank ? ` (${s.rank})` : "";
+                const sBranch = s.branch ? ` - ${s.branch}` : "";
+                return (
+                  <option key={sUid} value={sUid}>
+                    {sName}{sRank}{sBranch}
+                  </option>
+                );
+              })}
+            </select>
           </div>
           <div>
             <label htmlFor="hrpayrollformmodal-input-2" className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('귀속 연월')}</label>
@@ -123,7 +181,8 @@ export function HrPayrollFormModal({
             </button>
             <button
               type="submit"
-              className="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium cursor-pointer"
+              disabled={!payrollForm.employee_uid}
+              className="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg text-sm font-medium cursor-pointer"
             >
               {t('등록')}
             </button>

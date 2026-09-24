@@ -37,7 +37,7 @@ function computeTotalAllowances(
   isFive: boolean
 ) {
   const overtimePay = values.overtimeHours * values.hourlyWage * mult
-  const extendedPay = values.extendedHours * values.hourlyWage * mult
+  const extendedPay = 0
   const nightPay = values.nightHours * values.hourlyWage * nightMult
 
   let holidayPay = 0

@@ -54,7 +54,6 @@ export function usePayrollLedgerDownload({
         
         const calculatedBonus = Math.floor(
           (stats.overtimeHours * hourlyWage * mult) +
-          (stats.extendedHours * hourlyWage * mult) +
           (stats.nightHours * hourlyWage * nightMult) +
           (stats.holidayHours * hourlyWage * mult)
         );

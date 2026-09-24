@@ -106,8 +106,10 @@ export async function POST(request: NextRequest) {
       for (const target of targets) {
         const existingData = existingMap.get(target.attRef.id);
         if (existingData) {
-          if (existingData.synced_from_shift === false && existingData.check_in && existingData.check_out) {
-            continue; // 실제 출퇴근 기록 우선 보존
+          // 동기화로 만든 문서(synced_from_shift === true)만 갱신 가능하며,
+          // 실제 체크인(check_in)이 있거나 상태가 SCHEDULED가 아닌 문서는 절대 덮어쓰지 않는다.
+          if (!existingData.synced_from_shift || (existingData.status && existingData.status !== 'SCHEDULED')) {
+            continue; // 실제 출퇴근 기록 보존 (변경 0)
           }
         }
 
@@ -120,7 +122,7 @@ export async function POST(request: NextRequest) {
           check_in: target.shiftDef.checkIn,
           check_out: target.shiftDef.checkOut,
           shift_type: target.shiftType,
-          status: 'PRESENT',
+          status: 'SCHEDULED',
           synced_from_shift: true, // 스케줄로 자동 생성된 근태임을 표기
           updated_at: new Date().toISOString(),
         }, { merge: true });
