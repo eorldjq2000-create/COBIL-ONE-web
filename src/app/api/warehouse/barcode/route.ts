@@ -2,11 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { verifyUser } from "@/lib/api-auth";
 import { FieldValue } from "firebase-admin/firestore";
+import { checkWritePermission } from "@/utils/permissions";
 
-function calculateStatus(quantity: number, safetyStock: number) {
-  if (quantity <= 0) return "OUT_OF_STOCK";
-  if (quantity <= safetyStock) return "LOW_STOCK";
-  return "IN_STOCK";
+function calculateStatus(quantity: number, safetyStock: number): "정상" | "부족" | "품절" {
+  if (quantity <= 0) return "품절";
+  if (quantity < safetyStock) return "부족";
+  return "정상";
 }
 
 export async function POST(request: NextRequest) {
@@ -22,14 +23,37 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Forbidden: No company code found for user" }, { status: 403 });
     }
 
+    const adminDb = getAdminDb();
+
+    // 1. canManageWarehouse 서버 권한 검증 (없으면 403)
+    const canWrite = await checkWritePermission(verifiedUid, userCompanyCode, 'canManageWarehouse', adminDb);
+    if (!canWrite) {
+      return NextResponse.json(
+        { error: '사창/재고 관리 권한이 없습니다. (권한: canManageWarehouse)' },
+        { status: 403 }
+      );
+    }
+
     const payload = await request.json();
     const { listId, scannedItem, actionType, qty, memo, serialsToAdd, selectedSerialsToSubtract, userName } = payload;
 
-    if (!listId || !scannedItem || !actionType || qty === undefined) {
+    if (!listId || !scannedItem || !actionType) {
       return NextResponse.json({ error: "Bad Request: Missing required parameters" }, { status: 400 });
     }
 
-    const adminDb = getAdminDb();
+    if (actionType !== 'add' && actionType !== 'subtract') {
+      return NextResponse.json({ error: "Bad Request: Invalid actionType" }, { status: 400 });
+    }
+
+    // 2. 수량 검증: Number 변환 후 1 이상 정수만 허용
+    if (qty === undefined || qty === null || typeof qty === 'boolean') {
+      return NextResponse.json({ error: "수량은 1 이상의 정수여야 합니다." }, { status: 400 });
+    }
+    const parsedQty = typeof qty === 'string' && qty.trim() === '' ? NaN : Number(qty);
+    if (!Number.isInteger(parsedQty) || parsedQty < 1) {
+      return NextResponse.json({ error: "수량은 1 이상의 정수여야 합니다." }, { status: 400 });
+    }
+    const validQty = parsedQty;
     
     const itemRef = adminDb.collection("Companies").doc(userCompanyCode).collection("Lists").doc(listId).collection("Items").doc(scannedItem.id);
     
@@ -38,17 +62,20 @@ export async function POST(request: NextRequest) {
       if (!snap.exists) throw new Error("Document missing");
       
       const currentData = snap.data();
-      const currentQty = currentData?.quantity || 0;
-      const currentSafety = currentData?.safety_stock || 0;
+      const currentQty = Number(currentData?.quantity || 0);
+      const currentSafety = Number(currentData?.safety_stock ?? 10);
       
-      if (actionType === 'subtract' && qty > currentQty) {
+      if (actionType === 'subtract' && validQty > currentQty) {
         throw new Error("INSUFFICIENT_STOCK");
       }
       
-      const newQty = actionType === 'add' ? currentQty + qty : currentQty - qty;
+      const newQty = actionType === 'add' ? currentQty + validQty : currentQty - validQty;
+      if (newQty < 0) {
+        throw new Error("INSUFFICIENT_STOCK");
+      }
       
       transaction.update(itemRef, {
-        quantity: newQty,
+        quantity: Number(newQty),
         status: calculateStatus(newQty, currentSafety),
         updated_at: FieldValue.serverTimestamp()
       });
@@ -61,9 +88,9 @@ export async function POST(request: NextRequest) {
         item_name: scannedItem.item_name,
         list_id: listId,
         type: actionType === 'add' ? 'IN' : 'OUT',
-        quantity: qty,
-        previous_quantity: currentQty,
-        new_quantity: newQty,
+        quantity: Number(validQty),
+        previous_quantity: Number(currentQty),
+        new_quantity: Number(newQty),
         created_at: FieldValue.serverTimestamp(),
         created_by: verifiedUid,
         user_name: userName || "Unknown",
@@ -95,13 +122,17 @@ export async function POST(request: NextRequest) {
     });
 
     return NextResponse.json({ success: true, message: "Transaction completed successfully" });
-  } catch (error: any) {
-    console.error("Error in POST /api/warehouse/barcode:", error);
-    if (error.message === "INSUFFICIENT_STOCK") {
+  } catch (caught: unknown) {
+    console.error("Error in POST /api/warehouse/barcode:", caught);
+    const reason = caught instanceof Error ? caught.message : '';
+    if (reason === "INSUFFICIENT_STOCK") {
       return NextResponse.json({ error: "INSUFFICIENT_STOCK" }, { status: 400 });
     }
+    if (reason === "Document missing") {
+      return NextResponse.json({ error: "해당 품목을 찾을 수 없습니다." }, { status: 404 });
+    }
     return NextResponse.json(
-      { error: "Internal Server Error", details: error.message },
+      { error: "재고 처리 중 서버 오류가 발생했습니다." },
       { status: 500 }
     );
   }

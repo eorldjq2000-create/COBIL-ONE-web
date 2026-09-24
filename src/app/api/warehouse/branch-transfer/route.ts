@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
+import { checkWritePermission } from '@/utils/permissions';
 
 // POST: 지점간 재고 이동 트랜잭션
 export async function POST(request: NextRequest) {
@@ -18,10 +19,25 @@ export async function POST(request: NextRequest) {
   const uid = authResult.uid!;
   const userName = authResult.userData.user_name || '관리자';
 
+  if (!company_code) {
+    return NextResponse.json({ error: 'Company code missing' }, { status: 401 });
+  }
+
+  const adminDb = getAdminDb();
+
+  // 1. canManageWarehouse 서버 권한 검증 (없으면 403)
+  const canManage = await checkWritePermission(uid, company_code, 'canManageWarehouse', adminDb);
+  if (!canManage) {
+    return NextResponse.json(
+      { error: '사창/재고 관리 권한이 없습니다. (권한: canManageWarehouse)' },
+      { status: 403 }
+    );
+  }
+
   try {
     const { fromListId, toListId, itemId, sku_code, item_name, price, amount } = await request.json();
 
-    if (!fromListId || !toListId || !itemId || !sku_code || !amount || amount <= 0) {
+    if (!fromListId || !toListId || !itemId || !sku_code) {
       return NextResponse.json({ error: '필수 파라미터가 누락되었습니다.' }, { status: 400 });
     }
 
@@ -29,7 +45,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '출발 지점과 도착 지점은 같을 수 없습니다.' }, { status: 400 });
     }
 
-    const adminDb = getAdminDb();
+    // 2. 수량 검증: Number 변환 후 1 이상 정수만 허용
+    if (amount === undefined || amount === null || typeof amount === 'boolean') {
+      return NextResponse.json({ error: '수량은 1 이상의 정수여야 합니다.' }, { status: 400 });
+    }
+    const parsedAmount = typeof amount === 'string' && amount.trim() === '' ? NaN : Number(amount);
+    if (!Number.isInteger(parsedAmount) || parsedAmount < 1) {
+      return NextResponse.json({ error: '수량은 1 이상의 정수여야 합니다.' }, { status: 400 });
+    }
+    const validAmount = parsedAmount;
+
     const companyRef = adminDb.collection('Companies').doc(company_code);
 
     await adminDb.runTransaction(async (transaction) => {
@@ -41,32 +66,33 @@ export async function POST(request: NextRequest) {
         throw new Error('출발 창고에 해당 상품이 존재하지 않습니다.');
       }
 
-      const currentQty = sourceDoc.data()!.quantity || 0;
-      if (currentQty < amount) {
+      const currentQty = Number(sourceDoc.data()!.quantity || 0);
+      if (currentQty < validAmount) {
         throw new Error(`재고가 부족합니다. (현재 재고: ${currentQty})`);
       }
 
-      // 2. 도착 창고에서 동일 SKU 조회
+      // 2. 도착 창고에서 동일 SKU 조회 (트랜잭션 내부에서 수행)
       const destItemsRef = companyRef.collection('Lists').doc(toListId).collection('Items');
-      const destSnap = await destItemsRef.where('sku_code', '==', sku_code).get();
+      const destQuery = destItemsRef.where('sku_code', '==', sku_code).limit(1);
+      const destSnap = await transaction.get(destQuery);
 
       if (!destSnap.empty) {
         // 기존 품목 증가
-        const destItemRef = destSnap.docs[0].ref;
-        const destItemDoc = await transaction.get(destItemRef);
-        const destQty = destItemDoc.exists ? (destItemDoc.data()!.quantity || 0) : 0;
+        const destItemDoc = destSnap.docs[0];
+        const destItemRef = destItemDoc.ref;
+        const destQty = Number(destItemDoc.data()?.quantity || 0);
         transaction.update(destItemRef, {
-          quantity: destQty + amount,
+          quantity: destQty + validAmount,
           updated_at: FieldValue.serverTimestamp()
         });
       } else {
         // 도착 창고에 없으면 신규 생성
-        const newItemRef = companyRef.collection('Lists').doc(toListId).collection('Items').doc();
+        const newItemRef = destItemsRef.doc();
         transaction.set(newItemRef, {
           item_name: item_name || '',
           sku_code: sku_code,
           price: Number(price) || 0,
-          quantity: amount,
+          quantity: validAmount,
           image_url: sourceDoc.data()!.image_url || '',
           created_at: FieldValue.serverTimestamp(),
           updated_at: FieldValue.serverTimestamp(),
@@ -77,7 +103,7 @@ export async function POST(request: NextRequest) {
 
       // 3. 출발 창고 재고 차감
       transaction.update(sourceItemRef, {
-        quantity: currentQty - amount,
+        quantity: currentQty - validAmount,
         updated_at: FieldValue.serverTimestamp()
       });
 
@@ -88,7 +114,7 @@ export async function POST(request: NextRequest) {
         to_list_id: toListId,
         barcode: sku_code,
         product_name: item_name || '',
-        amount,
+        amount: validAmount,
         status: 'COMPLETED',
         created_at: FieldValue.serverTimestamp(),
         created_by: uid,
@@ -98,6 +124,9 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, message: '재고 이동이 완료되었습니다.' });
   } catch (error: any) {
+    if (error.message?.includes('재고가 부족합니다') || error.message?.includes('존재하지 않습니다')) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     return apiError(error);
   }
 }

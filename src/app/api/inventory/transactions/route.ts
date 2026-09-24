@@ -2,6 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebaseAdmin";
 import { FieldValue } from 'firebase-admin/firestore';
 import { verifyUser } from "@/lib/api-auth";
+import { checkWritePermission } from "@/utils/permissions";
+
+function calculateStatus(quantity: number, safetyStock: number): "정상" | "부족" | "품절" {
+  if (quantity <= 0) return "품절";
+  if (quantity < safetyStock) return "부족";
+  return "정상";
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -9,110 +16,115 @@ export async function POST(req: NextRequest) {
     if (auth.error || !auth.uid || !auth.userData) {
       return NextResponse.json({ success: false, error: auth.error || 'Unauthorized' }, { status: auth.status || 401 });
     }
-    const uid = auth.uid;
-    const userProfile = auth.userData;
-
+    const { uid, userData: userProfile } = auth;
     const body = await req.json();
     // eslint-disable-next-line no-restricted-syntax -- payload body key fallback compatibility for clients sending companyCode
     const company_code = body.company_code || body.companyCode;
     const { listId, item, type, qty, memo, newUnit, idempotencyKey } = body;
 
-    if (!company_code || !listId || !item || typeof qty !== 'number' || !idempotencyKey) {
+    if (!company_code || !listId || !item || !idempotencyKey) {
       return NextResponse.json({ success: false, error: "Missing required fields (including idempotencyKey)" }, { status: 400 });
     }
-
     if (userProfile?.company_code !== company_code) {
       return NextResponse.json({ success: false, error: "Forbidden: Company code mismatch" }, { status: 403 });
     }
 
+    // 1. canManageWarehouse 서버 권한 검증 (없으면 403)
+    const canManage = await checkWritePermission(uid, company_code, 'canManageWarehouse', adminDb as any);
+    if (!canManage) {
+      return NextResponse.json({ success: false, error: '사창/재고 관리 권한이 없습니다. (권한: canManageWarehouse)' }, { status: 403 });
+    }
+
+    // 2. 수량 검증: Number 변환 후 1 이상 정수만 허용
+    if (qty === undefined || qty === null || typeof qty === 'boolean') {
+      return NextResponse.json({ success: false, error: "수량은 1 이상의 정수여야 합니다." }, { status: 400 });
+    }
+    const parsedQty = typeof qty === 'string' && qty.trim() === '' ? NaN : Number(qty);
+    if (!Number.isInteger(parsedQty) || parsedQty < 1) {
+      return NextResponse.json({ success: false, error: "수량은 1 이상의 정수여야 합니다." }, { status: 400 });
+    }
+    const validQty = parsedQty;
+
     const itemRef = adminDb.collection("Companies").doc(company_code).collection("Lists").doc(listId).collection("Items").doc(item.item_id);
     const idempotencyRef = adminDb.collection("IdempotencyKeys").doc(idempotencyKey);
-    
     let isDuplicate = false;
-    
+
     await adminDb.runTransaction(async (transaction: any) => {
       const idempDoc = await transaction.get(idempotencyRef);
       if (idempDoc.exists) {
         isDuplicate = true;
-        return; // Skip transaction to avoid double spending
+        return;
       }
 
       const itemDoc = await transaction.get(itemRef);
       if (!itemDoc.exists) throw new Error("Document does not exist!");
-      
-      const currentQty = itemDoc.data()?.quantity || 0;
+
+      const currentQty = Number(itemDoc.data()?.quantity || 0);
       let newQty = currentQty;
-      
-      // If type is provided, it's an IN/OUT transaction. If not, it's a direct quantity override.
       let txType = type;
-      let diff = qty;
-      
+      let diff = validQty;
+
       if (txType) {
         if (txType === "IN") {
-          newQty += qty;
+          newQty = currentQty + validQty;
+        } else if (txType === "OUT") {
+          if (currentQty < validQty) throw new Error("INSUFFICIENT_STOCK");
+          newQty = currentQty - validQty;
         } else {
-          if (currentQty < qty) throw new Error("재고가 부족합니다.");
-          newQty -= qty;
+          throw new Error("INVALID_TYPE");
         }
       } else {
-        // Direct override (e.g. from handleSaveQuantityAndUnit)
-        newQty = qty;
-        diff = Math.abs(qty - currentQty);
-        txType = qty > currentQty ? "IN" : (qty < currentQty ? "OUT" : null);
+        newQty = validQty;
+        diff = Math.abs(validQty - currentQty);
+        txType = validQty > currentQty ? "IN" : (validQty < currentQty ? "OUT" : null);
       }
 
-      const safetyStock = itemDoc.data()?.safety_stock || 0;
-      const status = newQty <= safetyStock ? (newQty === 0 ? "품절" : "부족") : "정상";
+      if (newQty < 0) throw new Error("INSUFFICIENT_STOCK");
 
-      interface ItemUpdatePayload {
-        quantity: number;
-        status: string;
-        updated_at: FirebaseFirestore.FieldValue;
-        unit?: string;
-      }
+      const safetyStock = Number(itemDoc.data()?.safety_stock || 0);
+      const status = calculateStatus(newQty, safetyStock);
 
-      const updatePayload: ItemUpdatePayload = {
-        quantity: newQty,
+      const updatePayload: { quantity: number; status: string; updated_at: any; unit?: string } = {
+        quantity: Number(newQty),
         status,
-        updated_at: FieldValue.serverTimestamp()
+        updated_at: FieldValue.serverTimestamp(),
       };
       if (newUnit) updatePayload.unit = newUnit;
-
       transaction.update(itemRef, updatePayload);
 
-      // Only add transaction log if quantity actually changed
       if (txType && diff > 0) {
         const txLogRef = adminDb.collection("Companies").doc(company_code).collection("Inventory_Transactions").doc();
         transaction.set(txLogRef, {
-          company_code,
-          list_id: listId,
-          item_id: item.item_id,
-          item_name: item.item_name,
-          sku_code: item.sku_code || null,
-          type: txType,
-          quantity: diff,
-          prev_quantity: currentQty,
-          next_quantity: newQty,
-          memo: memo || "관리자 직접 재고수정",
-          created_at: FieldValue.serverTimestamp(),
-          created_by: uid || null,
-          manager_name: userProfile?.user_name || null
+          company_code, list_id: listId, item_id: item.item_id, item_name: item.item_name,
+          sku_code: item.sku_code || null, type: txType, quantity: Number(diff),
+          prev_quantity: Number(currentQty), next_quantity: Number(newQty),
+          memo: memo || "관리자 직접 재고수정", created_at: FieldValue.serverTimestamp(),
+          created_by: uid || null, manager_name: userProfile?.user_name || null
         });
       }
 
       transaction.create(idempotencyRef, {
         created_at: FieldValue.serverTimestamp(),
-        ttl: new Date(Date.now() + 24 * 60 * 60 * 1000) // 24-hour TTL
+        ttl: new Date(Date.now() + 24 * 60 * 60 * 1000)
       });
     });
 
     if (isDuplicate) {
       return NextResponse.json({ success: true, message: "Transaction completed successfully (Idempotent replay)" }, { status: 200 });
     }
-
     return NextResponse.json({ success: true, message: "Transaction completed successfully" }, { status: 200 });
-  } catch (error: any) {
-    console.error("Inventory Transaction Error:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: error.message === "Unauthorized" ? 401 : 500 });
+  } catch (caught: unknown) {
+    console.error("Inventory Transaction Error:", caught);
+    const reason = caught instanceof Error ? caught.message : '';
+    if (reason === "INSUFFICIENT_STOCK" || reason.includes("재고가 부족합니다")) {
+      return NextResponse.json({ success: false, error: "재고가 부족합니다." }, { status: 400 });
+    }
+    if (reason === "Document does not exist!") {
+      return NextResponse.json({ success: false, error: "해당 품목을 찾을 수 없습니다." }, { status: 404 });
+    }
+    if (reason === "INVALID_TYPE") {
+      return NextResponse.json({ success: false, error: "올바르지 않은 거래 유형입니다." }, { status: 400 });
+    }
+    return NextResponse.json({ success: false, error: "재고 처리 중 오류가 발생했습니다." }, { status: 500 });
   }
 }
