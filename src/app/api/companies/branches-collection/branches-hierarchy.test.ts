@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { NextRequest } from 'next/server';
 import { GET as getBranches, POST as createBranch } from './route';
 
 const mockBranchesData = [
@@ -10,8 +11,12 @@ const mockBranchesData = [
 
 let currentUserData: any = {};
 
-vi.mock('@/lib/verify-firebase-token', () => ({
-  verifyFirebaseIdToken: vi.fn(async () => ({ uid: 'test-user-uid' })),
+vi.mock('@/lib/api-auth', () => ({
+  verifyUser: vi.fn(async () => ({
+    uid: 'test-user-uid',
+    userData: currentUserData,
+    status: 200,
+  })),
 }));
 
 vi.mock('@/lib/firebase-admin', () => ({
@@ -55,7 +60,7 @@ describe('Epic 4: Branches 3-Tier Hierarchy & RBAC Scope', () => {
       branch: '서울 본사',
     };
 
-    const req = new Request('http://localhost/api/companies/branches-collection', {
+    const req = new NextRequest('http://localhost/api/companies/branches-collection', {
       headers: { Authorization: 'Bearer valid-token' },
     });
 
@@ -74,7 +79,7 @@ describe('Epic 4: Branches 3-Tier Hierarchy & RBAC Scope', () => {
       branch: '경인지역 중계센터',
     };
 
-    const req = new Request('http://localhost/api/companies/branches-collection', {
+    const req = new NextRequest('http://localhost/api/companies/branches-collection', {
       headers: { Authorization: 'Bearer valid-token' },
     });
 
@@ -94,7 +99,7 @@ describe('Epic 4: Branches 3-Tier Hierarchy & RBAC Scope', () => {
       branch: '수원대리점',
     };
 
-    const req = new Request('http://localhost/api/companies/branches-collection', {
+    const req = new NextRequest('http://localhost/api/companies/branches-collection', {
       headers: { Authorization: 'Bearer valid-token' },
     });
 
@@ -114,7 +119,7 @@ describe('Epic 4: Branches 3-Tier Hierarchy & RBAC Scope', () => {
       custom_permissions: { canManageBranches: true },
     };
 
-    const req = new Request('http://localhost/api/companies/branches-collection', {
+    const req = new NextRequest('http://localhost/api/companies/branches-collection', {
       method: 'POST',
       headers: { Authorization: 'Bearer valid-token' },
       body: JSON.stringify({

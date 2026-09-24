@@ -1,9 +1,9 @@
 export const dynamic = 'force-dynamic';
 
 import { apiError } from '@/lib/apiErrorResponse';
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
-import { verifyFirebaseIdToken } from "@/lib/verify-firebase-token";
+import { verifyUser } from "@/lib/api-auth";
 
 export type BranchTier = 'HEADQUARTERS' | 'HUB_CENTER' | 'AGENCY_BRANCH';
 
@@ -18,37 +18,26 @@ export interface BranchHierarchyData {
   status: 'ACTIVE' | 'INACTIVE';
 }
 
+function isRecord(val: unknown): val is Record<string, unknown> {
+  return typeof val === 'object' && val !== null;
+}
+
 // GET /api/companies/branches-collection - 조직 3계층(HQ-HUB-AGENCY) 스코프 기반 조회
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
   try {
-    const authHeader = request.headers.get("Authorization");
-    if (!authHeader?.startsWith("Bearer ")) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await verifyUser(request);
+    if (auth.error || !auth.uid || !auth.userData) {
+      return NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: auth.status || 401 });
     }
 
-    const token = authHeader.split("Bearer ")[1];
-    const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "";
-    
-    let decodedToken;
-    try {
-      decodedToken = await verifyFirebaseIdToken(token, projectId);
-    } catch (e) {
-      return NextResponse.json({ error: "Invalid token" }, { status: 401 });
-    }
-
-    const uid = decodedToken.uid;
-    const adminDb = getAdminDb();
-
-    const userDoc = await adminDb.collection("Users").doc(uid).get();
-    if (!userDoc.exists) {
-      return NextResponse.json({ error: "User not found" }, { status: 404 });
-    }
-    const userData = userDoc.data()!;
+    const userData = auth.userData;
     const company_code = userData.company_code;
 
     if (!company_code) {
       return NextResponse.json({ error: "No company associated" }, { status: 400 });
     }
+
+    const adminDb = getAdminDb();
 
     const branchesSnap = await adminDb
       .collection("Companies")
@@ -70,7 +59,9 @@ export async function GET(request: Request) {
       };
     });
 
-    const isHQAuth = userData.role === 'master' || userData.custom_permissions?.canViewAllBranches || userData.branch === '본사' || userData.branch === 'HQ';
+    const customPerms = isRecord(userData.custom_permissions) ? userData.custom_permissions : null;
+    const canViewAllBranches = Boolean(customPerms?.['canViewAllBranches']);
+    const isHQAuth = userData.role === 'master' || canViewAllBranches || userData.branch === '본사' || userData.branch === 'HQ';
     const userBranch = userData.branch;
 
     // RBAC 스코프 격리
@@ -96,40 +87,26 @@ export async function GET(request: Request) {
 }
 
 // POST /api/companies/branches-collection - 신규 지점 등록 및 계층(tier) 구성
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
-    const authHeader = request.headers.get("Authorization");
-    if (!authHeader?.startsWith("Bearer ")) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await verifyUser(request);
+    if (auth.error || !auth.uid || !auth.userData) {
+      return NextResponse.json({ error: auth.error || "Unauthorized" }, { status: auth.status || 401 });
     }
 
-    const token = authHeader.split("Bearer ")[1];
-    const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "";
-    
-    let decodedToken;
-    try {
-      decodedToken = await verifyFirebaseIdToken(token, projectId);
-    } catch (e) {
-      return NextResponse.json({ error: "Invalid token" }, { status: 401 });
-    }
-
-    const uid = decodedToken.uid;
-    const adminDb = getAdminDb();
-
-    const userDoc = await adminDb.collection("Users").doc(uid).get();
-    if (!userDoc.exists) {
-      return NextResponse.json({ error: "User not found" }, { status: 404 });
-    }
-    const userData = userDoc.data()!;
+    const userData = auth.userData;
     const company_code = userData.company_code;
 
     if (!company_code) {
       return NextResponse.json({ error: "No company associated" }, { status: 400 });
     }
 
-    if (userData.role !== 'master' && !userData.custom_permissions?.canManageBranches) {
+    const canManageBranches = isRecord(userData.custom_permissions) && Boolean(userData.custom_permissions['canManageBranches']);
+    if (userData.role !== 'master' && !canManageBranches) {
       return NextResponse.json({ error: "지점 관리 권한이 없습니다." }, { status: 403 });
     }
+
+    const adminDb = getAdminDb();
 
     const body = await request.json();
     const {

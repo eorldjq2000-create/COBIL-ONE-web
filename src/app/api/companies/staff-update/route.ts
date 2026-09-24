@@ -1,44 +1,18 @@
 import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
+import { verifyUser } from '@/lib/api-auth';
 
 const RankWeight: Record<string, number> = {
   "사원": 1, "대리": 3, "과장": 4, "차장": 5,
   "부장": 6, "지점장": 6, "이사": 7, "대표": 99
 };
 
-async function getCallerInfo(token: string) {
-  const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || '';
-  const decoded = await verifyFirebaseIdToken(token, projectId);
-  const db = getAdminDb();
-  const myDoc = await db.collection('Users').doc(decoded.uid).get();
-  if (!myDoc.exists) throw new Error('Caller not found');
-  const myData = myDoc.data()!;
-  return {
-    uid: decoded.uid,
-    company_code: myData.company_code,
-    role: myData.role,
-    rank: myData.rank || (myData.role === 'master' ? '대표' : '사원'),
-    weight: RankWeight[myData.rank || (myData.role === 'master' ? '대표' : '사원')] || 1,
-    branch: myData.branch || null,
-    db
-  };
-}
-
 export async function POST(req: NextRequest) {
   try {
-    const authHeader = req.headers.get('Authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-    const token = authHeader.split('Bearer ')[1];
-
-    let caller;
-    try {
-      caller = await getCallerInfo(token);
-    } catch (e) {
-      return NextResponse.json({ error: 'Invalid token or user not found' }, { status: 401 });
+    const auth = await verifyUser(req);
+    if (auth.error || !auth.uid || !auth.userData) {
+      return NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: auth.status || 401 });
     }
 
     const { action, targetUid, payload } = await req.json();
@@ -46,7 +20,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    const { db, uid: myUid, company_code: myCompany, role: myRole, weight: myWeight } = caller;
+    const myUid = auth.uid;
+    const myData = auth.userData;
+    const db = getAdminDb();
+    const myCompany = myData.company_code;
+    const myRole = myData.role;
+    const myRank = (myData.rank as string) || (myRole === 'master' ? '대표' : '사원');
+    const myWeight = RankWeight[myRank] || 1;
+
     const isMaster = myRole === 'master';
     const isDirectorOrAbove = isMaster || myWeight >= RankWeight['이사'];
     const isManagerOrAbove = myWeight >= RankWeight['지점장'];

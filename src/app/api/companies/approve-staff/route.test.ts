@@ -2,12 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
 const mocks = vi.hoisted(() => ({
-  verifyFirebaseIdToken: vi.fn(),
+  verifyUser: vi.fn(),
   getAdminDb: vi.fn(),
 }));
 
-vi.mock('@/lib/verify-firebase-token', () => ({
-  verifyFirebaseIdToken: mocks.verifyFirebaseIdToken,
+vi.mock('@/lib/api-auth', () => ({
+  verifyUser: mocks.verifyUser,
 }));
 vi.mock('@/lib/firebase-admin', () => ({
   getAdminDb: mocks.getAdminDb,
@@ -21,6 +21,8 @@ describe('POST /api/companies/approve-staff', () => {
   });
 
   it('rejects unauthorized requests without Bearer token', async () => {
+    mocks.verifyUser.mockResolvedValue({ error: 'Unauthorized', status: 401 });
+
     const res = await POST(
       new NextRequest('http://localhost:3000/api/companies/approve-staff', {
         method: 'POST',
@@ -31,17 +33,10 @@ describe('POST /api/companies/approve-staff', () => {
   });
 
   it('rejects users without master role or sufficient rank weight with 403', async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'caller-1' });
-
-    const getCallerSnap = vi.fn().mockResolvedValue({
-      exists: true,
-      data: () => ({ role: 'staff', rank: '사원', company_code: 'COMP-A' }),
-    });
-
-    mocks.getAdminDb.mockReturnValue({
-      collection: vi.fn(() => ({
-        doc: vi.fn(() => ({ get: getCallerSnap })),
-      })),
+    mocks.verifyUser.mockResolvedValue({
+      uid: 'caller-1',
+      userData: { role: 'staff', rank: '사원', company_code: 'COMP-A' },
+      status: 200,
     });
 
     const res = await POST(
@@ -58,11 +53,10 @@ describe('POST /api/companies/approve-staff', () => {
   });
 
   it('approves staff successfully when requested by master role of the same company', async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'master-1' });
-
-    const getCallerSnap = vi.fn().mockResolvedValue({
-      exists: true,
-      data: () => ({ role: 'master', company_code: 'COMP-A' }),
+    mocks.verifyUser.mockResolvedValue({
+      uid: 'master-1',
+      userData: { role: 'master', company_code: 'COMP-A' },
+      status: 200,
     });
 
     const getTargetSnap = vi.fn().mockResolvedValue({
@@ -71,10 +65,10 @@ describe('POST /api/companies/approve-staff', () => {
     });
 
     const updateMock = vi.fn();
-    const docMock = vi.fn((uid: string) => {
-      if (uid === 'master-1') return { get: getCallerSnap };
-      return { get: getTargetSnap, update: updateMock };
-    });
+    const docMock = vi.fn(() => ({
+      get: getTargetSnap,
+      update: updateMock,
+    }));
 
     mocks.getAdminDb.mockReturnValue({
       collection: vi.fn(() => ({ doc: docMock })),

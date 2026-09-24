@@ -1,7 +1,7 @@
 import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
+import { verifyUser } from '@/lib/api-auth';
 
 const RankWeight: Record<string, number> = {
   "사원": 1,
@@ -15,21 +15,11 @@ const RankWeight: Record<string, number> = {
 
 export async function POST(req: NextRequest) {
   try {
-    const authHeader = req.headers.get('Authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const auth = await verifyUser(req);
+    if (auth.error || !auth.uid || !auth.userData) {
+      return NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: auth.status || 401 });
     }
 
-    const token = authHeader.split('Bearer ')[1];
-    const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || '';
-    let decodedToken;
-    try {
-      decodedToken = await verifyFirebaseIdToken(token, projectId);
-    } catch (e) {
-      return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
-    }
-
-    const myUid = decodedToken.uid;
     const body = await req.json();
     const { targetUid } = body;
 
@@ -37,18 +27,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '대상 직원 식별자가 필요합니다.' }, { status: 400 });
     }
 
-    // 1. 요청자(나)의 정보 조회
-    const db = getAdminDb();
-    const myUserDoc = await db.collection('Users').doc(myUid).get();
-    if (!myUserDoc.exists) {
-      return NextResponse.json({ error: '요청자 정보를 찾을 수 없습니다.' }, { status: 403 });
-    }
-
-    const myData = myUserDoc.data();
-    const myRole = myData?.role;
-    const myRank = myData?.rank || (myRole === 'master' ? '대표' : '사원');
+    // 1. 요청자(나)의 정보
+    const myData = auth.userData;
+    const myRole = myData.role;
+    const myRank = (myData.rank as string) || (myRole === 'master' ? '대표' : '사원');
     const myWeight = RankWeight[myRank] || 1;
-    const myCompanyCode = myData?.company_code;
+    const myCompanyCode = myData.company_code;
 
     // 2. 권한 검증 (대표이거나 부장급 이상이어야 함)
     const hasAuthority = myRole === 'master' || myWeight >= 6;
@@ -57,6 +41,7 @@ export async function POST(req: NextRequest) {
     }
 
     // 3. 승인 대상자 정보 조회
+    const db = getAdminDb();
     const targetUserRef = db.collection('Users').doc(targetUid);
     const targetUserDoc = await targetUserRef.get();
     if (!targetUserDoc.exists) {

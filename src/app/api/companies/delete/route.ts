@@ -1,28 +1,16 @@
 import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
+import { verifyUser } from '@/lib/api-auth';
 
 export async function POST(req: NextRequest) {
   try {
-    const authHeader = req.headers.get('Authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-    const token = authHeader.split('Bearer ')[1];
-    const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || '';
-
-    let decoded;
-    try {
-      decoded = await verifyFirebaseIdToken(token, projectId);
-    } catch (e) {
-      return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
+    const auth = await verifyUser(req);
+    if (auth.error || !auth.uid || !auth.userData) {
+      return NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: auth.status || 401 });
     }
 
-    const db = getAdminDb();
-    const myDoc = await db.collection('Users').doc(decoded.uid).get();
-    if (!myDoc.exists) return NextResponse.json({ error: 'User not found' }, { status: 404 });
-    const myData = myDoc.data()!;
+    const myData = auth.userData;
 
     // 대표(master)만 폐업 가능
     if (myData.role !== 'master') {
@@ -34,6 +22,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '소속 회사가 없습니다.' }, { status: 400 });
     }
 
+    const db = getAdminDb();
     // 1. 회사 문서를 DELETED로 표시
     await db.collection('Companies').doc(company_code).update({
       status: 'DELETED',
