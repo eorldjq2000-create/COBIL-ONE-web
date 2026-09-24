@@ -1,6 +1,8 @@
 import { verifyUser } from '@/lib/api-auth';
 import { apiError } from '@/lib/apiErrorResponse';
 import { db } from '@/lib/firebaseAdmin';
+import { generateDocNumber } from '@/lib/counters/docCounters';
+import { toKstDateString } from '@/lib/kst';
 import { NextRequest, NextResponse } from 'next/server';
 
 export async function POST(
@@ -17,66 +19,111 @@ export async function POST(
     const { id } = await params;
 
     const quotationRef = db.collection('Companies').doc(company_code).collection('Quotations').doc(id);
-    const quotationDoc = await quotationRef.get();
+    const todayKst = toKstDateString();
 
-    if (!quotationDoc.exists) {
-      return NextResponse.json({ error: '해당 견적서를 찾을 수 없습니다.' }, { status: 404 });
-    }
+    const result = await db.runTransaction(async (transaction: any) => {
+      // 1. 견적 상태 확인을 트랜잭션 안에서 수행
+      const quotationDoc = await transaction.get(quotationRef);
 
-    const qData = quotationDoc.data()!;
-    if (qData.status === 'ACCEPTED' && qData.sales_order_id) {
-      return NextResponse.json({ error: '이미 수주로 전환된 견적서입니다.', salesOrderId: qData.sales_order_id }, { status: 409 });
-    }
+      if (!quotationDoc.exists) {
+        const err = new Error('해당 견적서를 찾을 수 없습니다.');
+        (err as any).status = 404;
+        throw err;
+      }
 
-    const salesOrdersRef = db.collection('Companies').doc(company_code).collection('SalesOrders').doc();
-    const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-    const orderNo = `SO-${dateStr}-${Math.floor(1000 + Math.random() * 9000)}`;
+      const qData = quotationDoc.data()!;
 
-    const orderItems = (qData.items || []).map((item: any) => ({
-      item_id: item.item_id,
-      item_name: item.item_name,
-      spec: item.spec || '',
-      quantity: Number(item.qty) || 0,
-      price: Number(item.unit_price) || 0,
-      total_price: Number(item.total_amount) || 0,
-      shipped_qty: 0,
-      remaining_qty: Number(item.qty) || 0
-    }));
+      // 2. 이미 CONVERTED 또는 ACCEPTED+sales_order_id 상태이면 409
+      if (qData.status === 'CONVERTED' || (qData.status === 'ACCEPTED' && qData.sales_order_id)) {
+        const err = new Error('이미 수주로 전환된 견적서입니다.');
+        (err as any).status = 409;
+        (err as any).extra = { salesOrderId: qData.sales_order_id };
+        throw err;
+      }
 
-    const salesOrderData = {
-      order_number: orderNo,
-      quotation_id: id,
-      quotation_no: qData.quotation_no,
-      client: qData.client_name,
-      client_id: qData.client_id || '',
-      branch_id: qData.branch_id || '본사',
-      amount: qData.total_amount,
-      supply_amount: qData.total_supply_amount || 0,
-      vat: qData.total_vat || 0,
-      status: 'PENDING',
-      delivery_date: qData.valid_until || new Date().toISOString().slice(0, 10),
-      items: orderItems,
-      created_by: uid,
-      created_at: new Date(),
-      updated_at: new Date()
-    };
+      // 3. 반려(REJECTED)된 견적서는 전환 불가 (409)
+      if (qData.status === 'REJECTED') {
+        const err = new Error('반려된 견적서는 수주로 전환할 수 없습니다.');
+        (err as any).status = 409;
+        throw err;
+      }
 
-    await db.runTransaction(async (transaction: any) => {
+      // 4. 만료(EXPIRED 또는 valid_until < 오늘) 견적서는 전환 불가 (409)
+      const isExpired = qData.status === 'EXPIRED' || (qData.valid_until && qData.valid_until < todayKst);
+      if (isExpired) {
+        const err = new Error('유효기간이 만료된 견적서입니다.');
+        (err as any).status = 409;
+        throw err;
+      }
+
+      // 5. 원자적 일련번호 채번 (DocCounters)
+      const orderNo = await generateDocNumber({
+        company_code,
+        prefix: 'SO',
+        transaction,
+      });
+
+      const salesOrdersRef = db.collection('Companies').doc(company_code).collection('SalesOrders').doc();
+
+      const orderItems = (qData.items || []).map((item: any) => ({
+        item_id: item.item_id,
+        item_name: item.item_name,
+        spec: item.spec || '',
+        quantity: Number(item.qty ?? item.quantity) || 0,
+        price: Number(item.unit_price ?? item.price) || 0,
+        total_price: Number(item.total_amount ?? item.total_price) || 0,
+        shipped_qty: 0,
+        remaining_qty: Number(item.qty ?? item.quantity) || 0
+      }));
+
+      const salesOrderData = {
+        order_number: orderNo,
+        quotation_id: id,
+        quotation_no: qData.quotation_no,
+        client: qData.client_name,
+        client_name: qData.client_name,
+        client_id: qData.client_id || '',
+        branch_id: qData.branch_id || '본사',
+        amount: qData.total_amount,
+        total_amount: qData.total_amount,
+        supply_amount: qData.total_supply_amount || 0,
+        vat: qData.total_vat || 0,
+        status: 'PENDING',
+        delivery_date: qData.valid_until || todayKst,
+        items: orderItems,
+        created_by: uid,
+        created_at: new Date(),
+        updated_at: new Date()
+      };
+
+      // 6. 단일 트랜잭션 내에서 수주 생성 및 견적서 상태 'CONVERTED' 업데이트
       transaction.set(salesOrdersRef, salesOrderData);
       transaction.update(quotationRef, {
-        status: 'ACCEPTED',
+        status: 'CONVERTED',
         sales_order_id: salesOrdersRef.id,
         sales_order_no: orderNo,
+        converted_at: new Date(),
         updated_at: new Date()
       });
+
+      return {
+        salesOrderId: salesOrdersRef.id,
+        orderNumber: orderNo
+      };
     });
 
     return NextResponse.json({
       success: true,
-      salesOrderId: salesOrdersRef.id,
-      orderNumber: orderNo
+      salesOrderId: result.salesOrderId,
+      orderNumber: result.orderNumber
     });
   } catch (error: any) {
+    if (error?.status && typeof error.status === 'number') {
+      return NextResponse.json(
+        { error: error.message, ...(error.extra || {}) },
+        { status: error.status }
+      );
+    }
     return apiError(error);
   }
 }

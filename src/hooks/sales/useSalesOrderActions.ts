@@ -1,5 +1,6 @@
 import type React from 'react';
 import { toast } from 'sonner';
+import { toKstDateString } from '@/lib/kst';
 
 interface SalesOrderActionParams { [key: string]: any; }
 
@@ -15,19 +16,32 @@ export function useSalesOrderActions(params: SalesOrderActionParams) {
   
       setIsSubmitting(true);
       try {
-        const res = await apiFetch('/api/trade/sales-orders', {
-          method: 'POST',
-          body: JSON.stringify({
-            payload: {
-              client: form.client,
-              title: form.title,
-              amount: Number(form.amount),
-              memo: form.memo,
-              type: form.type,
-              branch_id: appUser.branch || "본사"
-            }
-          })
-        });
+        const amountNum = Math.round(Number(form.amount)) || 0;
+      const idempotencyKey = typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : '00000000-0000-4000-8000-000000000000';
+
+      const payload = {
+        idempotency_key: idempotencyKey,
+        client_id: form.client_id || form.client,
+        client_name: form.client,
+        branch_id: form.branch_id || appUser?.branch || "본사",
+        delivery_date: form.delivery_date || toKstDateString(),
+        items: [
+          {
+            item_id: form.item_id || 'ITEM-DEFAULT',
+            item_name: form.title,
+            quantity: 1,
+            price: amountNum,
+            total_price: amountNum
+          }
+        ]
+      };
+
+      const res = await apiFetch('/api/trade/sales-orders', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
   
         if (!res.ok) {
           throw new Error('영업 주문 처리 중 오류가 발생했습니다.');

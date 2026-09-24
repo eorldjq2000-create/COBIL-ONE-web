@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { doc, getDoc } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
 import { DEMO_COLLECTIONS, DEMO_SALES_ORDERS } from '@/lib/demoData'
+import { normalizeSalesOrder } from '@/lib/sales/salesAggregation'
 
 interface UseClientReceivablesOptions {
   clients: any[]
@@ -59,12 +60,13 @@ export function useClientReceivables({
     const effectiveSalesOrders = isDemoMode ? [...DEMO_SALES_ORDERS, ...salesOrders] : salesOrders
     const effectiveCollections = isDemoMode ? [...DEMO_COLLECTIONS, ...collections] : collections
     effectiveSalesOrders.forEach(order => {
-      if (order.type === 'SALE' && order.status !== 'CANCELED') {
-        const clientName = order.client || '기타'
+      const normalized = normalizeSalesOrder(order)
+      if (normalized.isEligible) {
+        const clientName = normalized.clientName
         if (!receivablesByClient[clientName]) {
           receivablesByClient[clientName] = { totalSales: 0, totalCollected: 0 }
         }
-        receivablesByClient[clientName].totalSales += order.amount || 0
+        receivablesByClient[clientName].totalSales += normalized.amount
       }
     })
     effectiveCollections.forEach(collectionRecord => {

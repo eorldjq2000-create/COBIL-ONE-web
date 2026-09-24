@@ -1,5 +1,6 @@
 import { adminDb } from '@/lib/firebase-admin';
 import { FieldValue, Query } from 'firebase-admin/firestore';
+import { normalizeSalesOrder } from '@/lib/sales/salesAggregation';
 
 export interface CumulativeClientBalance {
   totalSales: number;
@@ -100,9 +101,10 @@ export async function generateSalesSnapshot(company_code: string, targetMonth: s
   // 3. 수주 데이터 집계
   salesSnap.docs.forEach(doc => {
     const data = doc.data();
-    if (data.type === 'SALE' && data.status !== 'CANCELED') {
-      const clientName = data.client || '기타';
-      const amount = Number(data.amount) || 0;
+    const normalized = normalizeSalesOrder(data);
+    if (normalized.isEligible) {
+      const clientName = normalized.clientName;
+      const amount = normalized.amount;
       
       // 이번 달 통계 합산 (풀스캔 모드일지라도, 당월 통계는 당월 데이터로만 집계해야 함)
       // created_at이 targetMonth에 속하는지 체크
