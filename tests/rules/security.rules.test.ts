@@ -82,6 +82,54 @@ export async function seedRulesTestData(testEnv: RulesTestEnvironment): Promise<
       company_code: 'COMPANY_B',
       branch_name: 'B지점',
     });
+
+    // SEC-7 테스트 계정 (정지 / 탈퇴 / 활성)
+    await db.collection('Users').doc('blocked_user').set({
+      role: 'staff',
+      company_code: 'COMPANY_A',
+      email: 'blocked@cobil.com',
+      is_blocked: true,
+      dashboard_widgets: ['widget_1'],
+    });
+    await db.collection('Users').doc('withdrawn_status_user').set({
+      role: 'staff',
+      company_code: 'COMPANY_A',
+      email: 'withdrawn_status@cobil.com',
+      status: 'WITHDRAWN',
+    });
+    await db.collection('Users').doc('withdrawn_flag_user').set({
+      role: 'staff',
+      company_code: 'COMPANY_A',
+      email: 'withdrawn_flag@cobil.com',
+      is_withdrawn: true,
+    });
+    await db.collection('Users').doc('active_unblocked_user').set({
+      role: 'staff',
+      company_code: 'COMPANY_A',
+      email: 'active_unblocked@cobil.com',
+      is_blocked: false,
+    });
+    await db.collection('Users').doc('active_status_user').set({
+      role: 'staff',
+      company_code: 'COMPANY_A',
+      email: 'active_status@cobil.com',
+      status: 'ACTIVE',
+    });
+
+    // Companies & Subcollections for SEC-7
+    await db.collection('Companies').doc('COMPANY_A').set({
+      company_name: 'A회사',
+      company_code: 'COMPANY_A',
+    });
+    await db.collection('Companies').doc('COMPANY_A').collection('Notifications').doc('notif_1').set({
+      title: '공지1',
+      content: '공지 내용',
+      company_code: 'COMPANY_A',
+    });
+    await db.collection('Companies').doc('COMPANY_A').collection('Items').doc('item_1').set({
+      name: '아이템1',
+      company_code: 'COMPANY_A',
+    });
   });
 }
 
@@ -356,6 +404,92 @@ describe('SEC-2 Firestore Security Rules', () => {
     it('정상: 자기 uid Presences 문서 delete', async () => {
       const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
       await assertSucceeds(db.collection('DocumentLocks').doc(docId).collection('Presences').doc('staff_a').delete());
+    });
+  });
+
+  describe('SEC-7 Blocked / Withdrawn Account Isolation (C10)', () => {
+    const docId = 'COMPANY_A~collab-x';
+
+    it('거부: is_blocked: true 사용자의 자기 회사 컬렉션 read', async () => {
+      const db = testEnv.authenticatedContext('blocked_user', { email: 'blocked@cobil.com' }).firestore();
+      await assertFails(db.collection('Companies').doc('COMPANY_A').collection('Notifications').doc('notif_1').get());
+    });
+
+    it('거부: is_blocked: true 사용자의 자기 회사 컬렉션 write', async () => {
+      const db = testEnv.authenticatedContext('blocked_user', { email: 'blocked@cobil.com' }).firestore();
+      await assertFails(db.collection('Companies').doc('COMPANY_A').collection('Notifications').doc('notif_new').set({
+        title: '신규 공지',
+        content: '신규 내용',
+        company_code: 'COMPANY_A',
+      }));
+    });
+
+    it('거부: status: WITHDRAWN 사용자의 collectionGroup 쿼리', async () => {
+      const db = testEnv.authenticatedContext('withdrawn_status_user', { email: 'withdrawn_status@cobil.com' }).firestore();
+      await assertFails(db.collectionGroup('Items').where('company_code', '==', 'COMPANY_A').get());
+    });
+
+    it('거부: is_withdrawn: true 만 있는 사용자의 회사 문서 read', async () => {
+      const db = testEnv.authenticatedContext('withdrawn_flag_user', { email: 'withdrawn_flag@cobil.com' }).firestore();
+      await assertFails(db.collection('Companies').doc('COMPANY_A').get());
+    });
+
+    it('거부: 정지 사용자의 자기 dashboard_widgets update', async () => {
+      const db = testEnv.authenticatedContext('blocked_user', { email: 'blocked@cobil.com' }).firestore();
+      await assertFails(db.collection('Users').doc('blocked_user').update({
+        dashboard_widgets: ['widget_revenue'],
+      }));
+    });
+
+    it('정상: 탈퇴·정지 사용자의 자기 Users get', async () => {
+      const blockedDb = testEnv.authenticatedContext('blocked_user', { email: 'blocked@cobil.com' }).firestore();
+      await assertSucceeds(blockedDb.collection('Users').doc('blocked_user').get());
+
+      const withdrawnStatusDb = testEnv.authenticatedContext('withdrawn_status_user', { email: 'withdrawn_status@cobil.com' }).firestore();
+      await assertSucceeds(withdrawnStatusDb.collection('Users').doc('withdrawn_status_user').get());
+
+      const withdrawnFlagDb = testEnv.authenticatedContext('withdrawn_flag_user', { email: 'withdrawn_flag@cobil.com' }).firestore();
+      await assertSucceeds(withdrawnFlagDb.collection('Users').doc('withdrawn_flag_user').get());
+    });
+
+    it('정상: is_blocked 필드 없는 사용자의 회사 read', async () => {
+      const db = testEnv.authenticatedContext('staff_a', { email: 'staff_a@cobil.com' }).firestore();
+      await assertSucceeds(db.collection('Companies').doc('COMPANY_A').get());
+    });
+
+    it('변형 정상: is_blocked: false 명시 사용자 회사 read', async () => {
+      const db = testEnv.authenticatedContext('active_unblocked_user', { email: 'active_unblocked@cobil.com' }).firestore();
+      await assertSucceeds(db.collection('Companies').doc('COMPANY_A').get());
+    });
+
+    it('변형 정상: status: ACTIVE 명시 사용자 회사 read', async () => {
+      const db = testEnv.authenticatedContext('active_status_user', { email: 'active_status@cobil.com' }).firestore();
+      await assertSucceeds(db.collection('Companies').doc('COMPANY_A').get());
+    });
+
+    it('추가 거부: 정지 사용자의 자기 Presences create', async () => {
+      const db = testEnv.authenticatedContext('blocked_user', { email: 'blocked@cobil.com' }).firestore();
+      await assertFails(db.collection('DocumentLocks').doc(docId).collection('Presences').doc('blocked_user').set({
+        uid: 'blocked_user',
+        userName: 'blocked',
+        userEmail: 'blocked@cobil.com',
+        editingTarget: docId,
+        lastActive: Date.now(),
+      }));
+    });
+
+    it('추가 정상: 정지 사용자의 자기 Presences delete', async () => {
+      await testEnv.withSecurityRulesDisabled(async (context) => {
+        await context.firestore().collection('DocumentLocks').doc(docId).collection('Presences').doc('blocked_user').set({
+          uid: 'blocked_user',
+          userName: 'blocked',
+          userEmail: 'blocked@cobil.com',
+          editingTarget: docId,
+          lastActive: Date.now(),
+        });
+      });
+      const db = testEnv.authenticatedContext('blocked_user', { email: 'blocked@cobil.com' }).firestore();
+      await assertSucceeds(db.collection('DocumentLocks').doc(docId).collection('Presences').doc('blocked_user').delete());
     });
   });
 });

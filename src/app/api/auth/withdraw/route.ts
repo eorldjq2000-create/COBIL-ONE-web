@@ -23,6 +23,7 @@ export async function POST(req: NextRequest) {
       if (userDoc.exists) {
         transaction.update(userRef, {
           status: "WITHDRAWN",
+          is_withdrawn: true,
           withdrawn_at: new Date(),
           isActive: false,
           updated_at: new Date(),

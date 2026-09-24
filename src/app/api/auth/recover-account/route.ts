@@ -38,20 +38,23 @@ export async function POST(req: NextRequest) {
     }
 
     const adminDb = getAdminDb();
-    const sessionId = Math.random().toString(36).substring(2) + Date.now().toString(36);
 
-    await adminDb
-      .collection("Users")
-      .doc(uid)
-      .set(
+    // 1. 탈퇴 여부 확인
+    let userDoc = await adminDb.collection("Users").doc(uid).get();
+    let userData = userDoc.data();
+
+    if (userData && (userData.is_withdrawn === true || userData.status === "WITHDRAWN")) {
+      return NextResponse.json(
         {
-          sessionId,
-          ...(userEmail ? { email: userEmail } : {}),
+          success: false,
+          code: "USER_WITHDRAWN",
+          message: "탈퇴 처리된 계정입니다. 고객센터로 문의해 주세요.",
         },
-        { merge: true }
+        { status: 200 }
       );
+    }
 
-    // 1. Admins 컬렉션 또는 마스터 관리자 이메일 확인
+    // 2. Admins 컬렉션 또는 마스터 관리자 이메일 확인
     const adminDoc = await adminDb.collection("Admins").doc(uid).get();
     if (adminDoc.exists || userEmail === "eorldjq2000@gmail.com") {
       return NextResponse.json(
@@ -64,20 +67,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 2. 탈퇴 여부 확인
-    let userDoc = await adminDb.collection("Users").doc(uid).get();
-    let userData = userDoc.data();
+    const sessionId = Math.random().toString(36).substring(2) + Date.now().toString(36);
 
-    if (userData && userData.is_withdrawn === true) {
-      return NextResponse.json(
+    await adminDb
+      .collection("Users")
+      .doc(uid)
+      .set(
         {
-          success: false,
-          code: "USER_WITHDRAWN",
-          message: "탈퇴 처리된 계정입니다. 고객센터로 문의해 주세요.",
+          sessionId,
+          ...(userEmail ? { email: userEmail } : {}),
         },
-        { status: 200 }
+        { merge: true }
       );
-    }
 
     // 3. BULLETPROOF ACCOUNT RECOVERY LOGIC (동일 이메일 중복계정 병합)
     let isRecovered = false;

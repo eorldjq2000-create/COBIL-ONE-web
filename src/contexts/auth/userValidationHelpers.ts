@@ -7,7 +7,7 @@ import { toast } from "sonner";
  * Returns false if session is terminated (signed out), true otherwise.
  */
 export function checkWithdrawalAndSingleSession(baseUserData: any): boolean {
-  if (baseUserData && baseUserData.is_withdrawn === true) {
+  if (baseUserData && (baseUserData.is_withdrawn === true || baseUserData.status === "WITHDRAWN")) {
     signOut(auth).then(() => {
       toast.error("탈퇴 처리된 계정입니다. 고객센터로 문의해 주세요.");
       window.location.href = "/login";

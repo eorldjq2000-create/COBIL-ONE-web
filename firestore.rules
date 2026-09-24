@@ -82,7 +82,15 @@ service cloud.firestore {
 
     // 🚀 [NEXT-GEN ARCHITECTURE] Custom Claims 기반 권한 검증 (DB Read 0회 - 점진적 마이그레이션용 뼈대)
     // 추후 서버 단에서 발행된 토큰의 claim 값을 우선 사용하여 get() 횟수를 획기적으로 줄입니다.
-    function isAuthenticated() { return request.auth != null; }
+    function isSignedIn() { return request.auth != null; }
+    // 정지·탈퇴 계정 차단. Users 문서가 아직 없으면(가입 직후) 활성으로 본다
+    function isActiveUser() {
+      let p = getUserProfile();
+      return p == null || (p.get('is_blocked', false) != true
+        && p.get('is_withdrawn', false) != true
+        && p.get('status', '') != 'WITHDRAWN');
+    }
+    function isAuthenticated() { return isSignedIn() && isActiveUser(); }
     function getClaimCompanyCode() { return ('company_code' in request.auth.token) ? request.auth.token.company_code : null; }
     function isClaimMaster() { return ('role' in request.auth.token) && request.auth.token.role == 'master'; }
     function isClaimAdmin() { return ('role' in request.auth.token) && request.auth.token.role == 'admin'; }
@@ -201,13 +209,12 @@ service cloud.firestore {
 
     // Users Collection
     match /Users/{userId} {
-      allow read: if isAuthenticated() && (
-        request.auth.uid == userId || 
-        resource.data.email == request.auth.token.email ||
+      allow read: if (isSignedIn() && request.auth.uid == userId) || (isAuthenticated() && (
+        resource.data.email == request.auth.token.email || 
         isAdmin() || 
         (isMaster() && getUserCompanyCode() == resource.data.company_code) || 
         (getUserCompanyCode() != null && getUserCompanyCode() == resource.data.company_code)
-      );
+      ));
       
       match /Private/{docId} {
         allow read: if isAuthenticated() && request.auth.uid == userId;
@@ -218,7 +225,7 @@ service cloud.firestore {
       allow create, delete: if false;
       
       // [SECURITY] 자기 권한 승격(Privilege Escalation) 차단
-      allow update: if request.auth.uid == userId
+      allow update: if isActiveUser() && request.auth.uid == userId
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['dashboard_widgets', 'email'])
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['email'])
             || request.resource.data.email == request.auth.token.email);
@@ -642,7 +649,7 @@ service cloud.firestore {
           && request.resource.data.uid == request.auth.uid
           && (!('userEmail' in request.resource.data) || request.resource.data.userEmail == ''
               || request.resource.data.userEmail == request.auth.token.email);
-        allow delete: if isAuthenticated() && uid == request.auth.uid
+        allow delete: if isSignedIn() && uid == request.auth.uid
           && docId.split('~')[0] == getUserCompanyCode();
       }
     }
