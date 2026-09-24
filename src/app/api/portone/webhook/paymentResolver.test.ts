@@ -1,0 +1,174 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({
+  getAdminDb: vi.fn(),
+}));
+
+vi.mock('@/lib/firebase-admin', () => ({
+  getAdminDb: mocks.getAdminDb,
+}));
+
+import { resolvePendingPayment } from './paymentResolver';
+
+describe('resolvePendingPayment', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  describe('PendingPayments existing branch', () => {
+    it('returns 400 errorResponse when amount_source is missing', async () => {
+      const pendingSnap = {
+        exists: true,
+        data: () => ({ status: 'PENDING', amount: 50000, company_code: 'COMP-A' }),
+      };
+
+      mocks.getAdminDb.mockReturnValue({
+        collection: vi.fn(() => ({
+          doc: vi.fn(() => ({
+            get: vi.fn().mockResolvedValue(pendingSnap),
+          })),
+        })),
+      });
+
+      const res = await resolvePendingPayment('pay-no-source', {}, 50000);
+      expect(res.errorResponse).toEqual({ error: 'Invalid pending payment', status: 400 });
+      expect(res.pendingData).toBeUndefined();
+    });
+
+    it('returns pendingData when amount_source is server and amount matches', async () => {
+      const expectedData = {
+        status: 'PENDING',
+        amount: 50000,
+        amount_source: 'server',
+        company_code: 'COMP-A',
+      };
+      const pendingSnap = {
+        exists: true,
+        data: () => expectedData,
+      };
+
+      mocks.getAdminDb.mockReturnValue({
+        collection: vi.fn(() => ({
+          doc: vi.fn(() => ({
+            get: vi.fn().mockResolvedValue(pendingSnap),
+          })),
+        })),
+      });
+
+      const res = await resolvePendingPayment('pay-server-valid', {}, 50000);
+      expect(res.errorResponse).toBeUndefined();
+      expect(res.earlyResponse).toBeUndefined();
+      expect(res.pendingData).toEqual(expectedData);
+    });
+
+    it('returns earlyResponse 200 when payment is already processed (SUCCESS)', async () => {
+      const pendingSnap = {
+        exists: true,
+        data: () => ({ status: 'SUCCESS', amount: 50000, amount_source: 'server' }),
+      };
+
+      mocks.getAdminDb.mockReturnValue({
+        collection: vi.fn(() => ({
+          doc: vi.fn(() => ({
+            get: vi.fn().mockResolvedValue(pendingSnap),
+          })),
+        })),
+      });
+
+      const res = await resolvePendingPayment('pay-already-success', {}, 50000);
+      expect(res.earlyResponse).toEqual({ message: 'Already processed payment', status: 200 });
+    });
+
+    it('returns 400 errorResponse when amount does not match', async () => {
+      const pendingSnap = {
+        exists: true,
+        data: () => ({ status: 'PENDING', amount: 50000, amount_source: 'server' }),
+      };
+
+      mocks.getAdminDb.mockReturnValue({
+        collection: vi.fn(() => ({
+          doc: vi.fn(() => ({
+            get: vi.fn().mockResolvedValue(pendingSnap),
+          })),
+        })),
+      });
+
+      const res = await resolvePendingPayment('pay-amount-mismatch', {}, 70000);
+      expect(res.errorResponse).toEqual({ error: 'Amount mismatch', status: 400 });
+    });
+  });
+
+  describe('Auto-renewal branch (PendingPayments not found)', () => {
+    it('returns earlyResponse 200 when customerId is missing in paymentData', async () => {
+      const pendingSnap = { exists: false };
+
+      mocks.getAdminDb.mockReturnValue({
+        collection: vi.fn(() => ({
+          doc: vi.fn(() => ({
+            get: vi.fn().mockResolvedValue(pendingSnap),
+          })),
+        })),
+      });
+
+      const res = await resolvePendingPayment('renew-no-customer', {}, 50000);
+      expect(res.earlyResponse).toEqual({
+        message: 'Pending payment not found and no customerId in payment. Ignore.',
+        status: 200,
+      });
+    });
+
+    it('returns earlyResponse 200 when customer user does not exist', async () => {
+      const pendingSnap = { exists: false };
+      const userSnap = { exists: false };
+
+      mocks.getAdminDb.mockReturnValue({
+        collection: vi.fn((coll) => ({
+          doc: vi.fn(() => ({
+            get: vi.fn().mockResolvedValue(coll === 'PendingPayments' ? pendingSnap : userSnap),
+          })),
+        })),
+      });
+
+      const res = await resolvePendingPayment('renew-no-user', { customer: { id: 'user-missing' } }, 50000);
+      expect(res.earlyResponse).toEqual({ message: 'Customer not found. Ignore.', status: 200 });
+    });
+
+    it('returns pendingData with renewal flags when company is subscribed with billing key', async () => {
+      const pendingSnap = { exists: false };
+      const userSnap = {
+        exists: true,
+        data: () => ({ company_code: 'COMP-RENEW' }),
+      };
+      const companySnap = {
+        exists: true,
+        data: () => ({
+          auto_renew: true,
+          billingKey: 'bkey_test_123',
+          planType: 'PRO',
+          maxStaff: 10,
+        }),
+      };
+
+      mocks.getAdminDb.mockReturnValue({
+        collection: vi.fn((coll) => ({
+          doc: vi.fn(() => ({
+            get: vi.fn().mockResolvedValue(
+              coll === 'PendingPayments' ? pendingSnap : coll === 'Users' ? userSnap : companySnap
+            ),
+          })),
+        })),
+      });
+
+      const res = await resolvePendingPayment('renew-valid', { customer: { id: 'cust-1' } }, 50000);
+      expect(res.pendingData).toEqual({
+        company_code: 'COMP-RENEW',
+        planType: 'PRO',
+        uid: 'cust-1',
+        selectedPlan: 10,
+        billingCycle: 'MONTHLY',
+        isRenewal: true,
+        billingKey: 'bkey_test_123',
+      });
+    });
+  });
+});

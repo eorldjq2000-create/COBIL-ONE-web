@@ -67,6 +67,10 @@ export async function resolvePendingPayment(
     return { earlyResponse: { message: 'Already processed payment', status: 200 } };
   }
 
+  if (pendingData?.amount_source !== 'server') {
+    return { errorResponse: { error: 'Invalid pending payment', status: 400 } };
+  }
+
   if (pendingData?.amount !== amountPaid) {
     console.error(`Amount mismatch in webhook: expected ${pendingData?.amount}, got ${amountPaid}`);
     return { errorResponse: { error: 'Amount mismatch', status: 400 } };
@@ -74,3 +78,4 @@ export async function resolvePendingPayment(
 
   return { pendingData };
 }
+

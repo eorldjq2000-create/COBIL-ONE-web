@@ -142,7 +142,7 @@ describe('POST /api/portone/webhook', () => {
 
       const pendingSnap = {
         exists: true,
-        data: () => ({ status: 'PENDING', amount: 50000, company_code: 'COMP-A', uid: 'user-1', planType: 'BASIC', selectedPlan: 5 }),
+        data: () => ({ status: 'PENDING', amount: 50000, company_code: 'COMP-A', uid: 'user-1', planType: 'BASIC', selectedPlan: 5, amount_source: 'server' }),
       };
 
       const updateMock = vi.fn();

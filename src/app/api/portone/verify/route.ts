@@ -57,9 +57,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '해당 결제 요청 정보를 찾을 수 없습니다.' }, { status: 404 });
     }
 
-    const pendingData = pendingSnap.data() as (PendingPaymentData & { type?: string }) | undefined;
+    const pendingData = pendingSnap.data() as (PendingPaymentData & { type?: string; amount_source?: string }) | undefined;
 
     if (pendingData?.uid && authResult.uid !== pendingData.uid) {
+      return NextResponse.json({ error: '이 결제 건에 대한 권한이 없습니다.' }, { status: 403 });
+    }
+
+    if (pendingData?.company_code !== authResult.userData?.company_code) {
       return NextResponse.json({ error: '이 결제 건에 대한 권한이 없습니다.' }, { status: 403 });
     }
 
@@ -73,6 +77,20 @@ export async function POST(request: NextRequest) {
     if (pendingData?.status === 'SUCCESS') {
       return NextResponse.json({ message: '이미 처리된 결제입니다.' });
     }
+
+    if (pendingData?.amount_source !== 'server') {
+      return NextResponse.json({ error: '결제 정보가 올바르지 않습니다.' }, { status: 400 });
+    }
+
+    if (paymentData.currency !== 'KRW') {
+      return NextResponse.json({ error: '결제 통화가 올바르지 않습니다.' }, { status: 400 });
+    }
+
+    const expectedStoreId = process.env.NEXT_PUBLIC_PORTONE_STORE_ID;
+    if (expectedStoreId && paymentData.storeId && paymentData.storeId !== expectedStoreId) {
+      return NextResponse.json({ error: '결제 정보가 올바르지 않습니다.' }, { status: 400 });
+    }
+    // 결제 조회 자체가 우리 API 시크릿으로 이뤄져 다른 상점 결제는 조회되지 않는다
 
     if (pendingData?.amount !== amountPaid) {
       console.error(`Amount mismatch: expected ${pendingData?.amount}, got ${amountPaid}`);
