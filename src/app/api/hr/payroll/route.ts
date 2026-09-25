@@ -111,6 +111,9 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, id: result.id }, { status: 200 });
   } catch (error: any) {
+    if (error?.status === 400) {
+      return apiError(error, '잘못된 요청입니다.', 400);
+    }
     return apiError(error);
   }
 }

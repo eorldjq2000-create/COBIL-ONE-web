@@ -2,6 +2,7 @@ import { collection, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { toast } from "sonner";
 import { loadExcelJsEngine } from "@/lib/excel/excelEngine";
+import { findAccount } from "@/lib/finance/accountChart";
 
 export async function exportExpensesData(
   cc: string,
@@ -59,15 +60,19 @@ export async function exportJournalEntriesData(
 ) {
   setIsExporting("journal");
   try {
+    interface JournalLineItem {
+      account_code: string;
+      account_name?: string | null;
+      debit: number;
+      credit: number;
+      memo?: string | null;
+    }
+
     interface JournalEntryItem {
       id: string;
       date?: string;
-      debitAccount?: string;
-      debitAmount?: number;
-      creditAccount?: string;
-      creditAmount?: number;
       description?: string;
-      created_at?: { seconds?: number; toDate?: () => Date };
+      lines?: JournalLineItem[];
     }
 
     const snap = await getDocs(collection(db, "Companies", cc, "JournalEntries"));
@@ -82,21 +87,25 @@ export async function exportJournalEntriesData(
       toast.error(`${startM}월부터 ${endM}월 사이의 전표 데이터가 존재하지 않습니다.`);
       return;
     }
-    const formatted = filtered.map((e) => [
-      e.date || "",
-      e.debitAccount || "",
-      e.debitAmount || 0,
-      e.creditAccount || "",
-      e.creditAmount || 0,
-      e.description || "",
-      e.created_at
-        ? (e.created_at.toDate ? e.created_at.toDate().toLocaleString() : (e.created_at.seconds ? new Date(e.created_at.seconds * 1000).toLocaleString() : ""))
-        : "",
-    ]);
+    const formatted: (string | number)[][] = [];
+    for (const e of filtered) {
+      if (Array.isArray(e.lines) && e.lines.length > 0) {
+        for (const line of e.lines) {
+          formatted.push([
+            e.date || "",
+            line.memo || e.description || "",
+            line.account_code || "",
+            line.account_name || findAccount(line.account_code)?.name || "",
+            line.debit || 0,
+            line.credit || 0,
+          ]);
+        }
+      }
+    }
     const ExcelJS = await loadExcelJsEngine("excel-load-journal");
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet("일반전표");
-    const headers = ["전표 일자", "차변 계정", "차변 금액", "대변 계정", "대변 금액", "적요/설명", "등록 일시"];
+    const headers = ["날짜", "적요", "계정코드", "계정명", "차변", "대변"];
     worksheet.addRow(headers);
     worksheet.addRows(formatted);
 

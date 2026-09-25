@@ -1,6 +1,8 @@
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { ExpensePayload } from '@/validators/finance.schema';
 import { toKstDateString } from '@/lib/kst';
+import { findAccount } from '@/lib/finance/accountChart';
+import { JournalEntrySchema, assertBalanced } from '@/validators/journalEntry.schema';
 
 export class FinanceService {
   /**
@@ -63,13 +65,15 @@ export class FinanceService {
       memo?: string;
       created_by: string;
       approval_doc_id?: string;
+      account_code?: string;
     }
   ) {
     const expenseRef = db.collection('Companies').doc(company_code).collection('Expenses').doc();
     const journalRef = db.collection('Companies').doc(company_code).collection('JournalEntries').doc();
 
     const safeAmount = Math.floor(payload.amount || 0);
-    const todayStr = payload.date || toKstDateString();
+    const isValidDate = typeof payload.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(payload.date);
+    const todayStr = isValidDate ? payload.date! : toKstDateString();
 
     // 1. Expense Document
     t.set(expenseRef, {
@@ -85,20 +89,59 @@ export class FinanceService {
       status: 'APPROVED'
     });
 
+    // 금액 0 이하면 전표 생략 (Expenses 는 지금대로 생성)
+    if (safeAmount <= 0) {
+      return { expenseId: expenseRef.id, journalId: null };
+    }
+
     // 2. Journal Entry Document (Accounting Entry)
-    t.set(journalRef, {
+    let expCode = '848';
+    if (payload.account_code) {
+      const acc = findAccount(payload.account_code);
+      if (acc && acc.category === '비용' && acc.code.startsWith('8')) {
+        expCode = acc.code;
+      }
+    }
+    const expAccount = findAccount(expCode) || { code: '848', name: '잡비' };
+    const payableAccount = findAccount('253') || { code: '253', name: '미지급금' };
+
+    const lines = [
+      {
+        account_code: expAccount.code,
+        account_name: expAccount.name,
+        debit: safeAmount,
+        credit: 0,
+        memo: payload.title || payload.memo || null,
+      },
+      {
+        account_code: payableAccount.code,
+        account_name: payableAccount.name,
+        debit: 0,
+        credit: safeAmount,
+        memo: payload.title || payload.memo || null,
+      },
+    ];
+
+    const journalEntryData = {
+      type: 'MANUAL' as const,
       date: todayStr,
-      type: 'EXPENSE',
-      category: payload.category || '여비교통비/복리후생비',
+      total_amount: safeAmount,
       description: `[승인완료] ${payload.title}`,
-      amount: safeAmount,
+      status: 'POSTED' as const,
+      category: payload.category || '지출결의',
       branch: payload.branch || '본사',
+      source: 'APPROVAL_EXPENSE',
       source_doc_id: payload.approval_doc_id || expenseRef.id,
-      debit_account: '지출/비용합계',
-      credit_account: '보통예금',
-      created_at: FieldValue.serverTimestamp(),
+      lines,
       created_by: payload.created_by,
-      status: 'POSTED'
+    };
+
+    const parsedJournal = JournalEntrySchema.parse(journalEntryData);
+    assertBalanced(parsedJournal);
+
+    t.set(journalRef, {
+      ...parsedJournal,
+      created_at: FieldValue.serverTimestamp(),
     });
 
     return { expenseId: expenseRef.id, journalId: journalRef.id };

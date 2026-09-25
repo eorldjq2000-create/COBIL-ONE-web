@@ -103,23 +103,38 @@ export async function POST(req: NextRequest) {
               const parts = todayStr.replace(/\./g, '').split(' ').map((p: string) => p.padStart(2, '0'));
               const targetDate = date || `${parts[0]}-${parts[1]}-${parts[2]}`;
               
-              // 오늘 매출(income) 전표 조회
+              // 오늘 매출 전표 조회 (status POSTED/APPROVED 의 lines 에서 4xx 대변 합 - 4xx 차변 합)
               const entriesSnap = await db.collection('Companies').doc(company_code).collection('JournalEntries')
                 .where('date', '==', targetDate)
-                .where('type', '==', 'income')
                 .get();
               
               let totalSales = 0;
-              const details = entriesSnap.docs.map((doc) => {
+              const details: string[] = [];
+
+              for (const doc of entriesSnap.docs) {
                 const data = doc.data();
-                totalSales += (data.total_amount || 0);
-                return `${data.description} (${data.total_amount}원)`;
-              });
+                const st = data.status ? String(data.status).toUpperCase() : '';
+                if (st !== 'POSTED' && st !== 'APPROVED') continue;
+
+                let entrySales = 0;
+                if (Array.isArray(data.lines)) {
+                  for (const line of data.lines) {
+                    const code = String(line.account_code || '');
+                    if (code.startsWith('4')) {
+                      entrySales += (Number(line.credit) || 0) - (Number(line.debit) || 0);
+                    }
+                  }
+                }
+                if (entrySales !== 0) {
+                  totalSales += entrySales;
+                  details.push(`${data.description} (${entrySales}원)`);
+                }
+              }
 
               return JSON.stringify({
                 date: targetDate,
                 total_sales: totalSales,
-                count: entriesSnap.size,
+                count: details.length,
                 entries: details
               });
             } catch (err: unknown) {

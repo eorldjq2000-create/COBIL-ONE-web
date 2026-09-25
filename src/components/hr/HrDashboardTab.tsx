@@ -62,7 +62,18 @@ export function HrDashboardTab({
     ? Math.round((checkedInCount / totalStaffCount) * 100) 
     : 0;
 
-  const totalPayrollAmount = payrolls.reduce((sum, p) => sum + (Number(p.base_salary || 0) + Number(p.bonus || 0)), 0);
+  const totalPayrollAmount = payrolls.reduce(
+    (sum, p) =>
+      sum +
+      Number(p.base_salary || 0) +
+      Number(p.bonus || 0) +
+      Number(p.meals || 0) +
+      Number(p.car_allowance || 0) +
+      Number(p.child_allowance || 0) +
+      Number(p.tenure_allowance || 0) +
+      Number(p.other_allowance || 0),
+    0
+  );
 
   const currentMonthStr = new Date().toISOString().slice(0, 7);
   const isPastMonth = !!(payrollFilterMonth && payrollFilterMonth !== currentMonthStr);

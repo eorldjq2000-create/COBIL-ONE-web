@@ -21,7 +21,14 @@ export function getPayStubDisplayValues({
   const currentBonus = isEditing ? editValues.bonus : Number(payroll?.bonus || 0)
   const currentMeals = isEditing ? editValues.meals : Number(payroll?.meals || 0)
   const currentTaxable = currentBase + currentBonus
-  const currentTotalPay = currentBase + currentBonus + currentMeals
+  const currentTotalPay =
+    currentBase +
+    currentBonus +
+    currentMeals +
+    (isEditing ? editValues.carAllowance : Number(payroll?.car_allowance || 0)) +
+    (isEditing ? editValues.childAllowance : Number(payroll?.child_allowance || 0)) +
+    (isEditing ? editValues.tenureAllowance : Number(payroll?.tenure_allowance || 0)) +
+    (isEditing ? editValues.otherAllowance : Number(payroll?.other_allowance || 0))
 
   const payMonth = payroll?.month || payroll?.pay_date || new Date()
   const rates = getStatutoryRates(payMonth)

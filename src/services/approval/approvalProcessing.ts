@@ -354,7 +354,8 @@ export async function processApprovalRequest(
             branch: data.branch,
             memo: data.reason || data.memo,
             created_by: data.requester_uid || approverUid,
-            approval_doc_id: docId
+            approval_doc_id: docId,
+            account_code: data.account_code
           });
         }
       } else {

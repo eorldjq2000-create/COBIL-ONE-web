@@ -1,5 +1,8 @@
 import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
+import { toKstDateString } from '@/lib/kst';
+import { findAccount } from '@/lib/finance/accountChart';
+import { JournalEntrySchema, assertBalanced } from '@/validators/journalEntry.schema';
 
 export const hrService = {
   /**
@@ -69,40 +72,94 @@ export const hrService = {
    */
   async createPayroll(company_code: string, payload: any) {
     const db = getAdminDb();
-    
-    const data = {
+    const toInt = (val: any) => Math.floor(Number(val) || 0);
+
+    // 총지급 = base_salary + bonus + meals + car_allowance + child_allowance + tenure_allowance + other_allowance
+    const grossFields = ['base_salary', 'bonus', 'meals', 'car_allowance', 'child_allowance', 'tenure_allowance', 'other_allowance'];
+    const grossAmount = grossFields.reduce((sum, k) => sum + toInt(payload[k]), 0);
+
+    // 공제 = 7개 공제 항목 중 하나라도 0 이 아니면 그 합, 모두 0 이면 deduction 필드 (알바·프리·간편 입력 모달은 합계만 보낸다)
+    const deductionFields = ['health', 'long_term_care', 'pension', 'employment', 'income_tax', 'local_tax', 'other_deduction'];
+    const hasIndividualDeduction = deductionFields.some((k) => toInt(payload[k]) !== 0);
+    const deductionAmount = hasIndividualDeduction
+      ? deductionFields.reduce((sum, k) => sum + toInt(payload[k]), 0)
+      : toInt(payload.deduction);
+
+    if (grossAmount <= 0) {
+      const err: any = new Error('총지급액은 0보다 커야 합니다.');
+      err.status = 400;
+      throw err;
+    }
+
+    if (deductionAmount > grossAmount) {
+      const err: any = new Error('공제액은 총지급액을 초과할 수 없습니다.');
+      err.status = 400;
+      throw err;
+    }
+
+    const expectedNetPay = grossAmount - deductionAmount;
+    const netPayGiven = payload.net_pay !== undefined && payload.net_pay !== null && payload.net_pay !== '';
+
+    // net_pay 가 주어졌으면 총지급-공제와 원 단위로 같아야 함(다르면 400), 없으면 서버가 총지급-공제로 계산해 명세서에 저장
+    if (netPayGiven && toInt(payload.net_pay) !== expectedNetPay) {
+      const err: any = new Error('총지급액에서 공제액을 차감한 금액이 실지급액(net_pay)과 일치하지 않습니다.');
+      err.status = 400;
+      throw err;
+    }
+
+    const netPay = expectedNetPay;
+
+    const docRef = db.collection('Companies').doc(company_code).collection('Payrolls').doc();
+    const journalRef = db.collection('Companies').doc(company_code).collection('JournalEntries').doc();
+
+    const payrollData = {
       ...payload,
+      net_pay: netPay,
       created_at: FieldValue.serverTimestamp(),
-      status: payload.status || 'PENDING'
+      status: payload.status || 'PENDING',
     };
 
-    const docRef = await db.collection('Companies').doc(company_code).collection('Payrolls').add(data);
+    const isValidMonth = typeof payload.month === 'string' && /^\d{4}-\d{2}$/.test(payload.month);
+    const dateStr = isValidMonth ? `${payload.month}-01` : toKstDateString();
+    const empName = payload.employee_name || '직원';
 
-    // 급여 확정/명세서 생성 시 회계 전표(JournalEntries) 자동 연동
-    const journalRef = db.collection('Companies').doc(company_code).collection('JournalEntries').doc();
-    const grossAmount = Math.floor(Number(payload.base_salary || 0) + Number(payload.bonus || 0));
-    const netAmount = Math.floor(Number(payload.net_pay || grossAmount));
+    const lines: any[] = [
+      { account_code: '801', account_name: findAccount('801')?.name || '급여', debit: grossAmount, credit: 0, memo: `급여지급 (${empName})` }
+    ];
+    if (deductionAmount > 0) {
+      lines.push({ account_code: '254', account_name: findAccount('254')?.name || '예수금', debit: 0, credit: deductionAmount, memo: `급여공제 (${empName})` });
+    }
+    if (netPay > 0) {
+      lines.push({ account_code: '253', account_name: findAccount('253')?.name || '미지급금', debit: 0, credit: netPay, memo: `급여실지급액 (${empName})` });
+    }
 
-    const nowUtc = new Date();
-    const kstNow = new Date(nowUtc.getTime() + 9 * 60 * 60 * 1000);
-    const kstDate = kstNow.toISOString().split('T')[0];
-
-    await journalRef.set({
-      date: payload.month ? `${payload.month}-01` : kstDate,
-      type: 'PAYROLL',
-      category: '인건비/급여',
+    const journalData = {
+      type: 'MANUAL' as const,
+      date: dateStr,
+      total_amount: grossAmount,
       description: `[급여명세] ${payload.employee_name || '직원'} (${payload.month || ''})`,
-      amount: netAmount > 0 ? netAmount : grossAmount,
+      status: 'DRAFT' as const,
+      category: '인건비/급여',
       branch: payload.branch || '본사',
+      source: 'PAYROLL',
       source_doc_id: docRef.id,
-      debit_account: '급여/인건비',
-      credit_account: '미지급금',
-      created_at: FieldValue.serverTimestamp(),
+      lines,
       created_by: payload.created_by || 'HR_SERVICE',
-      status: 'POSTED'
+    };
+
+    const parsedJournal = JournalEntrySchema.parse(journalData);
+    assertBalanced(parsedJournal);
+
+    const batch = db.batch();
+    batch.set(docRef, payrollData);
+    batch.set(journalRef, {
+      ...parsedJournal,
+      created_at: FieldValue.serverTimestamp(),
     });
 
-    return { id: docRef.id };
+    await batch.commit();
+
+    return { id: docRef.id, journalId: journalRef.id };
   },
 
   /**

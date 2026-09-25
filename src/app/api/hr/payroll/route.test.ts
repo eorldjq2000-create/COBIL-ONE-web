@@ -149,4 +149,33 @@ describe('Payroll API Guardrails (/api/hr/payroll)', () => {
     const body = await res.json();
     expect(body.error).toContain('지급 완료된 급여');
   });
+
+  it('hrService 가 status 400 던지면 해당 메시지로 400 응답 전달', async () => {
+    mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'admin-1', userData: validUserData });
+    mocks.checkWritePermission.mockResolvedValue(true);
+    mocks.getAdminDb.mockReturnValue({
+      collection: vi.fn((colName: string) => ({
+        doc: vi.fn(() => ({
+          get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ company_code: 'COMP-A' }) }),
+          collection: vi.fn((subCol: string) => ({
+            doc: vi.fn(() => ({ get: vi.fn().mockResolvedValue({ exists: false }) })),
+          })),
+        })),
+      })),
+    });
+
+    const err: any = new Error('총지급액에서 공제액을 차감한 금액이 실지급액(net_pay)과 일치하지 않습니다.');
+    err.status = 400;
+    mocks.createPayroll.mockRejectedValue(err);
+
+    const res = await POST(new NextRequest('http://localhost:3000/api/hr/payroll', {
+      method: 'POST',
+      headers: { 'Idempotency-Key': 'key-err-400' },
+      body: JSON.stringify({ employee_uid: 'emp-1', base_salary: 3000000, net_pay: 9999999 }),
+    }));
+
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error).toBe('총지급액에서 공제액을 차감한 금액이 실지급액(net_pay)과 일치하지 않습니다.');
+  });
 });

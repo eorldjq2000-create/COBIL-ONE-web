@@ -157,9 +157,10 @@ export default function JournalEntriesTable({ entries, onStatusChange, onViewIma
                     )}
                   </td>
                   <td className="px-4 py-3 text-center">
-                    {entry.status === 'APPROVED' && <span className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-emerald-700 bg-emerald-100 rounded-full"><CheckCircle className="w-3 h-3"/> {t('승인됨')}</span>}
+                    {(entry.status === 'APPROVED' || entry.status === 'POSTED') && <span className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-emerald-700 bg-emerald-100 rounded-full"><CheckCircle className="w-3 h-3"/> {t('승인됨')}</span>}
                     {entry.status === 'REJECTED' && <span className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-red-700 bg-red-100 rounded-full"><XCircle className="w-3 h-3"/> {t('반려됨')}</span>}
                     {entry.status === 'PENDING' && <span className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-amber-700 bg-amber-100 rounded-full"><Clock className="w-3 h-3"/> {t('대기중')}</span>}
+                    {entry.status === 'DRAFT' && <span className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-amber-700 bg-amber-100 rounded-full"><Clock className="w-3 h-3"/> {t('승인 대기')}</span>}
                   </td>
                   <td className="px-4 py-3 text-center">
                     {!isAccessible ? (
@@ -206,12 +207,12 @@ export default function JournalEntriesTable({ entries, onStatusChange, onViewIma
                             {t('📄 영수증 이미지 보기')}
                           </button>
                           
-                          {entry.ocr_raw_text && (
+                          {(entry.raw_ocr_text ?? entry.ocr_raw_text) && (
                             <div className="p-3 bg-slate-900 text-slate-200 rounded-xl text-xs font-mono overflow-x-auto max-h-48 whitespace-pre-wrap shadow-inner">
                               <div className="text-slate-400 font-bold mb-2 border-b border-slate-700 pb-2 flex items-center gap-2">
                                 🤖 {t('AI OCR 추출 원문 (Raw Text)')}
                               </div>
-                              {entry.ocr_raw_text}
+                              {entry.raw_ocr_text ?? entry.ocr_raw_text}
                             </div>
                           )}
                         </div>
