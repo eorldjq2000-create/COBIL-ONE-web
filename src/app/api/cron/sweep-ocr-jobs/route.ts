@@ -2,7 +2,7 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse } from 'next/server';
 import { isAuthorizedCron } from '@/lib/cronAuth';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { FieldValue } from 'firebase-admin/firestore';
+import { refundOcrLock } from '@/services/tokens/ocrTokenLock';
 
 export const maxDuration = 60;
 
@@ -38,31 +38,14 @@ export async function GET(req: Request) {
 
       if (!company_code) return;
 
-      const idempotencyRef = adminDb.collection('IdempotencyKeys').doc(idempotencyKey);
-      const companyRef = adminDb.collection('Companies').doc(company_code);
-
       try {
-        await adminDb.runTransaction(async (t) => {
-          // 상태 재검증 (TOCTOU 방지)
-          const doc = await t.get(idempotencyRef);
-          if (doc.exists && doc.data()?.status === 'PROCESSING') {
-            t.update(idempotencyRef, { status: 'REFUNDED' });
-            t.update(companyRef, { ai_token_balance: FieldValue.increment(10) });
-
-            const coinLogRef = adminDb.collection('CoinTransactions').doc();
-            t.set(coinLogRef, {
-              // eslint-disable-next-line no-restricted-syntax -- CoinTransactions 문서의 기존 스키마 키(AiCoinHistorySection.tsx가 읽음)
-              companyCode: company_code,
-              amount: 10,
-              type: 'REFUND',
-              description: '타임아웃 유령 작업 자동 환불',
-              // eslint-disable-next-line no-restricted-syntax -- CoinTransactions 문서의 기존 스키마 키(AiCoinHistorySection.tsx가 읽음)
-              createdAt: FieldValue.serverTimestamp(),
-              idempotencyKey: idempotencyKey
-            });
-            refundedCount++;
-          }
+        const result = await refundOcrLock(adminDb, company_code, idempotencyKey, {
+          description: '타임아웃 유령 작업 자동 환불',
+          keyStatus: 'REFUNDED',
         });
+        if (result.refunded) {
+          refundedCount++;
+        }
       } catch (error) {
         console.error(`Failed to sweep job ${idempotencyKey}:`, error);
       }

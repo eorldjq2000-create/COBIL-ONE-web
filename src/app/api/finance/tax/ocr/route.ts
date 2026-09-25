@@ -5,7 +5,7 @@ import { verifyUser } from '@/lib/api-auth';
 import { validateFileMagicNumber } from '@/utils/fileValidator';
 import { sanitizeOcrData, TaxInvoiceSchema } from '@/utils/ocrSchemas';
 import { extractTaxInvoiceWithAi } from './ocrProviders';
-import { lockOcrTransaction, completeOcrTransaction, refundOcrTransaction } from './ocrTransactions';
+import { acquireOcrLock, completeOcrLock, refundOcrLock } from '@/services/tokens/ocrTokenLock';
 
 export const maxDuration = 60;
 
@@ -38,8 +38,6 @@ export async function POST(req: NextRequest) {
     }
 
     const adminDb = getAdminDb();
-    const idempotencyRef = adminDb.collection('IdempotencyKeys').doc(idempotencyKey);
-    const companyRef = adminDb.collection('Companies').doc(company_code);
 
     const apiKeyDoc = await adminDb.collection('system_config').doc('global_apis').get();
     if (!apiKeyDoc.exists) {
@@ -56,24 +54,25 @@ export async function POST(req: NextRequest) {
     }
 
     let lockAcquired = false;
-    let coinLogId = '';
     try {
-      const lockResult = await lockOcrTransaction({
-        adminDb,
-        idempotencyRef,
-        companyRef,
-        company_code,
+      await acquireOcrLock(adminDb, {
+        cc: company_code,
         idempotencyKey,
+        uid: auth.uid,
+        description: '세금계산서 OCR 분석',
       });
-      coinLogId = lockResult.coinLogId;
       lockAcquired = true;
-    } catch (e: any) {
-      if (e.code === 6 || e.message?.includes('ALREADY_EXISTS') || e.message?.includes('Duplicate')) {
+    } catch (caught: any) {
+      if (caught.code === 6 || caught.message?.includes('ALREADY_EXISTS') || caught.message?.includes('Duplicate')) {
         return NextResponse.json({ error: '이미 진행 중인 작업입니다. 잠시 후 다시 확인해주세요.' }, { status: 409 });
       }
-      if (e.message === 'Company not found') return NextResponse.json({ error: 'Company not found' }, { status: 404 });
-      if (e.message === 'Insufficient coins') return NextResponse.json({ error: 'Insufficient coins. 10 coins required.' }, { status: 402 });
-      throw e;
+      if (caught.code === 'COMPANY_NOT_FOUND' || caught.message === 'Company not found') {
+        return NextResponse.json({ error: 'Company not found' }, { status: 404 });
+      }
+      if (caught.code === 'INSUFFICIENT_TOKENS' || caught.message === 'Insufficient coins' || caught.message?.includes('Insufficient')) {
+        return NextResponse.json({ error: 'Insufficient coins. 10 coins required.' }, { status: 402 });
+      }
+      throw caught;
     }
 
     const base64Image = buffer.toString('base64');
@@ -94,25 +93,21 @@ export async function POST(req: NextRequest) {
       // [SECURITY PATCH] 2. Zod 데이터 정제 및 검증
       ocrData = sanitizeOcrData(TaxInvoiceSchema, ocrData);
 
-      await completeOcrTransaction({
-        adminDb,
-        idempotencyRef,
-        coinLogId,
-      });
+      await completeOcrLock(adminDb, company_code, idempotencyKey);
 
       return NextResponse.json({ success: true, data: ocrData });
     } catch (aiError: any) {
       console.error('Tax Invoice OCR AI Error:', aiError);
 
       if (lockAcquired) {
-        await refundOcrTransaction({
-          adminDb,
-          idempotencyRef,
-          companyRef,
-          coinLogId,
-          company_code,
-          idempotencyKey,
-        });
+        try {
+          await refundOcrLock(adminDb, company_code, idempotencyKey, {
+            description: '세금계산서 분석 시스템 오류 환불',
+            keyStatus: 'FAILED',
+          });
+        } catch (refundError) {
+          console.error('Failed to refund OCR coins:', refundError);
+        }
       }
 
       return NextResponse.json({ error: '문서 분석에 실패하여 10코인이 안전하게 환불되었습니다.' }, { status: 500 });

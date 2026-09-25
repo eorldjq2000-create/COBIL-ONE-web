@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { validateFileMagicNumber } from '@/utils/fileValidator';
-import { acquireJournalOcrLock, completeJournalOcrLock, refundJournalOcrLock } from './journalOcrCoinService';
+import { acquireOcrLock, completeOcrLock, refundOcrLock } from '@/services/tokens/ocrTokenLock';
 import { executeJournalOcr } from './journalOcrEngine';
 
 export const maxDuration = 60;
@@ -53,24 +53,28 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '파일 위변조가 감지되었습니다. (Err-400)' }, { status: 400 });
     }
 
-    // 3. 멱등성 락 및 AI 코인 차감
+    // 3. 멱등성 락 및 AI 토큰 차감
     let lockAcquired = false;
-    let coinLogId = '';
     try {
-      const lockResult = await acquireJournalOcrLock({
-        adminDb,
-        company_code,
+      await acquireOcrLock(adminDb, {
+        cc: company_code,
         idempotencyKey,
+        uid: auth.uid,
+        description: '영수증 OCR 분석',
+        usageFeature: 'journal_ocr',
       });
-      coinLogId = lockResult.coinLogId;
       lockAcquired = true;
-    } catch (e: any) {
-      if (e.code === 6 || e.message?.includes('ALREADY_EXISTS') || e.message?.includes('Duplicate')) {
+    } catch (caught: any) {
+      if (caught.code === 6 || caught.message?.includes('ALREADY_EXISTS') || caught.message?.includes('Duplicate')) {
         return NextResponse.json({ error: '이미 진행 중인 작업입니다. 잠시 후 다시 확인해주세요.' }, { status: 409 });
       }
-      if (e.message === 'Company not found') return NextResponse.json({ error: 'Company not found' }, { status: 404 });
-      if (e.message === 'Insufficient coins') return NextResponse.json({ error: 'Insufficient coins. 10 coins required.' }, { status: 402 });
-      throw e;
+      if (caught.code === 'COMPANY_NOT_FOUND' || caught.message === 'Company not found') {
+        return NextResponse.json({ error: 'Company not found' }, { status: 404 });
+      }
+      if (caught.code === 'INSUFFICIENT_TOKENS' || caught.message === 'Insufficient coins' || caught.message?.includes('Insufficient')) {
+        return NextResponse.json({ error: 'Insufficient coins. 10 coins required.' }, { status: 402 });
+      }
+      throw caught;
     }
 
     // 4. AI OCR 실행 및 완료 처리
@@ -82,14 +86,21 @@ export async function POST(req: NextRequest) {
         file,
       });
 
-      await completeJournalOcrLock(adminDb, idempotencyKey, coinLogId);
+      await completeOcrLock(adminDb, company_code, idempotencyKey);
 
       return NextResponse.json({ success: true, ocrData, ocrRawText });
     } catch (aiError: any) {
       console.error('OCR AI Error:', aiError);
       
       if (lockAcquired) {
-        await refundJournalOcrLock(adminDb, company_code, idempotencyKey, coinLogId);
+        try {
+          await refundOcrLock(adminDb, company_code, idempotencyKey, {
+            description: '문서 분석 시스템 오류 환불',
+            keyStatus: 'FAILED',
+          });
+        } catch (refundError) {
+          console.error('Failed to refund OCR coins:', refundError);
+        }
       }
 
       return NextResponse.json({ error: '문서 분석에 실패하여 10코인이 안전하게 환불되었습니다.' }, { status: 500 });
