@@ -9,6 +9,7 @@ import { addAiUsageLog } from '@/lib/ai/aiUsageLog';
 import { toKstDateString } from '@/lib/kst';
 import { findAccount } from '@/lib/finance/accountChart';
 import { JournalEntrySchema, assertBalanced } from '@/validators/journalEntry.schema';
+import { checkWritePermission } from '@/utils/permissions';
 
 export async function POST(req: NextRequest) {
   try {
@@ -19,6 +20,12 @@ export async function POST(req: NextRequest) {
     const verifiedUid = authResult.uid;
     const user_company_code = authResult.userData.company_code;
     const idempotencyKey = req.headers.get('Idempotency-Key');
+
+    const adminDb = getAdminDb();
+    const canWrite = await checkWritePermission(verifiedUid, user_company_code, 'canWriteFinance', adminDb);
+    if (!canWrite) {
+      return NextResponse.json({ error: '재무/회계 쓰기 권한이 없습니다. (권한: canWriteFinance)' }, { status: 403 });
+    }
 
     let company_code_str = '';
     let journalData: any = {};
@@ -92,7 +99,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '🚨 [보안 거부] 타사 회계 전표 작성 권한이 없습니다.' }, { status: 403 });
     }
 
-    const adminDb = getAdminDb();
     const companyRef = adminDb.collection('Companies').doc(company_code_str);
     const journalId = uuidv4();
     let objectKey = '';
