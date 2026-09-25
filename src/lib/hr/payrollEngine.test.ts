@@ -6,9 +6,9 @@ function calculateTaxableBase(baseSalary: number, nonTaxableMealAllowance: numbe
 }
 
 function calculateFourMajorInsurances(taxableBase: number) {
-  const nationalPension = Math.round(taxableBase * 0.045);
-  const healthInsurance = Math.round(taxableBase * 0.03545);
-  const longTermCare = Math.round(healthInsurance * 0.1295);
+  const nationalPension = Math.round(taxableBase * 0.0475);
+  const healthInsurance = Math.round(taxableBase * 0.03595);
+  const longTermCare = Math.round(healthInsurance * 0.1314);
   const employmentInsurance = Math.round(taxableBase * 0.009);
 
   return {
@@ -33,9 +33,9 @@ describe('HR & Payroll Engine Core Tests', () => {
     const taxableBase = 3000000;
     const deductions = calculateFourMajorInsurances(taxableBase);
 
-    expect(deductions.nationalPension).toBe(135000); // 4.5%
-    expect(deductions.healthInsurance).toBe(106350); // 3.545%
-    expect(deductions.longTermCare).toBe(13772);    // 12.95% of health
+    expect(deductions.nationalPension).toBe(142500); // 4.75%
+    expect(deductions.healthInsurance).toBe(107850); // 3.595%
+    expect(deductions.longTermCare).toBe(14171);    // 13.14% of health
     expect(deductions.employmentInsurance).toBe(27000); // 0.9%
   });
 

@@ -24,7 +24,7 @@ export default function HrInsurancesContent() {
           </Link>
           <div>
             <h1 className="text-xl font-bold">{t('4대 보험 정밀 계산기 & 급여 공제')}</h1>
-            <p className="text-xs text-neutral-400">{t('2026년 법정 요율, 장기요양(건강보험*12.95%) 및 실수령액 산출')}</p>
+            <p className="text-xs text-neutral-400">{t('2026년 법정 요율, 장기요양(건강보험*13.14%) 및 실수령액 산출')}</p>
           </div>
         </div>
         <span className="px-3 py-1 bg-emerald-500/10 text-emerald-500 font-bold text-xs rounded-full border border-emerald-500/20">{t('2026 법정 요율')}</span>
@@ -56,15 +56,15 @@ export default function HrInsurancesContent() {
 
         <div className="space-y-2.5">
           <div className="flex justify-between items-center">
-            <span>{t('국민연금 (근로자 4.5% / 상·하한 제한)')}</span>
+            <span>{t('국민연금 (근로자 4.75% / 상·하한 제한)')}</span>
             <span className="font-bold">{formatCurrency(calc.nationalPension)}</span>
           </div>
           <div className="flex justify-between items-center">
-            <span>{t('건강보험 (근로자 3.545%)')}</span>
+            <span>{t('건강보험 (근로자 3.595%)')}</span>
             <span className="font-bold">{formatCurrency(calc.healthInsurance)}</span>
           </div>
           <div className="flex justify-between items-center text-blue-500 font-bold">
-            <span>{t('장기요양보험 (건강보험료 * 12.95%)')}</span>
+            <span>{t('장기요양보험 (건강보험료 * 13.14%)')}</span>
             <span>{formatCurrency(calc.longTermCare)}</span>
           </div>
           <div className="flex justify-between items-center">

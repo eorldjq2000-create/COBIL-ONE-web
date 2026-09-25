@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { PayrollSettings, defaultPayrollSettings } from '@/components/PayrollSettingsModal'
+import { getStatutoryRates } from '@/lib/payroll/statutoryRates'
 import { AttendanceStats, PayStubEditValues } from './types'
 
 interface UsePayStubEditStateOptions {
@@ -50,10 +51,16 @@ export function usePayStubEditState({
 
     const baseAndBonus = Number(payroll?.base_salary || 0) + Number(payroll?.bonus || 0)
     const safeSettings = settings || defaultPayrollSettings
-    const defaultPension = Math.floor(baseAndBonus * ((safeSettings.nationalPension || 4.5) / 100) / 10) * 10
-    const defaultHealth = Math.floor(baseAndBonus * ((safeSettings.healthInsurance || 3.545) / 100) / 10) * 10
-    const defaultLongTermCare = Math.floor(defaultHealth * ((safeSettings.longTermCare || 12.95) / 100) / 10) * 10
-    const defaultEmployment = Math.floor(baseAndBonus * ((safeSettings.employmentInsurance || 0.9) / 100) / 10) * 10
+    const rates = getStatutoryRates(payroll?.month || payroll?.pay_date || new Date())
+    const defaultPensionRate = rates.pensionRate * 100
+    const defaultHealthRate = rates.healthRate * 100
+    const defaultLongTermCareRate = rates.longTermCareRate * 100
+    const defaultEmploymentRate = rates.employmentRate * 100
+
+    const defaultPension = Math.floor(baseAndBonus * ((safeSettings.nationalPension || defaultPensionRate) / 100) / 10) * 10
+    const defaultHealth = Math.floor(baseAndBonus * ((safeSettings.healthInsurance || defaultHealthRate) / 100) / 10) * 10
+    const defaultLongTermCare = Math.floor(defaultHealth * ((safeSettings.longTermCare || defaultLongTermCareRate) / 100) / 10) * 10
+    const defaultEmployment = Math.floor(baseAndBonus * ((safeSettings.employmentInsurance || defaultEmploymentRate) / 100) / 10) * 10
     const defaultIncomeTax = Math.floor(baseAndBonus * ((safeSettings.incomeTaxRate || 3.0) / 100) / 10) * 10
     const defaultLocalTax = Math.floor(defaultIncomeTax * ((safeSettings.localTaxRate || 10.0) / 100) / 10) * 10
     const calculatedDefaultDeductions =

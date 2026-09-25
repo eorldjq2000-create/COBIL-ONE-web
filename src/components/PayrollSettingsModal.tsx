@@ -9,9 +9,9 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useApiClient } from "@/lib/apiClient";
 
 export interface PayrollSettings {
-  nationalPension: number; // 국민연금 (기본 4.5)
-  healthInsurance: number; // 건강보험 (기본 3.545)
-  longTermCare: number;    // 장기요양 (건강보험의 12.95%)
+  nationalPension: number; // 국민연금 (기본 4.75)
+  healthInsurance: number; // 건강보험 (기본 3.595)
+  longTermCare: number;    // 장기요양 (건강보험의 13.14%)
   employmentInsurance: number; // 고용보험 (기본 0.9)
   incomeTaxRate: number;       // 소득세율 (약 3%)
   localTaxRate: number;        // 지방소득세 (소득세의 10%)
@@ -19,9 +19,9 @@ export interface PayrollSettings {
 }
 
 export const defaultPayrollSettings: PayrollSettings = {
-  nationalPension: 4.5,
-  healthInsurance: 3.545,
-  longTermCare: 12.95,
+  nationalPension: 4.75,
+  healthInsurance: 3.595,
+  longTermCare: 13.14,
   employmentInsurance: 0.9,
   incomeTaxRate: 3.0,
   localTaxRate: 10.0,

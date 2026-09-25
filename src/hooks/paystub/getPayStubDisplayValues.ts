@@ -1,4 +1,5 @@
 import { PayrollSettings } from '@/components/PayrollSettingsModal'
+import { getStatutoryRates } from '@/lib/payroll/statutoryRates'
 import { AttendanceStats, PayStubEditValues } from './types'
 
 interface GetPayStubDisplayValuesOptions {
@@ -22,10 +23,17 @@ export function getPayStubDisplayValues({
   const currentTaxable = currentBase + currentBonus
   const currentTotalPay = currentBase + currentBonus + currentMeals
 
-  const calculatedPension = Math.floor(currentTaxable * (settings.nationalPension / 100) / 10) * 10
-  const calculatedHealth = Math.floor(currentTaxable * (settings.healthInsurance / 100) / 10) * 10
-  const calculatedLongTermCare = Math.floor(calculatedHealth * (settings.longTermCare / 100) / 10) * 10
-  const calculatedEmployment = Math.floor(currentTaxable * (settings.employmentInsurance / 100) / 10) * 10
+  const payMonth = payroll?.month || payroll?.pay_date || new Date()
+  const rates = getStatutoryRates(payMonth)
+  const pensionRate = (settings?.nationalPension !== undefined && settings?.nationalPension !== null) ? settings.nationalPension : (rates.pensionRate * 100)
+  const healthRate = (settings?.healthInsurance !== undefined && settings?.healthInsurance !== null) ? settings.healthInsurance : (rates.healthRate * 100)
+  const longTermCareRate = (settings?.longTermCare !== undefined && settings?.longTermCare !== null) ? settings.longTermCare : (rates.longTermCareRate * 100)
+  const employmentRate = (settings?.employmentInsurance !== undefined && settings?.employmentInsurance !== null) ? settings.employmentInsurance : (rates.employmentRate * 100)
+
+  const calculatedPension = Math.floor(currentTaxable * (pensionRate / 100) / 10) * 10
+  const calculatedHealth = Math.floor(currentTaxable * (healthRate / 100) / 10) * 10
+  const calculatedLongTermCare = Math.floor(calculatedHealth * (longTermCareRate / 100) / 10) * 10
+  const calculatedEmployment = Math.floor(currentTaxable * (employmentRate / 100) / 10) * 10
   const calculatedIncomeTax = Math.floor(currentTaxable * (settings.incomeTaxRate / 100) / 10) * 10
   const calculatedLocalTax = Math.floor(calculatedIncomeTax * (settings.localTaxRate / 100) / 10) * 10
   const isCalculated = Boolean(payroll?.id?.startsWith('calc-') || payroll?.isCalculated)
