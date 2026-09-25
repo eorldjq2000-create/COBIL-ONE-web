@@ -5,6 +5,7 @@ import { PutObjectCommand } from '@aws-sdk/client-s3';
 import { r2Client } from '@/lib/r2';
 import { v4 as uuidv4 } from 'uuid';
 import { FieldValue } from 'firebase-admin/firestore';
+import { addAiUsageLog } from '@/lib/ai/aiUsageLog';
 
 export async function POST(req: NextRequest) {
   try {
@@ -19,19 +20,9 @@ export async function POST(req: NextRequest) {
     const idempotencyKey = req.headers.get('Idempotency-Key');
 
     interface OcrJournalData {
-      date?: string;
-      entry_date?: string;
-      total_amount?: number;
-      amount?: number;
-      tax_amount?: number;
-      client_name?: string;
-      vendor_name?: string;
-      voucher_type?: string;
-      account_title?: string;
-      description?: string;
-      raw_ocr_text?: string;
-      status?: string;
-      [key: string]: unknown;
+      date?: string; entry_date?: string; total_amount?: number; amount?: number; tax_amount?: number;
+      client_name?: string; vendor_name?: string; voucher_type?: string; account_title?: string;
+      description?: string; raw_ocr_text?: string; status?: string; [key: string]: unknown;
     }
 
     let company_code_str = '';
@@ -159,6 +150,13 @@ export async function POST(req: NextRequest) {
           refId: journalId,
           refType: 'JOURNAL_ENTRY',
           created_at: FieldValue.serverTimestamp(),
+        });
+
+        addAiUsageLog(t, companyRef, {
+          feature: 'journal_ocr',
+          tokens: 100,
+          uid: verifiedUid,
+          meta: { journalId },
         });
       });
     }

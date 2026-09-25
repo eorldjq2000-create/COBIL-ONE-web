@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { getGeminiKeys } from '@/lib/geminiKeys';
 import { verifyUser } from '@/lib/api-auth';
+import { addAiUsageLog } from '@/lib/ai/aiUsageLog';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { streamText, tool } from 'ai';
 import { z } from 'zod';
@@ -64,6 +65,11 @@ export async function POST(req: NextRequest) {
         const currentTokens = compSnap.data()?.ai_token_balance ?? 10000;
         if (currentTokens >= 10) {
           transaction.update(compRef, { ai_token_balance: currentTokens - 10 });
+          addAiUsageLog(transaction, compRef, {
+            feature: 'ai_advanced',
+            tokens: 10,
+            uid: authResult.uid,
+          });
           proceed = true;
         }
       }

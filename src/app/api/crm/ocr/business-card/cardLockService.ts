@@ -1,5 +1,6 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import type { Firestore } from 'firebase-admin/firestore';
+import { addAiUsageLog } from '@/lib/ai/aiUsageLog';
 
 interface AcquireCardLockParams {
   adminDb: Firestore;
@@ -43,7 +44,8 @@ export async function acquireCardLock({
     t.create(idempotencyRef, {
       status: 'PROCESSING',
       created_at: FieldValue.serverTimestamp(),
-      company_code: company_code
+      company_code: company_code,
+      uid: uid,
     });
 
     t.update(companyRef, { ai_token_balance: FieldValue.increment(-10) });
@@ -60,6 +62,13 @@ export async function acquireCardLock({
       // eslint-disable-next-line no-restricted-syntax -- CoinTransactions 문서의 기존 스키마 키(AiCoinHistorySection.tsx가 읽음)
       createdAt: FieldValue.serverTimestamp(),
       idempotencyKey: idempotencyKey
+    });
+
+    addAiUsageLog(t, companyRef, {
+      feature: 'card_ocr',
+      tokens: 10,
+      uid,
+      meta: { idempotencyKey },
     });
   });
 
@@ -96,6 +105,7 @@ export async function refundCardLock(
     await adminDb.runTransaction(async (t) => {
       const doc = await t.get(idempotencyRef);
       if (doc.exists && doc.data()?.status === 'PROCESSING') {
+        const refundUid = doc.data()?.uid || '';
         t.update(idempotencyRef, { status: 'FAILED' });
         t.update(companyRef, { ai_token_balance: FieldValue.increment(10) });
         if (coinLogId) {
@@ -112,6 +122,13 @@ export async function refundCardLock(
           // eslint-disable-next-line no-restricted-syntax -- CoinTransactions 문서의 기존 스키마 키(AiCoinHistorySection.tsx가 읽음)
           createdAt: FieldValue.serverTimestamp(),
           idempotencyKey: idempotencyKey
+        });
+
+        addAiUsageLog(t, companyRef, {
+          feature: 'card_ocr',
+          tokens: -10,
+          uid: refundUid,
+          meta: { idempotencyKey, status: 'REFUND' },
         });
       }
     });

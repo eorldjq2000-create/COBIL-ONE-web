@@ -7,6 +7,8 @@ import Link from "next/link";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { isBillingAdmin } from "@/components/billing/billingAccessGuard";
 import { toast } from "sonner";
+import { useModuleGuard } from "@/hooks/useModuleGuard";
+import ModuleUsageConfirmModal from "@/components/subscription/ModuleUsageConfirmModal";
 
 interface SubscriptionGuardProps {
   children: React.ReactNode;
@@ -20,6 +22,39 @@ export default function SubscriptionGuard({ children, moduleId, fallback }: Subs
   const [isAuthorized, setIsAuthorized] = useState<boolean | null>(null);
 
   const canManageBilling = isBillingAdmin(appUser);
+  const userRole = (appUser?.role || '').toLowerCase();
+  const userRank = (appUser?.rank || '').toUpperCase();
+  const hasConfirmPermission = isBillingAdmin(appUser) || userRole === 'admin' || userRole === 'master' || ['대표', '대표이사', '이사', 'CEO', 'MASTER'].includes(userRank);
+
+  const [sessionDismissed, setSessionDismissed] = useState(false);
+  const { showWarning, confirmUsage, cancelUsage, checkGuard } = useModuleGuard(moduleId);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const key = `module_confirm_dismissed_${moduleId}`;
+      if (sessionStorage.getItem(key) === 'true') {
+        setSessionDismissed(true);
+      }
+    }
+  }, [moduleId]);
+
+  useEffect(() => {
+    if (!loading && appUser && hasConfirmPermission && !sessionDismissed) {
+      checkGuard();
+    }
+  }, [loading, appUser, hasConfirmPermission, sessionDismissed, moduleId]);
+
+  const handleConfirm = async () => {
+    await confirmUsage();
+  };
+
+  const handleDismiss = () => {
+    cancelUsage();
+    setSessionDismissed(true);
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem(`module_confirm_dismissed_${moduleId}`, 'true');
+    }
+  };
 
   const getModuleName = (id: string) => {
     const names: Record<string, string> = {
@@ -112,7 +147,19 @@ export default function SubscriptionGuard({ children, moduleId, fallback }: Subs
     );
   }
 
-  return <>{children}</>;
+  return (
+    <>
+      {children}
+      {hasConfirmPermission && !sessionDismissed && showWarning && (
+        <ModuleUsageConfirmModal
+          isOpen={showWarning}
+          moduleName={getModuleName(moduleId)}
+          onConfirm={handleConfirm}
+          onClose={handleDismiss}
+        />
+      )}
+    </>
+  );
 }
 
 export { SubscriptionGuard };

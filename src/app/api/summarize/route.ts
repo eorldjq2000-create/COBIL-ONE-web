@@ -5,6 +5,7 @@ import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getGeminiKeys } from '@/lib/geminiKeys';
+import { addAiUsageLog } from '@/lib/ai/aiUsageLog';
 
 import { Redis } from '@upstash/redis';
 
@@ -86,11 +87,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "All Gemini API keys failed due to quota or rate limits." }, { status: 500 })
     }
 
-    // 2. 요약 성공 시에만 atomic 10 토큰 차감 (FieldValue.increment(-10))
+    // 2. 요약 성공 시에만 atomic 10 토큰 차감 및 사용 기록
     if (company_code) {
       try {
-        await adminDb.collection("Companies").doc(company_code).update({
-          ai_token_balance: FieldValue.increment(-10)
+        const compRef = adminDb.collection("Companies").doc(company_code);
+        await adminDb.runTransaction(async (t) => {
+          t.update(compRef, {
+            ai_token_balance: FieldValue.increment(-10)
+          });
+          addAiUsageLog(t, compRef, {
+            feature: 'summarize',
+            tokens: 10,
+            uid: authResult.uid || '',
+          });
         });
       } catch (deductErr) {
         console.warn("[Summarize API] Failed to update ai_token_balance:", deductErr);

@@ -27,41 +27,33 @@ describe('POST /api/ai/advanced (SEC-6: 타사 AI 코인 차감 차단)', () => 
   let companiesDocCalls: string[];
   let usersDocCalls: string[];
   let transactionUpdates: Array<{ ref: any; data: any }>;
+  let transactionSets: Array<{ ref: any; data: any }>;
 
   beforeEach(() => {
     vi.clearAllMocks();
     companiesDocCalls = [];
     usersDocCalls = [];
     transactionUpdates = [];
+    transactionSets = [];
 
     const mockSystemConfigDoc = {
-      get: vi.fn().mockResolvedValue({
-        exists: true,
-        data: () => ({ gemini: [{ status: 'ACTIVE', key: 'test-gemini-key' }] }),
-      }),
+      get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ gemini: [{ status: 'ACTIVE', key: 'test-gemini-key' }] }) }),
     };
 
     const mockUserDoc = (uid: string) => ({
-      get: vi.fn().mockResolvedValue({
-        data: () => ({ role: 'ADMIN', rank: '대표' }),
-      }),
+      get: vi.fn().mockResolvedValue({ data: () => ({ role: 'ADMIN', rank: '대표' }) }),
     });
 
     const mockCompDoc = (companyId: string) => ({
       companyId,
       collection: vi.fn((subCol: string) => {
         if (subCol === 'Users') {
-          return {
-            doc: vi.fn((uid: string) => {
-              usersDocCalls.push(uid);
-              return mockUserDoc(uid);
-            }),
-          };
+          return { doc: vi.fn((uid: string) => { usersDocCalls.push(uid); return mockUserDoc(uid); }) };
         }
-        return {
-          where: vi.fn().mockReturnThis(),
-          get: vi.fn().mockResolvedValue({ docs: [], size: 0 }),
-        };
+        if (subCol === 'AiUsageLogs') {
+          return { doc: vi.fn((docId?: string) => ({ id: docId || 'mock-log-id', companyId, path: `Companies/${companyId}/AiUsageLogs/${docId || 'mock-log-id'}` })) };
+        }
+        return { where: vi.fn().mockReturnThis(), get: vi.fn().mockResolvedValue({ docs: [], size: 0 }) };
       }),
     });
 
@@ -69,12 +61,7 @@ describe('POST /api/ai/advanced (SEC-6: 타사 AI 코인 차감 차단)', () => 
       collection: vi.fn((colName: string) => {
         if (colName === 'system_config') return { doc: vi.fn().mockReturnValue(mockSystemConfigDoc) };
         if (colName === 'Companies') {
-          return {
-            doc: vi.fn((id: string) => {
-              companiesDocCalls.push(id);
-              return mockCompDoc(id);
-            }),
-          };
+          return { doc: vi.fn((id: string) => { companiesDocCalls.push(id); return mockCompDoc(id); }) };
         }
         return { doc: vi.fn() };
       }),
@@ -82,6 +69,7 @@ describe('POST /api/ai/advanced (SEC-6: 타사 AI 코인 차감 차단)', () => 
         const tx = {
           get: vi.fn(async () => ({ exists: true, data: () => ({ ai_token_balance: 100 }) })),
           update: vi.fn((ref: any, data: any) => { transactionUpdates.push({ ref, data }); }),
+          set: vi.fn((ref: any, data: any) => { transactionSets.push({ ref, data }); }),
         };
         await cb(tx);
       }),
@@ -121,6 +109,15 @@ describe('POST /api/ai/advanced (SEC-6: 타사 AI 코인 차감 차단)', () => 
     expect(transactionUpdates.length).toBe(1);
     expect(transactionUpdates[0].ref.companyId).toBe('COMPANY_A');
     expect(transactionUpdates[0].data).toEqual({ ai_token_balance: 90 });
+
+    // AiUsageLogs set 이 A회사 경로에만 1회인지 단언 (B회사 set 0회)
+    expect(transactionSets.length).toBe(1);
+    expect(transactionSets[0].ref.companyId).toBe('COMPANY_A');
+    expect(transactionSets[0].ref.path).toContain('Companies/COMPANY_A/AiUsageLogs');
+    expect(transactionSets.some((s) => s.ref.companyId === 'COMPANY_B')).toBe(false);
+    expect(transactionSets[0].data.feature).toBe('ai_advanced');
+    expect(transactionSets[0].data.tokens).toBe(10);
+    expect(transactionSets[0].data.uid).toBe('user-a');
   });
 
   it('정상: 본문에 company_code 없이 호출 시 인증된 A회사 기준으로 처리', async () => {
@@ -134,6 +131,8 @@ describe('POST /api/ai/advanced (SEC-6: 타사 AI 코인 차감 차단)', () => 
     expect(res.status).toBe(200);
     expect(companiesDocCalls).toContain('COMPANY_A');
     expect(transactionUpdates[0].ref.companyId).toBe('COMPANY_A');
+    expect(transactionSets.length).toBe(1);
+    expect(transactionSets[0].ref.companyId).toBe('COMPANY_A');
   });
 
   it('변형 1: 존재하지 않는 회사코드(NON_EXISTENT) 본문 주입 -> 무시되고 인증된 A회사 기준 처리', async () => {
@@ -147,6 +146,8 @@ describe('POST /api/ai/advanced (SEC-6: 타사 AI 코인 차감 차단)', () => 
     expect(res.status).toBe(200);
     expect(companiesDocCalls).not.toContain('NON_EXISTENT_COMPANY');
     expect(companiesDocCalls).toContain('COMPANY_A');
+    expect(transactionSets.length).toBe(1);
+    expect(transactionSets[0].ref.companyId).toBe('COMPANY_A');
   });
 
   it('변형 2: 빈 문자열 company_code: "" 본문 주입 -> 무시되고 인증된 A회사 기준 처리', async () => {
@@ -159,6 +160,8 @@ describe('POST /api/ai/advanced (SEC-6: 타사 AI 코인 차감 차단)', () => 
     const res = await POST(makeReq({ prompt: 'test', company_code: '' }));
     expect(res.status).toBe(200);
     expect(companiesDocCalls).toContain('COMPANY_A');
+    expect(transactionSets.length).toBe(1);
+    expect(transactionSets[0].ref.companyId).toBe('COMPANY_A');
   });
 
   it('변형 3: 다른 사람 uid 위조 본문 주입 -> 무시되고 authResult.uid 기준으로 사원 조회', async () => {
@@ -172,5 +175,8 @@ describe('POST /api/ai/advanced (SEC-6: 타사 AI 코인 차감 차단)', () => 
     expect(res.status).toBe(200);
     expect(usersDocCalls).not.toContain('evil-victim-user');
     expect(usersDocCalls).toContain('real-auth-user');
+    expect(transactionSets.length).toBe(1);
+    expect(transactionSets[0].ref.companyId).toBe('COMPANY_A');
+    expect(transactionSets[0].data.uid).toBe('real-auth-user');
   });
 });
