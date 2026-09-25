@@ -137,11 +137,8 @@ describe('POST /api/finance', () => {
     expect(entry.source).toBe('DEPRECIATION');
     expect(entry.total_amount).toBe(4510000);
     expect(entry.lines).toHaveLength(2);
-
-    const debitLine = entry.lines.find((l: any) => l.account_code === '818');
-    const creditLine = entry.lines.find((l: any) => l.account_code === '213');
-    expect(debitLine).toEqual(expect.objectContaining({ debit: 4510000, credit: 0 }));
-    expect(creditLine).toEqual(expect.objectContaining({ credit: 4510000, debit: 0 }));
+    expect(entry.lines.find((l: any) => l.account_code === '818')).toEqual(expect.objectContaining({ debit: 4510000, credit: 0 }));
+    expect(entry.lines.find((l: any) => l.account_code === '213')).toEqual(expect.objectContaining({ credit: 4510000, debit: 0 }));
     expect(idempotencyMap.has('key-dep-2026-001')).toBe(true);
   });
 
@@ -173,8 +170,28 @@ describe('POST /api/finance', () => {
 
     const res = await POST(createReq('PROCESS_IFRS18_CLASSIFY', { relationType: 'Associate' }));
     expect(res.status).toBe(200);
-    const body = await res.json();
-    expect(body.assignedCategory).toBe('INVESTMENT');
+    expect((await res.json()).assignedCategory).toBe('INVESTMENT');
     expect(mockSets.length).toBe(0);
+  });
+
+  it('DEPRECIATE_POST: IMMEDIATE 모드에서는 감가상각 전표가 POSTED로 등록', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      status: 200, uid: 'user_fin', userData: { company_code: 'COMP_001', role: 'manager' },
+    });
+    mocks.checkWritePermission.mockResolvedValue(true);
+
+    mocks.mockCompanyDoc.collection.mockImplementation((collName: string) => ({
+      doc: vi.fn((id?: string) => collName === 'config'
+        ? { get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ posting_mode: 'IMMEDIATE' }) }) }
+        : { id: id || 'doc_mock', collectionName: collName }),
+    }));
+
+    const res = await POST(createReq('DEPRECIATE_POST', {
+      cost: 10000000, salvage: 1000, life: 5, currentYear: 1, bookValuePrev: 10000000,
+    }, { 'Idempotency-Key': 'key-dep-immediate' }));
+
+    expect(res.status).toBe(200);
+    expect(journalEntries.length).toBe(1);
+    expect(journalEntries[0].status).toBe('POSTED');
   });
 });

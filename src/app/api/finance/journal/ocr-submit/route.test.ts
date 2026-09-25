@@ -138,34 +138,49 @@ describe('POST /api/finance/journal/ocr-submit', () => {
 
     const res = await POST(formReq('COMP_A', {
       type: 'MANUAL', date: '2026-09-25', total_amount: 50000, description: '차대 불일치 테스트',
-      lines: [
-        { account_code: '811', debit: 50000, credit: 0 },
-        { account_code: '253', debit: 0, credit: 40000 }, // 불일치 (50000 vs 40000)
-      ],
+      lines: [{ account_code: '811', debit: 50000, credit: 0 }, { account_code: '253', debit: 0, credit: 40000 }],
     }));
-
     expect(res.status).toBe(400);
-    const json = await res.json();
-    expect(json.error).toContain('전표 형식');
-    expect(journalSets).toHaveLength(0); // 쓰기 0회
+    expect((await res.json()).error).toContain('전표 형식');
+    expect(journalSets).toHaveLength(0);
   });
 
-  it('multipart 경로: 클라이언트가 status POSTED 주입해도 서버에서 DRAFT 강제', async () => {
-    mocks.verifyUser.mockResolvedValue({
-      status: 200, uid: 'user-ocr-3', userData: { company_code: 'COMP_A', name: '홍길동' },
+  it('multipart 경로: 기본 모드(IMPORTANT_ONLY)에서 수기+영수증 전표는 즉시 반영(POSTED)', async () => {
+    mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user-ocr-3', userData: { company_code: 'COMP_A', name: '홍길동' } });
+    const res = await POST(formReq('COMP_A', {
+      type: 'MANUAL', date: '2026-09-25', total_amount: 30000, description: '영수증 첨부 전표', status: 'DRAFT',
+      lines: [{ account_code: '811', debit: 30000, credit: 0 }, { account_code: '253', debit: 0, credit: 30000 }],
+    }));
+    expect(res.status).toBe(200);
+    expect(journalSets).toHaveLength(1);
+    expect(journalSets[0].status).toBe('POSTED');
+  });
+
+  it('multipart 경로: ALL 모드에서는 수기+영수증 전표도 DRAFT로 등록', async () => {
+    mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user-ocr-4', userData: { company_code: 'COMP_A', name: '홍길동' } });
+    const mockJournalDoc = { set: vi.fn(async (data: any) => { journalSets.push(data); }) };
+    mockDb.collection.mockImplementation((colName: string) => {
+      if (colName === 'Users') return { doc: vi.fn(() => ({ get: usersDocGet })) };
+      if (colName === 'Companies') {
+        return {
+          doc: vi.fn(() => ({
+            collection: vi.fn((sub: string) => ({
+              doc: vi.fn(() => sub === 'config'
+                ? { get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ posting_mode: 'ALL' }) }) }
+                : (sub === 'JournalEntries' ? mockJournalDoc : { get: vi.fn().mockResolvedValue({ exists: false }) })),
+            })),
+          })),
+        };
+      }
+      return { doc: vi.fn() };
     });
 
     const res = await POST(formReq('COMP_A', {
-      type: 'MANUAL', date: '2026-09-25', total_amount: 30000, description: '승인 변조 시도 전표', status: 'POSTED',
-      lines: [
-        { account_code: '811', debit: 30000, credit: 0 },
-        { account_code: '253', debit: 0, credit: 30000 },
-      ],
+      type: 'MANUAL', date: '2026-09-25', total_amount: 30000, description: 'ALL 모드 전표', status: 'POSTED',
+      lines: [{ account_code: '811', debit: 30000, credit: 0 }, { account_code: '253', debit: 0, credit: 30000 }],
     }));
-
     expect(res.status).toBe(200);
-
     expect(journalSets).toHaveLength(1);
-    expect(journalSets[0].status).toBe('DRAFT'); // 강제 DRAFT 확인
+    expect(journalSets[0].status).toBe('DRAFT');
   });
 });

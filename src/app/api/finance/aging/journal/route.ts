@@ -7,6 +7,7 @@ import { isAllowedOrigin } from "@/lib/security/originGuard";
 import { computeArAging } from "@/lib/finance/arAging";
 import { toKstDateString } from "@/lib/kst";
 import { FieldValue } from "firebase-admin/firestore";
+import { getPostingMode, resolveEntryStatus } from "@/lib/finance/postingMode";
 
 export const dynamic = "force-dynamic";
 
@@ -84,6 +85,8 @@ export async function POST(request: NextRequest) {
     const lockRef = companyRef.collection("FinanceLocks").doc("bad_debt_allowance");
     const entryRef = companyRef.collection("JournalEntries").doc();
 
+    const postingMode = await getPostingMode(adminDb, company_code);
+
     const txResult = await adminDb.runTransaction(async (t) => {
       // 모든 get 은 첫 쓰기보다 먼저 실행 (1. 멱등키, 2. 동시성 락, 3. 기존 대손충당금 전표 쿼리)
       const idempSnap = await t.get(idempotencyRef);
@@ -144,7 +147,7 @@ export async function POST(request: NextRequest) {
           { account_code: '835', account_name: '대손상각비', debit: roundedAmount, credit: 0 },
           { account_code: '109', account_name: '대손충당금', debit: 0, credit: roundedAmount },
         ],
-        status: 'DRAFT',
+        status: resolveEntryStatus(postingMode, 'AUTO'),
         source: 'BAD_DEBT_ALLOWANCE',
         created_by: uid,
         created_at: FieldValue.serverTimestamp(),

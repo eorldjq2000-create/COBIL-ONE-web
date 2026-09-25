@@ -3,6 +3,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { toKstDateString } from '@/lib/kst';
 import { findAccount } from '@/lib/finance/accountChart';
 import { JournalEntrySchema, assertBalanced } from '@/validators/journalEntry.schema';
+import { getPostingMode, resolveEntryStatus } from '@/lib/finance/postingMode';
 
 export const hrService = {
   /**
@@ -109,6 +110,8 @@ export const hrService = {
 
     const netPay = expectedNetPay;
 
+    const postingMode = await getPostingMode(db, company_code);
+
     const docRef = options?.docId
       ? db.collection('Companies').doc(company_code).collection('Payrolls').doc(options.docId)
       : db.collection('Companies').doc(company_code).collection('Payrolls').doc();
@@ -140,7 +143,7 @@ export const hrService = {
       date: dateStr,
       total_amount: grossAmount,
       description: `[급여명세] ${payload.employee_name || '직원'} (${payload.month || ''})`,
-      status: 'DRAFT' as const,
+      status: resolveEntryStatus(postingMode, 'AUTO'),
       category: '인건비/급여',
       branch: payload.branch || '본사',
       source: 'PAYROLL',

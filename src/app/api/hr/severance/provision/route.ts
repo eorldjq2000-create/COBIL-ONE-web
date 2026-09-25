@@ -5,6 +5,7 @@ import { calculateSeverancePay } from '@/lib/hr/laborComplianceEngine';
 import { verifyTokenWithMfa } from '@/lib/api-auth';
 import { toKstDateString } from '@/lib/kst';
 import { FieldValue } from 'firebase-admin/firestore';
+import { getPostingMode, resolveEntryStatus } from '@/lib/finance/postingMode';
 
 export const dynamic = 'force-dynamic';
 
@@ -121,6 +122,8 @@ export async function POST(req: NextRequest) {
     const companyRef = adminDb.collection('Companies').doc(company_code);
     const idempotencyRef = companyRef.collection("System_Idempotency_Logs").doc(idempotencyKey);
 
+    const postingMode = await getPostingMode(adminDb, company_code);
+
     const result = await adminDb.runTransaction(async (t: any) => {
       // 1. 모든 GET 먼저
       const existingIdemp = await t.get(idempotencyRef);
@@ -142,7 +145,7 @@ export async function POST(req: NextRequest) {
           { account_code: '806', account_name: '퇴직급여', debit: roundedAmount, credit: 0 },
           { account_code: '295', account_name: '퇴직급여충당부채', debit: 0, credit: roundedAmount },
         ],
-        status: 'DRAFT',
+        status: resolveEntryStatus(postingMode, 'AUTO'),
         source: 'SEVERANCE_PROVISION',
         created_by: uid,
         created_at: FieldValue.serverTimestamp(),

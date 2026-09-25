@@ -6,6 +6,7 @@ import { calculateFxGainLoss } from '@/lib/finance/fxGainLossCalculator';
 import { toKstDateString } from '@/lib/kst';
 import { checkWritePermission } from "@/utils/permissions";
 import { FieldValue } from "firebase-admin/firestore";
+import { getPostingMode, resolveEntryStatus } from '@/lib/finance/postingMode';
 
 export async function POST(request: NextRequest) {
   try {
@@ -14,13 +15,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: auth.error || 'Unauthorized' }, { status: auth.status || 401 });
     }
 
-    const uid = auth.uid;
+    const { uid, userData } = auth;
     const adminDb = getAdminDb();
-    const userData = auth.userData;
     const company_code = userData.company_code;
-    if (!company_code) {
-      return NextResponse.json({ error: "No company associated" }, { status: 400 });
-    }
+    if (!company_code) return NextResponse.json({ error: "No company associated" }, { status: 400 });
 
     // canWriteSales 또는 canWriteFinance 권한 검증 (외화·채권은 canWriteFinance 필수)
     const canWriteFinance = await checkWritePermission(uid, company_code, 'canWriteFinance', adminDb);
@@ -97,10 +95,8 @@ export async function POST(request: NextRequest) {
     if (isFx) {
       const transactionType = payload.transaction_type || 'SALES_RECEIVABLE';
       const fxResult = calculateFxGainLoss({
-        currency: payload.currency || 'USD',
-        foreignAmount: Number(payload.foreign_amount),
-        bookingRate: Number(payload.booking_rate),
-        settlementRate: Number(payload.settlement_rate),
+        currency: payload.currency || 'USD', foreignAmount: Number(payload.foreign_amount),
+        bookingRate: Number(payload.booking_rate), settlementRate: Number(payload.settlement_rate),
         transactionType
       });
 
@@ -141,6 +137,8 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: '전표 차대 불일치 또는 금액 오류입니다.' }, { status: 400 });
       }
 
+      const postingMode = await getPostingMode(adminDb, company_code);
+
       journalRef = companyRef.collection("JournalEntries").doc();
       journalData = {
         type: 'MANUAL',
@@ -148,7 +146,7 @@ export async function POST(request: NextRequest) {
         description: `[외환차손익 자동전표] ${payload.client.trim()} (${fxResult.description})`,
         total_amount: totalAmount,
         lines,
-        status: 'DRAFT',
+        status: resolveEntryStatus(postingMode, 'AUTO'),
         source: 'FX_SETTLEMENT',
         currency: payload.currency || 'USD',
         foreign_amount: Number(payload.foreign_amount),

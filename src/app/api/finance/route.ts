@@ -8,6 +8,7 @@ import { calculateDepreciation } from "@/lib/finance/depreciationCalculator";
 import { checkWritePermission } from "@/utils/permissions";
 import { toKstDateString } from "@/lib/kst";
 import { FieldValue } from "firebase-admin/firestore";
+import { getPostingMode, resolveEntryStatus } from "@/lib/finance/postingMode";
 
 export const dynamic = "force-dynamic";
 
@@ -94,6 +95,8 @@ export async function POST(request: NextRequest) {
         const idempotencyRef = companyRef.collection("System_Idempotency_Logs").doc(idempotencyKey);
         const entryRef = companyRef.collection("JournalEntries").doc();
 
+        const postingMode = await getPostingMode(adminDb, company_code);
+
         const txResult = await adminDb.runTransaction(async (t) => {
           const idempSnap = await t.get(idempotencyRef);
           if (idempSnap.exists) {
@@ -111,7 +114,7 @@ export async function POST(request: NextRequest) {
               { account_code: '818', account_name: '감가상각비', debit: roundedAmount, credit: 0 },
               { account_code: '213', account_name: '감가상각누계액', debit: 0, credit: roundedAmount },
             ],
-            status: 'DRAFT',
+            status: resolveEntryStatus(postingMode, 'AUTO'),
             source: 'DEPRECIATION',
             created_by: auth.uid,
             created_at: FieldValue.serverTimestamp(),

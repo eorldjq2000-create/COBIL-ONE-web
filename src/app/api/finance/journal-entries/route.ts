@@ -12,6 +12,7 @@ import {
   ClientPayloadSchema,
   assertBalanced,
 } from '@/validators/journalEntry.schema';
+import { getPostingMode, resolveEntryStatus } from '@/lib/finance/postingMode';
 
 export async function GET(req: NextRequest) {
   try {
@@ -115,6 +116,9 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const postingMode = await getPostingMode(db, cc);
+    const resolvedStatus = resolveEntryStatus(postingMode, 'MANUAL');
+
     const result = await db.runTransaction(async (transaction) => {
       // 1. 중복 요청 확인
       const ikeyDoc = await transaction.get(idempotencyRef);
@@ -133,12 +137,14 @@ export async function POST(req: NextRequest) {
         // Bulk insert
         body.forEach((entry) => {
           const newEntryRef = db.collection('Companies').doc(cc).collection('JournalEntries').doc();
-          transaction.set(newEntryRef, {
+          const entryData = {
             ...entry,
+            status: resolvedStatus,
             created_at: FieldValue.serverTimestamp(),
             created_by: uid,
-            creator_name: userData.name || userData.user_name || '관리자'
-          });
+            creator_name: userData.name || userData.user_name || '관리자',
+          };
+          transaction.set(newEntryRef, entryData);
           newIds.push(newEntryRef.id);
           
           logAuditAction(transaction, db, {
@@ -150,18 +156,20 @@ export async function POST(req: NextRequest) {
             module: 'JournalEntries',
             action: 'CREATE',
             documentId: newEntryRef.id,
-            afterData: entry
+            afterData: entryData,
           });
         });
       } else {
         // Single insert
         const newEntryRef = db.collection('Companies').doc(cc).collection('JournalEntries').doc();
-        transaction.set(newEntryRef, {
+        const entryData = {
           ...body,
+          status: resolvedStatus,
           created_at: FieldValue.serverTimestamp(),
           created_by: uid,
-          creator_name: userData.name || userData.user_name || '관리자'
-        });
+          creator_name: userData.name || userData.user_name || '관리자',
+        };
+        transaction.set(newEntryRef, entryData);
         newIds.push(newEntryRef.id);
         
         logAuditAction(transaction, db, {
@@ -173,7 +181,7 @@ export async function POST(req: NextRequest) {
           module: 'JournalEntries',
           action: 'CREATE',
           documentId: newEntryRef.id,
-          afterData: body
+          afterData: entryData,
         });
       }
 

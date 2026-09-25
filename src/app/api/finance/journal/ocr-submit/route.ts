@@ -10,6 +10,7 @@ import { toKstDateString } from '@/lib/kst';
 import { findAccount } from '@/lib/finance/accountChart';
 import { JournalEntrySchema, assertBalanced } from '@/validators/journalEntry.schema';
 import { checkWritePermission } from '@/utils/permissions';
+import { getPostingMode, resolveEntryStatus } from '@/lib/finance/postingMode';
 
 export async function POST(req: NextRequest) {
   try {
@@ -26,6 +27,8 @@ export async function POST(req: NextRequest) {
     if (!canWrite) {
       return NextResponse.json({ error: '재무/회계 쓰기 권한이 없습니다. (권한: canWriteFinance)' }, { status: 403 });
     }
+
+    const postingMode = await getPostingMode(adminDb, user_company_code);
 
     let company_code_str = '';
     let journalData: any = {};
@@ -55,7 +58,7 @@ export async function POST(req: NextRequest) {
         date: dateVal,
         total_amount: amountVal,
         description: `[AI OCR 스캔] ${vendorVal}`,
-        status: 'DRAFT' as const,
+        status: resolveEntryStatus(postingMode, 'AUTO'),
         source: 'OCR',
         client_name: vendorVal,
         vendor_name: vendorVal,
@@ -83,7 +86,7 @@ export async function POST(req: NextRequest) {
       } catch {
         return NextResponse.json({ error: '잘못된 JSON 형식의 journalData입니다.' }, { status: 400 });
       }
-      rawData.status = 'DRAFT';
+      rawData.status = resolveEntryStatus(postingMode, 'MANUAL');
       if (!rawData.type) rawData.type = 'MANUAL';
       if (!rawData.source) rawData.source = 'OCR';
       try {

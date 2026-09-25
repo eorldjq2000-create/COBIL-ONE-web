@@ -4049,7 +4049,7 @@
   "저장 버튼을 누르면 실시간 법무 검증이 시작됩니다.": "When you press the save button, real-time legal verification begins.",
   "저장 실패": "Save failed",
   "저장 실패:": "Save failed:",
-  "저장 중 오류가 발생했습니다.": "저장 중 오류가 발생했습니다.",
+  "저장 중 오류가 발생했습니다.": "An error occurred while saving.",
   "저장 중 오류가 발생했습니다. 다시 시도해주세요.": "An error occurred while saving. Please try again.",
   "저장 중...": "Saving...",
   "저장 중... (임시 상태)": "Saving... (transient state)",
@@ -5312,5 +5312,15 @@
   "카드사 로그인 아이디·암호화된 비밀번호, 카드사 코드": "Card company login ID, encrypted password, card company code",
   "조회 처리 후 즉시 파기(연결 키는 연결 해제 시 즉시 파기)": "Destroyed immediately after inquiry processing (connection key destroyed immediately upon disconnection)",
   "필수 동의가 필요합니다.": "Required consents are missing.",
-  "동의 내용이 바뀌었습니다. 다시 동의해 주세요.": "The terms of consent have changed. Please consent again."
+  "동의 내용이 바뀌었습니다. 다시 동의해 주세요.": "The terms of consent have changed. Please consent again.",
+  "전표 반영 설정": "Journal Posting Settings",
+  "전표 반영 방식": "Journal Posting Mode",
+  "즉시 반영": "Immediate Posting",
+  "수기 입력 및 자동 생성 전표 모두 승인 대기 없이 즉시 반영됩니다.": "Both manual and auto-generated entries are posted immediately without approval.",
+  "중요 전표만 확인 (기본)": "Review Important Entries Only (Default)",
+  "자동 생성 전표(감가상각·대손·퇴직·급여·외환 등)는 승인 대기(DRAFT), 수기 전표는 즉시 반영됩니다.": "Auto-generated entries (depreciation, bad debt, severance, payroll, FX, etc.) require approval (DRAFT), while manual entries are posted immediately.",
+  "모든 전표 확인": "Review All Entries",
+  "수기 및 자동 생성 전표 모두 승인 대기(DRAFT)로 등록되어 관리자 확인을 거칩니다.": "All manual and auto-generated entries are registered as DRAFT and require admin approval.",
+  "전표 반영 방식이 저장되었습니다.": "Journal posting mode saved successfully.",
+  "설정 불러오는 중...": "Loading settings..."
 }
