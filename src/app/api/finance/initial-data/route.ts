@@ -16,31 +16,49 @@ export async function GET(req: NextRequest) {
 
     // 1. Fetch Accounts
     const accountsRef = db.collection('Companies').doc(cc).collection('Accounts');
-    const accountsSnap = await accountsRef.get();
+    let accountsSnap = await accountsRef.get();
     
     interface AccountDoc {
       id?: string;
       code: string;
       name?: string;
+      active?: boolean;
       [key: string]: unknown;
     }
 
-    let accounts: AccountDoc[] = [];
-    if (accountsSnap.empty) {
-      const batch = db.batch();
-      DEFAULT_ACCOUNTS.forEach(acc => {
-        const newDocRef = accountsRef.doc();
-        const accData = { ...acc, created_at: new Date(), is_default: true };
-        batch.set(newDocRef, accData);
-        accounts.push({ ...acc, id: newDocRef.id });
-      });
-      await batch.commit();
-    } else {
-      accounts = accountsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as AccountDoc));
+    let accounts: AccountDoc[] = accountsSnap.docs.map(
+      doc => ({ id: doc.id, ...doc.data() } as AccountDoc)
+    );
+    let activeAccounts = accounts.filter(item => item.active !== false);
+
+    if (activeAccounts.length === 0) {
+      await Promise.all(
+        DEFAULT_ACCOUNTS.map(async (acc) => {
+          const docRef = accountsRef.doc(acc.code);
+          const accData = { ...acc, created_at: new Date(), is_default: true, active: true };
+          try {
+            await docRef.create(accData);
+          } catch {
+            // 이미 있으면 건너뜀 (동시 호출 중복 방지)
+          }
+        })
+      );
+      accountsSnap = await accountsRef.get();
+      accounts = accountsSnap.docs.map(
+        doc => ({ id: doc.id, ...doc.data() } as AccountDoc)
+      );
+      activeAccounts = accounts.filter(item => item.active !== false);
     }
 
-    // Deduplicate accounts
-    const uniqueAccounts = Array.from(new Map(accounts.map(item => [item.code, item])).values());
+    // Deduplicate accounts (prefer standard id === code if duplicates exist)
+    const accountMap = new Map<string, AccountDoc>();
+    for (const item of activeAccounts) {
+      const existing = accountMap.get(item.code);
+      if (!existing || item.id === item.code) {
+        accountMap.set(item.code, item);
+      }
+    }
+    const uniqueAccounts = Array.from(accountMap.values());
     const sortedAccounts = uniqueAccounts.sort((a, b) => a.code.localeCompare(b.code));
 
     // 2. Fetch Clients & Projects

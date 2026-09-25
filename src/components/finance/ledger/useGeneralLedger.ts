@@ -60,8 +60,16 @@ export function useGeneralLedger(
         if (!isMounted) return;
 
         if (accSnap) {
-          const loaded = accSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })) as AccountItem[];
-          const unique = Array.from(new Map(loaded.map(i => [i.code, i])).values());
+          const loaded = (accSnap.docs.map(doc => ({ id: doc.id, ...doc.data() })) as (AccountItem & { active?: boolean })[])
+            .filter(i => i.active !== false);
+          const accMap = new Map<string, AccountItem>();
+          for (const item of loaded) {
+            const existing = accMap.get(item.code);
+            if (!existing || item.id === item.code) {
+              accMap.set(item.code, item);
+            }
+          }
+          const unique = Array.from(accMap.values());
           const finalAcc = unique.length > 0 ? unique : DEFAULT_KOREAN_ACCOUNTS;
           setAccounts(finalAcc.sort((a, b) => a.code.localeCompare(b.code)));
         }
