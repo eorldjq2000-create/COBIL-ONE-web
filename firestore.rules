@@ -322,6 +322,10 @@ service cloud.firestore {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
       }
 
+      match /CoinTransactions/{txId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && getPermissionLevel() >= 7;
+      }
+
       match /Inventory_Lists/{listId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
         allow create, update: if isAuthenticated() && belongsToCompany(companyCode) && canManageWarehouse() && request.resource.data.get('company_code', null) == getUserCompanyCode() && hasBranchAccess(request.resource.data.get('branch_id', null)) && validateInventoryListSchema(request.resource.data);

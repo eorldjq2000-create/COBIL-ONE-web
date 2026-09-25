@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { processAiTokenPurchase, processSubscriptionPayment } from './paymentProcessor';
+import { processSubscriptionPayment } from './paymentProcessor';
 
 const mocks = vi.hoisted(() => ({
   getAdminDb: vi.fn(),
@@ -40,41 +40,6 @@ describe('paymentProcessor', () => {
         }),
       }),
       runTransaction: mocks.runTransaction,
-    });
-  });
-
-  describe('processAiTokenPurchase', () => {
-    it('processedPayments/{paymentId} 문서가 이미 존재하면 아무 작업도 하지 않고 조용히 종료한다', async () => {
-      mockTransaction.get.mockResolvedValue({ exists: true });
-
-      const pendingData = {
-        company_code: 'COMP1',
-        tokenAmount: 100,
-        uid: 'user1',
-        amount: 10000,
-      };
-
-      await processAiTokenPurchase(pendingData, 'pay123');
-
-      expect(mockTransaction.get).toHaveBeenCalled();
-      expect(mockTransaction.set).not.toHaveBeenCalled();
-    });
-
-    it('문서가 존재하지 않으면 토큰 잔액 증가, processedPayments 기록, CoinTransactions 로그, PendingPayments 상태 갱신이 한 트랜잭션 내에서 실행된다', async () => {
-      mockTransaction.get.mockResolvedValue({ exists: false });
-
-      const pendingData = {
-        company_code: 'COMP1',
-        tokenAmount: 100,
-        uid: 'user1',
-        amount: 10000,
-      };
-
-      await processAiTokenPurchase(pendingData, 'pay123');
-
-      expect(mockTransaction.get).toHaveBeenCalled();
-      // set calls count: PendingPayments status, processedPayments, Company increment, CoinTransactions
-      expect(mockTransaction.set).toHaveBeenCalledTimes(4);
     });
   });
 

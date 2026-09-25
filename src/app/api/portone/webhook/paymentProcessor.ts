@@ -1,37 +1,50 @@
 import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
+import { readTokenState, writeGrant } from '@/services/tokens/tokenLedger';
+import { expiresAtFor } from '@/lib/tokens/tokenPolicy';
 
 export async function processAiTokenPurchase(
   pendingData: any,
   paymentId: string
 ): Promise<void> {
   const { company_code, tokenAmount, uid, amount } = pendingData;
-  const pendingRef = getAdminDb().collection('PendingPayments').doc(paymentId);
+  const db = getAdminDb();
+  const pendingRef = db.collection('PendingPayments').doc(paymentId);
 
-  await getAdminDb().runTransaction(async (transaction) => {
-    const cRef = getAdminDb().collection('Companies').doc(company_code);
+  await db.runTransaction(async (transaction) => {
+    const cRef = db.collection('Companies').doc(company_code);
     const processedPaymentRef = cRef.collection('processedPayments').doc(paymentId);
     const processedDoc = await transaction.get(processedPaymentRef);
     if (processedDoc.exists) return;
 
+    const state = await readTokenState(transaction, db, company_code);
+
     transaction.set(pendingRef, { status: 'SUCCESS', processedAt: FieldValue.serverTimestamp() }, { merge: true });
     transaction.set(processedPaymentRef, { paymentId, type: 'ai_token_purchase', processedAt: FieldValue.serverTimestamp() });
 
-    transaction.set(cRef, {
-      ai_token_balance: FieldValue.increment(Number(tokenAmount)),
-      updated_at: FieldValue.serverTimestamp(),
-    }, { merge: true });
-
-    const coinLogRef = cRef.collection('CoinTransactions').doc();
-    transaction.set(coinLogRef, {
-      type: 'PURCHASE',
-      amount: Number(tokenAmount),
-      price: Number(amount),
-      payment_id: paymentId,
-      created_by: uid,
-      created_at: FieldValue.serverTimestamp(),
-    });
+    const now = new Date();
+    writeGrant(
+      transaction,
+      db,
+      state,
+      {
+        id: `PAY_${paymentId}`,
+        kind: 'PAID',
+        source: 'PURCHASE',
+        granted: Number(tokenAmount),
+        paid_won: Number(amount),
+        purchased_at: now,
+        expires_at: expiresAtFor('PAID', now),
+        payment_id: paymentId,
+      },
+      {
+        type: 'PURCHASE',
+        description: '토큰 구매',
+        uid: uid ?? null,
+        ref: { type: 'PAYMENT', id: paymentId },
+      }
+    );
   });
 }
 

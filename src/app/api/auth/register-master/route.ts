@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { FieldValue } from 'firebase-admin/firestore';
 import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
+import { DEFAULT_SIGNUP_TOKENS, expiresAtFor } from '@/lib/tokens/tokenPolicy';
 
 const generateCompanyCode = () => Math.random().toString(36).substring(2, 10).toUpperCase();
 
@@ -71,8 +73,42 @@ export async function POST(req: NextRequest) {
         maxStaff: 1,
         maxLists: 9999,
         currentStaffCount: 1,
+        ai_token_balance: DEFAULT_SIGNUP_TOKENS,
+        token_lots_migrated_at: now,
         created_at: now
       });
+
+      // 3-1 & 3-2. SIGNUP 보너스 묶음 및 원장 생성
+      if ('collection' in companyRef) {
+        const lotRef = companyRef.collection('TokenLots').doc('SIGNUP');
+        transaction.set(lotRef, {
+          kind: 'BONUS',
+          source: 'SIGNUP',
+          granted: DEFAULT_SIGNUP_TOKENS,
+          remaining: DEFAULT_SIGNUP_TOKENS,
+          paid_won: null,
+          unit_price_won: null,
+          purchased_at: now,
+          expires_at: expiresAtFor('BONUS', now),
+          payment_id: null,
+          status: 'ACTIVE',
+          notice_sent_at: null,
+          created_at: FieldValue.serverTimestamp(),
+          updated_at: FieldValue.serverTimestamp(),
+        });
+
+        const ledgerRef = companyRef.collection('CoinTransactions').doc();
+        transaction.set(ledgerRef, {
+          type: 'SIGNUP',
+          amount: DEFAULT_SIGNUP_TOKENS,
+          status: 'COMPLETED',
+          description: '가입 혜택',
+          uid,
+          allocations: [{ lot_id: 'SIGNUP', kind: 'BONUS', amount: DEFAULT_SIGNUP_TOKENS }],
+          balance_after: DEFAULT_SIGNUP_TOKENS,
+          created_at: FieldValue.serverTimestamp(),
+        });
+      }
 
       // 4. Users 문서 생성 (role: master 지정)
       transaction.set(userRef, {

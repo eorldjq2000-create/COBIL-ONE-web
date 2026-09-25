@@ -1,7 +1,9 @@
 import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { FieldValue } from 'firebase-admin/firestore';
 import { verifyTokenWithMfa } from '@/lib/api-auth';
+import { DEFAULT_SIGNUP_TOKENS, expiresAtFor } from '@/lib/tokens/tokenPolicy';
 
 export async function POST(req: NextRequest) {
   try {
@@ -32,8 +34,41 @@ export async function POST(req: NextRequest) {
         trial_ends_at: trialEndsAt,
         maxStaff: 50,
         maxLists: 50,
+        ai_token_balance: DEFAULT_SIGNUP_TOKENS,
+        token_lots_migrated_at: now,
         created_at: now
       });
+
+      if ('collection' in companyRef) {
+        const lotRef = companyRef.collection('TokenLots').doc('SIGNUP');
+        await lotRef.set({
+          kind: 'BONUS',
+          source: 'SIGNUP',
+          granted: DEFAULT_SIGNUP_TOKENS,
+          remaining: DEFAULT_SIGNUP_TOKENS,
+          paid_won: null,
+          unit_price_won: null,
+          purchased_at: now,
+          expires_at: expiresAtFor('BONUS', now),
+          payment_id: null,
+          status: 'ACTIVE',
+          notice_sent_at: null,
+          created_at: FieldValue.serverTimestamp(),
+          updated_at: FieldValue.serverTimestamp(),
+        });
+
+        const ledgerRef = companyRef.collection('CoinTransactions').doc();
+        await ledgerRef.set({
+          type: 'SIGNUP',
+          amount: DEFAULT_SIGNUP_TOKENS,
+          status: 'COMPLETED',
+          description: '가입 혜택',
+          uid,
+          allocations: [{ lot_id: 'SIGNUP', kind: 'BONUS', amount: DEFAULT_SIGNUP_TOKENS }],
+          balance_after: DEFAULT_SIGNUP_TOKENS,
+          created_at: FieldValue.serverTimestamp(),
+        });
+      }
     }
 
     const userRef = getAdminDb().collection('Users').doc(uid);
