@@ -40,7 +40,7 @@ describe('codefCardMapper unit tests', () => {
     expect(mapped.isScrapped).toBe(true);
     expect(mapped.deductibleStatus).toBe('DEDUCTIBLE');
     expect(mapped.cancel_status).toBe('NORMAL');
-    expect(mapped.categoryRecommendation).toBe('복리후생비(식대)');
+    expect(mapped.categoryRecommendation).toBe('복리후생비');
     expect(mapped.organization).toBe('0301');
     expect(mapped.uid).toBe('user_123');
     expect(mapped.id.startsWith('CODEF_')).toBe(true);

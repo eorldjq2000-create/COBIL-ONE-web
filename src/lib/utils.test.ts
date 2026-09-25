@@ -104,7 +104,7 @@ CITIBANK SEOUL
 describe('lib/cardClassifier', () => {
   it('classifies dining expenses into Employee Welfare (811 복리후생비)', () => {
     expect(classifyMerchant('스타벅스 강남점').code).toBe('811');
-    expect(classifyMerchant('김밥천국 역삼점').name).toBe('복리후생비(식대)');
+    expect(classifyMerchant('김밥천국 역삼점').name).toBe('복리후생비');
     expect(classifyMerchant('GS25 편의점').code).toBe('811');
   });
 
@@ -113,13 +113,13 @@ describe('lib/cardClassifier', () => {
     expect(classifyMerchant('코레일 KTX 예매').name).toBe('여비교통비');
   });
 
-  it('classifies office supplies into Consumables (822 소모품비)', () => {
-    expect(classifyMerchant('알파문구 본점').code).toBe('822');
-    expect(classifyMerchant('쿠팡 사무용품').code).toBe('822');
+  it('classifies office supplies into Consumables (830 소모품비)', () => {
+    expect(classifyMerchant('알파문구 본점').code).toBe('830');
+    expect(classifyMerchant('쿠팡 사무용품').code).toBe('830');
   });
 
-  it('falls back to Other Miscellaneous (850 기타비용) when unmatched', () => {
-    expect(classifyMerchant('알수없는상호9999').code).toBe('850');
+  it('falls back to Other Miscellaneous (848 기타비용) when unmatched', () => {
+    expect(classifyMerchant('알수없는상호9999').code).toBe('848');
     expect(classifyMerchant('알수없는상호9999').name).toBe('잡비');
   });
 });

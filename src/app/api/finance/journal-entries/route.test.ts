@@ -473,8 +473,8 @@ describe('/api/finance/journal-entries', () => {
       expect(validEntries[0].status).toBe('POSTED');
       expect(validEntries[0].total_amount).toBe(1500000);
       expect(validEntries[0].lines).toHaveLength(2);
-      expect(validEntries[0].lines[0].account_code).toBe('102'); // 보통예금
-      expect(validEntries[0].lines[1].account_code).toBe('103'); // 외상매출금
+      expect(validEntries[0].lines[0].account_code).toBe('103'); // 보통예금
+      expect(validEntries[0].lines[1].account_code).toBe('108'); // 외상매출금
 
       mocks.verifyUser.mockResolvedValue({
         status: 200,

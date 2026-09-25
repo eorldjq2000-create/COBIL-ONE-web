@@ -65,9 +65,9 @@ export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null
       if (initialData.payment_method === 'CASH') {
         setPaymentMethod('101')
       } else if (initialData.payment_method === 'BANK') {
-        setPaymentMethod('102')
+        setPaymentMethod('103') // 보통예금
       } else if (initialData.payment_method === 'CARD') {
-        setPaymentMethod('204') // 미지급금 (신용카드)
+        setPaymentMethod('253') // 미지급금 (신용카드)
       }
 
       if (initialData.account_code) {

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ACCOUNT_CHART } from '@/lib/finance/accountChart';
 
 export const ocrSchema = z.object({
   document_type: z.enum(['영수증', '세금계산서']).nullable().describe('영수증 또는 세금계산서'),
@@ -8,13 +9,17 @@ export const ocrSchema = z.object({
   supply_amount: z.number().describe('공급가액, 없으면 0'),
   tax_amount: z.number().describe('부가세, 없으면 0'),
   total_amount: z.number().describe('총합계, 없으면 0'),
-  account_code: z.string().nullable().describe('추천 계정과목 코드 (예: 502, 503 등)'),
+  account_code: z.string().nullable().describe('추천 계정과목 코드 (예: 811, 812 등 3자리)'),
   account_name: z.string().nullable().describe('추천 계정과목명 (예: 복리후생비)'),
   transaction_type: z.enum(['IN', 'OUT']).describe("입금/통장입금/돈받은내역은 'IN', 일반 영수증/출금/지출은 'OUT'"),
   payment_method: z.enum(['CASH', 'BANK', 'CARD']).nullable().describe("현금/현금영수증은 'CASH', 계좌이체/통장거래는 'BANK', 신용/체크/법인카드는 'CARD'"),
   summary_report: z.string().describe("장부 적요 요약문 (작성 공식: [상호명/은행명] 결제수단 금액원 거래유형 처리건, 예: '[IBK기업은행] 보통예금 100,000원 입금 처리건'. 단, 금액이 0원인 경우 '[상호명] 금액 확인 필요 (검수대기)'로 작성)"),
-  reasoning: z.string().describe('분류 사유 (예: 스타벅스 음료 결제 건으로 직원 복지 및 간식비로 판단하여 [502] 복리후생비로 분류함.)')
+  reasoning: z.string().describe('분류 사유 (예: 스타벅스 음료 결제 건으로 직원 복지 및 간식비로 판단하여 [811] 복리후생비로 분류함.)')
 });
+
+const accountListText = ACCOUNT_CHART.map(
+  (acc) => `- [${acc.code}] ${acc.name} (${acc.category})`
+).join('\n');
 
 export const systemPrompt = `당신은 한국어 영수증 및 세금계산서의 OCR 텍스트를 분석하여, 불완전한 텍스트를 복원하고 회계 데이터 규격에 맞게 정제하는 전문 AI 회계 분석 에이전트입니다.
 
@@ -34,15 +39,7 @@ export const systemPrompt = `당신은 한국어 영수증 및 세금계산서�
 
 [계정과목 매핑 가이드라인]
 문서 내 상호명, 품목, 거래 맥락에 맞춰 아래 목록 중 가장 적합한 계정과목 코드 및 이름을 자동 할당하십시오.
-- [101] 현금 / [102] 보통예금: 수납/입출금 수단 명시 시
-- [103] 외상매출금 / [104] 받을어음 / [105] 상품 / [106] 비품: 사무기기, PC, 가구, 기계 등 자산성 구입
-- [201] 외상매입금 / [202] 지급어음 / [203] 단기차입금 / [204] 미지급금: 미지급 대금
-- [301] 자본금 / [401] 상품매출 / [402] 이자수익: 매출 및 이자 수입
-- [501] 급여: 임직원 인건비 관련
-- [502] 복리후생비: 식당, 카페, 음료, 회식, 임직원 식대 및 간식
-- [503] 여비교통비: 택시(카카오T), 버스, 지하철, KTX, 주차장, 주유소, 출장비
-- [504] 통신비: 통신사(SKT/KT/LGU+), 인터넷, 전화요금, 우체국 등기/우편
-- [505] 소모품비: 알파문구, 다이소, 사무용품, 잡화, 소모성 물품 구입
+${accountListText}
 
 [수치 검증 및 자동 보정]
 - 공급가액 + 부가세 == 총합계 공식을 검증하십시오.
