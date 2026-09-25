@@ -33,7 +33,7 @@ export async function processQuickExpense(
   approval_id?: string;
   budget?: any;
 }> {
-  const r2Domain = process.env.R2_PUBLIC_DOMAIN || 'https://assets.cobil.kr';
+  const r2Domain = process.env.R2_PUBLIC_DOMAIN || process.env.NEXT_PUBLIC_R2_PUBLIC_URL || 'https://assets.cobil.kr';
   if (!payload.receipt_url.startsWith(`${r2Domain}/uploads/${company_code}/`)) {
     const err: any = new Error('영수증 파일 주소가 올바르지 않습니다.');
     Object.assign(err, { status: 400, code: 'RECEIPT_INVALID' });
@@ -79,12 +79,33 @@ export async function processQuickExpense(
 
   const txResult = await db.runTransaction(async (transaction) => {
     const idSnap = await transaction.get(idempotencyRef);
-    if (idSnap.exists) return { duplicate: true, ...idSnap.data() };
+    if (idSnap.exists) {
+      const data = idSnap.data() || {};
+      if (data.mode === 'APPROVAL') {
+        if (data.approval_id) {
+          return { duplicate: true, mode: 'APPROVAL', approval_id: data.approval_id };
+        }
+        if (data.status === 'PENDING') {
+          const err: any = new Error('간이지출 결재 요청이 이미 진행 중입니다.');
+          Object.assign(err, { status: 409, code: 'QUICK_EXPENSE_IN_PROGRESS' });
+          throw err;
+        }
+      }
+      return { duplicate: true, ...data };
+    }
 
     const counterSnap = await transaction.get(counterRef);
     const currentTotal = counterSnap.exists ? (Number(counterSnap.data()?.total) || 0) : 0;
     const isDirect = single_max > 0 && monthly_max > 0 && payload.amount <= single_max && (currentTotal + payload.amount) <= monthly_max;
-    if (!isDirect) return { mode: 'APPROVAL' as const };
+    if (!isDirect) {
+      transaction.set(idempotencyRef, {
+        mode: 'APPROVAL',
+        status: 'PENDING',
+        created_at: FieldValue.serverTimestamp(),
+        created_by: uid,
+      });
+      return { mode: 'APPROVAL' as const };
+    }
 
     const expenseRef = db.collection('Companies').doc(company_code).collection('Expenses').doc();
     const journalRef = db.collection('Companies').doc(company_code).collection('JournalEntries').doc();
@@ -133,16 +154,26 @@ export async function processQuickExpense(
   }
 
   const userName = userData.user_name || userData.name || '담당자';
-  const appResult = await createApprovalRequest(
-    company_code,
-    {
-      doc_type: '지출결의서', title: `[간이지출] ${userName} - ${payload.amount.toLocaleString('ko-KR')}원`,
-      amount: payload.amount, reason: payload.memo, attached_file_url: payload.receipt_url,
-      account_code: payload.account_code, date: dateStr, department_id, idempotency_key: `quick-${payload.idempotency_key}`,
-    },
-    uid,
-    { alreadySpent: true }
-  );
+  let appResult: any;
+  try {
+    appResult = await createApprovalRequest(
+      company_code,
+      {
+        doc_type: '지출결의서', title: `[간이지출] ${userName} - ${payload.amount.toLocaleString('ko-KR')}원`,
+        amount: payload.amount, reason: payload.memo, attached_file_url: payload.receipt_url,
+        account_code: payload.account_code, date: dateStr, department_id, idempotency_key: `quick-${payload.idempotency_key}`,
+      },
+      uid,
+      { alreadySpent: true }
+    );
+    await idempotencyRef.update({
+      approval_id: appResult.id,
+      status: 'DONE',
+    });
+  } catch (createErr: any) {
+    await idempotencyRef.delete().catch(() => {});
+    throw createErr;
+  }
 
   return {
     success: true, mode: 'APPROVAL', approval_id: appResult.id,

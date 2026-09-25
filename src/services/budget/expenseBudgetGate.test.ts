@@ -163,4 +163,34 @@ describe('expenseBudgetGate', () => {
       'COMP_A', expect.objectContaining({ type: 'WARNING', title: expect.stringContaining('예산 초과') })
     );
   });
+
+  it('alreadySpent 일 때 비정형 날짜(2026.09.26)는 400 대신 정규화되어 통과', async () => {
+    setupMockDb({
+      dept_ids: ['dept-1'],
+      depts: { 'dept-1': { dept_name: '영업부' } },
+      budgets: { '2026_dept-1': { total_allocated: 1000000, block_from_pct: 100 } },
+    });
+    const res = await prepareExpenseBudget(mockDb, 'COMP_A', 'user-1', { date: '2026.09.26', amount: 1000, department_id: 'dept-1' }, { alreadySpent: true });
+    expect(res.date).toBe('2026-09-26');
+  });
+
+  it("account_code '811 '·'811abc' 등 정리 전후가 다른 입력으로 한도 초과 계정(848)에 요청 → 차단(409)", async () => {
+    setupMockDb({
+      dept_ids: ['dept-1'],
+      depts: { 'dept-1': { dept_name: '영업부' } },
+      budgets: {
+        '2026_dept-1': {
+          total_allocated: 500000,
+          account_limits: { '848': { amount: 50000, block_from_pct: 100 } },
+          department: '영업부',
+        },
+      },
+    });
+    for (const invalidCode of ['811 ', '811abc']) {
+      await expect(prepareExpenseBudget(mockDb, 'COMP_A', 'user-1', {
+        date: '2026-05-10', amount: 60000, account_code: invalidCode, department_id: 'dept-1',
+      })).rejects.toMatchObject({ status: 409, code: 'BUDGET_BLOCKED' });
+    }
+  });
 });
+

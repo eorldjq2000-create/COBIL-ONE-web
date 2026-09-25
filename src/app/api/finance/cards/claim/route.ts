@@ -6,6 +6,8 @@ import { checkWritePermission } from "@/utils/permissions";
 import { createApprovalRequest } from "@/services/approval/approvalCreation";
 import { apiError } from "@/lib/apiErrorResponse";
 import { classifyMerchant } from "@/lib/cardClassifier";
+import { normalizeUsageDate } from "@/lib/finance/usageDate";
+import { toKstDateString } from "@/lib/kst";
 
 export async function POST(request: NextRequest) {
   try {
@@ -107,9 +109,7 @@ export async function POST(request: NextRequest) {
         const claimAttempt = Number(txData.claim_attempt) || 0;
 
         // M4: 카드 사용일(YYYY-MM-DD, 거래의 승인일시에서) 추출
-        const approvedAtStr = String(txData.approved_at || '');
-        const dateMatch = approvedAtStr.match(/^\d{4}-\d{2}-\d{2}/);
-        const usageDate = dateMatch ? dateMatch[0] : (approvedAtStr.length >= 10 ? approvedAtStr.slice(0, 10) : null);
+        const usageDate = normalizeUsageDate(txData.approved_at) ?? toKstDateString();
 
         return {
           merchantName,

@@ -141,3 +141,56 @@ describe('FinanceService.createApprovedExpenseAndJournalInTransaction', () => {
     expect(journalSetCalls.length).toBe(0);
   });
 });
+
+describe('FinanceService.deleteExpense', () => {
+  let mockTx: any;
+  let expenseData: any;
+  let journalData: any;
+  let deletedRefs: string[];
+  let updatedRefs: any[];
+
+  beforeEach(async () => {
+    deletedRefs = [];
+    updatedRefs = [];
+    expenseData = { created_by: 'user-1', journal_id: 'j-1', approval_doc_id: null };
+    journalData = { status: 'POSTED' };
+
+    mockTx = {
+      get: vi.fn(async (ref: any) => {
+        if (ref.path?.includes('Expenses')) return { exists: !!expenseData, data: () => expenseData };
+        if (ref.path?.includes('JournalEntries')) return { exists: !!journalData, data: () => journalData };
+        return { exists: false, data: () => ({}) };
+      }),
+      update: vi.fn((ref: any, data: any) => { updatedRefs.push({ ref: ref.path, data }); }),
+      delete: vi.fn((ref: any) => { deletedRefs.push(ref.path); }),
+    };
+
+    const mockFirestore = {
+      collection: vi.fn((col: string) => ({
+        doc: vi.fn((docId?: string) => ({
+          path: `Companies/COMP_A/${col}/${docId || 'id'}`,
+          collection: vi.fn((subCol: string) => ({ doc: vi.fn((subId?: string) => ({ id: subId || 'id', path: `Companies/COMP_A/${subCol}/${subId || 'id'}` })) })),
+        })),
+      })),
+      runTransaction: vi.fn(async (cb: any) => cb(mockTx)),
+    };
+    const { getFirestore } = await import('firebase-admin/firestore');
+    (getFirestore as any).mockReturnValue(mockFirestore);
+  });
+
+  it('approval_doc_id 있는 지출 삭제 시 409 EXPENSE_HAS_APPROVAL 및 delete/update 0회', async () => {
+    expenseData.approval_doc_id = 'appr-doc-123';
+    await expect(FinanceService.deleteExpense('COMP_A', 'exp-1', 'user-1', true))
+      .rejects.toMatchObject({ statusCode: 409, code: 'EXPENSE_HAS_APPROVAL' });
+    expect(deletedRefs).toHaveLength(0);
+    expect(updatedRefs).toHaveLength(0);
+  });
+
+  it('approval_doc_id 가 null 인 지출 삭제 시 정상 삭제 및 연결 전표 VOID', async () => {
+    expenseData.approval_doc_id = null;
+    const res = await FinanceService.deleteExpense('COMP_A', 'exp-1', 'user-1', true);
+    expect(res.success).toBe(true);
+    expect(deletedRefs).toContain('Companies/COMP_A/Expenses/exp-1');
+    expect(updatedRefs.some(u => u.ref.includes('JournalEntries') && u.data.status === 'VOID')).toBe(true);
+  });
+});

@@ -5,6 +5,16 @@ import { loadPolicy, loadDeptJournals } from '@/services/budget/budgetActuals';
 import { getEffectivePermissionBreakdownBatch } from '@/utils/permissions/serverPermissions';
 import { NotificationTriggerService } from '@/services/notification-trigger.service';
 import { toKstDateString } from '@/lib/kst';
+import { normalizeUsageDate } from '@/lib/finance/usageDate';
+import { findAccount } from '@/lib/finance/accountChart';
+
+function sanitizeExpenseAccountCode(raw: unknown): string {
+  if (raw) {
+    const acc = findAccount(String(raw));
+    if (acc?.category === '비용' && acc.code.startsWith('8')) return acc.code;
+  }
+  return '848';
+}
 
 export interface PrepareExpenseBudgetOptions {
   cardTransactionId?: string;
@@ -15,10 +25,15 @@ export async function prepareExpenseBudget(
   db: Firestore, company_code: string, requesterUid: string, payload: any, options?: PrepareExpenseBudgetOptions
 ) {
   let date = payload.date || toKstDateString();
+  const isAlreadySpent = Boolean(options?.cardTransactionId || options?.alreadySpent);
   if (payload.date && !IsoDateSchema.safeParse(payload.date).success) {
-    const err: any = new Error('증빙일 형식이 올바르지 않습니다.');
-    Object.assign(err, { status: 400, code: 'INVALID_DATE' });
-    throw err;
+    if (isAlreadySpent) {
+      date = normalizeUsageDate(payload.date) ?? toKstDateString();
+    } else {
+      const err: any = new Error('증빙일 형식이 올바르지 않습니다.');
+      Object.assign(err, { status: 400, code: 'INVALID_DATE' });
+      throw err;
+    }
   }
 
   const userDoc = await db.collection('Users').doc(requesterUid).get();
@@ -48,6 +63,7 @@ export async function prepareExpenseBudget(
   }
 
   const year = date.slice(0, 4);
+  const accountCode = sanitizeExpenseAccountCode(payload.account_code);
   let evalRes: any = { level: 'NONE', scope: null, line_id: null, projected_pct: null };
   let lineDoc: any = null;
 
@@ -58,15 +74,14 @@ export async function prepareExpenseBudget(
     const deptJournals = await loadDeptJournals(db, company_code, department_id, year);
     const lineData = lineDoc ? ({ id: lineDoc.id, ...lineDoc.data() } as BudgetDoc) : null;
     evalRes = evaluateRequest({
-      line: lineData, policy, deptJournals, accountCode: payload.account_code || '848', date, amount: Number(payload.amount) || 0,
+      line: lineData, policy, deptJournals, accountCode, date, amount: Number(payload.amount) || 0,
     });
   }
 
   const alreadySpent = Boolean(options?.cardTransactionId || options?.alreadySpent);
   const isOwner = userData.rank === '대표' || userData.role === 'master';
   const budgetCheck: any = {
-    line_id: evalRes.line_id, level: evalRes.level, scope: evalRes.scope,
-    projected_pct: evalRes.projected_pct, checked_at: new Date().toISOString(),
+    line_id: evalRes.line_id, level: evalRes.level, scope: evalRes.scope, projected_pct: evalRes.projected_pct, checked_at: new Date().toISOString(),
   };
 
   let budgetOverride: any = null;
@@ -106,17 +121,13 @@ export async function prepareExpenseBudget(
       const lastUid = lastApprover?.approverUid || lastApprover?.uid;
       if (existingLine.length > 0 && lastUid !== ceo.id) {
         appendApprover = {
-          uid: ceo.id, approverUid: ceo.id, name: ceo.data()?.user_name || ceo.data()?.name || '대표',
-          rank: '대표', status: 'PENDING', reason: 'BUDGET_OVERRIDE',
+          uid: ceo.id, approverUid: ceo.id, name: ceo.data()?.user_name || ceo.data()?.name || '대표', rank: '대표', status: 'PENDING', reason: 'BUDGET_OVERRIDE',
         };
       }
 
-      const blockFromPct = evalRes.scope === 'ACCOUNT'
-        ? lineDoc?.data()?.account_limits?.[payload.account_code]?.block_from_pct
-        : lineDoc?.data()?.block_from_pct;
+      const blockFromPct = evalRes.scope === 'ACCOUNT' ? lineDoc?.data()?.account_limits?.[accountCode]?.block_from_pct : lineDoc?.data()?.block_from_pct;
       budgetOverride = {
-        scope: evalRes.scope, projected_pct: evalRes.projected_pct,
-        block_from_pct: blockFromPct ?? null, requested_at: new Date().toISOString(),
+        scope: evalRes.scope, projected_pct: evalRes.projected_pct, block_from_pct: blockFromPct ?? null, requested_at: new Date().toISOString(),
       };
     }
   }
@@ -137,7 +148,7 @@ export async function notifyBudgetCrossing(params: {
     const line = lineDoc.data() as BudgetDoc;
     const { policy } = await loadPolicy(db, company_code);
     const ctrlSet = new Set(policy.controlled_accounts);
-    const code = account_code || '848';
+    const code = sanitizeExpenseAccountCode(account_code);
     if (!ctrlSet.has(code)) return;
 
     const journals = await loadDeptJournals(db, company_code, department_id, year);
@@ -174,9 +185,7 @@ export async function notifyBudgetCrossing(params: {
     const message = `${deptName}의 예산 집행률이 ${maxPct}%에 도달했습니다.`;
 
     const deptDoc = await db.collection('Companies').doc(company_code).collection('Departments').doc(department_id).get();
-    const dData = deptDoc.data() || {};
-    const recipients = [dData.head_uid, dData.executive_uid].filter(Boolean);
-
+    const recipients = [deptDoc.data()?.head_uid, deptDoc.data()?.executive_uid].filter(Boolean);
     if (recipients.length > 0) {
       await NotificationTriggerService.sendNotification(company_code, { title, message, type: levelType, recipients });
     }

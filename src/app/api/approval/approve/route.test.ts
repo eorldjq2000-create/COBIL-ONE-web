@@ -168,18 +168,28 @@ describe('POST /api/approval/approve', () => {
     forbiddenErr.status = 403;
     mocks.processRequest.mockRejectedValue(forbiddenErr);
 
-    const res = await POST(
-      new NextRequest('http://localhost:3000/api/approval/approve', {
-        method: 'POST',
-        body: JSON.stringify({
-          approvalId: 'appr-123',
-          collectionName: 'Approvals',
-        }),
-      })
-    );
-
+    const res = await POST(new NextRequest('http://localhost:3000/api/approval/approve', {
+      method: 'POST', body: JSON.stringify({ approvalId: 'appr-123', collectionName: 'Approvals' }),
+    }));
     expect(res.status).toBe(403);
     const body = await res.json();
     expect(body.error).toContain('기안자 본인은 결재를 승인할 수 없습니다.');
+  });
+
+  it('게이트가 BUDGET_BLOCKED 를 던지면 응답 409·code·budget_check 포함', async () => {
+    mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user-1', userData: { company_code: 'COMP-A' } });
+    const budgetErr: any = new Error('예산 차단: 영업부 계정 한도 초과');
+    budgetErr.code = 'BUDGET_BLOCKED';
+    budgetErr.budget_check = { level: 'BLOCK', projected_pct: 120 };
+    mocks.createRequest.mockRejectedValue(budgetErr);
+
+    const res = await POST(new NextRequest('http://localhost:3000/api/approval/approve', {
+      method: 'POST', body: JSON.stringify({ action: 'CREATE', payload: { title: '초과 지출' } }),
+    }));
+
+    expect(res.status).toBe(409);
+    const body = await res.json();
+    expect(body.code).toBe('BUDGET_BLOCKED');
+    expect(body.budget_check).toEqual({ level: 'BLOCK', projected_pct: 120 });
   });
 });

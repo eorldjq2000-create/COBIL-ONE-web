@@ -181,4 +181,13 @@ describe('POST /api/finance/cards/claim', () => {
     expect(mocks.createApprovalRequest).toHaveBeenCalledWith('COMP-A', expect.objectContaining({ idempotency_key: 'card-claim-tx-reclaim-1-1' }), 'user-owner', { cardTransactionId: 'tx-reclaim-1' });
     expect(updateMock).toHaveBeenNthCalledWith(2, expect.objectContaining({ claimStatus: 'APPROVAL_PENDING', approval_doc_id: 'appr-new-attempt-2' }));
   });
+
+  it('approved_at 2026.09.26 13:00 형식 거래 청구 시 200 및 결재 문서 date 2026-09-26 정규화 전달', async () => {
+    mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user-owner', userData: { company_code: 'COMP-A' } });
+    mocks.createApprovalRequest.mockResolvedValue({ id: 'appr-dots-date' });
+    setupTxDbMock({ uid: 'user-owner', merchant_name: '식당', amount: 20000, approved_at: '2026.09.26 13:00', claimStatus: 'APPROVAL_NEEDED' });
+    const res = await POST(createRequest({ card_transaction_id: 'tx-dots' }));
+    expect(res.status).toBe(200);
+    expect(mocks.createApprovalRequest).toHaveBeenCalledWith('COMP-A', expect.objectContaining({ date: '2026-09-26' }), 'user-owner', { cardTransactionId: 'tx-dots' });
+  });
 });

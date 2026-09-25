@@ -64,6 +64,12 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error("Approval API Error:", error);
     const msg = String(error?.message || '');
+    if (error.code === 'BUDGET_BLOCKED') {
+      return NextResponse.json(
+        { error: msg, code: 'BUDGET_BLOCKED', budget_check: error.budget_check },
+        { status: 409 }
+      );
+    }
     if (error.status === 403 || error.code === 403 || msg.includes('기안자 본인') || msg.includes('대표(master)만') || msg.includes('대표(master) 또는')) {
       return NextResponse.json({ error: msg }, { status: 403 });
     }
@@ -73,6 +79,8 @@ export async function POST(request: NextRequest) {
     if (msg === 'Unauthorized') {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    return NextResponse.json({ error: msg || "시스템 처리 중 오류가 발생했습니다. (Err-500)" }, { status: error.status || 500 });
+    const status = error.status || 500;
+    const errorMsg = status >= 500 ? "시스템 처리 중 오류가 발생했습니다. (Err-500)" : (msg || "오류가 발생했습니다.");
+    return NextResponse.json({ error: errorMsg }, { status });
   }
 }

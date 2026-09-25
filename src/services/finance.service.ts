@@ -113,6 +113,12 @@ export class FinanceService {
       }
 
       const data = doc.data();
+      if (data?.approval_doc_id) {
+        const err: any = new Error('결재를 통해 생성된 지출 문서는 직접 삭제할 수 없습니다.');
+        Object.assign(err, { statusCode: 409, status: 409, code: 'EXPENSE_HAS_APPROVAL' });
+        throw err;
+      }
+
       if (!isFinanceWriter && data?.created_by !== uid) {
         const err: any = new Error('Permission Denied');
         Object.assign(err, { statusCode: 403, code: 'FORBIDDEN' });
