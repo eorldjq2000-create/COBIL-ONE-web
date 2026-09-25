@@ -20,13 +20,8 @@ export function useMfaSetup(isOpen: boolean, isReauthRequired: boolean, onClose?
 
   useEffect(() => {
     if (isOpen) {
-      setPassword("");
-      setVerificationCode("");
-      setSecretKey("");
-      setOtpauthUrl("");
-      setBackupCodes([]);
-      setCopied(false);
-      setCodesCopied(false);
+      setPassword(""); setVerificationCode(""); setSecretKey(""); setOtpauthUrl("");
+      setBackupCodes([]); setCopied(false); setCodesCopied(false);
       if (isReauthRequired) {
         setStep("reauth");
       } else {
@@ -114,28 +109,36 @@ export function useMfaSetup(isOpen: boolean, isReauthRequired: boolean, onClose?
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.message || data.error || t("2차인증 등록 실패"));
 
-      const freshToken = await user.getIdToken(true);
-      const sessionRes = await fetch("/api/auth/session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ idToken: freshToken, token: freshToken }),
-      });
-      if (!sessionRes.ok) {
-        const sessionErr = await sessionRes.json().catch(() => ({}));
-        throw new Error(sessionErr.error || t("세션 생성에 실패했습니다. 다시 로그인해주세요."));
-      }
-
-      if (typeof window !== "undefined") {
-        localStorage.setItem(`mfa_verified_${user.uid}`, String(Date.now()));
-      }
-
-      toast.success(t("2차인증이 성공적으로 등록되었습니다."));
+      // 1. 등록 성공 즉시 백업코드를 먼저 표시
       if (data.backupCodes && Array.isArray(data.backupCodes)) {
         setBackupCodes(data.backupCodes);
         setStep("backup-codes");
       } else {
         setStep("success");
-        setTimeout(() => { if (onClose) onClose(); }, 1500);
+      }
+      toast.success(t("2차인증이 성공적으로 등록되었습니다."));
+
+      // 2. 그 다음 토큰 갱신 및 세션 재발급 시도 (실패해도 백업코드 화면 유지)
+      try {
+        const freshToken = await user.getIdToken(true);
+        const sessionRes = await fetch("/api/auth/session", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ idToken: freshToken, token: freshToken }),
+        });
+        if (!sessionRes.ok) {
+          const sessionErr = await sessionRes.json().catch(() => ({}));
+          toast.error(sessionErr.error || t("세션 생성에 실패했습니다. 다시 로그인해주세요."));
+        } else {
+          if (typeof window !== "undefined") {
+            localStorage.setItem(`mfa_verified_${user.uid}`, String(Date.now()));
+          }
+          if (!data.backupCodes || !Array.isArray(data.backupCodes) || data.backupCodes.length === 0) {
+            setTimeout(() => { if (onClose) onClose(); }, 1500);
+          }
+        }
+      } catch (sessionErr: any) {
+        toast.error(sessionErr.message || t("세션 생성에 실패했습니다. 다시 로그인해주세요."));
       }
     } catch (err: any) {
       toast.error(err.message || t("2차인증 등록 실패"));
@@ -176,22 +179,9 @@ export function useMfaSetup(isOpen: boolean, isReauthRequired: boolean, onClose?
   };
 
   return {
-    step,
-    setStep,
-    password,
-    setPassword,
-    secretKey,
-    otpauthUrl,
-    verificationCode,
-    setVerificationCode,
-    backupCodes,
-    loading,
-    copied,
-    codesCopied,
-    handleReauthenticate,
-    handleVerifyAndEnroll,
-    handleCopyBackupCodes,
-    handleDownloadBackupCodes,
-    handleCopySecret,
+    step, setStep, password, setPassword, secretKey, otpauthUrl,
+    verificationCode, setVerificationCode, backupCodes, loading, copied, codesCopied,
+    handleReauthenticate, handleVerifyAndEnroll, handleCopyBackupCodes,
+    handleDownloadBackupCodes, handleCopySecret,
   };
 }

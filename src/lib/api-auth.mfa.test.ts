@@ -14,7 +14,7 @@ vi.mock('firebase-admin/auth', () => ({
 }));
 vi.mock('./verify-firebase-token', () => ({ verifyFirebaseIdToken: mocks.verifyFirebaseIdToken }));
 
-import { verifyUser, verifyIdentity } from './api-auth';
+import { verifyUser, verifyIdentity, verifyTokenWithMfa } from './api-auth';
 import { apiFetch, _resetMfaRedirectingForTest } from './apiClient';
 
 function installUserDocument(userData: Record<string, unknown> | undefined) {
@@ -107,6 +107,48 @@ describe('api-auth MFA enforcement', () => {
     mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'mfa-user-1', auth_time: 1711000000, mfa_auth_time: 1711000000 });
     const resVerified = await verifyIdentity(new NextRequest('http://localhost/api/test', { headers: { Authorization: 'Bearer token-1' } }));
     expect(resVerified).toMatchObject({ uid: 'mfa-user-1', userData, status: 200 });
+  });
+
+  it('8. verifyTokenWithMfa: OTP 등록 + 미인증 → 401 MFA_REQUIRED', async () => {
+    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'mfa-user-1', auth_time: 1711000000 });
+    installUserDocument({ company_code: 'COMP-1', role: 'staff', mfa_enabled: true });
+
+    const req = new NextRequest('http://localhost/api/test', { headers: { Authorization: 'Bearer token-1' } });
+    const result = await verifyTokenWithMfa(req);
+    expect(result).toEqual({ error: 'MFA_REQUIRED', status: 401 });
+  });
+
+  it('9. verifyTokenWithMfa: OTP 등록 + 인증 완료 → 200 { uid, decoded, userData }', async () => {
+    const decoded = { uid: 'mfa-user-1', auth_time: 1711000000, mfa_auth_time: 1711000000 };
+    mocks.verifyFirebaseIdToken.mockResolvedValue(decoded);
+    const userData = { company_code: 'COMP-1', role: 'master', mfa_enabled: true };
+    installUserDocument(userData);
+
+    const req = new NextRequest('http://localhost/api/test', { headers: { Authorization: 'Bearer token-1' } });
+    const result = await verifyTokenWithMfa(req);
+    expect(result).toMatchObject({ uid: 'mfa-user-1', decoded, userData, status: 200 });
+  });
+
+  it('10. verifyTokenWithMfa: 인자로 전달된 explicit token 검증', async () => {
+    const decoded = { uid: 'explicit-user', auth_time: 1711000000 };
+    mocks.verifyFirebaseIdToken.mockResolvedValue(decoded);
+    const userData = { company_code: 'COMP-1', mfa_enabled: false };
+    installUserDocument(userData);
+
+    const req = new NextRequest('http://localhost/api/auth/set-token-cookie', { method: 'POST' });
+    const result = await verifyTokenWithMfa(req, 'explicit-token-abc');
+    expect(mocks.verifyFirebaseIdToken).toHaveBeenCalledWith('explicit-token-abc', 'test-project');
+    expect(result).toMatchObject({ uid: 'explicit-user', decoded, userData, status: 200 });
+  });
+
+  it('11. verifyTokenWithMfa: 사용자 문서 부재 시 userData undefined 반환(에러 아님)', async () => {
+    const decoded = { uid: 'new-user', auth_time: 1711000000 };
+    mocks.verifyFirebaseIdToken.mockResolvedValue(decoded);
+    installUserDocument(undefined);
+
+    const req = new NextRequest('http://localhost/api/test', { headers: { Authorization: 'Bearer token-1' } });
+    const result = await verifyTokenWithMfa(req);
+    expect(result).toMatchObject({ uid: 'new-user', decoded, userData: undefined, status: 200 });
   });
 });
 

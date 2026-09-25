@@ -1,22 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { adminDb, adminAuth } from '@/lib/firebaseAdmin';
+import { adminDb } from '@/lib/firebaseAdmin';
 import { apiError } from '@/lib/apiErrorResponse';
 import { calculateInboundMovingAverage, calculateOutboundValuation } from '@/lib/inventory/movingAverageValuationEngine';
+import { verifyTokenWithMfa } from '@/lib/api-auth';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   try {
-    const authHeader = req.headers.get('Authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const authResult = await verifyTokenWithMfa(req);
+    if ('error' in authResult) {
+      return NextResponse.json({ error: authResult.error }, { status: authResult.status });
     }
-    const token = authHeader.split('Bearer ')[1];
-    
-    const decoded = await adminAuth.verifyIdToken(token);
-    const userDoc = await adminDb.collection('Users').doc(decoded.uid).get();
-    if (!userDoc.exists) return NextResponse.json({ error: 'User not found' }, { status: 404 });
-    const company_code = userDoc.data()?.company_code;
+    const { uid, decoded, userData } = authResult;
+    if (!userData) return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    const company_code = userData.company_code;
     if (!company_code) return NextResponse.json({ error: 'No company associated' }, { status: 400 });
 
     const body = await req.json();

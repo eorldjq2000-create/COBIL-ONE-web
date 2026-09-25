@@ -3,12 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
 const mocks = vi.hoisted(() => ({
-  verifyFirebaseIdToken: vi.fn(),
+  verifyTokenWithMfa: vi.fn(),
   getAdminDb: vi.fn(),
 }));
 
-vi.mock('@/lib/verify-firebase-token', () => ({
-  verifyFirebaseIdToken: mocks.verifyFirebaseIdToken,
+vi.mock('@/lib/api-auth', () => ({
+  verifyTokenWithMfa: mocks.verifyTokenWithMfa,
 }));
 vi.mock('@/lib/firebase-admin', () => ({
   getAdminDb: mocks.getAdminDb,
@@ -43,6 +43,11 @@ function createReq(code: string, token?: string) {
 describe('POST /api/companies/join', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.verifyTokenWithMfa.mockImplementation(async (req) => {
+      const authHeader = req.headers?.get?.('Authorization');
+      if (!authHeader?.startsWith('Bearer ')) return { error: 'Unauthorized', status: 401 };
+      return { uid: 'user-1', decoded: { uid: 'user-1', email: 'user@cobil.com' }, status: 200 };
+    });
   });
 
   it('rejects without bearer token with 401', async () => {
@@ -50,8 +55,22 @@ describe('POST /api/companies/join', () => {
     expect(res.status).toBe(401);
   });
 
+  it('OTP 미확인 사용자 → 401 MFA_REQUIRED 및 runTransaction 0회', async () => {
+    mocks.verifyTokenWithMfa.mockResolvedValue({
+      error: 'MFA_REQUIRED',
+      status: 401,
+    });
+    const { runTransaction } = setupDb(async () => ({ exists: true, data: () => ({}) }));
+
+    const res = await POST(createReq('COMP-CORP', 'mfa-pending-token'));
+    expect(res.status).toBe(401);
+    const body = await res.json();
+    expect(body.error).toBe('MFA_REQUIRED');
+    expect(runTransaction).not.toHaveBeenCalled();
+  });
+
   it('rejects joining a PERSONAL plan company', async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user-1' });
+    mocks.verifyTokenWithMfa.mockResolvedValue({ uid: 'user-1', decoded: { uid: 'user-1', email: 'user@cobil.com' }, status: 200 });
     setupDb(async (ref: any) => {
       if (ref.id === 'COMP-PERSONAL') {
         return { exists: true, data: () => ({ planType: 'PERSONAL', company_name: 'Solo Corp' }) };
@@ -66,7 +85,7 @@ describe('POST /api/companies/join', () => {
   });
 
   it('allows joining valid enterprise company and sets user to pending approval', async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user-1' });
+    mocks.verifyTokenWithMfa.mockResolvedValue({ uid: 'user-1', decoded: { uid: 'user-1', email: 'user@cobil.com' }, status: 200 });
     const { setMock } = setupDb(async (ref: any) => {
       if (ref.id === 'COMP-CORP') {
         return { exists: true, data: () => ({ planType: 'COMPANY_15', company_name: 'Corp Inc', is_blocked: false, currentStaffCount: 5 }) };
@@ -95,7 +114,7 @@ describe('POST /api/companies/join', () => {
   });
 
   it('resets rank to 사원, custom_permissions to {}, branch to null for users having previous master/branch data', async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user-master-prev' });
+    mocks.verifyTokenWithMfa.mockResolvedValue({ uid: 'user-master-prev', decoded: { uid: 'user-master-prev', email: 'p@e.com', name: '홍길동' }, status: 200 });
     const { setMock } = setupDb(async (ref: any) => {
       if (ref.id === 'user-master-prev') {
         return { exists: true, data: () => ({ rank: '대표', custom_permissions: { canViewAllPayroll: true }, branch: '부산', branch_id: 'b-1', email: 'p@e.com', user_name: '홍길동' }) };
@@ -125,7 +144,7 @@ describe('POST /api/companies/join', () => {
   });
 
   it('rejects joining a DELETED company with 404 and does 0 writes', async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user-1' });
+    mocks.verifyTokenWithMfa.mockResolvedValue({ uid: 'user-1', decoded: { uid: 'user-1', email: 'user@cobil.com' }, status: 200 });
     const { updateMock, setMock } = setupDb(async (ref: any) => {
       if (ref.id === 'COMP-DELETED') {
         return { exists: true, data: () => ({ status: 'DELETED', deleted_at: new Date(), company_name: 'Closed Corp' }) };

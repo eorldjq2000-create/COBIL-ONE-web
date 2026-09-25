@@ -122,31 +122,39 @@ export default function MfaRecoveryPage() {
         return;
       }
 
-      if (!auth.currentUser) {
-        toast.error(t("사용자 인증 정보를 찾을 수 없습니다."));
-        return;
-      }
-
-      const freshToken = await auth.currentUser.getIdToken(true);
-      const sessionRes = await fetch("/api/auth/session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ idToken: freshToken, token: freshToken }),
-      });
-      if (!sessionRes.ok) {
-        const sessionErr = await sessionRes.json().catch(() => ({}));
-        toast.error(sessionErr.error || t("세션 생성에 실패했습니다. 다시 로그인해주세요."));
-        return;
-      }
-
-      localStorage.setItem(`mfa_verified_${auth.currentUser.uid}`, String(Date.now()));
+      // 1. 등록 성공 즉시 백업코드를 먼저 표시
       if (data.backupCodes && Array.isArray(data.backupCodes)) {
         setBackupCodes(data.backupCodes);
         setStatus("backup-codes");
       } else {
         setStatus("success");
-        toast.success(t("2차인증이 재등록되었습니다. 다시 로그인해주세요."));
-        setTimeout(() => router.push("/login"), 2000);
+      }
+
+      // 2. 그 다음 토큰 갱신 및 세션 재발급 시도 (실패해도 백업코드 화면 유지)
+      try {
+        if (!auth.currentUser) {
+          toast.error(t("세션 생성에 실패했습니다. 다시 로그인해주세요."));
+          return;
+        }
+
+        const freshToken = await auth.currentUser.getIdToken(true);
+        const sessionRes = await fetch("/api/auth/session", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ idToken: freshToken, token: freshToken }),
+        });
+        if (!sessionRes.ok) {
+          const sessionErr = await sessionRes.json().catch(() => ({}));
+          toast.error(sessionErr.error || t("세션 생성에 실패했습니다. 다시 로그인해주세요."));
+        } else {
+          localStorage.setItem(`mfa_verified_${auth.currentUser.uid}`, String(Date.now()));
+          if (!data.backupCodes || !Array.isArray(data.backupCodes) || data.backupCodes.length === 0) {
+            toast.success(t("2차인증이 재등록되었습니다. 다시 로그인해주세요."));
+            setTimeout(() => router.push("/login"), 2000);
+          }
+        }
+      } catch (sessionErr: any) {
+        toast.error(sessionErr.message || t("세션 생성에 실패했습니다. 다시 로그인해주세요."));
       }
     } catch (err: any) {
       console.error("MFA verify and enroll error:", err);

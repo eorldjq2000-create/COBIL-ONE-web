@@ -1,6 +1,6 @@
 import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server";
-import { verifyFirebaseIdToken } from "@/lib/verify-firebase-token";
+import { verifyTokenWithMfa } from "@/lib/api-auth";
 
 export async function POST(req: NextRequest) {
   try {
@@ -13,17 +13,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
-    if (!projectId) {
-      return NextResponse.json(
-        { error: "UNAUTHORIZED", message: "서버 설정 오류: FIREBASE_PROJECT_ID가 없습니다." },
-        { status: 401 }
-      );
-    }
-
-    try {
-      await verifyFirebaseIdToken(token, projectId);
-    } catch {
+    const authResult = await verifyTokenWithMfa(req, token);
+    if ('error' in authResult) {
+      if (authResult.error === 'MFA_REQUIRED') {
+        return NextResponse.json(
+          { error: "MFA_REQUIRED", message: "2차 인증(OTP)이 필요합니다." },
+          { status: 401 }
+        );
+      }
       return NextResponse.json(
         { error: "UNAUTHORIZED", message: "유효하지 않은 인증 토큰입니다." },
         { status: 401 }

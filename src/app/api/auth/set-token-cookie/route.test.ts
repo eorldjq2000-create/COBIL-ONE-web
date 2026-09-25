@@ -2,27 +2,23 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
 const mocks = vi.hoisted(() => ({
-  verifyFirebaseIdToken: vi.fn(),
+  verifyTokenWithMfa: vi.fn(),
 }));
 
-vi.mock('@/lib/verify-firebase-token', () => ({
-  verifyFirebaseIdToken: mocks.verifyFirebaseIdToken,
+vi.mock('@/lib/api-auth', () => ({
+  verifyTokenWithMfa: mocks.verifyTokenWithMfa,
 }));
 
 import { POST } from './route';
 
 describe('POST /api/auth/set-token-cookie', () => {
-  const originalEnv = process.env;
-
   beforeEach(() => {
     vi.clearAllMocks();
-    process.env = { ...originalEnv };
-    process.env.FIREBASE_PROJECT_ID = 'test-project';
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user-123' });
+    mocks.verifyTokenWithMfa.mockResolvedValue({ uid: 'user-123', status: 200 });
   });
 
   it('🔴 시험 3: 토큰 검증 실패 시 401 반환 및 Set-Cookie 헤더 없음', async () => {
-    mocks.verifyFirebaseIdToken.mockRejectedValue(new Error('Invalid token'));
+    mocks.verifyTokenWithMfa.mockResolvedValue({ error: 'UNAUTHORIZED', status: 401 });
 
     const req = new NextRequest('http://localhost:3000/api/auth/set-token-cookie', {
       method: 'POST',
@@ -58,5 +54,22 @@ describe('POST /api/auth/set-token-cookie', () => {
     expect(cookie?.path).toBe('/');
     expect(cookie?.sameSite).toBe('lax');
     expect(cookie?.maxAge).toBe(3600);
+  });
+
+  it('시험 5: OTP 미확인 사용자 → 401 MFA_REQUIRED 및 쿠키 Set-Cookie 없음 (프록시 차단)', async () => {
+    mocks.verifyTokenWithMfa.mockResolvedValue({ error: 'MFA_REQUIRED', status: 401 });
+
+    const req = new NextRequest('http://localhost:3000/api/auth/set-token-cookie', {
+      method: 'POST',
+      body: JSON.stringify({ token: 'mfa-pending.token' }),
+    });
+
+    const res = await POST(req);
+
+    expect(res.status).toBe(401);
+    const data = await res.json();
+    expect(data.error).toBe('MFA_REQUIRED');
+    expect(res.headers.get('set-cookie')).toBeNull();
+    expect(res.cookies.get('cobil_auth_token')).toBeUndefined();
   });
 });

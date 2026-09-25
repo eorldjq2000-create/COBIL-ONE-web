@@ -3,12 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
 const mocks = vi.hoisted(() => ({
-  verifyFirebaseIdToken: vi.fn(),
+  verifyTokenWithMfa: vi.fn(),
   getAdminDb: vi.fn(),
 }));
 
-vi.mock('@/lib/verify-firebase-token', () => ({
-  verifyFirebaseIdToken: mocks.verifyFirebaseIdToken,
+vi.mock('@/lib/api-auth', () => ({
+  verifyTokenWithMfa: mocks.verifyTokenWithMfa,
 }));
 vi.mock('@/lib/firebase-admin', () => ({
   getAdminDb: mocks.getAdminDb,
@@ -19,6 +19,11 @@ import { POST } from './route';
 describe('POST /api/auth/leave-company', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.verifyTokenWithMfa.mockImplementation(async (req) => {
+      const authHeader = req.headers?.get?.('Authorization');
+      if (!authHeader?.startsWith('Bearer ')) return { error: 'Unauthorized', status: 401 };
+      return { uid: 'user-1', decoded: { uid: 'user-1' }, status: 200 };
+    });
   });
 
   it('rejects without bearer token with 401', async () => {
@@ -30,8 +35,31 @@ describe('POST /api/auth/leave-company', () => {
     expect(res.status).toBe(401);
   });
 
+  it('OTP 미확인 사용자 → 401 MFA_REQUIRED 및 runTransaction 0회', async () => {
+    mocks.verifyTokenWithMfa.mockResolvedValue({
+      error: 'MFA_REQUIRED',
+      status: 401,
+    });
+    const runTransaction = vi.fn();
+    mocks.getAdminDb.mockReturnValue({
+      collection: vi.fn(),
+      runTransaction,
+    });
+
+    const res = await POST(
+      new NextRequest('http://localhost:3000/api/auth/leave-company', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer mfa-token' },
+      })
+    );
+    expect(res.status).toBe(401);
+    const body = await res.json();
+    expect(body.error).toBe('MFA_REQUIRED');
+    expect(runTransaction).not.toHaveBeenCalled();
+  });
+
   it('rejects if user has role master with 400', async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'master-user' });
+    mocks.verifyTokenWithMfa.mockResolvedValue({ uid: 'master-user', decoded: { uid: 'master-user' }, status: 200 });
 
     const runTransaction = vi.fn(async (cb) => {
       const transaction = {
@@ -71,7 +99,7 @@ describe('POST /api/auth/leave-company', () => {
   });
 
   it('resets custom_permissions, branch, branch_id, rank, permission_level on leave', async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'staff-user' });
+    mocks.verifyTokenWithMfa.mockResolvedValue({ uid: 'staff-user', decoded: { uid: 'staff-user' }, status: 200 });
 
     const updateMock = vi.fn();
     const runTransaction = vi.fn(async (cb) => {

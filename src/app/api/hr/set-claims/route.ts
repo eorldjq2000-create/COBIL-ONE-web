@@ -1,23 +1,23 @@
 import { apiError } from '@/lib/apiErrorResponse';
-import { NextResponse } from 'next/server'
-import { getAdminApp } from '@/lib/firebase-admin'
-import { getAuth } from 'firebase-admin/auth'
+import { NextResponse } from 'next/server';
+import { getAdminApp } from '@/lib/firebase-admin';
+import { getAuth } from 'firebase-admin/auth';
+import { verifyTokenWithMfa } from '@/lib/api-auth';
 
 export async function POST(req: Request) {
   try {
-    const authHeader = req.headers.get('Authorization')
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const authResult = await verifyTokenWithMfa(req);
+    if ('error' in authResult) {
+      return NextResponse.json({ error: authResult.error }, { status: authResult.status });
     }
 
-    const idToken = authHeader.split('Bearer ')[1]
-    const adminApp = getAdminApp()
-    const adminAuth = getAuth(adminApp)
+    const adminApp = getAdminApp();
+    const adminAuth = getAuth(adminApp);
     
-    // Verify caller is an admin or master
-    const decodedToken = await adminAuth.verifyIdToken(idToken)
-    if (decodedToken.role !== 'master' && decodedToken.role !== 'admin') {
-      return NextResponse.json({ error: 'Forbidden. Master/Admin only.' }, { status: 403 })
+    const decodedToken = authResult.decoded;
+    const callerRole = decodedToken?.role || authResult.userData?.role;
+    if (callerRole !== 'master' && callerRole !== 'admin') {
+      return NextResponse.json({ error: 'Forbidden. Master/Admin only.' }, { status: 403 });
     }
 
     const { targetUid, branch, rankWeight } = await req.json()

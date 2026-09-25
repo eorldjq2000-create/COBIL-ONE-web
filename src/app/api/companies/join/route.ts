@@ -1,25 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { verifyFirebaseIdToken } from '@/lib/verify-firebase-token';
 import { getPlanLimits } from '@/lib/planLimits';
+import { verifyTokenWithMfa } from '@/lib/api-auth';
 
 export async function POST(req: NextRequest) {
   try {
-    const authHeader = req.headers.get('Authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const token = authHeader.split('Bearer ')[1];
-    const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || '';
-    let decodedToken;
-    try {
-      decodedToken = await verifyFirebaseIdToken(token, projectId);
-    } catch (e) {
-      return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
+    const authResult = await verifyTokenWithMfa(req);
+    if ('error' in authResult) {
+      return NextResponse.json(
+        { error: authResult.error === 'MFA_REQUIRED' ? 'MFA_REQUIRED' : (authResult.error || 'Unauthorized') },
+        { status: authResult.status }
+      );
     }
     
-    const uid = decodedToken.uid;
+    const uid = authResult.uid;
+    const decodedToken = authResult.decoded;
     const body = await req.json();
     // eslint-disable-next-line no-restricted-syntax -- join-company/page.tsx가 JSON 바디로 companyCode를 전송함
     const { companyCode: company_code } = body;
