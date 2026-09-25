@@ -21,24 +21,27 @@ describe('Payroll API Guardrails (/api/hr/payroll)', () => {
     mocks.checkWritePermission.mockResolvedValue(true);
   });
 
-  const createReq = (body: any, headers: Record<string, string> = { 'Idempotency-Key': 'key-1' }) =>
+  const createReq = (body: any, headers: Record<string, string> = { 'Idempotency-Key': 'key-payroll-001' }) =>
     new NextRequest('http://localhost:3000/api/hr/payroll', { method: 'POST', headers, body: JSON.stringify(body) });
 
-  const mockAdminDbSubDoc = (docSnap: any, setMock = vi.fn().mockResolvedValue(undefined), deleteMock = vi.fn().mockResolvedValue(undefined)) => {
+  const mockAdminDbSubDoc = (
+    docSnap: any = { exists: false }, setMock = vi.fn().mockResolvedValue(undefined), deleteMock = vi.fn().mockResolvedValue(undefined),
+    payrollSnap: any = { exists: false }, createMock?: any,
+  ) => {
+    const defaultCreate = vi.fn(async () => {
+      if (docSnap?.exists) { const err: any = new Error('ALREADY_EXISTS'); err.code = 6; throw err; }
+      return { writeTime: new Date() };
+    });
     mocks.getAdminDb.mockReturnValue({
       collection: vi.fn(() => ({
         doc: vi.fn(() => ({
           get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ company_code: 'COMP-A' }) }),
-          collection: vi.fn(() => ({
-            doc: vi.fn(() => ({
-              get: vi.fn().mockResolvedValue(docSnap),
-              set: setMock,
-              create: vi.fn(async () => {
-                if (docSnap.exists) { const err: any = new Error('ALREADY_EXISTS'); err.code = 6; throw err; }
-                return { writeTime: new Date() };
-              }),
-              delete: deleteMock,
-            })),
+          collection: vi.fn((subCol: string) => ({
+            doc: vi.fn(() => {
+              if (subCol === 'Payrolls') return { get: vi.fn().mockImplementation(async () => (payrollSnap instanceof Function ? payrollSnap() : payrollSnap)) };
+              if (subCol === 'Users') return { get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ company_code: 'COMP-A' }) }) };
+              return { get: vi.fn().mockResolvedValue(docSnap), set: setMock, create: createMock || defaultCreate, delete: deleteMock };
+            }),
           })),
         })),
       })),
@@ -46,10 +49,15 @@ describe('Payroll API Guardrails (/api/hr/payroll)', () => {
     return { setMock, deleteMock };
   };
 
-  it('헤더 없음 (Idempotency-Key 누락) → 400', async () => {
-    const res = await POST(createReq({ employee_uid: 'emp-1' }, {}));
-    expect(res.status).toBe(400);
-    expect((await res.json()).error).toContain('Idempotency-Key');
+  it('Idempotency-Key 누락 또는 규격 불일치(영숫자·하이픈 8~64자) → 400 및 쓰기 0', async () => {
+    mockAdminDbSubDoc({ exists: false });
+    for (const key of [undefined, 'short', 'a'.repeat(65), 'key_with_under!']) {
+      const headers: Record<string, string> = key ? { 'Idempotency-Key': key } : {};
+      const res = await POST(createReq({ employee_uid: 'emp-1' }, headers));
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toContain('Idempotency-Key');
+    }
+    expect(mocks.createPayroll).toHaveBeenCalledTimes(0);
   });
 
   it('권한 없음 (canViewAllPayroll/대표 없음) → 403', async () => {
@@ -69,7 +77,6 @@ describe('Payroll API Guardrails (/api/hr/payroll)', () => {
   it('직접입력(employee_uid 없음 + 알바 tax_type + 이름) → 저장·employee_uid null', async () => {
     mockAdminDbSubDoc({ exists: false });
     mocks.createPayroll.mockResolvedValue({ id: 'payroll-direct-1' });
-
     const res = await POST(createReq({ employee_name: '김알바', tax_type: 'FREELANCER_3_3', base_salary: 1000000 }));
     expect(res.status).toBe(200);
     expect(mocks.createPayroll).toHaveBeenCalledTimes(1);
@@ -82,12 +89,7 @@ describe('Payroll API Guardrails (/api/hr/payroll)', () => {
 
   it('다른 회사 employee_uid → 400 및 쓰기 0', async () => {
     mocks.getAdminDb.mockReturnValue({
-      collection: vi.fn(() => ({
-        doc: vi.fn(() => ({
-          get: vi.fn().mockResolvedValue({ exists: false }),
-          collection: vi.fn(() => ({ doc: vi.fn(() => ({ get: vi.fn().mockResolvedValue({ exists: false }) })) })),
-        })),
-      })),
+      collection: vi.fn(() => ({ doc: vi.fn(() => ({ get: vi.fn().mockResolvedValue({ exists: false }), collection: vi.fn(() => ({ doc: vi.fn(() => ({ get: vi.fn().mockResolvedValue({ exists: false }) })) })) })) })),
     });
     const res = await POST(createReq({ employee_uid: 'emp-other-company', base_salary: 3000000 }));
     expect(res.status).toBe(400);
@@ -106,11 +108,9 @@ describe('Payroll API Guardrails (/api/hr/payroll)', () => {
   });
 
   it('PUT: PAID 상태 명세서 수정 시도 → 409', async () => {
-    mockAdminDbSubDoc({ exists: true, data: () => ({ status: 'PAID', base_salary: 3000000 }) });
-    const res = await PUT(new NextRequest('http://localhost:3000/api/hr/payroll', {
-      method: 'PUT',
-      body: JSON.stringify({ payrollId: 'pay-paid-1', base_salary: 3500000 }),
-    }));
+    const paidSnap = { exists: true, data: () => ({ status: 'PAID', base_salary: 3000000 }) };
+    mockAdminDbSubDoc(paidSnap, vi.fn(), vi.fn(), paidSnap);
+    const res = await PUT(new NextRequest('http://localhost:3000/api/hr/payroll', { method: 'PUT', body: JSON.stringify({ payrollId: 'pay-paid-1', base_salary: 3500000 }) }));
     expect(res.status).toBe(409);
     expect((await res.json()).error).toContain('지급 완료된 급여');
   });
@@ -120,7 +120,6 @@ describe('Payroll API Guardrails (/api/hr/payroll)', () => {
     const err: any = new Error('총지급액에서 공제액을 차감한 금액이 실지급액(net_pay)과 일치하지 않습니다.');
     err.status = 400;
     mocks.createPayroll.mockRejectedValue(err);
-
     const res = await POST(createReq({ employee_uid: 'emp-1', base_salary: 3000000, net_pay: 9999999 }, { 'Idempotency-Key': 'key-err-400' }));
     expect(res.status).toBe(400);
     expect((await res.json()).error).toBe('총지급액에서 공제액을 차감한 금액이 실지급액(net_pay)과 일치하지 않습니다.');
@@ -128,10 +127,7 @@ describe('Payroll API Guardrails (/api/hr/payroll)', () => {
   });
 
   it('같은 키 동시 2건(두 번째는 PENDING 을 봄) → createPayroll 1회·두 번째 409', async () => {
-    mockAdminDbSubDoc({
-      exists: true,
-      data: () => ({ status: 'PENDING', employee_uid: 'emp-1', employee_name: '', month: '', gross_amount: 3000000 }),
-    });
+    mockAdminDbSubDoc({ exists: true, data: () => ({ status: 'PENDING', employee_uid: 'emp-1', employee_name: '', month: '', gross_amount: 3000000 }) });
     const res = await POST(createReq({ employee_uid: 'emp-1', base_salary: 3000000 }, { 'Idempotency-Key': 'key-pending-simul' }));
     expect(res.status).toBe(409);
     expect(mocks.createPayroll).toHaveBeenCalledTimes(0);
@@ -139,17 +135,8 @@ describe('Payroll API Guardrails (/api/hr/payroll)', () => {
   });
 
   it('DONE 재요청 → duplicated', async () => {
-    mockAdminDbSubDoc({
-      exists: true,
-      data: () => ({
-        status: 'DONE', payrollId: 'pay-done-999', employee_uid: 'emp-1',
-        employee_name: '홍길동', month: '2026-09', gross_amount: 3000000,
-      }),
-    });
-    const res = await POST(createReq(
-      { employee_uid: 'emp-1', employee_name: '홍길동', month: '2026-09', base_salary: 3000000 },
-      { 'Idempotency-Key': 'key-done-req' },
-    ));
+    mockAdminDbSubDoc({ exists: true, data: () => ({ status: 'DONE', payrollId: 'pay-done-999', employee_uid: 'emp-1', employee_name: '홍길동', month: '2026-09', gross_amount: 3000000 }) });
+    const res = await POST(createReq({ employee_uid: 'emp-1', employee_name: '홍길동', month: '2026-09', base_salary: 3000000 }, { 'Idempotency-Key': 'key-done-req' }));
     expect(res.status).toBe(200);
     expect(mocks.createPayroll).toHaveBeenCalledTimes(0);
     const body = await res.json();
@@ -158,17 +145,8 @@ describe('Payroll API Guardrails (/api/hr/payroll)', () => {
   });
 
   it('같은 키 다른 지문 → 409·쓰기 0', async () => {
-    mockAdminDbSubDoc({
-      exists: true,
-      data: () => ({
-        status: 'DONE', payrollId: 'pay-done-111', employee_uid: 'emp-1',
-        employee_name: '홍길동', month: '2026-09', gross_amount: 3000000,
-      }),
-    });
-    const res = await POST(createReq(
-      { employee_uid: 'emp-2', employee_name: '김철수', month: '2026-09', base_salary: 3000000 },
-      { 'Idempotency-Key': 'key-done-111' },
-    ));
+    mockAdminDbSubDoc({ exists: true, data: () => ({ status: 'DONE', payrollId: 'pay-done-111', employee_uid: 'emp-1', employee_name: '홍길동', month: '2026-09', gross_amount: 3000000 }) });
+    const res = await POST(createReq({ employee_uid: 'emp-2', employee_name: '김철수', month: '2026-09', base_salary: 3000000 }, { 'Idempotency-Key': 'key-done-111' }));
     expect(res.status).toBe(409);
     expect(mocks.createPayroll).toHaveBeenCalledTimes(0);
     expect((await res.json()).error).toContain('키 재사용');
@@ -177,9 +155,43 @@ describe('Payroll API Guardrails (/api/hr/payroll)', () => {
   it('createPayroll 실패 → 멱등 문서 삭제', async () => {
     const { deleteMock } = mockAdminDbSubDoc({ exists: false });
     mocks.createPayroll.mockRejectedValue(new Error('HR Service Error'));
-
     const res = await POST(createReq({ employee_uid: 'emp-1', base_salary: 3000000 }, { 'Idempotency-Key': 'key-fail-del' }));
     expect(res.status).toBe(500);
     expect(deleteMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('Payrolls/{key} 이미 있음(멱등 문서는 PENDING) → duplicated 200·createPayroll 0', async () => {
+    mockAdminDbSubDoc({ exists: true, data: () => ({ status: 'PENDING' }) }, vi.fn(), vi.fn(), { exists: true, id: 'key-pay-123', data: () => ({ base_salary: 3000000 }) });
+    const res = await POST(createReq({ employee_uid: 'emp-1', base_salary: 3000000 }, { 'Idempotency-Key': 'key-pay-123' }));
+    expect(res.status).toBe(200);
+    expect(mocks.createPayroll).toHaveBeenCalledTimes(0);
+    const body = await res.json();
+    expect(body.duplicated).toBe(true);
+    expect(body.id).toBe('key-pay-123');
+  });
+
+  it('create 선점 실패 후 get 없음 → 409·쓰기 0', async () => {
+    const failCreate = vi.fn(async () => { const err: any = new Error('ALREADY_EXISTS'); err.code = 6; throw err; });
+    mockAdminDbSubDoc({ exists: false }, vi.fn(), vi.fn(), { exists: false }, failCreate);
+    const res = await POST(createReq({ employee_uid: 'emp-1', base_salary: 3000000 }, { 'Idempotency-Key': 'key-race-deleted' }));
+    expect(res.status).toBe(409);
+    expect(mocks.createPayroll).toHaveBeenCalledTimes(0);
+    expect((await res.json()).error).toContain('처리 중');
+  });
+
+  it('같은 키 재요청 → 급여 문서 1개', async () => {
+    let payrollCreated = false;
+    mocks.createPayroll.mockImplementation(async (_comp: string, _p: any, opts: any) => { payrollCreated = true; return { id: opts?.docId || 'key-retry-1' }; });
+    mockAdminDbSubDoc({ exists: false }, vi.fn(), vi.fn(), () => ({ exists: payrollCreated, data: () => ({ base_salary: 3000000 }) }));
+    const res1 = await POST(createReq({ employee_uid: 'emp-1', base_salary: 3000000 }, { 'Idempotency-Key': 'key-retry-1' }));
+    expect(res1.status).toBe(200);
+    expect(mocks.createPayroll).toHaveBeenCalledTimes(1);
+
+    const res2 = await POST(createReq({ employee_uid: 'emp-1', base_salary: 3000000 }, { 'Idempotency-Key': 'key-retry-1' }));
+    expect(res2.status).toBe(200);
+    const body2 = await res2.json();
+    expect(body2.duplicated).toBe(true);
+    expect(body2.id).toBe('key-retry-1');
+    expect(mocks.createPayroll).toHaveBeenCalledTimes(1);
   });
 });

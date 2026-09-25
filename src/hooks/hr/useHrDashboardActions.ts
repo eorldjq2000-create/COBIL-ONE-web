@@ -23,7 +23,12 @@ export function useHrDashboardActions({ apiFetch, appUser, loadAll, setPayday }:
 
   const handlePayroll = async (payrollData: any) => {
       if (!appUser?.company_code) return;
-      const currentFingerprint = `${payrollData.employee_uid || ''}_${payrollData.employee_name || ''}_${payrollData.month || ''}_${payrollData.base_salary ?? 0}`;
+      const toInt = (val: any) => Math.floor(Number(val) || 0);
+      const grossFields = ['base_salary', 'bonus', 'meals', 'car_allowance', 'child_allowance', 'tenure_allowance', 'other_allowance'];
+      const grossAmount = grossFields.reduce((sum, k) => sum + toInt(payrollData[k]), 0);
+      const trimmedEmpName = typeof payrollData.employee_name === "string" ? payrollData.employee_name.trim() : "";
+      const trimmedMonth = typeof payrollData.month === "string" ? payrollData.month.trim() : "";
+      const currentFingerprint = `${payrollData.employee_uid || ''}_${trimmedEmpName}_${trimmedMonth}_${grossAmount}`;
       if (!payrollKeyRef.current || payrollKeyRef.current.fingerprint !== currentFingerprint) {
         payrollKeyRef.current = {
           key: crypto.randomUUID(),

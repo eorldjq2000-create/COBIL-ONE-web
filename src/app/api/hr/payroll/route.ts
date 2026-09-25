@@ -49,8 +49,16 @@ export async function POST(request: NextRequest) {
     const canWrite = await checkWritePermission(uid, company_code, "canWriteFinance", adminDb);
     if (!canWrite || !hasPayrollAccess(userData)) return NextResponse.json({ error: "급여 작성/등록 권한이 없습니다." }, { status: 403 });
 
-    const idempotencyKey = request.headers.get("Idempotency-Key");
-    if (!idempotencyKey) return NextResponse.json({ error: "Idempotency-Key 헤더가 필요합니다." }, { status: 400 });
+    const idempotencyKey = request.headers.get("Idempotency-Key") || request.headers.get("idempotency-key");
+    if (!idempotencyKey || !/^[A-Za-z0-9-]{8,64}$/.test(idempotencyKey)) {
+      return NextResponse.json({ error: "유효한 Idempotency-Key 헤더(영숫자·하이픈 8~64자)가 필요합니다." }, { status: 400 });
+    }
+
+    const payrollRef = adminDb.collection("Companies").doc(company_code).collection("Payrolls").doc(idempotencyKey);
+    const payrollSnap = await payrollRef.get();
+    if (payrollSnap.exists) {
+      return NextResponse.json({ success: true, id: idempotencyKey, duplicated: true }, { status: 200 });
+    }
 
     const body = await request.json();
     const rawUid = body.employee_uid;
@@ -96,15 +104,8 @@ export async function POST(request: NextRequest) {
 
     let lockAcquired = false;
     try {
-      if (typeof idempotencyRef.create === "function") {
-        await idempotencyRef.create(fpData);
-        lockAcquired = true;
-      } else {
-        const idDoc = await idempotencyRef.get();
-        if (idDoc.exists) throw Object.assign(new Error("ALREADY_EXISTS"), { code: 6 });
-        await idempotencyRef.set(fpData);
-        lockAcquired = true;
-      }
+      await idempotencyRef.create(fpData);
+      lockAcquired = true;
     } catch (createErr: any) {
       const isExists = createErr?.code === 6 || createErr?.code === "already-exists" ||
         String(createErr?.message).includes("ALREADY_EXISTS") || String(createErr?.message).includes("already exists");
@@ -113,27 +114,29 @@ export async function POST(request: NextRequest) {
 
     if (!lockAcquired) {
       const idDoc = await idempotencyRef.get();
-      if (idDoc.exists) {
-        const idData = idDoc.data() || {};
-        const hasFp = idData.employee_uid !== undefined || idData.employee_name !== undefined || idData.month !== undefined || idData.gross_amount !== undefined;
-        if (hasFp) {
-          const match = (idData.employee_uid ?? null) === (finalEmployeeUid ?? null) &&
-            (idData.employee_name ?? "") === trimmedEmpName &&
-            (idData.month ?? "") === trimmedMonth &&
-            (idData.gross_amount ?? 0) === grossAmount;
-          if (!match) return NextResponse.json({ error: "다른 급여에 키 재사용이 감지되었습니다." }, { status: 409 });
-        }
-        if (idData.status === "PENDING") return NextResponse.json({ error: "급여 등록 처리 중입니다." }, { status: 409 });
-        if (idData.status === "DONE" || (!idData.status && idData.payrollId)) {
-          return NextResponse.json({ success: true, id: idData.payrollId, duplicated: true }, { status: 200 });
-        }
+      if (!idDoc.exists) {
+        return NextResponse.json({ error: "급여 등록 처리 중입니다." }, { status: 409 });
       }
+      const idData = idDoc.data() || {};
+      const hasFp = idData.employee_uid !== undefined || idData.employee_name !== undefined || idData.month !== undefined || idData.gross_amount !== undefined;
+      if (hasFp) {
+        const match = (idData.employee_uid ?? null) === (finalEmployeeUid ?? null) &&
+          (idData.employee_name ?? "") === trimmedEmpName &&
+          (idData.month ?? "") === trimmedMonth &&
+          (idData.gross_amount ?? 0) === grossAmount;
+        if (!match) return NextResponse.json({ error: "다른 급여에 키 재사용이 감지되었습니다." }, { status: 409 });
+      }
+      if (idData.status === "PENDING") return NextResponse.json({ error: "급여 등록 처리 중입니다." }, { status: 409 });
+      if (idData.status === "DONE" || (!idData.status && idData.payrollId)) {
+        return NextResponse.json({ success: true, id: idData.payrollId || idempotencyKey, duplicated: true }, { status: 200 });
+      }
+      return NextResponse.json({ error: "급여 등록 처리 중입니다." }, { status: 409 });
     }
 
     const payrollPayload = { ...body, employee_uid: finalEmployeeUid, ...(isExternal ? { is_external: true } : {}), created_by: uid };
     let result;
     try {
-      result = await hrService.createPayroll(company_code, payrollPayload);
+      result = await hrService.createPayroll(company_code, payrollPayload, { docId: idempotencyKey });
     } catch (payrollErr: any) {
       try { await idempotencyRef.delete(); } catch (delErr) { console.error("[IDEMPOTENCY_DELETE_ERROR]", delErr); }
       throw payrollErr;

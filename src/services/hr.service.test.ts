@@ -8,13 +8,16 @@ vi.mock('firebase-admin/firestore', () => ({ FieldValue: { serverTimestamp: vi.f
 describe('hrService.createPayroll', () => {
   let mockDb: any;
   let batchSets: any[];
+  let batchCreates: any[];
   let batchCommitCalled: boolean;
 
   beforeEach(() => {
     batchSets = [];
+    batchCreates = [];
     batchCommitCalled = false;
     const mockBatch = {
       set: vi.fn((ref: any, data: any) => { batchSets.push({ ref, data }); }),
+      create: vi.fn((ref: any, data: any) => { batchCreates.push({ ref, data }); }),
       commit: vi.fn(async () => { batchCommitCalled = true; }),
     };
     mockDb = {
@@ -153,5 +156,25 @@ describe('hrService.createPayroll', () => {
     );
     expect(batchSets.length).toBe(0);
     expect(batchCommitCalled).toBe(false);
+  });
+
+  it('createPayroll 이 docId 로 create 호출', async () => {
+    const payload = {
+      month: '2026-09',
+      employee_name: '홍길동',
+      base_salary: 3000000,
+      net_pay: 3000000,
+      created_by: 'hr-admin',
+    };
+
+    const result = await hrService.createPayroll('COMP_A', payload, { docId: 'idemp-key-custom-123' });
+    expect(result.id).toBe('idemp-key-custom-123');
+    expect(batchCommitCalled).toBe(true);
+    expect(batchCreates).toHaveLength(1);
+    expect(batchCreates[0].ref.id).toBe('idemp-key-custom-123');
+    expect(batchCreates[0].data.base_salary).toBe(3000000);
+    // journalRef 는 여전히 batch.set
+    expect(batchSets).toHaveLength(1);
+    expect(batchSets[0].ref.path).toContain('JournalEntries');
   });
 });

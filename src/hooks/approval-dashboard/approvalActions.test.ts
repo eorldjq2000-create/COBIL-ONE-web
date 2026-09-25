@@ -124,4 +124,49 @@ describe('approvalActions - createApprovalDocAction', () => {
     expect(payload).not.toHaveProperty('account_code');
     expect(payload).not.toHaveProperty('idempotency_key');
   });
+
+  it('approvalActions 휴가 분기 본문에 idempotency_key', async () => {
+    const formData: ApprovalFormData = {
+      doc_type: '휴가신청서',
+      leave_type: '오전반차',
+      start_date: '2026-10-05',
+      end_date: '2026-10-05',
+      reason: '병원 진료',
+      leave_hours: 4,
+      idempotency_key: 'idemp-leave-key-999',
+      attached_file_url: 'https://cdn.example.com/receipt.jpg',
+      requester_stamp_url: 'https://cdn.example.com/stamp.png',
+    };
+
+    const result = await createApprovalDocAction(formData, mockApprovalLine, mockUser);
+    expect(result).toBe(true);
+
+    const body = JSON.parse(fetchCalls[0].options.body);
+    const payload = body.payload;
+    expect(payload.doc_type).toBe('휴가신청서');
+    expect(payload.idempotency_key).toBe('idemp-leave-key-999');
+    expect(payload.attached_file_url).toBe('https://cdn.example.com/receipt.jpg');
+    expect(payload.requester_stamp_url).toBe('https://cdn.example.com/stamp.png');
+  });
+
+  it('엔터프라이즈 자동전결 기안: idempotency_key, attached_file_url, requester_stamp_url 포함', async () => {
+    const formData: ApprovalFormData = {
+      is_enterprise_auto: true,
+      title: '자동전결 결재',
+      amount: '1000000',
+      idempotency_key: 'idemp-auto-key-888',
+      attached_file_url: 'https://cdn.example.com/spec.pdf',
+      requester_stamp_url: 'https://cdn.example.com/stamp.png',
+    };
+
+    const result = await createApprovalDocAction(formData, mockApprovalLine, mockUser);
+    expect(result).toBe(true);
+
+    const body = JSON.parse(fetchCalls[0].options.body);
+    const payload = body.payload;
+    expect(payload.is_enterprise_auto).toBe(true);
+    expect(payload.idempotency_key).toBe('idemp-auto-key-888');
+    expect(payload.attached_file_url).toBe('https://cdn.example.com/spec.pdf');
+    expect(payload.requester_stamp_url).toBe('https://cdn.example.com/stamp.png');
+  });
 });

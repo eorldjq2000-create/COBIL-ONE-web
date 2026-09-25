@@ -9,7 +9,21 @@ export function usePayStubSaveAction(params: UsePayStubSaveActionParams) {
 
   const handleSave = async () => {
       try {
-        const currentFingerprint = `${payroll?.employee_uid || ''}_${payroll?.employee_name || ''}_${payroll?.month || ''}_${editValues?.baseSalary ?? payroll?.base_salary ?? 0}`;
+        const toInt = (val: any) => Math.floor(Number(val) || 0);
+        const grossFields = [
+          editValues?.baseSalary ?? payroll?.base_salary,
+          editValues?.bonus ?? payroll?.bonus,
+          editValues?.meals ?? payroll?.meals,
+          editValues?.carAllowance ?? payroll?.car_allowance,
+          editValues?.childAllowance ?? payroll?.child_allowance,
+          editValues?.tenureAllowance ?? payroll?.tenure_allowance,
+          editValues?.otherAllowance ?? payroll?.other_allowance,
+        ];
+        const grossAmount = grossFields.reduce((sum, v) => sum + toInt(v), 0);
+        const empUid = payroll?.employee_uid || '';
+        const empName = typeof payroll?.employee_name === 'string' ? payroll.employee_name.trim() : '';
+        const month = typeof payroll?.month === 'string' ? payroll.month.trim() : '';
+        const currentFingerprint = `${empUid}_${empName}_${month}_${grossAmount}`;
         if (!idempotencyKeyRef.current || idempotencyKeyRef.current.fingerprint !== currentFingerprint) {
           idempotencyKeyRef.current = {
             key: crypto.randomUUID(),

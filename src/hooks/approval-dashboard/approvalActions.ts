@@ -53,7 +53,10 @@ export async function createApprovalDocAction(formData: ApprovalFormData, approv
         current_step_order: 1,
         total_steps: autoLine.length,
         approval_line: autoLine,
-        status: "IN_PROGRESS"
+        status: "IN_PROGRESS",
+        ...(formData.idempotency_key ? { idempotency_key: formData.idempotency_key } : {}),
+        ...(formData.attached_file_url ? { attached_file_url: formData.attached_file_url } : {}),
+        ...(formData.requester_stamp_url ? { requester_stamp_url: formData.requester_stamp_url } : {})
       };
     } else if (formData.doc_type === "휴가신청서") {
       payload = {
@@ -65,7 +68,10 @@ export async function createApprovalDocAction(formData: ApprovalFormData, approv
         start_date: formData.start_date,
         end_date: formData.end_date,
         reason: formData.reason || "",
-        ...(typeof formData.leave_hours === 'number' ? { leave_hours: formData.leave_hours } : {})
+        ...(typeof formData.leave_hours === 'number' ? { leave_hours: formData.leave_hours } : {}),
+        ...(formData.idempotency_key ? { idempotency_key: formData.idempotency_key } : {}),
+        ...(formData.attached_file_url ? { attached_file_url: formData.attached_file_url } : {}),
+        ...(formData.requester_stamp_url ? { requester_stamp_url: formData.requester_stamp_url } : {})
       };
     } else {
       payload = {

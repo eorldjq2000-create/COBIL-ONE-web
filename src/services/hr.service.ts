@@ -70,7 +70,7 @@ export const hrService = {
   /**
    * 서버 측에서 마스터 DB 기준으로 급여를 계산하여 조작을 방지합니다.
    */
-  async createPayroll(company_code: string, payload: any) {
+  async createPayroll(company_code: string, payload: any, options?: { docId?: string }) {
     const db = getAdminDb();
     const toInt = (val: any) => Math.floor(Number(val) || 0);
 
@@ -109,7 +109,9 @@ export const hrService = {
 
     const netPay = expectedNetPay;
 
-    const docRef = db.collection('Companies').doc(company_code).collection('Payrolls').doc();
+    const docRef = options?.docId
+      ? db.collection('Companies').doc(company_code).collection('Payrolls').doc(options.docId)
+      : db.collection('Companies').doc(company_code).collection('Payrolls').doc();
     const journalRef = db.collection('Companies').doc(company_code).collection('JournalEntries').doc();
 
     const payrollData = {
@@ -151,7 +153,11 @@ export const hrService = {
     assertBalanced(parsedJournal);
 
     const batch = db.batch();
-    batch.set(docRef, payrollData);
+    if (options?.docId) {
+      batch.create(docRef, payrollData);
+    } else {
+      batch.set(docRef, payrollData);
+    }
     batch.set(journalRef, {
       ...parsedJournal,
       created_at: FieldValue.serverTimestamp(),
@@ -168,18 +174,7 @@ export const hrService = {
   async requestLeave(company_code: string, payload: any) {
     const db = getAdminDb();
     
-    const allowedKeys = [
-      'uid',
-      'employee_name',
-      'type',
-      'leave_bucket',
-      'leave_hours',
-      'start_date',
-      'end_date',
-      'reason',
-      'status',
-      'holiday_check',
-    ];
+    const allowedKeys = ['uid', 'employee_name', 'type', 'leave_bucket', 'leave_hours', 'start_date', 'end_date', 'reason', 'status', 'holiday_check'];
     const safeData: any = {};
     for (const key of allowedKeys) {
       if (payload[key] !== undefined) {

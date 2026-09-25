@@ -75,7 +75,7 @@ export function useApiConfigState(company_code?: string) {
                 const data = snapshot.data();
                 // 테넌트 설정이 우선 (만약 값이 없다면 글로벌 Fallback)
                 setIsPopbillEnabled(data.tax_invoice_enabled ?? globalPopbill);
-                setIsCodefCardEnabled(data.card_enabled === true);
+                setIsCodefCardEnabled(data.card_enabled === true && globalCodef);
               } else {
                 // 테넌트 설정 문서가 아예 없으면 카드 수집 꺼짐(회사별 opt-in), 세금계산서는 글로벌 설정 따름
                 setIsPopbillEnabled(globalPopbill);
