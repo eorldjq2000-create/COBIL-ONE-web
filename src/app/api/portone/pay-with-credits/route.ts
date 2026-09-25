@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { computeSubscriptionTotal, normalizeCredits } from '@/lib/billing/subscriptionPricing';
+import { toPurchasedModules } from '@/lib/billing/purchasedModules';
 
 const formatCurrency = (val: any) => Number(val || 0).toLocaleString();
 
@@ -151,14 +152,17 @@ export async function POST(request: NextRequest) {
           created_at: new Date(),
         });
 
+        const creditPaymentId = `CREDIT_${Date.now()}`;
         const paymentRef = adminDb.collection('payments').doc();
         tx.set(paymentRef, {
-          payment_id: `CREDIT_${Date.now()}`,
-          paymentId: `CREDIT_${Date.now()}`,
+          payment_id: creditPaymentId,
+          paymentId: creditPaymentId,
           uid,
           user_id: uid,
           company_code: company_code,
           amount: amountToDeduct,
+          purchased_modules: toPurchasedModules(selectedModules),
+          provider: 'credits',
           pay_method: 'SERVICE_CREDITS',
           payMethod: 'SERVICE_CREDITS',
           description: 'SLA 보유 크레딧 100% 전액 차감 모듈 구독',

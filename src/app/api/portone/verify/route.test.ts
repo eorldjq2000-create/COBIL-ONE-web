@@ -20,19 +20,14 @@ const makeReq = (body: object) =>
   new NextRequest('http://localhost:3000/api/portone/verify', { method: 'POST', body: JSON.stringify(body) });
 
 const mockDbSnap = (data: any, exists = true) => {
-  const runTransaction = vi.fn();
-  const getSnap = { exists, data: () => data };
-  mocks.getAdminDb.mockReturnValue({
-    collection: vi.fn(() => ({ doc: vi.fn(() => ({ get: vi.fn().mockResolvedValue(getSnap) })) })),
-    runTransaction,
-  });
+  const runTransaction = vi.fn(), getSnap = { exists, data: () => data };
+  mocks.getAdminDb.mockReturnValue({ collection: vi.fn(() => ({ doc: vi.fn(() => ({ get: vi.fn().mockResolvedValue(getSnap) })) })), runTransaction });
   return { runTransaction, getSnap };
 };
 
 const mockPaid = (amount = 100000, currency = 'KRW', extra: any = {}) =>
   mocks.fetchWithTimeout.mockResolvedValue({
-    ok: true,
-    json: vi.fn().mockResolvedValue({ status: 'PAID', amount: { total: amount }, currency, ...extra }),
+    ok: true, json: vi.fn().mockResolvedValue({ status: 'PAID', amount: { total: amount }, currency, ...extra }),
   });
 
 const assertReject = async (data: any, status: number, errMsg: string, req = makeReq({ paymentId: 'pay-test' })) => {
@@ -74,15 +69,9 @@ describe('POST /api/portone/verify', () => {
     vi.setSystemTime(new Date('2026-09-12T05:00:00Z'));
     try {
       mockPaid(100000);
-      const getSnap = {
-        exists: true,
-        data: () => ({ status: 'PENDING', amount: 100000, company_code: 'COMP-A', uid: 'user-1', planId: 'BUSINESS', billingCycle: 'MONTHLY', amount_source: 'server' }),
-      };
+      const getSnap = { exists: true, data: () => ({ status: 'PENDING', amount: 100000, company_code: 'COMP-A', uid: 'user-1', planId: 'BUSINESS', billingCycle: 'MONTHLY', amount_source: 'server' }) };
       const updateMock = vi.fn();
-      const setMock = vi.fn();
-      const runTransaction = vi.fn(async (cb) => cb({ get: vi.fn().mockResolvedValue(getSnap), update: updateMock, set: setMock }));
-      mocks.getAdminDb.mockReturnValue({ collection: vi.fn(() => ({ doc: vi.fn(() => ({ get: vi.fn().mockResolvedValue(getSnap) })) })), runTransaction });
-
+      mocks.getAdminDb.mockReturnValue({ collection: vi.fn(() => ({ doc: vi.fn(() => ({ get: vi.fn().mockResolvedValue(getSnap) })) })), runTransaction: vi.fn(async (cb) => cb({ get: vi.fn().mockResolvedValue(getSnap), update: updateMock, set: vi.fn() })) });
       const res = await POST(makeReq({ paymentId: 'pay-valid' }));
       expect(res.status).toBe(200);
       expect((await res.json()).message).toContain('결제 검증 및 요금제 적용 완료');
@@ -173,7 +162,6 @@ describe('POST /api/portone/verify', () => {
     const getSnap = { exists: true, data: () => ({ status: 'PENDING', amount: 100000, company_code: 'COMP-A', uid: 'user-1', amount_source: 'server', planId: 'BUSINESS', billingCycle: 'MONTHLY' }) };
     const runTransaction = vi.fn(async (cb) => cb({ get: vi.fn().mockResolvedValue(getSnap), update: vi.fn(), set: vi.fn() }));
     mocks.getAdminDb.mockReturnValue({ collection: vi.fn(() => ({ doc: vi.fn(() => ({ get: vi.fn().mockResolvedValue(getSnap) })) })), runTransaction });
-
     const res = await POST(makeReq({ paymentId: 'pay-all-valid' }));
     expect(res.status).toBe(200);
     expect((await res.json()).message).toContain('결제 검증 및 요금제 적용 완료');
@@ -186,10 +174,19 @@ describe('POST /api/portone/verify', () => {
     const getSnap = { exists: true, data: () => ({ status: 'PENDING', amount: 100000, company_code: 'COMP-A', uid: 'user-1', amount_source: 'server', planId: 'BUSINESS', billingCycle: 'MONTHLY' }) };
     const runTransaction = vi.fn(async (cb) => cb({ get: vi.fn().mockResolvedValue(getSnap), update: vi.fn(), set: vi.fn() }));
     mocks.getAdminDb.mockReturnValue({ collection: vi.fn(() => ({ doc: vi.fn(() => ({ get: vi.fn().mockResolvedValue(getSnap) })) })), runTransaction });
-
     const res = await POST(makeReq({ paymentId: 'pay-no-store-env' }));
     expect(res.status).toBe(200);
     expect((await res.json()).message).toContain('결제 검증 및 요금제 적용 완료');
     expect(runTransaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('records purchased_modules in payments set argument with sorted allowed modules', async () => {
+    mockPaid(50000);
+    const getSnap = { exists: true, data: () => ({ status: 'PENDING', amount: 50000, company_code: 'COMP-A', uid: 'user-1', amount_source: 'server', planId: 'CUSTOM_MODULES', billingCycle: 'MONTHLY', selectedModules: { sales: true, core: true, unknown_module: true, hr: false } }) };
+    const setMock = vi.fn();
+    mocks.getAdminDb.mockReturnValue({ collection: vi.fn(() => ({ doc: vi.fn(() => ({ get: vi.fn().mockResolvedValue(getSnap) })) })), runTransaction: vi.fn(async (cb) => cb({ get: vi.fn().mockResolvedValue(getSnap), update: vi.fn(), set: setMock })) });
+    const res = await POST(makeReq({ paymentId: 'pay-modules' }));
+    expect(res.status).toBe(200);
+    expect(setMock).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ payment_id: 'pay-modules', purchased_modules: ['core', 'sales'] }));
   });
 });

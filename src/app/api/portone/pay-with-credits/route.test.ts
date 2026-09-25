@@ -8,17 +8,10 @@ vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
 import { POST } from './route';
 
 describe('POST /api/portone/pay-with-credits', () => {
-  let createdKeys: Set<string>;
-  let mockTx: { get: any; set: any };
-  let runTransactionMock: any;
-  let mockLockCreate: any;
-  let mockLockDelete: any;
+  let createdKeys: Set<string>, mockTx: { get: any; set: any }, runTransactionMock: any, mockLockCreate: any, mockLockDelete: any;
 
   const postReq = (body: any) =>
-    POST(new NextRequest('http://localhost/api/portone/pay-with-credits', {
-      method: 'POST',
-      body: JSON.stringify(body),
-    }));
+    POST(new NextRequest('http://localhost/api/portone/pay-with-credits', { method: 'POST', body: JSON.stringify(body) }));
 
   const setCreditsMock = (comp: number, user = 0, extra: Record<string, any> = {}) => {
     mockTx.get.mockImplementation(async (ref: any) => ({
@@ -38,21 +31,15 @@ describe('POST /api/portone/pay-with-credits', () => {
       return { writeTime: new Date() };
     });
     mockLockDelete = vi.fn(async (id: string) => { createdKeys.delete(id); return { writeTime: new Date() }; });
-
     mocks.verifyUser.mockResolvedValue({ uid: 'dummy-uid-1', userData: { company_code: 'dummy-comp-1', role: 'master' } });
     setCreditsMock(50000, 50000);
-
     mocks.getAdminDb.mockReturnValue({
       collection: vi.fn((colName: string) => ({
         doc: vi.fn((docId?: string) => {
           const actualId = docId || `auto-id-${Math.random()}`;
           const docRef = { id: actualId, path: `${colName}/${actualId}` };
           if (colName === 'IdempotencyKeys') {
-            return {
-              ...docRef,
-              create: vi.fn(async () => mockLockCreate(actualId)),
-              delete: vi.fn(async () => mockLockDelete(actualId)),
-            };
+            return { ...docRef, create: vi.fn(async () => mockLockCreate(actualId)), delete: vi.fn(async () => mockLockDelete(actualId)) };
           }
           return docRef;
         }),
@@ -178,7 +165,6 @@ describe('POST /api/portone/pay-with-credits', () => {
     const res1 = await postReq(payload);
     expect(res1.status).toBeGreaterThanOrEqual(500);
     expect(mockLockDelete).toHaveBeenCalledTimes(0);
-
     const res2 = await postReq(payload);
     expect(res2.status).toBe(200);
     expect((await res2.json()).message).toBe('Already processed');
@@ -192,8 +178,20 @@ describe('POST /api/portone/pay-with-credits', () => {
     }));
     const res = await postReq({ selectedModules: { core: true }, idempotencyKey: 'k-user-credit-bypass-attempt' });
     expect(res.status).toBe(400);
-    const json = await res.json();
-    expect(json.error).toContain('부족합니다');
+    expect((await res.json()).error).toContain('부족합니다');
     expect(mockTx.set).toHaveBeenCalledTimes(0);
+  });
+
+  it('15. payments 문서에 purchased_modules(정렬), provider("credits"), 동일한 payment_id/paymentId 가 기록된다', async () => {
+    setCreditsMock(100000, 100000);
+    const res = await postReq({ selectedModules: { sales: true, core: true, scm: false }, idempotencyKey: 'k-purchased-modules' });
+    expect(res.status).toBe(200);
+    const paymentSetCall = mockTx.set.mock.calls.find((call: any[]) => call[1]?.provider === 'credits');
+    expect(paymentSetCall).toBeDefined();
+    const payload = paymentSetCall![1];
+    expect(payload.purchased_modules).toEqual(['core', 'sales']);
+    expect(payload.provider).toBe('credits');
+    expect(payload.payment_id).toBe(payload.paymentId);
+    expect(payload.payment_id.startsWith('CREDIT_')).toBe(true);
   });
 });

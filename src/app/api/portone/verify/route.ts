@@ -5,6 +5,7 @@ import { PendingPaymentData } from '@/types/payment';
 import { checkRateLimit } from '@/lib/rateLimit';
 import { verifyUser } from '@/lib/api-auth';
 import { kstEndOfDayAfter } from '@/lib/kst';
+import { toPurchasedModules } from '@/lib/billing/purchasedModules';
 
 export async function POST(request: NextRequest) {
   try {
@@ -68,10 +69,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (pendingData?.type === 'ai_token_purchase') {
-      return NextResponse.json(
-        { error: '토큰 구매 결제는 이 경로로 확정할 수 없습니다.' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: '토큰 구매 결제는 이 경로로 확정할 수 없습니다.' }, { status: 400 });
     }
 
     if (pendingData?.status === 'SUCCESS') {
@@ -105,10 +103,7 @@ export async function POST(request: NextRequest) {
     if (uid) {
       const rateLimit = await checkRateLimit(`portone_verify_${uid}`, 10, 3600);
       if (!rateLimit.success) {
-        return NextResponse.json(
-          { error: '요청이 너무 많습니다. 잠시 후 다시 시도해주세요.' },
-          { status: 429 }
-        );
+        return NextResponse.json({ error: '요청이 너무 많습니다. 잠시 후 다시 시도해주세요.' }, { status: 429 });
       }
     }
 
@@ -174,6 +169,7 @@ export async function POST(request: NextRequest) {
         company_code: company_code,
         amount: amountPaid,
         plan_type: newPlanType,
+        purchased_modules: toPurchasedModules(pDoc.data()?.selectedModules ?? selectedModules),
         billing_cycle: 'MONTHLY',
         status: "success",
         provider: "portone_v2",
