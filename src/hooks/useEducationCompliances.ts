@@ -1,6 +1,6 @@
- "use client";
+"use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useCoinConfirm } from "@/contexts/CoinConfirmContext";
 
 export interface Employee {
@@ -10,10 +10,48 @@ export interface Employee {
   safety_training_completed: boolean; // 안전교육 완료 여부
 }
 
+export interface EducationRecord {
+  id: string;
+  type: string;
+  status: string;
+  employee_id?: string;
+  file_hash?: string;
+  ocr_parsed_data?: {
+    completion_date?: string;
+    course_name?: string;
+    student_name?: string;
+    [key: string]: unknown;
+  } | null;
+  created_at: string;
+}
+
+export interface EducationStats {
+  totalCount: number;
+  pendingReviewCount: number;
+  completedCount: number;
+}
+
+async function readFileAsBase64(file: File): Promise<string> {
+  const buffer = await file.arrayBuffer();
+  let binary = '';
+  const bytes = new Uint8Array(buffer);
+  const len = bytes.byteLength;
+  for (let i = 0; i < len; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return window.btoa(binary);
+}
+
 export function useEducationCompliances(employeeCount: number, employees: Employee[]) {
   const { requestPayment } = useCoinConfirm();
   const [requiredCourses, setRequiredCourses] = useState<string[]>([]);
   const [safetyAlerts, setSafetyAlerts] = useState<string[]>([]);
+  const [records, setRecords] = useState<EducationRecord[]>([]);
+  const [stats, setStats] = useState<EducationStats>({
+    totalCount: 0,
+    pendingReviewCount: 0,
+    completedCount: 0,
+  });
 
   // ① 상시근로자 수(5인, 10인, 50인 등) 변동 감지 및 법정의무교육 매핑
   useEffect(() => {
@@ -60,24 +98,42 @@ export function useEducationCompliances(employeeCount: number, employees: Employ
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
+  const loadEducationRecords = useCallback(async () => {
+    try {
+      const response = await fetch("/api/hr/education");
+      if (response.ok) {
+        const data = await response.json();
+        setRecords(data.records || []);
+        if (data.stats) setStats(data.stats);
+      }
+    } catch (err) {
+      console.error("Failed to load education records:", err);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadEducationRecords();
+  }, [loadEducationRecords]);
+
   // 신입사원 법정의무교육 예약 API 통신
   const registerNewHireEducation = async (payload: any) => {
     setIsSubmitting(true);
     setError(null);
     try {
-      const response = await fetch("/api/proxy/hr", {
+      const response = await fetch("/api/hr/education", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "REGISTER_NEW_HIRE_EDUCATION",
           payload: {
-            employee_id: payload.employeeId,
-            duty_assignment_date: payload.dutyAssignmentDate || new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
-          }
+            employee_id: payload.employeeId || payload.employee_id,
+            duty_assignment_date: payload.dutyAssignmentDate || payload.duty_assignment_date || new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+          },
         }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Failed to register education");
+      await loadEducationRecords();
       return data;
     } catch (err: any) {
       setError(err.message);
@@ -87,7 +143,7 @@ export function useEducationCompliances(employeeCount: number, employees: Employ
     }
   };
 
-  // OCR 외부 수료증 검증 API 통신 (2MB 파일크기 업로드 제한 포함)
+  // 수료증 검증 API 통신 (서버가 실제 바이트 SHA-256 계산 & PENDING_REVIEW 등록)
   const validateOcrCertificate = async (file: File) => {
     if (file.size > 2 * 1024 * 1024) {
       throw new Error("Payload Too Large: 업로드 파일 크기는 최대 2MB 이하로 제한됩니다.");
@@ -99,8 +155,8 @@ export function useEducationCompliances(employeeCount: number, employees: Employ
     setIsSubmitting(true);
     setError(null);
     try {
-      const fileHash = "MOCK_HASH_" + Math.random().toString(36).substring(2, 10).toUpperCase();
-      const response = await fetch("/api/proxy/hr", {
+      const base64Data = await readFileAsBase64(file);
+      const response = await fetch("/api/hr/education", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -110,15 +166,17 @@ export function useEducationCompliances(employeeCount: number, employees: Employ
               completion_date: new Date().toISOString().slice(0, 10),
               course_name: "채용 시 안전보건교육",
               course_version: "2026_V1",
-              student_name: "신규 입사자"
+              student_name: "신규 입사자",
+              fileName: file.name,
             },
-            fileHash
-          }
+            fileBase64: base64Data,
+          },
         }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Failed to validate OCR certificate");
-      return data.success;
+      await loadEducationRecords();
+      return true;
     } catch (err: any) {
       setError(err.message);
       throw err;
@@ -130,10 +188,12 @@ export function useEducationCompliances(employeeCount: number, employees: Employ
   return {
     requiredCourses,
     safetyAlerts,
+    records,
+    stats,
+    loadEducationRecords,
     registerNewHireEducation,
     validateOcrCertificate,
     isSubmitting,
-    error
+    error,
   };
 }
-

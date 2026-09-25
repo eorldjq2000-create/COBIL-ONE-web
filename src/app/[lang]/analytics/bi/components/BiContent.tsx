@@ -1,26 +1,93 @@
 "use client";
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { TrendingUp, BarChart3, BellRing, ShoppingCart } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { calculateAbcClassification, ProductSalesMargin } from '@/lib/analytics/abcEngine';
+import { calculateAbcClassification } from '@/lib/analytics/abcEngine';
 import { calculateAiMrpDemand } from '@/lib/analytics/aiMrpEngine';
 import { toast } from 'sonner';
 
+interface ProductMarginItem {
+  product_id: string;
+  product_name: string;
+  sales_amount: number;
+  total_qty: number;
+  cost_amount: number | null;
+  margin_amount: number | null;
+  margin_rate: number | null;
+}
+
 export default function BiContent() {
   const { t } = useLanguage();
+  const [productList, setProductList] = useState<ProductMarginItem[]>([]);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isDispatching, setIsDispatching] = useState<boolean>(false);
 
-  // 샘플 제품 마진 데이터
-  const sampleProducts: ProductSalesMargin[] = [
-    { product_id: 'PRD-001', product_name: '고성능 서보모터', sales_amount: 150000000, cost_amount: 90000000, margin_amount: 60000000, margin_rate: 40 },
-    { product_id: 'PRD-002', product_name: '산업용 제어기 PCB', sales_amount: 35000000, cost_amount: 21000000, margin_amount: 14000000, margin_rate: 40 },
-    { product_id: 'PRD-003', product_name: '보조 연결 케이블', sales_amount: 8000000, cost_amount: 6000000, margin_amount: 2000000, margin_rate: 25 },
-  ];
+  useEffect(() => {
+    async function loadBiData() {
+      try {
+        setIsLoading(true);
+        const res = await fetch('/api/analytics/bi');
+        if (res.ok) {
+          const json = await res.json();
+          setProductList(json.products || []);
+        }
+      } catch (err) {
+        console.error('Failed to load BI analytics:', err);
+      } finally {
+        setIsLoading(false);
+      }
+    }
+    loadBiData();
+  }, []);
 
-  const abcResults = calculateAbcClassification(sampleProducts);
+  // 상위 매출 품목 또는 첫 번째 품목 기반으로 MRP 소요량 산출 (기본값 fallback)
+  const topProduct = productList[0];
+  const mrpTargetCode = topProduct ? topProduct.product_id : 'RAW-ALU-01';
+  const mrpTargetName = topProduct ? topProduct.product_name : '알루미늄 6061 가공재';
+  const mrpTargetQty = topProduct ? topProduct.total_qty : 500;
 
-  // 샘플 AI MRP 자재 소요량
-  const mrpForecast = calculateAiMrpDemand('RAW-ALU-01', '알루미늄 6061 가공재', 500, 400, 1.2, 200, 100, 7);
+  const mrpForecast = calculateAiMrpDemand(mrpTargetCode, mrpTargetName, mrpTargetQty, 400, 1.2, 200, 100, 7);
+
+  // abcEngine 연산 입력 형식 호환 (null 마진율은 0으로 전달하여 순위 산출)
+  const abcCompatibleProducts = productList.map((p) => ({
+    product_id: p.product_id,
+    product_name: p.product_name,
+    sales_amount: p.sales_amount,
+    cost_amount: p.cost_amount ?? 0,
+    margin_amount: p.margin_amount ?? 0,
+    margin_rate: p.margin_rate ?? 0,
+  }));
+
+  const abcResults = calculateAbcClassification(abcCompatibleProducts);
+
+  const handleDispatchRecommendation = async () => {
+    try {
+      setIsDispatching(true);
+      const res = await fetch('/api/analytics/bi', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'DISPATCH_PURCHASE_RECOMMENDATION',
+          payload: {
+            itemCode: mrpForecast.item_code,
+            recommendedQty: mrpForecast.required_purchase_qty,
+            leadTimeDays: mrpForecast.lead_time_days,
+          },
+        }),
+      });
+
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.error || t('발주 추천 발송에 실패했습니다.'));
+      }
+      toast.success(json.message || t(`구매팀에 ${mrpForecast.required_purchase_qty} EA 발주 추천 푸시가 발송되었습니다.`));
+    } catch (err: any) {
+      toast.error(err.message);
+    } finally {
+      setIsDispatching(false);
+    }
+  };
 
   return (
     <div className="p-6 max-w-6xl mx-auto space-y-6 text-slate-800 dark:text-white text-xs">
@@ -30,58 +97,75 @@ export default function BiContent() {
             <TrendingUp className="w-5 h-5 text-indigo-500" />
             {t('Phase 9 BI 다차원 경영 분석 & AI MRP 발주 알림 대시보드')}
           </h2>
-          <p className="text-neutral-500 font-medium mt-0.5">제품 ABC 등급 마진 분류 & 계절성 AI MRP 발주 추천</p>
+          <p className="text-neutral-500 font-medium mt-0.5">{t('제품 ABC 등급 마진 분류 & 계절성 AI MRP 발주 추천')}</p>
         </div>
         <button
-          onClick={() => toast.success(`구매팀에 ${mrpForecast.required_purchase_qty} EA 발주 추천 푸시가 발송되었습니다.`)}
-          className="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl shadow-xs transition flex items-center gap-1.5"
+          onClick={handleDispatchRecommendation}
+          disabled={isDispatching}
+          className="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-bold rounded-xl shadow-xs transition flex items-center gap-1.5"
         >
-          <BellRing className="w-4 h-4" /> AI 권장 발주 푸시 발송
+          <BellRing className="w-4 h-4" /> {isDispatching ? t('발송 중...') : t('AI 권장 발주 푸시 발송')}
         </button>
       </div>
 
       {/* 1. ABC 등급 파레토 분석 */}
       <div className="bg-white dark:bg-neutral-900 p-5 rounded-2xl border border-neutral-200/70 dark:border-neutral-800 space-y-3 shadow-xs">
         <h3 className="font-bold text-sm flex items-center gap-1.5">
-          <BarChart3 className="w-4 h-4 text-purple-500" /> 제품 마진 기여도 ABC 등급 분류 (파레토 80/20)
+          <BarChart3 className="w-4 h-4 text-purple-500" /> {t('제품 마진 기여도 ABC 등급 분류 (파레토 80/20)')}
         </h3>
-        <div className="space-y-2">
-          {abcResults.map((item) => (
-            <div key={item.product_id} className="p-3.5 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl flex items-center justify-between">
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-neutral-900 dark:text-neutral-100">{item.product_name}</span>
-                  <span className={`px-2 py-0.5 font-bold rounded text-[10px] ${
-                    item.abc_class === 'A' ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300' :
-                    item.abc_class === 'B' ? 'bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300' : 'bg-neutral-200 text-neutral-700'
-                  }`}>
-                    {item.abc_class} 등급 ({item.cumulative_sales_ratio}% 누적)
+
+        {isLoading ? (
+          <div className="p-6 text-center text-neutral-400">{t('최근 90일 수주 데이터 분석 중...')}</div>
+        ) : productList.length === 0 ? (
+          <div className="p-6 text-center text-neutral-500 font-medium bg-neutral-50 dark:bg-neutral-800/40 rounded-xl">
+            {t('최근 90일 수주가 없습니다')}
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {abcResults.map((item) => {
+              const originalProduct = productList.find((p) => p.product_id === item.product_id);
+              const marginRateDisplay = originalProduct && originalProduct.margin_rate !== null
+                ? `${originalProduct.margin_rate}%`
+                : '-';
+
+              return (
+                <div key={item.product_id} className="p-3.5 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-neutral-900 dark:text-neutral-100">{item.product_name}</span>
+                      <span className={`px-2 py-0.5 font-bold rounded text-[10px] ${
+                        item.abc_class === 'A' ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300' :
+                        item.abc_class === 'B' ? 'bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300' : 'bg-neutral-200 text-neutral-700'
+                      }`}>
+                        {item.abc_class} {t('등급')} ({item.cumulative_sales_ratio}% {t('누적')})
+                      </span>
+                    </div>
+                    <p className="text-neutral-500">{t('마진율')}: {marginRateDisplay}</p>
+                  </div>
+                  <span className="font-bold font-mono text-sm text-emerald-600 dark:text-emerald-400">
+                    {item.sales_amount.toLocaleString()} {t('원')}
                   </span>
                 </div>
-                <p className="text-neutral-500">마진율: {item.margin_rate}%</p>
-              </div>
-              <span className="font-bold font-mono text-sm text-emerald-600 dark:text-emerald-400">
-                {item.sales_amount.toLocaleString()} 원
-              </span>
-            </div>
-          ))}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* 2. AI 수요예측 & MRP 소요량 권장 카드 */}
       <div className="bg-white dark:bg-neutral-900 p-5 rounded-2xl border border-neutral-200/70 dark:border-neutral-800 space-y-3 shadow-xs">
         <h3 className="font-bold text-sm flex items-center gap-1.5 text-rose-600 dark:text-rose-400">
-          <ShoppingCart className="w-4 h-4" /> AI 계절성 수요예측 MRP 자재 소요량 추천
+          <ShoppingCart className="w-4 h-4" /> {t('AI 계절성 수요예측 MRP 자재 소요량 추천')}
         </h3>
         <div className="p-4 bg-rose-50/60 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/40 rounded-xl space-y-2">
           <div className="flex justify-between items-center font-bold">
             <span>{mrpForecast.item_name} ({mrpForecast.item_code})</span>
             <span className="text-rose-600 dark:text-rose-400 font-mono text-sm">
-              부족 필요량: +{mrpForecast.required_purchase_qty.toLocaleString()} EA (리드타임 {mrpForecast.lead_time_days}일)
+              {t('부족 필요량')}: +{mrpForecast.required_purchase_qty.toLocaleString()} EA ({t('리드타임')} {mrpForecast.lead_time_days}{t('일')})
             </span>
           </div>
           <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
-            * 수주 500개 + AI 계절 예측 480개 - (가용재고 200개 + 기발주 100개) = 총 680개 필요 구매량 자동 연산
+            * {t('수주')} {mrpTargetQty}{t('개')} + {t('AI 계절 예측')} 480{t('개')} - ({t('가용재고')} 200{t('개')} + {t('기발주')} 100{t('개')}) = {t('총')} {mrpForecast.required_purchase_qty}{t('개 필요 구매량 자동 연산')}
           </p>
         </div>
       </div>

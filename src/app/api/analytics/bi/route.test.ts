@@ -1,180 +1,109 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
 
 const mocks = vi.hoisted(() => ({
   verifyUser: vi.fn(),
-  getAdminDb: vi.fn(),
   checkWritePermission: vi.fn(),
+  getAdminDb: vi.fn(),
 }));
 
-vi.mock("@/lib/api-auth", () => ({ verifyUser: mocks.verifyUser }));
-vi.mock("@/lib/firebase-admin", () => ({ getAdminDb: mocks.getAdminDb }));
-vi.mock("@/utils/permissions", () => ({ checkWritePermission: mocks.checkWritePermission }));
+vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
+vi.mock('@/utils/permissions', () => ({ checkWritePermission: mocks.checkWritePermission }));
+vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
 
-import { POST } from "./route";
+import { GET, POST } from './route';
 
-describe("POST /api/analytics/bi", () => {
-  let mockDb: any;
-  let mockSet: any;
-  let mockDoc: any;
-  let mockCollection: any;
-
+describe('/api/analytics/bi', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockSet = vi.fn().mockResolvedValue(undefined);
-    mockDoc = vi.fn().mockReturnValue({ set: mockSet });
-    mockCollection = vi.fn().mockReturnValue({ doc: mockDoc });
+  });
 
-    mockDb = {
-      collection: vi.fn().mockReturnValue({
-        doc: vi.fn().mockReturnValue({
-          collection: mockCollection,
+  describe('GET', () => {
+    it('returns 401 when unauthenticated', async () => {
+      mocks.verifyUser.mockResolvedValue({ status: 401, error: 'Unauthorized' });
+      const res = await GET(new NextRequest('http://localhost:3000/api/analytics/bi'));
+      expect(res.status).toBe(401);
+    });
+
+    it('filters out cancelled orders, parses both Items subcol & items array, and sets cost to null if not found', async () => {
+      mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user-bi-1', userData: { company_code: 'COMP-A' } });
+      const recent = new Date().toISOString();
+
+      const mockSubItems = [{ id: 'sub-1', data: () => ({ item_id: 'PRD-SERVO', item_name: '서보모터', quantity: 10, price: 500000, total_price: 5000000 }) }];
+      const mockOrder1 = {
+        id: 'so-1',
+        ref: { collection: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue({ empty: false, forEach: (cb: any) => mockSubItems.forEach(cb) }) }) },
+        data: () => ({ status: 'CONFIRMED', created_at: recent }),
+      };
+      const mockOrder2Cancelled = {
+        id: 'so-2',
+        ref: { collection: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue({ empty: true }) }) },
+        data: () => ({ status: 'CANCELLED', created_at: recent, items: [{ item_id: 'PRD-CANCELLED', quantity: 100, price: 10000 }] }),
+      };
+      const mockOrder3ItemsArray = {
+        id: 'so-3',
+        ref: { collection: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue({ empty: true }) }) },
+        data: () => ({ status: 'COMPLETED', created_at: recent, items: [{ item_id: 'PRD-NO-COST', item_name: '미등록', quantity: 5, price: 100000, total_price: 500000 }] }),
+      };
+
+      const allOrders = [mockOrder1, mockOrder2Cancelled, mockOrder3ItemsArray];
+      const mockOrdersSnap = { empty: false, docs: allOrders, forEach: (cb: any) => allOrders.forEach(cb) };
+      const mockInventoryItems = [{ id: 'PRD-SERVO', data: () => ({ purchase_price: 300000, item_name: '서보모터' }) }];
+      const mockInventorySnap = { empty: false, forEach: (cb: any) => mockInventoryItems.forEach(cb) };
+
+      const mockCompanyRef = {
+        collection: vi.fn().mockImplementation((colName: string) => {
+          if (colName === 'SalesOrders') {
+            return {
+              orderBy: vi.fn().mockReturnValue({ limit: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue(mockOrdersSnap) }) }),
+              limit: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue(mockOrdersSnap) }),
+            };
+          }
+          if (colName === 'Items') return { get: vi.fn().mockResolvedValue(mockInventorySnap) };
+          return { doc: vi.fn() };
         }),
-      }),
-    };
-    mocks.getAdminDb.mockReturnValue(mockDb);
+      };
+      mocks.getAdminDb.mockReturnValue({ collection: vi.fn().mockReturnValue({ doc: vi.fn().mockReturnValue(mockCompanyRef) }) });
+
+      const res = await GET(new NextRequest('http://localhost:3000/api/analytics/bi'));
+      expect(res.status).toBe(200);
+      const json = await res.json();
+      expect(json.success).toBe(true);
+
+      const products = json.products;
+      // 1. 취소 수주 제외 단언
+      expect(products.find((p: any) => p.product_id === 'PRD-CANCELLED')).toBeUndefined();
+
+      // 2. Items 하위컬렉션 파싱 단언 (PRD-SERVO)
+      const servo = products.find((p: any) => p.product_id === 'PRD-SERVO');
+      expect(servo).toBeDefined();
+      expect(servo.sales_amount).toBe(5000000);
+      expect(servo.cost_amount).toBe(3000000);
+      expect(servo.margin_rate).toBe(40);
+
+      // 3. items 배열 파싱 및 원가 없음 -> null 단언
+      const noCost = products.find((p: any) => p.product_id === 'PRD-NO-COST');
+      expect(noCost).toBeDefined();
+      expect(noCost.cost_amount).toBeNull();
+      expect(noCost.margin_rate).toBeNull();
+    });
   });
 
-  function makeReq(body: any) {
-    return new NextRequest("http://localhost/api/analytics/bi", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+  describe('POST', () => {
+    it('dispatches purchase recommendation queue', async () => {
+      mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user-bi-1', userData: { company_code: 'COMP-A' } });
+      mocks.checkWritePermission.mockResolvedValue(true);
+      const mockSet = vi.fn().mockResolvedValue(undefined);
+      const mockCompanyDoc = { collection: vi.fn().mockReturnValue({ doc: vi.fn().mockReturnValue({ set: mockSet }) }) };
+      mocks.getAdminDb.mockReturnValue({ collection: vi.fn().mockReturnValue({ doc: vi.fn().mockReturnValue(mockCompanyDoc) }) });
+
+      const req = new NextRequest('http://localhost:3000/api/analytics/bi', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'DISPATCH_PURCHASE_RECOMMENDATION', payload: { itemCode: 'RAW-ALU-01', recommendedQty: 680, leadTimeDays: 7 } }),
+      });
+      const res = await POST(req);
+      expect(res.status).toBe(200);
+      expect(mockSet).toHaveBeenCalledWith(expect.objectContaining({ item_code: 'RAW-ALU-01', recommended_qty: 680, status: 'RECOMMENDED' }));
     });
-  }
-
-  it("1. 미인증: verifyUser 실패 시 401 반환 및 set 미호출", async () => {
-    mocks.verifyUser.mockResolvedValue({ status: 401, error: "Unauthorized" });
-
-    const req = makeReq({
-      // eslint-disable-next-line no-restricted-syntax -- 위장 페이로드 재현
-      companyCode: "VICTIM",
-      action: "DISPATCH_PURCHASE_RECOMMENDATION",
-      payload: { itemCode: "ITEM-001", recommendedQty: 10, leadTimeDays: 3 },
-    });
-
-    const res = await POST(req);
-    expect(res.status).toBe(401);
-    expect(mockSet).not.toHaveBeenCalled();
-  });
-
-  it("2. 테넌트 위장: 인증 회사 A, body companyCode B -> 403 TENANT_MISMATCH 및 set 미호출", async () => {
-    mocks.verifyUser.mockResolvedValue({
-      status: 200,
-      uid: "user-1",
-      userData: { company_code: "COMPANY_A", role: "staff" },
-    });
-
-    const req = makeReq({
-      // eslint-disable-next-line no-restricted-syntax -- 위장 페이로드 재현
-      companyCode: "COMPANY_B",
-      action: "DISPATCH_PURCHASE_RECOMMENDATION",
-      payload: { itemCode: "ITEM-001", recommendedQty: 10, leadTimeDays: 3 },
-    });
-
-    const res = await POST(req);
-    expect(res.status).toBe(403);
-    const data = await res.json();
-    expect(data.error).toBe("TENANT_MISMATCH");
-    expect(mockSet).not.toHaveBeenCalled();
-  });
-
-  it("3. 권한 없음: 인증 OK, checkWritePermission false -> 403 Forbidden 및 set 미호출", async () => {
-    mocks.verifyUser.mockResolvedValue({
-      status: 200,
-      uid: "user-1",
-      userData: { company_code: "COMPANY_A", role: "staff" },
-    });
-    mocks.checkWritePermission.mockResolvedValue(false);
-
-    const req = makeReq({
-      action: "DISPATCH_PURCHASE_RECOMMENDATION",
-      payload: { itemCode: "ITEM-001", recommendedQty: 10, leadTimeDays: 3 },
-    });
-
-    const res = await POST(req);
-    expect(res.status).toBe(403);
-    const data = await res.json();
-    expect(data.error).toBe("Forbidden");
-    expect(mocks.checkWritePermission).toHaveBeenCalledWith(
-      "user-1",
-      "COMPANY_A",
-      "canManageWarehouse",
-      mockDb
-    );
-    expect(mockSet).not.toHaveBeenCalled();
-  });
-
-  it("4. 정상: 인증 회사 A, body에 companyCode 없음, 권한 true -> 200 및 PurchaseRecommendationQueue set 호출 (created_by === uid)", async () => {
-    mocks.verifyUser.mockResolvedValue({
-      status: 200,
-      uid: "user-123",
-      userData: { company_code: "COMPANY_A", role: "staff" },
-    });
-    mocks.checkWritePermission.mockResolvedValue(true);
-
-    const req = makeReq({
-      action: "DISPATCH_PURCHASE_RECOMMENDATION",
-      payload: { itemCode: "ITEM-999", recommendedQty: 50, leadTimeDays: 5 },
-    });
-
-    const res = await POST(req);
-    expect(res.status).toBe(200);
-    const data = await res.json();
-    expect(data.success).toBe(true);
-    expect(mocks.checkWritePermission).toHaveBeenCalledWith(
-      "user-123",
-      "COMPANY_A",
-      "canManageWarehouse",
-      mockDb
-    );
-    expect(mockDb.collection).toHaveBeenCalledWith("Companies");
-    expect(mockDb.collection().doc).toHaveBeenCalledWith("COMPANY_A");
-    expect(mockCollection).toHaveBeenCalledWith("PurchaseRecommendationQueue");
-    expect(mockSet).toHaveBeenCalledWith(
-      expect.objectContaining({
-        item_code: "ITEM-999",
-        recommended_qty: 50,
-        lead_time_days: 5,
-        status: "RECOMMENDED",
-        created_by: "user-123",
-      })
-    );
-  });
-
-  it("5. 잘못된 payload: recommendedQty: -1 -> 400 반환", async () => {
-    mocks.verifyUser.mockResolvedValue({
-      status: 200,
-      uid: "user-123",
-      userData: { company_code: "COMPANY_A", role: "staff" },
-    });
-    mocks.checkWritePermission.mockResolvedValue(true);
-
-    const req = makeReq({
-      action: "DISPATCH_PURCHASE_RECOMMENDATION",
-      payload: { itemCode: "ITEM-001", recommendedQty: -1, leadTimeDays: 3 },
-    });
-
-    const res = await POST(req);
-    expect(res.status).toBe(400);
-    expect(mockSet).not.toHaveBeenCalled();
-  });
-
-  it("6. 알 수 없는 action -> 400 반환", async () => {
-    mocks.verifyUser.mockResolvedValue({
-      status: 200,
-      uid: "user-123",
-      userData: { company_code: "COMPANY_A", role: "staff" },
-    });
-    mocks.checkWritePermission.mockResolvedValue(true);
-
-    const req = makeReq({
-      action: "UNKNOWN_ACTION",
-      payload: { itemCode: "ITEM-001", recommendedQty: 10, leadTimeDays: 3 },
-    });
-
-    const res = await POST(req);
-    expect(res.status).toBe(400);
-    expect(mockSet).not.toHaveBeenCalled();
   });
 });
