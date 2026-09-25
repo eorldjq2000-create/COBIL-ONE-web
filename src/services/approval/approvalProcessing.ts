@@ -239,7 +239,7 @@ export async function processApprovalRequest(
 
     if (action === 'RESERVE') {
       const myStepIdx = line.findIndex((s: any, idx: number) => idx > currentIndex && s.uid === approverUid);
-      if (myStepIdx === -1) throw new Error('결재 예약 대상이 아닙니다.');
+      if (myStepIdx === -1) throw Object.assign(new Error('결재 예약 대상이 아닙니다.'), { status: 400 });
       line[myStepIdx].is_auto_approved = true;
       t.update(docRef, {
         approval_line: line,
@@ -441,7 +441,7 @@ export async function processApprovalRequest(
   });
 
   for (const p of posted) {
-    notifyBudgetCrossing({
+    await notifyBudgetCrossing({
       db,
       company_code,
       department_id: p.department_id,

@@ -15,10 +15,13 @@ interface BudgetModalProps {
   isSubmitting: boolean;
 }
 
-function parseAccountLimits(accounts?: Array<{ code: string; limit?: { amount: number; period: 'MONTH' | 'YEAR'; block_from_pct?: number | null } | null }>) {
+function parseAccountLimits(accounts?: Array<{
+  code: string; controlled?: boolean;
+  limit?: { amount: number; period: 'MONTH' | 'YEAR'; block_from_pct?: number | null; inactive?: boolean } | null;
+}>) {
   if (!accounts) return [];
   return accounts
-    .filter(a => a.limit && a.limit.amount > 0)
+    .filter(a => a.controlled && a.limit && !a.limit.inactive && a.limit.amount > 0)
     .map(a => ({
       code: a.code,
       amount: a.limit!.amount,

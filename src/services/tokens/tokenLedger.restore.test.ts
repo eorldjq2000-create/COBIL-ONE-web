@@ -90,6 +90,16 @@ describe('tokenLedger.restore & grant', () => {
       expect(db.dump().size).toBe(dumpBefore);
     });
 
+    it('원 원장 REFUNDED → 쓰기 0', async () => {
+      db._setDoc(`Companies/${cc}/CoinTransactions/tx_already_refunded`, {
+        type: 'USAGE', amount: -10, status: 'REFUNDED', description: 'OCR',
+      });
+      const dumpBefore = db.dump().size;
+      const res = await restoreTokens(db, cc, 'tx_already_refunded', { description: '중복 환불' });
+      expect(res.restored).toBe(0);
+      expect(db.dump().size).toBe(dumpBefore);
+    });
+
     it('creates RESTORE bonus lot when legacy ledger (empty allocations) is refunded on migrated company', async () => {
       db._setDoc(`Companies/${cc}/CoinTransactions/tx_legacy`, {
         type: 'USAGE', amount: -30, status: 'PROCESSING', description: '이관 전 OCR',

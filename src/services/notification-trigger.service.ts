@@ -45,6 +45,7 @@ export class NotificationTriggerService {
     const notifData: Record<string, any> = {
       title: payload.title,
       message: payload.message,
+      body: payload.message,
       type: payload.type,
       company_code,
       is_read: false,

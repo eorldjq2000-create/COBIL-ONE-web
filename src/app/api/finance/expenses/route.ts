@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
     const expResult = await FinanceService.createExpense(company_code, result.data, uid);
 
     if (expResult.posting) {
-      notifyBudgetCrossing({
+      await notifyBudgetCrossing({
         db: adminDb,
         company_code,
         department_id: expResult.posting.department_id,
@@ -87,6 +87,12 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ success: true });
   } catch (error: any) {
     console.error('API /finance/expenses DELETE error:', error);
+    if (error.code === 'EXPENSE_HAS_APPROVAL') {
+      return NextResponse.json({
+        error: '결재를 통해 생성된 지출은 삭제할 수 없습니다. 결재 문서에서 처리하세요.',
+        code: error.code,
+      }, { status: 409 });
+    }
     if (error.statusCode === 404 || error.code === 'NOT_FOUND' || String(error).includes('Expense not found')) {
       return NextResponse.json({ error: 'Expense not found' }, { status: 404 });
     }

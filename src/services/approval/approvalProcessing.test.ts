@@ -1,9 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({
-  getAdminDb: vi.fn(),
-  resolveApproverAuth: vi.fn(),
-}));
+const mocks = vi.hoisted(() => ({ getAdminDb: vi.fn(), resolveApproverAuth: vi.fn() }));
 
 vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
 vi.mock('firebase-admin/firestore', () => ({
@@ -193,7 +190,10 @@ describe('services/approval/approvalProcessing', () => {
       const rejectCall = mockTx2.set.mock.calls.find((c: any[]) => c[0]._type === 'CardTransactions' && c[0].docId === 'card-tx-777');
       expect(rejectCall![1]).toMatchObject({ claimStatus: 'APPROVAL_NEEDED', claim_attempt: 1 });
     });
+
+    it('RESERVE 대상이 아니면 400 에러 던짐', async () => {
+      setupBasicMocks({ status: 'PENDING', current_step_index: 0, approval_line: [{ uid: 'other', status: 'PENDING' }] });
+      await expect(processApprovalRequest('COMP-A', 'Approvals', 'd1', 'not-in-line', 'RESERVE')).rejects.toMatchObject({ status: 400, message: '결재 예약 대상이 아닙니다.' });
+    });
   });
 });
-
-

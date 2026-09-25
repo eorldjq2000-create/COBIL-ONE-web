@@ -45,6 +45,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '부서를 찾을 수 없습니다', code: error.code || 'NOT_FOUND' }, { status: 404 });
     }
     if (status === 409) {
+      if (error.code === 'QUICK_EXPENSE_IN_PROGRESS') {
+        return NextResponse.json({ error: '이미 처리 중인 요청입니다. 잠시 후 다시 시도하세요.', code: error.code }, { status: 409 });
+      }
       return NextResponse.json({ error: '예산 한도가 초과되었습니다', code: error.code || 'CONFLICT' }, { status: 409 });
     }
     return NextResponse.json({ error: '간이지출 처리 중 오류가 발생했습니다.', code: error.code }, { status: 500 });

@@ -61,7 +61,7 @@ export async function readRestoreState(t: any, db: any, cc: string, ledgerId: st
 }
 
 export function writeRestore(t: any, db: any, rs: RestoreState, req: RestoreTokensRequest): { restored: number; ledgerId: string } {
-  if (rs.originalLedger && rs.originalLedger.status === 'FAILED') {
+  if (rs.originalLedger && (rs.originalLedger.status === 'FAILED' || rs.originalLedger.status === 'REFUNDED')) {
     return { restored: 0, ledgerId: '' };
   }
 

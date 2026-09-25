@@ -33,8 +33,10 @@ export async function processQuickExpense(
   approval_id?: string;
   budget?: any;
 }> {
-  const r2Domain = process.env.R2_PUBLIC_DOMAIN || process.env.NEXT_PUBLIC_R2_PUBLIC_URL || 'https://assets.cobil.kr';
-  if (!payload.receipt_url.startsWith(`${r2Domain}/uploads/${company_code}/`)) {
+  const allowedDomains = [process.env.R2_PUBLIC_DOMAIN, process.env.NEXT_PUBLIC_R2_PUBLIC_URL, 'https://assets.cobil.kr']
+    .filter((d): d is string => Boolean(d && typeof d === 'string' && d.trim()))
+    .map(d => d.trim().replace(/\/+$/, ''));
+  if (!allowedDomains.some(d => payload.receipt_url.startsWith(`${d}/uploads/${company_code}/`))) {
     const err: any = new Error('영수증 파일 주소가 올바르지 않습니다.');
     Object.assign(err, { status: 400, code: 'RECEIPT_INVALID' });
     throw err;
@@ -86,6 +88,19 @@ export async function processQuickExpense(
           return { duplicate: true, mode: 'APPROVAL', approval_id: data.approval_id };
         }
         if (data.status === 'PENDING') {
+          let createdMs = 0;
+          if (data.created_at?.toMillis) {
+            createdMs = data.created_at.toMillis();
+          } else if (data.created_at?.toDate) {
+            createdMs = data.created_at.toDate().getTime();
+          } else if (data.created_at) {
+            createdMs = new Date(data.created_at).getTime();
+          }
+          const isStale = Number.isFinite(createdMs) && createdMs > 0 && (Date.now() - createdMs) > 5 * 60 * 1000;
+          if (isStale) {
+            transaction.update(idempotencyRef, { created_at: FieldValue.serverTimestamp() });
+            return { mode: 'APPROVAL' as const };
+          }
           const err: any = new Error('간이지출 결재 요청이 이미 진행 중입니다.');
           Object.assign(err, { status: 409, code: 'QUICK_EXPENSE_IN_PROGRESS' });
           throw err;
@@ -142,7 +157,7 @@ export async function processQuickExpense(
 
   if (txResult.mode === 'DIRECT') {
     if (txResult.posting) {
-      notifyBudgetCrossing({
+      await notifyBudgetCrossing({
         db, company_code, department_id: txResult.posting.department_id,
         account_code: txResult.posting.account_code, date: txResult.posting.date, amount: txResult.posting.amount,
       }).catch(err => console.warn('[quickExpense direct] notify error:', err));
@@ -166,13 +181,15 @@ export async function processQuickExpense(
       uid,
       { alreadySpent: true }
     );
-    await idempotencyRef.update({
-      approval_id: appResult.id,
-      status: 'DONE',
-    });
   } catch (createErr: any) {
     await idempotencyRef.delete().catch(() => {});
     throw createErr;
+  }
+
+  try {
+    await idempotencyRef.update({ approval_id: appResult.id, status: 'DONE' });
+  } catch {
+    await idempotencyRef.update({ approval_id: appResult.id, status: 'DONE' });
   }
 
   return {

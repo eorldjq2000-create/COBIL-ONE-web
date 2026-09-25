@@ -81,12 +81,14 @@ describe('NotificationTriggerService', () => {
     expect(firstCallData).toEqual({
       title: '테스트 알림',
       message: '메시지 본문',
+      body: '메시지 본문',
       type: 'INFO',
       link: '/orders/123',
       company_code: 'COMP_A',
       is_read: false,
       created_at: 'MOCK_SERVER_TIMESTAMP',
     });
+    expect(firstCallData.body).toBe(firstCallData.message);
     expect(firstCallData.recipients).toBeUndefined();
   });
 

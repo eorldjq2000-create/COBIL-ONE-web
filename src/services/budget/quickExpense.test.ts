@@ -10,23 +10,13 @@ vi.mock('@/services/budget/expenseBudgetGate', () => ({
 }));
 
 describe('quickExpense', () => {
-  let mockDb: any;
-  let txOps: string[];
-  let txWrites: any[];
-  let counterData: Record<string, any>;
-  let idLogData: Record<string, any>;
-  let policyData: any;
-  let deletedKeys: string[];
+  let mockDb: any, txOps: string[], txWrites: any[], counterData: Record<string, any>, idLogData: Record<string, any>, policyData: any, deletedKeys: string[];
 
   beforeEach(() => {
     vi.clearAllMocks();
     delete process.env.R2_PUBLIC_DOMAIN;
     delete process.env.NEXT_PUBLIC_R2_PUBLIC_URL;
-    txOps = [];
-    txWrites = [];
-    counterData = {};
-    idLogData = {};
-    deletedKeys = [];
+    txOps = []; txWrites = []; counterData = {}; idLogData = {}; deletedKeys = [];
     policyData = { single_max: 50000, monthly_max: 300000 };
 
     mockDb = {
@@ -35,20 +25,10 @@ describe('quickExpense', () => {
           path: `Companies/COMP_A/${colName}/${docId || 'id'}`,
           collection: vi.fn((subCol: string) => ({
             doc: vi.fn((subId?: string) => ({
-              id: subId || 'sub-id',
-              path: `Companies/COMP_A/${subCol}/${subId || 'sub-id'}`,
-              get: vi.fn().mockResolvedValue(
-                subCol === 'Settings' ? { exists: true, data: () => ({ quick_expense: policyData }) } : { exists: false, data: () => ({}) }
-              ),
-              update: vi.fn(async (data: any) => {
-                const key = subId || 'sub-id';
-                idLogData[key] = { ...(idLogData[key] || {}), ...data };
-              }),
-              delete: vi.fn(async () => {
-                const key = subId || 'sub-id';
-                deletedKeys.push(key);
-                delete idLogData[key];
-              }),
+              id: subId || 'sub-id', path: `Companies/COMP_A/${subCol}/${subId || 'sub-id'}`,
+              get: vi.fn().mockResolvedValue(subCol === 'Settings' ? { exists: true, data: () => ({ quick_expense: policyData }) } : { exists: false, data: () => ({}) }),
+              update: vi.fn(async (data: any) => { idLogData[subId || 'sub-id'] = { ...(idLogData[subId || 'sub-id'] || {}), ...data }; }),
+              delete: vi.fn(async () => { deletedKeys.push(subId || 'sub-id'); delete idLogData[subId || 'sub-id']; }),
             })),
             get: vi.fn().mockResolvedValue({ docs: [{ id: 'dept-1' }] }),
           })),
@@ -60,24 +40,17 @@ describe('quickExpense', () => {
           get: vi.fn(async (ref: any) => {
             if (perTxWrites.length > 0) throw new Error('Transaction rule violation: GET after WRITE');
             txOps.push(`GET:${ref.path}`);
-            if (ref.path.includes('System_Idempotency_Logs')) {
-              const key = ref.path.split('/').pop();
-              return { exists: !!idLogData[key], data: () => idLogData[key] };
-            }
-            if (ref.path.includes('QuickExpenseCounters')) {
-              const key = ref.path.split('/').pop();
-              return { exists: !!counterData[key], data: () => counterData[key] };
-            }
+            if (ref.path.includes('System_Idempotency_Logs')) return { exists: !!idLogData[ref.path.split('/').pop()!], data: () => idLogData[ref.path.split('/').pop()!] };
+            if (ref.path.includes('QuickExpenseCounters')) return { exists: !!counterData[ref.path.split('/').pop()!], data: () => counterData[ref.path.split('/').pop()!] };
             return { exists: false, data: () => ({}) };
           }),
           set: vi.fn((ref: any, data: any) => {
-            txOps.push(`SET:${ref.path}`);
-            txWrites.push({ ref, data });
-            perTxWrites.push({ ref, data });
-            if (ref.path.includes('System_Idempotency_Logs')) {
-              const key = ref.path.split('/').pop();
-              idLogData[key] = { ...(idLogData[key] || {}), ...data };
-            }
+            txOps.push(`SET:${ref.path}`); txWrites.push({ ref, data }); perTxWrites.push({ ref, data });
+            if (ref.path.includes('System_Idempotency_Logs')) idLogData[ref.path.split('/').pop()!] = { ...(idLogData[ref.path.split('/').pop()!] || {}), ...data };
+          }),
+          update: vi.fn((ref: any, data: any) => {
+            txOps.push(`UPDATE:${ref.path}`); txWrites.push({ ref, data }); perTxWrites.push({ ref, data });
+            if (ref.path.includes('System_Idempotency_Logs')) idLogData[ref.path.split('/').pop()!] = { ...(idLogData[ref.path.split('/').pop()!] || {}), ...data };
           }),
         };
         return cb(perTx);
@@ -104,7 +77,7 @@ describe('quickExpense', () => {
     expect(res.mode).toBe('APPROVAL');
     expect(txWrites).toHaveLength(1);
     expect(txWrites[0].ref.path).toContain('System_Idempotency_Logs');
-    expect(createApprovalRequest).toHaveBeenCalledWith('COMP_A', expect.objectContaining({ amount: 60000 }), 'u1', { alreadySpent: true });
+    expect(createApprovalRequest).toHaveBeenCalledWith('COMP_A', expect.objectContaining({ amount: 60000, doc_type: '지출결의서' }), 'u1', { alreadySpent: true });
     expect(idLogData[`quick-${baseInput.idempotency_key}`]?.status).toBe('DONE');
   });
 
@@ -157,12 +130,29 @@ describe('quickExpense', () => {
     expect(createApprovalRequest).toHaveBeenCalledTimes(1);
   });
 
-  it('PENDING 기록 존재 시 409 QUICK_EXPENSE_IN_PROGRESS 및 기안 0회·쓰기 0회', async () => {
-    idLogData[`quick-${baseInput.idempotency_key}`] = { mode: 'APPROVAL', status: 'PENDING' };
+  it('같은 키 두 번 DIRECT → duplicate true·두 번째 쓰기 0회', async () => {
+    const res1 = await processQuickExpense(mockDb, 'COMP_A', 'u1', { dept_ids: ['dept-1'] }, baseInput);
+    expect(res1.mode).toBe('DIRECT');
+    const wCount = txWrites.length;
+    const res2 = await processQuickExpense(mockDb, 'COMP_A', 'u1', { dept_ids: ['dept-1'] }, baseInput);
+    expect(res2.duplicate).toBe(true);
+    expect(txWrites.length).toBe(wCount);
+  });
+
+  it('PENDING 1분 전 → 409·0회', async () => {
+    idLogData[`quick-${baseInput.idempotency_key}`] = { mode: 'APPROVAL', status: 'PENDING', created_at: new Date(Date.now() - 60 * 1000) };
     await expect(processQuickExpense(mockDb, 'COMP_A', 'u1', { dept_ids: ['dept-1'] }, { ...baseInput, amount: 60000 }))
       .rejects.toMatchObject({ status: 409, code: 'QUICK_EXPENSE_IN_PROGRESS' });
     expect(createApprovalRequest).not.toHaveBeenCalled();
     expect(txWrites).toHaveLength(0);
+  });
+
+  it('PENDING 6분 전 → 이어받아 createApprovalRequest 1회·DONE', async () => {
+    idLogData[`quick-${baseInput.idempotency_key}`] = { mode: 'APPROVAL', status: 'PENDING', created_at: new Date(Date.now() - 6 * 60 * 1000) };
+    const res = await processQuickExpense(mockDb, 'COMP_A', 'u1', { dept_ids: ['dept-1'] }, { ...baseInput, amount: 60000 });
+    expect(res.mode).toBe('APPROVAL');
+    expect(createApprovalRequest).toHaveBeenCalledTimes(1);
+    expect(idLogData[`quick-${baseInput.idempotency_key}`]?.status).toBe('DONE');
   });
 
   it('결재 생성 실패 시 멱등 기록 삭제 후 에러 재throw', async () => {
@@ -173,11 +163,33 @@ describe('quickExpense', () => {
     expect(idLogData[`quick-${baseInput.idempotency_key}`]).toBeUndefined();
   });
 
-  it('NEXT_PUBLIC_R2_PUBLIC_URL 만 설정된 환경에서 그 도메인의 receipt_url 통과', async () => {
-    process.env.NEXT_PUBLIC_R2_PUBLIC_URL = 'https://custom-r2.cobil.kr';
-    const res = await processQuickExpense(mockDb, 'COMP_A', 'u1', { dept_ids: ['dept-1'] }, {
-      ...baseInput, receipt_url: 'https://custom-r2.cobil.kr/uploads/COMP_A/receipt.jpg',
-    });
-    expect(res.mode).toBe('DIRECT');
+  it('결재 생성 성공 뒤 update 실패 → delete 0회', async () => {
+    let callCount = 0;
+    mockDb.collection = vi.fn((colName: string) => ({
+      doc: vi.fn((docId?: string) => ({
+        path: `Companies/COMP_A/${colName}/${docId || 'id'}`,
+        collection: vi.fn((subCol: string) => ({
+          doc: vi.fn((subId?: string) => ({
+            id: subId || 'sub-id', path: `Companies/COMP_A/${subCol}/${subId || 'sub-id'}`,
+            get: vi.fn().mockResolvedValue({ exists: false, data: () => ({}) }),
+            update: vi.fn(async () => { callCount++; throw new Error('update fail'); }),
+            delete: vi.fn(async () => { deletedKeys.push(subId || 'sub-id'); }),
+          })),
+          get: vi.fn().mockResolvedValue({ docs: [{ id: 'dept-1' }] }),
+        })),
+      })),
+    }));
+    await expect(processQuickExpense(mockDb, 'COMP_A', 'u1', { dept_ids: ['dept-1'] }, { ...baseInput, amount: 60000 })).rejects.toThrow('update fail');
+    expect(callCount).toBe(2);
+    expect(deletedKeys).toHaveLength(0);
+  });
+
+  it('R2 도메인: 두 변수가 서로 다를 때 둘 다 통과 / 끝 / 붙은 값 통과', async () => {
+    process.env.R2_PUBLIC_DOMAIN = 'https://r2-primary.cobil.kr/';
+    process.env.NEXT_PUBLIC_R2_PUBLIC_URL = 'https://r2-fallback.cobil.kr';
+    const res1 = await processQuickExpense(mockDb, 'COMP_A', 'u1', { dept_ids: ['dept-1'] }, { ...baseInput, receipt_url: 'https://r2-primary.cobil.kr/uploads/COMP_A/r1.jpg' });
+    expect(res1.mode).toBe('DIRECT');
+    const res2 = await processQuickExpense(mockDb, 'COMP_A', 'u1', { dept_ids: ['dept-1'] }, { ...baseInput, receipt_url: 'https://r2-fallback.cobil.kr/uploads/COMP_A/r2.jpg' });
+    expect(res2.mode).toBe('DIRECT');
   });
 });
