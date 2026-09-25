@@ -15,6 +15,18 @@ interface BudgetModalProps {
   isSubmitting: boolean;
 }
 
+function parseAccountLimits(accounts?: Array<{ code: string; limit?: { amount: number; period: 'MONTH' | 'YEAR'; block_from_pct?: number | null } | null }>) {
+  if (!accounts) return [];
+  return accounts
+    .filter(a => a.limit && a.limit.amount > 0)
+    .map(a => ({
+      code: a.code,
+      amount: a.limit!.amount,
+      period: a.limit!.period,
+      block_from_pct: a.limit!.block_from_pct ?? null,
+    }));
+}
+
 export default function BudgetModal({
   isOpen, onClose, year, departments, controlledAccounts, initialData,
   onAllocate, fetchPrevYearLine, isSubmitting,
@@ -33,13 +45,7 @@ export default function BudgetModal({
       setTotalAllocated(initialData.total_allocated);
       setEnableBlock(initialData.block_from_pct != null);
       setBlockPct(initialData.block_from_pct || 110);
-      const accLimits: any[] = [];
-      initialData.accounts.forEach(a => {
-        if (a.limit && a.limit.amount > 0) {
-          accLimits.push({ code: a.code, amount: a.limit.amount, period: a.limit.period, block_from_pct: a.limit.block_from_pct });
-        }
-      });
-      setLimits(accLimits);
+      setLimits(parseAccountLimits(initialData.accounts));
     } else {
       setDeptId(departments.length > 0 ? departments[0].id : 'COMMON');
       setTotalAllocated(0);
@@ -59,10 +65,8 @@ export default function BudgetModal({
       alert(t('작년 자료 없음'));
     } else {
       setTotalAllocated(mode === 'BUDGET' ? prevLine.total_allocated : prevLine.actual);
-      if (prevLine.account_limits) {
-        setLimits(Object.entries(prevLine.account_limits).map(([code, v]: [string, any]) => ({
-          code, amount: v.amount, period: v.period, block_from_pct: v.block_from_pct ?? null,
-        })));
+      if (prevLine.accounts) {
+        setLimits(parseAccountLimits(prevLine.accounts));
       }
     }
     setPrevLoading(false);

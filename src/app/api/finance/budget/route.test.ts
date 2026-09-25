@@ -64,7 +64,18 @@ describe('Budget Route GET / POST', () => {
           const p = refOrQuery._path || refOrQuery.id || 'target';
           return { exists: !!dbStore[p], data: () => dbStore[p], id: p };
         }),
-        set: vi.fn((ref: any, data: any) => { hasWritten = true; dbStore[ref.path || ref.id] = data; }),
+        set: vi.fn((ref: any, data: any, options?: any) => {
+          hasWritten = true;
+          const k = ref.path || ref.id;
+          const matched = dbStore[k] ? k : Object.keys(dbStore).find(key => key.endsWith(`/${ref.id}`)) || k;
+          if (options?.mergeFields) {
+            const next = { ...(dbStore[matched] || {}) };
+            for (const f of options.mergeFields) next[f] = data[f];
+            dbStore[matched] = next;
+          } else {
+            dbStore[matched] = data;
+          }
+        }),
         update: vi.fn((ref: any, data: any) => {
           hasWritten = true;
           const k = ref.path || ref.id;
@@ -172,6 +183,14 @@ describe('Budget Route GET / POST', () => {
         account_limits: { '801': { amount: 100, period: 'MONTH' } },
       })).status).toBe(400);
       expect((await post({ type: 'EXPENSE', year: '2026', department: '영업부', amount: 500 })).status).toBe(400);
+    });
+
+    it('한도 {811,812} 저장 후 {811}만 재저장 시 812 제거', async () => {
+      await post({ type: 'ALLOCATION', year: '2026', dept_id: 'd1', total_allocated: 1000, account_limits: { '811': { amount: 500, period: 'MONTH' }, '812': { amount: 500, period: 'MONTH' } } });
+      expect(dbStore['2026_d1'].account_limits['812']).toBeDefined();
+      await post({ type: 'ALLOCATION', year: '2026', dept_id: 'd1', total_allocated: 1000, account_limits: { '811': { amount: 500, period: 'MONTH' } } });
+      expect(dbStore['2026_d1'].account_limits['811']).toBeDefined();
+      expect(dbStore['2026_d1'].account_limits['812']).toBeUndefined();
     });
   });
 });

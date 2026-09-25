@@ -139,12 +139,23 @@ export default function EnterpriseBudgetContent() {
               const pct = line.rate ?? 0;
               const isBlock = line.level === 'BLOCK', isWarn = line.level === 'WARN', isNotify = line.level === 'NOTIFY';
               return (
-                <div key={line.id} onClick={() => openLineDetail(line.dept_id, line.department)} className="bg-white dark:bg-neutral-900 p-5 rounded-2xl border border-neutral-200/70 dark:border-neutral-800 space-y-3 shadow-xs cursor-pointer hover:border-indigo-300 dark:hover:border-indigo-700 transition">
+                <div key={line.id} onClick={line.legacy ? undefined : () => openLineDetail(line.dept_id, line.department)} className={`bg-white dark:bg-neutral-900 p-5 rounded-2xl border border-neutral-200/70 dark:border-neutral-800 space-y-3 shadow-xs transition ${line.legacy ? '' : 'cursor-pointer hover:border-indigo-300 dark:hover:border-indigo-700'}`}>
                   <div className="flex justify-between items-center">
                     <span className="font-bold text-sm">{line.branch ? `${line.branch} · ` : ''}{line.department}</span>
-                    <span className={`font-mono text-xs font-bold ${isBlock || isWarn ? 'text-rose-500' : isNotify ? 'text-amber-500' : 'text-indigo-600'}`}>
-                      {line.legacy ? t('옛 예산(부서 미연결)') : isBlock ? `${pct}% ${t('차단 중')}` : isWarn ? `${pct}% ${t('초과')}` : isNotify ? `${pct}% ⚠` : line.total_allocated === 0 ? t('한도 미설정') : `${pct}%`}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      {!line.legacy && data.can_write && (
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); setEditingLine(line); setShowAllocateModal(true); }}
+                          className="px-2 py-0.5 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 rounded-md transition"
+                        >
+                          {t('수정')}
+                        </button>
+                      )}
+                      <span className={`font-mono text-xs font-bold ${isBlock || isWarn ? 'text-rose-500' : isNotify ? 'text-amber-500' : 'text-indigo-600'}`}>
+                        {line.legacy ? t('옛 예산(부서 미연결)') : isBlock ? `${pct}% ${t('차단 중')}` : isWarn ? `${pct}% ${t('초과')}` : isNotify ? `${pct}% ⚠` : line.total_allocated === 0 ? t('한도 미설정') : `${pct}%`}
+                      </span>
+                    </div>
                   </div>
                   <div className="w-full h-2.5 bg-neutral-100 dark:bg-neutral-800 rounded-full overflow-hidden" role="progressbar" aria-valuenow={pct} aria-valuetext={`${pct}%`}>
                     <div style={{ width: `${Math.min(100, pct)}%` }} className={`h-full transition-all duration-500 ${isBlock || isWarn ? 'bg-rose-500' : isNotify ? 'bg-amber-500' : 'bg-gradient-to-r from-indigo-500 to-purple-600'}`} />

@@ -135,7 +135,7 @@ export async function POST(req: NextRequest) {
         payload.created_at = FieldValue.serverTimestamp();
         payload.created_by = uid;
       }
-      tx.set(targetRef, payload, { merge: true });
+      tx.set(targetRef, payload, { mergeFields: Object.keys(payload) });
 
       if (legacyDocToAdopt) {
         adoptedId = legacyDocToAdopt.id;

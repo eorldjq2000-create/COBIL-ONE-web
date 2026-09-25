@@ -69,7 +69,8 @@ export default function BudgetEntriesPanel({
     return null;
   };
 
-  const toggleSelectAll = () => setSelectedIds(selectedIds.length === entries.length ? [] : entries.map(e => e.journal_id));
+  const ids = [...new Set(entries.map(e => e.journal_id))];
+  const toggleSelectAll = () => setSelectedIds(selectedIds.length === ids.length ? [] : ids);
   const toggleSelect = (id: string) => setSelectedIds(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]);
 
   const handleAction = async (actionFn: () => Promise<boolean>) => {
@@ -106,7 +107,7 @@ export default function BudgetEntriesPanel({
                 <tr className="border-b border-neutral-200 dark:border-neutral-700 text-neutral-500 font-bold">
                   {canWrite && mode !== 'PENDING' && (
                     <th scope="col" className="p-2 w-8">
-                      <input type="checkbox" checked={selectedIds.length === entries.length && entries.length > 0} onChange={toggleSelectAll} />
+                      <input type="checkbox" checked={selectedIds.length === ids.length && ids.length > 0} onChange={toggleSelectAll} />
                     </th>
                   )}
                   <th scope="col" className="p-2">{t('증빙일')}</th>

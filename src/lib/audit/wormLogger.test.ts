@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Timestamp, FieldValue } from 'firebase-admin/firestore';
 import { generateWORMHash, logWORMEvent, stripUndefined, WORMLogInput } from './wormLogger';
 
 function assertNoUndefined(obj: any): void {
@@ -122,5 +123,32 @@ describe('wormLogger - stripUndefined and logWORMEvent', () => {
       a: 1,
       list: [{ x: 10 }, { z: 20 }],
     });
+  });
+
+  it('5. Timestamp, Date, FieldValue 인스턴스 보존 및 plain object 내 undefined 제거', () => {
+    const t = Timestamp.now();
+    const d = new Date(0);
+    const f = FieldValue.serverTimestamp();
+    const input = {
+      a: undefined,
+      t,
+      d,
+      f,
+      n: { x: undefined, y: 1 },
+    };
+    const res = stripUndefined(input);
+    expect(res).toEqual({
+      t,
+      d,
+      f,
+      n: { y: 1 },
+    });
+    expect('a' in res).toBe(false);
+    expect('x' in res.n).toBe(false);
+    expect(res.t).toBeInstanceOf(Timestamp);
+    expect(res.t).toBe(t);
+    expect(res.d).toBeInstanceOf(Date);
+    expect(res.d).toBe(d);
+    expect(res.f).toBe(f);
   });
 });
