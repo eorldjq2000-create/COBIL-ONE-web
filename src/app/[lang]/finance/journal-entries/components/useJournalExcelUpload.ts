@@ -24,7 +24,7 @@ export interface JournalUploadEntryPayload {
 }
 
 interface UseJournalExcelUploadOptions {
-  uploadJournalEntries: (entries: any[]) => Promise<boolean>
+  uploadJournalEntries: (entries: any[], origin?: string | { origin?: string }) => Promise<boolean>
 }
 
 export function useJournalExcelUpload({ uploadJournalEntries }: UseJournalExcelUploadOptions) {
@@ -37,7 +37,7 @@ export function useJournalExcelUpload({ uploadJournalEntries }: UseJournalExcelU
       }
       const { validEntries, errorCount } = buildJournalUploadEntries(rows)
       if (errorCount > 0) toast.warning(`${errorCount}건의 전표는 차대변 합계 불일치 또는 금액 누락으로 제외되었습니다.`)
-      if (validEntries.length > 0) await uploadJournalEntries(validEntries)
+      if (validEntries.length > 0) await uploadJournalEntries(validEntries, 'excel')
       else toast.error('유효한 전표 데이터(차대변 일치)를 찾을 수 없습니다.')
     } catch (error) {
       console.error(error)

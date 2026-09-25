@@ -116,8 +116,10 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const { searchParams } = new URL(req.url);
+    const isExcelOrigin = searchParams.get('origin') === 'excel';
     const postingMode = await getPostingMode(db, cc);
-    const resolvedStatus = resolveEntryStatus(postingMode, 'MANUAL');
+    const resolvedStatus = resolveEntryStatus(postingMode, isExcelOrigin ? 'AUTO' : 'MANUAL');
 
     const result = await db.runTransaction(async (transaction) => {
       // 1. 중복 요청 확인

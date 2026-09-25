@@ -84,6 +84,16 @@ export async function getConnectionDoc(company_code: string, adminDbInstance?: a
   return (typeof snap.data === 'function' ? snap.data() : snap.data) as CodefConnectionDoc;
 }
 
+function stripUndefinedKeys<T extends Record<string, any>>(obj: T): T {
+  const result: Record<string, any> = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (value !== undefined) {
+      result[key] = value;
+    }
+  }
+  return result as T;
+}
+
 export async function saveConnectionAccount(
   company_code: string,
   account: CodefConnectedAccount,
@@ -93,8 +103,10 @@ export async function saveConnectionAccount(
 ): Promise<void> {
   const ref = await getConnectionDocRef(company_code, adminDbInstance);
   const existing = await getConnectionDoc(company_code, adminDbInstance);
-  const filteredAccounts = (existing?.accounts || []).filter((a) => a.organization !== account.organization);
-  filteredAccounts.push(account);
+  const filteredAccounts = (existing?.accounts || [])
+    .filter((a) => a.organization !== account.organization)
+    .map((a) => stripUndefinedKeys(a));
+  filteredAccounts.push(stripUndefinedKeys(account));
 
   await ref.set({
     connected_id_enc: encryptConnectedId(connectedId),

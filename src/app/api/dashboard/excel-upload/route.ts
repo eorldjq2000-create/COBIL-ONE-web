@@ -9,6 +9,7 @@ import { generateSearchTokens } from "@/utils/auditLogger";
 import { ExcelUploadRequestSchema, type ExcelUploadType } from "@/validators/excel-upload.schema";
 import { ACCOUNT_CHART } from "@/lib/finance/accountChart";
 import { parseJournalRows } from "@/lib/finance/journalExcelParser";
+import { getPostingMode, resolveEntryStatus } from "@/lib/finance/postingMode";
 
 const REQUIRED_PERMISSIONS: Record<ExcelUploadType, { key: "canManageWarehouse" | "canWriteFinance" | "canWriteSales"; label: string }> = {
   items: { key: "canManageWarehouse", label: "사창/재고 관리" },
@@ -43,9 +44,13 @@ export async function POST(req: NextRequest) {
 
     const kst = getKstContext();
     let parsedEntries: any[] = [];
+    let entryStatus: 'DRAFT' | 'POSTED' = 'DRAFT';
 
     // 1. entries 타입 전표 파싱 및 검증
     if (detectedType === "entries") {
+      const postingMode = await getPostingMode(db, cc);
+      entryStatus = resolveEntryStatus(postingMode, 'AUTO');
+
       const knownCodes = new Set<string>();
       try {
         const snap = await db.collection("Companies").doc(cc).collection("Accounts").get();
@@ -56,7 +61,7 @@ export async function POST(req: NextRequest) {
       } catch { /* Accounts 조회 실패 시 기본 차트 사용 */ }
       if (knownCodes.size === 0) ACCOUNT_CHART.forEach((a) => knownCodes.add(a.code));
 
-      const { entries, errors } = parseJournalRows(data, { knownCodes, defaultStatus: "DRAFT" });
+      const { entries, errors } = parseJournalRows(data, { knownCodes, defaultStatus: entryStatus });
       if (errors.length > 0 || entries.length === 0) {
         return NextResponse.json({
           error: errors.length > 0 ? `전표 데이터 오류가 발생했습니다. (총 ${errors.length}건)` : "유효한 전표 데이터(차대변 일치)를 찾을 수 없습니다.",
@@ -96,7 +101,7 @@ export async function POST(req: NextRequest) {
         };
       } else if (detectedType === "entries") {
         payload = {
-          date: item.date, description: item.description, type: "MANUAL", status: "DRAFT",
+          date: item.date, description: item.description, type: "MANUAL", status: entryStatus,
           total_amount: item.total_amount, lines: item.lines, source: "EXCEL_UPLOAD",
           company_code: cc, created_by: uid, creator_name: userName, created_at: FieldValue.serverTimestamp(),
         };

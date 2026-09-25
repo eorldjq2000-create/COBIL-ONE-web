@@ -28,10 +28,12 @@ export function useJournalApi({ company_code, apiFetch }: UseJournalApiProps) {
     }
   };
 
-  const uploadJournalEntries = async (validEntries: any[]) => {
-    toast.loading("데이터를 업로드하는 중입니다...", { id: "finance-upload" });
+  const uploadJournalEntries = async (validEntries: any[], originOrOptions?: string | { origin?: string }) => {
+    toast.loading(t("데이터를 업로드하는 중입니다..."), { id: "finance-upload" });
     try {
-      const res = await apiFetch('/api/finance/journal-entries', {
+      const origin = typeof originOrOptions === 'string' ? originOrOptions : originOrOptions?.origin;
+      const url = origin ? `/api/finance/journal-entries?origin=${encodeURIComponent(origin)}` : '/api/finance/journal-entries';
+      const res = await apiFetch(url, {
         method: 'POST',
         headers: {
           'Idempotency-Key': crypto.randomUUID(),
@@ -41,44 +43,61 @@ export function useJournalApi({ company_code, apiFetch }: UseJournalApiProps) {
       const result = await res.json();
       toast.dismiss("finance-upload");
       if (result.success) {
-        toast.success(`총 ${validEntries.length}건의 전표가 업로드되었습니다.`);
+        toast.success(t('총 {count}건의 전표가 업로드되었습니다.').replace('{count}', String(validEntries.length)));
         await loadEntries();
         return true;
       } else {
-        toast.error(result.error || "업로드 실패");
+        toast.error(result.error || t("업로드 실패"));
         return false;
       }
     } catch (e: any) {
       toast.dismiss("finance-upload");
-      toast.error(e.message || "업로드 실패");
+      toast.error(e.message || t("업로드 실패"));
       return false;
     }
   };
 
-  const handleStatusChange = async (id: string, newStatus: string) => {
-    if (!company_code) return;
+  const handleStatusChange = async (
+    id: string,
+    newStatus: 'POSTED' | 'REJECTED' | string,
+    reason?: string
+  ): Promise<boolean> => {
     try {
-      const idempotencyKey = crypto.randomUUID();
       const res = await apiFetch('/api/finance/journal/status', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Idempotency-Key': idempotencyKey
         },
         body: JSON.stringify({
-          company_code,
           id,
-          status: newStatus
-        })
+          status: newStatus,
+          reason,
+        }),
       });
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.error || 'API Error');
+        if (res.status === 409) {
+          toast.error(data.error || t('차변과 대변 합계가 일치하지 않아 확정할 수 없습니다.'));
+        } else if (res.status === 400) {
+          toast.error(data.error || t('잘못된 요청입니다.'));
+        } else {
+          toast.error(data.error || t('상태 변경에 실패했습니다.'));
+        }
+        return false;
       }
-    } catch (err) {
+      if (newStatus === 'POSTED') {
+        toast.success(t('전표가 확정되었습니다.'));
+      } else if (newStatus === 'REJECTED') {
+        toast.success(t('전표가 반려되었습니다.'));
+      } else {
+        toast.success(t('상태가 변경되었습니다.'));
+      }
+      return true;
+    } catch (err: any) {
       console.error(err);
       reportError(err, { action: 'journal_status_change', severity: 'ERROR' });
-      toast.error(t('상태 변경에 실패했습니다.'));
+      toast.error(err.message || t('상태 변경에 실패했습니다.'));
+      return false;
     }
   };
 

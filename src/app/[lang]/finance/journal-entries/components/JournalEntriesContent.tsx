@@ -21,9 +21,10 @@ import { toKstDateString } from '@/lib/kst';
 export function JournalEntriesContent() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
-  const { apiEntries, isLoadingApi, loadEntries, uploadJournalEntries, runOcrScan } = useJournalEntries();
+  const { apiEntries, isLoadingApi, loadEntries, uploadJournalEntries, runOcrScan, handleStatusChange } = useJournalEntries();
   const [showForm, setShowForm] = useState(false);
   const [filteredEntries, setFilteredEntries] = useState<JournalEntry[]>([]);
+  const [onlyDraft, setOnlyDraft] = useState(false);
   const [startDate, setStartDate] = useState(toKstDateString());
   const [endDate, setEndDate] = useState(toKstDateString());
   const [isRecentWeek, setIsRecentWeek] = useState(false);
@@ -61,6 +62,20 @@ export function JournalEntriesContent() {
   const handleFormSuccess = () => { setShowForm(false); ocr.clearOcrData(); loadEntries(); };
   const handleFormCancel = () => { setShowForm(false); ocr.clearOcrData(); };
   const openManualForm = () => { ocr.openManualForm(); setShowForm(true); };
+
+  const handleConfirm = async (id: string) => {
+    const ok = await handleStatusChange(id, 'POSTED');
+    if (ok) await loadEntries();
+  };
+
+  const handleReject = async (id: string, reason: string) => {
+    const ok = await handleStatusChange(id, 'REJECTED', reason);
+    if (ok) await loadEntries();
+  };
+
+  const displayEntries = onlyDraft
+    ? filteredEntries.filter((e) => e.status === 'DRAFT' || e.status === 'PENDING')
+    : filteredEntries;
 
   if (appUser && !hasCustomPermission) {
     return (
@@ -113,11 +128,24 @@ export function JournalEntriesContent() {
                 t={t}
                 today={today}
               />
+              <div className="flex items-center justify-between my-3 px-1">
+                <label className="inline-flex items-center gap-2 cursor-pointer select-none text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300">
+                  <input
+                    type="checkbox"
+                    checked={onlyDraft}
+                    onChange={(e) => setOnlyDraft(e.target.checked)}
+                    className="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 dark:border-neutral-700 dark:bg-neutral-800"
+                  />
+                  <span>{t('승인 대기만')}</span>
+                </label>
+              </div>
               <JournalEntriesTable
-                entries={filteredEntries}
+                entries={displayEntries}
                 isLoading={isLoadingApi}
                 highlightedId={highlightedId}
                 t={t}
+                onConfirm={handleConfirm}
+                onReject={handleReject}
               />
             </>
           )}

@@ -100,7 +100,7 @@ describe('journalExcelParser - parseJournalRows', () => {
 
     const result = parseJournalRows(rows);
     expect(result.errors.length).toBeGreaterThan(0);
-    expect(result.errors[0].row).toBe(1);
+    expect(result.errors[0].row).toBe(2);
     expect(result.errors[0].reason).toContain('알 수 없는 계정');
     expect(result.entries).toHaveLength(0);
   });
@@ -113,7 +113,7 @@ describe('journalExcelParser - parseJournalRows', () => {
     ];
     const res1 = parseJournalRows(rowsWithVoucher);
     expect(res1.errors).toHaveLength(1);
-    expect(res1.errors[0].row).toBe(1);
+    expect(res1.errors[0].row).toBe(2);
     expect(res1.errors[0].reason).toContain('합계가 일치하지 않습니다');
     expect(res1.entries).toHaveLength(0);
 
@@ -124,9 +124,22 @@ describe('journalExcelParser - parseJournalRows', () => {
     ];
     const res2 = parseJournalRows(rowsWithoutVoucher);
     expect(res2.errors).toHaveLength(1);
-    expect(res2.errors[0].row).toBe(1);
+    expect(res2.errors[0].row).toBe(2);
     expect(res2.errors[0].reason).toContain('합계가 일치하지 않습니다');
     expect(res2.entries).toHaveLength(0);
+  });
+
+  it('8. 엑셀 실제 행 번호 반영: 3번째 데이터 행 오류 시 row는 4(인덱스 2 + 2)', () => {
+    const rows = [
+      { 날짜: '2026-09-01', 전표번호: 'V-1', 계정과목: '소모품비', 차변: 10000, 대변: 0 },
+      { 날짜: '2026-09-01', 전표번호: 'V-1', 계정과목: '보통예금', 차변: 0, 대변: 10000 },
+      { 날짜: '2026-09-01', 전표번호: 'V-2', 계정과목: '미등록외계비용', 차변: 20000, 대변: 0 },
+      { 날짜: '2026-09-01', 전표번호: 'V-2', 계정과목: '보통예금', 차변: 0, 대변: 20000 },
+    ];
+    const result = parseJournalRows(rows);
+    const err = result.errors.find((e) => e.row === 4);
+    expect(err).toBeDefined();
+    expect(err?.reason).toContain('알 수 없는 계정');
   });
 
   it('7. 1출·2입 현금 처리: 구분 1(현금출금) 및 2(현금입금) 자동 101 현금 분개', () => {

@@ -20,6 +20,7 @@ export interface JournalEntry {
   id: string
   date?: string
   type?: string
+  status?: 'DRAFT' | 'PENDING' | 'POSTED' | 'REJECTED' | string
   description?: string
   lines?: JournalLine[]
   total_amount?: number

@@ -5343,5 +5343,16 @@
   "원천징수 비율": "Withholding Rate",
   "공제대상가족(자녀·세율)": "Dependents (Children / Rate)",
   "자녀": "Children",
-  "가족": "Family"
+  "가족": "Family",
+  "확정": "Confirm",
+  "승인 대기만": "Pending approval only",
+  "반려 사유를 입력하세요.": "Please enter the reason for rejection.",
+  "데이터를 업로드하는 중입니다...": "Uploading data...",
+  "업로드 실패": "Upload failed",
+  "차변과 대변 합계가 일치하지 않아 확정할 수 없습니다.": "Cannot confirm because debit and credit totals do not match.",
+  "잘못된 요청입니다.": "Invalid request.",
+  "전표가 확정되었습니다.": "Journal entry has been confirmed.",
+  "전표가 반려되었습니다.": "Journal entry has been rejected.",
+  "상태가 변경되었습니다.": "Status has been updated.",
+  "총 {count}건의 전표가 업로드되었습니다.": "A total of {count} journal entries have been uploaded."
 }

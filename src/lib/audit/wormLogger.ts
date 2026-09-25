@@ -16,6 +16,25 @@ export interface WORMLogInput {
   userAgent?: string;
 }
 
+/**
+ * undefined 값(중첩 객체/배열 포함)을 재귀적으로 제거하여 Firestore 저장 에러를 방지하고 해시 무결성을 유지합니다.
+ */
+export function stripUndefined<T>(obj: T): T {
+  if (obj === null || typeof obj !== 'object') {
+    return obj;
+  }
+  if (Array.isArray(obj)) {
+    return obj.map(stripUndefined) as unknown as T;
+  }
+  const result: Record<string, any> = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (value !== undefined) {
+      result[key] = typeof value === 'object' && value !== null ? stripUndefined(value) : value;
+    }
+  }
+  return result as T;
+}
+
 // WORM (Write Once Read Many) 무결성 체크섬 해시 생성 함수
 export function generateWORMHash(prevHash: string, payload: any, timestamp: string): string {
   const dataString = `${prevHash}|${JSON.stringify(payload)}|${timestamp}`;
@@ -27,7 +46,8 @@ export function generateWORMHash(prevHash: string, payload: any, timestamp: stri
  * - Companies/{company_code}/WORM_Audit_Logs 하위에 해시체인이 적용된 감사로그를 원자적/순차적으로 기록합니다.
  */
 export async function logWORMEvent(input: WORMLogInput): Promise<{ logId: string; wormHash: string }> {
-  const { company_code, operator_uid, ...payloadData } = input;
+  const { company_code, operator_uid, ...rawPayloadData } = input;
+  const payloadData = stripUndefined(rawPayloadData);
   const logsRef = db.collection('Companies').doc(company_code).collection('WORM_Audit_Logs');
 
   // 1. 이전 감사 로그의 무결성 체인 해시 조회

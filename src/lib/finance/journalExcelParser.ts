@@ -1,5 +1,6 @@
 import { ACCOUNT_CHART, findAccount } from './accountChart';
 import { assertBalanced } from '@/validators/journalEntry.schema';
+import { parseDate } from './journalExcelDate';
 
 export interface ParsedJournalLine {
   account_code: string;
@@ -53,32 +54,19 @@ function toNum(v: unknown): number {
   return isNaN(n) ? 0 : Math.round(n);
 }
 
-function parseDate(rDate?: string, rMonth?: string, rDay?: string): { date?: string; error?: string } {
-  if (rMonth && rDay && !rDate) {
-    const ds = `${new Date().getFullYear()}-${String(toNum(rMonth)).padStart(2, '0')}-${String(toNum(rDay)).padStart(2, '0')}`;
-    return /^\d{4}-\d{2}-\d{2}$/.test(ds) ? { date: ds } : { error: '월/일 날짜 형식이 올바르지 않습니다.' };
-  }
-  if (!rDate) return { error: '날짜가 누락되었습니다.' };
-  const s = String(rDate).trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return { date: s };
-  if (/^\d{4}[./]\d{1,2}[./]\d{1,2}$/.test(s)) {
-    const p = s.split(/[./]/);
-    return { date: `${p[0]}-${p[1].padStart(2, '0')}-${p[2].padStart(2, '0')}` };
-  }
-  if (/^\d{8}$/.test(s)) return { date: `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}` };
-  const dt = new Date(s);
-  if (!isNaN(dt.getTime())) {
-    return { date: `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}` };
-  }
-  return { error: '날짜 형식이 올바르지 않습니다.' };
-}
 
 function getFields(row: Record<string, any>): Record<string, any> {
   const res: Record<string, any> = {};
   for (const [f, arr] of Object.entries(ALIASES)) {
     for (const k of Object.keys(row)) {
       if (arr.includes(k.trim())) {
-        res[f] = ['debit', 'credit', 'amount'].includes(f) ? toNum(row[k]) : String(row[k] ?? '').trim();
+        if (['debit', 'credit', 'amount'].includes(f)) {
+          res[f] = toNum(row[k]);
+        } else if (f === 'date') {
+          res[f] = typeof row[k] === 'number' ? row[k] : String(row[k] ?? '').trim();
+        } else {
+          res[f] = String(row[k] ?? '').trim();
+        }
         break;
       }
     }
@@ -105,7 +93,7 @@ export function parseJournalRows(rows: Array<Record<string, any>>, opts?: ParseJ
   let hasVoucher = false;
 
   const parsedRows = rows.map((r, i) => {
-    const idx = i + 1, f = getFields(r);
+    const idx = i + 2, f = getFields(r);
     const { date, error: dErr } = parseDate(f.date, f.month, f.day);
     if (dErr) { errors.push({ row: idx, reason: dErr }); return { idx, date: '', desc: '', lines: [], err: dErr }; }
     if (f.voucherNo) hasVoucher = true;
