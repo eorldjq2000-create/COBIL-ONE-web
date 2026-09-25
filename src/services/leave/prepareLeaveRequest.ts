@@ -2,6 +2,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { LeaveTypeId, normalizeLeaveType, isDeductibleLeaveType, countLeaveHours, resolveLeaveBucket } from '@/lib/hr/leaveTypes';
 import { addDaysCivil, LeaveBucket } from '@/lib/hr/leaveEntitlement';
 import { getLeaveBalance } from './leaveBalance.service';
+import { fetchKoreanHolidays } from '@/lib/holidays/koreanHolidays';
 
 export class LeaveRequestError extends Error {
   status: number;
@@ -57,15 +58,14 @@ export interface PrepareLeaveResult {
 
 async function fetchServerPublicHolidays(year: string): Promise<{ success: boolean; holidays: string[] }> {
   try {
-    const { GET: getHolidaysRoute } = await import('@/app/api/external-apis/holidays/route');
-    const res = await getHolidaysRoute(new Request(`https://localhost/api/external-apis/holidays?solYear=${year}`));
-    if (!res.ok) return { success: false, holidays: [] };
-    const data = await res.json();
-    if (data?.success && Array.isArray(data?.holidays)) {
-      const dates = data.holidays.filter((h: any) => h.isHoliday && h.formattedDate).map((h: any) => h.formattedDate as string);
-      return { success: true, holidays: dates };
+    const res = await fetchKoreanHolidays(year);
+    if (!res.success || !Array.isArray(res.holidays)) {
+      return { success: false, holidays: [] };
     }
-    return { success: false, holidays: [] };
+    const dates = res.holidays
+      .filter((h) => h.isHoliday && h.date)
+      .map((h) => h.date);
+    return { success: true, holidays: dates };
   } catch {
     return { success: false, holidays: [] };
   }

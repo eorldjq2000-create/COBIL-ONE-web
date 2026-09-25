@@ -1,31 +1,36 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { prepareLeaveRequest, LeaveRequestError, isValidCalendarDate } from './prepareLeaveRequest';
+import { clearHolidayCache } from '@/lib/holidays/koreanHolidays';
 
 const mocks = vi.hoisted(() => ({
   getAdminDb: vi.fn(),
   getLeaveBalance: vi.fn(),
-  getHolidaysRoute: vi.fn(),
 }));
 
 vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
 vi.mock('./leaveBalance.service', () => ({ getLeaveBalance: mocks.getLeaveBalance }));
-vi.mock('@/app/api/external-apis/holidays/route', () => ({ GET: mocks.getHolidaysRoute }));
 
 describe('services/leave/prepareLeaveRequest', () => {
   const company_code = 'COMP-A';
   const requesterUid = 'user-emp-1';
+  const originalEnv = process.env;
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.getHolidaysRoute.mockResolvedValue({
+    clearHolidayCache();
+    process.env = { ...originalEnv };
+    process.env.DATA_GO_KR_HOLIDAY_KEY = 'TEST_KEY';
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: true,
-      json: vi.fn().mockResolvedValue({ success: true, holidays: [] }),
-    });
+      json: async () => ({ response: { body: { items: { item: [] } } } }),
+      text: async () => '',
+    }));
   });
 
   const setupUserMock = (userData: any) => {
     const mockDb = {
-      collection: vi.fn((col: string) => ({
+      collection: vi.fn(() => ({
         doc: vi.fn(() => ({
           get: vi.fn().mockResolvedValue({ exists: userData !== null, data: () => userData }),
         })),
@@ -118,19 +123,39 @@ describe('services/leave/prepareLeaveRequest', () => {
     await expect(prepareLeaveRequest({ company_code, requesterUid, payload: { type: 'SICK', start_date: '2025-01-01', end_date: '2026-01-05' } })).rejects.toThrow('최대 365일');
   });
 
-  it('10. 추석 주 5일 신청 시 공휴일 제외 시간 계산 (3일 소정근로일 = 24시간)', async () => {
+  it('10. 2026-09-23~2026-09-28 연차 신청 시 global fetch 목(추석 3일+대체공휴일)으로 공휴일·주말 제외 계산 (1일=8시간)', async () => {
     setupUserMock({ company_code, user_name: '추석직원', work_type: '근무자', join_date: '2024-01-01' });
     mocks.getLeaveBalance.mockResolvedValue({
       monthly: { available_hours: 0, period_start: '2024-01-01', period_end: '2024-12-31' },
       annual: { available_hours: 80, period_start: '2026-01-01', period_end: '2026-12-31' },
     });
+
+    vi.mocked(global.fetch).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        response: {
+          body: {
+            items: {
+              item: [
+                { dateName: '추석', isHoliday: 'Y', locdate: 20260924 },
+                { dateName: '추석', isHoliday: 'Y', locdate: 20260925 },
+                { dateName: '추석', isHoliday: 'Y', locdate: 20260926 },
+                { dateName: '대체공휴일', isHoliday: 'Y', locdate: 20260928 },
+              ],
+            },
+          },
+        },
+      }),
+      text: async () => '',
+    } as any);
+
     const res = await prepareLeaveRequest({
       company_code, requesterUid,
-      payload: { type: 'ANNUAL_DAY', start_date: '2026-09-21', end_date: '2026-09-25' },
-      options: { holidays: ['2026-09-24', '2026-09-25'] },
+      payload: { type: 'ANNUAL_DAY', start_date: '2026-09-23', end_date: '2026-09-28' },
     });
-    expect(res.data.leave_hours).toBe(24);
-    expect(res.summary.excluded_holidays).toEqual(['2026-09-24', '2026-09-25']);
+
+    expect(res.data.leave_hours).toBe(8);
+    expect(res.summary.excluded_holidays).toEqual(['2026-09-24', '2026-09-25', '2026-09-26', '2026-09-28']);
     expect(res.summary.holiday_check).toBe('COMPLETED');
   });
 
