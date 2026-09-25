@@ -19,7 +19,7 @@ const {
   const mockBatchUpdate = vi.fn();
   const mockDocSet = vi.fn().mockResolvedValue(undefined);
   const mockDocUpdate = vi.fn().mockResolvedValue(undefined);
-  const mockTargetDocGet = vi.fn();
+  const mockTargetDocGet = vi.fn().mockResolvedValue({ exists: false, data: () => ({}) });
   const mockVerifyUser = vi.fn();
   const mockBatch = { set: mockBatchSet, update: mockBatchUpdate, commit: mockBatchCommit, delete: vi.fn() };
   const mockTargetRef: any = { id: 'target_user_uid', path: 'Users/target_user_uid', get: mockTargetDocGet, update: mockDocUpdate };
@@ -47,7 +47,7 @@ const {
       get: vi.fn().mockResolvedValue({ docs: [], empty: true }),
       add: vi.fn().mockResolvedValue({ id: 'added_doc_id' }),
     })),
-    runTransaction: vi.fn(),
+    runTransaction: vi.fn().mockImplementation(async (cb: any) => cb({ get: vi.fn().mockResolvedValue({ exists: false, data: () => ({}) }), set: mockDocSet, update: mockDocUpdate })),
   };
 
   return { mockVerifyUser, mockBatchCommit, mockBatchSet, mockBatchUpdate, mockDocSet, mockDocUpdate, mockTargetDocGet, mockDbInstance, mockTargetRef };
@@ -136,7 +136,7 @@ describe('SEC-AUTH-4: Finance & HR Auth Wiring Assertions', () => {
   });
 
   describe('Runtime authorized user: 정상 사용자 성공 응답 및 정상 쓰기 수행', () => {
-    it('finance/quick-expense: 정상 사용자 요청 시 200 반환 및 배치 커밋', async () => {
+    it('finance/quick-expense: 정상 사용자 요청 시 200 반환 및 정상 등록', async () => {
       mockVerifyUser.mockResolvedValue({
         uid: 'user_active_1',
         userData: { company_code: 'COMP_TEST', name: '홍길동', user_name: '홍길동' },
@@ -145,13 +145,18 @@ describe('SEC-AUTH-4: Finance & HR Auth Wiring Assertions', () => {
       const req = new NextRequest('http://localhost/api/finance/quick-expense', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount: 25000, memo: '교통비' }),
+        body: JSON.stringify({
+          idempotency_key: '550e8400-e29b-41d4-a716-446655440000',
+          amount: 25000,
+          memo: '교통비',
+          receipt_url: 'https://assets.cobil.kr/uploads/COMP_TEST/receipt.png',
+        }),
       });
       const res = await quickExpensePOST(req);
-      expect(res.status).toBe(200);
       const json = await res.json();
+      expect(res.status).toBe(200);
       expect(json.success).toBe(true);
-      expect(mockBatchCommit).toHaveBeenCalledTimes(1);
+      expect(mockDbInstance.runTransaction).toHaveBeenCalled();
     });
 
     it('hr/staff: 정상 관리자 요청 시 200 반환 및 업데이트 완료', async () => {

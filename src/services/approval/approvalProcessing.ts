@@ -1,6 +1,7 @@
 import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { FinanceService } from '../finance.service';
+import { notifyBudgetCrossing } from '@/services/budget/expenseBudgetGate';
 import { resolveApproverAuth } from './approvalAuth';
 import { ApprovalPolicyConfig, DEFAULT_APPROVAL_POLICY } from '@/types/approvalPolicy';
 import { RankWeight, RankType } from '@/constants/rankWeight';
@@ -149,7 +150,9 @@ export async function processApprovalRequest(
   const targetCol = collectionName;
   const docRef = db.collection('Companies').doc(company_code).collection(targetCol).doc(docId);
 
-  return db.runTransaction(async (t) => {
+  let posted: any[] = [];
+  const result = await db.runTransaction(async (t) => {
+    posted = [];
     const docSnap = await t.get(docRef);
     if (!docSnap.exists) throw new Error('결재 문서를 찾을 수 없습니다.');
 
@@ -294,7 +297,7 @@ export async function processApprovalRequest(
         const docType = data.doc_type || data.type || '';
         const docTitle = data.title || '';
         if (docType === '지출결의서' || docType === 'EXPENSE' || docTitle.includes('지출결의')) {
-          await FinanceService.createApprovedExpenseAndJournalInTransaction(db, t, company_code, {
+          const res = await FinanceService.createApprovedExpenseAndJournalInTransaction(db, t, company_code, {
             title: docTitle || '지출결의',
             category: data.category || '지출결의',
             amount: data.amount || 0,
@@ -303,8 +306,10 @@ export async function processApprovalRequest(
             memo: data.reason || data.memo,
             created_by: data.requester_uid || approverUid,
             approval_doc_id: docId,
-            account_code: data.account_code
+            account_code: data.account_code,
+            department_id: data.department_id ?? null,
           });
+          if (res?.posting) posted.push(res.posting);
         }
 
         if (data.card_transaction_id) {
@@ -392,7 +397,7 @@ export async function processApprovalRequest(
         const docType = data.doc_type || data.type || '';
         const docTitle = data.title || '';
         if (docType === '지출결의서' || docType === 'EXPENSE' || docTitle.includes('지출결의')) {
-          await FinanceService.createApprovedExpenseAndJournalInTransaction(db, t, company_code, {
+          const res = await FinanceService.createApprovedExpenseAndJournalInTransaction(db, t, company_code, {
             title: docTitle || '지출결의',
             category: data.category || '지출결의',
             amount: data.amount || 0,
@@ -401,8 +406,10 @@ export async function processApprovalRequest(
             memo: data.reason || data.memo,
             created_by: data.requester_uid || approverUid,
             approval_doc_id: docId,
-            account_code: data.account_code
+            account_code: data.account_code,
+            department_id: data.department_id ?? null,
           });
+          if (res?.posting) posted.push(res.posting);
         }
 
         if (data.card_transaction_id) {
@@ -432,4 +439,17 @@ export async function processApprovalRequest(
 
     return { success: true };
   });
+
+  for (const p of posted) {
+    notifyBudgetCrossing({
+      db,
+      company_code,
+      department_id: p.department_id,
+      account_code: p.account_code,
+      date: p.date,
+      amount: p.amount,
+    }).catch(err => console.warn('[approvalProcessing] notify error:', err));
+  }
+
+  return result;
 }

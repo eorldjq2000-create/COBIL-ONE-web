@@ -1,8 +1,7 @@
-import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { verifyUser } from "@/lib/api-auth";
-import { FieldValue } from "firebase-admin/firestore";
+import { QuickExpenseInputSchema, processQuickExpense } from "@/services/budget/quickExpense";
 
 export async function POST(request: NextRequest) {
   try {
@@ -12,51 +11,42 @@ export async function POST(request: NextRequest) {
     }
 
     const uid = auth.uid;
-    const adminDb = getAdminDb();
     const userData = auth.userData;
     const company_code = userData.company_code;
-    const userName = userData.user_name || userData.name || "담당자";
 
     if (!company_code) {
       return NextResponse.json({ error: "회사 코드가 없습니다." }, { status: 400 });
     }
 
     const body = await request.json();
-    const { amount, memo, receiptUrl } = body;
-
-    const numAmount = Number(amount);
-    if (isNaN(numAmount) || numAmount <= 0) {
-      return NextResponse.json({ error: "올바른 지출 금액을 입력해 주세요." }, { status: 400 });
+    const parsed = QuickExpenseInputSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: "입력값이 올바르지 않습니다.", details: parsed.error.issues }, { status: 400 });
     }
 
-    const batch = adminDb.batch();
-    const expRef = adminDb.collection("Companies").doc(company_code).collection("Expenses").doc();
-    const appRef = adminDb.collection("Companies").doc(company_code).collection("ApprovalDocs").doc();
+    const adminDb = getAdminDb();
+    const result = await processQuickExpense(adminDb, company_code, uid, userData, parsed.data);
 
-    batch.set(expRef, {
-      company_code: company_code,
-      amount: numAmount,
-      description: memo || "간이지출",
-      status: "draft",
-      receipt_url: receiptUrl || null,
-      created_by: userName,
-      created_at: FieldValue.serverTimestamp(),
-    });
-
-    batch.set(appRef, {
-      company_code: company_code,
-      title: `[간이지출전표] ${userName} - ₩${numAmount.toLocaleString()}`,
-      requester: userName,
-      requester_uid: uid,
-      status: "draft",
-      receipt_url: receiptUrl || null,
-      created_at: FieldValue.serverTimestamp(),
-    });
-
-    await batch.commit();
-
-    return NextResponse.json({ success: true, expenseId: expRef.id, approvalId: appRef.id }, { status: 200 });
+    return NextResponse.json(result, { status: 200 });
   } catch (error: any) {
-    return apiError(error);
+    const status = error.status || error.statusCode || 500;
+    if (status === 400) {
+      const code = error.code || 'BAD_REQUEST';
+      const msg = code === 'RECEIPT_INVALID' ? '영수증 파일 주소가 올바르지 않습니다.'
+        : code === 'INVALID_DATE' ? '사용일은 오늘 이후일 수 없습니다.'
+        : code === 'DEPARTMENT_REQUIRED' ? '부서를 선택해 주세요'
+        : '입력값이 올바르지 않습니다.';
+      return NextResponse.json({ error: msg, code }, { status: 400 });
+    }
+    if (status === 403) {
+      return NextResponse.json({ error: '소속 부서만 선택할 수 있습니다', code: error.code || 'FORBIDDEN' }, { status: 403 });
+    }
+    if (status === 404) {
+      return NextResponse.json({ error: '부서를 찾을 수 없습니다', code: error.code || 'NOT_FOUND' }, { status: 404 });
+    }
+    if (status === 409) {
+      return NextResponse.json({ error: '예산 한도가 초과되었습니다', code: error.code || 'CONFLICT' }, { status: 409 });
+    }
+    return NextResponse.json({ error: '간이지출 처리 중 오류가 발생했습니다.', code: error.code }, { status: 500 });
   }
 }

@@ -4,6 +4,7 @@ import { findAccount } from '@/lib/finance/accountChart';
 
 export interface CreateApprovalOptions {
   cardTransactionId?: string;
+  alreadySpent?: boolean;
 }
 
 /**
@@ -66,21 +67,25 @@ export async function createApprovalRequest(
     }
   }
 
+  let budgetResult: any = null;
+  if (payload.doc_type === '지출결의서') {
+    const { prepareExpenseBudget } = await import('@/services/budget/expenseBudgetGate');
+    budgetResult = await prepareExpenseBudget(db, company_code, requesterUid, payload, options);
+    payload.department_id = budgetResult.department_id;
+    payload.date = budgetResult.date;
+    if (budgetResult.appendApprover) {
+      payload.approval_line = [...(payload.approval_line || []), budgetResult.appendApprover];
+    }
+  }
+
   // 결재선이 비어있거나 없는 경우 1인 회사 / 단독 결재 지원 (대표 자동 채움, 기안자 본인이 대표면 단순 결재 유지)
   if ((!payload.approval_line || payload.approval_line.length === 0) && !isEnterpriseAuto && payload.doc_type !== '휴가신청서') {
     const ceoSnap = await db.collection('Users').where('company_code', '==', company_code).where('rank', '==', '대표').limit(1).get();
-    let ceo = ceoSnap.docs[0];
-    if (!ceo) {
-      const masterSnap = await db.collection('Users').where('company_code', '==', company_code).where('role', '==', 'master').limit(1).get();
-      ceo = masterSnap.docs[0];
-    }
+    let ceo = ceoSnap.docs[0] || (await db.collection('Users').where('company_code', '==', company_code).where('role', '==', 'master').limit(1).get()).docs[0];
     if (ceo && ceo.id !== requesterUid) {
       payload.approval_line = [{
-        uid: ceo.id,
-        approverUid: ceo.id,
-        name: ceo.data().user_name || '대표',
-        rank: ceo.data().rank || (ceo.data().role === 'master' ? '대표' : '대표'),
-        status: 'PENDING'
+        uid: ceo.id, approverUid: ceo.id, name: ceo.data().user_name || '대표',
+        rank: ceo.data().rank || (ceo.data().role === 'master' ? '대표' : '대표'), status: 'PENDING'
       }];
     }
   }
@@ -166,24 +171,26 @@ export async function createApprovalRequest(
       category: payload.category || null,
       date: payload.date || null,
       memo: payload.memo || null,
+      department_id: budgetResult?.department_id ?? (payload.department_id || null),
+      budget_check: budgetResult?.budget_check ?? null,
+      budget_override: budgetResult?.budget_override ?? null,
     };
 
-    // card_transaction_id는 일반 기안 경로에서 무조건 제거되며, 오직 options.cardTransactionId로만 주입됨
     if (options?.cardTransactionId) {
       allowedData.card_transaction_id = options.cardTransactionId;
     }
 
     data = {
       ...allowedData,
-      requester_uid: requesterUid, // 서버 강제 덮어쓰기
-      uid: requesterUid,           // 대상자(휴가 등)도 신청자 본인으로 서버 강제 덮어쓰기
-      status: isEnterpriseAuto ? 'IN_PROGRESS' : 'PENDING', // 서버 강제 덮어쓰기
-      current_step_index: 0,       // 서버 강제 덮어쓰기
-      pending_since: nowIso,       // 서버 시각으로 강제 덮어쓰기
-      created_at: FieldValue.serverTimestamp(), // 서버 강제 덮어쓰기
+      requester_uid: requesterUid,
+      uid: requesterUid,
+      status: isEnterpriseAuto ? 'IN_PROGRESS' : 'PENDING',
+      current_step_index: 0,
+      pending_since: nowIso,
+      created_at: FieldValue.serverTimestamp(),
     };
   }
 
   const docRef = await db.collection('Companies').doc(company_code).collection(targetCollection).add(data);
-  return { id: docRef.id };
+  return { id: docRef.id, budget_check: budgetResult?.budget_check };
 }
