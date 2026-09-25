@@ -80,11 +80,22 @@ export function useTaxFinance() {
   const handleRunScraping = async () => {
     setIsScraping(true);
     try {
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      // 임시로 무조건 에러를 뿜어서 수동 유도 팝업을 테스트하도록 함
-      throw new Error("Scraping API not fully implemented yet");
+      const idempotencyKey = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `sync-${Date.now()}`;
+      const res = await fetch('/api/finance/cards/codef/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idempotencyKey }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.error || data.status === 'ERROR') {
+        throw new Error(data.message || data.error || 'Scraping failed');
+      }
+      if (data.status === 'PARTIAL') {
+        toast(`${t('일부 카드사 동기화 완료')} (${t('신규')} ${data.written ?? 0}${t('건')})`, { icon: '⚠️' });
+        return;
+      }
+      toast.success(t('카드 승인내역 동기화 완료'));
     } catch (error) {
-      setIsScraping(false);
       toast((toastInstance) => (
         <div className="flex flex-col gap-3">
           <p className="font-bold text-sm">{t('스크래핑 연동 중 오류가 발생했습니다.')}</p>
@@ -99,6 +110,8 @@ export function useTaxFinance() {
           </button>
         </div>
       ), { duration: 5000, icon: '⚠️' });
+    } finally {
+      setIsScraping(false);
     }
   };
 

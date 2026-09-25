@@ -2,16 +2,18 @@
 
 import React, { useState, useEffect } from 'react';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
-import { ArrowLeft, AlertCircle } from "lucide-react";
+import { ArrowLeft, AlertCircle, UploadCloud } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from 'sonner';
 import { ApiFallbackView } from '@/components/common/ApiFallbackView';
-import { doc, getDoc, collection, query, orderBy, onSnapshot, limit } from 'firebase/firestore';
+import { collection, query, orderBy, onSnapshot, limit } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { CardTransactionCard } from '../CardTransactionCard';
+import { CodefCardPanel } from './CodefCardPanel';
+import { useCodefCardConnection } from '@/hooks/finance/useCodefCardConnection';
 
 export interface CardTransactionItem {
   id: string;
@@ -22,6 +24,10 @@ export interface CardTransactionItem {
   deductibleStatus?: 'DEDUCTIBLE' | 'NON_DEDUCTIBLE';
   categoryRecommendation?: string;
   claimStatus?: 'APPROVAL_NEEDED' | 'APPROVAL_PENDING' | 'APPROVED';
+  entryType?: string;
+  fileObjectKey?: string;
+  cancel_status?: 'NORMAL' | 'CANCELLED' | 'PARTIAL' | 'REJECTED';
+  cancel_amount?: number;
 }
 
 export default function CardsContent() {
@@ -29,30 +35,10 @@ export default function CardsContent() {
   const lang = (params?.lang as string) || 'ko';
   const { t } = useLanguage();
   const { appUser } = useAuth();
+  const { state: codefState, isLoading: codefLoading } = useCodefCardConnection();
   const [transactions, setTransactions] = useState<CardTransactionItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
-  const [hasApiKey, setHasApiKey] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    async function checkApiKey() {
-      if (!appUser?.company_code) {
-        setHasApiKey(false);
-        setLoading(false);
-        return;
-      }
-      try {
-        const docRef = doc(db, 'Companies', appUser.company_code);
-        const snap = await getDoc(docRef);
-        const data = snap.data();
-        const cardKey = data?.apiKeys?.card || data?.card_api_key;
-        setHasApiKey(Boolean(cardKey));
-      } catch (err) {
-        console.error('Failed to check Card API key:', err);
-        setHasApiKey(false);
-      }
-    }
-    checkApiKey();
-  }, [appUser?.company_code]);
+  const [showFallbackUpload, setShowFallbackUpload] = useState<boolean>(false);
 
   useEffect(() => {
     if (!appUser?.company_code) {
@@ -83,6 +69,10 @@ export default function CardsContent() {
             deductibleStatus: data.deductibleStatus || (isDeductible ? 'DEDUCTIBLE' : 'NON_DEDUCTIBLE'),
             categoryRecommendation: data.categoryRecommendation || (isDeductible ? '복리후생비' : '사적경비'),
             claimStatus: data.claimStatus || 'APPROVAL_NEEDED',
+            entryType: data.entryType,
+            fileObjectKey: data.fileObjectKey,
+            cancel_status: data.cancel_status,
+            cancel_amount: data.cancel_amount,
           } as CardTransactionItem;
         });
         setTransactions(docs);
@@ -123,17 +113,11 @@ export default function CardsContent() {
     toast.success(t(`${selectedProvider} 카드 명세서 수동 업로드 완료 (WORM 감사 보존)`));
   };
 
-  if (hasApiKey === null || loading) {
-    return (
-      <SubscriptionGuard moduleId="finance">
-        <div className="p-8 text-center text-sm text-neutral-400">데이터 및 API 연동 상태 로딩 중...</div>
-      </SubscriptionGuard>
-    );
-  }
+  const isCodefDisabled = !codefLoading && (!codefState || !codefState.enabled || codefState.killSwitchOn);
 
   return (
     <SubscriptionGuard moduleId="finance">
-      <div className="min-h-screen bg-[#F8F9FB] dark:bg-[#090A0F] text-neutral-900 dark:text-neutral-100 p-6 space-y-6 font-jakarta">
+      <div className="min-h-screen bg-[#F8F9FB] dark:bg-[#090A0F] text-neutral-900 dark:text-neutral-100 p-6 space-y-5 font-jakarta">
         <header className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Link href={`/${lang}/dashboard`} className="p-2 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl hover:bg-neutral-100">
@@ -144,13 +128,22 @@ export default function CardsContent() {
               <p className="text-xs text-neutral-400">{t('가맹점 자동 분류 및 1-클릭 전자결재 지출결의서 기안 연동')}</p>
             </div>
           </div>
+          <button
+            onClick={() => setShowFallbackUpload(!showFallbackUpload)}
+            className="px-3 py-1.5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-800 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition"
+          >
+            <UploadCloud className="w-4 h-4 text-neutral-500" />
+            {showFallbackUpload ? t('업로드 창 닫기') : t('엑셀 수동 업로드')}
+          </button>
         </header>
 
-        {!hasApiKey ? (
-          <div className="flex justify-center pt-4">
+        <CodefCardPanel />
+
+        {(isCodefDisabled || showFallbackUpload) && (
+          <div className="flex justify-center pt-2">
             <ApiFallbackView
-              title={t('법인카드 카드사 API 미등록 — 수동 명세서 폴백 모드')}
-              description={t('회사 API 키가 등록되지 않았습니다. 사용 중인 카드사 포털에서 거래명세서(Excel/CSV)를 다운로드하여 아래에 수동으로 업로드하십시오.')}
+              title={t('법인카드 카드사 명세서 수동 업로드 폴백')}
+              description={t('사용 중인 카드사 포털에서 거래명세서(Excel/CSV)를 다운로드하여 아래에 수동으로 업로드하십시오.')}
               channelType="MANUAL_CARD"
               dropdownOptions={[
                 { label: '신한카드 법인포털', portalUrl: 'https://www.shinhancard.com' },
@@ -161,24 +154,31 @@ export default function CardsContent() {
               onFileUpload={handleFileUpload}
             />
           </div>
-        ) : (
-          <div className="space-y-4 text-xs">
-            {transactions.length === 0 ? (
-              <div className="p-8 text-center bg-white dark:bg-neutral-900 rounded-2xl border border-dashed border-neutral-300 dark:border-neutral-800 space-y-3">
-                <AlertCircle className="w-10 h-10 text-neutral-400 mx-auto" />
-                <p className="text-sm font-bold text-neutral-700 dark:text-neutral-300">{t('등록된 법인카드 거래 내역이 없습니다.')}</p>
-              </div>
-            ) : (
-              transactions.map((c) => (
-                <CardTransactionCard
-                  key={c.id}
-                  transaction={c}
-                  onClaimExpense={handleClaimExpense}
-                />
-              ))
-            )}
-          </div>
         )}
+
+        <div className="space-y-3 text-xs pt-1">
+          <div className="flex items-center justify-between text-neutral-500 px-1 font-semibold">
+            <span>{t('카드 승인 내역')} ({transactions.length}{t('건')})</span>
+          </div>
+          {loading ? (
+            <div className="p-8 text-center text-sm text-neutral-400 bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800">
+              {t('데이터 로딩 중...')}
+            </div>
+          ) : transactions.length === 0 ? (
+            <div className="p-8 text-center bg-white dark:bg-neutral-900 rounded-2xl border border-dashed border-neutral-300 dark:border-neutral-800 space-y-3">
+              <AlertCircle className="w-10 h-10 text-neutral-400 mx-auto" />
+              <p className="text-sm font-bold text-neutral-700 dark:text-neutral-300">{t('등록된 법인카드 거래 내역이 없습니다.')}</p>
+            </div>
+          ) : (
+            transactions.map((c) => (
+              <CardTransactionCard
+                key={c.id}
+                transaction={c}
+                onClaimExpense={handleClaimExpense}
+              />
+            ))
+          )}
+        </div>
       </div>
     </SubscriptionGuard>
   );
