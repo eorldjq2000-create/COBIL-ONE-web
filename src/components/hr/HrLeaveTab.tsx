@@ -3,6 +3,8 @@
 import React from "react";
 import { Building2, ChevronUp, ChevronDown } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { LeavePolicyPanel } from "./LeavePolicyPanel";
+import LeaveSummaryCards from "./LeaveSummaryCards";
 
 interface HrLeaveTabProps {
   leaves: any[];
@@ -40,7 +42,10 @@ export function HrLeaveTab({
   const blanks = Array.from({ length: firstDay }, (_, i) => i);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
+      <LeavePolicyPanel />
+      <LeaveSummaryCards />
+
       <div className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-neutral-800 p-4 flex flex-wrap items-center gap-3 shadow-sm">
         {isDirectorOrAbove && uniqueBranches.length > 1 && (
           <select

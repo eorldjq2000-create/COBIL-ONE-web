@@ -5,6 +5,7 @@ export const LEAVE_TYPES = [
   { id: 'ANNUAL_HOUR', label: '시간 단위 연차 (2027.6.10 시행)' },
   { id: 'HALF_AM', label: '반차 (오전 - 4시간)' },
   { id: 'HALF_PM', label: '반차 (오후 - 4시간)' },
+  { id: 'MONTHLY', label: '월차 (입사 1년 미만)' },
   { id: 'SHORT_PARENTAL', label: '단기 육아휴직 (2026.8.20 시행)' },
   { id: 'MATERNITY_SPOUSE', label: '배우자 출산전후휴가 (2026.9.18 시행)' },
   { id: 'MISCARRIAGE_SPOUSE', label: '배우자 유산·사산휴가 (2026.9.18 시행)' },

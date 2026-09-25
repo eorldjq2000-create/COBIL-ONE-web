@@ -7,6 +7,7 @@ import { RankPermissionMatrix as MatrixType } from "@/utils/permissions"
 import { ModulesPermTab } from "./edit-modal/ModulesPermTab"
 import { BranchesPermTab } from "./edit-modal/BranchesPermTab"
 import { WritePermTab } from "./edit-modal/WritePermTab"
+import { JoinDateField } from "./JoinDateField"
 
 interface StaffEditModalProps {
   selectedPermissionsUser: StaffUser | null
@@ -78,6 +79,15 @@ export function StaffEditModal({
         </div>
 
         <div className="p-5 space-y-4 max-h-[65vh] overflow-y-auto">
+          <JoinDateField
+            targetUser={selectedPermissionsUser}
+            onJoinDateUpdated={(newDate) => {
+              if (selectedPermissionsUser) {
+                (selectedPermissionsUser as any).join_date = newDate;
+              }
+            }}
+          />
+
           <div className="flex border-b border-gray-200 dark:border-neutral-800 gap-2">
             {TABS.map(({ id, label }) => (
               <button

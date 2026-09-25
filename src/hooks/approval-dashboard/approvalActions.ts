@@ -9,6 +9,7 @@ export interface ApprovalFormData {
   title?: string;
   doc_type?: string;
   leave_type?: string;
+  leave_hours?: number;
   start_date?: string;
   end_date?: string;
   reason?: string;
@@ -59,7 +60,8 @@ export async function createApprovalDocAction(formData: ApprovalFormData, approv
         type: formData.leave_type,
         start_date: formData.start_date,
         end_date: formData.end_date,
-        reason: formData.reason || ""
+        reason: formData.reason || "",
+        ...(typeof formData.leave_hours === 'number' ? { leave_hours: formData.leave_hours } : {})
       };
     } else {
       payload = {
