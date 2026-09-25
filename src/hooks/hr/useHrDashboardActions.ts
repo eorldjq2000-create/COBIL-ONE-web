@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { isCompanyWideScope, getViewableBranchSet } from "@/utils/permissions";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -19,23 +19,34 @@ interface UseHrDashboardActionsParams {
 }
 
 export function useHrDashboardActions({ apiFetch, appUser, loadAll, setPayday }: UseHrDashboardActionsParams) {
+  const payrollKeyRef = useRef<string | null>(null);
+
   const handlePayroll = async (payrollData: any) => {
       if (!appUser?.company_code) return;
+      if (!payrollKeyRef.current) {
+        payrollKeyRef.current = crypto.randomUUID();
+      }
+      const idempotencyKey = payrollKeyRef.current;
       try {
         const res = await apiFetch('/api/hr/payroll', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'Idempotency-Key': idempotencyKey,
+          },
           body: JSON.stringify(payrollData)
         });
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
           throw new Error(errData.error || '급여 등록 실패');
         }
+        payrollKeyRef.current = null;
         toast.success('급여 명세서가 작성되었습니다.');
         loadAll();
       } catch (err: any) {
         console.error('[PAYROLL_ERROR]', err);
         toast.error(err.message || '급여 등록 중 오류가 발생했습니다.');
+        throw err;
       }
     };
   const handleLeave = async (leaveData: any) => {

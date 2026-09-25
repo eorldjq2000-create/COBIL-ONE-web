@@ -1,17 +1,28 @@
+import { useRef } from 'react';
 import { toast } from 'sonner';
 
 interface UsePayStubSaveActionParams { [key: string]: any; }
 
 export function usePayStubSaveAction(params: UsePayStubSaveActionParams) {
   const { apiFetch, currentNetPay, currentTotalDeduction, editValues, isCalculated, onSaved, payroll, setIsEditing } = params;
+  const idempotencyKeyRef = useRef<string | null>(null);
 
   const handleSave = async () => {
       try {
+        if (!idempotencyKeyRef.current) {
+          idempotencyKeyRef.current = crypto.randomUUID();
+        }
+        const idempotencyKey = idempotencyKeyRef.current;
+
         const isCalculated = payroll?.id.startsWith('calc-') || payroll.isCalculated
         if (isCalculated) {
           // 가상으로 계산된 명세서를 실제 문서로 최실 저장 — 기존 POST 사용
           const res = await apiFetch('/api/hr/payroll', {
             method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Idempotency-Key': idempotencyKey,
+            },
             body: JSON.stringify({
               employee_uid: payroll?.employee_uid || '',
               employee_name: payroll?.employee_name,
@@ -54,6 +65,10 @@ export function usePayStubSaveAction(params: UsePayStubSaveActionParams) {
           // 이미 있는 명세서 수정 — PUT 사용
           const res = await apiFetch('/api/hr/payroll', {
             method: 'PUT',
+            headers: {
+              'Content-Type': 'application/json',
+              'Idempotency-Key': idempotencyKey,
+            },
             body: JSON.stringify({
               payrollId: payroll?.id,
               base_salary: editValues.baseSalary,
@@ -87,6 +102,7 @@ export function usePayStubSaveAction(params: UsePayStubSaveActionParams) {
             throw new Error(data.error || '저장 실패')
           }
         }
+        idempotencyKeyRef.current = null;
         toast.success("명세서 내용이 직접 수정되어 저장되었습니다.")
         setIsEditing(false)
         if (onSaved) onSaved()

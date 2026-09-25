@@ -17,7 +17,15 @@ const PAYROLL_UPDATE_WHITELIST = [
   "working_days", "total_working_hours", "overtime_hours",
   "extended_hours", "night_hours", "holiday_hours",
   "hourly_wage", "dependents", "status",
+  "tax_type", "is_external",
 ];
+
+const ALBA_FREE_TAX_TYPES = new Set([
+  "FREELANCER_3_3",
+  "FOUR_INSURANCES",
+  "PART_TIME_EMPLOYMENT",
+  "NONE",
+]);
 
 function hasPayrollAccess(userData: any): boolean {
   if (!userData) return false;
@@ -76,21 +84,37 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { employee_uid } = body;
-    if (!employee_uid || typeof employee_uid !== "string" || employee_uid.trim() === "") {
-      return NextResponse.json({ error: "employee_uid는 필수입니다." }, { status: 400 });
-    }
+    const rawUid = body.employee_uid;
+    const isUidEmpty = !rawUid || typeof rawUid !== "string" || rawUid.trim() === "";
 
-    const companyUserSnap = await adminDb.collection("Companies").doc(company_code).collection("Users").doc(employee_uid).get();
-    let isSameCompany = companyUserSnap.exists;
-    if (!isSameCompany) {
-      const rootUserSnap = await adminDb.collection("Users").doc(employee_uid).get();
-      if (rootUserSnap.exists && rootUserSnap.data()?.company_code === company_code) {
-        isSameCompany = true;
+    let finalEmployeeUid: string | null = null;
+    let isExternal = false;
+
+    if (isUidEmpty) {
+      const hasValidTaxType = typeof body.tax_type === "string" && ALBA_FREE_TAX_TYPES.has(body.tax_type);
+      const empName = typeof body.employee_name === "string" ? body.employee_name.trim() : "";
+      const hasValidName = empName.length >= 1 && empName.length <= 50;
+
+      if (hasValidTaxType && hasValidName) {
+        finalEmployeeUid = null;
+        isExternal = true;
+      } else {
+        return NextResponse.json({ error: "employee_uid는 필수입니다." }, { status: 400 });
       }
-    }
-    if (!isSameCompany) {
-      return NextResponse.json({ error: "해당 회사 소속 직원이 아닙니다." }, { status: 400 });
+    } else {
+      const employee_uid = rawUid.trim();
+      const companyUserSnap = await adminDb.collection("Companies").doc(company_code).collection("Users").doc(employee_uid).get();
+      let isSameCompany = companyUserSnap.exists;
+      if (!isSameCompany) {
+        const rootUserSnap = await adminDb.collection("Users").doc(employee_uid).get();
+        if (rootUserSnap.exists && rootUserSnap.data()?.company_code === company_code) {
+          isSameCompany = true;
+        }
+      }
+      if (!isSameCompany) {
+        return NextResponse.json({ error: "해당 회사 소속 직원이 아닙니다." }, { status: 400 });
+      }
+      finalEmployeeUid = employee_uid;
     }
 
     const amountError = validateAmounts(body);
@@ -98,10 +122,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: amountError }, { status: 400 });
     }
 
-    const result = await hrService.createPayroll(company_code, {
+    const payrollPayload = {
       ...body,
+      employee_uid: finalEmployeeUid,
+      ...(isExternal ? { is_external: true } : {}),
       created_by: uid,
-    });
+    };
+
+    const result = await hrService.createPayroll(company_code, payrollPayload);
 
     await idempotencyRef.set({
       payrollId: result.id,

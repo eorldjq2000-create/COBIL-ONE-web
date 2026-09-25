@@ -8,6 +8,7 @@ import { useOfflineSyncQueueContext } from '@/contexts/OfflineSyncQueueContext'
 import { ClientModel, ProjectModel } from './journal-form/types'
 import { selectBestAccountCategory } from './journal-form/accountCategoryMatcher'
 import { executeJournalSubmit } from './journal-form/submitJournalEntry'
+import { resolvePaymentAccount } from './journal-form/paymentAccount'
 
 export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null, initialData?: any) {
   const { appUser } = useAuth()
@@ -62,12 +63,8 @@ export function useJournalEntryForm(onSuccess: () => void, ocrFile?: File | null
         setType('OUT')
       }
 
-      if (initialData.payment_method === 'CASH') {
-        setPaymentMethod('101')
-      } else if (initialData.payment_method === 'BANK') {
-        setPaymentMethod('103') // 보통예금
-      } else if (initialData.payment_method === 'CARD') {
-        setPaymentMethod('253') // 미지급금 (신용카드)
+      if (initialData.payment_method === 'CASH' || initialData.payment_method === 'BANK' || initialData.payment_method === 'CARD') {
+        setPaymentMethod(resolvePaymentAccount(initialData.payment_method, accounts))
       }
 
       if (initialData.account_code) {

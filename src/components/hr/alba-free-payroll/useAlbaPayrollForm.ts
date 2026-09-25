@@ -103,8 +103,8 @@ export function useAlbaPayrollForm({
     setIsSubmitting(true);
 
     try {
-      await onSubmit({
-        employee_uid: employeeUid === "direct" ? "" : employeeUid,
+      const isDirect = isDirectInput || employeeUid === "direct" || !employeeUid;
+      const submitData: Record<string, any> = {
         employee_name: employeeName,
         month,
         base_salary: Number(baseSalary),
@@ -117,7 +117,11 @@ export function useAlbaPayrollForm({
         tax_type: taxType,
         start_date: jobStartDate,
         end_date: jobEndDate,
-      });
+      };
+      if (!isDirect) {
+        submitData.employee_uid = employeeUid;
+      }
+      await onSubmit(submitData);
       onClose();
     } catch {
       toast.error("수당 등록에 실패했습니다.");
