@@ -135,4 +135,16 @@ describe('POST /api/scm/purchase-orders/approve', () => {
     expect(response.status).toBe(409);
     expect(poRef.update).not.toHaveBeenCalled();
   });
+
+  it('recognizes user "HQ" and PO "본사" as same branch and approves with 200', async () => {
+    mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'approver-hq', userData: { company_code: 'COMP-A', role: 'user', rank: '과장', branch: 'HQ', is_approved: true } });
+    mocks.checkWritePermission.mockResolvedValue(true);
+    mockTxGet({
+      exists: true,
+      data: () => ({ status: 'PENDING_APPROVAL', branch_id: '본사', created_by: 'creator-1', current_step_index: 0, approval_line: [{ uid: 'approver-hq', status: 'PENDING' }] }),
+    });
+    const response = await sendReq();
+    expect(response.status).toBe(200);
+    expect(mocks.transaction.update).toHaveBeenCalled();
+  });
 });

@@ -5,6 +5,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { RankWeight, RankType } from "@/contexts/AuthContext";
 import { checkWritePermission } from "@/utils/permissions";
 import { isAllowedOrigin } from "@/lib/security/originGuard";
+import { isHqBranch, sameBranch } from "@/lib/branch/isHqBranch";
 
 export async function POST(request: NextRequest) {
   try {
@@ -75,9 +76,9 @@ export async function POST(request: NextRequest) {
         const currentStep = approvalLine[currentStepIndex];
 
         const poBranch = poData.branch_id || poData.branch || "";
-        const isPoHQ = poBranch === "HQ" || poBranch === "본사" || !poBranch;
-        const isCallerHQ = callerBranch === "HQ" || callerBranch === "본사";
-        const isSameBranch = (callerBranch && callerBranch === poBranch) || (isPoHQ && isCallerHQ);
+        const isPoHQ = isHqBranch(poBranch) || !poBranch;
+        const isCallerHQ = isHqBranch(callerBranch);
+        const isSameBranch = sameBranch(callerBranch, poBranch) || (isPoHQ && isCallerHQ);
 
         // 직권(본사) 승인 조건: 대표 또는 본사 소속 + 직급 이사 이상
         const isMasterOrCEO = callerRole === "master" || callerRank === "대표" || callerRankWeight >= 100;

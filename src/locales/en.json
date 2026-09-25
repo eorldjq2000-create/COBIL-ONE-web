@@ -5067,5 +5067,11 @@
   "API 연동 상태 확인 중...": "Checking API connection status...",
   "은행명": "Bank Name",
   "계좌번호": "Account Number",
-  "제품 ABC 등급 마진 분류 & 계절성 AI MRP 발주 추천": "Product ABC Margin Classification & Seasonal AI MRP Order Recommendation"
+  "제품 ABC 등급 마진 분류 & 계절성 AI MRP 발주 추천": "Product ABC Margin Classification & Seasonal AI MRP Order Recommendation",
+  "품목별 출하 수량": "Shipment Quantity by Item",
+  "잔여": "Remaining",
+  "주문": "Order",
+  "출하": "Ship",
+  "출하할 수량을 1개 이상 입력해주세요.": "Please enter a quantity of 1 or more to ship.",
+  "출하 수량이 잔여 수량을 초과할 수 없습니다.": "Shipment quantity cannot exceed remaining quantity."
 }
