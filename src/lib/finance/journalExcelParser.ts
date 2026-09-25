@@ -34,6 +34,7 @@ export interface ParseJournalResult {
 
 const ALIASES: Record<string, string[]> = {
   date: ['날짜', '전표일자', '일자', 'date', 'Date', 'entry_date'],
+  year: ['연도', '년', 'year', 'Year'],
   month: ['월', 'month', 'Month'],
   day: ['일', 'day', 'Day'],
   voucherNo: ['전표번호', '순번', 'no', 'No', 'NO', '번호', '전표no', '전표No', 'voucher_no'],
@@ -53,7 +54,6 @@ function toNum(v: unknown): number {
   const n = Number(String(v).replace(/,/g, '').trim());
   return isNaN(n) ? 0 : Math.round(n);
 }
-
 
 function getFields(row: Record<string, any>): Record<string, any> {
   const res: Record<string, any> = {};
@@ -76,7 +76,14 @@ function getFields(row: Record<string, any>): Record<string, any> {
 
 function getAcc(code?: string, name?: string, known?: Set<string>): { code: string; name: string } | null {
   const c = code?.trim() || '', n = name?.trim() || '';
-  if (c && (!known || known.has(c))) return { code: c, name: n || findAccount(c)?.name || c };
+  if (c) {
+    if (known) {
+      if (!known.has(c)) return null;
+    } else if (!findAccount(c)) {
+      return null;
+    }
+    return { code: c, name: n || findAccount(c)?.name || c };
+  }
   if (n) {
     const m = ACCOUNT_CHART.find((a) => a.name === n || a.code === n);
     if (m && (!known || known.has(m.code))) return { code: m.code, name: m.name };
@@ -94,7 +101,7 @@ export function parseJournalRows(rows: Array<Record<string, any>>, opts?: ParseJ
 
   const parsedRows = rows.map((r, i) => {
     const idx = i + 2, f = getFields(r);
-    const { date, error: dErr } = parseDate(f.date, f.month, f.day);
+    const { date, error: dErr } = parseDate(f.date, f.month, f.day, f.year);
     if (dErr) { errors.push({ row: idx, reason: dErr }); return { idx, date: '', desc: '', lines: [], err: dErr }; }
     if (f.voucherNo) hasVoucher = true;
     const desc = f.description || '엑셀 일괄 등록', lines: ParsedJournalLine[] = [], gubun = f.gubun || '', amt = f.amount || f.debit || f.credit || 0;
@@ -153,10 +160,23 @@ export function parseJournalRows(rows: Array<Record<string, any>>, opts?: ParseJ
   } else {
     let cur: typeof parsedRows = [], dSum = 0, cSum = 0;
     parsedRows.forEach((r) => {
-      cur.push(r); r.lines.forEach((l) => { dSum += l.debit; cSum += l.credit; });
-      if (dSum > 0 && dSum === cSum) { addEntry(cur, cur[0].idx); cur = []; dSum = 0; cSum = 0; }
+      if (r.err) {
+        if (cur.length > 0) {
+          errors.push({ row: cur[0].idx, reason: `차변(${dSum}원)과 대변(${cSum}원) 합계가 일치하지 않습니다.` });
+          cur = []; dSum = 0; cSum = 0;
+        }
+        return;
+      }
+      cur.push(r);
+      r.lines.forEach((l) => { dSum += l.debit; cSum += l.credit; });
+      if (dSum > 0 && dSum === cSum) {
+        addEntry(cur, cur[0].idx);
+        cur = []; dSum = 0; cSum = 0;
+      }
     });
-    if (cur.length > 0 && !cur.some((r) => r.err)) errors.push({ row: cur[0].idx, reason: `차변(${dSum}원)과 대변(${cSum}원) 합계가 일치하지 않습니다.` });
+    if (cur.length > 0) {
+      errors.push({ row: cur[0].idx, reason: `차변(${dSum}원)과 대변(${cSum}원) 합계가 일치하지 않습니다.` });
+    }
   }
   return { entries, errors };
 }

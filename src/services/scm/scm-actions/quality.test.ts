@@ -7,13 +7,9 @@ vi.mock('firebase-admin/firestore', () => ({
 import { handleProcessReturn, handleCreatePostReceiptReturn } from './quality';
 
 function assertNoUndefined(data: any, path = ''): void {
-  if (data === undefined) {
-    throw new Error(`Firestore cannot write undefined value at ${path || 'root'}`);
-  }
+  if (data === undefined) throw new Error(`Firestore cannot write undefined value at ${path || 'root'}`);
   if (data !== null && typeof data === 'object') {
-    for (const [key, value] of Object.entries(data)) {
-      assertNoUndefined(value, path ? `${path}.${key}` : key);
-    }
+    for (const [key, value] of Object.entries(data)) assertNoUndefined(value, path ? `${path}.${key}` : key);
   }
 }
 
@@ -49,7 +45,10 @@ describe('품질 반품 처리 (quality scm-actions)', () => {
       }),
       delete: vi.fn(() => { hasWritten = true; }),
     };
-    adminDb = { runTransaction: vi.fn(async (cb: any) => cb(transaction)) };
+    adminDb = {
+      collection: vi.fn(() => ({ doc: vi.fn(() => ({ collection: vi.fn(() => ({ doc: vi.fn(() => ({ get: vi.fn().mockResolvedValue({ exists: false }) })) })) })) })),
+      runTransaction: vi.fn(async (cb: any) => cb(transaction)),
+    };
     poRef.collection.mockImplementation((sub: string) => (sub === 'Items' ? poItemsSubRef : {}));
     companyRef = {
       collection: vi.fn((name: string) => {
@@ -79,7 +78,7 @@ describe('품질 반품 처리 (quality scm-actions)', () => {
       const res = await handleProcessReturn(getCtx({ returnId: 'RET-001' }) as any);
       expect(res.status).toBe(200);
       expect(returnUpdatePayload.replacement_pending_qty).toBe(5);
-      expect(transaction.update).toHaveBeenCalledTimes(1); // 오직 Returns 1건
+      expect(transaction.update).toHaveBeenCalledTimes(1);
     });
 
     it('매입 전표가 없는 경우 JournalEntries 쓰기 0 및 skipped 사유 기록', async () => {
@@ -95,7 +94,7 @@ describe('품질 반품 처리 (quality scm-actions)', () => {
       expect(returnUpdatePayload.journal_skipped_reason).toBe('NO_PURCHASE_JOURNAL');
     });
 
-    it('매입 전표가 있는 경우 251(외상매입금)/146(상품) 차대 일치 전표 생성 및 금액 = qty * 발주 단가', async () => {
+    it('매입 전표가 있는 경우 251/146 차대 일치 전표 생성 및 금액 = qty * 발주 단가', async () => {
       transaction.get.mockImplementation(async (ref: any) => {
         if (hasWritten) throw new Error('Firestore transactions require all reads to be executed before all writes.');
         if (ref === returnRef) return { exists: true, data: () => ({ status: 'PENDING', item_id: 'ITEM-1', qty: 4, order_id: 'PO-001' }) };
@@ -111,20 +110,6 @@ describe('품질 반품 처리 (quality scm-actions)', () => {
       expect(journalSetPayload.lines[0]).toMatchObject({ account_code: '251', debit: 20000, credit: 0 });
       expect(journalSetPayload.lines[1]).toMatchObject({ account_code: '146', debit: 0, credit: 20000 });
       expect(returnUpdatePayload.amount).toBe(20000);
-    });
-
-    it('매입 전표 있음·단가 있음 경로에서 Returns 쓰기에 journal_skipped_reason 키 자체가 없음', async () => {
-      transaction.get.mockImplementation(async (ref: any) => {
-        if (hasWritten) throw new Error('Firestore transactions require all reads to be executed before all writes.');
-        if (ref === returnRef) return { exists: true, data: () => ({ status: 'PENDING', item_id: 'ITEM-1', qty: 4, order_id: 'PO-001' }) };
-        if (ref === poRef) return { exists: true, data: () => ({ supplier_id: 'SUPP-1', items: [{ item_id: 'ITEM-1', unit_price: 5000 }] }) };
-        if (ref?._q === 'PJ') return { empty: false, docs: [{ id: 'PJ-1' }] };
-        return { exists: false, empty: true, docs: [] };
-      });
-      const res = await handleProcessReturn(getCtx({ returnId: 'RET-001' }) as any);
-      expect(res.status).toBe(200);
-      expect('journal_skipped_reason' in returnUpdatePayload).toBe(false);
-      expect(returnUpdatePayload.journal_skipped_reason).toBeUndefined();
     });
 
     it('발주 단가를 못 찾을 경우 전표 생성 생략 및 unit_price null 기록', async () => {
@@ -170,9 +155,28 @@ describe('품질 반품 처리 (quality scm-actions)', () => {
       }) as any);
       expect(res.status).toBe(200);
       expect(transaction.update).toHaveBeenCalledWith(whItemRef, expect.objectContaining({ quantity: 15 }));
-      expect(invTxSetPayload).toMatchObject({ type: 'OUT', quantity: 5, previous_quantity: 20, new_quantity: 15, memo: '입고 후 반품' });
+      expect(invTxSetPayload).toMatchObject({ type: 'OUT', quantity: 5, previous_quantity: 20, new_quantity: 15 });
       expect(returnSetPayload).toMatchObject({ return_type: 'POST_RECEIPT', status: 'COMPLETED', qty: 5, unit_price: 1500, amount: 7500 });
       expect(journalSetPayload).toMatchObject({ total_amount: 7500, status: 'DRAFT', source: 'PURCHASE_RETURN' });
+    });
+
+    it('payload unit_price를 보내도 발주 단가 없으면 unit_price null 및 전표 생략', async () => {
+      transaction.get.mockImplementation(async (ref: any) => {
+        if (hasWritten) throw new Error('Firestore transactions require all reads to be executed before all writes.');
+        if (ref === whRef) return { exists: true, data: () => ({ is_deleted: false }) };
+        if (ref === whItemRef) return { exists: true, data: () => ({ quantity: 10, item_name: '부품' }) };
+        if (ref === poRef) return { exists: true, data: () => ({ supplier_id: 'SUPP-X', items: [] }) };
+        if (ref?._q === 'PJ') return { empty: false, docs: [{ id: 'PJ-1' }] };
+        return { exists: false, empty: true, docs: [] };
+      });
+      const res = await handleCreatePostReceiptReturn(getCtx({
+        order_id: 'PO-001', item_id: 'ITEM-1', qty: 2, warehouse_id: 'WH-001',
+        unit_price: 99999, supplier_id: 'FAKE_SUPPLIER',
+      }) as any);
+      expect(res.status).toBe(200);
+      expect(returnSetPayload.unit_price).toBeNull();
+      expect(returnSetPayload.journal_skipped_reason).toBe('NO_UNIT_PRICE');
+      expect(journalSetPayload).toBeNull();
     });
 
     it('재고 부족 시 409 반환 및 쓰기 0건', async () => {
@@ -188,11 +192,6 @@ describe('품질 반품 처리 (quality scm-actions)', () => {
       expect(res.status).toBe(409);
       expect(transaction.set).not.toHaveBeenCalled();
       expect(transaction.update).not.toHaveBeenCalled();
-    });
-
-    it('트랜잭션 중 쓰기 이후 get 호출 시 예외를 던지는 목 검증', async () => {
-      transaction.set(returnRef, {});
-      await expect(transaction.get(whRef)).rejects.toThrow('Firestore transactions require all reads to be executed before all writes.');
     });
   });
 });

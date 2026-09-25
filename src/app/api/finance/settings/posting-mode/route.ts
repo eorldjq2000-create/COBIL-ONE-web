@@ -6,7 +6,7 @@ import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { checkWritePermission } from '@/utils/permissions';
 import { logAuditAction } from '@/utils/auditLogger';
-import { getPostingMode, isValidPostingMode, type PostingMode } from '@/lib/finance/postingMode';
+import { getPostingMode, type PostingMode } from '@/lib/finance/postingMode';
 
 const PostingModePayloadSchema = z.object({
   mode: z.enum(['IMMEDIATE', 'IMPORTANT_ONLY', 'ALL']),
@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
 
     const { userData } = authResult;
     const cc = userData.company_code;
-    const canView = userData.role === 'master' || userData.role === 'admin' || userData.position_name === '대표' || (userData as any).custom_permissions?.canViewFinance !== false;
+    const canView = userData.role === 'master' || userData.role === 'admin' || (userData as any).custom_permissions?.canViewFinance === true;
     if (!canView) {
       return NextResponse.json({ error: '재무 조회 권한이 없습니다.' }, { status: 403 });
     }
@@ -45,8 +45,8 @@ export async function PUT(req: NextRequest) {
     const cc = userData.company_code;
     const db = getAdminDb();
 
-    const isMasterOrAdmin = userData.role === 'master' || userData.role === 'admin' || userData.position_name === '대표';
-    const canWrite = isMasterOrAdmin || await checkWritePermission(uid, cc, 'canWriteFinance', db);
+    const isMasterOrAdmin = userData.role === 'master' || userData.role === 'admin';
+    const canWrite = isMasterOrAdmin || (await checkWritePermission(uid, cc, 'canWriteFinance', db));
     if (!canWrite) {
       return NextResponse.json({ error: '전표 반영 설정 변경 권한이 없습니다.' }, { status: 403 });
     }

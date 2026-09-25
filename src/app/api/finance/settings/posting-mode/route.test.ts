@@ -82,6 +82,22 @@ describe('/api/finance/settings/posting-mode', () => {
       expect(mocks.logAuditAction).not.toHaveBeenCalled();
     });
 
+    it('position_name이 "대표"인 일반 직원도 canWriteFinance 권한 없으면 PUT 시 403 및 쓰기 0건', async () => {
+      const runTransaction = vi.fn();
+      mocks.verifyUser.mockResolvedValue({
+        status: 200,
+        uid: 'user-ceo-title',
+        userData: { company_code: 'COMP-A', role: 'member', position_name: '대표' },
+      });
+      mocks.checkWritePermission.mockResolvedValue(false);
+      mocks.getAdminDb.mockReturnValue({ runTransaction });
+
+      const res = await PUT(makeReq('PUT', { mode: 'ALL' }));
+      expect(res.status).toBe(403);
+      expect(runTransaction).not.toHaveBeenCalled();
+      expect(mocks.logAuditAction).not.toHaveBeenCalled();
+    });
+
     it('rejects invalid payload (unknown enum value) with 400', async () => {
       const runTransaction = vi.fn();
       mocks.verifyUser.mockResolvedValue({

@@ -9,11 +9,29 @@ describe('journalExcelDate - parseDate & date parsing tests', () => {
     expect(res.date).toBe('2025-12-09');
   });
 
-  it('2. parseDate: 월과 일 조합 해석', () => {
+  it('2. parseDate: 월과 일 조합 해석 (연도 지정 없을 시 올해 KST 기본값)', () => {
     const currentYear = new Date().getFullYear();
     const res = parseDate(undefined, '7', '15');
     expect(res.error).toBeUndefined();
     expect(res.date).toBe(`${currentYear}-07-15`);
+  });
+
+  it('2-1. parseDate: 월과 일 조합 시 연도 컬럼 값이 있으면 해당 연도 적용', () => {
+    const res = parseDate(undefined, '5', '12', 2024);
+    expect(res.error).toBeUndefined();
+    expect(res.date).toBe('2024-05-12');
+  });
+
+  it('2-2. parseDate 달력 검증: 2026-02-30 유효하지 않은 날짜 오류', () => {
+    const res = parseDate('2026-02-30');
+    expect(res.error).toBeDefined();
+    expect(res.error).toContain('유효하지 않은 달력 날짜');
+  });
+
+  it('2-3. parseDate 달력 검증: 2026-13-01 존재하지 않는 월 오류', () => {
+    const res = parseDate('2026-13-01');
+    expect(res.error).toBeDefined();
+    expect(res.error).toContain('유효하지 않은 달력 날짜');
   });
 
   it('3. parseDate: 다양한 날짜 문자열 포맷 지원 (YYYY-MM-DD, YYYY/MM/DD, YYYY.MM.DD, YYYYMMDD)', () => {

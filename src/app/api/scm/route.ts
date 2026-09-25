@@ -52,6 +52,7 @@ export async function POST(request: NextRequest) {
       CREATE_WORKORDER: 'canWriteProduction',
       CFO_RESOLVE_AUDIT: 'canWriteFinance',
       INBOUND_CHECK: 'canManageWarehouse',
+      PROCESS_RETURN: 'canManageWarehouse',
     };
 
     const requiredPermission = SENSITIVE_ACTION_PERMISSIONS[action];

@@ -1,53 +1,38 @@
 import { NextResponse } from "next/server";
 import { FieldValue } from "firebase-admin/firestore";
-import { toKstDateString } from "@/lib/kst";
-import { JournalEntrySchema, assertBalanced } from "@/validators/journalEntry.schema";
+import { getPostingMode, resolveEntryStatus } from "@/lib/finance/postingMode";
+import { getPoPrice, recordReturnJournal, stripUndefined } from "./qualityHelpers";
 import type { ScmActionContext } from "./types";
-
-function getPoPrice(poItemsSnap: any, poData: any, itemId: string, fallback?: any) {
-  let found: any = null;
-  if (poItemsSnap?.empty === false) {
-    found = poItemsSnap.docs.map((d: any) => ({ ...d.data(), id: d.id })).find((d: any) => (d.item_id || d.id || d.sku_code) === itemId);
-  }
-  if (!found && Array.isArray(poData?.items)) {
-    found = poData.items.find((it: any) => (it.item_id || it.sku_code) === itemId);
-  }
-  const raw = found ? (found.unit_price ?? found.price ?? found.cost_price ?? found.unitPrice) : fallback;
-  return { itemName: found?.item_name || "", unitPrice: typeof raw === "number" && !isNaN(raw) && raw > 0 ? raw : null };
-}
-
-function recordReturnJournal(ref: any, tx: any, uid: string, docId: string, desc: string, amount: number) {
-  const data = {
-    type: "MANUAL" as const, date: toKstDateString(), total_amount: amount, description: desc,
-    source: "PURCHASE_RETURN", source_doc_id: docId, status: "DRAFT" as const,
-    lines: [
-      { account_code: "251", account_name: "외상매입금", debit: amount, credit: 0, memo: "반품 외상매입금 차감" },
-      { account_code: "146", account_name: "상품", debit: 0, credit: amount, memo: "반품 상품 대변 차감" },
-    ],
-    created_at: new Date().toISOString(), created_by: uid,
-  };
-  JournalEntrySchema.parse(data);
-  assertBalanced(data);
-  tx.set(ref, data);
-}
-
-const stripUndefined = (obj: Record<string, any>) => Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined));
 
 export async function handleVisionFeedback(context: ScmActionContext) {
   const { payload, companyRef, uid, company_code } = context;
-  await companyRef.collection("VisionFeedbackLogs").doc().set({ ...payload.feedbackData, company_code, operator_id: uid, created_at: new Date().toISOString() });
+  await companyRef.collection("VisionFeedbackLogs").doc().set({
+    ...payload.feedbackData,
+    company_code,
+    operator_id: uid,
+    created_at: new Date().toISOString(),
+  });
   return NextResponse.json({ success: true });
 }
 
 export async function handleProcessReturn(context: ScmActionContext) {
-  const { payload, companyRef, adminDb, uid } = context;
-  if (payload?.action === "CREATE_POST_RECEIPT_RETURN" || payload?.return_type === "POST_RECEIPT" || (!payload?.returnId && (payload?.order_id || payload?.inbound_id))) {
+  const { payload, companyRef, adminDb, uid, company_code } = context;
+  if (
+    payload?.action === "CREATE_POST_RECEIPT_RETURN" ||
+    payload?.return_type === "POST_RECEIPT" ||
+    (!payload?.returnId && (payload?.order_id || payload?.inbound_id))
+  ) {
     return handleCreatePostReceiptReturn(context);
   }
   try {
     const returnId = payload?.returnId || payload?.return_id || payload?.id;
-    if (!returnId || typeof returnId !== "string" || !returnId.trim()) return NextResponse.json({ error: "반품 ID는 필수입니다." }, { status: 400 });
+    if (!returnId || typeof returnId !== "string" || !returnId.trim()) {
+      return NextResponse.json({ error: "반품 ID는 필수입니다." }, { status: 400 });
+    }
     const returnRef = companyRef.collection("Returns").doc(returnId);
+    const postingMode = await getPostingMode(adminDb, company_code);
+    const entryStatus = resolveEntryStatus(postingMode, "AUTO");
+
     await adminDb.runTransaction(async (tx: any) => {
       const retSnap = await tx.get(returnRef);
       if (!retSnap.exists) throw Object.assign(new Error("반품 문서를 찾을 수 없습니다."), { status: 404 });
@@ -84,7 +69,7 @@ export async function handleProcessReturn(context: ScmActionContext) {
       tx.update(returnRef, updateData);
 
       if (hasPj && unitPrice != null && amount && amount > 0) {
-        recordReturnJournal(companyRef.collection("JournalEntries").doc(), tx, uid, returnId, `검수 불량 반품 전표 (${returnId})`, amount);
+        recordReturnJournal(companyRef.collection("JournalEntries").doc(), tx, uid, returnId, `검수 불량 반품 전표 (${returnId})`, amount, entryStatus);
       }
     });
     return NextResponse.json({ success: true, returnId });
@@ -106,6 +91,9 @@ export async function handleCreatePostReceiptReturn(context: ScmActionContext) {
     if (typeof qty !== "number" || !Number.isInteger(qty) || qty <= 0) return NextResponse.json({ error: "반품 수량은 1 이상의 정수여야 합니다." }, { status: 400 });
 
     const returnRef = companyRef.collection("Returns").doc();
+    const postingMode = await getPostingMode(adminDb, company_code);
+    const entryStatus = resolveEntryStatus(postingMode, "AUTO");
+
     await adminDb.runTransaction(async (tx: any) => {
       const whSnap = await tx.get(companyRef.collection("Inventory_Lists").doc(whId));
       if (!whSnap.exists || whSnap.data()?.is_deleted === true) throw Object.assign(new Error("창고를 찾을 수 없습니다."), { status: 400 });
@@ -140,8 +128,8 @@ export async function handleCreatePostReceiptReturn(context: ScmActionContext) {
         pjSnap = await tx.get(companyRef.collection("JournalEntries").where("source", "==", "PURCHASE").where("source_doc_id", "==", resolvedPoId).limit(1));
       }
 
-      const supplierId = poData?.supplier_id || poData?.vendor_id || payload?.supplier_id || (void 0);
-      const { unitPrice, itemName } = getPoPrice(poItemsSnap, poData, itId, payload?.unit_price);
+      const supplierId = poData?.supplier_id || poData?.vendor_id || (void 0);
+      const { unitPrice, itemName } = getPoPrice(poItemsSnap, poData, itId);
       const hasPj = Boolean(pjSnap && !pjSnap.empty), amount = unitPrice != null ? Math.round(qty * unitPrice) : (void 0);
       let journalSkippedReason: string | undefined;
       if (!hasPj || unitPrice == null) journalSkippedReason = !hasPj ? "NO_PURCHASE_JOURNAL" : "NO_UNIT_PRICE";
@@ -164,7 +152,7 @@ export async function handleCreatePostReceiptReturn(context: ScmActionContext) {
       tx.set(returnRef, retDoc);
 
       if (hasPj && unitPrice != null && amount && amount > 0) {
-        recordReturnJournal(companyRef.collection("JournalEntries").doc(), tx, uid, returnRef.id, `입고 후 반품 전표 (${returnRef.id})`, amount);
+        recordReturnJournal(companyRef.collection("JournalEntries").doc(), tx, uid, returnRef.id, `입고 후 반품 전표 (${returnRef.id})`, amount, entryStatus);
       }
     });
     return NextResponse.json({ success: true, returnId: returnRef.id });

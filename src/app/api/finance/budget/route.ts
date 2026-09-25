@@ -44,14 +44,10 @@ export async function GET(req: NextRequest) {
       budgetDocs = budgetDocs.filter(b => b.dept_id && scope.deptIds!.has(b.dept_id));
     }
 
-    let journals = await loadYearJournals(db, cc, year);
-    if (scope.kind === 'BRANCH' && scope.branch) {
-      const tb = scope.branch.trim().toLowerCase();
-      journals = journals.filter(j => (j.branch || '').trim().toLowerCase() === tb);
-    }
-
+    const journals = await loadYearJournals(db, cc, year);
     const summary = summarizeBudgets({
       year, month, scope: scope.kind, canWrite: scope.canWrite, policy, lines: budgetDocs, journals, departments,
+      branch: scope.kind === 'BRANCH' ? scope.branch : undefined,
     });
     return NextResponse.json(summary);
   } catch (error: any) {
@@ -105,6 +101,10 @@ export async function POST(req: NextRequest) {
     let adoptedId: string | null = null, isCreated = false, beforeState: any = null;
 
     await db.runTransaction(async tx => {
+      adoptedId = null;
+      isCreated = false;
+      beforeState = null;
+
       const docSnap = await tx.get(targetRef);
       let legacyDocToAdopt: FirebaseFirestore.DocumentSnapshot | null = null;
 
@@ -113,12 +113,17 @@ export async function POST(req: NextRequest) {
       } else {
         isCreated = true;
         const legacySnap = await tx.get(budgetCol.where('year', '==', year));
-        for (const ld of legacySnap.docs) {
+        const matchingLegacy = legacySnap.docs.filter(ld => {
           const lData = ld.data();
-          if (!lData.dept_id && !lData.superseded_by && (lData.department || '').trim() === deptName.trim()) {
-            legacyDocToAdopt = ld;
-            break;
-          }
+          return !lData.dept_id && !lData.superseded_by && (lData.department || '').trim() === deptName.trim();
+        });
+        if (matchingLegacy.length > 0) {
+          matchingLegacy.sort((a, b) => {
+            const tA = (a.data().created_at || '').toString();
+            const tB = (b.data().created_at || '').toString();
+            return tA.localeCompare(tB);
+          });
+          legacyDocToAdopt = matchingLegacy[0];
         }
       }
 

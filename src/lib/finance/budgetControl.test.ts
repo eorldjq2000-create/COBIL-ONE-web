@@ -38,6 +38,15 @@ describe('budgetControl pure functions', () => {
     ]);
   });
 
+  it('숫자 account_code(811)도 정상적으로 문자열 변환되어 집계됨', () => {
+    const lines = [
+      { account_code: 811 as any, debit: 30000, credit: 0 },
+      { account_code: '103', debit: 0, credit: 30000 },
+    ];
+    const res = get8xxNetLines(lines);
+    expect(res).toEqual([{ code: '811', net: 30000 }]);
+  });
+
   it('집행률 내림 및 한도 0/초과 처리', () => {
     expect(calcRate(999, 1000)).toBe(99.9);
     expect(calcRate(1125, 1000)).toBe(112.5);

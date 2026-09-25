@@ -44,17 +44,14 @@ export async function GET(req: NextRequest) {
       if (!allowed) return NextResponse.json({ error: 'Permission denied', code: 'FORBIDDEN' }, { status: 403 });
     }
 
-    const { policy } = await loadPolicy(db, cc);
-    const ctrlSet = new Set(policy.controlled_accounts);
+    const { policy } = await loadPolicy(db, cc), ctrlSet = new Set(policy.controlled_accounts);
     const jCol = db.collection('Companies').doc(cc).collection('JournalEntries');
     let rawDocs: FirebaseFirestore.QueryDocumentSnapshot[];
 
     if (department_id) {
-      const snap = await jCol.where('department_id', '==', department_id).get();
-      rawDocs = snap.docs.filter(d => (d.data().date || '').startsWith(year));
+      rawDocs = (await jCol.where('department_id', '==', department_id).get()).docs.filter(d => (d.data().date || '').startsWith(year));
     } else if (post_review) {
-      const snap = await jCol.where('post_review', '==', 'PENDING').get();
-      rawDocs = snap.docs.filter(d => (d.data().date || '').startsWith(year));
+      rawDocs = (await jCol.where('post_review', '==', 'PENDING').get()).docs.filter(d => (d.data().date || '').startsWith(year));
     } else {
       rawDocs = (await jCol.where('date', '>=', `${year}-01-01`).where('date', '<=', `${year}-12-31`).get()).docs;
     }
@@ -118,17 +115,30 @@ export async function POST(req: NextRequest) {
     const parseResult = BudgetEntriesActionSchema.safeParse(await req.json());
     if (!parseResult.success) return NextResponse.json({ error: 'Invalid input', code: 'INVALID_INPUT' }, { status: 400 });
 
+    const deptSnap = await db.collection('Companies').doc(cc).collection('Departments').get();
+    const departments = deptSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const deptMap = new Map(departments.map(d => [d.id, d as any]));
+    const scope = await resolveViewScope(uid, authResult.userData, departments, db, cc);
     const act = parseResult.data, jCol = db.collection('Companies').doc(cc).collection('JournalEntries');
+
     if (act.action === 'ASSIGN') {
       if (act.department_id && act.department_id !== 'COMMON') {
         const dSnap = await db.collection('Companies').doc(cc).collection('Departments').doc(act.department_id).get();
         if (!dSnap.exists) return NextResponse.json({ error: 'Department not found', code: 'DEPT_NOT_FOUND' }, { status: 404 });
       }
+      if (scope.kind === 'BRANCH') {
+        const invalidBranch = act.department_id === 'COMMON' || (act.department_id && (!scope.deptIds || !scope.deptIds.has(act.department_id)));
+        if (invalidBranch) return NextResponse.json({ error: 'Entries not assignable', code: 'ENTRY_NOT_ASSIGNABLE', invalid_ids: act.journal_ids }, { status: 400 });
+      }
       const snaps = await Promise.all(act.journal_ids.map(id => jCol.doc(id).get()));
       const inv: string[] = [];
       snaps.forEach((s, i) => {
         const d = s.data();
-        if (!s.exists || d?.status === 'VOID' || d?.status === 'REJECTED' || get8xxNetLines(d?.lines).length === 0) inv.push(act.journal_ids[i]);
+        if (!s.exists || d?.status === 'VOID' || d?.status === 'REJECTED' || get8xxNetLines(d?.lines).length === 0) { inv.push(act.journal_ids[i]); return; }
+        if (scope.kind === 'BRANCH' && scope.branch) {
+          const tb = scope.branch.trim().toLowerCase(), jBranch = (d?.branch || (d?.department_id ? deptMap.get(d.department_id)?.branch : null) || '').trim().toLowerCase();
+          if (jBranch !== tb) inv.push(act.journal_ids[i]);
+        }
       });
       if (inv.length > 0) return NextResponse.json({ error: 'Entries not assignable', code: 'ENTRY_NOT_ASSIGNABLE', invalid_ids: inv }, { status: 400 });
 
@@ -149,6 +159,17 @@ export async function POST(req: NextRequest) {
     }
     // MARK_REVIEWED
     const snaps = await Promise.all(act.journal_ids.map(id => jCol.doc(id).get()));
+    const inv: string[] = [];
+    snaps.forEach((s, i) => {
+      const d = s.data();
+      if (!s.exists) { inv.push(act.journal_ids[i]); return; }
+      if (scope.kind === 'BRANCH' && scope.branch) {
+        const tb = scope.branch.trim().toLowerCase(), jBranch = (d?.branch || (d?.department_id ? deptMap.get(d.department_id)?.branch : null) || '').trim().toLowerCase();
+        if (jBranch !== tb) inv.push(act.journal_ids[i]);
+      }
+    });
+    if (inv.length > 0) return NextResponse.json({ error: 'Entries not assignable', code: 'ENTRY_NOT_ASSIGNABLE', invalid_ids: inv }, { status: 400 });
+
     const batch = db.batch();
     let reviewed = 0;
     snaps.forEach(s => {
