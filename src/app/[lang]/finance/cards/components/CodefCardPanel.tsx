@@ -7,6 +7,8 @@ import { toast } from 'sonner';
 import { formatKstDateTime } from '@/lib/kst';
 import { SUPPORTED_CARD_ORGANIZATIONS, CARD_ORGANIZATION_NAMES, SupportedCardOrganization } from '@/lib/codef/codefOrganizations';
 import { useCodefCardConnection } from '@/hooks/finance/useCodefCardConnection';
+import { CodefConsentSection, CodefConsentValues } from './CodefConsentSection';
+import { CODEF_CONSENT_VERSION } from '@/lib/codef/codefConsent';
 
 export function CodefCardPanel() {
   const { t } = useLanguage();
@@ -19,7 +21,7 @@ export function CodefCardPanel() {
   const [showPw, setShowPw] = useState(false);
   const [loginTypeLevel, setLoginTypeLevel] = useState('1');
   const [clientTypeLevel, setClientTypeLevel] = useState('1');
-  const [agree, setAgree] = useState(false);
+  const [consents, setConsents] = useState<CodefConsentValues>({ collection: false, third_party: false });
   const [modalErr, setModalErr] = useState('');
 
   const closeModal = useCallback(() => {
@@ -27,7 +29,7 @@ export function CodefCardPanel() {
     setIsModalOpen(false);
     setPw('');
     setId('');
-    setAgree(false);
+    setConsents({ collection: false, third_party: false });
     setModalErr('');
   }, [isConnecting]);
 
@@ -39,11 +41,22 @@ export function CodefCardPanel() {
 
   const handleConnect = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!agree || !id || !pw) return;
+    if (!consents.collection || !consents.third_party || !id || !pw) return;
     setModalErr('');
     const rawPw = pw;
     setPw('');
-    const res = await connectCard({ organization: org, id, password: rawPw, loginTypeLevel: (org === '0306' || org === '0311') ? loginTypeLevel : undefined, clientTypeLevel: org === '0306' ? clientTypeLevel : undefined });
+    const res = await connectCard({
+      organization: org,
+      id,
+      password: rawPw,
+      loginTypeLevel: (org === '0306' || org === '0311') ? loginTypeLevel : undefined,
+      clientTypeLevel: org === '0306' ? clientTypeLevel : undefined,
+      consents: {
+        collection: consents.collection,
+        third_party: consents.third_party,
+        version: CODEF_CONSENT_VERSION,
+      },
+    });
     if (res.success) {
       closeModal();
       toast.success(t('카드사 계정이 연결되었습니다.'));
@@ -165,9 +178,7 @@ export function CodefCardPanel() {
                   <select value={clientTypeLevel} onChange={(e) => setClientTypeLevel(e.target.value)} className="w-full p-2 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg"><option value="1">{t('신용카드회원')}</option><option value="2">{t('가맹점')}</option></select>
                 </div>
               )}
-              <div className="pt-1">
-                <label className="flex items-start gap-1.5 cursor-pointer"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5" /><span className="text-[11px] text-neutral-600 dark:text-neutral-400">{t('(필수) 카드사 계정 정보 이용 및 승인내역 수집·제3자(헥토데이터) 처리 동의')}</span></label>
-              </div>
+              <CodefConsentSection value={consents} onChange={setConsents} disabled={isConnecting} />
               <div className="text-[10px] text-neutral-400 space-y-0.5 bg-neutral-50 dark:bg-neutral-950 p-2 rounded-lg">
                 <p>ⓘ {t('비밀번호는 저장하지 않습니다. 카드사 연결 직후 폐기되며 연결 키만 암호화해 보관합니다.')}</p>
                 <p>ⓘ {t('비밀번호를 여러 번 틀리면 카드사 계정이 잠길 수 있습니다.')}</p>
@@ -175,7 +186,7 @@ export function CodefCardPanel() {
               {modalErr && <div aria-live="polite" className="text-rose-500 text-[11px] font-medium">{modalErr}</div>}
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={closeModal} disabled={isConnecting} className="px-3 py-1.5 bg-neutral-100 dark:bg-neutral-800 rounded-lg font-medium">{t('취소')}</button>
-                <button type="submit" disabled={isConnecting || !agree || !id || !pw} className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-lg font-bold">{isConnecting ? t('연결 중…') : t('연결하기')}</button>
+                <button type="submit" disabled={isConnecting || !consents.collection || !consents.third_party || !id || !pw} className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-lg font-bold">{isConnecting ? t('연결 중…') : t('연결하기')}</button>
               </div>
             </form>
           </div>

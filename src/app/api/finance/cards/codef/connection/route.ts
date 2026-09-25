@@ -2,13 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
 import { getCodefConfig, isCodefCardEnabledFor, isKillSwitchActive } from '@/lib/codef/codefConfig';
 import { codefRequest, rsaEncrypt, CodefError, mapCodefError, SUPPORTED_CARD_ORGANIZATIONS } from '@/lib/codef/codefClient';
-import {
-  getConnectionDoc, getConnectionDocRef, saveConnectionAccount,
-  removeConnectionAccount, decryptConnectedId, validateDataKey,
-} from '@/lib/codef/codefConnectionStore';
+import { getConnectionDoc, getConnectionDocRef, saveConnectionAccount, removeConnectionAccount, decryptConnectedId, validateDataKey } from '@/lib/codef/codefConnectionStore';
 import { checkRateLimit } from '@/lib/rateLimit';
 import { logWORMEvent } from '@/lib/audit/wormLogger';
 import { toKstDateString } from '@/lib/kst';
+import { CodefConsentSchema, CODEF_CONSENT_VERSION } from '@/lib/codef/codefConsent';
 
 function checkPerm(userData: any): boolean {
   if (!userData) return false;
@@ -28,6 +26,7 @@ const USER_MSGS: Record<string, string> = {
   CARD_QUERY_UNSUPPORTED: '지원되지 않는 카드사이거나 v1 제외 카드사입니다.',
   RATE_LIMIT_EXCEEDED: '카드사 연결 시도 횟수를 초과했습니다. 잠시 후 다시 시도해 주세요.',
   KILL_SWITCH_ACTIVE: '점검 중에는 카드사 연결을 해제할 수 없습니다.',
+  CONSENT_REQUIRED: '필수 동의가 필요합니다.',
 };
 const getUserMsg = (c: string) => USER_MSGS[c] || '카드사 서비스 연결이 지연되고 있습니다. 잠시 후 다시 시도해 주세요.';
 
@@ -46,12 +45,8 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       enabled: companyCardEnabled && !killSwitchOn,
-      killSwitchOn,
-      env: config.env,
-      connected: accounts.length > 0,
-      accounts,
-      lastSync: connection?.last_sync || null,
-      dailyRemaining: Math.max(0, config.dailySyncLimit - dailyCount),
+      killSwitchOn, env: config.env, connected: accounts.length > 0, accounts,
+      lastSync: connection?.last_sync || null, dailyRemaining: Math.max(0, config.dailySyncLimit - dailyCount),
       needsReconnect: Boolean(connection && connection.env !== config.env),
     });
   } catch {
@@ -70,6 +65,12 @@ export async function POST(req: NextRequest) {
     try { body = await req.json(); } catch { return NextResponse.json({ error: 'INVALID_JSON', message: '잘못된 요청 본문입니다.' }, { status: 400 }); }
     if (body.company_code && body.company_code !== cc) return NextResponse.json({ error: 'FORBIDDEN', message: '회사 코드가 일치하지 않습니다.' }, { status: 403 });
 
+    const consents = body?.consents;
+    const isVersionMismatch = Boolean(consents && typeof consents === 'object' && 'version' in consents && consents.version !== CODEF_CONSENT_VERSION);
+    if (isVersionMismatch) return NextResponse.json({ error: 'CONSENT_REQUIRED', message: '동의 내용이 바뀌었습니다. 다시 동의해 주세요.' }, { status: 400 });
+    const parsedConsent = CodefConsentSchema.safeParse(consents);
+    if (!parsedConsent.success) return NextResponse.json({ error: 'CONSENT_REQUIRED', message: '필수 동의가 필요합니다.' }, { status: 400 });
+
     if (await isKillSwitchActive()) return NextResponse.json({ error: 'SERVICE_UNAVAILABLE', message: '카드사 자동 수집 점검 중입니다.' }, { status: 503 });
     if (!(await isCodefCardEnabledFor(cc))) return NextResponse.json({ error: 'FORBIDDEN', message: '카드사 자동 수집이 비활성화되어 있습니다.' }, { status: 403 });
 
@@ -77,7 +78,6 @@ export async function POST(req: NextRequest) {
     if (!config.clientId || !config.clientSecret || !config.publicKey) return NextResponse.json({ error: 'SERVICE_UNAVAILABLE', message: '자동 수집 설정이 준비되지 않았습니다.' }, { status: 503 });
 
     validateDataKey();
-
     const rateResult = await checkRateLimit(`codef:connect:${cc}`, 5, 3600);
     if (!rateResult.success) return NextResponse.json({ error: 'RATE_LIMIT_EXCEEDED', message: getUserMsg('RATE_LIMIT_EXCEEDED') }, { status: 429 });
 
@@ -94,8 +94,7 @@ export async function POST(req: NextRequest) {
     if (existingConn?.connected_id_enc) connectedId = decryptConnectedId(existingConn.connected_id_enc);
 
     const encPassword = rsaEncrypt(rawPassword, config.publicKey);
-    rawPassword = '';
-    body.password = undefined;
+    rawPassword = ''; body.password = undefined;
 
     const item: Record<string, any> = { countryCode: 'KR', businessType: 'CD', clientType: 'B', organization, loginType: '1', id, password: encPassword };
     if (loginTypeLevel) item.loginTypeLevel = loginTypeLevel;
@@ -106,8 +105,7 @@ export async function POST(req: NextRequest) {
       const createRes = await codefRequest<{ connectedId: string; errorList?: any[] }>('/v1/account/create', { accountList: [item] }, config);
       const data = createRes.data || ({} as any);
       if (data.errorList && data.errorList.length > 0) throw mapCodefError(data.errorList[0].code, data.errorList[0].message, createRes.result?.transactionId);
-      connectedId = data.connectedId;
-      transactionId = createRes.result?.transactionId;
+      connectedId = data.connectedId; transactionId = createRes.result?.transactionId;
     } else {
       if ((existingConn?.accounts || []).some((a) => a.organization === organization)) {
         try { await codefRequest('/v1/account/delete', { connectedId, accountList: [{ countryCode: 'KR', businessType: 'CD', clientType: 'B', organization }] }, config); } catch { /* ignore */ }
@@ -120,11 +118,16 @@ export async function POST(req: NextRequest) {
 
     if (!connectedId) throw new CodefError('CODEF_UPSTREAM', 502, '연결 식별자 발급에 실패했습니다.');
 
-    await saveConnectionAccount(cc, { organization, login_type: '1', login_type_level: loginTypeLevel, client_type_level: clientTypeLevel, connected_at: new Date().toISOString(), connected_by: auth.uid }, connectedId, config.env);
+    const consented_at = new Date().toISOString();
+    await saveConnectionAccount(
+      cc,
+      { organization, login_type: '1', login_type_level: loginTypeLevel, client_type_level: clientTypeLevel, connected_at: consented_at, connected_by: auth.uid, consent_version: parsedConsent.data.version, consented_at, consented_by: auth.uid },
+      connectedId, config.env
+    );
     try {
       await logWORMEvent({
         company_code: cc, operator_uid: auth.uid, actionType: 'CREATE', targetModule: 'finance.cards.codef', targetId: organization,
-        after_state: { organization, status: 'CONNECTED', transactionId },
+        after_state: { organization, status: 'CONNECTED', transactionId, consent_version: parsedConsent.data.version },
       });
     } catch { console.error('[codef] Audit log error'); }
 
@@ -149,7 +152,6 @@ export async function DELETE(req: NextRequest) {
     if (!SUPPORTED_CARD_ORGANIZATIONS.includes(organization as any)) return NextResponse.json({ error: 'CARD_QUERY_UNSUPPORTED', message: getUserMsg('CARD_QUERY_UNSUPPORTED') }, { status: 400 });
 
     validateDataKey();
-
     const connection = await getConnectionDoc(cc);
     if (!connection || !connection.accounts || connection.accounts.length === 0) return NextResponse.json({ error: 'NOT_FOUND', message: '연결 정보를 찾을 수 없습니다.' }, { status: 404 });
     if (!connection.accounts.some((a) => a.organization === organization)) return NextResponse.json({ error: 'NOT_FOUND', message: '해당 카드사 연결 정보를 찾을 수 없습니다.' }, { status: 404 });

@@ -9,6 +9,9 @@ export interface CodefConnectedAccount {
   client_type_level?: string;
   connected_at: string;
   connected_by: string;
+  consent_version?: string;
+  consented_at?: string;
+  consented_by?: string;
 }
 
 export interface CodefLastSync {

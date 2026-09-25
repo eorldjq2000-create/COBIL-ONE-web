@@ -29,12 +29,19 @@ export interface CodefConnectionState {
   needsReconnect: boolean;
 }
 
+export interface CodefConsentsPayload {
+  collection: boolean;
+  third_party: boolean;
+  version: string;
+}
+
 export interface ConnectCardParams {
   organization: string;
   id: string;
   password: string;
   loginTypeLevel?: string;
   clientTypeLevel?: string;
+  consents: CodefConsentsPayload;
 }
 
 export interface SyncResult {
@@ -85,6 +92,7 @@ export function useCodefCardConnection() {
         organization: params.organization,
         id: params.id,
         password: params.password,
+        consents: params.consents,
         ...(params.loginTypeLevel ? { loginTypeLevel: params.loginTypeLevel } : {}),
         ...(params.clientTypeLevel ? { clientTypeLevel: params.clientTypeLevel } : {}),
       };
