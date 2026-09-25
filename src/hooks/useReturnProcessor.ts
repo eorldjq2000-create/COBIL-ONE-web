@@ -1,4 +1,4 @@
- "use client";
+"use client";
 
 import { useState, useEffect } from "react";
 import { collection, onSnapshot } from "firebase/firestore";
@@ -8,10 +8,20 @@ import { toast } from "sonner";
 
 export interface ReturnOrder {
   id: string;
-  order_number: string;
-  inspect_date: string;
-  status: "PENDING" | "COMPLETED";
+  order_number?: string;
+  order_id?: string;
+  source_inbound?: string;
+  inspect_date?: string;
+  status: "PENDING" | "PENDING_CONFIRM" | "COMPLETED";
+  return_type?: "INSPECTION_REJECT" | "POST_RECEIPT";
+  item_id?: string;
+  qty?: number;
+  reason?: string;
+  amount?: number;
+  unit_price?: number | null;
   items?: { item_id: string; item_name: string; qty: number }[];
+  warehouse_id?: string;
+  created_at?: string;
 }
 
 export function useReturnProcessor() {
@@ -23,7 +33,6 @@ export function useReturnProcessor() {
     const cc = appUser?.company_code;
     if (!cc) return;
 
-    // 반품 대장 실시간 로드
     const unsub = onSnapshot(
       collection(db, "Companies", cc, "Returns"),
       (snap) => {
@@ -58,11 +67,51 @@ export function useReturnProcessor() {
         toast.success("반품이 성공적으로 종결 처리되었습니다.");
         return true;
       } else {
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         toast.error(data.error || "반품 승인 처리에 실패했습니다.");
         return false;
       }
-    } catch (err) {
+    } catch {
+      toast.error("서버 통신 중 오류가 발생했습니다.");
+      return false;
+    }
+  };
+
+  const handleCreatePostReceiptReturn = async (data: {
+    order_id?: string;
+    inbound_id?: string;
+    item_id: string;
+    qty: number;
+    warehouse_id: string;
+    reason?: string;
+  }) => {
+    const token = localStorage.getItem("cobil_auth_token") || "";
+    try {
+      const res = await fetch("/api/scm", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          action: "PROCESS_RETURN",
+          payload: {
+            action: "CREATE_POST_RECEIPT_RETURN",
+            return_type: "POST_RECEIPT",
+            ...data
+          }
+        })
+      });
+
+      if (res.ok) {
+        toast.success("입고 후 반품이 성공적으로 등록되었습니다.");
+        return true;
+      } else {
+        const json = await res.json().catch(() => ({}));
+        toast.error(json.error || "입고 후 반품 등록에 실패했습니다.");
+        return false;
+      }
+    } catch {
       toast.error("서버 통신 중 오류가 발생했습니다.");
       return false;
     }
@@ -71,6 +120,7 @@ export function useReturnProcessor() {
   return {
     returns,
     loading,
-    handleProcessReturn
+    handleProcessReturn,
+    handleCreatePostReceiptReturn
   };
 }

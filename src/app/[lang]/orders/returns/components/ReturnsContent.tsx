@@ -2,30 +2,40 @@
 
 import React, { useState } from "react";
 import { useReturnProcessor, ReturnOrder } from "@/hooks/useReturnProcessor";
-import { X, AlertTriangle, ArrowLeft, Check } from "lucide-react";
+import { X, AlertTriangle, ArrowLeft, Check, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/contexts/LanguageContext";
+import PostReceiptReturnForm from "./PostReceiptReturnForm";
 
 export default function ReturnsContent() {
   const { t } = useLanguage();
   const router = useRouter();
-  const { returns, loading, handleProcessReturn } = useReturnProcessor();
+  const { returns, loading, handleProcessReturn, handleCreatePostReceiptReturn } = useReturnProcessor();
   const [selectedReturn, setSelectedReturn] = useState<ReturnOrder | null>(null);
+  const [showForm, setShowForm] = useState(false);
 
   const onProcess = async (id: string) => {
     const success = await handleProcessReturn(id);
-    if (success) {
-      setSelectedReturn(null);
-    }
+    if (success) setSelectedReturn(null);
   };
 
   return (
     <div className="p-8 max-w-5xl mx-auto space-y-6 text-slate-800 dark:text-white">
-      <div className="flex items-center space-x-3">
-        <button onClick={() => router.back()} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full">
-          <ArrowLeft className="w-5 h-5 text-slate-600 dark:text-slate-400" />
+      <div className="flex items-center justify-between">
+        <div className="flex items-center space-x-3">
+          <button onClick={() => router.back()} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full">
+            <ArrowLeft className="w-5 h-5 text-slate-600 dark:text-slate-400" />
+          </button>
+          <h2 className="text-2xl font-bold">{t('불량 반품 및 회수 대장')}</h2>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowForm(true)}
+          className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold flex items-center space-x-1.5 shadow-sm transition-colors"
+        >
+          <Plus className="w-4 h-4" />
+          <span>{t('입고 후 반품 등록')}</span>
         </button>
-        <h2 className="text-2xl font-bold">{t('불량 반품 및 회수 대장')}</h2>
       </div>
 
       {loading ? (
@@ -33,10 +43,11 @@ export default function ReturnsContent() {
       ) : (
         <div className="bg-white dark:bg-slate-900 rounded-[24px] border border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[650px] text-left text-sm text-slate-600 dark:text-slate-300">
+            <table className="w-full min-w-[700px] text-left text-sm text-slate-600 dark:text-slate-300">
               <thead>
                 <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800 text-slate-400 dark:text-slate-500 font-semibold">
                   <th className="px-6 py-4">{t('반품 전표 ID')}</th>
+                  <th className="px-6 py-4">{t('반품 유형')}</th>
                   <th className="px-6 py-4">{t('연계 발주서')}</th>
                   <th className="px-6 py-4">{t('불량 판정일')}</th>
                   <th className="px-6 py-4">{t('처리 상태')}</th>
@@ -52,15 +63,24 @@ export default function ReturnsContent() {
                     <td className="px-6 py-4 font-mono font-semibold text-slate-800 dark:text-slate-100">
                       RET-{ret.id.slice(0, 8).toUpperCase()}
                     </td>
-                    <td className="px-6 py-4 font-mono">{ret.order_number}</td>
-                    <td className="px-6 py-4">{new Date(ret.inspect_date).toLocaleDateString()}</td>
+                    <td className="px-6 py-4">
+                      <span className={`px-2.5 py-1 text-xs font-semibold rounded-full border ${
+                        ret.return_type === "POST_RECEIPT"
+                          ? "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-900/20 dark:text-purple-300 dark:border-purple-800"
+                          : "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/20 dark:text-blue-300 dark:border-blue-800"
+                      }`}>
+                        {ret.return_type === "POST_RECEIPT" ? t('입고 후 반품') : t('검수 불량')}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 font-mono">{ret.order_number || ret.order_id || ret.source_inbound || "-"}</td>
+                    <td className="px-6 py-4">{new Date(ret.inspect_date || ret.created_at || Date.now()).toLocaleDateString()}</td>
                     <td className="px-6 py-4">
                       <span className={`px-2.5 py-1 text-xs font-semibold rounded-full border ${
                         ret.status === "COMPLETED"
                           ? "bg-emerald-50 text-emerald-600 border-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20"
                           : "bg-amber-50 text-amber-600 border-amber-100 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/20"
                       }`}>
-                        {ret.status === "COMPLETED" ? "반품 완료/환불 완료" : "회수 대기"}
+                        {ret.status === "COMPLETED" ? t('반품 완료/환불 완료') : t('회수 대기')}
                       </span>
                     </td>
                   </tr>
@@ -77,10 +97,9 @@ export default function ReturnsContent() {
         </div>
       )}
 
-      {/* 반품 회수 처리 승인 및 상세 모달 */}
       {selectedReturn && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-[32px] border border-white/20 shadow-2xl w-full max-w-lg p-6 relative overflow-hidden transition-all scale-100">
+          <div className="bg-white dark:bg-slate-900 rounded-[32px] border border-white/20 shadow-2xl w-full max-w-lg p-6 relative overflow-hidden">
             <button 
               onClick={() => setSelectedReturn(null)}
               className="absolute top-4 right-4 p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full"
@@ -96,16 +115,22 @@ export default function ReturnsContent() {
               </div>
             </div>
 
-            {/* 세부 불량 자재 내역 */}
             <div className="space-y-3 mb-6">
               <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">{t('반품 대상 품목 명세')}</h4>
               <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-                {selectedReturn.items?.map((item, idx) => (
-                  <div key={idx} className="flex justify-between items-center p-2.5 bg-slate-50 dark:bg-slate-800/40 rounded-xl text-sm">
-                    <span className="font-semibold text-slate-700 dark:text-slate-200">{item.item_name}</span>
-                    <span className="font-bold text-rose-500">{item.qty}{t('개 (불량 회수)')}</span>
+                {selectedReturn.items ? (
+                  selectedReturn.items.map((item, idx) => (
+                    <div key={idx} className="flex justify-between items-center p-2.5 bg-slate-50 dark:bg-slate-800/40 rounded-xl text-sm">
+                      <span className="font-semibold text-slate-700 dark:text-slate-200">{item.item_name}</span>
+                      <span className="font-bold text-rose-500">{item.qty}{t('개 (불량 회수)')}</span>
+                    </div>
+                  ))
+                ) : (
+                  <div className="flex justify-between items-center p-2.5 bg-slate-50 dark:bg-slate-800/40 rounded-xl text-sm">
+                    <span className="font-semibold text-slate-700 dark:text-slate-200">{selectedReturn.item_id || "-"}</span>
+                    <span className="font-bold text-rose-500">{selectedReturn.qty || 0}{t('개 (불량 회수)')}</span>
                   </div>
-                ))}
+                )}
               </div>
             </div>
 
@@ -137,6 +162,12 @@ export default function ReturnsContent() {
           </div>
         </div>
       )}
+
+      <PostReceiptReturnForm
+        isOpen={showForm}
+        onClose={() => setShowForm(false)}
+        onSubmit={handleCreatePostReceiptReturn}
+      />
     </div>
   );
 }

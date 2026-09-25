@@ -5322,5 +5322,20 @@
   "모든 전표 확인": "Review All Entries",
   "수기 및 자동 생성 전표 모두 승인 대기(DRAFT)로 등록되어 관리자 확인을 거칩니다.": "All manual and auto-generated entries are registered as DRAFT and require admin approval.",
   "전표 반영 방식이 저장되었습니다.": "Journal posting mode saved successfully.",
-  "설정 불러오는 중...": "Loading settings..."
+  "설정 불러오는 중...": "Loading settings...",
+  "입고 후 반품 등록": "Register Post-Receipt Return",
+  "품목 ID를 입력해주세요.": "Please enter the item ID.",
+  "창고 ID를 입력해주세요.": "Please enter the warehouse ID.",
+  "반품 수량은 1 이상의 정수여야 합니다.": "Return quantity must be an integer of 1 or greater.",
+  "연계 발주서 ID (선택)": "Linked PO ID (Optional)",
+  "품목 ID": "Item ID",
+  "반품 수량": "Return Quantity",
+  "창고 ID": "Warehouse ID",
+  "반품 사유": "Return Reason",
+  "반품 등록 및 재고 차감": "Register Return & Deduct Stock",
+  "반품 유형": "Return Type",
+  "입고 후 반품": "Post-Receipt Return",
+  "검수 불량": "Inspection Reject",
+  "반품 완료/환불 완료": "Return / Refund Completed",
+  "회수 대기": "Pending Retrieval"
 }
