@@ -1,0 +1,127 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createApprovalDocAction, type ApprovalFormData } from './approvalActions';
+import type { AppUser } from '@/contexts/AuthContext';
+import type { ApprovalStep } from '../usePurchaseOrders';
+
+vi.mock('sonner', () => ({
+  toast: {
+    success: vi.fn(),
+    error: vi.fn()
+  }
+}));
+
+describe('approvalActions - createApprovalDocAction', () => {
+  const mockUser: AppUser = {
+    uid: 'user_123',
+    company_code: 'COMP_001',
+    user_name: '홍길동',
+    branch: '본사',
+    role: 'member',
+    rank: '대리'
+  } as unknown as AppUser;
+
+  const mockApprovalLine: ApprovalStep[] = [
+    { uid: 'user_999', name: '팀장', rank: '팀장', status: 'PENDING' }
+  ];
+
+  let fetchCalls: { url: string; options: any }[] = [];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    fetchCalls = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, options: any) => {
+      fetchCalls.push({ url, options });
+      return {
+        ok: true,
+        json: async () => ({ success: true })
+      };
+    }));
+  });
+
+  it('일반 기안(지출결의서): payload에 account_code "830"과 idempotency_key가 포함됨', async () => {
+    const formData: ApprovalFormData = {
+      doc_type: '지출결의서',
+      title: '사무용품 구입',
+      content: '키보드 및 마우스 구매 건',
+      amount: '50000',
+      account_code: '830',
+      idempotency_key: 'idemp-uuid-12345',
+      attached_file_url: 'https://cdn.example.com/receipt.pdf',
+      requester_stamp_url: 'https://cdn.example.com/stamp.png',
+      is_enterprise_auto: false
+    };
+
+    const result = await createApprovalDocAction(formData, mockApprovalLine, mockUser);
+    expect(result).toBe(true);
+    expect(fetchCalls).toHaveLength(1);
+
+    const call = fetchCalls[0];
+    expect(call.url).toBe('/api/approval/approve');
+    const body = JSON.parse(call.options.body);
+    expect(body.action).toBe('CREATE');
+
+    const payload = body.payload;
+    expect(payload.doc_type).toBe('지출결의서');
+    expect(payload.title).toBe('사무용품 구입');
+    expect(payload.content).toBe('키보드 및 마우스 구매 건');
+    expect(payload.amount).toBe(50000);
+    expect(payload.account_code).toBe('830');
+    expect(payload.idempotency_key).toBe('idemp-uuid-12345');
+    expect(payload.attached_file_url).toBe('https://cdn.example.com/receipt.pdf');
+    expect(payload.requester_stamp_url).toBe('https://cdn.example.com/stamp.png');
+    expect(payload.is_enterprise_auto).toBe(false);
+    expect(payload.requester_uid).toBe('user_123');
+    expect(payload.requester_name).toBe('홍길동');
+    expect(payload.branch).toBe('본사');
+  });
+
+  it('일반 기안: 선택 필드 값이 없는 경우 payload에 포함되지 않음', async () => {
+    const formData: ApprovalFormData = {
+      doc_type: '기안서',
+      title: '일반 기안',
+      content: '내용만 있음',
+      amount: ''
+    };
+
+    const result = await createApprovalDocAction(formData, mockApprovalLine, mockUser);
+    expect(result).toBe(true);
+
+    const body = JSON.parse(fetchCalls[0].options.body);
+    const payload = body.payload;
+    expect(payload.doc_type).toBe('기안서');
+    expect(payload.title).toBe('일반 기안');
+    expect(payload.content).toBe('내용만 있음');
+    expect(payload.amount).toBeNull();
+    expect(payload).not.toHaveProperty('account_code');
+    expect(payload).not.toHaveProperty('idempotency_key');
+    expect(payload).not.toHaveProperty('attached_file_url');
+    expect(payload).not.toHaveProperty('requester_stamp_url');
+  });
+
+  it('휴가 분기 본문: 기존 스펙대로 type, start_date, end_date, reason 등 유지', async () => {
+    const formData: ApprovalFormData = {
+      doc_type: '휴가신청서',
+      leave_type: '연차',
+      start_date: '2026-10-01',
+      end_date: '2026-10-02',
+      reason: '개인 사정',
+      leave_hours: 16
+    };
+
+    const result = await createApprovalDocAction(formData, mockApprovalLine, mockUser);
+    expect(result).toBe(true);
+
+    const body = JSON.parse(fetchCalls[0].options.body);
+    const payload = body.payload;
+    expect(payload.doc_type).toBe('휴가신청서');
+    expect(payload.employee_name).toBe('홍길동');
+    expect(payload.uid).toBe('user_123');
+    expect(payload.type).toBe('연차');
+    expect(payload.start_date).toBe('2026-10-01');
+    expect(payload.end_date).toBe('2026-10-02');
+    expect(payload.reason).toBe('개인 사정');
+    expect(payload.leave_hours).toBe(16);
+    expect(payload).not.toHaveProperty('account_code');
+    expect(payload).not.toHaveProperty('idempotency_key');
+  });
+});

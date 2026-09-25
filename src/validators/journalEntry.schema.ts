@@ -52,7 +52,7 @@ export type JournalEntry = z.infer<typeof JournalEntrySchema>;
 
 export const PayloadSchema = z.union([JournalEntrySchema, z.array(JournalEntrySchema)]);
 
-// 🚀 클라이언트 입력 전용 스키마: source, source_doc_id, id, amount 등 서버 전용 필드 제외 및 strict()로 미정의 필드 차단
+// 🚀 클라이언트 입력 전용 스키마: source, source_doc_id, id, amount 등 서버 전용 필드 제외 및 strip()으로 알 수 없는 키 버림
 export const ClientJournalEntrySchema = z.object({
   type: z.enum(['income', 'expense', 'transfer', 'MANUAL']),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)'),

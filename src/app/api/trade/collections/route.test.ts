@@ -64,22 +64,38 @@ describe('POST /api/trade/collections', () => {
     expect(txSets).toHaveLength(0);
   });
 
-  it('canWriteSales 만 있는 사용자 → 허용', async () => {
+  it('영업 권한만 + 일반 수금 → 저장', async () => {
     mocks.verifyUser.mockResolvedValue({ uid: 'user_sales', userData: { company_code: 'COMP_001', role: 'member', rank: '대리' } });
-    mocks.checkWritePermission.mockImplementation(async (_uid: string, _cc: string, moduleKey: string) => {
-      return moduleKey === 'canWriteSales';
-    });
+    mocks.checkWritePermission.mockImplementation(async (_uid: string, _cc: string, k: string) => k === 'canWriteSales');
     const res = await POST(createReq({ client: 'Acme Corp', amount: 1000000 }));
     expect(res.status).toBe(200);
     expect(txCalled).toBe(true);
     expect(txSets.length).toBeGreaterThan(0);
   });
 
+  it('영업 권한만 + FX → 403·쓰기 0', async () => {
+    mocks.verifyUser.mockResolvedValue({ uid: 'user_sales', userData: { company_code: 'COMP_001', role: 'member' } });
+    mocks.checkWritePermission.mockImplementation(async (_u: string, _c: string, k: string) => k === 'canWriteSales');
+    const res = await POST(createReq({
+      client: 'Acme Corp', amount: 13500000, currency: 'USD', foreign_amount: 10000, booking_rate: 1300, settlement_rate: 1350,
+    }));
+    expect(res.status).toBe(403);
+    expect(txCalled).toBe(false);
+    expect(txSets).toHaveLength(0);
+  });
+
+  it('영업 권한만 + receivable_id → 403·쓰기 0', async () => {
+    mocks.verifyUser.mockResolvedValue({ uid: 'user_sales', userData: { company_code: 'COMP_001', role: 'member' } });
+    mocks.checkWritePermission.mockImplementation(async (_u: string, _c: string, k: string) => k === 'canWriteSales');
+    const res = await POST(createReq({ client: 'Acme Corp', amount: 1000000, receivable_id: 'rec_123' }));
+    expect(res.status).toBe(403);
+    expect(txCalled).toBe(false);
+    expect(txSets).toHaveLength(0);
+  });
+
   it('canWriteFinance 만 있는 사용자 → 허용', async () => {
     mocks.verifyUser.mockResolvedValue({ uid: 'user_finance', userData: { company_code: 'COMP_001', role: 'member', rank: '대리' } });
-    mocks.checkWritePermission.mockImplementation(async (_uid: string, _cc: string, moduleKey: string) => {
-      return moduleKey === 'canWriteFinance';
-    });
+    mocks.checkWritePermission.mockImplementation(async (_uid: string, _cc: string, k: string) => k === 'canWriteFinance');
     const res = await POST(createReq({ client: 'Acme Corp', amount: 1000000 }));
     expect(res.status).toBe(200);
     expect(txCalled).toBe(true);

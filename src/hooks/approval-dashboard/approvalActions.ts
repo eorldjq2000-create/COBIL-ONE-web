@@ -14,6 +14,10 @@ export interface ApprovalFormData {
   end_date?: string;
   reason?: string;
   content?: string;
+  account_code?: string;
+  idempotency_key?: string;
+  attached_file_url?: string;
+  requester_stamp_url?: string;
   [key: string]: unknown;
 }
 
@@ -69,7 +73,12 @@ export async function createApprovalDocAction(formData: ApprovalFormData, approv
         doc_type: formData.doc_type,
         title: formData.title,
         content: formData.content,
-        amount: formData.amount ? Number(formData.amount) : null
+        amount: formData.amount ? Number(formData.amount) : null,
+        ...(formData.account_code ? { account_code: formData.account_code } : {}),
+        ...(formData.idempotency_key ? { idempotency_key: formData.idempotency_key } : {}),
+        ...(formData.attached_file_url ? { attached_file_url: formData.attached_file_url } : {}),
+        ...(formData.requester_stamp_url ? { requester_stamp_url: formData.requester_stamp_url } : {}),
+        ...(formData.is_enterprise_auto !== undefined && formData.is_enterprise_auto !== null ? { is_enterprise_auto: formData.is_enterprise_auto } : {})
       };
     }
 

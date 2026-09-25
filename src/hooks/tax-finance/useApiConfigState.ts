@@ -58,9 +58,9 @@ export function useApiConfigState(company_code?: string) {
 
         if (isCancelled) return;
 
-        // 글로벌 값 반영
+        // 글로벌 값 반영 (카드는 회사별 opt-in이므로 기본 꺼짐)
         setIsPopbillEnabled(globalPopbill);
-        setIsCodefCardEnabled(globalCodef);
+        setIsCodefCardEnabled(false);
 
         // 2. 테넌트(회사)별 설정 감시 (있으면 글로벌 설정 덮어쓰기)
         if (company_code) {
@@ -75,11 +75,11 @@ export function useApiConfigState(company_code?: string) {
                 const data = snapshot.data();
                 // 테넌트 설정이 우선 (만약 값이 없다면 글로벌 Fallback)
                 setIsPopbillEnabled(data.tax_invoice_enabled ?? globalPopbill);
-                setIsCodefCardEnabled(data.card_enabled ?? globalCodef);
+                setIsCodefCardEnabled(data.card_enabled === true);
               } else {
-                // 테넌트 설정 문서가 아예 없으면 글로벌 설정 따름
+                // 테넌트 설정 문서가 아예 없으면 카드 수집 꺼짐(회사별 opt-in), 세금계산서는 글로벌 설정 따름
                 setIsPopbillEnabled(globalPopbill);
-                setIsCodefCardEnabled(globalCodef);
+                setIsCodefCardEnabled(false);
               }
             },
             "Tenant APIs Config"

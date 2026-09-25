@@ -18,15 +18,14 @@ export async function POST(request: NextRequest) {
     const adminDb = getAdminDb();
     const userData = auth.userData;
     const company_code = userData.company_code;
-
     if (!company_code) {
       return NextResponse.json({ error: "No company associated" }, { status: 400 });
     }
 
-    // canWriteSales 또는 canWriteFinance 권한 검증 (master/admin 포함 서버 표준)
-    const hasPerm = (await checkWritePermission(uid, company_code, 'canWriteSales', adminDb)) ||
-                    (await checkWritePermission(uid, company_code, 'canWriteFinance', adminDb));
-    if (!hasPerm) {
+    // canWriteSales 또는 canWriteFinance 권한 검증 (외화·채권은 canWriteFinance 필수)
+    const canWriteFinance = await checkWritePermission(uid, company_code, 'canWriteFinance', adminDb);
+    const canWriteSales = await checkWritePermission(uid, company_code, 'canWriteSales', adminDb);
+    if (!canWriteFinance && !canWriteSales) {
       return NextResponse.json({ error: "canWriteSales 또는 canWriteFinance 권한이 필요합니다." }, { status: 403 });
     }
 
@@ -74,8 +73,12 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const companyRef = adminDb.collection("Companies").doc(company_code);
+    const hasReceivable = Boolean(payload.receivable_id);
+    if ((isFx || hasReceivable) && !canWriteFinance) {
+      return NextResponse.json({ error: "외화 전표 또는 채권 연동 시 canWriteFinance 권한이 필요합니다." }, { status: 403 });
+    }
 
+    const companyRef = adminDb.collection("Companies").doc(company_code);
     // 1. 수금 기록(Collections) 준비
     const collectionRef = companyRef.collection("Collections").doc();
     const collectionData: any = {
@@ -88,9 +91,7 @@ export async function POST(request: NextRequest) {
       creator_name: userData.user_name || "관리자",
       created_at: FieldValue.serverTimestamp(),
     };
-
-    let journalRef: any = null;
-    let journalData: any = null;
+    let journalRef: any = null, journalData: any = null;
 
     // 2. 외환 결제 시 외환차손익 자동 연산 및 양변 전표(JournalEntries) 준비
     if (isFx) {
@@ -191,7 +192,6 @@ export async function POST(request: NextRequest) {
     });
 
     return NextResponse.json({ success: true, docId: collectionRef.id, journal_entry_id: journalRef?.id });
-
   } catch (error: any) {
     return apiError(error);
   }
