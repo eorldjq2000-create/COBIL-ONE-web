@@ -9,6 +9,7 @@ import { isBillingAdmin } from "@/components/billing/billingAccessGuard";
 import { toast } from "sonner";
 import { useModuleGuard } from "@/hooks/useModuleGuard";
 import ModuleUsageConfirmModal from "@/components/subscription/ModuleUsageConfirmModal";
+import { isModuleAllowed } from "@/lib/subscription/trialRule";
 
 interface SubscriptionGuardProps {
   children: React.ReactNode;
@@ -77,26 +78,19 @@ export default function SubscriptionGuard({ children, moduleId, fallback }: Subs
   useEffect(() => {
     if (loading) return;
 
-    // 1. 관리자는 무조건 전면 허용
-    if (appUser?.role === 'admin') {
-      setIsAuthorized(true);
-      return;
-    }
-
-    // 2. 14일 무상 무료 체험 중인 유저(TRIAL 또는 미설정)는 전 메뉴 100% 개방
-    if (appUser?.subscriptionStatus === 'TRIAL' || !appUser?.subscriptionStatus) {
-      setIsAuthorized(true);
-      return;
-    }
-
-    // 3. 만료된 경우 결제된 모듈만 허용
     const mod = appUser?.activeModules?.[moduleId];
-    const status = mod?.status as string | undefined;
-    if (mod && (status === 'ACTIVE' || status === 'TRIAL')) {
-      setIsAuthorized(true);
-    } else {
-      setIsAuthorized(false);
-    }
+    const moduleStatus = mod?.status as string | undefined;
+
+    const allowed = isModuleAllowed({
+      subscriptionStatus: appUser?.subscriptionStatus,
+      trial_ends_at: (appUser as any)?.trial_ends_at,
+      created_at: (appUser as any)?.created_at,
+      subscription_end_date: (appUser as any)?.subscription_end_date,
+      moduleStatus,
+      role: appUser?.role,
+    });
+
+    setIsAuthorized(allowed);
   }, [appUser, loading, moduleId]);
 
   if ((loading && !appUser) || isAuthorized === null) {

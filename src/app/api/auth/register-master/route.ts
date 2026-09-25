@@ -58,6 +58,7 @@ export async function POST(req: NextRequest) {
       const companyRef = getAdminDb().collection('Companies').doc(company_code);
 
       const now = new Date();
+      const trialEndsAt = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000).toISOString();
 
       // 3. Companies 문서 생성 (currentStaffCount = 1 포함)
       transaction.set(companyRef, {
@@ -65,7 +66,8 @@ export async function POST(req: NextRequest) {
         company_name: companyName,
         master_uid: uid,
         planType: 'FREE',
-        subscriptionStatus: 'FREE',
+        subscriptionStatus: 'TRIAL',
+        trial_ends_at: trialEndsAt,
         maxStaff: 1,
         maxLists: 9999,
         currentStaffCount: 1,
@@ -83,7 +85,8 @@ export async function POST(req: NextRequest) {
         user_name: userName,
         permission_level: 99,
         planType: 'FREE',
-        subscriptionStatus: 'FREE',
+        subscriptionStatus: 'TRIAL',
+        trial_ends_at: trialEndsAt,
         maxStaff: 1,
         maxLists: 9999,
         joined_at: now,

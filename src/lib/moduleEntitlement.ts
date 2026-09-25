@@ -1,4 +1,5 @@
 import { getAdminDb } from '@/lib/firebase-admin';
+import { isModuleAllowed } from '@/lib/subscription/trialRule';
 
 export type ModuleId = 'core' | 'finance' | 'sales' | 'production' | 'hr' | 'approval' | 'scm' | 'qms';
 
@@ -26,16 +27,19 @@ export async function checkModuleEntitlement(
   }
 
   const companyData = companySnap.data()!;
-  const subscriptionStatus = companyData.subscriptionStatus;
-
-  // TRIAL 중이거나 subscriptionStatus 미설정(온보딩 전)이면 전체 허용 — 클라이언트 SubscriptionGuard와 동일 규칙
-  if (subscriptionStatus === 'TRIAL' || !subscriptionStatus) {
-    return { allowed: true };
-  }
-
   const mod = companyData.activeModules?.[moduleId];
-  const status = mod?.status as string | undefined;
-  if (status === 'ACTIVE' || status === 'TRIAL') {
+  const moduleStatus = mod?.status as string | undefined;
+
+  const allowed = isModuleAllowed({
+    subscriptionStatus: companyData.subscriptionStatus,
+    trial_ends_at: companyData.trial_ends_at ?? companyData.trialEndsAt,
+    created_at: companyData.created_at,
+    subscription_end_date: companyData.subscription_end_date ?? companyData.subscriptionEndDate,
+    moduleStatus,
+    role,
+  });
+
+  if (allowed) {
     return { allowed: true };
   }
 

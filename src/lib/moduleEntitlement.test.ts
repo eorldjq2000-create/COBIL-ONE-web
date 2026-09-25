@@ -32,10 +32,13 @@ describe('checkModuleEntitlement', () => {
     expect(docMock).toHaveBeenCalledWith('NON_EXISTENT');
   });
 
-  it('subscriptionStatus가 TRIAL이면 허용된다', async () => {
+  it('subscriptionStatus가 TRIAL이고 trial_ends_at이 미래면 허용된다', async () => {
     const getDocMock = vi.fn().mockResolvedValue({
       exists: true,
-      data: () => ({ subscriptionStatus: 'TRIAL' }),
+      data: () => ({
+        subscriptionStatus: 'TRIAL',
+        trial_ends_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+      }),
     });
     mocks.getAdminDb.mockReturnValue({
       collection: () => ({ doc: () => ({ get: getDocMock }) }),
@@ -45,10 +48,13 @@ describe('checkModuleEntitlement', () => {
     expect(result).toEqual({ allowed: true });
   });
 
-  it('subscriptionStatus가 없거나 빈 값이면 온보딩 전으로 간주하여 허용된다', async () => {
+  it('subscriptionStatus가 없거나 빈 값이어도 생성일 기준 14일 이내(체험 기간)면 허용된다', async () => {
     const getDocMock = vi.fn().mockResolvedValue({
       exists: true,
-      data: () => ({ subscriptionStatus: undefined }),
+      data: () => ({
+        subscriptionStatus: undefined,
+        created_at: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
+      }),
     });
     mocks.getAdminDb.mockReturnValue({
       collection: () => ({ doc: () => ({ get: getDocMock }) }),
@@ -56,6 +62,38 @@ describe('checkModuleEntitlement', () => {
 
     const result = await checkModuleEntitlement('COMP1', 'sales');
     expect(result).toEqual({ allowed: true });
+  });
+
+  it('subscriptionStatus가 TRIAL이지만 trial_ends_at이 과거면 거부된다', async () => {
+    const getDocMock = vi.fn().mockResolvedValue({
+      exists: true,
+      data: () => ({
+        subscriptionStatus: 'TRIAL',
+        trial_ends_at: new Date(Date.now() - 1000).toISOString(),
+      }),
+    });
+    mocks.getAdminDb.mockReturnValue({
+      collection: () => ({ doc: () => ({ get: getDocMock }) }),
+    });
+
+    const result = await checkModuleEntitlement('COMP1', 'sales');
+    expect(result).toEqual({ allowed: false, reason: "Module 'sales' is not subscribed" });
+  });
+
+  it('subscriptionStatus가 FREE이고 생성일 기준 14일이 경과한 체험 만료 회사면 거부된다', async () => {
+    const getDocMock = vi.fn().mockResolvedValue({
+      exists: true,
+      data: () => ({
+        subscriptionStatus: 'FREE',
+        created_at: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000),
+      }),
+    });
+    mocks.getAdminDb.mockReturnValue({
+      collection: () => ({ doc: () => ({ get: getDocMock }) }),
+    });
+
+    const result = await checkModuleEntitlement('COMP1', 'sales');
+    expect(result).toEqual({ allowed: false, reason: "Module 'sales' is not subscribed" });
   });
 
   it('해당 모듈 status가 ACTIVE 또는 TRIAL이면 허용된다', async () => {

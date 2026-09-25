@@ -70,6 +70,22 @@ describe('POST /api/auth/register-master', () => {
     const body = await res.json();
     expect(body.success).toBe(true);
     expect(body.company_code).toBeDefined();
-    expect(setMock).toHaveBeenCalled();
+    expect(setMock).toHaveBeenCalledTimes(2);
+
+    const expected14DaysMs = Date.now() + 14 * 24 * 60 * 60 * 1000;
+
+    // Companies document verification
+    const companyPayload = setMock.mock.calls[0][1];
+    expect(companyPayload.subscriptionStatus).toBe('TRIAL');
+    expect(typeof companyPayload.trial_ends_at).toBe('string');
+    const companyTrialEndsMs = new Date(companyPayload.trial_ends_at).getTime();
+    expect(Math.abs(companyTrialEndsMs - expected14DaysMs)).toBeLessThan(60 * 1000);
+
+    // Users document verification
+    const userPayload = setMock.mock.calls[1][1];
+    expect(userPayload.subscriptionStatus).toBe('TRIAL');
+    expect(typeof userPayload.trial_ends_at).toBe('string');
+    const userTrialEndsMs = new Date(userPayload.trial_ends_at).getTime();
+    expect(Math.abs(userTrialEndsMs - expected14DaysMs)).toBeLessThan(60 * 1000);
   });
 });
