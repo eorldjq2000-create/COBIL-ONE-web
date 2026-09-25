@@ -173,5 +173,19 @@ describe('tokenConsumers (C7, C8, C9, C11)', () => {
       expect(comp.audit_logs_expiry).toBeUndefined();
       expect(db._queryDocs(`Companies/${cc}/CoinTransactions`, [])).toHaveLength(0);
     });
+
+    it('설정 비용이 양의 정수가 아니면 400 INVALID_SUBSCRIPTION_COST 및 쓰기 0회', async () => {
+      mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'm1', userData: { company_code: cc, role: 'master' } });
+      db._setDoc(`Companies/${cc}`, { ai_token_balance: 500 });
+      db._setDoc('SystemSettings/PricingConfig', { auditLogSubscriptionCost: 99.5 });
+
+      const res = await auditSubscribePOST(makePost('http://localhost/api/settings/audit-logs/subscribe'));
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toBe('INVALID_SUBSCRIPTION_COST');
+      const comp = db._getDoc(`Companies/${cc}`).data();
+      expect(comp.ai_token_balance).toBe(500);
+      expect(comp.audit_logs_expiry).toBeUndefined();
+      expect(db._queryDocs(`Companies/${cc}/CoinTransactions`, [])).toHaveLength(0);
+    });
   });
 });

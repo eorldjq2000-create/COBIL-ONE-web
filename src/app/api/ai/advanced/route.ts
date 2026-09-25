@@ -66,7 +66,10 @@ export async function POST(req: NextRequest) {
         usage: { feature: 'ai_advanced' },
       });
     } catch (tokenErr: any) {
-      if (tokenErr.code === 'INSUFFICIENT_TOKENS' || tokenErr.code === 'COMPANY_NOT_FOUND') {
+      if (tokenErr.code === 'COMPANY_NOT_FOUND') {
+        return NextResponse.json({ error: 'Company not found' }, { status: 404 });
+      }
+      if (tokenErr.code === 'INSUFFICIENT_TOKENS') {
         return NextResponse.json({ error: 'AI 토큰 잔액이 부족합니다. (10토큰 필요)' }, { status: 402 });
       }
       throw tokenErr;

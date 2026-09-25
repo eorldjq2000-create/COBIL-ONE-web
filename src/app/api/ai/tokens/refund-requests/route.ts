@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { RefundRequestBodySchema } from '@/validators/aiTokens.schema';
+import { DocIdSchema } from '@/validators/budget.schema';
 import { requestRefund, cancelRefund, TokenRefundError } from '@/services/tokens/tokenRefundRequest';
 
 // SPEC §5-2: POST /api/ai/tokens/refund-requests — 환불 요청 (대표만: role === 'master')
@@ -54,9 +55,10 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(result, { status: 200 });
   } catch (err: any) {
-    if (err instanceof TokenRefundError || err?.statusCode === 400) {
+    if (err instanceof TokenRefundError || err?.statusCode) {
       const code = err.code || 'BAD_REQUEST';
-      return NextResponse.json({ error: code }, { status: 400 });
+      const status = err.statusCode || 400;
+      return NextResponse.json({ error: code }, { status });
     }
     console.error('POST /api/ai/tokens/refund-requests error:', err);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
@@ -82,10 +84,12 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: '대표만 요청할 수 있습니다' }, { status: 403 });
     }
 
-    const lot_id = req.nextUrl.searchParams.get('lot_id');
-    if (!lot_id) {
-      return NextResponse.json({ error: 'lot_id required' }, { status: 400 });
+    const rawLotId = req.nextUrl.searchParams.get('lot_id');
+    const parsedLot = DocIdSchema.safeParse(rawLotId);
+    if (!parsedLot.success) {
+      return NextResponse.json({ error: 'INVALID_LOT_ID' }, { status: 400 });
     }
+    const lot_id = parsedLot.data;
 
     const db = getAdminDb();
     await cancelRefund(db, company_code, lot_id, uid!);

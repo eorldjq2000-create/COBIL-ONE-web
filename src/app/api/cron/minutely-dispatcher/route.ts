@@ -1,6 +1,8 @@
 import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse } from 'next/server';
 import { isAuthorizedCron } from '@/lib/cronAuth';
+import { getAdminDb } from '@/lib/firebase-admin';
+import { toKstDateString } from '@/lib/kst';
 import { GET as sweepOcrJobs } from '../sweep-ocr-jobs/route';
 import { GET as tokenLots } from '../token-lots/route';
 import { GET as outboxRelay } from '../outbox-relay/route';
@@ -20,13 +22,26 @@ async function dispatchCron(request: Request) {
     const ocrRes = await sweepOcrJobs(request);
     results.sweepOcrJobs = ocrRes.status;
 
-    // 2. 토큰 만료/알림/발행잔액 (09:00~09:04 KST 사이에만 호출)
+    // 2. 토큰 만료/알림/발행잔액 (KST 09:00 이후 + 오늘 미실행 시 호출)
     const kstDate = new Date(Date.now() + 9 * 60 * 60 * 1000);
     const kstHour = kstDate.getUTCHours();
-    const kstMinute = kstDate.getUTCMinutes();
-    if (kstHour === 9 && kstMinute >= 0 && kstMinute <= 4) {
-      const tokenLotsRes = await tokenLots(request);
-      results.tokenLots = tokenLotsRes.status;
+    if (kstHour >= 9) {
+      const todayKst = toKstDateString(new Date());
+      let shouldRun = false;
+      try {
+        const db = getAdminDb();
+        const liabilitySnap = await db.collection('AdminMetrics').doc('token_liability').get();
+        const runDate = liabilitySnap.data()?.run_date;
+        if (runDate !== todayKst) {
+          shouldRun = true;
+        }
+      } catch (err) {
+        console.warn('[minutely-dispatcher] Failed to read token_liability run_date:', err);
+      }
+      if (shouldRun) {
+        const tokenLotsRes = await tokenLots(request);
+        results.tokenLots = tokenLotsRes.status;
+      }
     }
 
     // 3. 오프라인 큐 트랜잭션 릴레이 (Phase 8)

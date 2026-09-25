@@ -26,7 +26,13 @@ export async function POST(req: NextRequest) {
       // 1. 읽기 작업 (설정 문서 get 은 readTokenState 전에)
       const settingsDoc = await transaction.get(settingsRef);
       const settingsData = settingsDoc.exists ? settingsDoc.data() : null;
-      const subscriptionCost = settingsData?.auditLogSubscriptionCost || 100;
+      const subscriptionCost = settingsData?.auditLogSubscriptionCost ?? 100;
+
+      if (typeof subscriptionCost !== 'number' || !Number.isInteger(subscriptionCost) || subscriptionCost <= 0) {
+        const err = new Error('INVALID_SUBSCRIPTION_COST');
+        (err as any).code = 'INVALID_SUBSCRIPTION_COST';
+        throw err;
+      }
 
       const tokenState = await readTokenState(transaction, db, cc);
       const currentCoins = tokenState.balance;
@@ -68,6 +74,9 @@ export async function POST(req: NextRequest) {
 
   } catch (error: any) {
     console.error('Audit log subscribe error:', error);
+    if (error.code === 'INVALID_SUBSCRIPTION_COST' || error.message === 'INVALID_SUBSCRIPTION_COST') {
+      return NextResponse.json({ error: 'INVALID_SUBSCRIPTION_COST' }, { status: 400 });
+    }
     // 잔액 부족 등 클라이언트 에러는 400
     if (error.message?.includes('AI 코인이 부족') || error.code === 'INSUFFICIENT_TOKENS') {
       return NextResponse.json({ error: error.message || 'AI 코인이 부족합니다.' }, { status: 400 });

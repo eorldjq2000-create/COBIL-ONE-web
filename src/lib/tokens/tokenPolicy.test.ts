@@ -158,5 +158,19 @@ describe('tokenPolicy', () => {
       // 9,000,000 * 100,000,000 * 9 / 100,000,000 = 81,000,000
       expect(quoteRefund(bigLot, new Date('2026-09-01'))).toEqual({ eligible: true, rule: 'PARTIAL_90', won: 81_000_000 });
     });
+
+    it('rejects lots where calculated refund is 0 won (granted 1000000, paid 1000, remaining 1, 10 days ago)', () => {
+      const zeroLot: TokenLot = {
+        ...baseLot,
+        granted: 1_000_000,
+        paid_won: 1_000,
+        remaining: 1,
+        purchased_at: new Date('2026-08-20T00:00:00+09:00'),
+      };
+      expect(quoteRefund(zeroLot, new Date('2026-08-30T00:00:00+09:00'))).toEqual({
+        eligible: false,
+        code: 'NOTHING_TO_REFUND',
+      });
+    });
   });
 });

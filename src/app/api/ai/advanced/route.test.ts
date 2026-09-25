@@ -111,6 +111,8 @@ describe('POST /api/ai/advanced (SEC-6: 타사 AI 코인 차감 차단)', () => 
     expect(usageLog?.data.feature).toBe('ai_advanced');
     expect(usageLog?.data.tokens).toBe(10);
     expect(usageLog?.data.uid).toBe('user-a');
+    const coinTx = transactionSets.find((s) => s.ref.path?.includes('CoinTransactions'));
+    expect(coinTx?.data.uid).toBe('user-a');
   });
 
   it('정상: 본문에 company_code 없이 호출 시 인증된 A회사 기준으로 처리', async () => {
@@ -181,5 +183,12 @@ describe('POST /api/ai/advanced (SEC-6: 타사 AI 코인 차감 차단)', () => 
     expect(res.total_sales).toBe(900000);
     expect(res.count).toBe(2);
     expect(res.entries).toEqual(['상품 판매 (1000000원)', '반품 처리 (-100000원)']);
+  });
+
+  it('회사 미존재 시 404 반환', async () => {
+    mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user-admin', userData: { company_code: 'COMPANY_NONE', role: 'ADMIN' } });
+    mockDb.runTransaction.mockRejectedValueOnce({ code: 'COMPANY_NOT_FOUND' });
+    const res = await POST(makeReq({ prompt: 'test' }));
+    expect(res.status).toBe(404);
   });
 });

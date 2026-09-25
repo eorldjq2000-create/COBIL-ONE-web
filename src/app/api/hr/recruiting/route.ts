@@ -6,12 +6,12 @@ import { consumeTokens } from '@/services/tokens/tokenLedger';
 
 export async function POST(request: NextRequest) {
   try {
-    const { userData, status } = await verifyUser(request);
-    if (status !== 200 || !userData) {
+    const authResult = await verifyUser(request);
+    if (authResult.status !== 200 || !authResult.userData) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const company_code = userData.company_code;
+    const company_code = authResult.userData.company_code;
     if (!company_code) {
       return NextResponse.json({ error: 'No company code found' }, { status: 400 });
     }
@@ -153,7 +153,7 @@ export async function POST(request: NextRequest) {
           amount: 100,
           type: 'RECRUITING_AI',
           description: '채용 AI 서류 검토 및 평가',
-          uid: userData.uid || null,
+          uid: authResult.uid || authResult.userData.uid || null,
         });
         return NextResponse.json({ success: true, deducted: 100 });
       } catch (err: any) {

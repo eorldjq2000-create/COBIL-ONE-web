@@ -169,7 +169,9 @@ export function quoteRefund(lot: TokenLot, now: Date): RefundQuote {
   }
 
   const wonBig = (BigInt(lot.remaining) * BigInt(lot.paid_won) * REFUND_RATE_NUM) / (BigInt(lot.granted) * REFUND_RATE_DEN);
-  return { eligible: true, rule: 'PARTIAL_90', won: Number(wonBig) };
+  const won = Number(wonBig);
+  if (won <= 0) return { eligible: false, code: 'NOTHING_TO_REFUND' };
+  return { eligible: true, rule: 'PARTIAL_90', won };
 }
 
 export function quoteRefundOrThrow(lot: TokenLot, now: Date): { rule: RefundRule; won: number } {

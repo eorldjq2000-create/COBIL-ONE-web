@@ -51,7 +51,7 @@ export async function processTokenExpiry(db: any, now: Date = new Date()): Promi
 
   for (const cc of candidateCompanies) {
     try {
-      await db.runTransaction(async (t: any) => {
+      const pendingNotice = await db.runTransaction(async (t: any) => {
         const companyRef = db.collection('Companies').doc(cc);
         const lotsQuery = companyRef.collection('TokenLots').where('status', '==', 'ACTIVE');
         const [companySnap, companyLotsSnap] = await Promise.all([t.get(companyRef), t.get(lotsQuery)]);
@@ -102,6 +102,7 @@ export async function processTokenExpiry(db: any, now: Date = new Date()): Promi
           expired_tokens += companyExpiredTokens;
         }
 
+        let notificationPayload: any = null;
         if (toNotify.length > 0) {
           for (const lot of toNotify) {
             t.update(lot.ref, {
@@ -121,12 +122,21 @@ export async function processTokenExpiry(db: any, now: Date = new Date()): Promi
 
           const dateStr = earliestDate ? toKstDateString(earliestDate) : toKstDateString(now);
           const message = `${dateStr}에 유료 ${paidTokens}·보너스 ${bonusTokens} 토큰이 만료됩니다. 유료 토큰은 만료 전 환불을 요청할 수 있습니다.`;
-          await NotificationTriggerService.sendNotification(cc, {
+          notificationPayload = {
             type: 'WARNING', title: '[AI 토큰] 만료 예정', message, link: '/settings?tab=ai',
-          }, t);
-          notices++;
+          };
         }
+        return notificationPayload;
       });
+
+      if (pendingNotice) {
+        try {
+          await NotificationTriggerService.sendNotification(cc, pendingNotice);
+          notices++;
+        } catch (err) {
+          console.warn(`[TokenExpiry] Failed sending notification for company ${cc}:`, err);
+        }
+      }
     } catch (err) {
       companies_failed++;
       console.error(`[TokenExpiry] Failed processing for company ${cc}:`, err);

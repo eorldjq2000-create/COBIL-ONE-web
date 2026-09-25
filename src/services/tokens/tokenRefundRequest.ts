@@ -58,10 +58,17 @@ export async function requestRefund(db: any, input: RefundRequestInput): Promise
     let history: any[] = [];
     if (requestSnap.exists) {
       const prev = requestSnap.data() || {};
-      history = [...(prev.history || []), {
-        status: prev.status, at: prev.processed_at || prev.requested_at,
-        by: prev.processed_by || prev.requested_by, reject_reason: prev.reject_reason,
-      }].slice(-5);
+      const rawEntry: Record<string, any> = {
+        status: prev.status,
+        at: prev.processed_at || prev.requested_at,
+        by: prev.processed_by || prev.requested_by,
+        reject_reason: prev.reject_reason,
+      };
+      const entry: Record<string, any> = {};
+      for (const [k, v] of Object.entries(rawEntry)) {
+        if (v !== undefined) entry[k] = v;
+      }
+      history = [...(prev.history || []), entry].slice(-5);
     }
 
     const frozen = lot.remaining as number;
@@ -132,11 +139,7 @@ export async function cancelRefund(db: any, cc: string, lot_id: string, uid: str
     t.update(requestRef, { status: 'CANCELLED', processed_at: FieldValue.serverTimestamp(), processed_by: uid });
 
     if (lotSnap.exists) {
-      const lot = lotSnap.data();
-      const exp = lot.expires_at instanceof Date ? lot.expires_at : lot.expires_at?.toDate?.();
-      if (!exp || exp.getTime() > Date.now()) {
-        t.update(lotRef, { status: 'ACTIVE', updated_at: FieldValue.serverTimestamp() });
-      }
+      t.update(lotRef, { status: 'ACTIVE', updated_at: FieldValue.serverTimestamp() });
     }
 
     t.update(state.companyRef, { ai_token_balance: balanceAfter });

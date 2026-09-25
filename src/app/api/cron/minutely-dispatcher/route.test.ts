@@ -18,9 +18,30 @@ vi.mock('../outbox-relay/route', () => ({
   GET: (req: any) => mockOutboxRelay(req),
 }));
 
+let mockRunDate: string | undefined = undefined;
+let mockDbThrow = false;
+
+vi.mock('@/lib/firebase-admin', () => ({
+  getAdminDb: () => ({
+    collection: (col: string) => ({
+      doc: (docId: string) => ({
+        get: async () => {
+          if (mockDbThrow) throw new Error('Firestore connection failure');
+          return {
+            exists: mockRunDate !== undefined,
+            data: () => ({ run_date: mockRunDate }),
+          };
+        },
+      }),
+    }),
+  }),
+}));
+
 describe('minutely-dispatcher route', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockRunDate = undefined;
+    mockDbThrow = false;
     process.env.CRON_SECRET = 'test_cron_secret';
   });
 
@@ -55,10 +76,11 @@ describe('minutely-dispatcher route', () => {
     expect(res.status).toBe(401);
   });
 
-  it('KST 09:02 → token-lots 호출 1회', async () => {
+  it('10:30·run_date 어제 → 호출 1회', async () => {
     vi.useFakeTimers();
-    // UTC 00:02 = KST 09:02
-    vi.setSystemTime(new Date('2026-09-26T00:02:00.000Z'));
+    // UTC 01:30 = KST 10:30
+    vi.setSystemTime(new Date('2026-09-26T01:30:00.000Z'));
+    mockRunDate = '2026-09-25'; // 어제
 
     const req = new Request('http://localhost/api/cron/minutely-dispatcher', {
       headers: { Authorization: 'Bearer test_cron_secret' },
@@ -75,10 +97,11 @@ describe('minutely-dispatcher route', () => {
     expect(json.results.outboxRelay).toBe(200);
   });
 
-  it('KST 10:00 → token-lots 호출 0회', async () => {
+  it('10:30·run_date 오늘 → 0회', async () => {
     vi.useFakeTimers();
-    // UTC 01:00 = KST 10:00
-    vi.setSystemTime(new Date('2026-09-26T01:00:00.000Z'));
+    // UTC 01:30 = KST 10:30
+    vi.setSystemTime(new Date('2026-09-26T01:30:00.000Z'));
+    mockRunDate = '2026-09-26'; // 오늘
 
     const req = new Request('http://localhost/api/cron/minutely-dispatcher', {
       headers: { Authorization: 'Bearer test_cron_secret' },
@@ -95,6 +118,49 @@ describe('minutely-dispatcher route', () => {
     expect(json.results.outboxRelay).toBe(200);
   });
 
+  it('08:59 → 0회', async () => {
+    vi.useFakeTimers();
+    // UTC 23:59 (전날) = KST 08:59
+    vi.setSystemTime(new Date('2026-09-25T23:59:00.000Z'));
+    mockRunDate = '2026-09-25'; // 어제
+
+    const req = new Request('http://localhost/api/cron/minutely-dispatcher', {
+      headers: { Authorization: 'Bearer test_cron_secret' },
+    });
+    const res = await GET(req);
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.success).toBe(true);
+    expect(mockSweepOcrJobs).toHaveBeenCalledTimes(1);
+    expect(mockTokenLots).toHaveBeenCalledTimes(0);
+    expect(mockOutboxRelay).toHaveBeenCalledTimes(1);
+    expect(json.results.sweepOcrJobs).toBe(200);
+    expect(json.results.tokenLots).toBeUndefined();
+    expect(json.results.outboxRelay).toBe(200);
+  });
+
+  it('run_date 읽기 실패 시 호출하지 않고 경고 로그 (0회 호출)', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-09-26T01:30:00.000Z'));
+    mockDbThrow = true;
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const req = new Request('http://localhost/api/cron/minutely-dispatcher', {
+      headers: { Authorization: 'Bearer test_cron_secret' },
+    });
+    const res = await GET(req);
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.success).toBe(true);
+    expect(mockSweepOcrJobs).toHaveBeenCalledTimes(1);
+    expect(mockTokenLots).toHaveBeenCalledTimes(0);
+    expect(mockOutboxRelay).toHaveBeenCalledTimes(1);
+    expect(json.results.sweepOcrJobs).toBe(200);
+    expect(json.results.tokenLots).toBeUndefined();
+    expect(json.results.outboxRelay).toBe(200);
+    expect(warnSpy).toHaveBeenCalled();
+  });
+
   it('올바른 시크릿으로 POST 호출 시 정상 처리', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-09-26T00:02:00.000Z'));
@@ -107,5 +173,9 @@ describe('minutely-dispatcher route', () => {
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json.success).toBe(true);
+    expect(mockSweepOcrJobs).toHaveBeenCalledTimes(1);
+    expect(mockOutboxRelay).toHaveBeenCalledTimes(1);
+    expect(json.results.sweepOcrJobs).toBe(200);
+    expect(json.results.outboxRelay).toBe(200);
   });
 });

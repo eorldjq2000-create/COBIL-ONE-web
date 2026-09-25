@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { quoteRefund } from '@/lib/tokens/tokenPolicy';
+import { toKstDateString } from '@/lib/kst';
 
 // SPEC §5-1: GET /api/ai/tokens — 설정 화면 묶음 표
 // 권한: 전 직원 조회 가능, 견적·결제액은 대표(role==='master')에게만
@@ -156,7 +157,7 @@ export async function GET(req: NextRequest) {
 function toDateStr(d: any): string | null {
   if (!d) return null;
   const dt = d instanceof Date ? d : d.toDate?.();
-  return dt ? dt.toISOString().slice(0, 10) : null;
+  return dt ? toKstDateString(dt) : null;
 }
 
 function toDateObj(d: any): Date | null {

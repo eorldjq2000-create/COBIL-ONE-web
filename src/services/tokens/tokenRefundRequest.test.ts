@@ -121,4 +121,42 @@ describe('tokenRefundRequest', () => {
     expect(reqDoc.history[0].status).toBe('REJECTED');
     expect(reqDoc.history[0].reject_reason).toBe('사유 미흡');
   });
+
+  // FIX-TB 1: 취소 뒤 재요청 → 성공·history 1건·undefined 값 없음
+  it('취소 뒤 재요청 → 성공·history 1건·undefined 값 없음', async () => {
+    await requestRefund(db, { cc, lot_id: 'lot_paid_1', idempotency_key: 'k_req1', uid, role: 'master' });
+    await cancelRefund(db, cc, 'lot_paid_1', uid, 'master');
+    const res = await requestRefund(db, { cc, lot_id: 'lot_paid_1', idempotency_key: 'k_req2', uid, role: 'master' });
+    expect(res.status).toBe('REQUESTED');
+
+    const reqDoc = db._getDoc(`TokenRefundRequests/${cc}_lot_paid_1`).data();
+    expect(reqDoc.history).toHaveLength(1);
+    expect(reqDoc.history[0].status).toBe('CANCELLED');
+    expect('reject_reason' in reqDoc.history[0]).toBe(false);
+  });
+
+  // FIX-TB 2: 만료일 지난 묶음의 요청 취소 → 묶음 ACTIVE·잔액 = Σ ACTIVE
+  it('만료일 지난 묶음의 요청 취소 → 묶음 ACTIVE·잔액 = Σ ACTIVE', async () => {
+    db._setDoc(`Companies/${cc}/TokenLots/lot_exp_past`, {
+      kind: 'PAID', source: 'PURCHASE', granted: 1000, remaining: 1000,
+      paid_won: 1100, payment_id: 'imp_exp', status: 'ACTIVE',
+      purchased_at: new Date(Date.now() - 86400000 * 20),
+      expires_at: new Date(Date.now() + 86400000),
+    });
+    db._updateDoc(`Companies/${cc}`, { ai_token_balance: 16000 });
+
+    await requestRefund(db, { cc, lot_id: 'lot_exp_past', idempotency_key: 'k_past1', uid, role: 'master' });
+
+    db._updateDoc(`Companies/${cc}/TokenLots/lot_exp_past`, {
+      expires_at: new Date(Date.now() - 86400000),
+    });
+
+    await cancelRefund(db, cc, 'lot_exp_past', uid, 'master');
+
+    const lot = db._getDoc(`Companies/${cc}/TokenLots/lot_exp_past`).data();
+    expect(lot.status).toBe('ACTIVE');
+
+    const comp = db._getDoc(`Companies/${cc}`).data();
+    expect(comp.ai_token_balance).toBe(16000);
+  });
 });

@@ -13,9 +13,7 @@ function createTestDb() {
         for (const [path, data] of docsMap.entries()) {
           if (path.includes(`/${colName}/`)) {
             const parts = path.split('/');
-            const id = parts[parts.length - 1];
-            const ref = db.doc(path);
-            matching.push(new MockDocumentSnapshot(id, ref, data, true));
+            matching.push(new MockDocumentSnapshot(parts[parts.length - 1], db.doc(path), data, true));
           }
         }
         return new MockQuerySnapshot(matching);
@@ -83,16 +81,12 @@ describe('tokenExpiry service (SPEC §9 8번)', () => {
     const res1 = await processTokenExpiry(db, baseNow);
     expect(res1.notices).toBe(1);
     expect(sendNotificationSpy).toHaveBeenCalledTimes(1);
-    expect(sendNotificationSpy).toHaveBeenCalledWith(
-      'COMP_B',
-      expect.objectContaining({
-        type: 'WARNING',
-        title: '[AI 토큰] 만료 예정',
-        message: expect.stringMatching(/유료 20·보너스 30 토큰이 만료됩니다/),
-        link: '/settings?tab=ai',
-      }),
-      expect.anything()
-    );
+    expect(sendNotificationSpy).toHaveBeenCalledWith('COMP_B', expect.objectContaining({
+      type: 'WARNING',
+      title: '[AI 토큰] 만료 예정',
+      message: expect.stringMatching(/유료 20·보너스 30 토큰이 만료됩니다/),
+      link: '/settings?tab=ai',
+    }));
 
     const lot1 = db._getDoc('Companies/COMP_B/TokenLots/lot_soon_paid').data();
     expect(lot1.notice_sent_at).toBeDefined();
@@ -160,26 +154,10 @@ describe('tokenExpiry service (SPEC §9 8번)', () => {
   it('발행잔액 집계: 환불대기 포함, 보너스 제외, paid_won null 제외', async () => {
     const db = createTestDb();
     db._setDoc('Companies/COMP_L1', { ai_token_balance: 80 });
-    // 1. 유료 활성: 50 / 100 * 100,000 = 50,000원
-    db._setDoc('Companies/COMP_L1/TokenLots/lot_paid_act', {
-      kind: 'PAID', remaining: 50, granted: 100, paid_won: 100000, status: 'ACTIVE',
-      expires_at: new Date('2028-01-01T00:00:00.000Z'),
-    });
-    // 2. 환불대기 포함: 30 / 60 * 60,000 = 30,000원
-    db._setDoc('Companies/COMP_L1/TokenLots/lot_paid_ref_pending', {
-      kind: 'PAID', remaining: 30, granted: 60, paid_won: 60000, status: 'REFUND_PENDING',
-      expires_at: new Date('2028-01-01T00:00:00.000Z'),
-    });
-    // 3. 보너스 제외
-    db._setDoc('Companies/COMP_L1/TokenLots/lot_bonus', {
-      kind: 'BONUS', remaining: 100, granted: 100, paid_won: null, status: 'ACTIVE',
-      expires_at: new Date('2028-01-01T00:00:00.000Z'),
-    });
-    // 4. paid_won null 제외
-    db._setDoc('Companies/COMP_L1/TokenLots/lot_null_paid', {
-      kind: 'PAID', remaining: 50, granted: 50, paid_won: null, status: 'ACTIVE',
-      expires_at: new Date('2028-01-01T00:00:00.000Z'),
-    });
+    db._setDoc('Companies/COMP_L1/TokenLots/lot_paid_act', { kind: 'PAID', remaining: 50, granted: 100, paid_won: 100000, status: 'ACTIVE', expires_at: new Date('2028-01-01T00:00:00.000Z') });
+    db._setDoc('Companies/COMP_L1/TokenLots/lot_paid_ref_pending', { kind: 'PAID', remaining: 30, granted: 60, paid_won: 60000, status: 'REFUND_PENDING', expires_at: new Date('2028-01-01T00:00:00.000Z') });
+    db._setDoc('Companies/COMP_L1/TokenLots/lot_bonus', { kind: 'BONUS', remaining: 100, granted: 100, paid_won: null, status: 'ACTIVE', expires_at: new Date('2028-01-01T00:00:00.000Z') });
+    db._setDoc('Companies/COMP_L1/TokenLots/lot_null_paid', { kind: 'PAID', remaining: 50, granted: 50, paid_won: null, status: 'ACTIVE', expires_at: new Date('2028-01-01T00:00:00.000Z') });
 
     const res = await processTokenExpiry(db, baseNow);
     expect(res.liability_won).toBe(80000);
@@ -190,5 +168,30 @@ describe('tokenExpiry service (SPEC §9 8번)', () => {
     expect(snapshot.paid_lots).toBe(2);
     expect(snapshot.companies).toBe(1);
     expect(snapshot.run_date).toBe('2026-09-26');
+  });
+
+  it('알림이 throw 해도 만료 반영·notice_sent_at 설정', async () => {
+    const db = createTestDb();
+    sendNotificationSpy.mockRejectedValueOnce(new Error('Notification failure'));
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    db._setDoc('Companies/COMP_FAIL_NOTICE', { ai_token_balance: 100 });
+    db._setDoc('Companies/COMP_FAIL_NOTICE/TokenLots/lot_exp', {
+      kind: 'PAID', remaining: 40, granted: 50, paid_won: 50000, status: 'ACTIVE',
+      expires_at: new Date('2026-09-20T00:00:00.000Z'),
+    });
+    db._setDoc('Companies/COMP_FAIL_NOTICE/TokenLots/lot_soon', {
+      kind: 'PAID', remaining: 60, granted: 60, paid_won: 60000, status: 'ACTIVE',
+      expires_at: new Date('2026-10-10T00:00:00.000Z'),
+    });
+
+    const res = await processTokenExpiry(db, baseNow);
+    expect(res.companies_failed).toBe(0);
+    expect(res.expired_lots).toBe(1);
+    expect(res.expired_tokens).toBe(40);
+    expect(db._getDoc('Companies/COMP_FAIL_NOTICE').data().ai_token_balance).toBe(60);
+    expect(db._getDoc('Companies/COMP_FAIL_NOTICE/TokenLots/lot_exp').data().status).toBe('EXPIRED');
+    expect(db._getDoc('Companies/COMP_FAIL_NOTICE/TokenLots/lot_soon').data().notice_sent_at).toBeDefined();
+    expect(warnSpy).toHaveBeenCalled();
   });
 });
