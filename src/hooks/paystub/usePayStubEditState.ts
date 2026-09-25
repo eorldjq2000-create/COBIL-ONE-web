@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { PayrollSettings, defaultPayrollSettings } from '@/components/PayrollSettingsModal'
 import { getStatutoryRates } from '@/lib/payroll/statutoryRates'
+import { calcMonthlyIncomeTax, computeTaxablePay } from '@/lib/payroll/incomeTax'
 import { AttendanceStats, PayStubEditValues } from './types'
 
 interface UsePayStubEditStateOptions {
@@ -34,6 +35,8 @@ const emptyEditValues: PayStubEditValues = {
   holidayHours: 0,
   hourlyWage: 0,
   dependents: 1,
+  children8to20: 0,
+  withholdingRate: 100,
 }
 
 export function usePayStubEditState({
@@ -51,18 +54,40 @@ export function usePayStubEditState({
 
     const baseAndBonus = Number(payroll?.base_salary || 0) + Number(payroll?.bonus || 0)
     const safeSettings = settings || defaultPayrollSettings
-    const rates = getStatutoryRates(payroll?.month || payroll?.pay_date || new Date())
+    const payMonth = payroll?.month || payroll?.pay_date || new Date()
+    const rates = getStatutoryRates(payMonth)
     const defaultPensionRate = rates.pensionRate * 100
     const defaultHealthRate = rates.healthRate * 100
     const defaultLongTermCareRate = rates.longTermCareRate * 100
     const defaultEmploymentRate = rates.employmentRate * 100
 
+    const initialDependents = payroll?.dependents !== undefined ? Number(payroll?.dependents) : 1
+    const initialChildren8to20 = payroll?.children_8_20 !== undefined ? Number(payroll?.children_8_20) : (payroll?.children8to20 !== undefined ? Number(payroll?.children8to20) : 0)
+    const initialWithholdingRate = payroll?.withholding_rate !== undefined ? Number(payroll?.withholding_rate) : (payroll?.withholdingRate !== undefined ? Number(payroll?.withholdingRate) : 100)
+
     const defaultPension = Math.floor(baseAndBonus * ((safeSettings.nationalPension || defaultPensionRate) / 100) / 10) * 10
     const defaultHealth = Math.floor(baseAndBonus * ((safeSettings.healthInsurance || defaultHealthRate) / 100) / 10) * 10
     const defaultLongTermCare = Math.floor(defaultHealth * ((safeSettings.longTermCare || defaultLongTermCareRate) / 100) / 10) * 10
     const defaultEmployment = Math.floor(baseAndBonus * ((safeSettings.employmentInsurance || defaultEmploymentRate) / 100) / 10) * 10
-    const defaultIncomeTax = Math.floor(baseAndBonus * ((safeSettings.incomeTaxRate || 3.0) / 100) / 10) * 10
-    const defaultLocalTax = Math.floor(defaultIncomeTax * ((safeSettings.localTaxRate || 10.0) / 100) / 10) * 10
+
+    const initialTaxablePay = computeTaxablePay({
+      baseSalary: Number(payroll?.base_salary || 0),
+      bonus: Number(payroll?.bonus || 0),
+      meals: Number(payroll?.meals || 0),
+      carAllowance: Number(payroll?.car_allowance || 0),
+      childAllowance: Number(payroll?.child_allowance || 0),
+      tenureAllowance: Number(payroll?.tenure_allowance || 0),
+      otherAllowance: Number(payroll?.other_allowance || 0),
+    })
+
+    const { incomeTax: defaultIncomeTax, localTax: defaultLocalTax } = calcMonthlyIncomeTax({
+      monthlyTaxablePay: initialTaxablePay,
+      dependents: initialDependents,
+      children8to20: initialChildren8to20,
+      withholdingRate: initialWithholdingRate,
+      payDate: payMonth,
+    })
+
     const calculatedDefaultDeductions =
       defaultPension + defaultHealth + defaultLongTermCare + defaultEmployment + defaultIncomeTax + defaultLocalTax
     const savedDeduction = Number(payroll?.deduction || 0)
@@ -91,7 +116,9 @@ export function usePayStubEditState({
       nightHours: payroll?.night_hours !== undefined ? Number(payroll?.night_hours) : attStats.nightHours,
       holidayHours: payroll?.holiday_hours !== undefined ? Number(payroll?.holiday_hours) : attStats.holidayHours,
       hourlyWage: payroll?.hourly_wage !== undefined ? Number(payroll?.hourly_wage) : defaultHourlyWage,
-      dependents: payroll?.dependents !== undefined ? Number(payroll?.dependents) : 1,
+      dependents: initialDependents,
+      children8to20: initialChildren8to20,
+      withholdingRate: initialWithholdingRate,
     })
     setIsEditing(initialEditMode)
   }, [isOpen, payroll, attStats, settings, initialEditMode])

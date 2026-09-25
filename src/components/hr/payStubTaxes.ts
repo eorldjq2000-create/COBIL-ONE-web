@@ -1,5 +1,6 @@
 import { PayrollSettings } from '../PayrollSettingsModal';
 import { getStatutoryRates } from '@/lib/payroll/statutoryRates';
+import { calcMonthlyIncomeTax, computeTaxablePay } from '@/lib/payroll/incomeTax';
 
 export function updateCalculatedTaxes(
   vals: {
@@ -10,19 +11,15 @@ export function updateCalculatedTaxes(
     childAllowance: number;
     tenureAllowance: number;
     otherAllowance: number;
+    dependents?: number;
+    children8to20?: number;
+    withholdingRate?: number;
     [key: string]: any;
   },
   settings: PayrollSettings,
   payDate?: Date | string
 ) {
-  const taxable =
-    vals.baseSalary +
-    vals.bonus +
-    vals.meals +
-    vals.carAllowance +
-    vals.childAllowance +
-    vals.tenureAllowance +
-    vals.otherAllowance;
+  const taxable = computeTaxablePay(vals);
   const rates = getStatutoryRates(payDate || new Date());
   const pensionRate =
     settings?.nationalPension !== undefined && settings?.nationalPension !== null
@@ -45,8 +42,14 @@ export function updateCalculatedTaxes(
   const health = Math.floor((taxable * (healthRate / 100)) / 10) * 10;
   const longTermCare = Math.floor((health * (longTermCareRate / 100)) / 10) * 10;
   const employment = Math.floor((taxable * (employmentRate / 100)) / 10) * 10;
-  const incomeTax = Math.floor((taxable * ((settings?.incomeTaxRate || 3.0) / 100)) / 10) * 10;
-  const localTax = Math.floor((incomeTax * ((settings?.localTaxRate || 10.0) / 100)) / 10) * 10;
+
+  const { incomeTax, localTax } = calcMonthlyIncomeTax({
+    monthlyTaxablePay: taxable,
+    dependents: vals.dependents,
+    children8to20: vals.children8to20,
+    withholdingRate: vals.withholdingRate,
+    payDate: payDate || new Date(),
+  });
 
   return {
     ...vals,

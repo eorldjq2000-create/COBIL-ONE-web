@@ -15,13 +15,13 @@ describe('insuranceCalculator', () => {
     expect(result.longTermCare).toBe(14170);
     // Employment insurance: 3,000,000 * 0.9% = 27,000
     expect(result.employmentInsuranceWorker).toBe(27000);
-    // Income tax: 3,000,000 * 2.5% = 75,000
-    expect(result.incomeTax).toBe(75000);
-    // Local tax: floor(75000 * 0.1) = 7500
-    expect(result.localIncomeTax).toBe(7500);
+    // Income tax: 3,000,000 (1 person, 간이세액표) = 74,350
+    expect(result.incomeTax).toBe(74350);
+    // Local tax: floor(74350 * 0.1 / 10) * 10 = 7430
+    expect(result.localIncomeTax).toBe(7430);
 
     expect(result.totalWorkerDeductions).toBe(
-      142500 + 107850 + 14170 + 27000 + 75000 + 7500
+      142500 + 107850 + 14170 + 27000 + 74350 + 7430
     );
     expect(result.takeHomePay).toBe(3000000 - result.totalWorkerDeductions);
   });

@@ -1,5 +1,6 @@
 import { PayrollSettings } from '@/components/PayrollSettingsModal'
 import { getStatutoryRates } from '@/lib/payroll/statutoryRates'
+import { calcMonthlyIncomeTax, computeTaxablePay } from '@/lib/payroll/incomeTax'
 import { AttendanceStats, PayStubEditValues } from './types'
 
 interface GetPayStubDisplayValuesOptions {
@@ -21,14 +22,31 @@ export function getPayStubDisplayValues({
   const currentBonus = isEditing ? editValues.bonus : Number(payroll?.bonus || 0)
   const currentMeals = isEditing ? editValues.meals : Number(payroll?.meals || 0)
   const currentTaxable = currentBase + currentBonus
+  const currentCarAllowance = isEditing ? editValues.carAllowance : Number(payroll?.car_allowance || 0)
+  const currentChildAllowance = isEditing ? editValues.childAllowance : Number(payroll?.child_allowance || 0)
+  const currentTenureAllowance = isEditing ? editValues.tenureAllowance : Number(payroll?.tenure_allowance || 0)
+  const currentOtherAllowance = isEditing ? editValues.otherAllowance : Number(payroll?.other_allowance || 0)
+
   const currentTotalPay =
     currentBase +
     currentBonus +
     currentMeals +
-    (isEditing ? editValues.carAllowance : Number(payroll?.car_allowance || 0)) +
-    (isEditing ? editValues.childAllowance : Number(payroll?.child_allowance || 0)) +
-    (isEditing ? editValues.tenureAllowance : Number(payroll?.tenure_allowance || 0)) +
-    (isEditing ? editValues.otherAllowance : Number(payroll?.other_allowance || 0))
+    currentCarAllowance +
+    currentChildAllowance +
+    currentTenureAllowance +
+    currentOtherAllowance
+
+  const currentDependents = isEditing ? editValues.dependents : (payroll?.dependents !== undefined ? Number(payroll?.dependents) : 1)
+  const currentChildren8to20 = isEditing
+    ? editValues.children8to20
+    : (payroll?.children_8_20 !== undefined
+      ? Number(payroll?.children_8_20)
+      : (payroll?.children8to20 !== undefined ? Number(payroll?.children8to20) : 0))
+  const currentWithholdingRate = isEditing
+    ? editValues.withholdingRate
+    : (payroll?.withholding_rate !== undefined
+      ? Number(payroll?.withholding_rate)
+      : (payroll?.withholdingRate !== undefined ? Number(payroll?.withholdingRate) : 100))
 
   const payMonth = payroll?.month || payroll?.pay_date || new Date()
   const rates = getStatutoryRates(payMonth)
@@ -41,8 +59,24 @@ export function getPayStubDisplayValues({
   const calculatedHealth = Math.floor(currentTaxable * (healthRate / 100) / 10) * 10
   const calculatedLongTermCare = Math.floor(calculatedHealth * (longTermCareRate / 100) / 10) * 10
   const calculatedEmployment = Math.floor(currentTaxable * (employmentRate / 100) / 10) * 10
-  const calculatedIncomeTax = Math.floor(currentTaxable * (settings.incomeTaxRate / 100) / 10) * 10
-  const calculatedLocalTax = Math.floor(calculatedIncomeTax * (settings.localTaxRate / 100) / 10) * 10
+
+  const taxableForTax = computeTaxablePay({
+    baseSalary: currentBase,
+    bonus: currentBonus,
+    meals: currentMeals,
+    carAllowance: currentCarAllowance,
+    childAllowance: currentChildAllowance,
+    tenureAllowance: currentTenureAllowance,
+    otherAllowance: currentOtherAllowance,
+  })
+
+  const { incomeTax: calculatedIncomeTax, localTax: calculatedLocalTax } = calcMonthlyIncomeTax({
+    monthlyTaxablePay: taxableForTax,
+    dependents: currentDependents,
+    children8to20: currentChildren8to20,
+    withholdingRate: currentWithholdingRate,
+    payDate: payMonth,
+  })
   const isCalculated = Boolean(payroll?.id?.startsWith('calc-') || payroll?.isCalculated)
 
   const currentPension = isEditing ? editValues.pension : (payroll?.pension !== undefined ? Number(payroll.pension) : (isCalculated ? calculatedPension : 0))
@@ -68,7 +102,6 @@ export function getPayStubDisplayValues({
   const currentNightHours = isEditing ? editValues.nightHours : (payroll?.night_hours !== undefined ? Number(payroll?.night_hours) : attStats.nightHours)
   const currentHolidayHours = isEditing ? editValues.holidayHours : (payroll?.holiday_hours !== undefined ? Number(payroll?.holiday_hours) : attStats.holidayHours)
   const currentHourlyWage = isEditing ? editValues.hourlyWage : (payroll?.hourly_wage !== undefined ? Number(payroll?.hourly_wage) : Math.floor(currentTaxable / 209))
-  const currentDependents = isEditing ? editValues.dependents : (payroll?.dependents !== undefined ? Number(payroll?.dependents) : 1)
 
   return {
     currentBase,

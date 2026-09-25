@@ -13,7 +13,7 @@ export interface PayrollSettings {
   healthInsurance: number; // 건강보험 (기본 3.595)
   longTermCare: number;    // 장기요양 (건강보험의 13.14%)
   employmentInsurance: number; // 고용보험 (기본 0.9)
-  incomeTaxRate: number;       // 소득세율 (약 3%)
+  incomeTaxRate?: number;      // 소득세율 (간이세액표 전환 이전 저장값 호환용 선택 필드)
   localTaxRate: number;        // 지방소득세 (소득세의 10%)
   isFiveOrMore: boolean;       // 상시근로자 5인 이상 여부 (가산수당 적용 여부)
 }
@@ -23,7 +23,6 @@ export const defaultPayrollSettings: PayrollSettings = {
   healthInsurance: 3.595,
   longTermCare: 13.14,
   employmentInsurance: 0.9,
-  incomeTaxRate: 3.0,
   localTaxRate: 10.0,
   isFiveOrMore: true,
 };
@@ -103,12 +102,11 @@ export default function PayrollSettingsModal({ company_code, isOpen, onClose, on
                 <input id="payrollsettingsmodal-input-4" type="number" step="0.001" value={settings.employmentInsurance} onChange={e => setSettings(s => ({ ...s, employmentInsurance: Number(e.target.value) }))} className="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-transparent" />
               </div>
               <div>
-                <label htmlFor="payrollsettingsmodal-input-5" className="text-xs font-medium text-gray-700 dark:text-gray-300">{t('기본 소득세율 (%)')}</label>
-                <input id="payrollsettingsmodal-input-5" type="number" step="0.001" value={settings.incomeTaxRate} onChange={e => setSettings(s => ({ ...s, incomeTaxRate: Number(e.target.value) }))} className="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-transparent" />
-              </div>
-              <div>
                 <label htmlFor="payrollsettingsmodal-input-6" className="text-xs font-medium text-gray-700 dark:text-gray-300">{t('지방소득세 (소득세의 %)')}</label>
                 <input id="payrollsettingsmodal-input-6" type="number" step="0.001" value={settings.localTaxRate} onChange={e => setSettings(s => ({ ...s, localTaxRate: Number(e.target.value) }))} className="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-transparent" />
+              </div>
+              <div className="col-span-2 p-2.5 bg-blue-50 dark:bg-blue-950/30 rounded-lg text-xs text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                {t('근로소득세는 국세청 간이세액표로 자동 계산(공제대상가족·자녀·원천징수 비율은 급여명세서에서)')}
               </div>
             </div>
             

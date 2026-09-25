@@ -2,6 +2,7 @@ import { Dispatch, SetStateAction } from 'react'
 import { PayrollSettings } from '@/components/PayrollSettingsModal'
 import { calculateHolidayPay } from '@/lib/hr/holidayPayCalculator'
 import { getStatutoryRates } from '@/lib/payroll/statutoryRates'
+import { calcMonthlyIncomeTax, computeTaxablePay } from '@/lib/payroll/incomeTax'
 import { PayStubEditValues, PayStubHoursField } from './types'
 
 interface UsePayStubEditActionsOptions {
@@ -14,14 +15,7 @@ interface UsePayStubEditActionsOptions {
 }
 
 function updateCalculatedTaxes(values: PayStubEditValues, settings: PayrollSettings, payDate?: Date | string): PayStubEditValues {
-  const taxable =
-    values.baseSalary +
-    values.bonus +
-    values.meals +
-    values.carAllowance +
-    values.childAllowance +
-    values.tenureAllowance +
-    values.otherAllowance
+  const taxable = computeTaxablePay(values)
   const rates = getStatutoryRates(payDate || new Date())
   const pensionRate = (settings?.nationalPension !== undefined && settings?.nationalPension !== null) ? settings.nationalPension : (rates.pensionRate * 100)
   const healthRate = (settings?.healthInsurance !== undefined && settings?.healthInsurance !== null) ? settings.healthInsurance : (rates.healthRate * 100)
@@ -32,8 +26,14 @@ function updateCalculatedTaxes(values: PayStubEditValues, settings: PayrollSetti
   const health = Math.floor(taxable * (healthRate / 100) / 10) * 10
   const longTermCare = Math.floor(health * (longTermCareRate / 100) / 10) * 10
   const employment = Math.floor(taxable * (employmentRate / 100) / 10) * 10
-  const incomeTax = Math.floor(taxable * ((settings?.incomeTaxRate || 3.0) / 100) / 10) * 10
-  const localTax = Math.floor(incomeTax * ((settings?.localTaxRate || 10.0) / 100) / 10) * 10
+
+  const { incomeTax, localTax } = calcMonthlyIncomeTax({
+    monthlyTaxablePay: taxable,
+    dependents: values.dependents,
+    children8to20: values.children8to20,
+    withholdingRate: values.withholdingRate,
+    payDate: payDate || new Date(),
+  })
 
   return { ...values, pension, health, longTermCare, employment, incomeTax, localTax }
 }

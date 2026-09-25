@@ -68,6 +68,8 @@ export function usePayStubSaveAction(params: UsePayStubSaveActionParams) {
               holiday_hours: editValues.holidayHours,
               hourly_wage: editValues.hourlyWage,
               dependents: editValues.dependents,
+              children_8_20: editValues.children8to20,
+              withholding_rate: editValues.withholdingRate,
               month: payroll?.month,
               work_type: payroll?.work_type || '근무자',
               rank: payroll.rank || '사원',
@@ -113,6 +115,8 @@ export function usePayStubSaveAction(params: UsePayStubSaveActionParams) {
               holiday_hours: editValues.holidayHours,
               hourly_wage: editValues.hourlyWage,
               dependents: editValues.dependents,
+              children_8_20: editValues.children8to20,
+              withholding_rate: editValues.withholdingRate,
             }),
           })
           if (!res.ok) {

@@ -13,7 +13,8 @@ const AMOUNT_FIELDS = [
 
 const PAYROLL_UPDATE_WHITELIST = [
   ...AMOUNT_FIELDS, "working_days", "total_working_hours", "overtime_hours",
-  "extended_hours", "night_hours", "holiday_hours", "hourly_wage", "dependents", "status", "tax_type", "is_external",
+  "extended_hours", "night_hours", "holiday_hours", "hourly_wage", "dependents",
+  "children_8_20", "withholding_rate", "status", "tax_type", "is_external",
 ];
 
 const ALBA_FREE_TAX_TYPES = new Set(["FREELANCER_3_3", "FOUR_INSURANCES", "PART_TIME_EMPLOYMENT", "NONE"]);
@@ -29,6 +30,18 @@ function validateAmounts(data: Record<string, any>): string | null {
       const val = Number(data[field]);
       if (isNaN(val) || !Number.isInteger(val) || val < 0) return `금액 필드(${field})는 0 이상의 정수여야 합니다.`;
     }
+  }
+  return null;
+}
+
+function validateTaxOptions(data: Record<string, any>): string | null {
+  if (data.children_8_20 !== undefined && data.children_8_20 !== null && data.children_8_20 !== '') {
+    const val = Number(data.children_8_20);
+    if (isNaN(val) || !Number.isInteger(val) || val < 0 || val > 20) return "8~20세 자녀 수는 0 이상 20 이하의 정수여야 합니다.";
+  }
+  if (data.withholding_rate !== undefined && data.withholding_rate !== null && data.withholding_rate !== '') {
+    const val = Number(data.withholding_rate);
+    if (val !== 80 && val !== 100 && val !== 120) return "원천징수 비율은 80, 100, 120 중 하나여야 합니다.";
   }
   return null;
 }
@@ -56,9 +69,7 @@ export async function POST(request: NextRequest) {
 
     const payrollRef = adminDb.collection("Companies").doc(company_code).collection("Payrolls").doc(idempotencyKey);
     const payrollSnap = await payrollRef.get();
-    if (payrollSnap.exists) {
-      return NextResponse.json({ success: true, id: idempotencyKey, duplicated: true }, { status: 200 });
-    }
+    if (payrollSnap.exists) return NextResponse.json({ success: true, id: idempotencyKey, duplicated: true }, { status: 200 });
 
     const body = await request.json();
     const rawUid = body.employee_uid;
@@ -70,8 +81,7 @@ export async function POST(request: NextRequest) {
       const hasTax = typeof body.tax_type === "string" && ALBA_FREE_TAX_TYPES.has(body.tax_type);
       const empName = typeof body.employee_name === "string" ? body.employee_name.trim() : "";
       if (hasTax && empName.length >= 1 && empName.length <= 50) {
-        finalEmployeeUid = null;
-        isExternal = true;
+        finalEmployeeUid = null; isExternal = true;
       } else {
         return NextResponse.json({ error: "employee_uid는 필수입니다." }, { status: 400 });
       }
@@ -87,7 +97,7 @@ export async function POST(request: NextRequest) {
       finalEmployeeUid = employee_uid;
     }
 
-    const amountError = validateAmounts(body);
+    const amountError = validateAmounts(body) || validateTaxOptions(body);
     if (amountError) return NextResponse.json({ error: amountError }, { status: 400 });
 
     const toInt = (val: any) => Math.floor(Number(val) || 0);
@@ -114,15 +124,12 @@ export async function POST(request: NextRequest) {
 
     if (!lockAcquired) {
       const idDoc = await idempotencyRef.get();
-      if (!idDoc.exists) {
-        return NextResponse.json({ error: "급여 등록 처리 중입니다." }, { status: 409 });
-      }
+      if (!idDoc.exists) return NextResponse.json({ error: "급여 등록 처리 중입니다." }, { status: 409 });
       const idData = idDoc.data() || {};
       const hasFp = idData.employee_uid !== undefined || idData.employee_name !== undefined || idData.month !== undefined || idData.gross_amount !== undefined;
       if (hasFp) {
         const match = (idData.employee_uid ?? null) === (finalEmployeeUid ?? null) &&
-          (idData.employee_name ?? "") === trimmedEmpName &&
-          (idData.month ?? "") === trimmedMonth &&
+          (idData.employee_name ?? "") === trimmedEmpName && (idData.month ?? "") === trimmedMonth &&
           (idData.gross_amount ?? 0) === grossAmount;
         if (!match) return NextResponse.json({ error: "다른 급여에 키 재사용이 감지되었습니다." }, { status: 409 });
       }
@@ -169,7 +176,7 @@ export async function PUT(request: NextRequest) {
     if (!payrollSnap.exists) return NextResponse.json({ error: "급여 명세서를 찾을 수 없습니다." }, { status: 404 });
     if (payrollSnap.data()?.status === "PAID") return NextResponse.json({ error: "지급 완료된 급여 명세서는 수정할 수 없습니다." }, { status: 409 });
 
-    const amountError = validateAmounts(updateFields);
+    const amountError = validateAmounts(updateFields) || validateTaxOptions(updateFields);
     if (amountError) return NextResponse.json({ error: amountError }, { status: 400 });
 
     const safeUpdateFields: Record<string, any> = {};

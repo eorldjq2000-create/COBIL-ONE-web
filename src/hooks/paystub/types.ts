@@ -33,6 +33,8 @@ export interface PayStubEditValues extends AttendanceStats {
   otherDeduction: number
   hourlyWage: number
   dependents: number
+  children8to20: number
+  withholdingRate: number
 }
 
 export type PayStubHoursField =

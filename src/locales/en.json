@@ -5337,5 +5337,11 @@
   "입고 후 반품": "Post-Receipt Return",
   "검수 불량": "Inspection Reject",
   "반품 완료/환불 완료": "Return / Refund Completed",
-  "회수 대기": "Pending Retrieval"
+  "회수 대기": "Pending Retrieval",
+  "근로소득세는 국세청 간이세액표로 자동 계산(공제대상가족·자녀·원천징수 비율은 급여명세서에서)": "Income tax is automatically calculated based on NTS Simplified Tax Table (dependents, children, and withholding rate are adjusted in the pay stub)",
+  "8~20세 자녀": "Children (Ages 8-20)",
+  "원천징수 비율": "Withholding Rate",
+  "공제대상가족(자녀·세율)": "Dependents (Children / Rate)",
+  "자녀": "Children",
+  "가족": "Family"
 }

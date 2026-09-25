@@ -9,6 +9,7 @@ import { useApiClient } from "@/lib/apiClient";
 import { toast } from "sonner";
 import { PayrollSettings, defaultPayrollSettings } from "@/components/PayrollSettingsModal";
 import { getStatutoryRates } from "@/lib/payroll/statutoryRates";
+import { calcMonthlyIncomeTax } from "@/lib/payroll/incomeTax";
 import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
 import { DEMO_STAFF, DEMO_PAYROLLS } from "@/lib/demoData";
 import { loadExcelJsEngine } from "@/lib/excel/excelEngine";
@@ -71,8 +72,13 @@ export function usePayrollLedgerDownload({
         const health = Math.floor(taxable * ((settings.healthInsurance || defaultHealth) / 100) / 10) * 10;
         const longTermCare = Math.floor(health * ((settings.longTermCare || defaultLongTermCare) / 100) / 10) * 10;
         const employment = Math.floor(taxable * ((settings.employmentInsurance || defaultEmployment) / 100) / 10) * 10;
-        const incomeTax = Math.floor(taxable * ((settings.incomeTaxRate || 3.0) / 100) / 10) * 10;
-        const localTax = Math.floor(incomeTax * ((settings.localTaxRate || 10.0) / 100) / 10) * 10;
+        const { incomeTax, localTax } = calcMonthlyIncomeTax({
+          monthlyTaxablePay: taxable,
+          dependents: staff.dependents !== undefined ? Number(staff.dependents) : 1,
+          children8to20: staff.children_8_20 !== undefined ? Number(staff.children_8_20) : (staff.children8to20 !== undefined ? Number(staff.children8to20) : 0),
+          withholdingRate: staff.withholding_rate !== undefined ? Number(staff.withholding_rate) : (staff.withholdingRate !== undefined ? Number(staff.withholdingRate) : 100),
+          payDate: targetMonth,
+        });
         const totalDeduction = pension + health + longTermCare + employment + incomeTax + localTax;
   
         return {
