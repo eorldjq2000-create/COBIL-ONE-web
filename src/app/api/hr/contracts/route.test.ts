@@ -42,8 +42,24 @@ describe('Employment Contracts API (/api/hr/contracts)', () => {
       })),
     });
 
+    let txQueue = Promise.resolve();
+    const runTransaction = vi.fn(async (cb: (tx: any) => Promise<any>) => {
+      const execute = async () => {
+        const tx = {
+          get: vi.fn(async (ref: any) => ref.get()),
+          update: vi.fn((ref: any, u: any) => ref.update(u)),
+          set: vi.fn((ref: any, d: any) => ref.set(d)),
+        };
+        return cb(tx);
+      };
+      const res = txQueue.then(execute, execute);
+      txQueue = res.catch(() => {});
+      return res;
+    });
+
     mocks.getAdminDb.mockReturnValue({
       collection: vi.fn((n: string) => n === 'Companies' ? { doc: vi.fn(() => ({ collection: vi.fn(collMock) })) } : collMock(n)),
+      runTransaction,
     });
   });
 
@@ -128,6 +144,31 @@ describe('Employment Contracts API (/api/hr/contracts)', () => {
       expect(signed.signer_uid).toBe('emp-1');
       expect(signed.sign_ip).toBe('123.45.67.89');
       expect(signed.sign_user_agent).toBe('Vitest-Agent');
+    });
+
+    it('IP 헤더 없음 → unknown 기록', async () => {
+      contractsStore.set('ctr-sent-noip', { employee_uid: 'emp-1', status: 'SENT' });
+      mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'emp-1', userData: { company_code: 'COMP-A', role: 'staff' } });
+      const signRes = await POST(new NextRequest('http://localhost/api/hr/contracts', {
+        method: 'POST', body: JSON.stringify({ action: 'SIGN', contract_id: 'ctr-sent-noip' }),
+      }));
+      expect(signRes.status).toBe(200);
+      expect(contractsStore.get('ctr-sent-noip').sign_ip).toBe('unknown');
+    });
+
+    it('이미 SIGNED 동시 서명 → 409', async () => {
+      contractsStore.set('ctr-sent-concurrent', { employee_uid: 'emp-1', status: 'SENT' });
+      mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'emp-1', userData: { company_code: 'COMP-A', role: 'staff' } });
+      const req1 = new NextRequest('http://localhost/api/hr/contracts', {
+        method: 'POST', headers: { 'x-forwarded-for': '1.1.1.1' }, body: JSON.stringify({ action: 'SIGN', contract_id: 'ctr-sent-concurrent' }),
+      });
+      const req2 = new NextRequest('http://localhost/api/hr/contracts', {
+        method: 'POST', headers: { 'x-forwarded-for': '2.2.2.2' }, body: JSON.stringify({ action: 'SIGN', contract_id: 'ctr-sent-concurrent' }),
+      });
+      const [res1, res2] = await Promise.all([POST(req1), POST(req2)]);
+      const statuses = [res1.status, res2.status].sort();
+      expect(statuses).toEqual([200, 409]);
+      expect(contractsStore.get('ctr-sent-concurrent').status).toBe('SIGNED');
     });
 
     it('다른 사람이 SIGN 시도 시 403을 반환하며 쓰기 0회', async () => {

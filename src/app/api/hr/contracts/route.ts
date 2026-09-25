@@ -101,13 +101,42 @@ export async function POST(request: NextRequest) {
     }
 
     if (actionData.action === 'SIGN') {
-      if (contract.employee_uid !== uid) return NextResponse.json({ error: '본인 계약서만 서명할 수 있습니다' }, { status: 403 });
-      if (contract.status === 'SIGNED') return NextResponse.json({ error: '이미 서명이 완료된 계약서입니다' }, { status: 409 });
-      if (contract.status !== 'SENT') return NextResponse.json({ error: '발송된(SENT) 계약서만 서명할 수 있습니다' }, { status: 400 });
       const fwd = request.headers.get('x-forwarded-for');
-      const sign_ip = fwd ? fwd.split(',')[0].trim() : (request as any).ip || '127.0.0.1';
-      await cRef.update({ status: 'SIGNED', signed_at: nowKst, signer_uid: uid, sign_ip, sign_user_agent: request.headers.get('user-agent') || 'Unknown' });
-      return NextResponse.json({ success: true });
+      const clientIp = (request as any).ip;
+      const sign_ip = (fwd && fwd.split(',')[0].trim()) || (typeof clientIp === 'string' && clientIp.trim()) || 'unknown';
+      const signUserAgent = request.headers.get('user-agent') || 'Unknown';
+
+      try {
+        await adminDb.runTransaction(async (transaction) => {
+          const freshDoc = await transaction.get(cRef);
+          if (!freshDoc.exists) {
+            throw { customStatus: 404, message: '계약서를 찾을 수 없습니다' };
+          }
+          const current = freshDoc.data()!;
+          if (current.employee_uid !== uid) {
+            throw { customStatus: 403, message: '본인 계약서만 서명할 수 있습니다' };
+          }
+          if (current.status === 'SIGNED') {
+            throw { customStatus: 409, message: '이미 서명이 완료된 계약서입니다' };
+          }
+          if (current.status !== 'SENT') {
+            throw { customStatus: 400, message: '발송된(SENT) 계약서만 서명할 수 있습니다' };
+          }
+          transaction.update(cRef, {
+            status: 'SIGNED',
+            signed_at: nowKst,
+            signer_uid: uid,
+            sign_ip,
+            sign_user_agent: signUserAgent,
+          });
+        });
+        return NextResponse.json({ success: true });
+      } catch (txError: any) {
+        if (txError?.customStatus) {
+          return NextResponse.json({ error: txError.message }, { status: txError.customStatus });
+        }
+        throw txError;
+      }
     }
 
     if (actionData.action === 'UPDATE') {
