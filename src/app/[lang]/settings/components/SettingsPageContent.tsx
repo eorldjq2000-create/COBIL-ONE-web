@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { useMydbSettings } from "@/hooks/useMydbSettings";
 
 import AiGovernanceAccordionSection from "@/components/settings/AiGovernanceAccordionSection";
+import AiTokenLotsSection from "@/components/settings/AiTokenLotsSection";
 import AiCoinHistorySection from "@/components/settings/AiCoinHistorySection";
 import DashboardSettings from "@/components/settings/DashboardSettings";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -65,6 +66,7 @@ function SettingsInnerContent() {
           {currentTab === 'ai' && (
             <div className="space-y-8 animate-in fade-in duration-300">
               <AiGovernanceAccordionSection />
+              <AiTokenLotsSection />
               <AiCoinHistorySection appUser={s.appUser} />
             </div>
           )}
