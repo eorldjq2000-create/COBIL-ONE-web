@@ -106,18 +106,33 @@ export const hrService = {
   },
 
   /**
-   * 연차/휴가 요청을 생성합니다.
+   * 연차/휴가 요청을 생성합니다. (화이트리스트 필드 강제)
    */
   async requestLeave(company_code: string, payload: any) {
     const db = getAdminDb();
     
-    const data = {
-      ...payload,
-      created_at: FieldValue.serverTimestamp(),
-      status: 'PENDING'
-    };
+    const allowedKeys = [
+      'uid',
+      'employee_name',
+      'type',
+      'leave_bucket',
+      'leave_hours',
+      'start_date',
+      'end_date',
+      'reason',
+      'status',
+      'holiday_check',
+    ];
+    const safeData: any = {};
+    for (const key of allowedKeys) {
+      if (payload[key] !== undefined) {
+        safeData[key] = payload[key];
+      }
+    }
+    safeData.status = 'PENDING';
+    safeData.created_at = FieldValue.serverTimestamp();
 
-    const docRef = await db.collection('Companies').doc(company_code).collection('LeaveRequests').add(data);
+    const docRef = await db.collection('Companies').doc(company_code).collection('LeaveRequests').add(safeData);
     return { id: docRef.id };
   }
 };

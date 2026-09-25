@@ -32,6 +32,7 @@ export async function executeStaffUpdate({
     work_type: prevWorkType,
     dept_ids: targetUserDoc.data()?.dept_ids,
     custom_permissions: targetUserDoc.data()?.custom_permissions,
+    join_date: targetUserDoc.data()?.join_date,
   };
 
   if (isTransitioningToRestricted) {
@@ -77,6 +78,7 @@ export async function executeStaffUpdate({
     work_type: updatedTargetDoc.data()?.work_type,
     dept_ids: updatedTargetDoc.data()?.dept_ids,
     custom_permissions: updatedTargetDoc.data()?.custom_permissions,
+    join_date: updatedTargetDoc.data()?.join_date,
   };
 
   // WORM 감사 로그 기록
@@ -100,6 +102,23 @@ export async function executeStaffUpdate({
       changesBefore: { custom_permissions: targetUserDoc.data()?.custom_permissions },
       changesAfter: { custom_permissions: updates.custom_permissions },
     });
+  }
+
+  if (updates.join_date !== undefined) {
+    const prevJoinDate = targetUserDoc.data()?.join_date ?? null;
+    const newJoinDate = updatedTargetDoc.data()?.join_date ?? null;
+    if (prevJoinDate !== newJoinDate) {
+      await logWORMEvent({
+        company_code,
+        operator_uid: uid,
+        actionType: 'UPDATE',
+        targetModule: 'Users.join_date',
+        targetId: targetUid,
+        reason: '직원 입사일 변경',
+        changesBefore: { join_date: prevJoinDate },
+        changesAfter: { join_date: newJoinDate },
+      });
+    }
   }
 
   // 레거시 감사 로그 (Audit Trail)

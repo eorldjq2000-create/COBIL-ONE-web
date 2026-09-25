@@ -5,6 +5,8 @@ import { verifyUser } from "@/lib/api-auth";
 import { FieldValue } from "firebase-admin/firestore";
 import { RankWeight } from "@/constants/rankWeight";
 import { executeStaffUpdate } from "./staffUpdateExecutor";
+import { toKstDateString } from "@/lib/kst";
+import { addDaysCivil } from "@/lib/hr/leaveEntitlement";
 
 export async function POST(request: NextRequest) {
   try {
@@ -66,7 +68,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 허용된 키만 필터링하여 BOLA 2차 방어
-    const allowedKeys = ["custom_permissions", "is_approved", "work_type", "rank", "employee_id"];
+    const allowedKeys = ["custom_permissions", "is_approved", "work_type", "rank", "employee_id", "join_date"];
     const safeUpdates: any = {
       updated_at: FieldValue.serverTimestamp(),
     };
@@ -74,6 +76,43 @@ export async function POST(request: NextRequest) {
     for (const key of Object.keys(updates)) {
       if (allowedKeys.includes(key)) {
         safeUpdates[key] = updates[key];
+      }
+    }
+
+    // join_date 수정 시 권한(본인 수정 금지) 및 유효성 검증
+    if (safeUpdates.join_date !== undefined) {
+      if (targetUid === uid && !isMaster) {
+        return NextResponse.json({ error: "본인 입사일은 수정할 수 없습니다." }, { status: 403 });
+      }
+
+      if (safeUpdates.join_date === null) {
+        safeUpdates.join_date = null;
+      } else if (typeof safeUpdates.join_date === 'string') {
+        const dateStr = safeUpdates.join_date.trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+          return NextResponse.json({ error: "입사일 형식이 올바르지 않습니다. (YYYY-MM-DD)" }, { status: 400 });
+        }
+        const [y, m, d] = dateStr.split('-').map((v: string) => parseInt(v, 10));
+        if (m < 1 || m > 12) {
+          return NextResponse.json({ error: "유효하지 않은 월입니다." }, { status: 400 });
+        }
+        const isLeap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+        const maxDays = m === 2 ? (isLeap ? 29 : 28) : [4, 6, 9, 11].includes(m) ? 30 : 31;
+        if (d < 1 || d > maxDays) {
+          return NextResponse.json({ error: "해당 월에 존재하지 않는 일자입니다." }, { status: 400 });
+        }
+        const minDate = "1950-01-01";
+        const todayKst = toKstDateString();
+        const maxDate = addDaysCivil(todayKst, 31);
+        if (dateStr < minDate || dateStr > maxDate) {
+          return NextResponse.json(
+            { error: "입사일은 1950-01-01부터 오늘 기준 31일 후 사이여야 합니다." },
+            { status: 400 }
+          );
+        }
+        safeUpdates.join_date = dateStr;
+      } else {
+        return NextResponse.json({ error: "입사일은 YYYY-MM-DD 형식의 문자열 또는 null이어야 합니다." }, { status: 400 });
       }
     }
 

@@ -3,6 +3,7 @@ import { adminDb } from '@/lib/firebaseAdmin';
 import { apiError } from '@/lib/apiErrorResponse';
 import { calculateSeverancePay } from '@/lib/hr/laborComplianceEngine';
 import { verifyTokenWithMfa } from '@/lib/api-auth';
+import { toKstDateString } from '@/lib/kst';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,7 +19,7 @@ export async function GET(req: NextRequest) {
   try {
     const authResult = await verifyTokenWithMfa(req);
     if ('error' in authResult) return NextResponse.json({ error: authResult.error }, { status: authResult.status });
-    const { uid, decoded, userData } = authResult;
+    const { userData } = authResult;
     const company_code = userData?.company_code;
     if (!company_code) return NextResponse.json({ error: 'No company' }, { status: 400 });
 
@@ -27,18 +28,35 @@ export async function GET(req: NextRequest) {
     }
 
     const staffSnap = await adminDb.collection('Users').where('company_code', '==', company_code).get();
-    const baseDate = new Date().toISOString().slice(0, 10);
+    const baseDate = toKstDateString();
 
     let totalSeveranceEstimated = 0;
-    const staffSeveranceList = staffSnap.docs.map((doc: FirebaseFirestore.QueryDocumentSnapshot) => {
+    const missingJoinDateStaff: any[] = [];
+    const staffSeveranceList: any[] = [];
+
+    for (const doc of staffSnap.docs) {
       const d = doc.data();
-      const joinDate = d.join_date || d.created_at?.slice?.(0, 10) || baseDate;
+      const joinDate = d.join_date;
+
+      if (!joinDate) {
+        missingJoinDateStaff.push({
+          staff_id: doc.id,
+          staff_name: d.name || d.user_name || '임직원',
+          department: d.department || '미지정',
+          join_date: null,
+          join_date_missing: true,
+          is_eligible: false,
+          severance_pay: 0,
+        });
+        continue;
+      }
+
       const rawSalary = d.base_salary !== undefined ? d.base_salary : d.salary;
       const salary = Number(rawSalary);
       const hasSalary = !isNaN(salary) && salary > 0;
 
       if (!hasSalary) {
-        return {
+        staffSeveranceList.push({
           staff_id: doc.id,
           staff_name: d.name || d.user_name || '임직원',
           department: d.department || '미지정',
@@ -47,7 +65,9 @@ export async function GET(req: NextRequest) {
           is_eligible: false,
           severance_pay: 0,
           salary_info: '급여 정보 없음',
-        };
+          join_date_missing: false,
+        });
+        continue;
       }
 
       const recent3MonthsTotal = salary * 3;
@@ -61,7 +81,7 @@ export async function GET(req: NextRequest) {
       totalSeveranceEstimated += result.severancePay;
       const isEligible = result.serviceDays >= 365;
 
-      return {
+      staffSeveranceList.push({
         staff_id: doc.id,
         staff_name: d.name || d.user_name || '임직원',
         department: d.department || '미지정',
@@ -70,8 +90,9 @@ export async function GET(req: NextRequest) {
         is_eligible: isEligible,
         severance_pay: result.severancePay,
         salary_info: `${salary.toLocaleString()}원`,
-      };
-    });
+        join_date_missing: false,
+      });
+    }
 
     return NextResponse.json({
       success: true,
@@ -80,6 +101,9 @@ export async function GET(req: NextRequest) {
       eligible_staff_count: staffSeveranceList.filter((s: any) => s.is_eligible).length,
       total_severance_estimated: totalSeveranceEstimated,
       staff_list: staffSeveranceList,
+      missing_join_date_staff: missingJoinDateStaff,
+      join_date_missing_staff: missingJoinDateStaff,
+      join_date_missing_count: missingJoinDateStaff.length,
     });
   } catch (err: any) {
     return apiError(err);
@@ -90,7 +114,7 @@ export async function POST(req: NextRequest) {
   try {
     const authResult = await verifyTokenWithMfa(req);
     if ('error' in authResult) return NextResponse.json({ error: authResult.error }, { status: authResult.status });
-    const { uid, decoded, userData } = authResult;
+    const { uid, userData } = authResult;
     const company_code = userData?.company_code;
     if (!company_code) return NextResponse.json({ error: 'No company' }, { status: 400 });
 
@@ -108,7 +132,7 @@ export async function POST(req: NextRequest) {
     const entryRef = companyRef.collection('JournalEntries').doc();
 
     await entryRef.set({
-      date: new Date().toISOString().slice(0, 10),
+      date: toKstDateString(),
       description,
       debit: amount,
       credit: 0,

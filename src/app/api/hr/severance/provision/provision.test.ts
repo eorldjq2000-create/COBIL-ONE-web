@@ -99,5 +99,25 @@ describe('HR Severance Provision API Routes (/api/hr/severance/provision)', () =
     expect(setMock).toHaveBeenCalledTimes(1);
     expect(setMock).toHaveBeenCalledWith(expect.objectContaining({ created_by: 'ceo-1', debit: 5000000, account_code: '889' }));
   });
+
+  it('GET: 입사일(join_date) 없는 직원은 계산에서 건너뛰고 missing_join_date_staff 목록으로 반환 (오늘로 대체 금지)', async () => {
+    mocks.verifyTokenWithMfa.mockResolvedValue({ uid: 'ceo-1', userData: { company_code: 'COMP-A', role: 'master', rank: '대표' }, status: 200 });
+    const staffDocs = [
+      { id: 'user-valid', data: () => ({ name: '입사자', company_code: 'COMP-A', join_date: '2023-01-01', base_salary: 3000000 }) },
+      { id: 'user-missing-join', data: () => ({ name: '미입력자', company_code: 'COMP-A', base_salary: 3000000 }) },
+    ];
+    mocks.adminDb.collection.mockImplementation((col: string) => col === 'Users' ? { where: vi.fn(() => ({ get: vi.fn().mockResolvedValue({ docs: staffDocs, size: 2 }) })) } : {});
+
+    const req = new NextRequest('http://localhost:3000/api/hr/severance/provision', { headers: { Authorization: 'Bearer test-token' } });
+    const res = await GET(req);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.staff_list).toHaveLength(1);
+    expect(body.staff_list[0].staff_id).toBe('user-valid');
+    expect(body.missing_join_date_staff).toHaveLength(1);
+    expect(body.missing_join_date_staff[0].staff_id).toBe('user-missing-join');
+    expect(body.missing_join_date_staff[0].join_date_missing).toBe(true);
+    expect(body.join_date_missing_count).toBe(1);
+  });
 });
 

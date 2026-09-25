@@ -77,16 +77,56 @@ export async function createApprovalRequest(company_code: string, payload: any, 
     }
   }
 
+  // 휴가신청서의 경우 prepareLeaveRequest를 통한 유효성 및 잔여 검증
+  let preparedLeaveData: any = null;
+  if (payload.doc_type === '휴가신청서') {
+    const { prepareLeaveRequest } = await import('@/services/leave/prepareLeaveRequest');
+    const prepared = await prepareLeaveRequest({
+      company_code,
+      requesterUid,
+      payload,
+      options: { firestore: db },
+    });
+    preparedLeaveData = prepared.data;
+  }
+
   const nowIso = new Date().toISOString();
-  const data = {
-    ...payload,
-    requester_uid: requesterUid, // 서버 강제 덮어쓰기
-    uid: requesterUid,           // 대상자(휴가 등)도 신청자 본인으로 서버 강제 덮어쓰기
-    status: payload.is_enterprise_auto ? 'IN_PROGRESS' : 'PENDING', // 서버 강제 덮어쓰기
-    current_step_index: 0,       // 서버 강제 덮어쓰기
-    pending_since: nowIso,       // 서버 시각으로 강제 덮어쓰기
-    created_at: FieldValue.serverTimestamp() // 서버 강제 덮어쓰기
-  };
+  let data: any;
+
+  if (preparedLeaveData) {
+    data = {
+      doc_type: '휴가신청서',
+      title: payload.title || '휴가신청서',
+      approval_line: Array.isArray(payload.approval_line) ? payload.approval_line : [],
+      idempotency_key: idempotencyKey,
+      requester_uid: requesterUid,
+      uid: requesterUid,
+      employee_name: preparedLeaveData.employee_name,
+      type: preparedLeaveData.type,
+      leave_bucket: preparedLeaveData.leave_bucket,
+      leave_hours: preparedLeaveData.leave_hours,
+      start_date: preparedLeaveData.start_date,
+      end_date: preparedLeaveData.end_date,
+      reason: preparedLeaveData.reason,
+      status: 'PENDING',
+      current_step_index: 0,
+      pending_since: nowIso,
+      holiday_check: preparedLeaveData.holiday_check,
+      branch: payload.branch || null,
+      is_enterprise_auto: Boolean(payload.is_enterprise_auto),
+      created_at: FieldValue.serverTimestamp(),
+    };
+  } else {
+    data = {
+      ...payload,
+      requester_uid: requesterUid, // 서버 강제 덮어쓰기
+      uid: requesterUid,           // 대상자(휴가 등)도 신청자 본인으로 서버 강제 덮어쓰기
+      status: payload.is_enterprise_auto ? 'IN_PROGRESS' : 'PENDING', // 서버 강제 덮어쓰기
+      current_step_index: 0,       // 서버 강제 덮어쓰기
+      pending_since: nowIso,       // 서버 시각으로 강제 덮어쓰기
+      created_at: FieldValue.serverTimestamp(), // 서버 강제 덮어쓰기
+    };
+  }
 
   const docRef = await db.collection('Companies').doc(company_code).collection(targetCollection).add(data);
   return { id: docRef.id };
