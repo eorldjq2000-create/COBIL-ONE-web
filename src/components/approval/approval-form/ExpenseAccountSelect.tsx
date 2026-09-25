@@ -7,6 +7,8 @@ import { ACCOUNT_CHART } from '@/lib/finance/accountChart';
 type Listener = () => void;
 let bridgeDocType = '기안서';
 let bridgeAccountCode = '';
+let bridgeSpendDate = '';
+let bridgeDepartmentId = '';
 const bridgeListeners = new Set<Listener>();
 
 export const approvalFormBridge = {
@@ -18,6 +20,16 @@ export const approvalFormBridge = {
   getAccountCode: () => bridgeAccountCode,
   setAccountCode: (code: string) => {
     bridgeAccountCode = code;
+    bridgeListeners.forEach((l) => l());
+  },
+  getSpendDate: () => bridgeSpendDate,
+  setSpendDate: (date: string) => {
+    bridgeSpendDate = date;
+    bridgeListeners.forEach((l) => l());
+  },
+  getDepartmentId: () => bridgeDepartmentId,
+  setDepartmentId: (id: string) => {
+    bridgeDepartmentId = id;
     bridgeListeners.forEach((l) => l());
   },
   subscribe: (listener: Listener) => {
@@ -39,11 +51,25 @@ export function useApprovalFormBridge() {
     approvalFormBridge.getAccountCode,
     approvalFormBridge.getAccountCode
   );
+  const spendDate = useSyncExternalStore(
+    approvalFormBridge.subscribe,
+    approvalFormBridge.getSpendDate,
+    approvalFormBridge.getSpendDate
+  );
+  const departmentId = useSyncExternalStore(
+    approvalFormBridge.subscribe,
+    approvalFormBridge.getDepartmentId,
+    approvalFormBridge.getDepartmentId
+  );
   return {
     docType,
     setDocType: approvalFormBridge.setDocType,
     accountCode,
     setAccountCode: approvalFormBridge.setAccountCode,
+    spendDate,
+    setSpendDate: approvalFormBridge.setSpendDate,
+    departmentId,
+    setDepartmentId: approvalFormBridge.setDepartmentId,
   };
 }
 

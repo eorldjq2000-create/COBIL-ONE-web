@@ -1,10 +1,12 @@
 "use client";
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { toast } from 'sonner';
 import { useLanguage } from "@/contexts/LanguageContext";
 import R2Uploader from '@/components/common/R2Uploader';
 import { ExpenseAccountSelect, useApprovalFormBridge } from './ExpenseAccountSelect';
+import { DepartmentSelect } from '@/components/finance/budget/DepartmentSelect';
+import { toKstDateString } from '@/lib/kst';
 
 interface GeneralFormSectionProps {
   title: string;
@@ -44,6 +46,14 @@ export function GeneralFormSection({
   const isExpenseDoc = effectiveDocType === '지출결의서';
   const effectiveAccountCode = propAccountCode !== undefined ? propAccountCode : bridge.accountCode;
   const handleAccountCodeChange = propSetAccountCode || bridge.setAccountCode;
+  const todayStr = toKstDateString();
+  const spendDate = bridge.spendDate || todayStr;
+
+  useEffect(() => {
+    if (isExpenseDoc && !bridge.spendDate) {
+      bridge.setSpendDate(todayStr);
+    }
+  }, [isExpenseDoc, bridge.spendDate, todayStr]);
 
   return (
     <div className="space-y-4 border-t dark:border-neutral-800 pt-4 animate-in slide-in-from-top-2">
@@ -74,15 +84,37 @@ export function GeneralFormSection({
         />
       </div>
 
-      {/* 지출결의서일 때만 비용 계정과목 선택 렌더링 */}
       {isExpenseDoc && (
-        <ExpenseAccountSelect
-          value={effectiveAccountCode}
-          onChange={handleAccountCodeChange}
-        />
+        <>
+          <ExpenseAccountSelect
+            value={effectiveAccountCode}
+            onChange={handleAccountCodeChange}
+          />
+
+          <div>
+            <label htmlFor="general-spend-date" className="text-xs text-gray-400 font-bold block mb-1">
+              {t('증빙일 *')}
+            </label>
+            <input
+              id="general-spend-date"
+              type="date"
+              required
+              value={spendDate}
+              onChange={(e) => bridge.setSpendDate(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent text-gray-800 dark:text-white focus:outline-none"
+            />
+            <p className="text-[11px] text-gray-500 dark:text-neutral-400 mt-1">
+              {t('이 날짜의 연도 예산에 잡힙니다.')}
+            </p>
+          </div>
+
+          <DepartmentSelect
+            value={bridge.departmentId}
+            onChange={bridge.setDepartmentId}
+          />
+        </>
       )}
 
-      {/* 금액 기반 자동 전결선 적용 옵션: 지출결의서일 때는 숨김 */}
       {!isExpenseDoc && (
         <div className="p-3 bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800/40 rounded-xl flex items-center gap-2">
           <input
@@ -108,7 +140,6 @@ export function GeneralFormSection({
         />
       </div>
 
-      {/* R2 파일 첨부 컴포넌트 */}
       <div className="pt-1">
         <label className="text-xs text-gray-400 font-bold block mb-1.5">{t('증빙 서류/영수증 첨부 (Cloudflare R2)')}</label>
         <R2Uploader

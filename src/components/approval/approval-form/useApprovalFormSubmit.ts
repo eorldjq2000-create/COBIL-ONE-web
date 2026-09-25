@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { ApprovalStep } from '@/hooks/usePurchaseOrders';
 import { LEAVE_TYPES } from './constants';
 import { approvalFormBridge } from './ExpenseAccountSelect';
@@ -38,6 +39,7 @@ export function useApprovalFormSubmit({
   selectedApproverIds,
   idempotencyKey
 }: UseApprovalFormSubmitProps) {
+  const { t } = useLanguage();
   const [docType, setDocTypeState] = useState('기안서');
   const [accountCode, setAccountCodeState] = useState('');
   const [title, setTitle] = useState('');
@@ -70,6 +72,7 @@ export function useApprovalFormSubmit({
     setDocType('기안서'); setAccountCode(''); setTitle(''); setContent('');
     setAmount(''); setFileAttachmentUrl(''); setLeaveType('ANNUAL_DAY');
     setStartDate(''); setEndDate(''); setReason(''); setLeaveHours('1');
+    approvalFormBridge.setSpendDate(''); approvalFormBridge.setDepartmentId('');
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -136,19 +139,21 @@ export function useApprovalFormSubmit({
           }
         }
 
-        const payload = buildGeneralApprovalPayload({
-          idempotencyKey,
-          docType,
-          title,
-          content,
-          amount,
-          accountCode,
-          isEnterpriseAuto,
-          fileAttachmentUrl,
-          appUser
-        });
+        const bridgeSpendDate = approvalFormBridge.getSpendDate();
+        const bridgeDeptId = approvalFormBridge.getDepartmentId();
+        let isCancelled = false;
+        const payload = {
+          ...buildGeneralApprovalPayload({
+            idempotencyKey, docType, title, content, amount, accountCode, isEnterpriseAuto, fileAttachmentUrl, appUser
+          }),
+          ...(bridgeSpendDate ? { date: bridgeSpendDate } : (docType === '지출결의서' ? { date: new Date().toISOString().slice(0, 10) } : {})),
+          ...(bridgeDeptId ? { department_id: bridgeDeptId } : {}),
+          t,
+          onCancelled: () => { isCancelled = true; },
+        };
 
         await onSubmit(payload, approvalLine);
+        if (isCancelled) return;
       }
       onClose();
       resetForm();
@@ -160,32 +165,10 @@ export function useApprovalFormSubmit({
   };
 
   return {
-    docType,
-    setDocType,
-    accountCode,
-    setAccountCode,
-    title,
-    setTitle,
-    content,
-    setContent,
-    amount,
-    setAmount,
-    leaveType,
-    setLeaveType,
-    startDate,
-    setStartDate,
-    endDate,
-    setEndDate,
-    reason,
-    setReason,
-    leaveHours,
-    setLeaveHours,
-    isEnterpriseAuto,
-    setIsEnterpriseAuto,
-    fileAttachmentUrl,
-    setFileAttachmentUrl,
-    processing,
-    handleSubmit
+    docType, setDocType, accountCode, setAccountCode, title, setTitle,
+    content, setContent, amount, setAmount, leaveType, setLeaveType,
+    startDate, setStartDate, endDate, setEndDate, reason, setReason,
+    leaveHours, setLeaveHours, isEnterpriseAuto, setIsEnterpriseAuto,
+    fileAttachmentUrl, setFileAttachmentUrl, processing, handleSubmit
   };
 }
-
