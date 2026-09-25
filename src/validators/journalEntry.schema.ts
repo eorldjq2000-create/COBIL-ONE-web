@@ -46,6 +46,12 @@ export const JournalEntrySchema = z.object({
   voucher_type: z.string().optional().nullable(),
   account_title: z.string().optional().nullable(),
   amount: z.number().optional().nullable(),
+  department_id: z.string().optional().nullable(),
+  post_review: z.enum(['PENDING', 'DONE']).optional().nullable(),
+  post_reviewed_by: z.string().optional().nullable(),
+  post_reviewed_at: z.string().optional().nullable(),
+  department_assigned_by: z.string().optional().nullable(),
+  department_assigned_at: z.string().optional().nullable(),
 }).strip();
 
 export type JournalEntry = z.infer<typeof JournalEntrySchema>;

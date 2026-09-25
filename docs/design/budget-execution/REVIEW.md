@@ -193,4 +193,4 @@
 | `Companies/*/Expenses` | 전 회사 0건 | Q4 백필 불필요, 재무 직접 등록에 전표 생성을 붙여도 이중 기표 위험 없음 |
 | `Companies/*/BudgetAllocations` | 0건 | Q5 제거 |
 | `Companies/*/BudgetTransactions` | 0건 | Q5 제거 |
-| `Companies/*/Budgets`(옛 형식) | 미조사 | §3 — 배치 1 첫 단계 |
+| `Companies/*/Budgets`(옛 형식) | 1건 (전체 1건 중 1건 legacy) | §5-2 흡수 규칙대로 동작 (1YT6ZSHI/Budgets/kZqsLZuwtdd0fHM6VKoB: 2026 영업본부) |

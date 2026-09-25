@@ -4,127 +4,146 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { FieldValue } from 'firebase-admin/firestore';
 import { checkWritePermission } from '@/utils/permissions';
+import { toKstDateString, toKstYearMonth } from '@/lib/kst';
+import { BudgetQuerySchema, BudgetAllocationInputSchema } from '@/validators/budget.schema';
+import { loadPolicy, loadYearJournals, resolveViewScope } from '@/services/budget/budgetActuals';
+import { summarizeBudgets } from '@/lib/finance/budgetControl';
+import { isHqBranch } from '@/lib/branch/isHqBranch';
+import { logWORMEvent } from '@/lib/audit/wormLogger';
 
-// GET: 부서별 연간/월간 통합 예산 현황 조회 (실시간 롤링 합산 적용)
 export async function GET(req: NextRequest) {
   try {
     const authResult = await verifyUser(req);
-    if (authResult.error || !authResult.userData || !authResult.userData.company_code) {
+    if (authResult.error || !authResult.userData?.company_code) {
       return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
     }
-
     const cc = authResult.userData.company_code;
     const { searchParams } = new URL(req.url);
-    const year = searchParams.get('year') || new Date().getFullYear().toString();
+    const parseResult = BudgetQuerySchema.safeParse({ year: searchParams.get('year') || undefined, month: searchParams.get('month') || undefined });
+    if (!parseResult.success) return NextResponse.json({ error: 'Invalid input', code: 'INVALID_INPUT' }, { status: 400 });
+
+    const currentKstYear = toKstDateString().slice(0, 4);
+    const year = parseResult.data.year || currentKstYear;
+    const month = parseResult.data.month || (year === currentKstYear ? toKstYearMonth() : `${year}-12`);
+    if (month.slice(0, 4) !== year) return NextResponse.json({ error: 'Year and month mismatch', code: 'INVALID_INPUT' }, { status: 400 });
+
     const db = getAdminDb();
+    const deptSnap = await db.collection('Companies').doc(cc).collection('Departments').get();
+    const departments = deptSnap.docs.map(d => ({ id: d.id, ...d.data() }));
 
-    // 1. 할당된 기초 예산(BudgetAllocations) 조회
-    const allocSnap = await db.collection('Companies').doc(cc)
-      .collection('BudgetAllocations').where('year', '==', year).get();
-    
-    const budgets: Record<string, any> = {};
-    allocSnap.docs.forEach(doc => {
-      const data = doc.data();
-      budgets[data.department] = {
-        department: data.department,
-        total_allocated: data.amount,
-        spent: 0,
-        remaining: data.amount
-      };
+    const scope = await resolveViewScope(authResult.uid, authResult.userData, departments, db, cc);
+    const { policy } = await loadPolicy(db, cc);
+
+    const budgetSnap = await db.collection('Companies').doc(cc).collection('Budgets').where('year', '==', year).get();
+    let budgetDocs = budgetSnap.docs.map(d => ({ id: d.id, ...d.data() })) as any[];
+    budgetDocs = budgetDocs.filter(b => !b.superseded_by);
+
+    if (scope.kind === 'BRANCH' && scope.deptIds) {
+      budgetDocs = budgetDocs.filter(b => b.dept_id && scope.deptIds!.has(b.dept_id));
+    } else if (scope.kind === 'DEPTS' && scope.deptIds) {
+      budgetDocs = budgetDocs.filter(b => b.dept_id && scope.deptIds!.has(b.dept_id));
+    }
+
+    let journals = await loadYearJournals(db, cc, year);
+    if (scope.kind === 'BRANCH' && scope.branch) {
+      const tb = scope.branch.trim().toLowerCase();
+      journals = journals.filter(j => (j.branch || '').trim().toLowerCase() === tb);
+    }
+
+    const summary = summarizeBudgets({
+      year, month, scope: scope.kind, canWrite: scope.canWrite, policy, lines: budgetDocs, journals, departments,
     });
-
-    // 2. 해당 연도의 지출 트랜잭션(BudgetTransactions) 조회 (Append-only 이벤트 로그)
-    // NoSQL Hotspotting 방어: 개별 트랜잭션을 가져와서 여기서 롤링 합산(Pre-aggregation 시뮬레이션)
-    const txSnap = await db.collection('Companies').doc(cc)
-      .collection('BudgetTransactions').where('year', '==', year).get();
-
-    txSnap.docs.forEach(doc => {
-      const tx = doc.data();
-      if (budgets[tx.department]) {
-        budgets[tx.department].spent += tx.amount;
-        budgets[tx.department].remaining = budgets[tx.department].total_allocated - budgets[tx.department].spent;
-      } else {
-        // 할당 내역이 없는데 지출이 있는 경우 임시 객체 생성
-        budgets[tx.department] = {
-          department: tx.department,
-          total_allocated: 0,
-          spent: tx.amount,
-          remaining: -tx.amount
-        };
-      }
-    });
-
-    return NextResponse.json({ budgets: Object.values(budgets) });
+    return NextResponse.json(summary);
   } catch (error: any) {
+    if (error.statusCode) return NextResponse.json({ error: '접근 권한이 없습니다', code: error.code || 'FORBIDDEN' }, { status: error.statusCode });
     return apiError(error);
   }
 }
 
-// POST: 신규 예산 할당 또는 지출 트랜잭션 추가 (Append-only)
 export async function POST(req: NextRequest) {
   try {
     const authResult = await verifyUser(req);
-    if (authResult.error || !authResult.userData || !authResult.userData.company_code) {
+    if (authResult.error || !authResult.userData?.company_code) {
       return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
     }
+    const cc = authResult.userData.company_code, uid = authResult.uid, db = getAdminDb();
+    const parseResult = BudgetAllocationInputSchema.safeParse(await req.json());
+    if (!parseResult.success) return NextResponse.json({ error: 'Invalid input', code: 'INVALID_INPUT' }, { status: 400 });
 
-    const cc = authResult.userData.company_code;
-    const uid = authResult.uid;
-    const db = getAdminDb();
-    const body = await req.json();
-
-    const { type, department, year, amount, reason, ref_id } = body;
-
-    if (type !== 'ALLOCATION' && type !== 'EXPENSE') {
-      return NextResponse.json({ error: 'Invalid type' }, { status: 400 });
+    const { year, dept_id, total_allocated, block_from_pct, account_limits } = parseResult.data;
+    if (!(await checkWritePermission(uid, cc, 'canWriteFinance', db))) {
+      return NextResponse.json({ error: 'Permission denied', code: 'FORBIDDEN' }, { status: 403 });
     }
 
-    const canWrite = await checkWritePermission(uid, cc, 'canWriteFinance', db);
-    if (!canWrite) {
-      return NextResponse.json(
-        { error: 'Permission denied. You do not have write access to Finance module.' },
-        { status: 403 }
-      );
+    const { policy } = await loadPolicy(db, cc);
+    const ctrlSet = new Set(policy.controlled_accounts);
+    for (const code of Object.keys(account_limits)) {
+      if (!ctrlSet.has(code)) return NextResponse.json({ error: 'Account not controlled', code: 'ACCOUNT_NOT_CONTROLLED' }, { status: 400 });
     }
 
-    if (typeof amount !== 'number' || !Number.isInteger(amount) || amount <= 0) {
-      return NextResponse.json({ error: 'Invalid amount: must be a positive integer' }, { status: 400 });
+    let deptName = '전사 공통', deptBranch: string | null = null;
+    const targetDocId = `${year}_${dept_id}`;
+    const budgetCol = db.collection('Companies').doc(cc).collection('Budgets');
+    const targetRef = budgetCol.doc(targetDocId);
+
+    if (dept_id !== 'COMMON') {
+      const deptSnap = await db.collection('Companies').doc(cc).collection('Departments').doc(dept_id).get();
+      if (!deptSnap.exists) return NextResponse.json({ error: 'Department not found', code: 'DEPT_NOT_FOUND' }, { status: 404 });
+      const deptData = deptSnap.data() || {};
+      deptName = deptData.dept_name || deptData.name || dept_id;
+      deptBranch = deptData.branch || null;
+
+      const userBranch = authResult.userData.branch;
+      if (userBranch && !(authResult.userData.custom_permissions as any)?.canViewAllBranches) {
+        const isHq = isHqBranch(userBranch);
+        if (!isHq && deptBranch && deptBranch.trim().toLowerCase() !== userBranch.trim().toLowerCase()) {
+          return NextResponse.json({ error: 'Branch forbidden', code: 'FORBIDDEN' }, { status: 403 });
+        }
+      }
     }
 
-    if (typeof department !== 'string' || department.trim().length < 1 || department.length > 50) {
-      return NextResponse.json({ error: 'Invalid department: must be between 1 and 50 characters' }, { status: 400 });
-    }
+    let adoptedId: string | null = null, isCreated = false, beforeState: any = null;
 
-    if (typeof year !== 'string' || !/^\d{4}$/.test(year)) {
-      return NextResponse.json({ error: 'Invalid year: must be a 4-digit numeric string' }, { status: 400 });
-    }
+    await db.runTransaction(async tx => {
+      const docSnap = await tx.get(targetRef);
+      let legacyDocToAdopt: FirebaseFirestore.DocumentSnapshot | null = null;
 
-    if (type === 'ALLOCATION') {
-      // 관리자의 부서 예산 할당
-      const allocRef = db.collection('Companies').doc(cc).collection('Budgets').doc();
-      await allocRef.set({
-        department,
-        year,
-        total_allocated: amount,
-        spent: 0,
-        created_at: FieldValue.serverTimestamp(),
-        created_by: uid,
-      });
-      return NextResponse.json({ success: true, id: allocRef.id });
-    } else {
-      // 기안 상신 등에 의한 지출 트랜잭션 (Append-only)
-      const txRef = db.collection('Companies').doc(cc).collection('BudgetTransactions').doc();
-      await txRef.set({
-        department,
-        year,
-        amount, // 양수: 지출
-        reason: reason || '',
-        ref_id: ref_id || '', // 연관된 기안 문서 ID 등
-        created_at: FieldValue.serverTimestamp(),
-        created_by: uid,
-      });
-      return NextResponse.json({ success: true, id: txRef.id });
-    }
+      if (docSnap.exists) {
+        beforeState = docSnap.data();
+      } else {
+        isCreated = true;
+        const legacySnap = await tx.get(budgetCol.where('year', '==', year));
+        for (const ld of legacySnap.docs) {
+          const lData = ld.data();
+          if (!lData.dept_id && !lData.superseded_by && (lData.department || '').trim() === deptName.trim()) {
+            legacyDocToAdopt = ld;
+            break;
+          }
+        }
+      }
+
+      const payload: Record<string, any> = {
+        year, dept_id, department: deptName, branch: deptBranch, total_allocated, block_from_pct, account_limits,
+        updated_at: FieldValue.serverTimestamp(), updated_by: uid,
+      };
+      if (!docSnap.exists) {
+        payload.created_at = FieldValue.serverTimestamp();
+        payload.created_by = uid;
+      }
+      tx.set(targetRef, payload, { merge: true });
+
+      if (legacyDocToAdopt) {
+        adoptedId = legacyDocToAdopt.id;
+        tx.update(legacyDocToAdopt.ref, { superseded_by: targetDocId });
+      }
+    });
+
+    await logWORMEvent({
+      company_code: cc, operator_uid: uid, actionType: isCreated ? 'CREATE' : 'UPDATE', targetModule: 'BUDGET_ALLOCATION',
+      targetId: targetDocId, before_state: beforeState, after_state: { year, dept_id, total_allocated, block_from_pct, account_limits },
+    }).catch(e => console.error('WORM log error:', e));
+
+    return NextResponse.json({ success: true, id: targetDocId, created: isCreated, adopted: adoptedId });
   } catch (error: any) {
     return apiError(error);
   }

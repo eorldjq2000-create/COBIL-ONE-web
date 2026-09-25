@@ -1,192 +1,196 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
-const mockSet = vi.fn().mockResolvedValue(undefined);
-const mockAdminDb = {
-  collection: vi.fn(() => ({
-    doc: vi.fn(() => ({
-      collection: vi.fn(() => ({
-        doc: vi.fn(() => ({ id: 'tx_123', set: mockSet })),
-      })),
-    })),
-  })),
-};
-
 const mocks = vi.hoisted(() => ({
   verifyUser: vi.fn(),
   getAdminDb: vi.fn(),
   checkWritePermission: vi.fn(),
+  getEffectivePermissionBreakdownBatch: vi.fn(),
+  logWORMEvent: vi.fn().mockResolvedValue({ logId: 'w1' }),
 }));
 
-vi.mock('@/lib/api-auth', () => ({
-  verifyUser: mocks.verifyUser,
-}));
-vi.mock('@/lib/firebase-admin', () => ({
-  getAdminDb: mocks.getAdminDb,
-}));
-vi.mock('@/utils/permissions', () => ({
+vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
+vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
+vi.mock('@/utils/permissions', () => ({ checkWritePermission: mocks.checkWritePermission }));
+vi.mock('@/utils/permissions/serverPermissions', () => ({
   checkWritePermission: mocks.checkWritePermission,
+  getEffectivePermissionBreakdownBatch: mocks.getEffectivePermissionBreakdownBatch,
 }));
+vi.mock('@/lib/audit/wormLogger', () => ({ logWORMEvent: mocks.logWORMEvent }));
 
-import { POST } from './route';
+import { GET, POST } from './route';
 
+const getReq = (url: string) => new NextRequest(`http://localhost${url}`, { method: 'GET' });
 const post = (body: Record<string, unknown>) =>
   POST(new NextRequest('http://localhost/api/finance/budget', { method: 'POST', body: JSON.stringify(body) }));
 
-describe('POST /api/finance/budget', () => {
+describe('Budget Route GET / POST', () => {
+  let dbStore: Record<string, any>;
+  let hasWritten: boolean;
+
+  const mockDb = {
+    collection: (colName: string) => ({
+      doc: (docId: string) => ({
+        collection: (subCol: string) => ({
+          doc: (subId?: string) => ({
+            id: subId || 'gen_id',
+            ref: { id: subId || 'gen_id' },
+            get: vi.fn(async () => ({
+              exists: !!dbStore[`${colName}/${docId}/${subCol}/${subId}`],
+              data: () => dbStore[`${colName}/${docId}/${subCol}/${subId}`],
+              id: subId,
+            })),
+          }),
+          where: (f: string, op: string, val: any) => ({
+            where: () => ({ select: () => ({ get: vi.fn(async () => ({ docs: [] })) }) }),
+            select: () => ({ get: vi.fn(async () => ({ docs: [] })) }),
+            get: vi.fn(async () => {
+              const docs = Object.entries(dbStore)
+                .filter(([k]) => k.startsWith(`${colName}/${docId}/${subCol}/`))
+                .map(([k, d]) => ({ id: k.split('/').pop()!, data: () => d, ref: { id: k.split('/').pop()! } }))
+                .filter(d => (d.data() as any)[f] === val);
+              return { docs, empty: docs.length === 0 };
+            }),
+          }),
+          get: vi.fn(async () => {
+            const docs = Object.entries(dbStore)
+              .filter(([k]) => k.startsWith(`${colName}/${docId}/${subCol}/`))
+              .map(([k, d]) => ({ id: k.split('/').pop()!, data: () => d, ref: { id: k.split('/').pop()! } }));
+            return { docs, empty: docs.length === 0 };
+          }),
+        }),
+      }),
+    }),
+    runTransaction: vi.fn(async (cb: (tx: any) => Promise<any>) => {
+      hasWritten = false;
+      const tx = {
+        get: vi.fn(async (refOrQuery: any) => {
+          if (hasWritten) throw new Error('Transaction get called after write');
+          if (refOrQuery.get) return refOrQuery.get();
+          const p = refOrQuery._path || refOrQuery.id || 'target';
+          return { exists: !!dbStore[p], data: () => dbStore[p], id: p };
+        }),
+        set: vi.fn((ref: any, data: any) => { hasWritten = true; dbStore[ref.path || ref.id] = data; }),
+        update: vi.fn((ref: any, data: any) => {
+          hasWritten = true;
+          const k = ref.path || ref.id;
+          const matched = dbStore[k] ? k : Object.keys(dbStore).find(key => key.endsWith(`/${ref.id}`)) || k;
+          dbStore[matched] = { ...(dbStore[matched] || {}), ...data };
+        }),
+      };
+      return cb(tx);
+    }),
+  };
+
   beforeEach(() => {
     vi.clearAllMocks();
-    mockSet.mockClear();
-    mocks.getAdminDb.mockReturnValue(mockAdminDb);
-    mocks.verifyUser.mockResolvedValue({
-      status: 200,
-      uid: 'finance_mgr',
-      userData: { company_code: 'COMPANY_A' },
+    dbStore = {
+      'Companies/CC/Departments/d1': { dept_name: '영업부', branch: '본사', head_uid: 'head_1', executive_uid: 'exec_1' },
+      'Companies/CC/Departments/d2': { dept_name: '부산영업부', branch: '부산지점' },
+    };
+    mocks.getAdminDb.mockReturnValue(mockDb);
+  });
+
+  describe('GET /api/finance/budget', () => {
+    it('권한 4종: 재무(ALL), 지점재무(BRANCH), 부서장/임원(DEPTS), 일반직원(403)', async () => {
+      // 1. 일반 직원 403
+      mocks.verifyUser.mockResolvedValue({ uid: 'staff', userData: { company_code: 'CC' } });
+      mocks.getEffectivePermissionBreakdownBatch.mockResolvedValue([
+        { moduleKey: 'canViewFinance', allowed: false }, { moduleKey: 'canWriteFinance', allowed: false },
+      ]);
+      const res403 = await GET(getReq('/api/finance/budget'));
+      expect(res403.status).toBe(403);
+
+      // 2. 부서장 -> DEPTS
+      mocks.verifyUser.mockResolvedValue({ uid: 'head_1', userData: { company_code: 'CC' } });
+      const resDept = await GET(getReq('/api/finance/budget'));
+      expect(resDept.status).toBe(200);
+      expect((await resDept.json()).scope).toBe('DEPTS');
+
+      // 3. 재무 본사 -> ALL
+      mocks.verifyUser.mockResolvedValue({ uid: 'fin', userData: { company_code: 'CC', branch: '본사' } });
+      mocks.getEffectivePermissionBreakdownBatch.mockResolvedValue([
+        { moduleKey: 'canViewFinance', allowed: true }, { moduleKey: 'canWriteFinance', allowed: true },
+      ]);
+      const resAll = await GET(getReq('/api/finance/budget'));
+      expect(resAll.status).toBe(200);
+      expect((await resAll.json()).scope).toBe('ALL');
+
+      // 4. 지점 재무 -> BRANCH
+      mocks.verifyUser.mockResolvedValue({ uid: 'fin_branch', userData: { company_code: 'CC', branch: '부산지점' } });
+      const resBranch = await GET(getReq('/api/finance/budget'));
+      expect(resBranch.status).toBe(200);
+      expect((await resBranch.json()).scope).toBe('BRANCH');
+    });
+
+    it('year와 month 불일치 시 400', async () => {
+      mocks.verifyUser.mockResolvedValue({ uid: 'fin', userData: { company_code: 'CC', branch: '본사' } });
+      mocks.getEffectivePermissionBreakdownBatch.mockResolvedValue([{ moduleKey: 'canViewFinance', allowed: true }]);
+      const res = await GET(getReq('/api/finance/budget?year=2026&month=2025-05'));
+      expect(res.status).toBe(400);
+    });
+
+    it('연도 기본값 KST 및 옛 문서 legacy:true 플래그', async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-12-31T15:30:00Z')); // KST로는 2027-01-01 00:30
+      mocks.verifyUser.mockResolvedValue({ uid: 'fin', userData: { company_code: 'CC', branch: '본사' } });
+      mocks.getEffectivePermissionBreakdownBatch.mockResolvedValue([{ moduleKey: 'canViewFinance', allowed: true }]);
+      dbStore['Companies/CC/Budgets/legacy_doc'] = { year: '2027', department: '영업부', total_allocated: 500 };
+
+      const res = await GET(getReq('/api/finance/budget'));
+      const json = await res.json();
+      expect(json.year).toBe('2027');
+      expect(json.lines[0]?.legacy).toBe(true);
+      vi.useRealTimers();
     });
   });
 
-  it('rejects unauthenticated requests with 401', async () => {
-    mocks.verifyUser.mockResolvedValue({ status: 401, error: 'Unauthorized' });
-    const res = await post({ type: 'EXPENSE', amount: 50000 });
-    expect(res.status).toBe(401);
-    expect(mockSet).not.toHaveBeenCalled();
-  });
+  describe('POST /api/finance/budget (ALLOCATION)', () => {
+    beforeEach(() => {
+      mocks.verifyUser.mockResolvedValue({ uid: 'fin_mgr', userData: { company_code: 'CC', branch: '본사' } });
+      mocks.checkWritePermission.mockResolvedValue(true);
+    });
 
-  it.each(['ALLOCATION', 'EXPENSE'])(
-    'rejects %s creation when user lacks canWriteFinance permission with 403 and 0 writes',
-    async (type) => {
-      mocks.verifyUser.mockResolvedValue({
-        status: 200,
-        uid: 'staff_1',
-        userData: { company_code: 'COMPANY_A' },
-      });
+    it('권한 없을 시 403 반환 및 쓰기 0회', async () => {
       mocks.checkWritePermission.mockResolvedValue(false);
-
-      const res = await post({
-        type,
-        department: 'Operations',
-        year: '2026',
-        amount: 50000,
-        reason: 'Office Supplies',
-      });
-
+      const res = await post({ type: 'ALLOCATION', year: '2026', dept_id: 'd1', total_allocated: 1000 });
       expect(res.status).toBe(403);
-      const body = await res.json();
-      expect(body.error).toContain('Permission denied');
-      expect(mockSet).not.toHaveBeenCalled();
-    }
-  );
-
-  it('allows ALLOCATION when user has canWriteFinance permission with 200 and saves budget', async () => {
-    mocks.checkWritePermission.mockResolvedValue(true);
-
-    const res = await post({
-      type: 'ALLOCATION',
-      department: 'Operations',
-      year: '2026',
-      amount: 50000,
+      expect(mockDb.runTransaction).not.toHaveBeenCalled();
     });
 
-    expect(res.status).toBe(200);
-    const body = await res.json();
-    expect(body.success).toBe(true);
-    expect(mockSet).toHaveBeenCalledWith(
-      expect.objectContaining({
-        department: 'Operations',
-        year: '2026',
-        total_allocated: 50000,
-        spent: 0,
-        created_by: 'finance_mgr',
-      })
-    );
-  });
+    it('결정적 ID upsert 및 같은 요청 2번 시 문서 1개 유지', async () => {
+      const payload = { type: 'ALLOCATION', year: '2026', dept_id: 'd1', total_allocated: 5000000 };
+      const res1 = await post(payload);
+      expect((await res1.json()).id).toBe('2026_d1');
 
-  it('allows EXPENSE creation when user has canWriteFinance permission with 200 and saves transaction', async () => {
-    mocks.checkWritePermission.mockResolvedValue(true);
-
-    const res = await post({
-      type: 'EXPENSE',
-      department: 'Operations',
-      year: '2026',
-      amount: 50000,
-      reason: 'Office Supplies',
+      const res2 = await post(payload);
+      expect((await res2.json()).id).toBe('2026_d1');
+      expect(dbStore['2026_d1'].total_allocated).toBe(5000000);
     });
 
-    expect(res.status).toBe(200);
-    expect(mockSet).toHaveBeenCalledWith(
-      expect.objectContaining({
-        department: 'Operations',
-        year: '2026',
-        amount: 50000,
-        reason: 'Office Supplies',
-        created_by: 'finance_mgr',
-      })
-    );
-  });
-
-  it.each([
-    ['zero', 0],
-    ['negative', -50000],
-    ['decimal', 50000.5],
-  ])('rejects %s amount with 400 and 0 writes', async (_, amount) => {
-    mocks.checkWritePermission.mockResolvedValue(true);
-
-    const res = await post({
-      type: 'ALLOCATION',
-      department: 'Operations',
-      year: '2026',
-      amount,
+    it('옛 문서 존재 시 superseded_by 설정하여 흡수', async () => {
+      dbStore['Companies/CC/Budgets/old_1'] = { year: '2026', department: '영업부', total_allocated: 1000 };
+      const res = await post({ type: 'ALLOCATION', year: '2026', dept_id: 'd1', total_allocated: 2000 });
+      const json = await res.json();
+      expect(json.adopted).toBe('old_1');
+      expect(dbStore['Companies/CC/Budgets/old_1'].superseded_by).toBe('2026_d1');
     });
 
-    expect(res.status).toBe(400);
-    expect(mockSet).not.toHaveBeenCalled();
-  });
+    it('없는 부서 404, 비통제 계정 400, type EXPENSE는 400 거부', async () => {
+      // 1. 없는 부서
+      const res404 = await post({ type: 'ALLOCATION', year: '2026', dept_id: 'not_exist', total_allocated: 1000 });
+      expect(res404.status).toBe(404);
 
-  it.each([
-    ['empty department', ''],
-    ['whitespace department', '   '],
-    ['too long department', 'A'.repeat(51)],
-  ])('rejects %s with 400 and 0 writes', async (_, department) => {
-    mocks.checkWritePermission.mockResolvedValue(true);
+      // 2. 비통제 계정 (801 급여)
+      const resAcct = await post({
+        type: 'ALLOCATION', year: '2026', dept_id: 'd1', total_allocated: 1000,
+        account_limits: { '801': { amount: 100, period: 'MONTH' } },
+      });
+      expect(resAcct.status).toBe(400);
 
-    const res = await post({
-      type: 'ALLOCATION',
-      department,
-      year: '2026',
-      amount: 50000,
+      // 3. EXPENSE는 이전 200에서 400으로 교체
+      const resExp = await post({ type: 'EXPENSE', year: '2026', department: '영업부', amount: 500 });
+      expect(resExp.status).toBe(400);
     });
-
-    expect(res.status).toBe(400);
-    expect(mockSet).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ['short year', '26'],
-    ['non-numeric year', 'abcd'],
-    ['5-digit year', '20261'],
-  ])('rejects %s with 400 and 0 writes', async (_, year) => {
-    mocks.checkWritePermission.mockResolvedValue(true);
-
-    const res = await post({
-      type: 'ALLOCATION',
-      department: 'Operations',
-      year,
-      amount: 50000,
-    });
-
-    expect(res.status).toBe(400);
-    expect(mockSet).not.toHaveBeenCalled();
-  });
-
-  it('rejects invalid type with 400 and 0 writes', async () => {
-    const res = await post({
-      type: 'UNKNOWN',
-      department: 'Operations',
-      year: '2026',
-      amount: 50000,
-    });
-
-    expect(res.status).toBe(400);
-    expect(mockSet).not.toHaveBeenCalled();
   });
 });
