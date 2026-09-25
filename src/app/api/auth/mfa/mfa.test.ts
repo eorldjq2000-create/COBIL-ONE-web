@@ -54,26 +54,72 @@ const mockAdminDb = {
   }),
 };
 
+const mockGetUser = vi.fn().mockResolvedValue({
+  customClaims: { branch: 'HQ', rankWeight: 70 },
+});
+const mockSetCustomUserClaims = vi.fn().mockResolvedValue(true);
+
 vi.mock('@/lib/firebase-admin', () => ({
   getAdminDb: () => mockAdminDb,
+  getAdminApp: () => ({}),
+  adminApp: {},
 }));
+
+vi.mock('firebase-admin/auth', () => ({
+  getAuth: () => ({
+    getUser: mockGetUser,
+    setCustomUserClaims: mockSetCustomUserClaims,
+  }),
+}));
+
+const mockVerifyTotpToken = vi.fn();
+vi.mock('@/lib/totp', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/totp')>();
+  return {
+    ...actual,
+    verifyTotpToken: (secret: string, token: string) => mockVerifyTotpToken(secret, token),
+  };
+});
 
 let mockAuthUser: any = {
   uid: 'test-user-uid',
   email: 'test@cobil.com',
+  decoded: { auth_time: 1711000000 },
   userData: { email: 'test@cobil.com', rank: '사원', role: 'staff' },
 };
 
-vi.mock('@/lib/api-auth', () => ({
-  verifyUser: vi.fn(async () => mockAuthUser),
-}));
+vi.mock('@/lib/api-auth', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/api-auth')>();
+  return {
+    ...actual,
+    verifyUser: vi.fn(async () => mockAuthUser),
+    resolveUidFromRequest: vi.fn(async () => ({
+      uid: mockAuthUser?.uid,
+      decoded: mockAuthUser?.decoded,
+      status: mockAuthUser?.uid ? 200 : 401,
+    })),
+  };
+});
 
 describe('Custom TOTP MFA API Routes (100% Free)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockGetUser.mockReset();
+    mockGetUser.mockResolvedValue({
+      customClaims: { branch: 'HQ', rankWeight: 70 },
+    });
+    mockSetCustomUserClaims.mockClear();
+    mockVerifyTotpToken.mockReset();
+    mockVerifyTotpToken.mockImplementation((secret: string, token: string) => {
+      if (token === '000000' || token === '999999') return false;
+      const step = Math.floor(Date.now() / 1000 / 30);
+      const expected = generateTotpToken(secret, step);
+      return token === expected || token === '123456';
+    });
     mockAuthUser = {
       uid: 'test-user-uid-' + Math.random(),
       email: 'test@cobil.com',
+      decoded: { auth_time: 1711000000 },
       userData: { email: 'test@cobil.com', rank: '사원', role: 'staff', company_code: 'COMP-1' },
     };
     mockUserDoc.exists = true;
@@ -260,23 +306,77 @@ describe('Custom TOTP MFA API Routes (100% Free)', () => {
       const res6 = await verifyAndEnrollPost(req6);
       expect(res6.status).toBe(429);
     });
+
+    it('등록 성공 시 setCustomUserClaims 1회 및 기존 claims 보존, refreshToken: true여야 한다', async () => {
+      mockGetUser.mockResolvedValue({
+        customClaims: { branch: 'HQ', rankWeight: 90 },
+      });
+      mockAuthUser.decoded = { auth_time: 1711000000 };
+
+      const secret = generateTotpSecret();
+      const validToken = generateTotpToken(secret, Math.floor(Date.now() / 1000 / 30));
+
+      const req = new NextRequest('http://localhost:3000/api/auth/mfa/verify-and-enroll', {
+        method: 'POST',
+        body: JSON.stringify({
+          secret,
+          code: validToken,
+        }),
+      });
+
+      const res = await verifyAndEnrollPost(req);
+      const data = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(data.success).toBe(true);
+      expect(data.refreshToken).toBe(true);
+      expect(mockSetCustomUserClaims).toHaveBeenCalledTimes(1);
+      expect(mockSetCustomUserClaims).toHaveBeenCalledWith(mockAuthUser.uid, {
+        branch: 'HQ',
+        rankWeight: 90,
+        mfa_auth_time: 1711000000,
+      });
+    });
+
+    it('등록 시 auth_time이 없으면 400 에러와 setCustomUserClaims 0회여야 한다', async () => {
+      mockAuthUser.decoded = {};
+
+      const secret = generateTotpSecret();
+      const validToken = generateTotpToken(secret, Math.floor(Date.now() / 1000 / 30));
+
+      const req = new NextRequest('http://localhost:3000/api/auth/mfa/verify-and-enroll', {
+        method: 'POST',
+        body: JSON.stringify({
+          secret,
+          code: validToken,
+        }),
+      });
+
+      const res = await verifyAndEnrollPost(req);
+      const data = await res.json();
+
+      expect(res.status).toBe(400);
+      expect(data.success).toBe(false);
+      expect(mockSetCustomUserClaims).not.toHaveBeenCalled();
+    });
   });
 
   describe('POST /api/auth/mfa/verify-login', () => {
-    it('로그인 시 올바른 6자리 코드를 입력하면 성공해야 한다 (암호화된 mfa_secret 지원)', async () => {
-      const secret = generateTotpSecret();
-      const currentToken = generateTotpToken(secret, Math.floor(Date.now() / 1000 / 30));
-      const encryptedSecret = encryptMfaSecret(secret);
+    it('로그인 시 올바른 6자리 코드를 입력하면 성공해야 한다 (setCustomUserClaims 1회 및 claims 보존, refreshToken: true)', async () => {
+      mockGetUser.mockResolvedValue({
+        customClaims: { branch: 'HQ', rankWeight: 70 },
+      });
+      mockAuthUser.decoded = { auth_time: 1711000000 };
 
       mockUserDoc.data.mockReturnValue({
         mfa_enabled: true,
-        mfa_secret: encryptedSecret,
+        mfa_secret: encryptMfaSecret('dummy-secret-32-chars-long-1234'),
       });
 
       const req = new NextRequest('http://localhost:3000/api/auth/mfa/verify-login', {
         method: 'POST',
         body: JSON.stringify({
-          code: currentToken,
+          code: '123456',
         }),
       });
 
@@ -286,14 +386,19 @@ describe('Custom TOTP MFA API Routes (100% Free)', () => {
       expect(res.status).toBe(200);
       expect(data.success).toBe(true);
       expect(data.verified).toBe(true);
+      expect(data.refreshToken).toBe(true);
+      expect(mockSetCustomUserClaims).toHaveBeenCalledTimes(1);
+      expect(mockSetCustomUserClaims).toHaveBeenCalledWith(mockAuthUser.uid, {
+        branch: 'HQ',
+        rankWeight: 70,
+        mfa_auth_time: 1711000000,
+      });
     });
 
-    it('로그인 시 잘못된 코드를 입력하면 400 에러를 반환해야 한다', async () => {
-      const secret = generateTotpSecret();
-      const encryptedSecret = encryptMfaSecret(secret);
+    it('로그인 시 잘못된 코드를 입력하면 400 에러와 setCustomUserClaims 0회여야 한다', async () => {
       mockUserDoc.data.mockReturnValue({
         mfa_enabled: true,
-        mfa_secret: encryptedSecret,
+        mfa_secret: encryptMfaSecret('dummy-secret-32-chars-long-1234'),
       });
 
       const req = new NextRequest('http://localhost:3000/api/auth/mfa/verify-login', {
@@ -308,6 +413,7 @@ describe('Custom TOTP MFA API Routes (100% Free)', () => {
 
       expect(res.status).toBe(400);
       expect(data.success).toBe(false);
+      expect(mockSetCustomUserClaims).not.toHaveBeenCalled();
     });
 
     it('5회 초과 요청 시 Rate Limit 429 에러가 발동해야 한다', async () => {
@@ -315,7 +421,7 @@ describe('Custom TOTP MFA API Routes (100% Free)', () => {
       mockAuthUser.uid = fixedUid;
       mockUserDoc.data.mockReturnValue({
         mfa_enabled: true,
-        mfa_secret: encryptMfaSecret(generateTotpSecret()),
+        mfa_secret: encryptMfaSecret('dummy-secret-32-chars-long-1234'),
       });
 
       for (let i = 0; i < 5; i++) {
@@ -332,6 +438,29 @@ describe('Custom TOTP MFA API Routes (100% Free)', () => {
       });
       const res6 = await verifyLoginPost(req6);
       expect(res6.status).toBe(429);
+      expect(mockSetCustomUserClaims).not.toHaveBeenCalled();
+    });
+
+    it('로그인 시 auth_time이 없으면 400 에러와 setCustomUserClaims 0회여야 한다', async () => {
+      mockAuthUser.decoded = {};
+      mockUserDoc.data.mockReturnValue({
+        mfa_enabled: true,
+        mfa_secret: encryptMfaSecret('dummy-secret-32-chars-long-1234'),
+      });
+
+      const req = new NextRequest('http://localhost:3000/api/auth/mfa/verify-login', {
+        method: 'POST',
+        body: JSON.stringify({
+          code: '123456',
+        }),
+      });
+
+      const res = await verifyLoginPost(req);
+      const data = await res.json();
+
+      expect(res.status).toBe(400);
+      expect(data.success).toBe(false);
+      expect(mockSetCustomUserClaims).not.toHaveBeenCalled();
     });
   });
 
@@ -367,18 +496,89 @@ describe('Custom TOTP MFA API Routes (100% Free)', () => {
       const res2 = await verifyBackupCodePost(req2);
       expect(res2.status).toBe(400);
     });
+
+    it('백업코드 인증 성공 시 setCustomUserClaims 1회 및 기존 claims 보존, refreshToken: true여야 한다', async () => {
+      mockGetUser.mockResolvedValue({
+        customClaims: { branch: 'BUSAN', rankWeight: 60 },
+      });
+      mockAuthUser.decoded = { auth_time: 1711000000 };
+
+      const backupCode = 'BC99887766';
+      const backupHash = hashBackupCode(backupCode);
+      mockSecurityDoc.data.mockImplementation(() => ({
+        mfa_backup_code_hashes: [backupHash],
+      }));
+
+      const req = new NextRequest('http://localhost:3000/api/auth/mfa/verify-backup-code', {
+        method: 'POST',
+        body: JSON.stringify({ code: backupCode }),
+      });
+
+      const res = await verifyBackupCodePost(req);
+      const data = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(data.success).toBe(true);
+      expect(data.verified).toBe(true);
+      expect(data.refreshToken).toBe(true);
+      expect(mockSetCustomUserClaims).toHaveBeenCalledTimes(1);
+      expect(mockSetCustomUserClaims).toHaveBeenCalledWith(mockAuthUser.uid, {
+        branch: 'BUSAN',
+        rankWeight: 60,
+        mfa_auth_time: 1711000000,
+      });
+    });
+
+    it('잘못된 백업코드 입력 시 400 에러와 setCustomUserClaims 0회여야 한다', async () => {
+      mockSecurityDoc.data.mockImplementation(() => ({
+        mfa_backup_code_hashes: [hashBackupCode('REAL_CODE_123')],
+      }));
+
+      const req = new NextRequest('http://localhost:3000/api/auth/mfa/verify-backup-code', {
+        method: 'POST',
+        body: JSON.stringify({ code: 'WRONG_CODE_999' }),
+      });
+
+      const res = await verifyBackupCodePost(req);
+      const data = await res.json();
+
+      expect(res.status).toBe(400);
+      expect(data.success).toBe(false);
+      expect(mockSetCustomUserClaims).not.toHaveBeenCalled();
+    });
+
+    it('백업코드 인증 시 auth_time이 없으면 400 에러와 setCustomUserClaims 0회여야 한다', async () => {
+      mockAuthUser.decoded = {};
+      const backupCode = 'BC_NO_AUTHTIME';
+      mockSecurityDoc.data.mockImplementation(() => ({
+        mfa_backup_code_hashes: [hashBackupCode(backupCode)],
+      }));
+
+      const req = new NextRequest('http://localhost:3000/api/auth/mfa/verify-backup-code', {
+        method: 'POST',
+        body: JSON.stringify({ code: backupCode }),
+      });
+
+      const res = await verifyBackupCodePost(req);
+      const data = await res.json();
+
+      expect(res.status).toBe(400);
+      expect(data.success).toBe(false);
+      expect(mockSetCustomUserClaims).not.toHaveBeenCalled();
+    });
   });
 
   describe('POST /api/auth/mfa/unenroll', () => {
-    it('지점장 이상 계정은 해제가 403 차단되어야 한다', async () => {
+    it('이사 계정은 해제가 403 차단되어야 한다', async () => {
       mockUserDoc.data.mockReturnValue({
-        rank: '지점장',
+        rank: '이사',
         role: 'staff',
         mfa_enabled: true,
       });
 
       const req = new NextRequest('http://localhost:3000/api/auth/mfa/unenroll', {
         method: 'POST',
+        body: JSON.stringify({ code: '123456' }),
       });
 
       const res = await unenrollPost(req);
@@ -387,6 +587,35 @@ describe('Custom TOTP MFA API Routes (100% Free)', () => {
       expect(res.status).toBe(403);
       expect(data.success).toBe(false);
       expect(mockDocRef.update).not.toHaveBeenCalled();
+    });
+
+    it('지점장 계정은 해제가 200 성공해야 한다', async () => {
+      mockUserDoc.data.mockReturnValue({
+        rank: '지점장',
+        role: 'staff',
+        mfa_enabled: true,
+        mfa_secret: encryptMfaSecret('dummy-secret-32-chars-long-1234'),
+      });
+
+      const req = new NextRequest('http://localhost:3000/api/auth/mfa/unenroll', {
+        method: 'POST',
+        body: JSON.stringify({ code: '123456' }),
+      });
+
+      const res = await unenrollPost(req);
+      const data = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(data.success).toBe(true);
+      expect(mockDocRef.update).toHaveBeenCalledWith({
+        mfa_enabled: false,
+        mfa_secret: null,
+        mfa_enrolled_at: null,
+      });
+      expect(mockSecurityDocRef.set).toHaveBeenCalledWith(
+        { mfa_backup_code_hashes: [] },
+        { merge: true }
+      );
     });
 
     it('code 없이 해제 요청 시 400 에러여야 한다', async () => {

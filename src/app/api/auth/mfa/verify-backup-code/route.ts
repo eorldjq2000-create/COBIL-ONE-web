@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { verifyUser } from "@/lib/api-auth";
-import { getAdminDb } from "@/lib/firebase-admin";
+import { verifyUser, resolveUidFromRequest } from "@/lib/api-auth";
+import { adminApp, getAdminDb } from "@/lib/firebase-admin";
+import { getAuth } from "firebase-admin/auth";
 import { apiError } from "@/lib/apiErrorResponse";
 import { checkRateLimit } from "@/lib/rateLimit";
 import { hashBackupCode } from "@/lib/mfaBackupCodes";
@@ -12,6 +13,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: authResult.error || "Unauthorized" },
         { status: authResult.status || 401 }
+      );
+    }
+
+    const authResolution = await resolveUidFromRequest(req);
+    const authTime = authResolution.decoded?.auth_time;
+    if (typeof authTime !== "number") {
+      return NextResponse.json(
+        { success: false, message: "인증 토큰에 auth_time이 없습니다." },
+        { status: 400 }
       );
     }
 
@@ -68,10 +78,20 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const adminAuth = getAuth(adminApp);
+    const userRecord = await adminAuth.getUser(authResult.uid);
+    const currentClaims = userRecord.customClaims || {};
+
+    await adminAuth.setCustomUserClaims(authResult.uid, {
+      ...currentClaims,
+      mfa_auth_time: authTime,
+    });
+
     return NextResponse.json(
       {
         success: true,
         verified: true,
+        refreshToken: true,
         remainingCodesCount: result.remainingCodesCount,
         message: "백업 코드로 인증되었습니다.",
       },

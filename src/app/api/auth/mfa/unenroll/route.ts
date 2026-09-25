@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyUser } from "@/lib/api-auth";
 import { getAdminDb } from "@/lib/firebase-admin";
-import { RankWeight, RankType } from "@/constants/rankWeight";
+import { isMfaMandatory } from "@/lib/mfaPolicy";
 import { apiError } from "@/lib/apiErrorResponse";
 import { checkRateLimit } from "@/lib/rateLimit";
 import { verifyCurrentMfaCode } from "@/lib/mfaCurrentCode";
@@ -35,13 +35,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const rank = (userData.rank || "사원") as RankType;
-    const weight = RankWeight[rank] || 0;
-    const isMandatory = weight >= 80 || userData.role === "master";
-
-    if (isMandatory) {
+    if (isMfaMandatory(userData)) {
       return NextResponse.json(
-        { success: false, message: "지점장 이상 또는 마스터 계정은 2차인증 해제가 불가능합니다." },
+        { success: false, message: "대표·이사 또는 마스터 계정은 2차인증 해제가 불가능합니다." },
         { status: 403 }
       );
     }

@@ -114,6 +114,21 @@ export function useMfaSetup(isOpen: boolean, isReauthRequired: boolean, onClose?
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.message || data.error || t("2차인증 등록 실패"));
 
+      const freshToken = await user.getIdToken(true);
+      const sessionRes = await fetch("/api/auth/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken: freshToken, token: freshToken }),
+      });
+      if (!sessionRes.ok) {
+        const sessionErr = await sessionRes.json().catch(() => ({}));
+        throw new Error(sessionErr.error || t("세션 생성에 실패했습니다. 다시 로그인해주세요."));
+      }
+
+      if (typeof window !== "undefined") {
+        localStorage.setItem(`mfa_verified_${user.uid}`, String(Date.now()));
+      }
+
       toast.success(t("2차인증이 성공적으로 등록되었습니다."));
       if (data.backupCodes && Array.isArray(data.backupCodes)) {
         setBackupCodes(data.backupCodes);

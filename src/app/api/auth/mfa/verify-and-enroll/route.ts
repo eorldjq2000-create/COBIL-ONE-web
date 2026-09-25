@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { verifyUser } from "@/lib/api-auth";
+import { verifyUser, resolveUidFromRequest } from "@/lib/api-auth";
 import { verifyTotpToken } from "@/lib/totp";
-import { getAdminDb } from "@/lib/firebase-admin";
+import { adminApp, getAdminDb } from "@/lib/firebase-admin";
+import { getAuth } from "firebase-admin/auth";
 import { apiError } from "@/lib/apiErrorResponse";
 import { checkRateLimit } from "@/lib/rateLimit";
 import { encryptMfaSecret } from "@/lib/mfaSecretCrypto";
@@ -15,6 +16,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: authResult.error || "Unauthorized" },
         { status: authResult.status || 401 }
+      );
+    }
+
+    const authResolution = await resolveUidFromRequest(req);
+    const authTime = authResolution.decoded?.auth_time;
+    if (typeof authTime !== "number") {
+      return NextResponse.json(
+        { success: false, message: "인증 토큰에 auth_time이 없습니다." },
+        { status: 400 }
       );
     }
 
@@ -90,11 +100,20 @@ export async function POST(req: NextRequest) {
       { merge: true }
     );
 
+    const adminAuth = getAuth(adminApp);
+    const userRecord = await adminAuth.getUser(authResult.uid);
+    const currentClaims = userRecord.customClaims || {};
+    await adminAuth.setCustomUserClaims(authResult.uid, {
+      ...currentClaims,
+      mfa_auth_time: authTime,
+    });
+
     return NextResponse.json(
       {
         success: true,
         message: "2차인증이 성공적으로 등록되었습니다.",
         backupCodes,
+        refreshToken: true,
       },
       { status: 200 }
     );

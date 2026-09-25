@@ -100,10 +100,24 @@ export default function MfaChallengeModal({
         throw new Error(data.message || data.error || t("2차인증 실패"));
       }
 
-      toast.success(t("2차인증이 완료되었습니다."));
-      if (auth.currentUser) {
-        localStorage.setItem(`mfa_verified_${auth.currentUser.uid}`, String(Date.now()));
+      if (!auth.currentUser) {
+        toast.error(t("로그인 정보가 유효하지 않습니다. 다시 시도해주세요."));
+        return;
       }
+
+      const freshToken = await auth.currentUser.getIdToken(true);
+      const sessionRes = await fetch("/api/auth/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken: freshToken, token: freshToken }),
+      });
+      if (!sessionRes.ok) {
+        const sessionErr = await sessionRes.json().catch(() => ({}));
+        throw new Error(sessionErr.error || t("세션 생성에 실패했습니다. 다시 로그인해주세요."));
+      }
+
+      localStorage.setItem(`mfa_verified_${auth.currentUser.uid}`, String(Date.now()));
+      toast.success(t("2차인증이 완료되었습니다."));
       onSuccess();
     } catch (err: any) {
       console.error("MFA Sign-in verification error:", err);
@@ -145,13 +159,26 @@ export default function MfaChallengeModal({
         throw new Error(data.message || data.error || t("백업 코드 인증 실패"));
       }
 
+      if (!auth.currentUser) {
+        toast.error(t("로그인 정보가 유효하지 않습니다. 다시 시도해주세요."));
+        return;
+      }
+
+      const freshToken = await auth.currentUser.getIdToken(true);
+      const sessionRes = await fetch("/api/auth/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken: freshToken, token: freshToken }),
+      });
+      if (!sessionRes.ok) {
+        const sessionErr = await sessionRes.json().catch(() => ({}));
+        throw new Error(sessionErr.error || t("세션 생성에 실패했습니다. 다시 로그인해주세요."));
+      }
+
+      localStorage.setItem(`mfa_verified_${auth.currentUser.uid}`, String(Date.now()));
       toast.success(t("백업 코드로 로그인되었습니다."));
       if (typeof data.remainingCodesCount === "number" && data.remainingCodesCount <= 2) {
         toast.warning(t(`남은 백업 코드가 ${data.remainingCodesCount}개입니다. 보안 설정에서 새로운 백업 코드를 발급받으세요.`));
-      }
-
-      if (auth.currentUser) {
-        localStorage.setItem(`mfa_verified_${auth.currentUser.uid}`, String(Date.now()));
       }
       onSuccess();
     } catch (err: any) {

@@ -6,7 +6,8 @@ import { ShieldCheck, ShieldAlert, CheckCircle2, AlertTriangle } from "lucide-re
 import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
 import MfaSetupModal from "./MfaSetupModal";
-import { AppUser, RankWeight } from "@/contexts/auth/types";
+import { AppUser } from "@/contexts/auth/types";
+import { isMfaMandatory } from "@/lib/mfaPolicy";
 
 interface MfaToggleSectionProps {
   appUser: AppUser | null;
@@ -18,8 +19,7 @@ export default function MfaToggleSection({ appUser }: MfaToggleSectionProps) {
   const [isReauthRequired, setIsReauthRequired] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
 
-  const userRankWeight = appUser?.rank ? RankWeight[appUser.rank] || 0 : 0;
-  const isMandatory = userRankWeight >= 80 || appUser?.role === "master";
+  const isMandatory = isMfaMandatory(appUser);
   const isEnrolled = appUser?.mfa_enabled === true;
 
   const handleOpenSetup = (reauth: boolean = false) => {

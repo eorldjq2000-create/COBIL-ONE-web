@@ -70,6 +70,11 @@ export function useLoginFlow() {
     setPendingTargetPath("");
     saveMfaPendingState(null);
     sessionStorage.removeItem("isLoggingIn");
+    try {
+      await fetch("/api/auth/session", { method: "DELETE" });
+    } catch (e) {
+      console.error("세션 삭제 실패:", e);
+    }
     await auth.signOut();
     toast.info(t("2차인증이 취소되었습니다."));
   };
