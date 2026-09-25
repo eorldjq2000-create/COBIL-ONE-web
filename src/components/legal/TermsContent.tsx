@@ -15,7 +15,7 @@ export default function TermsContent() {
           {t('메인으로 돌아가기')}</Link>
         
         <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">{t('코빌원(COBIL-ONE) 서비스 이용약관')}</h1>
-        <p className="text-gray-500 mb-8">{t('시행일: 2026년 7월 21일')}</p>
+        <p className="text-gray-500 mb-8">{t('시행일: 2026-09-26')}</p>
         
         <div className="prose dark:prose-invert max-w-none text-gray-600 dark:text-gray-400 space-y-6">
           <section>
@@ -94,6 +94,28 @@ export default function TermsContent() {
                   <li>{t('라. 제3자의 불법 침입(DDoS 등 해킹) 또는 클라우드 인프라 제공사(AWS, NCP 등)의 광역적 장애')}</li>
                 </ul>
               </li>
+            </ul>
+          </section>
+
+          <section>
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">{t('제10조 (AI 토큰)')}</h2>
+            <p className="text-xs text-amber-600 dark:text-amber-400 font-medium mb-3">{t('* 법무 검토 전 초안 — 공개 전 변호사 검토 필요')}</p>
+            <ul className="list-decimal pl-5 space-y-2">
+              <li>
+                {t('"AI 토큰"(이하 "토큰")이란 고객사가 서비스 안의 AI 기능(문서 인식, 요약, 분석 등)과 보관 연장 등 회사가 정한 부가 기능을 이용할 때 차감되는 서비스 이용 단위를 말합니다. 토큰은 다음 두 가지로 구분합니다.')}
+                <ul className="list-none pl-5 mt-2 space-y-1">
+                  <li>{t('가. "유료 토큰": 고객사가 대금을 결제하고 구매한 토큰')}</li>
+                  <li>{t('나. "보너스 토큰": 회원 가입, 이벤트, 보상, 회사의 지급 등으로 대가 없이 제공된 토큰')}</li>
+                </ul>
+              </li>
+              <li>{t('토큰은 해당 고객사의 서비스 이용에만 사용할 수 있으며, 다른 고객사나 제3자에게 양도·대여·판매하거나 현금 또는 다른 지급수단으로 바꿀 수 없습니다. 다만 제3항의 환불은 예외로 합니다.')}</li>
+              <li>{t('유료 토큰의 환불은 결제 및 환불정책 제6조에 따릅니다. 보너스 토큰은 환불되지 않습니다.')}</li>
+              <li>{t('토큰의 유효기간은 유료 토큰은 구매일로부터 5년, 보너스 토큰은 지급일로부터 1년입니다. 유효기간이 지난 토큰은 소멸합니다.')}</li>
+              <li>{t('토큰은 보너스 토큰을 먼저, 같은 종류 안에서는 유효기간이 먼저 끝나는 것부터 차감됩니다.')}</li>
+              <li>{t('회사는 토큰의 유효기간이 끝나기 30일 전에 서비스 안의 알림으로 소멸 예정 수량과 날짜를 안내합니다.')}</li>
+              <li>{t('시스템 오류 등 회사의 사유로 AI 기능이 완료되지 않은 경우, 차감된 토큰을 원래의 토큰(같은 종류·같은 유효기간)으로 되돌려 드립니다. 되돌릴 토큰의 유효기간이 이미 지났거나 그 토큰이 환불된 경우에는 같은 수량의 보너스 토큰으로 지급합니다.')}</li>
+              <li>{t('회사와 별도의 서면 계약(세금계산서 발행 계약 등)을 체결한 고객사의 토큰 유효기간·환불은 그 계약에서 정한 바에 따르며, 계약에서 정하지 않은 사항은 이 조를 따릅니다.')}</li>
+              <li>{t('회사는 토큰의 가격, 차감 기준(기능별 차감 수량)을 서비스 화면에 게시합니다. 차감 기준을 고객사에 불리하게 바꾸는 경우 적용일 30일 전에 알립니다.')}</li>
             </ul>
           </section>
         </div>

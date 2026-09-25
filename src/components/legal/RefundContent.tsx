@@ -15,7 +15,7 @@ export default function RefundContent() {
           {t('메인으로 돌아가기')}</Link>
         
         <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">{t('코빌원(COBIL-ONE) 결제 및 환불정책')}</h1>
-        <p className="text-gray-500 mb-8">{t('시행일: 2026년 7월 21일')}</p>
+        <p className="text-gray-500 mb-8">{t('시행일: 2026-09-26')}</p>
         
         <div className="prose dark:prose-invert max-w-none text-gray-600 dark:text-gray-400 space-y-6">
           <section>
@@ -90,6 +90,26 @@ export default function RefundContent() {
             </div>
             <p className="mt-2">
               {t('환불 처리는 접수일로부터 평일 기준 3~5영업일이 소요될 수 있으며, 승인된 크레딧은 관리자 검토 후 계정에 즉시 충전됩니다.')}</p>
+          </section>
+
+          <section>
+            <h2 className="text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-4">{t('제6조 (AI 토큰 환불)')}</h2>
+            <p className="text-xs text-amber-600 dark:text-amber-400 font-medium mb-3">{t('* 법무 검토 전 초안 — 공개 전 변호사 검토 필요')}</p>
+            <ul className="list-decimal pl-5 space-y-2">
+              <li>{t('고객사의 대표(관리자 계정)는 서비스의 [설정 › AI] 화면에서 유료 토큰을 구매 건별로 환불 요청할 수 있습니다.')}</li>
+              <li>
+                {t('환불 금액은 다음과 같습니다.')}
+                <ul className="list-none pl-5 mt-2 space-y-1">
+                  <li>{t('가. 구매일로부터 7일 이내이고 해당 구매 건의 토큰을 전혀 사용하지 않은 경우: 결제한 금액 전액')}</li>
+                  <li>{t('나. 그 밖의 경우: 해당 구매 건에 남은 토큰 수 × 실제 결제 단가(결제 금액 ÷ 구매 토큰 수) × 90%, 원 미만은 버립니다.')}</li>
+                </ul>
+              </li>
+              <li>{t('보너스 토큰, 유효기간이 지난 토큰은 환불되지 않습니다.')}</li>
+              <li>{t('환불을 요청한 구매 건의 토큰은 처리가 끝날 때까지 사용할 수 없습니다. 처리 전에는 요청을 취소할 수 있습니다.')}</li>
+              <li>{t('회사는 요청을 확인한 뒤 결제한 수단으로 환불(부분 취소)합니다. 카드사·결제대행사 사정에 따라 실제 환입까지 시일이 걸릴 수 있습니다.')}</li>
+              <li>{t('이용약관 제10조 제8항의 별도 계약 고객사는 계약에서 정한 환불 조건을 따릅니다.')}</li>
+              <li>{t('토큰은 현금으로 인출하거나 다른 고객사에 넘길 수 없으며, 이 조의 환불 외의 방법으로 돈으로 바꿀 수 없습니다.')}</li>
+            </ul>
           </section>
         </div>
       </div>
