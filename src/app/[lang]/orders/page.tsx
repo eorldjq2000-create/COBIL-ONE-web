@@ -1,4 +1,6 @@
-import { redirect } from "next/navigation";
+import React from "react";
+import SubscriptionGuard from "@/components/SubscriptionGuard";
+import OrdersDashboardContent from "./components/OrdersDashboardContent";
 
 export default async function OrdersDashboardPage({
   params,
@@ -7,5 +9,10 @@ export default async function OrdersDashboardPage({
 }) {
   const resolvedParams = await params;
   const lang = resolvedParams?.lang || "ko";
-  redirect(`/${lang}/orders/sales-orders`);
+
+  return (
+    <SubscriptionGuard moduleId="scm">
+      <OrdersDashboardContent lang={lang} />
+    </SubscriptionGuard>
+  );
 }

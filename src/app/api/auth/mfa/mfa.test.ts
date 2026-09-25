@@ -458,7 +458,7 @@ describe('Custom TOTP MFA API Routes (100% Free)', () => {
   });
 
   describe('POST /api/settings/backups', () => {
-    it('백업 인프라 미제공으로 501을 반환하고 Firestore 저장을 하지 않아야 한다', async () => {
+    it('일반 사원은 권한 없음(403)으로 차단되고 Firestore 저장을 하지 않아야 한다', async () => {
       const req = new NextRequest('http://localhost:3000/api/settings/backups', {
         method: 'POST',
       });
@@ -466,8 +466,8 @@ describe('Custom TOTP MFA API Routes (100% Free)', () => {
       const res = await backupsPost(req);
       const data = await res.json();
 
-      expect(res.status).toBe(501);
-      expect(data.error).toBe('BACKUP_NOT_AVAILABLE');
+      expect(res.status).toBe(403);
+      expect(data.error).toBe('FORBIDDEN');
       expect(mockDocRef.set).not.toHaveBeenCalled();
     });
   });

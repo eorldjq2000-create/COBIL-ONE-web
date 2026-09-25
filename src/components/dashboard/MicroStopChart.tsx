@@ -72,7 +72,7 @@ export default function MicroStopChart() {
         ) : (
           <div className="text-center space-y-1 p-4">
             <Activity className="w-7 h-7 text-slate-300 mx-auto" />
-            <p className="text-xs font-bold text-slate-500 dark:text-slate-400">{t('설비 초미세 정지 감지 기록이 없습니다.')}</p>
+            <p className="text-xs font-bold text-slate-500 dark:text-slate-400">{t('정지 기록이 없습니다 — 설비 화면에서 기록하세요')}</p>
           </div>
         )}
       </div>

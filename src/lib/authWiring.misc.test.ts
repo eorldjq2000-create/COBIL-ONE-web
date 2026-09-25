@@ -23,41 +23,25 @@ const {
   };
   mockDocRef.collection.mockReturnValue({
     doc: vi.fn().mockReturnValue(mockDocRef),
-    orderBy: vi.fn().mockReturnValue({
-      limit: vi.fn().mockReturnValue({
-        get: vi.fn().mockResolvedValue({ docs: [] }),
-      }),
-    }),
+    where: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue({ docs: [] }) }),
+    orderBy: vi.fn().mockReturnValue({ limit: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue({ docs: [] }) }) }),
   });
 
-  const mockDbInstance = {
-    collection: vi.fn().mockReturnValue({
-      doc: vi.fn().mockReturnValue(mockDocRef),
-    }),
-  };
-
-  return {
-    mockVerifyUser,
-    mockDocSet,
-    mockDocUpdate,
-    mockCreateOrder,
-    mockDbInstance,
-  };
+  const mockDbInstance = { collection: vi.fn().mockReturnValue({ doc: vi.fn().mockReturnValue(mockDocRef) }) };
+  return { mockVerifyUser, mockDocSet, mockDocUpdate, mockCreateOrder, mockDbInstance };
 });
 
-vi.mock('@/lib/api-auth', () => ({
-  verifyUser: mockVerifyUser,
-}));
-
+vi.mock('@/lib/api-auth', () => ({ verifyUser: mockVerifyUser }));
 vi.mock('@/lib/firebase-admin', () => ({
   getAdminDb: () => mockDbInstance,
   adminDb: mockDbInstance,
   getAdminApp: vi.fn(),
+  getBackupBucket: vi.fn().mockReturnValue({ file: vi.fn().mockReturnValue({ getSignedUrl: vi.fn().mockResolvedValue(['https://signed.url/backup']) }) }),
 }));
-
-vi.mock('@/services/sales.service', () => ({
-  SalesService: { createOrder: mockCreateOrder },
+vi.mock('@/lib/backup/exportCompanyData', () => ({
+  exportCompanyData: vi.fn().mockResolvedValue({ countsByCollection: { Companies: 1 }, totalCount: 1, totalBytes: 100, filePath: 'backups/COMP_A/bk.ndjson' }),
 }));
+vi.mock('@/services/sales.service', () => ({ SalesService: { createOrder: mockCreateOrder } }));
 
 import { POST as postSalesOrders } from '@/app/api/trade/sales-orders/route';
 import { POST as postSettingsBackups } from '@/app/api/settings/backups/route';
@@ -163,7 +147,7 @@ describe('SEC-AUTH-5: Sales, SCM, Settings, System, Trade Auth Wiring Assertions
       expect(mockDocUpdate).not.toHaveBeenCalled();
     });
 
-    it('returns 501 and performs 0 writes when user is authenticated admin/master (backup unavailable)', async () => {
+    it('returns 200 and writes to Backups when user is authenticated admin/master', async () => {
       mockVerifyUser.mockResolvedValue({
         uid: 'admin_uid_1',
         userData: { company_code: 'COMP_A', role: 'admin', user_name: '관리자' },
@@ -177,10 +161,10 @@ describe('SEC-AUTH-5: Sales, SCM, Settings, System, Trade Auth Wiring Assertions
       });
 
       const res = await postSettingsBackups(req);
-      expect(res.status).toBe(501);
+      expect(res.status).toBe(200);
       const data = await res.json();
-      expect(data.error).toBe('BACKUP_NOT_AVAILABLE');
-      expect(mockDocSet).not.toHaveBeenCalled();
+      expect(data.success).toBe(true);
+      expect(mockDocSet).toHaveBeenCalled();
     });
   });
 });

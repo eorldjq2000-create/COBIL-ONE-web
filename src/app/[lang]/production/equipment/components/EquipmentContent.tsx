@@ -7,9 +7,11 @@ import { useEquipments } from '@/hooks/useEquipments';
 import EquipmentCard from '@/components/production/EquipmentCard';
 import EquipmentKpiSummary from '@/components/production/EquipmentKpiSummary';
 import ManualShotModal from '@/components/production/ManualShotModal';
+import MicroStopModal from './MicroStopModal';
 import PredictiveMaintenanceHeader from '@/components/production/PredictiveMaintenanceHeader';
 import { evaluateMoldMaintenanceSafeguard } from '@/lib/production/moldMaintenanceSafeguard';
 import { useApiClient } from '@/lib/apiClient';
+import { AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 
 export default function EquipmentContent() {
@@ -23,6 +25,10 @@ export default function EquipmentContent() {
   const [selectedEqId, setSelectedEqId] = useState('');
   const [inputShots, setInputShots] = useState('150');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // 미세 정지 기록 모달 상태
+  const [isMicroStopModalOpen, setIsMicroStopModalOpen] = useState(false);
+  const [microStopEqId, setMicroStopEqId] = useState('');
 
   // 타발수 제출 핸들러 (Edge Queue + Sync)
   const handleShotSubmit = async (e: React.FormEvent) => {
@@ -125,16 +131,30 @@ export default function EquipmentContent() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {equipments.map(eq => (
-            <EquipmentCard
-              key={eq.id}
-              equipment={eq}
-              onSimulateShot={(id, count) => {
-                setSelectedEqId(id);
-                setInputShots(String(count));
-                setIsShotModalOpen(true);
-              }}
-              onCreateWorkOrder={handleCreateWorkOrder}
-            />
+            <div key={eq.id} className="flex flex-col space-y-2">
+              <EquipmentCard
+                equipment={eq}
+                onSimulateShot={(id, count) => {
+                  setSelectedEqId(id);
+                  setInputShots(String(count));
+                  setIsShotModalOpen(true);
+                }}
+                onCreateWorkOrder={handleCreateWorkOrder}
+              />
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMicroStopEqId(eq.id);
+                    setIsMicroStopModalOpen(true);
+                  }}
+                  className="px-3 py-1.5 text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-rose-950/30 dark:hover:bg-rose-900/40 dark:text-rose-400 rounded-lg border border-rose-200 dark:border-rose-900/50 transition-colors flex items-center gap-1.5"
+                >
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                  {t('정지 기록')}
+                </button>
+              </div>
+            </div>
           ))}
 
           {equipments.length === 0 && (
@@ -156,6 +176,15 @@ export default function EquipmentContent() {
         setInputShots={setInputShots}
         onSubmit={handleShotSubmit}
         isSubmitting={isSubmitting}
+      />
+
+      {/* 미세 정지 기록 모달 */}
+      <MicroStopModal
+        isOpen={isMicroStopModalOpen}
+        onClose={() => setIsMicroStopModalOpen(false)}
+        equipments={equipments}
+        selectedEqId={microStopEqId || (equipments[0]?.id ?? '')}
+        setSelectedEqId={setMicroStopEqId}
       />
     </div>
   );

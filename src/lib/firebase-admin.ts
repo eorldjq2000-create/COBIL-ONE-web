@@ -69,3 +69,12 @@ export const isDummyAdmin = false;
 export const getAdminDb = () => getFirestore(adminApp);
 export const adminDb = getFirestore(adminApp);
 export const adminStorage = getStorage(adminApp);
+
+export function getBackupBucket() {
+  const bucketName = process.env.FIREBASE_STORAGE_BUCKET || process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET;
+  if (!bucketName) {
+    throw new Error('[FIREBASE_STORAGE_FATAL] FIREBASE_STORAGE_BUCKET 또는 NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET 환경변수가 누락되었습니다.');
+  }
+  return adminStorage.bucket(bucketName);
+}
+

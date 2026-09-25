@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import { Database, RefreshCw, Clock, ShieldAlert, Sparkles } from "lucide-react";
+import { Database, RefreshCw, Clock, ShieldAlert, Sparkles, Download } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 interface BackupRecord {
@@ -12,7 +12,11 @@ interface BackupRecord {
   requested_by_name: string;
   created_at: string;
   updated_at: string;
-  s3_path: string;
+  s3_path?: string;
+  file_path?: string;
+  total_count?: number;
+  total_bytes?: number;
+  download_url?: string | null;
 }
 
 export default function BackupsContent() {
@@ -20,6 +24,7 @@ export default function BackupsContent() {
   const { appUser } = useAuth();
   const [backups, setBackups] = useState<BackupRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [triggering, setTriggering] = useState(false);
 
   const isAdminOrMaster = appUser?.role === "admin" || appUser?.role === "master";
 
@@ -42,8 +47,26 @@ export default function BackupsContent() {
     }
   };
 
-  const handleTriggerBackup = () => {
-    toast.info(t("백업 기능 준비 중입니다."));
+  const handleTriggerBackup = async () => {
+    if (triggering) return;
+    setTriggering(true);
+    try {
+      const token = localStorage.getItem("firebaseToken") || "";
+      const res = await fetch("/api/settings/backups", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || t("백업 생성에 실패했습니다."));
+      }
+      toast.success(t("데이터베이스 백업이 성공적으로 생성되었습니다."));
+      await fetchBackupHistory();
+    } catch (err: any) {
+      toast.error(err.message || t("백업 요청 중 오류가 발생했습니다."));
+    } finally {
+      setTriggering(false);
+    }
   };
 
   if (!isAdminOrMaster) {
@@ -62,16 +85,16 @@ export default function BackupsContent() {
         <div>
           <h1 className="text-2xl md:text-3xl font-extrabold flex items-center gap-3"><Database className="w-8 h-8 text-blue-600" />{t('재해 복구 및 DB 백업 통제소')}</h1>
         </div>
-        <button onClick={handleTriggerBackup} disabled className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold px-6 py-3.5 rounded-2xl flex items-center gap-2 transition-all shadow-lg shadow-blue-500/20 cursor-not-allowed">
+        <button onClick={handleTriggerBackup} disabled={triggering} className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold px-6 py-3.5 rounded-2xl flex items-center gap-2 transition-all shadow-lg shadow-blue-500/20">
           <Sparkles className="w-5 h-5" />
-          {t('백업 기능 준비 중')}
+          {triggering ? t('백업 생성 중...') : t('지금 백업 생성')}
         </button>
       </div>
-      <div className="bg-amber-50/70 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/50 rounded-3xl p-5 mb-8 flex items-start gap-4">
-        <ShieldAlert className="w-6 h-6 text-amber-600 dark:text-amber-400 mt-1 flex-shrink-0" />
+      <div className="bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/50 rounded-3xl p-5 mb-8 flex items-start gap-4">
+        <Database className="w-6 h-6 text-blue-600 dark:text-blue-400 mt-1 flex-shrink-0" />
         <div>
-          <h4 className="font-bold text-amber-800 dark:text-amber-300">{t('백업 기능 준비 중')}</h4>
-          <p className="text-amber-700 dark:text-amber-400 text-sm mt-1 leading-relaxed">{t('현재 클라우드 재해 복구 백업 인프라를 정비 중입니다. 기능이 활성화될 때까지 잠시 기다려주세요.')}</p>
+          <h4 className="font-bold text-blue-900 dark:text-blue-300">{t('회사 데이터 JSON 내보내기 및 클라우드 보관')}</h4>
+          <p className="text-blue-700 dark:text-blue-400 text-sm mt-1 leading-relaxed">{t('Firestore에 저장된 회사의 모든 데이터(문서 및 하위 컬렉션)를 NDJSON 형식으로 안전하게 내보냅니다. 비밀번호, 인증 토큰 및 민감 정보는 자동 마스킹 제외되며, 생성된 백업은 1시간 동안 유효한 보안 서명 링크로 다운로드할 수 있습니다. (회사당 하루 최대 3회 지원)')}</p>
         </div>
       </div>
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl shadow-sm p-6">
@@ -96,10 +119,12 @@ export default function BackupsContent() {
                 <tr>
                   <th className="p-4">{t('백업 ID')}</th>
                   <th className="p-4">{t('상태')}</th>
-                  <th className="p-4">{t('S3 저장 경로')}</th>
+                  <th className="p-4">{t('데이터 건수')}</th>
+                  <th className="p-4">{t('파일 크기')}</th>
+                  <th className="p-4">{t('저장 경로')}</th>
                   <th className="p-4">{t('요청자')}</th>
-                  <th className="p-4">{t('요청 시각')}</th>
-                  <th className="p-4 pr-6 text-right">{t('수행 시각')}</th>
+                  <th className="p-4">{t('생성 일시')}</th>
+                  <th className="p-4 pr-6 text-right">{t('다운로드')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800 font-medium">
@@ -112,13 +137,24 @@ export default function BackupsContent() {
                         record.status === 'PROCESSING' ? 'bg-blue-100 text-blue-700 dark:bg-blue-950/30 dark:text-blue-400' :
                         'bg-red-100 text-red-700 dark:bg-red-950/30 dark:text-red-400'
                       }`}>
-                        {record.status === 'SUCCESS' ? '백업 성공' : record.status === 'PROCESSING' ? '백업 중...' : '백업 실패'}
+                        {record.status === 'SUCCESS' ? t('백업 성공') : record.status === 'PROCESSING' ? t('백업 중...') : t('백업 실패')}
                       </span>
                     </td>
-                    <td className="p-4 font-mono text-xs text-neutral-500 select-all">{record.s3_path}</td>
+                    <td className="p-4 text-neutral-700 dark:text-neutral-300">{new Intl.NumberFormat().format(record.total_count ?? 0)}{t('건')}</td>
+                    <td className="p-4 text-neutral-700 dark:text-neutral-300">{((record.total_bytes ?? 0) / 1024).toFixed(1)} KB</td>
+                    <td className="p-4 font-mono text-xs text-neutral-500 select-all">{record.file_path || record.s3_path || '-'}</td>
                     <td className="p-4 text-neutral-700 dark:text-neutral-300">{record.requested_by_name}</td>
-                    <td className="p-4 text-neutral-500">{new Date(record.created_at).toLocaleString()}</td>
-                    <td className="p-4 pr-6 text-right text-neutral-500">{record.updated_at ? new Date(record.updated_at).toLocaleString() : "-"}</td>
+                    <td className="p-4 text-neutral-500">{new Date(record.created_at).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}</td>
+                    <td className="p-4 pr-6 text-right">
+                      {record.status === 'SUCCESS' && record.download_url ? (
+                        <a href={record.download_url} target="_blank" rel="noopener noreferrer" download className="inline-flex items-center gap-1 px-3 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:hover:bg-blue-900/50 dark:text-blue-300 rounded-lg text-xs font-bold transition-colors">
+                          <Download className="w-3.5 h-3.5" />
+                          {t('다운로드')}
+                        </a>
+                      ) : (
+                        <span className="text-neutral-400 text-xs">-</span>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
