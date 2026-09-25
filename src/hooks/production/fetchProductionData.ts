@@ -3,6 +3,7 @@ import { collection, getDocs, query, where } from 'firebase/firestore'
 import { isCompanyWideScope, getViewableBranchSet } from '@/utils/permissions'
 import dayjs from 'dayjs'
 import { AppUser } from '@/contexts/AuthContext'
+import { isHqBranch } from '@/lib/branch/isHqBranch'
 
 export async function fetchProductionData({
   appUser,
@@ -34,7 +35,7 @@ export async function fetchProductionData({
   })
 
   const isMaster = isCompanyWideScope(appUser?.rank, appUser?.role)
-  const isHQView = !currentViewBranchId || currentViewBranchId === 'ALL' || currentViewBranchId === 'HQ'
+  const isHQView = !currentViewBranchId || currentViewBranchId === 'ALL' || isHqBranch(currentViewBranchId)
 
   if (!isMaster || !isHQView) {
     if (isMaster) {
@@ -51,7 +52,7 @@ export async function fetchProductionData({
 
   const getPriority = (branchId: string) => {
     if (branchId === '공통' || branchId === '공용') return 1
-    if (branchId === '본사' || branchId === 'HQ') return 2
+    if (isHqBranch(branchId)) return 2
     return 3
   }
 

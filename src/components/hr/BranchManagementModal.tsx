@@ -6,6 +6,7 @@ import { X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { BranchManagementItem } from './BranchManagementItem';
+import { isHqBranch } from '@/lib/branch/isHqBranch';
 
 interface BranchManagementModalProps {
   isOpen: boolean;
@@ -78,7 +79,7 @@ export default function BranchManagementModal({
   };
 
   const handleDelete = async (branchName: string) => {
-    if (branchName === "본사") {
+    if (isHqBranch(branchName)) {
       toast.error("본사 지점은 삭제할 수 없습니다.");
       return;
     }

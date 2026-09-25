@@ -1,5 +1,6 @@
 import { verifyUser } from '@/lib/api-auth';
 import { apiError } from '@/lib/apiErrorResponse';
+import { isHqBranch } from '@/lib/branch/isHqBranch';
 import { generateDocNumber } from '@/lib/counters/docCounters';
 import { db } from '@/lib/firebaseAdmin';
 import { NextRequest, NextResponse } from 'next/server';
@@ -12,7 +13,7 @@ export async function GET(req: NextRequest) {
     }
     const company_code = authResult.userData.company_code;
     const branch = authResult.userData.branch;
-    const isHQ = !branch || branch === '본사' || authResult.userData.role === 'HQ' || authResult.userData.role === 'admin';
+    const isHQ = !branch || isHqBranch(branch) || authResult.userData.role === 'HQ' || authResult.userData.role === 'admin';
 
     let q = db.collection('Companies').doc(company_code).collection('Quotations').orderBy('created_at', 'desc').limit(100);
     if (!isHQ && branch) {

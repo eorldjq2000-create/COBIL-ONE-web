@@ -5,6 +5,7 @@ import { Eye, Check, Clock } from "lucide-react"
 import { PurchaseOrder } from "@/hooks/usePurchaseOrders"
 import { RankWeight, type RankType } from "@/constants/rankWeight"
 import { useLanguage } from "@/contexts/LanguageContext"
+import { isHqBranch } from "@/lib/branch/isHqBranch"
 
 interface PurchaseOrderRowProps {
   po: PurchaseOrder
@@ -79,8 +80,8 @@ export default function PurchaseOrderRow({
     const userRank = (appUser.rank as RankType) || '사원'
     const userBranch = appUser.branch_id || appUser.branch || ''
     const poBranch = (po as any).branch_id || po.branch || ''
-    const isUserHQ = userBranch === 'HQ' || userBranch === '본사'
-    const isPoHQ = poBranch === 'HQ' || poBranch === '본사' || !poBranch
+    const isUserHQ = isHqBranch(userBranch)
+    const isPoHQ = isHqBranch(poBranch) || !poBranch
     const isSameBranch = (userBranch && userBranch === poBranch) || (isUserHQ && isPoHQ)
     const isBranchManager = (userRank === '지점장' || (isSameBranch && (RankWeight[userRank] ?? 10) >= 80)) && isSameBranch
 

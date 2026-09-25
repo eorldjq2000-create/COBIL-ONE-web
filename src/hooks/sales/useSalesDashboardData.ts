@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { collection, getDocs, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
 import { getViewableBranchSet, isCompanyWideScope } from '@/utils/permissions'
+import { isHqBranch } from '@/lib/branch/isHqBranch'
 
 interface UseSalesDashboardDataOptions {
   appUser: any
@@ -16,7 +17,7 @@ export function useSalesDashboardData({ appUser, currentViewBranchId }: UseSales
 
   const getFilterBranch = useCallback((): string | string[] | null => {
     if (isCompanyWideScope(appUser?.rank, appUser?.role)) {
-      return currentViewBranchId === 'ALL' || currentViewBranchId === 'HQ' || !currentViewBranchId
+      return currentViewBranchId === 'ALL' || isHqBranch(currentViewBranchId) || !currentViewBranchId
         ? null
         : currentViewBranchId
     }

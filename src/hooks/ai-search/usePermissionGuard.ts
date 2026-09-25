@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { isHqBranch } from "@/lib/branch/isHqBranch";
 
 // ─────────────────────────────────────────────
 // 권한 판정 훅 (custom_permissions 기반)
@@ -29,8 +30,7 @@ export function usePermissionGuard(appUser: any) {
     return (
       appUser.role === "master" ||
       appUser.role === "admin" ||
-      appUser.branch === "HQ" ||
-      appUser.branch === "본사" ||
+      isHqBranch(appUser.branch) ||
       appUser.custom_permissions?.canViewAllBranches === true
     );
   }, [appUser]);

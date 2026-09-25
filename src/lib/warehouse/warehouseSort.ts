@@ -6,6 +6,8 @@
  * 동일 지점 내: 창고명 ㄱㄴㄷ + 자연어 숫자순 (1창고 -> 2창고 -> 10창고)
  */
 
+import { isHqBranch } from '@/lib/branch/isHqBranch';
+
 export interface SortableWarehouse {
   branch_id?: string | null;
   list_name: string;
@@ -16,7 +18,7 @@ export function getBranchPriority(branchId: string | null | undefined): number {
   if (!branchId) return 1;
   const normalized = branchId.trim().toUpperCase();
   if (normalized === '공통' || normalized === '공용' || normalized === 'COMMON') return 1;
-  if (normalized === '본사' || normalized === 'HQ') return 2;
+  if (isHqBranch(branchId)) return 2;
   return 3;
 }
 

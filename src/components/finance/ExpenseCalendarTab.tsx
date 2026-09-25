@@ -8,6 +8,7 @@ import ExpenseSummaryCards from './ExpenseSummaryCards';
 import ExpenseCalendarGrid from './ExpenseCalendarGrid';
 import ExpenseCalendarHeader from './expense-calendar/ExpenseCalendarHeader';
 import ExpenseAddModal from './expense-calendar/ExpenseAddModal';
+import { isHqBranch } from '@/lib/branch/isHqBranch';
 
 export default function ExpenseCalendarTab() {
   const { appUser } = useAuth();
@@ -26,7 +27,7 @@ export default function ExpenseCalendarTab() {
   const [branches, setBranches] = useState<string[]>(['본사']);
   const [showAddModal, setShowAddModal] = useState(false);
 
-  const isHQAuth = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.branch === 'HQ' || appUser?.branch === '본사' || appUser?.custom_permissions?.canViewAllBranches;
+  const isHQAuth = appUser?.role === 'master' || appUser?.role === 'admin' || isHqBranch(appUser?.branch) || appUser?.custom_permissions?.canViewAllBranches;
 
   // 지점 목록 동적 로드 (권한 에러 방지를 위해 공인 API 사용)
   useEffect(() => {

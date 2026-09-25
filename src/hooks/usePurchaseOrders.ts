@@ -5,6 +5,7 @@ import { collection, query, where, getDocs, onSnapshot, orderBy, limit } from "f
 import { toast } from "sonner"
 import { useApiClient } from "@/lib/apiClient"
 import { Client, ApprovalStep, PurchaseOrder as BasePurchaseOrder, POItem } from "./purchaseOrders/types"
+import { isHqBranch } from "@/lib/branch/isHqBranch"
 
 export type { Client, ApprovalStep, POItem }
 export type PurchaseOrder = Omit<BasePurchaseOrder, "status"> & {
@@ -24,7 +25,7 @@ export function usePurchaseOrders() {
 
     const userRank = (appUser.rank as any) || '사원'
     const userBranch = (appUser as any).branch_id || appUser.branch || ''
-    const isBranchHQ = userBranch === 'HQ' || userBranch === '본사'
+    const isBranchHQ = isHqBranch(userBranch)
     const rankWeight = userRank in RankWeight ? (RankWeight as any)[userRank] : 10
     const isMasterOrCEO = appUser.role === 'master' || userRank === '대표' || rankWeight >= 100
     const isHQDirectorOrAbove = isBranchHQ && (userRank === '이사' || userRank === '대표' || rankWeight >= 90)

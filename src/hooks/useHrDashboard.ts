@@ -16,6 +16,7 @@ import { useHrCheckInAction } from "./hr/useHrCheckInAction";
 import { useHrDashboardActions } from "./hr/useHrDashboardActions";
 import { useHrDashboardLoader } from "./hr/useHrDashboardLoader";
 import { buildHrDashboardResult } from "./hr/buildHrDashboardResult";
+import { isHqBranch } from "@/lib/branch/isHqBranch";
 
 
 export const DEFAULT_BRANCH = "본사";
@@ -107,8 +108,8 @@ useEffect(() => {
   const [payrollFilterMonth, setPayrollFilterMonth] = useState(new Date().toISOString().slice(0, 7));
   const [payday, setPayday] = useState("");
   
-  const branchFilter = currentViewBranchId === "HQ" ? DEFAULT_BRANCH : (currentViewBranchId || "");
-  const setBranchFilter = (val: string) => setCurrentViewBranchId(val === DEFAULT_BRANCH ? "HQ" : (val || null));
+  const branchFilter = isHqBranch(currentViewBranchId) ? DEFAULT_BRANCH : (currentViewBranchId || "");
+  const setBranchFilter = (val: string) => setCurrentViewBranchId(isHqBranch(val) ? "HQ" : (val || null));
   
   const [uniqueBranches, setUniqueBranches] = useState<string[]>([]);
   const [expandedBranches, setExpandedBranches] = useState<Record<string, boolean>>({});

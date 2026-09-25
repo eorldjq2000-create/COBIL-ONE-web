@@ -4,6 +4,7 @@ import React from 'react'
 import AlarmCenter from "../AlarmCenter"
 import NotificationPermissionTrigger from "../NotificationPermissionTrigger"
 import { useLanguage } from "@/contexts/LanguageContext"
+import { isHqBranch } from "@/lib/branch/isHqBranch"
 
 interface Branch {
   id: string
@@ -72,7 +73,7 @@ export default function SidebarUserProfile({
             <option value="">{t('📊 전체 지점 통합 보기')}</option>
             <option value="HQ">{t('본사 (HQ)')}</option>
             {branches
-              .filter((b) => b.id !== '' && b.id !== 'HQ')
+              .filter((b) => b.id !== '' && !isHqBranch(b.id))
               .map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}

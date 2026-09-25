@@ -3,6 +3,7 @@
 import React from "react"
 import Link from "next/link"
 import { ChevronDown, ChevronRight, Edit2, Trash2, Plus } from "lucide-react"
+import { isHqBranch } from "@/lib/branch/isHqBranch"
 
 interface SidebarWarehouseSublistProps {
   isListsExpanded: boolean
@@ -79,7 +80,7 @@ export function SidebarWarehouseSublist({
                     }`}
                   >
                     <span className="text-xs opacity-70 font-normal mr-1.5 shrink-0">
-                      [{(list.branch_id === '본사' || list.branch_id === 'HQ') ? t('본사') : list.branch_id || t('공용')}]
+                      [{isHqBranch(list.branch_id) ? t('본사') : list.branch_id || t('공용')}]
                     </span>
                     <span className="truncate">{list.list_name}</span>
                   </Link>

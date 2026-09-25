@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { isCompanyWideScope, getViewableBranchSet } from "@/utils/permissions"
 import { AppUser } from "@/contexts/AuthContext"
 import { Branch, TransferLog } from "./types"
+import { isHqBranch } from "@/lib/branch/isHqBranch"
 
 export function useBranchTransferSubscriptions(
   appUser: AppUser | null,
@@ -36,7 +37,7 @@ export function useBranchTransferSubscriptions(
 
       let filteredBranches = fetched
       const isMaster = isCompanyWideScope(appUser?.rank, appUser?.role)
-      const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ"
+      const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || isHqBranch(currentViewBranchId)
       
       if (!isMaster || !isHQView) {
         if (isMaster) {
@@ -52,7 +53,7 @@ export function useBranchTransferSubscriptions(
       }
       const getPriority = (branchId: string) => {
         if (branchId === '공통' || branchId === '공용') return 1
-        if (branchId === '본사' || branchId === 'HQ') return 2
+        if (isHqBranch(branchId)) return 2
         return 3
       }
 

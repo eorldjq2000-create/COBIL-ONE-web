@@ -4,6 +4,7 @@ import type { AppUser } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase";
 import { getViewableBranchSet, isCompanyWideScope } from "@/utils/permissions";
 import { sortWarehouseLists } from "@/lib/warehouse/warehouseSort";
+import { isHqBranch } from "@/lib/branch/isHqBranch";
 import type { InventoryList } from "./types";
 
 interface UseDashboardListsParams {
@@ -39,7 +40,7 @@ export function useDashboardLists({
       });
 
       const isMaster = isCompanyWideScope(appUser?.rank, appUser?.role);
-      const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ";
+      const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || isHqBranch(currentViewBranchId);
       
       if (!isMaster || !isHQView) {
         if (isMaster) {

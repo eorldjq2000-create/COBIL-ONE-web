@@ -5,6 +5,7 @@ import { collection, query, onSnapshot, where, orderBy, limit } from "firebase/f
 import { db } from "@/lib/firebase"
 import { isCompanyWideScope, getViewableBranchSet } from "@/utils/permissions"
 import { AppUser } from "@/contexts/AuthContext"
+import { isHqBranch } from "@/lib/branch/isHqBranch"
 
 export interface Transaction {
   id: string
@@ -68,7 +69,7 @@ export function useWarehouseTransactions(appUser: AppUser | null, currentViewBra
       });
       
       const isMaster = isCompanyWideScope(appUser?.rank, appUser?.role);
-      const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ";
+      const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || isHqBranch(currentViewBranchId);
       
       if (!isMaster || !isHQView) {
         if (isMaster) {
@@ -85,7 +86,7 @@ export function useWarehouseTransactions(appUser: AppUser | null, currentViewBra
 
       const getPriority = (branchId: string) => {
         if (branchId === '공통' || branchId === '공용') return 1;
-        if (branchId === '본사' || branchId === 'HQ') return 2;
+        if (isHqBranch(branchId)) return 2;
         return 3;
       };
 

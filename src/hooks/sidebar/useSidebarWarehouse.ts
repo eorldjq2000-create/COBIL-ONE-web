@@ -7,6 +7,7 @@ import { isCompanyWideScope, getViewableBranchSet } from "@/utils/permissions"
 import { warehouseQueryKeys } from "./warehouseQueryKeys"
 import { useWarehouseMutations, ListSchema } from "./useWarehouseMutations"
 import { sortWarehouseLists } from "@/lib/warehouse/warehouseSort"
+import { isHqBranch } from "@/lib/branch/isHqBranch"
 
 export { warehouseQueryKeys, ListSchema }
 
@@ -41,7 +42,7 @@ export function useSidebarWarehouse(appUser: any, currentViewBranchId: string | 
       const sortedData = sortWarehouseLists(data);
       
       const isMaster = isCompanyWideScope(appUser?.rank, appUser?.role);
-      const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || currentViewBranchId === "HQ";
+      const isHQView = !currentViewBranchId || currentViewBranchId === "ALL" || isHqBranch(currentViewBranchId);
 
       const filteredData = sortedData.filter(item => {
         if (!item.branch_id) return true

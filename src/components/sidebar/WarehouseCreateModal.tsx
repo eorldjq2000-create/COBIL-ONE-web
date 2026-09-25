@@ -3,6 +3,7 @@
 import React from 'react'
 import { X, Building2 } from 'lucide-react'
 import { useLanguage } from "@/contexts/LanguageContext";
+import { isHqBranch } from "@/lib/branch/isHqBranch";
 
 interface WarehouseCreateModalProps {
   isCreateModalOpen: boolean
@@ -30,7 +31,7 @@ export default function WarehouseCreateModal({
     const { t } = useLanguage();
   if (!isCreateModalOpen) return null
 
-  const isHQAuth = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.branch === 'HQ' || appUser?.branch === '본사' || appUser?.custom_permissions?.canViewAllBranches
+  const isHQAuth = appUser?.role === 'master' || appUser?.role === 'admin' || isHqBranch(appUser?.branch) || appUser?.custom_permissions?.canViewAllBranches
 
   // 모달이 열릴 때 지사 사원은 자기 지점으로 강제 세팅
   React.useEffect(() => {

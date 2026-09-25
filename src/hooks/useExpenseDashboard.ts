@@ -9,6 +9,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
 import { useApiClient } from "@/lib/apiClient";
+import { isHqBranch } from "@/lib/branch/isHqBranch";
 
 export interface ExpenseItem {
   id: string;
@@ -37,17 +38,17 @@ export function useExpenseDashboard() {
     router.push(`${pathname}?month=${month}`);
   }, [pathname, router]);
 
-  const isHQAuth = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.branch === 'HQ' || appUser?.branch === '본사' || appUser?.custom_permissions?.canViewAllBranches;
+  const isHQAuth = appUser?.role === 'master' || appUser?.role === 'admin' || isHqBranch(appUser?.branch) || appUser?.custom_permissions?.canViewAllBranches;
 
   const [activeBranch, setActiveBranch] = useState(() => {
-    if (appUser?.branch && appUser.branch !== 'HQ' && appUser.branch !== '본사' && !appUser.custom_permissions?.canViewAllBranches) {
+    if (appUser?.branch && !isHqBranch(appUser.branch) && !appUser.custom_permissions?.canViewAllBranches) {
       return appUser.branch;
     }
     return "전체";
   });
 
   useEffect(() => {
-    if (appUser?.branch && appUser.branch !== 'HQ' && appUser.branch !== '본사' && !appUser.custom_permissions?.canViewAllBranches) {
+    if (appUser?.branch && !isHqBranch(appUser.branch) && !appUser.custom_permissions?.canViewAllBranches) {
       setActiveBranch(appUser.branch);
     }
   }, [appUser]);

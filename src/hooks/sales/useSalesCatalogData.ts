@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { collection, getDocs, onSnapshot, query, where } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
 import { getViewableBranchSet, isCompanyWideScope } from '@/utils/permissions'
+import { isHqBranch } from '@/lib/branch/isHqBranch'
 
 interface UseSalesCatalogDataOptions {
   appUser: any
@@ -59,7 +60,7 @@ export function useSalesCatalogData({ appUser, currentViewBranchId }: UseSalesCa
         let listDocuments = listsSnapshot.docs
         const isCompanyWide = isCompanyWideScope(appUser?.rank, appUser?.role)
         const isHeadquartersView =
-          !currentViewBranchId || currentViewBranchId === 'ALL' || currentViewBranchId === 'HQ'
+          !currentViewBranchId || currentViewBranchId === 'ALL' || isHqBranch(currentViewBranchId)
 
         if (!isCompanyWide || !isHeadquartersView) {
           if (isCompanyWide) {
@@ -83,7 +84,7 @@ export function useSalesCatalogData({ appUser, currentViewBranchId }: UseSalesCa
 
         const getPriority = (branchId: string) => {
           if (branchId === '공통' || branchId === '공용') return 1
-          if (branchId === '본사' || branchId === 'HQ') return 2
+          if (isHqBranch(branchId)) return 2
           return 3
         }
         listDocuments.sort((left, right) => {

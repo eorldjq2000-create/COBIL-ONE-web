@@ -3,6 +3,7 @@
 import React from 'react';
 import { Landmark, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useLanguage } from "@/contexts/LanguageContext";
+import { isHqBranch } from "@/lib/branch/isHqBranch";
 
 interface ExpenseCalendarHeaderProps {
   isHQAuth: boolean;
@@ -46,7 +47,7 @@ export default function ExpenseCalendarHeader({
         >
           {isHQAuth && <option value={t('전체')}>{t('🏢 전체 지점')}</option>}
           <option value={t('본사')}>{t('🏢 본사')}</option>
-          {branches.filter(b => b !== '본사').map(b => (
+          {branches.filter(b => !isHqBranch(b)).map(b => (
             <option key={b} value={b}>🏢 {b}</option>
           ))}
         </select>

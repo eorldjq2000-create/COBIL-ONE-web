@@ -4,6 +4,7 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebase-admin";
 import { verifyUser } from "@/lib/api-auth";
+import { isHqBranch } from '@/lib/branch/isHqBranch';
 
 export type BranchTier = 'HEADQUARTERS' | 'HUB_CENTER' | 'AGENCY_BRANCH';
 
@@ -61,7 +62,7 @@ export async function GET(request: NextRequest) {
 
     const customPerms = isRecord(userData.custom_permissions) ? userData.custom_permissions : null;
     const canViewAllBranches = Boolean(customPerms?.['canViewAllBranches']);
-    const isHQAuth = userData.role === 'master' || canViewAllBranches || userData.branch === '본사' || userData.branch === 'HQ';
+    const isHQAuth = userData.role === 'master' || canViewAllBranches || isHqBranch(userData.branch);
     const userBranch = userData.branch;
 
     // RBAC 스코프 격리
