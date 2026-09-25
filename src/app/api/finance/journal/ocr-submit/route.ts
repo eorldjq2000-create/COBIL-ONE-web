@@ -5,7 +5,8 @@ import { PutObjectCommand } from '@aws-sdk/client-s3';
 import { r2Client } from '@/lib/r2';
 import { v4 as uuidv4 } from 'uuid';
 import { FieldValue } from 'firebase-admin/firestore';
-import { addAiUsageLog } from '@/lib/ai/aiUsageLog';
+import { readTokenState, writeConsume } from '@/services/tokens/tokenLedger';
+import { getBalanceForPrecheck } from '@/services/tokens/tokenPrecheck';
 import { toKstDateString } from '@/lib/kst';
 import { findAccount } from '@/lib/finance/accountChart';
 import { JournalEntrySchema, assertBalanced } from '@/validators/journalEntry.schema';
@@ -114,14 +115,14 @@ export async function POST(req: NextRequest) {
     if (file) {
       const companyDoc = await companyRef.get();
       if (!companyDoc.exists) return NextResponse.json({ error: 'Company not found' }, { status: 404 });
-      if ((companyDoc.data()?.ai_token_balance ?? 0) < 100) {
+      const currentBalance = await getBalanceForPrecheck(adminDb, company_code_str);
+      if (currentBalance < 100) {
         return NextResponse.json({ error: '영수증 원본 보관을 위한 잔여 코인(100코인)이 부족합니다.' }, { status: 402 });
       }
       const buffer = Buffer.from(await file.arrayBuffer());
       const now = new Date();
-      const yyyy = now.getFullYear();
-      const mm = String(now.getMonth() + 1).padStart(2, '0');
-      objectKey = `${company_code_str}/receipts/${yyyy}/${mm}/${journalId}.jpg`;
+      const ym = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}`;
+      objectKey = `${company_code_str}/receipts/${ym}/${journalId}.jpg`;
 
       let s3Retries = 3;
       while (s3Retries > 0) {
@@ -139,26 +140,22 @@ export async function POST(req: NextRequest) {
       }
 
       await adminDb.runTransaction(async (t) => {
-        const currentCompanyDoc = await t.get(companyRef);
-        if ((currentCompanyDoc.data()?.ai_token_balance ?? 0) < 100) throw new Error('Insufficient coins during transaction');
+        const idempotencyRef = idempotencyKey ? adminDb.collection('IdempotencyKeys').doc(idempotencyKey) : null;
+        if (idempotencyRef && (await t.get(idempotencyRef)).exists) {
+          throw new Error('Duplicate request detected during transaction');
+        }
+        const tokenState = await readTokenState(t, adminDb, company_code_str);
+        if (tokenState.balance < 100) throw new Error('Insufficient coins during transaction');
 
-        if (idempotencyKey) {
-          const idempotencyRef = adminDb.collection('IdempotencyKeys').doc(idempotencyKey);
-          if ((await t.get(idempotencyRef)).exists) throw new Error('Duplicate request detected during transaction');
+        if (idempotencyRef) {
           const expireAt = new Date();
           expireAt.setDate(expireAt.getDate() + 1);
           t.set(idempotencyRef, { created_at: FieldValue.serverTimestamp(), expireAt, company_code: company_code_str });
         }
-
-        t.update(companyRef, { ai_token_balance: FieldValue.increment(-100) });
-        const coinLogRef = adminDb.collection('CoinTransactions').doc();
-        t.set(coinLogRef, {
-          // eslint-disable-next-line no-restricted-syntax -- CoinTransactions 문서의 기존 스키마 키
-          companyCode: company_code_str, amount: -100, type: 'RECEIPT_OCR_STORAGE',
-          status: 'COMPLETED', description: '영수증 전표 OCR 및 원본 스토리지 적재',
-          uid: verifiedUid, refId: journalId, refType: 'JOURNAL_ENTRY', created_at: FieldValue.serverTimestamp(),
+        writeConsume(t, adminDb, tokenState, {
+          amount: 100, type: 'RECEIPT_OCR_STORAGE', description: '영수증 전표 OCR 및 원본 스토리지 적재',
+          uid: verifiedUid, ref: { type: 'JOURNAL_ENTRY', id: journalId }, usage: { feature: 'journal_ocr', meta: { journalId } },
         });
-        addAiUsageLog(t, companyRef, { feature: 'journal_ocr', tokens: 100, uid: verifiedUid, meta: { journalId } });
       });
     }
 
@@ -175,12 +172,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, id: journalId });
   } catch (error: any) {
     console.error('OCR Submit Error:', error);
-    if (error.message === 'Insufficient coins during transaction') {
+    if (error.code === 'INSUFFICIENT_TOKENS' || error.message === 'Insufficient coins during transaction') {
       return NextResponse.json({ error: '영수증 원본 보관을 위한 잔여 코인(100코인)이 부족합니다.' }, { status: 402 });
     }
     if (error.message === 'Duplicate request detected during transaction') {
       return NextResponse.json({ error: 'Duplicate request detected' }, { status: 409 });
     }
-    return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
+    return NextResponse.json({ error: '서버 내부 오류가 발생했습니다.' }, { status: 500 });
   }
 }

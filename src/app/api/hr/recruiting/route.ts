@@ -2,6 +2,7 @@ import { NextResponse, NextRequest } from 'next/server';
 import { adminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { verifyUser } from '@/lib/api-auth';
+import { consumeTokens } from '@/services/tokens/tokenLedger';
 
 export async function POST(request: NextRequest) {
   try {
@@ -147,43 +148,30 @@ export async function POST(request: NextRequest) {
     }
 
     if (action === 'DEDUCT_AI_COIN') {
-      const companyRef = adminDb.collection('Companies').doc(company_code);
-      const COIN_COST = 100;
-      
-      const success = await adminDb.runTransaction(async (transaction) => {
-        const companyDoc = await transaction.get(companyRef);
-        if (!companyDoc.exists) return false;
-        const data = companyDoc.data();
-        let currentBalance = data?.ai_token_balance;
-        
-        if (currentBalance === undefined) {
-          // Field does not exist, assume default 10000 tokens
-          currentBalance = 10000;
-          transaction.update(companyRef, {
-            ai_token_balance: 10000 - COIN_COST
-          });
-        } else {
-          if (currentBalance < COIN_COST) {
-            throw new Error('NOT_ENOUGH_COIN');
-          }
-          transaction.update(companyRef, {
-            ai_token_balance: FieldValue.increment(-COIN_COST)
-          });
+      try {
+        await consumeTokens(adminDb, company_code, {
+          amount: 100,
+          type: 'RECRUITING_AI',
+          description: '채용 AI 서류 검토 및 평가',
+          uid: userData.uid || null,
+        });
+        return NextResponse.json({ success: true, deducted: 100 });
+      } catch (err: any) {
+        if (err.code === 'COMPANY_NOT_FOUND') {
+          return NextResponse.json({ error: 'Company not found' }, { status: 404 });
         }
-        return true;
-      });
-      
-      if (!success) {
-        return NextResponse.json({ error: 'Company not found' }, { status: 404 });
+        if (err.code === 'INSUFFICIENT_TOKENS' || err.message === 'NOT_ENOUGH_COIN') {
+          return NextResponse.json({ error: 'Not enough AI coins' }, { status: 402 });
+        }
+        throw err;
       }
-      return NextResponse.json({ success: true, deducted: COIN_COST });
     }
 
     return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
 
   } catch (error: any) {
     console.error('HR ATS API Error:', error);
-    if (error.message === 'NOT_ENOUGH_COIN') {
+    if (error.code === 'INSUFFICIENT_TOKENS' || error.message === 'NOT_ENOUGH_COIN') {
       return NextResponse.json({ error: 'Not enough AI coins' }, { status: 402 });
     }
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });

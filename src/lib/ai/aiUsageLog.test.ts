@@ -3,9 +3,7 @@ import { addAiUsageLog, getKstMonth } from './aiUsageLog';
 import { NextRequest } from 'next/server';
 
 const mocks = vi.hoisted(() => ({
-  verifyUser: vi.fn(),
-  getAdminDb: vi.fn(),
-  getGeminiKeys: vi.fn().mockResolvedValue(['test-gemini-key']),
+  verifyUser: vi.fn(), getAdminDb: vi.fn(), getGeminiKeys: vi.fn().mockResolvedValue(['test-gemini-key']),
   streamText: vi.fn().mockResolvedValue({
     toTextStreamResponse: () => new Response('advanced response', { status: 200 }),
   }),
@@ -17,21 +15,14 @@ vi.mock('@/lib/geminiKeys', () => ({ getGeminiKeys: mocks.getGeminiKeys }));
 vi.mock('@google/generative-ai', () => ({
   GoogleGenerativeAI: vi.fn(function () {
     return {
-      getGenerativeModel: vi.fn().mockReturnValue({
-        generateContent: vi.fn().mockResolvedValue({
-          response: { text: () => '요약된 내용' },
-        }),
-      }),
+      getGenerativeModel: vi.fn(() => ({
+        generateContent: vi.fn().mockResolvedValue({ response: { text: () => '요약된 내용' } }),
+      })),
     };
   }),
 }));
-vi.mock('@ai-sdk/google', () => ({
-  createGoogleGenerativeAI: vi.fn().mockReturnValue(vi.fn()),
-}));
-vi.mock('ai', () => ({
-  streamText: mocks.streamText,
-  tool: vi.fn((c) => c),
-}));
+vi.mock('@ai-sdk/google', () => ({ createGoogleGenerativeAI: vi.fn().mockReturnValue(vi.fn()) }));
+vi.mock('ai', () => ({ streamText: mocks.streamText, tool: vi.fn((c) => c) }));
 
 import { POST as summarizePost } from '@/app/api/summarize/route';
 import { POST as advancedPost } from '@/app/api/ai/advanced/route';
@@ -109,7 +100,10 @@ describe('aiUsageLog unit & deduction points tests', () => {
       });
 
       mockTx = {
-        get: vi.fn(async () => ({ exists: true, data: () => ({ ai_token_balance: compBalance }) })),
+        get: vi.fn(async () => ({
+          exists: true, docs: [], size: 0,
+          data: () => ({ ai_token_balance: compBalance, role: 'ADMIN', rank: '대표' }),
+        })),
         update: vi.fn(),
         set: vi.fn(),
       };
@@ -122,14 +116,14 @@ describe('aiUsageLog unit & deduction points tests', () => {
               exists: true,
               data: () => ({ ai_token_balance: compBalance, role: 'ADMIN', rank: '대표' }),
             }),
-            collection: vi.fn(() => ({
-              doc: vi.fn(() => ({
-                id: 'subdoc',
-                get: vi.fn().mockResolvedValue({
-                  exists: true,
-                  data: () => ({ role: 'ADMIN', rank: '대표' }),
-                }),
+            collection: vi.fn((subCol: string) => ({
+              doc: vi.fn((subId?: string) => ({
+                id: subId || 'subdoc',
+                get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ role: 'ADMIN', rank: '대표' }) }),
               })),
+              where: vi.fn().mockReturnValue({
+                get: vi.fn().mockResolvedValue({ docs: [], size: 0 }),
+              }),
             })),
           })),
         })),
@@ -160,7 +154,12 @@ describe('aiUsageLog unit & deduction points tests', () => {
       const res = await summarizePost(req);
       expect(res.status).toBe(200);
       expect(mockTx.update).toHaveBeenCalledTimes(1);
-      expect(mockTx.set).toHaveBeenCalledTimes(1);
+      expect(mockTx.update).toHaveBeenCalledWith(expect.anything(), { ai_token_balance: 90 });
+      expect(mockTx.set).toHaveBeenCalledTimes(2);
+      const usageLog = mockTx.set.mock.calls.find((c: any) => c[1]?.feature === 'summarize');
+      expect(usageLog?.[1].tokens).toBe(10);
+      const coinTx = mockTx.set.mock.calls.find((c: any) => c[1]?.type === 'AI_SUMMARY');
+      expect(coinTx?.[1].amount).toBe(-10);
     });
 
     it('ai/advanced: 잔액 부족 시 402 반환 및 쓰기 0회', async () => {
@@ -186,7 +185,12 @@ describe('aiUsageLog unit & deduction points tests', () => {
       const res = await advancedPost(req);
       expect(res.status).toBe(200);
       expect(mockTx.update).toHaveBeenCalledTimes(1);
-      expect(mockTx.set).toHaveBeenCalledTimes(1);
+      expect(mockTx.update).toHaveBeenCalledWith(expect.anything(), { ai_token_balance: 90 });
+      expect(mockTx.set).toHaveBeenCalledTimes(2);
+      const usageLog = mockTx.set.mock.calls.find((c: any) => c[1]?.feature === 'ai_advanced');
+      expect(usageLog?.[1].tokens).toBe(10);
+      const coinTx = mockTx.set.mock.calls.find((c: any) => c[1]?.type === 'AI_ADVANCED');
+      expect(coinTx?.[1].amount).toBe(-10);
     });
   });
 });

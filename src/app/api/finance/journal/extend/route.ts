@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { FieldValue } from 'firebase-admin/firestore';
+import { readTokenState, writeConsume } from '@/services/tokens/tokenLedger';
 
 export async function POST(req: NextRequest) {
   try {
@@ -53,31 +54,20 @@ export async function POST(req: NextRequest) {
 
     // Atomically check & deduct coins, add transaction log, and increment credits
     await adminDb.runTransaction(async (t) => {
-      const companyDoc = await t.get(companyRef);
-      if (!companyDoc.exists) {
-        throw new Error('COMPANY_NOT_FOUND');
-      }
-
-      const currentCoins = companyDoc.data()?.ai_token_balance ?? 0;
-      if (currentCoins < requiredCoins) {
+      const tokenState = await readTokenState(t, adminDb, user_company_code);
+      if (tokenState.balance < requiredCoins) {
         throw new Error('INSUFFICIENT_COINS');
       }
 
       t.update(companyRef, {
-        ai_token_balance: FieldValue.increment(-requiredCoins),
         journal_extension_credits: FieldValue.increment(count),
       });
 
-      const coinLogRef = adminDb.collection('CoinTransactions').doc();
-      t.set(coinLogRef, {
-        // eslint-disable-next-line no-restricted-syntax -- CoinTransactions 문서의 기존 스키마 키(AiCoinHistorySection.tsx가 읽음), 변경 시 별도 데이터 마이그레이션 필요
-        companyCode: user_company_code,
-        amount: -requiredCoins,
+      writeConsume(t, adminDb, tokenState, {
+        amount: requiredCoins,
         type: 'JOURNAL_EXTENSION',
-        status: 'COMPLETED',
         description: `전표 보관연장권 ${count}건 구매`,
         uid: authResult.uid,
-        created_at: FieldValue.serverTimestamp(),
       });
     });
 
@@ -88,9 +78,9 @@ export async function POST(req: NextRequest) {
     });
   } catch (error: any) {
     console.error('Journal extend API error:', error);
-    if (error.message === 'INSUFFICIENT_COINS') {
+    if (error.code === 'INSUFFICIENT_TOKENS' || error.message === 'INSUFFICIENT_COINS') {
       return NextResponse.json({ error: '보관 기한 연장을 위한 잔여 코인이 부족합니다. (100코인 필요)' }, { status: 402 });
     }
-    return NextResponse.json({ error: error.message || '서버 오류' }, { status: 500 });
+    return NextResponse.json({ error: '서버 오류' }, { status: 500 });
   }
 }

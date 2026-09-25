@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { getGeminiKeys } from '@/lib/geminiKeys';
 import { verifyUser } from '@/lib/api-auth';
-import { addAiUsageLog } from '@/lib/ai/aiUsageLog';
+import { consumeTokens } from '@/services/tokens/tokenLedger';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { streamText, tool } from 'ai';
 import { z } from 'zod';
@@ -57,26 +57,19 @@ export async function POST(req: NextRequest) {
     const hasFinanceAccess = ['대표', '이사', '부장', '회계'].includes(userRank) || ['ADMIN', 'MANAGER'].includes(userRole.toUpperCase());
 
     // 3. 토큰 차감 (선불제 방식)
-    const compRef = db.collection('Companies').doc(company_code);
-    let proceed = false;
-    await db.runTransaction(async (transaction) => {
-      const compSnap = await transaction.get(compRef);
-      if (compSnap.exists) {
-        const currentTokens = compSnap.data()?.ai_token_balance ?? 10000;
-        if (currentTokens >= 10) {
-          transaction.update(compRef, { ai_token_balance: currentTokens - 10 });
-          addAiUsageLog(transaction, compRef, {
-            feature: 'ai_advanced',
-            tokens: 10,
-            uid: authResult.uid,
-          });
-          proceed = true;
-        }
+    try {
+      await consumeTokens(db, company_code, {
+        amount: 10,
+        type: 'AI_ADVANCED',
+        description: '고급 AI 어시스턴트 분석',
+        uid: authResult.uid,
+        usage: { feature: 'ai_advanced' },
+      });
+    } catch (tokenErr: any) {
+      if (tokenErr.code === 'INSUFFICIENT_TOKENS' || tokenErr.code === 'COMPANY_NOT_FOUND') {
+        return NextResponse.json({ error: 'AI 토큰 잔액이 부족합니다. (10토큰 필요)' }, { status: 402 });
       }
-    });
-
-    if (!proceed) {
-      return NextResponse.json({ error: 'AI 토큰 잔액이 부족합니다. (10토큰 필요)' }, { status: 402 });
+      throw tokenErr;
     }
 
     // 4. Vercel AI SDK 스트리밍

@@ -1,7 +1,7 @@
 import { NextResponse, NextRequest } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
-import { FieldValue } from 'firebase-admin/firestore';
+import { readTokenState, writeConsume } from '@/services/tokens/tokenLedger';
 
 export async function POST(req: NextRequest) {
   try {
@@ -23,20 +23,13 @@ export async function POST(req: NextRequest) {
     const settingsRef = db.collection('SystemSettings').doc('PricingConfig');
     
     const result = await db.runTransaction(async (transaction) => {
-      // 1. 읽기 작업
-      const companyDoc = await transaction.get(companyRef);
+      // 1. 읽기 작업 (설정 문서 get 은 readTokenState 전에)
       const settingsDoc = await transaction.get(settingsRef);
-
-      if (!companyDoc.exists) {
-        throw new Error('회사 정보를 찾을 수 없습니다.');
-      }
-
-      const companyData = companyDoc.data() || {};
       const settingsData = settingsDoc.exists ? settingsDoc.data() : null;
-      
-      const currentCoins = companyData.ai_coins || 0;
-      // 기본 비용 100 코인 (어드민 설정에서 오버라이드 가능)
       const subscriptionCost = settingsData?.auditLogSubscriptionCost || 100;
+
+      const tokenState = await readTokenState(transaction, db, cc);
+      const currentCoins = tokenState.balance;
 
       // 2. 코인 잔액 체크
       if (currentCoins < subscriptionCost) {
@@ -44,6 +37,7 @@ export async function POST(req: NextRequest) {
       }
 
       // 3. 만료일 계산
+      const companyData = tokenState.companyData || {};
       const now = new Date();
       let currentExpiry = companyData.audit_logs_expiry?.toDate ? companyData.audit_logs_expiry.toDate() : null;
       
@@ -56,24 +50,15 @@ export async function POST(req: NextRequest) {
       newExpiry.setDate(newExpiry.getDate() + 30);
 
       // 4. 쓰기 작업 (원자적)
-      // 4-1. 회사 코인 차감 및 구독 기간 갱신
       transaction.update(companyRef, {
-        ai_coins: FieldValue.increment(-subscriptionCost),
-        audit_logs_expiry: newExpiry
+        audit_logs_expiry: newExpiry,
       });
 
-      // 4-2. 코인 사용 내역 기록
-      const transactionRef = db.collection('CoinTransactions').doc();
-      transaction.set(transactionRef, {
-        // eslint-disable-next-line no-restricted-syntax -- CoinTransactions 컬렉션의 기존 Firestore 필드명 companyCode
-        companyCode: cc,
-        amount: -subscriptionCost,
+      writeConsume(transaction, db, tokenState, {
+        amount: subscriptionCost,
         type: 'AUDIT_LOG_SUBSCRIPTION',
         description: '보안 감사 로그 30일 구독',
-        status: 'COMPLETED',
-        // eslint-disable-next-line no-restricted-syntax -- CoinTransactions 컬렉션의 기존 Firestore 필드명 createdAt
-        createdAt: FieldValue.serverTimestamp(),
-        uid: uid
+        uid: uid,
       });
 
       return { success: true, newExpiry, deducted: subscriptionCost };
@@ -84,9 +69,9 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error('Audit log subscribe error:', error);
     // 잔액 부족 등 클라이언트 에러는 400
-    if (error.message.includes('AI 코인이 부족')) {
-      return NextResponse.json({ error: error.message }, { status: 400 });
+    if (error.message?.includes('AI 코인이 부족') || error.code === 'INSUFFICIENT_TOKENS') {
+      return NextResponse.json({ error: error.message || 'AI 코인이 부족합니다.' }, { status: 400 });
     }
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: '서버 오류가 발생했습니다.' }, { status: 500 });
   }
 }

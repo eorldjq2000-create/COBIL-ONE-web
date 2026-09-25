@@ -3,9 +3,9 @@ import { NextRequest, NextResponse } from "next/server"
 import { GoogleGenerativeAI } from "@google/generative-ai"
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { FieldValue } from 'firebase-admin/firestore';
 import { getGeminiKeys } from '@/lib/geminiKeys';
-import { addAiUsageLog } from '@/lib/ai/aiUsageLog';
+import { getBalanceForPrecheck } from '@/services/tokens/tokenPrecheck';
+import { consumeTokens } from '@/services/tokens/tokenLedger';
 
 import { Redis } from '@upstash/redis';
 
@@ -26,8 +26,7 @@ export async function POST(req: NextRequest) {
 
     // 1. 최상단 사전 검사 (ai_token_balance >= 10)
     if (company_code) {
-      const compDoc = await adminDb.collection("Companies").doc(company_code).get();
-      const currentTokens = compDoc.data()?.ai_token_balance ?? 10000;
+      const currentTokens = await getBalanceForPrecheck(adminDb, company_code);
       if (currentTokens < 10) {
         return NextResponse.json({ 
           error: "AI 잔여 토큰이 부족합니다. (최소 10 Tokens 필요) 결제 및 구독 관리 페이지에서 AI 토큰을 충전해 주세요." 
@@ -90,16 +89,12 @@ export async function POST(req: NextRequest) {
     // 2. 요약 성공 시에만 atomic 10 토큰 차감 및 사용 기록
     if (company_code) {
       try {
-        const compRef = adminDb.collection("Companies").doc(company_code);
-        await adminDb.runTransaction(async (t) => {
-          t.update(compRef, {
-            ai_token_balance: FieldValue.increment(-10)
-          });
-          addAiUsageLog(t, compRef, {
-            feature: 'summarize',
-            tokens: 10,
-            uid: authResult.uid || '',
-          });
+        await consumeTokens(adminDb, company_code, {
+          amount: 10,
+          type: 'AI_SUMMARY',
+          description: 'AI 회의록 및 텍스트 요약',
+          uid: authResult.uid || '',
+          usage: { feature: 'summarize' },
         });
       } catch (deductErr) {
         console.warn("[Summarize API] Failed to update ai_token_balance:", deductErr);

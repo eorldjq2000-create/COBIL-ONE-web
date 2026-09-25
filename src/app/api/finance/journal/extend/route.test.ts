@@ -107,13 +107,16 @@ describe('/api/finance/journal/extend', () => {
     const setMock = vi.fn();
     const runTransaction = vi.fn(async (cb) => {
       const transaction = {
-        get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ ai_token_balance: 500 }) }),
+        get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ ai_token_balance: 500 }), docs: [] }),
         update: updateMock,
         set: setMock,
       };
       return await cb(transaction);
     });
-    const docMock = vi.fn(() => ({ id: 'new-coin-tx-id' }));
+    const docMock = vi.fn(() => ({
+      id: 'new-coin-tx-id',
+      collection: vi.fn(() => ({ where: vi.fn(() => ({})), doc: vi.fn(() => ({ id: 'new-coin-tx-id' })) })),
+    }));
     mocks.getAdminDb.mockReturnValue({ collection: vi.fn(() => ({ doc: docMock })), runTransaction });
 
     const res = await POST(postReq({ count: 1 }));
@@ -123,10 +126,11 @@ describe('/api/finance/journal/extend', () => {
     expect(json.deductedCoins).toBe(100);
     expect(updateMock).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({
-        ai_token_balance: { _increment: -100 },
-        journal_extension_credits: { _increment: 1 },
-      })
+      expect.objectContaining({ journal_extension_credits: { _increment: 1 } })
+    );
+    expect(updateMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ ai_token_balance: 400 })
     );
     expect(setMock).toHaveBeenCalled();
   });
@@ -144,18 +148,29 @@ describe('/api/finance/journal/extend', () => {
     const updateMock = vi.fn();
     const runTransaction = vi.fn(async (cb) => {
       const transaction = {
-        get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ ai_token_balance: 1000 }) }),
+        get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ ai_token_balance: 1000 }), docs: [] }),
         update: updateMock,
         set: vi.fn(),
       };
       return await cb(transaction);
     });
-    mocks.getAdminDb.mockReturnValue({ collection: vi.fn(() => ({ doc: vi.fn(() => ({})) })), runTransaction });
+    const docMock = vi.fn(() => ({
+      collection: vi.fn(() => ({ where: vi.fn(() => ({})), doc: vi.fn(() => ({})) })),
+    }));
+    mocks.getAdminDb.mockReturnValue({ collection: vi.fn(() => ({ doc: docMock })), runTransaction });
 
     const res = await POST(postReq({ count: 10 }));
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json.success).toBe(true);
     expect(json.deductedCoins).toBe(900);
+    expect(updateMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ journal_extension_credits: { _increment: 10 } })
+    );
+    expect(updateMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ ai_token_balance: 100 })
+    );
   });
 });
