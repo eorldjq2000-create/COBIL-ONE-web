@@ -17,7 +17,19 @@ export async function createApprovalRequest(
 ) {
   const db = getAdminDb();
 
-  const targetCollection = payload.is_enterprise_auto
+  if (payload.doc_type === '지출결의서') {
+    const rawAmount = payload.amount;
+    const numAmount = typeof rawAmount === 'number' ? rawAmount : Number(rawAmount);
+    if (rawAmount === null || rawAmount === undefined || rawAmount === '' || typeof rawAmount === 'boolean' || isNaN(numAmount) || !Number.isInteger(numAmount) || numAmount <= 0) {
+      const err: any = new Error('지출결의서는 1원 이상의 양의 정수 금액이어야 합니다.');
+      err.status = 400;
+      throw err;
+    }
+  }
+
+  const isEnterpriseAuto = payload.doc_type === '지출결의서' ? false : Boolean(payload.is_enterprise_auto);
+
+  const targetCollection = isEnterpriseAuto
     ? 'Workflow_Docs'
     : payload.doc_type === '휴가신청서'
     ? 'LeaveRequests'
@@ -25,17 +37,9 @@ export async function createApprovalRequest(
 
   const idempotencyKey = payload.idempotency_key;
   if (idempotencyKey) {
-    const existingSnap = await db
-      .collection('Companies')
-      .doc(company_code)
-      .collection(targetCollection)
-      .where('idempotency_key', '==', idempotencyKey)
-      .limit(1)
-      .get();
-
+    const existingSnap = await db.collection('Companies').doc(company_code).collection(targetCollection).where('idempotency_key', '==', idempotencyKey).limit(1).get();
     if (!existingSnap.empty) {
-      const existingDoc = existingSnap.docs[0];
-      return { id: existingDoc.id, isDuplicate: true };
+      return { id: existingSnap.docs[0].id, isDuplicate: true };
     }
   }
 
@@ -63,17 +67,11 @@ export async function createApprovalRequest(
   }
 
   // 결재선이 비어있거나 없는 경우 1인 회사 / 단독 결재 지원 (대표 자동 채움, 기안자 본인이 대표면 단순 결재 유지)
-  if ((!payload.approval_line || payload.approval_line.length === 0) && !payload.is_enterprise_auto && payload.doc_type !== '휴가신청서') {
-    const ceoSnap = await db.collection('Users')
-      .where('company_code', '==', company_code)
-      .where('rank', '==', '대표')
-      .limit(1).get();
+  if ((!payload.approval_line || payload.approval_line.length === 0) && !isEnterpriseAuto && payload.doc_type !== '휴가신청서') {
+    const ceoSnap = await db.collection('Users').where('company_code', '==', company_code).where('rank', '==', '대표').limit(1).get();
     let ceo = ceoSnap.docs[0];
     if (!ceo) {
-      const masterSnap = await db.collection('Users')
-        .where('company_code', '==', company_code)
-        .where('role', '==', 'master')
-        .limit(1).get();
+      const masterSnap = await db.collection('Users').where('company_code', '==', company_code).where('role', '==', 'master').limit(1).get();
       ceo = masterSnap.docs[0];
     }
     if (ceo && ceo.id !== requesterUid) {
@@ -147,7 +145,7 @@ export async function createApprovalRequest(
       approval_line: Array.isArray(payload.approval_line) ? payload.approval_line : [],
       idempotency_key: idempotencyKey || null,
       account_code: sanitizedAccountCode,
-      is_enterprise_auto: Boolean(payload.is_enterprise_auto),
+      is_enterprise_auto: isEnterpriseAuto,
       // 화면/기존 클라이언트(useApprovalFormSubmit, approvalActions 등)가 보내는 필드들
       attached_file_url: payload.attached_file_url || null,
       requester_stamp_url: payload.requester_stamp_url || null,
@@ -179,7 +177,7 @@ export async function createApprovalRequest(
       ...allowedData,
       requester_uid: requesterUid, // 서버 강제 덮어쓰기
       uid: requesterUid,           // 대상자(휴가 등)도 신청자 본인으로 서버 강제 덮어쓰기
-      status: payload.is_enterprise_auto ? 'IN_PROGRESS' : 'PENDING', // 서버 강제 덮어쓰기
+      status: isEnterpriseAuto ? 'IN_PROGRESS' : 'PENDING', // 서버 강제 덮어쓰기
       current_step_index: 0,       // 서버 강제 덮어쓰기
       pending_since: nowIso,       // 서버 시각으로 강제 덮어쓰기
       created_at: FieldValue.serverTimestamp(), // 서버 강제 덮어쓰기

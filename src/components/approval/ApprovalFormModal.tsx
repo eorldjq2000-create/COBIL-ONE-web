@@ -38,6 +38,8 @@ export default function ApprovalFormModal({
   const {
     docType,
     setDocType,
+    accountCode,
+    setAccountCode,
     title,
     setTitle,
     content,
@@ -139,6 +141,9 @@ export default function ApprovalFormModal({
               setContent={setContent}
               fileAttachmentUrl={fileAttachmentUrl}
               setFileAttachmentUrl={setFileAttachmentUrl}
+              docType={docType}
+              accountCode={accountCode}
+              setAccountCode={setAccountCode}
             />
           )}
 

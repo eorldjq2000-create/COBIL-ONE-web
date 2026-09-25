@@ -79,10 +79,10 @@ describe('POST /api/finance/cards/claim', () => {
     expect(mocks.createApprovalRequest).not.toHaveBeenCalled();
   });
 
-  it('취소된 거래(cancel_status: CANCELLED) 409 반환 및 쓰기 0회', async () => {
+  it.each(['CANCELLED', 'REJECTED'])('%s 거래 409 반환 및 쓰기 0회', async (cancelStatus) => {
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user-owner', userData: { company_code: 'COMP-A' } });
-    const updateMock = setupTxDbMock({ uid: 'user-owner', amount: 50000, cancel_status: 'CANCELLED', claimStatus: 'APPROVAL_NEEDED' });
-    const res = await POST(createRequest({ card_transaction_id: 'tx-cancelled' }));
+    const updateMock = setupTxDbMock({ uid: 'user-owner', amount: 50000, cancel_status: cancelStatus, claimStatus: 'APPROVAL_NEEDED' });
+    const res = await POST(createRequest({ card_transaction_id: `tx-${cancelStatus}` }));
     expect(res.status).toBe(409);
     expect(updateMock).not.toHaveBeenCalled();
     expect(mocks.createApprovalRequest).not.toHaveBeenCalled();
@@ -109,29 +109,14 @@ describe('POST /api/finance/cards/claim', () => {
   it('정상 청구: 트랜잭션 CLAIMING 선점 후 기안 1건 생성 및 거래 문서 APPROVAL_PENDING 갱신', async () => {
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user-owner', userData: { company_code: 'COMP-A' } });
     mocks.createApprovalRequest.mockResolvedValue({ id: 'appr-new-123' });
-    const txData = {
-      uid: 'user-owner', card_no: '9401-1234-5678-4321', merchant_name: '알파문구',
-      amount: 45000, cancel_amount: 5000, approved_at: '2026-09-25 14:30:00',
-      account_code: '830', claimStatus: 'APPROVAL_NEEDED',
-    };
+    const txData = { uid: 'user-owner', card_no: '9401-1234-5678-4321', merchant_name: '알파문구', amount: 45000, cancel_amount: 5000, approved_at: '2026-09-25 14:30:00', account_code: '830', claimStatus: 'APPROVAL_NEEDED' };
     const updateMock = setupTxDbMock(txData);
-
     const res = await POST(createRequest({ card_transaction_id: 'tx-success-1' }));
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.success).toBe(true);
     expect(body.approval_id).toBe('appr-new-123');
-
-    expect(mocks.createApprovalRequest).toHaveBeenCalledWith(
-      'COMP-A',
-      expect.objectContaining({
-        doc_type: '지출결의서', title: '[법인카드] 알파문구', amount: 40000,
-        content: expect.stringContaining('알파문구'), account_code: '830',
-        idempotency_key: 'card-claim-tx-success-1',
-      }),
-      'user-owner',
-      { cardTransactionId: 'tx-success-1' }
-    );
+    expect(mocks.createApprovalRequest).toHaveBeenCalledWith('COMP-A', expect.objectContaining({ doc_type: '지출결의서', title: '[법인카드] 알파문구', amount: 40000, content: expect.stringContaining('알파문구'), account_code: '830', idempotency_key: 'card-claim-tx-success-1-0', date: '2026-09-25' }), 'user-owner', { cardTransactionId: 'tx-success-1' });
     expect(updateMock).toHaveBeenNthCalledWith(1, expect.objectContaining({ claimStatus: 'CLAIMING' }));
     expect(updateMock).toHaveBeenNthCalledWith(2, expect.objectContaining({ claimStatus: 'APPROVAL_PENDING', approval_doc_id: 'appr-new-123' }));
   });
@@ -139,24 +124,7 @@ describe('POST /api/finance/cards/claim', () => {
   it('동시 청구 2건(트랜잭션 목, 두 번째는 CLAIMING 을 봄) → 기안 1건·두 번째 409', async () => {
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user-owner', userData: { company_code: 'COMP-A' } });
     mocks.createApprovalRequest.mockResolvedValue({ id: 'appr-concurrent-first' });
-
-    let currentTx = { uid: 'user-owner', merchant_name: '카페', amount: 10000, claimStatus: 'APPROVAL_NEEDED' };
-    const txRefMock = {
-      get: vi.fn().mockImplementation(() => Promise.resolve({ exists: true, data: () => currentTx })),
-      update: vi.fn().mockImplementation((updates: any) => {
-        currentTx = { ...currentTx, ...updates };
-        return Promise.resolve();
-      }),
-    };
-
-    mocks.getAdminDb.mockReturnValue({
-      runTransaction: vi.fn().mockImplementation(async (cb: (t: any) => Promise<any>) => cb({
-        get: vi.fn().mockImplementation(async () => txRefMock.get()),
-        update: vi.fn().mockImplementation((ref: any, updates: any) => txRefMock.update(updates)),
-      })),
-      collection: vi.fn(() => ({ doc: vi.fn(() => ({ collection: vi.fn(() => ({ doc: vi.fn(() => txRefMock) })) })) })),
-    });
-
+    setupTxDbMock({ uid: 'user-owner', merchant_name: '카페', amount: 10000, claimStatus: 'APPROVAL_NEEDED' });
     const res1 = await POST(createRequest({ card_transaction_id: 'tx-concurrent' }));
     expect(res1.status).toBe(200);
     expect(mocks.createApprovalRequest).toHaveBeenCalledTimes(1);
@@ -177,5 +145,40 @@ describe('POST /api/finance/cards/claim', () => {
     expect(res.status).toBe(500);
     expect(updateMock).toHaveBeenNthCalledWith(1, expect.objectContaining({ claimStatus: 'CLAIMING' }));
     expect(updateMock).toHaveBeenNthCalledWith(2, expect.objectContaining({ claimStatus: 'APPROVAL_NEEDED' }));
+  });
+
+  it('account_code 없는 거래는 가맹점 분류(classifyMerchant)로 8xx 계정 추론', async () => {
+    mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user-owner', userData: { company_code: 'COMP-A' } });
+    mocks.createApprovalRequest.mockResolvedValue({ id: 'appr-classified-1' });
+    const txData = {
+      uid: 'user-owner', card_no: '9401-1234-5678-4321', merchant_name: '스타벅스 강남점',
+      amount: 12000, approved_at: '2026-09-25 09:00:00',
+      claimStatus: 'APPROVAL_NEEDED',
+    };
+    setupTxDbMock(txData);
+
+    const res = await POST(createRequest({ card_transaction_id: 'tx-classified' }));
+    expect(res.status).toBe(200);
+    expect(mocks.createApprovalRequest).toHaveBeenCalledWith(
+      'COMP-A',
+      expect.objectContaining({
+        account_code: '811', idempotency_key: 'card-claim-tx-classified-0', date: '2026-09-25',
+      }),
+      'user-owner', { cardTransactionId: 'tx-classified' }
+    );
+  });
+
+  it('H2 재청구: 반려 후 재청구(claim_attempt: 1) 시 새 idempotency_key로 새 기안 생성·거래 APPROVAL_PENDING·새 approval_doc_id 갱신', async () => {
+    mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user-owner', userData: { company_code: 'COMP-A' } });
+    mocks.createApprovalRequest.mockResolvedValue({ id: 'appr-new-attempt-2' });
+    const txData = { uid: 'user-owner', card_no: '9401-1234-5678-4321', merchant_name: '알파문구', amount: 45000, approved_at: '2026-09-25 14:30:00', account_code: '830', claimStatus: 'APPROVAL_NEEDED', claim_attempt: 1 };
+    const updateMock = setupTxDbMock(txData);
+
+    const res = await POST(createRequest({ card_transaction_id: 'tx-reclaim-1' }));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.approval_id).toBe('appr-new-attempt-2');
+    expect(mocks.createApprovalRequest).toHaveBeenCalledWith('COMP-A', expect.objectContaining({ idempotency_key: 'card-claim-tx-reclaim-1-1' }), 'user-owner', { cardTransactionId: 'tx-reclaim-1' });
+    expect(updateMock).toHaveBeenNthCalledWith(2, expect.objectContaining({ claimStatus: 'APPROVAL_PENDING', approval_doc_id: 'appr-new-attempt-2' }));
   });
 });

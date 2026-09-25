@@ -13,6 +13,23 @@ interface UseApprovalFormSubmitProps {
   idempotencyKey: string;
 }
 
+export function buildGeneralApprovalPayload(params: {
+  idempotencyKey?: string; docType: string; title: string; content: string;
+  amount: string; accountCode: string; isEnterpriseAuto: boolean;
+  fileAttachmentUrl?: string; appUser?: any;
+}) {
+  return {
+    idempotency_key: params.idempotencyKey || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : 'temp-id'),
+    doc_type: params.docType, title: params.title, content: params.content,
+    amount: params.amount ? Number(params.amount) : null,
+    account_code: params.docType === '지출결의서' ? (params.accountCode || null) : null,
+    is_enterprise_auto: params.docType === '지출결의서' ? false : params.isEnterpriseAuto,
+    attached_file_url: params.fileAttachmentUrl || null, leave_type: null,
+    start_date: '', end_date: '', reason: '',
+    requester_stamp_url: params.appUser?.stamp_url || null
+  };
+}
+
 export function useApprovalFormSubmit({
   appUser,
   onSubmit,
@@ -50,17 +67,9 @@ export function useApprovalFormSubmit({
   }, []);
 
   const resetForm = () => {
-    setDocType('기안서');
-    setAccountCode('');
-    setTitle('');
-    setContent('');
-    setAmount('');
-    setFileAttachmentUrl('');
-    setLeaveType('ANNUAL_DAY');
-    setStartDate('');
-    setEndDate('');
-    setReason('');
-    setLeaveHours('1');
+    setDocType('기안서'); setAccountCode(''); setTitle(''); setContent('');
+    setAmount(''); setFileAttachmentUrl(''); setLeaveType('ANNUAL_DAY');
+    setStartDate(''); setEndDate(''); setReason(''); setLeaveHours('1');
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -127,21 +136,19 @@ export function useApprovalFormSubmit({
           }
         }
 
-        await onSubmit({
-          idempotency_key: idempotencyKey || crypto.randomUUID(),
-          doc_type: docType,
+        const payload = buildGeneralApprovalPayload({
+          idempotencyKey,
+          docType,
           title,
           content,
-          amount: amount ? Number(amount) : null,
-          account_code: docType === '지출결의서' ? (accountCode || null) : null,
-          is_enterprise_auto: isEnterpriseAuto,
-          attached_file_url: fileAttachmentUrl || null,
-          leave_type: null,
-          start_date: '',
-          end_date: '',
-          reason: '',
-          requester_stamp_url: appUser?.stamp_url || null
-        }, approvalLine);
+          amount,
+          accountCode,
+          isEnterpriseAuto,
+          fileAttachmentUrl,
+          appUser
+        });
+
+        await onSubmit(payload, approvalLine);
       }
       onClose();
       resetForm();

@@ -5,61 +5,35 @@ import { FieldValue } from "firebase-admin/firestore";
 import { checkWritePermission } from "@/utils/permissions";
 import { createApprovalRequest } from "@/services/approval/approvalCreation";
 import { apiError } from "@/lib/apiErrorResponse";
+import { classifyMerchant } from "@/lib/cardClassifier";
 
 export async function POST(request: NextRequest) {
   try {
     const authResult = await verifyUser(request);
     if (authResult.status !== 200 || !authResult.uid || !authResult.userData?.company_code) {
-      return NextResponse.json(
-        { error: authResult.error || "Unauthorized" },
-        { status: authResult.status || 401 }
-      );
+      return NextResponse.json({ error: authResult.error || "Unauthorized" }, { status: authResult.status || 401 });
     }
-
     const { uid, userData } = authResult;
     const company_code = userData.company_code;
 
     const body = await request.json().catch(() => ({}));
     const { card_transaction_id } = body;
-
     if (!card_transaction_id || typeof card_transaction_id !== 'string') {
-      return NextResponse.json(
-        { error: "card_transaction_id가 필요합니다." },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "card_transaction_id가 필요합니다." }, { status: 400 });
     }
 
     const db = getAdminDb();
-    const txRef = db
-      .collection("Companies")
-      .doc(company_code)
-      .collection("CardTransactions")
-      .doc(card_transaction_id);
-
-    // 권한 사전 검증 (소유자가 아닌 경우 canWriteFinance 여부 확인)
+    const txRef = db.collection("Companies").doc(company_code).collection("CardTransactions").doc(card_transaction_id);
     const isMasterOrAdmin = userData.role === 'master' || userData.role === 'admin';
-    const canWrite =
-      isMasterOrAdmin ||
-      (await checkWritePermission(uid, company_code, "canWriteFinance", db));
+    const canWrite = isMasterOrAdmin || (await checkWritePermission(uid, company_code, "canWriteFinance", db));
 
-    // 트랜잭션으로 거래 검증 및 CLAIMING 선점
-    let txInfo: {
-      merchantName: string;
-      approvedAt: string;
-      cardLast4: string;
-      finalAmount: number;
-      accountCode: string | null;
-    };
+    const throwErr = (message: string, status: number) => { const err: any = new Error(message); err.status = status; throw err; };
+    let txInfo: { merchantName: string; approvedAt: string; cardLast4: string; finalAmount: number; accountCode: string | null; claimAttempt: number; usageDate: string | null };
 
     try {
       txInfo = await db.runTransaction(async (transaction) => {
         const txSnap = await transaction.get(txRef);
-        if (!txSnap.exists) {
-          const err: any = new Error("해당 카드 거래 내역을 찾을 수 없습니다.");
-          err.status = 404;
-          throw err;
-        }
-
+        if (!txSnap.exists) throwErr("해당 카드 거래 내역을 찾을 수 없습니다.", 404);
         const txData = txSnap.data() || {};
 
         // 거래 소유자 확인 (문서의 uid / owner / requester_uid 필드가 호출자이거나, canWriteFinance 권한자)
@@ -74,9 +48,9 @@ export async function POST(request: NextRequest) {
           throw err;
         }
 
-        // 취소된 거래는 409
-        if (txData.cancel_status === 'CANCELLED') {
-          const err: any = new Error("취소된 카드 거래는 지출결의서를 기안할 수 없습니다.");
+        // 취소 또는 거절된 거래는 409
+        if (txData.cancel_status === 'CANCELLED' || txData.cancel_status === 'REJECTED') {
+          const err: any = new Error("취소 또는 거절된 카드 거래는 지출결의서를 기안할 수 없습니다.");
           err.status = 409;
           throw err;
         }
@@ -115,7 +89,7 @@ export async function POST(request: NextRequest) {
         const merchantName = txData.merchant_name || '일반 가맹점';
         const approvedAt = txData.approved_at || '-';
 
-        // 거래의 account_code가 8xx 비용 계정이면 전달
+        // M3 카드 계정: 거래의 account_code가 8xx면 그것, 아니면 classifyMerchant(가맹점).code — 8xx가 아니면 null
         let accountCode: string | null = null;
         if (txData.account_code) {
           const codeStr = String(txData.account_code);
@@ -123,6 +97,19 @@ export async function POST(request: NextRequest) {
             accountCode = codeStr;
           }
         }
+        if (!accountCode && merchantName) {
+          const classified = classifyMerchant(merchantName);
+          if (classified?.code && String(classified.code).startsWith('8')) {
+            accountCode = String(classified.code);
+          }
+        }
+
+        const claimAttempt = Number(txData.claim_attempt) || 0;
+
+        // M4: 카드 사용일(YYYY-MM-DD, 거래의 승인일시에서) 추출
+        const approvedAtStr = String(txData.approved_at || '');
+        const dateMatch = approvedAtStr.match(/^\d{4}-\d{2}-\d{2}/);
+        const usageDate = dateMatch ? dateMatch[0] : (approvedAtStr.length >= 10 ? approvedAtStr.slice(0, 10) : null);
 
         return {
           merchantName,
@@ -130,6 +117,8 @@ export async function POST(request: NextRequest) {
           cardLast4,
           finalAmount,
           accountCode,
+          claimAttempt,
+          usageDate,
         };
       });
     } catch (txErr: any) {
@@ -144,7 +133,7 @@ export async function POST(request: NextRequest) {
 
     const title = `[법인카드] ${txInfo.merchantName}`;
     const content = `승인일시: ${txInfo.approvedAt}\n카드번호(끝 4자리): ${txInfo.cardLast4}\n가맹점: ${txInfo.merchantName}`;
-    const idempotencyKey = `card-claim-${card_transaction_id}`;
+    const idempotencyKey = `card-claim-${card_transaction_id}-${txInfo.claimAttempt || 0}`;
 
     let result: { id: string };
     try {
@@ -158,6 +147,7 @@ export async function POST(request: NextRequest) {
           content,
           account_code: txInfo.accountCode,
           idempotency_key: idempotencyKey,
+          date: txInfo.usageDate,
         },
         uid,
         { cardTransactionId: card_transaction_id }

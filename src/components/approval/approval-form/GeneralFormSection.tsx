@@ -82,19 +82,21 @@ export function GeneralFormSection({
         />
       )}
 
-      {/* 금액 기반 자동 전결선 적용 옵션 */}
-      <div className="p-3 bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800/40 rounded-xl flex items-center gap-2">
-        <input
-          type="checkbox"
-          id="isEnterpriseAuto"
-          checked={isEnterpriseAuto}
-          onChange={e => setIsEnterpriseAuto(e.target.checked)}
-          className="w-4 h-4 text-purple-600 rounded focus:ring-purple-500"
-        />
-        <label htmlFor="isEnterpriseAuto" className="text-xs font-bold text-purple-900 dark:text-purple-300 cursor-pointer">
-          {t('금액 기반 엔터프라이즈 자동 전결선(팀장~대표이사) 적용')}
-        </label>
-      </div>
+      {/* 금액 기반 자동 전결선 적용 옵션: 지출결의서일 때는 숨김 */}
+      {!isExpenseDoc && (
+        <div className="p-3 bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800/40 rounded-xl flex items-center gap-2">
+          <input
+            type="checkbox"
+            id="isEnterpriseAuto"
+            checked={isEnterpriseAuto}
+            onChange={e => setIsEnterpriseAuto(e.target.checked)}
+            className="w-4 h-4 text-purple-600 rounded focus:ring-purple-500"
+          />
+          <label htmlFor="isEnterpriseAuto" className="text-xs font-bold text-purple-900 dark:text-purple-300 cursor-pointer">
+            {t('금액 기반 엔터프라이즈 자동 전결선(팀장~대표이사) 적용')}
+          </label>
+        </div>
+      )}
 
       <div>
         <label htmlFor="generalformsection-textarea-3" className="text-xs text-gray-400 font-bold block mb-1">{t('기안 상세 내용')}</label>

@@ -37,6 +37,7 @@ export async function processCardFallback({
   }
 
   let parsedCount = 0;
+  let skippedCount = 0;
   let batch = db.batch();
   let opCount = 0;
   let committedCount = 0;
@@ -45,6 +46,24 @@ export async function processCardFallback({
   for (const row of jsonRows) {
     const parsed = parseCardExcelRow(row);
     if (parsed) {
+      // CODEF로 이미 등록된 거래(legacy_hash == 이 행의 hash) 확인
+      const txCol = db
+        .collection('Companies')
+        .doc(userCompanyCode)
+        .collection('CardTransactions');
+
+      if (typeof txCol?.where === 'function') {
+        const existingSnap = await txCol
+          .where('legacy_hash', '==', parsed.hash)
+          .limit(1)
+          .get();
+
+        if (!existingSnap?.empty) {
+          skippedCount++;
+          continue;
+        }
+      }
+
       const cardDocRef = db.collection('Companies').doc(userCompanyCode).collection('CardTransactions').doc(parsed.hash);
       batch.set(cardDocRef, {
         card_no: parsed.card_no,
@@ -82,7 +101,7 @@ export async function processCardFallback({
     }
   }
 
-  if (opCount % BATCH_CHUNK_SIZE !== 0) {
+  if (opCount > 0 && opCount % BATCH_CHUNK_SIZE !== 0) {
     try {
       await batch.commit();
       committedBatches++;
@@ -97,7 +116,13 @@ export async function processCardFallback({
     }
   }
 
-  if (parsedCount === 0) {
+  if (parsedCount === 0 && skippedCount === 0) {
     throw new Error(`PARSE_EMPTY: [${fileName}] 파싱 가능한 카드 거래 데이터가 없습니다. 파일 형식을 확인해주세요.`);
   }
+
+  return {
+    parsedCount,
+    committedCount,
+    skippedCount,
+  };
 }

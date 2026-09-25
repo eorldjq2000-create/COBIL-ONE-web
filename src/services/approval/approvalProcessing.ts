@@ -319,6 +319,7 @@ export async function processApprovalRequest(
           const cardTxRef = db.collection('Companies').doc(company_code).collection('CardTransactions').doc(data.card_transaction_id);
           t.set(cardTxRef, {
             claimStatus: 'APPROVAL_NEEDED',
+            claim_attempt: FieldValue.increment(1),
             updated_at: FieldValue.serverTimestamp()
           }, { merge: true });
         }
@@ -361,6 +362,7 @@ export async function processApprovalRequest(
         const cardTxRef = db.collection('Companies').doc(company_code).collection('CardTransactions').doc(data.card_transaction_id);
         t.set(cardTxRef, {
           claimStatus: 'APPROVAL_NEEDED',
+          claim_attempt: FieldValue.increment(1),
           updated_at: FieldValue.serverTimestamp()
         }, { merge: true });
       }

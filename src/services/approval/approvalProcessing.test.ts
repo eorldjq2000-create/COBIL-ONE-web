@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
 vi.mock('firebase-admin/firestore', () => ({
-  FieldValue: { serverTimestamp: vi.fn(() => 'server-timestamp'), arrayUnion: vi.fn((val) => val) },
+  FieldValue: { serverTimestamp: vi.fn(() => 'server-timestamp'), arrayUnion: vi.fn((v) => v), increment: vi.fn((v) => v) },
 }));
 vi.mock('./approvalAuth', () => ({ resolveApproverAuth: mocks.resolveApproverAuth }));
 
@@ -191,7 +191,7 @@ describe('services/approval/approvalProcessing', () => {
       const res2 = await processApprovalRequest('COMP-A', 'Approvals', 'doc-card-2', 'ceo-uid', 'REJECTED', '반려사유');
       expect(res2.success).toBe(true);
       const rejectCall = mockTx2.set.mock.calls.find((c: any[]) => c[0]._type === 'CardTransactions' && c[0].docId === 'card-tx-777');
-      expect(rejectCall![1]).toMatchObject({ claimStatus: 'APPROVAL_NEEDED' });
+      expect(rejectCall![1]).toMatchObject({ claimStatus: 'APPROVAL_NEEDED', claim_attempt: 1 });
     });
   });
 });

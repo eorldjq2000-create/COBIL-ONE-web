@@ -125,7 +125,11 @@ export function mapCodefApprovalRow(
   const legacy_hash = generateLegacyHash(approved_at, amount, merchant_name);
   const id = generateCodefDocId(organization, resCardNo, resApprovalNo, resUsedDate, resUsedTime);
   const cancel_status = mapCancelStatus(row.resCancelYN);
-  const cancel_amount = !isNaN(Number(row.resCancelAmount)) ? Number(row.resCancelAmount) : 0;
+  const rawCancelStr = row.resCancelAmount !== undefined && row.resCancelAmount !== null
+    ? String(row.resCancelAmount).replace(/,/g, '').trim()
+    : '';
+  const parsedCancel = rawCancelStr !== '' ? Number(rawCancelStr) : 0;
+  const cancel_amount = !isNaN(parsedCancel) ? parsedCancel : 0;
 
   return {
     id,

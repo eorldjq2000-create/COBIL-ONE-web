@@ -86,6 +86,21 @@ describe('codefCardMapper unit tests', () => {
     expect(mapCancelStatus('2')).toBe('PARTIAL');
     expect(mapCancelStatus('3')).toBe('REJECTED');
 
+    // M4: cancel_amount parses comma and whitespace strings into numbers accurately ("1,000" -> 1000)
+    const cancelCommaRow = {
+      resCardNo: '9411-****-****-1234',
+      resApprovalNo: '77665544',
+      resUsedDate: '20260915',
+      resUsedTime: '120000',
+      resMemberStoreName: '부분취소매장',
+      resUsedAmount: '10,000',
+      resCancelYN: '2',
+      resCancelAmount: ' 1,000 ',
+    };
+    const mappedCancelComma = mapCodefApprovalRow(cancelCommaRow, '0301', 'user_123');
+    expect(mappedCancelComma?.cancel_status).toBe('PARTIAL');
+    expect(mappedCancelComma?.cancel_amount).toBe(1000);
+
     // Invalid amount parsing -> null
     const invalidAmountRow = {
       resCardNo: '9411-****-****-1234',

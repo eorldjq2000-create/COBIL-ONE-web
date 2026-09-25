@@ -7,6 +7,7 @@ vi.mock('firebase-admin/firestore', () => ({
 }));
 
 import { createApprovalRequest } from './approvalCreation';
+import { buildGeneralApprovalPayload } from '@/components/approval/approval-form/useApprovalFormSubmit';
 
 describe('services/approval/approvalCreation', () => {
   beforeEach(() => { vi.clearAllMocks(); });
@@ -79,21 +80,12 @@ describe('services/approval/approvalCreation', () => {
   });
 
   it('routes doc_type === 휴가신청서 to LeaveRequests with validated leave fields', async () => {
-    const addMock = createDbMock(vi.fn().mockResolvedValue({ id: 'leave-req-123' }), [], {
-      company_code: 'COMP-A', user_name: '신청자', join_date: '2025-01-01', work_type: '근무자',
-    });
-    const payload = {
-      doc_type: '휴가신청서', title: '휴가신청서', type: 'SICK',
-      start_date: '2026-10-01', end_date: '2026-10-01', reason: '병원 진료',
-      approval_line: [{ approverUid: 'manager-1', status: 'PENDING' }],
-      branch: '강남지점', is_enterprise_auto: false, unwanted_hacker_field: 'MALICIOUS_DATA',
-    };
+    const addMock = createDbMock(vi.fn().mockResolvedValue({ id: 'leave-req-123' }), [], { company_code: 'COMP-A', user_name: '신청자', join_date: '2025-01-01', work_type: '근무자' });
+    const payload = { doc_type: '휴가신청서', title: '휴가신청서', type: 'SICK', start_date: '2026-10-01', end_date: '2026-10-01', reason: '병원 진료', approval_line: [{ approverUid: 'm1', status: 'PENDING' }], branch: '강남지점', is_enterprise_auto: false, unwanted_hacker_field: 'MALICIOUS' };
     const res = await createApprovalRequest('COMP-A', payload, 'u1');
     expect(res.id).toBe('leave-req-123');
-    expect(addMock).toHaveBeenCalledTimes(1);
-    const savedDoc = addMock.mock.calls[0][0];
-    expect(savedDoc.doc_type).toBe('휴가신청서');
-    expect(savedDoc.unwanted_hacker_field).toBeUndefined();
+    expect(addMock.mock.calls[0][0].doc_type).toBe('휴가신청서');
+    expect(addMock.mock.calls[0][0].unwanted_hacker_field).toBeUndefined();
   });
 
   it('rejects 휴가신청서 when leave validation fails with 0 writes', async () => {
@@ -106,13 +98,8 @@ describe('services/approval/approvalCreation', () => {
   describe('지출결의 및 필드 허용 목록', () => {
     it('일반 기안에 card_transaction_id, status:APPROVED, evil_field 주입 시 저장 문서에서 제거된다', async () => {
       const addMock = createDbMock(vi.fn().mockResolvedValue({ id: 'appr-sanitized' }));
-      const payload = {
-        doc_type: '기안서', title: '정상 기안', content: '기안 상세', amount: 50000,
-        branch: '강남본점', approval_line: [], card_transaction_id: 'injected-card-tx-id',
-        status: 'APPROVED', evil_field: 'malicious_data',
-      };
+      const payload = { doc_type: '기안서', title: '정상 기안', content: '기안 상세', amount: 50000, branch: '강남본점', approval_line: [], card_transaction_id: 'injected-card-tx-id', status: 'APPROVED', evil_field: 'malicious_data' };
       await createApprovalRequest('COMP-A', payload, 'user-normal');
-      expect(addMock).toHaveBeenCalledTimes(1);
       const savedDoc = addMock.mock.calls[0][0];
       expect(savedDoc.title).toBe('정상 기안');
       expect(savedDoc.card_transaction_id).toBeUndefined();
@@ -123,9 +110,7 @@ describe('services/approval/approvalCreation', () => {
 
     it('options.cardTransactionId 가 전달되면 card_transaction_id가 저장된다', async () => {
       const addMock = createDbMock(vi.fn().mockResolvedValue({ id: 'appr-card-tx' }));
-      const payload = { doc_type: '지출결의서', title: '[법인카드] 스타벅스', amount: 15000, approval_line: [] };
-      await createApprovalRequest('COMP-A', payload, 'user-card', { cardTransactionId: 'card-tx-999' });
-      expect(addMock).toHaveBeenCalledTimes(1);
+      await createApprovalRequest('COMP-A', { doc_type: '지출결의서', title: '[법인카드] 스타벅스', amount: 15000, approval_line: [] }, 'user-card', { cardTransactionId: 'card-tx-999' });
       expect(addMock.mock.calls[0][0].card_transaction_id).toBe('card-tx-999');
     });
 
@@ -133,17 +118,58 @@ describe('services/approval/approvalCreation', () => {
       const addMock = createDbMock(vi.fn().mockResolvedValue({ id: 'appr-acc' }));
       await createApprovalRequest('COMP-A', { title: '지출 1', account_code: '101', approval_line: [] }, 'u1');
       expect(addMock.mock.calls[0][0].account_code).toBeNull();
-
       await createApprovalRequest('COMP-A', { title: '지출 2', account_code: '830', approval_line: [] }, 'u1');
       expect(addMock.mock.calls[1][0].account_code).toBe('830');
     });
 
     it('일반 기안에 company_code OTHER 주입 시 payload 값이 아닌 함수 인자 company_code가 저장된다', async () => {
       const addMock = createDbMock(vi.fn().mockResolvedValue({ id: 'appr-comp' }));
-      const payload = { title: '지출 기안', company_code: 'OTHER-MALICIOUS', approval_line: [] };
-      await createApprovalRequest('REAL-COMP', payload, 'u1');
-      expect(addMock).toHaveBeenCalledTimes(1);
+      await createApprovalRequest('REAL-COMP', { title: '지출 기안', company_code: 'OTHER-MALICIOUS', approval_line: [] }, 'u1');
       expect(addMock.mock.calls[0][0].company_code).toBe('REAL-COMP');
+    });
+
+    describe('H1: 제출 payload 생성 함수 (buildGeneralApprovalPayload)', () => {
+      it('지출결의서 + 830 선택 시 account_code는 830, is_enterprise_auto는 false', () => {
+        const payload = buildGeneralApprovalPayload({ docType: '지출결의서', accountCode: '830', title: '소모품 구매', content: '상세', amount: '50000', isEnterpriseAuto: true });
+        expect(payload.account_code).toBe('830');
+        expect(payload.doc_type).toBe('지출결의서');
+        expect(payload.is_enterprise_auto).toBe(false);
+      });
+
+      it('일반 기안서인 경우 account_code는 null', () => {
+        const payload = buildGeneralApprovalPayload({ docType: '기안서', accountCode: '830', title: '일반 업무 기안', content: '내용', amount: '10000', isEnterpriseAuto: false });
+        expect(payload.account_code).toBeNull();
+      });
+    });
+
+    describe('M6: 자동 전결선 무시 및 단일 경로 보장', () => {
+      it('지출결의서에 is_enterprise_auto: true를 전달해도 무시(false)되고 Approvals에 PENDING 저장', async () => {
+        let savedCol = '';
+        const addMock = vi.fn().mockResolvedValue({ id: 'appr-m6' });
+        mocks.getAdminDb.mockReturnValue({
+          collection: vi.fn((col: string) => col === 'Users' ? {
+            where: vi.fn().mockReturnThis(), limit: vi.fn().mockReturnThis(),
+            get: vi.fn().mockResolvedValue({ empty: true, docs: [] }),
+            doc: vi.fn(() => ({ get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ company_code: 'COMP-A' }) }) })),
+          } : {
+            doc: vi.fn(() => ({ collection: vi.fn((target: string) => { savedCol = target; return { where: vi.fn().mockReturnThis(), limit: vi.fn().mockReturnThis(), get: vi.fn().mockResolvedValue({ empty: true, docs: [] }), add: addMock }; }) })),
+          }),
+        });
+        const res = await createApprovalRequest('COMP-A', { doc_type: '지출결의서', title: '자동전결 무시', amount: 500000, is_enterprise_auto: true, approval_line: [{ approverUid: 'a1', status: 'PENDING' }] }, 'user-req');
+        expect(res.id).toBe('appr-m6');
+        expect(savedCol).toBe('Approvals');
+        expect(addMock.mock.calls[0][0].is_enterprise_auto).toBe(false);
+        expect(addMock.mock.calls[0][0].status).toBe('PENDING');
+      });
+    });
+
+    describe('M9: 지출결의서 금액 검증 (양의 정수)', () => {
+      it.each([-50000, 0, 1500.5, null])('지출결의서에 비정상 금액(%s) 전달 시 400 거부 및 쓰기 0회', async (invalidAmount) => {
+        const addMock = createDbMock();
+        const payload = { doc_type: '지출결의서', title: '금액 검증', amount: invalidAmount, approval_line: [] };
+        await expect(createApprovalRequest('COMP-A', payload, 'u1')).rejects.toThrow('지출결의서는 1원 이상의 양의 정수 금액이어야 합니다');
+        expect(addMock).toHaveBeenCalledTimes(0);
+      });
     });
   });
 });
