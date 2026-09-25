@@ -3,8 +3,7 @@ import { NextResponse, NextRequest } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { FieldValue } from 'firebase-admin/firestore';
-import { hasPermission } from '@/utils/permissions';
-import { AppUser } from '@/contexts/AuthContext';
+import { checkWritePermission } from '@/utils/permissions';
 
 // GET: 부서별 연간/월간 통합 예산 현황 조회 (실시간 롤링 합산 적용)
 export async function GET(req: NextRequest) {
@@ -75,54 +74,57 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
 
     const { type, department, year, amount, reason, ref_id } = body;
-    
-    // 유저 권한 검증 (Users 컬렉션에서 데이터 패치)
-    const userDoc = await db.collection('Users').doc(uid).get();
-    const serverUser = userDoc.data() as AppUser | undefined;
-    
-    // 회사 기본 권한 설정 패치 (옵션, 기본값 4)
-    const companyDoc = await db.collection('Companies').doc(cc).get();
-    const defaultWriteRank = companyDoc.data()?.permissionSettings?.defaultWriteRankLevel ?? 4;
-    
-    if (type === 'ALLOCATION') {
-      // 권한 검증: 재무 모듈 쓰기 권한이 있어야 예산 할당 가능
-      if (!hasPermission(serverUser, 'canWriteFinance', defaultWriteRank)) {
-        return NextResponse.json({ error: 'Permission denied. You do not have write access to Finance module.' }, { status: 403 });
-      }
 
+    if (type !== 'ALLOCATION' && type !== 'EXPENSE') {
+      return NextResponse.json({ error: 'Invalid type' }, { status: 400 });
+    }
+
+    const canWrite = await checkWritePermission(uid, cc, 'canWriteFinance', db);
+    if (!canWrite) {
+      return NextResponse.json(
+        { error: 'Permission denied. You do not have write access to Finance module.' },
+        { status: 403 }
+      );
+    }
+
+    if (typeof amount !== 'number' || !Number.isInteger(amount) || amount <= 0) {
+      return NextResponse.json({ error: 'Invalid amount: must be a positive integer' }, { status: 400 });
+    }
+
+    if (typeof department !== 'string' || department.trim().length < 1 || department.length > 50) {
+      return NextResponse.json({ error: 'Invalid department: must be between 1 and 50 characters' }, { status: 400 });
+    }
+
+    if (typeof year !== 'string' || !/^\d{4}$/.test(year)) {
+      return NextResponse.json({ error: 'Invalid year: must be a 4-digit numeric string' }, { status: 400 });
+    }
+
+    if (type === 'ALLOCATION') {
       // 관리자의 부서 예산 할당
       const allocRef = db.collection('Companies').doc(cc).collection('Budgets').doc();
       await allocRef.set({
         department,
-        year: year || new Date().getFullYear().toString(),
-        total_allocated: Number(amount),
+        year,
+        total_allocated: amount,
         spent: 0,
         created_at: FieldValue.serverTimestamp(),
-        created_by: uid
+        created_by: uid,
       });
       return NextResponse.json({ success: true, id: allocRef.id });
-      
-    } else if (type === 'EXPENSE') {
-      // 권한 검증: 재무 모듈 쓰기 권한이 있어야 예산 지출 트랜잭션 추가 가능
-      if (!hasPermission(serverUser, 'canWriteFinance', defaultWriteRank)) {
-        return NextResponse.json({ error: 'Permission denied. You do not have write access to Finance module.' }, { status: 403 });
-      }
-
+    } else {
       // 기안 상신 등에 의한 지출 트랜잭션 (Append-only)
       const txRef = db.collection('Companies').doc(cc).collection('BudgetTransactions').doc();
       await txRef.set({
         department,
-        year: year || new Date().getFullYear().toString(),
-        amount: Number(amount), // 양수: 지출
+        year,
+        amount, // 양수: 지출
         reason: reason || '',
         ref_id: ref_id || '', // 연관된 기안 문서 ID 등
         created_at: FieldValue.serverTimestamp(),
-        created_by: uid
+        created_by: uid,
       });
       return NextResponse.json({ success: true, id: txRef.id });
     }
-
-    return NextResponse.json({ error: 'Invalid type' }, { status: 400 });
   } catch (error: any) {
     return apiError(error);
   }
