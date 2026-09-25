@@ -4,6 +4,7 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { calculateSeverancePay } from '@/lib/hr/laborComplianceEngine';
 import { verifyTokenWithMfa } from '@/lib/api-auth';
 import { toKstDateString } from '@/lib/kst';
+import { FieldValue } from 'firebase-admin/firestore';
 
 export const dynamic = 'force-dynamic';
 
@@ -122,15 +123,35 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '퇴직충당금 전표 설정 권한이 없습니다.' }, { status: 403 });
     }
 
-    const body = await req.json();
+    const idempotencyKey = req.headers.get("Idempotency-Key") || req.headers.get("idempotency-key");
+    if (!idempotencyKey || !/^[A-Za-z0-9-]{8,64}$/.test(idempotencyKey)) {
+      return NextResponse.json({ error: "유효한 Idempotency-Key 헤더(영숫자·하이픈 8~64자)가 필요합니다." }, { status: 400 });
+    }
+
+    const body = await req.json().catch(() => ({}));
     const { provision_amount, description = '기말 퇴직급여충당부채 자동 설정 전표' } = body;
 
-    const amount = Math.max(0, Number(provision_amount || 0));
-    if (amount <= 0) return NextResponse.json({ error: '충당부채 금액은 0보다 커야 합니다.' }, { status: 400 });
+    // provision_amount 검증: 양의 정수 필수
+    if (provision_amount === undefined || typeof provision_amount !== 'number' || !Number.isInteger(provision_amount) || provision_amount <= 0) {
+      return NextResponse.json({ error: '충당부채 금액은 양의 정수여야 합니다.' }, { status: 400 });
+    }
 
     const companyRef = adminDb.collection('Companies').doc(company_code);
+    const idempotencyRef = companyRef.collection("System_Idempotency_Logs").doc(idempotencyKey);
+
+    const existingIdemp = await idempotencyRef.get();
+    if (existingIdemp.exists) {
+      const data = existingIdemp.data();
+      return NextResponse.json({
+        success: true,
+        journal_entry_id: data?.journal_entry_id,
+        provision_amount: data?.amount,
+        idempotent: true,
+      }, { status: 200 });
+    }
+
     const entryRef = companyRef.collection('JournalEntries').doc();
-    const roundedAmount = Math.round(amount);
+    const roundedAmount = provision_amount;
 
     await entryRef.set({
       type: 'MANUAL',
@@ -154,7 +175,15 @@ export async function POST(req: NextRequest) {
       status: 'DRAFT',
       source: 'SEVERANCE_PROVISION',
       created_by: uid,
-      created_at: new Date().toISOString(),
+      created_at: FieldValue.serverTimestamp(),
+    });
+
+    await idempotencyRef.set({
+      key: idempotencyKey,
+      journal_entry_id: entryRef.id,
+      amount: roundedAmount,
+      created_at: FieldValue.serverTimestamp(),
+      created_by: uid,
     });
 
     return NextResponse.json({ success: true, journal_entry_id: entryRef.id, provision_amount: roundedAmount });

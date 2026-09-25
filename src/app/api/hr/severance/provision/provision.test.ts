@@ -89,9 +89,37 @@ describe('HR Severance Provision API Routes (/api/hr/severance/provision)', () =
   it('POST: 대표자 정상 설정 → 200 성공 및 JournalEntries 1회 작성', async () => {
     mocks.verifyTokenWithMfa.mockResolvedValue({ uid: 'ceo-1', userData: { company_code: 'COMP-A', role: 'master', rank: '대표' }, status: 200 });
     const setMock = vi.fn();
-    mocks.adminDb.collection.mockReturnValue({ doc: vi.fn(() => ({ collection: vi.fn(() => ({ doc: vi.fn(() => ({ id: 'entry-123', set: setMock })) })) })) });
+    mocks.adminDb.collection.mockImplementation((col: string) => {
+      if (col === 'Companies') {
+        return {
+          doc: vi.fn(() => ({
+            collection: vi.fn((subCol: string) => {
+              if (subCol === 'JournalEntries') {
+                return { doc: vi.fn(() => ({ id: 'entry-123', set: setMock })) };
+              }
+              if (subCol === 'System_Idempotency_Logs') {
+                return {
+                  doc: vi.fn(() => ({
+                    id: 'idemp-1',
+                    get: vi.fn(async () => ({ exists: false })),
+                    set: vi.fn(),
+                  })),
+                };
+              }
+              return { doc: vi.fn(() => ({ id: 'misc', set: vi.fn(), get: vi.fn(async () => ({ exists: false })) })) };
+            }),
+          })),
+        };
+      }
+      return { doc: vi.fn(() => ({ collection: vi.fn(() => ({ doc: vi.fn(() => ({ id: 'entry-123', set: setMock })) })) })) };
+    });
     const req = new NextRequest('http://localhost:3000/api/hr/severance/provision', {
-      method: 'POST', headers: { Authorization: 'Bearer test-token' }, body: JSON.stringify({ provision_amount: 5000000 }),
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer test-token',
+        'Idempotency-Key': 'key-provision-valid-01',
+      },
+      body: JSON.stringify({ provision_amount: 5000000 }),
     });
     const res = await POST(req);
     expect(res.status).toBe(200);
@@ -106,6 +134,19 @@ describe('HR Severance Provision API Routes (/api/hr/severance/provision)', () =
         expect.objectContaining({ account_code: '295', debit: 0, credit: 5000000 }),
       ],
     }));
+  });
+
+  it('POST: Idempotency-Key 헤더 없음 → 400', async () => {
+    mocks.verifyTokenWithMfa.mockResolvedValue({ uid: 'ceo-1', userData: { company_code: 'COMP-A', role: 'master', rank: '대표' }, status: 200 });
+    const req = new NextRequest('http://localhost:3000/api/hr/severance/provision', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer test-token' },
+      body: JSON.stringify({ provision_amount: 5000000 }),
+    });
+    const res = await POST(req);
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error).toContain('Idempotency-Key');
   });
 
   it('GET: 입사일(join_date) 없는 직원은 계산에서 건너뛰고 missing_join_date_staff 목록으로 반환 (오늘로 대체 금지)', async () => {

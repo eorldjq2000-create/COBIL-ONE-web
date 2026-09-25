@@ -3,44 +3,35 @@ import { NextRequest } from 'next/server';
 
 const mocks = vi.hoisted(() => ({
   verifyTokenWithMfa: vi.fn(),
-  mockDb: {
-    collection: vi.fn(),
-  },
-  mockCompanyDoc: {
-    collection: vi.fn(),
-  },
-  mockEntryDoc: {
-    id: 'entry_sev_123',
-    set: vi.fn(),
-  },
+  mockDb: { collection: vi.fn() },
+  mockCompanyDoc: { collection: vi.fn() },
+  mockEntryDoc: { id: 'entry_sev_123', set: vi.fn() },
 }));
 
-vi.mock('@/lib/api-auth', () => ({
-  verifyTokenWithMfa: mocks.verifyTokenWithMfa,
-}));
-vi.mock('@/lib/firebaseAdmin', () => ({
-  adminDb: mocks.mockDb,
+vi.mock('@/lib/api-auth', () => ({ verifyTokenWithMfa: mocks.verifyTokenWithMfa }));
+vi.mock('@/lib/firebaseAdmin', () => ({ adminDb: mocks.mockDb }));
+vi.mock('firebase-admin/firestore', () => ({
+  FieldValue: { serverTimestamp: vi.fn(() => 'server-timestamp') },
 }));
 
 import { POST } from './route';
 
 describe('POST /api/hr/severance/provision', () => {
+  let idempotencyMap: Map<string, any>;
+
   beforeEach(() => {
     vi.clearAllMocks();
-
-    mocks.mockDb.collection.mockImplementation((collName: string) => {
-      if (collName === 'Companies') {
+    idempotencyMap = new Map();
+    mocks.mockDb.collection.mockImplementation((c: string) => c === 'Companies' ? { doc: vi.fn(() => mocks.mockCompanyDoc) } : {});
+    mocks.mockCompanyDoc.collection.mockImplementation((c: string) => {
+      if (c === 'JournalEntries') return { doc: vi.fn(() => mocks.mockEntryDoc) };
+      if (c === 'System_Idempotency_Logs') {
         return {
-          doc: vi.fn(() => mocks.mockCompanyDoc),
-        };
-      }
-      return {};
-    });
-
-    mocks.mockCompanyDoc.collection.mockImplementation((collName: string) => {
-      if (collName === 'JournalEntries') {
-        return {
-          doc: vi.fn(() => mocks.mockEntryDoc),
+          doc: vi.fn((id: string) => ({
+            id,
+            get: vi.fn(async () => ({ exists: idempotencyMap.has(id), data: () => idempotencyMap.get(id) })),
+            set: vi.fn(async (d: any) => { idempotencyMap.set(id, d); }),
+          })),
         };
       }
       return {};
@@ -59,6 +50,7 @@ describe('POST /api/hr/severance/provision', () => {
 
     const req = new NextRequest('http://localhost:3000/api/hr/severance/provision', {
       method: 'POST',
+      headers: { 'Idempotency-Key': 'key-sev-normal-01' },
       body: JSON.stringify({
         provision_amount: 15000000,
         description: '2026년 기말 퇴직급여충당부채 설정',
@@ -79,6 +71,7 @@ describe('POST /api/hr/severance/provision', () => {
     expect(savedData.status).toBe('DRAFT');
     expect(savedData.source).toBe('SEVERANCE_PROVISION');
     expect(savedData.total_amount).toBe(15000000);
+    expect(savedData.created_at).toBe('server-timestamp');
 
     // 차변 806, 대변 295 차대 일치
     expect(savedData.lines).toHaveLength(2);
@@ -112,6 +105,7 @@ describe('POST /api/hr/severance/provision', () => {
 
     const req = new NextRequest('http://localhost:3000/api/hr/severance/provision', {
       method: 'POST',
+      headers: { 'Idempotency-Key': 'key-sev-zero-01' },
       body: JSON.stringify({
         provision_amount: 0,
       }),
@@ -119,6 +113,77 @@ describe('POST /api/hr/severance/provision', () => {
 
     const res = await POST(req);
     expect(res.status).toBe(400);
+    expect(mocks.mockEntryDoc.set).not.toHaveBeenCalled();
+  });
+
+  it('Idempotency-Key 누락 또는 규격 불일치 시 400 반환 및 쓰기 0회', async () => {
+    mocks.verifyTokenWithMfa.mockResolvedValue({ uid: 'user_master', userData: { company_code: 'COMP_001', role: 'master' } });
+
+    // 헤더 누락
+    const resMissing = await POST(new NextRequest('http://localhost:3000/api/hr/severance/provision', {
+      method: 'POST', body: JSON.stringify({ provision_amount: 5000000 }),
+    }));
+    expect(resMissing.status).toBe(400);
+    expect((await resMissing.json()).error).toContain('Idempotency-Key');
+
+    // 8자 미만 (규격 위반)
+    const resShort = await POST(new NextRequest('http://localhost:3000/api/hr/severance/provision', {
+      method: 'POST', headers: { 'Idempotency-Key': 'short' }, body: JSON.stringify({ provision_amount: 5000000 }),
+    }));
+    expect(resShort.status).toBe(400);
+    expect((await resShort.json()).error).toContain('Idempotency-Key');
+    expect(mocks.mockEntryDoc.set).not.toHaveBeenCalled();
+  });
+
+  it('동일 Idempotency-Key 재요청 시 기존 전표 id 반환 및 새 전표 작성 0회', async () => {
+    mocks.verifyTokenWithMfa.mockResolvedValue({ uid: 'user_master', userData: { company_code: 'COMP_001', role: 'master', rank: '대표' } });
+
+    // 1차 요청
+    const req1 = new NextRequest('http://localhost:3000/api/hr/severance/provision', {
+      method: 'POST',
+      headers: { 'Idempotency-Key': 'key-idemp-sev-repeat-01' },
+      body: JSON.stringify({ provision_amount: 8000000 }),
+    });
+    const res1 = await POST(req1);
+    expect(res1.status).toBe(200);
+    const body1 = await res1.json();
+    expect(body1.success).toBe(true);
+    expect(body1.journal_entry_id).toBe('entry_sev_123');
+    expect(mocks.mockEntryDoc.set).toHaveBeenCalledTimes(1);
+
+    // 2차 재요청 (동일 멱등키)
+    const req2 = new NextRequest('http://localhost:3000/api/hr/severance/provision', {
+      method: 'POST',
+      headers: { 'Idempotency-Key': 'key-idemp-sev-repeat-01' },
+      body: JSON.stringify({ provision_amount: 8000000 }),
+    });
+    const res2 = await POST(req2);
+    expect(res2.status).toBe(200);
+    const body2 = await res2.json();
+    expect(body2.success).toBe(true);
+    expect(body2.journal_entry_id).toBe('entry_sev_123');
+    expect(body2.idempotent).toBe(true);
+    expect(body2.provision_amount).toBe(8000000);
+    // 추가 전표 작성 호출 없어야 함 (여전히 1회 유지)
+    expect(mocks.mockEntryDoc.set).toHaveBeenCalledTimes(1);
+  });
+
+  it('금액이 음수, 소수점 또는 문자열일 때 400 반환 및 쓰기 0회', async () => {
+    mocks.verifyTokenWithMfa.mockResolvedValue({
+      uid: 'user_master',
+      userData: { company_code: 'COMP_001', role: 'master' },
+    });
+
+    for (const invalidAmount of [-1000, 1000.5, '5000000', null, undefined]) {
+      const req = new NextRequest('http://localhost:3000/api/hr/severance/provision', {
+        method: 'POST',
+        headers: { 'Idempotency-Key': 'key-invalid-amount-test' },
+        body: JSON.stringify({ provision_amount: invalidAmount }),
+      });
+      const res = await POST(req);
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toContain('양의 정수');
+    }
     expect(mocks.mockEntryDoc.set).not.toHaveBeenCalled();
   });
 });

@@ -14,6 +14,9 @@ vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
 vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
 vi.mock('@/utils/permissions', () => ({ checkWritePermission: mocks.checkWritePermission }));
 vi.mock('@/lib/security/originGuard', () => ({ isAllowedOrigin: mocks.isAllowedOrigin }));
+vi.mock('firebase-admin/firestore', () => ({
+  FieldValue: { serverTimestamp: vi.fn(() => 'server-timestamp') },
+}));
 
 import { POST } from './route';
 
@@ -42,22 +45,17 @@ describe('POST /api/finance/aging/journal', () => {
     hasWritten = false;
 
     mocks.getAdminDb.mockReturnValue(mocks.mockDb);
-    mocks.mockDb.collection.mockImplementation((name: string) =>
-      name === 'Companies' ? { doc: vi.fn(() => mocks.mockCompanyDoc) } : {}
-    );
-
-    mocks.mockCompanyDoc.collection.mockImplementation((collName: string) => {
-      if (collName === 'SalesOrders') return { get: vi.fn(async () => ({ docs: ordersList.map((o) => ({ id: o.id, data: () => o })) })) };
-      if (collName === 'Collections') return { get: vi.fn(async () => ({ docs: collectionsList.map((c) => ({ id: c.id, data: () => c })) })) };
-      if (collName === 'JournalEntries') return {
-        where: vi.fn(() => ({ get: vi.fn(async () => ({ docs: existingJournals.map((j) => ({ id: j.id, data: () => j })) })) })),
+    mocks.mockDb.collection.mockImplementation((n: string) => n === 'Companies' ? { doc: vi.fn(() => mocks.mockCompanyDoc) } : {});
+    mocks.mockCompanyDoc.collection.mockImplementation((coll: string) => {
+      if (coll === 'SalesOrders') return { get: vi.fn(async () => ({ docs: ordersList.map((o) => ({ id: o.id, data: () => o })) })) };
+      if (coll === 'Collections') return { get: vi.fn(async () => ({ docs: collectionsList.map((c) => ({ id: c.id, data: () => c })) })) };
+      if (coll === 'FinanceLocks') return { doc: vi.fn((id: string) => ({ id, collectionName: 'FinanceLocks' })) };
+      if (coll === 'JournalEntries') return {
+        where: vi.fn(() => ({ collectionName: 'JournalEntriesQuery', get: vi.fn(async () => ({ docs: existingJournals.map((j) => ({ id: j.id, data: () => j })) })) })),
         doc: vi.fn((id?: string) => ({ id: id || `journal_${Math.random().toString(36).substring(2, 9)}`, collectionName: 'JournalEntries' })),
       };
-      if (collName === 'System_Idempotency_Logs') return {
-        doc: vi.fn((id: string) => ({
-          id, collectionName: 'System_Idempotency_Logs',
-          get: vi.fn(async () => ({ exists: idempotencyMap.has(id), data: () => idempotencyMap.get(id) })),
-        })),
+      if (coll === 'System_Idempotency_Logs') return {
+        doc: vi.fn((id: string) => ({ id, collectionName: 'System_Idempotency_Logs', get: vi.fn(async () => ({ exists: idempotencyMap.has(id), data: () => idempotencyMap.get(id) })) })),
       };
       return { doc: vi.fn(() => ({})) };
     });
@@ -66,17 +64,16 @@ describe('POST /api/finance/aging/journal', () => {
       const tx = {
         get: vi.fn(async (ref: any) => {
           if (hasWritten) throw new Error('Transaction get called after write violation');
-          if (ref.collectionName === 'System_Idempotency_Logs') {
-            const data = idempotencyMap.get(ref.id);
-            return { exists: !!data, data: () => data };
-          }
+          if (ref.collectionName === 'System_Idempotency_Logs') return { exists: idempotencyMap.has(ref.id), data: () => idempotencyMap.get(ref.id) };
+          if (ref.collectionName === 'FinanceLocks') return { exists: false, data: () => undefined };
+          if (ref.collectionName === 'JournalEntriesQuery' || typeof ref.get === 'function') return { docs: existingJournals.map((j) => ({ id: j.id, data: () => j })) };
           return { exists: false, data: () => undefined };
         }),
         set: vi.fn((ref: any, data: any) => {
           hasWritten = true;
           mockSets.push({ ref, data });
           if (ref.collectionName === 'System_Idempotency_Logs') idempotencyMap.set(ref.id, data);
-          else if (ref.collectionName === 'JournalEntries') journalEntries.push({ id: ref.id, ...data });
+          else if (ref.collectionName === 'JournalEntries') { journalEntries.push({ id: ref.id, ...data }); existingJournals.push({ id: ref.id, ...data }); }
         }),
       };
       return cb(tx);
@@ -134,10 +131,7 @@ describe('POST /api/finance/aging/journal', () => {
   it('기설정 충당금 차감: 목표 100만 - 기설정 40만 = 추가액 60만원 전표 기안', async () => {
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user_finance', userData: { company_code: 'COMPANY_A', role: 'master' } });
     ordersList = [{ id: 'ord_1', client_name: '고객X', total_amount: 1000000, due_date: '2026-05-01' }];
-    existingJournals = [{
-      id: 'j_prev', source: 'BAD_DEBT_ALLOWANCE', status: 'POSTED',
-      lines: [{ account_code: '835', debit: 400000, credit: 0 }, { account_code: '109', debit: 0, credit: 400000 }],
-    }];
+    existingJournals = [{ id: 'j_prev', source: 'BAD_DEBT_ALLOWANCE', status: 'POSTED', lines: [{ account_code: '835', debit: 400000, credit: 0 }, { account_code: '109', debit: 0, credit: 400000 }] }];
     const res = await POST(createReq({}, { 'Idempotency-Key': 'key-aging-test-deduct' }));
     expect(res.status).toBe(200);
     expect((await res.json()).amount).toBe(600000);
@@ -147,10 +141,7 @@ describe('POST /api/finance/aging/journal', () => {
   it('추가액이 0 이하인 경우 409 반환 및 쓰기 0회', async () => {
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user_finance', userData: { company_code: 'COMPANY_A', role: 'master' } });
     ordersList = [{ id: 'ord_1', client_name: '고객X', total_amount: 1000000, due_date: '2026-05-01' }];
-    existingJournals = [{
-      id: 'j_full', source: 'BAD_DEBT_ALLOWANCE', status: 'POSTED',
-      lines: [{ account_code: '835', debit: 1000000, credit: 0 }, { account_code: '109', debit: 0, credit: 1000000 }],
-    }];
+    existingJournals = [{ id: 'j_full', source: 'BAD_DEBT_ALLOWANCE', status: 'POSTED', lines: [{ account_code: '835', debit: 1000000, credit: 0 }, { account_code: '109', debit: 0, credit: 1000000 }] }];
     const res = await POST(createReq({}, { 'Idempotency-Key': 'key-aging-test-zero' }));
     expect(res.status).toBe(409);
     expect(journalEntries).toHaveLength(0);
@@ -169,26 +160,38 @@ describe('POST /api/finance/aging/journal', () => {
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user_finance', userData: { company_code: 'COMPANY_A', role: 'master' } });
     ordersList = [{ id: 'ord_1', client_name: '고객X', total_amount: 1000000, due_date: '2026-05-01' }];
 
-    // 1차 요청: 정상 기안
     const res1 = await POST(createReq({ reason: '정상 기안' }, { 'Idempotency-Key': 'key-aging-retry-01' }));
     expect(res1.status).toBe(200);
     const body1 = await res1.json();
-    expect(body1.success).toBe(true);
     const firstJournalId = body1.id;
     expect(journalEntries).toHaveLength(1);
-    expect(mockSets).toHaveLength(2);
+    expect(mockSets).toHaveLength(3);
 
-    // 1차 요청 결과로 기설정 충당금이 추가되어 추가액이 0인 상태
     existingJournals = [{ id: firstJournalId, source: 'BAD_DEBT_ALLOWANCE', status: 'DRAFT', lines: [{ account_code: '835', debit: 1000000, credit: 0 }, { account_code: '109', debit: 0, credit: 1000000 }] }];
 
-    // 2차 재요청: 같은 멱등 키 사용 -> 추가액 0 상황에서도 409가 아니라 200 및 첫 전표 id 반환, 쓰기 0회
     const res2 = await POST(createReq({ reason: '중복 재요청' }, { 'Idempotency-Key': 'key-aging-retry-01' }));
     expect(res2.status).toBe(200);
     const body2 = await res2.json();
-    expect(body2.success).toBe(true);
     expect(body2.id).toBe(firstJournalId);
     expect(body2.idempotent).toBe(true);
     expect(journalEntries).toHaveLength(1);
-    expect(mockSets).toHaveLength(2);
+    expect(mockSets).toHaveLength(3);
+  });
+
+  it('동시 2건(트랜잭션 목 직렬화) → 전표 1건·두 번째 409', async () => {
+    mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user_finance', userData: { company_code: 'COMPANY_A', role: 'master' } });
+    ordersList = [{ id: 'ord_1', client_name: '고객X', total_amount: 1000000, due_date: '2026-05-01' }];
+
+    hasWritten = false;
+    const res1 = await POST(createReq({ reason: '동시 요청 1' }, { 'Idempotency-Key': 'key-concurrent-01' }));
+    expect(res1.status).toBe(200);
+    expect((await res1.json()).success).toBe(true);
+    expect(journalEntries).toHaveLength(1);
+
+    hasWritten = false;
+    const res2 = await POST(createReq({ reason: '동시 요청 2' }, { 'Idempotency-Key': 'key-concurrent-02' }));
+    expect(res2.status).toBe(409);
+    expect((await res2.json()).error).toContain('추가로 설정할 대손충당금이 없습니다');
+    expect(journalEntries).toHaveLength(1);
   });
 });

@@ -40,7 +40,8 @@ export function calculateDepreciation(input: DepreciationCalculationInput): Depr
     const rate = 1 / life;
 
     // 마지막 연도 초과 상각 방지
-    const currentBookValue = new Big(bookValuePrev > 0 ? bookValuePrev : cost);
+    const effectiveBookValue = (bookValuePrev !== undefined && bookValuePrev !== null) ? bookValuePrev : cost;
+    const currentBookValue = new Big(effectiveBookValue);
     const maxDepreciable = currentBookValue.minus(salvageBig);
     
     let finalDep = annualDep;
@@ -57,7 +58,8 @@ export function calculateDepreciation(input: DepreciationCalculationInput): Depr
 
   // 정률법 (Declining-Balance Method)
   // 법인세법 시행규칙 별표4: 상각률 = 1 - 0.05^(1/내용연수), 소수 셋째 자리 올림
-  const Bt_1 = new Big(bookValuePrev > 0 ? bookValuePrev : cost);
+  const effectiveBookValue = (bookValuePrev !== undefined && bookValuePrev !== null) ? bookValuePrev : cost;
+  const Bt_1 = new Big(effectiveBookValue);
   const rawRate = 1 - Math.pow(0.05, 1 / life);
   const roundedRate = Math.ceil(rawRate * 1000) / 1000;
   const rateBig = new Big(roundedRate.toFixed(3));

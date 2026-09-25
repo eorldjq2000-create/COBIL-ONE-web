@@ -6,6 +6,7 @@ import { checkWritePermission } from "@/utils/permissions";
 import { isAllowedOrigin } from "@/lib/security/originGuard";
 import { computeArAging } from "@/lib/finance/arAging";
 import { toKstDateString } from "@/lib/kst";
+import { FieldValue } from "firebase-admin/firestore";
 
 export const dynamic = "force-dynamic";
 
@@ -69,10 +70,9 @@ export async function POST(request: NextRequest) {
     }
 
     // 1. 서버 기반 SalesOrders 및 Collections 조회 후 목표 대손충당금 계산 (클라이언트 금액 무시)
-    const [ordersSnap, collectionsSnap, journalSnap] = await Promise.all([
+    const [ordersSnap, collectionsSnap] = await Promise.all([
       companyRef.collection('SalesOrders').get(),
       companyRef.collection('Collections').get(),
-      companyRef.collection('JournalEntries').where('source', '==', 'BAD_DEBT_ALLOWANCE').get(),
     ]);
 
     const orders = ordersSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -81,40 +81,11 @@ export async function POST(request: NextRequest) {
     const agingResult = computeArAging(orders, collections, toKstDateString());
     const targetAllowance = agingResult.targetAllowance;
 
-    // 2. 이미 설정된 대손충당금 합계 (JournalEntries 중 source == 'BAD_DEBT_ALLOWANCE' 이고 status != 'REJECTED' 인 109 대변 합)
-    let currentAllowance = 0;
-    journalSnap.docs.forEach((doc) => {
-      const data = doc.data();
-      if (data.status !== 'REJECTED') {
-        if (Array.isArray(data.lines)) {
-          data.lines.forEach((l: any) => {
-            if (l.account_code === '109') {
-              currentAllowance += Number(l.credit || 0);
-            }
-          });
-        } else {
-          currentAllowance += Number(data.credit || data.total_amount || 0);
-        }
-      }
-    });
-
-    // 3. 추가 설정액 = 목표액 - 기설정액
-    const additionalAmount = targetAllowance - currentAllowance;
-    if (additionalAmount <= 0) {
-      return NextResponse.json({
-        error: "추가로 설정할 대손충당금이 없습니다. (기설정 충당금 충족 또는 환입 대상 - 환입은 다음 단계에서 지원됩니다)",
-        targetAllowance,
-        currentAllowance,
-        additionalAmount,
-      }, { status: 409 });
-    }
-
+    const lockRef = companyRef.collection("FinanceLocks").doc("bad_debt_allowance");
     const entryRef = companyRef.collection("JournalEntries").doc();
 
-    const roundedAmount = Math.round(additionalAmount);
-
     const txResult = await adminDb.runTransaction(async (t) => {
-      // 모든 get 은 첫 쓰기보다 먼저 실행
+      // 모든 get 은 첫 쓰기보다 먼저 실행 (1. 멱등키, 2. 동시성 락, 3. 기존 대손충당금 전표 쿼리)
       const idempSnap = await t.get(idempotencyRef);
       if (idempSnap.exists) {
         const data = idempSnap.data();
@@ -122,10 +93,47 @@ export async function POST(request: NextRequest) {
           success: true,
           id: data?.journal_entry_id,
           amount: data?.amount,
+          targetAllowance: data?.targetAllowance,
+          currentAllowance: data?.currentAllowance,
           idempotent: true,
           message: "기존에 처리된 대손충당금 전표입니다.",
         };
       }
+
+      await t.get(lockRef);
+
+      const journalQuery = companyRef.collection('JournalEntries').where('source', '==', 'BAD_DEBT_ALLOWANCE');
+      const journalSnap = await t.get(journalQuery);
+
+      // 이미 설정된 대손충당금 합계 계산 (source == 'BAD_DEBT_ALLOWANCE' 이고 status != 'REJECTED' 인 109 대변 합)
+      let currentAllowance = 0;
+      journalSnap.docs.forEach((doc: any) => {
+        const data = doc.data();
+        if (data.status !== 'REJECTED') {
+          if (Array.isArray(data.lines)) {
+            data.lines.forEach((l: any) => {
+              if (l.account_code === '109') {
+                currentAllowance += Number(l.credit || 0);
+              }
+            });
+          } else {
+            currentAllowance += Number(data.credit || data.total_amount || 0);
+          }
+        }
+      });
+
+      // 추가 설정액 = 목표액 - 기설정액
+      const additionalAmount = targetAllowance - currentAllowance;
+      if (additionalAmount <= 0) {
+        return {
+          conflict: true,
+          targetAllowance,
+          currentAllowance,
+          additionalAmount,
+        };
+      }
+
+      const roundedAmount = Math.round(additionalAmount);
 
       const journalData = {
         type: 'MANUAL',
@@ -133,23 +141,13 @@ export async function POST(request: NextRequest) {
         description: reason,
         total_amount: roundedAmount,
         lines: [
-          {
-            account_code: '835',
-            account_name: '대손상각비',
-            debit: roundedAmount,
-            credit: 0,
-          },
-          {
-            account_code: '109',
-            account_name: '대손충당금',
-            debit: 0,
-            credit: roundedAmount,
-          },
+          { account_code: '835', account_name: '대손상각비', debit: roundedAmount, credit: 0 },
+          { account_code: '109', account_name: '대손충당금', debit: 0, credit: roundedAmount },
         ],
         status: 'DRAFT',
         source: 'BAD_DEBT_ALLOWANCE',
         created_by: uid,
-        created_at: new Date().toISOString(),
+        created_at: FieldValue.serverTimestamp(),
       };
 
       t.set(entryRef, journalData);
@@ -157,9 +155,15 @@ export async function POST(request: NextRequest) {
         key: idempotencyKey,
         journal_entry_id: entryRef.id,
         amount: roundedAmount,
-        created_at: new Date().toISOString(),
+        targetAllowance,
+        currentAllowance,
+        created_at: FieldValue.serverTimestamp(),
         created_by: uid,
       });
+      t.set(lockRef, {
+        last_entry_id: entryRef.id,
+        updated_at: FieldValue.serverTimestamp(),
+      }, { merge: true });
 
       return {
         success: true,
@@ -170,6 +174,15 @@ export async function POST(request: NextRequest) {
         message: "대손충당금 전표가 기안 등록되었습니다.",
       };
     });
+
+    if (txResult.conflict) {
+      return NextResponse.json({
+        error: "추가로 설정할 대손충당금이 없습니다. (기설정 충당금 충족 또는 환입 대상 - 환입은 다음 단계에서 지원됩니다)",
+        targetAllowance: txResult.targetAllowance,
+        currentAllowance: txResult.currentAllowance,
+        additionalAmount: txResult.additionalAmount,
+      }, { status: 409 });
+    }
 
     return NextResponse.json(txResult, { status: 200 });
 

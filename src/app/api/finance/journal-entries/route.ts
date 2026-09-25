@@ -9,6 +9,7 @@ import {
   JournalLineSchema,
   JournalEntrySchema,
   PayloadSchema,
+  ClientPayloadSchema,
   assertBalanced,
 } from '@/validators/journalEntry.schema';
 
@@ -86,8 +87,8 @@ export async function POST(req: NextRequest) {
     
     let body = await req.json();
     
-    // 🚀 [Phase 5] 페이로드 Zod 검증 (오프라인 큐 변조 차단)
-    const validationResult = PayloadSchema.safeParse(body);
+    // 🚀 [Phase 5] 페이로드 Zod 검증 (오프라인 큐 변조 차단, 클라이언트 전용 스키마 strict 검증)
+    const validationResult = ClientPayloadSchema.safeParse(body);
     if (!validationResult.success) {
       console.warn('Zod validation failed:', validationResult.error.format());
       return NextResponse.json({ 

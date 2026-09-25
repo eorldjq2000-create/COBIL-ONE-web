@@ -7,6 +7,7 @@ import { z } from "zod";
 import { calculateDepreciation } from "@/lib/finance/depreciationCalculator";
 import { checkWritePermission } from "@/utils/permissions";
 import { toKstDateString } from "@/lib/kst";
+import { FieldValue } from "firebase-admin/firestore";
 
 export const dynamic = "force-dynamic";
 
@@ -113,7 +114,7 @@ export async function POST(request: NextRequest) {
             status: 'DRAFT',
             source: 'DEPRECIATION',
             created_by: auth.uid,
-            created_at: new Date().toISOString(),
+            created_at: FieldValue.serverTimestamp(),
           };
 
           t.set(entryRef, entryData);
@@ -121,7 +122,7 @@ export async function POST(request: NextRequest) {
             key: idempotencyKey,
             journal_entry_id: entryRef.id,
             amount: roundedAmount,
-            created_at: new Date().toISOString(),
+            created_at: FieldValue.serverTimestamp(),
             created_by: auth.uid,
           });
 

@@ -85,4 +85,26 @@ describe('depreciationCalculator - 법인세법 시행규칙 별표4 상각률 �
     });
     expect(res.depreciationAmount).toBe(999000);
   });
+
+  it('bookValuePrev 가 0 이면 0 으로 둔다 (정액 cost 1000만·5년·bookValuePrev 0 → 0)', () => {
+    const resStraight = calculateDepreciation({
+      cost: 10000000,
+      salvage: 0,
+      life: 5,
+      currentYear: 2,
+      bookValuePrev: 0,
+      method: 'STRAIGHT_LINE',
+    });
+    expect(resStraight.depreciationAmount).toBe(0);
+
+    const resDeclining = calculateDepreciation({
+      cost: 10000000,
+      salvage: 0,
+      life: 5,
+      currentYear: 2,
+      bookValuePrev: 0,
+      method: 'DECLINING_BALANCE',
+    });
+    expect(resDeclining.depreciationAmount).toBe(0);
+  });
 });

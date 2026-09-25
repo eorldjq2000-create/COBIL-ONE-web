@@ -129,9 +129,67 @@ describe('lib/holidays/koreanHolidays', () => {
       const res = await fetchKoreanHolidays(yr);
       expect(res.success).toBe(true);
     }
-
     expect(mocks.fetchWithTimeout).toHaveBeenCalledTimes(25);
     expect(getHolidayCacheSize()).toBeLessThanOrEqual(20);
     expect(getHolidayCacheSize()).toBe(20);
+  });
+
+  it('응답 response.header.resultCode 가 00 이 아니면 실패(캐시 안 함)', async () => {
+    mocks.fetchWithTimeout.mockResolvedValueOnce({
+      ok: true,
+      json: vi.fn().mockResolvedValue({
+        response: { header: { resultCode: '99', resultMsg: 'SERVICE ACCESS DENIED' } },
+      }),
+    });
+
+    const res1 = await fetchKoreanHolidays(2026);
+    expect(res1.success).toBe(false);
+    expect(res1.error).toContain('99');
+    expect(res1.holidays).toEqual([]);
+    expect(getHolidayCacheSize()).toBe(0);
+
+    mocks.fetchWithTimeout.mockResolvedValueOnce({
+      ok: true,
+      json: vi.fn().mockResolvedValue({
+        response: {
+          header: { resultCode: '00', resultMsg: 'NORMAL SERVICE.' },
+          body: { items: { item: [{ dateName: '어린이날', isHoliday: 'Y', locdate: 20260505 }] } },
+        },
+      }),
+    });
+
+    const res2 = await fetchKoreanHolidays(2026);
+    expect(res2.success).toBe(true);
+    expect(res2.holidays).toHaveLength(1);
+    expect(mocks.fetchWithTimeout).toHaveBeenCalledTimes(2);
+  });
+
+  it('성공인데 해당 연도 공휴일이 0건이면 success 로 돌려주되 캐시하지 않음', async () => {
+    mocks.fetchWithTimeout.mockResolvedValueOnce({
+      ok: true,
+      json: vi.fn().mockResolvedValue({
+        response: { header: { resultCode: '00', resultMsg: 'NORMAL SERVICE.' }, body: { items: '' } },
+      }),
+    });
+
+    const res1 = await fetchKoreanHolidays(2026);
+    expect(res1.success).toBe(true);
+    expect(res1.holidays).toEqual([]);
+    expect(getHolidayCacheSize()).toBe(0);
+
+    mocks.fetchWithTimeout.mockResolvedValueOnce({
+      ok: true,
+      json: vi.fn().mockResolvedValue({
+        response: {
+          header: { resultCode: '00', resultMsg: 'NORMAL SERVICE.' },
+          body: { items: { item: [{ dateName: '개천절', isHoliday: 'Y', locdate: 20261003 }] } },
+        },
+      }),
+    });
+
+    const res2 = await fetchKoreanHolidays(2026);
+    expect(res2.success).toBe(true);
+    expect(res2.holidays).toHaveLength(1);
+    expect(mocks.fetchWithTimeout).toHaveBeenCalledTimes(2);
   });
 });

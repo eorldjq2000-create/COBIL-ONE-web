@@ -103,6 +103,19 @@ export async function fetchKoreanHolidays(year: string | number): Promise<FetchK
     }
 
     const rawData = await response.json();
+    const resultCode = rawData?.response?.header?.resultCode;
+    const resultMsg = rawData?.response?.header?.resultMsg;
+
+    if (resultCode && resultCode !== '00') {
+      console.error('Korea Holiday API resultCode error:', resultCode, resultMsg);
+      return {
+        success: false,
+        holidays: [],
+        error: `공휴일 API 오류 (${resultCode}: ${resultMsg || '오류'})`,
+        statusCode: 502,
+      };
+    }
+
     const items = rawData?.response?.body?.items?.item;
 
     let holidayList: any[] = [];
@@ -122,17 +135,19 @@ export async function fetchKoreanHolidays(year: string | number): Promise<FetchK
       };
     });
 
-    // 성공 결과만 연도별 캐시에 저장 (상한 20개, 초과 시 가장 오래된 것 삭제)
-    holidayCache.set(yearStr, {
-      timestamp: Date.now(),
-      holidays,
-    });
-    while (holidayCache.size > MAX_CACHE_SIZE) {
-      const oldestKey = holidayCache.keys().next().value;
-      if (oldestKey !== undefined) {
-        holidayCache.delete(oldestKey);
-      } else {
-        break;
+    // 성공 결과 중 공휴일이 1건 이상인 경우만 연도별 캐시에 저장 (0건인 경우는 캐시하지 않음)
+    if (holidays.length > 0) {
+      holidayCache.set(yearStr, {
+        timestamp: Date.now(),
+        holidays,
+      });
+      while (holidayCache.size > MAX_CACHE_SIZE) {
+        const oldestKey = holidayCache.keys().next().value;
+        if (oldestKey !== undefined) {
+          holidayCache.delete(oldestKey);
+        } else {
+          break;
+        }
       }
     }
 

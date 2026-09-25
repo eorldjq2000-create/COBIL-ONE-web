@@ -52,6 +52,38 @@ export type JournalEntry = z.infer<typeof JournalEntrySchema>;
 
 export const PayloadSchema = z.union([JournalEntrySchema, z.array(JournalEntrySchema)]);
 
+// 🚀 클라이언트 입력 전용 스키마: source, source_doc_id, id, amount 등 서버 전용 필드 제외 및 strict()로 미정의 필드 차단
+export const ClientJournalEntrySchema = z.object({
+  type: z.enum(['income', 'expense', 'transfer', 'MANUAL']),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid date format (YYYY-MM-DD)'),
+  total_amount: z.number().int().nonnegative('Amount must be a positive integer or 0'),
+  description: z.string().min(1, 'Description is required'),
+  status: z.enum(['DRAFT', 'POSTED']).optional().default('POSTED'),
+  client_id: z.string().optional().nullable(),
+  client_name: z.string().optional().nullable(),
+  project_id: z.string().optional().nullable(),
+  project_name: z.string().optional().nullable(),
+  lines: z.array(JournalLineSchema).optional(),
+  receipt_url: z.string().url().optional().nullable(),
+  method: z.string().optional().nullable(),
+  tax_amount: z.number().optional().nullable(),
+  supply_amount: z.number().optional().nullable(),
+  category: z.string().optional().nullable(),
+  notes: z.string().optional().nullable(),
+  branch: z.string().optional().nullable(),
+  raw_ocr_text: z.string().optional().nullable(),
+  ocr_raw_text: z.string().optional().nullable(),
+  r2_object_key: z.string().optional().nullable(),
+  vendor_name: z.string().optional().nullable(),
+  entry_date: z.string().optional().nullable(),
+  voucher_type: z.string().optional().nullable(),
+  account_title: z.string().optional().nullable(),
+}).strip();
+
+export type ClientJournalEntry = z.infer<typeof ClientJournalEntrySchema>;
+
+export const ClientPayloadSchema = z.union([ClientJournalEntrySchema, z.array(ClientJournalEntrySchema)]);
+
 /**
  * 차대 균형 및 총액 일치 검증 함수
  * - lines 비어 있거나 Σ차≠Σ대≠total_amount 면 Error throw

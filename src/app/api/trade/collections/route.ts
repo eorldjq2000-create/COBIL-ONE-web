@@ -4,6 +4,8 @@ import { getAdminDb } from "@/lib/firebase-admin";
 import { verifyUser } from "@/lib/api-auth";
 import { calculateFxGainLoss } from '@/lib/finance/fxGainLossCalculator';
 import { toKstDateString } from '@/lib/kst';
+import { checkWritePermission } from "@/utils/permissions";
+import { FieldValue } from "firebase-admin/firestore";
 
 export async function POST(request: NextRequest) {
   try {
@@ -21,32 +23,76 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "No company associated" }, { status: 400 });
     }
 
-    const body = await request.json();
+    // canWriteFinance 권한 검증 (master/admin 포함 서버 표준)
+    const canWrite = await checkWritePermission(uid, company_code, 'canWriteFinance', adminDb);
+    if (!canWrite) {
+      return NextResponse.json({ error: "canWriteFinance 권한이 필요합니다." }, { status: 403 });
+    }
+
+    const body = await request.json().catch(() => ({}));
     const { payload } = body;
-    if (!payload) {
+    if (!payload || typeof payload !== 'object') {
       return NextResponse.json({ error: "Payload is required" }, { status: 400 });
     }
 
+    // amount 검증: 양의 정수 필수
+    if (payload.amount === undefined || typeof payload.amount !== 'number' || !Number.isInteger(payload.amount) || payload.amount <= 0) {
+      return NextResponse.json({ error: "amount는 양의 정수여야 합니다." }, { status: 400 });
+    }
+
+    // client 검증: 1~100자 문자열
+    if (typeof payload.client !== 'string' || payload.client.trim().length === 0 || payload.client.length > 100) {
+      return NextResponse.json({ error: "client는 1~100자 문자열이어야 합니다." }, { status: 400 });
+    }
+
+    // date 검증: YYYY-MM-DD (없으면 KST 오늘)
+    let collectionDate = toKstDateString();
+    if (payload.date !== undefined && payload.date !== null && payload.date !== '') {
+      if (typeof payload.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(payload.date)) {
+        return NextResponse.json({ error: "date는 YYYY-MM-DD 형식이어야 합니다." }, { status: 400 });
+      }
+      collectionDate = payload.date;
+    }
+
+    // 외화 필드 검증: foreign_amount, booking_rate, settlement_rate는 셋 다 있을 때만 양수
+    const hasFa = payload.foreign_amount !== undefined && payload.foreign_amount !== null && payload.foreign_amount !== '';
+    const hasBr = payload.booking_rate !== undefined && payload.booking_rate !== null && payload.booking_rate !== '';
+    const hasSr = payload.settlement_rate !== undefined && payload.settlement_rate !== null && payload.settlement_rate !== '';
+
+    if ((hasFa || hasBr || hasSr) && !(hasFa && hasBr && hasSr)) {
+      return NextResponse.json({ error: "외화 필드(foreign_amount, booking_rate, settlement_rate)는 셋 다 함께 제공되어야 합니다." }, { status: 400 });
+    }
+
+    const isFx = hasFa && hasBr && hasSr;
+    if (isFx) {
+      const fa = typeof payload.foreign_amount === 'number' ? payload.foreign_amount : Number(payload.foreign_amount);
+      const br = typeof payload.booking_rate === 'number' ? payload.booking_rate : Number(payload.booking_rate);
+      const sr = typeof payload.settlement_rate === 'number' ? payload.settlement_rate : Number(payload.settlement_rate);
+      if (!Number.isFinite(fa) || fa <= 0 || !Number.isFinite(br) || br <= 0 || !Number.isFinite(sr) || sr <= 0) {
+        return NextResponse.json({ error: "외화 필드는 모두 양수여야 합니다." }, { status: 400 });
+      }
+    }
+
     const companyRef = adminDb.collection("Companies").doc(company_code);
-    const batch = adminDb.batch();
 
     // 1. 수금 기록(Collections) 준비
     const collectionRef = companyRef.collection("Collections").doc();
     const collectionData: any = {
-      client: payload.client,
-      amount: Number(payload.amount),
-      date: payload.date || toKstDateString(),
+      client: payload.client.trim(),
+      amount: payload.amount,
+      date: collectionDate,
       method: payload.method,
       memo: payload.memo,
       created_by: uid,
       creator_name: userData.user_name || "관리자",
-      created_at: new Date().toISOString()
+      created_at: FieldValue.serverTimestamp(),
     };
 
     let journalRef: any = null;
+    let journalData: any = null;
 
-    // 2. 외환 결제 시 외환차손익 자동 연산 및 양변 전표(JournalEntries) 발행
-    if (payload.foreign_amount && payload.booking_rate && payload.settlement_rate) {
+    // 2. 외환 결제 시 외환차손익 자동 연산 및 양변 전표(JournalEntries) 준비
+    if (isFx) {
       const transactionType = payload.transaction_type || 'SALES_RECEIVABLE';
       const fxResult = calculateFxGainLoss({
         currency: payload.currency || 'USD',
@@ -64,52 +110,26 @@ export async function POST(request: NextRequest) {
       let totalAmount = 0;
 
       if (transactionType === 'SALES_RECEIVABLE') {
-        // 매출채권 입금: 차변 103 결제원화 / 대변 108 수주원화
         if (fxType === 'FX_GAIN') {
           totalAmount = settlementAmountKrw;
-          lines.push(
-            { account_code: '103', account_name: '보통예금', debit: settlementAmountKrw, credit: 0 },
-            { account_code: '108', account_name: '외상매출금', debit: 0, credit: bookingAmountKrw },
-            { account_code: '907', account_name: '외환차익', debit: 0, credit: absDiff }
-          );
+          lines.push({ account_code: '103', account_name: '보통예금', debit: settlementAmountKrw, credit: 0 }, { account_code: '108', account_name: '외상매출금', debit: 0, credit: bookingAmountKrw }, { account_code: '907', account_name: '외환차익', debit: 0, credit: absDiff });
         } else if (fxType === 'FX_LOSS') {
           totalAmount = bookingAmountKrw;
-          lines.push(
-            { account_code: '103', account_name: '보통예금', debit: settlementAmountKrw, credit: 0 },
-            { account_code: '952', account_name: '외환차손', debit: absDiff, credit: 0 },
-            { account_code: '108', account_name: '외상매출금', debit: 0, credit: bookingAmountKrw }
-          );
+          lines.push({ account_code: '103', account_name: '보통예금', debit: settlementAmountKrw, credit: 0 }, { account_code: '952', account_name: '외환차손', debit: absDiff, credit: 0 }, { account_code: '108', account_name: '외상매출금', debit: 0, credit: bookingAmountKrw });
         } else {
-          // EVEN
           totalAmount = settlementAmountKrw;
-          lines.push(
-            { account_code: '103', account_name: '보통예금', debit: settlementAmountKrw, credit: 0 },
-            { account_code: '108', account_name: '외상매출금', debit: 0, credit: bookingAmountKrw }
-          );
+          lines.push({ account_code: '103', account_name: '보통예금', debit: settlementAmountKrw, credit: 0 }, { account_code: '108', account_name: '외상매출금', debit: 0, credit: bookingAmountKrw });
         }
       } else {
-        // 매입채무 결제 (PURCHASE_PAYABLE): 차변 251 발주원화 / 대변 103 결제원화
         if (fxType === 'FX_GAIN') {
           totalAmount = bookingAmountKrw;
-          lines.push(
-            { account_code: '251', account_name: '외상매입금', debit: bookingAmountKrw, credit: 0 },
-            { account_code: '103', account_name: '보통예금', debit: 0, credit: settlementAmountKrw },
-            { account_code: '907', account_name: '외환차익', debit: 0, credit: absDiff }
-          );
+          lines.push({ account_code: '251', account_name: '외상매입금', debit: bookingAmountKrw, credit: 0 }, { account_code: '103', account_name: '보통예금', debit: 0, credit: settlementAmountKrw }, { account_code: '907', account_name: '외환차익', debit: 0, credit: absDiff });
         } else if (fxType === 'FX_LOSS') {
           totalAmount = settlementAmountKrw;
-          lines.push(
-            { account_code: '251', account_name: '외상매입금', debit: bookingAmountKrw, credit: 0 },
-            { account_code: '952', account_name: '외환차손', debit: absDiff, credit: 0 },
-            { account_code: '103', account_name: '보통예금', debit: 0, credit: settlementAmountKrw }
-          );
+          lines.push({ account_code: '251', account_name: '외상매입금', debit: bookingAmountKrw, credit: 0 }, { account_code: '952', account_name: '외환차손', debit: absDiff, credit: 0 }, { account_code: '103', account_name: '보통예금', debit: 0, credit: settlementAmountKrw });
         } else {
-          // EVEN
           totalAmount = bookingAmountKrw;
-          lines.push(
-            { account_code: '251', account_name: '외상매입금', debit: bookingAmountKrw, credit: 0 },
-            { account_code: '103', account_name: '보통예금', debit: 0, credit: settlementAmountKrw }
-          );
+          lines.push({ account_code: '251', account_name: '외상매입금', debit: bookingAmountKrw, credit: 0 }, { account_code: '103', account_name: '보통예금', debit: 0, credit: settlementAmountKrw });
         }
       }
 
@@ -120,10 +140,10 @@ export async function POST(request: NextRequest) {
       }
 
       journalRef = companyRef.collection("JournalEntries").doc();
-      const journalData = {
+      journalData = {
         type: 'MANUAL',
-        date: payload.date || toKstDateString(),
-        description: `[외환차손익 자동전표] ${payload.client || ''} (${fxResult.description})`,
+        date: collectionDate,
+        description: `[외환차손익 자동전표] ${payload.client.trim()} (${fxResult.description})`,
         total_amount: totalAmount,
         lines,
         status: 'DRAFT',
@@ -132,37 +152,42 @@ export async function POST(request: NextRequest) {
         foreign_amount: Number(payload.foreign_amount),
         booking_rate: Number(payload.booking_rate),
         settlement_rate: Number(payload.settlement_rate),
-        created_at: new Date().toISOString(),
+        created_at: FieldValue.serverTimestamp(),
         created_by: uid
       };
 
       collectionData.journal_entry_id = journalRef.id;
-      batch.set(journalRef, journalData);
     }
 
-    batch.set(collectionRef, collectionData);
+    // 3. 단일 runTransaction으로 수금 기록·외환 전표·clientReceivables 갱신 (채권 문서 t.get 먼저)
+    await adminDb.runTransaction(async (t) => {
+      let recSnap: any = null;
+      let recRef: any = null;
+      if (payload.receivable_id) {
+        recRef = companyRef.collection("clientReceivables").doc(payload.receivable_id);
+        recSnap = await t.get(recRef);
+      }
 
-    // 3. clientReceivables 수금 상태 업데이트 (PAID / PARTIAL)
-    if (payload.receivable_id) {
-      const recRef = companyRef.collection("clientReceivables").doc(payload.receivable_id);
-      const recSnap = await recRef.get();
-      if (recSnap.exists) {
+      t.set(collectionRef, collectionData);
+
+      if (journalRef && journalData) {
+        t.set(journalRef, journalData);
+      }
+
+      if (recRef && recSnap && recSnap.exists) {
         const recData = recSnap.data()!;
         const newCollected = Number(recData.totalCollected || 0) + Number(payload.amount);
         const totalSales = Number(recData.totalSales || recData.amount || 0);
         const isPaid = newCollected >= totalSales;
 
-        batch.set(recRef, {
+        t.set(recRef, {
           totalCollected: newCollected,
           receivable: Math.max(0, totalSales - newCollected),
           status: isPaid ? 'PAID' : 'PARTIAL',
-          last_collected_at: new Date().toISOString()
+          last_collected_at: FieldValue.serverTimestamp()
         }, { merge: true });
       }
-    }
-
-    // 수금 기록과 전표를 한 batch 로 원자적 커밋
-    await batch.commit();
+    });
 
     return NextResponse.json({ success: true, docId: collectionRef.id, journal_entry_id: journalRef?.id });
 

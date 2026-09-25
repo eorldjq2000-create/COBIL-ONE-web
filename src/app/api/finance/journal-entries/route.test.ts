@@ -381,6 +381,64 @@ describe('/api/finance/journal-entries', () => {
       expect(savedData.is_admin_override).toBeUndefined();
     });
 
+    it('클라가 source: BAD_DEBT_ALLOWANCE·app_version:2·migrated_from_v1:true 보냄 → 200 저장, 저장 문서에 세 키 없음', async () => {
+      mocks.verifyUser.mockResolvedValue({
+        status: 200,
+        uid: 'user-1',
+        userData: { company_code: 'COMP-A', name: 'Accountant Kim', branch_code: 'HQ' },
+      });
+      mocks.checkWritePermission.mockResolvedValue(true);
+
+      let savedData: any = null;
+      const runTransaction = vi.fn(async (cb) => {
+        const transaction = {
+          get: vi.fn().mockResolvedValue({ exists: false }),
+          set: vi.fn((_ref, data) => {
+            if (data && data.description === '오프라인 큐 마이그레이션 전표') {
+              savedData = data;
+            }
+          }),
+        };
+        return await cb(transaction);
+      });
+
+      const docMock = vi.fn((id?: string) => ({
+        id: id || 'source-tamper-entry-id',
+        collection: vi.fn(() => ({ doc: docMock })),
+      }));
+
+      mocks.getAdminDb.mockReturnValue({
+        collection: vi.fn(() => ({ doc: docMock })),
+        runTransaction,
+      });
+
+      const res = await POST(
+        new NextRequest('http://localhost:3000/api/finance/journal-entries', {
+          method: 'POST',
+          headers: { 'Idempotency-Key': 'key-source-tamper-1' },
+          body: JSON.stringify({
+            type: 'MANUAL',
+            date: '2026-08-18',
+            total_amount: 50000,
+            description: '오프라인 큐 마이그레이션 전표',
+            source: 'BAD_DEBT_ALLOWANCE',
+            app_version: 2,
+            migrated_from_v1: true,
+            lines: [
+              { account_code: '505', account_name: '소모품비', debit: 50000, credit: 0 },
+              { account_code: '102', account_name: '보통예금', debit: 0, credit: 50000 },
+            ],
+          }),
+        })
+      );
+
+      expect(res.status).toBe(200);
+      expect(savedData).toBeDefined();
+      expect(savedData.source).toBeUndefined();
+      expect(savedData.app_version).toBeUndefined();
+      expect(savedData.migrated_from_v1).toBeUndefined();
+    });
+
     it('배열(엑셀) 2건 → 200', async () => {
       mocks.verifyUser.mockResolvedValue({
         status: 200,
