@@ -52,7 +52,7 @@ describe('finance/fxGainLossCalculator', () => {
     const result = calculateFxGainLoss(input);
     expect(result.fxType).toBe('FX_GAIN');
     expect(result.fxDiffKrw).toBe(500000); // 14,000,000 - 13,500,000
-    expect(result.fxAccountCode).toBe('9100');
+    expect(result.fxAccountCode).toBe('907');
     expect(result.fxAccountName).toBe('외환차익');
   });
 
@@ -68,7 +68,7 @@ describe('finance/fxGainLossCalculator', () => {
     const result = calculateFxGainLoss(input);
     expect(result.fxType).toBe('FX_LOSS');
     expect(result.fxDiffKrw).toBe(-500000);
-    expect(result.fxAccountCode).toBe('9400');
+    expect(result.fxAccountCode).toBe('952');
     expect(result.fxAccountName).toBe('외환차손');
   });
 });

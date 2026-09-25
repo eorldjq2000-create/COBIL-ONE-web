@@ -56,7 +56,7 @@ export function calculateFxGainLoss(input: FxCalculationInput): FxCalculationRes
     settlementAmountKrw,
     fxDiffKrw,
     fxType,
-    fxAccountCode: fxType === 'FX_GAIN' ? '9100' : fxType === 'FX_LOSS' ? '9400' : '0000',
+    fxAccountCode: fxType === 'FX_GAIN' ? '907' : fxType === 'FX_LOSS' ? '952' : '0000',
     fxAccountName: fxType === 'FX_GAIN' ? '외환차익' : fxType === 'FX_LOSS' ? '외환차손' : '평가차이없음',
     description: `[외환차손익] ${currency} ${foreignAmount.toLocaleString()} (발생환율: ${bookingRate} -> 정산환율: ${settlementRate}, 차액: ${absDiff.toLocaleString()}원 ${
       fxType === 'FX_GAIN' ? '이익' : fxType === 'FX_LOSS' ? '손실' : '변동없음'

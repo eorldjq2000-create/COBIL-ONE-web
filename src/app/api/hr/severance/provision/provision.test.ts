@@ -97,7 +97,15 @@ describe('HR Severance Provision API Routes (/api/hr/severance/provision)', () =
     expect(res.status).toBe(200);
     expect((await res.json()).success).toBe(true);
     expect(setMock).toHaveBeenCalledTimes(1);
-    expect(setMock).toHaveBeenCalledWith(expect.objectContaining({ created_by: 'ceo-1', debit: 5000000, account_code: '889' }));
+    expect(setMock).toHaveBeenCalledWith(expect.objectContaining({
+      created_by: 'ceo-1',
+      total_amount: 5000000,
+      source: 'SEVERANCE_PROVISION',
+      lines: [
+        expect.objectContaining({ account_code: '806', debit: 5000000, credit: 0 }),
+        expect.objectContaining({ account_code: '295', debit: 0, credit: 5000000 }),
+      ],
+    }));
   });
 
   it('GET: 입사일(join_date) 없는 직원은 계산에서 건너뛰고 missing_join_date_staff 목록으로 반환 (오늘로 대체 금지)', async () => {

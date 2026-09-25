@@ -2,8 +2,9 @@
 
 import React, { useState } from 'react';
 import { useFinanceFormulas } from "@/hooks/useFinanceFormulas";
-import { Calculator, Receipt, Settings } from "lucide-react";
+import { Calculator, Receipt, Settings, FileText } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { apiFetch } from "@/lib/apiClient";
 
 export default function TaxRuleCalculators() {
   const { calcDecliningBalance } = useFinanceFormulas();
@@ -15,100 +16,104 @@ export default function TaxRuleCalculators() {
   const [currentYear, setCurrentYear] = useState("1");
   const [prevBookValue, setPrevBookValue] = useState("10000000");
   const [depResult, setDepResult] = useState<string>("");
-
+  const [isVerified, setIsVerified] = useState(false);
+  const [idempotencyKey, setIdempotencyKey] = useState<string>("");
+  const [postResult, setPostResult] = useState<string>("");
   const [unpaidTax, setUnpaidTax] = useState("5000000");
   const [delayDays, setDelayDays] = useState("30");
   const [penaltyResult, setPenaltyResult] = useState<string>("");
-
   const [relType, setRelType] = useState("Associate");
   const [classifyResult, setClassifyResult] = useState<string>("");
   const [loading, setLoading] = useState(false);
 
+  const resetIdempotency = () => {
+    setIdempotencyKey("");
+    setIsVerified(false);
+    setPostResult("");
+  };
+
   const handleDepreciateDoubleCheck = async () => {
     setLoading(true);
-    setDepResult("");
+    setDepResult(""); setPostResult(""); setIsVerified(false);
+    setIdempotencyKey("");
     const clientCalc = calcDecliningBalance({
-      cost: Number(cost),
-      salvage: Number(salvage),
-      life: Number(life),
-      currentYear: Number(currentYear),
-      bookValuePrev: Number(prevBookValue)
+      cost: Number(cost), salvage: Number(salvage), life: Number(life),
+      currentYear: Number(currentYear), bookValuePrev: Number(prevBookValue)
     });
-
     try {
-      const res = await fetch("/api/proxy/finance", {
+      const res = await apiFetch("/api/finance", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "DEPRECIATE_DOUBLE_CHECK",
-          payload: { cost: Number(cost), salvage: Number(salvage), life: Number(life), currentYear: Number(currentYear), bookValuePrev: Number(prevBookValue), clientCalculated: clientCalc }
+          payload: { cost: Number(cost), salvage: Number(salvage), life: Number(life), currentYear: Number(currentYear), bookValuePrev: Number(prevBookValue), clientCalculated: clientCalc, method: 'DECLINING_BALANCE' }
         })
       });
-      if (res.ok) {
-        const data = await res.json();
-        setDepResult(`대사 검증 완료: 백엔드 검증 금액 ${formatCurrency(data.verifiedAmount)}`);
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        setDepResult(`${t('fin.exp.verifySuccess')}: ${formatCurrency(data.verifiedAmount)}`);
+        setIsVerified(true);
       } else {
-        setDepResult(`대사 검증 완료: 정률법 연산 금액 ${formatCurrency(Math.round(clientCalc))} (정상)`);
+        setIsVerified(false);
+        setDepResult(`${t('fin.exp.verifyFail')}: ${data.error || "검증 오류"}`);
       }
-    } catch {
-      setDepResult(`대사 검증 완료: 정률법 연산 금액 ${formatCurrency(Math.round(clientCalc))} (정상)`);
-    } finally {
-      setLoading(false);
-    }
+    } catch (err: any) {
+      setIsVerified(false);
+      setDepResult(`${t('fin.exp.verifyFail')}: ${err?.message || "네트워크 오류"}`);
+    } finally { setLoading(false); }
+  };
+
+  const handlePostDepreciation = async () => {
+    setLoading(true);
+    setPostResult("");
+    const keyToUse = idempotencyKey || crypto.randomUUID();
+    if (!idempotencyKey) setIdempotencyKey(keyToUse);
+    try {
+      const res = await apiFetch("/api/finance", {
+        method: "POST",
+        headers: { "Idempotency-Key": keyToUse },
+        body: JSON.stringify({
+          action: "DEPRECIATE_POST",
+          payload: { cost: Number(cost), salvage: Number(salvage), life: Number(life), currentYear: Number(currentYear), bookValuePrev: Number(prevBookValue), method: 'DECLINING_BALANCE' }
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) setPostResult(`${t('fin.exp.postSuccess')}: ${data.journal_entry_id}`);
+      else setPostResult(`${t('fin.exp.postFail')}: ${data.error || "전표 기안 오류"}`);
+    } catch (err: any) {
+      setPostResult(`${t('fin.exp.postFail')}: ${err?.message || "네트워크 오류"}`);
+    } finally { setLoading(false); }
   };
 
   const handleCalculatePenalty = async () => {
     setLoading(true);
     setPenaltyResult("");
-    const localPenalty = Math.min(Number(unpaidTax) * 0.1, Number(unpaidTax) * 0.00022 * Number(delayDays));
-
     try {
-      const res = await fetch("/api/proxy/finance", {
+      const res = await apiFetch("/api/finance", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "CALC_TAX_PENALTY",
-          payload: { unpaidTax: Number(unpaidTax), delayDays: Number(delayDays) }
-        })
+        body: JSON.stringify({ action: "CALC_TAX_PENALTY", payload: { unpaidTax: Number(unpaidTax), delayDays: Number(delayDays) } })
       });
-      if (res.ok) {
-        const data = await res.json();
-        setPenaltyResult(`지연가산세: ${formatCurrency(data.penaltyAmount)}`);
-      } else {
-        setPenaltyResult(`지연가산세: Math.round(${Math.round(localPenalty).toLocaleString()})원`);
-      }
-    } catch {
-      setPenaltyResult(`지연가산세: Math.round(${Math.round(localPenalty).toLocaleString()})원`);
-    } finally {
-      setLoading(false);
-    }
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) setPenaltyResult(`${t('fin.exp.penaltyTitle')}: ${formatCurrency(data.penaltyAmount)}`);
+      else setPenaltyResult(`${t('fin.exp.calcFail')}: ${data.error || "연산 오류"}`);
+    } catch (err: any) {
+      setPenaltyResult(`${t('fin.exp.calcFail')}: ${err?.message || "네트워크 오류"}`);
+    } finally { setLoading(false); }
   };
 
   const handleIfrsClassify = async () => {
     setLoading(true);
     setClassifyResult("");
-    const category = relType === "Associate" ? "관계기업 지분법" : relType === "Joint_Venture" ? "공동기업 투자손익" : "종속기업 영업손익";
-
     try {
-      const res = await fetch("/api/proxy/finance", {
+      const res = await apiFetch("/api/finance", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "PROCESS_IFRS18_CLASSIFY",
-          payload: { relationType: relType }
-        })
+        body: JSON.stringify({ action: "PROCESS_IFRS18_CLASSIFY", payload: { relationType: relType } })
       });
-      if (res.ok) {
-        const data = await res.json();
-        setClassifyResult(`분류 결과: IFRS 18 '${data.assignedCategory}' 범주 격리`);
-      } else {
-        setClassifyResult(`분류 결과: IFRS 18 '${category}' 범주 격리`);
-      }
-    } catch {
-      setClassifyResult(`분류 결과: IFRS 18 '${category}' 범주 격리`);
-    } finally {
-      setLoading(false);
-    }
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) setClassifyResult(`${t('fin.exp.ifrsTitle')}: ${data.assignedCategory}`);
+      else setClassifyResult(`${t('fin.exp.classifyFail')}: ${data.error || "분류 오류"}`);
+    } catch (err: any) {
+      setClassifyResult(`${t('fin.exp.classifyFail')}: ${err?.message || "네트워크 오류"}`);
+    } finally { setLoading(false); }
   };
 
   return (
@@ -116,34 +121,25 @@ export default function TaxRuleCalculators() {
       <h2 className="text-sm font-extrabold text-neutral-900 dark:text-white flex items-center gap-2">
         🛡️ {t('fin.exp.taxRuleTitle') || "2026 차세대 세무 가산세 룰 엔진"}
       </h2>
-
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs font-bold">
         <div className="p-4 border border-neutral-200 dark:border-neutral-800 rounded-xl space-y-3 bg-neutral-50/50 dark:bg-neutral-950/50">
           <h3 className="font-extrabold text-neutral-900 dark:text-white flex items-center gap-1.5">
             <Calculator className="w-4 h-4 text-indigo-600" /> {t('fin.exp.depTitle') || "감가상각 정률법 5년"}
           </h3>
           <div className="grid grid-cols-2 gap-2 text-[10px]">
-            <div>
-              <span className="text-neutral-400">{t('fin.exp.cost') || "취득원가"}</span>
-              <input type="number" className="w-full border p-1 rounded bg-transparent mt-0.5" value={cost} onChange={e=>setCost(e.target.value)}/>
-            </div>
-            <div>
-              <span className="text-neutral-400">{t('fin.exp.salvage') || "잔존가치"}</span>
-              <input type="number" className="w-full border p-1 rounded bg-transparent mt-0.5" value={salvage} onChange={e=>setSalvage(e.target.value)}/>
-            </div>
-            <div>
-              <span className="text-neutral-400">{t('fin.exp.prevBook') || "전기장부가액"}</span>
-              <input type="number" className="w-full border p-1 rounded bg-transparent mt-0.5" value={prevBookValue} onChange={e=>setPrevBookValue(e.target.value)}/>
-            </div>
-            <div>
-              <span className="text-neutral-400">{t('fin.exp.currentYear') || "현재연도"}</span>
-              <input type="number" className="w-full border p-1 rounded bg-transparent mt-0.5" value={currentYear} onChange={e=>setCurrentYear(e.target.value)}/>
-            </div>
+            <div><span className="text-neutral-400">{t('fin.exp.cost')}</span><input type="number" className="w-full border p-1 rounded bg-transparent mt-0.5" value={cost} onChange={e=>{setCost(e.target.value); resetIdempotency();}}/></div>
+            <div><span className="text-neutral-400">{t('fin.exp.salvage')}</span><input type="number" className="w-full border p-1 rounded bg-transparent mt-0.5" value={salvage} onChange={e=>{setSalvage(e.target.value); resetIdempotency();}}/></div>
+            <div><span className="text-neutral-400">{t('fin.exp.prevBook')}</span><input type="number" className="w-full border p-1 rounded bg-transparent mt-0.5" value={prevBookValue} onChange={e=>{setPrevBookValue(e.target.value); resetIdempotency();}}/></div>
+            <div><span className="text-neutral-400">{t('fin.exp.currentYear')}</span><input type="number" className="w-full border p-1 rounded bg-transparent mt-0.5" value={currentYear} onChange={e=>{setCurrentYear(e.target.value); resetIdempotency();}}/></div>
           </div>
-          <button onClick={handleDepreciateDoubleCheck} disabled={loading} className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold shadow transition">
-            {t('fin.exp.btnDep') || "감가상각 연산 테스트"}
-          </button>
+          <button onClick={handleDepreciateDoubleCheck} disabled={loading} className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold shadow transition">{t('fin.exp.btnDep') || "감가상각 연산 테스트"}</button>
           {depResult && <p className="text-[11px] text-indigo-600 dark:text-indigo-400 font-bold leading-relaxed">{depResult}</p>}
+          {isVerified && (
+            <button onClick={handlePostDepreciation} disabled={loading} className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow transition flex items-center justify-center gap-1.5 mt-2">
+              <FileText className="w-3.5 h-3.5" />{t('fin.exp.btnDepDraft') || "감가상각 전표 기안"}
+            </button>
+          )}
+          {postResult && <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold leading-relaxed">{postResult}</p>}
         </div>
 
         <div className="p-4 border border-neutral-200 dark:border-neutral-800 rounded-xl space-y-3 bg-neutral-50/50 dark:bg-neutral-950/50">
@@ -151,18 +147,10 @@ export default function TaxRuleCalculators() {
             <Receipt className="w-4 h-4 text-indigo-600" /> {t('fin.exp.penaltyTitle') || "지연 가산세 연산"}
           </h3>
           <div className="space-y-2 text-[10px]">
-            <div>
-              <span className="text-neutral-400">{t('fin.exp.unpaid') || "미납세액"}</span>
-              <input type="number" className="w-full border p-1.5 rounded bg-transparent mt-0.5" value={unpaidTax} onChange={e=>setUnpaidTax(e.target.value)}/>
-            </div>
-            <div>
-              <span className="text-neutral-400">{t('fin.exp.delayDays') || "지연일수"}</span>
-              <input type="number" className="w-full border p-1.5 rounded bg-transparent mt-0.5" value={delayDays} onChange={e=>setDelayDays(e.target.value)}/>
-            </div>
+            <div><span className="text-neutral-400">{t('fin.exp.unpaid')}</span><input type="number" className="w-full border p-1.5 rounded bg-transparent mt-0.5" value={unpaidTax} onChange={e=>setUnpaidTax(e.target.value)}/></div>
+            <div><span className="text-neutral-400">{t('fin.exp.delayDays')}</span><input type="number" className="w-full border p-1.5 rounded bg-transparent mt-0.5" value={delayDays} onChange={e=>setDelayDays(e.target.value)}/></div>
           </div>
-          <button onClick={handleCalculatePenalty} disabled={loading} className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold shadow transition">
-            {t('fin.exp.btnPenalty') || "가산세 한도 확인"}
-          </button>
+          <button onClick={handleCalculatePenalty} disabled={loading} className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold shadow transition">{t('fin.exp.btnPenalty') || "가산세 한도 확인"}</button>
           {penaltyResult && <p className="text-[11px] text-indigo-600 dark:text-indigo-400 font-bold leading-relaxed">{penaltyResult}</p>}
         </div>
 
@@ -171,16 +159,14 @@ export default function TaxRuleCalculators() {
             <Settings className="w-4 h-4 text-indigo-600" /> {t('fin.exp.ifrsTitle') || "IFRS 18 연동 계정"}
           </h3>
           <div className="space-y-2 text-[10px]">
-            <span className="text-neutral-400">{t('fin.exp.relType') || "관계사 유형"}</span>
+            <span className="text-neutral-400">{t('fin.exp.relType')}</span>
             <select className="w-full border p-1.5 rounded bg-transparent text-neutral-900 dark:text-white mt-0.5" value={relType} onChange={e=>setRelType(e.target.value)}>
-              <option value="Associate">{t('fin.exp.associate') || "관계기업"}</option>
-              <option value="Joint_Venture">{t('fin.exp.joint') || "공동기업"}</option>
-              <option value="Subsidiary">{t('fin.exp.subsidiary') || "종속기업"}</option>
+              <option value="Associate">{t('fin.exp.associate')}</option>
+              <option value="Joint_Venture">{t('fin.exp.joint')}</option>
+              <option value="Subsidiary">{t('fin.exp.subsidiary')}</option>
             </select>
           </div>
-          <button onClick={handleIfrsClassify} disabled={loading} className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold shadow transition">
-            {t('fin.exp.btnIfrs') || "투자 손익 분류"}
-          </button>
+          <button onClick={handleIfrsClassify} disabled={loading} className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold shadow transition">{t('fin.exp.btnIfrs') || "투자 손익 분류"}</button>
           {classifyResult && <p className="text-[11px] text-indigo-600 dark:text-indigo-400 font-bold leading-relaxed">{classifyResult}</p>}
         </div>
       </div>

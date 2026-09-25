@@ -40,7 +40,7 @@ export function calculateDepreciation(input: DepreciationCalculationInput): Depr
     const rate = 1 / life;
 
     // 마지막 연도 초과 상각 방지
-    const currentBookValue = new Big(bookValuePrev);
+    const currentBookValue = new Big(bookValuePrev > 0 ? bookValuePrev : cost);
     const maxDepreciable = currentBookValue.minus(salvageBig);
     
     let finalDep = annualDep;
@@ -56,15 +56,11 @@ export function calculateDepreciation(input: DepreciationCalculationInput): Depr
   }
 
   // 정률법 (Declining-Balance Method)
+  // 법인세법 시행규칙 별표4: 상각률 = 1 - 0.05^(1/내용연수), 소수 셋째 자리 올림
   const Bt_1 = new Big(bookValuePrev > 0 ? bookValuePrev : cost);
-  let rateBig = new Big('0.451'); // 5년 표준 상각률
-
-  if (life !== 5 && cost > 0 && salvage > 0) {
-    const salvageRatio = new Big(salvage).div(new Big(cost));
-    const base = parseFloat(salvageRatio.toString());
-    const rawRate = 1 - Math.pow(base, 1 / life);
-    rateBig = new Big(rawRate.toFixed(8));
-  }
+  const rawRate = 1 - Math.pow(0.05, 1 / life);
+  const roundedRate = Math.ceil(rawRate * 1000) / 1000;
+  const rateBig = new Big(roundedRate.toFixed(3));
 
   let dep: Big;
   if (currentYear === life) {
@@ -77,7 +73,7 @@ export function calculateDepreciation(input: DepreciationCalculationInput): Depr
 
   return {
     depreciationAmount: parseFloat(finalDep.toFixed(0)),
-    rate: parseFloat(rateBig.toFixed(4)),
+    rate: roundedRate,
     method: 'DECLINING_BALANCE',
   };
 }

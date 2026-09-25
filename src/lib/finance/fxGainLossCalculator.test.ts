@@ -31,7 +31,7 @@ describe('fxGainLossCalculator - 외환차손익 및 엔화(JPY) 100엔 단위 �
     expect(result.settlementAmountKrw).toBe(95000);
     expect(result.fxDiffKrw).toBe(5000);
     expect(result.fxType).toBe('FX_GAIN');
-    expect(result.fxAccountCode).toBe('9100');
+    expect(result.fxAccountCode).toBe('907');
     expect(result.fxAccountName).toBe('외환차익');
   });
 
@@ -48,7 +48,7 @@ describe('fxGainLossCalculator - 외환차손익 및 엔화(JPY) 100엔 단위 �
     expect(result.settlementAmountKrw).toBe(95000);
     expect(result.fxDiffKrw).toBe(-5000);
     expect(result.fxType).toBe('FX_LOSS');
-    expect(result.fxAccountCode).toBe('9400');
+    expect(result.fxAccountCode).toBe('952');
     expect(result.fxAccountName).toBe('외환차손');
   });
 

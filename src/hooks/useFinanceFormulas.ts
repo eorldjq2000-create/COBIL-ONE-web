@@ -1,5 +1,6 @@
  "use client";
 
+import { calculateDepreciation } from "@/lib/finance/depreciationCalculator";
 import Big from "big.js";
 
 export interface DepreciationInput {
@@ -22,42 +23,26 @@ export interface LiquidityInput {
 export function useFinanceFormulas() {
   // ① 정액법 감가상각비 계산 (Straight-Line)
   const calcStraightLine = (input: DepreciationInput): number => {
-    const C = new Big(input.cost);
-    const S = new Big(input.salvage);
-    const N = new Big(input.life);
-
-    if (N.eq(0)) return 0;
-    
-    // D = (C - S) / N
-    const dep = C.minus(S).div(N);
-    return parseFloat(dep.toFixed(0)); // 원화 기준 정수 반올림
+    return calculateDepreciation({
+      cost: input.cost,
+      salvage: input.salvage,
+      life: input.life,
+      currentYear: input.currentYear,
+      bookValuePrev: input.bookValuePrev,
+      method: 'STRAIGHT_LINE',
+    }).depreciationAmount;
   };
 
   // ② 정률법 감가상각비 계산 (Declining-Balance)
   const calcDecliningBalance = (input: DepreciationInput): number => {
-    const Bt_1 = new Big(input.bookValuePrev);
-    
-    // 내용연수 5년 정률법 상각률 표준: 0.451
-    let rate = new Big("0.451");
-
-    // 내용연수가 5년이 아닌 일반식 상각률 계산 (소수점 8자리 올림 처리)
-    if (input.life !== 5 && input.cost > 0 && input.salvage > 0) {
-      const salvageRatio = new Big(input.salvage).div(new Big(input.cost));
-      // r = 1 - (S/C)^(1/N)
-      const base = parseFloat(salvageRatio.toString());
-      const rawRate = 1 - Math.pow(base, 1 / input.life);
-      rate = new Big(rawRate.toFixed(8)); // 올림 처리 모사
-    }
-
-    // 5차 연도(마지막 해) 마감 처리: 장부가액에서 1,000원을 제외한 금액을 전액 감가상각 처리
-    if (input.currentYear === input.life) {
-      const dep = Bt_1.minus(1000);
-      return dep.gt(0) ? parseFloat(dep.toFixed(0)) : 0;
-    }
-
-    // D_t = B_t-1 * r
-    const dep = Bt_1.times(rate);
-    return parseFloat(dep.toFixed(0));
+    return calculateDepreciation({
+      cost: input.cost,
+      salvage: input.salvage,
+      life: input.life,
+      currentYear: input.currentYear,
+      bookValuePrev: input.bookValuePrev,
+      method: 'DECLINING_BALANCE',
+    }).depreciationAmount;
   };
 
   // ③ 일일 가용 유동성 예측 (L_d) 계산

@@ -130,22 +130,34 @@ export async function POST(req: NextRequest) {
 
     const companyRef = adminDb.collection('Companies').doc(company_code);
     const entryRef = companyRef.collection('JournalEntries').doc();
+    const roundedAmount = Math.round(amount);
 
     await entryRef.set({
+      type: 'MANUAL',
       date: toKstDateString(),
       description,
-      debit: amount,
-      credit: 0,
-      amount,
-      account_code: '889',
-      account_title: '퇴직급여(판관비)',
-      voucher_type: '결산',
+      total_amount: roundedAmount,
+      lines: [
+        {
+          account_code: '806',
+          account_name: '퇴직급여',
+          debit: roundedAmount,
+          credit: 0,
+        },
+        {
+          account_code: '295',
+          account_name: '퇴직급여충당부채',
+          debit: 0,
+          credit: roundedAmount,
+        },
+      ],
       status: 'DRAFT',
+      source: 'SEVERANCE_PROVISION',
       created_by: uid,
       created_at: new Date().toISOString(),
     });
 
-    return NextResponse.json({ success: true, journal_entry_id: entryRef.id, provision_amount: amount });
+    return NextResponse.json({ success: true, journal_entry_id: entryRef.id, provision_amount: roundedAmount });
   } catch (err: any) {
     return apiError(err);
   }
