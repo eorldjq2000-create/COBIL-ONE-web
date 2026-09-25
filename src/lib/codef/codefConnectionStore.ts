@@ -1,0 +1,174 @@
+import crypto from 'crypto';
+import type { CodefEnv } from './codefConfig';
+import { CodefError } from './codefClient';
+
+export interface CodefConnectedAccount {
+  organization: string;
+  login_type: '1';
+  login_type_level?: string;
+  client_type_level?: string;
+  connected_at: string;
+  connected_by: string;
+}
+
+export interface CodefLastSync {
+  started_at: string;
+  finished_at: string;
+  status: 'OK' | 'PARTIAL' | 'ERROR';
+  error_code?: string;
+  range: { start: string; end: string };
+  written: number;
+  skipped: number;
+}
+
+export interface CodefConnectionDoc {
+  connected_id_enc: string;
+  env: CodefEnv;
+  accounts: CodefConnectedAccount[];
+  last_sync?: CodefLastSync;
+  last_success_end?: string;
+  daily?: { date: string; count: number };
+  sync_lock_until?: any;
+  codef_delete_pending?: boolean;
+}
+
+export function validateDataKey(): Buffer {
+  const rawKey = process.env.CODEF_DATA_KEY;
+  if (!rawKey || String(rawKey).trim() === '') {
+    throw new CodefError('CODEF_DATA_KEY_MISSING', 503, '서버 보안 키(CODEF_DATA_KEY)가 설정되지 않았습니다.');
+  }
+  const trimmed = String(rawKey).trim();
+  if (!/^[0-9a-fA-F]{64}$/.test(trimmed)) {
+    throw new CodefError('CODEF_DATA_KEY_INVALID', 503, '서버 보안 키(CODEF_DATA_KEY)는 32바이트 hex(64자)여야 합니다.');
+  }
+  return Buffer.from(trimmed, 'hex');
+}
+
+export function encryptConnectedId(connectedId: string): string {
+  const key = validateDataKey();
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const enc = Buffer.concat([cipher.update(connectedId, 'utf8'), cipher.final()]);
+  return `${iv.toString('hex')}:${cipher.getAuthTag().toString('hex')}:${enc.toString('hex')}`;
+}
+
+export function decryptConnectedId(encryptedStr: string): string {
+  const key = validateDataKey();
+  const parts = (encryptedStr || '').split(':');
+  if (parts.length !== 3) throw new CodefError('CODEF_ENCRYPTION_ERROR', 503, '연결 식별자 복호화 형식이 올바르지 않습니다.');
+  try {
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(parts[0], 'hex'));
+    decipher.setAuthTag(Buffer.from(parts[1], 'hex'));
+    return decipher.update(Buffer.from(parts[2], 'hex')) + decipher.final('utf8');
+  } catch {
+    throw new CodefError('CODEF_ENCRYPTION_ERROR', 503, '연결 식별자 복호화에 실패했습니다.');
+  }
+}
+
+export async function getConnectionDocRef(company_code: string, adminDbInstance?: any) {
+  let db = adminDbInstance;
+  if (!db || typeof db.collection !== 'function') {
+    const { adminDb } = await import('@/lib/firebaseAdmin');
+    db = adminDb;
+  }
+  return db.collection('Companies').doc(company_code).collection('server_private').doc('codef_card');
+}
+
+export async function getConnectionDoc(company_code: string, adminDbInstance?: any): Promise<CodefConnectionDoc | null> {
+  const ref = await getConnectionDocRef(company_code, adminDbInstance);
+  const snap = await ref.get();
+  if (!snap || !snap.exists) return null;
+  return (typeof snap.data === 'function' ? snap.data() : snap.data) as CodefConnectionDoc;
+}
+
+export async function saveConnectionAccount(
+  company_code: string,
+  account: CodefConnectedAccount,
+  connectedId: string,
+  env: CodefEnv,
+  adminDbInstance?: any
+): Promise<void> {
+  const ref = await getConnectionDocRef(company_code, adminDbInstance);
+  const existing = await getConnectionDoc(company_code, adminDbInstance);
+  const filteredAccounts = (existing?.accounts || []).filter((a) => a.organization !== account.organization);
+  filteredAccounts.push(account);
+
+  await ref.set({
+    connected_id_enc: encryptConnectedId(connectedId),
+    env,
+    accounts: filteredAccounts,
+    codef_delete_pending: false,
+  }, { merge: true });
+}
+
+export async function removeConnectionAccount(
+  company_code: string,
+  organization: string,
+  adminDbInstance?: any
+): Promise<{ remainingAccounts: number }> {
+  const ref = await getConnectionDocRef(company_code, adminDbInstance);
+  const existing = await getConnectionDoc(company_code, adminDbInstance);
+  if (!existing) return { remainingAccounts: 0 };
+
+  const filtered = (existing.accounts || []).filter((a) => a.organization !== organization);
+  if (filtered.length === 0) {
+    // Item 6: 마지막 기관을 해제해도 daily·sync_lock_until 은 남긴다(연결 정보만 제거)
+    const { FieldValue } = await import('firebase-admin/firestore');
+    await ref.update({
+      accounts: [],
+      connected_id_enc: FieldValue.delete(),
+    });
+    return { remainingAccounts: 0 };
+  }
+  await ref.update({ accounts: filtered });
+  return { remainingAccounts: filtered.length };
+}
+
+export async function acquireSyncLockAndCheckLimit(
+  company_code: string,
+  dailyLimit: number,
+  todayKst: string,
+  adminDbInstance?: any
+): Promise<{ connection: CodefConnectionDoc; newDailyCount: number }> {
+  let db = adminDbInstance;
+  if (!db) {
+    const { adminDb } = await import('@/lib/firebaseAdmin');
+    db = adminDb;
+  }
+  const ref = await getConnectionDocRef(company_code, db);
+
+  return db.runTransaction(async (transaction: any) => {
+    const snap = await transaction.get(ref);
+    if (!snap || !snap.exists) throw new CodefError('CODEF_NOT_CONNECTED', 404, '연결된 카드사 계정이 없습니다.');
+
+    const data = (typeof snap.data === 'function' ? snap.data() : snap.data) as CodefConnectionDoc;
+    const now = Date.now();
+
+    if (data.sync_lock_until) {
+      const lockMs = typeof data.sync_lock_until.toMillis === 'function' ? data.sync_lock_until.toMillis() : (data.sync_lock_until.seconds ? data.sync_lock_until.seconds * 1000 : Number(data.sync_lock_until) || 0);
+      if (lockMs > now) throw new CodefError('SYNC_IN_PROGRESS', 409, '이미 조회가 진행 중입니다. 잠시 후 다시 시도해 주세요.');
+    }
+
+    const daily = data.daily?.date === todayKst ? data.daily : { date: todayKst, count: 0 };
+    if (daily.count >= dailyLimit) throw new CodefError('DAILY_LIMIT', 429, '오늘 동기화 횟수를 모두 소진했습니다.');
+
+    const newDailyCount = daily.count + 1;
+    const { Timestamp } = await import('firebase-admin/firestore');
+    transaction.update(ref, {
+      'daily.date': todayKst,
+      'daily.count': newDailyCount,
+      sync_lock_until: Timestamp.fromMillis(now + 6 * 60 * 1000),
+    });
+
+    return { connection: data, newDailyCount };
+  });
+}
+
+export async function releaseSyncLock(
+  company_code: string,
+  updates: Partial<CodefConnectionDoc>,
+  adminDbInstance?: any
+): Promise<void> {
+  const ref = await getConnectionDocRef(company_code, adminDbInstance);
+  await ref.update({ ...updates, sync_lock_until: null });
+}
