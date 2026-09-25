@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ScmPipelineService } from './scm-pipeline.service';
+import { NotificationTriggerService } from './notification-trigger.service';
 
 const mockTransaction = {
   get: vi.fn(),
@@ -15,14 +16,18 @@ function createMockDoc(path: string) {
   };
 }
 
-let lastWhereSpy: any = vi.fn();
+let lastWhereSpy = vi.fn();
 
 function createMockCollection(path: string): any {
-  return {
+  const col: any = {
     _path: path,
     doc: (docId?: string) => createMockDoc(`${path}/${docId || 'auto-id'}`),
-    where: lastWhereSpy.mockReturnThis(),
+    where: (...args: any[]) => {
+      lastWhereSpy(...args);
+      return col;
+    },
   };
+  return col;
 }
 
 const mockDb = {
@@ -44,6 +49,16 @@ vi.mock('./notification-trigger.service', () => ({
   },
 }));
 
+function mockOrderTransaction(mockOrderDoc: any, mockMasterDoc: any) {
+  mockTransaction.get.mockImplementation(async (ref: any) => {
+    if (ref._path?.includes('System_Idempotency_Logs')) return { exists: false };
+    if (ref._path?.includes('Master_Items')) return { forEach: (cb: any) => cb(mockMasterDoc) };
+    if (ref._path?.includes('SalesOrders') && !ref._path?.endsWith('Items')) return mockOrderDoc;
+    if (ref._path?.endsWith('Items')) return { docs: [] };
+    return { forEach: (cb: any) => cb(mockMasterDoc) };
+  });
+}
+
 describe('ScmPipelineService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -51,126 +66,98 @@ describe('ScmPipelineService', () => {
   });
 
   it('1. 반려건 승인 시 409 예외를 던지고 재고 및 문서 쓰기를 0회 수행한다', async () => {
-    const orderId = 'order-rejected-1';
-    const company_code = 'company-test';
-
-    const mockIdDoc = { exists: false };
-    const mockOrderDoc = {
-      exists: true,
-      data: () => ({
-        status: 'REJECTED',
-        client_name: '고객A',
-        total_amount: 100000,
-      }),
-    };
-
+    const mockOrderDoc = { exists: true, data: () => ({ status: 'REJECTED', client_name: '고객A', total_amount: 100000 }) };
     mockTransaction.get.mockImplementation(async (ref: any) => {
-      if (ref._path?.includes('System_Idempotency_Logs')) return mockIdDoc;
+      if (ref._path?.includes('System_Idempotency_Logs')) return { exists: false };
       if (ref._path?.includes('SalesOrders')) return mockOrderDoc;
       return { exists: false };
     });
 
-    await expect(
-      ScmPipelineService.approveSalesOrder(company_code, orderId, 'user-1')
-    ).rejects.toMatchObject({
-      status: 409,
-    });
-
-    // 쓰기 0회 단언
+    await expect(ScmPipelineService.approveSalesOrder('company-test', 'order-rejected-1', 'user-1')).rejects.toMatchObject({ status: 409 });
     expect(mockTransaction.set).not.toHaveBeenCalled();
     expect(mockTransaction.update).not.toHaveBeenCalled();
     expect(mockTransaction.delete).not.toHaveBeenCalled();
   });
 
   it('2. 견적전환 수주(하위컬렉션 Items 없고 문서의 items 배열 존재) 승인 시 정상 200 처리된다', async () => {
-    const orderId = 'order-converted-from-quote';
-    const company_code = 'company-test';
-
-    const mockIdDoc = { exists: false };
     const mockOrderDoc = {
       exists: true,
       data: () => ({
-        status: 'PENDING',
-        branch_id: '본사',
-        delivery_date: '2026-09-30',
-        items: [
-          {
-            item_id: 'mat-001',
-            item_name: '테스트 부품',
-            quantity: 5,
-            price: 2000,
-            total_price: 10000,
-          },
-        ],
+        status: 'PENDING', branch_id: '본사', delivery_date: '2026-09-30',
+        items: [{ item_id: 'mat-001', item_name: '테스트 부품', quantity: 5, price: 2000, total_price: 10000 }],
       }),
     };
-
-    // Subcollection Items empty
-    const mockItemsSubSnap = {
-      docs: [],
-    };
-
-    // Master items snapshot with stock
-    const mockMasterItemDoc = {
+    const mockMasterDoc = {
       id: 'mat-001',
-      data: () => ({
-        available_stock: 20, // 충분한 재고
-        purchase_price: 1500,
-        preferred_vendor_id: 'vendor-01',
-      }),
-    };
-    const mockMasterItemsSnap = {
-      forEach: (cb: any) => cb(mockMasterItemDoc),
+      data: () => ({ available_stock: 20, purchase_price: 1500, preferred_vendor_id: 'vendor-01' }),
     };
 
-    mockTransaction.get.mockImplementation(async (ref: any) => {
-      if (ref._path?.includes('System_Idempotency_Logs')) return mockIdDoc;
-      if (ref._path?.includes('Master_Items')) return mockMasterItemsSnap;
-      if (ref._path?.includes('SalesOrders') && !ref._path?.endsWith('Items')) return mockOrderDoc;
-      if (ref._path?.endsWith('Items')) return mockItemsSubSnap;
-      return mockMasterItemsSnap;
-    });
-
-    const result = await ScmPipelineService.approveSalesOrder(company_code, orderId, 'user-1');
-
+    mockOrderTransaction(mockOrderDoc, mockMasterDoc);
+    const result = await ScmPipelineService.approveSalesOrder('company-test', 'order-converted-from-quote', 'user-1');
     expect(result.success).toBe(true);
     expect(result.status).toBe('WAITING_SHIPMENT');
-    // 재고 차감 update가 호출되어야 함
     expect(mockTransaction.update).toHaveBeenCalled();
   });
 
   it('3. 품목이 전혀 없는 경우(Items 하위컬렉션과 items 배열 둘 다 비어있음) 빈 in 쿼리 없이 400 반환한다', async () => {
-    const orderId = 'order-no-items';
-    const company_code = 'company-test';
-
-    const mockIdDoc = { exists: false };
-    const mockOrderDoc = {
-      exists: true,
-      data: () => ({
-        status: 'PENDING',
-        items: [],
-      }),
-    };
-    const mockItemsSubSnap = { docs: [] };
-
+    const mockOrderDoc = { exists: true, data: () => ({ status: 'PENDING', items: [] }) };
     mockTransaction.get.mockImplementation(async (ref: any) => {
-      if (ref._path?.includes('System_Idempotency_Logs')) return mockIdDoc;
+      if (ref._path?.includes('System_Idempotency_Logs')) return { exists: false };
       if (ref._path?.includes('Master_Items')) return { forEach: () => {} };
       if (ref._path?.includes('SalesOrders') && !ref._path?.endsWith('Items')) return mockOrderDoc;
-      if (ref._path?.endsWith('Items')) return mockItemsSubSnap;
+      if (ref._path?.endsWith('Items')) return { docs: [] };
       return { forEach: () => {} };
     });
 
-    await expect(
-      ScmPipelineService.approveSalesOrder(company_code, orderId, 'user-1')
-    ).rejects.toMatchObject({
-      status: 400,
-    });
-
-    // 빈 in 쿼리가 호출되지 않았는지 검증
+    await expect(ScmPipelineService.approveSalesOrder('company-test', 'order-no-items', 'user-1')).rejects.toMatchObject({ status: 400 });
     expect(lastWhereSpy).not.toHaveBeenCalled();
-    // 쓰기 0회 단언
     expect(mockTransaction.set).not.toHaveBeenCalled();
     expect(mockTransaction.update).not.toHaveBeenCalled();
+  });
+
+  it('4. 승인 시 알림 서비스가 await 되어 호출됨', async () => {
+    const mockOrderDoc = {
+      exists: true,
+      data: () => ({
+        status: 'PENDING', branch_id: '본사', delivery_date: '2026-09-30',
+        items: [{ item_id: 'mat-001', item_name: '부품A', quantity: 2, price: 1000, total_price: 2000 }],
+      }),
+    };
+    const mockMasterDoc = {
+      id: 'mat-001',
+      data: () => ({ available_stock: 10, purchase_price: 800, preferred_vendor_id: 'v-1' }),
+    };
+
+    mockOrderTransaction(mockOrderDoc, mockMasterDoc);
+    const result = await ScmPipelineService.approveSalesOrder('company-test', 'order-notify-ok', 'user-1');
+    expect(result.success).toBe(true);
+    expect(NotificationTriggerService.sendNotification).toHaveBeenCalledWith(
+      'company-test',
+      expect.objectContaining({ title: '수주 승인 완료', type: 'SUCCESS' }),
+      mockTransaction
+    );
+  });
+
+  it('5. 알림 서비스가 throw 해도 승인 결과 success', async () => {
+    const mockOrderDoc = {
+      exists: true,
+      data: () => ({
+        status: 'PENDING', branch_id: '본사', delivery_date: '2026-09-30',
+        items: [{ item_id: 'mat-001', item_name: '부품A', quantity: 2, price: 1000, total_price: 2000 }],
+      }),
+    };
+    const mockMasterDoc = {
+      id: 'mat-001',
+      data: () => ({ available_stock: 10, purchase_price: 800, preferred_vendor_id: 'v-1' }),
+    };
+
+    mockOrderTransaction(mockOrderDoc, mockMasterDoc);
+    vi.mocked(NotificationTriggerService.sendNotification).mockRejectedValueOnce(
+      new Error('Notification server network error')
+    );
+
+    const result = await ScmPipelineService.approveSalesOrder('company-test', 'order-notify-throw', 'user-1');
+    expect(result.success).toBe(true);
+    expect(result.status).toBe('WAITING_SHIPMENT');
   });
 });

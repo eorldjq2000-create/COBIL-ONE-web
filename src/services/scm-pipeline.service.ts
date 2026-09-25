@@ -99,10 +99,8 @@ export class ScmPipelineService {
           const vendorId = masterItem?.preferred_vendor_id || 'UNKNOWN_VENDOR';
           if (!purchaseOrderItems[vendorId]) purchaseOrderItems[vendorId] = [];
           purchaseOrderItems[vendorId].push({
-            item_id: orderItem.item_id,
-            item_name: orderItem.item_name || masterItem?.name,
-            quantity: shortageQty,
-            price: masterItem?.purchase_price || 0,
+            item_id: orderItem.item_id, item_name: orderItem.item_name || masterItem?.name,
+            quantity: shortageQty, price: masterItem?.purchase_price || 0,
             total_price: (masterItem?.purchase_price || 0) * shortageQty
           });
         } else {
@@ -118,28 +116,33 @@ export class ScmPipelineService {
         for (const [vendorId, items] of Object.entries(purchaseOrderItems)) {
           const poRef = db.collection('Companies').doc(company_code).collection('PurchaseOrders').doc();
           transaction.set(poRef, {
-            vendor_id: vendorId,
-            branch_id: orderData?.branch_id || '',
+            vendor_id: vendorId, branch_id: orderData?.branch_id || '',
             expected_date: orderData?.delivery_date || '',
             total_amount: items.reduce((sum, item) => sum + item.total_price, 0),
-            status: 'PENDING',
-            sales_order_id: orderId,
-            created_at: FieldValue.serverTimestamp(),
-            created_by: 'SYSTEM_PIPELINE'
+            status: 'PENDING', sales_order_id: orderId,
+            created_at: FieldValue.serverTimestamp(), created_by: 'SYSTEM_PIPELINE'
           });
           items.forEach(item => transaction.set(poRef.collection('Items').doc(), item));
         }
-        NotificationTriggerService.sendNotification(company_code, {
-          title: '자동 발주서 생성 알림',
-          message: `수주서(${orderId}) 재고 부족으로 인해 발주서가 자동 생성되었습니다.`,
-          type: 'WARNING'
-        }, transaction);
+        try {
+          await NotificationTriggerService.sendNotification(company_code, {
+            title: '자동 발주서 생성 알림',
+            message: `수주서(${orderId}) 재고 부족으로 인해 발주서가 자동 생성되었습니다.`,
+            type: 'WARNING'
+          }, transaction);
+        } catch (e) {
+          console.warn('[scm-pipeline] notify failed (ignored):', e);
+        }
       } else {
-        NotificationTriggerService.sendNotification(company_code, {
-          title: '수주 승인 완료',
-          message: `수주서(${orderId})가 승인되어 출하 대기 중입니다.`,
-          type: 'SUCCESS'
-        }, transaction);
+        try {
+          await NotificationTriggerService.sendNotification(company_code, {
+            title: '수주 승인 완료',
+            message: `수주서(${orderId})가 승인되어 출하 대기 중입니다.`,
+            type: 'SUCCESS'
+          }, transaction);
+        } catch (e) {
+          console.warn('[scm-pipeline] notify failed (ignored):', e);
+        }
       }
 
       transaction.set(idLogRef, { action: 'APPROVE_SALES', created_at: FieldValue.serverTimestamp(), created_by: uid });
@@ -172,17 +175,19 @@ export class ScmPipelineService {
       }
 
       transaction.update(orderRef, {
-        status: 'REJECTED',
-        reject_reason: reason || '',
-        updated_at: FieldValue.serverTimestamp(),
-        updated_by: uid
+        status: 'REJECTED', reject_reason: reason || '',
+        updated_at: FieldValue.serverTimestamp(), updated_by: uid
       });
 
-      NotificationTriggerService.sendNotification(company_code, {
-        title: '수주 반려 처리 완료',
-        message: `수주서(${orderId})가 반려되었습니다.${reason ? ` 사유: ${reason}` : ''}`,
-        type: 'WARNING'
-      }, transaction);
+      try {
+        await NotificationTriggerService.sendNotification(company_code, {
+          title: '수주 반려 처리 완료',
+          message: `수주서(${orderId})가 반려되었습니다.${reason ? ` 사유: ${reason}` : ''}`,
+          type: 'WARNING'
+        }, transaction);
+      } catch (e) {
+        console.warn('[scm-pipeline] notify failed (ignored):', e);
+      }
 
       transaction.set(idLogRef, { action: 'REJECT_SALES', created_at: FieldValue.serverTimestamp(), created_by: uid });
       return { success: true, status: 'REJECTED' };
