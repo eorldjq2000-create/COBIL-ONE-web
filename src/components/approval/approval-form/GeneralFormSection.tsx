@@ -4,6 +4,7 @@ import React from 'react';
 import { toast } from 'sonner';
 import { useLanguage } from "@/contexts/LanguageContext";
 import R2Uploader from '@/components/common/R2Uploader';
+import { ExpenseAccountSelect, useApprovalFormBridge } from './ExpenseAccountSelect';
 
 interface GeneralFormSectionProps {
   title: string;
@@ -16,6 +17,9 @@ interface GeneralFormSectionProps {
   setContent: (v: string) => void;
   fileAttachmentUrl: string;
   setFileAttachmentUrl: (v: string) => void;
+  docType?: string;
+  accountCode?: string;
+  setAccountCode?: (v: string) => void;
 }
 
 export function GeneralFormSection({
@@ -28,9 +32,18 @@ export function GeneralFormSection({
   content,
   setContent,
   fileAttachmentUrl,
-  setFileAttachmentUrl
+  setFileAttachmentUrl,
+  docType: propDocType,
+  accountCode: propAccountCode,
+  setAccountCode: propSetAccountCode
 }: GeneralFormSectionProps) {
   const { t } = useLanguage();
+  const bridge = useApprovalFormBridge();
+
+  const effectiveDocType = propDocType || bridge.docType;
+  const isExpenseDoc = effectiveDocType === '지출결의서';
+  const effectiveAccountCode = propAccountCode !== undefined ? propAccountCode : bridge.accountCode;
+  const handleAccountCodeChange = propSetAccountCode || bridge.setAccountCode;
 
   return (
     <div className="space-y-4 border-t dark:border-neutral-800 pt-4 animate-in slide-in-from-top-2">
@@ -47,8 +60,12 @@ export function GeneralFormSection({
       </div>
 
       <div>
-        <label htmlFor="generalformsection-input-2" className="text-xs text-gray-400 font-bold block mb-1">{t('청구 금액 (선택 - 숫자만 기입)')}</label>
+        <label htmlFor="generalformsection-input-2" className="text-xs text-gray-400 font-bold block mb-1">
+          {isExpenseDoc ? t('청구 금액 * (숫자만 기입)') : t('청구 금액 (선택 - 숫자만 기입)')}
+        </label>
         <input id="generalformsection-input-2"
+          required={isExpenseDoc}
+          min={isExpenseDoc ? 1 : undefined}
           type="number"
           value={amount}
           onChange={e => setAmount(e.target.value)}
@@ -56,6 +73,14 @@ export function GeneralFormSection({
           className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent text-gray-800 dark:text-white focus:outline-none"
         />
       </div>
+
+      {/* 지출결의서일 때만 비용 계정과목 선택 렌더링 */}
+      {isExpenseDoc && (
+        <ExpenseAccountSelect
+          value={effectiveAccountCode}
+          onChange={handleAccountCodeChange}
+        />
+      )}
 
       {/* 금액 기반 자동 전결선 적용 옵션 */}
       <div className="p-3 bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800/40 rounded-xl flex items-center gap-2">

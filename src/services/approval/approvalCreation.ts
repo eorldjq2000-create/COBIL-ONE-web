@@ -1,10 +1,20 @@
 import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
+import { findAccount } from '@/lib/finance/accountChart';
+
+export interface CreateApprovalOptions {
+  cardTransactionId?: string;
+}
 
 /**
  * 결재(기안) 상신 로직 (서버 멱등성 검증 포함)
  */
-export async function createApprovalRequest(company_code: string, payload: any, requesterUid: string) {
+export async function createApprovalRequest(
+  company_code: string,
+  payload: any,
+  requesterUid: string,
+  options?: CreateApprovalOptions
+) {
   const db = getAdminDb();
 
   const targetCollection = payload.is_enterprise_auto
@@ -117,8 +127,56 @@ export async function createApprovalRequest(company_code: string, payload: any, 
       created_at: FieldValue.serverTimestamp(),
     };
   } else {
+    // 1. accountChart 8xx 비용 계정 검증
+    let sanitizedAccountCode: string | null = null;
+    if (payload.account_code) {
+      const codeStr = String(payload.account_code);
+      const acc = findAccount(codeStr);
+      if (acc && acc.category === '비용' && acc.code.startsWith('8')) {
+        sanitizedAccountCode = acc.code;
+      }
+    }
+
+    // 2. 허용 필드 화이트리스트 추출 (payload.card_transaction_id는 무조건 제거)
+    const allowedData: Record<string, any> = {
+      doc_type: payload.doc_type || '기안서',
+      title: payload.title || '',
+      content: payload.content || '',
+      amount: payload.amount !== undefined ? (payload.amount === null ? null : Number(payload.amount)) : null,
+      branch: payload.branch || null,
+      approval_line: Array.isArray(payload.approval_line) ? payload.approval_line : [],
+      idempotency_key: idempotencyKey || null,
+      account_code: sanitizedAccountCode,
+      is_enterprise_auto: Boolean(payload.is_enterprise_auto),
+      // 화면/기존 클라이언트(useApprovalFormSubmit, approvalActions 등)가 보내는 필드들
+      attached_file_url: payload.attached_file_url || null,
+      requester_stamp_url: payload.requester_stamp_url || null,
+      requester_name: payload.requester_name || null,
+      leave_type: payload.leave_type || null,
+      start_date: payload.start_date || '',
+      end_date: payload.end_date || '',
+      reason: payload.reason || '',
+      comments: Array.isArray(payload.comments) ? payload.comments : [],
+      doc_title: payload.doc_title || null,
+      total_amount: payload.total_amount !== undefined ? (payload.total_amount === null ? null : Number(payload.total_amount)) : null,
+      current_step_order: payload.current_step_order !== undefined ? payload.current_step_order : null,
+      total_steps: payload.total_steps !== undefined ? payload.total_steps : null,
+      company_code: company_code,
+      employee_name: payload.employee_name || null,
+      leave_hours: payload.leave_hours !== undefined ? payload.leave_hours : null,
+      type: payload.type || null,
+      category: payload.category || null,
+      date: payload.date || null,
+      memo: payload.memo || null,
+    };
+
+    // card_transaction_id는 일반 기안 경로에서 무조건 제거되며, 오직 options.cardTransactionId로만 주입됨
+    if (options?.cardTransactionId) {
+      allowedData.card_transaction_id = options.cardTransactionId;
+    }
+
     data = {
-      ...payload,
+      ...allowedData,
       requester_uid: requesterUid, // 서버 강제 덮어쓰기
       uid: requesterUid,           // 대상자(휴가 등)도 신청자 본인으로 서버 강제 덮어쓰기
       status: payload.is_enterprise_auto ? 'IN_PROGRESS' : 'PENDING', // 서버 강제 덮어쓰기

@@ -1,4 +1,5 @@
-export const DOC_TYPES = ['업무보고서', '기안서', '휴가신청서', '발주결재', '계약승인요청', '기타'];
+export const DOC_TYPES = ['업무보고서', '기안서', '휴가신청서', '발주결재', '계약승인요청', '지출결의서', '기타'];
+
 
 export const LEAVE_TYPES = [
   { id: 'ANNUAL_DAY', label: '연차 (일 단위)' },

@@ -87,12 +87,25 @@ export default function CardsContent() {
     return () => unsubscribe();
   }, [appUser?.company_code]);
 
-  const handleClaimExpense = (id: string, item: CardTransactionItem) => {
-    setTransactions((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, claimStatus: 'APPROVAL_PENDING' } : c))
-    );
-    const categoryName = item.categoryRecommendation || '지출경비';
-    toast.success(t(`[${item.merchant_name}] ${categoryName} 지출결의서 Draft 기안이 전자결재 시스템에 생성되었습니다.`));
+  const handleClaimExpense = async (id: string, item: CardTransactionItem) => {
+    try {
+      const res = await fetch('/api/finance/cards/claim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ card_transaction_id: id })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || t('지출결의서 기안에 실패했습니다.'));
+      }
+      setTransactions((prev) =>
+        prev.map((c) => (c.id === id ? { ...c, claimStatus: 'APPROVAL_PENDING' } : c))
+      );
+      const categoryName = item.categoryRecommendation || '지출경비';
+      toast.success(t(`[${item.merchant_name}] ${categoryName} 지출결의서 Draft 기안이 전자결재 시스템에 생성되었습니다.`));
+    } catch (err: any) {
+      toast.error(err.message || t('지출결의서 기안에 실패했습니다.'));
+    }
   };
 
   const handleFileUpload = async (file: File, selectedProvider: string) => {

@@ -288,6 +288,42 @@ export async function processApprovalRequest(
         comments: FieldValue.arrayUnion(newComment),
         updated_at: FieldValue.serverTimestamp()
       });
+
+      if (action === 'APPROVED') {
+        // 지출결의서 승인 시 회계 전표 자동 생성
+        const docType = data.doc_type || data.type || '';
+        const docTitle = data.title || '';
+        if (docType === '지출결의서' || docType === 'EXPENSE' || docTitle.includes('지출결의')) {
+          await FinanceService.createApprovedExpenseAndJournalInTransaction(db, t, company_code, {
+            title: docTitle || '지출결의',
+            category: data.category || '지출결의',
+            amount: data.amount || 0,
+            date: data.date,
+            branch: data.branch,
+            memo: data.reason || data.memo,
+            created_by: data.requester_uid || approverUid,
+            approval_doc_id: docId,
+            account_code: data.account_code
+          });
+        }
+
+        if (data.card_transaction_id) {
+          const cardTxRef = db.collection('Companies').doc(company_code).collection('CardTransactions').doc(data.card_transaction_id);
+          t.set(cardTxRef, {
+            claimStatus: 'APPROVED',
+            updated_at: FieldValue.serverTimestamp()
+          }, { merge: true });
+        }
+      } else if (action === 'REJECTED') {
+        if (data.card_transaction_id) {
+          const cardTxRef = db.collection('Companies').doc(company_code).collection('CardTransactions').doc(data.card_transaction_id);
+          t.set(cardTxRef, {
+            claimStatus: 'APPROVAL_NEEDED',
+            updated_at: FieldValue.serverTimestamp()
+          }, { merge: true });
+        }
+      }
+
       return { success: true };
     }
 
@@ -320,6 +356,14 @@ export async function processApprovalRequest(
         }),
         updated_at: FieldValue.serverTimestamp()
       });
+
+      if (data.card_transaction_id) {
+        const cardTxRef = db.collection('Companies').doc(company_code).collection('CardTransactions').doc(data.card_transaction_id);
+        t.set(cardTxRef, {
+          claimStatus: 'APPROVAL_NEEDED',
+          updated_at: FieldValue.serverTimestamp()
+        }, { merge: true });
+      }
     } else {
       const nextIndex = currentIndex + 1;
       const isLastStep = nextIndex >= line.length;
@@ -357,6 +401,14 @@ export async function processApprovalRequest(
             approval_doc_id: docId,
             account_code: data.account_code
           });
+        }
+
+        if (data.card_transaction_id) {
+          const cardTxRef = db.collection('Companies').doc(company_code).collection('CardTransactions').doc(data.card_transaction_id);
+          t.set(cardTxRef, {
+            claimStatus: 'APPROVED',
+            updated_at: FieldValue.serverTimestamp()
+          }, { merge: true });
         }
       } else {
         const nextStep = line[nextIndex];

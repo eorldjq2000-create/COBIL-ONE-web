@@ -26,9 +26,7 @@ describe('services/approval/approvalProcessing', () => {
     let hasWritten = false;
     const mockTransaction = {
       get: vi.fn().mockImplementation((ref: any) => {
-        if (hasWritten) {
-          throw new Error('Firestore Transactions require all reads to be executed before any writes.');
-        }
+        if (hasWritten) throw new Error('Firestore Transactions require all reads to be executed before any writes.');
         if (ref.docId === 'approval_policy') return Promise.resolve({ exists: !!policyData, data: () => policyData });
         if (ref._type === 'Users') {
           return Promise.resolve({
@@ -38,16 +36,16 @@ describe('services/approval/approvalProcessing', () => {
         }
         return Promise.resolve({ exists: true, data: () => docData });
       }),
-      update: vi.fn().mockImplementation(() => {
-        hasWritten = true;
-      }),
+      update: vi.fn().mockImplementation(() => { hasWritten = true; }),
+      set: vi.fn().mockImplementation(() => { hasWritten = true; }),
     };
-    const createDocMock = (colName: string, docId: string): any => ({
-      _type: colName, docId,
-      collection: vi.fn((subCol: string) => ({ doc: vi.fn((subDocId: string) => createDocMock(subCol, subDocId)) })),
+    let autoIdCounter = 1;
+    const createDocMock = (colName: string, docId?: string): any => ({
+      _type: colName, docId: docId || `auto-${colName}-${autoIdCounter++}`,
+      collection: vi.fn((subCol: string) => ({ doc: vi.fn((subDocId?: string) => createDocMock(subCol, subDocId)) })),
     });
     mocks.getAdminDb.mockReturnValue({
-      collection: vi.fn((colName: string) => ({ doc: vi.fn((docId: string) => createDocMock(colName, docId)) })),
+      collection: vi.fn((colName: string) => ({ doc: vi.fn((docId?: string) => createDocMock(colName, docId)) })),
       runTransaction: vi.fn((cb: any) => cb(mockTransaction)),
     });
     mocks.resolveApproverAuth.mockResolvedValue({ isMyTurn: true, approverName: 'Test Approver', skipReason: '' });
@@ -57,20 +55,20 @@ describe('services/approval/approvalProcessing', () => {
   it('throws error when signature is required by AMOUNT_THRESHOLD and signatureDataUrl is missing', async () => {
     setupBasicMocks(sampleDoc, thresholdPolicy);
     await expect(
-      processApprovalRequest('COMP-A', 'Approvals', 'doc-1', 'user-1', 'APPROVED', 'Approval comment', false, 'Test Approver', '')
-    ).rejects.toThrow('이 결재 문서는 회사 정책상 자필 서명이 필수입니다. 서명 후 다시 시도해주세요.');
+      processApprovalRequest('COMP-A', 'Approvals', 'doc-1', 'user-1', 'APPROVED', 'comment', false, 'Test', '')
+    ).rejects.toThrow('이 결재 문서는 회사 정책상 자필 서명이 필수입니다.');
   });
 
   it('allows approval when AMOUNT_THRESHOLD signature is required and signatureDataUrl is provided', async () => {
     const mockTransaction = setupBasicMocks(sampleDoc, thresholdPolicy);
-    const result = await processApprovalRequest('COMP-A', 'Approvals', 'doc-1', 'user-1', 'APPROVED', 'Approval comment', false, 'Test Approver', 'data:image/png;base64,sample');
+    const result = await processApprovalRequest('COMP-A', 'Approvals', 'doc-1', 'user-1', 'APPROVED', 'comment', false, 'Test', 'data:image/png;base64,sample');
     expect(result.success).toBe(true);
     expect(mockTransaction.update).toHaveBeenCalled();
   });
 
   it('allows approval without signature when signPolicyMode is FLEXIBLE', async () => {
     const mockTransaction = setupBasicMocks(sampleDoc, { signPolicyMode: 'FLEXIBLE', thresholdAmount: 10000000 });
-    const result = await processApprovalRequest('COMP-A', 'Approvals', 'doc-1', 'user-1', 'APPROVED', 'Approval comment', false, 'Test Approver');
+    const result = await processApprovalRequest('COMP-A', 'Approvals', 'doc-1', 'user-1', 'APPROVED', 'comment', false, 'Test');
     expect(result.success).toBe(true);
     expect(mockTransaction.update).toHaveBeenCalled();
   });
@@ -97,63 +95,36 @@ describe('services/approval/approvalProcessing', () => {
     expect(mockTx.update).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ status: 'APPROVED' }));
   });
 
-  it('동시 승인 두 건 시나리오: 트랜잭션 내 잔여 검증으로 두 번째 승인은 409 및 쓰기 0회 (쓰기 뒤 get 시 throw 검증)', async () => {
-    // 1년차 직원(15일 = 120시간 부여)
+  it('동시 승인 두 건 시나리오: 트랜잭션 내 잔여 검증으로 두 번째 승인은 409 및 쓰기 0회', async () => {
     const empUser = { company_code: 'COMP-A', join_date: '2025-01-01', work_type: '근무자', is_approved: true };
     const ceoUser = { company_code: 'COMP-A', rank: '대표', role: 'master', is_approved: true, user_name: '대표님' };
     const hrPolicy = { leave_policy: { mode: 'HIRE_DATE' } };
-
-    // 80시간(10일)씩 신청된 두 문서 (합계 160시간 > 총 잔여 120시간)
     const leaveRequestsMap: Record<string, any> = {
-      'leave-doc-1': {
-        id: 'leave-doc-1',
-        status: 'PENDING', requester_uid: 'user-emp', uid: 'user-emp', leave_bucket: 'ANNUAL',
-        leave_hours: 80, type: 'ANNUAL_DAY', start_date: '2026-10-01', end_date: '2026-10-14', approval_line: [],
-      },
-      'leave-doc-2': {
-        id: 'leave-doc-2',
-        status: 'PENDING', requester_uid: 'user-emp', uid: 'user-emp', leave_bucket: 'ANNUAL',
-        leave_hours: 80, type: 'ANNUAL_DAY', start_date: '2026-10-15', end_date: '2026-10-28', approval_line: [],
-      },
+      'leave-doc-1': { id: 'leave-doc-1', status: 'PENDING', requester_uid: 'user-emp', uid: 'user-emp', leave_bucket: 'ANNUAL', leave_hours: 80, type: 'ANNUAL_DAY', start_date: '2026-10-01', end_date: '2026-10-14', approval_line: [] },
+      'leave-doc-2': { id: 'leave-doc-2', status: 'PENDING', requester_uid: 'user-emp', uid: 'user-emp', leave_bucket: 'ANNUAL', leave_hours: 80, type: 'ANNUAL_DAY', start_date: '2026-10-15', end_date: '2026-10-28', approval_line: [] },
     };
 
     const runWithTx = (txDocId: string, runCallback: (tx: any) => Promise<any>) => {
       let hasWritten = false;
       const tx = {
         get: vi.fn().mockImplementation((refOrQuery: any) => {
-          if (hasWritten) {
-            throw new Error('Firestore Transactions require all reads to be executed before any writes.');
-          }
+          if (hasWritten) throw new Error('Firestore Transactions require all reads to be executed before any writes.');
           if (refOrQuery._type === 'doc') {
             if (refOrQuery.path === 'Users/user-emp') return Promise.resolve({ exists: true, data: () => empUser });
             if (refOrQuery.path === 'Users/ceo-uid') return Promise.resolve({ exists: true, data: () => ceoUser });
-            if (refOrQuery.path === 'Companies/COMP-A/Settings/approval_policy') return Promise.resolve({ exists: false, data: () => null });
             if (refOrQuery.path === 'Companies/COMP-A/Settings/HR') return Promise.resolve({ exists: true, data: () => hrPolicy });
-            if (refOrQuery.path.startsWith('Companies/COMP-A/LeaveRequests/')) {
-              const dId = refOrQuery.path.split('/').pop()!;
-              return Promise.resolve({ exists: true, data: () => leaveRequestsMap[dId] });
-            }
+            if (refOrQuery.path.startsWith('Companies/COMP-A/LeaveRequests/')) return Promise.resolve({ exists: true, data: () => leaveRequestsMap[refOrQuery.path.split('/').pop()!] });
           }
-          if (refOrQuery._type === 'query') {
-            if (refOrQuery.path === 'Companies/COMP-A/LeaveRequests') {
-              const docs = Object.values(leaveRequestsMap).map((d) => ({ id: d.id, data: () => d }));
-              return Promise.resolve({
-                docs,
-                forEach: (cb: any) => docs.forEach(cb),
-              });
-            }
-            if (refOrQuery.path === 'Companies/COMP-A/LeaveAdjustments') {
-              return Promise.resolve({ docs: [], forEach: vi.fn() });
-            }
+          if (refOrQuery._type === 'query' && refOrQuery.path === 'Companies/COMP-A/LeaveRequests') {
+            const docs = Object.values(leaveRequestsMap).map((d) => ({ id: d.id, data: () => d }));
+            return Promise.resolve({ docs, forEach: (cb: any) => docs.forEach(cb) });
           }
-          return Promise.resolve({ exists: false, data: () => null });
+          return Promise.resolve({ exists: false, docs: [], data: () => null, forEach: vi.fn() });
         }),
         update: vi.fn().mockImplementation((ref: any, updates: any) => {
           hasWritten = true;
           const dId = ref.path.split('/').pop()!;
-          if (leaveRequestsMap[dId]) {
-            leaveRequestsMap[dId] = { ...leaveRequestsMap[dId], ...updates };
-          }
+          if (leaveRequestsMap[dId]) leaveRequestsMap[dId] = { ...leaveRequestsMap[dId], ...updates };
         }),
       };
       return runCallback(tx);
@@ -161,36 +132,68 @@ describe('services/approval/approvalProcessing', () => {
 
     mocks.getAdminDb.mockReturnValue({
       collection: (col: string) => ({
-        doc: (docId: string) => {
-          if (col === 'Users') return { _type: 'doc', path: `Users/${docId}` };
-          if (col === 'Companies') {
-            return {
-              collection: (subCol: string) => ({
-                doc: (subDocId: string) => ({ _type: 'doc', path: `Companies/${docId}/${subCol}/${subDocId}` }),
-                where: () => ({ _type: 'query', path: `Companies/${docId}/${subCol}` }),
-              }),
-            };
-          }
-          return { _type: 'doc', path: `${col}/${docId}` };
+        doc: (docId: string) => col === 'Users' ? { _type: 'doc', path: `Users/${docId}` } : {
+          collection: (subCol: string) => ({
+            doc: (subDocId: string) => ({ _type: 'doc', path: `Companies/${docId}/${subCol}/${subDocId}` }),
+            where: () => ({ _type: 'query', path: `Companies/${docId}/${subCol}` }),
+          }),
         },
       }),
       runTransaction: vi.fn((cb: any) => runWithTx('dummy', cb)),
     });
 
-    // 1. 첫 번째 신청 건 승인 시도 (80시간 <= 잔여 120시간) -> 승인 성공 (200)
     const res1 = await processApprovalRequest('COMP-A', 'LeaveRequests', 'leave-doc-1', 'ceo-uid', 'APPROVED');
     expect(res1.success).toBe(true);
     expect(leaveRequestsMap['leave-doc-1'].status).toBe('APPROVED');
 
-    // 2. 두 번째 신청 건 승인 시도 (첫 번째 80시간 차감되어 잔여 40시간 < 80시간) -> 409 에러 및 상태 유지(PENDING)
     try {
       await processApprovalRequest('COMP-A', 'LeaveRequests', 'leave-doc-2', 'ceo-uid', 'APPROVED');
       expect.fail('Should have thrown 409 due to insufficient remaining balance');
     } catch (err: any) {
       expect(err.status).toBe(409);
       expect(err.message).toContain('잔여 부족으로 승인할 수 없습니다');
-      // 두 번째 문서는 수정되지 않고 PENDING 상태 유지 (쓰기 0회)
       expect(leaveRequestsMap['leave-doc-2'].status).toBe('PENDING');
     }
   });
+
+  describe('지출결의 및 법인카드 연동 처리', () => {
+    it('단순 결재 지출결의서 승인 시 Expenses 1건, JournalEntries 1건(830/253) 생성된다', async () => {
+      const expenseDoc = { doc_type: '지출결의서', title: '소모품 구매', amount: 80000, account_code: '830', requester_uid: 'staff-1', approval_line: [], status: 'PENDING' };
+      const ceoUser = { company_code: 'COMP-A', rank: '대표', role: 'master', is_approved: true, user_name: '대표' };
+      const mockTx = setupBasicMocks(expenseDoc, null, ceoUser);
+
+      const res = await processApprovalRequest('COMP-A', 'Approvals', 'doc-exp-1', 'ceo-uid', 'APPROVED');
+      expect(res.success).toBe(true);
+      expect(mockTx.set).toHaveBeenCalledTimes(2);
+
+      const expenseCall = mockTx.set.mock.calls.find((call: any[]) => call[0]._type === 'Expenses');
+      expect(expenseCall).toBeDefined();
+      expect(expenseCall![1]).toMatchObject({ title: '소모품 구매', amount: 80000, status: 'APPROVED', approval_doc_id: 'doc-exp-1' });
+
+      const journalCall = mockTx.set.mock.calls.find((call: any[]) => call[0]._type === 'JournalEntries');
+      expect(journalCall).toBeDefined();
+      expect(journalCall![1].lines).toEqual(expect.arrayContaining([
+        expect.objectContaining({ account_code: '830', debit: 80000, credit: 0 }),
+        expect.objectContaining({ account_code: '253', debit: 0, credit: 80000 }),
+      ]));
+    });
+
+    it('card_transaction_id 문서 승인 시 APPROVED, 반려 시 APPROVAL_NEEDED 갱신', async () => {
+      const cardDoc = { doc_type: '지출결의서', title: '식대', amount: 30000, requester_uid: 'staff-1', approval_line: [], status: 'PENDING', card_transaction_id: 'card-tx-777' };
+      const ceo = { company_code: 'COMP-A', rank: '대표', role: 'master', is_approved: true };
+      const mockTx1 = setupBasicMocks(cardDoc, null, ceo);
+      const res1 = await processApprovalRequest('COMP-A', 'Approvals', 'doc-card-1', 'ceo-uid', 'APPROVED');
+      expect(res1.success).toBe(true);
+      const approveCall = mockTx1.set.mock.calls.find((c: any[]) => c[0]._type === 'CardTransactions' && c[0].docId === 'card-tx-777');
+      expect(approveCall![1]).toMatchObject({ claimStatus: 'APPROVED' });
+
+      const mockTx2 = setupBasicMocks(cardDoc, null, ceo);
+      const res2 = await processApprovalRequest('COMP-A', 'Approvals', 'doc-card-2', 'ceo-uid', 'REJECTED', '반려사유');
+      expect(res2.success).toBe(true);
+      const rejectCall = mockTx2.set.mock.calls.find((c: any[]) => c[0]._type === 'CardTransactions' && c[0].docId === 'card-tx-777');
+      expect(rejectCall![1]).toMatchObject({ claimStatus: 'APPROVAL_NEEDED' });
+    });
+  });
 });
+
+

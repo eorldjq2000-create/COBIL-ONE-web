@@ -5273,5 +5273,10 @@
   "외부 수료증 검증 요청": "External Certificate Verification Request",
   "교육 수료증": "Training Certificate",
   "이수자": "Completed By",
-  "반려 사유를 입력하세요 (예: 직인 누락)": "Enter reason for rejection (e.g., missing official stamp)"
+  "반려 사유를 입력하세요 (예: 직인 누락)": "Enter reason for rejection (e.g., missing official stamp)",
+  "비용 계정과목 (선택사항)": "Expense Account (Optional)",
+  "계정과목 선택 안 함": "Do not select account",
+  "청구 금액 * (숫자만 기입)": "Claim Amount * (Numbers only)",
+  "지출결의서 기안에 실패했습니다.": "Failed to draft expenditure resolution."
 }
+

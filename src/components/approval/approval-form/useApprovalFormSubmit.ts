@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import { ApprovalStep } from '@/hooks/usePurchaseOrders';
 import { LEAVE_TYPES } from './constants';
+import { approvalFormBridge } from './ExpenseAccountSelect';
 
 interface UseApprovalFormSubmitProps {
   appUser: any;
@@ -20,7 +21,8 @@ export function useApprovalFormSubmit({
   selectedApproverIds,
   idempotencyKey
 }: UseApprovalFormSubmitProps) {
-  const [docType, setDocType] = useState('기안서');
+  const [docType, setDocTypeState] = useState('기안서');
+  const [accountCode, setAccountCodeState] = useState('');
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [amount, setAmount] = useState('');
@@ -33,8 +35,23 @@ export function useApprovalFormSubmit({
   const [fileAttachmentUrl, setFileAttachmentUrl] = useState<string>('');
   const [processing, setProcessing] = useState(false);
 
+  const setDocType = (type: string) => {
+    setDocTypeState(type);
+    approvalFormBridge.setDocType(type);
+  };
+
+  const setAccountCode = (code: string) => {
+    setAccountCodeState(code);
+    approvalFormBridge.setAccountCode(code);
+  };
+
+  useEffect(() => {
+    approvalFormBridge.setDocType(docType);
+  }, []);
+
   const resetForm = () => {
     setDocType('기안서');
+    setAccountCode('');
     setTitle('');
     setContent('');
     setAmount('');
@@ -100,12 +117,23 @@ export function useApprovalFormSubmit({
           setProcessing(false);
           return;
         }
+
+        if (docType === '지출결의서') {
+          const numAmount = Number(amount);
+          if (!amount || isNaN(numAmount) || numAmount <= 0) {
+            toast.error("지출결의서는 1원 이상의 금액 입력이 필수입니다.");
+            setProcessing(false);
+            return;
+          }
+        }
+
         await onSubmit({
           idempotency_key: idempotencyKey || crypto.randomUUID(),
           doc_type: docType,
           title,
           content,
           amount: amount ? Number(amount) : null,
+          account_code: docType === '지출결의서' ? (accountCode || null) : null,
           is_enterprise_auto: isEnterpriseAuto,
           attached_file_url: fileAttachmentUrl || null,
           leave_type: null,
@@ -127,6 +155,8 @@ export function useApprovalFormSubmit({
   return {
     docType,
     setDocType,
+    accountCode,
+    setAccountCode,
     title,
     setTitle,
     content,
@@ -151,3 +181,4 @@ export function useApprovalFormSubmit({
     handleSubmit
   };
 }
+
