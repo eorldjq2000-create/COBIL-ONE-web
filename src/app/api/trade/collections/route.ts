@@ -23,10 +23,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "No company associated" }, { status: 400 });
     }
 
-    // canWriteFinance 권한 검증 (master/admin 포함 서버 표준)
-    const canWrite = await checkWritePermission(uid, company_code, 'canWriteFinance', adminDb);
-    if (!canWrite) {
-      return NextResponse.json({ error: "canWriteFinance 권한이 필요합니다." }, { status: 403 });
+    // canWriteSales 또는 canWriteFinance 권한 검증 (master/admin 포함 서버 표준)
+    const hasPerm = (await checkWritePermission(uid, company_code, 'canWriteSales', adminDb)) ||
+                    (await checkWritePermission(uid, company_code, 'canWriteFinance', adminDb));
+    if (!hasPerm) {
+      return NextResponse.json({ error: "canWriteSales 또는 canWriteFinance 권한이 필요합니다." }, { status: 403 });
     }
 
     const body = await request.json().catch(() => ({}));
