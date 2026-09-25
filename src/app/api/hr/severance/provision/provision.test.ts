@@ -2,10 +2,29 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { calculateSeverancePay } from '@/lib/hr/laborComplianceEngine';
 import { NextRequest } from 'next/server';
 
-const mocks = vi.hoisted(() => ({
-  verifyTokenWithMfa: vi.fn(),
-  adminDb: { collection: vi.fn() },
-}));
+const mocks = vi.hoisted(() => {
+  const createTx = () => {
+    let written = false;
+    return {
+      get: vi.fn(async (ref: any) => {
+        if (written) throw new Error('Firestore transactions require all reads to be executed before writes.');
+        return ref.get();
+      }),
+      set: vi.fn((ref: any, data: any) => {
+        written = true;
+        return ref.set ? ref.set(data) : undefined;
+      }),
+    };
+  };
+  return {
+    verifyTokenWithMfa: vi.fn(),
+    adminDb: {
+      collection: vi.fn(),
+      runTransaction: vi.fn(async (cb: any) => cb(createTx())),
+    },
+    createTx,
+  };
+});
 
 vi.mock('@/lib/api-auth', () => ({ verifyTokenWithMfa: mocks.verifyTokenWithMfa }));
 vi.mock('@/lib/firebaseAdmin', () => ({ adminDb: mocks.adminDb }));
@@ -35,7 +54,10 @@ describe('HR Severance Pay & Provision Unit Logic', () => {
 });
 
 describe('HR Severance Provision API Routes (/api/hr/severance/provision)', () => {
-  beforeEach(() => { vi.clearAllMocks(); });
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.adminDb.runTransaction = vi.fn(async (cb: any) => cb(mocks.createTx()));
+  });
 
   it('OTP 등록 사용자 + claim 없음 → 401 MFA_REQUIRED 및 쓰기 0회', async () => {
     mocks.verifyTokenWithMfa.mockResolvedValue({ error: 'MFA_REQUIRED', status: 401 });

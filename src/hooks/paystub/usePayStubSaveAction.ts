@@ -5,14 +5,18 @@ interface UsePayStubSaveActionParams { [key: string]: any; }
 
 export function usePayStubSaveAction(params: UsePayStubSaveActionParams) {
   const { apiFetch, currentNetPay, currentTotalDeduction, editValues, isCalculated, onSaved, payroll, setIsEditing } = params;
-  const idempotencyKeyRef = useRef<string | null>(null);
+  const idempotencyKeyRef = useRef<{ key: string; fingerprint: string } | null>(null);
 
   const handleSave = async () => {
       try {
-        if (!idempotencyKeyRef.current) {
-          idempotencyKeyRef.current = crypto.randomUUID();
+        const currentFingerprint = `${payroll?.employee_uid || ''}_${payroll?.employee_name || ''}_${payroll?.month || ''}_${editValues?.baseSalary ?? payroll?.base_salary ?? 0}`;
+        if (!idempotencyKeyRef.current || idempotencyKeyRef.current.fingerprint !== currentFingerprint) {
+          idempotencyKeyRef.current = {
+            key: crypto.randomUUID(),
+            fingerprint: currentFingerprint,
+          };
         }
-        const idempotencyKey = idempotencyKeyRef.current;
+        const idempotencyKey = idempotencyKeyRef.current.key;
 
         const isCalculated = payroll?.id.startsWith('calc-') || payroll.isCalculated
         if (isCalculated) {

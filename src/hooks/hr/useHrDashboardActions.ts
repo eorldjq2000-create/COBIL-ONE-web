@@ -19,14 +19,18 @@ interface UseHrDashboardActionsParams {
 }
 
 export function useHrDashboardActions({ apiFetch, appUser, loadAll, setPayday }: UseHrDashboardActionsParams) {
-  const payrollKeyRef = useRef<string | null>(null);
+  const payrollKeyRef = useRef<{ key: string; fingerprint: string } | null>(null);
 
   const handlePayroll = async (payrollData: any) => {
       if (!appUser?.company_code) return;
-      if (!payrollKeyRef.current) {
-        payrollKeyRef.current = crypto.randomUUID();
+      const currentFingerprint = `${payrollData.employee_uid || ''}_${payrollData.employee_name || ''}_${payrollData.month || ''}_${payrollData.base_salary ?? 0}`;
+      if (!payrollKeyRef.current || payrollKeyRef.current.fingerprint !== currentFingerprint) {
+        payrollKeyRef.current = {
+          key: crypto.randomUUID(),
+          fingerprint: currentFingerprint,
+        };
       }
-      const idempotencyKey = payrollKeyRef.current;
+      const idempotencyKey = payrollKeyRef.current.key;
       try {
         const res = await apiFetch('/api/hr/payroll', {
           method: 'POST',

@@ -8,7 +8,7 @@ import { db } from "@/lib/firebase";
 interface HrPayrollFormModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (data: any) => void;
+  onSubmit: (data: any) => Promise<any> | void;
   payrollForm: any;
   setPayrollForm: React.Dispatch<React.SetStateAction<any>>;
   staffList?: any[];
@@ -25,6 +25,9 @@ export function HrPayrollFormModal({
   const { t, formatCurrency } = useLanguage();
   const { appUser } = useAuth();
   const [internalStaff, setInternalStaff] = useState<any[]>([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => { if (!isOpen) setIsSubmitting(false); }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen || !appUser?.company_code || !db) return;
@@ -59,10 +62,18 @@ export function HrPayrollFormModal({
 
   const availableStaff = (staffList && staffList.length > 0) ? staffList : internalStaff;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!payrollForm.employee_uid) return;
-    onSubmit(payrollForm);
+    if (!payrollForm.employee_uid || isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      await onSubmit(payrollForm);
+      onClose();
+    } catch {
+      // 실패 시 모달 유지, 오류는 handlePayroll 이 토스트
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -70,7 +81,7 @@ export function HrPayrollFormModal({
       <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-md border border-gray-200 dark:border-neutral-800 overflow-hidden">
         <div className="flex items-center justify-between p-5 border-b dark:border-neutral-800">
           <h2 className="font-bold dark:text-white">{t('급여 명세 등록')}</h2>
-          <button onClick={onClose} className="cursor-pointer">
+          <button onClick={onClose} disabled={isSubmitting} className="cursor-pointer disabled:opacity-50">
             <X className="w-5 h-5 text-gray-400 hover:text-gray-600" />
           </button>
         </div>
@@ -84,27 +95,16 @@ export function HrPayrollFormModal({
               onChange={(e) => {
                 const selectedUid = e.target.value;
                 const found = availableStaff.find((s: any) => (s.uid || s.id) === selectedUid);
-                const sName = found ? (found.user_name || found.name || "") : "";
-                setPayrollForm((p: any) => ({
-                  ...p,
-                  employee_uid: selectedUid,
-                  employee_name: sName,
-                }));
+                setPayrollForm((p: any) => ({ ...p, employee_uid: selectedUid, employee_name: found ? (found.user_name || found.name || "") : "" }));
               }}
               className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm bg-transparent"
             >
               <option value="">{t('선택하세요')}</option>
-              {availableStaff.map((s: any) => {
-                const sUid = s.uid || s.id;
-                const sName = s.user_name || s.name || "직원";
-                const sRank = s.rank ? ` (${s.rank})` : "";
-                const sBranch = s.branch ? ` - ${s.branch}` : "";
-                return (
-                  <option key={sUid} value={sUid}>
-                    {sName}{sRank}{sBranch}
-                  </option>
-                );
-              })}
+              {availableStaff.map((s: any) => (
+                <option key={s.uid || s.id} value={s.uid || s.id}>
+                  {s.user_name || s.name || "직원"}{s.rank ? ` (${s.rank})` : ""}{s.branch ? ` - ${s.branch}` : ""}
+                </option>
+              ))}
             </select>
           </div>
           <div>
@@ -175,13 +175,14 @@ export function HrPayrollFormModal({
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm font-medium cursor-pointer"
+              disabled={isSubmitting}
+              className="flex-1 py-2 border border-gray-300 dark:border-neutral-700 rounded-lg text-sm font-medium cursor-pointer disabled:opacity-50"
             >
               {t('취소')}
             </button>
             <button
               type="submit"
-              disabled={!payrollForm.employee_uid}
+              disabled={!payrollForm.employee_uid || isSubmitting}
               className="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg text-sm font-medium cursor-pointer"
             >
               {t('등록')}

@@ -41,13 +41,8 @@ export async function GET(req: NextRequest) {
 
       if (!joinDate) {
         missingJoinDateStaff.push({
-          staff_id: doc.id,
-          staff_name: d.name || d.user_name || '임직원',
-          department: d.department || '미지정',
-          join_date: null,
-          join_date_missing: true,
-          is_eligible: false,
-          severance_pay: 0,
+          staff_id: doc.id, staff_name: d.name || d.user_name || '임직원', department: d.department || '미지정',
+          join_date: null, join_date_missing: true, is_eligible: false, severance_pay: 0,
         });
         continue;
       }
@@ -58,15 +53,8 @@ export async function GET(req: NextRequest) {
 
       if (!hasSalary) {
         staffSeveranceList.push({
-          staff_id: doc.id,
-          staff_name: d.name || d.user_name || '임직원',
-          department: d.department || '미지정',
-          join_date: joinDate,
-          service_days: 0,
-          is_eligible: false,
-          severance_pay: 0,
-          salary_info: '급여 정보 없음',
-          join_date_missing: false,
+          staff_id: doc.id, staff_name: d.name || d.user_name || '임직원', department: d.department || '미지정',
+          join_date: joinDate, service_days: 0, is_eligible: false, severance_pay: 0, salary_info: '급여 정보 없음', join_date_missing: false,
         });
         continue;
       }
@@ -83,15 +71,9 @@ export async function GET(req: NextRequest) {
       const isEligible = result.serviceDays >= 365;
 
       staffSeveranceList.push({
-        staff_id: doc.id,
-        staff_name: d.name || d.user_name || '임직원',
-        department: d.department || '미지정',
-        join_date: joinDate,
-        service_days: result.serviceDays,
-        is_eligible: isEligible,
-        severance_pay: result.severancePay,
-        salary_info: `${salary.toLocaleString()}원`,
-        join_date_missing: false,
+        staff_id: doc.id, staff_name: d.name || d.user_name || '임직원', department: d.department || '미지정',
+        join_date: joinDate, service_days: result.serviceDays, is_eligible: isEligible, severance_pay: result.severancePay,
+        salary_info: `${salary.toLocaleString()}원`, join_date_missing: false,
       });
     }
 
@@ -139,54 +121,59 @@ export async function POST(req: NextRequest) {
     const companyRef = adminDb.collection('Companies').doc(company_code);
     const idempotencyRef = companyRef.collection("System_Idempotency_Logs").doc(idempotencyKey);
 
-    const existingIdemp = await idempotencyRef.get();
-    if (existingIdemp.exists) {
-      const data = existingIdemp.data();
+    const result = await adminDb.runTransaction(async (t: any) => {
+      // 1. 모든 GET 먼저
+      const existingIdemp = await t.get(idempotencyRef);
+      if (existingIdemp.exists) {
+        const data = existingIdemp.data();
+        return { idempotent: true, journal_entry_id: data?.journal_entry_id, provision_amount: data?.amount };
+      }
+
+      // 2. 전표 및 멱등 기록 쓰기
+      const entryRef = companyRef.collection('JournalEntries').doc();
+      const roundedAmount = provision_amount;
+
+      t.set(entryRef, {
+        type: 'MANUAL',
+        date: toKstDateString(),
+        description,
+        total_amount: roundedAmount,
+        lines: [
+          { account_code: '806', account_name: '퇴직급여', debit: roundedAmount, credit: 0 },
+          { account_code: '295', account_name: '퇴직급여충당부채', debit: 0, credit: roundedAmount },
+        ],
+        status: 'DRAFT',
+        source: 'SEVERANCE_PROVISION',
+        created_by: uid,
+        created_at: FieldValue.serverTimestamp(),
+      });
+
+      t.set(idempotencyRef, {
+        key: idempotencyKey, journal_entry_id: entryRef.id, amount: roundedAmount,
+        created_at: FieldValue.serverTimestamp(), created_by: uid,
+      });
+
+      return {
+        idempotent: false,
+        journal_entry_id: entryRef.id,
+        provision_amount: roundedAmount,
+      };
+    });
+
+    if (result.idempotent) {
       return NextResponse.json({
         success: true,
-        journal_entry_id: data?.journal_entry_id,
-        provision_amount: data?.amount,
+        journal_entry_id: result.journal_entry_id,
+        provision_amount: result.provision_amount,
         idempotent: true,
       }, { status: 200 });
     }
 
-    const entryRef = companyRef.collection('JournalEntries').doc();
-    const roundedAmount = provision_amount;
-
-    await entryRef.set({
-      type: 'MANUAL',
-      date: toKstDateString(),
-      description,
-      total_amount: roundedAmount,
-      lines: [
-        {
-          account_code: '806',
-          account_name: '퇴직급여',
-          debit: roundedAmount,
-          credit: 0,
-        },
-        {
-          account_code: '295',
-          account_name: '퇴직급여충당부채',
-          debit: 0,
-          credit: roundedAmount,
-        },
-      ],
-      status: 'DRAFT',
-      source: 'SEVERANCE_PROVISION',
-      created_by: uid,
-      created_at: FieldValue.serverTimestamp(),
+    return NextResponse.json({
+      success: true,
+      journal_entry_id: result.journal_entry_id,
+      provision_amount: result.provision_amount,
     });
-
-    await idempotencyRef.set({
-      key: idempotencyKey,
-      journal_entry_id: entryRef.id,
-      amount: roundedAmount,
-      created_at: FieldValue.serverTimestamp(),
-      created_by: uid,
-    });
-
-    return NextResponse.json({ success: true, journal_entry_id: entryRef.id, provision_amount: roundedAmount });
   } catch (err: any) {
     return apiError(err);
   }
