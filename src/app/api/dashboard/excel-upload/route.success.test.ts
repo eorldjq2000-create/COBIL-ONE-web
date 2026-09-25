@@ -86,7 +86,7 @@ describe("POST /api/dashboard/excel-upload - Success Cases", () => {
     expect(mockBatch.commit).toHaveBeenCalled();
   });
 
-  it("200 성공: 일반전표 차대변 일치 정상 일괄 업로드", async () => {
+  it("200 성공: 일반전표 차대변 일치 정상 일괄 업로드 (여러 줄 한 전표 저장, DRAFT, lines)", async () => {
     mocks.verifyUser.mockResolvedValue({
       status: 200,
       uid: "user-1",
@@ -98,7 +98,8 @@ describe("POST /api/dashboard/excel-upload - Success Cases", () => {
       fileName: "journals.xlsx",
       detectedType: "entries",
       data: [
-        { 날짜: "2026-08-16", 적요: "사무용품 구입", 차변: 30000, 대변: 30000, 계정코드: "830" },
+        { 날짜: "2026-08-16", 전표번호: "1", 적요: "사무용품 구입", 차변: 30000, 대변: 0, 계정코드: "830" },
+        { 날짜: "2026-08-16", 전표번호: "1", 적요: "사무용품 구입", 차변: 0, 대변: 30000, 계정코드: "103" },
       ],
     });
 
@@ -108,5 +109,18 @@ describe("POST /api/dashboard/excel-upload - Success Cases", () => {
     expect(data.success).toBe(true);
     expect(data.count).toBe(1);
     expect(mockBatch.commit).toHaveBeenCalled();
+
+    // 저장된 전표 payload 단언
+    expect(mockBatch.set).toHaveBeenCalledTimes(1);
+    const savedPayload = mockBatch.set.mock.calls[0][1];
+    expect(savedPayload.status).toBe("DRAFT");
+    expect(savedPayload.type).toBe("MANUAL");
+    expect(savedPayload.source).toBe("EXCEL_UPLOAD");
+    expect(savedPayload.total_amount).toBe(30000);
+    expect(savedPayload.lines).toHaveLength(2);
+    expect(savedPayload.lines[0].account_code).toBe("830");
+    expect(savedPayload.lines[0].debit).toBe(30000);
+    expect(savedPayload.lines[1].account_code).toBe("103");
+    expect(savedPayload.lines[1].credit).toBe(30000);
   });
 });

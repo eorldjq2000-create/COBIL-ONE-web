@@ -3,19 +3,28 @@
 import { useState } from "react";
 import { auth } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from "sonner";
 
 import { loadExcelJsEngine } from "@/lib/excel/excelEngine";
 import { worksheetToJson } from "@/lib/excel/exceljsRead";
+import { downloadJournalExcelTemplate } from "@/lib/finance/journalExcelTemplate";
 
 export type ExcelDataType = "items" | "entries" | "clients" | null;
 
+export interface UploadErrorDetail {
+  row: number;
+  reason: string;
+}
+
 export function useExcelUploader() {
   const { appUser } = useAuth();
+  const { t } = useLanguage();
   const [excelData, setExcelData] = useState<any[]>([]);
   const [fileName, setFileName] = useState<string>("");
   const [detectedType, setDetectedType] = useState<ExcelDataType>(null);
   const [isUploading, setIsUploading] = useState<boolean>(false);
+  const [uploadErrors, setUploadErrors] = useState<UploadErrorDetail[]>([]);
 
   // 엑셀 파싱 함수 (클라이언트 순수 파싱)
   const parseExcelFile = (file: File): Promise<any[]> => {
@@ -47,15 +56,16 @@ export function useExcelUploader() {
   // 서버 API를 통한 일괄 안전 업로드 처리
   const uploadToFirebase = async (): Promise<boolean> => {
     if (!appUser?.company_code) {
-      toast.error("소속 회사 코드가 없어 업로드할 수 없습니다.");
+      toast.error(t("소속 회사 코드가 없어 업로드할 수 없습니다."));
       return false;
     }
     if (excelData.length === 0 || !detectedType) {
-      toast.error("업로드할 엑셀 데이터가 구성되지 않았습니다.");
+      toast.error(t("업로드할 엑셀 데이터가 구성되지 않았습니다."));
       return false;
     }
 
     setIsUploading(true);
+    setUploadErrors([]);
 
     try {
       let token: string | null = null;
@@ -84,15 +94,20 @@ export function useExcelUploader() {
       const resData = await response.json();
 
       if (!response.ok) {
-        throw new Error(resData.error || `서버 에러 (${response.status})`);
+        if (Array.isArray(resData.errors) && resData.errors.length > 0) {
+          setUploadErrors(resData.errors);
+          const first = resData.errors[0];
+          throw new Error(`${resData.error || t("전표 데이터에 오류가 있습니다.")} (${first.row}${t("행")}: ${first.reason})`);
+        }
+        throw new Error(resData.error || `${t("서버 에러")} (${response.status})`);
       }
 
       const typeLabel =
         detectedType === "items"
-          ? "자재 대장"
+          ? t("자재 대장")
           : detectedType === "entries"
-          ? "일반전표"
-          : "거래처 관리";
+          ? t("일반전표")
+          : t("거래처 관리");
 
       toast.success(
         resData.message || `총 ${excelData.length}건의 데이터가 [${typeLabel}]에 일괄 업로드되었습니다.`
@@ -102,13 +117,24 @@ export function useExcelUploader() {
       setExcelData([]);
       setFileName("");
       setDetectedType(null);
+      setUploadErrors([]);
       return true;
     } catch (err: any) {
       console.error("엑셀 일괄 업로드 오류:", err);
-      toast.error(err.message || "엑셀 데이터 서버 업로드 중 오류가 발생했습니다.");
+      toast.error(err.message || t("엑셀 데이터 서버 업로드 중 오류가 발생했습니다."));
       return false;
     } finally {
       setIsUploading(false);
+    }
+  };
+
+  const downloadTemplate = async () => {
+    try {
+      await downloadJournalExcelTemplate();
+      toast.success(t("전표 업로드 서식이 다운로드되었습니다."));
+    } catch (err: any) {
+      console.error("서식 다운로드 오류:", err);
+      toast.error(t("서식 다운로드 중 오류가 발생했습니다."));
     }
   };
 
@@ -116,6 +142,7 @@ export function useExcelUploader() {
     setExcelData([]);
     setFileName("");
     setDetectedType(null);
+    setUploadErrors([]);
   };
 
   return {
@@ -124,6 +151,9 @@ export function useExcelUploader() {
     detectedType,
     setDetectedType,
     isUploading,
+    uploadErrors,
+    clearUploadErrors: () => setUploadErrors([]),
+    downloadTemplate,
     parseExcelFile,
     uploadToFirebase,
     handleReset,

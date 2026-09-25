@@ -5277,6 +5277,19 @@
   "비용 계정과목 (선택사항)": "Expense Account (Optional)",
   "계정과목 선택 안 함": "Do not select account",
   "청구 금액 * (숫자만 기입)": "Claim Amount * (Numbers only)",
-  "지출결의서 기안에 실패했습니다.": "Failed to draft expenditure resolution."
+  "지출결의서 기안에 실패했습니다.": "Failed to draft expenditure resolution.",
+  "전표 업로드 서식 다운로드": "Download Journal Entry Upload Template",
+  "전표 업로드 서식이 다운로드되었습니다.": "Journal entry upload template downloaded successfully.",
+  "서식 다운로드 중 오류가 발생했습니다.": "An error occurred while downloading the template.",
+  "전표 데이터에 오류가 있습니다.": "There is an error in the journal entry data.",
+  "소속 회사 코드가 없어 업로드할 수 없습니다.": "Cannot upload because company code is missing.",
+  "업로드할 엑셀 데이터가 구성되지 않았습니다.": "Excel data for upload is not configured.",
+  "엑셀 업로드 실패": "Excel upload failed",
+  "엑셀 데이터 서버 업로드 중 오류가 발생했습니다.": "An error occurred while uploading Excel data to the server.",
+  "서버 에러": "Server error",
+  "자재 대장": "Material Ledger",
+  "일반전표": "General Journal",
+  "거래처 관리": "Client Management",
+  "행": "Row"
 }
 
