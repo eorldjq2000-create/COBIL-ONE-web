@@ -62,37 +62,55 @@ export async function handleAuditInventory(context: ScmActionContext) {
 }
 
 export async function handleCfoResolveAudit(context: ScmActionContext) {
-  const { payload, companyRef, adminDb, uid, company_code } = context;
-  {
-        const { draftId } = payload;
-        const draftRef = companyRef.collection("InventoryAuditDrafts").doc(draftId);
-  
-        await adminDb.runTransaction(async (transaction: any) => {
-          const draftSnap = await transaction.get(draftRef);
-          if (!draftSnap.exists) throw new Error("Draft not found");
-          const draftData = draftSnap.data()!;
-  
-          if (draftData.status !== "PENDING_CFO") {
-            throw new Error("409 Conflict: 이중 승인 시도 감지");
-          }
-  
-          transaction.update(draftRef, {
-            status: "PROCESSING_COMMITTED",
-            approved_by: uid,
-            approved_at: new Date().toISOString()
-          });
-  
-          if (Array.isArray(draftData.items)) {
-            for (const it of draftData.items) {
-              const itemRef = companyRef.collection("Items").doc(it.item_id);
-              transaction.update(itemRef, {
-                quantity: it.physical_qty,
-                updated_at: new Date().toISOString()
-              });
-            }
-          }
-        });
-  
-        return NextResponse.json({ success: true });
+  const { payload, companyRef, adminDb, uid } = context;
+  const { draftId } = payload;
+  const draftRef = companyRef.collection("InventoryAuditDrafts").doc(draftId);
+
+  await adminDb.runTransaction(async (transaction: any) => {
+    // 1. 모든 읽기(GET)를 첫 쓰기 이전에 수행
+    const draftSnap = await transaction.get(draftRef);
+    if (!draftSnap.exists) {
+      throw Object.assign(new Error("Draft not found"), { status: 404 });
+    }
+    const draftData = draftSnap.data()!;
+
+    if (draftData.status !== "PENDING_CFO") {
+      throw Object.assign(new Error("409 Conflict: 이미 처리된 감사 초안입니다."), { status: 409 });
+    }
+
+    const draftItems = Array.isArray(draftData.items) ? draftData.items : [];
+    const itemRefs = draftItems.map((it: any) => companyRef.collection("Items").doc(it.item_id));
+    const itemSnaps = await Promise.all(itemRefs.map((ref: any) => transaction.get(ref)));
+
+    // 실사 당시 system_qty 와 현재 품목 수량 비교 (그 사이 재고 변동 방어)
+    for (let i = 0; i < draftItems.length; i++) {
+      const it = draftItems[i];
+      const itemSnap = itemSnaps[i];
+      const currentQty = itemSnap.exists ? Number(itemSnap.data()?.quantity ?? 0) : 0;
+      const expectedQty = Number(it.system_qty ?? 0);
+      if (currentQty !== expectedQty) {
+        throw Object.assign(
+          new Error(`409 Conflict: STOCK_CHANGED_SINCE_AUDIT - 품목(${it.item_id})의 재고가 실사 이후 변경되었습니다. (당시: ${expectedQty}, 현재: ${currentQty})`),
+          { status: 409 }
+        );
       }
+    }
+
+    // 2. 모든 쓰기(UPDATE) 수행
+    transaction.update(draftRef, {
+      status: "COMPLETED",
+      approved_by: uid,
+      approved_at: new Date().toISOString(),
+    });
+
+    for (const it of draftItems) {
+      const itemRef = companyRef.collection("Items").doc(it.item_id);
+      transaction.update(itemRef, {
+        quantity: it.physical_qty,
+        updated_at: new Date().toISOString(),
+      });
+    }
+  });
+
+  return NextResponse.json({ success: true });
 }

@@ -144,25 +144,23 @@ export async function POST(req: NextRequest) {
       return { updated, skipped, toUpdate };
     });
 
-    // 감사 로그 기록 (실패해도 응답은 성공 유지)
-    await Promise.allSettled(
-      txResult.toUpdate.map(async (item) => {
-        try {
-          await logWORMEvent({
-            company_code,
-            operator_uid: uid,
-            actionType: targetStatus === 'POSTED' ? 'APPROVAL' : 'UPDATE',
-            targetModule: 'JournalEntries',
-            targetId: item.id,
-            reason: targetStatus === 'REJECTED' ? reason : undefined,
-            before_state: { status: item.beforeStatus },
-            after_state: { status: targetStatus },
-          });
-        } catch (auditErr) {
-          console.error(`WORM log failed for ${item.id}:`, auditErr);
-        }
-      })
-    );
+    // 감사 로그 기록 (실패해도 응답은 성공 유지 - head 경합 방지 순차 실행)
+    for (const item of txResult.toUpdate) {
+      try {
+        await logWORMEvent({
+          company_code,
+          operator_uid: uid,
+          actionType: targetStatus === 'POSTED' ? 'APPROVAL' : 'UPDATE',
+          targetModule: 'JournalEntries',
+          targetId: item.id,
+          reason: targetStatus === 'REJECTED' ? reason : undefined,
+          before_state: { status: item.beforeStatus },
+          after_state: { status: targetStatus },
+        });
+      } catch (auditErr) {
+        console.error(`WORM log failed for ${item.id}:`, auditErr);
+      }
+    }
 
     return NextResponse.json({
       updated: txResult.updated,

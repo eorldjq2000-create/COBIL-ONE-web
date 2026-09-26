@@ -83,41 +83,53 @@ export async function executeStaffUpdate({
 
   // WORM 감사 로그 기록
   if (isTransitioningToRestricted) {
-    await logWORMEvent({
-      company_code,
-      operator_uid: uid,
-      actionType: 'UPDATE',
-      targetModule: 'Users',
-      targetId: targetUid,
-      changesBefore,
-      changesAfter,
-    });
+    try {
+      await logWORMEvent({
+        company_code,
+        operator_uid: uid,
+        actionType: 'UPDATE',
+        targetModule: 'Users',
+        targetId: targetUid,
+        changesBefore,
+        changesAfter,
+      });
+    } catch (e) {
+      console.error('[WORM] Transition to restricted log failed:', e);
+    }
   } else if (updates.custom_permissions !== undefined) {
-    await logWORMEvent({
-      company_code,
-      operator_uid: uid,
-      actionType: 'UPDATE',
-      targetModule: 'CustomPermissions',
-      targetId: targetUid,
-      changesBefore: { custom_permissions: targetUserDoc.data()?.custom_permissions },
-      changesAfter: { custom_permissions: updates.custom_permissions },
-    });
+    try {
+      await logWORMEvent({
+        company_code,
+        operator_uid: uid,
+        actionType: 'UPDATE',
+        targetModule: 'CustomPermissions',
+        targetId: targetUid,
+        changesBefore: { custom_permissions: targetUserDoc.data()?.custom_permissions },
+        changesAfter: { custom_permissions: updates.custom_permissions },
+      });
+    } catch (e) {
+      console.error('[WORM] Custom permissions update log failed:', e);
+    }
   }
 
   if (updates.join_date !== undefined) {
     const prevJoinDate = targetUserDoc.data()?.join_date ?? null;
     const newJoinDate = updatedTargetDoc.data()?.join_date ?? null;
     if (prevJoinDate !== newJoinDate) {
-      await logWORMEvent({
-        company_code,
-        operator_uid: uid,
-        actionType: 'UPDATE',
-        targetModule: 'Users.join_date',
-        targetId: targetUid,
-        reason: '직원 입사일 변경',
-        changesBefore: { join_date: prevJoinDate },
-        changesAfter: { join_date: newJoinDate },
-      });
+      try {
+        await logWORMEvent({
+          company_code,
+          operator_uid: uid,
+          actionType: 'UPDATE',
+          targetModule: 'Users.join_date',
+          targetId: targetUid,
+          reason: '직원 입사일 변경',
+          changesBefore: { join_date: prevJoinDate },
+          changesAfter: { join_date: newJoinDate },
+        });
+      } catch (e) {
+        console.error('[WORM] Join date update log failed:', e);
+      }
     }
   }
 

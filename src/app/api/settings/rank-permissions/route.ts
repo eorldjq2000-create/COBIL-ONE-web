@@ -76,16 +76,20 @@ export async function PUT(req: NextRequest) {
 
     await db.collection('Companies').doc(cc).update({ rankPermissionMatrix: matrix });
 
-    await logWORMEvent({
-      company_code: cc,
-      operator_uid: authResult.uid || 'SYSTEM',
-      actionType: 'UPDATE',
-      targetModule: 'RankPermissionMatrix',
-      targetId: cc,
-      reason: 'RankPermissionMatrix 직급별 권한 매트릭스 업데이트',
-      before_state: changesBefore ?? null,
-      after_state: matrix,
-    });
+    try {
+      await logWORMEvent({
+        company_code: cc,
+        operator_uid: authResult.uid || 'SYSTEM',
+        actionType: 'UPDATE',
+        targetModule: 'RankPermissionMatrix',
+        targetId: cc,
+        reason: 'RankPermissionMatrix 직급별 권한 매트릭스 업데이트',
+        before_state: changesBefore ?? null,
+        after_state: matrix,
+      });
+    } catch (e) {
+      console.error('[WORM] RankPermissionMatrix update log failed:', e);
+    }
 
     return NextResponse.json({ success: true, matrix });
   } catch (error: any) {

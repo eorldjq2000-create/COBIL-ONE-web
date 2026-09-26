@@ -62,15 +62,19 @@ export async function handleDeleteDepartment(body: any, ctx: AuthContext) {
   batch.delete(deptDocRef);
   await batch.commit();
 
-  await logWORMEvent({
-    company_code: ctx.company_code,
-    operator_uid: ctx.authUid,
-    actionType: 'DELETE',
-    targetModule: 'Departments',
-    targetId: dept_id,
-    changesBefore: deptData,
-    changesAfter: null,
-  });
+  try {
+    await logWORMEvent({
+      company_code: ctx.company_code,
+      operator_uid: ctx.authUid,
+      actionType: 'DELETE',
+      targetModule: 'Departments',
+      targetId: dept_id,
+      changesBefore: deptData,
+      changesAfter: null,
+    });
+  } catch (e) {
+    console.error('[WORM] Delete department log failed:', e);
+  }
 
   return { status: 200, data: { success: true } };
 }
@@ -143,15 +147,19 @@ export async function handleAssignMembers(body: any, ctx: AuthContext) {
 
   const updatedDoc = await deptDocRef.get();
 
-  await logWORMEvent({
-    company_code: ctx.company_code,
-    operator_uid: ctx.authUid,
-    actionType: 'ASSIGN_MEMBERS',
-    targetModule: 'Departments',
-    targetId: dept_id,
-    changesBefore: { member_uids: oldMemberUids },
-    changesAfter: { member_uids: updatedDoc.data()!.member_uids },
-  });
+  try {
+    await logWORMEvent({
+      company_code: ctx.company_code,
+      operator_uid: ctx.authUid,
+      actionType: 'ASSIGN_MEMBERS',
+      targetModule: 'Departments',
+      targetId: dept_id,
+      changesBefore: { member_uids: oldMemberUids },
+      changesAfter: { member_uids: updatedDoc.data()!.member_uids },
+    });
+  } catch (e) {
+    console.error('[WORM] Assign members log failed:', e);
+  }
 
   return { status: 200, data: { success: true } };
 }

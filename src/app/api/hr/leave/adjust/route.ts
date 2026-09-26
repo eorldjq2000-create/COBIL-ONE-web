@@ -82,21 +82,25 @@ export async function POST(request: NextRequest) {
       .collection('LeaveAdjustments')
       .add(adjDoc);
 
-    await logWORMEvent({
-      company_code,
-      operator_uid: callerUid,
-      actionType: 'CREATE',
-      targetModule: 'LeaveAdjustments',
-      targetId: docRef.id,
-      reason: `연차 조정: ${reason}`,
-      changesAfter: {
-        targetUid,
-        bucket,
-        hours,
-        effective_date,
-        reason,
-      },
-    });
+    try {
+      await logWORMEvent({
+        company_code,
+        operator_uid: callerUid,
+        actionType: 'CREATE',
+        targetModule: 'LeaveAdjustments',
+        targetId: docRef.id,
+        reason: `연차 조정: ${reason}`,
+        changesAfter: {
+          targetUid,
+          bucket,
+          hours,
+          effective_date,
+          reason,
+        },
+      });
+    } catch (e) {
+      console.error('[WORM] LeaveAdjustments log failed:', e);
+    }
 
     return NextResponse.json({ success: true, id: docRef.id }, { status: 201 });
   } catch (error: any) {

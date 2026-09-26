@@ -14,19 +14,10 @@ interface AuthContext {
 }
 
 export interface DepartmentCreateBody {
-  dept_name?: string;
-  branch?: string;
-  head_uid?: string | null;
-  executive_uid?: string | null;
-  allowed_modules?: string[];
+  dept_name?: string; branch?: string; head_uid?: string | null; executive_uid?: string | null; allowed_modules?: string[];
 }
-
 export interface DepartmentUpdateBody {
-  dept_id?: string;
-  dept_name?: string;
-  head_uid?: string | null;
-  executive_uid?: string | null;
-  allowed_modules?: string[];
+  dept_id?: string; dept_name?: string; head_uid?: string | null; executive_uid?: string | null; allowed_modules?: string[];
 }
 
 export async function handleCreateDepartment(body: DepartmentCreateBody, ctx: AuthContext) {
@@ -69,11 +60,7 @@ export async function handleCreateDepartment(body: DepartmentCreateBody, ctx: Au
     const userDoc = await db.collection('Users').doc(head_uid).get();
     if (userDoc.exists) {
       const uData = userDoc.data()!;
-      const existingDeptIds: string[] = Array.isArray(uData.dept_ids)
-        ? uData.dept_ids
-        : uData.dept_id
-        ? [uData.dept_id]
-        : [];
+      const existingDeptIds: string[] = Array.isArray(uData.dept_ids) ? uData.dept_ids : (uData.dept_id ? [uData.dept_id] : []);
       const nextDeptIds = Array.from(new Set([...existingDeptIds, newDocRef.id]));
       await db.collection('Users').doc(head_uid).update({
         dept_ids: nextDeptIds,
@@ -82,15 +69,19 @@ export async function handleCreateDepartment(body: DepartmentCreateBody, ctx: Au
     }
   }
 
-  await logWORMEvent({
-    company_code: ctx.company_code,
-    operator_uid: ctx.authUid,
-    actionType: 'CREATE',
-    targetModule: 'Departments',
-    targetId: newDocRef.id,
-    changesBefore: null,
-    changesAfter: newDeptData,
-  });
+  try {
+    await logWORMEvent({
+      company_code: ctx.company_code,
+      operator_uid: ctx.authUid,
+      actionType: 'CREATE',
+      targetModule: 'Departments',
+      targetId: newDocRef.id,
+      changesBefore: null,
+      changesAfter: newDeptData,
+    });
+  } catch (e) {
+    console.error('[WORM] Create department log failed:', e);
+  }
 
   return { status: 200, data: { success: true, dept_id: newDocRef.id } };
 }
@@ -142,11 +133,7 @@ export async function handleUpdateDepartment(body: DepartmentUpdateBody, ctx: Au
     const userDoc = await db.collection('Users').doc(head_uid).get();
     if (userDoc.exists) {
       const uData = userDoc.data()!;
-      const existingDeptIds: string[] = Array.isArray(uData.dept_ids)
-        ? uData.dept_ids
-        : uData.dept_id
-        ? [uData.dept_id]
-        : [];
+      const existingDeptIds: string[] = Array.isArray(uData.dept_ids) ? uData.dept_ids : (uData.dept_id ? [uData.dept_id] : []);
       const nextDeptIds = Array.from(new Set([...existingDeptIds, dept_id]));
       await db.collection('Users').doc(head_uid).update({
         dept_ids: nextDeptIds,
@@ -157,15 +144,19 @@ export async function handleUpdateDepartment(body: DepartmentUpdateBody, ctx: Au
 
   const updatedDoc = await deptDocRef.get();
 
-  await logWORMEvent({
-    company_code: ctx.company_code,
-    operator_uid: ctx.authUid,
-    actionType: 'UPDATE',
-    targetModule: 'Departments',
-    targetId: dept_id,
-    changesBefore: deptData,
-    changesAfter: updatedDoc.data()!,
-  });
+  try {
+    await logWORMEvent({
+      company_code: ctx.company_code,
+      operator_uid: ctx.authUid,
+      actionType: 'UPDATE',
+      targetModule: 'Departments',
+      targetId: dept_id,
+      changesBefore: deptData,
+      changesAfter: updatedDoc.data()!,
+    });
+  } catch (e) {
+    console.error('[WORM] Update department log failed:', e);
+  }
 
   return { status: 200, data: { success: true } };
 }
@@ -199,15 +190,19 @@ export async function handleUpdateAllowedModules(body: { dept_id?: string; allow
   await deptDocRef.update({ allowed_modules });
   const updatedDoc = await deptDocRef.get();
 
-  await logWORMEvent({
-    company_code: ctx.company_code,
-    operator_uid: ctx.authUid,
-    actionType: 'UPDATE_ALLOWED_MODULES',
-    targetModule: 'Departments',
-    targetId: dept_id,
-    changesBefore: { allowed_modules: deptData.allowed_modules || [] },
-    changesAfter: { allowed_modules: updatedDoc.data()!.allowed_modules },
-  });
+  try {
+    await logWORMEvent({
+      company_code: ctx.company_code,
+      operator_uid: ctx.authUid,
+      actionType: 'UPDATE_ALLOWED_MODULES',
+      targetModule: 'Departments',
+      targetId: dept_id,
+      changesBefore: { allowed_modules: deptData.allowed_modules || [] },
+      changesAfter: { allowed_modules: updatedDoc.data()!.allowed_modules },
+    });
+  } catch (e) {
+    console.error('[WORM] Update allowed modules log failed:', e);
+  }
 
   return { status: 200, data: { success: true } };
 }

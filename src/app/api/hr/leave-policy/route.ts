@@ -135,16 +135,20 @@ export async function POST(request: NextRequest) {
       { merge: true }
     );
 
-    await logWORMEvent({
-      company_code,
-      operator_uid: uid,
-      actionType: 'UPDATE',
-      targetModule: 'LeavePolicy',
-      targetId: 'HR',
-      reason: '연차 운영 방식 변경',
-      changesBefore: { mode: prevMode },
-      changesAfter: { mode },
-    });
+    try {
+      await logWORMEvent({
+        company_code,
+        operator_uid: uid,
+        actionType: 'UPDATE',
+        targetModule: 'LeavePolicy',
+        targetId: 'HR',
+        reason: '연차 운영 방식 변경',
+        changesBefore: { mode: prevMode },
+        changesAfter: { mode },
+      });
+    } catch (e) {
+      console.error('[WORM] LeavePolicy update log failed:', e);
+    }
 
     return NextResponse.json({ success: true, mode });
   } catch (error: any) {
