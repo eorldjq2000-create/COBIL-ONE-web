@@ -1,7 +1,7 @@
 import { Dispatch, SetStateAction } from 'react'
 import { PayrollSettings } from '@/components/PayrollSettingsModal'
 import { calculateHolidayPay } from '@/lib/hr/holidayPayCalculator'
-import { getStatutoryRates } from '@/lib/payroll/statutoryRates'
+import { computeStatutoryInsurance } from '@/lib/payroll/insurancePremiums'
 import { calcMonthlyIncomeTax, computeTaxablePay } from '@/lib/payroll/incomeTax'
 import { PayStubEditValues, PayStubHoursField } from './types'
 
@@ -16,23 +16,25 @@ interface UsePayStubEditActionsOptions {
 
 function updateCalculatedTaxes(values: PayStubEditValues, settings: PayrollSettings, payDate?: Date | string): PayStubEditValues {
   const taxable = computeTaxablePay(values)
-  const rates = getStatutoryRates(payDate || new Date())
-  const pensionRate = (settings?.nationalPension !== undefined && settings?.nationalPension !== null) ? settings.nationalPension : (rates.pensionRate * 100)
-  const healthRate = (settings?.healthInsurance !== undefined && settings?.healthInsurance !== null) ? settings.healthInsurance : (rates.healthRate * 100)
-  const longTermCareRate = (settings?.longTermCare !== undefined && settings?.longTermCare !== null) ? settings.longTermCare : (rates.longTermCareRate * 100)
-  const employmentRate = (settings?.employmentInsurance !== undefined && settings?.employmentInsurance !== null) ? settings.employmentInsurance : (rates.employmentRate * 100)
+  const effectivePayDate = payDate || new Date()
 
-  const pension = Math.floor(taxable * (pensionRate / 100) / 10) * 10
-  const health = Math.floor(taxable * (healthRate / 100) / 10) * 10
-  const longTermCare = Math.floor(health * (longTermCareRate / 100) / 10) * 10
-  const employment = Math.floor(taxable * (employmentRate / 100) / 10) * 10
+  const {
+    pension,
+    health,
+    longTermCare,
+    employmentWorker: employment,
+  } = computeStatutoryInsurance({
+    insurableBase: taxable,
+    payDate: effectivePayDate,
+    settings,
+  })
 
   const { incomeTax, localTax } = calcMonthlyIncomeTax({
     monthlyTaxablePay: taxable,
     dependents: values.dependents,
     children8to20: values.children8to20,
     withholdingRate: values.withholdingRate,
-    payDate: payDate || new Date(),
+    payDate: effectivePayDate,
   })
 
   return { ...values, pension, health, longTermCare, employment, incomeTax, localTax }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { PayrollSettings, defaultPayrollSettings } from '@/components/PayrollSettingsModal'
-import { getStatutoryRates } from '@/lib/payroll/statutoryRates'
+import { PayrollSettings } from '@/components/PayrollSettingsModal'
+import { computeStatutoryInsurance } from '@/lib/payroll/insurancePremiums'
 import { calcMonthlyIncomeTax, computeTaxablePay } from '@/lib/payroll/incomeTax'
 import { AttendanceStats, PayStubEditValues } from './types'
 
@@ -52,24 +52,6 @@ export function usePayStubEditState({
   useEffect(() => {
     if (!isOpen || !payroll) return
 
-    const baseAndBonus = Number(payroll?.base_salary || 0) + Number(payroll?.bonus || 0)
-    const safeSettings = settings || defaultPayrollSettings
-    const payMonth = payroll?.month || payroll?.pay_date || new Date()
-    const rates = getStatutoryRates(payMonth)
-    const defaultPensionRate = rates.pensionRate * 100
-    const defaultHealthRate = rates.healthRate * 100
-    const defaultLongTermCareRate = rates.longTermCareRate * 100
-    const defaultEmploymentRate = rates.employmentRate * 100
-
-    const initialDependents = payroll?.dependents !== undefined ? Number(payroll?.dependents) : 1
-    const initialChildren8to20 = payroll?.children_8_20 !== undefined ? Number(payroll?.children_8_20) : (payroll?.children8to20 !== undefined ? Number(payroll?.children8to20) : 0)
-    const initialWithholdingRate = payroll?.withholding_rate !== undefined ? Number(payroll?.withholding_rate) : (payroll?.withholdingRate !== undefined ? Number(payroll?.withholdingRate) : 100)
-
-    const defaultPension = Math.floor(baseAndBonus * ((safeSettings.nationalPension || defaultPensionRate) / 100) / 10) * 10
-    const defaultHealth = Math.floor(baseAndBonus * ((safeSettings.healthInsurance || defaultHealthRate) / 100) / 10) * 10
-    const defaultLongTermCare = Math.floor(defaultHealth * ((safeSettings.longTermCare || defaultLongTermCareRate) / 100) / 10) * 10
-    const defaultEmployment = Math.floor(baseAndBonus * ((safeSettings.employmentInsurance || defaultEmploymentRate) / 100) / 10) * 10
-
     const initialTaxablePay = computeTaxablePay({
       baseSalary: Number(payroll?.base_salary || 0),
       bonus: Number(payroll?.bonus || 0),
@@ -79,6 +61,23 @@ export function usePayStubEditState({
       tenureAllowance: Number(payroll?.tenure_allowance || 0),
       otherAllowance: Number(payroll?.other_allowance || 0),
     })
+
+    const payMonth = payroll?.month || payroll?.pay_date || new Date()
+
+    const {
+      pension: defaultPension,
+      health: defaultHealth,
+      longTermCare: defaultLongTermCare,
+      employmentWorker: defaultEmployment,
+    } = computeStatutoryInsurance({
+      insurableBase: initialTaxablePay,
+      payDate: payMonth,
+      settings,
+    })
+
+    const initialDependents = payroll?.dependents !== undefined ? Number(payroll?.dependents) : 1
+    const initialChildren8to20 = payroll?.children_8_20 !== undefined ? Number(payroll?.children_8_20) : (payroll?.children8to20 !== undefined ? Number(payroll?.children8to20) : 0)
+    const initialWithholdingRate = payroll?.withholding_rate !== undefined ? Number(payroll?.withholding_rate) : (payroll?.withholdingRate !== undefined ? Number(payroll?.withholdingRate) : 100)
 
     const { incomeTax: defaultIncomeTax, localTax: defaultLocalTax } = calcMonthlyIncomeTax({
       monthlyTaxablePay: initialTaxablePay,
@@ -92,6 +91,7 @@ export function usePayStubEditState({
       defaultPension + defaultHealth + defaultLongTermCare + defaultEmployment + defaultIncomeTax + defaultLocalTax
     const savedDeduction = Number(payroll?.deduction || 0)
     const defaultOtherDeduction = savedDeduction - calculatedDefaultDeductions
+    const baseAndBonus = Number(payroll?.base_salary || 0) + Number(payroll?.bonus || 0)
     const defaultHourlyWage = Math.floor(baseAndBonus / 209)
 
     setEditValues({

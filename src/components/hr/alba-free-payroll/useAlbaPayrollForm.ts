@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { PayrollSettings, defaultPayrollSettings } from "@/components/PayrollSettingsModal";
-import { getStatutoryRates } from "@/lib/payroll/statutoryRates";
+import { computeStatutoryInsurance } from "@/lib/payroll/insurancePremiums";
 
 interface UseAlbaPayrollFormParams {
   allStaff: any[];
@@ -74,16 +74,12 @@ export function useAlbaPayrollForm({
     if (taxType === "FREELANCER_3_3") {
       calculatedDeduction = Math.floor(calculatedBase * 0.033);
     } else if (taxType === "PART_TIME_EMPLOYMENT") {
-      const rates = getStatutoryRates(month);
-      const defaultPension = rates.pensionRate * 100;
-      const defaultHealth = rates.healthRate * 100;
-      const defaultEmployment = rates.employmentRate * 100;
-      const rate4 =
-        ((payrollSettings?.nationalPension || defaultPension) +
-          (payrollSettings?.healthInsurance || defaultHealth) +
-          (payrollSettings?.employmentInsurance || defaultEmployment)) /
-        100;
-      calculatedDeduction = Math.floor(calculatedBase * rate4);
+      const { pension, health, longTermCare, employmentWorker } = computeStatutoryInsurance({
+        insurableBase: calculatedBase,
+        payDate: month,
+        settings: payrollSettings,
+      });
+      calculatedDeduction = pension + health + longTermCare + employmentWorker;
     } else {
       calculatedDeduction = 0;
     }

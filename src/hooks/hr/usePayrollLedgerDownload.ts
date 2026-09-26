@@ -7,9 +7,9 @@ import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { useApiClient } from "@/lib/apiClient";
 import { toast } from "sonner";
-import { PayrollSettings, defaultPayrollSettings } from "@/components/PayrollSettingsModal";
-import { getStatutoryRates } from "@/lib/payroll/statutoryRates";
-import { calcMonthlyIncomeTax } from "@/lib/payroll/incomeTax";
+import { PayrollSettings } from "@/components/PayrollSettingsModal";
+import { computeStatutoryInsurance } from "@/lib/payroll/insurancePremiums";
+import { calcMonthlyIncomeTax, computeTaxablePay } from "@/lib/payroll/incomeTax";
 import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
 import { DEMO_STAFF, DEMO_PAYROLLS } from "@/lib/demoData";
 import { loadExcelJsEngine } from "@/lib/excel/excelEngine";
@@ -60,18 +60,22 @@ export function usePayrollLedgerDownload({
           (stats.holidayHours * hourlyWage * mult)
         );
         
-        const taxable = defaultBase + calculatedBonus;
-        const settings = payrollSettings || defaultPayrollSettings;
-        const rates = getStatutoryRates(targetMonth);
-        const defaultPension = rates.pensionRate * 100;
-        const defaultHealth = rates.healthRate * 100;
-        const defaultLongTermCare = rates.longTermCareRate * 100;
-        const defaultEmployment = rates.employmentRate * 100;
+        const taxable = computeTaxablePay({
+          baseSalary: defaultBase,
+          bonus: calculatedBonus,
+        });
 
-        const pension = Math.floor(taxable * ((settings.nationalPension || defaultPension) / 100) / 10) * 10;
-        const health = Math.floor(taxable * ((settings.healthInsurance || defaultHealth) / 100) / 10) * 10;
-        const longTermCare = Math.floor(health * ((settings.longTermCare || defaultLongTermCare) / 100) / 10) * 10;
-        const employment = Math.floor(taxable * ((settings.employmentInsurance || defaultEmployment) / 100) / 10) * 10;
+        const {
+          pension,
+          health,
+          longTermCare,
+          employmentWorker: employment,
+        } = computeStatutoryInsurance({
+          insurableBase: taxable,
+          payDate: targetMonth,
+          settings: payrollSettings as any,
+        });
+
         const { incomeTax, localTax } = calcMonthlyIncomeTax({
           monthlyTaxablePay: taxable,
           dependents: staff.dependents !== undefined ? Number(staff.dependents) : 1,
