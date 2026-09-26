@@ -2,6 +2,9 @@ import { db } from '@/lib/firebaseAdmin';
 import { parseTaxInvoiceExcelRow } from '@/lib/excelParser';
 import ExcelJS from 'exceljs';
 import { worksheetToJson } from '@/lib/excel/exceljsRead';
+import { toKstDateString } from '@/lib/kst';
+import { getPostingMode, resolveEntryStatus } from '@/lib/finance/postingMode';
+import { JournalEntrySchema, assertBalanced } from '@/validators/journalEntry.schema';
 import { MAX_ROWS, MAX_SHEETS, BATCH_CHUNK_SIZE, FallbackProcessingError } from '../types';
 
 export async function processVatFallback({
@@ -36,50 +39,119 @@ export async function processVatFallback({
     throw new Error(`처리 가능한 최대 행 수를 초과했습니다 (최대 ${MAX_ROWS}행 허용).`);
   }
 
+  const parsedRows: Array<NonNullable<ReturnType<typeof parseTaxInvoiceExcelRow>>> = [];
+  for (const row of jsonRows) {
+    const parsed = parseTaxInvoiceExcelRow(row);
+    if (parsed) {
+      parsedRows.push(parsed);
+    }
+  }
+
+  if (parsedRows.length === 0) {
+    throw new Error(`PARSE_EMPTY: [${fileName}] 파싱 가능한 세금계산서 데이터가 없습니다. 파일 형식을 확인해주세요.`);
+  }
+
+  const postingMode = await getPostingMode(db, userCompanyCode);
+  const entryStatus = resolveEntryStatus(postingMode, 'AUTO');
+
+  const journalRefMap = new Map<string, any>();
+  for (const parsed of parsedRows) {
+    if (parsed.type === '매입' && parsed.tax_amount > 0) {
+      const journalDocId = `PVAT_${parsed.hash}`;
+      if (!journalRefMap.has(journalDocId)) {
+        journalRefMap.set(
+          journalDocId,
+          db.collection('Companies').doc(userCompanyCode).collection('JournalEntries').doc(journalDocId)
+        );
+      }
+    }
+  }
+
+  const existingJournalIds = new Set<string>();
+  const journalRefs = Array.from(journalRefMap.values());
+  for (let i = 0; i < journalRefs.length; i += 100) {
+    const chunk = journalRefs.slice(i, i + 100);
+    const snapshots = await db.getAll(...chunk);
+    for (const snap of snapshots) {
+      if (snap.exists) {
+        existingJournalIds.add(snap.id);
+      }
+    }
+  }
+
   let parsedCount = 0;
   let batch = db.batch();
   let opCount = 0;
   let committedCount = 0;
   let committedBatches = 0;
 
-  for (const row of jsonRows) {
-    const parsed = parseTaxInvoiceExcelRow(row);
-    if (parsed) {
-      const vatDocRef = db.collection('Companies').doc(userCompanyCode).collection('TaxInvoices').doc(parsed.hash);
-      batch.set(vatDocRef, {
-        type: parsed.type,
-        client: parsed.client,
-        supply_amount: parsed.supply_amount,
-        tax_amount: parsed.tax_amount,
-        date: parsed.date,
-        app_no: parsed.app_no,
-        status: 'SUCCESS',
-        fileObjectKey: objectKey,
-        created_at: timestamp,
-        created_by: uid,
-      }, { merge: true });
-      opCount++;
-      parsedCount++;
+  for (const parsed of parsedRows) {
+    const isPurchaseVat = parsed.type === '매입' && parsed.tax_amount > 0;
+    const vatDocRef = db.collection('Companies').doc(userCompanyCode).collection('TaxInvoices').doc(parsed.hash);
+    const taxInvoiceDoc: Record<string, any> = {
+      type: parsed.type,
+      client: parsed.client,
+      supply_amount: parsed.supply_amount,
+      tax_amount: parsed.tax_amount,
+      date: parsed.date,
+      app_no: parsed.app_no,
+      status: 'SUCCESS',
+      fileObjectKey: objectKey,
+      created_at: timestamp,
+      created_by: uid,
+    };
 
-      if (opCount % BATCH_CHUNK_SIZE === 0) {
-        try {
-          await batch.commit();
-          committedBatches++;
-          committedCount = opCount;
-          batch = db.batch();
-        } catch (commitErr: any) {
-          throw new FallbackProcessingError(
-            `청크 #${committedBatches + 1} 커밋 실패: ${commitErr.message || commitErr} (${committedBatches}개 청크, ${committedCount}건 커밋 후 실패, 부분 반영됨)`,
-            committedCount,
-            committedBatches,
-            parsedCount
-          );
-        }
+    if (isPurchaseVat) {
+      const journalDocId = `PVAT_${parsed.hash}`;
+      taxInvoiceDoc.journal_id = journalDocId;
+
+      if (!existingJournalIds.has(journalDocId)) {
+        existingJournalIds.add(journalDocId);
+        const journalRef = db.collection('Companies').doc(userCompanyCode).collection('JournalEntries').doc(journalDocId);
+        const journalData = {
+          type: 'MANUAL' as const,
+          date: parsed.date || toKstDateString(),
+          total_amount: parsed.tax_amount,
+          description: `[매입 부가세] ${parsed.client}`,
+          source: 'PURCHASE_VAT',
+          source_doc_id: parsed.hash,
+          status: entryStatus,
+          lines: [
+            { account_code: '135', account_name: '부가세대급금', debit: parsed.tax_amount, credit: 0, memo: `[매입 부가세] ${parsed.client}` },
+            { account_code: '251', account_name: '외상매입금', debit: 0, credit: parsed.tax_amount, memo: `[매입 부가세] ${parsed.client}` },
+          ],
+          created_at: timestamp,
+          created_by: uid,
+        };
+        JournalEntrySchema.parse(journalData);
+        assertBalanced(journalData);
+        batch.set(journalRef, journalData);
+        opCount++;
+      }
+    }
+
+    batch.set(vatDocRef, taxInvoiceDoc, { merge: true });
+    opCount++;
+    parsedCount++;
+
+    if (opCount - committedCount >= BATCH_CHUNK_SIZE) {
+      try {
+        await batch.commit();
+        committedBatches++;
+        committedCount = opCount;
+        batch = db.batch();
+      } catch (commitErr: any) {
+        throw new FallbackProcessingError(
+          `청크 #${committedBatches + 1} 커밋 실패: ${commitErr.message || commitErr} (${committedBatches}개 청크, ${committedCount}건 커밋 후 실패, 부분 반영됨)`,
+          committedCount,
+          committedBatches,
+          parsedCount
+        );
       }
     }
   }
 
-  if (opCount % BATCH_CHUNK_SIZE !== 0) {
+  if (opCount > committedCount) {
     try {
       await batch.commit();
       committedBatches++;

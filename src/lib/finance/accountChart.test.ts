@@ -7,7 +7,7 @@ describe('src/lib/finance/accountChart', () => {
     const codes = ACCOUNT_CHART.map((acc) => acc.code);
     const uniqueCodes = new Set(codes);
     expect(uniqueCodes.size).toBe(codes.length);
-    expect(codes.length).toBe(38);
+    expect(codes.length).toBe(39);
   });
 
   it('ensures every account belongs to one of the 5 canonical categories', () => {
@@ -21,6 +21,7 @@ describe('src/lib/finance/accountChart', () => {
 
   it('findAccount locates accounts correctly by 3-digit code', () => {
     expect(findAccount('101')).toEqual({ id: '101', code: '101', name: '현금', category: '자산' });
+    expect(findAccount('135')).toEqual({ id: '135', code: '135', name: '부가세대급금', category: '자산' });
     expect(findAccount('811')).toEqual({ id: '811', code: '811', name: '복리후생비', category: '비용' });
     expect(findAccount('830')).toEqual({ id: '830', code: '830', name: '소모품비', category: '비용' });
     expect(findAccount('833')).toEqual({ id: '833', code: '833', name: '광고선전비', category: '비용' });

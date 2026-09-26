@@ -5,6 +5,8 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { verifyUser } from '@/lib/api-auth';
 import { checkWritePermission } from '@/utils/permissions';
 import { toKstDateString } from '@/lib/kst';
+import { getPostingMode, resolveEntryStatus } from '@/lib/finance/postingMode';
+import { JournalEntrySchema, assertBalanced } from '@/validators/journalEntry.schema';
 
 export async function POST(request: NextRequest) {
   try {
@@ -39,21 +41,52 @@ export async function POST(request: NextRequest) {
     const sup = Number(supply_amount);
     // 공급가·세액을 서버에서 재계산 (세액 = 공급가 * 0.1 원 단위 반올림)
     const tax = Math.round(sup * 0.1);
+    const invoiceDate = date || toKstDateString();
+    const clientName = String(client).trim();
 
     // 회사 코드에 세금계산서 등록 (검증된 company_code 사용)
-    const invoiceRef = adminDb.collection('Companies').doc(company_code).collection('TaxInvoices').doc();
+    const companyDocRef = adminDb.collection('Companies').doc(company_code);
+    const invoiceRef = companyDocRef.collection('TaxInvoices').doc();
+    const batch = adminDb.batch();
 
-    await invoiceRef.set({
+    const invoiceData: Record<string, any> = {
       type: type || '매출',
-      client: String(client).trim(),
+      client: clientName,
       supply_amount: sup,
       tax_amount: tax,
-      date: date || toKstDateString(),
+      date: invoiceDate,
       status: 'ISSUE_PENDING',
       app_no: '',
       created_at: FieldValue.serverTimestamp(),
-      created_by: uid
-    });
+      created_by: uid,
+    };
+
+    if (type === '매입' && tax > 0) {
+      const postingMode = await getPostingMode(adminDb, company_code);
+      const journalRef = companyDocRef.collection('JournalEntries').doc();
+      const journalData = {
+        type: 'MANUAL' as const,
+        date: invoiceDate,
+        total_amount: tax,
+        description: `[매입 부가세] ${clientName}`,
+        source: 'PURCHASE_VAT',
+        source_doc_id: invoiceRef.id,
+        status: resolveEntryStatus(postingMode, 'AUTO'),
+        lines: [
+          { account_code: '135', account_name: '부가세대급금', debit: tax, credit: 0, memo: `[매입 부가세] ${clientName}` },
+          { account_code: '251', account_name: '외상매입금', debit: 0, credit: tax, memo: `[매입 부가세] ${clientName}` },
+        ],
+        created_at: new Date().toISOString(),
+        created_by: uid,
+      };
+      JournalEntrySchema.parse(journalData);
+      assertBalanced(journalData);
+      invoiceData.journal_id = journalRef.id;
+      batch.set(journalRef, journalData);
+    }
+
+    batch.set(invoiceRef, invoiceData);
+    await batch.commit();
 
     return NextResponse.json({ success: true, id: invoiceRef.id, status: 'ISSUE_PENDING' });
 

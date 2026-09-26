@@ -45,6 +45,13 @@ describe('POST /api/finance/fallback - Success Cases', () => {
     mockTxSet = vi.fn().mockResolvedValue(undefined);
 
     mockDb = {
+      getAll: vi.fn().mockImplementation(async (...refs: any[]) => {
+        return refs.map((ref: any) => ({
+          id: ref?.id || 'mock-id',
+          exists: false,
+          data: () => undefined,
+        }));
+      }),
       batch: vi.fn().mockReturnValue(mockBatch),
       runTransaction: vi.fn().mockImplementation(async (callback: any) => {
         return await callback({
@@ -156,6 +163,18 @@ describe('POST /api/finance/fallback - Success Cases', () => {
     const body = await res.json();
     expect(body.success).toBe(true);
     expect(mockBatch.commit).toHaveBeenCalled();
+    expect(mockBatch.set).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        type: 'MANUAL',
+        source: 'PURCHASE_VAT',
+        total_amount: 100000,
+        lines: expect.arrayContaining([
+          expect.objectContaining({ account_code: '135', debit: 100000 }),
+          expect.objectContaining({ account_code: '251', credit: 100000 }),
+        ]),
+      })
+    );
     expect(mockHashDocSet).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'COMPLETED' }),
       { merge: true }

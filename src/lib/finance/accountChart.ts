@@ -20,6 +20,7 @@ export const ACCOUNT_CHART: ChartAccount[] = [
   { id: '109', code: '109', name: '대손충당금', category: '자산' },
   { id: '110', code: '110', name: '받을어음', category: '자산' },
   { id: '120', code: '120', name: '미수금', category: '자산' },
+  { id: '135', code: '135', name: '부가세대급금', category: '자산' },
   { id: '146', code: '146', name: '상품', category: '자산' },
   { id: '212', code: '212', name: '비품', category: '자산' },
   { id: '213', code: '213', name: '감가상각누계액', category: '자산' },

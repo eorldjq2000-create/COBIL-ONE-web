@@ -1,0 +1,188 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import ExcelJS from 'exceljs';
+
+const mocks = vi.hoisted(() => ({
+  mockDb: {
+    collection: vi.fn(),
+    batch: vi.fn(),
+    getAll: vi.fn(),
+  },
+}));
+
+vi.mock('@/lib/firebaseAdmin', () => ({ db: mocks.mockDb }));
+
+import { processVatFallback } from './vatProcessor';
+import { parseTaxInvoiceExcelRow } from '@/lib/excelParser';
+
+async function createExcelBuffer(rows: Record<string, any>[]): Promise<Buffer> {
+  const workbook = new ExcelJS.Workbook();
+  const worksheet = workbook.addWorksheet('Sheet1');
+  if (rows.length > 0) {
+    const headers = Object.keys(rows[0]);
+    worksheet.addRow(headers);
+    rows.forEach((r) => worksheet.addRow(headers.map((h) => r[h] ?? '')));
+  }
+  return Buffer.from(await workbook.xlsx.writeBuffer());
+}
+
+describe('vatProcessor', () => {
+  let storedTaxInvoices: Map<string, any>;
+  let storedJournalEntries: Map<string, any>;
+  let journalSetCalls: Array<{ ref: any; data: any }>;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    storedTaxInvoices = new Map();
+    storedJournalEntries = new Map();
+    journalSetCalls = [];
+
+    mocks.mockDb.getAll.mockImplementation(async (...refs: any[]) => {
+      return refs.map((ref) => {
+        const id = ref.id;
+        const exists = storedJournalEntries.has(id);
+        return {
+          id,
+          exists,
+          data: () => storedJournalEntries.get(id),
+        };
+      });
+    });
+
+    mocks.mockDb.batch.mockImplementation(() => ({
+      set: vi.fn((ref: any, data: any) => {
+        if (ref.collectionName === 'TaxInvoices') {
+          storedTaxInvoices.set(ref.id, data);
+        } else if (ref.collectionName === 'JournalEntries') {
+          journalSetCalls.push({ ref, data });
+          storedJournalEntries.set(ref.id, data);
+        }
+      }),
+      commit: vi.fn().mockResolvedValue(undefined),
+    }));
+
+    mocks.mockDb.collection.mockReturnValue({
+      doc: vi.fn(() => ({
+        collection: vi.fn((colName: string) => {
+          if (colName === 'config') {
+            return {
+              doc: vi.fn(() => ({
+                get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ posting_mode: 'IMMEDIATE' }) }),
+              })),
+            };
+          }
+          return {
+            doc: vi.fn((docId: string) => ({
+              id: docId,
+              collectionName: colName,
+            })),
+          };
+        }),
+      })),
+    });
+  });
+
+  const baseParams = {
+    userCompanyCode: 'COMP-A',
+    objectKey: 'raw/tax.xlsx',
+    hash: 'filehash123',
+    timestamp: '2026-09-26T12:00:00.000Z',
+    fileName: 'tax_20260926.xlsx',
+    uid: 'user-vat-1',
+  };
+
+  it('creates 2 journal entries with id PVAT_{hash} for 2 purchase rows', async () => {
+    const rows = [
+      { 공급가액: 100000, 거래처명: '매입처 알파', 구분: '매입', 작성일자: '2026-09-26', 세액: 10000 },
+      { 공급가액: 200000, 거래처명: '매입처 베타', 구분: '매입', 작성일자: '2026-09-26', 세액: 20000 },
+    ];
+    const buffer = await createExcelBuffer(rows);
+
+    await processVatFallback({ ...baseParams, buffer });
+
+    expect(storedTaxInvoices.size).toBe(2);
+    expect(storedJournalEntries.size).toBe(2);
+
+    const journalKeys = Array.from(storedJournalEntries.keys());
+    expect(journalKeys[0]).toMatch(/^PVAT_TAX_2026-09-26_100000_/);
+    expect(journalKeys[1]).toMatch(/^PVAT_TAX_2026-09-26_200000_/);
+
+    const entry1 = storedJournalEntries.get(journalKeys[0]);
+    expect(entry1.source).toBe('PURCHASE_VAT');
+    expect(entry1.total_amount).toBe(10000);
+    expect(entry1.status).toBe('POSTED');
+    expect(entry1.lines).toEqual([
+      { account_code: '135', account_name: '부가세대급금', debit: 10000, credit: 0, memo: '[매입 부가세] 매입처 알파' },
+      { account_code: '251', account_name: '외상매입금', debit: 0, credit: 10000, memo: '[매입 부가세] 매입처 알파' },
+    ]);
+
+    const entry2 = storedJournalEntries.get(journalKeys[1]);
+    expect(entry2.source).toBe('PURCHASE_VAT');
+    expect(entry2.total_amount).toBe(20000);
+  });
+
+  it('is idempotent when reprocessing the same file (same id, zero duplicates)', async () => {
+    const rows = [
+      { 공급가액: 100000, 거래처명: '매입처 알파', 구분: '매입', 작성일자: '2026-09-26', 세액: 10000 },
+      { 공급가액: 200000, 거래처명: '매입처 베타', 구분: '매입', 작성일자: '2026-09-26', 세액: 20000 },
+    ];
+    const buffer = await createExcelBuffer(rows);
+
+    // 1st processing
+    await processVatFallback({ ...baseParams, buffer });
+    expect(storedJournalEntries.size).toBe(2);
+    const firstKeys = Array.from(storedJournalEntries.keys());
+
+    // 2nd processing (reprocessing identical file)
+    await processVatFallback({ ...baseParams, buffer });
+    expect(storedJournalEntries.size).toBe(2);
+    const secondKeys = Array.from(storedJournalEntries.keys());
+    expect(secondKeys).toEqual(firstKeys);
+  });
+
+  it('creates 0 journal entries for sales rows (매출 행 → 전표 0)', async () => {
+    const rows = [
+      { 공급가액: 300000, 거래처명: '매출처 감마', 구분: '매출', 작성일자: '2026-09-26', 세액: 30000 },
+    ];
+    const buffer = await createExcelBuffer(rows);
+
+    await processVatFallback({ ...baseParams, buffer });
+
+    expect(storedTaxInvoices.size).toBe(1);
+    expect(storedJournalEntries.size).toBe(0);
+  });
+
+  it('does not overwrite existing PVAT_ entry (0 writes, status preserved) and only creates new entries for unseen rows', async () => {
+    const rows = [
+      { 공급가액: 100000, 거래처명: '매입처 알파', 구분: '매입', 작성일자: '2026-09-26', 세액: 10000 },
+      { 공급가액: 200000, 거래처명: '매입처 베타', 구분: '매입', 작성일자: '2026-09-26', 세액: 20000 },
+    ];
+    const parsed1 = parseTaxInvoiceExcelRow(rows[0])!;
+    const existingId = `PVAT_${parsed1.hash}`;
+    const preExistingEntry = {
+      id: existingId,
+      status: 'POSTED',
+      total_amount: 10000,
+      created_at: '2026-01-01T00:00:00.000Z',
+      created_by: 'original-user',
+    };
+    storedJournalEntries.set(existingId, preExistingEntry);
+
+    const buffer = await createExcelBuffer(rows);
+    await processVatFallback({ ...baseParams, buffer });
+
+    const writesForExisting = journalSetCalls.filter((c) => c.ref.id === existingId);
+    expect(writesForExisting.length).toBe(0);
+    expect(storedJournalEntries.get(existingId).status).toBe('POSTED');
+    expect(storedJournalEntries.get(existingId).created_at).toBe('2026-01-01T00:00:00.000Z');
+    expect(storedJournalEntries.get(existingId).created_by).toBe('original-user');
+
+    const writesForNew = journalSetCalls.filter((c) => c.ref.id !== existingId);
+    expect(writesForNew.length).toBe(1);
+    expect(writesForNew[0].data.total_amount).toBe(20000);
+    expect(writesForNew[0].data.status).toBe('POSTED');
+
+    expect(storedTaxInvoices.size).toBe(2);
+    expect(storedTaxInvoices.get(parsed1.hash).journal_id).toBe(existingId);
+  });
+});
+

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { FieldValue } from "firebase-admin/firestore";
 import { processConfirmShipment } from "@/lib/db/processConfirmShipment";
+import { getPostingMode, resolveEntryStatus } from "@/lib/finance/postingMode";
+import { preparePurchaseJournal, recordPurchaseJournal } from "./purchaseJournal";
 import type { ScmActionContext } from "./types";
 
 export async function handleInboundCheck(context: ScmActionContext) {
@@ -16,9 +18,7 @@ export async function handleInboundCheck(context: ScmActionContext) {
     if (!Array.isArray(rawItems) || rawItems.length === 0) return NextResponse.json({ error: "검수 대상 품목 목록이 비어있습니다." }, { status: 400 });
 
     for (const item of rawItems) {
-      if (!item || !item.item_id || typeof item.item_id !== "string" || !item.item_id.trim()) {
-        return NextResponse.json({ error: "유효한 품목 ID(item_id)는 필수입니다." }, { status: 400 });
-      }
+      if (!item || !item.item_id || typeof item.item_id !== "string" || !item.item_id.trim()) return NextResponse.json({ error: "유효한 품목 ID(item_id)는 필수입니다." }, { status: 400 });
       const goodQty = item.good_qty, defectQty = item.defect_qty ?? 0;
       if (typeof goodQty !== "number" || !Number.isInteger(goodQty) || goodQty < 0 || typeof defectQty !== "number" || !Number.isInteger(defectQty) || defectQty < 0 || (goodQty + defectQty) < 1) {
         return NextResponse.json({ error: "검수 수량은 0 이상의 정수여야 하며 합계는 1 이상이어야 합니다." }, { status: 400 });
@@ -27,6 +27,7 @@ export async function handleInboundCheck(context: ScmActionContext) {
     const itemIds = rawItems.map((it: any) => it.item_id);
     if (new Set(itemIds).size !== itemIds.length) return NextResponse.json({ error: "중복된 품목 ID가 존재합니다." }, { status: 400 });
 
+    const postingMode = await getPostingMode(adminDb, company_code);
     const inboundRef = companyRef.collection("InboundOrders").doc();
 
     await adminDb.runTransaction(async (transaction: any) => {
@@ -81,14 +82,29 @@ export async function handleInboundCheck(context: ScmActionContext) {
         }
       }
 
+      const pjPrep = preparePurchaseJournal({ poItemsSnap: poItemsSubSnap, poData, items: rawItems });
+
       // 2. WRITE PHASE (ALL writes: set, update, delete)
-      transaction.set(inboundRef, { order_id: poId, warehouse_id: whId, company_code, inspected_by: uid, status: "COMPLETED", created_at: new Date().toISOString() });
+      const inboundPayload: Record<string, any> = {
+        order_id: poId, warehouse_id: whId, company_code, inspected_by: uid, status: "COMPLETED", created_at: new Date().toISOString(),
+      };
+      if ('lines' in pjPrep && pjPrep.total > 0) {
+        const journalRef = companyRef.collection("JournalEntries").doc();
+        recordPurchaseJournal(journalRef, transaction, {
+          uid, poId, inboundId: inboundRef.id, total: pjPrep.total,
+          status: resolveEntryStatus(postingMode, 'AUTO'), supplierId: poData.supplier_id || poData.vendor_id || undefined,
+        });
+        inboundPayload.journal_id = journalRef.id;
+      } else if ('skipped' in pjPrep) {
+        inboundPayload.journal_skipped_reason = pjPrep.skipped;
+        if (pjPrep.skipped === 'NO_UNIT_PRICE') inboundPayload.journal_missing_price_items = pjPrep.missing;
+      }
+      transaction.set(inboundRef, inboundPayload);
 
       for (const item of rawItems) {
         const goodQty = item.good_qty, defectQty = item.defect_qty ?? 0;
         const itemName = item.item_name || poItemsMap.get(item.item_id)?.item_name || "";
-        const txRef = companyRef.collection("InboundTransactions").doc();
-        transaction.set(txRef, { item_id: item.item_id, qty: goodQty, type: "INBOUND", created_at: new Date().toISOString() });
+        transaction.set(companyRef.collection("InboundTransactions").doc(), { item_id: item.item_id, qty: goodQty, type: "INBOUND", created_at: new Date().toISOString() });
 
         if (goodQty > 0) {
           const whStock = whItemReadResults.get(item.item_id)!;
@@ -97,20 +113,17 @@ export async function handleInboundCheck(context: ScmActionContext) {
           } else {
             transaction.set(whStock.ref, { sku_code: item.item_id, item_name: itemName, company_code, warehouse_id: whId, quantity: goodQty, created_at: FieldValue.serverTimestamp(), updated_at: FieldValue.serverTimestamp() });
           }
-          const invTxRef = companyRef.collection("Inventory_Transactions").doc();
-          transaction.set(invTxRef, {
+          transaction.set(companyRef.collection("Inventory_Transactions").doc(), {
             company_code, item_id: item.item_id, item_name: itemName, list_id: whId, type: "IN", quantity: goodQty,
             previous_quantity: whStock.prevQty, new_quantity: whStock.prevQty + goodQty, created_at: FieldValue.serverTimestamp(), created_by: uid, memo: `입고 검수 합격 입고 (${poId})`,
           });
         }
 
         if (defectQty > 0) {
-          const returnRef = companyRef.collection("Returns").doc();
-          transaction.set(returnRef, { source_inbound: inboundRef.id, item_id: item.item_id, qty: defectQty, reason: "검수 불량 검출", status: "PENDING_CONFIRM", created_at: new Date().toISOString() });
+          transaction.set(companyRef.collection("Returns").doc(), { source_inbound: inboundRef.id, item_id: item.item_id, qty: defectQty, reason: "검수 불량 검출", status: "PENDING_CONFIRM", created_at: new Date().toISOString() });
           const supplierId = poData.supplier_id || poData.vendor_id;
           if (supplierId) {
-            const statRef = companyRef.collection("SupplierQualityStats").doc(supplierId);
-            transaction.set(statRef, { total_claims: FieldValue.increment(1), total_checked_units: FieldValue.increment(goodQty + defectQty), defective_units: FieldValue.increment(defectQty), updated_at: new Date().toISOString() }, { merge: true });
+            transaction.set(companyRef.collection("SupplierQualityStats").doc(supplierId), { total_claims: FieldValue.increment(1), total_checked_units: FieldValue.increment(goodQty + defectQty), defective_units: FieldValue.increment(defectQty), updated_at: new Date().toISOString() }, { merge: true });
           }
         }
       }
@@ -132,18 +145,14 @@ export async function handleInboundCheck(context: ScmActionContext) {
         transaction.update(poRef, { items: updatedItems });
       }
 
-      if (allItemsCompleted) {
-        transaction.update(poRef, { status: "RECEIVED", updated_at: FieldValue.serverTimestamp(), received_at: FieldValue.serverTimestamp() });
-      }
+      if (allItemsCompleted) transaction.update(poRef, { status: "RECEIVED", updated_at: FieldValue.serverTimestamp(), received_at: FieldValue.serverTimestamp() });
     });
 
     return NextResponse.json({ success: true, inboundId: inboundRef.id });
   } catch (error: any) {
     const rawStatus = error?.status ?? error?.statusCode;
     const isValidStatus = typeof rawStatus === 'number' && Number.isInteger(rawStatus) && rawStatus >= 400 && rawStatus <= 599;
-    if (isValidStatus) {
-      return NextResponse.json({ error: error.message || "입고 검수 처리 실패" }, { status: rawStatus });
-    }
+    if (isValidStatus) return NextResponse.json({ error: error.message || "입고 검수 처리 실패" }, { status: rawStatus });
     return NextResponse.json({ error: "서버 내부 오류가 발생했습니다." }, { status: 500 });
   }
 }
@@ -155,8 +164,7 @@ export async function handleCreateShipment(context: ScmActionContext) {
     transaction.set(shipmentRef, { ...shipmentData, company_code, created_by: uid, created_at: new Date().toISOString(), status_history: [{ status: "READY", updated_at: new Date().toISOString(), processor_id: uid }] });
     if (Array.isArray(items)) {
       items.forEach((item) => {
-        const reserveRef = companyRef.collection("InventoryReservations").doc();
-        transaction.set(reserveRef, { shipment_id: shipmentRef.id, item_id: item.item_id, qty: item.qty, status: "RESERVED", created_at: new Date().toISOString() });
+        transaction.set(companyRef.collection("InventoryReservations").doc(), { shipment_id: shipmentRef.id, item_id: item.item_id, qty: item.qty, status: "RESERVED", created_at: new Date().toISOString() });
       });
     }
   });
@@ -176,14 +184,12 @@ export async function handleConfirmShipment(context: ScmActionContext) {
 
   const reserveSnap = await companyRef.collection("InventoryReservations").where("shipment_id", "==", shipmentId).get();
   for (const doc of reserveSnap.docs) {
-    const data = doc.data();
-    await processConfirmShipment({ shipmentId, productId: data.item_id, quantity: Number(data.qty), warehouseId: whId, company_code });
+    await processConfirmShipment({ shipmentId, productId: doc.data().item_id, quantity: Number(doc.data().qty), warehouseId: whId, company_code });
   }
 
   await adminDb.runTransaction(async (transaction: any) => {
     for (const doc of reserveSnap.docs) {
-      const data = doc.data(), txRef = companyRef.collection("InboundTransactions").doc();
-      transaction.set(txRef, { item_id: data.item_id, qty: -Number(data.qty), type: "OUTBOUND", created_at: new Date().toISOString() });
+      transaction.set(companyRef.collection("InboundTransactions").doc(), { item_id: doc.data().item_id, qty: -Number(doc.data().qty), type: "OUTBOUND", created_at: new Date().toISOString() });
       transaction.delete(doc.ref);
     }
   });
