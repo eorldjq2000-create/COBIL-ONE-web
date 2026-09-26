@@ -6,6 +6,8 @@ import { useSearchParams } from 'next/navigation'
 import { toast } from 'sonner'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { getErpModules } from '@/data/erpModules'
+import { getErpCategories } from '@/data/erpModules/categories'
+import { ErpModuleDef } from '@/data/erpModules/types'
 import { NavItem } from './SidebarNavItem'
 import { SidebarErpSection } from './SidebarErpSection'
 import { SidebarFooterNav } from './SidebarFooterNav'
@@ -103,22 +105,23 @@ export default function SidebarMenuList({
   }
 
   const erpModules = getErpModules(t, hasModule)
+  const categories = getErpCategories(t, hasModule)
+
+  const modulesByKey = React.useMemo(() => {
+    const map: Record<string, ErpModuleDef> = {}
+    for (const mod of erpModules) { map[mod.key] = mod }
+    return map
+  }, [erpModules])
 
   useEffect(() => {
-    erpModules.forEach(mod => {
-      if (mod.groups) {
-        mod.groups.forEach(group => {
-          const hasActiveChild = group.items.some(item => isSubItemActive(item.href))
-          if (hasActiveChild) {
-            setExpandedGroupMap(prev => ({
-              ...prev,
-              [mod.key]: group.key
-            }))
-          }
-        })
+    for (const cat of categories) {
+      for (const group of cat.groups || []) {
+        if (group.items.some(item => isSubItemActive(item.href))) {
+          setExpandedGroupMap(prev => ({ ...prev, [cat.key]: group.key }))
+        }
       }
-    })
-  }, [pathname, activeTab])
+    }
+  }, [pathname, activeTab, categories])
 
   const onLockClick = (featureName: string) => {
     setUpgradeFeature(featureName)
@@ -150,7 +153,9 @@ export default function SidebarMenuList({
           <SidebarErpSection
             appUser={appUser}
             pathname={pathname}
+            categories={categories}
             erpModules={erpModules}
+            modulesByKey={modulesByKey}
             globalMenus={globalMenus}
             expandedErpModule={expandedErpModule}
             expandedGroupMap={expandedGroupMap}
