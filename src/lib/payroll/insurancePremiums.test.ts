@@ -64,11 +64,66 @@ describe('insurancePremiums', () => {
       const lowerResult = computeStatutoryInsurance({
         insurableBase: 100000,
         payDate: '2026-01-15',
+        applyPensionFloor: true,
       });
       expect(lowerResult.pension).toBe(
         Math.floor(Number((rates.pensionFloor * 0.0475).toFixed(4)) / 10) * 10
       );
       expect(lowerResult.pension).toBe(19000);
+    });
+
+    it('disables pension floor by default (100k alba wage in 2026-01)', () => {
+      const result = computeStatutoryInsurance({
+        insurableBase: 100000,
+        payDate: '2026-01-15',
+      });
+      expect(result.pension).toBe(4750);
+      expect(result.health).toBe(3590);
+      expect(result.longTermCare).toBe(470);
+      expect(result.employmentWorker).toBe(900);
+      expect(result.pension + result.health + result.longTermCare + result.employmentWorker).toBe(9710);
+    });
+
+    it('avoids 10 KRW over-deduction at rounding boundary using toFixed(6) (127,121 KRW)', () => {
+      const result = computeStatutoryInsurance({
+        insurableBase: 127121,
+        payDate: '2026-01-15',
+      });
+      expect(result.health).toBe(4560);
+      expect(result.pension).toBe(6030);
+      expect(result.employmentWorker).toBe(1140);
+      expect(result.longTermCare).toBe(590);
+    });
+
+    it('applies pension cap regardless of applyPensionFloor option', () => {
+      const rates = getStatutoryRates('2026-01-15');
+      const expectedCapPension =
+        Math.floor(Number((rates.pensionCap * 0.0475).toFixed(4)) / 10) * 10;
+      const result = computeStatutoryInsurance({
+        insurableBase: 10000000,
+        payDate: '2026-01-15',
+      });
+      expect(result.pension).toBe(expectedCapPension);
+      expect(result.pension).toBe(302570);
+    });
+
+    it('applies statutory rates when settings fields are null (empty settings input)', () => {
+      const result = computeStatutoryInsurance({
+        insurableBase: 3300000,
+        payDate: '2025-03-15',
+        settings: {
+          nationalPension: null,
+          healthInsurance: null,
+          longTermCare: null,
+          employmentInsurance: null,
+          localTaxRate: 10,
+          isFiveOrMore: true,
+        },
+      });
+      expect(result.pension).toBe(148500);
+      expect(result.health).toBe(116980);
+      expect(result.longTermCare).toBe(15140);
+      expect(result.employmentWorker).toBe(29700);
     });
 
     it('calculates part-time employee deduction with long term care included (100k x 20 days)', () => {

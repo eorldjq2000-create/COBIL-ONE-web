@@ -35,6 +35,7 @@ export function calculateDeductions(
   } = computeStatutoryInsurance({
     insurableBase: safeSalary,
     payDate,
+    applyPensionFloor: true,
   });
 
   const employmentInsuranceEmployer =

@@ -7,22 +7,19 @@ import { X, Save } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useApiClient } from "@/lib/apiClient";
+import { getStatutoryRates } from '@/lib/payroll/statutoryRates';
 
 export interface PayrollSettings {
-  nationalPension: number; // 국민연금 (기본 4.75)
-  healthInsurance: number; // 건강보험 (기본 3.595)
-  longTermCare: number;    // 장기요양 (건강보험의 13.14%)
-  employmentInsurance: number; // 고용보험 (기본 0.9)
+  nationalPension?: number | null; // 비우면 지급일 기준 법정 요율 자동 적용
+  healthInsurance?: number | null; // 비우면 지급일 기준 법정 요율 자동 적용
+  longTermCare?: number | null;    // 비우면 지급일 기준 법정 요율 자동 적용
+  employmentInsurance?: number | null; // 비우면 지급일 기준 법정 요율 자동 적용
   incomeTaxRate?: number;      // 소득세율 (간이세액표 전환 이전 저장값 호환용 선택 필드)
   localTaxRate: number;        // 지방소득세 (소득세의 10%)
   isFiveOrMore: boolean;       // 상시근로자 5인 이상 여부 (가산수당 적용 여부)
 }
 
 export const defaultPayrollSettings: PayrollSettings = {
-  nationalPension: 4.75,
-  healthInsurance: 3.595,
-  longTermCare: 13.14,
-  employmentInsurance: 0.9,
   localTaxRate: 10.0,
   isFiveOrMore: true,
 };
@@ -32,6 +29,7 @@ export default function PayrollSettingsModal({ company_code, isOpen, onClose, on
 }) {
   const { t } = useLanguage();
   const apiFetch = useApiClient();
+  const currentRates = getStatutoryRates(new Date());
   const [settings, setSettings] = useState<PayrollSettings>(defaultPayrollSettings);
   const [loading, setLoading] = useState(true);
 
@@ -87,19 +85,51 @@ export default function PayrollSettingsModal({ company_code, isOpen, onClose, on
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label htmlFor="payrollsettingsmodal-input-1" className="text-xs font-medium text-gray-700 dark:text-gray-300">{t('국민연금 (%)')}</label>
-                <input id="payrollsettingsmodal-input-1" type="number" step="0.001" value={settings.nationalPension} onChange={e => setSettings(s => ({ ...s, nationalPension: Number(e.target.value) }))} className="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-transparent" />
+                <input
+                  id="payrollsettingsmodal-input-1"
+                  type="number"
+                  step="0.001"
+                  value={settings.nationalPension ?? ''}
+                  onChange={e => setSettings(s => ({ ...s, nationalPension: e.target.value === '' ? null : Number(e.target.value) }))}
+                  placeholder={String(Number((currentRates.pensionRate * 100).toFixed(4)))}
+                  className="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-transparent"
+                />
               </div>
               <div>
                 <label htmlFor="payrollsettingsmodal-input-2" className="text-xs font-medium text-gray-700 dark:text-gray-300">{t('건강보험 (%)')}</label>
-                <input id="payrollsettingsmodal-input-2" type="number" step="0.001" value={settings.healthInsurance} onChange={e => setSettings(s => ({ ...s, healthInsurance: Number(e.target.value) }))} className="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-transparent" />
+                <input
+                  id="payrollsettingsmodal-input-2"
+                  type="number"
+                  step="0.001"
+                  value={settings.healthInsurance ?? ''}
+                  onChange={e => setSettings(s => ({ ...s, healthInsurance: e.target.value === '' ? null : Number(e.target.value) }))}
+                  placeholder={String(Number((currentRates.healthRate * 100).toFixed(4)))}
+                  className="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-transparent"
+                />
               </div>
               <div>
                 <label htmlFor="payrollsettingsmodal-input-3" className="text-xs font-medium text-gray-700 dark:text-gray-300">{t('장기요양보험 (건보료의 %)')}</label>
-                <input id="payrollsettingsmodal-input-3" type="number" step="0.001" value={settings.longTermCare} onChange={e => setSettings(s => ({ ...s, longTermCare: Number(e.target.value) }))} className="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-transparent" />
+                <input
+                  id="payrollsettingsmodal-input-3"
+                  type="number"
+                  step="0.001"
+                  value={settings.longTermCare ?? ''}
+                  onChange={e => setSettings(s => ({ ...s, longTermCare: e.target.value === '' ? null : Number(e.target.value) }))}
+                  placeholder={String(Number((currentRates.longTermCareRate * 100).toFixed(4)))}
+                  className="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-transparent"
+                />
               </div>
               <div>
                 <label htmlFor="payrollsettingsmodal-input-4" className="text-xs font-medium text-gray-700 dark:text-gray-300">{t('고용보험 (%)')}</label>
-                <input id="payrollsettingsmodal-input-4" type="number" step="0.001" value={settings.employmentInsurance} onChange={e => setSettings(s => ({ ...s, employmentInsurance: Number(e.target.value) }))} className="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-transparent" />
+                <input
+                  id="payrollsettingsmodal-input-4"
+                  type="number"
+                  step="0.001"
+                  value={settings.employmentInsurance ?? ''}
+                  onChange={e => setSettings(s => ({ ...s, employmentInsurance: e.target.value === '' ? null : Number(e.target.value) }))}
+                  placeholder={String(Number((currentRates.employmentRate * 100).toFixed(4)))}
+                  className="w-full mt-1 px-3 py-2 border rounded-lg text-sm bg-transparent"
+                />
               </div>
               <div>
                 <label htmlFor="payrollsettingsmodal-input-6" className="text-xs font-medium text-gray-700 dark:text-gray-300">{t('지방소득세 (소득세의 %)')}</label>
@@ -107,6 +137,9 @@ export default function PayrollSettingsModal({ company_code, isOpen, onClose, on
               </div>
               <div className="col-span-2 p-2.5 bg-blue-50 dark:bg-blue-950/30 rounded-lg text-xs text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
                 {t('근로소득세는 국세청 간이세액표로 자동 계산(공제대상가족·자녀·원천징수 비율은 급여명세서에서)')}
+              </div>
+              <div className="col-span-2 text-xs text-gray-500 dark:text-gray-400">
+                {t('비워 두면 지급일 기준 법정 요율이 자동 적용됩니다.')}
               </div>
             </div>
             

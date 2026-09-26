@@ -5532,5 +5532,6 @@
   "catitem.shipments_scm": "出荷（SCM）",
   "catitem.bi": "Enterprise BI",
   "catitem.viewer": "現場モニター",
-  "catitem.assets": "法人資産"
+  "catitem.assets": "法人資産",
+  "비워 두면 지급일 기준 법정 요율이 자동 적용됩니다.": "空欄の場合、支払日基準の法定保険料率が自動適用されます。"
 }

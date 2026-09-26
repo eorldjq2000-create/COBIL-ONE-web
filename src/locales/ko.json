@@ -5514,5 +5514,6 @@
   "catitem.shipments_scm": "출하(SCM)",
   "catitem.bi": "Enterprise BI",
   "catitem.viewer": "현장 모니터",
-  "catitem.assets": "법인 자산"
+  "catitem.assets": "법인 자산",
+  "비워 두면 지급일 기준 법정 요율이 자동 적용됩니다.": "비워 두면 지급일 기준 법정 요율이 자동 적용됩니다."
 }
