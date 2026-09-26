@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { Home, BarChart } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import { toast } from 'sonner'
@@ -58,20 +58,27 @@ export default function SidebarMenuList(props: SidebarMenuListProps) {
     return map
   }, [erpModules])
 
+  const categoriesRef = useRef(categories)
+  categoriesRef.current = categories
+  const setExpandedErpModuleRef = useRef(setExpandedErpModule)
+  setExpandedErpModuleRef.current = setExpandedErpModule
+  const toggleErpModuleRef = useRef(toggleErpModule)
+  toggleErpModuleRef.current = toggleErpModule
+
   useEffect(() => {
-    const active = findActiveCategory(categories, pathname, activeTab)
+    const active = findActiveCategory(categoriesRef.current, pathname, activeTab)
 
     if (active) {
       const cKey = active.categoryKey
       const gKey = active.groupKey
       setExpandedGroupMap(prev => (prev[cKey] === gKey ? prev : { ...prev, [cKey]: gKey }))
-      if (setExpandedErpModule) {
-        setExpandedErpModule(cKey)
-      } else if (expandedErpModule !== cKey) {
-        toggleErpModule(cKey, true)
+      if (setExpandedErpModuleRef.current) {
+        setExpandedErpModuleRef.current(cKey)
+      } else {
+        toggleErpModuleRef.current(cKey, true)
       }
     }
-  }, [pathname, activeTab, categories, setExpandedErpModule, expandedErpModule, toggleErpModule])
+  }, [pathname, activeTab])
 
   const onLockClick = (featureName: string) => {
     setUpgradeFeature(featureName)

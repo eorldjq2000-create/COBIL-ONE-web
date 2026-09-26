@@ -7,6 +7,7 @@ import { checkWritePermission } from '@/utils/permissions';
 import { toKstDateString } from '@/lib/kst';
 import { getPostingMode, resolveEntryStatus } from '@/lib/finance/postingMode';
 import { JournalEntrySchema, assertBalanced } from '@/validators/journalEntry.schema';
+import { ensureAccount135 } from '@/lib/finance/ensureAccount135';
 
 export async function POST(request: NextRequest) {
   try {
@@ -62,18 +63,7 @@ export async function POST(request: NextRequest) {
     };
 
     if (type === '매입' && tax > 0) {
-      try {
-        await companyDocRef.collection('Accounts').doc('135').create({
-          code: '135', name: '부가세대급금', type: 'ASSET', description: '부가세대급금 계정',
-          is_default: true, active: true, created_at: new Date(),
-        });
-      } catch (accErr: any) {
-        const msg = String(accErr?.message || '');
-        const code = accErr?.code;
-        if (code !== 6 && code !== 'ALREADY_EXISTS' && !msg.includes('ALREADY_EXISTS') && !msg.toLowerCase().includes('already exists')) {
-          console.warn(`[tax route] Accounts/135 생성 경고: ${accErr?.message || accErr}`);
-        }
-      }
+      await ensureAccount135(adminDb, company_code);
       const postingMode = await getPostingMode(adminDb, company_code);
       const journalRef = companyDocRef.collection('JournalEntries').doc();
       const journalData = {

@@ -88,6 +88,19 @@ describe('excelParser - 영세율·면세 부가세 및 공제여부 검증', ()
       expect(res?.hash).toBe('TAX_2026-09-27_100000_거래처3');
     });
 
+    it('Date.UTC 날짜 셀은 KST 변환 없이 UTC 날짜 그대로 YYYY-MM-DD 로 추출된다', () => {
+      const dateObj = new Date(Date.UTC(2026, 8, 1));
+      const res = parseTaxInvoiceExcelRow({
+        공급가액: 100000,
+        거래처명: '거래처_UTC',
+        작성일자: dateObj,
+        세액: 10000,
+        구분: '매입',
+      });
+      expect(res).not.toBeNull();
+      expect(res?.date).toBe('2026-09-01');
+    });
+
     it('구분이 빈 문자열이고 유형이 매출이면 매출 및 type_explicit true 이다', () => {
       const res = parseTaxInvoiceExcelRow({
         공급가액: 200000,

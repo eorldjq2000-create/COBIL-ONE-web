@@ -65,37 +65,59 @@ export function findActiveCategory(
     }
   }
 
-  // (2) 없으면 pathname이 항목 href 경로부(쿼리 제외)로 시작하는 가장 긴 href의 분류·그룹
+  // (2) 없으면 pathname이 항목 href 경로부(쿼리 항목은 {경로부}/{tab 값} 포함)로 시작하는 가장 긴 일치의 분류·그룹
+  // 동률이면 쿼리 없는 항목보다 탭 일치 항목 우선
   let bestMatch: {
     categoryKey: string;
     groupKey: string;
     category: ErpCategoryDef;
     group: CategoryGroup;
     item: CategoryItem;
-    basePathLength: number;
+    matchedLength: number;
+    isTab: boolean;
   } | null = null;
 
   for (const cat of categories) {
     for (const group of cat.groups || []) {
       for (const item of group.items || []) {
         if (!item.href) continue;
-        const basePath = item.href.split('?')[0].trim();
+        const [rawBase, targetQuery] = item.href.split('?');
+        const basePath = rawBase.trim();
         if (!basePath || basePath === '/') continue;
 
-        const matches =
-          pathname === basePath ||
-          pathname.startsWith(basePath.endsWith('/') ? basePath : basePath + '/');
+        const candidates: Array<{ path: string; isTab: boolean }> = [];
+        if (targetQuery) {
+          const params = new URLSearchParams(targetQuery);
+          const tab = params.get('tab');
+          if (tab) {
+            const tabPath = `${basePath.replace(/\/$/, '')}/${tab.replace(/^\//, '')}`;
+            candidates.push({ path: tabPath, isTab: true });
+          }
+        }
+        candidates.push({ path: basePath, isTab: false });
 
-        if (matches) {
-          if (!bestMatch || basePath.length > bestMatch.basePathLength) {
-            bestMatch = {
-              categoryKey: cat.key,
-              groupKey: group.key,
-              category: cat,
-              group,
-              item,
-              basePathLength: basePath.length,
-            };
+        for (const candidate of candidates) {
+          const matches =
+            pathname === candidate.path ||
+            pathname.startsWith(candidate.path.endsWith('/') ? candidate.path : candidate.path + '/');
+
+          if (matches) {
+            const isBetter =
+              !bestMatch ||
+              candidate.path.length > bestMatch.matchedLength ||
+              (candidate.path.length === bestMatch.matchedLength && candidate.isTab && !bestMatch.isTab);
+
+            if (isBetter) {
+              bestMatch = {
+                categoryKey: cat.key,
+                groupKey: group.key,
+                category: cat,
+                group,
+                item,
+                matchedLength: candidate.path.length,
+                isTab: candidate.isTab,
+              };
+            }
           }
         }
       }

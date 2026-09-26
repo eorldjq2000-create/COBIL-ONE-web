@@ -8,14 +8,11 @@ import { handleProcessReturn, handleCreatePostReceiptReturn } from './quality';
 
 function assertNoUndefined(data: any, path = ''): void {
   if (data === undefined) throw new Error(`Firestore cannot write undefined value at ${path || 'root'}`);
-  if (data !== null && typeof data === 'object') {
-    for (const [key, value] of Object.entries(data)) assertNoUndefined(value, path ? `${path}.${key}` : key);
-  }
+  if (data !== null && typeof data === 'object') for (const [k, v] of Object.entries(data)) assertNoUndefined(v, path ? `${path}.${k}` : k);
 }
 
 describe('품질 반품 처리 (quality scm-actions)', () => {
-  let hasWritten = false;
-  let transaction: any, adminDb: any, companyRef: any;
+  let hasWritten = false, transaction: any, adminDb: any, companyRef: any;
   let returnUpdatePayload: any = null, journalSetPayload: any = null, invTxSetPayload: any = null, returnSetPayload: any = null;
 
   const returnRef = { id: 'RET-001' }, inboundRef = { id: 'INB-001' }, poRef = { id: 'PO-001', collection: vi.fn() };
@@ -111,13 +108,15 @@ describe('품질 반품 처리 (quality scm-actions)', () => {
   });
 
   describe('2. 입고 후 반품 (handleCreatePostReceiptReturn)', () => {
+    const baseStockGet = (ref: any, qty = 20, price = 1000) => {
+      if (ref === whRef) return { exists: true, data: () => ({ is_deleted: false }) };
+      if (ref === whItemRef) return { exists: true, data: () => ({ quantity: qty, item_name: '부품' }) };
+      if (ref === poRef) return { exists: true, data: () => ({ supplier_id: 'SUPP-1', items: [{ item_id: 'ITEM-1', unit_price: price }] }) };
+      return null;
+    };
+
     it('재고 충분 시 재고 차감, OUT 트랜잭션 기록, Returns 문서 1건 생성', async () => {
-      mockTxGet(ref => {
-        if (ref === whRef) return { exists: true, data: () => ({ is_deleted: false }) };
-        if (ref === whItemRef) return { exists: true, data: () => ({ quantity: 20, item_name: '완성부품' }) };
-        if (ref === poRef) return { exists: true, data: () => ({ supplier_id: 'SUPP-ABC', items: [{ item_id: 'ITEM-1', unit_price: 1500 }] }) };
-        if (ref?._q === 'PJ') return { empty: false, docs: [{ id: 'PJ-EXIST' }] };
-      });
+      mockTxGet(ref => baseStockGet(ref, 20, 1500) || ((ref?._q === 'PJ' || (ref?._q === 'JE_QUERY' && ref.v1 === 'PURCHASE')) ? { empty: false, docs: [{ id: 'PJ-EXIST', data: () => ({ total_amount: 10000 }) }] } : null));
       const res = await handleCreatePostReceiptReturn(getCtx({ order_id: 'PO-001', item_id: 'ITEM-1', qty: 5, warehouse_id: 'WH-001', reason: '불량 발견 반품' }) as any);
       expect(res.status).toBe(200);
       expect(transaction.update).toHaveBeenCalledWith(whItemRef, expect.objectContaining({ quantity: 15 }));
@@ -127,12 +126,7 @@ describe('품질 반품 처리 (quality scm-actions)', () => {
     });
 
     it('payload unit_price를 보내도 발주 단가 없으면 unit_price null 및 전표 생략', async () => {
-      mockTxGet(ref => {
-        if (ref === whRef) return { exists: true, data: () => ({ is_deleted: false }) };
-        if (ref === whItemRef) return { exists: true, data: () => ({ quantity: 10, item_name: '부품' }) };
-        if (ref === poRef) return { exists: true, data: () => ({ supplier_id: 'SUPP-X', items: [] }) };
-        if (ref?._q === 'PJ') return { empty: false, docs: [{ id: 'PJ-1' }] };
-      });
+      mockTxGet(ref => (ref === whRef ? { exists: true, data: () => ({ is_deleted: false }) } : ref === whItemRef ? { exists: true, data: () => ({ quantity: 10, item_name: '부품' }) } : ref === poRef ? { exists: true, data: () => ({ supplier_id: 'SUPP-X', items: [] }) } : (ref?._q === 'PJ' || (ref?._q === 'JE_QUERY' && ref.v1 === 'PURCHASE')) ? { empty: false, docs: [{ id: 'PJ-1', data: () => ({ total_amount: 8000 }) }] } : null));
       const res = await handleCreatePostReceiptReturn(getCtx({ order_id: 'PO-001', item_id: 'ITEM-1', qty: 2, warehouse_id: 'WH-001', unit_price: 99999, supplier_id: 'FAKE_SUPPLIER' }) as any);
       expect(res.status).toBe(200);
       expect(returnSetPayload.unit_price).toBeNull();
@@ -141,12 +135,7 @@ describe('품질 반품 처리 (quality scm-actions)', () => {
     });
 
     it('입고 후 반품이 inbound_id 로 전표 조회(다른 입고에만 전표 있으면 NO_PURCHASE_JOURNAL)', async () => {
-      mockTxGet(ref => {
-        if (ref === whRef) return { exists: true, data: () => ({ is_deleted: false }) };
-        if (ref === whItemRef) return { exists: true, data: () => ({ quantity: 20, item_name: '부품' }) };
-        if (ref === poRef) return { exists: true, data: () => ({ supplier_id: 'S1', items: [{ item_id: 'ITEM-1', unit_price: 1500 }] }) };
-        if (ref?._q === 'PJ') return ref.f2 === 'inbound_id' && ref.v2 === 'INB-TARGET' ? { empty: false, docs: [{ id: 'PJ-1' }] } : { empty: true, docs: [] };
-      });
+      mockTxGet(ref => baseStockGet(ref, 20, 1500) || (ref?._q === 'PJ' ? (ref.f2 === 'inbound_id' && ref.v2 === 'INB-TARGET' ? { empty: false, docs: [{ id: 'PJ-1' }] } : { empty: true, docs: [] }) : null));
       const res = await handleCreatePostReceiptReturn(getCtx({ order_id: 'PO-001', inbound_id: 'INB-OTHER', item_id: 'ITEM-1', qty: 2, warehouse_id: 'WH-001' }) as any);
       expect(res.status).toBe(200);
       expect(journalSetPayload).toBeNull();
@@ -154,10 +143,7 @@ describe('품질 반품 처리 (quality scm-actions)', () => {
     });
 
     it('재고 부족 시 409 반환 및 쓰기 0건', async () => {
-      mockTxGet(ref => {
-        if (ref === whRef) return { exists: true, data: () => ({ is_deleted: false }) };
-        if (ref === whItemRef) return { exists: true, data: () => ({ quantity: 3, item_name: '완성부품' }) };
-      });
+      mockTxGet(ref => (ref === whRef ? { exists: true, data: () => ({ is_deleted: false }) } : ref === whItemRef ? { exists: true, data: () => ({ quantity: 3, item_name: '완성부품' }) } : null));
       const res = await handleCreatePostReceiptReturn(getCtx({ order_id: 'PO-001', item_id: 'ITEM-1', qty: 10, warehouse_id: 'WH-001', reason: '부족 테스트' }) as any);
       expect(res.status).toBe(409);
       expect(transaction.set).not.toHaveBeenCalled();
@@ -165,13 +151,7 @@ describe('품질 반품 처리 (quality scm-actions)', () => {
     });
 
     it('매입 전표 8,000·기존 반품 전표 6,000 에 이번 3,000 → 전표 0·EXCEEDS_BOOKED_PURCHASE·재고는 차감', async () => {
-      mockTxGet(ref => {
-        if (ref === whRef) return { exists: true, data: () => ({ is_deleted: false }) };
-        if (ref === whItemRef) return { exists: true, data: () => ({ quantity: 20, item_name: '부품' }) };
-        if (ref === poRef) return { exists: true, data: () => ({ supplier_id: 'SUPP-1', items: [{ item_id: 'ITEM-1', unit_price: 1000 }] }) };
-        if (ref?._q === 'PJ') return { empty: false, docs: [{ id: 'PJ-1', data: () => ({ total_amount: 8000 }) }] };
-        if (ref?._q === 'JE_QUERY' && ref.v1 === 'PURCHASE_RETURN') return { empty: false, docs: [{ id: 'PR-1', data: () => ({ total_amount: 6000 }) }] };
-      });
+      mockTxGet(ref => baseStockGet(ref) || (ref?._q === 'PJ' ? { empty: false, docs: [{ id: 'PJ-1', data: () => ({ total_amount: 8000 }) }] } : (ref?._q === 'JE_QUERY' && ref.v1 === 'PURCHASE_RETURN') ? { empty: false, docs: [{ id: 'PR-1', data: () => ({ total_amount: 6000 }) }] } : null));
       const res = await handleCreatePostReceiptReturn(getCtx({ order_id: 'PO-001', inbound_id: 'INB-001', item_id: 'ITEM-1', qty: 3, warehouse_id: 'WH-001' }) as any);
       expect(res.status).toBe(200);
       expect(journalSetPayload).toBeNull();
@@ -181,16 +161,28 @@ describe('품질 반품 처리 (quality scm-actions)', () => {
     });
 
     it('매입 전표 8,000·기존 반품 전표 6,000 에 이번 2,000 → 전표 생성 및 inbound_id 기록', async () => {
-      mockTxGet(ref => {
-        if (ref === whRef) return { exists: true, data: () => ({ is_deleted: false }) };
-        if (ref === whItemRef) return { exists: true, data: () => ({ quantity: 20, item_name: '부품' }) };
-        if (ref === poRef) return { exists: true, data: () => ({ supplier_id: 'SUPP-1', items: [{ item_id: 'ITEM-1', unit_price: 1000 }] }) };
-        if (ref?._q === 'PJ') return { empty: false, docs: [{ id: 'PJ-1', data: () => ({ total_amount: 8000 }) }] };
-        if (ref?._q === 'JE_QUERY' && ref.v1 === 'PURCHASE_RETURN') return { empty: false, docs: [{ id: 'PR-1', data: () => ({ total_amount: 6000 }) }] };
-      });
+      mockTxGet(ref => baseStockGet(ref) || (ref?._q === 'PJ' ? { empty: false, docs: [{ id: 'PJ-1', data: () => ({ total_amount: 8000 }) }] } : (ref?._q === 'JE_QUERY' && ref.v1 === 'PURCHASE_RETURN') ? { empty: false, docs: [{ id: 'PR-1', data: () => ({ total_amount: 6000 }) }] } : null));
       const res = await handleCreatePostReceiptReturn(getCtx({ order_id: 'PO-001', inbound_id: 'INB-001', item_id: 'ITEM-1', qty: 2, warehouse_id: 'WH-001' }) as any);
       expect(res.status).toBe(200);
       expect(journalSetPayload).toMatchObject({ total_amount: 2000, source: 'PURCHASE_RETURN', inbound_id: 'INB-001' });
+      expect(returnSetPayload.journal_skipped_reason).toBeUndefined();
+      expect(transaction.update).toHaveBeenCalledWith(whItemRef, expect.objectContaining({ quantity: 18 }));
+    });
+
+    it('발주 기준: 매입 10,000·기존 반품 전표 8,000(order_id) 에 이번 3,000 → 전표 0·EXCEEDS_BOOKED_PURCHASE', async () => {
+      mockTxGet(ref => baseStockGet(ref) || ((ref?._q === 'JE_QUERY' && ref.v1 === 'PURCHASE' && ref.f2 === 'source_doc_id') ? { empty: false, docs: [{ id: 'PJ-1', data: () => ({ total_amount: 10000 }) }] } : (ref?._q === 'JE_QUERY' && ref.v1 === 'PURCHASE_RETURN' && ref.f2 === 'order_id') ? { empty: false, docs: [{ id: 'PR-1', data: () => ({ total_amount: 8000 }) }] } : null));
+      const res = await handleCreatePostReceiptReturn(getCtx({ order_id: 'PO-001', item_id: 'ITEM-1', qty: 3, warehouse_id: 'WH-001' }) as any);
+      expect(res.status).toBe(200);
+      expect(journalSetPayload).toBeNull();
+      expect(returnSetPayload.journal_skipped_reason).toBe('EXCEEDS_BOOKED_PURCHASE');
+      expect(transaction.update).toHaveBeenCalledWith(whItemRef, expect.objectContaining({ quantity: 17 }));
+    });
+
+    it('발주 기준: 매입 10,000·기존 반품 전표 8,000(order_id) 에 이번 2,000 → 전표 생성·order_id 기록', async () => {
+      mockTxGet(ref => baseStockGet(ref) || ((ref?._q === 'JE_QUERY' && ref.v1 === 'PURCHASE' && ref.f2 === 'source_doc_id') ? { empty: false, docs: [{ id: 'PJ-1', data: () => ({ total_amount: 10000 }) }] } : (ref?._q === 'JE_QUERY' && ref.v1 === 'PURCHASE_RETURN' && ref.f2 === 'order_id') ? { empty: false, docs: [{ id: 'PR-1', data: () => ({ total_amount: 8000 }) }] } : null));
+      const res = await handleCreatePostReceiptReturn(getCtx({ order_id: 'PO-001', item_id: 'ITEM-1', qty: 2, warehouse_id: 'WH-001' }) as any);
+      expect(res.status).toBe(200);
+      expect(journalSetPayload).toMatchObject({ total_amount: 2000, source: 'PURCHASE_RETURN', order_id: 'PO-001' });
       expect(returnSetPayload.journal_skipped_reason).toBeUndefined();
       expect(transaction.update).toHaveBeenCalledWith(whItemRef, expect.objectContaining({ quantity: 18 }));
     });

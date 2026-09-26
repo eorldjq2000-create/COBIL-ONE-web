@@ -8,7 +8,6 @@ export interface StandardTransaction {
 
 import { classifyMerchant } from './cardClassifier';
 import { toKstDateString } from './kst';
-import { normalizeUsageDate } from './finance/usageDate';
 
 export interface StandardCardTransaction {
   hash: string;
@@ -119,7 +118,7 @@ export function parseTaxInvoiceExcelRow(row: Record<string, any>): StandardTaxIn
   const rawDate = row['작성일자'] || row['발급일자'] || row['거래일자'] || row['Date'];
   let date: string;
   if (rawDate instanceof Date) {
-    date = normalizeUsageDate(rawDate) || toKstDateString();
+    date = isNaN(rawDate.getTime()) ? toKstDateString() : rawDate.toISOString().slice(0, 10);
   } else if (rawDate !== undefined && rawDate !== null && String(rawDate).trim() !== '') {
     date = String(rawDate).trim();
   } else {

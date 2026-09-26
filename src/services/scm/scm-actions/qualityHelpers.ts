@@ -21,7 +21,8 @@ export function recordReturnJournal(
   desc: string,
   amount: number,
   status: 'DRAFT' | 'POSTED' = 'DRAFT',
-  inboundId?: string | null
+  inboundId?: string | null,
+  orderId?: string | null
 ) {
   const data: Record<string, any> = {
     type: "MANUAL" as const,
@@ -32,6 +33,7 @@ export function recordReturnJournal(
     source_doc_id: docId,
     status,
     ...(inboundId ? { inbound_id: inboundId } : {}),
+    ...(orderId ? { order_id: orderId } : {}),
     lines: [
       { account_code: "251", account_name: "외상매입금", debit: amount, credit: 0, memo: "반품 외상매입금 차감" },
       { account_code: "146", account_name: "상품", debit: 0, credit: amount, memo: "반품 상품 대변 차감" },
@@ -42,6 +44,54 @@ export function recordReturnJournal(
   JournalEntrySchema.parse(data);
   assertBalanced(data as any);
   tx.set(ref, data);
+}
+
+export async function checkReturnJournalCap(
+  tx: any,
+  companyRef: any,
+  { inbId, poId, amount }: { inbId?: string | null; poId?: string | null; amount?: number }
+): Promise<{ allowed: boolean; reason?: 'NO_PURCHASE_JOURNAL' | 'EXCEEDS_BOOKED_PURCHASE' }> {
+  let pjSnap: any = null;
+  let existingReturnSnap: any = null;
+
+  if (inbId) {
+    pjSnap = await tx.get(
+      companyRef.collection("JournalEntries").where("source", "==", "PURCHASE").where("inbound_id", "==", inbId).limit(1)
+    );
+    if (!pjSnap || pjSnap.empty) {
+      return { allowed: false, reason: "NO_PURCHASE_JOURNAL" };
+    }
+    existingReturnSnap = await tx.get(
+      companyRef.collection("JournalEntries").where("source", "==", "PURCHASE_RETURN").where("inbound_id", "==", inbId)
+    );
+  } else if (poId) {
+    pjSnap = await tx.get(
+      companyRef.collection("JournalEntries").where("source", "==", "PURCHASE").where("source_doc_id", "==", poId)
+    );
+    if (!pjSnap || pjSnap.empty) {
+      return { allowed: false, reason: "NO_PURCHASE_JOURNAL" };
+    }
+    existingReturnSnap = await tx.get(
+      companyRef.collection("JournalEntries").where("source", "==", "PURCHASE_RETURN").where("order_id", "==", poId)
+    );
+  } else {
+    return { allowed: false, reason: "NO_PURCHASE_JOURNAL" };
+  }
+
+  const pjTotal = pjSnap.docs.reduce((acc: number, d: any) => acc + Number(d.data()?.total_amount || 0), 0);
+  if (pjTotal <= 0) {
+    return { allowed: false, reason: "NO_PURCHASE_JOURNAL" };
+  }
+
+  const existingSum = (!existingReturnSnap || existingReturnSnap.empty)
+    ? 0
+    : existingReturnSnap.docs.reduce((acc: number, d: any) => acc + Number(d.data()?.total_amount || 0), 0);
+
+  if (typeof amount === 'number' && existingSum + amount > pjTotal) {
+    return { allowed: false, reason: "EXCEEDS_BOOKED_PURCHASE" };
+  }
+
+  return { allowed: true };
 }
 
 export const stripUndefined = (obj: Record<string, any>) =>

@@ -6,21 +6,9 @@ import { toKstDateString } from '@/lib/kst';
 import { normalizeUsageDate } from '@/lib/finance/usageDate';
 import { getPostingMode, resolveEntryStatus } from '@/lib/finance/postingMode';
 import { JournalEntrySchema, assertBalanced } from '@/validators/journalEntry.schema';
+import { FieldValue } from 'firebase-admin/firestore';
+import { ensureAccount135 } from '@/lib/finance/ensureAccount135';
 import { MAX_ROWS, MAX_SHEETS, BATCH_CHUNK_SIZE, FallbackProcessingError } from '../types';
-
-async function ensureAccount135(adminDb: any, cc: string) {
-  try {
-    await adminDb.collection('Companies').doc(cc).collection('Accounts').doc('135').create({
-      code: '135', name: '부가세대급금', type: 'ASSET', description: '부가세대급금 계정',
-      is_default: true, active: true, created_at: new Date(),
-    });
-  } catch (e: any) {
-    const m = String(e?.message || '');
-    if (e?.code !== 6 && e?.code !== 'ALREADY_EXISTS' && !m.includes('ALREADY_EXISTS') && !m.toLowerCase().includes('already exists')) {
-      console.warn(`[vatProcessor] Accounts/135 생성 경고: ${m}`);
-    }
-  }
-}
 
 export async function processVatFallback({
   userCompanyCode, buffer, objectKey, hash: _hash, timestamp, fileName, uid,
@@ -148,6 +136,7 @@ export async function processVatFallback({
 
     if (journalDocId && journalData) {
       taxInvoiceDoc.journal_id = journalDocId;
+      taxInvoiceDoc.journal_skipped_reason = FieldValue.delete();
       if (!existingJournalIds.has(journalDocId)) {
         existingJournalIds.add(journalDocId);
         batch.set(db.collection('Companies').doc(userCompanyCode).collection('JournalEntries').doc(journalDocId), journalData);
@@ -155,6 +144,7 @@ export async function processVatFallback({
       }
     } else if (journalSkippedReason) {
       taxInvoiceDoc.journal_skipped_reason = journalSkippedReason;
+      taxInvoiceDoc.journal_id = FieldValue.delete();
     }
 
     batch.set(vatDocRef, taxInvoiceDoc, { merge: true });

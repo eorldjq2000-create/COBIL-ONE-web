@@ -59,4 +59,20 @@ describe('activeCategory - findActiveCategory', () => {
     expect(isSubItemActive('/sales?tab=orders', '/sales', 'quotes')).toBe(false);
     expect(isSubItemActive('/scm?tab=pipeline', '/orders/pipeline', null)).toBe(true);
   });
+
+  it('/sales/orders/123 → 영업 그룹의 orders 항목', () => {
+    const res = findActiveCategory(categories, '/sales/orders/123', null);
+    expect(res).not.toBeNull();
+    expect(res?.categoryKey).toBe('cat-sales-purchase');
+    expect(res?.groupKey).toBe('sales');
+    expect(res?.item?.key).toBe('orders');
+  });
+
+  it('/hr/staff/9 → hr 인사 그룹', () => {
+    const res = findActiveCategory(categories, '/hr/staff/9', null);
+    expect(res).not.toBeNull();
+    expect(res?.categoryKey).toBe('cat-hr');
+    expect(res?.groupKey).toBe('personnel');
+    expect(res?.item?.key).toBe('staff');
+  });
 });

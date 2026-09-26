@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { FieldValue } from "firebase-admin/firestore";
 import { getPostingMode, resolveEntryStatus } from "@/lib/finance/postingMode";
-import { getPoPrice, recordReturnJournal, stripUndefined } from "./qualityHelpers";
+import { getPoPrice, recordReturnJournal, stripUndefined, checkReturnJournalCap } from "./qualityHelpers";
 import type { ScmActionContext } from "./types";
 
 export async function handleVisionFeedback(context: ScmActionContext) {
@@ -110,35 +110,24 @@ export async function handleCreatePostReceiptReturn(context: ScmActionContext) {
         const inbSnap = await tx.get(companyRef.collection("InboundOrders").doc(inbId));
         if (inbSnap.exists) resolvedPoId = inbSnap.data()?.order_id;
       }
-      let poData: any = null, poItemsSnap: any = null, pjSnap: any = null;
+      let poData: any = null, poItemsSnap: any = null;
       if (resolvedPoId) {
         const pRef = companyRef.collection("PurchaseOrders").doc(resolvedPoId);
         const pSnap = await tx.get(pRef);
         if (pSnap.exists) poData = pSnap.data();
         poItemsSnap = await tx.get(pRef.collection("Items"));
       }
-      if (inbId) {
-        pjSnap = await tx.get(companyRef.collection("JournalEntries").where("source", "==", "PURCHASE").where("inbound_id", "==", inbId).limit(1));
-      } else if (resolvedPoId) {
-        pjSnap = await tx.get(companyRef.collection("JournalEntries").where("source", "==", "PURCHASE").where("source_doc_id", "==", resolvedPoId).limit(1));
-      }
-      let existingReturnSnap: any = null;
-      if (inbId && pjSnap && !pjSnap.empty) {
-        existingReturnSnap = await tx.get(companyRef.collection("JournalEntries").where("source", "==", "PURCHASE_RETURN").where("inbound_id", "==", inbId));
-      }
 
       const supplierId = poData?.supplier_id || poData?.vendor_id || (void 0);
       const { unitPrice, itemName } = getPoPrice(poItemsSnap, poData, itId);
-      const hasPj = Boolean(pjSnap && !pjSnap.empty), amount = unitPrice != null ? Math.round(qty * unitPrice) : (void 0);
+      const amount = unitPrice != null ? Math.round(qty * unitPrice) : (void 0);
+
+      const capResult = await checkReturnJournalCap(tx, companyRef, { inbId, poId: resolvedPoId, amount });
       let journalSkippedReason: string | undefined;
-      if (!hasPj || unitPrice == null) {
-        journalSkippedReason = !hasPj ? "NO_PURCHASE_JOURNAL" : "NO_UNIT_PRICE";
-      } else if (inbId && existingReturnSnap && amount != null) {
-        const pjTotal = Number(pjSnap.docs[0].data()?.total_amount || 0);
-        const existingSum = existingReturnSnap.empty ? 0 : existingReturnSnap.docs.reduce((acc: number, d: any) => acc + Number(d.data()?.total_amount || 0), 0);
-        if (existingSum + amount > pjTotal) {
-          journalSkippedReason = "EXCEEDS_BOOKED_PURCHASE";
-        }
+      if (unitPrice == null) {
+        journalSkippedReason = "NO_UNIT_PRICE";
+      } else if (!capResult.allowed) {
+        journalSkippedReason = capResult.reason;
       }
 
       tx.update(whStockRef, { quantity: whStockQty - qty, updated_at: FieldValue.serverTimestamp() });
@@ -158,8 +147,13 @@ export async function handleCreatePostReceiptReturn(context: ScmActionContext) {
       });
       tx.set(returnRef, retDoc);
 
-      if (!journalSkippedReason && hasPj && unitPrice != null && amount && amount > 0) {
-        recordReturnJournal(companyRef.collection("JournalEntries").doc(), tx, uid, returnRef.id, `입고 후 반품 전표 (${returnRef.id})`, amount, entryStatus, inbId);
+      if (!journalSkippedReason && capResult.allowed && unitPrice != null && amount && amount > 0) {
+        recordReturnJournal(
+          companyRef.collection("JournalEntries").doc(),
+          tx, uid, returnRef.id,
+          `입고 후 반품 전표 (${returnRef.id})`,
+          amount, entryStatus, inbId, resolvedPoId
+        );
       }
     });
     return NextResponse.json({ success: true, returnId: returnRef.id });
