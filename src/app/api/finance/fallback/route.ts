@@ -97,13 +97,14 @@ export async function POST(req: NextRequest) {
     }
 
     // 4. 채널별 파싱 및 실데이터 반영
+    let vatResult: any = null;
     try {
       if (channelType === 'MANUAL_BANK') {
         await processBankFallback({ userCompanyCode, buffer, provider, objectKey, hash, timestamp, fileName: file.name });
       } else if (channelType === 'MANUAL_CARD') {
         await processCardFallback({ userCompanyCode, buffer, objectKey, hash, timestamp, fileName: file.name, uid });
       } else if (channelType === 'MANUAL_VAT') {
-        await processVatFallback({ userCompanyCode, buffer, objectKey, hash, timestamp, fileName: file.name, uid });
+        vatResult = await processVatFallback({ userCompanyCode, buffer, objectKey, hash, timestamp, fileName: file.name, uid });
       }
     } catch (processErr: any) {
       console.error('Fallback channel processing failed:', processErr);
@@ -126,10 +127,15 @@ export async function POST(req: NextRequest) {
       userCompanyCode, hash, provider, channelType, fileName: file.name, objectKey, operatorUid: uid, timestamp,
     });
 
-    return NextResponse.json({
+    const responsePayload: Record<string, any> = {
       success: true, hash, objectKey,
       message: `${channelType} 채널 파일 원본이 R2 스토리지에 적재되고 실데이터에 반영되었습니다.`,
-    });
+    };
+    if (channelType === 'MANUAL_VAT' && vatResult && typeof vatResult.journal_skipped === 'number') {
+      responsePayload.journal_skipped = vatResult.journal_skipped;
+    }
+
+    return NextResponse.json(responsePayload);
   } catch (error: any) {
     return apiError(error);
   }

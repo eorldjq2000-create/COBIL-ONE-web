@@ -11,6 +11,7 @@ import { ErpModuleDef } from '@/data/erpModules/types'
 import { NavItem } from './SidebarNavItem'
 import { SidebarErpSection } from './SidebarErpSection'
 import { SidebarFooterNav } from './SidebarFooterNav'
+import { findActiveCategory, isSubItemActive as checkSubItemActive } from '@/data/erpModules/activeCategory'
 
 interface SidebarMenuListProps {
   appUser: any; pathname: string; onClose: () => void; lists: any[]; hasListPermission: boolean
@@ -46,36 +47,7 @@ export default function SidebarMenuList(props: SidebarMenuListProps) {
     }))
   }
 
-  const isSubItemActive = (subHref: string) => {
-    const [basePath, targetQuery] = subHref.split('?')
-
-    if (basePath === '/scm' && pathname.startsWith('/orders/')) {
-      const orderTab = pathname.replace('/orders/', '')
-      const params = new URLSearchParams(targetQuery || '')
-      const targetTab = params.get('tab')
-      if (targetTab && (orderTab === targetTab || orderTab.startsWith(targetTab))) {
-        return true
-      }
-    }
-
-    if (pathname !== basePath && !pathname.startsWith(basePath + '/')) {
-      return false
-    }
-
-    if (!targetQuery) {
-      if (activeTab) return false
-      return pathname === basePath
-    }
-
-    const params = new URLSearchParams(targetQuery)
-    const targetTab = params.get('tab')
-
-    if (pathname === `${basePath}/${targetTab}`) {
-      return true
-    }
-
-    return activeTab === targetTab
-  }
+  const isSubItemActive = (subHref: string) => checkSubItemActive(subHref, pathname, activeTab)
 
   const erpModules = React.useMemo(() => getErpModules(t, hasModule), [t, hasModule])
   const categories = React.useMemo(() => getErpCategories(t, hasModule), [t, hasModule])
@@ -87,31 +59,19 @@ export default function SidebarMenuList(props: SidebarMenuListProps) {
   }, [erpModules])
 
   useEffect(() => {
-    let activeCatKey: string | null = null
-    let activeGroupKey: string | null = null
+    const active = findActiveCategory(categories, pathname, activeTab)
 
-    for (const cat of categories) {
-      for (const group of cat.groups || []) {
-        if (group.items.some(item => isSubItemActive(item.href))) {
-          activeCatKey = cat.key
-          activeGroupKey = group.key
-          break
-        }
-      }
-      if (activeCatKey) break
-    }
-
-    if (activeCatKey && activeGroupKey) {
-      const cKey = activeCatKey
-      const gKey = activeGroupKey
+    if (active) {
+      const cKey = active.categoryKey
+      const gKey = active.groupKey
       setExpandedGroupMap(prev => (prev[cKey] === gKey ? prev : { ...prev, [cKey]: gKey }))
       if (setExpandedErpModule) {
         setExpandedErpModule(cKey)
       } else if (expandedErpModule !== cKey) {
-        toggleErpModule(cKey)
+        toggleErpModule(cKey, true)
       }
     }
-  }, [pathname, activeTab])
+  }, [pathname, activeTab, categories, setExpandedErpModule, expandedErpModule, toggleErpModule])
 
   const onLockClick = (featureName: string) => {
     setUpgradeFeature(featureName)

@@ -20,9 +20,10 @@ export function recordReturnJournal(
   docId: string,
   desc: string,
   amount: number,
-  status: 'DRAFT' | 'POSTED' = 'DRAFT'
+  status: 'DRAFT' | 'POSTED' = 'DRAFT',
+  inboundId?: string | null
 ) {
-  const data = {
+  const data: Record<string, any> = {
     type: "MANUAL" as const,
     date: toKstDateString(),
     total_amount: amount,
@@ -30,6 +31,7 @@ export function recordReturnJournal(
     source: "PURCHASE_RETURN",
     source_doc_id: docId,
     status,
+    ...(inboundId ? { inbound_id: inboundId } : {}),
     lines: [
       { account_code: "251", account_name: "외상매입금", debit: amount, credit: 0, memo: "반품 외상매입금 차감" },
       { account_code: "146", account_name: "상품", debit: 0, credit: amount, memo: "반품 상품 대변 차감" },
@@ -38,7 +40,7 @@ export function recordReturnJournal(
     created_by: uid,
   };
   JournalEntrySchema.parse(data);
-  assertBalanced(data);
+  assertBalanced(data as any);
   tx.set(ref, data);
 }
 

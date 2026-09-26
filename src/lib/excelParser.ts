@@ -8,6 +8,7 @@ export interface StandardTransaction {
 
 import { classifyMerchant } from './cardClassifier';
 import { toKstDateString } from './kst';
+import { normalizeUsageDate } from './finance/usageDate';
 
 export interface StandardCardTransaction {
   hash: string;
@@ -115,7 +116,15 @@ export function parseTaxInvoiceExcelRow(row: Record<string, any>): StandardTaxIn
 
   if (!supply_amount && !clientRaw) return null;
 
-  const date = row['작성일자'] || row['발급일자'] || row['거래일자'] || row['Date'] || toKstDateString();
+  const rawDate = row['작성일자'] || row['발급일자'] || row['거래일자'] || row['Date'];
+  let date: string;
+  if (rawDate instanceof Date) {
+    date = normalizeUsageDate(rawDate) || toKstDateString();
+  } else if (rawDate !== undefined && rawDate !== null && String(rawDate).trim() !== '') {
+    date = String(rawDate).trim();
+  } else {
+    date = toKstDateString();
+  }
   const client = String(clientRaw || '수동 세금계산서 거래처').trim();
 
   // 세액 칸이 숫자 0 이면 0 그대로 (빈 칸일 때만 10% 추정)
@@ -127,10 +136,14 @@ export function parseTaxInvoiceExcelRow(row: Record<string, any>): StandardTaxIn
     tax_amount = Math.round(supply_amount * 0.1);
   }
 
-  const rawTypeVal = row['구분'] ?? row['유형'] ?? row['Type'];
-  const type_explicit = rawTypeVal !== undefined && rawTypeVal !== null && String(rawTypeVal).trim() !== '';
-  const rawType = rawTypeVal || '';
-  const type: '매출' | '매입' = (String(rawType).includes('매출') || String(rawType).toUpperCase().includes('SALES')) ? '매출' : '매입';
+  const typeCandidates = [row['구분'], row['유형'], row['Type']];
+  const rawTypeVal = typeCandidates.find(
+    (v) => v !== undefined && v !== null && String(v).trim() !== ''
+  );
+  const type_explicit = rawTypeVal !== undefined;
+  const rawType = rawTypeVal !== undefined ? String(rawTypeVal).trim() : '';
+  const type: '매출' | '매입' =
+    rawType.includes('매출') || rawType.toUpperCase().includes('SALES') ? '매출' : '매입';
   const app_no = row['승인번호'] || row['문서번호'] || row['국세청승인번호'] || `NTS-${Date.now()}`;
 
   const hash = `TAX_${date.replace(/\s+/g, '')}_${supply_amount}_${client}`;

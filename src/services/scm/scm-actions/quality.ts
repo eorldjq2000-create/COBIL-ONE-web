@@ -122,12 +122,24 @@ export async function handleCreatePostReceiptReturn(context: ScmActionContext) {
       } else if (resolvedPoId) {
         pjSnap = await tx.get(companyRef.collection("JournalEntries").where("source", "==", "PURCHASE").where("source_doc_id", "==", resolvedPoId).limit(1));
       }
+      let existingReturnSnap: any = null;
+      if (inbId && pjSnap && !pjSnap.empty) {
+        existingReturnSnap = await tx.get(companyRef.collection("JournalEntries").where("source", "==", "PURCHASE_RETURN").where("inbound_id", "==", inbId));
+      }
 
       const supplierId = poData?.supplier_id || poData?.vendor_id || (void 0);
       const { unitPrice, itemName } = getPoPrice(poItemsSnap, poData, itId);
       const hasPj = Boolean(pjSnap && !pjSnap.empty), amount = unitPrice != null ? Math.round(qty * unitPrice) : (void 0);
       let journalSkippedReason: string | undefined;
-      if (!hasPj || unitPrice == null) journalSkippedReason = !hasPj ? "NO_PURCHASE_JOURNAL" : "NO_UNIT_PRICE";
+      if (!hasPj || unitPrice == null) {
+        journalSkippedReason = !hasPj ? "NO_PURCHASE_JOURNAL" : "NO_UNIT_PRICE";
+      } else if (inbId && existingReturnSnap && amount != null) {
+        const pjTotal = Number(pjSnap.docs[0].data()?.total_amount || 0);
+        const existingSum = existingReturnSnap.empty ? 0 : existingReturnSnap.docs.reduce((acc: number, d: any) => acc + Number(d.data()?.total_amount || 0), 0);
+        if (existingSum + amount > pjTotal) {
+          journalSkippedReason = "EXCEEDS_BOOKED_PURCHASE";
+        }
+      }
 
       tx.update(whStockRef, { quantity: whStockQty - qty, updated_at: FieldValue.serverTimestamp() });
       tx.set(companyRef.collection("Inventory_Transactions").doc(), {
@@ -146,8 +158,8 @@ export async function handleCreatePostReceiptReturn(context: ScmActionContext) {
       });
       tx.set(returnRef, retDoc);
 
-      if (hasPj && unitPrice != null && amount && amount > 0) {
-        recordReturnJournal(companyRef.collection("JournalEntries").doc(), tx, uid, returnRef.id, `입고 후 반품 전표 (${returnRef.id})`, amount, entryStatus);
+      if (!journalSkippedReason && hasPj && unitPrice != null && amount && amount > 0) {
+        recordReturnJournal(companyRef.collection("JournalEntries").doc(), tx, uid, returnRef.id, `입고 후 반품 전표 (${returnRef.id})`, amount, entryStatus, inbId);
       }
     });
     return NextResponse.json({ success: true, returnId: returnRef.id });

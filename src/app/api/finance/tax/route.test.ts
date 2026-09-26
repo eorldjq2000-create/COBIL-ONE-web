@@ -17,6 +17,7 @@ describe('POST /api/finance/tax', () => {
   let mockBatchSet: any;
   let mockBatchCommit: any;
   let mockBatch: any;
+  let mockAccountCreate: any;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -24,6 +25,7 @@ describe('POST /api/finance/tax', () => {
     mockBatchSet = vi.fn();
     mockBatchCommit = vi.fn().mockResolvedValue(undefined);
     mockBatch = { set: mockBatchSet, commit: mockBatchCommit };
+    mockAccountCreate = vi.fn().mockResolvedValue(undefined);
   });
 
   const setupAdminDb = (invoiceRef: any, journalRef?: any, postingMode = 'IMMEDIATE') => {
@@ -34,6 +36,7 @@ describe('POST /api/finance/tax', () => {
           collection: vi.fn((colName: string) => {
             if (colName === 'TaxInvoices') return { doc: vi.fn(() => invoiceRef) };
             if (colName === 'JournalEntries') return { doc: vi.fn(() => journalRef || { id: 'je_default' }) };
+            if (colName === 'Accounts') return { doc: vi.fn((id: string) => ({ id, create: mockAccountCreate })) };
             if (colName === 'config') return { doc: vi.fn(() => ({ get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ posting_mode: postingMode }) }) })) };
             return { doc: vi.fn(() => ({ id: 'other' })) };
           }),
@@ -157,5 +160,37 @@ describe('POST /api/finance/tax', () => {
     expect(mockBatchCommit).toHaveBeenCalledTimes(1);
     expect(mockBatchSet).toHaveBeenCalledTimes(1);
     expect(mockBatchSet.mock.calls[0][1].journal_id).toBeUndefined();
+  });
+
+  it('매입 부가세 전표 생성 시 Accounts/135 create 1회 호출된다', async () => {
+    const invoiceRef = { id: 'inv_purchase_acc1' };
+    const journalRef = { id: 'je_vat_acc1' };
+    setupAdminDb(invoiceRef, journalRef, 'IMMEDIATE');
+    mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user_123', userData: { company_code: 'COMPANY_A', role: 'admin' } });
+
+    const req = new NextRequest('http://localhost/api/finance/tax', {
+      method: 'POST',
+      body: JSON.stringify({ cc: 'COMPANY_A', client: '공급사 케이', supply_amount: 50000, type: '매입' }),
+    });
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+    expect(mockAccountCreate).toHaveBeenCalledTimes(1);
+    expect(mockAccountCreate).toHaveBeenCalledWith(expect.objectContaining({ code: '135', name: '부가세대급금' }));
+  });
+
+  it('매입 부가세 전표 생성 시 Accounts/135 가 ALREADY_EXISTS 여도 200 정상 반환한다', async () => {
+    const invoiceRef = { id: 'inv_purchase_acc2' };
+    const journalRef = { id: 'je_vat_acc2' };
+    setupAdminDb(invoiceRef, journalRef, 'IMMEDIATE');
+    mockAccountCreate.mockRejectedValue(Object.assign(new Error('Document already exists'), { code: 6 }));
+    mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'user_123', userData: { company_code: 'COMPANY_A', role: 'admin' } });
+
+    const req = new NextRequest('http://localhost/api/finance/tax', {
+      method: 'POST',
+      body: JSON.stringify({ cc: 'COMPANY_A', client: '공급사 케이', supply_amount: 50000, type: '매입' }),
+    });
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+    expect(mockAccountCreate).toHaveBeenCalledTimes(1);
   });
 });

@@ -48,7 +48,7 @@ export function useSidebarUI(lists: any[]) {
     if (typeof window !== "undefined") {
       const saved = localStorage.getItem("cobil_expanded_erp_module")
       if (saved && saved.startsWith("cat-")) {
-        setExpandedErpModule(saved)
+        setExpandedErpModule(prev => prev ?? saved)
       }
     }
   }, [])

@@ -52,15 +52,17 @@ export async function POST(req: NextRequest) {
       entryStatus = resolveEntryStatus(postingMode, 'AUTO');
 
       const knownCodes = new Set<string>();
+      let hasAccount135Doc = false;
       try {
         const snap = await db.collection("Companies").doc(cc).collection("Accounts").get();
         snap?.forEach((doc: any) => {
           const d = doc.data();
+          if (doc.id === '135' || String(d?.code).trim() === '135') hasAccount135Doc = true;
           if (d && d.active !== false && d.code) knownCodes.add(String(d.code).trim());
         });
       } catch { /* Accounts 조회 실패 시 기본 차트 사용 */ }
       if (knownCodes.size === 0) ACCOUNT_CHART.forEach((a) => knownCodes.add(a.code));
-      knownCodes.add('135');
+      if (!hasAccount135Doc) knownCodes.add('135');
 
       const { entries, errors } = parseJournalRows(data, { knownCodes, defaultStatus: entryStatus });
       if (errors.length > 0 || entries.length === 0) {

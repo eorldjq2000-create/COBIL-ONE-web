@@ -35,39 +35,20 @@ describe('POST /api/finance/fallback - Success Cases', () => {
   beforeEach(() => {
     vi.clearAllMocks();
 
-    mockBatch = {
-      set: vi.fn(),
-      commit: vi.fn().mockResolvedValue(undefined),
-    };
-
+    mockBatch = { set: vi.fn(), commit: vi.fn().mockResolvedValue(undefined) };
     mockHashDocGet = vi.fn().mockResolvedValue({ exists: false });
     mockHashDocSet = vi.fn().mockResolvedValue(undefined);
     mockTxSet = vi.fn().mockResolvedValue(undefined);
 
     mockDb = {
-      getAll: vi.fn().mockImplementation(async (...refs: any[]) => {
-        return refs.map((ref: any) => ({
-          id: ref?.id || 'mock-id',
-          exists: false,
-          data: () => undefined,
-        }));
-      }),
+      getAll: vi.fn(async (...refs: any[]) => refs.map((ref: any) => ({ id: ref?.id || 'mock-id', exists: false, data: () => undefined }))),
       batch: vi.fn().mockReturnValue(mockBatch),
-      runTransaction: vi.fn().mockImplementation(async (callback: any) => {
-        return await callback({
-          get: mockHashDocGet,
-          set: mockTxSet,
-        });
-      }),
-      collection: vi.fn().mockImplementation((colName: string) => ({
-        doc: vi.fn().mockImplementation((docId: string) => ({
+      runTransaction: vi.fn(async (cb: any) => cb({ get: mockHashDocGet, set: mockTxSet })),
+      collection: vi.fn((_col: string) => ({
+        doc: vi.fn((docId: string) => ({
           id: docId,
-          collection: vi.fn().mockImplementation((subColName: string) => ({
-            doc: vi.fn().mockImplementation((subDocId: string) => ({
-              id: subDocId,
-              get: mockHashDocGet,
-              set: mockHashDocSet,
-            })),
+          collection: vi.fn((_sub: string) => ({
+            doc: vi.fn((subId: string) => ({ id: subId, get: mockHashDocGet, set: mockHashDocSet, create: vi.fn().mockResolvedValue(undefined) })),
           })),
         })),
       })),
@@ -162,6 +143,7 @@ describe('POST /api/finance/fallback - Success Cases', () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.success).toBe(true);
+    expect(body.journal_skipped).toBe(0);
     expect(mockBatch.commit).toHaveBeenCalled();
     expect(mockBatch.set).toHaveBeenCalledWith(
       expect.anything(),
@@ -179,5 +161,29 @@ describe('POST /api/finance/fallback - Success Cases', () => {
       expect.objectContaining({ status: 'COMPLETED' }),
       { merge: true }
     );
+  });
+
+  it('200 성공: 세금계산서 구분 누락 행이 있으면 journal_skipped 건수가 응답에 실린다', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      status: 200,
+      uid: 'staff-user',
+      userData: { company_code: 'COMP_001', role: 'staff' },
+    });
+    mocks.checkWritePermission.mockResolvedValue(true);
+
+    const validFile = await createMockExcelFile([
+      { 작성일자: '2026-08-16', 공급받는자상호: '(주)코빌원', 공급가액: 1000000, 세액: 100000 },
+    ]);
+
+    const formData = new FormData();
+    formData.append('file', validFile);
+    formData.append('provider', 'HOMETAX');
+    formData.append('channelType', 'MANUAL_VAT');
+
+    const res = await POST(createRequest(formData));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.success).toBe(true);
+    expect(body.journal_skipped).toBe(1);
   });
 });

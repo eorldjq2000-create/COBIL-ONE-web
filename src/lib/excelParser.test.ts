@@ -72,6 +72,34 @@ describe('excelParser - 영세율·면세 부가세 및 공제여부 검증', ()
       expect(res2?.type_explicit).toBe(true);
       expect(res2?.type).toBe('매출');
     });
+
+    it('날짜 값이 Date 객체이면 예외 없이 date가 YYYY-MM-DD 형식으로 변환된다', () => {
+      // 2026-09-27T00:00:00Z -> KST 기준 2026-09-27
+      const dateObj = new Date('2026-09-27T00:00:00Z');
+      const res = parseTaxInvoiceExcelRow({
+        공급가액: 100000,
+        거래처명: '거래처3',
+        작성일자: dateObj,
+        세액: 10000,
+        구분: '매입',
+      });
+      expect(res).not.toBeNull();
+      expect(res?.date).toBe('2026-09-27');
+      expect(res?.hash).toBe('TAX_2026-09-27_100000_거래처3');
+    });
+
+    it('구분이 빈 문자열이고 유형이 매출이면 매출 및 type_explicit true 이다', () => {
+      const res = parseTaxInvoiceExcelRow({
+        공급가액: 200000,
+        거래처명: '거래처4',
+        구분: '',
+        유형: '매출',
+        세액: 20000,
+      });
+      expect(res).not.toBeNull();
+      expect(res?.type).toBe('매출');
+      expect(res?.type_explicit).toBe(true);
+    });
   });
 
   describe('parseCardExcelRow', () => {
