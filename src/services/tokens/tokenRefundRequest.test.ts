@@ -147,6 +147,9 @@ describe('tokenRefundRequest', () => {
 
     await requestRefund(db, { cc, lot_id: 'lot_exp_past', idempotency_key: 'k_past1', uid, role: 'master' });
 
+    // 요청과 취소 사이에 회사 잔액을 불일치 값(99999)으로 바꾼 뒤에도 취소 결과 잔액이 Σ ACTIVE(16000)인지 검증
+    db._updateDoc(`Companies/${cc}`, { ai_token_balance: 99999 });
+
     db._updateDoc(`Companies/${cc}/TokenLots/lot_exp_past`, {
       expires_at: new Date(Date.now() - 86400000),
     });

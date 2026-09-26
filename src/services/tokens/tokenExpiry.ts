@@ -168,12 +168,16 @@ export async function processTokenExpiry(db: any, now: Date = new Date()): Promi
     if (cc) liabilityCompanies.add(cc);
   }
 
-  await db.collection('AdminMetrics').doc('token_liability').set({
+  const liabilityData: Record<string, any> = {
     paid_outstanding_won, paid_outstanding_tokens, paid_lots,
     companies: liabilityCompanies.size,
     computed_at: FieldValue.serverTimestamp(),
-    run_date: toKstDateString(now),
-  }, { merge: true });
+  };
+  if (companies_failed === 0) {
+    liabilityData.run_date = toKstDateString(now);
+  }
+
+  await db.collection('AdminMetrics').doc('token_liability').set(liabilityData, { merge: true });
 
   return { expired_lots, expired_tokens, notices, companies_failed, liability_won: paid_outstanding_won };
 }

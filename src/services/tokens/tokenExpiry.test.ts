@@ -35,14 +35,8 @@ describe('tokenExpiry service (SPEC §9 8번)', () => {
   it('S7 만료 처리: 만료일 지난 묶음 EXPIRED, 원장 EXPIRE 기록, ai_token_balance 감소', async () => {
     const db = createTestDb();
     db._setDoc('Companies/COMP_A', { ai_token_balance: 100, token_lots_migrated_at: new Date() });
-    db._setDoc('Companies/COMP_A/TokenLots/lot_exp', {
-      kind: 'PAID', remaining: 40, granted: 50, paid_won: 50000, status: 'ACTIVE',
-      expires_at: new Date('2026-09-20T00:00:00.000Z'),
-    });
-    db._setDoc('Companies/COMP_A/TokenLots/lot_alive', {
-      kind: 'BONUS', remaining: 60, granted: 60, paid_won: null, status: 'ACTIVE',
-      expires_at: new Date('2026-12-01T00:00:00.000Z'),
-    });
+    db._setDoc('Companies/COMP_A/TokenLots/lot_exp', { kind: 'PAID', remaining: 40, granted: 50, paid_won: 50000, status: 'ACTIVE', expires_at: new Date('2026-09-20T00:00:00.000Z') });
+    db._setDoc('Companies/COMP_A/TokenLots/lot_alive', { kind: 'BONUS', remaining: 60, granted: 60, paid_won: null, status: 'ACTIVE', expires_at: new Date('2026-12-01T00:00:00.000Z') });
 
     const res = await processTokenExpiry(db, baseNow);
     expect(res.expired_lots).toBe(1);
@@ -120,7 +114,7 @@ describe('tokenExpiry service (SPEC §9 8번)', () => {
     expect(lotExp.remaining).toBe(50);
   });
 
-  it('회사 하나가 예외를 발생시켜도 나머지 회사는 정상 처리된다', async () => {
+  it('회사 하나가 예외를 발생시켜도 나머지 회사는 정상 처리되며 run_date 미기록·나머지 필드 기록', async () => {
     const db = createTestDb();
     db._setDoc('Companies/COMP_ERR', { ai_token_balance: 100 });
     db._setDoc('Companies/COMP_ERR/TokenLots/lot_err', {
@@ -133,7 +127,6 @@ describe('tokenExpiry service (SPEC §9 8번)', () => {
       expires_at: new Date('2026-09-01T00:00:00.000Z'),
     });
 
-    const origRunTx = db.runTransaction.bind(db);
     db.runTransaction = async (updateFn: any) => {
       const t = {
         get: async (ref: any) => {
@@ -149,6 +142,11 @@ describe('tokenExpiry service (SPEC §9 8번)', () => {
     const res = await processTokenExpiry(db, baseNow);
     expect(res.companies_failed).toBe(1);
     expect(res.expired_lots).toBe(1); // COMP_OK 처리됨
+
+    const snapshot = db._getDoc('AdminMetrics/token_liability').data();
+    expect(snapshot.run_date).toBeUndefined();
+    expect(snapshot.paid_lots).toBe(1);
+    expect(snapshot.paid_outstanding_tokens).toBe(10);
   });
 
   it('발행잔액 집계: 환불대기 포함, 보너스 제외, paid_won null 제외', async () => {

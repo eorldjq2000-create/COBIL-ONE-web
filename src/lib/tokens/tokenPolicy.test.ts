@@ -172,5 +172,19 @@ describe('tokenPolicy', () => {
         code: 'NOTHING_TO_REFUND',
       });
     });
+
+    it('rejects lots with paid_won 0 within 7 days full refund window (paid_won 0, granted 1000, remaining 1000, 1 day ago)', () => {
+      const zeroPaidLot: TokenLot = {
+        ...baseLot,
+        granted: 1_000,
+        paid_won: 0,
+        remaining: 1_000,
+        purchased_at: new Date('2026-08-31T00:00:00+09:00'),
+      };
+      expect(quoteRefund(zeroPaidLot, new Date('2026-09-01T00:00:00+09:00'))).toEqual({
+        eligible: false,
+        code: 'NOTHING_TO_REFUND',
+      });
+    });
   });
 });

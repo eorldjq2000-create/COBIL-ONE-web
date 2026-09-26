@@ -2,9 +2,19 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { GET, POST } from './route';
 import { NextResponse } from 'next/server';
 
-const mockSweepOcrJobs = vi.fn().mockResolvedValue(NextResponse.json({ success: true }, { status: 200 }));
-const mockTokenLots = vi.fn().mockResolvedValue(NextResponse.json({ success: true }, { status: 200 }));
-const mockOutboxRelay = vi.fn().mockResolvedValue(NextResponse.json({ success: true }, { status: 200 }));
+const callOrder: string[] = [];
+const mockSweepOcrJobs = vi.fn().mockImplementation(async () => {
+  callOrder.push('sweepOcrJobs');
+  return NextResponse.json({ success: true }, { status: 200 });
+});
+const mockTokenLots = vi.fn().mockImplementation(async () => {
+  callOrder.push('tokenLots');
+  return NextResponse.json({ success: true }, { status: 200 });
+});
+const mockOutboxRelay = vi.fn().mockImplementation(async () => {
+  callOrder.push('outboxRelay');
+  return NextResponse.json({ success: true }, { status: 200 });
+});
 
 vi.mock('../sweep-ocr-jobs/route', () => ({
   GET: (req: any) => mockSweepOcrJobs(req),
@@ -40,6 +50,7 @@ vi.mock('@/lib/firebase-admin', () => ({
 describe('minutely-dispatcher route', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    callOrder.length = 0;
     mockRunDate = undefined;
     mockDbThrow = false;
     process.env.CRON_SECRET = 'test_cron_secret';
@@ -92,6 +103,7 @@ describe('minutely-dispatcher route', () => {
     expect(mockSweepOcrJobs).toHaveBeenCalledTimes(1);
     expect(mockTokenLots).toHaveBeenCalledTimes(1);
     expect(mockOutboxRelay).toHaveBeenCalledTimes(1);
+    expect(callOrder).toEqual(['sweepOcrJobs', 'outboxRelay', 'tokenLots']);
     expect(json.results.sweepOcrJobs).toBe(200);
     expect(json.results.tokenLots).toBe(200);
     expect(json.results.outboxRelay).toBe(200);

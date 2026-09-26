@@ -165,6 +165,7 @@ export function quoteRefund(lot: TokenLot, now: Date): RefundQuote {
   const purchDate = toDate(lot.purchased_at) || now;
   const deadline7d = kstEndOfDayAfter(purchDate, { days: REFUND_FULL_DAYS });
   if (now.getTime() <= deadline7d.getTime() && lot.remaining === lot.granted) {
+    if (lot.paid_won <= 0) return { eligible: false, code: 'NOTHING_TO_REFUND' };
     return { eligible: true, rule: 'FULL_7D', won: lot.paid_won };
   }
 
