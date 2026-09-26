@@ -45,7 +45,7 @@ export function preparePurchaseJournal({
       missing.push(it.item_id);
     } else {
       const finalName = it.item_name || itemName || it.item_id;
-      const amount = Math.floor(it.good_qty * unitPrice);
+      const amount = Math.round(it.good_qty * unitPrice);
       lines.push({
         item_id: it.item_id,
         item_name: finalName,

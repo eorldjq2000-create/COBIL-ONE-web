@@ -46,21 +46,16 @@ export function useSidebarUI(lists: any[]) {
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      const currentModule = pathname.split('/')[1]
-      const validModules = ["warehouse", "scm", "production", "sales", "finance", "hr", "approval", "collaboration"]
-      
-      if (validModules.includes(currentModule)) {
-        setExpandedErpModule(currentModule)
-      } else {
-        const saved = localStorage.getItem("cobil_expanded_erp_module")
-        if (saved) setExpandedErpModule(saved)
+      const saved = localStorage.getItem("cobil_expanded_erp_module")
+      if (saved && saved.startsWith("cat-")) {
+        setExpandedErpModule(saved)
       }
     }
-  }, [pathname])
+  }, [])
 
-  const toggleErpModule = (key: string) => {
+  const toggleErpModule = (key: string, forceOpen?: boolean) => {
     setExpandedErpModule(prev => {
-      const next = prev === key ? null : key
+      const next = forceOpen ? key : (prev === key ? null : key)
       if (typeof window !== "undefined") {
         if (next) localStorage.setItem("cobil_expanded_erp_module", next)
         else localStorage.removeItem("cobil_expanded_erp_module")

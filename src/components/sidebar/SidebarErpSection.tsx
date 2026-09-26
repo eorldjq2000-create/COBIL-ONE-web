@@ -9,32 +9,17 @@ import { ErpCategoryDef, ErpModuleDef } from '@/data/erpModules/types'
 import { SidebarWarehouseSublist } from './SidebarWarehouseSublist'
 
 interface SidebarErpSectionProps {
-  appUser: any
-  pathname: string
-  categories?: ErpCategoryDef[]
-  erpModules?: any[]
-  modulesByKey?: Record<string, ErpModuleDef>
-  globalMenus: Record<string, boolean>
-  expandedErpModule: string | null
-  expandedGroupMap: Record<string, string | null>
-  toggleErpModule: (key: string) => void
-  toggleGroup: (modKey: string, groupKey: string) => void
-  onLockClick: (featureName: string) => void
-  handleLockedMenuClick: (menuName: string) => void
-  isSubItemActive: (href: string) => boolean
-  lists: any[]
-  hasListPermission: boolean
-  isListsExpanded: boolean
-  setIsListsExpanded: (v: boolean) => void
-  editingListId: string | null
-  setEditingListId: (v: string | null) => void
-  editingListName: string
-  setEditingListName: (v: string) => void
-  handleSaveListName: (id: string) => void
-  handleDeleteList: (id: string, name: string) => void
-  setIsCreateModalOpen: (v: boolean) => void
-  onClose: () => void
-  t: (key: string) => string
+  appUser: any; pathname: string; categories?: ErpCategoryDef[]; erpModules?: any[]
+  modulesByKey?: Record<string, ErpModuleDef>; globalMenus: Record<string, boolean>
+  expandedErpModule: string | null; expandedGroupMap: Record<string, string | null>
+  toggleErpModule: (key: string) => void; toggleGroup: (modKey: string, groupKey: string) => void
+  onLockClick: (featureName: string) => void; handleLockedMenuClick: (menuName: string) => void
+  isSubItemActive: (href: string) => boolean; lists: any[]; hasListPermission: boolean
+  isListsExpanded: boolean; setIsListsExpanded: (v: boolean) => void
+  editingListId: string | null; setEditingListId: (v: string | null) => void
+  editingListName: string; setEditingListName: (v: string) => void
+  handleSaveListName: (id: string) => void; handleDeleteList: (id: string, name: string) => void
+  setIsCreateModalOpen: (v: boolean) => void; onClose: () => void; t: (key: string) => string
 }
 
 export function SidebarErpSection({
@@ -170,7 +155,10 @@ export function SidebarErpSection({
                   )
                 })}
 
-                {cat.key === 'cat-inventory' && (
+                {cat.key === 'cat-inventory' &&
+                  Boolean(modulesByKey?.warehouse?.enabled) &&
+                  hasPermission(appUser, 'canViewWarehouse') &&
+                  globalMenus.warehouse !== false && (
                   <SidebarWarehouseSublist
                     isListsExpanded={isListsExpanded} setIsListsExpanded={setIsListsExpanded}
                     lists={lists} editingListId={editingListId} editingListName={editingListName}

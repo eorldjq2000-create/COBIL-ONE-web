@@ -50,6 +50,28 @@ describe('excelParser - 영세율·면세 부가세 및 공제여부 검증', ()
       expect(result2).not.toBeNull();
       expect(result2?.tax_amount).toBe(20000);
     });
+
+    it('구분 열이 없으면 type_explicit false 이고 type 은 기본값(매입)이다', () => {
+      const row = {
+        공급가액: 100000,
+        거래처명: '일반 거래처',
+        세액: 10000,
+      };
+      const result = parseTaxInvoiceExcelRow(row);
+      expect(result).not.toBeNull();
+      expect(result?.type_explicit).toBe(false);
+      expect(result?.type).toBe('매입');
+    });
+
+    it('구분 열이 명시되어 있으면 type_explicit true 이다', () => {
+      const res1 = parseTaxInvoiceExcelRow({ 공급가액: 100000, 거래처명: '거래처1', 세액: 10000, 구분: '매입' });
+      expect(res1?.type_explicit).toBe(true);
+      expect(res1?.type).toBe('매입');
+
+      const res2 = parseTaxInvoiceExcelRow({ 공급가액: 100000, 거래처명: '거래처2', 세액: 10000, 구분: '매출' });
+      expect(res2?.type_explicit).toBe(true);
+      expect(res2?.type).toBe('매출');
+    });
   });
 
   describe('parseCardExcelRow', () => {

@@ -13,52 +13,25 @@ import { SidebarErpSection } from './SidebarErpSection'
 import { SidebarFooterNav } from './SidebarFooterNav'
 
 interface SidebarMenuListProps {
-  appUser: any
-  pathname: string
-  onClose: () => void
-  lists: any[]
-  hasListPermission: boolean
-  isListsExpanded: boolean
-  setIsListsExpanded: (v: boolean) => void
-  editingListId: string | null
-  setEditingListId: (v: string | null) => void
-  editingListName: string
-  setEditingListName: (v: string) => void
-  handleSaveListName: (id: string) => void
-  setEditingList: (v: any) => void
-  setEditingListForm: (v: any) => void
-  handleDeleteList: (id: string, name: string) => void
-  setIsCreateModalOpen: (v: boolean) => void
-  hasModule: (id: string) => boolean
-  expandedErpModule: string | null
-  toggleErpModule: (key: string) => void
-  globalMenus: Record<string, boolean>
-  setUpgradeFeature: (v: string | null) => void
-  handleLogout: () => void
+  appUser: any; pathname: string; onClose: () => void; lists: any[]; hasListPermission: boolean
+  isListsExpanded: boolean; setIsListsExpanded: (v: boolean) => void
+  editingListId: string | null; setEditingListId: (v: string | null) => void
+  editingListName: string; setEditingListName: (v: string) => void
+  handleSaveListName: (id: string) => void; setEditingList: (v: any) => void
+  setEditingListForm: (v: any) => void; handleDeleteList: (id: string, name: string) => void
+  setIsCreateModalOpen: (v: boolean) => void; hasModule: (id: string) => boolean
+  expandedErpModule: string | null; toggleErpModule: (key: string, forceOpen?: boolean) => void
+  setExpandedErpModule?: (v: string | null) => void
+  globalMenus: Record<string, boolean>; setUpgradeFeature: (v: string | null) => void; handleLogout: () => void
 }
 
-export default function SidebarMenuList({
-  appUser,
-  pathname,
-  onClose,
-  lists,
-  hasListPermission,
-  isListsExpanded,
-  setIsListsExpanded,
-  editingListId,
-  setEditingListId,
-  editingListName,
-  setEditingListName,
-  handleSaveListName,
-  handleDeleteList,
-  setIsCreateModalOpen,
-  hasModule,
-  expandedErpModule,
-  toggleErpModule,
-  globalMenus,
-  setUpgradeFeature,
-  handleLogout
-}: SidebarMenuListProps) {
+export default function SidebarMenuList(props: SidebarMenuListProps) {
+  const {
+    appUser, pathname, onClose, lists, hasListPermission, isListsExpanded, setIsListsExpanded,
+    editingListId, setEditingListId, editingListName, setEditingListName, handleSaveListName,
+    handleDeleteList, setIsCreateModalOpen, hasModule, expandedErpModule, toggleErpModule,
+    setExpandedErpModule, globalMenus, setUpgradeFeature, handleLogout
+  } = props
   const { t } = useLanguage()
   const searchParams = useSearchParams()
   const activeTab = searchParams?.get('tab') || null
@@ -104,8 +77,8 @@ export default function SidebarMenuList({
     return activeTab === targetTab
   }
 
-  const erpModules = getErpModules(t, hasModule)
-  const categories = getErpCategories(t, hasModule)
+  const erpModules = React.useMemo(() => getErpModules(t, hasModule), [t, hasModule])
+  const categories = React.useMemo(() => getErpCategories(t, hasModule), [t, hasModule])
 
   const modulesByKey = React.useMemo(() => {
     const map: Record<string, ErpModuleDef> = {}
@@ -114,14 +87,31 @@ export default function SidebarMenuList({
   }, [erpModules])
 
   useEffect(() => {
+    let activeCatKey: string | null = null
+    let activeGroupKey: string | null = null
+
     for (const cat of categories) {
       for (const group of cat.groups || []) {
         if (group.items.some(item => isSubItemActive(item.href))) {
-          setExpandedGroupMap(prev => ({ ...prev, [cat.key]: group.key }))
+          activeCatKey = cat.key
+          activeGroupKey = group.key
+          break
         }
       }
+      if (activeCatKey) break
     }
-  }, [pathname, activeTab, categories])
+
+    if (activeCatKey && activeGroupKey) {
+      const cKey = activeCatKey
+      const gKey = activeGroupKey
+      setExpandedGroupMap(prev => (prev[cKey] === gKey ? prev : { ...prev, [cKey]: gKey }))
+      if (setExpandedErpModule) {
+        setExpandedErpModule(cKey)
+      } else if (expandedErpModule !== cKey) {
+        toggleErpModule(cKey)
+      }
+    }
+  }, [pathname, activeTab])
 
   const onLockClick = (featureName: string) => {
     setUpgradeFeature(featureName)

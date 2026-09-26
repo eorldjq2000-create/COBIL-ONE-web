@@ -48,6 +48,21 @@ export async function GET(req: NextRequest) {
         doc => ({ id: doc.id, ...doc.data() } as AccountDoc)
       );
       activeAccounts = accounts.filter(item => item.active !== false);
+    } else if (!accounts.some(a => a.code === '135')) {
+      const default135 = DEFAULT_ACCOUNTS.find(a => a.code === '135') || {
+        code: '135',
+        name: '부가세대급금',
+        type: 'ASSET' as const,
+        description: '부가세대급금 계정',
+      };
+      const docRef = accountsRef.doc('135');
+      const accData = { ...default135, created_at: new Date(), is_default: true, active: true };
+      try {
+        await docRef.create(accData);
+        activeAccounts.push({ id: '135', ...accData });
+      } catch {
+        // 이미 있으면 건너뜀
+      }
     }
 
     // Deduplicate accounts (prefer standard id === code if duplicates exist)

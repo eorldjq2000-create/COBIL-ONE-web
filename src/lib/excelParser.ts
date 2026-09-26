@@ -26,6 +26,7 @@ export interface StandardCardTransaction {
 export interface StandardTaxInvoice {
   hash: string;
   type: '매출' | '매입';
+  type_explicit: boolean;
   client: string;
   supply_amount: number;
   tax_amount: number;
@@ -126,7 +127,9 @@ export function parseTaxInvoiceExcelRow(row: Record<string, any>): StandardTaxIn
     tax_amount = Math.round(supply_amount * 0.1);
   }
 
-  const rawType = row['구분'] || row['유형'] || row['Type'] || '';
+  const rawTypeVal = row['구분'] ?? row['유형'] ?? row['Type'];
+  const type_explicit = rawTypeVal !== undefined && rawTypeVal !== null && String(rawTypeVal).trim() !== '';
+  const rawType = rawTypeVal || '';
   const type: '매출' | '매입' = (String(rawType).includes('매출') || String(rawType).toUpperCase().includes('SALES')) ? '매출' : '매입';
   const app_no = row['승인번호'] || row['문서번호'] || row['국세청승인번호'] || `NTS-${Date.now()}`;
 
@@ -135,6 +138,7 @@ export function parseTaxInvoiceExcelRow(row: Record<string, any>): StandardTaxIn
   return {
     hash,
     type,
+    type_explicit,
     client,
     supply_amount,
     tax_amount,

@@ -16,91 +16,62 @@ describe('GET /api/finance/initial-data', () => {
   let accountsStore: Map<string, any>;
   let clientsStore: Map<string, any>;
   let projectsStore: Map<string, any>;
+  let createCalls: Array<{ id: string; data: any }>;
 
   const createReq = () =>
-    new NextRequest('http://localhost:3000/api/finance/initial-data', {
-      method: 'GET',
-    });
+    new NextRequest('http://localhost:3000/api/finance/initial-data', { method: 'GET' });
 
   beforeEach(() => {
     vi.clearAllMocks();
     accountsStore = new Map();
     clientsStore = new Map();
     projectsStore = new Map();
+    createCalls = [];
 
-    mocks.verifyUser.mockResolvedValue({
-      status: 200,
-      userData: { company_code: 'TEST_COMP' },
+    mocks.verifyUser.mockResolvedValue({ status: 200, userData: { company_code: 'TEST_COMP' } });
+
+    const makeStoreReader = (store: Map<string, any>) => ({
+      get: async () => ({
+        empty: store.size === 0,
+        docs: Array.from(store.entries()).map(([id, data]) => ({ id, data: () => data })),
+      }),
     });
 
     const mockDb = {
-      collection: (name: string) => {
-        if (name === 'Companies') {
-          return {
-            doc: (company_code: string) => ({
-              collection: (subName: string) => {
-                if (subName === 'Accounts') {
+      collection: (_name: string) => ({
+        doc: (_company_code: string) => ({
+          collection: (subName: string) => {
+            if (subName === 'Accounts') {
+              return {
+                get: async () => ({
+                  empty: accountsStore.size === 0,
+                  docs: Array.from(accountsStore.entries()).map(([id, data]) => ({ id, data: () => data })),
+                }),
+                doc: (docId?: string) => {
+                  const id = docId || `mock_${Math.random().toString(36).substring(2, 9)}`;
                   return {
-                    get: async () => ({
-                      empty: accountsStore.size === 0,
-                      docs: Array.from(accountsStore.entries()).map(([id, data]) => ({
-                        id,
-                        data: () => data,
-                      })),
-                    }),
-                    doc: (docId?: string) => {
-                      const id = docId || `mock_${Math.random().toString(36).substring(2, 9)}`;
-                      return {
-                        id,
-                        get: async () => ({
-                          exists: accountsStore.has(id),
-                          id,
-                          data: () => accountsStore.get(id),
-                        }),
-                        create: async (data: any) => {
-                          if (accountsStore.has(id)) {
-                            const err: any = new Error(`Document ${id} already exists`);
-                            err.code = 6;
-                            throw err;
-                          }
-                          accountsStore.set(id, data);
-                        },
-                        set: async (data: any) => {
-                          accountsStore.set(id, data);
-                        },
-                      };
+                    id,
+                    get: async () => ({ exists: accountsStore.has(id), id, data: () => accountsStore.get(id) }),
+                    create: async (data: any) => {
+                      createCalls.push({ id, data });
+                      if (accountsStore.has(id)) {
+                        const err: any = new Error(`Document ${id} already exists`);
+                        err.code = 6;
+                        throw err;
+                      }
+                      accountsStore.set(id, data);
                     },
+                    set: async (data: any) => { accountsStore.set(id, data); },
                   };
-                }
-                if (subName === 'Clients') {
-                  return {
-                    get: async () => ({
-                      empty: clientsStore.size === 0,
-                      docs: Array.from(clientsStore.entries()).map(([id, data]) => ({
-                        id,
-                        data: () => data,
-                      })),
-                    }),
-                  };
-                }
-                if (subName === 'Projects') {
-                  return {
-                    get: async () => ({
-                      empty: projectsStore.size === 0,
-                      docs: Array.from(projectsStore.entries()).map(([id, data]) => ({
-                        id,
-                        data: () => data,
-                      })),
-                    }),
-                  };
-                }
-                return {};
-              },
-            }),
-          };
-        }
-        return {};
-      },
+                },
+              };
+            }
+            if (subName === 'Clients') return makeStoreReader(clientsStore);
+            if (subName === 'Projects') return makeStoreReader(projectsStore);
+            return {};
+          },
+        }),
+      }),
     };
 
     mocks.getAdminDb.mockReturnValue(mockDb);
@@ -115,12 +86,11 @@ describe('GET /api/finance/initial-data', () => {
   it('비활성 계정은 반환 안 됨 (active === false 제외, 필드 없음은 활성)', async () => {
     accountsStore.set('101', { code: '101', name: '현금', active: true });
     accountsStore.set('OLD-999', { code: 'OLD-999', name: '구계정', active: false });
-    accountsStore.set('103', { code: '103', name: '보통예금' }); // active 필드 없음 = 활성
+    accountsStore.set('103', { code: '103', name: '보통예금' });
 
     const res = await GET(createReq());
     expect(res.status).toBe(200);
     const json = await res.json();
-
     const codes = json.accounts.map((a: any) => a.code);
     expect(codes).toContain('101');
     expect(codes).toContain('103');
@@ -132,29 +102,24 @@ describe('GET /api/finance/initial-data', () => {
     const res = await GET(createReq());
     expect(res.status).toBe(200);
     const json = await res.json();
-
     expect(json.accounts.length).toBe(DEFAULT_ACCOUNTS.length);
     expect(accountsStore.size).toBe(DEFAULT_ACCOUNTS.length);
-
     for (const acc of DEFAULT_ACCOUNTS) {
       expect(accountsStore.has(acc.code)).toBe(true);
       expect(accountsStore.get(acc.code).code).toBe(acc.code);
     }
-
     for (const acc of json.accounts) {
       expect(acc.id).toBe(acc.code);
     }
   });
 
   it('같은 요청 두 번(두 번째는 문서가 이미 있음) → 계정 수 그대로(create 실패는 건너뜀)', async () => {
-    // 첫 번째 호출: 시드 실행
     const res1 = await GET(createReq());
     expect(res1.status).toBe(200);
     const json1 = await res1.json();
     expect(json1.accounts.length).toBe(DEFAULT_ACCOUNTS.length);
     expect(accountsStore.size).toBe(DEFAULT_ACCOUNTS.length);
 
-    // 두 번째 호출: 문서가 이미 있는 상태에서 재호출
     const res2 = await GET(createReq());
     expect(res2.status).toBe(200);
     const json2 = await res2.json();
@@ -171,13 +136,31 @@ describe('GET /api/finance/initial-data', () => {
     const res = await GET(createReq());
     expect(res.status).toBe(200);
     const json = await res.json();
-
     const acc101 = json.accounts.filter((a: any) => a.code === '101');
     expect(acc101.length).toBe(1);
     expect(acc101[0].id).toBe('101');
-
     const acc103 = json.accounts.filter((a: any) => a.code === '103');
     expect(acc103.length).toBe(1);
     expect(acc103[0].id).toBe('103');
+  });
+
+  it('Accounts 가 있으나 135 없음 → create 1회', async () => {
+    accountsStore.set('101', { code: '101', name: '현금', active: true });
+    const res = await GET(createReq());
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    const callsFor135 = createCalls.filter((c) => c.id === '135');
+    expect(callsFor135.length).toBe(1);
+    expect(json.accounts.some((a: any) => a.code === '135')).toBe(true);
+  });
+
+  it('Accounts 가 있고 135 있음 → create 0회', async () => {
+    accountsStore.set('101', { code: '101', name: '현금', active: true });
+    accountsStore.set('135', { code: '135', name: '부가세대급금', active: true });
+    const res = await GET(createReq());
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(createCalls.length).toBe(0);
+    expect(json.accounts.some((a: any) => a.code === '135')).toBe(true);
   });
 });

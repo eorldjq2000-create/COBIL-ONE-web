@@ -30,8 +30,6 @@ export async function handleProcessReturn(context: ScmActionContext) {
       return NextResponse.json({ error: "반품 ID는 필수입니다." }, { status: 400 });
     }
     const returnRef = companyRef.collection("Returns").doc(returnId);
-    const postingMode = await getPostingMode(adminDb, company_code);
-    const entryStatus = resolveEntryStatus(postingMode, "AUTO");
 
     await adminDb.runTransaction(async (tx: any) => {
       const retSnap = await tx.get(returnRef);
@@ -46,31 +44,24 @@ export async function handleProcessReturn(context: ScmActionContext) {
         if (inbSnap.exists) inbData = inbSnap.data();
       }
       const poId = retData.order_id || inbData?.order_id || retData.purchase_order_id;
-      let poData: any = null, poItemsSnap: any = null, pjSnap: any = null;
+      let poData: any = null, poItemsSnap: any = null;
       if (poId) {
         const pRef = companyRef.collection("PurchaseOrders").doc(poId);
         const pSnap = await tx.get(pRef);
         if (pSnap.exists) poData = pSnap.data();
         poItemsSnap = await tx.get(pRef.collection("Items"));
-        pjSnap = await tx.get(companyRef.collection("JournalEntries").where("source", "==", "PURCHASE").where("source_doc_id", "==", poId).limit(1));
       }
 
       const supplierId = retData.supplier_id || poData?.supplier_id || poData?.vendor_id || (void 0);
       const { unitPrice } = getPoPrice(poItemsSnap, poData, retData.item_id, retData.unit_price);
-      const hasPj = Boolean(pjSnap && !pjSnap.empty), amount = unitPrice != null ? Math.round(qty * unitPrice) : (void 0);
-      let journalSkippedReason: string | undefined;
-      if (!hasPj || unitPrice == null) journalSkippedReason = !hasPj ? "NO_PURCHASE_JOURNAL" : "NO_UNIT_PRICE";
+      const amount = unitPrice != null ? Math.round(qty * unitPrice) : (void 0);
 
       const updateData = stripUndefined({
         status: "COMPLETED", processed_by: uid, processed_at: new Date().toISOString(), replacement_pending_qty: qty,
         supplier_id: supplierId, unit_price: unitPrice ?? null, amount,
-        journal_skipped_reason: journalSkippedReason,
+        journal_skipped_reason: "DEFECT_NOT_BOOKED",
       });
       tx.update(returnRef, updateData);
-
-      if (hasPj && unitPrice != null && amount && amount > 0) {
-        recordReturnJournal(companyRef.collection("JournalEntries").doc(), tx, uid, returnId, `검수 불량 반품 전표 (${returnId})`, amount, entryStatus);
-      }
     });
     return NextResponse.json({ success: true, returnId });
   } catch (error: any) {
@@ -125,6 +116,10 @@ export async function handleCreatePostReceiptReturn(context: ScmActionContext) {
         const pSnap = await tx.get(pRef);
         if (pSnap.exists) poData = pSnap.data();
         poItemsSnap = await tx.get(pRef.collection("Items"));
+      }
+      if (inbId) {
+        pjSnap = await tx.get(companyRef.collection("JournalEntries").where("source", "==", "PURCHASE").where("inbound_id", "==", inbId).limit(1));
+      } else if (resolvedPoId) {
         pjSnap = await tx.get(companyRef.collection("JournalEntries").where("source", "==", "PURCHASE").where("source_doc_id", "==", resolvedPoId).limit(1));
       }
 

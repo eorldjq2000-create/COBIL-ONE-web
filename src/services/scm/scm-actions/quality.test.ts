@@ -23,24 +23,21 @@ describe('품질 반품 처리 (quality scm-actions)', () => {
   const journalRef = { id: 'JRN-001' }, invTxRef = { id: 'INV-TX-001' };
 
   beforeEach(() => {
-    vi.clearAllMocks();
-    hasWritten = false;
+    vi.clearAllMocks(); hasWritten = false;
     returnUpdatePayload = null; journalSetPayload = null; invTxSetPayload = null; returnSetPayload = null;
     transaction = {
       get: vi.fn(async () => {
-        if (hasWritten) throw new Error('Firestore transactions require all reads to be executed before all writes.');
+        if (hasWritten) throw new Error('Firestore transactions require all reads before writes.');
         return { exists: false, empty: true, docs: [] };
       }),
       set: vi.fn((ref: any, data: any) => {
-        hasWritten = true;
-        assertNoUndefined(data);
-        if (ref === journalRef || (ref?.id && ref.id.startsWith('JRN'))) journalSetPayload = data;
+        hasWritten = true; assertNoUndefined(data);
+        if (ref === journalRef || ref?.id?.startsWith('JRN')) journalSetPayload = data;
         if (ref === invTxRef) invTxSetPayload = data;
-        if (ref?.id && ref.id.startsWith('RET')) returnSetPayload = data;
+        if (ref?.id?.startsWith('RET')) returnSetPayload = data;
       }),
       update: vi.fn((ref: any, data: any) => {
-        hasWritten = true;
-        assertNoUndefined(data);
+        hasWritten = true; assertNoUndefined(data);
         if (ref === returnRef) returnUpdatePayload = data;
       }),
       delete: vi.fn(() => { hasWritten = true; }),
@@ -57,7 +54,7 @@ describe('품질 반품 처리 (quality scm-actions)', () => {
         if (name === 'PurchaseOrders') return { doc: vi.fn(() => poRef) };
         if (name === 'Inventory_Lists') return { doc: vi.fn(() => whRef) };
         if (name === 'Inventory_Transactions') return { doc: vi.fn(() => invTxRef) };
-        if (name === 'JournalEntries') return { doc: vi.fn(() => journalRef), where: vi.fn(() => ({ where: vi.fn(() => ({ limit: vi.fn(() => ({ _q: 'PJ' })) })) })) };
+        if (name === 'JournalEntries') return { doc: vi.fn(() => journalRef), where: vi.fn((f1: string, _op1: string, v1: any) => ({ where: vi.fn((f2: string, _op2: string, v2: any) => ({ limit: vi.fn(() => ({ _q: 'PJ', f1, v1, f2, v2 })) })) })) };
         if (name === 'Lists') return { doc: vi.fn(() => ({ collection: vi.fn(() => ({ doc: vi.fn(() => whItemRef), where: vi.fn(() => ({ limit: vi.fn(() => ({ _q: 'SKU' })) })) })) })) };
         return { doc: vi.fn(() => ({ id: 'other' })) };
       }),
@@ -65,15 +62,19 @@ describe('품질 반품 처리 (quality scm-actions)', () => {
   });
 
   const getCtx = (payload: any = {}) => ({ payload, companyRef, adminDb, uid: 'tester-uid', company_code: 'COMP-TEST' });
+  const mockTxGet = (fn: (ref: any) => any) => {
+    transaction.get.mockImplementation(async (ref: any) => {
+      if (hasWritten) throw new Error('Firestore transactions require all reads before writes.');
+      return fn(ref) || { exists: false, empty: true, docs: [] };
+    });
+  };
 
   describe('1. 검수 불량 반품 (handleProcessReturn)', () => {
     it('검수 불량 반품 처리 시 Items 및 창고 재고에 대한 쓰기가 0건이어야 함', async () => {
-      transaction.get.mockImplementation(async (ref: any) => {
-        if (hasWritten) throw new Error('Firestore transactions require all reads to be executed before all writes.');
+      mockTxGet(ref => {
         if (ref === returnRef) return { exists: true, data: () => ({ status: 'PENDING_CONFIRM', item_id: 'ITEM-1', qty: 5, source_inbound: 'INB-001' }) };
         if (ref === inboundRef) return { exists: true, data: () => ({ order_id: 'PO-001' }) };
         if (ref === poRef) return { exists: true, data: () => ({ supplier_id: 'SUPP-99', items: [{ item_id: 'ITEM-1', unit_price: 2500 }] }) };
-        return { exists: false, empty: true, docs: [] };
       });
       const res = await handleProcessReturn(getCtx({ returnId: 'RET-001' }) as any);
       expect(res.status).toBe(200);
@@ -81,57 +82,45 @@ describe('품질 반품 처리 (quality scm-actions)', () => {
       expect(transaction.update).toHaveBeenCalledTimes(1);
     });
 
-    it('매입 전표가 없는 경우 JournalEntries 쓰기 0 및 skipped 사유 기록', async () => {
-      transaction.get.mockImplementation(async (ref: any) => {
-        if (hasWritten) throw new Error('Firestore transactions require all reads to be executed before all writes.');
+    it('매입 전표가 없는 경우에도 전표 0 및 DEFECT_NOT_BOOKED 사유 기록', async () => {
+      mockTxGet(ref => {
         if (ref === returnRef) return { exists: true, data: () => ({ status: 'PENDING', item_id: 'ITEM-1', qty: 2, order_id: 'PO-001' }) };
         if (ref === poRef) return { exists: true, data: () => ({ supplier_id: 'SUPP-1', items: [{ item_id: 'ITEM-1', unit_price: 3000 }] }) };
-        return { exists: false, empty: true, docs: [] };
       });
       const res = await handleProcessReturn(getCtx({ returnId: 'RET-001' }) as any);
       expect(res.status).toBe(200);
       expect(journalSetPayload).toBeNull();
-      expect(returnUpdatePayload.journal_skipped_reason).toBe('NO_PURCHASE_JOURNAL');
+      expect(returnUpdatePayload.journal_skipped_reason).toBe('DEFECT_NOT_BOOKED');
     });
 
-    it('매입 전표가 있는 경우 251/146 차대 일치 전표 생성 및 금액 = qty * 발주 단가', async () => {
-      transaction.get.mockImplementation(async (ref: any) => {
-        if (hasWritten) throw new Error('Firestore transactions require all reads to be executed before all writes.');
+    it('매입 전표가 있는 경우에도 검수 불량 반품은 역분개 생략 및 DEFECT_NOT_BOOKED 기록', async () => {
+      mockTxGet(ref => {
         if (ref === returnRef) return { exists: true, data: () => ({ status: 'PENDING', item_id: 'ITEM-1', qty: 4, order_id: 'PO-001' }) };
         if (ref === poRef) return { exists: true, data: () => ({ supplier_id: 'SUPP-1', items: [{ item_id: 'ITEM-1', unit_price: 5000 }] }) };
         if (ref?._q === 'PJ') return { empty: false, docs: [{ id: 'PJ-1' }] };
-        return { exists: false, empty: true, docs: [] };
       });
       const res = await handleProcessReturn(getCtx({ returnId: 'RET-001' }) as any);
       expect(res.status).toBe(200);
-      expect(journalSetPayload.total_amount).toBe(20000);
-      expect(journalSetPayload.status).toBe('DRAFT');
-      expect(journalSetPayload.source).toBe('PURCHASE_RETURN');
-      expect(journalSetPayload.lines[0]).toMatchObject({ account_code: '251', debit: 20000, credit: 0 });
-      expect(journalSetPayload.lines[1]).toMatchObject({ account_code: '146', debit: 0, credit: 20000 });
+      expect(journalSetPayload).toBeNull();
+      expect(returnUpdatePayload.journal_skipped_reason).toBe('DEFECT_NOT_BOOKED');
       expect(returnUpdatePayload.amount).toBe(20000);
     });
 
-    it('발주 단가를 못 찾을 경우 전표 생성 생략 및 unit_price null 기록', async () => {
-      transaction.get.mockImplementation(async (ref: any) => {
-        if (hasWritten) throw new Error('Firestore transactions require all reads to be executed before all writes.');
+    it('발주 단가를 못 찾을 경우 전표 생성 생략 및 DEFECT_NOT_BOOKED 기록', async () => {
+      mockTxGet(ref => {
         if (ref === returnRef) return { exists: true, data: () => ({ status: 'PENDING', item_id: 'ITEM-UNKNOWN', qty: 3, order_id: 'PO-001' }) };
         if (ref === poRef) return { exists: true, data: () => ({ supplier_id: 'SUPP-1', items: [] }) };
-        if (ref?._q === 'PJ') return { empty: false, docs: [{ id: 'PJ-1' }] };
-        return { exists: false, empty: true, docs: [] };
       });
       const res = await handleProcessReturn(getCtx({ returnId: 'RET-001' }) as any);
       expect(res.status).toBe(200);
       expect(journalSetPayload).toBeNull();
       expect(returnUpdatePayload.unit_price).toBeNull();
-      expect(returnUpdatePayload.journal_skipped_reason).toBe('NO_UNIT_PRICE');
+      expect(returnUpdatePayload.journal_skipped_reason).toBe('DEFECT_NOT_BOOKED');
     });
 
     it('이미 COMPLETED 된 문서는 409 반환 및 쓰기 0건', async () => {
-      transaction.get.mockImplementation(async (ref: any) => {
-        if (hasWritten) throw new Error('Firestore transactions require all reads to be executed before all writes.');
+      mockTxGet(ref => {
         if (ref === returnRef) return { exists: true, data: () => ({ status: 'COMPLETED', item_id: 'ITEM-1', qty: 1 }) };
-        return { exists: false, empty: true, docs: [] };
       });
       const res = await handleProcessReturn(getCtx({ returnId: 'RET-001' }) as any);
       expect(res.status).toBe(409);
@@ -142,13 +131,11 @@ describe('품질 반품 처리 (quality scm-actions)', () => {
 
   describe('2. 입고 후 반품 (handleCreatePostReceiptReturn)', () => {
     it('재고 충분 시 재고 차감, OUT 트랜잭션 기록, Returns 문서 1건 생성', async () => {
-      transaction.get.mockImplementation(async (ref: any) => {
-        if (hasWritten) throw new Error('Firestore transactions require all reads to be executed before all writes.');
+      mockTxGet(ref => {
         if (ref === whRef) return { exists: true, data: () => ({ is_deleted: false }) };
         if (ref === whItemRef) return { exists: true, data: () => ({ quantity: 20, item_name: '완성부품' }) };
         if (ref === poRef) return { exists: true, data: () => ({ supplier_id: 'SUPP-ABC', items: [{ item_id: 'ITEM-1', unit_price: 1500 }] }) };
         if (ref?._q === 'PJ') return { empty: false, docs: [{ id: 'PJ-EXIST' }] };
-        return { exists: false, empty: true, docs: [] };
       });
       const res = await handleCreatePostReceiptReturn(getCtx({
         order_id: 'PO-001', item_id: 'ITEM-1', qty: 5, warehouse_id: 'WH-001', reason: '불량 발견 반품'
@@ -161,13 +148,11 @@ describe('품질 반품 처리 (quality scm-actions)', () => {
     });
 
     it('payload unit_price를 보내도 발주 단가 없으면 unit_price null 및 전표 생략', async () => {
-      transaction.get.mockImplementation(async (ref: any) => {
-        if (hasWritten) throw new Error('Firestore transactions require all reads to be executed before all writes.');
+      mockTxGet(ref => {
         if (ref === whRef) return { exists: true, data: () => ({ is_deleted: false }) };
         if (ref === whItemRef) return { exists: true, data: () => ({ quantity: 10, item_name: '부품' }) };
         if (ref === poRef) return { exists: true, data: () => ({ supplier_id: 'SUPP-X', items: [] }) };
         if (ref?._q === 'PJ') return { empty: false, docs: [{ id: 'PJ-1' }] };
-        return { exists: false, empty: true, docs: [] };
       });
       const res = await handleCreatePostReceiptReturn(getCtx({
         order_id: 'PO-001', item_id: 'ITEM-1', qty: 2, warehouse_id: 'WH-001',
@@ -179,12 +164,27 @@ describe('품질 반품 처리 (quality scm-actions)', () => {
       expect(journalSetPayload).toBeNull();
     });
 
+    it('입고 후 반품이 inbound_id 로 전표 조회(다른 입고에만 전표 있으면 NO_PURCHASE_JOURNAL)', async () => {
+      mockTxGet(ref => {
+        if (ref === whRef) return { exists: true, data: () => ({ is_deleted: false }) };
+        if (ref === whItemRef) return { exists: true, data: () => ({ quantity: 20, item_name: '부품' }) };
+        if (ref === poRef) return { exists: true, data: () => ({ supplier_id: 'S1', items: [{ item_id: 'ITEM-1', unit_price: 1500 }] }) };
+        if (ref?._q === 'PJ') {
+          return ref.f2 === 'inbound_id' && ref.v2 === 'INB-TARGET' ? { empty: false, docs: [{ id: 'PJ-1' }] } : { empty: true, docs: [] };
+        }
+      });
+      const res = await handleCreatePostReceiptReturn(getCtx({
+        order_id: 'PO-001', inbound_id: 'INB-OTHER', item_id: 'ITEM-1', qty: 2, warehouse_id: 'WH-001'
+      }) as any);
+      expect(res.status).toBe(200);
+      expect(journalSetPayload).toBeNull();
+      expect(returnSetPayload.journal_skipped_reason).toBe('NO_PURCHASE_JOURNAL');
+    });
+
     it('재고 부족 시 409 반환 및 쓰기 0건', async () => {
-      transaction.get.mockImplementation(async (ref: any) => {
-        if (hasWritten) throw new Error('Firestore transactions require all reads to be executed before all writes.');
+      mockTxGet(ref => {
         if (ref === whRef) return { exists: true, data: () => ({ is_deleted: false }) };
         if (ref === whItemRef) return { exists: true, data: () => ({ quantity: 3, item_name: '완성부품' }) };
-        return { exists: false, empty: true, docs: [] };
       });
       const res = await handleCreatePostReceiptReturn(getCtx({
         order_id: 'PO-001', item_id: 'ITEM-1', qty: 10, warehouse_id: 'WH-001', reason: '부족 테스트'

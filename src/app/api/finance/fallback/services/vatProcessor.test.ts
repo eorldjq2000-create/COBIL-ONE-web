@@ -37,22 +37,17 @@ describe('vatProcessor', () => {
     journalSetCalls = [];
 
     mocks.mockDb.getAll.mockImplementation(async (...refs: any[]) => {
-      return refs.map((ref) => {
-        const id = ref.id;
-        const exists = storedJournalEntries.has(id);
-        return {
-          id,
-          exists,
-          data: () => storedJournalEntries.get(id),
-        };
-      });
+      return refs.map((ref) => ({
+        id: ref.id,
+        exists: storedJournalEntries.has(ref.id),
+        data: () => storedJournalEntries.get(ref.id),
+      }));
     });
 
     mocks.mockDb.batch.mockImplementation(() => ({
       set: vi.fn((ref: any, data: any) => {
-        if (ref.collectionName === 'TaxInvoices') {
-          storedTaxInvoices.set(ref.id, data);
-        } else if (ref.collectionName === 'JournalEntries') {
+        if (ref.collectionName === 'TaxInvoices') storedTaxInvoices.set(ref.id, data);
+        else if (ref.collectionName === 'JournalEntries') {
           journalSetCalls.push({ ref, data });
           storedJournalEntries.set(ref.id, data);
         }
@@ -70,24 +65,15 @@ describe('vatProcessor', () => {
               })),
             };
           }
-          return {
-            doc: vi.fn((docId: string) => ({
-              id: docId,
-              collectionName: colName,
-            })),
-          };
+          return { doc: vi.fn((docId: string) => ({ id: docId, collectionName: colName })) };
         }),
       })),
     });
   });
 
   const baseParams = {
-    userCompanyCode: 'COMP-A',
-    objectKey: 'raw/tax.xlsx',
-    hash: 'filehash123',
-    timestamp: '2026-09-26T12:00:00.000Z',
-    fileName: 'tax_20260926.xlsx',
-    uid: 'user-vat-1',
+    userCompanyCode: 'COMP-A', objectKey: 'raw/tax.xlsx', hash: 'filehash123',
+    timestamp: '2026-09-26T12:00:00.000Z', fileName: 'tax_20260926.xlsx', uid: 'user-vat-1',
   };
 
   it('creates 2 journal entries with id PVAT_{hash} for 2 purchase rows', async () => {
@@ -96,16 +82,12 @@ describe('vatProcessor', () => {
       { 공급가액: 200000, 거래처명: '매입처 베타', 구분: '매입', 작성일자: '2026-09-26', 세액: 20000 },
     ];
     const buffer = await createExcelBuffer(rows);
-
     await processVatFallback({ ...baseParams, buffer });
-
     expect(storedTaxInvoices.size).toBe(2);
     expect(storedJournalEntries.size).toBe(2);
-
     const journalKeys = Array.from(storedJournalEntries.keys());
     expect(journalKeys[0]).toMatch(/^PVAT_TAX_2026-09-26_100000_/);
     expect(journalKeys[1]).toMatch(/^PVAT_TAX_2026-09-26_200000_/);
-
     const entry1 = storedJournalEntries.get(journalKeys[0]);
     expect(entry1.source).toBe('PURCHASE_VAT');
     expect(entry1.total_amount).toBe(10000);
@@ -114,7 +96,6 @@ describe('vatProcessor', () => {
       { account_code: '135', account_name: '부가세대급금', debit: 10000, credit: 0, memo: '[매입 부가세] 매입처 알파' },
       { account_code: '251', account_name: '외상매입금', debit: 0, credit: 10000, memo: '[매입 부가세] 매입처 알파' },
     ]);
-
     const entry2 = storedJournalEntries.get(journalKeys[1]);
     expect(entry2.source).toBe('PURCHASE_VAT');
     expect(entry2.total_amount).toBe(20000);
@@ -126,27 +107,18 @@ describe('vatProcessor', () => {
       { 공급가액: 200000, 거래처명: '매입처 베타', 구분: '매입', 작성일자: '2026-09-26', 세액: 20000 },
     ];
     const buffer = await createExcelBuffer(rows);
-
-    // 1st processing
     await processVatFallback({ ...baseParams, buffer });
     expect(storedJournalEntries.size).toBe(2);
     const firstKeys = Array.from(storedJournalEntries.keys());
-
-    // 2nd processing (reprocessing identical file)
     await processVatFallback({ ...baseParams, buffer });
     expect(storedJournalEntries.size).toBe(2);
-    const secondKeys = Array.from(storedJournalEntries.keys());
-    expect(secondKeys).toEqual(firstKeys);
+    expect(Array.from(storedJournalEntries.keys())).toEqual(firstKeys);
   });
 
   it('creates 0 journal entries for sales rows (매출 행 → 전표 0)', async () => {
-    const rows = [
-      { 공급가액: 300000, 거래처명: '매출처 감마', 구분: '매출', 작성일자: '2026-09-26', 세액: 30000 },
-    ];
+    const rows = [{ 공급가액: 300000, 거래처명: '매출처 감마', 구분: '매출', 작성일자: '2026-09-26', 세액: 30000 }];
     const buffer = await createExcelBuffer(rows);
-
     await processVatFallback({ ...baseParams, buffer });
-
     expect(storedTaxInvoices.size).toBe(1);
     expect(storedJournalEntries.size).toBe(0);
   });
@@ -158,31 +130,48 @@ describe('vatProcessor', () => {
     ];
     const parsed1 = parseTaxInvoiceExcelRow(rows[0])!;
     const existingId = `PVAT_${parsed1.hash}`;
-    const preExistingEntry = {
-      id: existingId,
-      status: 'POSTED',
-      total_amount: 10000,
-      created_at: '2026-01-01T00:00:00.000Z',
-      created_by: 'original-user',
-    };
-    storedJournalEntries.set(existingId, preExistingEntry);
-
+    storedJournalEntries.set(existingId, {
+      id: existingId, status: 'POSTED', total_amount: 10000,
+      created_at: '2026-01-01T00:00:00.000Z', created_by: 'original-user',
+    });
     const buffer = await createExcelBuffer(rows);
     await processVatFallback({ ...baseParams, buffer });
-
-    const writesForExisting = journalSetCalls.filter((c) => c.ref.id === existingId);
-    expect(writesForExisting.length).toBe(0);
+    expect(journalSetCalls.filter((c) => c.ref.id === existingId).length).toBe(0);
     expect(storedJournalEntries.get(existingId).status).toBe('POSTED');
     expect(storedJournalEntries.get(existingId).created_at).toBe('2026-01-01T00:00:00.000Z');
     expect(storedJournalEntries.get(existingId).created_by).toBe('original-user');
-
     const writesForNew = journalSetCalls.filter((c) => c.ref.id !== existingId);
     expect(writesForNew.length).toBe(1);
     expect(writesForNew[0].data.total_amount).toBe(20000);
     expect(writesForNew[0].data.status).toBe('POSTED');
-
     expect(storedTaxInvoices.size).toBe(2);
     expect(storedTaxInvoices.get(parsed1.hash).journal_id).toBe(existingId);
   });
-});
 
+  it('creates 0 journal entries when 구분 column is missing (구분 열 없는 행 → 전표 0)', async () => {
+    const rows = [{ 공급가액: 100000, 거래처명: '매입처 알파', 작성일자: '2026-09-26', 세액: 10000 }];
+    const buffer = await createExcelBuffer(rows);
+    const res = await processVatFallback({ ...baseParams, buffer });
+    expect(storedTaxInvoices.size).toBe(1);
+    expect(storedJournalEntries.size).toBe(0);
+    expect(res.journal_skipped).toBe(0);
+  });
+
+  it('normalizes date format like 2026.09.01 to 2026-09-01 (2026.09.01 날짜 행 → 전표 date 2026-09-01)', async () => {
+    const rows = [{ 공급가액: 100000, 거래처명: '매입처 알파', 구분: '매입', 작성일자: '2026.09.01', 세액: 10000 }];
+    const buffer = await createExcelBuffer(rows);
+    await processVatFallback({ ...baseParams, buffer });
+    expect(storedJournalEntries.size).toBe(1);
+    const entry = Array.from(storedJournalEntries.values())[0];
+    expect(entry.date).toBe('2026-09-01');
+  });
+
+  it('skips journal entry when validation fails but still records tax invoice (검증 실패 행 → 전표 건너뜀·세금계산서는 기록)', async () => {
+    const rows = [{ 공급가액: 100000, 거래처명: '매입처 알파', 구분: '매입', 작성일자: 'invalid-date', 세액: 10000 }];
+    const buffer = await createExcelBuffer(rows);
+    const res = await processVatFallback({ ...baseParams, buffer });
+    expect(storedTaxInvoices.size).toBe(1);
+    expect(storedJournalEntries.size).toBe(0);
+    expect(res.journal_skipped).toBe(1);
+  });
+});

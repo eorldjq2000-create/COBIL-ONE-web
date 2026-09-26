@@ -44,8 +44,7 @@ function parseRawItem(raw: RawItem, itemMap: Map<string, ErpSubItem>, translate:
 export const RAW_CATEGORIES: RawCategory[] = [
   ['cat-management', 'cat.management', '경영', TrendingUp, [
     ['analytics', 'catgroup.analytics', '경영 분석', [
-      ['NEW', 'bi', '/analytics/bi', 'catitem.bi'],
-      ['NEW', 'viewer', '/dashboard/viewer', 'catitem.viewer']
+      ['NEW', 'bi', '/analytics/bi', 'catitem.bi']
     ]]
   ]],
   ['cat-sales-purchase', 'cat.sales_purchase', '영업·구매', ShoppingCart, [
@@ -158,8 +157,7 @@ export const RAW_CATEGORIES: RawCategory[] = [
       ['collaboration', 'dashboard'],
       ['collaboration', 'tasks'],
       ['collaboration', 'branches'],
-      ['collaboration', 'calendar'],
-      ['NEW', 'assets', '/collaboration/assets', 'catitem.assets']
+      ['collaboration', 'calendar']
     ]]
   ]]
 ]

@@ -107,6 +107,26 @@ describe('purchaseJournal', () => {
         expect(result.total).toBe(5000);
       }
     });
+
+    it('소수 단가 금액 계산 시 Math.round 로 반올림한다', () => {
+      const poItemsSnap = {
+        empty: false,
+        docs: [
+          { id: 'ITM-1', data: () => ({ item_id: 'ITM-1', item_name: '상품A', unit_price: 1000.6 }) },
+        ],
+      };
+      const result = preparePurchaseJournal({
+        poItemsSnap,
+        poData: {},
+        items: [{ item_id: 'ITM-1', good_qty: 3 }],
+      });
+
+      expect('lines' in result).toBe(true);
+      if ('lines' in result) {
+        expect(result.lines[0].amount).toBe(3002);
+        expect(result.total).toBe(3002);
+      }
+    });
   });
 
   describe('recordPurchaseJournal', () => {

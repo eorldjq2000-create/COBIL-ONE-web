@@ -60,6 +60,7 @@ export async function POST(req: NextRequest) {
         });
       } catch { /* Accounts 조회 실패 시 기본 차트 사용 */ }
       if (knownCodes.size === 0) ACCOUNT_CHART.forEach((a) => knownCodes.add(a.code));
+      knownCodes.add('135');
 
       const { entries, errors } = parseJournalRows(data, { knownCodes, defaultStatus: entryStatus });
       if (errors.length > 0 || entries.length === 0) {

@@ -76,7 +76,7 @@ describe('categories and menuAccess', () => {
     }
   })
 
-  it('preserves team collaboration structure matching old collaboration module + assets at end', () => {
+  it('preserves team collaboration structure matching old collaboration module', () => {
     const categories = getErpCategories(dummyT, allModulesEnabled)
     const collabCat = categories.find(c => c.key === 'cat-collab')
     expect(collabCat).toBeDefined()
@@ -85,16 +85,11 @@ describe('categories and menuAccess', () => {
     const collabGroup = collabCat?.groups[0]
     expect(collabGroup?.key).toBe('collab-group-1')
     expect(collabGroup?.items.map(i => i.key)).toEqual([
-      'dashboard', 'tasks', 'branches', 'calendar', 'assets'
+      'dashboard', 'tasks', 'branches', 'calendar'
     ])
-    const assetsItem = collabGroup?.items[4]
-    expect(assetsItem?.href).toBe('/collaboration/assets')
-    expect(assetsItem?.sources).toEqual([])
-    expect(assetsItem?.restricted).toBe(true)
-    expect(assetsItem?.requiredRole).toEqual(['master', 'admin'])
   })
 
-  it('configures new 3 items with restricted: true and requiredRole', () => {
+  it('configures new bi item with restricted: true and requiredRole', () => {
     const categories = getErpCategories(dummyT, allModulesEnabled)
     const allItems: CategoryItem[] = []
     for (const cat of categories) {
@@ -104,18 +99,16 @@ describe('categories and menuAccess', () => {
     }
 
     const bi = allItems.find(i => i.key === 'bi')
-    const viewer = allItems.find(i => i.key === 'viewer')
-    const assets = allItems.find(i => i.key === 'assets')
-
-    for (const item of [bi, viewer, assets]) {
-      expect(item).toBeDefined()
-      expect(item?.sources).toEqual([])
-      expect(item?.restricted).toBe(true)
-      expect(item?.requiredRole).toEqual(['master', 'admin'])
-    }
+    expect(bi).toBeDefined()
+    expect(bi?.sources).toEqual([])
+    expect(bi?.restricted).toBe(true)
+    expect(bi?.requiredRole).toEqual(['master', 'admin'])
     expect(bi?.href).toBe('/analytics/bi')
-    expect(viewer?.href).toBe('/dashboard/viewer')
-    expect(assets?.href).toBe('/collaboration/assets')
+
+    const viewer = allItems.find(i => i.key === 'viewer')
+    expect(viewer).toBeUndefined()
+    const assets = allItems.find(i => i.key === 'assets')
+    expect(assets).toBeUndefined()
   })
 
   it('resolves item access for killswitch, billing, permission, and role rules', () => {
