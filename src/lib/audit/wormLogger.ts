@@ -52,30 +52,47 @@ export function generateWORMHash(prevHash: string, payload: any, timestamp: stri
 export async function logWORMEvent(input: WORMLogInput): Promise<{ logId: string; wormHash: string }> {
   const { company_code, operator_uid, ...rawPayloadData } = input;
   const payloadData = stripUndefined(rawPayloadData);
-  const logsRef = db.collection('Companies').doc(company_code).collection('WORM_Audit_Logs');
+  const companyRef = db.collection('Companies').doc(company_code);
+  const headRef = companyRef.collection('WORM_Chain').doc('head');
+  const logsRef = companyRef.collection('WORM_Audit_Logs');
 
-  // 1. 이전 감사 로그의 무결성 체인 해시 조회
-  const lastLogSnap = await logsRef.orderBy('timestamp', 'desc').limit(1).get();
-  let previousHash = '0000000000000000000000000000000000000000000000000000000000000000';
-  if (!lastLogSnap.empty) {
-    previousHash = lastLogSnap.docs[0].data().worm_hash || previousHash;
-  }
+  return await db.runTransaction(async (t: any) => {
+    // 1. 이전 감사 로그의 무결성 체인 해시 조회 (모든 get 은 쓰기 전에 실행)
+    const headSnap = await t.get(headRef);
+    let previousHash = '0000000000000000000000000000000000000000000000000000000000000000';
 
-  const timestamp = new Date().toISOString();
-  const wormHash = generateWORMHash(previousHash, payloadData, timestamp);
+    if (headSnap.exists) {
+      previousHash = headSnap.data()?.last_hash || previousHash;
+    } else {
+      const lastLogSnap = await t.get(logsRef.orderBy('timestamp', 'desc').limit(1));
+      if (!lastLogSnap.empty) {
+        previousHash = lastLogSnap.docs[0].data()?.worm_hash || previousHash;
+      }
+    }
 
-  // 2. WORM 사양 감사 로그 기록 (수정/삭제 불가 규격)
-  const logDocRef = await logsRef.add({
-    ...payloadData,
-    operator_uid,
-    timestamp,
-    previous_hash: previousHash,
-    worm_hash: wormHash,
-    is_locked: true, // WORM 영구 잠금 플래그
+    const timestamp = new Date().toISOString();
+    const wormHash = generateWORMHash(previousHash, payloadData, timestamp);
+    const newLogRef = logsRef.doc();
+
+    // 2. WORM 감사 로그 및 체인 head 원자적 기록 (모든 쓰기 실행)
+    t.set(newLogRef, {
+      ...payloadData,
+      operator_uid,
+      timestamp,
+      previous_hash: previousHash,
+      worm_hash: wormHash,
+      is_locked: true, // WORM 영구 잠금 플래그
+    });
+
+    t.set(headRef, {
+      last_hash: wormHash,
+      last_log_id: newLogRef.id,
+      updated_at: timestamp,
+    });
+
+    return {
+      logId: newLogRef.id,
+      wormHash,
+    };
   });
-
-  return {
-    logId: logDocRef.id,
-    wormHash,
-  };
 }

@@ -127,7 +127,6 @@ export function useInventoryAudit() {
 
   const handleCfoApprove = async (draftId: string) => {
     const token = localStorage.getItem("cobil_auth_token") || "";
-    // CFO 승인 전용 승인 API 호출
     try {
       const res = await fetch("/api/scm", {
         method: "POST",
@@ -136,12 +135,17 @@ export function useInventoryAudit() {
           "Authorization": `Bearer ${token}`
         },
         body: JSON.stringify({
-          action: "PROCESS_RETURN", // 재사용 가능한 API 구조 or 추가 처리 단일화
-          payload: { returnId: draftId } // PENDING_CFO의 DB 갱신 강제 Trigger 유틸
+          action: "CFO_RESOLVE_AUDIT",
+          payload: { draftId }
         })
       });
-      // UI 즉시 적용을 위해 로컬 캐시 처리
-      toast.success("CFO 결재 및 실재고 강제 조정 갱신이 완료되었습니다.");
+
+      if (res.ok) {
+        toast.success("CFO 결재 및 실재고 강제 조정 갱신이 완료되었습니다.");
+      } else {
+        const data = await res.json().catch(() => ({}));
+        toast.error(data.error || "승인 실패");
+      }
     } catch (e) {
       toast.error("CFO 승인 실패");
     }

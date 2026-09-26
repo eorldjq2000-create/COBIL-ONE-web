@@ -55,6 +55,11 @@ export async function processVatFallback({
     let journalDocId: string | undefined;
     let journalSkippedReason: string | undefined;
 
+    const candidateId = count === 1 ? `PVAT_${parsed.hash}` : `PVAT_${parsed.hash}_${count}`;
+    if (!journalRefMap.has(candidateId)) {
+      journalRefMap.set(candidateId, db.collection('Companies').doc(userCompanyCode).collection('JournalEntries').doc(candidateId));
+    }
+
     if (parsed.type === '매입') {
       if (parsed.type_explicit !== true) {
         journalSkippedReason = 'TYPE_NOT_EXPLICIT';
@@ -67,7 +72,6 @@ export async function processVatFallback({
           if (roundedTax <= 0) {
             journalSkippedReason = 'SCHEMA_INVALID';
           } else {
-            const candidateId = count === 1 ? `PVAT_${parsed.hash}` : `PVAT_${parsed.hash}_${count}`;
             const candidateData = {
               type: 'MANUAL' as const,
               date: normDate,
@@ -93,16 +97,12 @@ export async function processVatFallback({
             if (isValid) {
               journalData = candidateData;
               journalDocId = candidateId;
-              if (!journalRefMap.has(journalDocId)) {
-                journalRefMap.set(journalDocId, db.collection('Companies').doc(userCompanyCode).collection('JournalEntries').doc(journalDocId));
-              }
             } else {
               journalSkippedReason = 'SCHEMA_INVALID';
             }
           }
         }
       }
-      if (journalSkippedReason) journalSkippedCount++;
     }
 
     preparedRows.push({ parsed, journalData, journalDocId, invoiceDocId, journalSkippedReason });
@@ -134,17 +134,24 @@ export async function processVatFallback({
       status: 'SUCCESS', fileObjectKey: objectKey, created_at: timestamp, created_by: uid,
     };
 
+    const pvatId = journalDocId || (invoiceDocId.includes('_') ? `PVAT_${invoiceDocId}` : `PVAT_${invoiceDocId}`);
+    const pvatExists = existingJournalIds.has(pvatId);
+
     if (journalDocId && journalData) {
       taxInvoiceDoc.journal_id = journalDocId;
       taxInvoiceDoc.journal_skipped_reason = FieldValue.delete();
-      if (!existingJournalIds.has(journalDocId)) {
+      if (!pvatExists) {
         existingJournalIds.add(journalDocId);
         batch.set(db.collection('Companies').doc(userCompanyCode).collection('JournalEntries').doc(journalDocId), journalData);
         opCount++;
       }
+    } else if (pvatExists) {
+      taxInvoiceDoc.journal_id = pvatId;
+      taxInvoiceDoc.journal_skipped_reason = FieldValue.delete();
     } else if (journalSkippedReason) {
       taxInvoiceDoc.journal_skipped_reason = journalSkippedReason;
       taxInvoiceDoc.journal_id = FieldValue.delete();
+      journalSkippedCount++;
     }
 
     batch.set(vatDocRef, taxInvoiceDoc, { merge: true });

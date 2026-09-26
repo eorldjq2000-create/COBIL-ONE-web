@@ -186,5 +186,13 @@ describe('품질 반품 처리 (quality scm-actions)', () => {
       expect(returnSetPayload.journal_skipped_reason).toBeUndefined();
       expect(transaction.update).toHaveBeenCalledWith(whItemRef, expect.objectContaining({ quantity: 18 }));
     });
+
+    it('발주 기준으로 150 반품한 뒤 입고 id 를 넣어 100 반품(발주 매입 합 200) → EXCEEDS', async () => {
+      mockTxGet(ref => baseStockGet(ref, 200, 1) || (ref?._q === 'PJ' && ref.f2 === 'inbound_id' ? { empty: false, docs: [{ id: 'PJ-INB', data: () => ({ total_amount: 150 }) }] } : (ref?._q === 'JE_QUERY' && ref.v1 === 'PURCHASE' && ref.f2 === 'source_doc_id') ? { empty: false, docs: [{ id: 'PJ-PO', data: () => ({ total_amount: 200 }) }] } : (ref?._q === 'JE_QUERY' && ref.v1 === 'PURCHASE_RETURN' && ref.f2 === 'order_id') ? { empty: false, docs: [{ id: 'PR-PO', data: () => ({ total_amount: 150 }) }] } : (ref?._q === 'JE_QUERY' && ref.v1 === 'PURCHASE_RETURN' && ref.f2 === 'inbound_id') ? { empty: true, docs: [] } : null));
+      const res = await handleCreatePostReceiptReturn(getCtx({ order_id: 'PO-001', inbound_id: 'INB-001', item_id: 'ITEM-1', qty: 100, warehouse_id: 'WH-001' }) as any);
+      expect(res.status).toBe(200);
+      expect(journalSetPayload).toBeNull();
+      expect(returnSetPayload.journal_skipped_reason).toBe('EXCEEDS_BOOKED_PURCHASE');
+    });
   });
 });

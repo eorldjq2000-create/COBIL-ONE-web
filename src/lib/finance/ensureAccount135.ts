@@ -3,8 +3,16 @@ import { ACCOUNT_CHART } from './accountChart';
 export async function ensureAccount135(adminDb: any, cc: string): Promise<void> {
   try {
     const accountsRef = adminDb.collection('Companies').doc(cc).collection('Accounts');
-    const limitSnap = await accountsRef.limit(1).get();
+    const limitSnap = await accountsRef.limit(100).get();
     if (limitSnap.empty) {
+      return;
+    }
+
+    const hasActive = limitSnap.docs.some((doc: any) => {
+      const data = doc?.data?.() ?? doc;
+      return data?.active !== false;
+    });
+    if (!hasActive) {
       return;
     }
 

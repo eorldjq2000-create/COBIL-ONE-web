@@ -171,15 +171,25 @@ describe('vatProcessor', () => {
     const buffer = await createExcelBuffer(rows);
     const res = await processVatFallback({ ...baseParams, buffer });
     expect(res.success).toBe(true);
-
     const normalDoc = storedTaxInvoices.get('TAX_2026-09-26_100000_정상 매입처');
-    expect(normalDoc).toBeDefined();
     expect(normalDoc.journal_id).toBe('PVAT_TAX_2026-09-26_100000_정상 매입처');
     expect(normalDoc.journal_skipped_reason).toEqual(FieldValue.delete());
-
     const skippedDoc = storedTaxInvoices.get('TAX_2026-09-26_50000_구분 누락처');
-    expect(skippedDoc).toBeDefined();
     expect(skippedDoc.journal_skipped_reason).toBe('TYPE_NOT_EXPLICIT');
     expect(skippedDoc.journal_id).toEqual(FieldValue.delete());
+  });
+
+  it('구분=매입 업로드 후 같은 계산서를 구분 열 없이 재업로드 → journal_id 유지·journal_skipped 0', async () => {
+    const rows1 = [{ 공급가액: 100000, 거래처명: '재업로드 거래처', 구분: '매입', 작성일자: '2026-09-26', 세액: 10000 }];
+    const res1 = await processVatFallback({ ...baseParams, buffer: await createExcelBuffer(rows1) });
+    expect(res1.journal_skipped).toBe(0);
+    expect(storedTaxInvoices.get('TAX_2026-09-26_100000_재업로드 거래처').journal_id).toBe('PVAT_TAX_2026-09-26_100000_재업로드 거래처');
+
+    const rows2 = [{ 공급가액: 100000, 거래처명: '재업로드 거래처', 작성일자: '2026-09-26', 세액: 10000 }];
+    const res2 = await processVatFallback({ ...baseParams, buffer: await createExcelBuffer(rows2) });
+    expect(res2.journal_skipped).toBe(0);
+    const reloaded = storedTaxInvoices.get('TAX_2026-09-26_100000_재업로드 거래처');
+    expect(reloaded.journal_id).toBe('PVAT_TAX_2026-09-26_100000_재업로드 거래처');
+    expect(reloaded.journal_skipped_reason).toEqual(FieldValue.delete());
   });
 });

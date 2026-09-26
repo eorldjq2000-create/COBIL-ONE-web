@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { NextRequest } from 'next/server';
 import { POST as setupPost } from './setup/route';
 import { POST as verifyAndEnrollPost } from './verify-and-enroll/route';
@@ -103,11 +103,10 @@ vi.mock('@/lib/api-auth', async (importOriginal) => {
 
 describe('Custom TOTP MFA API Routes (100% Free)', () => {
   beforeEach(() => {
+    vi.useFakeTimers({ now: 1790000015000 });
     vi.clearAllMocks();
     mockGetUser.mockReset();
-    mockGetUser.mockResolvedValue({
-      customClaims: { branch: 'HQ', rankWeight: 70 },
-    });
+    mockGetUser.mockResolvedValue({ customClaims: { branch: 'HQ', rankWeight: 70 } });
     mockSetCustomUserClaims.mockClear();
     mockVerifyTotpToken.mockReset();
     mockVerifyTotpToken.mockImplementation((secret: string, token: string) => {
@@ -124,13 +123,14 @@ describe('Custom TOTP MFA API Routes (100% Free)', () => {
     };
     mockUserDoc.exists = true;
     mockUserDoc.data.mockReturnValue({
-      email: 'test@cobil.com',
-      rank: '사원',
-      role: 'staff',
-      mfa_enabled: false,
+      email: 'test@cobil.com', rank: '사원', role: 'staff', mfa_enabled: false,
     });
     mockSecurityDoc.exists = true;
     mockSecurityDoc.data.mockReturnValue({ mfa_backup_code_hashes: [] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   describe('mfaSecretCrypto unit test', () => {

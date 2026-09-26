@@ -94,4 +94,20 @@ describe('ensureAccount135', () => {
     await expect(ensureAccount135(mockDb, 'COMPANY_A')).resolves.toBeUndefined();
     expect(mockCreate).toHaveBeenCalledTimes(1);
   });
+
+  it('전부 active:false → create 0', async () => {
+    mockLimitGet.mockResolvedValue({
+      empty: false,
+      docs: [
+        { id: '101', data: () => ({ active: false }) },
+        { id: '102', data: () => ({ active: false }) },
+      ],
+    });
+
+    await ensureAccount135(mockDb, 'COMPANY_A');
+
+    expect(mockLimitGet).toHaveBeenCalledTimes(1);
+    expect(mockGet135).not.toHaveBeenCalled();
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
 });
