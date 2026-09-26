@@ -1,4 +1,5 @@
 import { loadExcelJsEngine } from '@/lib/excel/excelEngine';
+import { nonTaxable } from '@/lib/payroll/incomeTax';
 
 export interface PayStubExcelData {
   payroll: any;
@@ -54,7 +55,7 @@ export async function exportPayStubToExcel(data: PayStubExcelData) {
   if (data.currentOtherDeduction !== 0) {
     wsData.push(['', '', '기타공제(조정분)', data.currentOtherDeduction]);
   }
-  wsData.push(['과세합계', data.currentTaxable, '비과세합계', data.currentMeals]);
+  wsData.push(['과세합계', data.currentTaxable, '비과세합계', nonTaxable({ meals: data.currentMeals }).totalNonTaxable]);
   wsData.push(['지급합계', data.currentTotalPay, '공제합계', data.currentTotalDeduction]);
   wsData.push(['실수령액', data.currentNetPay, '', '']);
   wsData.push([]);

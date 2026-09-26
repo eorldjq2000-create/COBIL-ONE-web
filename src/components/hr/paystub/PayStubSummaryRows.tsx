@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { useLanguage } from "@/contexts/LanguageContext";
+import { nonTaxable } from '@/lib/payroll/incomeTax';
 
 interface PayStubSummaryRowsProps {
   currentTaxable: number;
@@ -26,7 +27,7 @@ export default function PayStubSummaryRows({
         <th className="border border-black bg-gray-50 p-2 font-bold">{t('과세합계')}</th>
         <td className="border border-black p-2 text-right pr-4 font-bold">{formatCurrency(Number(currentTaxable))}</td>
         <th className="border border-black bg-gray-50 p-2 font-bold">{t('비과세합계')}</th>
-        <td className="border border-black p-2 text-right pr-4 font-bold">{formatCurrency(Number(currentMeals))}</td>
+        <td className="border border-black p-2 text-right pr-4 font-bold">{formatCurrency(nonTaxable({ meals: Number(currentMeals) }).totalNonTaxable)}</td>
       </tr>
       <tr>
         <th className="border border-black bg-gray-100 p-2 font-bold">{t('지급합계')}</th>
