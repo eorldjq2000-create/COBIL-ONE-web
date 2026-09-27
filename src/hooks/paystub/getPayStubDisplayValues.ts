@@ -2,6 +2,7 @@ import { PayrollSettings } from '@/components/PayrollSettingsModal'
 import { computeStatutoryInsurance } from '@/lib/payroll/insurancePremiums'
 import { calcMonthlyIncomeTax, computeTaxablePay } from '@/lib/payroll/incomeTax'
 import { AttendanceStats, PayStubEditValues } from './types'
+import { isCalculatedPayroll } from './payStubEditDefaults'
 
 interface GetPayStubDisplayValuesOptions {
   attStats: AttendanceStats
@@ -77,7 +78,7 @@ export function getPayStubDisplayValues({
     withholdingRate: currentWithholdingRate,
     payDate: payMonth,
   })
-  const isCalculated = Boolean(payroll?.id?.startsWith('calc-') || payroll?.isCalculated)
+  const isCalculated = isCalculatedPayroll(payroll)
 
   const currentPension = isEditing ? editValues.pension : (payroll?.pension !== undefined ? Number(payroll.pension) : (isCalculated ? calculatedPension : 0))
   const currentHealth = isEditing ? editValues.health : (payroll?.health !== undefined ? Number(payroll.health) : (isCalculated ? calculatedHealth : 0))

@@ -3,6 +3,7 @@ import { PayrollSettings } from '@/components/PayrollSettingsModal'
 import { computeStatutoryInsurance } from '@/lib/payroll/insurancePremiums'
 import { calcMonthlyIncomeTax, computeTaxablePay } from '@/lib/payroll/incomeTax'
 import { AttendanceStats, PayStubEditValues } from './types'
+import { resolveEditDeductionDefaults } from './payStubEditDefaults'
 
 interface UsePayStubEditStateOptions {
   attStats: AttendanceStats
@@ -87,10 +88,14 @@ export function usePayStubEditState({
       payDate: payMonth,
     })
 
-    const calculatedDefaultDeductions =
-      defaultPension + defaultHealth + defaultLongTermCare + defaultEmployment + defaultIncomeTax + defaultLocalTax
-    const savedDeduction = Number(payroll?.deduction || 0)
-    const defaultOtherDeduction = savedDeduction - calculatedDefaultDeductions
+    const deductionDefaults = resolveEditDeductionDefaults(payroll, {
+      pension: defaultPension,
+      health: defaultHealth,
+      longTermCare: defaultLongTermCare,
+      employment: defaultEmployment,
+      incomeTax: defaultIncomeTax,
+      localTax: defaultLocalTax,
+    })
     const baseAndBonus = Number(payroll?.base_salary || 0) + Number(payroll?.bonus || 0)
     const defaultHourlyWage = Math.floor(baseAndBonus / 209)
 
@@ -102,13 +107,13 @@ export function usePayStubEditState({
       childAllowance: payroll?.child_allowance !== undefined ? Number(payroll?.child_allowance) : 0,
       tenureAllowance: payroll?.tenure_allowance !== undefined ? Number(payroll?.tenure_allowance) : 0,
       otherAllowance: payroll?.other_allowance !== undefined ? Number(payroll?.other_allowance) : 0,
-      health: payroll?.health !== undefined ? Number(payroll?.health) : defaultHealth,
-      longTermCare: payroll?.long_term_care !== undefined ? Number(payroll?.long_term_care) : defaultLongTermCare,
-      pension: payroll?.pension !== undefined ? Number(payroll?.pension) : defaultPension,
-      employment: payroll?.employment !== undefined ? Number(payroll?.employment) : defaultEmployment,
-      incomeTax: payroll?.income_tax !== undefined ? Number(payroll?.income_tax) : defaultIncomeTax,
-      localTax: payroll?.local_tax !== undefined ? Number(payroll?.local_tax) : defaultLocalTax,
-      otherDeduction: payroll?.other_deduction !== undefined ? Number(payroll?.other_deduction) : defaultOtherDeduction,
+      health: deductionDefaults.health,
+      longTermCare: deductionDefaults.longTermCare,
+      pension: deductionDefaults.pension,
+      employment: deductionDefaults.employment,
+      incomeTax: deductionDefaults.incomeTax,
+      localTax: deductionDefaults.localTax,
+      otherDeduction: deductionDefaults.otherDeduction,
       workingDays: payroll?.working_days !== undefined ? Number(payroll?.working_days) : attStats.workingDays,
       totalWorkingHours: payroll?.total_working_hours !== undefined ? Number(payroll?.total_working_hours) : attStats.totalWorkingHours,
       overtimeHours: payroll?.overtime_hours !== undefined ? Number(payroll?.overtime_hours) : attStats.overtimeHours,

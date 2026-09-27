@@ -1,0 +1,96 @@
+export interface CalculatedDeductions {
+  pension: number
+  health: number
+  longTermCare: number
+  employment: number
+  incomeTax: number
+  localTax: number
+}
+
+export interface EditDeductionDefaults {
+  pension: number
+  health: number
+  longTermCare: number
+  employment: number
+  incomeTax: number
+  localTax: number
+  otherDeduction: number
+}
+
+export function isCalculatedPayroll(payroll: any): boolean {
+  return Boolean(payroll?.id?.startsWith('calc-') || payroll?.isCalculated)
+}
+
+export function resolveEditDeductionDefaults(
+  payroll: any,
+  calculated: CalculatedDeductions
+): EditDeductionDefaults {
+  const isCalculated = isCalculatedPayroll(payroll)
+
+  const pension =
+    payroll?.pension !== undefined
+      ? Number(payroll.pension)
+      : isCalculated
+        ? calculated.pension
+        : 0
+
+  const health =
+    payroll?.health !== undefined
+      ? Number(payroll.health)
+      : isCalculated
+        ? calculated.health
+        : 0
+
+  const longTermCare =
+    payroll?.long_term_care !== undefined
+      ? Number(payroll.long_term_care)
+      : isCalculated
+        ? calculated.longTermCare
+        : 0
+
+  const employment =
+    payroll?.employment !== undefined
+      ? Number(payroll.employment)
+      : isCalculated
+        ? calculated.employment
+        : 0
+
+  const incomeTax =
+    payroll?.income_tax !== undefined
+      ? Number(payroll.income_tax)
+      : isCalculated
+        ? calculated.incomeTax
+        : 0
+
+  const localTax =
+    payroll?.local_tax !== undefined
+      ? Number(payroll.local_tax)
+      : isCalculated
+        ? calculated.localTax
+        : 0
+
+  const calculatedTotal =
+    calculated.pension +
+    calculated.health +
+    calculated.longTermCare +
+    calculated.employment +
+    calculated.incomeTax +
+    calculated.localTax
+
+  const otherDeduction =
+    payroll?.other_deduction !== undefined
+      ? Number(payroll.other_deduction)
+      : isCalculated
+        ? Number(payroll?.deduction || 0) - calculatedTotal
+        : Number(payroll?.deduction || 0)
+
+  return {
+    pension,
+    health,
+    longTermCare,
+    employment,
+    incomeTax,
+    localTax,
+    otherDeduction,
+  }
+}

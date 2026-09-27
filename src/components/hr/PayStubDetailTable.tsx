@@ -128,7 +128,7 @@ export default function PayStubDetailTable({
               <input 
                 type="number" 
                 value={editValues.meals} 
-                onChange={e => setEditValues((p: any) => ({ ...p, meals: Number(e.target.value) }))} 
+                onChange={e => setEditValues((p: any) => updateCalculatedTaxes({ ...p, meals: Number(e.target.value) }))} 
                 className="w-full text-right bg-transparent outline-none font-bold" 
               />
             ) : (
