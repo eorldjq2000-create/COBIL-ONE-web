@@ -54,8 +54,6 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid coordinates' }, { status: 400 });
     }
 
-    const locationPromise = reverseGeocodeKo(lat, lon).catch(() => null);
-
     const { nx, ny } = mapToGrid(lat, lon);
 
     // Retrieve KMA API Key from global_apis config doc
@@ -71,6 +69,8 @@ export async function GET(req: NextRequest) {
     if (!isEnabled || !authKey) {
       return NextResponse.json({ error: 'Weather API is disabled or key not set' }, { status: 400 });
     }
+
+    const locationPromise = reverseGeocodeKo(lat, lon).catch(() => null);
 
     // KST calculation (UTC + 9 hours)
     const kstOffset = 9 * 60 * 60 * 1000;

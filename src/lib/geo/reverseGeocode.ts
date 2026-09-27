@@ -1,4 +1,5 @@
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
+import { checkRateLimit } from '@/lib/rateLimit';
 
 // ponytail: 인스턴스 메모리 캐시, 트래픽 늘면 Firestore 캐시로
 export const geoCache = new Map<string, string>();
@@ -17,14 +18,21 @@ export async function reverseGeocodeKo(lat: number, lon: number): Promise<string
     return null;
   }
 
-  const key = `${lat.toFixed(2)},${lon.toFixed(2)}`;
+  const latFixed = lat.toFixed(2);
+  const lonFixed = lon.toFixed(2);
+  const key = `${latFixed},${lonFixed}`;
   if (geoCache.has(key)) {
     return geoCache.get(key) ?? null;
   }
 
-  const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=14&accept-language=ko`;
-
   try {
+    const rate = await checkRateLimit('nominatim:global', 1, 1);
+    if (!rate.success) {
+      return null;
+    }
+
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latFixed}&lon=${lonFixed}&zoom=14&accept-language=ko`;
+
     const res = await fetchWithTimeout(
       url,
       { headers: { 'User-Agent': 'COBIL-ONE/1.0 (https://cobilone.cobil.kr)' } },

@@ -1,6 +1,7 @@
 import { PayrollSettings } from '../PayrollSettingsModal';
 import { computeStatutoryInsurance } from '@/lib/payroll/insurancePremiums';
 import { calcMonthlyIncomeTax, computeTaxablePay } from '@/lib/payroll/incomeTax';
+import { freelancerWithholding, ALBA_INSURANCE_TAX_TYPES } from '@/lib/payroll/withholding';
 
 export function updateCalculatedTaxes(
   vals: {
@@ -32,20 +33,23 @@ export function updateCalculatedTaxes(
     Number(vals.tenureAllowance || 0) +
     Number(vals.otherAllowance || 0);
 
+  const otherDeduction = opts?.totalOnly ? 0 : (vals.otherDeduction ?? 0);
+
   if (taxType === 'FREELANCER_3_3') {
+    const { incomeTax, localTax } = freelancerWithholding(totalPay);
     return {
       ...vals,
       pension: 0,
       health: 0,
       longTermCare: 0,
       employment: 0,
-      incomeTax: 0,
-      localTax: 0,
-      otherDeduction: Math.floor(totalPay * 0.033),
+      incomeTax,
+      localTax,
+      otherDeduction,
     };
   }
 
-  if (taxType === 'PART_TIME_EMPLOYMENT') {
+  if (taxType && ALBA_INSURANCE_TAX_TYPES.has(taxType)) {
     const taxable = computeTaxablePay(vals);
     const {
       pension,
@@ -66,7 +70,20 @@ export function updateCalculatedTaxes(
       employment,
       incomeTax: 0,
       localTax: 0,
-      otherDeduction: 0,
+      otherDeduction,
+    };
+  }
+
+  if (taxType === 'NONE') {
+    return {
+      ...vals,
+      pension: 0,
+      health: 0,
+      longTermCare: 0,
+      employment: 0,
+      incomeTax: 0,
+      localTax: 0,
+      otherDeduction,
     };
   }
 
@@ -90,7 +107,7 @@ export function updateCalculatedTaxes(
     payDate: effectivePayDate,
   });
 
-  const otherDeduction = opts?.totalOnly ? 0 : vals.otherDeduction;
+  const generalOtherDeduction = opts?.totalOnly ? 0 : vals.otherDeduction;
 
   const result: any = {
     ...vals,
@@ -101,9 +118,8 @@ export function updateCalculatedTaxes(
     incomeTax,
     localTax,
   };
-  if (otherDeduction !== undefined) {
-    result.otherDeduction = otherDeduction;
+  if (generalOtherDeduction !== undefined) {
+    result.otherDeduction = generalOtherDeduction;
   }
   return result;
 }
-

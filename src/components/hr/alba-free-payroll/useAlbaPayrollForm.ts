@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { PayrollSettings, defaultPayrollSettings } from "@/components/PayrollSettingsModal";
 import { computeStatutoryInsurance } from "@/lib/payroll/insurancePremiums";
+import { freelancerWithholding, ALBA_INSURANCE_TAX_TYPES } from "@/lib/payroll/withholding";
 
 interface UseAlbaPayrollFormParams {
   allStaff: any[];
@@ -72,8 +73,9 @@ export function useAlbaPayrollForm({
 
     let calculatedDeduction = 0;
     if (taxType === "FREELANCER_3_3") {
-      calculatedDeduction = Math.floor(calculatedBase * 0.033);
-    } else if (taxType === "PART_TIME_EMPLOYMENT") {
+      const { incomeTax, localTax } = freelancerWithholding(calculatedBase);
+      calculatedDeduction = incomeTax + localTax;
+    } else if (ALBA_INSURANCE_TAX_TYPES.has(taxType)) {
       const { pension, health, longTermCare, employmentWorker } = computeStatutoryInsurance({
         insurableBase: calculatedBase,
         payDate: month,
