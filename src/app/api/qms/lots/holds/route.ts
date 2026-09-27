@@ -6,6 +6,7 @@ import { checkModuleEntitlement } from '@/lib/moduleEntitlement';
 import { apiError } from '@/lib/apiErrorResponse';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { generateDocNumber } from '@/lib/counters/docCounters';
+import { listHeldLots } from './listHeldLots';
 
 // POST /api/qms/lots/holds - LOT 보류/해제 트랜잭션 처리
 export async function POST(req: NextRequest) {
@@ -151,3 +152,30 @@ export async function POST(req: NextRequest) {
     return apiError(error);
   }
 }
+
+// GET /api/qms/lots/holds - LOT 보류 목록 조회
+export async function GET(req: NextRequest) {
+  try {
+    const authResult = await verifyUser(req);
+    if ('error' in authResult) {
+      return NextResponse.json({ error: authResult.error }, { status: authResult.status });
+    }
+
+    const { company_code, role } = authResult.userData;
+    if (!company_code) {
+      return NextResponse.json({ error: 'Company code missing' }, { status: 401 });
+    }
+
+    const entitlement = await checkModuleEntitlement(company_code, 'qms', role);
+    if (!entitlement.allowed) {
+      return NextResponse.json({ error: entitlement.reason || 'Forbidden' }, { status: 403 });
+    }
+
+    const adminDb = getAdminDb();
+    const items = await listHeldLots(adminDb, company_code);
+    return NextResponse.json({ success: true, items });
+  } catch (error: any) {
+    return apiError(error);
+  }
+}
+
