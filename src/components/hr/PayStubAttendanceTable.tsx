@@ -2,7 +2,6 @@
 
 import React from 'react'
 import { useLanguage } from "@/contexts/LanguageContext";
-import { calcMonthlyIncomeTax, computeTaxablePay } from "@/lib/payroll/incomeTax";
 
 interface PayStubAttendanceTableProps {
   isEditing: boolean; editValues: any; setEditValues: React.Dispatch<React.SetStateAction<any>>;
@@ -12,28 +11,21 @@ interface PayStubAttendanceTableProps {
   currentExtendedHours: number; currentNightHours: number; currentHolidayHours: number;
   currentHourlyWage: number; currentDependents: number;
   currentChildren8to20?: number; currentWithholdingRate?: number;
+  updateCalculatedTaxes: (vals: any) => any;
 }
 
 export default function PayStubAttendanceTable({
   isEditing, editValues, setEditValues, handleHoursChange, handleHourlyWageChange,
   currentWorkingDays, currentTotalWorkingHours, currentOvertimeHours, currentExtendedHours,
   currentNightHours, currentHolidayHours, currentHourlyWage, currentDependents,
-  currentChildren8to20, currentWithholdingRate,
+  currentChildren8to20, currentWithholdingRate, updateCalculatedTaxes,
 }: PayStubAttendanceTableProps) {
   const { t, formatCurrency } = useLanguage();
 
   const handleTaxFieldChange = (field: 'dependents' | 'children8to20' | 'withholdingRate', val: number) => {
-    setEditValues((prev: any) => {
-      const next = { ...prev, [field]: val };
-      const { incomeTax, localTax } = calcMonthlyIncomeTax({
-        monthlyTaxablePay: computeTaxablePay(next),
-        dependents: next.dependents,
-        children8to20: next.children8to20,
-        withholdingRate: next.withholdingRate,
-      });
-      return { ...next, incomeTax, localTax };
-    });
+    setEditValues((prev: any) => updateCalculatedTaxes({ ...prev, [field]: val }));
   };
+
 
   const displayChildren = currentChildren8to20 !== undefined ? currentChildren8to20 : (editValues?.children8to20 ?? 0);
   const displayRate = currentWithholdingRate !== undefined ? currentWithholdingRate : (editValues?.withholdingRate ?? 100);

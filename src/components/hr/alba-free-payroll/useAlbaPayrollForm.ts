@@ -71,13 +71,15 @@ export function useAlbaPayrollForm({
       calculatedBase = hours * rate;
     }
 
+    const totalTaxable = calculatedBase + Number(bonus || 0);
+
     let calculatedDeduction = 0;
     if (taxType === "FREELANCER_3_3") {
-      const { incomeTax, localTax } = freelancerWithholding(calculatedBase);
+      const { incomeTax, localTax } = freelancerWithholding(totalTaxable);
       calculatedDeduction = incomeTax + localTax;
     } else if (ALBA_INSURANCE_TAX_TYPES.has(taxType)) {
       const { pension, health, longTermCare, employmentWorker } = computeStatutoryInsurance({
-        insurableBase: calculatedBase,
+        insurableBase: totalTaxable,
         payDate: month,
         settings: payrollSettings,
       });
@@ -88,7 +90,7 @@ export function useAlbaPayrollForm({
 
     setBaseSalary(String(calculatedBase));
     setDeduction(String(calculatedDeduction));
-  }, [workingDays, totalWorkingHours, wageRate, taxType, payCalcType, payrollSettings, month]);
+  }, [workingDays, totalWorkingHours, wageRate, bonus, taxType, payCalcType, payrollSettings, month]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

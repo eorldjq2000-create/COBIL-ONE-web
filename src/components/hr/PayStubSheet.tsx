@@ -168,6 +168,7 @@ export const PayStubSheet = forwardRef<HTMLDivElement, PayStubSheetProps>(
             currentHolidayHours={currentHolidayHours}
             currentHourlyWage={currentHourlyWage}
             currentDependents={currentDependents}
+            updateCalculatedTaxes={updateCalculatedTaxes}
           />
         )}
 

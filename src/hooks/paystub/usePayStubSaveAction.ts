@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { toast } from 'sonner';
+import { buildDeductionItemFields } from './payStubEditDefaults';
 
 interface UsePayStubSaveActionParams { [key: string]: any; }
 
@@ -98,13 +99,7 @@ export function usePayStubSaveAction(params: UsePayStubSaveActionParams) {
               child_allowance: editValues.childAllowance,
               tenure_allowance: editValues.tenureAllowance,
               other_allowance: editValues.otherAllowance,
-              health: editValues.health,
-              long_term_care: editValues.longTermCare,
-              pension: editValues.pension,
-              employment: editValues.employment,
-              income_tax: editValues.incomeTax,
-              local_tax: editValues.localTax,
-              other_deduction: editValues.otherDeduction,
+              ...buildDeductionItemFields(payroll, editValues),
               deduction: currentTotalDeduction,
               net_pay: currentNetPay,
               working_days: editValues.workingDays,

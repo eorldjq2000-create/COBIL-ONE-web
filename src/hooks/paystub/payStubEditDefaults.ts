@@ -109,3 +109,48 @@ export function resolveEditDeductionDefaults(
     otherDeduction,
   }
 }
+
+export function buildDeductionItemFields(
+  payroll: any,
+  v: {
+    pension?: number
+    health?: number
+    longTermCare?: number
+    employment?: number
+    incomeTax?: number
+    localTax?: number
+    otherDeduction?: number
+    [key: string]: any
+  }
+): Record<string, number> {
+  const pension = Number(v?.pension || 0)
+  const health = Number(v?.health || 0)
+  const longTermCare = Number(v?.longTermCare || 0)
+  const employment = Number(v?.employment || 0)
+  const incomeTax = Number(v?.incomeTax || 0)
+  const localTax = Number(v?.localTax || 0)
+  const otherDeduction = Number(v?.otherDeduction || 0)
+
+  if (
+    isTotalOnlyPayroll(payroll) &&
+    pension === 0 &&
+    health === 0 &&
+    longTermCare === 0 &&
+    employment === 0 &&
+    incomeTax === 0 &&
+    localTax === 0
+  ) {
+    return {}
+  }
+
+  return {
+    health,
+    long_term_care: longTermCare,
+    pension,
+    employment,
+    income_tax: incomeTax,
+    local_tax: localTax,
+    other_deduction: otherDeduction,
+  }
+}
+

@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
+  buildDeductionItemFields,
   isCalculatedPayroll,
   isTotalOnlyPayroll,
   resolveEditDeductionDefaults,
 } from './payStubEditDefaults'
+import { updateCalculatedTaxes } from '@/components/hr/payStubTaxes'
+import { defaultPayrollSettings } from '@/components/PayrollSettingsModal'
+
 
 describe('payStubEditDefaults - 급여명세 편집 초기값 및 계산여부 판정', () => {
   it('isTotalOnlyPayroll: 7개 세금 항목이 모두 undefined이고 미계산 급여인 경우만 true', () => {
@@ -133,4 +137,55 @@ describe('payStubEditDefaults - 급여명세 편집 초기값 및 계산여부 �
     expect(result.health).toBe(8000)
     expect(result.otherDeduction).toBe(0 - (10000 + 8000 + 1000 + 2000 + 3000 + 300))
   })
+
+  describe('buildDeductionItemFields - 합계만 저장 상태 유지 및 항목 저장 변환', () => {
+    it('합계만 저장 3.3% 급여 + 6항목 0·otherDeduction → 빈 객체 반환', () => {
+      const payroll = { id: 'a', deduction: 36300, tax_type: 'FREELANCER_3_3' }
+      const editVals = { pension: 0, health: 0, longTermCare: 0, employment: 0, incomeTax: 0, localTax: 0, otherDeduction: 36300 }
+      expect(buildDeductionItemFields(payroll, editVals)).toEqual({})
+    })
+
+    it('같은 급여 + 소득세/지방세 입력 시 7개 항목 키 전부 반환', () => {
+      const payroll = { id: 'a', deduction: 36300, tax_type: 'FREELANCER_3_3' }
+      const editVals = { pension: 0, health: 0, longTermCare: 0, employment: 0, incomeTax: 33000, localTax: 3300, otherDeduction: 0 }
+      expect(buildDeductionItemFields(payroll, editVals)).toEqual({
+        health: 0, long_term_care: 0, pension: 0, employment: 0, income_tax: 33000, local_tax: 3300, other_deduction: 0,
+      })
+    })
+
+    it('항목 저장된 급여(pension: 0) + 6항목 0 → 7개 키 전부 반환', () => {
+      const payroll = { id: 'b', deduction: 1000, pension: 0 }
+      const editVals = { pension: 0, health: 0, longTermCare: 0, employment: 0, incomeTax: 0, localTax: 0, otherDeduction: 0 }
+      expect(buildDeductionItemFields(payroll, editVals)).toEqual({
+        health: 0, long_term_care: 0, pension: 0, employment: 0, income_tax: 0, local_tax: 0, other_deduction: 0,
+      })
+    })
+
+    it('이중 공제 회귀 흐름: 합계만 저장 3.3% 급여 편집 시 공제 합 36,300 유지 (72,600 이중 공제 차단)', () => {
+      const totalOnlyAlba = { id: 'p-1', base_salary: 1100000, deduction: 36300, tax_type: 'FREELANCER_3_3' }
+      const calculated = { pension: 0, health: 0, longTermCare: 0, employment: 0, incomeTax: 0, localTax: 0 }
+      const editValues = resolveEditDeductionDefaults(totalOnlyAlba, calculated)
+      const fieldsToSave = buildDeductionItemFields(totalOnlyAlba, editValues)
+      expect(fieldsToSave).toEqual({})
+
+      const savedPayroll = { ...totalOnlyAlba, ...fieldsToSave }
+      const totalOnly = isTotalOnlyPayroll(savedPayroll)
+      expect(totalOnly).toBe(true)
+
+      const reloadedVals = {
+        baseSalary: 1100000, bonus: 0, meals: 0, carAllowance: 0, childAllowance: 0, tenureAllowance: 0, otherAllowance: 0,
+        otherDeduction: editValues.otherDeduction,
+      }
+      const updated = updateCalculatedTaxes(reloadedVals, defaultPayrollSettings, undefined, {
+        taxType: 'FREELANCER_3_3',
+        totalOnly,
+      })
+      const totalDeductions =
+        updated.pension + updated.health + updated.longTermCare + updated.employment +
+        updated.incomeTax + updated.localTax + updated.otherDeduction
+      expect(totalDeductions).toBe(36300)
+      expect(totalDeductions).not.toBe(72600)
+    })
+  })
 })
+
