@@ -37,6 +37,7 @@ export async function executeStaffUpdate({
 
   if (isTransitioningToRestricted) {
     safeUpdates.rank = '사원';
+    safeUpdates.permission_level = 1;
     safeUpdates.dept_ids = [];
     safeUpdates.custom_permissions = FieldValue.delete();
 

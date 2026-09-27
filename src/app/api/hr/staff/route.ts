@@ -6,6 +6,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { RankWeight } from "@/constants/rankWeight";
 import { executeStaffUpdate } from "./staffUpdateExecutor";
 import { guardStaffMutation } from "@/utils/permissions/staffMutationGuard";
+import { RANK_PERMISSION_LEVELS } from "@/lib/noticePermission";
 import { toKstDateString } from "@/lib/kst";
 import { addDaysCivil } from "@/lib/hr/leaveEntitlement";
 
@@ -59,7 +60,12 @@ export async function POST(request: NextRequest) {
 
     const guardRes = guardStaffMutation({
       caller: { uid, role: userData.role, rank: userData.rank, custom_permissions: userData.custom_permissions as Record<string, unknown> | undefined },
-      target: { uid: targetUid, rank: targetUserDoc.data()?.rank, custom_permissions: targetUserDoc.data()?.custom_permissions as Record<string, unknown> | undefined },
+      target: {
+        uid: targetUid,
+        rank: targetUserDoc.data()?.rank,
+        custom_permissions: targetUserDoc.data()?.custom_permissions as Record<string, unknown> | undefined,
+        is_approved: targetUserDoc.data()?.is_approved,
+      },
       updates,
     });
     if (!guardRes.ok) {
@@ -167,6 +173,10 @@ export async function POST(request: NextRequest) {
 
     const isTransitioningToRestricted =
       !restrictedWorkTypes.includes(prevWorkType) && restrictedWorkTypes.includes(newWorkType);
+
+    if (safeUpdates.rank !== undefined) {
+      safeUpdates.permission_level = RANK_PERMISSION_LEVELS[safeUpdates.rank] ?? 1;
+    }
 
     await executeStaffUpdate({
       adminDb,

@@ -2,7 +2,6 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
-import { migrateCustomPermissions } from '@/utils/permissions/clientPermissions';
 
 const RankWeight: Record<string, number> = {
   "사원": 1, "대리": 3, "과장": 4, "차장": 5,
@@ -26,7 +25,9 @@ export async function POST(req: NextRequest) {
     const db = getAdminDb();
     const myCompany = myData.company_code;
     const myRole = myData.role;
-    const myRank = (myData.rank as string) || (myRole === 'master' ? '대표' : '사원');
+    const myRank = (typeof myData.rank === 'string' && Object.prototype.hasOwnProperty.call(RankWeight, myData.rank))
+      ? myData.rank
+      : (myRole === 'master' ? '대표' : '사원');
     const myWeight = RankWeight[myRank] || 1;
 
     const isMaster = myRole === 'master';
@@ -40,7 +41,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '대상 직원을 찾을 수 없습니다.' }, { status: 404 });
     }
     const targetData = targetDoc.data()!;
-    const targetWeight = RankWeight[targetData.rank || '사원'] || 1;
+    const targetRank = (typeof targetData.rank === 'string' && Object.prototype.hasOwnProperty.call(RankWeight, targetData.rank))
+      ? targetData.rank
+      : '사원';
+    const targetWeight = RankWeight[targetRank] || 1;
 
     // 같은 회사 소속 체크
     if (targetData.company_code !== myCompany) {
@@ -68,6 +72,9 @@ export async function POST(req: NextRequest) {
         if (targetUid === myUid) {
           return NextResponse.json({ error: '본인을 내보낼 수 없습니다.' }, { status: 400 });
         }
+        if (!isMaster && targetWeight >= myWeight) {
+          return NextResponse.json({ error: '동급 또는 상급자의 직원은 내보낼 수 없습니다.' }, { status: 403 });
+        }
         await targetRef.update({
           company_code: null,
           company_name: null,
@@ -76,21 +83,6 @@ export async function POST(req: NextRequest) {
           permission_level: 0,
           rank: '사원'
         });
-        return NextResponse.json({ success: true });
-      }
-
-      case 'changeRank': {
-        // 직급 변경
-        if (!isManagerOrAbove || myWeight <= targetWeight) {
-          return NextResponse.json({ error: '본인보다 높은 직급으로 변경하거나 동급/상급자의 직급은 변경할 수 없습니다.' }, { status: 403 });
-        }
-        const { rank } = payload;
-        if (!rank) return NextResponse.json({ error: '직급 정보가 필요합니다.' }, { status: 400 });
-        const newWeight = RankWeight[rank] || 1;
-        if (newWeight >= myWeight) {
-          return NextResponse.json({ error: '본인 직급 이상으로 변경할 수 없습니다.' }, { status: 403 });
-        }
-        await targetRef.update({ rank, permission_level: newWeight });
         return NextResponse.json({ success: true });
       }
 
@@ -104,32 +96,16 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: true });
       }
 
-      case 'savePermissions': {
-        // 세부 권한 저장
-        if (!isManagerOrAbove) {
-          return NextResponse.json({ error: '지점장급 이상만 권한을 수정할 수 있습니다.' }, { status: 403 });
-        }
-        const { custom_permissions, birth_date } = payload;
-        if (!custom_permissions) return NextResponse.json({ error: '권한 정보가 필요합니다.' }, { status: 400 });
-        const cleanPermissions = migrateCustomPermissions(custom_permissions);
-        // 대표 전용 권한은 master만 부여 가능
-        if (cleanPermissions.canViewAllPayroll === true && !isMaster) {
-          return NextResponse.json({ error: '전체 급여 열람 권한은 대표만 부여할 수 있습니다.' }, { status: 403 });
-        }
-        if (cleanPermissions.canViewEvaluations === true && !isDirectorOrAbove) {
-          return NextResponse.json({ error: '인사평가 열람 권한은 대표·이사 이상만 부여할 수 있습니다.' }, { status: 403 });
-        }
-        await targetRef.update({ 
-          custom_permissions: cleanPermissions,
-          birth_date: birth_date || null
-        });
-        return NextResponse.json({ success: true });
-      }
-
       case 'immediateTransfer': {
         // 즉시 인사이동 (이사/대표 전용)
         if (!isDirectorOrAbove) {
           return NextResponse.json({ error: '이사급 이상만 즉시 인사이동할 수 있습니다.' }, { status: 403 });
+        }
+        if (targetUid === myUid) {
+          return NextResponse.json({ error: '본인을 인사이동할 수 없습니다.' }, { status: 400 });
+        }
+        if (!isMaster && targetWeight >= myWeight) {
+          return NextResponse.json({ error: '동급 또는 상급자는 인사이동할 수 없습니다.' }, { status: 403 });
         }
         const { toBranch } = payload;
         if (!toBranch) return NextResponse.json({ error: '이동할 지점 정보가 필요합니다.' }, { status: 400 });
@@ -146,8 +122,24 @@ export async function POST(req: NextRequest) {
         if (!transferId || !toBranch || !staffUid) {
           return NextResponse.json({ error: '인사이동 정보가 부족합니다.' }, { status: 400 });
         }
+        const staffRef = db.collection('Users').doc(staffUid);
+        const staffDoc = await staffRef.get();
+        if (!staffDoc.exists) {
+          return NextResponse.json({ error: '대상 직원을 찾을 수 없습니다.' }, { status: 404 });
+        }
+        const staffData = staffDoc.data()!;
+        if (staffData.company_code !== myCompany) {
+          return NextResponse.json({ error: '같은 회사의 직원만 관리할 수 있습니다.' }, { status: 403 });
+        }
+        const staffRank = (typeof staffData.rank === 'string' && Object.prototype.hasOwnProperty.call(RankWeight, staffData.rank))
+          ? staffData.rank
+          : '사원';
+        const staffWeight = RankWeight[staffRank] || 1;
+        if (!isMaster && staffWeight >= myWeight) {
+          return NextResponse.json({ error: '동급 또는 상급자의 인사이동은 승인할 수 없습니다.' }, { status: 403 });
+        }
         // 이동 대상 직원 업데이트
-        await db.collection('Users').doc(staffUid).update({
+        await staffRef.update({
           branch: toBranch,
           custom_permissions: {}
         });
