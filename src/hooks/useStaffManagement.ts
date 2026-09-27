@@ -19,6 +19,10 @@ export function useStaffManagement() {
   const [staff, setStaff] = useState<StaffUser[]>([]);
   const [selectedPermissionsUser, setSelectedPermissionsUser] = useState<StaffUser | null>(null);
   const [customPermissions, setCustomPermissions] = useState<UserPermissions>({});
+
+  useEffect(() => {
+    setCustomPermissions({ ...(selectedPermissionsUser?.custom_permissions ?? {}) });
+  }, [selectedPermissionsUser]);
   const [birthDate, setBirthDate] = useState("");
   const [permTab, setPermTab] = useState<PermTab>("modules");
   const [isUpdatingPermissions, setIsUpdatingPermissions] = useState(false);

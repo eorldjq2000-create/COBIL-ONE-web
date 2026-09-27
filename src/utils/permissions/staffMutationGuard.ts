@@ -1,4 +1,6 @@
 import { RankType, RankWeight } from "@/constants/rankWeight";
+import { hasPermission } from "@/utils/permissions/clientPermissions";
+import type { RankPermissionMatrix } from "@/utils/permissions/types";
 
 export type GuardResult = { ok: true } | { ok: false; status: 400 | 403; error: string };
 
@@ -15,11 +17,12 @@ const DIRECTOR_ONLY_PERMISSIONS = [
 ];
 
 export function guardStaffMutation(input: {
-  caller: { uid: string; role?: string; rank?: string; custom_permissions?: Record<string, unknown> };
+  caller: { uid: string; role?: string; rank?: string; branch?: string | null; custom_permissions?: Record<string, unknown> };
   target: { uid: string; rank?: string; custom_permissions?: Record<string, unknown>; is_approved?: boolean };
   updates: Record<string, unknown>;
+  callerMatrix?: RankPermissionMatrix | null;
 }): GuardResult {
-  const { caller, target, updates } = input;
+  const { caller, target, updates, callerMatrix } = input;
 
   // 2. 형식 검사 (master/admin 포함 전원)
   if (updates.custom_permissions !== undefined) {
@@ -102,9 +105,13 @@ export function guardStaffMutation(input: {
   }
 
   // 5. 승인 상태 (비master)
-  if (updates.is_approved !== undefined && Boolean(updates.is_approved) !== Boolean(target.is_approved)) {
-    if (callerWeight < RankWeight['부장']) {
-      return { ok: false, status: 403, error: "직원 승인 상태는 부장급 이상만 변경할 수 있습니다." };
+  if (updates.is_approved !== undefined) {
+    const targetApproved = target.is_approved !== false;
+    const newApproved = Boolean(updates.is_approved);
+    if (newApproved !== targetApproved) {
+      if (callerWeight < RankWeight['부장']) {
+        return { ok: false, status: 403, error: "직원 승인 상태는 부장급 이상만 변경할 수 있습니다." };
+      }
     }
   }
 
@@ -126,7 +133,14 @@ export function guardStaffMutation(input: {
           }
           continue;
         }
-        if (callerPerms[key] !== true) {
+        const hasCallerPerm = key === 'canViewAllBranches'
+          ? callerPerms[key] === true
+          : hasPermission(
+              { role: caller.role, rank: caller.rank, custom_permissions: caller.custom_permissions } as any,
+              key as any,
+              callerMatrix ?? null
+            );
+        if (!hasCallerPerm) {
           return { ok: false, status: 403, error: "본인에게 없는 권한은 부여할 수 없습니다." };
         }
       }
@@ -149,8 +163,11 @@ export function guardStaffMutation(input: {
         const hasCanViewAllBranches = callerPerms.canViewAllBranches === true;
         if (!hasCanViewAllBranches) {
           const callerBranches: string[] = Array.isArray(callerPerms.allowedBranches)
-            ? (callerPerms.allowedBranches as string[])
+            ? [...(callerPerms.allowedBranches as string[])]
             : [];
+          if (typeof caller.branch === 'string' && caller.branch && !callerBranches.includes(caller.branch)) {
+            callerBranches.push(caller.branch);
+          }
           const addedBranches = newBranches.filter((b) => !targetBranches.includes(b));
           if (!addedBranches.every((b) => callerBranches.includes(b))) {
             return { ok: false, status: 403, error: "본인에게 허용되지 않은 지점 권한은 부여할 수 없습니다." };

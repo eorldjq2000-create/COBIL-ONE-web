@@ -5,7 +5,7 @@ import { verifyUser } from "@/lib/api-auth";
 import { FieldValue } from "firebase-admin/firestore";
 import { RankWeight } from "@/constants/rankWeight";
 import { executeStaffUpdate } from "./staffUpdateExecutor";
-import { guardStaffMutation } from "@/utils/permissions/staffMutationGuard";
+import { runStaffGuard } from "./guardRequest";
 import { RANK_PERMISSION_LEVELS } from "@/lib/noticePermission";
 import { toKstDateString } from "@/lib/kst";
 import { addDaysCivil } from "@/lib/hr/leaveEntitlement";
@@ -58,16 +58,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "타 회사 직원은 수정할 수 없습니다." }, { status: 403 });
     }
 
-    const guardRes = guardStaffMutation({
-      caller: { uid, role: userData.role, rank: userData.rank, custom_permissions: userData.custom_permissions as Record<string, unknown> | undefined },
-      target: {
-        uid: targetUid,
-        rank: targetUserDoc.data()?.rank,
-        custom_permissions: targetUserDoc.data()?.custom_permissions as Record<string, unknown> | undefined,
-        is_approved: targetUserDoc.data()?.is_approved,
-      },
-      updates,
-    });
+    const guardRes = await runStaffGuard(
+      adminDb, company_code,
+      { uid, role: userData.role, rank: userData.rank, branch: userData.branch, custom_permissions: userData.custom_permissions },
+      targetUid, targetUserDoc.data(), updates
+    );
     if (!guardRes.ok) {
       return NextResponse.json({ error: guardRes.error }, { status: guardRes.status });
     }
