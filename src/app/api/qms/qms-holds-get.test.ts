@@ -64,17 +64,17 @@ describe('GET /api/qms/lots/holds API Suite', () => {
       }],
     };
 
+    const holdWhere1 = vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue(snap1) });
+    const holdWhere2 = vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue(snap2) });
+
     const lotDoc1 = {
       id: 'LOT-DOC-1',
       data: () => ({ lot_number: 'LOT-A-01', item_name: 'Widget A', hold_qty: 5 }),
       ref: {
-        collection: vi.fn((sub) => ({
-          where: vi.fn((field, op, val) => {
-            expect(sub).toBe('holds');
-            expect(val).toBe('HELD');
-            return { get: vi.fn().mockResolvedValue(snap1) };
-          }),
-        })),
+        collection: vi.fn((sub) => {
+          expect(sub).toBe('holds');
+          return { where: holdWhere1 };
+        }),
       },
     };
 
@@ -82,11 +82,23 @@ describe('GET /api/qms/lots/holds API Suite', () => {
       id: 'LOT-FALLBACK-ID',
       data: () => ({ hold_qty: 2, item: { itemName: 'Raw Part' } }),
       ref: {
-        collection: vi.fn(() => ({
-          where: vi.fn(() => ({ get: vi.fn().mockResolvedValue(snap2) })),
-        })),
+        collection: vi.fn((sub) => {
+          expect(sub).toBe('holds');
+          return { where: holdWhere2 };
+        }),
       },
     };
+
+    const lotLimitMock = vi.fn().mockReturnValue({
+      get: vi.fn().mockResolvedValue({ empty: false, docs: [lotDoc1, lotDoc2] }),
+    });
+    const lotWhereMock = vi.fn().mockReturnValue({
+      limit: lotLimitMock,
+    });
+    const lotsCollectionMock = vi.fn((colName: string) => {
+      expect(colName).toBe('InventoryLots');
+      return { where: lotWhereMock };
+    });
 
     mocks.getAdminDb.mockReturnValue({
       collection: vi.fn((colName: string) => ({
@@ -94,11 +106,7 @@ describe('GET /api/qms/lots/holds API Suite', () => {
           expect(colName).toBe('Companies');
           expect(cc).toBe('COMP-1');
           return {
-            collection: vi.fn(() => ({
-              where: vi.fn(() => ({
-                limit: vi.fn(() => ({ get: vi.fn().mockResolvedValue({ empty: false, docs: [lotDoc1, lotDoc2] }) })),
-              })),
-            })),
+            collection: lotsCollectionMock,
           };
         }),
       })),
@@ -110,8 +118,14 @@ describe('GET /api/qms/lots/holds API Suite', () => {
     expect(data.success).toBe(true);
     expect(data.items).toHaveLength(2);
 
+    expect(lotWhereMock).toHaveBeenCalledWith('hold_qty', '>', 0);
+    expect(lotLimitMock).toHaveBeenCalledWith(100);
+    expect(holdWhere1).toHaveBeenCalledWith('status', '==', 'HELD');
+    expect(holdWhere2).toHaveBeenCalledWith('status', '==', 'HELD');
+
     expect(data.items[0]).toMatchObject({ id: 'hold-2', lot_id: 'LOT-FALLBACK-ID', lot_number: 'LOT-FALLBACK-ID', item: { itemName: 'Raw Part' }, hold_qty: 2 });
-    expect(data.items[1]).toMatchObject({ id: 'hold-1', lot_id: 'LOT-DOC-1', lot_number: 'LOT-A-01', item: 'Widget A', hold_qty: 5 });
+    expect(data.items[1]).toMatchObject({ id: 'hold-1', lot_id: 'LOT-DOC-1', lot_number: 'LOT-A-01', item: { itemName: 'Widget A' }, hold_qty: 5 });
+    expect(data.items[1].item?.itemName).toBe('Widget A');
   });
 
   it('queries using token company_code, ignoring query parameter company_code=OTHER', async () => {

@@ -3,7 +3,7 @@ export interface HeldLotItem {
   hold_id: string;
   lot_id: string;
   lot_number: string;
-  item: any;
+  item: { itemName?: string; [key: string]: any } | null;
   hold_number: string | null;
   hold_qty: number;
   reason: string;
@@ -47,7 +47,7 @@ export async function listHeldLots(adminDb: any, company_code: string): Promise<
         hold_id: holdDoc.id,
         lot_id: lotId,
         lot_number: lotData.lot_number ?? lotId,
-        item: lotData.item_name ?? lotData.item ?? null,
+        item: lotData.item_name ? { itemName: lotData.item_name } : (lotData.item ?? null),
         hold_number: holdData.hold_number ?? null,
         hold_qty: holdData.hold_qty ?? 0,
         reason: holdData.reason ?? '',
