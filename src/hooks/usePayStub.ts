@@ -4,6 +4,7 @@ import { PayrollSettings } from '@/components/PayrollSettingsModal'
 import { useApiClient } from '@/lib/apiClient'
 import { buildPayStubResult } from './paystub/buildPayStubResult'
 import { getPayStubDisplayValues } from './paystub/getPayStubDisplayValues'
+import { isTotalOnlyPayroll } from './paystub/payStubEditDefaults'
 import { usePayStubAttendance } from './paystub/usePayStubAttendance'
 import { usePayStubEditActions } from './paystub/usePayStubEditActions'
 import { usePayStubEditState } from './paystub/usePayStubEditState'
@@ -44,6 +45,9 @@ export function usePayStub({
     nightMult,
     setEditValues,
     settings,
+    payDate: payroll?.month || payroll?.pay_date,
+    taxType: payroll?.tax_type ?? null,
+    totalOnly: isTotalOnlyPayroll(payroll),
   })
   const displayValues = getPayStubDisplayValues({ attStats, editValues, isEditing, payroll, settings })
   const { handleSave } = usePayStubSaveAction({

@@ -1,8 +1,7 @@
 import { Dispatch, SetStateAction } from 'react'
 import { PayrollSettings } from '@/components/PayrollSettingsModal'
 import { calculateHolidayPay } from '@/lib/hr/holidayPayCalculator'
-import { computeStatutoryInsurance } from '@/lib/payroll/insurancePremiums'
-import { calcMonthlyIncomeTax, computeTaxablePay } from '@/lib/payroll/incomeTax'
+import { updateCalculatedTaxes } from '@/components/hr/payStubTaxes'
 import { PayStubEditValues, PayStubHoursField } from './types'
 
 interface UsePayStubEditActionsOptions {
@@ -12,32 +11,8 @@ interface UsePayStubEditActionsOptions {
   setEditValues: Dispatch<SetStateAction<PayStubEditValues>>
   settings: PayrollSettings
   payDate?: Date | string
-}
-
-function updateCalculatedTaxes(values: PayStubEditValues, settings: PayrollSettings, payDate?: Date | string): PayStubEditValues {
-  const taxable = computeTaxablePay(values)
-  const effectivePayDate = payDate || new Date()
-
-  const {
-    pension,
-    health,
-    longTermCare,
-    employmentWorker: employment,
-  } = computeStatutoryInsurance({
-    insurableBase: taxable,
-    payDate: effectivePayDate,
-    settings,
-  })
-
-  const { incomeTax, localTax } = calcMonthlyIncomeTax({
-    monthlyTaxablePay: taxable,
-    dependents: values.dependents,
-    children8to20: values.children8to20,
-    withholdingRate: values.withholdingRate,
-    payDate: effectivePayDate,
-  })
-
-  return { ...values, pension, health, longTermCare, employment, incomeTax, localTax }
+  taxType?: string | null
+  totalOnly?: boolean
 }
 
 function computeTotalAllowances(
@@ -74,13 +49,15 @@ export function usePayStubEditActions({
   setEditValues,
   settings,
   payDate,
+  taxType,
+  totalOnly,
 }: UsePayStubEditActionsOptions) {
   const applyAllowanceAndTaxCalculation = (values: PayStubEditValues) => {
     const nextValues = {
       ...values,
       bonus: computeTotalAllowances(values, mult, nightMult, isFive),
     }
-    return updateCalculatedTaxes(nextValues, settings, payDate)
+    return updateCalculatedTaxes(nextValues, settings, payDate, { taxType, totalOnly })
   }
 
   const handleBaseSalaryChange = (value: number) => {

@@ -9,20 +9,25 @@ export interface DashboardWeather {
 const FALLBACK_WEATHER: DashboardWeather = {
   temp: 22,
   status: "맑음",
-  location: "서울시 중구",
+  location: "서울(기본 위치)",
 };
 
-function normalizeWeather(payload: unknown, location: string): DashboardWeather {
+function normalizeWeather(payload: unknown, fallbackLocation: string): DashboardWeather {
   const data = payload && typeof payload === "object" ? payload as Record<string, unknown> : {};
   const nested = data.data && typeof data.data === "object" ? data.data as Record<string, unknown> : {};
   const rawTemp = data.temp ?? data.temperature ?? nested.temp ?? nested.temperature;
   const temp = Number(rawTemp);
   const rawStatus = data.status ?? data.sky ?? nested.status ?? nested.sky;
+  const rawLocation = data.location ?? nested.location;
+  const location =
+    typeof rawLocation === "string" && rawLocation.trim()
+      ? rawLocation.trim()
+      : fallbackLocation;
 
   return {
     temp: Number.isFinite(temp) ? Math.round(temp) : FALLBACK_WEATHER.temp,
     status: typeof rawStatus === "string" && rawStatus ? rawStatus : FALLBACK_WEATHER.status,
-    location: location || FALLBACK_WEATHER.location,
+    location,
   };
 }
 
@@ -45,15 +50,25 @@ export function useDashboardWeather() {
       }
     };
 
-    const fetchWeather = async (lat: number, lon: number, location = FALLBACK_WEATHER.location) => {
+    const fetchWeather = async (lat: number, lon: number, defaultLocation?: string) => {
       setWeatherLoading(true);
       try {
         const response = await fetch("/api/finance/weather?lat=" + lat + "&lon=" + lon + "&accept-language=ko");
         if (!response.ok) throw new Error("Weather request failed");
-        applyWeather(normalizeWeather(await response.json(), location));
+        const json = await response.json();
+        const location = defaultLocation ?? (
+          typeof json?.location === "string" && json.location.trim()
+            ? json.location.trim()
+            : "현재 위치"
+        );
+        const normalized = normalizeWeather(json, location);
+        applyWeather({
+          ...normalized,
+          location,
+        });
       } catch (error) {
         console.warn("Failed to load KMA weather data", error);
-        applyWeather({ ...FALLBACK_WEATHER, location });
+        applyWeather({ ...FALLBACK_WEATHER, location: defaultLocation ?? "현재 위치" });
       } finally {
         if (!cancelled) setWeatherLoading(false);
       }
@@ -70,7 +85,7 @@ export function useDashboardWeather() {
     }
 
     if (typeof navigator === "undefined" || !navigator.geolocation) {
-      void fetchWeather(37.5665, 126.9780);
+      void fetchWeather(37.5665, 126.9780, "서울(기본 위치)");
       return () => { cancelled = true; };
     }
 
@@ -78,7 +93,7 @@ export function useDashboardWeather() {
       (position) => {
         void fetchWeather(position.coords.latitude, position.coords.longitude);
       },
-      () => { void fetchWeather(37.5665, 126.9780); },
+      () => { void fetchWeather(37.5665, 126.9780, "서울(기본 위치)"); },
       { timeout: 7000 },
     );
 

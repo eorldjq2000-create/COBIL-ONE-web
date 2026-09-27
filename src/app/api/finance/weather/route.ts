@@ -2,6 +2,7 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse, NextRequest } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
+import { reverseGeocodeKo } from '@/lib/geo/reverseGeocode';
 
 // Lambert Conformal Conic coordinate projection formula for KMA grid (nx, ny)
 function mapToGrid(lat: number, lon: number) {
@@ -48,6 +49,12 @@ export async function GET(req: NextRequest) {
     const lonStr = searchParams.get('lon') || '126.9780';
     const lat = Number(latStr);
     const lon = Number(lonStr);
+
+    if (isNaN(lat) || isNaN(lon) || !Number.isFinite(lat) || !Number.isFinite(lon)) {
+      return NextResponse.json({ error: 'Invalid coordinates' }, { status: 400 });
+    }
+
+    const locationPromise = reverseGeocodeKo(lat, lon).catch(() => null);
 
     const { nx, ny } = mapToGrid(lat, lon);
 
@@ -132,12 +139,15 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Failed to retrieve weather info' }, { status: 404 });
     }
 
+    const location = await locationPromise;
+
     return NextResponse.json({
       temp: finalTemp,
       status,
       nx,
       ny,
-      tmfc: `${base_date}${base_time}`
+      tmfc: `${base_date}${base_time}`,
+      location,
     });
   } catch (error: any) {
     return apiError(error);

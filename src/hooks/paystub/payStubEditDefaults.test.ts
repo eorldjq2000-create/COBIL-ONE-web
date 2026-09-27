@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import {
   isCalculatedPayroll,
+  isTotalOnlyPayroll,
   resolveEditDeductionDefaults,
 } from './payStubEditDefaults'
 
 describe('payStubEditDefaults - 급여명세 편집 초기값 및 계산여부 판정', () => {
+  it('isTotalOnlyPayroll: 7개 세금 항목이 모두 undefined이고 미계산 급여인 경우만 true', () => {
+    expect(isTotalOnlyPayroll({ id: 'a', deduction: 33000 })).toBe(true)
+    expect(isTotalOnlyPayroll({ id: 'a', deduction: 1, pension: 0 })).toBe(false)
+    expect(isTotalOnlyPayroll({ id: 'calc-1' })).toBe(false)
+  })
+
   it('isCalculatedPayroll: calc- 접두사, isCalculated 플래그 및 null 케이스 판정', () => {
     expect(isCalculatedPayroll({ id: 'calc-9' })).toBe(true)
     expect(isCalculatedPayroll({ id: 'p1' })).toBe(false)

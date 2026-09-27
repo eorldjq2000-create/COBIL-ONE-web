@@ -6,6 +6,7 @@ import { usePayStub } from "@/hooks/usePayStub";
 import PayStubHeader from "./hr/PayStubHeader";
 import { PayStubSheet } from "./hr/PayStubSheet";
 import { updateCalculatedTaxes as calcTaxes } from "./hr/payStubTaxes";
+import { isTotalOnlyPayroll } from "@/hooks/paystub/payStubEditDefaults";
 import { exportPayStubToExcel } from "./hr/payStubExcelExport";
 import { printPayStubContent } from "./hr/payStubPrint";
 
@@ -78,7 +79,10 @@ export default function PayStubViewer({
   if (!isOpen || !payroll) return null;
 
   const updateCalculatedTaxes = (vals: typeof editValues) => {
-    return calcTaxes(vals, settings);
+    return calcTaxes(vals, settings, payroll.month || payroll.pay_date, {
+      taxType: payroll.tax_type ?? null,
+      totalOnly: isTotalOnlyPayroll(payroll),
+    });
   };
 
   const handlePrint = () => {

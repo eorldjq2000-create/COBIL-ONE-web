@@ -14,14 +14,63 @@ export function updateCalculatedTaxes(
     dependents?: number;
     children8to20?: number;
     withholdingRate?: number;
+    otherDeduction?: number;
     [key: string]: any;
   },
   settings: PayrollSettings,
-  payDate?: Date | string
+  payDate?: Date | string,
+  opts?: { taxType?: string | null; totalOnly?: boolean }
 ) {
-  const taxable = computeTaxablePay(vals);
   const effectivePayDate = payDate || new Date();
+  const taxType = opts?.taxType;
+  const totalPay =
+    Number(vals.baseSalary || 0) +
+    Number(vals.bonus || 0) +
+    Number(vals.meals || 0) +
+    Number(vals.carAllowance || 0) +
+    Number(vals.childAllowance || 0) +
+    Number(vals.tenureAllowance || 0) +
+    Number(vals.otherAllowance || 0);
 
+  if (taxType === 'FREELANCER_3_3') {
+    return {
+      ...vals,
+      pension: 0,
+      health: 0,
+      longTermCare: 0,
+      employment: 0,
+      incomeTax: 0,
+      localTax: 0,
+      otherDeduction: Math.floor(totalPay * 0.033),
+    };
+  }
+
+  if (taxType === 'PART_TIME_EMPLOYMENT') {
+    const taxable = computeTaxablePay(vals);
+    const {
+      pension,
+      health,
+      longTermCare,
+      employmentWorker: employment,
+    } = computeStatutoryInsurance({
+      insurableBase: taxable,
+      payDate: effectivePayDate,
+      settings,
+    });
+
+    return {
+      ...vals,
+      pension,
+      health,
+      longTermCare,
+      employment,
+      incomeTax: 0,
+      localTax: 0,
+      otherDeduction: 0,
+    };
+  }
+
+  const taxable = computeTaxablePay(vals);
   const {
     pension,
     health,
@@ -41,7 +90,9 @@ export function updateCalculatedTaxes(
     payDate: effectivePayDate,
   });
 
-  return {
+  const otherDeduction = opts?.totalOnly ? 0 : vals.otherDeduction;
+
+  const result: any = {
     ...vals,
     pension,
     health,
@@ -50,4 +101,9 @@ export function updateCalculatedTaxes(
     incomeTax,
     localTax,
   };
+  if (otherDeduction !== undefined) {
+    result.otherDeduction = otherDeduction;
+  }
+  return result;
 }
+

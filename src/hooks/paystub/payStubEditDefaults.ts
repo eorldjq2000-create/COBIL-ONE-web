@@ -21,6 +21,21 @@ export function isCalculatedPayroll(payroll: any): boolean {
   return Boolean(payroll?.id?.startsWith('calc-') || payroll?.isCalculated)
 }
 
+export function isTotalOnlyPayroll(payroll: any): boolean {
+  if (isCalculatedPayroll(payroll)) {
+    return false
+  }
+  return (
+    payroll?.pension === undefined &&
+    payroll?.health === undefined &&
+    payroll?.long_term_care === undefined &&
+    payroll?.employment === undefined &&
+    payroll?.income_tax === undefined &&
+    payroll?.local_tax === undefined &&
+    payroll?.other_deduction === undefined
+  )
+}
+
 export function resolveEditDeductionDefaults(
   payroll: any,
   calculated: CalculatedDeductions
