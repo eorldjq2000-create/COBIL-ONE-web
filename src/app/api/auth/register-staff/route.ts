@@ -104,8 +104,10 @@ export async function POST(req: NextRequest) {
         company_name: companyData?.company_name || null,
         branch: targetBranchName || null,
         role: 'staff',
+        rank: '사원',
+        custom_permissions: {},
         user_name: userName,
-        permission_level: 10, // 사원 기본값 (RankWeight 스케일, 10~100)
+        permission_level: 1, // DB 규칙 척도(1~9, 대표 99). 사원 1
         is_approved: false,
         joined_at: now,
         sessionId: sessionId || '',

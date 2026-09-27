@@ -86,6 +86,9 @@ describe('POST /api/auth/register-staff', () => {
       expect.objectContaining({
         company_code: 'COMP-A',
         role: 'staff',
+        rank: '사원',
+        custom_permissions: {},
+        permission_level: 1,
         is_approved: false,
       })
     );

@@ -13,8 +13,13 @@ vi.mock('@/lib/audit/wormLogger', () => ({ logWORMEvent: mocks.logWORMEvent }));
 vi.mock('firebase-admin/firestore', () => ({
   FieldValue: { serverTimestamp: vi.fn(() => 'server-timestamp'), delete: vi.fn(() => 'delete-field') },
 }));
+vi.mock('./staffUpdateExecutor', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./staffUpdateExecutor')>();
+  return { ...actual, executeStaffUpdate: vi.fn(actual.executeStaffUpdate) };
+});
 
 import { POST } from './route';
+import { executeStaffUpdate } from './staffUpdateExecutor';
 
 describe('/api/hr/staff route tests', () => {
   const company_code = 'COMP-A';
@@ -52,12 +57,9 @@ describe('/api/hr/staff route tests', () => {
         if (colName === 'Companies') {
           return {
             doc: vi.fn(() => ({
-              collection: vi.fn((subCol: string) => {
-                if (subCol === 'AuditTrailLogs') {
-                  return { doc: vi.fn(() => ({ set: vi.fn().mockResolvedValue(undefined) })) };
-                }
-                return { where: vi.fn().mockReturnThis(), get: vi.fn().mockResolvedValue({ forEach: vi.fn() }) };
-              }),
+              collection: vi.fn((subCol: string) => subCol === 'AuditTrailLogs'
+                ? { doc: vi.fn(() => ({ set: vi.fn().mockResolvedValue(undefined) })) }
+                : { where: vi.fn().mockReturnThis(), get: vi.fn().mockResolvedValue({ forEach: vi.fn() }) }),
             })),
           };
         }
@@ -81,8 +83,7 @@ describe('/api/hr/staff route tests', () => {
     const { batchCommitMock } = setupMockDb({ company_code, branch: '본사', join_date: '2023-01-01', work_type: '근무자' }, callerUser);
 
     const req = new NextRequest('http://localhost:3000/api/hr/staff', {
-      method: 'POST',
-      body: JSON.stringify({ targetUid: 'hr-user-1', updates: { join_date: '2022-05-01' } }),
+      method: 'POST', body: JSON.stringify({ targetUid: 'hr-user-1', updates: { join_date: '2022-05-01' } }),
     });
 
     const res = await POST(req);
@@ -97,8 +98,7 @@ describe('/api/hr/staff route tests', () => {
     const { batchCommitMock } = setupMockDb({ company_code, branch: '서초지점', join_date: '2024-01-01', work_type: '근무자' }, callerUser);
 
     const req = new NextRequest('http://localhost:3000/api/hr/staff', {
-      method: 'POST',
-      body: JSON.stringify({ targetUid: 'target-uid-1', updates: { join_date: '2024-02-01' } }),
+      method: 'POST', body: JSON.stringify({ targetUid: 'target-uid-1', updates: { join_date: '2024-02-01' } }),
     });
 
     const res = await POST(req);
@@ -112,15 +112,10 @@ describe('/api/hr/staff route tests', () => {
     mocks.verifyUser.mockResolvedValue({ uid: 'admin-1', userData: callerUser, status: 200 });
     const { batchCommitMock } = setupMockDb({ company_code, branch: '본사', join_date: '2024-01-01', work_type: '근무자' }, callerUser);
 
-    const req1 = new NextRequest('http://localhost:3000/api/hr/staff', {
-      method: 'POST', body: JSON.stringify({ targetUid: 'target-uid-1', updates: { join_date: '2024/01/01' } }),
-    });
-    expect((await POST(req1)).status).toBe(400);
-
-    const req2 = new NextRequest('http://localhost:3000/api/hr/staff', {
-      method: 'POST', body: JSON.stringify({ targetUid: 'target-uid-1', updates: { join_date: '2099-12-31' } }),
-    });
-    expect((await POST(req2)).status).toBe(400);
+    const r1 = new NextRequest('http://localhost:3000/api/hr/staff', { method: 'POST', body: JSON.stringify({ targetUid: 'target-uid-1', updates: { join_date: '2024/01/01' } }) });
+    expect((await POST(r1)).status).toBe(400);
+    const r2 = new NextRequest('http://localhost:3000/api/hr/staff', { method: 'POST', body: JSON.stringify({ targetUid: 'target-uid-1', updates: { join_date: '2099-12-31' } }) });
+    expect((await POST(r2)).status).toBe(400);
     expect(batchCommitMock).toHaveBeenCalledTimes(0);
   });
 
@@ -145,5 +140,54 @@ describe('/api/hr/staff route tests', () => {
         changesAfter: { join_date: '2023-05-10' },
       })
     );
+  });
+
+  it('5. canViewHR 직원이 본인 rank 를 "대표" 로 → 403 및 executeStaffUpdate 0회·Users update 0회', async () => {
+    const callerUser = { uid: 'hr-user-1', company_code, role: 'staff', rank: '사원', custom_permissions: { canViewHR: true }, branch: '본사' };
+    mocks.verifyUser.mockResolvedValue({ uid: 'hr-user-1', userData: callerUser, status: 200 });
+    const { batchCommitMock, batchUpdateMock } = setupMockDb({ company_code, branch: '본사', rank: '사원' }, callerUser);
+
+    const req = new NextRequest('http://localhost:3000/api/hr/staff', {
+      method: 'POST', body: JSON.stringify({ targetUid: 'hr-user-1', updates: { rank: '대표' } }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(403);
+    expect((await res.json()).error).toBe('본인의 직급·권한·승인 상태는 수정할 수 없습니다.');
+    expect(executeStaffUpdate).toHaveBeenCalledTimes(0);
+    expect(batchUpdateMock).toHaveBeenCalledTimes(0);
+    expect(batchCommitMock).toHaveBeenCalledTimes(0);
+  });
+
+  it('6. canViewHR 부장이 사원 대상에게 canViewAllPayroll true → 403·쓰기 0회', async () => {
+    const callerUser = { uid: 'mgr-1', company_code, role: 'staff', rank: '부장', custom_permissions: { canViewHR: true }, branch: '본사' };
+    mocks.verifyUser.mockResolvedValue({ uid: 'mgr-1', userData: callerUser, status: 200 });
+    const { batchCommitMock, batchUpdateMock } = setupMockDb({ company_code, branch: '본사', rank: '사원', custom_permissions: {} }, callerUser);
+
+    const req = new NextRequest('http://localhost:3000/api/hr/staff', {
+      method: 'POST', body: JSON.stringify({ targetUid: 'target-uid-1', updates: { custom_permissions: { canViewAllPayroll: true } } }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(403);
+    expect((await res.json()).error).toBe('이 권한은 대표(master)만 부여할 수 있습니다.');
+    expect(executeStaffUpdate).toHaveBeenCalledTimes(0);
+    expect(batchUpdateMock).toHaveBeenCalledTimes(0);
+    expect(batchCommitMock).toHaveBeenCalledTimes(0);
+  });
+
+  it('7. 정상: 부장이 사원 대상 rank "대리" → 200·executeStaffUpdate 1회', async () => {
+    const callerUser = { uid: 'mgr-1', company_code, role: 'staff', rank: '부장', custom_permissions: { canViewHR: true }, branch: '본사' };
+    mocks.verifyUser.mockResolvedValue({ uid: 'mgr-1', userData: callerUser, status: 200 });
+    const { batchCommitMock } = setupMockDb({ company_code, branch: '본사', rank: '사원', work_type: '근무자' }, callerUser);
+
+    const req = new NextRequest('http://localhost:3000/api/hr/staff', {
+      method: 'POST', body: JSON.stringify({ targetUid: 'target-uid-1', updates: { rank: '대리' } }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+    expect(executeStaffUpdate).toHaveBeenCalledTimes(1);
+    expect(batchCommitMock).toHaveBeenCalledTimes(1);
   });
 });

@@ -5,6 +5,7 @@ import { verifyUser } from "@/lib/api-auth";
 import { FieldValue } from "firebase-admin/firestore";
 import { RankWeight } from "@/constants/rankWeight";
 import { executeStaffUpdate } from "./staffUpdateExecutor";
+import { guardStaffMutation } from "@/utils/permissions/staffMutationGuard";
 import { toKstDateString } from "@/lib/kst";
 import { addDaysCivil } from "@/lib/hr/leaveEntitlement";
 
@@ -54,6 +55,15 @@ export async function POST(request: NextRequest) {
 
     if (targetUserDoc.data()?.company_code !== company_code) {
       return NextResponse.json({ error: "타 회사 직원은 수정할 수 없습니다." }, { status: 403 });
+    }
+
+    const guardRes = guardStaffMutation({
+      caller: { uid, role: userData.role, rank: userData.rank, custom_permissions: userData.custom_permissions as Record<string, unknown> | undefined },
+      target: { uid: targetUid, rank: targetUserDoc.data()?.rank, custom_permissions: targetUserDoc.data()?.custom_permissions as Record<string, unknown> | undefined },
+      updates,
+    });
+    if (!guardRes.ok) {
+      return NextResponse.json({ error: guardRes.error }, { status: guardRes.status });
     }
 
     // 지점장 스코프 체크: 이사/대표/master가 아닌 지점장은 자기 지점 소속 직원만 편집 가능
