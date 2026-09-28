@@ -1,10 +1,12 @@
 import type { UserPermissions } from "@/contexts/AuthContext";
 import { RankType, RankWeight } from "@/constants/rankWeight";
-import { buildMatrixFromThreshold } from "./clientPermissions";
-import type {
-  RankPermissionMatrix,
-  EffectivePermissionSource,
-  PermissionContext
+import { buildMatrixFromThreshold, STRICT_OPT_IN_KEYS } from "./clientPermissions";
+import { isViewKey, resolveViewPermission, type ViewKey } from "./viewPermissions";
+import {
+  WRITE_PERMISSION_KEYS,
+  type RankPermissionMatrix,
+  type EffectivePermissionSource,
+  type PermissionContext
 } from "./types";
 
 export async function fetchPermissionContext(
@@ -85,7 +87,7 @@ export async function fetchPermissionContext(
 
 export function evaluateEffectivePermission(
   context: PermissionContext,
-  moduleKey: keyof UserPermissions
+  moduleKey: keyof UserPermissions | ViewKey
 ): { allowed: boolean; source: EffectivePermissionSource } {
   const { userData, deptAllowedModules, matrix, isLegacyFallback } = context;
 
@@ -95,21 +97,38 @@ export function evaluateEffectivePermission(
     return { allowed: true, source: 'master' };
   }
 
+  if (isViewKey(moduleKey)) {
+    const allowed = resolveViewPermission(userData, matrix, moduleKey);
+    const hasCustom = typeof userData.custom_permissions?.[moduleKey] === 'boolean';
+    return {
+      allowed,
+      source: hasCustom ? 'individual' : (isLegacyFallback ? 'legacy_threshold' : 'rank_matrix'),
+    };
+  }
+
+  if (STRICT_OPT_IN_KEYS.has(moduleKey as string)) {
+    const isAllowed = userData.custom_permissions?.[moduleKey] === true;
+    return { allowed: isAllowed, source: 'individual' };
+  }
+
   const customValue = userData.custom_permissions?.[moduleKey];
   if (customValue === true) return { allowed: true, source: 'individual' };
   if (customValue === false) return { allowed: false, source: 'individual' };
 
-  if (deptAllowedModules !== null) {
+  if (WRITE_PERMISSION_KEYS.has(moduleKey) && deptAllowedModules !== null) {
     if (!deptAllowedModules.has(moduleKey as string)) {
       return { allowed: false, source: 'department_block' };
     }
   }
 
   const userRank = userData.rank as RankType | undefined;
-  if (userRank && matrix && matrix[userRank]) {
-    const matrixValue = (matrix[userRank] as any)[moduleKey];
-    if (typeof matrixValue === 'boolean') {
-      return { allowed: matrixValue, source: isLegacyFallback ? 'legacy_threshold' : 'rank_matrix' };
+  if (userRank && matrix && Object.prototype.hasOwnProperty.call(matrix, userRank)) {
+    const row = matrix[userRank];
+    if (row && typeof row === 'object') {
+      const matrixValue = (row as any)[moduleKey];
+      if (typeof matrixValue === 'boolean') {
+        return { allowed: matrixValue, source: isLegacyFallback ? 'legacy_threshold' : 'rank_matrix' };
+      }
     }
   }
 
@@ -119,7 +138,7 @@ export function evaluateEffectivePermission(
 export async function getEffectivePermissionBreakdown(
   uid: string,
   company_code: string,
-  moduleKey: keyof UserPermissions,
+  moduleKey: keyof UserPermissions | ViewKey,
   adminDb: FirebaseFirestore.Firestore
 ): Promise<{ allowed: boolean; source: EffectivePermissionSource }> {
   const context = await fetchPermissionContext(uid, company_code, adminDb);
@@ -129,9 +148,9 @@ export async function getEffectivePermissionBreakdown(
 export async function getEffectivePermissionBreakdownBatch(
   uid: string,
   company_code: string,
-  moduleKeys: (keyof UserPermissions)[],
+  moduleKeys: (keyof UserPermissions | ViewKey)[],
   adminDb: FirebaseFirestore.Firestore
-): Promise<{ moduleKey: keyof UserPermissions; allowed: boolean; source: EffectivePermissionSource }[]> {
+): Promise<{ moduleKey: keyof UserPermissions | ViewKey; allowed: boolean; source: EffectivePermissionSource }[]> {
   const context = await fetchPermissionContext(uid, company_code, adminDb);
   return moduleKeys.map((moduleKey) => {
     const res = evaluateEffectivePermission(context, moduleKey);
@@ -150,9 +169,28 @@ export async function getEffectivePermissionBreakdownBatch(
 export async function checkWritePermission(
   uid: string,
   company_code: string,
-  moduleKey: keyof UserPermissions,
+  moduleKey: keyof UserPermissions | ViewKey,
   adminDb: FirebaseFirestore.Firestore
 ): Promise<boolean> {
   const breakdown = await getEffectivePermissionBreakdown(uid, company_code, moduleKey, adminDb);
   return breakdown.allowed;
 }
+
+export async function checkViewPermission(
+  uid: string,
+  company_code: string,
+  key: ViewKey,
+  adminDb: FirebaseFirestore.Firestore,
+  preloadedUserData?: any
+): Promise<boolean> {
+  if (preloadedUserData?.role === 'master' || preloadedUserData?.role === 'admin') return true;
+  let context: PermissionContext;
+  try {
+    context = await fetchPermissionContext(uid, company_code, adminDb);
+  } catch {
+    context = { userData: preloadedUserData ?? null, deptAllowedModules: null, matrix: null, isLegacyFallback: false };
+  }
+  if (!context.userData && preloadedUserData) context = { ...context, userData: preloadedUserData };
+  return evaluateEffectivePermission(context, key).allowed;
+}
+

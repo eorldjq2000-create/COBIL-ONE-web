@@ -26,8 +26,8 @@ describe('noticePermission lib tests', () => {
       expect(getPermissionLevel({ role: 'master', rank: '사원' })).toBe(99);
     });
 
-    it('명시적 permission_level 이 주어지면 해당 숫자 반환', () => {
-      expect(getPermissionLevel({ permission_level: 80, rank: '사원' })).toBe(80);
+    it('명시적 permission_level 이 주어져도 저장된 값을 무시하고 rank 기준 산출 (사원은 1)', () => {
+      expect(getPermissionLevel({ permission_level: 80, rank: '사원' })).toBe(1);
     });
 
     it('rank 기반 레벨 정상 산출', () => {

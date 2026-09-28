@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/firebaseAdmin';
 import { verifyUser } from '@/lib/api-auth';
 import { checkWritePermission } from '@/utils/permissions';
+import { checkViewPermission } from '@/utils/permissions/serverPermissions';
 
 export function maskAccountNumber(accNo: string): string {
   if (!accNo || typeof accNo !== 'string') return '';
@@ -21,10 +22,8 @@ export async function GET(req: NextRequest) {
     const company_code = userData.company_code;
     if (!company_code) return NextResponse.json({ error: '소속 회사 정보가 누락되었습니다.' }, { status: 400 });
 
-    const isMasterOrAdmin = userData.role === 'master' || userData.role === 'admin';
-    const canWrite = await checkWritePermission(uid, company_code, 'canWriteFinance', db);
-    const canView = (userData as any).custom_permissions?.canViewFinance !== false;
-    if (!isMasterOrAdmin && !canWrite && !canView) {
+    const canView = await checkViewPermission(uid, company_code, 'canViewFinance', db, userData);
+    if (!canView) {
       return NextResponse.json({ error: '재무 열람 권한이 없습니다.' }, { status: 403 });
     }
 

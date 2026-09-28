@@ -1,6 +1,7 @@
 import type { AppUser, UserPermissions } from "@/contexts/AuthContext";
 import { RankType, RankWeight } from "@/constants/rankWeight";
 import { WRITE_PERMISSION_KEYS, type RankPermissionMatrix } from "./types";
+import { isViewKey, resolveViewPermission, type ViewKey } from "./viewPermissions";
 
 /**
  * 기존 permissionSettings.defaultWriteRankLevel (RankWeight 스케일, 10~100) 값을
@@ -41,7 +42,7 @@ export const STRICT_OPT_IN_KEYS = new Set<string>([
  */
 export function hasPermission(
   user: AppUser | null | undefined,
-  permissionKey: keyof UserPermissions,
+  permissionKey: keyof UserPermissions | ViewKey,
   rankMatrixOrDefaultRank?: RankPermissionMatrix | number | null
 ): boolean {
   if (!user) return false;
@@ -49,7 +50,16 @@ export function hasPermission(
   // 1. 최고 관리자 및 인사 관리자는 모든 권한 프리패스
   if (user.role === 'master' || user.role === 'admin') return true;
 
-  const permValue = user.custom_permissions?.[permissionKey];
+  // ViewKey 판정 코어로 일원화
+  if (isViewKey(permissionKey)) {
+    const passedMatrix = (typeof rankMatrixOrDefaultRank === 'object' && rankMatrixOrDefaultRank !== null)
+      ? rankMatrixOrDefaultRank
+      : null;
+    const matrix = passedMatrix ?? user.rankPermissionMatrix ?? null;
+    return resolveViewPermission(user, matrix, permissionKey);
+  }
+
+  const permValue = user.custom_permissions?.[permissionKey as keyof UserPermissions];
 
   // 2. 민감/특수 관리 권한 검사: 최소 권한의 원칙 (Strict Opt-in, 기본값 false)
   if (STRICT_OPT_IN_KEYS.has(permissionKey as string)) {

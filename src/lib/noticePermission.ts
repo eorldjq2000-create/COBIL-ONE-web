@@ -28,13 +28,9 @@ export function getPermissionLevel(profile?: UserProfileLike | null): number {
     return 99;
   }
 
-  if (profile.permission_level != null && typeof profile.permission_level === 'number') {
-    return profile.permission_level;
-  }
-
   if (profile.rank && typeof profile.rank === 'string') {
     const trimmedRank = profile.rank.trim();
-    if (trimmedRank in RANK_PERMISSION_LEVELS) {
+    if (Object.prototype.hasOwnProperty.call(RANK_PERMISSION_LEVELS, trimmedRank)) {
       return RANK_PERMISSION_LEVELS[trimmedRank];
     }
   }

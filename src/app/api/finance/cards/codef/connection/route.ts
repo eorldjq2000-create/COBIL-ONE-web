@@ -7,11 +7,12 @@ import { checkRateLimit } from '@/lib/rateLimit';
 import { logWORMEvent } from '@/lib/audit/wormLogger';
 import { toKstDateString } from '@/lib/kst';
 import { CodefConsentSchema, CODEF_CONSENT_VERSION } from '@/lib/codef/codefConsent';
+import { rankLevelOf } from '@/utils/permissions/viewPermissions';
 
 function checkPerm(userData: any): boolean {
   if (!userData) return false;
   if (userData.role === 'master' || userData.role === 'admin') return true;
-  return typeof userData.permission_level === 'number' && userData.permission_level >= 7;
+  return rankLevelOf(userData) >= 7;
 }
 
 const USER_MSGS: Record<string, string> = {

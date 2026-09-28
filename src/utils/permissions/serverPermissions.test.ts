@@ -60,11 +60,11 @@ describe('serverPermissions', () => {
     it('deptAllowedModules에 해당 모듈이 없으면 거부되고 source는 department_block이다', () => {
       const ctx: PermissionContext = {
         userData: { role: 'user' },
-        deptAllowedModules: new Set(['canViewFinance']),
+        deptAllowedModules: new Set(['canWriteFinance']),
         matrix: null,
         isLegacyFallback: false,
       };
-      expect(evaluateEffectivePermission(ctx, 'canViewSales')).toEqual({ allowed: false, source: 'department_block' });
+      expect(evaluateEffectivePermission(ctx, 'canWriteSales')).toEqual({ allowed: false, source: 'department_block' });
     });
 
     it('matrix[rank][moduleKey]가 boolean이면 그 값을 따르며, isLegacyFallback에 따라 source가 지정된다', () => {

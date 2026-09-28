@@ -75,11 +75,6 @@ describe('utils/permissions/clientPermissions', () => {
 
     it('값 없음 -> hasPermission 과 같은 결과 (키별 기본값 일치)', () => {
       const moduleKeys: string[] = [
-        'canViewProduction',
-        'canViewHR',
-        'canViewFinance',
-        'canViewSales',
-        'canViewLogistics',
         'canViewCollaboration',
         'canManageEmployeeId',
         'canViewAllPayroll',

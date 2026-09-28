@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
     // Backend Double RBAC Guard
     const userRole = userData.role || "staff";
     const permissions = (userData.custom_permissions || {}) as UserPermissions;
-    if (userRole !== "admin" && userRole !== "master" && permissions.canViewOrders === false) {
+    if (userRole !== "admin" && userRole !== "master" && (permissions.canViewLogistics === false || permissions.canViewOrders === false)) {
       return NextResponse.json({ error: "Access Denied: Insufficient SCM privileges." }, { status: 403 });
     }
 

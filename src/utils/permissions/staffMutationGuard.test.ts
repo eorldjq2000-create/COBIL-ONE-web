@@ -158,8 +158,17 @@ describe('staffMutationGuard unit tests', () => {
     const res = guardStaffMutation({ caller: { uid: 'sub-1', role: 'staff', rank: '대리' }, target: { uid: 'staff-1', rank: '사원' }, updates: { is_approved: true } });
     expect(res).toEqual({ ok: true });
   });
-  it('부장(custom 비어 있음)이 사원에게 canViewSales true 통과(기본 허용)', () => {
+  it('부장(custom 비어 있음, 권한표 없음)이 사원에게 canViewSales 부여 403(유료 모듈 기본 미허용)', () => {
     const res = guardStaffMutation({ caller: { uid: 'mgr-1', role: 'staff', rank: '부장', custom_permissions: {} }, target: { uid: 'staff-1', rank: '사원', custom_permissions: {} }, updates: { custom_permissions: { canViewSales: true } } });
+    expect(res).toEqual({ ok: false, status: 403, error: '본인에게 없는 권한은 부여할 수 없습니다.' });
+  });
+  it('권한표 부장 행 canViewSales true 인 회사면 통과', () => {
+    const matrix = { 부장: { canViewSales: true } };
+    const res = guardStaffMutation({ caller: { uid: 'mgr-1', role: 'staff', rank: '부장', custom_permissions: {} }, target: { uid: 'staff-1', rank: '사원', custom_permissions: {} }, updates: { custom_permissions: { canViewSales: true } }, callerMatrix: matrix as any });
+    expect(res).toEqual({ ok: true });
+  });
+  it('부장이 사원에게 canViewWarehouse(기본 모듈) 부여 통과', () => {
+    const res = guardStaffMutation({ caller: { uid: 'mgr-1', role: 'staff', rank: '부장', custom_permissions: {} }, target: { uid: 'staff-1', rank: '사원', custom_permissions: {} }, updates: { custom_permissions: { canViewWarehouse: true } } });
     expect(res).toEqual({ ok: true });
   });
   it('권한표에 부장 canWriteFinance true 인 회사에서 부장이 사원에게 canWriteFinance 통과', () => {

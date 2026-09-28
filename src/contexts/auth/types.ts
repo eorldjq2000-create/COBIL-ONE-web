@@ -1,4 +1,5 @@
 import { RankType, RankWeight } from '@/constants/rankWeight';
+import type { RankPermissionMatrix } from '@/utils/permissions/types';
 
 export type { RankType };
 export { RankWeight };
@@ -11,6 +12,7 @@ export interface UserPermissions {
   canViewFinance?: boolean;
   canViewSales?: boolean;
   canViewProduction?: boolean;
+  canViewLogistics?: boolean;
   canViewHR?: boolean;
   canViewApproval?: boolean;
   canWriteFinance?: boolean;
@@ -55,6 +57,7 @@ export interface AppUser {
   serviceCredits?: number;
   ai_token_balance?: number;
   companyDefaultWriteRank?: number;
+  rankPermissionMatrix?: RankPermissionMatrix | null;
   mfa_enabled?: boolean;
   mfa_enrolled_at?: any;
 }

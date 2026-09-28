@@ -5,6 +5,7 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { checkWritePermission } from '@/utils/permissions';
+import { checkViewPermission } from '@/utils/permissions/serverPermissions';
 import { logAuditAction } from '@/utils/auditLogger';
 import { getPostingMode, type PostingMode } from '@/lib/finance/postingMode';
 
@@ -19,14 +20,15 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
     }
 
-    const { userData } = authResult;
+    const { uid, userData } = authResult;
     const cc = userData.company_code;
-    const canView = userData.role === 'master' || userData.role === 'admin' || (userData as any).custom_permissions?.canViewFinance === true;
+    const db = getAdminDb();
+    const canView = (userData.role === 'master' || userData.role === 'admin') ||
+      (await checkViewPermission(uid, cc, 'canViewFinance', db, userData));
     if (!canView) {
       return NextResponse.json({ error: '재무 조회 권한이 없습니다.' }, { status: 403 });
     }
 
-    const db = getAdminDb();
     const mode = await getPostingMode(db, cc);
     return NextResponse.json({ mode });
   } catch (error: any) {

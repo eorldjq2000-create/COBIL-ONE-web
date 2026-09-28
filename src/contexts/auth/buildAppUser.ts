@@ -33,6 +33,7 @@ export function buildAdminAppUser(currentUser: User): AppUser {
     is_approved: true,
     custom_permissions: null,
     companyDefaultWriteRank: 1,
+    rankPermissionMatrix: null,
   };
 }
 
@@ -122,6 +123,7 @@ export function buildAppUserFromData(
       custom_permissions: merged.custom_permissions || null,
       companyDefaultWriteRank:
         companyDataCache?.permissionSettings?.defaultWriteRankLevel ?? 4,
+      rankPermissionMatrix: companyDataCache?.rankPermissionMatrix ?? null,
       mfa_enabled: merged.mfa_enabled === true,
       mfa_enrolled_at: merged.mfa_enrolled_at || null,
     };
