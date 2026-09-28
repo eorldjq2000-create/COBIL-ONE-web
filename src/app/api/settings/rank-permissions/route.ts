@@ -3,7 +3,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { RankWeight } from '@/constants/rankWeight';
-import { buildMatrixFromThreshold, RankPermissionMatrix } from '@/utils/permissions';
+import { resolveCompanyMatrix } from '@/utils/permissions/clientPermissions';
+import type { RankPermissionMatrix } from '@/utils/permissions/types';
+import { resolveViewPermission, VIEW_KEYS } from '@/utils/permissions/viewPermissions';
+import { ALLOWED_RANKS, RankPermissionMatrixSchema } from '@/validators/rankPermissions.schema';
 import { logWORMEvent } from '@/lib/audit/wormLogger';
 
 // 매트릭스를 수정할 수 있는 최소 RankWeight (이사=90, 대표=100)
@@ -32,19 +35,34 @@ export async function GET(req: NextRequest) {
     }
 
     const companyData = companyDoc.data() || {};
+    const hasStoredMatrix = Boolean(
+      companyData.rankPermissionMatrix && typeof companyData.rankPermissionMatrix === 'object'
+    );
+    const migrated = hasStoredMatrix;
 
-    if (companyData.rankPermissionMatrix) {
-      return NextResponse.json({ matrix: companyData.rankPermissionMatrix, migrated: true });
+    const baseMatrix: RankPermissionMatrix = hasStoredMatrix
+      ? companyData.rankPermissionMatrix
+      : (resolveCompanyMatrix(companyData) || {});
+
+    // 각 직급 행에서 보기 키 값이 boolean이 아니면 resolveViewPermission으로 채워 응답 (저장은 하지 않음)
+    const filledMatrix: Record<string, Record<string, boolean>> = {};
+    for (const rank of ALLOWED_RANKS) {
+      const existingRow = (baseMatrix as any)[rank] || {};
+      const row: Record<string, boolean> = { ...existingRow };
+
+      for (const viewKey of VIEW_KEYS) {
+        if (typeof row[viewKey] !== 'boolean') {
+          row[viewKey] = resolveViewPermission(
+            { role: 'staff', rank },
+            baseMatrix,
+            viewKey
+          );
+        }
+      }
+      filledMatrix[rank] = row;
     }
 
-    let threshold = companyData.permissionSettings?.defaultWriteRankLevel ?? 40;
-    if (threshold <= 8) {
-      const legacyMap: Record<number, number> = { 1: 10, 2: 20, 3: 30, 4: 40, 5: 50, 6: 70, 7: 80, 8: 90 };
-      threshold = legacyMap[threshold] ?? 40;
-    }
-
-    const matrix = buildMatrixFromThreshold(threshold);
-    return NextResponse.json({ matrix, migrated: false });
+    return NextResponse.json({ matrix: filledMatrix, migrated });
   } catch (error: any) {
     return apiError(error);
   }
@@ -64,17 +82,27 @@ export async function PUT(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { matrix } = body as { matrix: RankPermissionMatrix };
+    const matrix = body?.matrix;
 
     if (!matrix || typeof matrix !== 'object') {
       return NextResponse.json({ error: 'Invalid request body: matrix is required' }, { status: 400 });
     }
 
+    // 스키마 검증: 10개 직급만, 12개 허용 키만, boolean 값만 허용 (실패 시 400 및 update/WORM 0회)
+    const validationResult = RankPermissionMatrixSchema.safeParse(matrix);
+    if (!validationResult.success) {
+      return NextResponse.json(
+        { error: 'Invalid request body: matrix validation failed', details: validationResult.error.format() },
+        { status: 400 }
+      );
+    }
+
+    const validMatrix = validationResult.data;
     const db = getAdminDb();
     const companyDoc = await db.collection('Companies').doc(cc).get();
     const changesBefore = companyDoc.exists ? companyDoc.data()?.rankPermissionMatrix : null;
 
-    await db.collection('Companies').doc(cc).update({ rankPermissionMatrix: matrix });
+    await db.collection('Companies').doc(cc).update({ rankPermissionMatrix: validMatrix });
 
     try {
       await logWORMEvent({
@@ -85,13 +113,13 @@ export async function PUT(req: NextRequest) {
         targetId: cc,
         reason: 'RankPermissionMatrix 직급별 권한 매트릭스 업데이트',
         before_state: changesBefore ?? null,
-        after_state: matrix,
+        after_state: validMatrix,
       });
     } catch (e) {
       console.error('[WORM] RankPermissionMatrix update log failed:', e);
     }
 
-    return NextResponse.json({ success: true, matrix });
+    return NextResponse.json({ success: true, matrix: validMatrix });
   } catch (error: any) {
     return apiError(error);
   }

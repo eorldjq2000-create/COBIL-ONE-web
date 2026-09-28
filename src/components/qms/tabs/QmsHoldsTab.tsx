@@ -32,9 +32,10 @@ interface QmsHoldsTabProps {
   holds?: QmsHoldItem[];
   ncrs?: any[];
   onReleaseHold: (lotId: string, holdId: string) => void;
+  loadError?: boolean;
 }
 
-export function QmsHoldsTab({ holds, ncrs, onReleaseHold }: QmsHoldsTabProps) {
+export function QmsHoldsTab({ holds, ncrs, onReleaseHold, loadError }: QmsHoldsTabProps) {
   const { t } = useLanguage();
 
   const displayHolds: QmsHoldItem[] =
@@ -67,7 +68,13 @@ export function QmsHoldsTab({ holds, ncrs, onReleaseHold }: QmsHoldsTabProps) {
           </tr>
         </thead>
         <tbody className="divide-y divide-neutral-200 dark:divide-neutral-700">
-          {displayHolds.length === 0 ? (
+          {loadError ? (
+            <tr>
+              <td colSpan={6} className="p-8 text-center text-rose-500 dark:text-rose-400 font-medium">
+                {t("보류 목록을 불러오지 못했습니다. 잠시 후 다시 시도하세요.")}
+              </td>
+            </tr>
+          ) : displayHolds.length === 0 ? (
             <tr>
               <td colSpan={6} className="p-8 text-center text-neutral-400">
                 {t("현재 품질 보류/격리된 LOT가 없습니다. 전 공정 정상 가동 중.")}

@@ -26,31 +26,70 @@ export default function RankPermissionDropdownGrid({
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {MODULES.map(m => (
-          <div key={m.key} className="p-4 bg-neutral-50 dark:bg-neutral-950 rounded-xl border border-neutral-200 dark:border-neutral-800 flex items-center justify-between">
-            <div>
-              <span className="font-bold text-sm text-neutral-800 dark:text-neutral-200 block">
-                {t(m.label)}
-              </span>
-              <span className="text-[11px] text-neutral-400">
-                선택한 직급 이상만 쓰기/승인 허용
-              </span>
+      {/* 쓰기·승인 권한 */}
+      <div className="space-y-2">
+        <h4 className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
+          {t("쓰기·승인 권한")}
+        </h4>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {MODULES.filter(m => m.kind === "write").map(m => (
+            <div key={m.key} className="p-4 bg-neutral-50 dark:bg-neutral-950 rounded-xl border border-neutral-200 dark:border-neutral-800 flex items-center justify-between">
+              <div>
+                <span className="font-bold text-sm text-neutral-800 dark:text-neutral-200 block">
+                  {t(m.label)}
+                </span>
+                <span className="text-[11px] text-neutral-400">
+                  {t("선택한 직급 이상만 쓰기/승인 허용")}
+                </span>
+              </div>
+              <select
+                disabled={!canEdit}
+                value={thresholds[m.key] || "대표"}
+                onChange={(e) => setThresholds(prev => ({ ...prev, [m.key]: e.target.value }))}
+                className="bg-white dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 rounded-lg px-3 py-1.5 text-xs font-bold text-neutral-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer disabled:opacity-60"
+              >
+                {RANKS.map(rank => (
+                  <option key={rank} value={rank}>
+                    {rank} ({RankWeight[rank]}점) 이상
+                  </option>
+                ))}
+              </select>
             </div>
-            <select
-              disabled={!canEdit}
-              value={thresholds[m.key] || "대표"}
-              onChange={(e) => setThresholds(prev => ({ ...prev, [m.key]: e.target.value }))}
-              className="bg-white dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 rounded-lg px-3 py-1.5 text-xs font-bold text-neutral-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer disabled:opacity-60"
-            >
-              {RANKS.map(rank => (
-                <option key={rank} value={rank}>
-                  {rank} ({RankWeight[rank]}점) 이상
-                </option>
-              ))}
-            </select>
-          </div>
-        ))}
+          ))}
+        </div>
+      </div>
+
+      {/* 보기 권한 */}
+      <div className="space-y-2 pt-2">
+        <h4 className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
+          {t("보기 권한")}
+        </h4>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {MODULES.filter(m => m.kind === "view").map(m => (
+            <div key={m.key} className="p-4 bg-neutral-50 dark:bg-neutral-950 rounded-xl border border-neutral-200 dark:border-neutral-800 flex items-center justify-between">
+              <div>
+                <span className="font-bold text-sm text-neutral-800 dark:text-neutral-200 block">
+                  {t(m.label)}
+                </span>
+                <span className="text-[11px] text-neutral-400">
+                  {t("선택한 직급 이상만 보기 허용")}
+                </span>
+              </div>
+              <select
+                disabled={!canEdit}
+                value={thresholds[m.key] || "대표"}
+                onChange={(e) => setThresholds(prev => ({ ...prev, [m.key]: e.target.value }))}
+                className="bg-white dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 rounded-lg px-3 py-1.5 text-xs font-bold text-neutral-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer disabled:opacity-60"
+              >
+                {RANKS.map(rank => (
+                  <option key={rank} value={rank}>
+                    {rank} ({RankWeight[rank]}점) 이상
+                  </option>
+                ))}
+              </select>
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* 푸터 안내 */}

@@ -78,6 +78,8 @@ export default function QmsDashboardView() {
     reason: "품질 검사 불합격 긴급 격리",
   });
 
+  const [holdsError, setHoldsError] = useState(false);
+
   const fetchQmsData = async () => {
     setLoading(true);
     try {
@@ -98,9 +100,13 @@ export default function QmsDashboardView() {
       if (holdsRes && holdsRes.ok) {
         const data = await holdsRes.json();
         setHolds(parseQmsList(data));
+        setHoldsError(false);
+      } else {
+        setHoldsError(true);
       }
     } catch (err) {
       console.error("QMS data fetch failed", err);
+      setHoldsError(true);
     } finally {
       setLoading(false);
     }
@@ -388,7 +394,7 @@ export default function QmsDashboardView() {
       {/* 4. 탭별 뷰 컴포넌트 */}
       {activeTab === "inspections" && <QmsInspectionsTab inspections={inspections} />}
       {activeTab === "ncrs" && <QmsNcrsTab ncrs={ncrs} onDisposition={handleDisposition} />}
-      {activeTab === "holds" && <QmsHoldsTab holds={holds} onReleaseHold={handleReleaseHold} />}
+      {activeTab === "holds" && <QmsHoldsTab holds={holds} onReleaseHold={handleReleaseHold} loadError={holdsError} />}
       {activeTab === "instruments" && <QmsInstrumentsTab />}
 
       {/* 5. 모달 컴포넌트 */}

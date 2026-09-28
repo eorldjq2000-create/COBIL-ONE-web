@@ -8,13 +8,41 @@ import { toast } from "sonner";
 
 export const RANKS = ["사원", "주임", "대리", "과장", "차장", "팀장", "부장", "지점장", "이사", "대표"] as const;
 
-export const MODULES = [
-  { key: "canWriteFinance",    label: "재무/회계 쓰기" },
-  { key: "canWriteSales",      label: "영업/수주 쓰기" },
-  { key: "canWriteProduction", label: "생산/MES 쓰기" },
-  { key: "canManageWarehouse", label: "창고/재고 관리" },
-  { key: "canApproveOrders",   label: "결재 승인" },
+export interface PermissionModuleItem {
+  key: string;
+  label: string;
+  kind: 'write' | 'view';
+  pairWriteKey?: string;
+}
+
+export const MODULES: readonly PermissionModuleItem[] = [
+  // 쓰기 5개
+  { key: "canWriteFinance",    label: "재무/회계 쓰기",       kind: "write" },
+  { key: "canWriteSales",      label: "영업/수주 쓰기",       kind: "write" },
+  { key: "canWriteProduction", label: "생산/MES 쓰기",       kind: "write" },
+  { key: "canManageWarehouse", label: "창고/재고 관리",       kind: "write" },
+  { key: "canApproveOrders",   label: "결재 승인",           kind: "write" },
+  // 보기 7개
+  { key: "canViewFinance",     label: "재무/회계 보기",       kind: "view", pairWriteKey: "canWriteFinance" },
+  { key: "canViewHR",          label: "인사/근태 보기",       kind: "view" },
+  { key: "canViewSales",       label: "영업/수주 보기",       kind: "view", pairWriteKey: "canWriteSales" },
+  { key: "canViewProduction",  label: "생산/MES 보기",       kind: "view", pairWriteKey: "canWriteProduction" },
+  { key: "canViewWarehouse",   label: "창고/재고 보기",       kind: "view", pairWriteKey: "canManageWarehouse" },
+  { key: "canViewLogistics",   label: "SCM·발주·출하 보기",   kind: "view", pairWriteKey: "canApproveOrders" },
+  { key: "canViewApproval",    label: "전자결재 보기",        kind: "view" },
 ] as const;
+
+export function clampViewThresholds(inputThresholds: Record<string, string>): Record<string, string> {
+  const result: Record<string, string> = { ...inputThresholds };
+  for (const m of MODULES) {
+    if (m.kind === 'view' && m.pairWriteKey) {
+      const viewWeight = RankWeight[(result[m.key] || '대표') as keyof typeof RankWeight] ?? 100;
+      const writeWeight = RankWeight[(result[m.pairWriteKey] || '대표') as keyof typeof RankWeight] ?? 100;
+      if (viewWeight > writeWeight) result[m.key] = result[m.pairWriteKey] || '대표';
+    }
+  }
+  return result;
+}
 
 export const MATRIX_EDIT_MIN_WEIGHT = 90;
 
@@ -24,11 +52,10 @@ export function useRankPermissionMatrix() {
   const apiFetch = useApiClient();
 
   const [thresholds, setThresholds] = useState<Record<string, string>>({
-    canWriteFinance: "부장",
-    canWriteSales: "과장",
-    canWriteProduction: "대리",
-    canManageWarehouse: "과장",
-    canApproveOrders: "부장",
+    canWriteFinance: "부장", canWriteSales: "과장", canWriteProduction: "대리",
+    canManageWarehouse: "과장", canApproveOrders: "부장", canViewWarehouse: "사원",
+    canViewApproval: "사원", canViewFinance: "대표", canViewHR: "대표",
+    canViewSales: "대표", canViewProduction: "대표", canViewLogistics: "대표",
   });
   const [hasMismatch, setHasMismatch] = useState(false);
   const [isMigrated, setIsMigrated] = useState(false);
@@ -101,13 +128,25 @@ export function useRankPermissionMatrix() {
     if (!canEdit) return;
     setIsSaving(true);
     try {
-      // 5개 모듈 각각의 드롭다운 임계값을 바탕으로 기존 MatrixType 구조체(직급 × 모듈 boolean) 생성
+      const clamped = clampViewThresholds(thresholds);
+      let wasClamped = false;
+      for (const m of MODULES) {
+        if (clamped[m.key] !== thresholds[m.key]) {
+          wasClamped = true;
+          break;
+        }
+      }
+      if (wasClamped) {
+        setThresholds(clamped);
+      }
+
+      // 모듈 각각의 드롭다운 임계값을 바탕으로 MatrixType 구조체(직급 × 모듈 boolean) 생성
       const computedMatrix: MatrixType = {};
       RANKS.forEach(rank => {
         const rWeight = RankWeight[rank];
         const rowPermissions: Record<string, boolean> = {};
         MODULES.forEach(m => {
-          const thresholdRank = thresholds[m.key] || "대표";
+          const thresholdRank = clamped[m.key] || "대표";
           const tWeight = RankWeight[thresholdRank as keyof typeof RankWeight] || 100;
           rowPermissions[m.key] = rWeight >= tWeight;
         });
@@ -125,6 +164,9 @@ export function useRankPermissionMatrix() {
       setIsMigrated(true);
       setHasMismatch(false);
       toast.success(t("직급별 권한 기준이 저장되었습니다."));
+      if (wasClamped) {
+        toast.info(t("보기 기준을 쓰기 기준에 맞춰 낮췄습니다."));
+      }
     } catch (err: any) {
       console.error("[RankPermissionMatrix] save error:", err);
       toast.error(err.message || t("저장 중 오류가 발생했습니다."));
