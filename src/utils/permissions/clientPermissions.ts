@@ -29,13 +29,15 @@ export function buildMatrixFromThreshold(threshold: number): RankPermissionMatri
  */
 export function resolveCompanyMatrix(companyData: any): RankPermissionMatrix | null {
   if (!companyData || typeof companyData !== 'object') return null;
-  if (companyData.rankPermissionMatrix && typeof companyData.rankPermissionMatrix === 'object') {
+  if (
+    companyData.rankPermissionMatrix &&
+    typeof companyData.rankPermissionMatrix === 'object' &&
+    !Array.isArray(companyData.rankPermissionMatrix)
+  ) {
     return companyData.rankPermissionMatrix;
   }
-  let threshold = companyData.permissionSettings?.defaultWriteRankLevel;
-  if (!threshold) {
-    threshold = 40;
-  }
+  const raw = companyData.permissionSettings?.defaultWriteRankLevel;
+  let threshold = (typeof raw === 'number' && Number.isInteger(raw) && raw >= 1) ? raw : 40;
   if (threshold <= 8) {
     const legacyToRankWeight: Record<number, number> = {
       1: 10, 2: 20, 3: 30, 4: 40, 5: 50, 6: 70, 7: 80, 8: 90

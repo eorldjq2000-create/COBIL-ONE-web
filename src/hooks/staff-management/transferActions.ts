@@ -38,7 +38,8 @@ export async function requestTransferAction(
       to_branch: targetBranch,
       status: "PENDING",
       requested_at: serverTimestamp(),
-      requested_by_name: appUser.user_name
+      requested_by_name: appUser.user_name,
+      requested_by_uid: appUser.uid
     });
     toast.success("인사이동 이동 요청이 전송되었습니다.");
   } catch (error) {

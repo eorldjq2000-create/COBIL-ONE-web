@@ -10,7 +10,7 @@ export function useCompanyLimitCheck(isAuthPage: boolean) {
 
   useEffect(() => {
     const checkLimit = async () => {
-      if (isAuthPage || !appUser || !appUser.company_code || appUser.role === 'personal') {
+      if (isAuthPage || !appUser || !appUser.company_code || appUser.role === 'personal' || appUser.is_approved === false) {
         return;
       }
       

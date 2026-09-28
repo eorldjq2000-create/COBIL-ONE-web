@@ -51,7 +51,7 @@ service cloud.firestore {
     // [FINAL PATCH] CollectionGroup 쿼리용 규칙 (LowStock, Expiring Items Dashboard)
     match /{path=**}/Items/{itemId} {
       // Items 내부의 company_code와 로그인한 유저의 company_code가 일치할 때만 읽기 허용
-      allow read: if isAuthenticated() && resource.data.company_code == getUserCompanyCode();
+      allow read: if isAuthenticated() && isApprovedMember() && resource.data.company_code == getUserCompanyCode();
     }
 
     
@@ -227,15 +227,15 @@ service cloud.firestore {
     }
 
     function normalizeLegacyThreshold(raw) {
-      return raw == 1 ? 10 :
-             raw == 2 ? 20 :
-             raw == 3 ? 30 :
-             raw == 4 ? 40 :
-             raw == 5 ? 50 :
-             raw == 6 ? 70 :
-             raw == 7 ? 80 :
-             raw == 8 ? 90 :
-             (raw is int ? raw : 40);
+      let validInt = (raw is int && raw >= 1) ? raw : 40;
+      return validInt == 1 ? 10 :
+             validInt == 2 ? 20 :
+             validInt == 3 ? 30 :
+             validInt == 4 ? 40 :
+             validInt == 5 ? 50 :
+             validInt == 6 ? 70 :
+             validInt == 7 ? 80 :
+             validInt == 8 ? 90 : validInt;
     }
 
     function legacyWriteAllowed(company, p) {
@@ -260,9 +260,10 @@ service cloud.firestore {
     function canViewFromCompany(cc, p, key, minLv, pair, pairIsWrite) {
       let company = get(/databases/$(database)/documents/Companies/$(cc)).data;
       let r = p.get('rank', '');
-      let matrixRank = (r is string && r != '') ? r : '사원';
+      let matrixRank = (r is string && (r in ['대표', '이사', '지점장', '부장', '팀장', '차장', '과장', '대리', '주임', '사원'])) ? r : '사원';
       let matrix = company.get('rankPermissionMatrix', null);
-      let row = (matrix is map) ? matrix.get(matrixRank, null) : null;
+      let targetRow = (matrix is map) ? matrix.get(matrixRank, null) : null;
+      let row = (targetRow is map) ? targetRow : ((matrix is map) ? matrix.get('사원', null) : null);
       let rowVal = (row is map) ? row.get(key, null) : null;
 
       return (rowVal is bool)
@@ -356,8 +357,8 @@ service cloud.firestore {
       allow read: if (isSignedIn() && request.auth.uid == userId) || (isAuthenticated() && (
         resource.data.email == request.auth.token.email || 
         isAdmin() || 
-        (isMaster() && getUserCompanyCode() == resource.data.company_code) || 
-        (getUserCompanyCode() != null && getUserCompanyCode() == resource.data.company_code)
+        (isMaster() && isApprovedMember() && getUserCompanyCode() == resource.data.company_code) || 
+        (isApprovedMember() && getUserCompanyCode() != null && getUserCompanyCode() == resource.data.company_code)
       ));
       
       match /Private/{docId} {
@@ -406,9 +407,13 @@ service cloud.firestore {
         allow read: if isAuthenticated() && belongsToCompany(companyCode);
         allow create: if isAuthenticated() && belongsToCompany(companyCode)
           && request.resource.data.status == 'PENDING'
-          && request.resource.data.keys().hasOnly(['staff_uid', 'staff_name', 'from_branch', 'to_branch', 'status', 'requested_at', 'requested_by_name'])
+          && request.resource.data.keys().hasOnly(['staff_uid', 'staff_name', 'from_branch', 'to_branch', 'status', 'requested_at', 'requested_by_name', 'requested_by_uid'])
           && request.resource.data.get('staff_uid', '') is string && request.resource.data.staff_uid != ''
-          && request.resource.data.get('to_branch', '') is string && request.resource.data.to_branch != '';
+          && request.resource.data.get('to_branch', '') is string && request.resource.data.to_branch != ''
+          && request.resource.data.requested_by_uid == request.auth.uid
+          && request.resource.data.requested_at == request.time
+          && exists(/databases/$(database)/documents/Users/$(request.resource.data.staff_uid))
+          && get(/databases/$(database)/documents/Users/$(request.resource.data.staff_uid)).data.company_code == companyCode;
         allow update, delete: if false;
       }
 
@@ -583,7 +588,7 @@ service cloud.firestore {
       // 근태 (본인 또는 HR 관리자)
       match /Attendance/{docId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode) &&
-          (resource.data.uid == request.auth.uid || isMaster() || isAdmin() || getPermissionLevel() >= 7 || canView(companyCode, 'canViewHR', 99, 'canViewAllPayroll', false));
+          (resource.data.uid == request.auth.uid || isMaster() || isAdmin() || canView(companyCode, 'canViewHR', 99, 'canViewAllPayroll', false));
       }
 
       // 급여 (본인 또는 HR 관리자)
@@ -593,7 +598,8 @@ service cloud.firestore {
            (getUserProfile() != null && getUserProfile().get('custom_permissions', {}).get('canViewAllPayroll', false) == true));
       }
 
-      // 휴가 신청 (본인 또는 HR 관리자)
+      // 휴가 신청 (본인 또는 결재권자/HR 관리자)
+      // 결재 대시보드가 회사 전체 대기 건을 SDK로 읽으므로 결재권자(부장 이상) 권한 유지
       match /LeaveRequests/{docId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode) &&
           (resource.data.uid == request.auth.uid || isMaster() || isAdmin() || getPermissionLevel() >= 7 || canView(companyCode, 'canViewHR', 99, 'canViewAllPayroll', false));
@@ -684,18 +690,18 @@ service cloud.firestore {
       // [신설] 지출/카드전표 (본인이 작성했거나 관리자 이상만 열람)
       match /Expenses/{docId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode) &&
-          (resource.data.uid == request.auth.uid || isMaster() || isAdmin() || getPermissionLevel() >= 7 || canView(companyCode, 'canViewFinance', 99, 'canWriteFinance', true));
+          (resource.data.uid == request.auth.uid || isMaster() || isAdmin() || canView(companyCode, 'canViewFinance', 99, 'canWriteFinance', true));
       }
       
       // [신설] 예산관리, 세금계산서, 카드거래내역 (재무 민감 정보: 관리자 이상만 열람)
       match /Budgets/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode) && (isMaster() || isAdmin() || getPermissionLevel() >= 7 || canView(companyCode, 'canViewFinance', 99, 'canWriteFinance', true));
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && (isMaster() || isAdmin() || canView(companyCode, 'canViewFinance', 99, 'canWriteFinance', true));
       }
       match /TaxInvoices/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode) && (isMaster() || isAdmin() || getPermissionLevel() >= 7 || canView(companyCode, 'canViewFinance', 99, 'canWriteFinance', true));
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && (isMaster() || isAdmin() || canView(companyCode, 'canViewFinance', 99, 'canWriteFinance', true));
       }
       match /CardTransactions/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode) && (isMaster() || isAdmin() || getPermissionLevel() >= 7 || canView(companyCode, 'canViewFinance', 99, 'canWriteFinance', true));
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) && (isMaster() || isAdmin() || canView(companyCode, 'canViewFinance', 99, 'canWriteFinance', true));
         allow write: if false; // 🔒 백엔드 Admin SDK만 작성 가능
       }
 

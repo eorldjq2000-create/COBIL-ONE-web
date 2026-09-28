@@ -94,6 +94,23 @@ describe('utils/permissions/clientPermissions', () => {
       expect(matrix!['대리']?.canWriteFinance).toBe(false);
       expect(matrix!['사원']?.canWriteFinance).toBe(false);
     });
+
+    it('기준값 0·-5·45.5·"40"(문자열) -> 40 폴백 합성', () => {
+      for (const val of [0, -5, 45.5, "40"]) {
+        const matrix = resolveCompanyMatrix({ permissionSettings: { defaultWriteRankLevel: val as any } });
+        expect(matrix).not.toBeNull();
+        expect(matrix!['과장']?.canWriteFinance).toBe(true);
+        expect(matrix!['대리']?.canWriteFinance).toBe(false);
+        expect(matrix!['사원']?.canWriteFinance).toBe(false);
+      }
+    });
+
+    it('권한표가 배열인 경우 -> 권한표 없음으로 보고 기준값(기본 40) 합성', () => {
+      const matrix = resolveCompanyMatrix({ rankPermissionMatrix: [] });
+      expect(matrix).not.toBeNull();
+      expect(matrix!['과장']?.canWriteFinance).toBe(true);
+      expect(matrix!['사원']?.canWriteFinance).toBe(false);
+    });
   });
 
   describe('isPermissionChecked & default permissions parity', () => {

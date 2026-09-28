@@ -82,6 +82,10 @@ const testCases: TestCase[] = [
   { name: 'rank 빈문자열 → 사원 취급', user: { role: 'staff', rank: '' }, matrix: { 사원: { canViewSales: true } }, key: 'canViewSales', expected: true },
   { name: 'rank 고문 → 사원 취급', user: { role: 'staff', rank: '고문' }, matrix: { 사원: { canViewSales: true } }, key: 'canViewSales', expected: true },
   { name: 'rank constructor → 사원 취급', user: { role: 'staff', rank: 'constructor' }, matrix: { 사원: { canViewSales: true } }, key: 'canViewSales', expected: true },
+  { name: 'rank "과장 " (공백 포함) → 사원 취급', user: { role: 'staff', rank: '과장 ' }, matrix: { 사원: { canViewSales: true } }, key: 'canViewSales', expected: true },
+  { name: 'rank "과장 " 기본 Sales 거부 (레벨 1 사원 취급)', user: { role: 'staff', rank: '과장 ' }, key: 'canViewSales', expected: false },
+  { name: 'rank "인턴" (미등록) → 사원 취급', user: { role: 'staff', rank: '인턴' }, matrix: { 사원: { canViewSales: true } }, key: 'canViewSales', expected: true },
+  { name: 'rank "인턴" 기본 Sales 거부 (레벨 1 사원 취급)', user: { role: 'staff', rank: '인턴' }, key: 'canViewSales', expected: false },
   { name: '권한표 행이 객체가 아님 → 무시', user: { role: 'staff', rank: '사원' }, matrix: { 사원: 'invalid' as any }, key: 'canViewSales', expected: false },
   { name: 'custom null → 무시', user: { role: 'staff', rank: '사원', custom_permissions: null }, key: 'canViewWarehouse', expected: true },
   { name: '저장된 permission_level 80 사원 → rankLevelOf 1 기반 거부', user: { role: 'staff', rank: '사원', permission_level: 80 }, key: 'canViewSales', expected: false },
@@ -157,6 +161,8 @@ describe('viewPermissions core tests', () => {
     expect(rankLevelOf({ rank: '사원', permission_level: 80 })).toBe(1);
     expect(rankLevelOf({ rank: '고문' })).toBe(1);
     expect(rankLevelOf({ rank: 'constructor' })).toBe(1);
+    expect(rankLevelOf({ rank: '과장 ' })).toBe(1);
+    expect(rankLevelOf({ rank: '인턴' })).toBe(1);
     expect(rankLevelOf(null)).toBe(1);
   });
 

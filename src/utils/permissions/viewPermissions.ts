@@ -44,9 +44,8 @@ export function rankLevelOf(p: any): number {
   if (p.role === 'master') return 99;
 
   if (typeof p.rank === 'string') {
-    const trimmed = p.rank.trim();
-    if (Object.prototype.hasOwnProperty.call(RANK_PERMISSION_LEVELS, trimmed)) {
-      return RANK_PERMISSION_LEVELS[trimmed];
+    if (Object.prototype.hasOwnProperty.call(RANK_PERMISSION_LEVELS, p.rank)) {
+      return RANK_PERMISSION_LEVELS[p.rank];
     }
   }
 
@@ -80,16 +79,19 @@ export function resolveViewPermission(
 
   // 2. 권한표 행 룩업
   let matrixRank = '사원';
-  if (typeof p.rank === 'string' && p.rank.trim() !== '') {
-    const trimmed = p.rank.trim();
-    if (Object.prototype.hasOwnProperty.call(RANK_PERMISSION_LEVELS, trimmed)) {
-      matrixRank = trimmed;
+  if (typeof p.rank === 'string') {
+    if (Object.prototype.hasOwnProperty.call(RANK_PERMISSION_LEVELS, p.rank)) {
+      matrixRank = p.rank;
     }
   }
 
-  const matrixRow = (matrix && typeof matrix === 'object' && Object.prototype.hasOwnProperty.call(matrix, matrixRank))
+  let matrixRow = (matrix && typeof matrix === 'object' && Object.prototype.hasOwnProperty.call(matrix, matrixRank))
     ? (matrix as any)[matrixRank]
     : null;
+
+  if (!matrixRow && matrix && typeof matrix === 'object' && Object.prototype.hasOwnProperty.call(matrix, '사원')) {
+    matrixRow = (matrix as any)['사원'];
+  }
 
   if (matrixRow && typeof matrixRow === 'object' && typeof matrixRow[key] === 'boolean') {
     return matrixRow[key];
