@@ -50,6 +50,13 @@ beforeAll(async () => {
       name: '회사ARR',
       rankPermissionMatrix: [],
     });
+    await db.collection('Companies').doc('VM_COMP_HR').set({
+      company_code: 'VM_COMP_HR',
+      name: '회사HR',
+      rankPermissionMatrix: {
+        사원: { canViewHR: true },
+      },
+    });
 
     const users: Record<string, any> = {
       vm_staff_a: { role: 'staff', rank: '사원', company_code: 'VM_COMP_A' },
@@ -71,6 +78,8 @@ beforeAll(async () => {
       vm_pending_user: { role: 'staff', rank: '사원', company_code: 'VM_COMP_A', is_approved: false },
       vm_other_user: { role: 'staff', rank: '사원', company_code: 'VM_COMP_OTHER' },
       vm_master_a: { role: 'master', company_code: 'VM_COMP_A' },
+      vm_staff_hr_view: { role: 'staff', rank: '사원', company_code: 'VM_COMP_HR' },
+      vm_staff_hr_other: { role: 'staff', rank: '사원', company_code: 'VM_COMP_HR' },
     };
     for (const [uid, udata] of Object.entries(users)) {
       await db.collection('Users').doc(uid).set({ email: `${uid}@test.com`, ...udata });
@@ -84,6 +93,7 @@ beforeAll(async () => {
     await db.collection('Companies').doc('VM_COMP_D').collection('Budgets').doc('bgt_d').set({ title: 'D예산' });
     await db.collection('Companies').doc('VM_COMP_D').collection('Attendance').doc('att_d').set({ uid: 'vm_staff_d', name: 'D사원' });
     await db.collection('Companies').doc('VM_COMP_D').collection('LeaveRequests').doc('lr_d').set({ uid: 'vm_staff_d', name: 'D사원' });
+    await db.collection('Companies').doc('VM_COMP_HR').collection('LeaveRequests').doc('lr_hr').set({ uid: 'vm_staff_hr_other', name: 'HR대상' });
     await db.collection('Companies').doc('VM_COMP_ZERO').collection('finance_snapshots').doc('snap_zero').set({ m: '2026-08' });
     await db.collection('Companies').doc('VM_COMP_ARR').collection('TaxInvoices').doc('inv_arr').set({ title: 'ARR세금계산서' });
     await db.collection('Companies').doc('VM_COMP_A').collection('Items').doc('item_a').set({ company_code: 'VM_COMP_A', name: 'A품목' });
@@ -150,9 +160,14 @@ describe('viewMatrix & BUNDLE-C rules tests', () => {
     await assertFails(db.collection('Companies').doc('VM_COMP_D').collection('Attendance').doc('att_d').get());
   });
 
-  it('부장 결재권자 유지: 권한표 부장 canViewHR false 라도 타인 LeaveRequests 는 허용 (결재 대시보드 SDK 조회용)', async () => {
+  it('부장(권한표 인사 보기 false)은 타인 LeaveRequests 거부', async () => {
     const db = getDb('vm_chief_d');
-    await assertSucceeds(db.collection('Companies').doc('VM_COMP_D').collection('LeaveRequests').doc('lr_d').get());
+    await assertFails(db.collection('Companies').doc('VM_COMP_D').collection('LeaveRequests').doc('lr_d').get());
+  });
+
+  it('권한표 인사 보기 true 인 사원은 타인 LeaveRequests 허용', async () => {
+    const db = getDb('vm_staff_hr_view');
+    await assertSucceeds(db.collection('Companies').doc('VM_COMP_HR').collection('LeaveRequests').doc('lr_hr').get());
   });
 
   // 2. 판정 순서 테스트

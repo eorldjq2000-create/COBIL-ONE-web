@@ -7,6 +7,7 @@ import { ApprovalStep } from "./usePurchaseOrders";
 import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
 import { useSearchParams } from "next/navigation";
 import { useLocalizedRouter } from "@/hooks/useLocalizedRouter";
+import { useApiClient } from "@/lib/apiClient";
 import { DEMO_APPROVAL_DOCS } from "@/lib/demoData";
 import { ApprovalCategory, ApprovalDocItem } from "./approval-dashboard/types";
 import { fetchHybridApprovalDocs } from "./approval-dashboard/fetchApprovalData";
@@ -17,6 +18,7 @@ export type { ApprovalCategory, ApprovalDocItem };
 
 export function useApprovalDashboard() {
   const { appUser } = useAuth();
+  const apiFetch = useApiClient();
   const { isDemoMode } = useFeatureFlags();
   const [allDocs, setAllDocs] = useState<ApprovalDocItem[]>([]);
   const [demoDocs, setDemoDocs] = useState<ApprovalDocItem[]>(DEMO_APPROVAL_DOCS);
@@ -48,7 +50,7 @@ export function useApprovalDashboard() {
     if (!appUser?.company_code) return;
     setLoading(true);
     try {
-      const combined = await fetchHybridApprovalDocs(appUser.company_code, targetMonth);
+      const combined = await fetchHybridApprovalDocs(appUser.company_code, targetMonth, apiFetch);
       const securedDocs = filterSecuredDocs(combined, appUser);
       setAllDocs(securedDocs);
     } catch (e) {
@@ -57,7 +59,7 @@ export function useApprovalDashboard() {
     } finally {
       setLoading(false);
     }
-  }, [appUser, targetMonth]);
+  }, [appUser, targetMonth, apiFetch]);
 
   useEffect(() => {
     loadAll();

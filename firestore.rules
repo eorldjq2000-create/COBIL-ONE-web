@@ -598,11 +598,11 @@ service cloud.firestore {
            (getUserProfile() != null && getUserProfile().get('custom_permissions', {}).get('canViewAllPayroll', false) == true));
       }
 
-      // 휴가 신청 (본인 또는 결재권자/HR 관리자)
-      // 결재 대시보드가 회사 전체 대기 건을 SDK로 읽으므로 결재권자(부장 이상) 권한 유지
+      // 휴가 신청 (본인 또는 HR 관리자)
+      // 결재 대시보드는 /api/approval/docs 서버 조회
       match /LeaveRequests/{docId} {
         allow read: if isAuthenticated() && belongsToCompany(companyCode) &&
-          (resource.data.uid == request.auth.uid || isMaster() || isAdmin() || getPermissionLevel() >= 7 || canView(companyCode, 'canViewHR', 99, 'canViewAllPayroll', false));
+          (resource.data.uid == request.auth.uid || isMaster() || isAdmin() || canView(companyCode, 'canViewHR', 99, 'canViewAllPayroll', false));
       }
 
       // 인사평가 (같은 회사 소속 인증 사용자만 조회 가능)

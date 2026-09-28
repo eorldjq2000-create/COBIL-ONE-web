@@ -5,6 +5,7 @@ import { doc, getDoc, setDoc, collection, query, where, getDocs, limit } from "f
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
+import { useApiClient } from "@/lib/apiClient";
 import { fetchHybridApprovalDocs } from "@/hooks/approval-dashboard/fetchApprovalData";
 
 export interface DashboardWidgetVisibility {
@@ -33,6 +34,7 @@ export const DEFAULT_WIDGET_VISIBILITY: DashboardWidgetVisibility = {
 
 export function useCustomDashboardData() {
   const { appUser } = useAuth();
+  const apiFetch = useApiClient();
   const [isLoading, setIsLoading] = useState(true);
   const [visibleWidgets, setVisibleWidgets] = useState<DashboardWidgetVisibility>(DEFAULT_WIDGET_VISIBILITY);
   const [isSaving, setIsSaving] = useState(false);
@@ -98,7 +100,7 @@ export function useCustomDashboardData() {
         // 4. 결재 대기 문서 요약 조회 (로그인 사용자가 현재 결재 차례인 건수)
         try {
           const currentMonthStr = new Date().toISOString().slice(0, 7);
-          const docs = await fetchHybridApprovalDocs(compCode, currentMonthStr);
+          const docs = await fetchHybridApprovalDocs(compCode, currentMonthStr, apiFetch);
           const myTurnDocs = docs.filter(d => {
             if (d.status !== "PENDING") return false;
             const line = d.approval_line;
@@ -151,7 +153,7 @@ export function useCustomDashboardData() {
     };
 
     fetchWidgetSettingsAndSummaries();
-  }, [appUser?.uid, appUser?.company_code]);
+  }, [appUser?.uid, appUser?.company_code, apiFetch]);
 
   // 위젯 켜기/끄기 설정 영구 저장
   const updateWidgetVisibility = useCallback(async (newVisibility: DashboardWidgetVisibility) => {

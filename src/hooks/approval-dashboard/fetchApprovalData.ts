@@ -1,81 +1,40 @@
-import { collection, query, where, getDocs, Timestamp } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { Timestamp } from "firebase/firestore";
 import type { ApprovalDocItem } from "./types";
 
-export async function fetchHybridApprovalDocs(company_code: string, targetMonth: string): Promise<ApprovalDocItem[]> {
-  if (!db || !company_code) return [];
+export type ApiFetchFn = (url: string, options?: RequestInit) => Promise<Response>;
 
-  // 1. PENDING (진행 중) 문서 쿼리 - 언제 기안되었든 항상 실시간 노출
-  const pendingApprovalQuery = query(collection(db, "Companies", company_code, "Approvals"), where("status", "==", "PENDING"));
-  const pendingLeaveQuery = query(collection(db, "Companies", company_code, "LeaveRequests"), where("status", "==", "PENDING"));
+interface ApprovalDocsResponse {
+  docs?: Record<string, unknown>[];
+  error?: string;
+}
 
-  // 2. 과거/특정 월 문서 쿼리 - 선택한 targetMonth 에 속하는 모든 문서 (진행/완료/반려 등)
-  const startOfMonth = new Date(`${targetMonth}-01T00:00:00+09:00`);
-  const endOfMonth = new Date(startOfMonth.getFullYear(), startOfMonth.getMonth() + 1, 0, 23, 59, 59, 999);
-  
-  const monthApprovalQuery = query(
-    collection(db, "Companies", company_code, "Approvals"),
-    where("created_at", ">=", Timestamp.fromDate(startOfMonth)),
-    where("created_at", "<=", Timestamp.fromDate(endOfMonth))
-  );
-  const monthLeaveQuery = query(
-    collection(db, "Companies", company_code, "LeaveRequests"),
-    where("created_at", ">=", Timestamp.fromDate(startOfMonth)),
-    where("created_at", "<=", Timestamp.fromDate(endOfMonth))
-  );
+export async function fetchHybridApprovalDocs(
+  company_code: string,
+  targetMonth: string,
+  apiFetch: ApiFetchFn
+): Promise<ApprovalDocItem[]> {
+  if (!company_code || !apiFetch) return [];
 
-  // 하이브리드 읽기: 4개 쿼리 병렬 실행
-  const [pendAppSnap, pendLeaveSnap, monthAppSnap, monthLeaveSnap] = await Promise.all([
-    getDocs(pendingApprovalQuery),
-    getDocs(pendingLeaveQuery),
-    getDocs(monthApprovalQuery),
-    getDocs(monthLeaveQuery)
-  ]);
+  const res = await apiFetch(`/api/approval/docs?month=${encodeURIComponent(targetMonth)}`);
+  if (!res.ok) {
+    const errorData = (await res.json().catch(() => ({}))) as ApprovalDocsResponse;
+    throw new Error(errorData.error || `결재 문서 조회 실패 (${res.status})`);
+  }
 
-  // 중복 제거
-  const uniqueApprovals = new Map();
-  [...pendAppSnap.docs, ...monthAppSnap.docs].forEach(d => {
-    uniqueApprovals.set(d.id, d);
-  });
+  const data = (await res.json()) as ApprovalDocsResponse;
+  const rawDocs = Array.isArray(data?.docs) ? data.docs : [];
 
-  const uniqueLeaves = new Map();
-  [...pendLeaveSnap.docs, ...monthLeaveSnap.docs].forEach(d => {
-    uniqueLeaves.set(d.id, d);
-  });
-
-  const approvals: ApprovalDocItem[] = Array.from(uniqueApprovals.values()).map(d => ({
-    id: d.id,
-    _originalCollection: "Approvals",
-    ...d.data()
-  }));
-
-  const leaves = Array.from(uniqueLeaves.values()).map(d => {
-    const data = d.data();
+  return rawDocs.map((doc) => {
+    let created_at = doc.created_at;
+    if (typeof created_at === "number") {
+      created_at = Timestamp.fromMillis(created_at);
+    } else if (typeof created_at === "string") {
+      const parsed = Date.parse(created_at);
+      created_at = Timestamp.fromMillis(isNaN(parsed) ? 0 : parsed);
+    }
     return {
-      id: d.id,
-      _originalCollection: "LeaveRequests",
-      doc_type: "휴가신청서",
-      title: `${data.employee_name} 휴가 신청 (${data.type})`,
-      requester_uid: data.uid,
-      requester_name: data.employee_name,
-      approver_name: data.approver_name || "대표",
-      approval_line: data.approval_line || [],
-      current_step_index: data.current_step_index || 0,
-      pending_since: data.pending_since,
-      branch: data.branch,
-      amount: null,
-      content: `기간: ${data.start_date} ~ ${data.end_date}\n사유: ${data.reason}`,
-      status: data.status,
-      created_at: data.created_at,
-      comments: data.comments || [],
-      leave_type: data.type,
-      start_date: data.start_date,
-      end_date: data.end_date,
-      reason: data.reason
+      ...(doc as unknown as ApprovalDocItem),
+      created_at: created_at as Timestamp,
     };
   });
-
-  const combined = [...approvals, ...leaves];
-  combined.sort((a, b) => (b.created_at?.toMillis?.() || 0) - (a.created_at?.toMillis?.() || 0));
-  return combined;
 }
