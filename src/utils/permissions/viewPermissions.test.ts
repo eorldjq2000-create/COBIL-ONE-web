@@ -118,6 +118,27 @@ const testCases: TestCase[] = [
     key: 'canViewSales',
     expected: false,
   },
+  {
+    name: '권한표 사원 canViewSales false + 개인 canWriteSales true → true',
+    user: { role: 'staff', rank: '사원', custom_permissions: { canWriteSales: true } },
+    matrix: { 사원: { canViewSales: false } },
+    key: 'canViewSales',
+    expected: true,
+  },
+  {
+    name: '권한표 사원 canViewHR false + 개인 canViewAllPayroll true → true',
+    user: { role: 'staff', rank: '사원', custom_permissions: { canViewAllPayroll: true } },
+    matrix: { 사원: { canViewHR: false } },
+    key: 'canViewHR',
+    expected: true,
+  },
+  {
+    name: '권한표 canViewSales false + 개인 canWriteSales false → false',
+    user: { role: 'staff', rank: '사원', custom_permissions: { canWriteSales: false } },
+    matrix: { 사원: { canViewSales: false } },
+    key: 'canViewSales',
+    expected: false,
+  },
 ];
 
 describe('viewPermissions core tests', () => {

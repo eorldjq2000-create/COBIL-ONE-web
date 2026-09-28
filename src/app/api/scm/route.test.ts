@@ -145,4 +145,29 @@ describe('POST /api/scm - PROCESS_RETURN permission guard', () => {
     expect(json.error).toContain('Insufficient SCM privileges');
     expect(mocks.handleScmAction).not.toHaveBeenCalled();
   });
+
+  it('SCM 보기 명시 차단(canViewLogistics false) + 재무 쓰기 보유자(canWriteFinance true)의 CFO_RESOLVE_AUDIT가 입구에서 막히지 않고 통과', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      status: 200,
+      uid: 'cfo-user-1',
+      userData: {
+        company_code: 'COMP_A',
+        role: 'staff',
+        custom_permissions: { canViewLogistics: false, canWriteFinance: true },
+      },
+    });
+    mocks.checkWritePermission.mockResolvedValue(true);
+    mocks.handleScmAction.mockResolvedValue(
+      new Response(JSON.stringify({ success: true }), { status: 200 })
+    );
+
+    const req = makePostReq({
+      action: 'CFO_RESOLVE_AUDIT',
+      payload: { draftId: 'draft-1' },
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+    expect(mocks.handleScmAction).toHaveBeenCalled();
+  });
 });

@@ -187,4 +187,13 @@ describe('handleAuditInventory', () => {
     expect(draft).toBeDefined();
     expect(draft.items[0].system_qty).toBe(10);
   });
+
+  it('quantity 문자열 "5" → 장부 5', async () => {
+    docStore.set('Items/item-1', { quantity: "5", price: 10000 });
+    await handleAuditInventory(
+      createAuditContext([{ item_id: 'item-1', system_qty: 0, physical_qty: 5 }])
+    );
+    const draft = docStore.get('InventoryAuditDrafts/mock-draft-1');
+    expect(draft.items[0].system_qty).toBe(5);
+  });
 });

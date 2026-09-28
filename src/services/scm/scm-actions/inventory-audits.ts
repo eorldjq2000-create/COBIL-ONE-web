@@ -46,9 +46,8 @@ export async function handleAuditInventory(context: ScmActionContext) {
       const it = items[i];
       const itemSnap = itemSnaps[i];
       const itemData = itemSnap.data();
-      const serverQty = typeof itemData?.quantity === 'number' && Number.isFinite(itemData.quantity)
-        ? itemData.quantity
-        : 0;
+      const rawQty = Number(itemData?.quantity);
+      const serverQty = Number.isFinite(rawQty) ? rawQty : 0;
       const unitCost = typeof itemData?.price === 'number' && Number.isFinite(itemData.price)
         ? itemData.price
         : 0;

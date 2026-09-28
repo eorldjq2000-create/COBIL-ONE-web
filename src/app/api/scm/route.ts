@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
     // Backend Double RBAC Guard: 창고(기본 모듈) 작업은 입구 차단 예외
     const userRole = userData.role || "staff";
     const permissions = (userData.custom_permissions || {}) as UserPermissions;
-    const isWarehouseAction = action === 'AUDIT_INVENTORY' || action === 'PROCESS_RETURN' || action === 'INBOUND_CHECK';
+    const isWarehouseAction = action === 'AUDIT_INVENTORY' || action === 'PROCESS_RETURN' || action === 'INBOUND_CHECK' || action === 'CFO_RESOLVE_AUDIT';
 
     if (!isWarehouseAction && userRole !== "admin" && userRole !== "master" && (permissions.canViewLogistics === false || permissions.canViewOrders === false)) {
       return NextResponse.json({ error: "Access Denied: Insufficient SCM privileges." }, { status: 403 });

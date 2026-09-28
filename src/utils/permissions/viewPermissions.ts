@@ -53,6 +53,7 @@ export function rankLevelOf(p: any): number {
   return 1;
 }
 
+// [보기 권한 판정] 정본: firestore.rules 및 tests/rules/viewMatrix.rules.test.ts 와 일치 필수
 export function resolveViewPermission(
   p: any,
   matrix: RankPermissionMatrix | null | undefined,
@@ -69,6 +70,15 @@ export function resolveViewPermission(
     }
   }
 
+  const def = VIEW_DEFAULTS[key];
+
+  // 1. 개인 짝 권한이 true 면 허용 (권한표의 보기 false 보다 앞섬)
+  const pairKey = def.pairWriteKey ?? def.pairIndividualKey;
+  if (pairKey && custom && typeof custom === 'object' && custom[pairKey] === true) {
+    return true;
+  }
+
+  // 2. 권한표 행 룩업
   let matrixRank = '사원';
   if (typeof p.rank === 'string' && p.rank.trim() !== '') {
     const trimmed = p.rank.trim();
@@ -77,35 +87,24 @@ export function resolveViewPermission(
     }
   }
 
-  if (matrix && typeof matrix === 'object' && Object.prototype.hasOwnProperty.call(matrix, matrixRank)) {
-    const row = (matrix as any)[matrixRank];
-    if (row && typeof row === 'object' && typeof row[key] === 'boolean') {
-      return row[key];
-    }
+  const matrixRow = (matrix && typeof matrix === 'object' && Object.prototype.hasOwnProperty.call(matrix, matrixRank))
+    ? (matrix as any)[matrixRank]
+    : null;
+
+  if (matrixRow && typeof matrixRow === 'object' && typeof matrixRow[key] === 'boolean') {
+    return matrixRow[key];
   }
 
-  const def = VIEW_DEFAULTS[key];
+  // 3. 권한표 짝 (pairWriteKey 이고 개인 custom[pair] 가 bool 이 아닐 때만)
   if (def.pairWriteKey) {
-    const hasCustomWrite = custom && typeof custom === 'object' && typeof custom[def.pairWriteKey] === 'boolean';
-    if (hasCustomWrite) {
-      if (custom[def.pairWriteKey] === true) {
+    const hasCustomPairBool = custom && typeof custom === 'object' && typeof custom[def.pairWriteKey] === 'boolean';
+    if (!hasCustomPairBool) {
+      if (matrixRow && typeof matrixRow === 'object' && matrixRow[def.pairWriteKey] === true) {
         return true;
       }
-    } else {
-      if (matrix && typeof matrix === 'object' && Object.prototype.hasOwnProperty.call(matrix, matrixRank)) {
-        const row = (matrix as any)[matrixRank];
-        if (row && typeof row === 'object' && row[def.pairWriteKey] === true) {
-          return true;
-        }
-      }
     }
   }
 
-  if (def.pairIndividualKey) {
-    if (custom && typeof custom === 'object' && custom[def.pairIndividualKey] === true) {
-      return true;
-    }
-  }
-
+  // 4. 직급 기본값
   return rankLevelOf(p) >= def.minLevel;
 }
