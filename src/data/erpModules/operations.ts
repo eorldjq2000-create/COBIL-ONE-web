@@ -16,7 +16,8 @@ export function getOperationModules(t: any, hasModule: (id: string) => boolean):
           items: [
             { key: "dashboard", href: "/warehouse", label: t('sub.warehouse.dashboard') },
             { key: "listsMaster", href: "/warehouse/lists/master", label: t('sub.warehouse.listsMaster') || t('wh.listsMaster') || '전체 재고 목록' },
-            { key: "shorts", href: "/warehouse/shorts", label: t('sub.warehouse.shorts') || t('wh.shorts') || '재고 부족 리포트' }
+            { key: "shorts", href: "/warehouse/shorts", label: t('sub.warehouse.shorts') || t('wh.shorts') || '재고 부족 리포트' },
+            { key: "inventory-audit", href: "/orders/inventory-audit", label: t('sub.scm.audit') }
           ]
         },
         {
@@ -61,7 +62,6 @@ export function getOperationModules(t: any, hasModule: (id: string) => boolean):
           key: "scm-group-3",
           label: t('group.scm.quality') || "재고 & 품질/무역",
           items: [
-            { key: "inventory-audit", href: "/orders/inventory-audit", label: t('sub.scm.audit') },
             { key: "returns", href: "/orders/returns", label: t('sub.scm.returns') },
             { key: "quality-claims", href: "/orders/quality-claims", label: t('sub.scm.claims') || '품질 하자 클레임' },
             { key: "trade", href: "/scm?tab=trade", label: t('widget.trade.title') || '무역 / L/C 신용장' }

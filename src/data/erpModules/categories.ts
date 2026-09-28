@@ -74,7 +74,7 @@ export const RAW_CATEGORIES: RawCategory[] = [
       ['warehouse', 'dashboard'],
       ['warehouse', 'listsMaster'],
       ['warehouse', 'shorts'],
-      ['scm', 'inventory-audit']
+      ['warehouse', 'inventory-audit']
     ]],
     ['operations', 'catgroup.operations', '입출고', [
       ['warehouse', 'transactions'],

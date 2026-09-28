@@ -1,6 +1,6 @@
 import type { UserPermissions } from "@/contexts/AuthContext";
 import { RankType, RankWeight } from "@/constants/rankWeight";
-import { buildMatrixFromThreshold, STRICT_OPT_IN_KEYS } from "./clientPermissions";
+import { resolveCompanyMatrix, STRICT_OPT_IN_KEYS } from "./clientPermissions";
 import { isViewKey, resolveViewPermission, type ViewKey } from "./viewPermissions";
 import {
   WRITE_PERMISSION_KEYS,
@@ -65,21 +65,8 @@ export async function fetchPermissionContext(
 
   if (companyDoc.exists) {
     const companyData = companyDoc.data()!;
-    matrix = companyData.rankPermissionMatrix || null;
-    if (!matrix) {
-      isLegacyFallback = true;
-      let threshold = companyData.permissionSettings?.defaultWriteRankLevel;
-      if (!threshold) {
-        threshold = 40;
-      }
-      if (threshold <= 8) {
-        const legacyToRankWeight: Record<number, number> = {
-          1: 10, 2: 20, 3: 30, 4: 40, 5: 50, 6: 70, 7: 80, 8: 90
-        };
-        threshold = legacyToRankWeight[threshold] ?? 40;
-      }
-      matrix = buildMatrixFromThreshold(threshold);
-    }
+    isLegacyFallback = !companyData.rankPermissionMatrix || typeof companyData.rankPermissionMatrix !== 'object';
+    matrix = resolveCompanyMatrix(companyData);
   }
 
   return { userData, deptAllowedModules, matrix, isLegacyFallback };
@@ -188,9 +175,8 @@ export async function checkViewPermission(
   try {
     context = await fetchPermissionContext(uid, company_code, adminDb);
   } catch {
-    context = { userData: preloadedUserData ?? null, deptAllowedModules: null, matrix: null, isLegacyFallback: false };
+    return false;
   }
-  if (!context.userData && preloadedUserData) context = { ...context, userData: preloadedUserData };
   return evaluateEffectivePermission(context, key).allowed;
 }
 

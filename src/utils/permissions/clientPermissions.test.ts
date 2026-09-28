@@ -3,7 +3,8 @@ import {
   buildMatrixFromThreshold,
   hasPermission,
   isPermissionChecked,
-  migrateCustomPermissions
+  migrateCustomPermissions,
+  resolveCompanyMatrix
 } from './clientPermissions';
 import type { AppUser, UserPermissions } from '@/contexts/AuthContext';
 
@@ -67,6 +68,34 @@ describe('utils/permissions/clientPermissions', () => {
     expect(hasPermission(undefined, 'canWriteFinance')).toBe(false);
   });
 
+  describe('resolveCompanyMatrix', () => {
+    it('companyData 없음 -> null 반환', () => {
+      expect(resolveCompanyMatrix(null)).toBeNull();
+      expect(resolveCompanyMatrix(undefined)).toBeNull();
+    });
+
+    it('rankPermissionMatrix 객체 존재 -> 그대로 반환', () => {
+      const existingMatrix: any = { 사원: { canWriteFinance: true } };
+      expect(resolveCompanyMatrix({ rankPermissionMatrix: existingMatrix })).toBe(existingMatrix);
+    });
+
+    it('임계값 40 (RankWeight 스케일 과장) -> 과장 이상 true 합성', () => {
+      const matrix = resolveCompanyMatrix({ permissionSettings: { defaultWriteRankLevel: 40 } });
+      expect(matrix).not.toBeNull();
+      expect(matrix!['과장']?.canWriteFinance).toBe(true);
+      expect(matrix!['대리']?.canWriteFinance).toBe(false);
+      expect(matrix!['사원']?.canWriteFinance).toBe(false);
+    });
+
+    it('옛 척도 4 (레거시 스케일 4 -> RankWeight 40) -> 과장 이상 true 합성', () => {
+      const matrix = resolveCompanyMatrix({ permissionSettings: { defaultWriteRankLevel: 4 } });
+      expect(matrix).not.toBeNull();
+      expect(matrix!['과장']?.canWriteFinance).toBe(true);
+      expect(matrix!['대리']?.canWriteFinance).toBe(false);
+      expect(matrix!['사원']?.canWriteFinance).toBe(false);
+    });
+  });
+
   describe('isPermissionChecked & default permissions parity', () => {
     it('canViewHR true -> check', () => {
       expect(isPermissionChecked({ canViewHR: true }, 'canViewHR')).toBe(true);
@@ -99,12 +128,16 @@ describe('utils/permissions/clientPermissions', () => {
         expect(checkedResult).toBe(hasPermResult);
       }
 
-      // View 계열은 기본값 true
-      expect(isPermissionChecked({}, 'canViewHR')).toBe(true);
-      expect(isPermissionChecked({}, 'canViewFinance')).toBe(true);
-      expect(isPermissionChecked({}, 'canViewSales')).toBe(true);
-      expect(isPermissionChecked({}, 'canViewProduction')).toBe(true);
-      expect(isPermissionChecked({}, 'canViewLogistics')).toBe(true);
+      // ViewKey 미설정 시 false (직급 기준이므로 체크박스는 켜지지 않음)
+      expect(isPermissionChecked({}, 'canViewHR')).toBe(false);
+      expect(isPermissionChecked({}, 'canViewFinance')).toBe(false);
+      expect(isPermissionChecked({}, 'canViewSales')).toBe(false);
+      expect(isPermissionChecked({}, 'canViewProduction')).toBe(false);
+      expect(isPermissionChecked({}, 'canViewLogistics')).toBe(false);
+      expect(isPermissionChecked({}, 'canViewWarehouse')).toBe(false);
+      expect(isPermissionChecked({}, 'canViewApproval')).toBe(false);
+
+      // 그 밖 View 계열은 기본값 true
       expect(isPermissionChecked({}, 'canViewCollaboration')).toBe(true);
 
       // 민감/특수 관리 권한은 기본값 false

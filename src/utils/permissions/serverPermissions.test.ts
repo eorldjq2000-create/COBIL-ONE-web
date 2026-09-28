@@ -1,5 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
-import { evaluateEffectivePermission, fetchPermissionContext } from './serverPermissions';
+import {
+  checkViewPermission,
+  evaluateEffectivePermission,
+  fetchPermissionContext
+} from './serverPermissions';
 import type { PermissionContext } from './types';
 
 describe('serverPermissions', () => {
@@ -169,6 +173,20 @@ describe('serverPermissions', () => {
       const ctx = await fetchPermissionContext('user1', 'COMP1', mockAdminDb);
       expect(ctx.isLegacyFallback).toBe(true);
       expect(ctx.matrix).not.toBeNull();
+    });
+  });
+
+  describe('checkViewPermission', () => {
+    it('다른 회사 소속(컨텍스트 userData null)이면 preloadedUserData가 있어도 false 반환', async () => {
+      const mockUserDoc = { exists: true, data: () => ({ company_code: 'COMP_OTHER' }) };
+      const mockAdminDb: any = {
+        collection: (coll: string) => ({
+          doc: () => ({ get: vi.fn().mockResolvedValue(coll === 'Users' ? mockUserDoc : { exists: false }) }),
+        }),
+      };
+      const preloaded = { role: 'staff', rank: '과장', custom_permissions: { canViewSales: true } };
+      const res = await checkViewPermission('u1', 'COMP_TARGET', 'canViewSales', mockAdminDb, preloaded);
+      expect(res).toBe(false);
     });
   });
 });

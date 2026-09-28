@@ -24,6 +24,27 @@ export function buildMatrixFromThreshold(threshold: number): RankPermissionMatri
   return matrix;
 }
 
+/**
+ * 회사 데이터에서 rankPermissionMatrix를 추출하거나 기본 임계값으로부터 합성한다.
+ */
+export function resolveCompanyMatrix(companyData: any): RankPermissionMatrix | null {
+  if (!companyData || typeof companyData !== 'object') return null;
+  if (companyData.rankPermissionMatrix && typeof companyData.rankPermissionMatrix === 'object') {
+    return companyData.rankPermissionMatrix;
+  }
+  let threshold = companyData.permissionSettings?.defaultWriteRankLevel;
+  if (!threshold) {
+    threshold = 40;
+  }
+  if (threshold <= 8) {
+    const legacyToRankWeight: Record<number, number> = {
+      1: 10, 2: 20, 3: 30, 4: 40, 5: 50, 6: 70, 7: 80, 8: 90
+    };
+    threshold = legacyToRankWeight[threshold] ?? 40;
+  }
+  return buildMatrixFromThreshold(threshold);
+}
+
 export const STRICT_OPT_IN_KEYS = new Set<string>([
   'canManageEmployeeId',
   'canViewAllPayroll',
@@ -98,12 +119,17 @@ export function hasPermission(
 
 /**
  * 직원 상세권한 모달 등에서 체크박스 표시(checked) 상태를 판정하는 순수 함수.
- * clientPermissions.ts의 hasPermission() 판정(일반 직원 기준)과 동일한 결과를 반환한다.
+ * ViewKey는 custom[key] === true 일 때만 true (미설정 시 직급 기준 판정).
+ * STRICT_OPT_IN_KEYS는 custom[key] === true 일 때만 true.
+ * 그 밖 키는 custom[key] !== false (기본 허용).
  */
 export function isPermissionChecked(
   customPermissions: Record<string, any> | null | undefined,
   permissionKey: string
 ): boolean {
+  if (isViewKey(permissionKey)) {
+    return customPermissions?.[permissionKey] === true;
+  }
   if (STRICT_OPT_IN_KEYS.has(permissionKey)) {
     return customPermissions?.[permissionKey] === true;
   }

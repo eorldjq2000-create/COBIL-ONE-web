@@ -86,13 +86,17 @@ export function resolveViewPermission(
 
   const def = VIEW_DEFAULTS[key];
   if (def.pairWriteKey) {
-    if (custom && typeof custom === 'object' && typeof custom[def.pairWriteKey] === 'boolean') {
-      return custom[def.pairWriteKey];
-    }
-    if (matrix && typeof matrix === 'object' && Object.prototype.hasOwnProperty.call(matrix, matrixRank)) {
-      const row = (matrix as any)[matrixRank];
-      if (row && typeof row === 'object' && row[def.pairWriteKey] === true) {
+    const hasCustomWrite = custom && typeof custom === 'object' && typeof custom[def.pairWriteKey] === 'boolean';
+    if (hasCustomWrite) {
+      if (custom[def.pairWriteKey] === true) {
         return true;
+      }
+    } else {
+      if (matrix && typeof matrix === 'object' && Object.prototype.hasOwnProperty.call(matrix, matrixRank)) {
+        const row = (matrix as any)[matrixRank];
+        if (row && typeof row === 'object' && row[def.pairWriteKey] === true) {
+          return true;
+        }
       }
     }
   }

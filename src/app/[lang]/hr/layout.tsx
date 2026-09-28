@@ -1,9 +1,9 @@
-import RoleGuard from "@/components/common/RoleGuard";
+import HrLayoutGate from "./HrLayoutGate";
 
 export default function HRLayout({ children }: { children: React.ReactNode }) {
   return (
-    <RoleGuard requiredPermission="canViewHR">
+    <HrLayoutGate>
       {children}
-    </RoleGuard>
+    </HrLayoutGate>
   );
 }

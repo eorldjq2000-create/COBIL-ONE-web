@@ -177,4 +177,23 @@ describe('categories and menuAccess', () => {
     expect(newItemAccess.hidden).toBe(false)
     expect(newItemAccess.lock).toBe('role')
   })
+
+  it('SCM 모듈이 미구매(enabled false)·canViewLogistics 없는 사원도 재고 실사는 잠기지 않는다(창고 모듈 기준)', () => {
+    const categories = getErpCategories(dummyT, (id: string) => id !== 'scm')
+    const allItems = categories.flatMap(c => (c.groups || []).flatMap(g => g.items))
+    const audit = allItems.find(i => i.key === 'inventory-audit')
+    expect(audit?.sources).toEqual([{ module: 'warehouse', itemKey: 'inventory-audit' }])
+
+    const modulesByKey: any = {
+      warehouse: { key: 'warehouse', label: '창고', enabled: true, permissionKey: 'canViewWarehouse' },
+      scm: { key: 'scm', label: 'SCM', enabled: false, permissionKey: 'canViewLogistics' }
+    }
+    const access = resolveItemAccess(audit!, {
+      modulesByKey, globalMenus: {}, appUser: { role: 'staff' },
+      hasPermission: (_u: any, p: string) => p === 'canViewWarehouse'
+    })
+    expect(access.hidden).toBe(false)
+    expect(access.lock).toBeNull()
+  })
 })
+

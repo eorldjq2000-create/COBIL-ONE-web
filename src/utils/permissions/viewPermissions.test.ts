@@ -6,7 +6,7 @@ import {
   type ViewKey
 } from './viewPermissions';
 import { evaluateEffectivePermission } from './serverPermissions';
-import { hasPermission } from './clientPermissions';
+import { hasPermission, resolveCompanyMatrix } from './clientPermissions';
 import type { RankPermissionMatrix } from './types';
 
 interface TestCase {
@@ -85,6 +85,39 @@ const testCases: TestCase[] = [
   { name: '권한표 행이 객체가 아님 → 무시', user: { role: 'staff', rank: '사원' }, matrix: { 사원: 'invalid' as any }, key: 'canViewSales', expected: false },
   { name: 'custom null → 무시', user: { role: 'staff', rank: '사원', custom_permissions: null }, key: 'canViewWarehouse', expected: true },
   { name: '저장된 permission_level 80 사원 → rankLevelOf 1 기반 거부', user: { role: 'staff', rank: '사원', permission_level: 80 }, key: 'canViewSales', expected: false },
+  {
+    name: '사원 개인 canManageWarehouse false → canViewWarehouse true',
+    user: { role: 'staff', rank: '사원', custom_permissions: { canManageWarehouse: false } },
+    key: 'canViewWarehouse',
+    expected: true,
+  },
+  {
+    name: '대표 직급(role staff) 개인 canWriteSales false → canViewSales true(직급 99)',
+    user: { role: 'staff', rank: '대표', custom_permissions: { canWriteSales: false } },
+    key: 'canViewSales',
+    expected: true,
+  },
+  {
+    name: '개인 canWriteFinance false + 권한표 canWriteFinance true → canViewFinance false 가 아니라 직급 기본값(사원이면 false)',
+    user: { role: 'staff', rank: '사원', custom_permissions: { canWriteFinance: false } },
+    matrix: { 사원: { canWriteFinance: true } },
+    key: 'canViewFinance',
+    expected: false,
+  },
+  {
+    name: '권한표 없는 레거시 회사(defaultWriteRankLevel 4) 과장 → resolveCompanyMatrix 로 합성한 권한표로 화면·서버 둘 다 canViewSales true',
+    user: { role: 'staff', rank: '과장' },
+    matrix: resolveCompanyMatrix({ permissionSettings: { defaultWriteRankLevel: 4 } }),
+    key: 'canViewSales',
+    expected: true,
+  },
+  {
+    name: '권한표 없는 레거시 회사(defaultWriteRankLevel 4) 사원 → 둘 다 false',
+    user: { role: 'staff', rank: '사원' },
+    matrix: resolveCompanyMatrix({ permissionSettings: { defaultWriteRankLevel: 4 } }),
+    key: 'canViewSales',
+    expected: false,
+  },
 ];
 
 describe('viewPermissions core tests', () => {

@@ -1,5 +1,6 @@
 import { User } from "firebase/auth";
 import { AppUser } from "./types";
+import { resolveCompanyMatrix } from "@/utils/permissions/clientPermissions";
 
 /**
  * Builds standard AppUser object for admin users.
@@ -123,7 +124,7 @@ export function buildAppUserFromData(
       custom_permissions: merged.custom_permissions || null,
       companyDefaultWriteRank:
         companyDataCache?.permissionSettings?.defaultWriteRankLevel ?? 4,
-      rankPermissionMatrix: companyDataCache?.rankPermissionMatrix ?? null,
+      rankPermissionMatrix: resolveCompanyMatrix(companyDataCache),
       mfa_enabled: merged.mfa_enabled === true,
       mfa_enrolled_at: merged.mfa_enrolled_at || null,
     };

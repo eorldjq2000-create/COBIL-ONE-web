@@ -5559,5 +5559,7 @@
   "catitem.bi": "Enterprise BI",
   "catitem.viewer": "Field Monitor",
   "catitem.assets": "Corporate Assets",
-  "비워 두면 지급일 기준 법정 요율이 자동 적용됩니다.": "If left blank, statutory rates based on the payment date are automatically applied."
+  "비워 두면 지급일 기준 법정 요율이 자동 적용됩니다.": "If left blank, statutory rates based on the payment date are automatically applied.",
+  "허용": "Allow",
+  "직급 기준": "By Rank"
 }
