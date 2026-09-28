@@ -1,5 +1,6 @@
 import { guardStaffMutation, GuardResult } from "@/utils/permissions/staffMutationGuard";
 import type { RankPermissionMatrix } from "@/utils/permissions/types";
+import { resolveCompanyMatrix } from "@/utils/permissions/clientPermissions";
 
 export interface StaffGuardCaller {
   uid: string;
@@ -20,7 +21,7 @@ export async function runStaffGuard(
   let rankPermissionMatrix: RankPermissionMatrix | null = null;
   const compDoc = await adminDb.collection("Companies").doc(company_code).get();
   if (compDoc.exists) {
-    rankPermissionMatrix = compDoc.data()?.rankPermissionMatrix ?? null;
+    rankPermissionMatrix = resolveCompanyMatrix(compDoc.data());
   }
 
   return guardStaffMutation({

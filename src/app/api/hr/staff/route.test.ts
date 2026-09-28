@@ -20,7 +20,7 @@ describe('/api/hr/staff route tests', () => {
   const company_code = 'COMP-A';
   beforeEach(() => { vi.clearAllMocks(); });
 
-  const setupMockDb = (targetUserData: any, callerUserData: any, companyMatrix: any = null) => {
+  const setupMockDb = (targetUserData: any, callerUserData: any, companyMatrix: any = null, companyExtra: any = {}) => {
     const batchUpdateMock = vi.fn();
     const batchCommitMock = vi.fn().mockResolvedValue(undefined);
     let currentTargetData = { ...targetUserData };
@@ -48,7 +48,7 @@ describe('/api/hr/staff route tests', () => {
         if (colName === 'Companies') {
           return {
             doc: vi.fn(() => ({
-              get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ rankPermissionMatrix: companyMatrix }) }),
+              get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ rankPermissionMatrix: companyMatrix, ...companyExtra }) }),
               collection: vi.fn((subCol: string) => subCol === 'AuditTrailLogs'
                 ? { doc: vi.fn(() => ({ set: vi.fn().mockResolvedValue(undefined) })) }
                 : { where: vi.fn().mockReturnThis(), get: vi.fn().mockResolvedValue({ forEach: vi.fn() }) }),
@@ -175,22 +175,23 @@ describe('/api/hr/staff route tests', () => {
     expect(batchCommitMock).toHaveBeenCalledTimes(0);
   });
 
-  it('10. 가드가 회사 권한표를 읽어 넘기는지 확인 (권한표 보유 시 canWriteFinance 200, 미보유 시 403)', async () => {
+  it('10. 가드가 회사 권한표·합성 기준을 읽어 넘기는지 확인 (권한표 보유 200, 쓰기 기준 미달(90) 403, 기준 미설정 시 기본 40으로 200)', async () => {
     const callerUser = { uid: 'mgr-1', company_code, role: 'staff', rank: '부장', custom_permissions: { canViewHR: true }, branch: '본사' };
     mocks.verifyUser.mockResolvedValue({ uid: 'mgr-1', userData: callerUser, status: 200 });
+    const postReq = (updates: any) => new NextRequest('http://localhost:3000/api/hr/staff', { method: 'POST', body: JSON.stringify({ targetUid: 'target-uid-1', updates }) });
 
-    const matrix = { 부장: { canWriteFinance: true } };
-    const { batchCommitMock: c1 } = setupMockDb({ company_code, branch: '본사', rank: '사원' }, callerUser, matrix);
-    const r1 = new NextRequest('http://localhost:3000/api/hr/staff', { method: 'POST', body: JSON.stringify({ targetUid: 'target-uid-1', updates: { custom_permissions: { canWriteFinance: true } } }) });
-    const res1 = await POST(r1);
-    expect(res1.status).toBe(200);
-    expect(c1).toHaveBeenCalledTimes(1);
+    const { batchCommitMock: c1 } = setupMockDb({ company_code, branch: '본사', rank: '사원' }, callerUser, { 부장: { canWriteFinance: true } });
+    const res1 = await POST(postReq({ custom_permissions: { canWriteFinance: true } }));
+    expect(res1.status).toBe(200); expect(c1).toHaveBeenCalledTimes(1);
 
-    const { batchCommitMock: c2 } = setupMockDb({ company_code, branch: '본사', rank: '사원' }, callerUser, null);
-    const r2 = new NextRequest('http://localhost:3000/api/hr/staff', { method: 'POST', body: JSON.stringify({ targetUid: 'target-uid-1', updates: { custom_permissions: { canWriteFinance: true } } }) });
-    const res2 = await POST(r2);
+    const { batchCommitMock: c2 } = setupMockDb({ company_code, branch: '본사', rank: '사원' }, callerUser, null, { permissionSettings: { defaultWriteRankLevel: 90 } });
+    const res2 = await POST(postReq({ custom_permissions: { canWriteFinance: true } }));
     expect(res2.status).toBe(403);
     expect((await res2.json()).error).toBe('본인에게 없는 권한은 부여할 수 없습니다.');
     expect(c2).toHaveBeenCalledTimes(0);
+
+    const { batchCommitMock: c3 } = setupMockDb({ company_code, branch: '본사', rank: '사원' }, callerUser, null);
+    const res3 = await POST(postReq({ custom_permissions: { canWriteFinance: true } }));
+    expect(res3.status).toBe(200); expect(c3).toHaveBeenCalledTimes(1);
   });
 });

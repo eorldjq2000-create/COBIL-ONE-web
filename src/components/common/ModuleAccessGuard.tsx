@@ -57,16 +57,21 @@ export default function ModuleAccessGuard({ children }: { children: React.ReactN
     if (isSubMenuOff('warehouse', '/warehouse', 'transfer')) isBlocked = true;
     if (isSubMenuOff('warehouse', '/warehouse', 'clients')) isBlocked = true;
   }
+  if (pathname.startsWith('/orders/inventory-audit')) {
+    if (globalMenus['warehouse'] === false || globalMenus['warehouse_inventory-audit'] === false) {
+      isBlocked = true;
+    }
+  }
 
   // SCM/물류 (scm)
-  if (isModuleOff('scm', '/scm') || isModuleOff('scm', '/orders')) isBlocked = true;
-  else if (pathname.startsWith('/scm') || pathname.startsWith('/orders')) {
+  const isInventoryAudit = pathname.startsWith('/orders/inventory-audit');
+  if (!isInventoryAudit && (isModuleOff('scm', '/scm') || isModuleOff('scm', '/orders'))) isBlocked = true;
+  else if (pathname.startsWith('/scm') || (pathname.startsWith('/orders') && !isInventoryAudit)) {
     if (isSubMenuOff('scm', '/scm', 'dashboard')) isBlocked = true;
     if (pathname.startsWith('/orders/estimates') && globalMenus['scm_estimates'] === false) isBlocked = true;
     if (pathname.startsWith('/orders/inbound') && globalMenus['scm_inbound'] === false) isBlocked = true;
     if (pathname.startsWith('/orders/shipments') && globalMenus['scm_shipments'] === false) isBlocked = true;
     if (pathname.startsWith('/orders/returns') && globalMenus['scm_returns'] === false) isBlocked = true;
-    if (pathname.startsWith('/orders/inventory-audit') && globalMenus['scm_inventory-audit'] === false) isBlocked = true;
     if (pathname.startsWith('/orders/quality-claims') && globalMenus['scm_quality-claims'] === false) isBlocked = true;
   }
 

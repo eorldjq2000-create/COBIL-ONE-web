@@ -1,45 +1,54 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { handleCfoResolveAudit } from './inventory-audits';
+import { handleCfoResolveAudit, handleAuditInventory } from './inventory-audits';
 
-describe('handleCfoResolveAudit', () => {
-  let docStore: Map<string, any>;
-  let writes: Array<{ ref: any; data: any }>;
-  let companyRef: any;
-  let adminDb: any;
+let docStore: Map<string, any>;
+let writes: Array<{ ref: any; data: any }>;
+let companyRef: any;
+let adminDb: any;
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    docStore = new Map();
-    writes = [];
+beforeEach(() => {
+  vi.clearAllMocks();
+  docStore = new Map();
+  writes = [];
 
-    companyRef = {
-      collection: (colName: string) => ({
-        doc: (docId: string) => ({
-          id: docId,
-          path: `${colName}/${docId}`,
+  companyRef = {
+    collection: (colName: string) => ({
+      doc: (docId?: string) => {
+        const id = docId || 'mock-draft-1';
+        return {
+          id,
+          path: `${colName}/${id}`,
           get: vi.fn(async () => {
-            const path = `${colName}/${docId}`;
+            const path = `${colName}/${id}`;
             const data = docStore.get(path);
             return { exists: data !== undefined, data: () => data };
           }),
-        }),
-      }),
-    };
-
-    adminDb = {
-      runTransaction: vi.fn(async (cb: any) => {
-        const transaction = {
-          get: vi.fn(async (ref: any) => ref.get()),
-          update: vi.fn((ref: any, data: any) => {
-            writes.push({ ref, data });
-            const path = ref.path;
-            docStore.set(path, { ...(docStore.get(path) || {}), ...data });
-          }),
         };
-        return await cb(transaction);
-      }),
-    };
-  });
+      },
+    }),
+  };
+
+  adminDb = {
+    runTransaction: vi.fn(async (cb: any) => {
+      const transaction = {
+        get: vi.fn(async (ref: any) => ref.get()),
+        set: vi.fn((ref: any, data: any) => {
+          writes.push({ ref, data });
+          const path = ref.path;
+          docStore.set(path, { ...(docStore.get(path) || {}), ...data });
+        }),
+        update: vi.fn((ref: any, data: any) => {
+          writes.push({ ref, data });
+          const path = ref.path;
+          docStore.set(path, { ...(docStore.get(path) || {}), ...data });
+        }),
+      };
+      return await cb(transaction);
+    }),
+  };
+});
+
+describe('handleCfoResolveAudit', () => {
 
   const createContext = (draftId = 'draft-1') => ({
     payload: { draftId },
@@ -124,5 +133,58 @@ describe('handleCfoResolveAudit', () => {
     expect(err.status).toBe(409);
     expect(err.message).toContain('이미 처리된 감사 초안');
     expect(writes).toHaveLength(0);
+  });
+});
+
+describe('handleAuditInventory', () => {
+  const createAuditContext = (items: any[]) => ({
+    payload: { auditData: { title: '정기실사' }, items },
+    companyRef,
+    adminDb,
+    uid: 'auditor-1',
+    company_code: 'COMP-A',
+  });
+
+  it('클라이언트 system_qty 와 실사 같아도 서버 재고(10)-실사(2)로 손실(80만→PENDING_CFO), Items 쓰기 0회', async () => {
+    docStore.set('Items/item-1', { quantity: 10, price: 100000 });
+    const res = await handleAuditInventory(
+      createAuditContext([{ item_id: 'item-1', system_qty: 2, physical_qty: 2 }])
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.status).toBe('PENDING_CFO');
+    expect(body.totalLossAmount).toBe(800000);
+    expect(writes.filter((w) => w.ref.path.startsWith('Items/'))).toHaveLength(0);
+    expect(docStore.get('Items/item-1').quantity).toBe(10);
+  });
+
+  it('품목 없음 404·쓰기 0회', async () => {
+    let err: any;
+    try {
+      await handleAuditInventory(createAuditContext([{ item_id: 'no-item', physical_qty: 5 }]));
+    } catch (e) {
+      err = e;
+    }
+    expect(err).toBeDefined();
+    expect(err.status).toBe(404);
+    expect(writes).toHaveLength(0);
+  });
+
+  it('physical_qty 음수 400·쓰기 0회', async () => {
+    const res = await handleAuditInventory(
+      createAuditContext([{ item_id: 'item-1', physical_qty: -1 }])
+    );
+    expect(res.status).toBe(400);
+    expect(writes).toHaveLength(0);
+  });
+
+  it('draft에 저장된 system_qty가 서버 값', async () => {
+    docStore.set('Items/item-1', { quantity: 10, price: 100000 });
+    await handleAuditInventory(
+      createAuditContext([{ item_id: 'item-1', system_qty: 999, physical_qty: 2 }])
+    );
+    const draft = docStore.get('InventoryAuditDrafts/mock-draft-1');
+    expect(draft).toBeDefined();
+    expect(draft.items[0].system_qty).toBe(10);
   });
 });

@@ -31,13 +31,6 @@ export async function POST(request: NextRequest) {
 
     const adminDb = getAdminDb();
 
-    // Backend Double RBAC Guard
-    const userRole = userData.role || "staff";
-    const permissions = (userData.custom_permissions || {}) as UserPermissions;
-    if (userRole !== "admin" && userRole !== "master" && (permissions.canViewLogistics === false || permissions.canViewOrders === false)) {
-      return NextResponse.json({ error: "Access Denied: Insufficient SCM privileges." }, { status: 403 });
-    }
-
     const body = await request.json();
     const rawAction = body?.action;
     const payload = body?.payload || body;
@@ -48,11 +41,21 @@ export async function POST(request: NextRequest) {
 
     const action = normalizeAction(rawAction);
 
+    // Backend Double RBAC Guard: 창고(기본 모듈) 작업은 입구 차단 예외
+    const userRole = userData.role || "staff";
+    const permissions = (userData.custom_permissions || {}) as UserPermissions;
+    const isWarehouseAction = action === 'AUDIT_INVENTORY' || action === 'PROCESS_RETURN' || action === 'INBOUND_CHECK';
+
+    if (!isWarehouseAction && userRole !== "admin" && userRole !== "master" && (permissions.canViewLogistics === false || permissions.canViewOrders === false)) {
+      return NextResponse.json({ error: "Access Denied: Insufficient SCM privileges." }, { status: 403 });
+    }
+
     const SENSITIVE_ACTION_PERMISSIONS: Record<string, keyof UserPermissions> = {
       CREATE_WORKORDER: 'canWriteProduction',
       CFO_RESOLVE_AUDIT: 'canWriteFinance',
       INBOUND_CHECK: 'canManageWarehouse',
       PROCESS_RETURN: 'canManageWarehouse',
+      AUDIT_INVENTORY: 'canManageWarehouse',
     };
 
     const requiredPermission = SENSITIVE_ACTION_PERMISSIONS[action];

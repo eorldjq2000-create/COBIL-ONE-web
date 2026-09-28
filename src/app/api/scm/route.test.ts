@@ -85,4 +85,64 @@ describe('POST /api/scm - PROCESS_RETURN permission guard', () => {
     expect(res.status).toBe(200);
     expect(mocks.handleScmAction).toHaveBeenCalled();
   });
+
+  it('창고 쓰기 권한 없는 사원의 AUDIT_INVENTORY → 403 및 handleScmAction 0회', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      status: 200,
+      uid: 'staff-user-1',
+      userData: { company_code: 'COMP_A', role: 'staff', custom_permissions: {} },
+    });
+    mocks.checkWritePermission.mockResolvedValue(false);
+
+    const req = makePostReq({
+      action: 'AUDIT_INVENTORY',
+      payload: { items: [{ item_id: 'ITM-1', physical_qty: 10 }] },
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(403);
+    const json = await res.json();
+    expect(json.error).toContain('canManageWarehouse');
+    expect(mocks.handleScmAction).not.toHaveBeenCalled();
+  });
+
+  it('canViewLogistics false인 창고 담당(canManageWarehouse true)의 AUDIT_INVENTORY는 입구에서 막히지 않음', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      status: 200,
+      uid: 'wh-staff-1',
+      userData: { company_code: 'COMP_A', role: 'staff', custom_permissions: { canViewLogistics: false } },
+    });
+    mocks.checkWritePermission.mockResolvedValue(true);
+    mocks.handleScmAction.mockResolvedValue(
+      new Response(JSON.stringify({ success: true }), { status: 200 })
+    );
+
+    const req = makePostReq({
+      action: 'AUDIT_INVENTORY',
+      payload: { items: [{ item_id: 'ITM-1', physical_qty: 10 }] },
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(200);
+    expect(mocks.handleScmAction).toHaveBeenCalled();
+  });
+
+  it('canViewLogistics false 사원의 순수 SCM 작업(CREATE_ESTIMATE)은 여전히 403', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      status: 200,
+      uid: 'staff-user-1',
+      userData: { company_code: 'COMP_A', role: 'staff', custom_permissions: { canViewLogistics: false } },
+    });
+
+    const req = makePostReq({
+      action: 'CREATE_ESTIMATE',
+      payload: { title: '견적' },
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(403);
+    const json = await res.json();
+    expect(json.error).toContain('Insufficient SCM privileges');
+    expect(mocks.handleScmAction).not.toHaveBeenCalled();
+  });
 });

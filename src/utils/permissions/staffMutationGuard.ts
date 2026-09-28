@@ -1,20 +1,12 @@
 import { RankType, RankWeight } from "@/constants/rankWeight";
 import { hasPermission } from "@/utils/permissions/clientPermissions";
-import type { RankPermissionMatrix } from "@/utils/permissions/types";
+import { VIEW_KEYS } from "@/utils/permissions/viewPermissions";
+import { WRITE_PERMISSION_KEYS, type RankPermissionMatrix } from "@/utils/permissions/types";
 
 export type GuardResult = { ok: true } | { ok: false; status: 400 | 403; error: string };
 
-const MASTER_ONLY_PERMISSIONS = [
-  'canViewAllPayroll',
-  'canRollbackWORM',
-  'canManageBranches',
-  'canManageSettings',
-];
-
-const DIRECTOR_ONLY_PERMISSIONS = [
-  'canViewEvaluations',
-  'canManageEmployeeId',
-];
+const MASTER_ONLY_PERMISSIONS = ['canViewAllPayroll', 'canRollbackWORM', 'canManageBranches', 'canManageSettings'];
+const DIRECTOR_ONLY_PERMISSIONS = ['canViewEvaluations', 'canManageEmployeeId'];
 
 export function guardStaffMutation(input: {
   caller: { uid: string; role?: string; rank?: string; branch?: string | null; custom_permissions?: Record<string, unknown> };
@@ -121,28 +113,42 @@ export function guardStaffMutation(input: {
     const callerPerms = (caller.custom_permissions || {}) as Record<string, unknown>;
     const newPerms = updates.custom_permissions as Record<string, unknown>;
 
+    const checkCallerHasPerm = (key: string): GuardResult => {
+      if (MASTER_ONLY_PERMISSIONS.includes(key)) {
+        return { ok: false, status: 403, error: "이 권한은 대표(master)만 부여할 수 있습니다." };
+      }
+      if (DIRECTOR_ONLY_PERMISSIONS.includes(key)) {
+        if (callerWeight < 90) {
+          return { ok: false, status: 403, error: "이 권한은 이사 이상만 부여할 수 있습니다." };
+        }
+        return { ok: true };
+      }
+      const hasCallerPerm = key === 'canViewAllBranches'
+        ? callerPerms[key] === true
+        : hasPermission(
+            { role: caller.role, rank: caller.rank, custom_permissions: caller.custom_permissions } as any,
+            key as any,
+            callerMatrix ?? null
+          );
+      if (!hasCallerPerm) {
+        return { ok: false, status: 403, error: "본인에게 없는 권한은 부여할 수 없습니다." };
+      }
+      return { ok: true };
+    };
+
     for (const [key, val] of Object.entries(newPerms)) {
       if (key === 'allowedBranches') continue;
       if (val === true && targetPerms[key] !== true) {
-        if (MASTER_ONLY_PERMISSIONS.includes(key)) {
-          return { ok: false, status: 403, error: "이 권한은 대표(master)만 부여할 수 있습니다." };
-        }
-        if (DIRECTOR_ONLY_PERMISSIONS.includes(key)) {
-          if (callerWeight < 90) {
-            return { ok: false, status: 403, error: "이 권한은 이사 이상만 부여할 수 있습니다." };
-          }
-          continue;
-        }
-        const hasCallerPerm = key === 'canViewAllBranches'
-          ? callerPerms[key] === true
-          : hasPermission(
-              { role: caller.role, rank: caller.rank, custom_permissions: caller.custom_permissions } as any,
-              key as any,
-              callerMatrix ?? null
-            );
-        if (!hasCallerPerm) {
-          return { ok: false, status: 403, error: "본인에게 없는 권한은 부여할 수 없습니다." };
-        }
+        const res = checkCallerHasPerm(key);
+        if (!res.ok) return res;
+      }
+    }
+
+    const unblockedKeysToCheck = [...VIEW_KEYS, ...Array.from(WRITE_PERMISSION_KEYS)];
+    for (const key of unblockedKeysToCheck) {
+      if (targetPerms[key] === false && newPerms[key] === undefined) {
+        const res = checkCallerHasPerm(key as string);
+        if (!res.ok) return res;
       }
     }
 

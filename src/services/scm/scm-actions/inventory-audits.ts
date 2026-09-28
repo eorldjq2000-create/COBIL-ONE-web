@@ -12,6 +12,19 @@ export async function handleAuditInventory(context: ScmActionContext) {
     return NextResponse.json({ error: "실사 대상 품목이 없습니다." }, { status: 400 });
   }
 
+  for (const it of items) {
+    if (
+      !it ||
+      typeof it.item_id !== 'string' ||
+      it.item_id.trim() === '' ||
+      typeof it.physical_qty !== 'number' ||
+      !Number.isFinite(it.physical_qty) ||
+      it.physical_qty < 0
+    ) {
+      return NextResponse.json({ error: "유효하지 않은 품목 또는 실사 수량입니다." }, { status: 400 });
+    }
+  }
+
   let finalStatus = "COMPLETED";
   let totalLossAmount = 0;
 
@@ -20,17 +33,29 @@ export async function handleAuditInventory(context: ScmActionContext) {
     const itemRefs = items.map((it: any) => companyRef.collection("Items").doc(it.item_id));
     const itemSnaps = await Promise.all(itemRefs.map((ref: any) => transaction.get(ref)));
 
+    for (let i = 0; i < itemSnaps.length; i++) {
+      if (!itemSnaps[i].exists) {
+        throw Object.assign(new Error(`품목을 찾을 수 없습니다: ${items[i].item_id}`), { status: 404 });
+      }
+    }
+
     totalLossAmount = 0;
     const itemDetails = [];
 
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
       const itemSnap = itemSnaps[i];
-      const unitCost = itemSnap.exists ? Number(itemSnap.data()?.price || 0) : 0;
+      const itemData = itemSnap.data();
+      const serverQty = typeof itemData?.quantity === 'number' && Number.isFinite(itemData.quantity)
+        ? itemData.quantity
+        : 0;
+      const unitCost = typeof itemData?.price === 'number' && Number.isFinite(itemData.price)
+        ? itemData.price
+        : 0;
 
-      const loss = Math.abs((it.system_qty || 0) - (it.physical_qty || 0)) * unitCost;
+      const loss = Math.abs(serverQty - it.physical_qty) * unitCost;
       totalLossAmount += loss;
-      itemDetails.push({ ...it, loss_amount: loss });
+      itemDetails.push({ ...it, system_qty: serverQty, loss_amount: loss });
     }
 
     finalStatus = totalLossAmount >= 500000 ? "PENDING_CFO" : "COMPLETED";

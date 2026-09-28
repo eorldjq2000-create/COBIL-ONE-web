@@ -184,4 +184,12 @@ describe('staffMutationGuard unit tests', () => {
     const failRes = guardStaffMutation({ caller, target, updates: { custom_permissions: { allowedBranches: ['부산'] } } });
     expect(failRes).toEqual({ ok: false, status: 403, error: '본인에게 허용되지 않은 지점 권한은 부여할 수 없습니다.' });
   });
+  it('부장(권한표 없음, 영업 보기 없음)이 사원의 canViewSales false 를 삭제 → 403', () => {
+    const res = guardStaffMutation({ caller: { uid: 'mgr-1', role: 'staff', rank: '부장', custom_permissions: {} }, target: { uid: 'staff-1', rank: '사원', custom_permissions: { canViewSales: false } }, updates: { custom_permissions: {} } });
+    expect(res).toEqual({ ok: false, status: 403, error: '본인에게 없는 권한은 부여할 수 없습니다.' });
+  });
+  it('부장이 사원의 canViewWarehouse false 삭제 → 통과(기본 허용 보유)', () => {
+    const res = guardStaffMutation({ caller: { uid: 'mgr-1', role: 'staff', rank: '부장', custom_permissions: {} }, target: { uid: 'staff-1', rank: '사원', custom_permissions: { canViewWarehouse: false } }, updates: { custom_permissions: {} } });
+    expect(res).toEqual({ ok: true });
+  });
 });
