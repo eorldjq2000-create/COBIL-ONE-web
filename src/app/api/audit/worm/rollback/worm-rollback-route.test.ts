@@ -83,4 +83,30 @@ describe('Epic 4: WORM Rollback API Route', () => {
     const res = await rollbackRoute(req);
     expect(res.status).toBe(403);
   });
+
+  it('4. canRollbackWORM: true 권한을 가진 직원은 롤백 허용 (200)', async () => {
+    const { verifyUser } = await import('@/lib/api-auth');
+    (verifyUser as any).mockResolvedValueOnce({
+      userData: { company_code: 'COMP-TEST', uid: 'user-worm', role: 'staff', custom_permissions: { canRollbackWORM: true } },
+    });
+    const req = new NextRequest('http://localhost/api/audit/worm/rollback', {
+      method: 'POST',
+      body: JSON.stringify({ docPath: 'Companies/COMP-TEST/SalesOpportunities/OPP-001', reason: '권한 복구' }),
+    });
+    const res = await rollbackRoute(req);
+    expect(res.status).toBe(200);
+  });
+
+  it('5. 레거시 permission_level 90만 보유한 직원은 403 차단', async () => {
+    const { verifyUser } = await import('@/lib/api-auth');
+    (verifyUser as any).mockResolvedValueOnce({
+      userData: { company_code: 'COMP-TEST', uid: 'user-leg', role: 'staff', permission_level: 90 },
+    });
+    const req = new NextRequest('http://localhost/api/audit/worm/rollback', {
+      method: 'POST',
+      body: JSON.stringify({ docPath: 'Companies/COMP-TEST/SalesOpportunities/OPP-001', reason: '레거시 시도' }),
+    });
+    const res = await rollbackRoute(req);
+    expect(res.status).toBe(403);
+  });
 });

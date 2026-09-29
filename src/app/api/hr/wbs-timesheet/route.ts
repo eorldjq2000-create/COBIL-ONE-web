@@ -12,8 +12,8 @@ async function checkIsManager(uid: string, cc: string, userData: any, adminDb: a
   if (userData.role === 'master' || userData.role === 'admin') return true;
   const rank = (userData.rank && Object.prototype.hasOwnProperty.call(RankWeight, userData.rank)) ? (userData.rank as RankType) : null;
   if (rank && RankWeight[rank] >= RankWeight['팀장']) return true;
-  if (await checkViewPermission(uid, cc, 'canViewHR', adminDb, userData)) return true;
-  if (await checkWritePermission(uid, cc, 'canWriteProduction', adminDb)) return true;
+  if (await checkViewPermission(uid, cc, 'canViewHR', adminDb, userData).catch(() => false)) return true;
+  if (await checkWritePermission(uid, cc, 'canWriteProduction', adminDb).catch(() => false)) return true;
   return false;
 }
 

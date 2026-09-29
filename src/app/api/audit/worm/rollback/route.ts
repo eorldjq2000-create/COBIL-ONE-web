@@ -12,17 +12,16 @@ export async function POST(req: NextRequest) {
     if ('error' in authResult) {
       return NextResponse.json({ error: authResult.error }, { status: authResult.status });
     }
-    const { company_code, uid, user_name, role, custom_permissions, permission_level } = authResult.userData;
+    const { company_code, uid, user_name, role, custom_permissions } = authResult.userData;
     if (!company_code) {
       return NextResponse.json({ error: 'Company code missing' }, { status: 401 });
     }
 
-    // RBAC: 마스터 또는 권한 레벨 90 이상 / canRollbackWORM 소유자만 실행 가능
+    // RBAC: 마스터 또는 admin / canRollbackWORM 소유자만 실행 가능
     const isAuthorized =
       role === 'master' ||
       role === 'admin' ||
-      Number(permission_level || 0) >= 90 ||
-      (custom_permissions as any)?.canRollbackWORM === true;
+      (custom_permissions as Record<string, unknown> | undefined)?.canRollbackWORM === true;
 
     if (!isAuthorized) {
       return NextResponse.json(

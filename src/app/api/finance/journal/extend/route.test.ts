@@ -4,10 +4,14 @@ import { NextRequest } from 'next/server';
 const mocks = vi.hoisted(() => ({
   verifyUser: vi.fn(),
   getAdminDb: vi.fn(),
+  checkWritePermission: vi.fn(),
 }));
 
 vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
 vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
+vi.mock('@/utils/permissions/serverPermissions', () => ({
+  checkWritePermission: mocks.checkWritePermission,
+}));
 vi.mock('firebase-admin/firestore', () => ({
   FieldValue: {
     serverTimestamp: vi.fn(() => 'server-timestamp'),
@@ -78,6 +82,7 @@ describe('/api/finance/journal/extend', () => {
   });
 
   it('권한 없는 직원 → 403 + 쓰기 0', async () => {
+    mocks.checkWritePermission.mockResolvedValue(false);
     mocks.verifyUser.mockResolvedValue({
       status: 200,
       uid: 'staff-1',
@@ -136,6 +141,7 @@ describe('/api/finance/journal/extend', () => {
   });
 
   it('custom_permissions.canWriteFinance === true 직원도 연장 가능 및 할인 적용 (10건 → 10% 할인 900코인)', async () => {
+    mocks.checkWritePermission.mockResolvedValue(true);
     mocks.verifyUser.mockResolvedValue({
       status: 200,
       uid: 'finance-staff-1',

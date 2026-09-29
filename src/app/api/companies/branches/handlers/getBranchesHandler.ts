@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { Firestore } from "firebase-admin/firestore";
+import { checkViewPermission } from "@/utils/permissions/serverPermissions";
 
 interface UserData {
   company_code?: string;
@@ -26,8 +27,11 @@ export async function handleGetBranches(adminDb: Firestore, uid: string, userDat
   // 명시적 HR 권한 검사 (RBAC & Permission Level)
   const isMaster = userData.role === "master";
   const isAdmin = userData.role === "admin";
-  const permissionLevel = userData.permission_level || 10;
-  const hasHrPermission = isMaster || isAdmin || permissionLevel >= 80 || userData.custom_permissions?.canViewHR === true || userData.custom_permissions?.canViewAllPayroll === true;
+  const hasHrPermission =
+    isMaster ||
+    isAdmin ||
+    await checkViewPermission(uid, company_code, 'canViewHR', adminDb, userData) ||
+    (userData.custom_permissions as Record<string, unknown> | undefined)?.canViewAllPayroll === true;
 
   const hrData = hrDoc.data() || {};
   const transfers = transfersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));

@@ -3,6 +3,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { FieldValue } from 'firebase-admin/firestore';
 import { readTokenState, writeConsume } from '@/services/tokens/tokenLedger';
+import { checkWritePermission } from '@/utils/permissions/serverPermissions';
 
 export async function POST(req: NextRequest) {
   try {
@@ -16,10 +17,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: '소속 회사 정보가 누락되었습니다.' }, { status: 403 });
     }
 
+    const adminDb = getAdminDb();
     const isMaster = authResult.userData.role === 'master';
-    const customPermissions = authResult.userData.custom_permissions as Record<string, boolean> | undefined;
-    const canWriteFinance = customPermissions?.canWriteFinance === true;
-    if (!isMaster && !canWriteFinance) {
+    const canWriteFinance = isMaster || await checkWritePermission(authResult.uid, user_company_code, 'canWriteFinance', adminDb);
+    if (!canWriteFinance) {
       return NextResponse.json(
         { error: '권한이 없습니다. (대표 또는 canWriteFinance 필요)' },
         { status: 403 }
@@ -49,7 +50,6 @@ export async function POST(req: NextRequest) {
     const baseCoins = Number(count) * 100;
     const requiredCoins = Math.round(baseCoins * (1 - discountRate));
 
-    const adminDb = getAdminDb();
     const companyRef = adminDb.collection('Companies').doc(user_company_code);
 
     // Atomically check & deduct coins, add transaction log, and increment credits

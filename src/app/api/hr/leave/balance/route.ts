@@ -5,6 +5,7 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { RankWeight } from '@/constants/rankWeight';
 import { getLeaveBalance } from '@/services/leave/leaveBalance.service';
 import { toKstDateString } from '@/lib/kst';
+import { checkViewPermission } from '@/utils/permissions/serverPermissions';
 
 export async function GET(request: NextRequest) {
   try {
@@ -29,14 +30,11 @@ export async function GET(request: NextRequest) {
     if (targetUid !== callerUid) {
       const isMaster = userData.role === 'master';
       const isAdmin = userData.role === 'admin';
-      const permissionLevel = userData.permission_level || 10;
-      const customPermissions = (userData.custom_permissions || {}) as Record<string, any>;
       const hasHrPermission =
         isMaster ||
         isAdmin ||
-        permissionLevel >= 80 ||
-        customPermissions.canViewHR === true ||
-        customPermissions.canViewAllPayroll === true;
+        await checkViewPermission(callerUid, company_code, 'canViewHR', adminDb, userData) ||
+        (userData.custom_permissions as Record<string, unknown> | undefined)?.canViewAllPayroll === true;
 
       if (!hasHrPermission) {
         return NextResponse.json({ error: 'HR 관리 권한이 없습니다.' }, { status: 403 });

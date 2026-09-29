@@ -78,7 +78,7 @@ describe('/api/hr/staff route tests', () => {
   });
 
   it('2. 지점장이 다른 지점 직원의 입사일 수정 시도 시 403 반환 및 쓰기 0회', async () => {
-    const callerUser = { uid: 'manager-branch-a', company_code, role: 'staff', rank: '부장', permission_level: 80, branch: '강남지점' };
+    const callerUser = { uid: 'manager-branch-a', company_code, role: 'staff', rank: '부장', permission_level: 80, branch: '강남지점', custom_permissions: { canViewHR: true } };
     mocks.verifyUser.mockResolvedValue({ uid: 'manager-branch-a', userData: callerUser, status: 200 });
     const { batchCommitMock } = setupMockDb({ company_code, branch: '서초지점', join_date: '2024-01-01', work_type: '근무자' }, callerUser);
     const req = new NextRequest('http://localhost:3000/api/hr/staff', { method: 'POST', body: JSON.stringify({ targetUid: 'target-uid-1', updates: { join_date: '2024-02-01' } }) });

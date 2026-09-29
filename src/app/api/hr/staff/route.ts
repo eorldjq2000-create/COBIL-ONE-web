@@ -9,6 +9,7 @@ import { runStaffGuard } from "./guardRequest";
 import { RANK_PERMISSION_LEVELS } from "@/lib/noticePermission";
 import { toKstDateString } from "@/lib/kst";
 import { addDaysCivil } from "@/lib/hr/leaveEntitlement";
+import { checkViewPermission } from "@/utils/permissions/serverPermissions";
 
 export async function POST(request: NextRequest) {
   try {
@@ -28,14 +29,11 @@ export async function POST(request: NextRequest) {
 
     const isMaster = userData.role === "master";
     const isAdmin = userData.role === "admin";
-    const permissionLevel = userData.permission_level || 10;
-    const customPermissions = (userData.custom_permissions || {}) as Record<string, any>;
     const hasHrPermission =
       isMaster ||
       isAdmin ||
-      permissionLevel >= 80 ||
-      customPermissions.canViewHR === true ||
-      customPermissions.canViewAllPayroll === true;
+      await checkViewPermission(uid, company_code, 'canViewHR', adminDb, userData) ||
+      (userData.custom_permissions as Record<string, unknown> | undefined)?.canViewAllPayroll === true;
 
     if (!hasHrPermission) {
       return NextResponse.json({ error: "HR 관리 권한이 없습니다." }, { status: 403 });
@@ -129,7 +127,7 @@ export async function POST(request: NextRequest) {
 
     // employee_id 수정 시 권한 및 중복 검증
     if (safeUpdates.employee_id !== undefined) {
-      const canManageEmpId = customPermissions.canManageEmployeeId === true || isDirectorOrAbove;
+      const canManageEmpId = (userData.custom_permissions as Record<string, unknown> | undefined)?.canManageEmployeeId === true || isDirectorOrAbove;
       if (!canManageEmpId) {
         return NextResponse.json({ error: "사번 관리 권한이 없습니다." }, { status: 403 });
       }

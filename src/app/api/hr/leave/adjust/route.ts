@@ -6,6 +6,7 @@ import { RankWeight } from '@/constants/rankWeight';
 import { LeaveAdjustSchema } from '@/validators/leave.schema';
 import { logWORMEvent } from '@/lib/audit/wormLogger';
 import { FieldValue } from 'firebase-admin/firestore';
+import { checkViewPermission } from '@/utils/permissions/serverPermissions';
 
 export async function POST(request: NextRequest) {
   try {
@@ -20,16 +21,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'No company associated' }, { status: 400 });
     }
 
+    const adminDb = getAdminDb();
     const isMaster = userData.role === 'master';
     const isAdmin = userData.role === 'admin';
-    const permissionLevel = userData.permission_level || 10;
-    const customPermissions = (userData.custom_permissions || {}) as Record<string, any>;
     const hasHrPermission =
       isMaster ||
       isAdmin ||
-      permissionLevel >= 80 ||
-      customPermissions.canViewHR === true ||
-      customPermissions.canViewAllPayroll === true;
+      await checkViewPermission(callerUid, company_code, 'canViewHR', adminDb, userData) ||
+      (userData.custom_permissions as Record<string, unknown> | undefined)?.canViewAllPayroll === true;
 
     if (!hasHrPermission) {
       return NextResponse.json({ error: 'HR 관리 권한이 없습니다.' }, { status: 403 });
@@ -48,7 +47,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '본인에 대한 연차 조정은 등록할 수 없습니다.' }, { status: 403 });
     }
 
-    const adminDb = getAdminDb();
     const targetDoc = await adminDb.collection('Users').doc(targetUid).get();
     if (!targetDoc.exists) {
       return NextResponse.json({ error: 'Target user not found' }, { status: 404 });

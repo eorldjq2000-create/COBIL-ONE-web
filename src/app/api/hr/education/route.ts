@@ -3,17 +3,17 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/firebaseAdmin';
 import { verifyUser } from '@/lib/api-auth';
 import { toKstDateString } from '@/lib/kst';
+import { checkViewPermission } from '@/utils/permissions/serverPermissions';
 import crypto from 'crypto';
 
 class RecordNotFoundError extends Error {}
 class NotPendingReviewError extends Error {}
 
-function checkHrPermission(userData: any): boolean {
+async function checkHrPermission(uid: string, cc: string, userData: any, adminDb: any): Promise<boolean> {
   if (!userData) return false;
-  return (
-    userData.role === 'master' || userData.role === 'admin' || (userData.permission_level || 10) >= 80 ||
-    userData.custom_permissions?.canViewHR === true || userData.custom_permissions?.canViewAllPayroll === true
-  );
+  return (userData.role === 'master' || userData.role === 'admin' ||
+    await checkViewPermission(uid, cc, 'canViewHR', adminDb, userData) ||
+    (userData.custom_permissions as Record<string, unknown> | undefined)?.canViewAllPayroll === true);
 }
 
 export async function GET(req: NextRequest) {
@@ -87,7 +87,7 @@ export async function POST(req: NextRequest) {
     const nowIso = new Date().toISOString();
 
     if (action === 'REGISTER_NEW_HIRE_EDUCATION') {
-      if (!checkHrPermission(userData)) return NextResponse.json({ error: 'HR 관리 권한이 없습니다.' }, { status: 403 });
+      if (!(await checkHrPermission(uid, company_code, userData, db))) return NextResponse.json({ error: 'HR 관리 권한이 없습니다.' }, { status: 403 });
       const targetEmpId = payload?.employee_id || payload?.employeeId;
       const targetDutyDate = payload?.duty_assignment_date || payload?.dutyAssignmentDate;
       if (!targetEmpId) return NextResponse.json({ error: '사원 ID(employee_id)가 누락되었습니다.' }, { status: 400 });
@@ -113,7 +113,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'REVIEW_CERTIFICATE') {
-      if (!checkHrPermission(userData)) return NextResponse.json({ error: 'HR 관리 권한이 없습니다.' }, { status: 403 });
+      if (!(await checkHrPermission(uid, company_code, userData, db))) return NextResponse.json({ error: 'HR 관리 권한이 없습니다.' }, { status: 403 });
       const targetRecordId = payload?.record_id || payload?.recordId;
       const decision = payload?.decision;
       if (!targetRecordId || (decision !== 'APPROVE' && decision !== 'REJECT')) {
@@ -162,7 +162,7 @@ export async function POST(req: NextRequest) {
     if (action === 'VALIDATE_OCR_CERTIFICATE') {
       const { ocrParsedData, fileBase64, fileData, fileBytes, employee_id, employeeId } = payload || {};
       let finalEmpId = uid;
-      if (checkHrPermission(userData)) {
+      if (await checkHrPermission(uid, company_code, userData, db)) {
         const requestedEmpId = employee_id || employeeId;
         if (requestedEmpId && requestedEmpId !== uid) {
           const targetUserDoc = await db.collection('Users').doc(requestedEmpId).get();

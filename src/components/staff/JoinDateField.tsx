@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth, RankWeight } from "@/contexts/AuthContext";
+import { hasPermission } from "@/utils/permissions";
 import { useApiClient } from "@/lib/apiClient";
 import { formatDaysAndHours } from "@/hooks/hr/useLeaveBalance";
 import { parseDateParts } from "@/lib/hr/leaveEntitlement";
@@ -27,11 +28,8 @@ export function JoinDateField({ targetUser, onJoinDateUpdated }: JoinDateFieldPr
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const isMaster = appUser?.role === "master";
-  const isAdmin = appUser?.role === "admin";
-  const permissionLevel = appUser?.permission_level || 10;
-  const customPermissions = (appUser?.custom_permissions || {}) as Record<string, any>;
-  const hasHrPermission = isMaster || isAdmin || permissionLevel >= 80 || customPermissions.canViewHR === true || customPermissions.canViewAllPayroll === true;
+  const isMaster = appUser?.role === "master", isAdmin = appUser?.role === "admin";
+  const hasHrPermission = hasPermission(appUser, 'canViewHR') || hasPermission(appUser, 'canViewAllPayroll');
 
   const callerRankWeight = RankWeight[appUser?.rank as keyof typeof RankWeight] ?? 0;
   const isDirectorOrAbove = isMaster || isAdmin || callerRankWeight >= 90;

@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { hasPermission } from "@/utils/permissions";
 import { kstDateStringAfterDays } from "@/lib/kst";
 import { UserPlus, Calendar, CheckCircle2, AlertCircle } from "lucide-react";
 
@@ -15,16 +16,7 @@ export default function NewHireEducationForm({ employees, onRegister }: NewHireE
   const { appUser } = useAuth();
   const { t } = useLanguage();
 
-  const isMaster = appUser?.role === "master";
-  const isAdmin = appUser?.role === "admin";
-  const permissionLevel = appUser?.permission_level || 10;
-  const customPermissions = (appUser?.custom_permissions || {}) as Record<string, any>;
-  const hasHrPermission =
-    isMaster ||
-    isAdmin ||
-    permissionLevel >= 80 ||
-    customPermissions.canViewHR === true ||
-    customPermissions.canViewAllPayroll === true;
+  const hasHrPermission = hasPermission(appUser, 'canViewHR') || hasPermission(appUser, 'canViewAllPayroll');
 
   const [selectedEmpId, setSelectedEmpId] = useState<string>("");
   const [dutyDate, setDutyDate] = useState<string>(kstDateStringAfterDays(1));

@@ -42,7 +42,7 @@ export function useClientsContent() {
   })
 
   const planLimits = getPlanLimits(appUser)
-  const hasCustomPermission = hasPermission(appUser, 'canViewSales') && hasPermission(appUser, 'canViewClients')
+  const hasCustomPermission = hasPermission(appUser, 'canViewClients')
 
   const filteredClients = clients.filter(c => {
     let matchesWarehouse = false

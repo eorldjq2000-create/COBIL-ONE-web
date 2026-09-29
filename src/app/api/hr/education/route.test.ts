@@ -93,8 +93,8 @@ describe('/api/hr/education', () => {
       mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'u-hr', userData: { company_code: 'COMP-A', custom_permissions: { canViewHR: true } } });
       const mockSet = vi.fn().mockResolvedValue(undefined);
       mocks.mockDb.collection.mockImplementation((col: string) => {
-        if (col === 'Users') return { doc: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ company_code: 'COMP-A' }) }) }) };
-        return { doc: vi.fn().mockReturnValue({ collection: vi.fn().mockReturnValue({ doc: vi.fn().mockReturnValue({ id: 'doc-new', set: mockSet }) }) }) };
+        if (col === 'Users') return { doc: vi.fn((docId?: string) => ({ get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ company_code: 'COMP-A', ...(docId === 'u-hr' ? { custom_permissions: { canViewHR: true } } : {}) }) }) })) };
+        return { doc: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue({ exists: false }), collection: vi.fn().mockReturnValue({ doc: vi.fn().mockReturnValue({ id: 'doc-new', set: mockSet }) }) }) };
       });
       const res = await POST(postReq('REGISTER_NEW_HIRE_EDUCATION', { employee_id: 'e1', duty_assignment_date: '2026-10-15' }));
       expect(res.status).toBe(201);

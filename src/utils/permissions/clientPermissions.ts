@@ -95,10 +95,11 @@ export function hasPermission(
     if (permValue === true) return true;
     if (permValue === false) return false;
 
-    // 직급: RankWeight의 자기 속성일 때만 인정, 아니면 사원(10)
-    const userRank: RankType = (user.rank && Object.prototype.hasOwnProperty.call(RankWeight, user.rank))
-      ? (user.rank as RankType)
-      : '사원';
+    // 직급: RankWeight의 자기 속성이 아니면 권한표·옛 기준 모두 보지 않고 false
+    if (!user.rank || !Object.prototype.hasOwnProperty.call(RankWeight, user.rank)) {
+      return false;
+    }
+    const userRank = user.rank as RankType;
 
     // 2. 권한표: 3번째 인수가 객체면 그것, 아니면 user.rankPermissionMatrix
     const passedMatrix = (typeof rankMatrixOrDefaultRank === 'object' && rankMatrixOrDefaultRank !== null)

@@ -178,10 +178,12 @@ describe('utils/permissions/clientPermissions', () => {
       expect(hasPermission(mk('사원', undefined, null), 'canWriteFinance', 40)).toBe(false);
     });
 
-    it('(e) 직급 "constructor" -> 사원 취급', () => {
+    it('(e) 직급 "constructor" -> 알 수 없는 직급은 권한표·옛 기준 모두 보지 않고 false', () => {
       const protoUser = mk('constructor', undefined, null);
       expect(hasPermission(protoUser, 'canWriteFinance', 40)).toBe(false);
-      expect(hasPermission(protoUser, 'canWriteFinance', 10)).toBe(true);
+      expect(hasPermission(protoUser, 'canWriteFinance', 10)).toBe(false);
+      const protoUserWithMatrix = mk('constructor', undefined, { constructor: { canWriteFinance: true } });
+      expect(hasPermission(protoUserWithMatrix, 'canWriteFinance')).toBe(false);
     });
 
     it('(f) ViewKey canViewHR 권한표 true·개인 없음 -> true, 개인 false -> false', () => {

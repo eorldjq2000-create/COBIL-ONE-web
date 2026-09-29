@@ -87,8 +87,8 @@ describe('Employment Contracts API (/api/hr/contracts)', () => {
       mocks.checkViewPermission.mockResolvedValue(true);
       contractsStore.set('ctr-1', { employee_uid: 'emp-1', created_at: '2026-09-01T09:00:00+09:00' }); contractsStore.set('ctr-2', { employee_uid: 'bujang-1', created_at: '2026-09-02T09:00:00+09:00' });
       const res = await GET(new NextRequest('http://localhost/api/hr/contracts'));
-      expect(res.status).toBe(200);
-      expect((await res.json()).contracts.length).toBe(2);
+      expect(res.status).toBe(200); expect((await res.json()).contracts.length).toBe(2);
+      expect(mocks.checkViewPermission).toHaveBeenCalledWith('bujang-1', 'COMP-A', 'canViewHR', expect.anything(), expect.anything());
     });
 
     it('권한표 false·개인 없음 -> 본인 것만(where employee_uid)', async () => {
@@ -97,9 +97,8 @@ describe('Employment Contracts API (/api/hr/contracts)', () => {
       contractsStore.set('ctr-1', { employee_uid: 'emp-1', created_at: '2026-09-01T09:00:00+09:00' }); contractsStore.set('ctr-2', { employee_uid: 'bujang-1', created_at: '2026-09-02T09:00:00+09:00' });
       const res = await GET(new NextRequest('http://localhost/api/hr/contracts'));
       const json = await res.json();
-      expect(res.status).toBe(200);
-      expect(json.contracts.length).toBe(1);
-      expect(json.contracts[0].employee_uid).toBe('bujang-1');
+      expect(res.status).toBe(200); expect(json.contracts.length).toBe(1); expect(json.contracts[0].employee_uid).toBe('bujang-1');
+      expect(mocks.checkViewPermission).toHaveBeenCalledWith('bujang-1', 'COMP-A', 'canViewHR', expect.anything(), expect.anything());
     });
 
     it('permission_level: 80 만 있고 권한표 false -> 본인 것만(정책 변경 — 옛 우회 제거)', async () => {
@@ -108,9 +107,8 @@ describe('Employment Contracts API (/api/hr/contracts)', () => {
       contractsStore.set('ctr-1', { employee_uid: 'emp-1', created_at: '2026-09-01T09:00:00+09:00' }); contractsStore.set('ctr-2', { employee_uid: 'staff-80', created_at: '2026-09-02T09:00:00+09:00' });
       const res = await GET(new NextRequest('http://localhost/api/hr/contracts'));
       const json = await res.json();
-      expect(res.status).toBe(200);
-      expect(json.contracts.length).toBe(1);
-      expect(json.contracts[0].employee_uid).toBe('staff-80');
+      expect(res.status).toBe(200); expect(json.contracts.length).toBe(1); expect(json.contracts[0].employee_uid).toBe('staff-80');
+      expect(mocks.checkViewPermission).toHaveBeenCalledWith('staff-80', 'COMP-A', 'canViewHR', expect.anything(), expect.anything());
     });
   });
 
