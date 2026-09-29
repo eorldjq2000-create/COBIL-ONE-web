@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { ArrowLeft, Download, Plus, ScanText, Upload, Info, Settings } from 'lucide-react'
 import { downloadModuleExcelTemplate } from '@/lib/excelUtils'
 import { useAuth } from '@/contexts/AuthContext'
+import { hasPermission } from '@/utils/permissions'
 import { PostingModeSetting } from './PostingModeSetting'
 
 interface JournalEntryToolbarProps {
@@ -24,10 +25,7 @@ export function JournalEntryToolbar({
 }: JournalEntryToolbarProps) {
   const [isSettingOpen, setIsSettingOpen] = useState(false);
   const { appUser } = useAuth();
-  const canConfigure =
-    appUser?.role === 'master' ||
-    appUser?.role === 'admin' ||
-    appUser?.custom_permissions?.canWriteFinance === true;
+  const canConfigure = hasPermission(appUser, 'canWriteFinance');
 
   return (
     <>

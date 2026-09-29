@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { hasPermission } from '@/utils/permissions';
 import type { JournalEntry } from './types';
 
 interface JournalConfirmButtonsProps {
@@ -21,15 +22,8 @@ export function JournalConfirmButtons({ entry, onConfirm, onReject }: JournalCon
     return null;
   }
 
-  // 권한 없는 사용자는 버튼 숨김 (appUser role master·admin 또는 permissions.canWriteFinance)
-  const canWriteFinance = Boolean(
-    appUser &&
-      (appUser.role === 'master' ||
-        appUser.role === 'admin' ||
-        Boolean((appUser as any).is_master) ||
-        Boolean((appUser as any).permissions?.canWriteFinance) ||
-        Boolean((appUser as any).custom_permissions?.canWriteFinance))
-  );
+  // 권한 없는 사용자는 버튼 숨김
+  const canWriteFinance = hasPermission(appUser, 'canWriteFinance');
 
   if (!canWriteFinance) {
     return null;

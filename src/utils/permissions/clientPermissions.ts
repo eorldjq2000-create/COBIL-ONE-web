@@ -91,27 +91,31 @@ export function hasPermission(
 
   // 3. 쓰기 권한(Write) 검사: 최소 권한의 원칙 (Strict Opt-in)
   if (WRITE_PERMISSION_KEYS.has(permissionKey)) {
-    // DB에 명시적으로 부여되거나 회수된 경우 우선 처리
+    // 1. 개인 권한 우선 처리
     if (permValue === true) return true;
     if (permValue === false) return false;
 
-    // 미지정(undefined) 상태 → 매트릭스 룩업
-    const userRank = user.rank as RankType | undefined;
+    // 직급: RankWeight의 자기 속성일 때만 인정, 아니면 사원(10)
+    const userRank: RankType = (user.rank && Object.prototype.hasOwnProperty.call(RankWeight, user.rank))
+      ? (user.rank as RankType)
+      : '사원';
 
-    // 3번째 인수가 숫자인 경우 (레거시 companyDefaultWriteRank): 그 값 이상이면 허용
-    if (typeof rankMatrixOrDefaultRank === 'number') {
-      const userWeight = userRank ? RankWeight[userRank] : 10;
-      return userWeight >= rankMatrixOrDefaultRank;
-    }
-
-    // 3번째 인수가 매트릭스 객체인 경우
-    const rankMatrix = rankMatrixOrDefaultRank;
-    if (rankMatrix && userRank && rankMatrix[userRank]) {
-      const matrixValue = (rankMatrix[userRank] as any)[permissionKey];
+    // 2. 권한표: 3번째 인수가 객체면 그것, 아니면 user.rankPermissionMatrix
+    const passedMatrix = (typeof rankMatrixOrDefaultRank === 'object' && rankMatrixOrDefaultRank !== null)
+      ? rankMatrixOrDefaultRank
+      : null;
+    const rankMatrix = passedMatrix ?? user.rankPermissionMatrix ?? null;
+    if (rankMatrix && rankMatrix[userRank]) {
+      const matrixValue = (rankMatrix[userRank] as Record<string, boolean | undefined>)[permissionKey as string];
       if (typeof matrixValue === 'boolean') return matrixValue;
     }
 
-    // 매트릭스도 없으면 false (안전한 기본값 — 명시적 허용이 없으면 차단)
+    // 3. (권한표가 없거나 빈 칸) 3번째 인수가 숫자인 경우 옛 기준
+    if (typeof rankMatrixOrDefaultRank === 'number') {
+      return RankWeight[userRank] >= rankMatrixOrDefaultRank;
+    }
+
+    // 4. 그 밖 false
     return false;
   }
 

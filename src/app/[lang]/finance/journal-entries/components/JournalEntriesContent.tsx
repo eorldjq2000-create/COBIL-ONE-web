@@ -17,6 +17,7 @@ import type { JournalEntry, JournalFilters } from './types';
 import { useJournalExcelUpload } from './useJournalExcelUpload';
 import { useJournalOcrScan } from './useJournalOcrScan';
 import { toKstDateString } from '@/lib/kst';
+import { hasPermission } from '@/utils/permissions';
 
 export function JournalEntriesContent() {
   const { t } = useLanguage();
@@ -37,7 +38,7 @@ export function JournalEntriesContent() {
   const today = toKstDateString();
   const excelUpload = useJournalExcelUpload({ uploadJournalEntries });
   const ocr = useJournalOcrScan({ runOcrScan });
-  const hasCustomPermission = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewFinance !== false;
+  const hasCustomPermission = hasPermission(appUser, 'canViewFinance');
 
   useEffect(() => { if (appUser?.company_code) loadEntries(); }, [appUser?.company_code]);
   useEffect(() => { if (highlightId) { setHighlightedId(highlightId); setStartDate(''); setEndDate(''); setIsRecentWeek(false); setMonthInput(''); } }, [highlightId]);

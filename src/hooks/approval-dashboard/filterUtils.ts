@@ -1,10 +1,11 @@
 import { RankWeight, type AppUser } from "@/contexts/AuthContext";
+import { hasPermission } from "@/utils/permissions";
 import type { ApprovalCategory, ApprovalDocItem } from "./types";
 
 export function filterSecuredDocs(combined: ApprovalDocItem[], appUser: AppUser | null): ApprovalDocItem[] {
   if (!appUser) return [];
   const isMasterOrAdmin = appUser?.role === "master" || appUser?.role === "admin";
-  const isManager = appUser?.custom_permissions?.canViewHR === true || (appUser?.permission_level || 10) >= 80;
+  const isManager = hasPermission(appUser, 'canViewHR');
 
   return combined.filter((doc) => {
     if (isMasterOrAdmin || isManager) return true;

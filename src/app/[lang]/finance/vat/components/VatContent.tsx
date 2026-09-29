@@ -10,6 +10,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { doc, getDoc, collection, query, orderBy, onSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { TaxInvoice } from '@/hooks/useTaxFinance';
+import { hasPermission } from '@/utils/permissions';
 
 import { VatStatusBanner } from '../components/VatStatusBanner';
 import { VatConfigCard } from '../components/VatConfigCard';
@@ -126,10 +127,7 @@ export default function VatContent() {
     toast.success(t(`${selectedProvider} VAT 세금계산서 수동 업로드 완료 (WORM 감사 보존)`));
   };
 
-  const hasCustomPermission =
-    appUser?.role === 'master' ||
-    appUser?.role === 'admin' ||
-    appUser?.custom_permissions?.canViewFinance !== false;
+  const hasCustomPermission = hasPermission(appUser, 'canViewFinance');
 
   if (!hasCustomPermission) {
     return (

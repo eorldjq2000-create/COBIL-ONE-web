@@ -21,6 +21,7 @@ const gates = [
   { name: 'indexes-parity', cmd: 'node scripts/harness/indexes-parity.mjs' },
   { name: 'kst-guard', cmd: 'node scripts/harness/kst-guard.mjs' },
   { name: 'error-leak', cmd: 'node scripts/harness/error-leak-guard.mjs' },
+  { name: 'view-inline', cmd: 'node scripts/harness/view-inline-guard.mjs' },
 ];
 
 let completedCount = 0;

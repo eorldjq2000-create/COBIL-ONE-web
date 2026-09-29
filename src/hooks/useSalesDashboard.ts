@@ -4,6 +4,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useFeatureFlags } from '@/contexts/FeatureFlagContext'
 import { DEMO_COLLECTIONS, DEMO_SALES_ORDERS } from '@/lib/demoData'
 import { useApiClient } from '@/lib/apiClient'
+import { hasPermission } from '@/utils/permissions'
 import { useClientReceivables } from './sales/useClientReceivables'
 import { useSalesCatalogData } from './sales/useSalesCatalogData'
 import { useSalesCollectionActions } from './sales/useSalesCollectionActions'
@@ -19,9 +20,9 @@ export function useSalesDashboard() {
   const tab = (searchParams.get('tab') as 'dashboard' | 'sales' | 'sales-reg' | 'orders' | 'order-approvals' | 'approved-orders' | 'collections') || 'sales'
   const switchTab = (nextTab: string) => router.push(`/sales?tab=${nextTab}`, { scroll: false })
 
-  const hasCustomPermission = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewSales !== false
-  const canWrite = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canWriteSales !== false
-  const canApproveOrders = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canApproveOrders === true
+  const hasCustomPermission = hasPermission(appUser, 'canViewSales')
+  const canWrite = hasPermission(appUser, 'canWriteSales')
+  const canApproveOrders = hasPermission(appUser, 'canApproveOrders')
   const { inventoryAlarms, inventoryOrders, loading, loadSalesOrders, salesOrders } = useSalesDashboardData({
     appUser,
     currentViewBranchId,

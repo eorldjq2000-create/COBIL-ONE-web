@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
-import { checkWritePermission } from '@/utils/permissions';
+import { checkViewPermission } from '@/utils/permissions/serverPermissions';
 import { logAuditAction } from '@/utils/auditLogger';
 import { apiError } from '@/lib/apiErrorResponse';
 import { ContractActionSchema } from '@/validators/hrContract.schema';
@@ -18,8 +18,10 @@ export async function GET(request: NextRequest) {
     if (!userData.company_code) return NextResponse.json({ error: '소속 회사 코드가 없습니다' }, { status: 400 });
 
     const adminDb = getAdminDb();
-    const isHrAdmin = userData.role === 'master' || userData.role === 'admin' ||
-      (userData.permission_level || 10) >= 80 || (userData.custom_permissions as any)?.canViewHR === true;
+    const isHrAdmin =
+      userData.role === 'master' ||
+      userData.role === 'admin' ||
+      (await checkViewPermission(uid, userData.company_code, 'canViewHR', adminDb, userData));
 
     const ref = adminDb.collection('Companies').doc(userData.company_code).collection('EmploymentContracts');
     const snap = isHrAdmin ? await ref.get() : await ref.where('employee_uid', '==', uid).get();
@@ -49,9 +51,10 @@ export async function POST(request: NextRequest) {
     }
     const actionData = parsed.data;
     const adminDb = getAdminDb();
-    const isHrAdmin = userData.role === 'master' || userData.role === 'admin' ||
-      (userData.permission_level || 10) >= 80 || (userData.custom_permissions as any)?.canViewHR === true ||
-      (await checkWritePermission(uid, cc, 'canViewHR', adminDb));
+    const isHrAdmin =
+      userData.role === 'master' ||
+      userData.role === 'admin' ||
+      (await checkViewPermission(uid, cc, 'canViewHR', adminDb, userData));
     const nowKst = getKstIso();
 
     if (actionData.action === 'CREATE') {

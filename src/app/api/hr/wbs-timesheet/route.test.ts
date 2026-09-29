@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
-const mocks = vi.hoisted(() => ({ verifyUser: vi.fn(), getAdminDb: vi.fn(), checkWritePermission: vi.fn() }));
+const mocks = vi.hoisted(() => ({ verifyUser: vi.fn(), getAdminDb: vi.fn(), checkWritePermission: vi.fn(), checkViewPermission: vi.fn() }));
 vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
 vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
-vi.mock('@/utils/permissions', () => ({ checkWritePermission: mocks.checkWritePermission }));
+vi.mock('@/utils/permissions/serverPermissions', () => ({
+  checkWritePermission: mocks.checkWritePermission,
+  checkViewPermission: mocks.checkViewPermission,
+}));
 
 import { GET, POST } from './route';
 
@@ -20,6 +23,7 @@ describe('WBS Timesheet API (/api/hr/wbs-timesheet)', () => {
     usersStore.set('mgr-1', { user_name: '이팀장', company_code: 'COMP-A', role: 'staff', rank: '팀장' });
     projectsStore.set('proj-1', { project_name: '코빌원 ERP 3차', budget: 50000000 });
     mocks.checkWritePermission.mockResolvedValue(true);
+    mocks.checkViewPermission.mockResolvedValue(false);
 
     const docMock = (coll: string, id = `id-${Date.now()}`) => ({
       id,
@@ -74,6 +78,41 @@ describe('WBS Timesheet API (/api/hr/wbs-timesheet)', () => {
       const json = await res.json();
       expect(json.tasks.length).toBe(1);
       expect(json.tasks[0].assignee_uid).toBe('emp-1');
+    });
+
+    it('사원 + 권한표 canViewHR true -> 관리자 범위', async () => {
+      mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'sawon-hr', userData: { company_code: 'COMP-A', role: 'staff', rank: '사원' } });
+      mocks.checkViewPermission.mockResolvedValue(true);
+      mocks.checkWritePermission.mockResolvedValue(false);
+      timesheetsStore.set('t-1', { assignee_uid: 'emp-1', created_at: '2026-09-01T09:00:00+09:00' });
+      timesheetsStore.set('t-2', { assignee_uid: 'sawon-hr', created_at: '2026-09-02T09:00:00+09:00' });
+      const res = await GET(new NextRequest('http://localhost/api/hr/wbs-timesheet'));
+      expect(res.status).toBe(200);
+      expect((await res.json()).tasks.length).toBe(2);
+    });
+
+    it('사원 + 권한표 전부 false -> 본인 범위', async () => {
+      mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'sawon-no', userData: { company_code: 'COMP-A', role: 'staff', rank: '사원' } });
+      mocks.checkViewPermission.mockResolvedValue(false);
+      mocks.checkWritePermission.mockResolvedValue(false);
+      timesheetsStore.set('t-1', { assignee_uid: 'emp-1', created_at: '2026-09-01T09:00:00+09:00' });
+      timesheetsStore.set('t-2', { assignee_uid: 'sawon-no', created_at: '2026-09-02T09:00:00+09:00' });
+      const res = await GET(new NextRequest('http://localhost/api/hr/wbs-timesheet'));
+      expect(res.status).toBe(200);
+      const json = await res.json();
+      expect(json.tasks.length).toBe(1);
+      expect(json.tasks[0].assignee_uid).toBe('sawon-no');
+    });
+
+    it('팀장 -> 관리자 범위', async () => {
+      mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'mgr-1', userData: { company_code: 'COMP-A', role: 'staff', rank: '팀장' } });
+      mocks.checkViewPermission.mockResolvedValue(false);
+      mocks.checkWritePermission.mockResolvedValue(false);
+      timesheetsStore.set('t-1', { assignee_uid: 'emp-1', created_at: '2026-09-01T09:00:00+09:00' });
+      timesheetsStore.set('t-2', { assignee_uid: 'mgr-1', created_at: '2026-09-02T09:00:00+09:00' });
+      const res = await GET(new NextRequest('http://localhost/api/hr/wbs-timesheet'));
+      expect(res.status).toBe(200);
+      expect((await res.json()).tasks.length).toBe(2);
     });
   });
 

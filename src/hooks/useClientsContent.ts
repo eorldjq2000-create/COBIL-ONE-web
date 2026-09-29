@@ -10,6 +10,7 @@ import { useApiClient } from "@/lib/apiClient"
 import type { Client } from "./clients/types"
 import { useClientsData } from "./clients/useClientsData"
 import { useClientMutations } from "./clients/useClientMutations"
+import { hasPermission } from "@/utils/permissions"
 
 export type { Client } from "./clients/types"
 
@@ -41,7 +42,7 @@ export function useClientsContent() {
   })
 
   const planLimits = getPlanLimits(appUser)
-  const hasCustomPermission = appUser?.role === "master" || appUser?.role === "admin" || appUser?.custom_permissions?.canViewClients !== false
+  const hasCustomPermission = hasPermission(appUser, 'canViewSales') && hasPermission(appUser, 'canViewClients')
 
   const filteredClients = clients.filter(c => {
     let matchesWarehouse = false

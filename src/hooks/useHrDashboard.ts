@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { isCompanyWideScope, getViewableBranchSet } from "@/utils/permissions";
+import { isCompanyWideScope, getViewableBranchSet, hasPermission } from "@/utils/permissions";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { collection, query, where, getDocs, updateDoc, doc, serverTimestamp, getDoc } from "firebase/firestore";
@@ -115,7 +115,7 @@ useEffect(() => {
   const [expandedBranches, setExpandedBranches] = useState<Record<string, boolean>>({});
 
   // 명시적 권한 검사 (Strict === true Validation)
-  const canViewHR = appUser?.role === "master" || appUser?.role === "admin" || appUser?.custom_permissions?.canViewHR === true;
+  const canViewHR = hasPermission(appUser, 'canViewHR');
   const canViewAllPayroll = appUser?.role === 'master' || appUser?.role === 'admin' || appUser?.custom_permissions?.canViewAllPayroll === true;
   const isDirectorOrAbove = isCompanyWideScope(appUser?.rank, appUser?.role);
   const myBranch = appUser?.branch || DEFAULT_BRANCH;

@@ -2,19 +2,19 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { RankType, RankWeight } from '@/constants/rankWeight';
-import { checkWritePermission } from '@/utils/permissions';
+import { checkViewPermission, checkWritePermission } from '@/utils/permissions/serverPermissions';
 import { apiError } from '@/lib/apiErrorResponse';
 import { WbsActionSchema } from '@/validators/wbsTimesheet.schema';
 
 const getKstIso = () => new Date(Date.now() + 9 * 3600000).toISOString().replace('Z', '+09:00');
 
 async function checkIsManager(uid: string, cc: string, userData: any, adminDb: any): Promise<boolean> {
-  if (userData.role === 'master' || userData.role === 'admin' || (userData.permission_level || 10) >= 80) return true;
-  const rw = userData.rank ? (RankWeight[userData.rank as RankType] ?? 0) : 0;
-  if (rw >= RankWeight['팀장']) return true;
-  const cp = (userData.custom_permissions || {}) as Record<string, any>;
-  if (cp.canViewHR === true || cp.canWriteProduction === true) return true;
-  return checkWritePermission(uid, cc, 'canViewHR', adminDb).catch(() => false);
+  if (userData.role === 'master' || userData.role === 'admin') return true;
+  const rank = (userData.rank && Object.prototype.hasOwnProperty.call(RankWeight, userData.rank)) ? (userData.rank as RankType) : null;
+  if (rank && RankWeight[rank] >= RankWeight['팀장']) return true;
+  if (await checkViewPermission(uid, cc, 'canViewHR', adminDb, userData)) return true;
+  if (await checkWritePermission(uid, cc, 'canWriteProduction', adminDb)) return true;
+  return false;
 }
 
 export async function GET(request: NextRequest) {

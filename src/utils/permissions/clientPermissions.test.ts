@@ -20,46 +20,16 @@ describe('utils/permissions/clientPermissions', () => {
   });
 
   it('allows master or admin role full access immediately', () => {
-    const masterUser: AppUser = {
-      uid: 'u-master',
-      email: 'master@cobil.kr',
-      company_code: 'COMP-A',
-      company_name: 'Corp A',
-      user_name: 'Master',
-      role: 'master',
-      is_approved: true,
-    };
+    const masterUser = { uid: 'u-m', email: 'm@c.kr', company_code: 'CA', company_name: 'C', user_name: 'M', role: 'master', is_approved: true } as AppUser;
     expect(hasPermission(masterUser, 'canWriteFinance')).toBe(true);
     expect(hasPermission(masterUser, 'canManageWarehouse')).toBe(true);
 
-    const adminUser: AppUser = {
-      uid: 'u-admin',
-      email: 'admin@cobil.kr',
-      company_code: 'COMP-A',
-      company_name: 'Corp A',
-      user_name: 'Admin',
-      role: 'admin',
-      is_approved: true,
-    };
+    const adminUser = { uid: 'u-a', email: 'a@c.kr', company_code: 'CA', company_name: 'C', user_name: 'A', role: 'admin', is_approved: true } as AppUser;
     expect(hasPermission(adminUser, 'canApproveOrders')).toBe(true);
   });
 
   it('respects custom_permissions override over rank matrix', () => {
-    const staffUser: AppUser = {
-      uid: 'u-staff',
-      email: 'staff@cobil.kr',
-      company_code: 'COMP-A',
-      company_name: 'Corp A',
-      user_name: 'Staff',
-      role: 'staff',
-      rank: '사원',
-      is_approved: true,
-      custom_permissions: {
-        canWriteFinance: true, // Explicitly granted
-      },
-    };
-
-    // Even though 사원 would be false in threshold 40 matrix, custom_permissions gives true
+    const staffUser = { uid: 'u-s', email: 's@c.kr', company_code: 'CA', company_name: 'C', user_name: 'S', role: 'staff', rank: '사원', is_approved: true, custom_permissions: { canWriteFinance: true } } as AppUser;
     expect(hasPermission(staffUser, 'canWriteFinance', 40)).toBe(true);
   });
 
@@ -182,6 +152,41 @@ describe('utils/permissions/clientPermissions', () => {
       const migratedBoth = migrateCustomPermissions(alreadyHasBoth);
       expect(migratedBoth.canViewHR).toBe(true);
       expect((migratedBoth as any).canViewHr).toBeUndefined();
+    });
+  });
+
+  describe('FIX-VIEW-INLINE matrix resolution order', () => {
+    const mk = (rank: string, cp?: any, rpm?: any): AppUser => ({
+      uid: 'u', email: 'u@cobil.kr', company_code: 'COMP-A', company_name: 'Corp', user_name: 'U',
+      role: 'staff', rank: rank as any, is_approved: true, custom_permissions: cp, rankPermissionMatrix: rpm,
+    });
+
+    it('(a) 쓰기 키, 인자 없음, user.rankPermissionMatrix.부장.canWriteFinance=true -> true', () => {
+      expect(hasPermission(mk('부장', undefined, { 부장: { canWriteFinance: true } }), 'canWriteFinance')).toBe(true);
+    });
+
+    it('(b) 같은 조건 개인 canWriteFinance:false -> false (개인 권한 우선)', () => {
+      expect(hasPermission(mk('부장', { canWriteFinance: false }, { 부장: { canWriteFinance: true } }), 'canWriteFinance')).toBe(false);
+    });
+
+    it('(c) 권한표 칸 false + 숫자 인자 1 -> false (권한표 우선, 숫자 폴백 안 탐)', () => {
+      expect(hasPermission(mk('부장', undefined, { 부장: { canWriteFinance: false } }), 'canWriteFinance', 1)).toBe(false);
+    });
+
+    it('(d) 권한표 없음(null) + 숫자 인자 40 + 직급 부장(70) -> true, 직급 사원(10) -> false', () => {
+      expect(hasPermission(mk('부장', undefined, null), 'canWriteFinance', 40)).toBe(true);
+      expect(hasPermission(mk('사원', undefined, null), 'canWriteFinance', 40)).toBe(false);
+    });
+
+    it('(e) 직급 "constructor" -> 사원 취급', () => {
+      const protoUser = mk('constructor', undefined, null);
+      expect(hasPermission(protoUser, 'canWriteFinance', 40)).toBe(false);
+      expect(hasPermission(protoUser, 'canWriteFinance', 10)).toBe(true);
+    });
+
+    it('(f) ViewKey canViewHR 권한표 true·개인 없음 -> true, 개인 false -> false', () => {
+      expect(hasPermission(mk('부장', undefined, { 부장: { canViewHR: true } }), 'canViewHR')).toBe(true);
+      expect(hasPermission(mk('부장', { canViewHR: false }, { 부장: { canViewHR: true } }), 'canViewHR')).toBe(false);
     });
   });
 });
