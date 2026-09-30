@@ -155,7 +155,7 @@ export function ApprovalClientWrapper() {
       )}
 
       {/* 본문 레이아웃 (사이드바 + 메인 테이블 이원화) */}
-      <div className="flex flex-col md:flex-row gap-6 items-start">
+      <div className="flex flex-col md:flex-row gap-6 md:items-start">
         <ApprovalSidebar
           activeCategory={activeCategory}
           onSelectCategory={setActiveCategory}

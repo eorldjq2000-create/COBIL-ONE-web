@@ -17,7 +17,7 @@ export default function ZeroLoginViewerPage() {
       <LiveClockHeader />
 
       {/* 가동 및 성능 3대 KPI 대시보드 그리드 */}
-      <div className="grid grid-cols-3 gap-6 my-8">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 my-8">
         <div className="bg-slate-900/60 border border-slate-800 p-6 rounded-[24px] flex items-center space-x-4">
           <div className="p-3 bg-indigo-500/10 rounded-2xl">
             <Cpu className="w-8 h-8 text-indigo-400" />
@@ -50,8 +50,8 @@ export default function ZeroLoginViewerPage() {
       </div>
 
       {/* 초미세 비집계 손실 차트 배치 */}
-      <div className="grid grid-cols-3 gap-6 flex-1 items-stretch">
-        <div className="col-span-2">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 flex-1 items-stretch">
+        <div className="sm:col-span-2">
           <MicroStopChart />
         </div>
 
