@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
-import { checkViewPermission } from '@/utils/permissions/serverPermissions';
+import { checkViewPermission, canManageHrServer } from '@/utils/permissions/serverPermissions';
 import { logAuditAction } from '@/utils/auditLogger';
 import { apiError } from '@/lib/apiErrorResponse';
 import { ContractActionSchema } from '@/validators/hrContract.schema';
@@ -51,10 +51,7 @@ export async function POST(request: NextRequest) {
     }
     const actionData = parsed.data;
     const adminDb = getAdminDb();
-    const isHrAdmin =
-      userData.role === 'master' ||
-      userData.role === 'admin' ||
-      (await checkViewPermission(uid, cc, 'canViewHR', adminDb, userData));
+    const isHrAdmin = canManageHrServer(userData);
     const nowKst = getKstIso();
 
     if (actionData.action === 'CREATE') {

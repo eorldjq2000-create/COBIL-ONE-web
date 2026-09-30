@@ -6,7 +6,7 @@ import { RankWeight } from '@/constants/rankWeight';
 import { LeaveAdjustSchema } from '@/validators/leave.schema';
 import { logWORMEvent } from '@/lib/audit/wormLogger';
 import { FieldValue } from 'firebase-admin/firestore';
-import { checkViewPermission } from '@/utils/permissions/serverPermissions';
+import { canManageHrServer } from '@/utils/permissions/serverPermissions';
 
 export async function POST(request: NextRequest) {
   try {
@@ -24,11 +24,7 @@ export async function POST(request: NextRequest) {
     const adminDb = getAdminDb();
     const isMaster = userData.role === 'master';
     const isAdmin = userData.role === 'admin';
-    const hasHrPermission =
-      isMaster ||
-      isAdmin ||
-      await checkViewPermission(callerUid, company_code, 'canViewHR', adminDb, userData) ||
-      (userData.custom_permissions as Record<string, unknown> | undefined)?.canViewAllPayroll === true;
+    const hasHrPermission = canManageHrServer(userData);
 
     if (!hasHrPermission) {
       return NextResponse.json({ error: 'HR 관리 권한이 없습니다.' }, { status: 403 });

@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth, RankWeight } from "@/contexts/AuthContext";
-import { hasPermission } from "@/utils/permissions";
+import { canManageHr } from "@/utils/permissions/clientPermissions";
 import { useApiClient } from "@/lib/apiClient";
 import { formatDaysAndHours } from "@/hooks/hr/useLeaveBalance";
 import { parseDateParts } from "@/lib/hr/leaveEntitlement";
@@ -29,7 +29,7 @@ export function JoinDateField({ targetUser, onJoinDateUpdated }: JoinDateFieldPr
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const isMaster = appUser?.role === "master", isAdmin = appUser?.role === "admin";
-  const hasHrPermission = hasPermission(appUser, 'canViewHR') || hasPermission(appUser, 'canViewAllPayroll');
+  const hasHrPermission = canManageHr(appUser);
 
   const callerRankWeight = RankWeight[appUser?.rank as keyof typeof RankWeight] ?? 0;
   const isDirectorOrAbove = isMaster || isAdmin || callerRankWeight >= 90;

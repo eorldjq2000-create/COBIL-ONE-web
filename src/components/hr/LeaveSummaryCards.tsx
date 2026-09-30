@@ -6,7 +6,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useApiClient } from "@/lib/apiClient";
 import { useLeaveBalance, formatDaysAndHours } from "@/hooks/hr/useLeaveBalance";
-import { hasPermission } from "@/utils/permissions";
+import { canManageHr } from "@/utils/permissions/clientPermissions";
 import { LeaveGrantHistory } from "./LeaveGrantHistory";
 import { toKstDateString } from "@/lib/kst";
 import { collection, query, where, getDocs } from "firebase/firestore";
@@ -25,7 +25,7 @@ export default function LeaveSummaryCards({ usedSickDays = 0, targetUid }: Leave
   const { appUser } = useAuth();
   const apiFetch = useApiClient();
 
-  const hasHrPerm = hasPermission(appUser, 'canViewHR') || hasPermission(appUser, 'canViewAllPayroll');
+  const hasHrPerm = canManageHr(appUser);
 
   const [selectedUid, setSelectedUid] = useState<string>(targetUid || appUser?.uid || "");
   const [staffList, setStaffList] = useState([] as Array<{ uid: string; name: string; rank?: string }>);

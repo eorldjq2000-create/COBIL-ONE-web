@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { hasPermission } from "@/utils/permissions";
+import { canManageHr } from "@/utils/permissions/clientPermissions";
 import { EducationRecord } from "@/hooks/useEducationCompliances";
 import { FileCheck, Check, X, Clock, FileText } from "lucide-react";
 
@@ -16,7 +16,7 @@ export default function PendingCertificateList({ records, onReview }: PendingCer
   const { appUser } = useAuth();
   const { t } = useLanguage();
 
-  const hasHrPermission = hasPermission(appUser, 'canViewHR') || hasPermission(appUser, 'canViewAllPayroll');
+  const hasHrPermission = canManageHr(appUser);
 
   const [activeRejectId, setActiveRejectId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState<string>("");

@@ -11,9 +11,13 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
 vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
 vi.mock('@/lib/audit/wormLogger', () => ({ logWORMEvent: mocks.logWORMEvent }));
-vi.mock('@/utils/permissions/serverPermissions', () => ({
-  checkViewPermission: mocks.checkViewPermission,
-}));
+vi.mock('@/utils/permissions/serverPermissions', async (importOriginal) => {
+  const actual = await importOriginal<any>();
+  return {
+    ...actual,
+    checkViewPermission: mocks.checkViewPermission,
+  };
+});
 vi.mock('firebase-admin/firestore', () => ({
   FieldValue: { serverTimestamp: vi.fn(() => 'server-timestamp'), delete: vi.fn(() => 'delete-field') },
 }));
@@ -77,16 +81,29 @@ describe('/api/hr/staff route permission tests', () => {
     vi.clearAllMocks();
   });
 
-  it('1. 권한표 canViewHR true (판정 목 true) → 허용 (200)', async () => {
+  it('1. 권한표만 canViewHR true (판정 목 true, 개인 없음) → 403 + 쓰기 0회', async () => {
     const callerUser = { uid: 'staff-caller', company_code, role: 'staff', rank: '부장', branch: '본사' };
     mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'staff-caller', userData: callerUser });
     mocks.checkViewPermission.mockResolvedValue(true);
     const { batchCommitMock } = setupMockDb({ rank: '사원', work_type: '근무자' }, callerUser);
 
     const res = await POST(postReq('target-uid-1', { rank: '대리' }));
+    expect(res.status).toBe(403);
+    const json = await res.json();
+    expect(json.error).toBe('HR 관리 권한이 없습니다.');
+    expect(executeStaffUpdate).toHaveBeenCalledTimes(0);
+    expect(batchCommitMock).toHaveBeenCalledTimes(0);
+  });
+
+  it('1-1. 개인 canViewHR true (custom_permissions: { canViewHR: true }) → 허용 (200) 및 executeStaffUpdate 1회', async () => {
+    const callerUser = { uid: 'staff-caller', company_code, role: 'staff', rank: '부장', branch: '본사', custom_permissions: { canViewHR: true } };
+    mocks.verifyUser.mockResolvedValue({ status: 200, uid: 'staff-caller', userData: callerUser });
+    mocks.checkViewPermission.mockResolvedValue(true);
+    setupMockDb({ rank: '사원', work_type: '근무자' }, callerUser);
+
+    const res = await POST(postReq('target-uid-1', { rank: '대리' }));
     expect(res.status).toBe(200);
     expect(executeStaffUpdate).toHaveBeenCalledTimes(1);
-    expect(mocks.checkViewPermission).toHaveBeenCalledWith('staff-caller', company_code, 'canViewHR', expect.anything(), expect.anything());
   });
 
   it('2. 판정 false·개인 없음 → 403 + 쓰기 0회', async () => {

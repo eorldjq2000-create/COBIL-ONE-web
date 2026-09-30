@@ -9,7 +9,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { toast } from 'sonner';
 import { useEmploymentContracts, EmploymentContract } from '@/hooks/hr/useEmploymentContracts';
 import { ContractType, WageType } from '@/validators/hrContract.schema';
-import { hasPermission } from '@/utils/permissions';
+import { canManageHr } from '@/utils/permissions/clientPermissions';
 
 export default function ContractsContent() {
   const lang = (useParams()?.lang as string) || 'ko';
@@ -23,7 +23,7 @@ export default function ContractsContent() {
   const [eDate, setEDate] = useState(''), [duties, setDuties] = useState('업무 일반 및 담당 직무 수행');
   const [signingContract, setSigningContract] = useState<EmploymentContract | null>(null), [agreeCheck, setAgreeCheck] = useState(false);
 
-  const isHrAdmin = hasPermission(appUser, 'canViewHR');
+  const isHrAdmin = canManageHr(appUser);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();

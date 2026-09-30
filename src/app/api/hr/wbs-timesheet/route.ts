@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { RankType, RankWeight } from '@/constants/rankWeight';
-import { checkViewPermission, checkWritePermission } from '@/utils/permissions/serverPermissions';
+import { checkViewPermission, checkWritePermission, canManageHrServer } from '@/utils/permissions/serverPermissions';
 import { apiError } from '@/lib/apiErrorResponse';
 import { WbsActionSchema } from '@/validators/wbsTimesheet.schema';
 
@@ -13,6 +13,15 @@ async function checkIsManager(uid: string, cc: string, userData: any, adminDb: a
   const rank = (userData.rank && Object.prototype.hasOwnProperty.call(RankWeight, userData.rank)) ? (userData.rank as RankType) : null;
   if (rank && RankWeight[rank] >= RankWeight['팀장']) return true;
   if (await checkViewPermission(uid, cc, 'canViewHR', adminDb, userData).catch(() => false)) return true;
+  if (await checkWritePermission(uid, cc, 'canWriteProduction', adminDb).catch(() => false)) return true;
+  return false;
+}
+
+async function checkIsWbsWriter(uid: string, cc: string, userData: any, adminDb: any): Promise<boolean> {
+  if (userData.role === 'master' || userData.role === 'admin') return true;
+  const rank = (userData.rank && Object.prototype.hasOwnProperty.call(RankWeight, userData.rank)) ? (userData.rank as RankType) : null;
+  if (rank && RankWeight[rank] >= RankWeight['팀장']) return true;
+  if (canManageHrServer(userData)) return true;
   if (await checkWritePermission(uid, cc, 'canWriteProduction', adminDb).catch(() => false)) return true;
   return false;
 }
@@ -64,7 +73,7 @@ export async function POST(request: NextRequest) {
     }
     const actionData = parsed.data;
     const adminDb = getAdminDb();
-    const isManager = await checkIsManager(uid, cc, userData, adminDb);
+    const isManager = await checkIsWbsWriter(uid, cc, userData, adminDb);
     const nowKst = getKstIso();
 
     if (actionData.action === 'CREATE_TASK') {

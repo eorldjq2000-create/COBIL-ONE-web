@@ -184,3 +184,10 @@ export function getViewableBranchSet(
   if (Array.isArray(allowedBranches)) allowedBranches.forEach(b => set.add(b));
   return set;
 }
+
+export function canManageHr(user: AppUser | null | undefined): boolean {
+  if (!user) return false;
+  return user.role === 'master' || user.role === 'admin' ||
+    user.custom_permissions?.canViewHR === true ||
+    user.custom_permissions?.canViewAllPayroll === true;
+}

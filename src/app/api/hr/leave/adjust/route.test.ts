@@ -11,7 +11,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
 vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
 vi.mock('@/lib/audit/wormLogger', () => ({ logWORMEvent: mocks.logWORMEvent }));
-vi.mock('@/utils/permissions/serverPermissions', () => ({ checkViewPermission: mocks.checkViewPermission }));
+vi.mock('@/utils/permissions/serverPermissions', async (importOriginal) => {
+  const actual = await importOriginal<any>();
+  return { ...actual, checkViewPermission: mocks.checkViewPermission };
+});
 vi.mock('firebase-admin/firestore', () => ({
   FieldValue: { serverTimestamp: vi.fn(() => 'server-timestamp') },
 }));
@@ -60,18 +63,32 @@ describe('/api/hr/leave/adjust', () => {
     return { mockDb, addMock };
   };
 
-  it('1. 권한표 true (checkViewPermission) -> 조정 허용 201 및 DB 쓰기 1회', async () => {
+  it('1. 권한표만 canViewHR true (판정 목 true, 개인 없음) -> 403 차단 및 DB 쓰기 0회 (정책 변경: 변경 API)', async () => {
     mocks.verifyUser.mockResolvedValue({
       status: 200,
       uid: 'caller-1',
-      userData: { company_code, role: 'staff', rank: '대리', branch: '본사' },
+      userData: { company_code, role: 'staff', rank: '대리', branch: '본사', rankPermissionMatrix: { 대리: { canViewHR: true } } },
     });
     mocks.checkViewPermission.mockResolvedValueOnce(true);
     const { addMock } = setupDb({ company_code, branch: '본사' });
 
     const res = await POST(postReq(validPayload));
+    expect(res.status).toBe(403);
+    expect((await res.json()).error).toBe('HR 관리 권한이 없습니다.');
+    expect(addMock).toHaveBeenCalledTimes(0);
+    expect(mocks.logWORMEvent).toHaveBeenCalledTimes(0);
+  });
+
+  it('1-1. 개인 canViewHR: true -> 조정 허용 201 및 DB 쓰기 1회', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      status: 200,
+      uid: 'caller-hr',
+      userData: { company_code, role: 'staff', rank: '대리', branch: '본사', custom_permissions: { canViewHR: true } },
+    });
+    const { addMock } = setupDb({ company_code, branch: '본사' });
+
+    const res = await POST(postReq(validPayload));
     expect(res.status).toBe(201);
-    expect(mocks.checkViewPermission).toHaveBeenCalledWith('caller-1', company_code, 'canViewHR', expect.anything(), expect.anything());
     expect(addMock).toHaveBeenCalledTimes(1);
     expect(mocks.logWORMEvent).toHaveBeenCalledTimes(1);
   });

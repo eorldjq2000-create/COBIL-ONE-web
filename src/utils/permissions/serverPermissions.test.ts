@@ -2,38 +2,24 @@ import { describe, it, expect, vi } from 'vitest';
 import {
   checkViewPermission,
   evaluateEffectivePermission,
-  fetchPermissionContext
+  fetchPermissionContext,
+  canManageHrServer
 } from './serverPermissions';
 import type { PermissionContext } from './types';
 
 describe('serverPermissions', () => {
   describe('evaluateEffectivePermission', () => {
     it('userData가 null이면 거부되고 source는 tenant_mismatch이다', () => {
-      const ctx: PermissionContext = {
-        userData: null,
-        deptAllowedModules: null,
-        matrix: null,
-        isLegacyFallback: false,
-      };
+      const ctx: PermissionContext = { userData: null, deptAllowedModules: null, matrix: null, isLegacyFallback: false };
       const res = evaluateEffectivePermission(ctx, 'canViewSales');
       expect(res).toEqual({ allowed: false, source: 'tenant_mismatch' });
     });
 
     it('role이 master 또는 admin이면 허용되고 source는 master이다', () => {
-      const ctxMaster: PermissionContext = {
-        userData: { role: 'master' },
-        deptAllowedModules: null,
-        matrix: null,
-        isLegacyFallback: false,
-      };
+      const ctxMaster: PermissionContext = { userData: { role: 'master' }, deptAllowedModules: null, matrix: null, isLegacyFallback: false };
       expect(evaluateEffectivePermission(ctxMaster, 'canViewSales')).toEqual({ allowed: true, source: 'master' });
 
-      const ctxAdmin: PermissionContext = {
-        userData: { role: 'admin' },
-        deptAllowedModules: null,
-        matrix: null,
-        isLegacyFallback: false,
-      };
+      const ctxAdmin: PermissionContext = { userData: { role: 'admin' }, deptAllowedModules: null, matrix: null, isLegacyFallback: false };
       expect(evaluateEffectivePermission(ctxAdmin, 'canViewSales')).toEqual({ allowed: true, source: 'master' });
     });
 
@@ -187,6 +173,21 @@ describe('serverPermissions', () => {
       const preloaded = { role: 'staff', rank: '과장', custom_permissions: { canViewSales: true } };
       const res = await checkViewPermission('u1', 'COMP_TARGET', 'canViewSales', mockAdminDb, preloaded);
       expect(res).toBe(false);
+    });
+  });
+
+  describe('canManageHrServer', () => {
+    it('대표 true, 관리자 true', () => {
+      expect(canManageHrServer({ role: 'master' })).toBe(true);
+      expect(canManageHrServer({ role: 'admin' })).toBe(true);
+    });
+    it('개인 canViewHR true -> true, 개인 canViewAllPayroll true -> true', () => {
+      expect(canManageHrServer({ role: 'staff', custom_permissions: { canViewHR: true } })).toBe(true);
+      expect(canManageHrServer({ role: 'staff', custom_permissions: { canViewAllPayroll: true } })).toBe(true);
+    });
+    it('권한표만 canViewHR true (개인 없음) -> false, 개인 canViewHR false -> false', () => {
+      expect(canManageHrServer({ role: 'staff', rank: '사원', rankPermissionMatrix: { 사원: { canViewHR: true } } })).toBe(false);
+      expect(canManageHrServer({ role: 'staff', custom_permissions: { canViewHR: false } })).toBe(false);
     });
   });
 });

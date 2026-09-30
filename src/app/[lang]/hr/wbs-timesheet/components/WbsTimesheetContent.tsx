@@ -11,6 +11,7 @@ import { toast } from 'sonner';
 import { useWbsTimesheet, WbsTaskItem } from '@/hooks/hr/useWbsTimesheet';
 import { RankType, RankWeight } from '@/constants/rankWeight';
 import { hasPermission } from '@/utils/permissions';
+import { canManageHr } from '@/utils/permissions/clientPermissions';
 
 export default function WbsTimesheetContent() {
   const lang = (useParams()?.lang as string) || 'ko';
@@ -24,7 +25,7 @@ export default function WbsTimesheetContent() {
   const [loggingTask, setLoggingTask] = useState<WbsTaskItem | null>(null), [logHoursInput, setLogHoursInput] = useState('4');
 
   const rw = appUser?.rank ? (RankWeight[appUser.rank as RankType] ?? 0) : 0;
-  const isManager = rw >= RankWeight['팀장'] || hasPermission(appUser, 'canViewHR') || hasPermission(appUser, 'canWriteProduction');
+  const isManager = rw >= RankWeight['팀장'] || canManageHr(appUser) || hasPermission(appUser, 'canWriteProduction');
 
   const totalActual = tasks.reduce((s, tk) => s + (tk.actual_hours || 0), 0);
   const totalPlanned = tasks.reduce((s, tk) => s + (tk.planned_hours || 0), 0);

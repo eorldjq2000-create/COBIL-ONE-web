@@ -180,3 +180,10 @@ export async function checkViewPermission(
   return evaluateEffectivePermission(context, key).allowed;
 }
 
+export function canManageHrServer(userData: any): boolean {
+  if (!userData || typeof userData !== 'object') return false;
+  return userData.role === 'master' || userData.role === 'admin' ||
+    userData.custom_permissions?.canViewHR === true ||
+    userData.custom_permissions?.canViewAllPayroll === true;
+}
+

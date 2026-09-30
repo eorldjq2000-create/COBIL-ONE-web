@@ -9,9 +9,13 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
 vi.mock('@/lib/firebaseAdmin', () => ({ db: mocks.mockDb }));
-vi.mock('@/utils/permissions/serverPermissions', () => ({
-  checkViewPermission: mocks.checkViewPermission,
-}));
+vi.mock('@/utils/permissions/serverPermissions', async (importOriginal) => {
+  const actual = await importOriginal<any>();
+  return {
+    ...actual,
+    checkViewPermission: mocks.checkViewPermission,
+  };
+});
 
 import { POST } from './route';
 
@@ -46,7 +50,7 @@ describe('/api/hr/education route permission tests', () => {
     });
   });
 
-  it('1. 권한표 canViewHR true (판정 목 true) → 허용 (201)', async () => {
+  it('1. 권한표만 canViewHR true (개인 없음) → 403 + 쓰기 0회', async () => {
     mocks.verifyUser.mockResolvedValue({
       status: 200,
       uid: 'u-caller',
@@ -55,9 +59,23 @@ describe('/api/hr/education route permission tests', () => {
     mocks.checkViewPermission.mockResolvedValue(true);
 
     const res = await POST(postReq('REGISTER_NEW_HIRE_EDUCATION', { employee_id: 'e1', duty_assignment_date: '2026-10-15' }));
+    expect(res.status).toBe(403);
+    const json = await res.json();
+    expect(json.error).toBe('HR 관리 권한이 없습니다.');
+    expect(mockSet).not.toHaveBeenCalled();
+  });
+
+  it('1-1. 개인 canViewHR true (custom_permissions: { canViewHR: true }) → 허용 (201) 및 mockSet 1회', async () => {
+    mocks.verifyUser.mockResolvedValue({
+      status: 200,
+      uid: 'u-caller',
+      userData: { company_code, role: 'member', custom_permissions: { canViewHR: true } },
+    });
+    mocks.checkViewPermission.mockResolvedValue(true);
+
+    const res = await POST(postReq('REGISTER_NEW_HIRE_EDUCATION', { employee_id: 'e1', duty_assignment_date: '2026-10-15' }));
     expect(res.status).toBe(201);
     expect(mockSet).toHaveBeenCalledTimes(1);
-    expect(mocks.checkViewPermission).toHaveBeenCalledWith('u-caller', company_code, 'canViewHR', expect.anything(), expect.anything());
   });
 
   it('2. 판정 false·개인 없음 → 403 + 쓰기 0회', async () => {

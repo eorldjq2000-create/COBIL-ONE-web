@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  buildMatrixFromThreshold,
-  hasPermission,
-  isPermissionChecked,
-  migrateCustomPermissions,
-  resolveCompanyMatrix
-} from './clientPermissions';
+import { buildMatrixFromThreshold, hasPermission, isPermissionChecked,
+  migrateCustomPermissions, resolveCompanyMatrix, canManageHr } from './clientPermissions';
 import type { AppUser, UserPermissions } from '@/contexts/AuthContext';
 
 describe('utils/permissions/clientPermissions', () => {
@@ -90,23 +85,10 @@ describe('utils/permissions/clientPermissions', () => {
     });
 
     it('값 없음 -> hasPermission 과 같은 결과 (키별 기본값 일치)', () => {
-      const moduleKeys: string[] = [
-        'canViewCollaboration',
-        'canManageEmployeeId',
-        'canViewAllPayroll',
-        'canViewEvaluations'
-      ];
-
+      const moduleKeys = ['canViewCollaboration', 'canManageEmployeeId', 'canViewAllPayroll', 'canViewEvaluations'];
       const staffWithEmptyPerms: AppUser = {
-        uid: 'u-staff-default',
-        email: 'staff@cobil.kr',
-        company_code: 'COMP-A',
-        company_name: 'Corp A',
-        user_name: 'Staff Default',
-        role: 'staff',
-        rank: '사원',
-        is_approved: true,
-        custom_permissions: {}
+        uid: 'u-staff-default', email: 'staff@cobil.kr', company_code: 'COMP-A', company_name: 'Corp A',
+        user_name: 'Staff Default', role: 'staff', rank: '사원', is_approved: true, custom_permissions: {}
       };
 
       for (const key of moduleKeys) {
@@ -189,6 +171,25 @@ describe('utils/permissions/clientPermissions', () => {
     it('(f) ViewKey canViewHR 권한표 true·개인 없음 -> true, 개인 false -> false', () => {
       expect(hasPermission(mk('부장', undefined, { 부장: { canViewHR: true } }), 'canViewHR')).toBe(true);
       expect(hasPermission(mk('부장', { canViewHR: false }, { 부장: { canViewHR: true } }), 'canViewHR')).toBe(false);
+    });
+  });
+
+  describe('canManageHr', () => {
+    const mkUser = (role: string, cp?: any, rpm?: any): AppUser => ({
+      uid: 'u', email: 'u@c.kr', company_code: 'CA', company_name: 'C', user_name: 'U',
+      role: role as any, is_approved: true, custom_permissions: cp, rankPermissionMatrix: rpm,
+    });
+    it('대표 true, 관리자 true', () => {
+      expect(canManageHr(mkUser('master'))).toBe(true);
+      expect(canManageHr(mkUser('admin'))).toBe(true);
+    });
+    it('개인 canViewHR true -> true, 개인 canViewAllPayroll true -> true', () => {
+      expect(canManageHr(mkUser('staff', { canViewHR: true }))).toBe(true);
+      expect(canManageHr(mkUser('staff', { canViewAllPayroll: true }))).toBe(true);
+    });
+    it('권한표만 canViewHR true(개인 없음) -> false, 개인 canViewHR false -> false', () => {
+      expect(canManageHr(mkUser('staff', undefined, { 사원: { canViewHR: true } }))).toBe(false);
+      expect(canManageHr(mkUser('staff', { canViewHR: false }))).toBe(false);
     });
   });
 });
