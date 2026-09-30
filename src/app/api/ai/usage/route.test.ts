@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { NextRequest } from 'next/server';
 
 const mocks = vi.hoisted(() => ({
@@ -17,6 +17,8 @@ describe('GET /api/ai/usage', () => {
   let mockUsers: Record<string, any>;
 
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-09-15T03:00:00Z'));
     vi.clearAllMocks();
     mockCompData = { ai_token_balance: 5000 };
     mockLogs = [
@@ -97,6 +99,10 @@ describe('GET /api/ai/usage', () => {
         return {};
       }),
     });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   function makeReq() {

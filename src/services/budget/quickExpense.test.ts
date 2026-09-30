@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { processQuickExpense } from './quickExpense';
 import { createApprovalRequest } from '@/services/approval/approvalCreation';
+import { toKstYearMonth } from '@/lib/kst';
 
 vi.mock('@/services/approval/approvalCreation', () => ({
   createApprovalRequest: vi.fn().mockResolvedValue({ id: 'appr-quick-1', budget_check: { level: 'NONE' } }),
@@ -82,14 +83,14 @@ describe('quickExpense', () => {
   });
 
   it('S5-3: 월 누계 초과(30만 초과) → APPROVAL 전환 및 PENDING 기록', async () => {
-    counterData[`u1_${new Date().toISOString().slice(0, 7)}`] = { total: 280000 };
+    counterData[`u1_${toKstYearMonth()}`] = { total: 280000 };
     const res = await processQuickExpense(mockDb, 'COMP_A', 'u1', { dept_ids: ['dept-1'] }, { ...baseInput, amount: 30000 });
     expect(res.mode).toBe('APPROVAL');
     expect(txWrites).toHaveLength(1);
   });
 
   it('경계값: 5만 원, 누적 정확히 30만 원이면 DIRECT', async () => {
-    counterData[`u1_${new Date().toISOString().slice(0, 7)}`] = { total: 250000 };
+    counterData[`u1_${toKstYearMonth()}`] = { total: 250000 };
     const res = await processQuickExpense(mockDb, 'COMP_A', 'u1', { dept_ids: ['dept-1'] }, { ...baseInput, amount: 50000 });
     expect(res.mode).toBe('DIRECT');
     expect(txWrites.some(w => w.ref.path.includes('JournalEntries'))).toBe(true);
