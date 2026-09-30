@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import os from 'os';
 import { fileURLToPath } from 'url';
+import { isWorktreeLane } from './lane.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -162,6 +163,10 @@ function main() {
   if (process.argv.includes('--self-test')) {
     runSelfTest();
     return;
+  }
+  if (isWorktreeLane(rootDir)) {
+    console.log('[Indexes Parity] SKIP(레인): 워크트리에서는 사본 비교를 하지 않는다 — main 에서 실제 실행');
+    process.exit(0);
   }
   const currentDir = path.basename(rootDir);
   const targetDir = currentDir === 'MY-DB' ? 'COBIL-admin' : 'MY-DB';

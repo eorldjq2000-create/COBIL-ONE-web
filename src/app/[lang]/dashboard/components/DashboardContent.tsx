@@ -106,7 +106,7 @@ export function DashboardContent() {
   return (
     <main
       className={`p-4 md:p-6 w-full max-w-none min-h-[calc(100vh-32px)] flex flex-col space-y-6 select-none transition-all duration-[650ms] ease-out ${
-        mounted ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'
+        mounted ? 'opacity-100' : 'opacity-0 translate-y-3'
       }`}
     >
       <DashboardWeatherStyles />
