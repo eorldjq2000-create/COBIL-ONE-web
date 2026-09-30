@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ getAdminDb: vi.fn() }));
 vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
@@ -10,6 +10,11 @@ import { createApprovalRequest } from './approvalCreation';
 import { buildGeneralApprovalPayload } from '@/components/approval/approval-form/useApprovalFormSubmit';
 
 describe('services/approval/approvalCreation', () => {
+  beforeAll(async () => {
+    await import('@/services/budget/expenseBudgetGate');
+    await import('@/services/leave/prepareLeaveRequest');
+  }, 30000);
+
   beforeEach(() => { vi.clearAllMocks(); });
 
   const createDbMock = (addMock = vi.fn().mockResolvedValue({ id: 'appr-new' }), userDocs: any[] = [], userDocData: any = null) => {
