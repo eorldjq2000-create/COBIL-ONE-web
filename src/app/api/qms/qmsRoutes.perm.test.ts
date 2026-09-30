@@ -112,7 +112,7 @@ const cases: TestCase[] = [
   },
 ];
 
-describe('QMS Routes Permission Denial Suite (15 handlers)', () => {
+describe('QMS Routes Permission Denial Suite (14 handlers(15 cases))', () => {
   beforeEach(() => {
     dbCalls.get = 0;
     dbCalls.set = 0;
