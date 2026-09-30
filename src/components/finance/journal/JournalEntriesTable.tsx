@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { CheckCircle, XCircle, Clock, FileText, Lock, ShieldAlert } from 'lucide-react';
 import { useLanguage } from "@/contexts/LanguageContext";
+import ModalPortal from '@/components/common/ModalPortal';
 import { isDocumentAccessible, canUserOverrideRetentionLock } from '@/lib/retentionAccess';
 import { useApiClient } from '@/lib/apiClient';
 import { toast } from 'sonner';
@@ -59,6 +60,7 @@ export default function JournalEntriesTable({ entries, onStatusChange, onViewIma
     <div className="overflow-x-auto border border-gray-200 dark:border-neutral-700 rounded-xl">
       {/* 감사대응 예외열람 팝업 모달 */}
       {auditModalEntryId && (
+        <ModalPortal>
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
           <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4">
             <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400 font-bold text-lg">
@@ -95,6 +97,7 @@ export default function JournalEntriesTable({ entries, onStatusChange, onViewIma
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       <table className="w-full text-sm text-left">

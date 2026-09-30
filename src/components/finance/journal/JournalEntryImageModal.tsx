@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { RotateCw, ZoomIn, Download, XCircle } from 'lucide-react';
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface JournalEntryImageModalProps {
   viewImage: string;
@@ -11,6 +12,7 @@ export default function JournalEntryImageModal({ viewImage, onClose }: JournalEn
   const [scale, setScale] = useState(1);
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4">
       <div className="absolute top-4 right-4 flex items-center gap-4">
         <button onClick={() => setRotation(r => r - 90)} className="text-white hover:text-indigo-400 p-2 bg-white/10 rounded-full backdrop-blur-sm">
@@ -38,5 +40,6 @@ export default function JournalEntryImageModal({ viewImage, onClose }: JournalEn
         />
       </div>
     </div>
+    </ModalPortal>
   );
 }

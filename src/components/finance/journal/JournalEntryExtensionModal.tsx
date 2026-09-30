@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { XCircle, HelpCircle } from 'lucide-react';
 import { useLanguage } from "@/contexts/LanguageContext";
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface JournalEntryExtensionModalProps {
   onClose: () => void;
@@ -23,6 +24,7 @@ export default function JournalEntryExtensionModal({ onClose, onConfirm }: Journ
   };
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
       <div className="bg-white dark:bg-neutral-900 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-6 relative">
         <button onClick={onClose} className="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
@@ -73,5 +75,6 @@ export default function JournalEntryExtensionModal({ onClose, onConfirm }: Journ
         </button>
       </div>
     </div>
+    </ModalPortal>
   );
 }

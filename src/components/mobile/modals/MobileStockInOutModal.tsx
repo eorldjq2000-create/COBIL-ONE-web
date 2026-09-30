@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { X, Camera, PackagePlus } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import ModalPortal from '@/components/common/ModalPortal';
 import { useAuth } from '@/contexts/AuthContext';
 import { useStockInOutTransaction } from '@/hooks/useStockInOutTransaction';
 import { toast } from 'sonner';
@@ -96,6 +97,7 @@ export function MobileStockInOutModal({ isOpen, onClose }: QuickModalProps) {
 
   return (
     <>
+      <ModalPortal>
       <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
         <div className="w-full max-w-sm bg-[#121318] text-white rounded-3xl border border-white/10 p-6 space-y-4 shadow-2xl">
           <div className="flex justify-between items-center border-b border-white/10 pb-3">
@@ -147,6 +149,7 @@ export function MobileStockInOutModal({ isOpen, onClose }: QuickModalProps) {
           </form>
         </div>
       </div>
+      </ModalPortal>
 
       {isScannerOpen && (
         <MobileBarcodeScanner isOpen={isScannerOpen} onScanSuccess={(scannedCode) => { setMaterialCode(scannedCode); setIsScannerOpen(false); }} onClose={() => setIsScannerOpen(false)} />

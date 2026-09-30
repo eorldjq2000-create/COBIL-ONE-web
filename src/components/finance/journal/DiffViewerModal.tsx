@@ -1,6 +1,7 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { X, CheckCircle, AlertTriangle, User, Clock } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface DiffViewerModalProps {
   serverData: any;
@@ -50,6 +51,7 @@ export default function DiffViewerModal({ serverData, clientData, onClose, onMer
   };
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
       <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[90vh]">
         <div className="px-6 py-4 border-b border-gray-200 dark:border-neutral-800 flex justify-between items-center bg-gray-50 dark:bg-neutral-800/50">
@@ -131,5 +133,6 @@ export default function DiffViewerModal({ serverData, clientData, onClose, onMer
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

@@ -12,6 +12,7 @@ import { toKstDateString } from "@/lib/kst";
 import { collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { toast } from "sonner";
+import ModalPortal from "@/components/common/ModalPortal";
 
 interface LeaveSummaryCardsProps {
   totalAllocatedHours?: number;
@@ -160,6 +161,7 @@ export default function LeaveSummaryCards({ usedSickDays = 0, targetUid }: Leave
       )}
 
       {showAdjustModal && (
+        <ModalPortal>
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <form onSubmit={handleAdjustSubmit} className="bg-white dark:bg-neutral-900 rounded-2xl max-w-sm w-full border border-gray-200 dark:border-neutral-800 shadow-2xl p-5 space-y-4">
             <h3 className="font-bold text-gray-900 dark:text-white text-sm">{t("연차 조정 등록")}</h3>
@@ -189,6 +191,7 @@ export default function LeaveSummaryCards({ usedSickDays = 0, targetUid }: Leave
             </div>
           </form>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

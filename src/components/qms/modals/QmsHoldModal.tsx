@@ -3,6 +3,7 @@
 import React from "react";
 import { X } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import ModalPortal from "@/components/common/ModalPortal";
 
 interface QmsHoldModalProps {
   isOpen: boolean;
@@ -28,6 +29,7 @@ export function QmsHoldModal({
   if (!isOpen) return null;
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="bg-white dark:bg-neutral-800 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-neutral-200 dark:border-neutral-700 space-y-4">
         <div className="flex items-center justify-between border-b pb-3 dark:border-neutral-700">
@@ -95,5 +97,6 @@ export function QmsHoldModal({
         </form>
       </div>
     </div>
+    </ModalPortal>
   );
 }

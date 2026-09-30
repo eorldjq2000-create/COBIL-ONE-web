@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, DollarSign } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import ModalPortal from '@/components/common/ModalPortal';
 import { useQuickExpenseSubmit } from '@/hooks/useQuickExpenseSubmit';
 import { ACCOUNT_CHART } from '@/lib/finance/accountChart';
 import { DepartmentSelect } from '@/components/finance/budget/DepartmentSelect';
@@ -81,6 +82,7 @@ export function MobileQuickExpenseModal({ isOpen, onClose }: QuickModalProps) {
   };
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
       <div className="w-full max-w-sm bg-[#121318] text-white rounded-3xl border border-white/10 p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
         <div className="flex justify-between items-center border-b border-white/10 pb-3">
@@ -132,5 +134,6 @@ export function MobileQuickExpenseModal({ isOpen, onClose }: QuickModalProps) {
         </form>
       </div>
     </div>
+    </ModalPortal>
   );
 }

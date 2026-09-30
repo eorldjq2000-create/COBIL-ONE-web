@@ -5,6 +5,7 @@ import { X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { toKstDateString } from "@/lib/kst";
+import ModalPortal from "@/components/common/ModalPortal";
 
 interface ExpenseAddModalProps {
   isOpen: boolean;
@@ -77,6 +78,7 @@ export default function ExpenseAddModal({
   };
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 animate-in fade-in">
       <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-md border border-gray-200 dark:border-neutral-800 overflow-hidden">
         <div className="flex items-center justify-between p-5 border-b dark:border-neutral-850">
@@ -189,5 +191,6 @@ export default function ExpenseAddModal({
         </form>
       </div>
     </div>
+    </ModalPortal>
   );
 }

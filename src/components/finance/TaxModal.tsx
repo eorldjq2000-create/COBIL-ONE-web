@@ -9,6 +9,7 @@ import { useOcrPreview } from "@/hooks/useOcrPreview";
 import { useCoinConfirm } from "@/contexts/CoinConfirmContext";
 import TaxOcrPreviewPane from "./tax/TaxOcrPreviewPane";
 import TaxInvoiceForm from "./tax/TaxInvoiceForm";
+import ModalPortal from "@/components/common/ModalPortal";
 
 interface TaxModalProps {
   isOpen: boolean;
@@ -91,6 +92,7 @@ export default function TaxModal({
   if (!isOpen) return null;
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
       <div className={`bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 w-full shadow-2xl space-y-4 transition-all duration-300 ${previewUrl ? 'max-w-4xl' : 'max-w-md'}`}>
         <div className="flex items-center justify-between border-b border-neutral-200 dark:border-neutral-800 pb-3">
@@ -153,5 +155,6 @@ export default function TaxModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

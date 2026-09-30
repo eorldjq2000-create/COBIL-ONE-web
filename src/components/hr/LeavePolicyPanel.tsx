@@ -10,6 +10,7 @@ import { Settings2, AlertTriangle, ArrowRight, X } from "lucide-react";
 import { toast } from "sonner";
 import { collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import ModalPortal from "@/components/common/ModalPortal";
 
 export function LeavePolicyPanel({ onPolicyChanged, onNavigateToStaff }: { onPolicyChanged?: () => void; onNavigateToStaff?: () => void }) {
   const { t } = useLanguage();
@@ -141,6 +142,7 @@ export function LeavePolicyPanel({ onPolicyChanged, onNavigateToStaff }: { onPol
       )}
 
       {previewData && (
+        <ModalPortal>
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="bg-white dark:bg-neutral-900 rounded-2xl max-w-xl w-full border border-gray-200 dark:border-neutral-800 shadow-2xl p-5 space-y-4 max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between border-b dark:border-neutral-800 pb-3">
@@ -183,6 +185,7 @@ export function LeavePolicyPanel({ onPolicyChanged, onNavigateToStaff }: { onPol
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

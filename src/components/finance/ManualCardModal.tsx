@@ -6,6 +6,7 @@ import { useApiClient } from '@/lib/apiClient';
 import { toast } from 'react-hot-toast';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import ManualCardFormFields from './manual-card/ManualCardFormFields';
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface ManualCardModalProps {
   isOpen: boolean;
@@ -107,6 +108,7 @@ export default function ManualCardModal({ isOpen, onClose }: ManualCardModalProp
   };
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-white dark:bg-neutral-900 rounded-2xl w-full max-w-md shadow-2xl border border-neutral-200 dark:border-neutral-800 overflow-hidden animate-in zoom-in-95 duration-200">
         <div className="flex items-center justify-between p-5 border-b border-neutral-100 dark:border-neutral-800">
@@ -153,5 +155,6 @@ export default function ManualCardModal({ isOpen, onClose }: ManualCardModalProp
         </form>
       </div>
     </div>
+    </ModalPortal>
   );
 }

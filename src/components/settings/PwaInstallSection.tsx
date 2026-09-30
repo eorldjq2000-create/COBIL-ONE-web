@@ -3,6 +3,7 @@
 import React from 'react'
 import { Smartphone, X, Share } from 'lucide-react'
 import { useLanguage } from "@/contexts/LanguageContext";
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface PwaInstallSectionProps {
   isInstallModalOpen: boolean
@@ -38,6 +39,7 @@ export default function PwaInstallSection({
 
       {/* PWA App Install Guide Modal */}
       {isInstallModalOpen && (
+        <ModalPortal>
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="bg-white dark:bg-neutral-900 w-full max-w-lg rounded-2xl shadow-xl flex flex-col max-h-[90vh] overflow-hidden border border-neutral-200 dark:border-neutral-800">
             <div className="flex items-center justify-between p-4 border-b border-neutral-200 dark:border-neutral-800 shrink-0">
@@ -97,6 +99,7 @@ export default function PwaInstallSection({
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
     </section>
   )

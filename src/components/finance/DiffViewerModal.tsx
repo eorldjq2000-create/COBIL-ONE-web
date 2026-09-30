@@ -7,6 +7,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useApiClient } from "@/lib/apiClient";
 import { formatKstDateTime, type DateLike } from "@/lib/kst";
+import ModalPortal from "@/components/common/ModalPortal";
 
 interface DlqItem {
   id: string;
@@ -49,6 +50,7 @@ export default function DiffViewerModal({ dlqItem, onClose, onResolved }: DiffVi
   };
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9999] flex items-center justify-center p-4">
       <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-2xl flex flex-col max-h-[90vh]">
         <div className="flex items-center justify-between p-6 border-b border-gray-100 dark:border-neutral-800">
@@ -100,5 +102,6 @@ export default function DiffViewerModal({ dlqItem, onClose, onResolved }: DiffVi
         )}
       </div>
     </div>
+    </ModalPortal>
   );
 }

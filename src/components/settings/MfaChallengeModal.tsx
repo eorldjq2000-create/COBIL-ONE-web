@@ -8,6 +8,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { sendSignInLinkToEmail } from "firebase/auth";
 import { MfaNumericKeypad } from "./mfa/MfaNumericKeypad";
 import { MfaBackupCodeForm } from "./mfa/MfaBackupCodeForm";
+import ModalPortal from "@/components/common/ModalPortal";
 
 interface MfaChallengeModalProps {
   isOpen: boolean;
@@ -190,6 +191,7 @@ export default function MfaChallengeModal({
   };
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="w-full max-w-md bg-white dark:bg-neutral-900 rounded-3xl p-6 md:p-8 shadow-2xl border border-neutral-200 dark:border-neutral-800 space-y-6">
         <div className="flex items-center gap-3 border-b border-neutral-100 dark:border-neutral-800 pb-4">
@@ -282,5 +284,6 @@ export default function MfaChallengeModal({
         )}
       </div>
     </div>
+    </ModalPortal>
   );
 }

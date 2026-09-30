@@ -4,6 +4,7 @@ import React from 'react'
 import { X, Building2 } from 'lucide-react'
 import { InventoryList } from "@/hooks/useSidebarMenu"
 import { useLanguage } from "@/contexts/LanguageContext";
+import ModalPortal from "@/components/common/ModalPortal";
 
 interface WarehouseEditModalProps {
   editingList: InventoryList | null
@@ -30,6 +31,7 @@ export default function WarehouseEditModal({
   const isHQAuth = appUser?.role === 'master' || appUser?.custom_permissions?.canViewAllBranches
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
       <div className="bg-white dark:bg-neutral-900 w-full max-w-sm rounded-2xl shadow-2xl overflow-hidden border border-neutral-200 dark:border-neutral-800">
         <div className="flex items-center justify-between p-5 border-b border-neutral-100 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-800/30">
@@ -94,5 +96,6 @@ export default function WarehouseEditModal({
         </form>
       </div>
     </div>
+    </ModalPortal>
   )
 }

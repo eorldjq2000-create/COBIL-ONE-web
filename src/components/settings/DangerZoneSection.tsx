@@ -3,6 +3,7 @@
 import React from 'react'
 import { AlertTriangle, X } from 'lucide-react'
 import { useLanguage } from "@/contexts/LanguageContext";
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface DangerZoneSectionProps {
   appUser: any
@@ -85,6 +86,7 @@ export default function DangerZoneSection({
 
       {/* Delete Confirmation Modal for Master */}
       {isDeleteModalOpen && (
+        <ModalPortal>
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="bg-white dark:bg-neutral-900 w-full max-w-md rounded-2xl p-6 shadow-xl animate-in zoom-in-95 duration-200 border border-red-200 dark:border-red-900">
             <div className="flex items-center gap-3 text-red-600 mb-4">
@@ -127,10 +129,12 @@ export default function DangerZoneSection({
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* Withdraw Modal for User */}
       {isWithdrawModalOpen && (
+        <ModalPortal>
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="bg-white dark:bg-neutral-900 w-full max-w-md rounded-2xl p-6 shadow-xl animate-in zoom-in-95 duration-200 border border-neutral-200 dark:border-neutral-800">
             <div className="flex items-center gap-3 text-red-600 mb-4">
@@ -177,6 +181,7 @@ export default function DangerZoneSection({
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
     </section>
   )

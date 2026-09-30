@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import ModalPortal from "@/components/common/ModalPortal";
 import { X, Plus, Award } from "lucide-react";
 import { toast } from "sonner";
 import { formatKstDate, toKstDateString } from "@/lib/kst";
@@ -71,6 +72,7 @@ export function QmsCalibrationHistory({ instrument, onClose, onRecordAdded }: Pr
   };
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="bg-white dark:bg-neutral-900 rounded-xl max-w-2xl w-full shadow-2xl overflow-hidden border border-neutral-200 dark:border-neutral-800 flex flex-col max-h-[90vh]">
         <div className="flex items-center justify-between px-5 py-4 border-b border-neutral-200 dark:border-neutral-800">
@@ -159,5 +161,6 @@ export function QmsCalibrationHistory({ instrument, onClose, onRecordAdded }: Pr
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

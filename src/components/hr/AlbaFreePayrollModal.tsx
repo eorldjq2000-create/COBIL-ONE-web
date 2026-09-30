@@ -7,6 +7,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useAlbaPayrollForm } from "./alba-free-payroll/useAlbaPayrollForm";
 import { AlbaPayrollFormFields } from "./alba-free-payroll/AlbaPayrollFormFields";
 import { AlbaPayrollSummaryCard } from "./alba-free-payroll/AlbaPayrollSummaryCard";
+import ModalPortal from "@/components/common/ModalPortal";
 
 interface AlbaFreePayrollModalProps {
   isOpen: boolean;
@@ -35,6 +36,7 @@ export default function AlbaFreePayrollModal({
   if (!isOpen) return null;
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 animate-in fade-in">
       <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-lg border border-gray-200 dark:border-neutral-800 overflow-hidden">
         <div className="flex items-center justify-between p-5 border-b dark:border-neutral-850">
@@ -92,5 +94,6 @@ export default function AlbaFreePayrollModal({
         </form>
       </div>
     </div>
+    </ModalPortal>
   );
 }

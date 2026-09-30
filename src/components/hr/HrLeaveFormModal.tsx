@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { X, AlertCircle } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import ModalPortal from "@/components/common/ModalPortal";
 import { useAuth } from "@/contexts/AuthContext";
 import { useApiClient } from "@/lib/apiClient";
 import { LEAVE_TYPES, isDeductibleLeaveType } from "@/lib/hr/leaveTypes";
@@ -93,6 +94,7 @@ export function HrLeaveFormModal({ isOpen, onClose, onSubmit }: HrLeaveFormModal
   });
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-md border border-gray-200 dark:border-neutral-800 overflow-hidden">
         <div className="flex items-center justify-between p-5 border-b dark:border-neutral-800">
@@ -174,5 +176,6 @@ export function HrLeaveFormModal({ isOpen, onClose, onSubmit }: HrLeaveFormModal
         </form>
       </div>
     </div>
+    </ModalPortal>
   );
 }

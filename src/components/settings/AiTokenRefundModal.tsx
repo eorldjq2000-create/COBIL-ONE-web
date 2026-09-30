@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import ModalPortal from "@/components/common/ModalPortal";
 
 export interface TokenLotItem {
   id: string;
@@ -151,6 +152,7 @@ export default function AiTokenRefundModal({ lot, onClose, onSuccess }: {
   const quoteRule = lot.refund?.rule === "FULL_7D" ? t("구매 7일 이내·미사용") : t("남은 토큰의 90%");
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="w-full max-w-md bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-xl p-6 space-y-4">
         <h3 className="text-lg font-bold text-neutral-900 dark:text-white">{t("유료 토큰 환불 요청")}</h3>
@@ -181,5 +183,6 @@ export default function AiTokenRefundModal({ lot, onClose, onSuccess }: {
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

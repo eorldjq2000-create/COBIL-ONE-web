@@ -13,6 +13,7 @@ import {
 import dynamic from "next/dynamic";
 import { toast } from "sonner";
 import { useGuideTour } from "@/contexts/GuideTourContext";
+import ModalPortal from "@/components/common/ModalPortal";
 
 import { QmsStatsCards } from "./components/QmsStatsCards";
 import { QmsInspectionsTab } from "./tabs/QmsInspectionsTab";
@@ -425,12 +426,14 @@ export default function QmsDashboardView() {
 
       {/* 바코드 스캐너 모달 */}
       {showScanner && (
+        <ModalPortal>
         <div className="fixed inset-0 z-50 bg-black/80 flex flex-col items-center justify-center p-4">
           <div className="w-full max-w-sm bg-white dark:bg-neutral-800 rounded-2xl p-4 space-y-4">
             <h3 className="font-bold text-center text-sm">{t("카메라로 LOT 바코드를 스캔하세요")}</h3>
             <MobileBarcodeScanner isOpen={showScanner} onScanSuccess={handleScanResult} onClose={() => setShowScanner(false)} />
           </div>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

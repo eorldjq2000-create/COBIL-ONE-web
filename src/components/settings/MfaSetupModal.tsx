@@ -7,6 +7,7 @@ import { MfaReauthForm } from "./mfa/MfaReauthForm";
 import { MfaQrEnrollSection } from "./mfa/MfaQrEnrollSection";
 import { MfaBackupCodesDisplay } from "./mfa/MfaBackupCodesDisplay";
 import { useMfaSetup } from "./mfa/useMfaSetup";
+import ModalPortal from "@/components/common/ModalPortal";
 
 interface MfaSetupModalProps {
   isOpen: boolean;
@@ -45,6 +46,7 @@ export default function MfaSetupModal({
   if (!isOpen) return null;
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="w-full max-w-md max-h-[90vh] flex flex-col bg-white dark:bg-neutral-900 rounded-3xl p-6 md:p-8 shadow-2xl border border-neutral-200 dark:border-neutral-800 space-y-6 relative overflow-hidden">
         {onClose && !isMandatory && (
@@ -147,5 +149,6 @@ export default function MfaSetupModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

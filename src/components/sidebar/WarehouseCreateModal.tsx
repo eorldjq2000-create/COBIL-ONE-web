@@ -3,6 +3,7 @@
 import React from 'react'
 import { X, Building2 } from 'lucide-react'
 import { useLanguage } from "@/contexts/LanguageContext";
+import ModalPortal from "@/components/common/ModalPortal";
 import { isHqBranch } from "@/lib/branch/isHqBranch";
 
 interface WarehouseCreateModalProps {
@@ -48,6 +49,7 @@ export default function WarehouseCreateModal({
   }
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
       <div className="bg-white dark:bg-neutral-900 w-full max-w-sm rounded-2xl shadow-2xl overflow-hidden border border-neutral-200 dark:border-neutral-800 animate-in fade-in zoom-in-95 duration-200">
         <div className="flex items-center justify-between p-5 border-b border-neutral-100 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-800/30">
@@ -114,5 +116,6 @@ export default function WarehouseCreateModal({
         </form>
       </div>
     </div>
+    </ModalPortal>
   )
 }

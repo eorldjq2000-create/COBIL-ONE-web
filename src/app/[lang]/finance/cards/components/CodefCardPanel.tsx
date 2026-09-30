@@ -9,6 +9,7 @@ import { SUPPORTED_CARD_ORGANIZATIONS, CARD_ORGANIZATION_NAMES, SupportedCardOrg
 import { useCodefCardConnection } from '@/hooks/finance/useCodefCardConnection';
 import { CodefConsentSection, CodefConsentValues } from './CodefConsentSection';
 import { CODEF_CONSENT_VERSION } from '@/lib/codef/codefConsent';
+import ModalPortal from '@/components/common/ModalPortal';
 
 export function CodefCardPanel() {
   const { t } = useLanguage();
@@ -135,7 +136,7 @@ export function CodefCardPanel() {
       )}
 
       {isModalOpen && (
-        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <ModalPortal><div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-5 max-w-sm w-full space-y-3.5 text-xs shadow-xl">
             <div className="flex items-center justify-between border-b border-neutral-100 dark:border-neutral-800 pb-2.5">
               <h3 className="font-bold text-sm">{t('카드사 연결')}</h3>
@@ -190,7 +191,7 @@ export function CodefCardPanel() {
               </div>
             </form>
           </div>
-        </div>
+        </div></ModalPortal>
       )}
     </div>
   );

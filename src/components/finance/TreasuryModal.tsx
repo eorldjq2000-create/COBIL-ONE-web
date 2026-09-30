@@ -3,6 +3,7 @@
 import React from "react";
 import { X } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import ModalPortal from "@/components/common/ModalPortal";
 
 interface TreasuryModalProps {
   isOpen: boolean;
@@ -38,6 +39,7 @@ export default function TreasuryModal({
   if (!isOpen) return null;
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 w-full max-w-md shadow-2xl space-y-4">
         <div className="flex items-center justify-between border-b border-neutral-200 dark:border-neutral-800 pb-3">
@@ -129,5 +131,6 @@ export default function TreasuryModal({
         </form>
       </div>
     </div>
+    </ModalPortal>
   );
 }

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import ModalPortal from "@/components/common/ModalPortal";
 import { X, Check } from "lucide-react";
 import { toast } from "sonner";
 
@@ -91,6 +92,7 @@ export function QmsInstrumentFormModal({ isOpen, onClose, onSuccess, instrument 
   };
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="bg-white dark:bg-neutral-900 rounded-xl max-w-md w-full shadow-2xl overflow-hidden border border-neutral-200 dark:border-neutral-800">
         <div className="flex items-center justify-between px-5 py-4 border-b border-neutral-200 dark:border-neutral-800">
@@ -168,5 +170,6 @@ export function QmsInstrumentFormModal({ isOpen, onClose, onSuccess, instrument 
         </form>
       </div>
     </div>
+    </ModalPortal>
   );
 }

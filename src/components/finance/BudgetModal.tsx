@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Plus, Trash2, Download } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { BudgetLineInfo } from '@/hooks/useBudgetControl';
+import ModalPortal from '@/components/common/ModalPortal';
 import { findAccount } from '@/lib/finance/accountChart';
 
 interface BudgetModalProps {
@@ -97,6 +98,7 @@ export default function BudgetModal({
   };
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-2xs">
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-6 w-full max-w-lg shadow-2xl space-y-4 text-xs text-neutral-800 dark:text-neutral-100 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between border-b border-neutral-200 dark:border-neutral-800 pb-3">
@@ -176,5 +178,6 @@ export default function BudgetModal({
         </form>
       </div>
     </div>
+  </ModalPortal>
   );
 }

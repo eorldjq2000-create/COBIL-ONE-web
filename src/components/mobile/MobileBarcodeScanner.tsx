@@ -4,6 +4,7 @@ import React from 'react';
 import { X, Zap, ZapOff, Camera } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useMobileBarcodeScanner } from './scanner/useMobileBarcodeScanner';
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface MobileBarcodeScannerProps {
   isOpen: boolean;
@@ -22,7 +23,8 @@ export default function MobileBarcodeScanner({ isOpen, onClose, onScanSuccess }:
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/90 flex flex-col items-center justify-between p-4 md:hidden">
+    <ModalPortal>
+    <div className="fixed inset-0 z-[60] bg-black/90 flex flex-col items-center justify-between p-4 md:hidden">
       <style>{`
         #mobile-reader { width: 100% !important; height: 100% !important; border: none !important; }
         #mobile-reader video { width: 100% !important; height: 100% !important; object-fit: cover !important; }
@@ -77,5 +79,6 @@ export default function MobileBarcodeScanner({ isOpen, onClose, onScanSuccess }:
         <span className="text-[10px] text-blue-400 font-bold">{t('지원 포맷: QR, EAN-13, DataMatrix, PDF417, Code128')}</span>
       </div>
     </div>
+    </ModalPortal>
   );
 }

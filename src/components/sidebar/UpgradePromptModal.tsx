@@ -3,6 +3,7 @@
 import React from 'react'
 import { Lock, ChevronRight, X, Send } from 'lucide-react'
 import { useLanguage } from "@/contexts/LanguageContext";
+import ModalPortal from "@/components/common/ModalPortal";
 import { useAuth } from "@/contexts/AuthContext";
 import { isBillingAdmin } from "@/components/billing/billingAccessGuard";
 import { toast } from "sonner";
@@ -34,6 +35,7 @@ export default function UpgradePromptModal({
   };
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-white dark:bg-neutral-900 w-full max-w-md rounded-2xl p-6 shadow-xl animate-in zoom-in-95 duration-200 border border-neutral-200 dark:border-neutral-800">
         <div className="flex justify-between items-start mb-4">
@@ -88,5 +90,6 @@ export default function UpgradePromptModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   )
 }
