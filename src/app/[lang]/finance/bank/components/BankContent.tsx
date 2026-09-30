@@ -64,7 +64,10 @@ export default function BankContent() {
   useEffect(() => {
     if (!appUser?.company_code) return;
     const q = query(collection(db, 'Companies', appUser.company_code, 'BankTransactions'), orderBy('created_at', 'desc'));
-    return onSnapshot(q, () => { loadAccounts(); });
+    return onSnapshot(q, () => { loadAccounts(); }, (err) => {
+      console.error('[BankContent] BankTransactions sync error:', err);
+      toast.error(t('데이터를 불러오지 못했습니다'));
+    });
   }, [appUser?.company_code, loadAccounts]);
 
   const totalBalance = accounts.reduce((sum, acc) => sum + (Number(acc.balance) || 0), 0);

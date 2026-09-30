@@ -1,7 +1,7 @@
  "use client";
 
 import { useState, useEffect } from "react";
-import { collection, onSnapshot, getDocs } from "firebase/firestore";
+import { collection, onSnapshot, getDocs, query, collectionGroup, where, limit } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
@@ -50,10 +50,11 @@ export default function InboundContent() {
     );
 
     // 2. 실시간 재고(자재) 상태 로드 (onSnapshot)
+    const qItems = query(collectionGroup(db, 'Items'), where('company_code', '==', cc), limit(300));
     const unsubItems = onSnapshot(
-      collection(db, "Companies", cc, "Items"),
+      qItems,
       (snap) => {
-        setItems(snap.docs.map(doc => ({ id: doc.id, ...doc.data() as any })));
+        setItems(snap.docs.filter((d) => d.ref.path.includes('/Lists/')).map(doc => ({ id: doc.id, ...doc.data() as any })));
       },
       (err) => {
         console.error("재고 상태 로드 에러:", err);

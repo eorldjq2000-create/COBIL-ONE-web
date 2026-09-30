@@ -7,7 +7,7 @@ import { useApiClient } from "@/lib/apiClient";
 import { toast } from "sonner";
 import { FileText, Plus, Search, Printer, CheckCircle, ArrowRight, X, Trash2, Building, Calendar, DollarSign } from "lucide-react";
 import { Quotation, QuotationItem } from "@/types/orders/quotations";
-import { collection, query, limit, getDocs } from "firebase/firestore";
+import { collection, query, limit, getDocs, collectionGroup, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -59,8 +59,8 @@ export default function QuotationsPage() {
       setClients(cSnap.docs.map(d => ({ id: d.id, ...d.data() })));
 
       // 2. 품목 마스터
-      const iSnap = await getDocs(query(collection(db, "Companies", cc, "Items"), limit(200)));
-      setMasterItems(iSnap.docs.map(d => ({ id: d.id, ...d.data() })));
+      const iSnap = await getDocs(query(collectionGroup(db, "Items"), where("company_code", "==", cc), limit(200)));
+      setMasterItems(iSnap.docs.filter(d => d.ref.path.includes('/Lists/')).map(d => ({ id: d.id, ...d.data() })));
 
       // 3. 단가 계약표 (Price Master)
       const pSnap = await getDocs(query(collection(db, "Companies", cc, "PriceContracts"), limit(200)));

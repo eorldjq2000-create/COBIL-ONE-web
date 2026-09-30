@@ -5579,5 +5579,6 @@
   "선택한 직급 이상만 쓰기/승인 허용": "Allow write/approval for selected rank or higher",
   "선택한 직급 이상만 보기 허용": "Allow view for selected rank or higher",
   "보기 기준을 쓰기 기준에 맞춰 낮췄습니다.": "Adjusted view threshold down to match write threshold.",
-  "보류 목록을 불러오지 못했습니다. 잠시 후 다시 시도하세요.": "Failed to load hold list. Please try again shortly."
+  "보류 목록을 불러오지 못했습니다. 잠시 후 다시 시도하세요.": "Failed to load hold list. Please try again shortly.",
+  "데이터를 불러오지 못했습니다": "Failed to load data"
 }

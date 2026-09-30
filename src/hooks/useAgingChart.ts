@@ -3,12 +3,8 @@
 import { useState, useEffect } from 'react';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
-import { db } from "@/lib/firebase";
-import { collection, query, onSnapshot, orderBy } from "firebase/firestore";
 import { toast } from "react-hot-toast";
 import { useApiClient } from "@/lib/apiClient";
-import { computeArAging } from "@/lib/finance/arAging";
-import { toKstDateString } from "@/lib/kst";
 
 export interface AgingBucket {
   period: string;
@@ -47,67 +43,50 @@ export function useAgingChart() {
       return;
     }
 
-    const company_code = appUser.company_code;
-    let rawOrders: any[] = [];
-    let rawCollections: any[] = [];
-
-    const recalculate = () => {
-      const todayKst = toKstDateString();
-      const result = computeArAging(rawOrders, rawCollections, todayKst);
-
-      setReceivables(
-        result.orders.map((ord) => ({
-          id: ord.orderId,
-          client: ord.clientName,
-          amount: ord.remainingBalance,
-          dueDate: ord.dueDate || '만기 미상',
-        }))
-      );
-
-      setBuckets(
-        result.buckets.map((b) => ({
-          period: b.period,
-          amount: b.amount,
-          allowanceRate: b.allowanceRate,
-        }))
-      );
-
-      setTotalAR(result.totalAr);
-      setTotalAllowance(result.targetAllowance);
-      setLoading(false);
+    const loadAging = async () => {
+      try {
+        const response = await apiFetch('/api/finance/aging');
+        if (!response.ok) {
+          toast.error(t('데이터를 불러오지 못했습니다'));
+          setLoading(false);
+          return;
+        }
+        const data = await response.json();
+        if (data.aging?.buckets) {
+          setBuckets(
+            data.aging.buckets.map((b: any) => ({
+              period: b.period,
+              amount: b.amount,
+              allowanceRate: b.allowanceRate,
+            }))
+          );
+        }
+        if (typeof data.aging?.totalAr === 'number') {
+          setTotalAR(data.aging.totalAr);
+        }
+        if (typeof data.badDebtCalculation?.targetAllowance === 'number') {
+          setTotalAllowance(data.badDebtCalculation.targetAllowance);
+        }
+        if (Array.isArray(data.badDebtCalculation?.orders)) {
+          setReceivables(
+            data.badDebtCalculation.orders.map((ord: any) => ({
+              id: ord.orderId,
+              client: ord.clientName,
+              amount: ord.remainingBalance,
+              dueDate: ord.dueDate || '만기 미상',
+            }))
+          );
+        }
+        setLoading(false);
+      } catch (err) {
+        console.error('Failed to load aging data:', err);
+        toast.error(t('데이터를 불러오지 못했습니다'));
+        setLoading(false);
+      }
     };
 
-    const qOrders = query(
-      collection(db, "Companies", company_code, "SalesOrders"),
-      orderBy("created_at", "desc")
-    );
-
-    const qCollections = query(
-      collection(db, "Companies", company_code, "Collections"),
-      orderBy("created_at", "desc")
-    );
-
-    const unsubOrders = onSnapshot(qOrders, (snapshot) => {
-      rawOrders = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-      recalculate();
-    }, (err) => {
-      console.error("SalesOrders sync error:", err);
-      setLoading(false);
-    });
-
-    const unsubCollections = onSnapshot(qCollections, (snapshot) => {
-      rawCollections = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-      recalculate();
-    }, (err) => {
-      console.error("Collections sync error:", err);
-      setLoading(false);
-    });
-
-    return () => {
-      unsubOrders();
-      unsubCollections();
-    };
-  }, [appUser?.company_code]);
+    loadAging();
+  }, [appUser?.company_code, apiFetch, t]);
 
   const handleCreateJournal = async () => {
     if (!appUser?.company_code) return;

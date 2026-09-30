@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from "@/contexts/LanguageContext";
-import { collection, onSnapshot, doc } from 'firebase/firestore';
+import { collection, onSnapshot, doc, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useApiClient } from '@/lib/apiClient';
 import { toast } from 'sonner';
@@ -44,21 +44,22 @@ export default function ShiftsContent() {
     const cc = appUser.company_code;
 
     // 직원 목록 구독
-    const unsubStaff = onSnapshot(collection(db, "Users"), (snap) => {
-      const filtered = snap.docs
-        .map(d => ({ uid: d.id, ...d.data() }))
-        .filter((u: any) => u.company_code === cc && u.is_approved !== false);
-      setStaffList(filtered);
+    const qStaff = query(collection(db, 'Users'), where('company_code', '==', cc));
+    const unsubStaff = onSnapshot(qStaff, (snap) => {
+      setStaffList(snap.docs.map(d => ({ uid: d.id, ...d.data() })).filter((u: any) => u.is_approved !== false));
+      setLoading(false);
+    }, (err) => {
+      console.error('[ShiftsContent] Staff sync error:', err);
+      toast.error(t('데이터를 불러오지 못했습니다'));
       setLoading(false);
     });
 
     // 주차별 스케줄 구독
     const unsubSchedule = onSnapshot(doc(db, "Companies", cc, "ShiftSchedules", selectedWeek), (snap) => {
-      if (snap.exists()) {
-        setScheduleGrid(snap.data()?.grid || {});
-      } else {
-        setScheduleGrid({});
-      }
+      setScheduleGrid(snap.exists() ? (snap.data()?.grid || {}) : {});
+    }, (err) => {
+      console.error('[ShiftsContent] ShiftSchedules sync error:', err);
+      toast.error(t('데이터를 불러오지 못했습니다'));
     });
 
     return () => {

@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useAuth } from '@/contexts/AuthContext';
+import { hasPermission } from '@/utils/permissions';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from 'sonner';
 
@@ -40,12 +41,14 @@ export default function EvaluationContent() {
   const [evaluations, setEvaluations] = useState<EvaluationItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedEval, setSelectedEval] = useState<EvaluationItem | null>(null);
-  const [achieveInput, setAchieveInput] = useState('45');
-  const [compInput, setCompInput] = useState('42');
+  const [achieveInput, setAchieveInput] = useState('45'); const [compInput, setCompInput] = useState('42');
+
+  const canRead = Boolean(appUser && (appUser.role === 'master' || appUser.rank === '이사'
+    || appUser.rank === '대표' || hasPermission(appUser, 'canViewEvaluations')));
 
   // Firestore 실시간 구독 및 cleanup 메모리 보호
   useEffect(() => {
-    if (!appUser?.company_code) {
+    if (!appUser?.company_code || !canRead) {
       setLoading(false);
       return;
     }
@@ -95,8 +98,7 @@ export default function EvaluationContent() {
         updated_by: appUser.uid,
       }, { merge: true });
 
-      const total = ach + cmp;
-      const grade = calculateGrade(total);
+      const total = ach + cmp; const grade = calculateGrade(total);
       toast.success(t(`[${selectedEval.workerName}] 360도 평가 반영 완료: 총점 ${total}점 (${grade}등급)`));
       setSelectedEval(null);
     } catch (err: any) {
@@ -123,12 +125,13 @@ export default function EvaluationContent() {
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden divide-y divide-neutral-100 dark:divide-neutral-800 text-xs">
         {loading ? (
           <div className="p-8 text-center text-neutral-400 font-bold">{t('인사 평가 데이터를 불러오는 중...')}</div>
+        ) : !canRead ? (
+          <div className="p-8 text-center text-neutral-400 font-bold">{t('접근 권한이 없습니다')}</div>
         ) : evaluations.length === 0 ? (
           <div className="p-8 text-center text-neutral-400 font-bold">{t('등록된 인사 평가 대상자가 없습니다.')}</div>
         ) : (
           evaluations.map(ev => {
-            const total = ev.achievementScore + ev.competencyScore;
-            const grade = calculateGrade(total);
+            const total = ev.achievementScore + ev.competencyScore; const grade = calculateGrade(total);
             return (
               <div key={ev.id} className="p-4 flex items-center justify-between gap-4">
                 <div>

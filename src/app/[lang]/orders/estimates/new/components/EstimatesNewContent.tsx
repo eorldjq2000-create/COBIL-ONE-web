@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { collection, getDocs } from "firebase/firestore";
+import { collection, getDocs, query, limit, collectionGroup, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
@@ -33,12 +33,12 @@ export default function EstimatesNewContent() {
     const loadData = async () => {
       try {
         const [clientsSnap, itemsSnap] = await Promise.all([
-          getDocs(collection(db, "Companies", cc, "Clients")),
-          getDocs(collection(db, "Companies", cc, "Items")),
+          getDocs(query(collection(db, "Companies", cc, "Clients"), limit(100))),
+          getDocs(query(collectionGroup(db, 'Items'), where('company_code', '==', cc), limit(300))),
         ]);
 
         setClients(clientsSnap.docs.map((doc) => ({ id: doc.id, ...(doc.data() as any) })));
-        setItems(itemsSnap.docs.map((doc) => ({ id: doc.id, ...(doc.data() as any) })));
+        setItems(itemsSnap.docs.filter((d) => d.ref.path.includes('/Lists/')).map((doc) => ({ id: doc.id, ...(doc.data() as any) })));
       } catch (err) {
         console.error("데이터 로드 실패:", err);
         toast.error("기초 데이터를 불러오는 데 실패했습니다.");

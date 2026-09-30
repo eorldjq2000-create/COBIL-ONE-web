@@ -704,6 +704,26 @@ service cloud.firestore {
         allow read: if isAuthenticated() && belongsToCompany(companyCode) && (isMaster() || isAdmin() || canView(companyCode, 'canViewFinance', 99, 'canWriteFinance', true));
         allow write: if false; // 🔒 백엔드 Admin SDK만 작성 가능
       }
+      match /MicroStops/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) &&
+          (isMaster() || isAdmin() || canView(companyCode, 'canViewProduction', 99, 'canWriteProduction', true));
+      }
+      match /Production_Routings/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) &&
+          (isMaster() || isAdmin() || canView(companyCode, 'canViewProduction', 99, 'canWriteProduction', true));
+      }
+      match /ShiftSchedules/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) &&
+          (isMaster() || isAdmin() || canView(companyCode, 'canViewProduction', 99, 'canWriteProduction', true));
+      }
+      match /BankTransactions/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) &&
+          (isMaster() || isAdmin() || canView(companyCode, 'canViewFinance', 99, 'canWriteFinance', true));
+      }
+      match /PriceContracts/{docId} {
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) &&
+          (isMaster() || isAdmin() || canView(companyCode, 'canViewSales', 99, 'canWriteSales', true));
+      }
 
       // [신설] 미수금 원장
       match /clientReceivables/{docId} {

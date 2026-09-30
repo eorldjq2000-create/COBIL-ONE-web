@@ -5,7 +5,7 @@ import { Factory, Cpu, CheckCircle2, Calendar, Loader2 } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/lib/firebase';
-import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, limit } from 'firebase/firestore';
 import { calculateMpsSchedule, SalesOrderDemand, ProductionLineCapacity } from '@/lib/production/mpsEngine';
 import { evaluateMoldMaintenanceSafeguard } from '@/lib/production/moldMaintenanceSafeguard';
 import { useApiClient } from '@/lib/apiClient';
@@ -30,7 +30,7 @@ export default function MpsContent() {
     const cc = appUser.company_code;
 
     // 수주 및 설비 실시간 수집
-    const qOrders = query(collection(db, 'Companies', cc, 'SalesOrders'), where('status', 'in', ['CONFIRMED', 'PENDING']));
+    const qOrders = query(collection(db, 'Companies', cc, 'SalesOrders'), where('status', 'in', ['CONFIRMED', 'PENDING']), limit(100));
     const unsubOrders = onSnapshot(qOrders, (snap) => {
       const parsed: SalesOrderDemand[] = snap.docs.map(docSnap => {
         const d = docSnap.data();
@@ -41,16 +41,19 @@ export default function MpsContent() {
           due_date: d.due_date || d.delivery_date || new Date().toISOString().split('T')[0]
         };
       });
-      setDemands(parsed.length > 0 ? parsed : [
-        { order_id: 'SO-2026-001', item_code: 'MOT-A100', qty: 900, due_date: '2026-08-10' },
-      ]);
+      setDemands(parsed.length > 0 ? parsed : [{ order_id: 'SO-2026-001', item_code: 'MOT-A100', qty: 900, due_date: '2026-08-10' }]);
       setLoading(false);
+    }, (err) => {
+      console.error('[MpsContent] Orders sync error:', err);
+      toast.error(t('데이터를 불러오지 못했습니다'));
     });
 
     const qEquip = collection(db, 'Companies', cc, 'Equipments');
     const unsubEquip = onSnapshot(qEquip, (snap) => {
-      const parsed = snap.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() }));
-      setEquipments(parsed);
+      setEquipments(snap.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() })));
+    }, (err) => {
+      console.error('[MpsContent] Equip sync error:', err);
+      toast.error(t('데이터를 불러오지 못했습니다'));
     });
 
     return () => {

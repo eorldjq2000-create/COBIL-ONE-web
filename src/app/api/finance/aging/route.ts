@@ -2,6 +2,7 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { NextResponse, NextRequest } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
+import { checkViewPermission } from '@/utils/permissions/serverPermissions';
 import { computeArAging } from '@/lib/finance/arAging';
 import { toKstDateString } from '@/lib/kst';
 
@@ -15,8 +16,12 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
     }
 
-    const cc = authResult.userData.company_code;
+    const { uid, company_code: cc, role } = authResult.userData;
     const db = getAdminDb();
+    if (role !== 'master' && role !== 'admin') {
+      const allowed = await checkViewPermission(uid, cc, 'canViewFinance', db, authResult.userData);
+      if (!allowed) return NextResponse.json({ error: '재무 조회 권한이 없습니다.' }, { status: 403 });
+    }
     const companyRef = db.collection('Companies').doc(cc);
 
     // 1. SalesOrders 및 Collections 조회

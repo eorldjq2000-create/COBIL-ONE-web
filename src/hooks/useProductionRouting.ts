@@ -53,6 +53,7 @@ export function useProductionRouting() {
       },
       (error) => {
         console.error('[useProductionRouting] Subscription error:', error);
+        toast.error(t('데이터를 불러오지 못했습니다'));
         setLoading(false);
       }
     );

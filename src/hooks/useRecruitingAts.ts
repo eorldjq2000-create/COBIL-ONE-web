@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { db } from '@/lib/firebase';
 import { collection, query, onSnapshot, doc, orderBy } from 'firebase/firestore';
 import { useAuth } from '@/contexts/AuthContext';
+import { hasPermission } from '@/utils/permissions';
+import { canManageHr } from '@/utils/permissions/clientPermissions';
 import {
   JobTemplate, JobPosting, Candidate,
   createRecruitingTemplate, createRecruitingPosting,
@@ -27,6 +29,9 @@ export function useRecruitingAts() {
   const [candidates, setCandidates] = useState<CandidateExtended[]>([]);
   const [loading, setLoading] = useState(true);
   const [aiTokenBalance, setAiTokenBalance] = useState<number | null>(null);
+
+  const canReadCandidates = Boolean(appUser && (appUser.role === 'master' || appUser.rank === '이사' ||
+    appUser.rank === '대표' || hasPermission(appUser, 'canViewEvaluations') || canManageHr(appUser)));
 
   useEffect(() => {
     if (!company_code) { setLoading(false); return; }
@@ -54,7 +59,7 @@ export function useRecruitingAts() {
   }, [company_code]);
 
   useEffect(() => {
-    if (!company_code || !selectedPostingId) { setCandidates([]); return; }
+    if (!company_code || !selectedPostingId || !canReadCandidates) { setCandidates([]); return; }
 
     const qCandidates = query(collection(db, 'Companies', company_code, 'JobPostings', selectedPostingId, 'Candidates'), orderBy('appliedAt', 'desc'));
     const unsubCandidates = onSnapshot(qCandidates, (snap) => {
@@ -81,10 +86,10 @@ export function useRecruitingAts() {
         return { id: d.id, ...data, dataRetentionDaysLeft: daysLeft, isExpired } as CandidateExtended;
       });
       setCandidates(cands);
-    });
+    }, (err) => { console.error('[Recruiting ATS] Candidates subscription error:', err); });
 
     return () => unsubCandidates();
-  }, [company_code, selectedPostingId]);
+  }, [company_code, selectedPostingId, canReadCandidates]);
 
   const createTemplate = async (templateName: string, questions: JobTemplate['questions']) => {
     if (company_code) await createRecruitingTemplate(company_code, templateName, questions);
@@ -133,6 +138,6 @@ export function useRecruitingAts() {
     templates, postings, selectedPostingId, setSelectedPostingId,
     candidates, loading, createTemplate, createPosting,
     updatePosting, closePosting, updateCandidateStage,
-    purgeExpiredApplications, aiTokenBalance
+    purgeExpiredApplications, aiTokenBalance, candidatesDenied: !canReadCandidates
   };
 }

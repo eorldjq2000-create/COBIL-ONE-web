@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { collection, getDocs, onSnapshot, query, where } from 'firebase/firestore'
+import { collection, getDocs, onSnapshot, query, where, limit } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
 import { getViewableBranchSet, isCompanyWideScope } from '@/utils/permissions'
 import { isHqBranch } from '@/lib/branch/isHqBranch'
@@ -39,13 +39,16 @@ export function useSalesCatalogData({ appUser, currentViewBranchId }: UseSalesCa
     if (!appUser?.company_code) return
 
     const unsubscribeClients = onSnapshot(
-      query(collection(db, 'Companies', appUser.company_code, 'Clients')),
+      query(collection(db, 'Companies', appUser.company_code, 'Clients'), limit(100)),
       snapshot => {
         setClients(snapshot.docs.map(document => ({
           id: document.id,
           name: document.data().client_name,
           email: document.data().email,
         })))
+      },
+      error => {
+        console.error('Failed to load clients', error)
       }
     )
 

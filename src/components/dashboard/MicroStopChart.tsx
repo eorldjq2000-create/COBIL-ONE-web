@@ -5,6 +5,7 @@ import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianG
 import { Activity, AlertCircle } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
+import { toast } from "sonner";
 import { collection, query, onSnapshot, orderBy, limit } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
@@ -32,6 +33,7 @@ export default function MicroStopChart() {
       setData(docs);
     }, (err) => {
       console.error("MicroStops sync error:", err);
+      toast.error(t('데이터를 불러오지 못했습니다'));
     });
 
     return () => unsubscribe();
