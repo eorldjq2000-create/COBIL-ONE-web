@@ -65,6 +65,7 @@ export async function POST(req: NextRequest) {
     user_uid: uid,
     company_code: tokenCompanyCode,
     attempted_at: FieldValue.serverTimestamp(),
+    created_at: FieldValue.serverTimestamp(), resolved: false, error_reason: error_message,
   });
 
   // 2. Users/{uid}/Notifications 알림 저장 (동일 배치)

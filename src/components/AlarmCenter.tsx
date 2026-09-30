@@ -55,6 +55,8 @@ export default function AlarmCenter() {
     e.preventDefault()
     e.stopPropagation()
 
+    if (alarm.type === "DLQ_ALERT") { setSelectedDlq({ id: alarm.id, ...alarm.raw_dlq }); return; }
+
     try {
       await apiFetch("/api/inventory/alarms", {
         method: "POST",

@@ -63,12 +63,14 @@ export async function POST(req: NextRequest) {
       if (storageUrls && storageUrls.length > 0) {
         await db.collection('System_DLQ').add({
           original_collection: targetCollection,
-          payload_data: data,
+          // dlq/route.ts 와 같은 50KB 상한
+          payload_data: Buffer.byteLength(JSON.stringify(data), 'utf8') > 50 * 1024 ? { truncated: true } : data,
           error_message: 'Permission Denied at Universal Sync Route',
           orphaned_storage_urls: storageUrls,
           user_uid: uid,
           company_code: cc,
           attempted_at: FieldValue.serverTimestamp(),
+          created_at: FieldValue.serverTimestamp(), resolved: false, error_reason: 'Permission Denied at Universal Sync Route',
         });
       }
       return NextResponse.json({ error: 'Permission Denied: Insufficient dynamic privileges' }, { status: 403 });

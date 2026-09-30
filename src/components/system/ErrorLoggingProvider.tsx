@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useAuth } from "@/contexts/AuthContext";
+import { createErrorLogGate } from "./errorLogDedupe";
 
 // 로그 내 민감 정보(PII/Token) 자동 정제 (Sanitization)
 const PII_REGEX = /(password|token|secret|auth|rrn|jumin|social|key|credential)["'\s:=]+([^"'\s,&}]+)/gi;
@@ -16,8 +16,8 @@ export default function ErrorLoggingProvider({
 }: {
   children: React.ReactNode;
 }) {
-  const { appUser, currentUser } = useAuth();
-  const errorMapRef = useRef<Map<string, { count: number; firstSeen: number }>>(new Map());
+  // 세션(페이지 로드)당 같은 에러 1회·전체 20회 — 사용자·회사는 서버가 토큰에서 정한다
+  const gateRef = useRef(createErrorLogGate());
 
   useEffect(() => {
     const originalConsoleError = console.error;
@@ -47,20 +47,7 @@ export default function ErrorLoggingProvider({
         const sanitizedStack = sanitizeError(stack);
 
         const errorKey = sanitizedMessage + (source || window.location.href);
-        const now = Date.now();
-        const currentMap = errorMapRef.current;
-
-        // Rate Limiting - 1분에 5회까지만
-        let record = currentMap.get(errorKey);
-        if (!record || now - record.firstSeen > 60000) {
-          record = { count: 0, firstSeen: now };
-          currentMap.set(errorKey, record);
-        }
-        record.count++;
-        
-        if (record.count > 5) {
-          return;
-        }
+        if (!gateRef.current.shouldSend(errorKey)) return;
 
         await fetch("/api/system/error-logs", {
           method: "POST",
@@ -75,8 +62,6 @@ export default function ErrorLoggingProvider({
             colno,
             url: window.location.href,
             userAgent: window.navigator.userAgent,
-            user_id: currentUser?.uid || "anonymous",
-            company_code: appUser?.company_code || "anonymous",
           }),
         });
       } catch (e) {
@@ -144,7 +129,7 @@ export default function ErrorLoggingProvider({
       window.removeEventListener("error", onWindowError);
       window.removeEventListener("unhandledrejection", onUnhandledRejection);
     };
-  }, [appUser, currentUser]);
+  }, []);
 
   return <>{children}</>;
 }

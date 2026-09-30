@@ -31,17 +31,17 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json().catch(() => ({}));
-    const message = body?.message || "Unknown error";
-    const stack = body?.stack || "";
+    const message = String(body?.message || "Unknown error").slice(0, 4000);
+    const stack = String(body?.stack || "").slice(0, 4000);
     const source = body?.source || "";
     const lineno = body?.lineno;
     const colno = body?.colno;
     const url = body?.url || source;
     const userAgent = body?.userAgent || "";
 
-    // 스네이크케이스와 카멜케이스 이중 호환
-    const user_id = body?.user_id || authResult.uid || "anonymous";
-    const company_code = body?.company_code || authResult.userData.company_code || "anonymous";
+    // 사용자·회사는 토큰에서만 — 본문 값은 위조 가능하므로 무시
+    const user_id = authResult.uid;
+    const company_code = authResult.userData.company_code || "anonymous";
 
     const ip = req.headers.get("x-forwarded-for") || "unknown";
 

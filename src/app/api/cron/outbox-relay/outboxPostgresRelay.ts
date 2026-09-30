@@ -93,7 +93,9 @@ export async function processPostgresOutboxRelay(client: PoolClient, adminDb: Fi
           error_reason: dispatchError.message || String(dispatchError),
           timestamp: new Date().toISOString(),
           resolved: false,
-          type: "dlq_alert"
+          type: "dlq_alert",
+          // 회사 화면에는 안 보이게 null 명시(관리자앱에서 따로 본다)
+          company_code: null, created_at: FieldValue.serverTimestamp(),
         });
         dispatchedIds.push(event.outbox_id);
       } catch (dlqError) {

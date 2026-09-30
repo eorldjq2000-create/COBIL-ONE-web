@@ -315,8 +315,10 @@ service cloud.firestore {
     }
 
     // 🚀 [Phase 9.0] System_DLQ (독성 큐 어드민 관제)
+    // 회사 문서는 같은 회사 master·대표만 읽는다(알림센터 구독 = where company_code == 내 회사). relay 문서는 company_code null → 관리자만
     match /System_DLQ/{docId} {
-      allow read: if isAuthenticated() && isAdmin();
+      allow read: if isAuthenticated() && (isAdmin() || (resource.data.company_code != null && resource.data.company_code == getUserCompanyCode()
+        && (getUserProfile().get('role', '') == 'master' || getUserProfile().get('rank', '') == '대표')));
       allow write: if false; // 🔒 백엔드 Admin SDK만 작성 가능
     }
 

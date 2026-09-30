@@ -126,6 +126,9 @@ describe('POST /api/system/dlq', () => {
       user_uid: 'user-123',
       company_code: 'TOKEN_COMPANY_CODE', // verified from token!
       attempted_at: 'server-timestamp',
+      created_at: 'server-timestamp',
+      resolved: false,
+      error_reason: 'Offline sync failed due to network',
     });
 
     // 2nd write: Notifications

@@ -52,9 +52,16 @@ export function useAlarmCenter() {
       }
     );
 
-    const dlqRef = collection(db, "Companies", company_code, "System_DLQ");
+    return () => unsubscribe();
+  }, [appUser?.company_code, hasPermission]);
+
+  const canSeeDlq = appUser?.role === "master" || appUser?.rank === "대표";
+
+  useEffect(() => {
+    if (!db || !appUser?.company_code || !canSeeDlq) return;
     const dlqQ = query(
-      dlqRef,
+      collection(db, "System_DLQ"),
+      where("company_code", "==", appUser.company_code),
       where("resolved", "==", false),
       orderBy("created_at", "desc"),
       limit(50)
@@ -68,7 +75,6 @@ export function useAlarmCenter() {
             id: d.id,
             type: "DLQ_ALERT",
             message: `동기화 실패: ${docData.error_reason}`,
-            item_id: docData.original_action?.id,
             is_read: false,
             created_at: docData.created_at,
             raw_dlq: docData,
@@ -78,12 +84,8 @@ export function useAlarmCenter() {
       },
       (err) => console.error(err)
     );
-
-    return () => {
-      unsubscribe();
-      unsubscribeDlq();
-    };
-  }, [appUser?.company_code, hasPermission]);
+    return () => unsubscribeDlq();
+  }, [appUser?.company_code, canSeeDlq]);
 
   return { alarms, setAlarms, dlqAlarms, hasPermission };
 }

@@ -130,4 +130,15 @@ describe('POST /api/system/error-logs', () => {
     expect(mocks.docSet).toHaveBeenCalledTimes(1);
     expect(mocks.docUpdate).toHaveBeenCalledTimes(0);
   });
+
+  it('본문 company_code·user_id 위조 → 저장값은 토큰 값', async () => {
+    const req = new NextRequest('http://localhost:3000/api/system/error-logs', {
+      method: 'POST',
+      body: JSON.stringify({ message: 'x', url: 'http://localhost:3000/a', company_code: 'EVIL_CO', user_id: 'evil-user' }),
+    });
+    expect((await POST(req)).status).toBe(200);
+    const saved = mocks.docSet.mock.calls[0][0];
+    expect(saved.company_code).toBe('COMP_A');
+    expect(saved.user_id).toBe('test-user-1');
+  });
 });
