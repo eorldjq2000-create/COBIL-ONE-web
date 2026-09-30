@@ -4,6 +4,7 @@ import React from "react"
 import { Calendar as CalendarIcon, Plus, Trash2, X, Pencil } from "lucide-react"
 import { useLanguage } from "@/contexts/LanguageContext"
 import { DASHBOARD_CALENDAR_COLORS, type DashboardCalendarEvent } from "./types"
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface CalendarEventFormModalProps {
   isOpen: boolean
@@ -53,6 +54,7 @@ export function CalendarEventFormModal({
   if (!isOpen) return null
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-white dark:bg-neutral-900 w-full max-w-md rounded-2xl shadow-xl flex flex-col max-h-[90vh]">
         <div className="p-4 border-b border-neutral-100 dark:border-neutral-800 flex items-center justify-between">
@@ -183,5 +185,6 @@ export function CalendarEventFormModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   )
 }

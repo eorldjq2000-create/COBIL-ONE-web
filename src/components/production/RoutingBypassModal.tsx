@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { ShieldAlert, KeyRound, X } from 'lucide-react';
 import { useBypassRouting } from '@/hooks/useBypassRouting';
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface RoutingBypassModalProps {
   isOpen: boolean;
@@ -54,6 +55,7 @@ export function RoutingBypassModal({
   };
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in">
       <div className="bg-white dark:bg-neutral-900 rounded-2xl p-6 max-w-md w-full shadow-2xl relative border border-rose-100 dark:border-rose-950">
         <button onClick={onClose} className="absolute top-4 right-4 text-neutral-400 hover:text-neutral-600">
@@ -183,5 +185,6 @@ export function RoutingBypassModal({
         </form>
       </div>
     </div>
+    </ModalPortal>
   );
 }

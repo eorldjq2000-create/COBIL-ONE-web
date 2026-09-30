@@ -2,6 +2,7 @@
 
 import React from 'react'
 import { ShieldAlert, Wrench, X } from 'lucide-react'
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface SystemMaintenanceModalProps {
   isOpen: boolean
@@ -19,6 +20,7 @@ export default function SystemMaintenanceModal({
   if (!isOpen) return null
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
       <div className="bg-white dark:bg-neutral-900 border border-amber-200 dark:border-amber-800/60 rounded-2xl p-6 max-w-md w-full shadow-2xl relative space-y-4">
         <button
@@ -64,5 +66,6 @@ export default function SystemMaintenanceModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   )
 }

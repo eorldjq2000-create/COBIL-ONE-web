@@ -9,6 +9,7 @@ import { updateCalculatedTaxes as calcTaxes } from "./hr/payStubTaxes";
 import { isTotalOnlyPayroll } from "@/hooks/paystub/payStubEditDefaults";
 import { exportPayStubToExcel } from "./hr/payStubExcelExport";
 import { printPayStubContent } from "./hr/payStubPrint";
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface PayStubViewerProps {
   company_code: string;
@@ -121,6 +122,7 @@ export default function PayStubViewer({
   };
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col">
         <PayStubHeader
@@ -173,5 +175,6 @@ export default function PayStubViewer({
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

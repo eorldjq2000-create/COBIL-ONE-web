@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { useLanguage } from "@/contexts/LanguageContext";
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface SupportTicketModalProps {
   isOpen: boolean;
@@ -29,6 +30,7 @@ export default function SupportTicketModal({
   if (!isOpen) return null;
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
       <div className="bg-white dark:bg-neutral-900 w-full max-w-xl rounded-2xl shadow-xl overflow-hidden animate-in zoom-in-95">
         <div className="p-6 border-b border-neutral-100 dark:border-neutral-800">
@@ -77,5 +79,6 @@ export default function SupportTicketModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

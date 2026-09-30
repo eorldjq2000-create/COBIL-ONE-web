@@ -4,6 +4,7 @@ import React from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { XCircle } from 'lucide-react';
 import { FormItem } from './types';
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface ApprovalFormPreviewModalProps {
   previewForm: FormItem | null;
@@ -19,6 +20,7 @@ export function ApprovalFormPreviewModal({
   if (!previewForm) return null;
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 animate-in fade-in">
       <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-lg border border-gray-200 dark:border-neutral-800 overflow-hidden">
         <div className="flex items-center justify-between p-5 border-b dark:border-neutral-850">
@@ -60,5 +62,6 @@ export function ApprovalFormPreviewModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

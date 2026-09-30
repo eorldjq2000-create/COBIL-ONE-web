@@ -5,6 +5,7 @@ import { Plus, X, ArrowRightLeft } from "lucide-react"
 import GooDropdown from "@/components/ui/GooDropdown"
 import { OrderFormType } from "@/hooks/useProduction"
 import { useLanguage } from "@/contexts/LanguageContext";
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface OrderFormProps {
   showOrderForm: boolean
@@ -58,6 +59,7 @@ export default function OrderForm({
     <>
       {/* 생산지시 발령 모달 */}
       {showOrderForm && (
+        <ModalPortal>
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
           <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-md border border-gray-200 dark:border-neutral-800 overflow-hidden">
             <div className="flex items-center justify-between p-5 border-b bg-gray-50/50 dark:bg-neutral-800/30 border-gray-100 dark:border-neutral-800">
@@ -122,10 +124,12 @@ export default function OrderForm({
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* 생산지시 작업 창고 변경 모달 */}
       {showOrderMoveModal && (
+        <ModalPortal>
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
           <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-sm border border-gray-200 overflow-hidden">
             <div className="flex items-center justify-between p-5 border-b bg-gray-50/50">
@@ -149,6 +153,7 @@ export default function OrderForm({
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
     </>
   )

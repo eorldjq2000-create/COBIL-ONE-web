@@ -8,6 +8,7 @@ import { useScanResultHandler } from "@/hooks/useScanResultHandler"
 import BarcodeRegisterForm from "./barcode-scanner/BarcodeRegisterForm"
 import BarcodeActionForm from "./barcode-scanner/BarcodeActionForm"
 import BarcodeManualInputForm from "./barcode-scanner/BarcodeManualInputForm"
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface BarcodeScannerModalProps {
   onClose: () => void
@@ -66,6 +67,7 @@ export default function BarcodeScannerModal({ onClose, listId }: BarcodeScannerM
   }
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-neutral-900/80 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-white dark:bg-neutral-900 w-full max-w-md rounded-3xl shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
         
@@ -154,5 +156,6 @@ export default function BarcodeScannerModal({ onClose, listId }: BarcodeScannerM
         )}
       </div>
     </div>
+    </ModalPortal>
   )
 }

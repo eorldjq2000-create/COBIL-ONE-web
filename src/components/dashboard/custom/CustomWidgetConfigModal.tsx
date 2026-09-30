@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { DashboardWidgetVisibility } from "./useCustomDashboardData";
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface CustomWidgetConfigModalProps {
   isOpen: boolean;
@@ -122,6 +123,7 @@ export function CustomWidgetConfigModal({
   };
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl w-full max-w-xl p-6 space-y-6 shadow-2xl animate-in zoom-in-95 duration-200 max-h-[90vh] flex flex-col">
         {/* 헤더 */}
@@ -215,5 +217,6 @@ export function CustomWidgetConfigModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

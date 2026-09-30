@@ -2,6 +2,7 @@
 
 import { X } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import ModalPortal from '@/components/common/ModalPortal';
 
 export type PolicyType = 'terms' | 'privacy' | 'marketing';
 
@@ -156,6 +157,7 @@ export default function PolicyModal({ isOpen, onClose, type }: PolicyModalProps)
   const content = POLICY_CONTENTS[type];
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
       <div
         className="bg-white dark:bg-neutral-900 rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col shadow-2xl animate-in zoom-in-95 duration-200"
@@ -187,5 +189,6 @@ export default function PolicyModal({ isOpen, onClose, type }: PolicyModalProps)
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

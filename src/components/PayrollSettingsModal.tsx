@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useApiClient } from "@/lib/apiClient";
 import { getStatutoryRates } from '@/lib/payroll/statutoryRates';
+import ModalPortal from '@/components/common/ModalPortal';
 
 export interface PayrollSettings {
   nationalPension?: number | null; // 비우면 지급일 기준 법정 요율 자동 적용
@@ -71,6 +72,7 @@ export default function PayrollSettingsModal({ company_code, isOpen, onClose, on
   if (!isOpen) return null;
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
       <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-md border border-gray-200 dark:border-neutral-800">
         <div className="flex items-center justify-between p-5 border-b dark:border-neutral-800">
@@ -169,5 +171,6 @@ export default function PayrollSettingsModal({ company_code, isOpen, onClose, on
         )}
       </div>
     </div>
+    </ModalPortal>
   );
 }

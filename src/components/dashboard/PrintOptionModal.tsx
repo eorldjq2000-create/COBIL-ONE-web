@@ -2,6 +2,7 @@
 
 import { Printer } from "lucide-react"
 import { useLanguage } from "@/contexts/LanguageContext";
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface PrintOptionModalProps {
   isOpen: boolean
@@ -24,6 +25,7 @@ export default function PrintOptionModal({
   if (!isOpen) return null
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
       <div className="bg-white dark:bg-neutral-900 w-full max-w-md rounded-2xl shadow-xl overflow-hidden animate-in zoom-in-95">
         <div className="p-5 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800/30">
@@ -63,5 +65,6 @@ export default function PrintOptionModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   )
 }

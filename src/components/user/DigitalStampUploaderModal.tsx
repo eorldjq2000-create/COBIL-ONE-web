@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { verifySealText, StampOcrResult } from '@/lib/ocr/stampOcrVerifier';
 import { removeStampBackground } from '@/lib/workflow/stampBackgroundRemover';
 import { generateDigitalStampSvg } from '@/lib/workflow/digitalStampGenerator';
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface DigitalStampUploaderModalProps {
   isOpen: boolean;
@@ -95,7 +96,8 @@ export default function DigitalStampUploaderModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <ModalPortal>
+    <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
       <div className="w-full max-w-lg rounded-2xl bg-slate-900 border border-slate-800 p-6 shadow-2xl text-slate-100">
         <div className="flex items-center justify-between border-b border-slate-800 pb-4 mb-4">
           <h3 className="text-lg font-bold text-slate-100 flex items-center gap-2">
@@ -184,5 +186,6 @@ export default function DigitalStampUploaderModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

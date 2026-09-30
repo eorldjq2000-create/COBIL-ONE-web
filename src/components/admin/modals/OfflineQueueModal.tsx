@@ -6,6 +6,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { OfflineSyncEngine, PendingTransaction } from '@/lib/offline/OfflineSyncEngine';
 import { toast } from 'sonner';
 import OfflineItemEditModal from './OfflineItemEditModal';
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface OfflineQueueModalProps {
   isOpen: boolean;
@@ -40,6 +41,7 @@ export default function OfflineQueueModal({ isOpen, onClose, onQueueUpdated }: O
 
   return (
     <>
+      <ModalPortal>
       <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
         <div className="w-full max-w-md bg-[#121318] text-white rounded-3xl border border-white/10 p-6 space-y-4 shadow-2xl">
           <div className="flex justify-between items-center border-b border-white/10 pb-3">
@@ -75,6 +77,7 @@ export default function OfflineQueueModal({ isOpen, onClose, onQueueUpdated }: O
           </div>
         </div>
       </div>
+      </ModalPortal>
 
       <OfflineItemEditModal item={editingItem} onClose={() => setEditingItem(null)} onUpdated={refreshItems} />
     </>

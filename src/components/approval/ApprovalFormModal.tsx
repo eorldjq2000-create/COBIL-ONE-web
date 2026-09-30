@@ -10,6 +10,7 @@ import { LeaveFormSection } from './approval-form/LeaveFormSection';
 import { GeneralFormSection } from './approval-form/GeneralFormSection';
 import { useApprovalFormData } from './approval-form/useApprovalFormData';
 import { useApprovalFormSubmit } from './approval-form/useApprovalFormSubmit';
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface ApprovalFormModalProps {
   isOpen: boolean;
@@ -83,6 +84,7 @@ export default function ApprovalFormModal({
   if (!isOpen) return null;
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 animate-in fade-in">
       <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-lg border border-gray-200 dark:border-neutral-800 overflow-hidden flex flex-col">
         <div className="flex items-center justify-between p-5 border-b dark:border-neutral-850">
@@ -167,5 +169,6 @@ export default function ApprovalFormModal({
         </form>
       </div>
     </div>
+    </ModalPortal>
   );
 }

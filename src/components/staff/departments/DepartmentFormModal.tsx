@@ -1,6 +1,7 @@
 import { Loader2 } from 'lucide-react'
 import { MODULE_OPTIONS } from './constants'
 import { Department, DepartmentFormValues, DepartmentStaff, DepartmentTranslator } from './types'
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface DepartmentFormModalProps {
   appUser: any
@@ -38,6 +39,7 @@ export function DepartmentFormModal({
   const availableStaff = staff.filter(member => (member.branch || '본사') === staffBranch)
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-5 w-full max-w-md space-y-4 shadow-xl">
         <h3 className="font-extrabold text-base text-neutral-900 dark:text-white">
@@ -114,5 +116,6 @@ export function DepartmentFormModal({
         </form>
       </div>
     </div>
+    </ModalPortal>
   )
 }

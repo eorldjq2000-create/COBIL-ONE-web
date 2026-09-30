@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { Clock, Check, X } from 'lucide-react';
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface ModuleUsageConfirmModalProps {
   isOpen: boolean;
@@ -32,6 +33,7 @@ export default function ModuleUsageConfirmModal({
   };
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
         <div className="flex items-center gap-3">
@@ -79,5 +81,6 @@ export default function ModuleUsageConfirmModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

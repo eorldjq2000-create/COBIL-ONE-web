@@ -4,6 +4,7 @@ import React from "react"
 import Link from "next/link"
 import { Lock, CreditCard } from "lucide-react"
 import { useLanguage } from "@/contexts/LanguageContext"
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface PlanUpgradeModalProps {
   isOpen: boolean
@@ -16,6 +17,7 @@ export function PlanUpgradeModal({ isOpen, onClose }: PlanUpgradeModalProps) {
   if (!isOpen) return null
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-white dark:bg-neutral-900 w-full max-w-md rounded-2xl overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200 border border-neutral-200 dark:border-neutral-800 relative">
         <div className="bg-gradient-to-br from-blue-600 to-indigo-700 p-8 text-center relative overflow-hidden">
@@ -55,5 +57,6 @@ export function PlanUpgradeModal({ isOpen, onClose }: PlanUpgradeModalProps) {
         </div>
       </div>
     </div>
+    </ModalPortal>
   )
 }

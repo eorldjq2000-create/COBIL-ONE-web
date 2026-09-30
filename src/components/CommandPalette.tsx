@@ -11,6 +11,7 @@ import { hasPermission } from "@/utils/permissions";
 import { SearchItem, searchableShortcuts } from "@/data/searchableShortcuts";
 import CommandPaletteAiSection from "./command-palette/CommandPaletteAiSection";
 import CommandPaletteResultList from "./command-palette/CommandPaletteResultList";
+import ModalPortal from '@/components/common/ModalPortal';
 
 export default function CommandPalette() {
   const [isOpen, setIsOpen] = useState(false);
@@ -133,6 +134,7 @@ export default function CommandPalette() {
   if (!isOpen) return null;
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-[15vh] px-4 bg-black/40 dark:bg-black/60 backdrop-blur-sm">
       <div 
         ref={modalRef}
@@ -190,5 +192,6 @@ export default function CommandPalette() {
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

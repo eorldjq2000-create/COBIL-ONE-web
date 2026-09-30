@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { toast } from 'sonner';
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface ApprovalFormCreateModalProps {
   isOpen: boolean;
@@ -67,6 +68,7 @@ export function ApprovalFormCreateModal({
   };
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 animate-in fade-in">
       <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-md border border-gray-200 dark:border-neutral-800 p-6 space-y-4">
         <h3 className="font-extrabold text-base text-gray-900 dark:text-white">✨ {t('신규 결재 양식 추가')}</h3>
@@ -130,5 +132,6 @@ export function ApprovalFormCreateModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

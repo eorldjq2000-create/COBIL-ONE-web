@@ -2,6 +2,7 @@
 
 import { Lock } from "lucide-react"
 import { useLanguage } from "@/contexts/LanguageContext";
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface LockedModuleModalProps {
   lockedModule: { id: string; name: string } | null
@@ -18,6 +19,7 @@ export default function LockedModuleModal({
   if (!lockedModule) return null
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
       <div className="bg-white dark:bg-neutral-900 w-full max-w-sm rounded-2xl shadow-2xl border border-neutral-100 dark:border-neutral-800 overflow-hidden transform scale-95 animate-in zoom-in-95 duration-200">
         <div className="p-6 text-center space-y-4">
@@ -55,5 +57,6 @@ export default function LockedModuleModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   )
 }

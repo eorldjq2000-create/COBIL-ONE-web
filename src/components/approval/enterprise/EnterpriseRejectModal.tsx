@@ -4,6 +4,7 @@ import React from 'react';
 import { XCircle } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { WorkflowDoc } from '@/hooks/useWorkflowEngine';
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface EnterpriseRejectModalProps {
   selectedDoc: WorkflowDoc | null;
@@ -27,6 +28,7 @@ export default function EnterpriseRejectModal({
   if (!selectedDoc) return null;
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
       <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 w-full max-w-md rounded-2xl p-6 shadow-xl space-y-4">
         <h3 className="font-extrabold text-base text-gray-900 dark:text-white flex items-center gap-2">
@@ -65,5 +67,6 @@ export default function EnterpriseRejectModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

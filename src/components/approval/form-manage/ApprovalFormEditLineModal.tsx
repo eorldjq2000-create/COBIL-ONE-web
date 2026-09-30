@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { toast } from 'sonner';
 import { FormItem } from './types';
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface ApprovalFormEditLineModalProps {
   form: FormItem | null;
@@ -63,6 +64,7 @@ export function ApprovalFormEditLineModal({
   };
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 animate-in fade-in">
       <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-md border border-gray-200 dark:border-neutral-800 p-6 space-y-4">
         <h3 className="font-extrabold text-base text-gray-900 dark:text-white">
@@ -99,5 +101,6 @@ export function ApprovalFormEditLineModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

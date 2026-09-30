@@ -4,6 +4,7 @@ import React from 'react'
 import { Plus, X, ArrowRightLeft } from "lucide-react"
 import { BomFormType } from "@/hooks/useProduction"
 import { useLanguage } from "@/contexts/LanguageContext";
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface BomFormProps {
   showBomForm: boolean
@@ -49,6 +50,7 @@ export default function BomForm({
     <>
       {/* BOM 등록 모달 */}
       {showBomForm && (
+        <ModalPortal>
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
           <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-lg border border-gray-200 dark:border-neutral-800 overflow-hidden max-h-[90vh] flex flex-col">
             <div className="flex items-center justify-between p-5 border-b bg-gray-50/50 dark:bg-neutral-800/30 border-gray-100 dark:border-neutral-800">
@@ -108,10 +110,12 @@ export default function BomForm({
             </form>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* BOM 창고 이동 모달 */}
       {showMoveModal && (
+        <ModalPortal>
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
           <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl w-full max-w-sm border border-gray-200 overflow-hidden">
             <div className="flex items-center justify-between p-5 border-b bg-gray-50/50">
@@ -139,6 +143,7 @@ export default function BomForm({
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
     </>
   )

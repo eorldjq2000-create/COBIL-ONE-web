@@ -4,6 +4,7 @@ import React from 'react'
 import { AlertTriangle } from 'lucide-react'
 import { Folder } from "@/hooks/useWarehouseDetail"
 import { useLanguage } from "@/contexts/LanguageContext";
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface DeleteFolderConfirmModalProps {
   deletingFolder: Folder | null
@@ -24,6 +25,7 @@ export default function DeleteFolderConfirmModal({
   if (!deletingFolder) return null
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
       <div className="bg-white dark:bg-neutral-900 w-full max-w-md rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in-95">
         <div className="p-6">
@@ -82,5 +84,6 @@ export default function DeleteFolderConfirmModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   )
 }

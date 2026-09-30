@@ -5,6 +5,7 @@ import { X, Edit3 } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { OfflineSyncEngine, PendingTransaction } from '@/lib/offline/OfflineSyncEngine';
 import { toast } from 'sonner';
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface OfflineItemEditModalProps {
   item: PendingTransaction | null;
@@ -41,6 +42,7 @@ export default function OfflineItemEditModal({ item, onClose, onUpdated }: Offli
   };
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="w-full max-w-sm bg-[#121318] text-white rounded-3xl border border-white/10 p-6 space-y-4 shadow-2xl">
         <div className="flex justify-between items-center border-b border-white/10 pb-3">
@@ -71,5 +73,6 @@ export default function OfflineItemEditModal({ item, onClose, onUpdated }: Offli
         </form>
       </div>
     </div>
+    </ModalPortal>
   );
 }
