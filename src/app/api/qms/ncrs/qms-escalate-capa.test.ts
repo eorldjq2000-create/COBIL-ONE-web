@@ -61,6 +61,8 @@ vi.mock('@/lib/api-auth', () => ({
 vi.mock('@/lib/counters/docCounters', () => ({
   generateDocNumber: vi.fn(async ({ prefix }) => `${prefix}-20260820-001`),
 }));
+// 이 파일은 동작 검증 — 권한은 있는 사용자(거부는 qmsRoutes.perm.test.ts)
+vi.mock('@/utils/permissions/serverPermissions', () => ({ checkViewPermission: vi.fn(async () => true), checkWritePermission: vi.fn(async () => true) }));
 
 describe('Epic 2: QMS NCR to CAPA Escalation', () => {
   beforeEach(() => {

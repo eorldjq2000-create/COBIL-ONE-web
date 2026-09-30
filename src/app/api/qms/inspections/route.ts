@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { getAqlSampleSize, InspectionLevel, AqlValue } from '@/lib/qms/aqlSamplingTable';
+import { qmsDenied } from '@/lib/qms/qmsPermission';
 
 // GET /api/qms/inspections?inspectionId=xxx 또는 목록 조회
 export async function GET(req: NextRequest) {
@@ -16,6 +17,7 @@ export async function GET(req: NextRequest) {
     if (!company_code) {
       return NextResponse.json({ error: 'Company code missing' }, { status: 401 });
     }
+    { const d = await qmsDenied(authResult.uid, authResult.userData, 'view'); if (d) return d; }
 
     const { searchParams } = new URL(req.url);
     const inspectionId = searchParams.get('inspectionId');
@@ -84,6 +86,7 @@ export async function POST(req: NextRequest) {
     if (!company_code) {
       return NextResponse.json({ error: 'Company code missing' }, { status: 401 });
     }
+    { const d = await qmsDenied(authResult.uid, authResult.userData, 'write'); if (d) return d; }
 
     const body = await req.json();
     const {
@@ -184,6 +187,7 @@ export async function PATCH(req: NextRequest) {
     if (!company_code) {
       return NextResponse.json({ error: 'Company code missing' }, { status: 401 });
     }
+    { const d = await qmsDenied(authResult.uid, authResult.userData, 'write'); if (d) return d; }
 
     const body = await req.json();
     const { inspectionId, correctionReason, correctedFields } = body;

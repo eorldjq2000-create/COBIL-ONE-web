@@ -5,6 +5,7 @@ import { verifyUser } from '@/lib/api-auth';
 import { checkModuleEntitlement } from '@/lib/moduleEntitlement';
 import { apiError } from '@/lib/apiErrorResponse';
 import { evaluateSupplierQuality } from '@/lib/qms/supplierQualityEngine';
+import { qmsDenied } from '@/lib/qms/qmsPermission';
 
 // GET /api/qms/sqm - 공급사 품질 평가 (SQM) 리포트 조회
 export async function GET(req: NextRequest) {
@@ -23,6 +24,7 @@ export async function GET(req: NextRequest) {
     if (!entitlement.allowed) {
       return NextResponse.json({ error: entitlement.reason || 'Forbidden' }, { status: 403 });
     }
+    { const d = await qmsDenied(authResult.uid, authResult.userData, 'view'); if (d) return d; }
 
     const { searchParams } = new URL(req.url);
     const supplierId = searchParams.get('supplierId') || '';

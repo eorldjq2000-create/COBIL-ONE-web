@@ -163,4 +163,14 @@ describe('GET /api/finance/initial-data', () => {
     expect(createCalls.length).toBe(0);
     expect(json.accounts.some((a: any) => a.code === '135')).toBe(true);
   });
+
+  it('Projects 목에 budget 필드가 있어도 id와 project_name 키만 반환', async () => {
+    projectsStore.set('p-1', { project_name: 'P', budget: 5000000, total_budget: 1 });
+    const res = await GET(createReq());
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.projects).toHaveLength(1);
+    expect(json.projects[0]).toEqual({ id: 'p-1', project_name: 'P' });
+    expect(Object.keys(json.projects[0]).sort()).toEqual(['id', 'project_name']);
+  });
 });

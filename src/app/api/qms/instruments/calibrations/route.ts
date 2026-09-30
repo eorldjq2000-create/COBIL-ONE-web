@@ -6,6 +6,7 @@ import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { toKstDate } from '@/lib/kst';
 import { addMonthsClamped } from '@/lib/qms/addMonthsClamped';
+import { qmsDenied } from '@/lib/qms/qmsPermission';
 
 const createCalibrationSchema = z.object({
   instrumentId: z.string().min(1, '계측기 ID는 필수입니다.'),
@@ -27,6 +28,7 @@ export async function GET(req: NextRequest) {
     if (!company_code) {
       return NextResponse.json({ error: '회사 코드가 누락되었습니다.' }, { status: 401 });
     }
+    { const d = await qmsDenied(authResult.uid, authResult.userData, 'view'); if (d) return d; }
 
     const instrumentId = req.nextUrl.searchParams.get('instrumentId');
     if (!instrumentId) {

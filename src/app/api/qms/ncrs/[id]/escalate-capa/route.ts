@@ -5,6 +5,7 @@ import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { generateDocNumber } from '@/lib/counters/docCounters';
 import { apiError } from '@/lib/apiErrorResponse';
+import { qmsDenied } from '@/lib/qms/qmsPermission';
 
 // POST /api/qms/ncrs/[id]/escalate-capa - NCR을 8D 시정조치(CAPA)로 상향 발의
 export async function POST(
@@ -20,6 +21,7 @@ export async function POST(
     if (!company_code) {
       return NextResponse.json({ error: 'Company code missing' }, { status: 401 });
     }
+    { const d = await qmsDenied(authResult.uid, authResult.userData, 'write'); if (d) return d; }
 
     const { id: ncrId } = await params;
     const body = await req.json().catch(() => ({}));

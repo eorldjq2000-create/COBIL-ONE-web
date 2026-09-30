@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyUser } from '@/lib/api-auth';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { qmsDenied } from '@/lib/qms/qmsPermission';
 
 // GET /api/qms/ncrs - NCR 목록 조회
 export async function GET(req: NextRequest) {
@@ -13,6 +14,7 @@ export async function GET(req: NextRequest) {
     }
     const { company_code } = authResult.userData;
     if (!company_code) return NextResponse.json({ error: 'Company code missing' }, { status: 401 });
+    { const d = await qmsDenied(authResult.uid, authResult.userData, 'view'); if (d) return d; }
 
     const adminDb = getAdminDb();
     const snapshot = await adminDb.collection('Companies').doc(company_code).collection('qms_ncrs').orderBy('created_at', 'desc').limit(100).get();
@@ -33,6 +35,7 @@ export async function POST(req: NextRequest) {
     }
     const { company_code, uid, user_name } = authResult.userData;
     if (!company_code) return NextResponse.json({ error: 'Company code missing' }, { status: 401 });
+    { const d = await qmsDenied(authResult.uid, authResult.userData, 'write'); if (d) return d; }
 
     const body = await req.json();
     const { title, source, item, lot, affected_qty, notes } = body;
@@ -71,6 +74,7 @@ export async function PATCH(req: NextRequest) {
     }
     const { company_code, uid, user_name } = authResult.userData;
     if (!company_code) return NextResponse.json({ error: 'Company code missing' }, { status: 401 });
+    { const d = await qmsDenied(authResult.uid, authResult.userData, 'write'); if (d) return d; }
 
     const body = await req.json();
     const { ncrId, disposition } = body;

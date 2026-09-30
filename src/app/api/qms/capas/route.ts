@@ -7,6 +7,7 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { generateDocNumber } from '@/lib/counters/docCounters';
 import { assertTransition } from '@/lib/state-machines/assertTransition';
+import { qmsDenied } from '@/lib/qms/qmsPermission';
 
 // GET /api/qms/capas - CAPA 목록 조회
 export async function GET(req: NextRequest) {
@@ -25,6 +26,7 @@ export async function GET(req: NextRequest) {
     if (!entitlement.allowed) {
       return NextResponse.json({ error: entitlement.reason || 'Forbidden' }, { status: 403 });
     }
+    { const d = await qmsDenied(authResult.uid, authResult.userData, 'view'); if (d) return d; }
 
     const adminDb = getAdminDb();
     const snapshot = await adminDb
@@ -63,6 +65,7 @@ export async function POST(req: NextRequest) {
     if (!entitlement.allowed) {
       return NextResponse.json({ error: entitlement.reason || 'Forbidden' }, { status: 403 });
     }
+    { const d = await qmsDenied(authResult.uid, authResult.userData, 'write'); if (d) return d; }
 
     const body = await req.json();
     const {
@@ -145,6 +148,7 @@ export async function PATCH(req: NextRequest) {
     if (!entitlement.allowed) {
       return NextResponse.json({ error: entitlement.reason || 'Forbidden' }, { status: 403 });
     }
+    { const d = await qmsDenied(authResult.uid, authResult.userData, 'write'); if (d) return d; }
 
     const body = await req.json();
     const { capaId, nextStage, eightDUpdates, effectiveness_verified } = body;

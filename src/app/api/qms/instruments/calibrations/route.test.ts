@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
 vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
+// 이 파일은 동작 검증 — 권한은 있는 사용자(거부는 qmsRoutes.perm.test.ts)
+vi.mock('@/utils/permissions/serverPermissions', () => ({ checkViewPermission: vi.fn(async () => true), checkWritePermission: vi.fn(async () => true) }));
 
 import { GET, POST } from './route';
 

@@ -83,7 +83,7 @@ export async function GET(req: NextRequest) {
     ]);
 
     const clients = clientsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-    const projects = projectsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    const projects = projectsSnap.docs.map(doc => ({ id: doc.id, project_name: doc.data().project_name || doc.data().name || '' }));
 
     return NextResponse.json({
       accounts: sortedAccounts,

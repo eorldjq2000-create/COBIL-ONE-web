@@ -6,6 +6,7 @@ import { checkModuleEntitlement } from '@/lib/moduleEntitlement';
 import { apiError } from '@/lib/apiErrorResponse';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { generateDocNumber } from '@/lib/counters/docCounters';
+import { qmsDenied } from '@/lib/qms/qmsPermission';
 
 // POST /api/qms/coa - 시험성적서(CoA) 발행
 export async function POST(req: NextRequest) {
@@ -24,6 +25,7 @@ export async function POST(req: NextRequest) {
     if (!entitlement.allowed) {
       return NextResponse.json({ error: entitlement.reason || 'Forbidden' }, { status: 403 });
     }
+    { const d = await qmsDenied(authResult.uid, authResult.userData, 'write'); if (d) return d; }
 
     const body = await req.json();
     const { inspection_id, customer_name = '고객사', test_items, remarks } = body;
