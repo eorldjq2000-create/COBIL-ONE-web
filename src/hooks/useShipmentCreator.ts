@@ -1,7 +1,7 @@
  "use client";
 
 import { useState, useEffect } from "react";
-import { collection, query, where, getDocs } from "firebase/firestore";
+import { collection, getDocs, limit, query, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
@@ -38,7 +38,7 @@ export function useShipmentCreator() {
 
     const loadOrders = async () => {
       try {
-        const q = query(collection(db, "Companies", cc, "SalesOrders"), where("status", "==", "PENDING"));
+        const q = query(collection(db, "Companies", cc, "SalesOrders"), where("status", "==", "PENDING"), limit(100));
         const snap = await getDocs(q);
         setOrders(snap.docs.map(doc => ({ id: doc.id, ...doc.data() as any })));
       } catch (err) {

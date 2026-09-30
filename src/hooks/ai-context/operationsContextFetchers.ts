@@ -1,4 +1,4 @@
-import { collection, query, where, getDocs, Timestamp } from "firebase/firestore";
+import { collection, getDocs, limit, query, Timestamp, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import type { AppUser } from "@/contexts/AuthContext";
 import { normalizeSalesOrder } from "@/lib/sales/salesAggregation";
@@ -89,7 +89,8 @@ export async function fetchSalesContext(cc: string, hasPermission: (module: stri
     const q = query(
       collection(db, "Companies", cc, "SalesOrders"),
       where("created_at", ">=", Timestamp.fromDate(startOfMonth)),
-      where("created_at", "<", Timestamp.fromDate(endOfMonth))
+      where("created_at", "<", Timestamp.fromDate(endOfMonth)),
+      limit(100)
     );
     const snap = await getDocs(q);
     const total = snap.docs.reduce((sum, doc) => {

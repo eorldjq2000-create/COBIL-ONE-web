@@ -1,4 +1,4 @@
-import { collection, getDocs } from "firebase/firestore";
+import { collection, getDocs, limit, query } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { toast } from "sonner";
 import { loadExcelJsEngine } from "@/lib/excel/excelEngine";
@@ -75,7 +75,7 @@ export async function exportJournalEntriesData(
       lines?: JournalLineItem[];
     }
 
-    const snap = await getDocs(collection(db, "Companies", cc, "JournalEntries"));
+    const snap = await getDocs(query(collection(db, "Companies", cc, "JournalEntries"), limit(100)));
     const filtered = snap.docs
       .map((doc) => ({ id: doc.id, ...(doc.data() as object) } as JournalEntryItem))
       .filter((e) => {
@@ -118,6 +118,7 @@ export async function exportJournalEntriesData(
     a.click();
     window.URL.revokeObjectURL(url);
 
+    if (snap.docs.length >= 100) toast.info("최대 100건만 내려받았습니다.");
     toast.success(`${startM}월 ~ ${endM}월 일반전표 내역 다운로드 완료!`);
   } catch (e) {
     console.error(e);

@@ -1,4 +1,4 @@
-import { collection, getDocs } from "firebase/firestore";
+import { collection, getDocs, limit, query } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { toast } from "sonner";
 import { loadExcelJsEngine } from "@/lib/excel/excelEngine";
@@ -13,7 +13,7 @@ export async function exportSalesOrdersData(
   setIsExporting("sales");
   try {
     const [salesSnap, ordersSnap] = await Promise.all([
-      getDocs(collection(db, "Companies", cc, "SalesOrders")),
+      getDocs(query(collection(db, "Companies", cc, "SalesOrders"), limit(100))),
       getDocs(collection(db, "Companies", cc, "Orders")),
     ]);
     interface SalesMergedItem {
@@ -68,6 +68,7 @@ export async function exportSalesOrdersData(
     worksheet.addRows(rows);
 
     await downloadWorkbook(workbook, `[영업백업]_주문_수발주현황.xlsx`);
+    if (salesSnap.docs.length >= 100) toast.info("최대 100건만 내려받았습니다.");
     toast.success("수발주현황 다운로드 완료!");
   } catch (e) {
     console.error(e);
@@ -93,7 +94,7 @@ export async function exportClientsData(
       type?: string;
     }
 
-    const snap = await getDocs(collection(db, "Companies", cc, "Clients"));
+    const snap = await getDocs(query(collection(db, "Companies", cc, "Clients"), limit(100)));
     const data = snap.docs.map((doc) => doc.data() as ClientItem);
     if (data.length === 0) {
       toast.error("거래처 데이터가 존재하지 않습니다.");
@@ -125,6 +126,7 @@ export async function exportClientsData(
     worksheet.addRows(rows);
 
     await downloadWorkbook(workbook, `[마스터백업]_거래처목록.xlsx`);
+    if (snap.docs.length >= 100) toast.info("최대 100건만 내려받았습니다.");
     toast.success("거래처 목록 다운로드 완료!");
   } catch (e) {
     console.error(e);

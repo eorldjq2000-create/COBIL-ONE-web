@@ -82,7 +82,7 @@ export async function GET(req: NextRequest) {
       db.collection('Companies').doc(cc).collection('Projects').get()
     ]);
 
-    const clients = clientsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    const clients = clientsSnap.docs.map(doc => ({ id: doc.id, client_name: doc.data().client_name || doc.data().name || '' }));
     const projects = projectsSnap.docs.map(doc => ({ id: doc.id, project_name: doc.data().project_name || doc.data().name || '' }));
 
     return NextResponse.json({

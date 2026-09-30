@@ -54,7 +54,8 @@ export function useSalesDashboardData({ appUser, currentViewBranchId }: UseSales
           ? query(salesOrderQuery, where('branch_id', 'in', filterBranch.slice(0, 10)))
           : query(salesOrderQuery, where('branch_id', '==', filterBranch))
       }
-
+      // ponytail: 규칙상 목록 100건 상한 — 월 100건 넘는 고객은 서버 집계 API 로
+      salesOrderQuery = query(salesOrderQuery, limit(100))
       const snapshot = await getDocs(salesOrderQuery)
       const orders = snapshot.docs.map(document => ({ id: document.id, ...(document.data() as any) }))
       orders.sort((left: any, right: any) =>

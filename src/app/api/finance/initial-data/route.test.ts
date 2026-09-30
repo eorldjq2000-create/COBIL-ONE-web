@@ -173,4 +173,13 @@ describe('GET /api/finance/initial-data', () => {
     expect(json.projects[0]).toEqual({ id: 'p-1', project_name: 'P' });
     expect(Object.keys(json.projects[0]).sort()).toEqual(['id', 'project_name']);
   });
+
+  it('Clients 목에 phone·email 있어도 응답은 id·client_name 만', async () => {
+    clientsStore.set('c-1', { client_name: 'C', phone: '010', email: 'a@b.c' });
+    const res = await GET(createReq());
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.clients).toHaveLength(1);
+    expect(Object.keys(json.clients[0]).sort()).toEqual(['client_name', 'id']);
+  });
 });
