@@ -3,6 +3,7 @@
 import { useLanguage } from "@/contexts/LanguageContext";
 import { QualityClaim } from "@/hooks/useQualityClaims";
 import { AlertOctagon, X, CheckCircle } from "lucide-react";
+import ModalPortal from "@/components/common/ModalPortal";
 
 interface ClaimDetailModalProps {
   selectedClaim: QualityClaim;
@@ -18,6 +19,7 @@ export function ClaimDetailModal({
   const { t } = useLanguage();
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
       <div className="bg-white dark:bg-slate-900 rounded-[32px] border border-white/20 shadow-2xl w-full max-w-md p-6 relative overflow-hidden transition-all scale-100">
         <button 
@@ -66,5 +68,6 @@ export function ClaimDetailModal({
         )}
       </div>
     </div>
+    </ModalPortal>
   );
 }

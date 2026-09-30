@@ -5,6 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { ShipmentTracker } from '@/components/dashboard/ShipmentTracker';
 import { toast } from 'sonner';
 import { Shipment } from './types';
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface ShipmentsTableProps {
   shipments: Shipment[];
@@ -204,6 +205,7 @@ export function ShipmentsTable({ shipments, loading }: ShipmentsTableProps) {
 
       {/* 스마트폰/웹캠 실시간 바코드 출하 검수 모달 */}
       {isScannerOpen && inspectingShipment && (
+        <ModalPortal>
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white dark:bg-slate-900 rounded-[32px] border border-neutral-200 dark:border-slate-800 p-6 md:p-8 max-w-2xl w-full shadow-2xl relative">
             <div className="flex justify-between items-center mb-4 pb-3 border-b border-neutral-100 dark:border-slate-800">
@@ -344,10 +346,12 @@ export function ShipmentsTable({ shipments, loading }: ShipmentsTableProps) {
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* 배송 상태 추적 모달 */}
       {selectedShipment && (
+        <ModalPortal>
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white/80 dark:bg-slate-900/80 rounded-[32px] border border-white/20 shadow-2xl w-full max-w-2xl relative overflow-hidden">
             <button
@@ -362,10 +366,12 @@ export function ShipmentsTable({ shipments, loading }: ShipmentsTableProps) {
             />
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* A4 표준 거래명세서 (Delivery Note) 인쇄 모달 */}
       {deliveryNoteShipment && (
+        <ModalPortal>
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto print:p-0 print:bg-white">
           <div className="bg-white text-black w-full max-w-4xl rounded-3xl p-8 shadow-2xl relative print:w-full print:max-w-none print:shadow-none print:p-0">
             {/* Modal Controls (Hidden in Print) */}
@@ -462,6 +468,7 @@ export function ShipmentsTable({ shipments, loading }: ShipmentsTableProps) {
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

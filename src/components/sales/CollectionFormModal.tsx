@@ -3,6 +3,7 @@
 import React from 'react';
 import { X, Save } from 'lucide-react';
 import { useLanguage } from "@/contexts/LanguageContext";
+import ModalPortal from "@/components/common/ModalPortal";
 
 interface CollectionFormModalProps {
   colForm: any;
@@ -18,6 +19,7 @@ export default function CollectionFormModal({
 }: CollectionFormModalProps) {
     const { t } = useLanguage();
   return (
+    <ModalPortal>
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
       <div className="bg-white dark:bg-neutral-900 rounded-xl shadow-xl w-full max-w-md overflow-hidden flex flex-col max-h-[90dvh]">
         
@@ -111,5 +113,6 @@ export default function CollectionFormModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

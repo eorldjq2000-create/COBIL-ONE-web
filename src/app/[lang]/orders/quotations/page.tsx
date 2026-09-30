@@ -11,6 +11,7 @@ import { collection, query, limit, getDocs, collectionGroup, where } from "fireb
 import { db } from "@/lib/firebase";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import ModalPortal from "@/components/common/ModalPortal";
 
 export default function QuotationsPage() {
   const params = useParams();
@@ -608,6 +609,7 @@ export default function QuotationsPage() {
 
       {/* A4 Printable Quotation Modal */}
       {isPrintModalOpen && selectedQuotation && (
+        <ModalPortal>
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto print:p-0 print:bg-white">
           <div className="bg-white text-black w-full max-w-4xl rounded-3xl p-8 shadow-2xl relative print:w-full print:max-w-none print:shadow-none print:p-0">
             {/* Modal Controls (Hidden during print) */}
@@ -702,6 +704,7 @@ export default function QuotationsPage() {
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
     </main>
   );

@@ -5,6 +5,7 @@ import { X, Truck } from "lucide-react"
 import { PurchaseOrder, POItem } from "@/hooks/usePurchaseOrders"
 import { ParcelTrackingModal } from "@/components/common/ParcelTrackingModal"
 import { useLanguage } from "@/contexts/LanguageContext"
+import ModalPortal from "@/components/common/ModalPortal"
 import { collection, getDocs } from "firebase/firestore"
 import { db } from "@/lib/firebase"
 
@@ -44,6 +45,7 @@ export default function PurchaseOrderTrackingModal({
   if (!trackingItem) return null
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 bg-neutral-900/75 backdrop-blur-md z-[60] flex items-center justify-center p-4">
       {!selectedWarehouseId ? (
         <div className="bg-white dark:bg-neutral-900 rounded-3xl border border-neutral-200 dark:border-neutral-800 shadow-2xl w-full max-w-sm p-6 relative animate-in zoom-in-95 duration-200">
@@ -103,5 +105,6 @@ export default function PurchaseOrderTrackingModal({
         />
       )}
     </div>
+    </ModalPortal>
   )
 }

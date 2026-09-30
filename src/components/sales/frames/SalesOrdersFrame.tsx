@@ -5,6 +5,7 @@ import OrderForm from './sub/OrderForm';
 import OrderList from './sub/OrderList';
 import { Plus } from 'lucide-react';
 import { useLanguage } from "@/contexts/LanguageContext";
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface SalesOrdersFrameProps {
   salesOrders: any[];
@@ -84,6 +85,7 @@ export default function SalesOrdersFrame({
 
         {/* Mobile Form Modal */}
         {showMobileForm && (
+          <ModalPortal>
           <div className="md:hidden fixed inset-0 z-50 flex flex-col bg-white dark:bg-neutral-900 animate-in slide-in-from-bottom-full">
             <div className="flex-1 overflow-y-auto w-full p-4">
               <div className="flex justify-end mb-2">
@@ -102,6 +104,7 @@ export default function SalesOrdersFrame({
               />
             </div>
           </div>
+          </ModalPortal>
         )}
       </div>
 

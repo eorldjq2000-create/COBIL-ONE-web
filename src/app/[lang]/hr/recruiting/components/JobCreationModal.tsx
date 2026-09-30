@@ -3,6 +3,7 @@
 import React from 'react';
 import { Euro, AlertOctagon } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import ModalPortal from "@/components/common/ModalPortal";
 
 export function JobCreationModal({ 
   onClose, 
@@ -13,6 +14,7 @@ export function JobCreationModal({
 }) {
     const { t } = useLanguage();
   return (
+    <ModalPortal>
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in">
       <div className="bg-white dark:bg-neutral-900 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative">
         <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">{t('신규 공고 개설 (규제 검증)')}</h2>
@@ -43,5 +45,6 @@ export function JobCreationModal({
         </form>
       </div>
     </div>
+    </ModalPortal>
   );
 }

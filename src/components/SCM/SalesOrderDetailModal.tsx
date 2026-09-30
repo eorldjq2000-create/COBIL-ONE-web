@@ -3,6 +3,7 @@ import { SalesOrder, OrderItem } from "@/hooks/useSalesOrders";
 import { X, FileText, Cpu } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useLocalizedRouter } from "@/hooks/useLocalizedRouter";
+import ModalPortal from "@/components/common/ModalPortal";
 
 interface SalesOrderDetailModalProps {
   selectedOrder: SalesOrder | null;
@@ -36,6 +37,7 @@ export function SalesOrderDetailModal({
   };
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 bg-neutral-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
       <div className="bg-white dark:bg-neutral-900 rounded-3xl border border-neutral-200 dark:border-neutral-800 shadow-2xl w-full max-w-lg p-6 relative overflow-hidden animate-in zoom-in-95 duration-200">
         <button onClick={onClose} className="absolute top-4 right-4 p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-full transition-colors">
@@ -107,5 +109,6 @@ export function SalesOrderDetailModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

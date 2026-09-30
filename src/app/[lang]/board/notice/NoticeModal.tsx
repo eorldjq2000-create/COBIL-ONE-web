@@ -5,6 +5,7 @@ import { collection, addDoc, serverTimestamp } from "firebase/firestore"
 import { db } from "@/lib/firebase"
 import { toast } from "sonner"
 import { useLanguage } from "@/contexts/LanguageContext"
+import ModalPortal from "@/components/common/ModalPortal"
 
 interface NoticeModalProps {
   isOpen: boolean
@@ -66,6 +67,7 @@ export function NoticeModal({
   }
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in">
       <div className="bg-white dark:bg-neutral-900 w-full max-w-2xl rounded-2xl shadow-2xl p-6">
         <h2 className="text-2xl font-bold mb-6 text-neutral-900 dark:text-white">{t('새 공지사항 작성')}</h2>
@@ -122,5 +124,6 @@ export function NoticeModal({
         </form>
       </div>
     </div>
+    </ModalPortal>
   )
 }

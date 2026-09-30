@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 import { useEmploymentContracts, EmploymentContract } from '@/hooks/hr/useEmploymentContracts';
 import { ContractType, WageType } from '@/validators/hrContract.schema';
 import { canManageHr } from '@/utils/permissions/clientPermissions';
+import ModalPortal from '@/components/common/ModalPortal';
 
 export default function ContractsContent() {
   const lang = (useParams()?.lang as string) || 'ko';
@@ -106,6 +107,7 @@ export default function ContractsContent() {
       )}
 
       {signingContract && (
+        <ModalPortal>
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-md bg-white dark:bg-[#121318] text-neutral-900 dark:text-white rounded-3xl border border-neutral-200 dark:border-white/10 p-6 space-y-4 text-xs shadow-2xl">
             <div className="flex items-center gap-2"><ShieldCheck className="w-5 h-5 text-blue-500" /><h3 className="font-bold text-sm">{t('근로계약서 전자서명')}</h3></div>
@@ -130,9 +132,11 @@ export default function ContractsContent() {
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {showModal && (
+        <ModalPortal>
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <form onSubmit={handleCreate} className="w-full max-w-md bg-white dark:bg-[#121318] text-neutral-900 dark:text-white rounded-3xl border border-neutral-200 dark:border-white/10 p-6 space-y-4 text-xs shadow-2xl">
             <h3 className="font-bold text-sm">{t('표준 근로계약서 작성')}</h3>
@@ -184,6 +188,7 @@ export default function ContractsContent() {
             </div>
           </form>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

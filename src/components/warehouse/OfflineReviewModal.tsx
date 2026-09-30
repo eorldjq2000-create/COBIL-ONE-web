@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { openDB } from 'idb';
 import { useLanguage } from '@/contexts/LanguageContext';
+import ModalPortal from '@/components/common/ModalPortal';
 import { Trash2, RefreshCw, X, AlertCircle } from 'lucide-react';
 
 interface OfflineReviewModalProps {
@@ -85,6 +86,7 @@ interface OfflineQueueItemData {
   };
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in">
       <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-xl w-full max-w-lg overflow-hidden border border-gray-200 dark:border-neutral-800">
         <div className="p-4 border-b border-gray-100 dark:border-neutral-800 flex items-center justify-between">
@@ -139,5 +141,6 @@ interface OfflineQueueItemData {
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

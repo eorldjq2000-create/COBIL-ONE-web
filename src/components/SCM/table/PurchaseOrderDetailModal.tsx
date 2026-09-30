@@ -4,6 +4,7 @@ import React from "react"
 import { X, FileText, Check, Truck } from "lucide-react"
 import { PurchaseOrder, POItem } from "@/hooks/usePurchaseOrders"
 import { useLanguage } from "@/contexts/LanguageContext"
+import ModalPortal from "@/components/common/ModalPortal"
 
 interface PurchaseOrderDetailModalProps {
   selectedPO: PurchaseOrder | null
@@ -25,6 +26,7 @@ export default function PurchaseOrderDetailModal({
   if (!selectedPO) return null
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 bg-neutral-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
       <div className="bg-white dark:bg-neutral-900 rounded-3xl border border-neutral-200 dark:border-neutral-800 shadow-2xl w-full max-w-lg p-6 relative overflow-hidden animate-in zoom-in-95 duration-200">
         <button onClick={() => setSelectedPO(null)} className="absolute top-4 right-4 p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-full transition-colors">
@@ -120,5 +122,6 @@ export default function PurchaseOrderDetailModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   )
 }

@@ -6,6 +6,7 @@ import { X, AlertTriangle, ArrowLeft, Check, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/contexts/LanguageContext";
 import PostReceiptReturnForm from "./PostReceiptReturnForm";
+import ModalPortal from "@/components/common/ModalPortal";
 
 export default function ReturnsContent() {
   const { t } = useLanguage();
@@ -98,6 +99,7 @@ export default function ReturnsContent() {
       )}
 
       {selectedReturn && (
+        <ModalPortal>
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white dark:bg-slate-900 rounded-[32px] border border-white/20 shadow-2xl w-full max-w-lg p-6 relative overflow-hidden">
             <button 
@@ -161,6 +163,7 @@ export default function ReturnsContent() {
             )}
           </div>
         </div>
+        </ModalPortal>
       )}
 
       <PostReceiptReturnForm

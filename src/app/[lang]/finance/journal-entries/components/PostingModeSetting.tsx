@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { X, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import type { PostingMode } from '@/lib/finance/postingMode';
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface PostingModeSettingProps {
   isOpen: boolean;
@@ -90,6 +91,7 @@ export function PostingModeSetting({ isOpen, onClose, onSaved }: PostingModeSett
   ];
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
       <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-2xl dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
         <div className="flex items-center justify-between border-b border-neutral-100 pb-4 dark:border-neutral-800">
@@ -178,5 +180,6 @@ export function PostingModeSetting({ isOpen, onClose, onSaved }: PostingModeSett
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

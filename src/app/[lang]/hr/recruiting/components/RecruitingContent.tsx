@@ -7,6 +7,7 @@ import { useParams } from "next/navigation";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from 'sonner';
 import { useRecruitingAts, CandidateExtended } from '@/hooks/useRecruitingAts';
+import ModalPortal from '@/components/common/ModalPortal';
 
 export default function RecruitingContent() {
   const params = useParams();
@@ -155,6 +156,7 @@ export default function RecruitingContent() {
       )}
 
       {selectedCandidate && (
+        <ModalPortal>
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-sm bg-[#121318] text-white rounded-3xl border border-white/10 p-6 space-y-4 text-xs shadow-2xl">
             <h3 className="font-bold text-sm">
@@ -180,6 +182,7 @@ export default function RecruitingContent() {
             </button>
           </div>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

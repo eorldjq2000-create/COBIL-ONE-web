@@ -10,6 +10,7 @@ import { useProductionRouting, RoutingStep } from '@/hooks/useProductionRouting'
 
 import { RoutingBypassModal } from '@/components/production/RoutingBypassModal';
 import { ShieldAlert } from 'lucide-react';
+import ModalPortal from '@/components/common/ModalPortal';
 
 export default function RoutingContent() {
   const params = useParams();
@@ -136,6 +137,7 @@ export default function RoutingContent() {
 
       {/* 작업 실적 등록 모달 (양품, 재작업, 폐기 분기) */}
       {workModalStep && (
+        <ModalPortal>
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
           <form onSubmit={handleRecordResult} className="w-full max-w-md bg-white dark:bg-slate-900 text-neutral-900 dark:text-white rounded-3xl border border-neutral-200 dark:border-neutral-800 p-6 space-y-4 shadow-2xl">
             <h3 className="font-extrabold text-base border-b border-neutral-100 dark:border-slate-800 pb-3">
@@ -216,6 +218,7 @@ export default function RoutingContent() {
             </div>
           </form>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

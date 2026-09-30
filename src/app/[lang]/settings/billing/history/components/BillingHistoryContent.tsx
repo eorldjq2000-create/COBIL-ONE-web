@@ -7,6 +7,7 @@ import { CreditCard, Receipt, CheckCircle2, ShieldCheck } from "lucide-react";
 import { collection, query, where, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { formatKstDate, formatKstDateTime } from "@/lib/kst";
+import ModalPortal from "@/components/common/ModalPortal";
 
 function getTimestampMs(val: any): number {
   if (!val) return 0;
@@ -145,6 +146,7 @@ export default function BillingHistoryContent() {
 
       {/* 영수증 모달 (Receipt Modal) */}
       {selectedReceipt && (
+        <ModalPortal>
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
           <div className="bg-white dark:bg-neutral-900 w-full max-w-md rounded-3xl p-6 border border-neutral-200 dark:border-neutral-800 shadow-2xl space-y-6">
             <div className="flex justify-between items-center border-b border-neutral-100 dark:border-neutral-800 pb-4">
@@ -169,6 +171,7 @@ export default function BillingHistoryContent() {
             </button>
           </div>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

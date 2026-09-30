@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { X, PackageCheck, AlertCircle } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import ModalPortal from "@/components/common/ModalPortal";
 
 interface PostReceiptReturnFormProps {
   isOpen: boolean;
@@ -66,6 +67,7 @@ export default function PostReceiptReturnForm({ isOpen, onClose, onSubmit }: Pos
   };
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
       <div className="bg-white dark:bg-slate-900 rounded-[32px] border border-white/20 shadow-2xl w-full max-w-md p-6 relative overflow-hidden">
         <button
@@ -175,5 +177,6 @@ export default function PostReceiptReturnForm({ isOpen, onClose, onSubmit }: Pos
         </form>
       </div>
     </div>
+    </ModalPortal>
   );
 }

@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { Database, Layers, Users } from 'lucide-react'
 import { MODULE_DATA } from '@/data/landingModules'
 import { getRouteLocale } from '@/utils/locale'
+import ModalPortal from '@/components/common/ModalPortal'
 
 interface LandingDetailModalsProps {
   isAutoScrapingReady: boolean
@@ -21,6 +22,7 @@ const coreStrengths = [
 
 function ModalShell({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4" role="dialog">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-md cursor-pointer transition-opacity duration-300" onClick={onClose} />
       <div className="relative w-full max-w-2xl max-h-[88dvh] overflow-y-auto custom-scrollbar bg-zinc-950/90 backdrop-blur-2xl border border-zinc-800/80 rounded-2xl p-6 md:p-8 shadow-[0_0_50px_rgba(0,0,0,0.8)] animate-in fade-in zoom-in-95 duration-300">
@@ -30,6 +32,7 @@ function ModalShell({ children, onClose }: { children: React.ReactNode; onClose:
         {children}
       </div>
     </div>
+    </ModalPortal>
   );
 }
 

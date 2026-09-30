@@ -11,6 +11,7 @@ import { toast } from 'sonner';
 
 import { collection, query, onSnapshot, doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import ModalPortal from '@/components/common/ModalPortal';
 
 type EvaluatorType = 'PEER' | 'MANAGER' | 'SELF';
 type Grade = 'S' | 'A' | 'B' | 'C' | 'D';
@@ -158,6 +159,7 @@ export default function EvaluationContent() {
       </div>
 
       {selectedEval && (
+        <ModalPortal>
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <form onSubmit={handleUpdateEvaluation} className="w-full max-w-sm bg-[#121318] text-white rounded-3xl border border-white/10 p-6 space-y-4 text-xs shadow-2xl">
             <h3 className="font-bold text-sm">{selectedEval.workerName} ({selectedEval.rank}) - {t('360도 평가 입력')}</h3>
@@ -175,6 +177,7 @@ export default function EvaluationContent() {
             </div>
           </form>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

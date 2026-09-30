@@ -4,6 +4,7 @@ import React from 'react';
 import { Lock, ShieldAlert } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { SearchItem } from '@/data/searchableShortcuts';
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface MobileSearchLockModalProps {
   lockReason: { item: SearchItem; reason: 'no_subscription' | 'no_permission' };
@@ -14,6 +15,7 @@ export function MobileSearchLockModal({ lockReason, onClose }: MobileSearchLockM
   const { t } = useLanguage();
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-6 w-full max-w-sm text-center space-y-4 shadow-2xl">
         {lockReason.reason === 'no_subscription' ? (
@@ -48,5 +50,6 @@ export function MobileSearchLockModal({ lockReason, onClose }: MobileSearchLockM
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

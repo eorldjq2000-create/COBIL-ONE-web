@@ -4,6 +4,7 @@ import React from 'react';
 import { MessageSquare } from "lucide-react";
 import { EmployeeEval } from '../types';
 import { useLanguage } from "@/contexts/LanguageContext";
+import ModalPortal from "@/components/common/ModalPortal";
 
 export function Feedback4AModal({ 
   employee, 
@@ -16,6 +17,7 @@ export function Feedback4AModal({
 }) {
     const { t } = useLanguage();
   return (
+    <ModalPortal>
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in">
       <div className="bg-white dark:bg-neutral-900 rounded-2xl p-6 md:p-8 max-w-2xl w-full shadow-2xl relative">
         <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2 flex items-center gap-2">
@@ -49,5 +51,6 @@ export function Feedback4AModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

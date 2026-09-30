@@ -2,6 +2,7 @@
 
 import { ClipboardList, X, ArrowDownToLine, ArrowUpFromLine, Building } from "lucide-react"
 import { useLanguage } from "@/contexts/LanguageContext"
+import ModalPortal from "@/components/common/ModalPortal"
 import { Transaction } from "@/hooks/useWarehouseTransactions"
 
 interface TransactionDetailModalProps {
@@ -24,6 +25,7 @@ export function TransactionDetailModal({
   if (!selectedDetailTx) return null
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
         {/* Modal Header */}
@@ -129,5 +131,6 @@ export function TransactionDetailModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   )
 }

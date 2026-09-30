@@ -4,6 +4,7 @@ import React from 'react';
 import { Search, FileText, BrainCircuit, Download } from "lucide-react";
 import { Candidate } from '@/hooks/useRecruitingAts';
 import { useLanguage } from "@/contexts/LanguageContext";
+import ModalPortal from "@/components/common/ModalPortal";
 
 export function SarExtractionModal({ 
   candidate, 
@@ -16,6 +17,7 @@ export function SarExtractionModal({
 }) {
   const { t } = useLanguage();
   return (
+    <ModalPortal>
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in">
       <div className="bg-white dark:bg-neutral-900 rounded-2xl p-6 md:p-8 max-w-xl w-full shadow-2xl relative">
         <div className="flex justify-between items-start mb-6">
@@ -52,5 +54,6 @@ export function SarExtractionModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

@@ -2,6 +2,7 @@
 
 import React from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import ModalPortal from "@/components/common/ModalPortal";
 
 interface CrmLeadModalProps {
   isOpen: boolean;
@@ -30,6 +31,7 @@ export function CrmLeadModal({
   if (!isOpen) return null;
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
       <div className="bg-white dark:bg-neutral-900 rounded-xl p-6 max-w-md w-full space-y-4 shadow-xl">
         <h3 className="text-lg font-bold">{t("신규 리드 등록")}</h3>
@@ -95,5 +97,6 @@ export function CrmLeadModal({
         </form>
       </div>
     </div>
+    </ModalPortal>
   );
 }

@@ -9,6 +9,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { hasPermission } from '@/utils/permissions';
 import { ParcelTrackingModal } from "@/components/common/ParcelTrackingModal";
 import FirstDataEmptyState from '@/components/common/FirstDataEmptyState';
+import ModalPortal from '@/components/common/ModalPortal';
 import { toast } from 'sonner';
 import { ScmHeader } from './ScmHeader';
 import { ScmKpiSummary } from './ScmKpiSummary';
@@ -76,9 +77,11 @@ export function ScmDashboardContent() {
         canCreate={hasPermission(appUser, 'canApproveOrders')} />
 
       {isTrackingModalOpen && (
+        <ModalPortal>
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
           <ParcelTrackingModal onClose={() => setIsTrackingModalOpen(false)} />
         </div>
+        </ModalPortal>
       )}
 
       <ScmKpiSummary

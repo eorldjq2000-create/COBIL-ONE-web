@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Download } from 'lucide-react';
+import ModalPortal from '@/components/common/ModalPortal';
 
 interface QcCoaModalProps {
   coaModalOrder: any;
@@ -19,6 +20,7 @@ export function QcCoaModal({
   if (!coaModalOrder) return null;
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
       <div className="bg-white text-gray-900 border border-gray-200 w-full max-w-2xl rounded-2xl p-8 shadow-2xl space-y-6">
         <div className="flex justify-between items-center border-b pb-4">
@@ -64,5 +66,6 @@ export function QcCoaModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }

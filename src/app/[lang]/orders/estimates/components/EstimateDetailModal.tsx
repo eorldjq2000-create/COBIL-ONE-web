@@ -5,6 +5,7 @@ import { Check, X, FileText } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { QuotationTemplate } from "@/components/QuotationTemplate";
 import { Estimate, EstimateItem } from "../types";
+import ModalPortal from "@/components/common/ModalPortal";
 
 interface EstimateDetailModalProps {
   selectedEstimate: Estimate;
@@ -30,6 +31,7 @@ export function EstimateDetailModal({
   const { t, formatCurrency } = useLanguage();
 
   return (
+    <ModalPortal>
     <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
       <div className="bg-white dark:bg-slate-900 rounded-[32px] border border-white/20 shadow-2xl w-full max-w-xl p-6 relative overflow-hidden transition-all scale-100">
         <button 
@@ -130,5 +132,6 @@ export function EstimateDetailModal({
         )}
       </div>
     </div>
+    </ModalPortal>
   );
 }
