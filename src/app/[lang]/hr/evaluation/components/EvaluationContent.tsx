@@ -5,7 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useAuth } from '@/contexts/AuthContext';
-import { hasPermission } from '@/utils/permissions';
+import { canReadHrEvaluations } from '@/utils/permissions/hrReadGuards';
 import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from 'sonner';
 
@@ -43,8 +43,7 @@ export default function EvaluationContent() {
   const [selectedEval, setSelectedEval] = useState<EvaluationItem | null>(null);
   const [achieveInput, setAchieveInput] = useState('45'); const [compInput, setCompInput] = useState('42');
 
-  const canRead = Boolean(appUser && (appUser.role === 'master' || appUser.rank === '이사'
-    || appUser.rank === '대표' || hasPermission(appUser, 'canViewEvaluations')));
+  const canRead = canReadHrEvaluations(appUser);
 
   // Firestore 실시간 구독 및 cleanup 메모리 보호
   useEffect(() => {

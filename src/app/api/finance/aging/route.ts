@@ -12,11 +12,12 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: NextRequest) {
   try {
     const authResult = await verifyUser(req);
-    if (authResult.error || !authResult.userData || !authResult.userData.company_code) {
+    const uid = authResult.uid || authResult.userData?.uid;
+    if (authResult.error || !uid || !authResult.userData || !authResult.userData.company_code) {
       return NextResponse.json({ error: authResult.error || 'Unauthorized' }, { status: authResult.status || 401 });
     }
 
-    const { uid, company_code: cc, role } = authResult.userData;
+    const { company_code: cc, role } = authResult.userData;
     const db = getAdminDb();
     if (role !== 'master' && role !== 'admin') {
       const allowed = await checkViewPermission(uid, cc, 'canViewFinance', db, authResult.userData);

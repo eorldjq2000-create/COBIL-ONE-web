@@ -2,8 +2,7 @@ import { useState, useEffect } from 'react';
 import { db } from '@/lib/firebase';
 import { collection, query, onSnapshot, doc, orderBy } from 'firebase/firestore';
 import { useAuth } from '@/contexts/AuthContext';
-import { hasPermission } from '@/utils/permissions';
-import { canManageHr } from '@/utils/permissions/clientPermissions';
+import { canReadCandidates as checkCanReadCandidates } from '@/utils/permissions/hrReadGuards';
 import {
   JobTemplate, JobPosting, Candidate,
   createRecruitingTemplate, createRecruitingPosting,
@@ -30,8 +29,7 @@ export function useRecruitingAts() {
   const [loading, setLoading] = useState(true);
   const [aiTokenBalance, setAiTokenBalance] = useState<number | null>(null);
 
-  const canReadCandidates = Boolean(appUser && (appUser.role === 'master' || appUser.rank === '이사' ||
-    appUser.rank === '대표' || hasPermission(appUser, 'canViewEvaluations') || canManageHr(appUser)));
+  const canReadCandidates = checkCanReadCandidates(appUser);
 
   useEffect(() => {
     if (!company_code) { setLoading(false); return; }

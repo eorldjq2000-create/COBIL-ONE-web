@@ -7,6 +7,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { collection, query, onSnapshot, orderBy, limit } from "firebase/firestore";
+import { hasPermission } from "@/utils/permissions";
 import { db } from "@/lib/firebase";
 
 export default function MicroStopChart() {
@@ -15,7 +16,7 @@ export default function MicroStopChart() {
   const [data, setData] = useState<any[]>([]);
 
   useEffect(() => {
-    if (!appUser?.company_code) return;
+    if (!appUser?.company_code || !(hasPermission(appUser, 'canViewProduction') || hasPermission(appUser, 'canWriteProduction'))) return;
     const q = query(
       collection(db, "Companies", appUser.company_code, "MicroStops"),
       orderBy("created_at", "desc"),

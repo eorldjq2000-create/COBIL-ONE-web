@@ -10,7 +10,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { parseBankExcelRow } from '@/lib/excelParser';
 import { toast } from 'sonner';
 import { ApiFallbackView } from '@/components/common/ApiFallbackView';
-import { doc, getDoc, collection, query, orderBy, onSnapshot } from 'firebase/firestore';
+import { doc, getDoc, collection, query, orderBy, limit, onSnapshot } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 
 interface BankAccount {
@@ -63,7 +63,7 @@ export default function BankContent() {
 
   useEffect(() => {
     if (!appUser?.company_code) return;
-    const q = query(collection(db, 'Companies', appUser.company_code, 'BankTransactions'), orderBy('created_at', 'desc'));
+    const q = query(collection(db, 'Companies', appUser.company_code, 'BankTransactions'), orderBy('created_at', 'desc'), limit(1));
     return onSnapshot(q, () => { loadAccounts(); }, (err) => {
       console.error('[BankContent] BankTransactions sync error:', err);
       toast.error(t('데이터를 불러오지 못했습니다'));

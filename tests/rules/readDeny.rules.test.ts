@@ -40,6 +40,11 @@ beforeAll(async () => {
           canViewFinance: true,
           canViewSales: true,
         },
+        대리: {
+          canViewProduction: false,
+          canViewFinance: false,
+          canViewSales: false,
+        },
       },
     });
 
@@ -61,9 +66,9 @@ beforeAll(async () => {
     });
 
     const users: Record<string, Record<string, unknown>> = {
-      rd_staff_a: { role: 'staff', rank: '사원', company_code: 'RD_COMP_A' },
-      rd_staff_b: { role: 'staff', rank: '사원', company_code: 'RD_COMP_B' },
-      rd_other: { role: 'staff', rank: '사원', company_code: 'RD_COMP_OTHER' },
+      rd_staff_a: { role: 'staff', rank: '사원', company_code: 'RD_COMP_A', is_approved: true },
+      rd_staff_b: { role: 'staff', rank: '대리', company_code: 'RD_COMP_A', is_approved: true },
+      rd_other: { role: 'staff', rank: '사원', company_code: 'RD_COMP_OTHER', is_approved: true },
     };
 
     for (const [uid, udata] of Object.entries(users)) {
@@ -73,6 +78,11 @@ beforeAll(async () => {
     for (const item of COLLECTIONS) {
       await db.collection('Companies').doc('RD_COMP_A').collection(item.name).doc('doc1').set({ test: true });
     }
+
+    await db.collection('Companies').doc('RD_COMP_A').collection('Lists').doc('L1').collection('Items').doc('i1').set({
+      company_code: 'RD_COMP_A',
+      item_name: 'x',
+    });
   });
 });
 
@@ -121,4 +131,16 @@ describe('FIX-READ-DENY rules tests (5 collections)', () => {
       });
     });
   }
+
+  describe('Items collectionGroup', () => {
+    it('동일 회사 사원 collectionGroup Items 쿼리 허용', async () => {
+      const q = getDb('rd_staff_a').collectionGroup('Items').where('company_code', '==', 'RD_COMP_A').limit(300);
+      await assertSucceeds(q.get());
+    });
+
+    it('타 회사 사용자 collectionGroup Items 쿼리 거부', async () => {
+      const q = getDb('rd_other').collectionGroup('Items').where('company_code', '==', 'RD_COMP_A').limit(300);
+      await assertFails(q.get());
+    });
+  });
 });

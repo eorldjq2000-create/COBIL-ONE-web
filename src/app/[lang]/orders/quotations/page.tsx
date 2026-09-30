@@ -60,7 +60,7 @@ export default function QuotationsPage() {
 
       // 2. 품목 마스터
       const iSnap = await getDocs(query(collectionGroup(db, "Items"), where("company_code", "==", cc), limit(200)));
-      setMasterItems(iSnap.docs.filter(d => d.ref.path.includes('/Lists/')).map(d => ({ id: d.id, ...d.data() })));
+      setMasterItems(iSnap.docs.filter(d => d.ref.path.includes('/Lists/') && d.data().is_deleted !== true).map(d => ({ id: d.id, ...d.data() })));
 
       // 3. 단가 계약표 (Price Master)
       const pSnap = await getDocs(query(collection(db, "Companies", cc, "PriceContracts"), limit(200)));

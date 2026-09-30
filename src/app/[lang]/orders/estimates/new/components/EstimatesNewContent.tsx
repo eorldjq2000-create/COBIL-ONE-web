@@ -38,7 +38,7 @@ export default function EstimatesNewContent() {
         ]);
 
         setClients(clientsSnap.docs.map((doc) => ({ id: doc.id, ...(doc.data() as any) })));
-        setItems(itemsSnap.docs.filter((d) => d.ref.path.includes('/Lists/')).map((doc) => ({ id: doc.id, ...(doc.data() as any) })));
+        setItems(itemsSnap.docs.filter(d => d.ref.path.includes('/Lists/') && d.data().is_deleted !== true).map(d => ({ id: d.id, ...(d.data() as any) })));
       } catch (err) {
         console.error("데이터 로드 실패:", err);
         toast.error("기초 데이터를 불러오는 데 실패했습니다.");

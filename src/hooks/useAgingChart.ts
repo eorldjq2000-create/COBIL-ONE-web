@@ -38,6 +38,7 @@ export function useAgingChart() {
   const [totalAllowance, setTotalAllowance] = useState(0);
 
   useEffect(() => {
+    let cancelled = false;
     if (!appUser?.company_code) {
       setLoading(false);
       return;
@@ -46,27 +47,18 @@ export function useAgingChart() {
     const loadAging = async () => {
       try {
         const response = await apiFetch('/api/finance/aging');
+        if (cancelled) return;
         if (!response.ok) {
-          toast.error(t('데이터를 불러오지 못했습니다'));
-          setLoading(false);
+          if (!cancelled) { toast.error(t('데이터를 불러오지 못했습니다')); setLoading(false); }
           return;
         }
         const data = await response.json();
+        if (cancelled) return;
         if (data.aging?.buckets) {
-          setBuckets(
-            data.aging.buckets.map((b: any) => ({
-              period: b.period,
-              amount: b.amount,
-              allowanceRate: b.allowanceRate,
-            }))
-          );
+          setBuckets(data.aging.buckets.map((b: any) => ({ period: b.period, amount: b.amount, allowanceRate: b.allowanceRate })));
         }
-        if (typeof data.aging?.totalAr === 'number') {
-          setTotalAR(data.aging.totalAr);
-        }
-        if (typeof data.badDebtCalculation?.targetAllowance === 'number') {
-          setTotalAllowance(data.badDebtCalculation.targetAllowance);
-        }
+        if (typeof data.aging?.totalAr === 'number') setTotalAR(data.aging.totalAr);
+        if (typeof data.badDebtCalculation?.targetAllowance === 'number') setTotalAllowance(data.badDebtCalculation.targetAllowance);
         if (Array.isArray(data.badDebtCalculation?.orders)) {
           setReceivables(
             data.badDebtCalculation.orders.map((ord: any) => ({
@@ -77,16 +69,19 @@ export function useAgingChart() {
             }))
           );
         }
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       } catch (err) {
-        console.error('Failed to load aging data:', err);
-        toast.error(t('데이터를 불러오지 못했습니다'));
-        setLoading(false);
+        if (!cancelled) {
+          console.error('Failed to load aging data:', err);
+          toast.error(t('데이터를 불러오지 못했습니다'));
+          setLoading(false);
+        }
       }
     };
 
     loadAging();
-  }, [appUser?.company_code, apiFetch, t]);
+    return () => { cancelled = true; };
+  }, [appUser?.company_code, apiFetch]);
 
   const handleCreateJournal = async () => {
     if (!appUser?.company_code) return;

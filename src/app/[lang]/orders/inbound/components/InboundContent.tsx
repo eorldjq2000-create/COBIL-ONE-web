@@ -54,7 +54,7 @@ export default function InboundContent() {
     const unsubItems = onSnapshot(
       qItems,
       (snap) => {
-        setItems(snap.docs.filter((d) => d.ref.path.includes('/Lists/')).map(doc => ({ id: doc.id, ...doc.data() as any })));
+        setItems(snap.docs.filter((d) => d.ref.path.includes('/Lists/') && d.data().is_deleted !== true).map(doc => ({ id: doc.id, ...doc.data() as any })));
       },
       (err) => {
         console.error("재고 상태 로드 에러:", err);
