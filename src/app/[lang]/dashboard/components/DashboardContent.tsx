@@ -1,11 +1,13 @@
 "use client";
-
 import { useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { auth } from '@/lib/firebase';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useFeatureFlags } from '@/contexts/FeatureFlagContext';
+import { hasPermission } from '@/utils/permissions';
+import FirstDataEmptyState from '@/components/common/FirstDataEmptyState';
 import { useLocalAi } from '@/hooks/useLocalAi';
 import { useMydbDashboard } from '@/hooks/useMydbDashboard';
 import AiSearchTab from '@/components/dashboard/AiSearchTab';
@@ -30,6 +32,8 @@ export function DashboardContent() {
   const router = useRouter();
   const { appUser } = useAuth();
   const { t } = useLanguage();
+  const { isDemoMode } = useFeatureFlags();
+  const lang = (useParams()?.lang as string) || 'ko';
   const localAi = useLocalAi();
   const dashboard = useMydbDashboard();
   const [mascotMood, setMascotMood] = useState<MascotMood>('idle');
@@ -111,11 +115,10 @@ export function DashboardContent() {
     >
       <DashboardWeatherStyles />
       {dashboard.weather && <WeatherParticles status={dashboard.weather.status} />}
-      <DashboardHeader
-        companyName={appUser?.company_name || ''}
-        weather={dashboard.weather}
-        aiTokens={appUser?.ai_token_balance ?? 10000}
-      />
+      <DashboardHeader companyName={appUser?.company_name || ''} weather={dashboard.weather}
+        aiTokens={appUser?.ai_token_balance ?? 10000} />
+      <FirstDataEmptyState isEmpty={!isDemoMode && dashboard.lists.length === 0} message={t('아직 등록된 창고가 없습니다')}
+        actionLabel={t('첫 창고 만들기')} href={`/${lang}/warehouse`} canCreate={hasPermission(appUser, 'canManageWarehouse')} />
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <DashboardTabs
           activeTab={dashboard.dashboardTab}

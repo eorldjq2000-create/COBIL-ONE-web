@@ -4410,7 +4410,7 @@
   "직원 UID를 입력하세요.": "직원 UID를 입력하세요.",
   "직원 가입": "employee sign up",
   "직원 관리": "Staff Management",
-  "직원 관리로 이동": "Go to Staff Management",
+  "직원 관리로 이동": "Go to staff management",
   "직원 급여 명세": "employee pay stubs",
   "직원 급여 및 인사 정보 관리": "Employee payroll and personnel information management",
   "직원 및 스케줄 로딩 중...": "직원 및 스케줄 로딩 중...",
@@ -5589,5 +5589,18 @@
   "데이터를 불러오지 못했습니다": "Failed to load data",
   "대기 문서가 1000건을 넘어 일부만 표시합니다": "More than 1,000 pending documents — showing only part of them",
   "품질 권한이 없습니다": "You don't have quality permission",
-  "감사 로그 보기": "View audit logs"
+  "감사 로그 보기": "View audit logs",
+  "아직 등록된 창고가 없습니다": "No warehouses yet",
+  "첫 창고 만들기": "Create your first warehouse",
+  "아직 수주가 없습니다": "No sales orders yet",
+  "첫 수주 등록": "Register your first order",
+  "아직 등록된 BOM 이 없습니다": "No BOMs yet",
+  "아직 등록된 BOM이 없습니다": "No BOMs yet",
+  "BOM 등록하기": "Register a BOM",
+  "아직 입력된 전표가 없습니다": "No journal entries yet",
+  "첫 전표 입력": "Enter your first entry",
+  "아직 물류 데이터가 없습니다": "No logistics data yet",
+  "첫 발주 등록": "Create your first purchase order",
+  "아직 등록된 직원이 없습니다": "No employees yet",
+  "권한이 없어 등록할 수 없습니다. 관리자에게 권한을 요청하세요.": "You don't have permission to register. Ask your administrator for access."
 }

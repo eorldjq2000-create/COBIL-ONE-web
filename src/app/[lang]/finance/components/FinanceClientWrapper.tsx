@@ -1,17 +1,17 @@
 "use client";
-
 import React, { useEffect, useState } from 'react';
 import { Calculator, Sparkles, BookOpen } from "lucide-react";
 import Footer from '@/components/Footer';
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useFeatureFlags } from '@/contexts/FeatureFlagContext'; import { hasPermission } from '@/utils/permissions';
+import FirstDataEmptyState from '@/components/common/FirstDataEmptyState';
 import { useExpenseDashboard } from "@/hooks/useExpenseDashboard";
 import { useFinanceDashboard } from "@/hooks/useFinanceDashboard";
 import { useAuth } from "@/contexts/AuthContext";
 import SnapScrollContainer from "@/components/common/SnapScrollContainer";
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useSearchParams, useRouter, useParams } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { useGuideTour } from "@/contexts/GuideTourContext";
-
 import ExpenseSummaryCards from "@/components/finance/ExpenseSummaryCards";
 import FinanceFormulasWidget from "@/components/finance/FinanceFormulasWidget";
 import { FinanceSkeleton } from "./FinanceSkeleton";
@@ -27,6 +27,8 @@ const ExpenseCategoryPieChart = dynamic(() => import("@/components/finance/Expen
 export function FinanceClientWrapper() {
   const router = useRouter();
   const { t } = useLanguage();
+  const { isDemoMode } = useFeatureFlags();
+  const lang = (useParams()?.lang as string) || 'ko';
   const { startTour, openManual } = useGuideTour();
   const { appUser } = useAuth();
   const { expenses, loading: expLoading } = useExpenseDashboard();
@@ -134,6 +136,9 @@ export function FinanceClientWrapper() {
               </button>
             </div>
           </div>
+          <FirstDataEmptyState isEmpty={!expLoading && !dashLoading && !isDemoMode && expenses.length === 0 && (netIncome === 0 || !netIncome)}
+            message={t('아직 입력된 전표가 없습니다')} actionLabel={t('첫 전표 입력')} href={`/${lang}/finance/journal-entries`}
+            canCreate={hasPermission(appUser, 'canWriteFinance')} />
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
             <NetIncomeCard

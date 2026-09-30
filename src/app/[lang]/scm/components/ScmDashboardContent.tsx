@@ -1,12 +1,14 @@
 'use client';
-
 import React, { useState, useEffect } from 'react';
+import { useParams } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { db } from '@/lib/firebase';
 import { collection, query, getDocs, limit } from 'firebase/firestore';
 import { useFeatureFlags } from '@/contexts/FeatureFlagContext';
 import { useLanguage } from "@/contexts/LanguageContext";
+import { hasPermission } from '@/utils/permissions';
 import { ParcelTrackingModal } from "@/components/common/ParcelTrackingModal";
+import FirstDataEmptyState from '@/components/common/FirstDataEmptyState';
 import { toast } from 'sonner';
 import { ScmHeader } from './ScmHeader';
 import { ScmKpiSummary } from './ScmKpiSummary';
@@ -16,25 +18,18 @@ export function ScmDashboardContent() {
   const { t } = useLanguage();
   const { appUser } = useAuth();
   const { isDemoMode } = useFeatureFlags();
+  const lang = (useParams()?.lang as string) || 'ko';
   const [loading, setLoading] = useState(true);
   const [isTrackingModalOpen, setIsTrackingModalOpen] = useState(false);
-  const [kpiData, setKpiData] = useState({
-    shipmentsCount: 0,
-    inboundPendingCount: 0,
-    returnsCount: 0,
-    qualityClaimsCount: 0,
-  });
+  const [kpiData, setKpiData] = useState({ shipmentsCount: 0, inboundPendingCount: 0, returnsCount: 0, qualityClaimsCount: 0 });
+  const isKpiEmpty = kpiData.shipmentsCount === 0 && kpiData.inboundPendingCount === 0 &&
+    kpiData.returnsCount === 0 && kpiData.qualityClaimsCount === 0;
 
   useEffect(() => {
     if (!appUser?.company_code) return;
     
     if (isDemoMode) {
-      setKpiData({
-        shipmentsCount: 12,
-        inboundPendingCount: 4,
-        returnsCount: 2,
-        qualityClaimsCount: 1,
-      });
+      setKpiData({ shipmentsCount: 12, inboundPendingCount: 4, returnsCount: 2, qualityClaimsCount: 1 });
       setLoading(false);
       return;
     }
@@ -76,6 +71,9 @@ export function ScmDashboardContent() {
         onOpenTrackingModal={() => setIsTrackingModalOpen(true)}
         t={t}
       />
+      <FirstDataEmptyState isEmpty={!loading && !isDemoMode && isKpiEmpty}
+        message={t('아직 물류 데이터가 없습니다')} actionLabel={t('첫 발주 등록')} href={`/${lang}/orders/purchase-orders`}
+        canCreate={hasPermission(appUser, 'canApproveOrders')} />
 
       {isTrackingModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">

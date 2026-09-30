@@ -14,8 +14,10 @@ import { Lock, CreditCard } from 'lucide-react';
 import Footer from '@/components/Footer';
 import CollectionFormModal from '@/components/sales/CollectionFormModal';
 import { useLanguage } from "@/contexts/LanguageContext";
-
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useSearchParams, useRouter, useParams } from 'next/navigation';
+import { useFeatureFlags } from '@/contexts/FeatureFlagContext';
+import { hasPermission } from '@/utils/permissions';
+import FirstDataEmptyState from '@/components/common/FirstDataEmptyState';
 
 interface SalesClientWrapperProps {
   initialSlug: string;
@@ -24,6 +26,8 @@ interface SalesClientWrapperProps {
 export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperProps) {
   const router = useRouter();
   const { t } = useLanguage();
+  const { isDemoMode } = useFeatureFlags();
+  const lang = (useParams()?.lang as string) || 'ko';
   const searchParams = useSearchParams();
   const tabParam = searchParams?.get('tab');
 
@@ -36,19 +40,12 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
     hasCustomPermission,
     canWrite,
     canApproveOrders,
+    loading,
     loadSalesOrders,
-    handleCreateCollection,
-    handleDeleteCollection,
-    handleCreateSalesOrder,
-    handleDeleteSalesOrder,
-    search, setSearch,
-    isSubmitting,
-    isSubmittingCollection,
-    showCollectionForm,
-    setShowCollectionForm,
-    form, setForm,
-    colForm, setColForm,
-    appUser
+    handleCreateCollection, handleDeleteCollection,
+    handleCreateSalesOrder, handleDeleteSalesOrder,
+    search, setSearch, isSubmitting, isSubmittingCollection,
+    showCollectionForm, setShowCollectionForm, form, setForm, colForm, setColForm, appUser
   } = useSalesDashboard() as any;
   
   // URL tabParam 또는 slug에 맞춰 initialId 계산
@@ -112,13 +109,10 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
       {/* 1. 영업 대시보드 */}
       <section id="sales-dashboard" className="w-full h-[100dvh] shrink-0 overflow-hidden" style={{ scrollSnapAlign: "start", scrollSnapStop: "always" }}>
         <SalesTargetCard role={appUser?.role} />
-        <SalesDashboardFrame 
-          salesOrders={salesOrders} 
-          collections={collections} 
-          clientReceivables={clientReceivables} 
-          onMoveToOrders={() => handleMoveToFrame('sales-orders')}
-          branch={appUser?.branch || "본사"}
-        />
+        <FirstDataEmptyState isEmpty={!loading && !isDemoMode && salesOrders?.length === 0} message={t('아직 수주가 없습니다')}
+          actionLabel={t('첫 수주 등록')} href={`/${lang}/sales?tab=orders`} canCreate={hasPermission(appUser, 'canWriteSales')} />
+        <SalesDashboardFrame salesOrders={salesOrders} collections={collections} clientReceivables={clientReceivables}
+          onMoveToOrders={() => handleMoveToFrame('sales-orders')} branch={appUser?.branch || "본사"} />
       </section>
 
       {/* 2. 주문/수주 관리 (폼 + 리스트) */}

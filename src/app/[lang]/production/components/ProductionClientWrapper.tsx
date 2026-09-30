@@ -1,5 +1,4 @@
 "use client";
-
 import React from 'react';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import SubscriptionGuard from "@/components/SubscriptionGuard";
@@ -11,16 +10,19 @@ import ProductionBomFrame from '@/components/production/frames/ProductionBomFram
 import ProductionOrdersFrame from '@/components/production/frames/ProductionOrdersFrame';
 import Footer from '@/components/Footer';
 import { useLanguage } from "@/contexts/LanguageContext";
-
+import { useFeatureFlags } from '@/contexts/FeatureFlagContext'; import { hasPermission } from '@/utils/permissions';
+import FirstDataEmptyState from '@/components/common/FirstDataEmptyState';
 import { MesWeatherData } from '@/app/api/external-apis/weather/route';
 import { evaluateMesClimateSafeguard } from '@/lib/production/mesClimateSafeguard';
 
 export function ProductionClientWrapper() {
   const router = useRouter();
   const { t } = useLanguage();
+  const { isDemoMode } = useFeatureFlags();
   const productionState = useProduction();
   const { appUser, hasCustomPermission } = productionState;
   const params = useParams();
+  const lang = (params?.lang as string) || 'ko';
   const searchParams = useSearchParams();
   const slug = params?.slug as string[] | undefined;
   const tabParam = searchParams.get('tab');
@@ -83,6 +85,9 @@ export function ProductionClientWrapper() {
           <span className="bg-black/20 px-2 py-0.5 rounded text-[10px]">산업안전보건법 연동</span>
         </div>
       )}
+      <FirstDataEmptyState isEmpty={!productionState.loading && !isDemoMode && (productionState.boms?.length ?? 0) === 0}
+        message={t('아직 등록된 BOM 이 없습니다')} actionLabel={t('BOM 등록하기')} href={`/${lang}/production?tab=bom`}
+        canCreate={hasPermission(appUser, 'canWriteProduction')} />
       <SnapScrollContainer onSnapChange={handleSnapChange} initialId={initialId}>
         <ProductionDashboardFrame boms={productionState.boms} orders={productionState.orders} snapshotData={productionState.snapshotData} onWeatherFetched={(data) => setRealtimeEnv(data)} />
         <ProductionBomFrame {...productionState} />
