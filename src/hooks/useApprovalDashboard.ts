@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { toast } from "sonner";
 import { ApprovalStep } from "./usePurchaseOrders";
 import { useFeatureFlags } from "@/contexts/FeatureFlagContext";
@@ -18,6 +19,7 @@ export type { ApprovalCategory, ApprovalDocItem };
 
 export function useApprovalDashboard() {
   const { appUser } = useAuth();
+  const { t } = useLanguage();
   const apiFetch = useApiClient();
   const { isDemoMode } = useFeatureFlags();
   const [allDocs, setAllDocs] = useState<ApprovalDocItem[]>([]);
@@ -50,7 +52,8 @@ export function useApprovalDashboard() {
     if (!appUser?.company_code) return;
     setLoading(true);
     try {
-      const combined = await fetchHybridApprovalDocs(appUser.company_code, targetMonth, apiFetch);
+      const combined = await fetchHybridApprovalDocs(appUser.company_code, targetMonth, apiFetch,
+        () => toast.info(t('대기 문서가 1000건을 넘어 일부만 표시합니다')));
       const securedDocs = filterSecuredDocs(combined, appUser);
       setAllDocs(securedDocs);
     } catch (e) {
@@ -59,7 +62,7 @@ export function useApprovalDashboard() {
     } finally {
       setLoading(false);
     }
-  }, [appUser, targetMonth, apiFetch]);
+  }, [appUser, targetMonth, apiFetch, t]);
 
   useEffect(() => {
     loadAll();

@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
 vi.mock('@/lib/moduleEntitlement', () => ({ checkModuleEntitlement: mocks.checkModuleEntitlement }));
 vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
+// 이 파일은 조회 동작 검증 — 품질(생산) 권한은 있는 사용자로 둔다(권한 거부는 lots/holds/route.perm.test.ts)
+vi.mock('@/utils/permissions/serverPermissions', () => ({ checkViewPermission: vi.fn(async () => true), checkWritePermission: vi.fn(async () => true) }));
 
 import { GET } from './lots/holds/route';
 

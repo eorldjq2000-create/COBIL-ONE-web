@@ -5580,5 +5580,9 @@
   "선택한 직급 이상만 보기 허용": "Allow view for selected rank or higher",
   "보기 기준을 쓰기 기준에 맞춰 낮췄습니다.": "Adjusted view threshold down to match write threshold.",
   "보류 목록을 불러오지 못했습니다. 잠시 후 다시 시도하세요.": "Failed to load hold list. Please try again shortly.",
-  "데이터를 불러오지 못했습니다": "Failed to load data"
+  "품질 권한이 있어야 보류 목록을 볼 수 있습니다": "You need quality permission to view the hold list.",
+  "데이터를 불러오지 못했습니다": "Failed to load data",
+  "대기 문서가 1000건을 넘어 일부만 표시합니다": "More than 1,000 pending documents — showing only part of them",
+  "품질 권한이 없습니다": "You don't have quality permission",
+  "감사 로그 보기": "View audit logs"
 }

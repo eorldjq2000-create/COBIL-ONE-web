@@ -18,9 +18,11 @@ import { GET } from "./route";
 function makeChainedQuery(docs: Array<{ id: string; data: Record<string, unknown> }> = []) {
   const q = {
     where: vi.fn(),
-    get: vi.fn().mockResolvedValue({ docs: docs.map((d) => ({ id: d.id, data: () => d.data })) }),
+    limit: vi.fn(),
+    get: vi.fn().mockResolvedValue({ size: docs.length, docs: docs.map((d) => ({ id: d.id, data: () => d.data })) }),
   };
   q.where.mockReturnValue(q);
+  q.limit.mockReturnValue(q);
   return q;
 }
 

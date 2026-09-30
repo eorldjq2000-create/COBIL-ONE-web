@@ -7,6 +7,7 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { generateDocNumber } from '@/lib/counters/docCounters';
 import { listHeldLots } from './listHeldLots';
+import { checkViewPermission, checkWritePermission } from '@/utils/permissions/serverPermissions';
 
 // POST /api/qms/lots/holds - LOT 보류/해제 트랜잭션 처리
 export async function POST(req: NextRequest) {
@@ -24,6 +25,9 @@ export async function POST(req: NextRequest) {
     const entitlement = await checkModuleEntitlement(company_code, 'qms', role);
     if (!entitlement.allowed) {
       return NextResponse.json({ error: entitlement.reason || 'Forbidden' }, { status: 403 });
+    }
+    if (role !== 'master' && role !== 'admin' && !(await checkWritePermission(authResult.uid, company_code, 'canWriteProduction', getAdminDb()))) {
+      return NextResponse.json({ error: '품질 권한이 없습니다.' }, { status: 403 });
     }
 
     const body = await req.json();
@@ -169,6 +173,9 @@ export async function GET(req: NextRequest) {
     const entitlement = await checkModuleEntitlement(company_code, 'qms', role);
     if (!entitlement.allowed) {
       return NextResponse.json({ error: entitlement.reason || 'Forbidden' }, { status: 403 });
+    }
+    if (!(await checkViewPermission(authResult.uid, company_code, 'canViewProduction', getAdminDb(), authResult.userData))) {
+      return NextResponse.json({ error: '품질 권한이 없습니다.' }, { status: 403 });
     }
 
     const adminDb = getAdminDb();

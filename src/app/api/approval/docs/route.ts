@@ -11,6 +11,8 @@ import {
   type ApprovalDocLike,
 } from "@/services/approval/approvalDocVisibility";
 
+const DOCS_LIMIT = 1000;
+
 interface TimestampLike {
   toMillis: () => number;
 }
@@ -93,12 +95,14 @@ export async function GET(request: NextRequest) {
     const approvalsRef = compRef.collection("Approvals");
     const leavesRef = compRef.collection("LeaveRequests");
 
+    // ponytail: 쿼리당 1000건 상한 — 넘는 고객이 생기면 결재자 기준(participant_uids) 쿼리로 교체
     const [pendAppSnap, monthAppSnap, pendLeaveSnap, monthLeaveSnap] = await Promise.all([
-      approvalsRef.where("status", "==", "PENDING").get(),
-      approvalsRef.where("created_at", ">=", startTs).where("created_at", "<=", endTs).get(),
-      leavesRef.where("status", "==", "PENDING").get(),
-      leavesRef.where("created_at", ">=", startTs).where("created_at", "<=", endTs).get(),
+      approvalsRef.where("status", "==", "PENDING").limit(DOCS_LIMIT).get(),
+      approvalsRef.where("created_at", ">=", startTs).where("created_at", "<=", endTs).limit(DOCS_LIMIT).get(),
+      leavesRef.where("status", "==", "PENDING").limit(DOCS_LIMIT).get(),
+      leavesRef.where("created_at", ">=", startTs).where("created_at", "<=", endTs).limit(DOCS_LIMIT).get(),
     ]);
+    const truncated = [pendAppSnap, monthAppSnap, pendLeaveSnap, monthLeaveSnap].some((s) => s.size >= DOCS_LIMIT);
 
     const uniqueApprovals = new Map<string, Record<string, unknown>>();
     [...pendAppSnap.docs, ...monthAppSnap.docs].forEach((d) => {
@@ -163,7 +167,7 @@ export async function GET(request: NextRequest) {
     const combined = [...visibleApprovals, ...visibleLeaves];
     combined.sort((a, b) => Number(b.created_at || 0) - Number(a.created_at || 0));
 
-    return NextResponse.json({ docs: combined }, { status: 200 });
+    return NextResponse.json(truncated ? { docs: combined, truncated } : { docs: combined }, { status: 200 });
   } catch (error: unknown) {
     return apiError(error);
   }

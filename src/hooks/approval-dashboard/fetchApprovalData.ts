@@ -6,12 +6,14 @@ export type ApiFetchFn = (url: string, options?: RequestInit) => Promise<Respons
 interface ApprovalDocsResponse {
   docs?: Record<string, unknown>[];
   error?: string;
+  truncated?: boolean;
 }
 
 export async function fetchHybridApprovalDocs(
   company_code: string,
   targetMonth: string,
-  apiFetch: ApiFetchFn
+  apiFetch: ApiFetchFn,
+  onTruncated?: () => void
 ): Promise<ApprovalDocItem[]> {
   if (!company_code || !apiFetch) return [];
 
@@ -22,6 +24,7 @@ export async function fetchHybridApprovalDocs(
   }
 
   const data = (await res.json()) as ApprovalDocsResponse;
+  if (data?.truncated === true) onTruncated?.();
   const rawDocs = Array.isArray(data?.docs) ? data.docs : [];
 
   return rawDocs.map((doc) => {

@@ -1,6 +1,6 @@
 import React from 'react'
 import { ShieldCheck } from 'lucide-react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useParams } from 'next/navigation'
 import AlarmCenterSection from "@/components/settings/AlarmCenterSection"
 import SecuritySettingsSection from "@/components/settings/SecuritySettingsSection"
 import MfaToggleSection from "@/components/settings/MfaToggleSection"
@@ -65,8 +65,7 @@ export function SecurityTabContent({
   isChangingPin,
   handleChangePin
 }: SecurityTabContentProps) {
-  const { t } = useLanguage()
-  const nextRouter = useRouter()
+  const { t } = useLanguage(), nextRouter = useRouter(), { lang = 'ko' } = useParams<{ lang?: string }>() || {};
 
   return (
     <div className="space-y-8 animate-in fade-in duration-300">
@@ -81,12 +80,18 @@ export function SecurityTabContent({
             {t('SHA-256 체인 해시 기반 영구 삭제/위변조 방지 컴플라이언스 감사 이력을 조회합니다.')}
           </p>
         </div>
-        <button
-          onClick={() => nextRouter.push('/settings/compliance/worm')}
-          className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow transition whitespace-nowrap"
-        >
-          {t('감사 로그 조회')}
-        </button>
+        <div className="flex items-center gap-2">
+          {(appUser?.role === 'master' || appUser?.rank === '대표') && (
+            <button onClick={() => nextRouter.push(`/${lang}/settings/audit-logs`)}
+              className="px-4 py-2 bg-neutral-800 hover:bg-neutral-900 text-white font-bold text-xs rounded-xl shadow transition whitespace-nowrap">
+              {t('감사 로그 보기')}
+            </button>
+          )}
+          <button onClick={() => nextRouter.push('/settings/compliance/worm')}
+            className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow transition whitespace-nowrap">
+            {t('감사 로그 조회')}
+          </button>
+        </div>
       </div>
 
       <AlarmCenterSection

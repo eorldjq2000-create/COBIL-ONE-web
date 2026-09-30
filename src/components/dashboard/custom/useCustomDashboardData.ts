@@ -7,6 +7,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { useApiClient } from "@/lib/apiClient";
 import { fetchHybridApprovalDocs } from "@/hooks/approval-dashboard/fetchApprovalData";
+import { toKstYearMonth } from "@/lib/kst";
 
 export interface DashboardWidgetVisibility {
   finance: boolean;
@@ -99,7 +100,7 @@ export function useCustomDashboardData() {
 
         // 4. 결재 대기 문서 요약 조회 (로그인 사용자가 현재 결재 차례인 건수)
         try {
-          const currentMonthStr = new Date().toISOString().slice(0, 7);
+          const currentMonthStr = toKstYearMonth();
           const docs = await fetchHybridApprovalDocs(compCode, currentMonthStr, apiFetch);
           const myTurnDocs = docs.filter(d => {
             if (d.status !== "PENDING") return false;

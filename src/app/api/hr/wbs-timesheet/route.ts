@@ -42,7 +42,8 @@ export async function GET(request: NextRequest) {
     const pSnap = await adminDb.collection('Companies').doc(cc).collection('Projects').get();
     const projects = pSnap.docs.map(doc => {
       const d = doc.data();
-      return { id: doc.id, project_name: d.project_name || d.name || '프로젝트', budget: typeof d.budget === 'number' ? d.budget : (typeof d.total_budget === 'number' ? d.total_budget : null) };
+      const budget = typeof d.budget === 'number' ? d.budget : (typeof d.total_budget === 'number' ? d.total_budget : null);
+      return { id: doc.id, project_name: d.project_name || d.name || '프로젝트', budget: isManager ? budget : null };
     });
 
     const tRef = adminDb.collection('Companies').doc(cc).collection('Timesheets');

@@ -78,7 +78,7 @@ export default function QmsDashboardView() {
     reason: "품질 검사 불합격 긴급 격리",
   });
 
-  const [holdsError, setHoldsError] = useState(false);
+  const [holdsError, setHoldsError] = useState<boolean | 'forbidden'>(false);
 
   const fetchQmsData = async () => {
     setLoading(true);
@@ -102,7 +102,8 @@ export default function QmsDashboardView() {
         setHolds(parseQmsList(data));
         setHoldsError(false);
       } else {
-        setHoldsError(true);
+        const d = holdsRes?.status === 403 ? await holdsRes.json().catch(() => null) : null;
+        setHoldsError(d?.error === '품질 권한이 없습니다.' ? 'forbidden' : true);
       }
     } catch (err) {
       console.error("QMS data fetch failed", err);
@@ -198,8 +199,8 @@ export default function QmsDashboardView() {
         }),
       });
       if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "LOT 보류 처리 실패");
+        const data = await res.json().catch(() => ({}));
+        throw new Error(res.status === 403 && data.error === '품질 권한이 없습니다.' ? t('품질 권한이 없습니다') : (data.error || "LOT 보류 처리 실패"));
       }
       toast.success(t("LOT가 안전하게 격리 보류(Hold) 처리되었습니다."));
       setShowHoldModal(false);
@@ -218,8 +219,8 @@ export default function QmsDashboardView() {
         body: JSON.stringify(req.body),
       });
       if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "보류 해제 실패");
+        const data = await res.json().catch(() => ({}));
+        throw new Error(res.status === 403 && data.error === '품질 권한이 없습니다.' ? t('품질 권한이 없습니다') : (data.error || "보류 해제 실패"));
       }
       toast.success(t("LOT 보류 상태가 정상 해제되었습니다."));
       fetchQmsData();

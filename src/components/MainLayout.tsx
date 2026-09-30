@@ -52,8 +52,10 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     cleanPath.startsWith("/apply")
   const isMobileAppRoute = cleanPath.startsWith("/mobile")
 
-  const isNoSidebarPage = isAuthPage || isPublicRoute || isMobileAppRoute
-  const { isBlocked, blockReason } = useCompanyLimitCheck(isAuthPage)
+  const isPendingPage = cleanPath.startsWith("/pending-approval")
+
+  const isNoSidebarPage = isAuthPage || isPublicRoute || isMobileAppRoute || isPendingPage
+  const { isBlocked, blockReason } = useCompanyLimitCheck(isAuthPage || isPendingPage)
 
   const { dragOffset, handleTouchStart, handleTouchMove, handleTouchEnd } = useSidebarSwipe({
     isSidebarOpen,
