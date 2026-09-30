@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
 vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
-vi.mock('@/utils/permissions/serverPermissions', () => ({ checkWritePermission: mocks.checkWritePermission, checkViewPermission: mocks.checkViewPermission }));
+vi.mock('@/utils/permissions/serverPermissions', async (importOriginal) => ({ ...(await importOriginal<any>()), checkWritePermission: mocks.checkWritePermission, checkViewPermission: mocks.checkViewPermission }));
 vi.mock('@/utils/auditLogger', () => ({ logAuditAction: mocks.logAuditAction }));
 
 import { GET, POST } from './route';

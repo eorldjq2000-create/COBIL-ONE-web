@@ -4,7 +4,8 @@ import { NextRequest } from 'next/server';
 const mocks = vi.hoisted(() => ({ verifyUser: vi.fn(), getAdminDb: vi.fn(), checkWritePermission: vi.fn(), checkViewPermission: vi.fn() }));
 vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
 vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
-vi.mock('@/utils/permissions/serverPermissions', () => ({
+vi.mock('@/utils/permissions/serverPermissions', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
   checkWritePermission: mocks.checkWritePermission,
   checkViewPermission: mocks.checkViewPermission,
 }));
