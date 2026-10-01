@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { db } from "@/lib/firebase"
-import { collection, query, where, onSnapshot } from "firebase/firestore"
+import { collection, query, where, onSnapshot, limit } from "firebase/firestore"
 import { isCompanyWideScope, getViewableBranchSet } from '@/utils/permissions'
 import type { RankType } from "@/contexts/AuthContext"
 import type { Client, WarehouseOption } from "./types"
@@ -31,9 +31,10 @@ export function useClientsData({
   useEffect(() => {
     if (!company_code) return
 
+    // ponytail: 규칙상 목록 100건 상한 — 거래처 100곳 넘는 고객은 서버 목록 API + 더 보기
     const q = query(
       collection(db, "Companies", company_code, "Clients"),
-      where("is_deleted", "==", false)
+      where("is_deleted", "==", false), limit(100)
     )
 
     const unsubscribe = onSnapshot(q, (snapshot) => {

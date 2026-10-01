@@ -73,7 +73,7 @@ export function usePurchaseOrders() {
   const fetchSuppliers = async () => {
     if (!appUser?.company_code) return
     try {
-      const snap = await getDocs(collection(db, "Companies", appUser.company_code, "Clients"))
+      const snap = await getDocs(query(collection(db, "Companies", appUser.company_code, "Clients"), limit(100)))
       setSuppliers(snap.docs.map(d => ({ id: d.id, client_name: d.data().client_name || "이름 없음" })))
     } catch (err) {
       console.error(err)

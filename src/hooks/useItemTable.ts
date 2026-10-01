@@ -5,7 +5,7 @@ export type { Item } from "./item/types";
 import { toast } from "sonner";
 import { useItemPagination } from "./useItemPagination";
 import { useOfflineDispatcher } from "./useOfflineDispatcher";
-import { collection, query, getDocs } from "firebase/firestore";
+import { collection, query, getDocs, limit } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useItemTableActions } from "./item/useItemTableActions";
 export type EditableItemField = "quantity" | "safety_stock" | "max_stock" | "expiration_date" | "price" | "target_client" | "sku_code" | "spec" | "location";
@@ -23,7 +23,7 @@ export function useItemTable(listId: string, folderId: string) {
     if (!company_code) return;
     const fetchClients = async () => {
       try {
-        const snap = await getDocs(query(collection(db, "Companies", company_code, "Clients")));
+        const snap = await getDocs(query(collection(db, "Companies", company_code, "Clients"), limit(100)));
         const data = snap.docs.map(doc => ({ id: doc.id, name: doc.data().client_name }));
         setClients(data);
       } catch (e) {
