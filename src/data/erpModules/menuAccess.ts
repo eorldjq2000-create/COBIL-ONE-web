@@ -1,4 +1,5 @@
 import { CategoryItem, ErpModuleDef, ItemAccessResult } from './types'
+import { MENU_ITEM_FEATURE, modulesForFeature } from '@/lib/subscription/featureAccess'
 
 export interface ResolveItemAccessContext {
   modulesByKey: Record<string, ErpModuleDef>
@@ -41,9 +42,16 @@ export function resolveItemAccess(
   }
 
   // 3. Billing lock check
-  const billingSources = aliveSources.filter(source => {
-    return modulesByKey[source.module]?.enabled === true
-  })
+  const isSourceEnabled = (source: { module: string; itemKey: string }) => {
+    if (modulesByKey[source.module]?.enabled === true) return true
+    const feat = MENU_ITEM_FEATURE[`${source.module}.${source.itemKey}`]
+    if (feat) {
+      return modulesForFeature(feat).some(m => modulesByKey[m]?.enabled === true)
+    }
+    return false
+  }
+
+  const billingSources = aliveSources.filter(isSourceEnabled)
 
   if (billingSources.length === 0) {
     const firstModule = modulesByKey[aliveSources[0].module]

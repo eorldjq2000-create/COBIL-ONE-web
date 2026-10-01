@@ -11,7 +11,7 @@ export default async function OrdersDashboardPage({
   const lang = resolvedParams?.lang || "ko";
 
   return (
-    <SubscriptionGuard moduleId="scm">
+    <SubscriptionGuard feature="salesDocs">
       <OrdersDashboardContent lang={lang} />
     </SubscriptionGuard>
   );

@@ -5,6 +5,7 @@ import { signOut } from "firebase/auth"
 import { useAuth } from "@/contexts/AuthContext"
 import { hasPermission } from "@/utils/permissions"
 import { useApiClient } from "@/lib/apiClient"
+import { hasModuleForUser } from "./hasModuleForUser"
 
 export function useSidebarAuth() {
   const { appUser, currentViewBranchId, setCurrentViewBranchId } = useAuth()
@@ -49,13 +50,7 @@ export function useSidebarAuth() {
     loadBranches()
   }, [appUser?.company_code, appUser?.role, appUser?.custom_permissions])
 
-  const hasModule = (id: string) => {
-    if (id === 'collaboration') return true;
-    if (appUser?.role === 'admin') return true;
-    if (appUser?.subscriptionStatus === 'TRIAL' || !appUser?.subscriptionStatus) return true;
-    const modStatus = appUser?.activeModules?.[id]?.status;
-    return modStatus === 'ACTIVE' || modStatus === 'TRIAL';
-  }
+  const hasModule = (id: string) => hasModuleForUser(appUser, id)
 
   const hasListPermission = appUser ? hasPermission(appUser as any, 'canManageWarehouse') : false;
 

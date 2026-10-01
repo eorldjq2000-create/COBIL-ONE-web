@@ -10,40 +10,70 @@ import { toast } from "sonner";
 import { useModuleGuard } from "@/hooks/useModuleGuard";
 import ModuleUsageConfirmModal from "@/components/subscription/ModuleUsageConfirmModal";
 import { isModuleAllowed } from "@/lib/subscription/trialRule";
+import type { ModuleId } from "@/lib/subscription/moduleCatalog";
+import { type FeatureKey, modulesForFeature } from "@/lib/subscription/featureAccess";
 
-interface SubscriptionGuardProps {
+type SubscriptionGuardBaseProps = {
   children: React.ReactNode;
-  moduleId: 'core' | 'finance' | 'sales' | 'production' | 'hr' | 'approval' | 'scm' | 'qms';
   fallback?: React.ReactNode;
-}
+};
 
-export default function SubscriptionGuard({ children, moduleId, fallback }: SubscriptionGuardProps) {
+export type SubscriptionGuardProps = SubscriptionGuardBaseProps & (
+  | { moduleId: ModuleId; feature?: never }
+  | { feature: FeatureKey; moduleId?: never }
+);
+
+export default function SubscriptionGuard(props: SubscriptionGuardProps) {
+  const { children, moduleId, feature, fallback } = props;
   const { t } = useLanguage();
   const { appUser, loading } = useAuth();
   const [isAuthorized, setIsAuthorized] = useState<boolean | null>(null);
 
+  const candidateModules: readonly ModuleId[] = feature
+    ? modulesForFeature(feature)
+    : (moduleId ? [moduleId] : []);
+
+  const firstAllowedModule = candidateModules.find(m => {
+    const mod = appUser?.activeModules?.[m];
+    const moduleStatus = mod?.status as string | undefined;
+    const u = appUser as Record<string, unknown> | null | undefined;
+    return isModuleAllowed({
+      subscriptionStatus: appUser?.subscriptionStatus,
+      trial_ends_at: u?.trial_ends_at,
+      created_at: u?.created_at,
+      subscription_end_date: u?.subscription_end_date,
+      moduleStatus,
+      role: appUser?.role,
+    });
+  });
+
+  const targetModule: ModuleId = firstAllowedModule || candidateModules[0] || 'core';
+
   const canManageBilling = isBillingAdmin(appUser);
   const userRole = (appUser?.role || '').toLowerCase();
   const userRank = (appUser?.rank || '').toUpperCase();
-  const hasConfirmPermission = isBillingAdmin(appUser) || userRole === 'admin' || userRole === 'master' || ['대표', '대표이사', '이사', 'CEO', 'MASTER'].includes(userRank);
+  const hasConfirmPermission = isBillingAdmin(appUser) ||
+    userRole === 'admin' ||
+    userRole === 'master' ||
+    ['대표', '대표이사', '이사', 'CEO', 'MASTER'].includes(userRank);
 
   const [sessionDismissed, setSessionDismissed] = useState(false);
-  const { showWarning, confirmUsage, cancelUsage, checkGuard } = useModuleGuard(moduleId);
+  const { showWarning, confirmUsage, cancelUsage, checkGuard } = useModuleGuard(targetModule);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const key = `module_confirm_dismissed_${moduleId}`;
+      const key = `module_confirm_dismissed_${targetModule}`;
       if (sessionStorage.getItem(key) === 'true') {
         setSessionDismissed(true);
       }
     }
-  }, [moduleId]);
+  }, [targetModule]);
 
   useEffect(() => {
     if (!loading && appUser && hasConfirmPermission && !sessionDismissed) {
       checkGuard();
     }
-  }, [loading, appUser, hasConfirmPermission, sessionDismissed, moduleId]);
+  }, [loading, appUser, hasConfirmPermission, sessionDismissed, targetModule]);
 
   const handleConfirm = async () => {
     await confirmUsage();
@@ -53,7 +83,7 @@ export default function SubscriptionGuard({ children, moduleId, fallback }: Subs
     cancelUsage();
     setSessionDismissed(true);
     if (typeof window !== 'undefined') {
-      sessionStorage.setItem(`module_confirm_dismissed_${moduleId}`, 'true');
+      sessionStorage.setItem(`module_confirm_dismissed_${targetModule}`, 'true');
     }
   };
 
@@ -78,20 +108,22 @@ export default function SubscriptionGuard({ children, moduleId, fallback }: Subs
   useEffect(() => {
     if (loading) return;
 
-    const mod = appUser?.activeModules?.[moduleId];
-    const moduleStatus = mod?.status as string | undefined;
-
-    const allowed = isModuleAllowed({
-      subscriptionStatus: appUser?.subscriptionStatus,
-      trial_ends_at: (appUser as any)?.trial_ends_at,
-      created_at: (appUser as any)?.created_at,
-      subscription_end_date: (appUser as any)?.subscription_end_date,
-      moduleStatus,
-      role: appUser?.role,
+    const allowed = candidateModules.some(m => {
+      const mod = appUser?.activeModules?.[m];
+      const moduleStatus = mod?.status as string | undefined;
+      const u = appUser as Record<string, unknown> | null | undefined;
+      return isModuleAllowed({
+        subscriptionStatus: appUser?.subscriptionStatus,
+        trial_ends_at: u?.trial_ends_at,
+        created_at: u?.created_at,
+        subscription_end_date: u?.subscription_end_date,
+        moduleStatus,
+        role: appUser?.role,
+      });
     });
 
     setIsAuthorized(allowed);
-  }, [appUser, loading, moduleId]);
+  }, [appUser, loading, moduleId, feature]);
 
   if ((loading && !appUser) || isAuthorized === null) {
     return (
@@ -115,7 +147,7 @@ export default function SubscriptionGuard({ children, moduleId, fallback }: Subs
         </div>
         <h2 className="text-xl font-bold">{t('프리미엄 모듈 구독 필요')}</h2>
         <p className="text-neutral-500 dark:text-neutral-400 leading-relaxed text-sm">
-          {t('이 메뉴는')} <strong className="text-blue-600 dark:text-blue-400">[{getModuleName(moduleId)}]</strong> {t('모듈을 구독 중인 기업만 이용하실 수 있습니다.')}<br/>
+          {t('이 메뉴는')} <strong className="text-blue-600 dark:text-blue-400">[{getModuleName(targetModule)}]</strong> {t('모듈을 구독 중인 기업만 이용하실 수 있습니다.')}<br/>
           {t('대표자(관리자) 계정에서 모듈을 추가 결제한 후 이용해 주세요.')}
         </p>
         <div className="pt-2">
@@ -147,7 +179,7 @@ export default function SubscriptionGuard({ children, moduleId, fallback }: Subs
       {hasConfirmPermission && !sessionDismissed && showWarning && (
         <ModuleUsageConfirmModal
           isOpen={showWarning}
-          moduleName={getModuleName(moduleId)}
+          moduleName={getModuleName(targetModule)}
           onConfirm={handleConfirm}
           onClose={handleDismiss}
         />

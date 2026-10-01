@@ -8,7 +8,7 @@ export function getOperationModules(t: any, hasModule: (id: string) => boolean):
       permissionKey: "canViewWarehouse",
       label: t('mod.warehouse'),
       icon: Package,
-      enabled: true,
+      enabled: hasModule("core"),
       groups: [
         {
           key: "w-group-1",
