@@ -32,7 +32,11 @@ async function seedReal() {
   const db = getFirestore(app);
 
   const email = "cobil@cobil.com";
-  const password = "123456789!";
+  const password = process.env.TEST_MASTER_PASSWORD;
+  if (!password) {
+    console.error('TEST_MASTER_PASSWORD 환경변수가 필요합니다');
+    process.exit(1);
+  }
   const role = "master";
   const companyCode = "COBIL_CORP";
   const userName = "최고관리자";
@@ -97,7 +101,7 @@ async function seedReal() {
   console.log("==========================================");
   console.log("🎉 [100% 성공] cobil@cobil.com 최고 관리자 계정이 Firebase Auth 및 Firestore DB에 완전 등록되었습니다!");
   console.log("📧 이메일: cobil@cobil.com");
-  console.log("🔑 비밀번호: 123456789!");
+  console.log(`🔑 비밀번호: ${password}`);
   console.log("👑 권한: master (전사 최고 관리자)");
   console.log("==========================================");
 }

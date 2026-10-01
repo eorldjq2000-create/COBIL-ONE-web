@@ -5,6 +5,7 @@ import { User, signOut } from "firebase/auth";
 import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import MfaSetupModal from "@/components/settings/MfaSetupModal";
+import { isMfaMandatory } from "@/lib/mfaPolicy";
 import { AppUser, RankType, RankWeight, UserPermissions } from "./auth/types";
 import { useAuthState } from "./auth/useAuthState";
 import { useRouteProtection } from "./auth/useRouteProtection";
@@ -128,8 +129,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setCurrentViewBranchId
   }), [currentUser, appUser, loading, currentViewBranchId]);
 
-  const userRankWeight = appUser?.rank ? RankWeight[appUser.rank] || 0 : 0;
-  const isMandatoryMfaRequired = currentUser && appUser && (userRankWeight >= 80 || appUser.role === "master");
+  const isMandatoryMfaRequired = currentUser && appUser && isMfaMandatory(appUser);
   const isMfaEnrolled = appUser?.mfa_enabled === true;
   const needsMandatoryMfaModal = isMandatoryMfaRequired && !isMfaEnrolled && !isPublicPage(pathname);
 

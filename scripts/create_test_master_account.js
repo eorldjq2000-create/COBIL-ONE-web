@@ -1,14 +1,18 @@
 /**
  * 최고 관리자 (Master) 테스트 계정 생성 및 Firestore 권한 세팅 스크립트
  * 이메일: cobil@cobil.com
- * 비밀번호: 123456789!
+ * 비밀번호: TEST_MASTER_PASSWORD 환경변수
  * 역할: master (전사 최고 관리자)
  */
 const { getAdminDb, getAdminAuth } = require('../src/lib/firebase-admin');
 
 async function createMasterAccount() {
   const email = "cobil@cobil.com";
-  const password = "123456789!";
+  const password = process.env.TEST_MASTER_PASSWORD;
+  if (!password) {
+    console.error('TEST_MASTER_PASSWORD 환경변수가 필요합니다');
+    process.exit(1);
+  }
   const role = "master";
   const company_code = "COBIL_CORP";
   const userName = "최고관리자";

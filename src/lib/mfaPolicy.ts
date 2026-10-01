@@ -1,5 +1,13 @@
 import { RankWeight, RankType } from '@/constants/rankWeight';
 
+export const MFA_MANDATORY_MIN_WEIGHT = 80; // 사장님 2026-10-01: 지점장부터
+
+export const EMAIL_UNVERIFIED_ALLOWED_PATHS = [
+  '/api/auth/session',
+  '/api/auth/logout',
+  '/api/auth/recover-account',
+] as const;
+
 export const MFA_PENDING_ALLOWED_PATHS = [
   '/api/auth/session',
   '/api/auth/logout',
@@ -10,6 +18,27 @@ export const MFA_PENDING_ALLOWED_PATHS = [
   '/api/auth/mfa/verify-and-enroll',
 ] as const;
 
+export type AccessGateFailure =
+  | { error: 'EMAIL_NOT_VERIFIED' | 'MFA_ENROLL_REQUIRED'; status: 403 }
+  | { error: 'MFA_REQUIRED'; status: 401 };
+
+function normalizePath(pathname?: string): string {
+  if (!pathname) return '';
+  return pathname.replace(/\/+$/, '') || '/';
+}
+
+export function isEmailUnverifiedAllowedPath(pathname?: string): boolean {
+  if (!pathname) return false;
+  const normalized = normalizePath(pathname);
+  return EMAIL_UNVERIFIED_ALLOWED_PATHS.some((path) => normalizePath(path) === normalized);
+}
+
+export function isMfaPendingAllowedPath(pathname?: string): boolean {
+  if (!pathname) return false;
+  const normalized = normalizePath(pathname);
+  return MFA_PENDING_ALLOWED_PATHS.some((path) => normalizePath(path) === normalized);
+}
+
 export function isMfaMandatory(
   user?: { role?: string | null; rank?: string | null } | null
 ): boolean {
@@ -17,16 +46,7 @@ export function isMfaMandatory(
   if (user.role === 'master') return true;
   if (!user.rank) return false;
   const weight = RankWeight[user.rank as RankType] ?? 0;
-  return weight >= 90;
-}
-
-export function isMfaPendingAllowedPath(pathname: string): boolean {
-  if (!pathname) return false;
-  const normalized = pathname.replace(/\/+$/, '') || '/';
-  return MFA_PENDING_ALLOWED_PATHS.some((path) => {
-    const normalizedAllowed = path.replace(/\/+$/, '') || '/';
-    return normalized === normalizedAllowed;
-  });
+  return weight >= MFA_MANDATORY_MIN_WEIGHT;
 }
 
 export function isMfaSatisfied(
@@ -46,4 +66,24 @@ export function isMfaSatisfied(
     typeof authTime === 'number' &&
     mfaAuthTime === authTime
   );
+}
+
+export function accessGate(
+  decoded?: { email_verified?: unknown; mfa_auth_time?: unknown; auth_time?: unknown; [key: string]: unknown } | null,
+  user?: { role?: string | null; rank?: string | null; mfa_enabled?: boolean; [key: string]: unknown } | null,
+  pathname?: string
+): AccessGateFailure | null {
+  if (decoded?.email_verified !== true && !isEmailUnverifiedAllowedPath(pathname)) {
+    return { error: 'EMAIL_NOT_VERIFIED', status: 403 };
+  }
+  if (isMfaPendingAllowedPath(pathname)) {
+    return null;
+  }
+  if (user?.mfa_enabled !== true && isMfaMandatory(user)) {
+    return { error: 'MFA_ENROLL_REQUIRED', status: 403 };
+  }
+  if (!isMfaSatisfied(decoded, user)) {
+    return { error: 'MFA_REQUIRED', status: 401 };
+  }
+  return null;
 }

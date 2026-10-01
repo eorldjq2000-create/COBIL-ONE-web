@@ -41,7 +41,11 @@ async function seed() {
   const db = getFirestore(app);
 
   const email = "cobil@cobil.com";
-  const password = "123456789!";
+  const password = process.env.TEST_MASTER_PASSWORD;
+  if (!password) {
+    console.error('TEST_MASTER_PASSWORD 환경변수가 필요합니다');
+    process.exit(1);
+  }
   const role = "master";
   const companyCode = "COBIL_CORP";
   const userName = "최고관리자";

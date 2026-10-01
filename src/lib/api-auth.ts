@@ -3,7 +3,7 @@ import { getAuth } from 'firebase-admin/auth';
 import { adminApp, getAdminDb } from './firebase-admin';
 import { verifyFirebaseIdToken } from './verify-firebase-token';
 import { evaluateAccess, AuthGateOptions } from './authGate';
-import { isMfaSatisfied, isMfaPendingAllowedPath } from './mfaPolicy';
+import { accessGate } from './mfaPolicy';
 
 export { type AuthGateOptions } from './authGate';
 
@@ -147,9 +147,8 @@ export async function verifyTokenWithMfa(
       ? request.nextUrl.pathname
       : (request.url ? new URL(request.url, 'http://localhost').pathname : '');
 
-    if (!isMfaSatisfied(decoded, userData) && !isMfaPendingAllowedPath(pathname)) {
-      return { error: 'MFA_REQUIRED', status: 401 };
-    }
+    const gate = accessGate(decoded, userData, pathname);
+    if (gate) return { error: gate.error, status: gate.status };
 
     return { uid, decoded, userData, status: 200 };
   } catch (error: unknown) {

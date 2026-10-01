@@ -32,7 +32,7 @@ describe('api-auth MFA enforcement', () => {
   });
 
   it('1. OTP 등록 사용자 + claim 없음 → 일반 API 401 MFA_REQUIRED', async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'mfa-user-1', auth_time: 1711000000 });
+    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'mfa-user-1', auth_time: 1711000000, email_verified: true });
     installUserDocument({ company_code: 'COMP-1', role: 'staff', is_approved: true, mfa_enabled: true });
 
     const req = new NextRequest('http://localhost/api/test', { headers: { Authorization: 'Bearer token-1' } });
@@ -41,7 +41,7 @@ describe('api-auth MFA enforcement', () => {
   });
 
   it('2. 허용 경로(verify-login)는 OTP 미완료 상태여도 통과', async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'mfa-user-1', auth_time: 1711000000 });
+    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'mfa-user-1', auth_time: 1711000000, email_verified: true });
     const userData = { company_code: 'COMP-1', role: 'staff', is_approved: true, mfa_enabled: true };
     installUserDocument(userData);
 
@@ -51,7 +51,7 @@ describe('api-auth MFA enforcement', () => {
   });
 
   it('3. claim 과 auth_time 같음 → 통과 (200)', async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'mfa-user-1', auth_time: 1711000000, mfa_auth_time: 1711000000 });
+    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'mfa-user-1', auth_time: 1711000000, mfa_auth_time: 1711000000, email_verified: true });
     const userData = { company_code: 'COMP-1', role: 'staff', is_approved: true, mfa_enabled: true };
     installUserDocument(userData);
 
@@ -61,7 +61,7 @@ describe('api-auth MFA enforcement', () => {
   });
 
   it('4. claim 과 auth_time 다름(새 로그인) → 401 MFA_REQUIRED', async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'mfa-user-1', auth_time: 1711000500, mfa_auth_time: 1711000000 });
+    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'mfa-user-1', auth_time: 1711000500, mfa_auth_time: 1711000000, email_verified: true });
     installUserDocument({ company_code: 'COMP-1', role: 'staff', is_approved: true, mfa_enabled: true });
 
     const req = new NextRequest('http://localhost/api/test', { headers: { Authorization: 'Bearer token-1' } });
@@ -70,8 +70,8 @@ describe('api-auth MFA enforcement', () => {
   });
 
   it('5. OTP 미등록 사용자 → 통과 (200)', async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'normal-user', auth_time: 1711000000 });
-    const userData = { company_code: 'COMP-1', role: 'staff', is_approved: true, mfa_enabled: false };
+    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'normal-user', auth_time: 1711000000, email_verified: true });
+    const userData = { company_code: 'COMP-1', role: 'staff', rank: '사원', is_approved: true, mfa_enabled: false };
     installUserDocument(userData);
 
     const req = new NextRequest('http://localhost/api/test', { headers: { Authorization: 'Bearer token-1' } });
@@ -84,13 +84,13 @@ describe('api-auth MFA enforcement', () => {
     installUserDocument(userData);
 
     mocks.verifyFirebaseIdToken.mockRejectedValue(new Error('No bearer'));
-    mocks.verifySessionCookie.mockResolvedValue({ uid: 'cookie-user', auth_time: 1711000000 });
+    mocks.verifySessionCookie.mockResolvedValue({ uid: 'cookie-user', auth_time: 1711000000, email_verified: true });
 
     const reqUnverified = new NextRequest('http://localhost/api/test', { headers: { Cookie: 'session=session-token' } });
     const resUnverified = await verifyUser(reqUnverified);
     expect(resUnverified).toEqual({ error: 'MFA_REQUIRED', status: 401 });
 
-    mocks.verifySessionCookie.mockResolvedValue({ uid: 'cookie-user', auth_time: 1711000000, mfa_auth_time: 1711000000 });
+    mocks.verifySessionCookie.mockResolvedValue({ uid: 'cookie-user', auth_time: 1711000000, mfa_auth_time: 1711000000, email_verified: true });
     const reqVerified = new NextRequest('http://localhost/api/test', { headers: { Cookie: 'session=session-token' } });
     const resVerified = await verifyUser(reqVerified);
     expect(resVerified).toMatchObject({ uid: 'cookie-user', userData, status: 200 });
@@ -99,18 +99,18 @@ describe('api-auth MFA enforcement', () => {
   it('7. verifyIdentity 도 verifyUser 와 같은 MFA 판정을 거침', async () => {
     const userData = { company_code: 'COMP-1', role: 'staff', is_approved: true, mfa_enabled: true };
     installUserDocument(userData);
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'mfa-user-1', auth_time: 1711000000 });
+    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'mfa-user-1', auth_time: 1711000000, email_verified: true });
 
     const resUnverified = await verifyIdentity(new NextRequest('http://localhost/api/test', { headers: { Authorization: 'Bearer token-1' } }));
     expect(resUnverified).toEqual({ error: 'MFA_REQUIRED', status: 401 });
 
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'mfa-user-1', auth_time: 1711000000, mfa_auth_time: 1711000000 });
+    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'mfa-user-1', auth_time: 1711000000, mfa_auth_time: 1711000000, email_verified: true });
     const resVerified = await verifyIdentity(new NextRequest('http://localhost/api/test', { headers: { Authorization: 'Bearer token-1' } }));
     expect(resVerified).toMatchObject({ uid: 'mfa-user-1', userData, status: 200 });
   });
 
   it('8. verifyTokenWithMfa: OTP 등록 + 미인증 → 401 MFA_REQUIRED', async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'mfa-user-1', auth_time: 1711000000 });
+    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'mfa-user-1', auth_time: 1711000000, email_verified: true });
     installUserDocument({ company_code: 'COMP-1', role: 'staff', mfa_enabled: true });
 
     const req = new NextRequest('http://localhost/api/test', { headers: { Authorization: 'Bearer token-1' } });
@@ -119,7 +119,7 @@ describe('api-auth MFA enforcement', () => {
   });
 
   it('9. verifyTokenWithMfa: OTP 등록 + 인증 완료 → 200 { uid, decoded, userData }', async () => {
-    const decoded = { uid: 'mfa-user-1', auth_time: 1711000000, mfa_auth_time: 1711000000 };
+    const decoded = { uid: 'mfa-user-1', auth_time: 1711000000, mfa_auth_time: 1711000000, email_verified: true };
     mocks.verifyFirebaseIdToken.mockResolvedValue(decoded);
     const userData = { company_code: 'COMP-1', role: 'master', mfa_enabled: true };
     installUserDocument(userData);
@@ -130,7 +130,7 @@ describe('api-auth MFA enforcement', () => {
   });
 
   it('10. verifyTokenWithMfa: 인자로 전달된 explicit token 검증', async () => {
-    const decoded = { uid: 'explicit-user', auth_time: 1711000000 };
+    const decoded = { uid: 'explicit-user', auth_time: 1711000000, email_verified: true };
     mocks.verifyFirebaseIdToken.mockResolvedValue(decoded);
     const userData = { company_code: 'COMP-1', mfa_enabled: false };
     installUserDocument(userData);
@@ -142,7 +142,7 @@ describe('api-auth MFA enforcement', () => {
   });
 
   it('11. verifyTokenWithMfa: 사용자 문서 부재 시 userData undefined 반환(에러 아님)', async () => {
-    const decoded = { uid: 'new-user', auth_time: 1711000000 };
+    const decoded = { uid: 'new-user', auth_time: 1711000000, email_verified: true };
     mocks.verifyFirebaseIdToken.mockResolvedValue(decoded);
     installUserDocument(undefined);
 

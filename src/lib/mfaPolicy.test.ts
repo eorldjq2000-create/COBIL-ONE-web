@@ -13,10 +13,10 @@ describe('mfaPolicy', () => {
       expect(isMfaMandatory({ role: 'master', rank: '사원' })).toBe(true);
       expect(isMfaMandatory({ rank: '대표' })).toBe(true);
       expect(isMfaMandatory({ rank: '이사' })).toBe(true);
+      expect(isMfaMandatory({ rank: '지점장' })).toBe(true);
     });
 
-    it('지점장, 부장, 사원 등 그 이하 직급은 선택(false)이어야 한다', () => {
-      expect(isMfaMandatory({ rank: '지점장' })).toBe(false);
+    it('부장, 사원 등 그 이하 직급은 선택(false)이어야 한다', () => {
       expect(isMfaMandatory({ rank: '부장' })).toBe(false);
       expect(isMfaMandatory({ rank: '팀장' })).toBe(false);
       expect(isMfaMandatory({ rank: '차장' })).toBe(false);
