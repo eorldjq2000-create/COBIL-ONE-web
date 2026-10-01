@@ -1,13 +1,14 @@
  "use client";
 
 import { useState, useEffect } from "react";
-import { collection, onSnapshot, query, where } from "firebase/firestore";
+import { collection, collectionGroup, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 
 export interface AuditItem {
   id: string;
+  list_id?: string;
   item_name: string;
   quantity: number;
   safety_stock: number;
@@ -15,6 +16,7 @@ export interface AuditItem {
 
 export interface AuditInput {
   item_id: string;
+  list_id: string;
   item_name: string;
   system_qty: number;
   physical_qty: number;
@@ -40,19 +42,27 @@ export function useInventoryAudit() {
     if (!cc) return;
 
     // 자재 품목 실시간 로드
+    const qItems = query(collectionGroup(db, "Items"), where("company_code", "==", cc));
     const unsubItems = onSnapshot(
-      collection(db, "Companies", cc, "Items"),
+      qItems,
       (snap) => {
-        const list = snap.docs.map(doc => ({ id: doc.id, ...doc.data() as any }));
+        const list = snap.docs
+          .filter(d => !d.data().is_deleted && d.ref.path.includes("/Lists/"))
+          .map(d => ({
+            id: d.id,
+            list_id: d.ref.parent.parent?.id || "",
+            item_name: (d.data().item_name || "") as string,
+            quantity: Number(d.data().quantity || 0),
+            safety_stock: Number(d.data().safety_stock || 10),
+          }));
         setItems(list);
-        setAuditInputs(
-          list.map(it => ({
-            item_id: it.id,
-            item_name: it.item_name,
-            system_qty: it.quantity || 0,
-            physical_qty: it.quantity || 0
-          }))
-        );
+        setAuditInputs(list.map(it => ({
+          item_id: it.id,
+          list_id: it.list_id,
+          item_name: it.item_name,
+          system_qty: it.quantity,
+          physical_qty: it.quantity,
+        })));
         setLoading(false);
       },
       (err) => {

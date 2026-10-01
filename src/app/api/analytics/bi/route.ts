@@ -4,6 +4,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { checkWritePermission } from '@/utils/permissions';
 import { isExcludedSalesStatus } from '@/lib/sales/salesAggregation';
+import { listCompanyItems } from '@/lib/inventory/companyItems';
 
 export interface BiProductMargin {
   product_id: string;
@@ -79,13 +80,13 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    const itemsSnap = await companyRef.collection('Items').get().catch(() => null);
+    const companyItems = await listCompanyItems(adminDb, company_code).catch(() => null);
     const costMap = new Map<string, number | null>();
-    itemsSnap?.forEach((d) => {
-      const idata = d.data();
-      const rawCost = idata.purchase_price ?? idata.cost_price ?? idata.moving_average_cost ?? idata.unit_cost;
+    companyItems?.forEach((item) => {
+      const idata = item.data;
+      const rawCost = idata.purchase_price ?? idata.cost_price ?? idata.moving_average_cost ?? idata.unit_cost ?? idata.price;
       const costVal = rawCost !== undefined && rawCost !== null && !isNaN(Number(rawCost)) ? Number(rawCost) : null;
-      costMap.set(d.id, costVal);
+      costMap.set(item.id, costVal);
       if (idata.item_id) costMap.set(String(idata.item_id), costVal);
       if (idata.sku_code) costMap.set(String(idata.sku_code), costVal);
       if (idata.item_name) costMap.set(String(idata.item_name), costVal);

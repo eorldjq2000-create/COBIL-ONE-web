@@ -48,8 +48,13 @@ describe('/api/analytics/bi', () => {
 
       const allOrders = [mockOrder1, mockOrder2Cancelled, mockOrder3ItemsArray];
       const mockOrdersSnap = { empty: false, docs: allOrders, forEach: (cb: any) => allOrders.forEach(cb) };
-      const mockInventoryItems = [{ id: 'PRD-SERVO', data: () => ({ purchase_price: 300000, item_name: '서보모터' }) }];
-      const mockInventorySnap = { empty: false, forEach: (cb: any) => mockInventoryItems.forEach(cb) };
+      const mockWarehouseItems = [
+        {
+          id: 'PRD-SERVO',
+          ref: { path: 'Companies/COMP-A/Lists/WH-1/Items/PRD-SERVO' },
+          data: () => ({ purchase_price: 300000, item_name: '서보모터' }),
+        },
+      ];
 
       const mockCompanyRef = {
         collection: vi.fn().mockImplementation((colName: string) => {
@@ -59,11 +64,17 @@ describe('/api/analytics/bi', () => {
               limit: vi.fn().mockReturnValue({ get: vi.fn().mockResolvedValue(mockOrdersSnap) }),
             };
           }
-          if (colName === 'Items') return { get: vi.fn().mockResolvedValue(mockInventorySnap) };
           return { doc: vi.fn() };
         }),
       };
-      mocks.getAdminDb.mockReturnValue({ collection: vi.fn().mockReturnValue({ doc: vi.fn().mockReturnValue(mockCompanyRef) }) });
+      mocks.getAdminDb.mockReturnValue({
+        collection: vi.fn().mockReturnValue({ doc: vi.fn().mockReturnValue(mockCompanyRef) }),
+        collectionGroup: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            get: vi.fn().mockResolvedValue({ docs: mockWarehouseItems }),
+          }),
+        }),
+      });
 
       const res = await GET(new NextRequest('http://localhost:3000/api/analytics/bi'));
       expect(res.status).toBe(200);

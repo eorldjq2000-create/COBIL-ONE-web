@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { FieldValue } from "firebase-admin/firestore";
 import { processConfirmShipment } from "@/lib/db/processConfirmShipment";
+import { calculateItemStatus } from "@/lib/inventory/companyItems";
 import type { ScmActionContext } from "./types";
 
 export async function handleAuditInventory(context: ScmActionContext) {
@@ -17,6 +18,7 @@ export async function handleAuditInventory(context: ScmActionContext) {
       !it ||
       typeof it.item_id !== 'string' ||
       it.item_id.trim() === '' ||
+      typeof it.list_id !== 'string' || !it.list_id.trim() ||
       typeof it.physical_qty !== 'number' ||
       !Number.isFinite(it.physical_qty) ||
       it.physical_qty < 0
@@ -30,7 +32,7 @@ export async function handleAuditInventory(context: ScmActionContext) {
 
   await adminDb.runTransaction(async (transaction: any) => {
     // 1. 트랜잭션 내부에서 모든 품목 참조를 일괄 읽기 (Race Condition 차단)
-    const itemRefs = items.map((it: any) => companyRef.collection("Items").doc(it.item_id));
+    const itemRefs = items.map((it: any) => companyRef.collection("Lists").doc(it.list_id).collection("Items").doc(it.item_id));
     const itemSnaps = await Promise.all(itemRefs.map((ref: any) => transaction.get(ref)));
 
     for (let i = 0; i < itemSnaps.length; i++) {
@@ -72,10 +74,13 @@ export async function handleAuditInventory(context: ScmActionContext) {
 
     // 3. 50만 원 미만 자동 승인 시 즉시 재고 반영
     if (finalStatus === "COMPLETED") {
-      for (const it of itemDetails) {
-        const itemRef = companyRef.collection("Items").doc(it.item_id);
+      for (let i = 0; i < itemDetails.length; i++) {
+        const it = itemDetails[i];
+        const itemData = itemSnaps[i].data() || {};
+        const itemRef = companyRef.collection("Lists").doc(it.list_id).collection("Items").doc(it.item_id);
         transaction.update(itemRef, {
           quantity: it.physical_qty,
+          status: calculateItemStatus(it.physical_qty, Number(itemData.safety_stock ?? 10)),
           updated_at: new Date().toISOString(),
         });
       }
@@ -103,7 +108,13 @@ export async function handleCfoResolveAudit(context: ScmActionContext) {
     }
 
     const draftItems = Array.isArray(draftData.items) ? draftData.items : [];
-    const itemRefs = draftItems.map((it: any) => companyRef.collection("Items").doc(it.item_id));
+    if (draftItems.some((it: any) => !it.list_id || typeof it.list_id !== 'string' || !it.list_id.trim())) {
+      throw Object.assign(
+        new Error("409 Conflict: AUDIT_DRAFT_OUTDATED - 옛 형식 실사 초안입니다. 실사를 다시 진행하세요."),
+        { status: 409, error: "AUDIT_DRAFT_OUTDATED" }
+      );
+    }
+    const itemRefs = draftItems.map((it: any) => companyRef.collection("Lists").doc(it.list_id).collection("Items").doc(it.item_id));
     const itemSnaps = await Promise.all(itemRefs.map((ref: any) => transaction.get(ref)));
 
     // 실사 당시 system_qty 와 현재 품목 수량 비교 (그 사이 재고 변동 방어)
@@ -127,10 +138,13 @@ export async function handleCfoResolveAudit(context: ScmActionContext) {
       approved_at: new Date().toISOString(),
     });
 
-    for (const it of draftItems) {
-      const itemRef = companyRef.collection("Items").doc(it.item_id);
+    for (let i = 0; i < draftItems.length; i++) {
+      const it = draftItems[i];
+      const itemData = itemSnaps[i].data() || {};
+      const itemRef = companyRef.collection("Lists").doc(it.list_id).collection("Items").doc(it.item_id);
       transaction.update(itemRef, {
         quantity: it.physical_qty,
+        status: calculateItemStatus(it.physical_qty, Number(itemData.safety_stock ?? 10)),
         updated_at: new Date().toISOString(),
       });
     }

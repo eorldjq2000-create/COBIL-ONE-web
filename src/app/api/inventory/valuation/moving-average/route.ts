@@ -3,6 +3,7 @@ import { adminDb } from '@/lib/firebaseAdmin';
 import { apiError } from '@/lib/apiErrorResponse';
 import { calculateInboundMovingAverage, calculateOutboundValuation } from '@/lib/inventory/movingAverageValuationEngine';
 import { verifyTokenWithMfa } from '@/lib/api-auth';
+import { listCompanyItems } from '@/lib/inventory/companyItems';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,17 +32,17 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'GET_VALUATION') {
-      const snap = await adminDb.collection('Companies').doc(company_code).collection('Items').get();
+      const companyItems = await listCompanyItems(adminDb, company_code);
       let totalValuation = 0;
-      const items = snap.docs.map((doc: FirebaseFirestore.QueryDocumentSnapshot) => {
-        const d = doc.data();
-        const qty = Number(d.stock || d.quantity || 0);
+      const items = companyItems.map((item) => {
+        const d = item.data;
+        const qty = Number(d.quantity ?? d.stock ?? 0);
         const cost = Number(d.moving_average_cost || d.cost_price || d.price || 0);
         const val = Math.round(qty * cost);
         totalValuation += val;
         return {
-          id: doc.id,
-          name: d.name || '품목',
+          id: item.id,
+          name: (d.item_name ?? d.name ?? '품목') as string,
           quantity: qty,
           moving_average_cost: cost,
           valuation_amount: val,

@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getAdminDb } from '@/lib/firebase-admin'
 import { FieldValue } from 'firebase-admin/firestore'
 import { verifyUser } from '@/lib/api-auth'
+import { listCompanyItems } from '@/lib/inventory/companyItems'
 
 // Phase 3: FaaS 2원화 분산 라우팅 API
 // 일상 수주(Light)는 Next.js Edge/Serverless에서 즉시 처리하고,
@@ -72,6 +73,15 @@ export async function POST(req: NextRequest) {
     console.log(`[MRP Bifurcation] Light load detected (${itemCount} items). Calculating locally...`)
     
     let isPRCreated = false;
+    // ponytail: 재고는 계산 시작 시점 스냅샷 — 동시 출고까지 막으려면 품목 ref 를 트랜잭션에서 다시 읽어라
+    const companyItems = await listCompanyItems(adminDb, company_code);
+    const stockMap = new Map<string, number>();
+    for (const it of companyItems) {
+      const q = Number(it.data.quantity || 0);
+      if (it.id) stockMap.set(it.id, (stockMap.get(it.id) || 0) + q);
+      const sku = typeof it.data.sku_code === 'string' ? it.data.sku_code : '';
+      if (sku && sku !== it.id) stockMap.set(sku, (stockMap.get(sku) || 0) + q);
+    }
 
     await adminDb.runTransaction(async (t) => {
       const txOrderSnap = await t.get(orderRef)
@@ -136,14 +146,15 @@ export async function POST(req: NextRequest) {
             const vendorId = mat.vendor_id || mat.preferred_supplier || "SUP-001"
 
             // 실시간 재고 JOIN (Items 및 Master_Items 대조)
-            const itemRef = adminDb.collection("Companies").doc(company_code).collection("Items").doc(matCode)
-            const masterItemRef = adminDb.collection("Companies").doc(company_code).collection("Master_Items").doc(matCode)
-
-            const [itemSnap, masterSnap] = await Promise.all([t.get(itemRef), t.get(masterItemRef)])
-            
-            const currentStock = itemSnap.exists 
-              ? (itemSnap.data()?.quantity || 0)
-              : (masterSnap.exists ? (masterSnap.data()?.available_stock || 0) : 0)
+            let currentStock: number
+            const mappedStock = stockMap.get(matCode)
+            if (mappedStock !== undefined) {
+              currentStock = mappedStock
+            } else {
+              const masterItemRef = adminDb.collection("Companies").doc(company_code).collection("Master_Items").doc(matCode)
+              const masterSnap = await t.get(masterItemRef)
+              currentStock = Number(masterSnap.exists ? (masterSnap.data()?.available_stock || 0) : 0)
+            }
 
             const shortage = Math.max(0, matQty - currentStock)
 
