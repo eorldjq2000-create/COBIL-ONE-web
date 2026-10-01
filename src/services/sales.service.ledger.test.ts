@@ -40,6 +40,10 @@ vi.mock('firebase-admin/firestore', () => ({
   },
 }));
 
+vi.mock('@/lib/counters/docCounters', () => ({
+  generateDocNumber: vi.fn(async () => 'SO-202610-00001'),
+}));
+
 const mockCompanyItems = [
   {
     id: 'item-001',

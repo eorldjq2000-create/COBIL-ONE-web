@@ -65,16 +65,25 @@ export async function POST(
 
       const salesOrdersRef = db.collection('Companies').doc(company_code).collection('SalesOrders').doc();
 
-      const orderItems = (qData.items || []).map((item: any) => ({
-        item_id: item.item_id,
-        item_name: item.item_name,
-        spec: item.spec || '',
-        quantity: Number(item.qty ?? item.quantity) || 0,
-        price: Number(item.unit_price ?? item.price) || 0,
-        total_price: Number(item.total_amount ?? item.total_price) || 0,
-        shipped_qty: 0,
-        remaining_qty: Number(item.qty ?? item.quantity) || 0
-      }));
+      const orderItems = (qData.items || []).map((item: any) => {
+        const quantity = Number(item.qty ?? item.quantity) || 0;
+        const price = Number(item.unit_price ?? item.price) || 0;
+        const supply_amount = Number(item.supply_amount) || Math.floor(price * quantity);
+        const vat = Number(item.vat) || Math.floor(supply_amount * 0.1);
+        const total_price = Number(item.total_amount ?? item.total_price) || (supply_amount + vat);
+        return {
+          item_id: item.item_id,
+          item_name: item.item_name,
+          spec: item.spec || '',
+          quantity,
+          price,
+          supply_amount,
+          vat,
+          total_price,
+          shipped_qty: 0,
+          remaining_qty: quantity
+        };
+      });
 
       const salesOrderData = {
         order_number: orderNo,
@@ -88,6 +97,7 @@ export async function POST(
         total_amount: qData.total_amount,
         supply_amount: qData.total_supply_amount || 0,
         vat: qData.total_vat || 0,
+        schema_version: 2,
         status: 'PENDING',
         delivery_date: qData.valid_until || todayKst,
         items: orderItems,

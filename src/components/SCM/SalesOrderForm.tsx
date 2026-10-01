@@ -1,71 +1,116 @@
 "use client";
 
-import React, { useState } from "react"
+import React, { useState, useEffect } from "react"
 import { Client, Estimate, OrderItem } from "@/hooks/useSalesOrders"
 import { db } from "@/lib/firebase"
-import { collection, getDocs } from "firebase/firestore"
+import { collection, collectionGroup, getDocs, limit, query, where } from "firebase/firestore"
 import { useAuth } from "@/contexts/AuthContext"
 import { toast } from "sonner"
 import { Trash2, X } from "lucide-react"
 import { useLanguage } from "@/contexts/LanguageContext";
 
+export interface FormOrderItem extends OrderItem {
+  item_id?: string | null;
+}
+
+interface MasterItem {
+  id: string;
+  name?: string;
+  item_name?: string;
+  price?: number;
+  unit_price?: number;
+  spec?: string;
+}
+
 interface SalesOrderFormProps {
-  clients: Client[]
-  estimates: Estimate[]
-  onCreate: (clientId: string, estimateId: string, deliveryDate: string, memo: string, items: OrderItem[]) => Promise<boolean>
-  onClose: () => void
+  clients: Client[];
+  estimates: Estimate[];
+  onCreate: (c: string, e: string, d: string, m: string, items: FormOrderItem[]) => Promise<boolean>;
+  onClose: () => void;
 }
 
 export default function SalesOrderForm({ clients, estimates, onCreate, onClose }: SalesOrderFormProps) {
-    const { t, formatCurrency } = useLanguage();
-  const { appUser } = useAuth()
-  const [selectedClientId, setSelectedClientId] = useState("")
-  const [selectedEstimateId, setSelectedEstimateId] = useState("NONE")
-  const [deliveryDate, setDeliveryDate] = useState("")
-  const [memo, setMemo] = useState("")
-  const [items, setItems] = useState<OrderItem[]>([{ item_name: "", qty: 1, unit_price: 0 }])
-  const [submitting, setSubmitting] = useState(false)
+  const { t, formatCurrency } = useLanguage();
+  const { appUser } = useAuth();
+  const [selectedClientId, setSelectedClientId] = useState("");
+  const [selectedEstimateId, setSelectedEstimateId] = useState("NONE");
+  const [deliveryDate, setDeliveryDate] = useState("");
+  const [memo, setMemo] = useState("");
+  const [masterItems, setMasterItems] = useState<MasterItem[]>([]);
+  const [items, setItems] = useState<FormOrderItem[]>([{ item_id: null, item_name: "", qty: 1, unit_price: 0 }]);
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!appUser?.company_code) return;
+    const cc = appUser.company_code;
+    const fetchMasterItems = async () => {
+      try {
+        const iSnap = await getDocs(query(collectionGroup(db, "Items"), where("company_code", "==", cc), limit(200)));
+        const list = iSnap.docs
+          .filter(d => d.ref.path.includes('/Lists/') && d.data().is_deleted !== true)
+          .map(d => ({ id: d.id, ...d.data() } as MasterItem));
+        setMasterItems(list);
+      } catch (err) {
+        console.error("품목 마스터 로드 실패:", err);
+      }
+    };
+    fetchMasterItems();
+  }, [appUser?.company_code]);
 
   const handleEstimateChange = async (estId: string) => {
-    setSelectedEstimateId(estId)
-    if (estId === "NONE") return
-
-    const est = estimates.find(e => e.id === estId)
+    setSelectedEstimateId(estId);
+    if (estId === "NONE") return;
+    const est = estimates.find(e => e.id === estId);
     if (est && appUser?.company_code) {
-      setSelectedClientId(est.client_id)
+      setSelectedClientId(est.client_id);
       try {
-        const itemsSnap = await getDocs(collection(db, "Companies", appUser.company_code, "Estimates", est.id, "Items"))
+        const itemsSnap = await getDocs(collection(db, "Companies", appUser.company_code, "Estimates", est.id, "Items"));
         setItems(itemsSnap.docs.map(d => ({
+          item_id: d.data().item_id ?? null,
           item_name: d.data().item_name || "",
           qty: d.data().qty ?? 1,
           unit_price: d.data().estimated_price ?? 0
-        })))
+        })));
       } catch (err) {
-        toast.error("견적서 세부 품목을 로드하지 못했습니다.")
+        toast.error("견적서 세부 품목을 로드하지 못했습니다.");
       }
     }
-  }
+  };
 
-  const handleItemChange = (idx: number, field: keyof OrderItem, value: any) => {
-    const updated = [...items]
+  const handleSelectMasterItem = (idx: number, masterItemId: string) => {
+    if (!masterItemId) return;
+    const mItem = masterItems.find(m => m.id === masterItemId);
+    if (!mItem) return;
+    const updated = [...items];
+    const unitPrice = mItem.price ?? mItem.unit_price ?? 0;
     updated[idx] = {
       ...updated[idx],
-      [field]: field === "item_name" ? value : Number(value) || 0
+      item_id: mItem.id,
+      item_name: mItem.name || mItem.item_name || "",
+      unit_price: unitPrice,
+    };
+    setItems(updated);
+  };
+
+  const handleItemChange = (idx: number, field: keyof FormOrderItem, value: unknown) => {
+    const updated = [...items];
+    if (field === "item_name") {
+      updated[idx] = { ...updated[idx], item_name: String(value), item_id: null };
+    } else {
+      updated[idx] = { ...updated[idx], [field]: Number(value) || 0 };
     }
-    setItems(updated)
-  }
+    setItems(updated);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setSubmitting(true)
-    const success = await onCreate(selectedClientId, selectedEstimateId, deliveryDate, memo, items)
-    setSubmitting(false)
-    if (success) {
-      onClose()
-    }
-  }
+    e.preventDefault();
+    setSubmitting(true);
+    const success = await onCreate(selectedClientId, selectedEstimateId, deliveryDate, memo, items);
+    setSubmitting(false);
+    if (success) onClose();
+  };
 
-  const totalAmount = items.reduce((sum, item) => sum + (item.qty * item.unit_price), 0)
+  const totalAmount = items.reduce((sum, item) => sum + (item.qty * item.unit_price), 0);
 
   return (
     <form onSubmit={handleSubmit} className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-6 mb-8 shadow-sm flex flex-col gap-5 animate-in slide-in-from-top-4 duration-200">
@@ -98,13 +143,19 @@ export default function SalesOrderForm({ clients, estimates, onCreate, onClose }
       <div className="border-t border-neutral-200 dark:border-neutral-800 pt-4">
         <div className="flex justify-between items-center mb-3">
           <h4 className="font-bold text-sm text-neutral-800 dark:text-white">{t('품목 상세 명세')}</h4>
-          <button type="button" disabled={submitting} onClick={() => setItems([...items, { item_name: "", qty: 1, unit_price: 0 }])} className="text-xs bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 px-3 py-1.5 rounded-lg font-semibold">{t('품목 추가')}</button>
+          <button type="button" disabled={submitting} onClick={() => setItems([...items, { item_id: null, item_name: "", qty: 1, unit_price: 0 }])} className="text-xs bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-300 px-3 py-1.5 rounded-lg font-semibold">{t('품목 추가')}</button>
         </div>
 
         <div className="space-y-3">
           {items.map((item, idx) => (
             <div key={idx} className="flex flex-col md:flex-row gap-3 items-end">
-              <div className="flex-1 w-full">
+              <div className="flex-1 w-full space-y-1">
+                {masterItems.length > 0 && (
+                  <select disabled={submitting} value={item.item_id || ""} onChange={e => handleSelectMasterItem(idx, e.target.value)} className="w-full text-xs bg-neutral-100 dark:bg-neutral-800 rounded-lg px-2 py-1 text-neutral-600 dark:text-neutral-300 outline-none cursor-pointer">
+                    <option value="">{t('품목을 선택하세요')} ▾</option>
+                    {masterItems.map(m => <option key={m.id} value={m.id}>{m.name || m.item_name} {m.spec ? `(${m.spec})` : ''}</option>)}
+                  </select>
+                )}
                 <input type="text" required disabled={submitting} value={item.item_name} onChange={e => handleItemChange(idx, "item_name", e.target.value)} placeholder={t('품목명 입력')} className="w-full p-2.5 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm" />
               </div>
               <div className="w-full md:w-32">
@@ -138,5 +189,5 @@ export default function SalesOrderForm({ clients, estimates, onCreate, onClose }
         </div>
       </div>
     </form>
-  )
+  );
 }

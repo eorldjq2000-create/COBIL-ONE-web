@@ -11,7 +11,7 @@ export interface SalesOrder {
   id: string;
   order_number: string;
   client_name: string;
-  items?: { item_id: string; item_name: string; qty: number; bin_location_code?: string }[];
+  items?: { item_id?: string | null; item_name?: string; qty?: number; quantity?: number; bin_location_code?: string }[];
 }
 
 export interface PickingItem {
@@ -60,9 +60,9 @@ export function useShipmentCreator() {
 
     // [피킹 동선 최적화]: bin_location_code(WH-ZONE-COL-ROW)를 파싱하여 Zone 및 Col 우선으로 정렬
     const sorted = [...match.items].map(it => ({
-      item_id: it.item_id,
-      item_name: it.item_name,
-      qty: it.qty,
+      item_id: it.item_id || "",
+      item_name: it.item_name || "",
+      qty: (it.qty ?? it.quantity) || 0,
       bin_location_code: it.bin_location_code || "WH01-ZONE_UNKNOWN-COL00-ROW0"
     })).sort((a, b) => {
       return a.bin_location_code.localeCompare(b.bin_location_code);

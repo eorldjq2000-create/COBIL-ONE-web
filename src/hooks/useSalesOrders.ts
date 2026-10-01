@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase";
-import { collection, query, where, getDocs, onSnapshot, orderBy, limit, startAfter } from "firebase/firestore";
+import { collection, query, where, getDocs, getDoc, doc, onSnapshot, orderBy, limit, startAfter } from "firebase/firestore";
 import { toast } from "sonner";
 import { useApiClient } from "@/lib/apiClient";
 import { Client, Estimate, SalesOrder, OrderItem, mapSalesOrderDoc } from "./sales-orders/salesOrderTypes";
@@ -66,15 +66,21 @@ export function useSalesOrders() {
     }
   };
 
-  const createOrder = async (clientId: string, estimateId: string, deliveryDate: string, memo: string, items: OrderItem[]) => {
+  const createOrder = async (
+    clientId: string,
+    estimateId: string,
+    deliveryDate: string,
+    memo: string,
+    items: Array<OrderItem & { item_id?: string | null }>
+  ) => {
     if (!appUser?.company_code || !clientId || !deliveryDate) {
       toast.error("필수 정보를 입력해주세요");
       return false;
     }
 
     const client = clients.find(c => c.id === clientId);
-    const mappedItems = items.map((item, index) => ({
-      item_id: `item_${index}`,
+    const mappedItems = items.map((item) => ({
+      item_id: item.item_id ?? null,
       item_name: item.item_name,
       quantity: item.qty,
       price: item.unit_price
@@ -91,6 +97,7 @@ export function useSalesOrders() {
           client_name: client?.client_name || "Unknown",
           branch_id: appUser.branch || "본사",
           delivery_date: deliveryDate,
+          ...(memo ? { memo } : {}),
           items: mappedItems
         })
       });
@@ -115,7 +122,22 @@ export function useSalesOrders() {
   const getOrderItems = async (orderId: string) => {
     if (!appUser?.company_code) return [];
     try {
-      const snap = await getDocs(collection(db, "Companies", appUser.company_code, "SalesOrders", orderId, "Items"));
+      const orderRef = doc(db, "Companies", appUser.company_code, "SalesOrders", orderId);
+      const orderSnap = await getDoc(orderRef);
+      if (orderSnap.exists()) {
+        const orderData = orderSnap.data();
+        if (Array.isArray(orderData?.items) && orderData.items.length > 0) {
+          return orderData.items.map((it: Record<string, unknown>) => ({
+            item_name: String(it.item_name || ""),
+            qty: Number(it.quantity ?? it.qty) || 0,
+            unit_price: Number(it.price ?? it.unit_price) || 0,
+            item_id: (it.item_id as string | null) ?? null,
+          })) as OrderItem[];
+        }
+      }
+      const snap = await getDocs(
+        collection(db, "Companies", appUser.company_code, "SalesOrders", orderId, "Items")
+      );
       return snap.docs.map(d => d.data() as OrderItem);
     } catch (err) {
       console.error(err);

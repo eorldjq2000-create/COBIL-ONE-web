@@ -27,9 +27,10 @@ export function useSalesOrderActions(params: SalesOrderActionParams) {
         client_name: form.client,
         branch_id: form.branch_id || appUser?.branch || "본사",
         delivery_date: form.delivery_date || toKstDateString(),
+        ...(form.memo ? { memo: form.memo } : {}),
         items: [
           {
-            item_id: form.item_id || 'ITEM-DEFAULT',
+            item_id: form.item_id || null,
             item_name: form.title,
             quantity: 1,
             price: amountNum,
