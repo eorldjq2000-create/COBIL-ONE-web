@@ -1,6 +1,11 @@
 import React from "react";
-import QmsDashboardView from "@/components/qms/QmsDashboardView";
+import SubscriptionGuard from "@/components/SubscriptionGuard";
+import InboundInspectContent from "./components/InboundInspectContent";
 
 export default function InboundInspectPage() {
-  return <QmsDashboardView />;
+  return (
+    <SubscriptionGuard feature="purchase">
+      <InboundInspectContent />
+    </SubscriptionGuard>
+  );
 }

@@ -91,6 +91,8 @@ export const SCM_ACTION_MODULES: Record<string, readonly ModuleId[]> = {
   CLAIM_QUALITY: ['qms', 'scm'],
   RESOLVE_QUALITY_CLAIM: ['qms', 'scm'],
   VISION_FEEDBACK: ['production', 'qms'],
+  CLOSE_PO: ['sales', 'scm'],
+  MARK_PO_PAID: ['sales', 'scm'],
 };
 
 export function modulesForApiPath(pathname: string): readonly ModuleId[] | 'EXEMPT' | null {

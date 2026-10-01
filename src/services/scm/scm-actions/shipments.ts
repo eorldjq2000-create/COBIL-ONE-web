@@ -4,7 +4,6 @@ import { processConfirmShipment } from "@/lib/db/processConfirmShipment";
 import { getPostingMode, resolveEntryStatus } from "@/lib/finance/postingMode";
 import { preparePurchaseJournal, recordPurchaseJournal } from "./purchaseJournal";
 import type { ScmActionContext } from "./types";
-
 export async function handleInboundCheck(context: ScmActionContext) {
   const { payload, companyRef, adminDb, uid, company_code } = context;
   try {
@@ -127,7 +126,6 @@ export async function handleInboundCheck(context: ScmActionContext) {
           }
         }
       }
-
       let allItemsCompleted = true;
       if (!poItemsSubSnap.empty) {
         poItemsSubSnap.docs.forEach((itemDoc: any) => {
@@ -144,10 +142,13 @@ export async function handleInboundCheck(context: ScmActionContext) {
         });
         transaction.update(poRef, { items: updatedItems });
       }
-
-      if (allItemsCompleted) transaction.update(poRef, { status: "RECEIVED", updated_at: FieldValue.serverTimestamp(), received_at: FieldValue.serverTimestamp() });
+      const nowTs = FieldValue.serverTimestamp();
+      if (allItemsCompleted) {
+        transaction.update(poRef, { status: "RECEIVED", updated_at: nowTs, received_at: nowTs });
+      } else if (rawItems.some((it: any) => (Number(it.good_qty) || 0) > 0)) {
+        transaction.update(poRef, { status: "PENDING_INBOUND", updated_at: nowTs });
+      }
     });
-
     return NextResponse.json({ success: true, inboundId: inboundRef.id });
   } catch (error: any) {
     const rawStatus = error?.status ?? error?.statusCode;

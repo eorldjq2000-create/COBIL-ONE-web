@@ -4,4 +4,5 @@ export interface ScmActionContext {
   adminDb: any;
   uid: string;
   company_code: string;
+  role?: string;
 }

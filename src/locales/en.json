@@ -5624,5 +5624,21 @@
   "잔액": "Balance",
   "매출": "Sale",
   "수금": "Collection",
-  "로딩 중...": "Loading..."
+  "로딩 중...": "Loading...",
+  "부분 입고": "Partial Inbound",
+  "잔량 마감": "Close Remaining",
+  "지급 완료": "Paid",
+  "미입고(APPROVED·PENDING_INBOUND)": "Unreceived (APPROVED/PENDING)",
+  "지급 완료 표시": "Mark as Paid",
+  "지급 취소": "Cancel Payment",
+  "발주": "Order",
+  "입고": "Received",
+  "잔량": "Remaining",
+  "마감 사유": "Close Reason",
+  "마감 사유를 입력하세요 (최대 200자)": "Enter close reason (max 200 chars)",
+  "잔량 마감 사유:": "Close Reason:",
+  "발주가 잔량 마감되었습니다.": "Purchase order remaining quantity closed.",
+  "지급 완료 처리되었습니다.": "Marked as paid successfully.",
+  "지급 완료가 취소되었습니다.": "Payment marked as unpaid.",
+  "이미 지급 완료 처리된 발주입니다.": "Purchase order is already marked as paid."
 }

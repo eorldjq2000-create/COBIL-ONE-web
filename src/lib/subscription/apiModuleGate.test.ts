@@ -43,14 +43,14 @@ describe('apiModuleGate', () => {
   });
 
   describe('SCM_ACTION_MODULES', () => {
-    it('covers all 15 handlers in scm.service.ts exactly', () => {
+    it('covers all 17 handlers in scm.service.ts exactly', () => {
       const scmServiceFile = path.resolve(process.cwd(), 'src/services/scm/scm.service.ts');
       const content = fs.readFileSync(scmServiceFile, 'utf-8');
       const handlerMatches = [...content.matchAll(/"([A-Z_]+)":\s*handle/g)].map(m => m[1]);
 
-      expect(handlerMatches.length).toBe(15);
+      expect(handlerMatches.length).toBe(17);
       const actionModuleKeys = Object.keys(SCM_ACTION_MODULES);
-      expect(actionModuleKeys.length).toBe(15);
+      expect(actionModuleKeys.length).toBe(17);
 
       expect(actionModuleKeys.sort()).toEqual(handlerMatches.sort());
     });

@@ -26,45 +26,73 @@ export default function PurchaseOrderRow({
 }: PurchaseOrderRowProps) {
   const { t, formatCurrency } = useLanguage()
 
+  const renderPaymentBadge = () => {
+    if (po.payment_status !== 'PAID') return null;
+    return (
+      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">
+        {t('지급 완료')}
+      </span>
+    );
+  };
+
   const renderStatusBadge = () => {
-    const status = po.status as string
-    if (status === 'COMPLETED' || status === 'RECEIVED') {
-      return (
+    const status = po.status as string;
+    let mainBadge = null;
+
+    if (status === 'COMPLETED' && po.closed_reason) {
+      mainBadge = (
+        <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-purple-100 text-purple-700 dark:bg-purple-950/30 dark:text-purple-400">
+          {t('잔량 마감')}
+        </span>
+      );
+    } else if (status === 'COMPLETED' || status === 'RECEIVED') {
+      mainBadge = (
         <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-green-100 text-green-700 dark:bg-green-950/30 dark:text-green-400">
           {t('입고 완료')}
         </span>
-      )
-    }
-    if (status === 'PENDING_INBOUND' || status === 'APPROVED') {
-      const isProxyFinal = po.approval_line && po.approval_line.length > 0 && po.approval_line[po.approval_line.length - 1]?.status === 'SKIPPED'
-      const finalApprover = po.approval_line && po.approval_line[po.approval_line.length - 1]?.actual_approver_name
-      return (
+      );
+    } else if (status === 'PENDING_INBOUND') {
+      mainBadge = (
+        <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-blue-100 text-blue-700 dark:bg-blue-950/30 dark:text-blue-400">
+          {t('부분 입고')}
+        </span>
+      );
+    } else if (status === 'APPROVED') {
+      const isProxyFinal = po.approval_line && po.approval_line.length > 0 && po.approval_line[po.approval_line.length - 1]?.status === 'SKIPPED';
+      const finalApprover = po.approval_line && po.approval_line[po.approval_line.length - 1]?.actual_approver_name;
+      mainBadge = (
         <div className="flex flex-col items-center gap-1">
           <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400">
             {t('최종 결재 완료 (입고 대기)')}
           </span>
           {isProxyFinal && <span className="text-[10px] text-red-500 font-bold">{finalApprover} {t('직권 결재')}</span>}
         </div>
-      )
-    }
-    if (status === 'PENDING_APPROVAL' || status === 'PENDING') {
-      const currentStep = po.approval_line && po.approval_line[po.current_step_index]
-      if (!currentStep) return <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-blue-100 text-blue-700 dark:bg-blue-950/30 dark:text-blue-400">{t('결재 대기 중')}</span>
+      );
+    } else if (status === 'PENDING_APPROVAL' || status === 'PENDING') {
+      const currentStep = po.approval_line && po.approval_line[po.current_step_index];
+      if (!currentStep) return <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-blue-100 text-blue-700 dark:bg-blue-950/30 dark:text-blue-400">{t('결재 대기 중')}</span>;
 
-      const isMyTurn = currentStep.uid === appUser?.uid
-      return (
+      const isMyTurn = currentStep.uid === appUser?.uid;
+      mainBadge = (
         <div className="flex flex-col items-center gap-1">
           <span className={`px-2.5 py-1 rounded-full text-xs font-extrabold ${isMyTurn ? 'bg-red-100 text-red-700 border border-red-200' : 'bg-blue-100 text-blue-700 dark:bg-blue-950/30 dark:text-blue-400'}`}>
             {isMyTurn ? "🔴 내 결재 대기 중" : `🔵 ${po.current_step_index + 1}차 ${currentStep.name} ${currentStep.rank} 대기`}
           </span>
         </div>
-      )
+      );
+    } else if (status === 'CANCELLED') {
+      mainBadge = <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-neutral-100 text-neutral-700">{t('취소됨')}</span>;
+    } else {
+      mainBadge = <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-neutral-100 text-neutral-700">{status || t('알 수 없음')}</span>;
     }
-    if (status === 'CANCELLED') {
-      return <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-neutral-100 text-neutral-700">{t('취소됨')}</span>
-    }
-    return <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-neutral-100 text-neutral-700">{status || t('알 수 없음')}</span>
-  }
+
+    return (
+      <div className="flex flex-col items-center gap-1">
+        {mainBadge}
+        {renderPaymentBadge()}
+      </div>
+    );
+  };
 
   const renderActionButtons = () => {
     const status = po.status as string

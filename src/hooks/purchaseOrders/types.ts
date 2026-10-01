@@ -31,6 +31,12 @@ export interface PurchaseOrder {
   approval_line: ApprovalStep[];
   current_step_index: number;
   pending_since?: string;
+  payment_status?: "PAID" | "UNPAID";
+  closed_reason?: string;
+  closed_at?: string;
+  closed_by?: string;
+  paid_at?: string;
+  paid_by?: string;
 }
 
 export interface POItem {
@@ -39,4 +45,5 @@ export interface POItem {
   sku_code: string;
   qty: number;
   unit_price: number;
+  received_qty?: number;
 }

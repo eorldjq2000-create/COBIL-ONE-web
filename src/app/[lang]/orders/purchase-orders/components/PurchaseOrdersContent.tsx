@@ -12,6 +12,14 @@ export default function PurchaseOrdersContent() {
   const { purchaseOrders, suppliers, loading, createPO, approvePO, getPOItems } = usePurchaseOrders();
   const [searchTerm, setSearchTerm] = useState("");
   const [isAdding, setIsAdding] = useState(false);
+  const [filterMode, setFilterMode] = useState<"ALL" | "UNRECEIVED">("ALL");
+
+  const filteredOrders = purchaseOrders.filter((po) => {
+    if (filterMode === "UNRECEIVED") {
+      return po.status === "APPROVED" || po.status === "PENDING_INBOUND";
+    }
+    return true;
+  });
 
   return (
     <main className="w-full max-w-[95%] mx-auto p-4 md:p-8 flex flex-col min-h-screen">
@@ -45,8 +53,8 @@ export default function PurchaseOrdersContent() {
         />
       )}
 
-      {/* Search Bar */}
-      <div className="flex gap-4 mb-6 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-5 shadow-sm">
+      {/* Search Bar & Filter */}
+      <div className="flex flex-col sm:flex-row gap-4 mb-6 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-5 shadow-sm">
         <div className="flex-1 relative">
           <Search className="w-5 h-5 text-neutral-400 absolute left-4 top-3.5" />
           <input
@@ -57,6 +65,30 @@ export default function PurchaseOrdersContent() {
             className="w-full pl-12 pr-4 py-3 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm focus:border-blue-500 outline-none transition-all"
           />
         </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setFilterMode('ALL')}
+            className={`px-4 py-2.5 rounded-2xl text-xs font-bold transition-all ${
+              filterMode === 'ALL'
+                ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20'
+                : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-200'
+            }`}
+          >
+            {t('전체')}
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilterMode('UNRECEIVED')}
+            className={`px-4 py-2.5 rounded-2xl text-xs font-bold transition-all ${
+              filterMode === 'UNRECEIVED'
+                ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20'
+                : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-200'
+            }`}
+          >
+            {t('미입고(APPROVED·PENDING_INBOUND)')}
+          </button>
+        </div>
       </div>
 
       {/* Table grid */}
@@ -65,7 +97,7 @@ export default function PurchaseOrdersContent() {
           <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mb-4"></div>
           <p className="font-semibold">{t('page.purchaseOrders.loading')}</p>
         </div>
-      ) : purchaseOrders.length === 0 ? (
+      ) : filteredOrders.length === 0 ? (
         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-3xl p-20 text-center text-neutral-500">
           <Truck className="w-12 h-12 mx-auto mb-4 text-neutral-300" />
           <h4 className="font-bold text-lg mb-1">{t('page.purchaseOrders.noData')}</h4>
@@ -73,7 +105,7 @@ export default function PurchaseOrdersContent() {
         </div>
       ) : (
         <PurchaseOrderTable
-          orders={purchaseOrders}
+          orders={filteredOrders}
           searchTerm={searchTerm}
           onGetItems={getPOItems}
           onApprove={approvePO}

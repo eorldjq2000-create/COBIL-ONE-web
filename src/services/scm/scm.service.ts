@@ -4,6 +4,7 @@ import { handleInboundCheck, handleCreateShipment, handleConfirmShipment } from 
 import { handleCreateWorkorder, handleBypassRoute } from "./scm-actions/workorders";
 import { handleVisionFeedback, handleProcessReturn, handleClaimQuality, handleResolveQualityClaim } from "./scm-actions/quality";
 import { handleAuditInventory, handleCfoResolveAudit } from "./scm-actions/inventory-audits";
+import { handleClosePo, handleMarkPoPaid } from "./scm-actions/purchaseOrderActions";
 
 const handlers: Record<string, (context: ScmActionContext) => Promise<any>> = {
   "QUARANTINE_STALE_TRX": handleQuarantineStaleTrx,
@@ -21,10 +22,12 @@ const handlers: Record<string, (context: ScmActionContext) => Promise<any>> = {
   "RESOLVE_QUALITY_CLAIM": handleResolveQualityClaim,
   "AUDIT_INVENTORY": handleAuditInventory,
   "CFO_RESOLVE_AUDIT": handleCfoResolveAudit,
+  "CLOSE_PO": handleClosePo,
+  "MARK_PO_PAID": handleMarkPoPaid,
 };
 
-export async function handleScmAction(action: string, payload: any, companyRef: any, adminDb: any, uid: string, company_code: string) {
+export async function handleScmAction(action: string, payload: any, companyRef: any, adminDb: any, uid: string, company_code: string, role?: string) {
   const handler = handlers[action];
   if (!handler) return null;
-  return handler({ payload, companyRef, adminDb, uid, company_code });
+  return handler({ payload, companyRef, adminDb, uid, company_code, role });
 }

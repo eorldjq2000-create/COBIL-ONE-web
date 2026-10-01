@@ -101,3 +101,45 @@ export function recordPurchaseJournal(
   assertBalanced(data);
   tx.set(ref, data);
 }
+
+export function buildPurchasePaymentJournal(params: {
+  uid: string;
+  poId: string;
+  total: number;
+  status: 'DRAFT' | 'POSTED';
+  supplierId?: string;
+}) {
+  const roundedTotal = Math.round(params.total);
+  const data = {
+    type: 'MANUAL' as const,
+    date: toKstDateString(),
+    total_amount: roundedTotal,
+    description: `[지급] 발주 ${params.poId} 대금 지급`,
+    source: 'PURCHASE_PAYMENT',
+    source_doc_id: params.poId,
+    status: params.status,
+    lines: [
+      {
+        account_code: '251',
+        account_name: '외상매입금',
+        debit: roundedTotal,
+        credit: 0,
+        memo: `[지급] 발주 ${params.poId} 외상매입금`,
+      },
+      {
+        account_code: '103',
+        account_name: '보통예금',
+        debit: 0,
+        credit: roundedTotal,
+        memo: `[지급] 발주 ${params.poId} 보통예금`,
+      },
+    ],
+    created_at: new Date().toISOString(),
+    created_by: params.uid,
+    ...(params.supplierId ? { supplier_id: params.supplierId } : {}),
+  };
+  JournalEntrySchema.parse(data);
+  assertBalanced(data);
+  return data;
+}
+

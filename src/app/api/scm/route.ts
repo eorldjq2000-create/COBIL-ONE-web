@@ -66,6 +66,8 @@ export async function POST(request: NextRequest) {
       INBOUND_CHECK: 'canManageWarehouse',
       PROCESS_RETURN: 'canManageWarehouse',
       AUDIT_INVENTORY: 'canManageWarehouse',
+      CLOSE_PO: 'canManageWarehouse',
+      MARK_PO_PAID: 'canWriteFinance',
     };
 
     const requiredPermission = SENSITIVE_ACTION_PERMISSIONS[action];
@@ -97,7 +99,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 2. SCM 액션 분기 (scm.service.ts 서비스에 액션들이 이미 완전 분리되어 있음)
-    const handled = await handleScmAction(action, payload, companyRef, adminDb, uid, company_code);
+    const handled = await handleScmAction(action, payload, companyRef, adminDb, uid, company_code, userData.role);
     if (handled) return handled;
 
     return NextResponse.json({ error: "Unsupported SCM action" }, { status: 400 });
