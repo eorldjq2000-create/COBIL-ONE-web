@@ -3,6 +3,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { FieldValue } from 'firebase-admin/firestore';
 import { readTokenState, writeConsume } from '@/services/tokens/tokenLedger';
+import { qmsDenied } from '@/lib/qms/qmsPermission';
 
 export async function POST(req: NextRequest) {
   try {
@@ -15,6 +16,8 @@ export async function POST(req: NextRequest) {
     if (!user_company_code) {
       return NextResponse.json({ error: '소속 회사 정보가 누락되었습니다.' }, { status: 403 });
     }
+
+    { const d = await qmsDenied(authResult.uid, authResult.userData, 'write'); if (d) return d; }
 
     const body = await req.json().catch(() => ({ count: 1 }));
     const count = Number(body.count || 1);
