@@ -85,4 +85,40 @@ describe('useBillingPaymentActions - handleChargeTokens', () => {
     expect(mocks.requestPayment).not.toHaveBeenCalled()
     expect(mocks.setIsChargingTokens).not.toHaveBeenCalled()
   })
+
+  it('카드 결제 성공(response.code == null) 직후 /api/portone/verify를 호출한다', async () => {
+    const paymentId = 'pay_card_success_1'
+    mocks.apiFetch
+      .mockResolvedValueOnce({
+        ok: true,
+        json: vi.fn().mockResolvedValue({
+          paymentId,
+          amount: 50000,
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: vi.fn().mockResolvedValue({ message: '결제 검증 완료' }),
+      })
+
+    mocks.requestPayment.mockResolvedValue({ code: null })
+
+    const options = {
+      ...defaultOptions,
+      subscriptionTotal: { appliedCredits: 0, finalPrice: 50000, invalid: false },
+      selectedModules: { core: true, scm: true },
+    }
+
+    const { handleSubscribe } = useBillingPaymentActions(options)
+    await handleSubscribe()
+
+    expect(mocks.apiFetch).toHaveBeenCalledTimes(2)
+    expect(mocks.apiFetch.mock.calls[0][0]).toBe('/api/portone/prepare-subscription')
+    expect(mocks.apiFetch.mock.calls[1][0]).toBe('/api/portone/verify')
+    expect(mocks.apiFetch.mock.calls[1][1]).toEqual({
+      method: 'POST',
+      body: JSON.stringify({ paymentId }),
+    })
+    expect(toast.success).toHaveBeenCalledWith('크레딧 차감 후 차액 결제가 완료되었습니다!')
+  })
 })

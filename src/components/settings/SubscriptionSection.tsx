@@ -28,10 +28,7 @@ export default function SubscriptionSection({
     try {
       const res = await apiFetch('/api/portone/cancel', {
         method: 'POST',
-        body: JSON.stringify({ 
-          company_code: appUser.company_code,
-          uid: appUser.uid
-        })
+        body: JSON.stringify({})
       })
       
       const textData = await res.text()
@@ -45,7 +42,13 @@ export default function SubscriptionSection({
       }
 
       if (res.ok) {
-        toast.success("구독이 정상적으로 해지되었습니다. 페이지를 새로고침해주세요.")
+        const endDateStr = appUser?.subscription_end_date
+          ? formatKstDate(appUser.subscription_end_date, 'dots')
+          : ''
+        const template = t(
+          '자동결제가 해지되었습니다. {종료일}까지 이용할 수 있고, 환불은 약관에 따라 고객센터로 문의해 주세요.'
+        )
+        toast.success(template.replace('{종료일}', endDateStr))
       } else {
         toast.error(`해지 실패: ${data?.error || '알 수 없는 오류'}`)
       }

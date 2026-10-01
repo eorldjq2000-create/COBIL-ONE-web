@@ -40,11 +40,7 @@ export function useBillingPaymentActions({
     return window.PortOne.requestPayment({
       storeId: process.env.NEXT_PUBLIC_PORTONE_STORE_ID,
       channelKey: process.env.NEXT_PUBLIC_PORTONE_CHANNEL_KEY,
-      paymentId,
-      orderName,
-      totalAmount,
-      currency: 'CURRENCY_KRW',
-      payMethod: 'CARD',
+      paymentId, orderName, totalAmount, currency: 'CURRENCY_KRW', payMethod: 'CARD',
       customer: {
         customerId: appUser?.uid || 'guest',
         fullName: appUser?.user_name || '고객',
@@ -94,12 +90,7 @@ export function useBillingPaymentActions({
         body: JSON.stringify({ selectedModules }),
       })
 
-      let prepareData: any = null
-      try {
-        prepareData = await prepareResponse.json()
-      } catch {
-        prepareData = null
-      }
+      const prepareData = await prepareResponse.json().catch(() => null)
 
       if (!prepareResponse.ok) {
         toast.error(prepareData?.error || t('결제 중 오류가 발생했습니다.'))
@@ -125,7 +116,24 @@ export function useBillingPaymentActions({
         toast.error(`결제 실패: ${response.message}`)
         return
       }
-      if (response) toast.success(t('크레딧 차감 후 차액 결제가 완료되었습니다!'))
+      if (response && response.code == null) {
+        try {
+          const verifyRes = await apiFetch('/api/portone/verify', {
+            method: 'POST',
+            body: JSON.stringify({ paymentId: prepareData.paymentId }),
+          })
+          if (verifyRes.ok) {
+            toast.success(t('크레딧 차감 후 차액 결제가 완료되었습니다!'))
+            if (typeof window !== 'undefined' && typeof window.location?.reload === 'function') {
+              setTimeout(() => window.location.reload(), 1500)
+            }
+          } else {
+            toast.error(t('결제는 완료됐고 모듈 개통을 확인 중입니다. 잠시 후 새로고침하세요.'))
+          }
+        } catch {
+          toast.error(t('결제는 완료됐고 모듈 개통을 확인 중입니다. 잠시 후 새로고침하세요.'))
+        }
+      }
     } catch (error) {
       console.error(error)
       toast.error(t('결제 중 오류가 발생했습니다.'))
@@ -149,12 +157,7 @@ export function useBillingPaymentActions({
         body: JSON.stringify({ paymentId, tokenAmount: aiTokenAmount, amount: finalPrice }),
       })
 
-      let prepareData: any = null
-      try {
-        prepareData = await prepareResponse.json()
-      } catch {
-        prepareData = null
-      }
+      const prepareData = await prepareResponse.json().catch(() => null)
 
       if (!prepareResponse.ok) {
         toast.error(prepareData?.error || t('결제 중 오류가 발생했습니다.'))

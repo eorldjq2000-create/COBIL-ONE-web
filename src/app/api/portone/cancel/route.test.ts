@@ -10,6 +10,12 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
 vi.mock('@/lib/firebase-admin', () => ({ getAdminDb: mocks.getAdminDb }));
 vi.mock('@/lib/fetchWithTimeout', () => ({ fetchWithTimeout: mocks.fetchWithTimeout }));
+vi.mock('firebase-admin/firestore', () => ({
+  FieldValue: {
+    serverTimestamp: () => 'SERVER_TIMESTAMP',
+    delete: () => 'FIELD_DELETE',
+  },
+}));
 
 import { POST } from './route';
 
@@ -20,21 +26,25 @@ const makeReq = (body: object) =>
   });
 
 describe('POST /api/portone/cancel', () => {
-  let paymentDoc: Record<string, any> | null;
-  let paymentDocExists: boolean;
-  let txUpdates: Record<string, any>[];
-  let directUpdates: Record<string, any>[];
+  let companyDoc: Record<string, any> | null;
+  let companyDocExists: boolean;
+  let companyUpdates: Record<string, any>[];
+  let userUpdates: Record<string, any>[];
 
   beforeEach(() => {
     vi.clearAllMocks();
     process.env.PORTONE_API_SECRET = 'test-secret';
-    paymentDocExists = true;
-    paymentDoc = {
-      company_code: 'COMP_A',
-      amount: 10000,
+    companyDocExists = true;
+    companyDoc = {
+      auto_renew: true,
+      billingKey: 'bkey_123',
+      subscriptionStatus: 'ACTIVE',
+      activeModules: {
+        core: { status: 'ACTIVE', activated_at: '2026-10-01T00:00:00.000Z' },
+      },
     };
-    txUpdates = [];
-    directUpdates = [];
+    companyUpdates = [];
+    userUpdates = [];
 
     mocks.verifyUser.mockResolvedValue({
       uid: 'master-1',
@@ -44,143 +54,143 @@ describe('POST /api/portone/cancel', () => {
 
     mocks.fetchWithTimeout.mockResolvedValue({
       ok: true,
-      json: async () => ({ status: 'CANCELLED' }),
+      status: 200,
+      json: async () => ({ status: 'SCHEDULE_DELETED' }),
     });
 
-    const mockDocRef = {
+    const mockCompanyDocRef = {
+      get: vi.fn(async () => ({
+        exists: companyDocExists,
+        data: () => companyDoc,
+      })),
       update: vi.fn(async (data: any) => {
-        directUpdates.push(data);
-        if (paymentDoc) Object.assign(paymentDoc, data);
+        companyUpdates.push(data);
+        if (companyDoc) Object.assign(companyDoc, data);
       }),
     };
 
-    const mockTx = {
-      get: vi.fn(async () => ({
-        exists: paymentDocExists,
-        data: () => paymentDoc,
-      })),
-      update: vi.fn((_ref: any, data: any) => {
-        txUpdates.push(data);
-        if (paymentDoc) Object.assign(paymentDoc, data);
+    const mockUserDocRef = {
+      update: vi.fn(async (data: any) => {
+        userUpdates.push(data);
       }),
     };
 
     mocks.getAdminDb.mockReturnValue({
       collection: vi.fn((colName: string) => ({
         doc: vi.fn((_id: string) => {
-          if (colName === 'payments') return mockDocRef;
+          if (colName === 'Companies') return mockCompanyDocRef;
+          if (colName === 'Users') return mockUserDocRef;
           return { update: vi.fn() };
         }),
       })),
-      runTransaction: vi.fn(async (cb: any) => cb(mockTx)),
     });
   });
 
-  it('거부(부수효과 0회): staff -> 403, fetch 0회, 결제 문서 쓰기 0회', async () => {
+  it('① master 아님 -> 403 반환 및 쓰기 0회', async () => {
     mocks.verifyUser.mockResolvedValue({
       uid: 'staff-1',
       userData: { company_code: 'COMP_A', role: 'staff' },
       status: 200,
     });
-    const res = await POST(makeReq({ paymentId: 'p-1', amount: 5000 }));
+
+    const res = await POST(makeReq({ reason: '해지 요청' }));
     expect(res.status).toBe(403);
     expect(await res.json()).toEqual({ error: 'MASTER_ONLY' });
     expect(mocks.fetchWithTimeout).not.toHaveBeenCalled();
-    expect(txUpdates).toHaveLength(0);
-    expect(directUpdates).toHaveLength(0);
+    expect(companyUpdates).toHaveLength(0);
+    expect(userUpdates).toHaveLength(0);
   });
 
-  it('거부: 이미 refund_status: PROCESSING -> 409, PortOne 0회', async () => {
-    paymentDoc!.refund_status = 'PROCESSING';
-    const res = await POST(makeReq({ paymentId: 'p-1', amount: 5000 }));
-    expect(res.status).toBe(409);
-    expect(await res.json()).toEqual({ error: 'REFUND_IN_PROGRESS_OR_DONE' });
-    expect(mocks.fetchWithTimeout).not.toHaveBeenCalled();
-    expect(directUpdates).toHaveLength(0);
-  });
-
-  it('거부: 이미 refund_status: REFUNDED -> 409, PortOne 0회', async () => {
-    paymentDoc!.refund_status = 'REFUNDED';
-    const res = await POST(makeReq({ paymentId: 'p-1', amount: 5000 }));
-    expect(res.status).toBe(409);
-    expect(await res.json()).toEqual({ error: 'REFUND_IN_PROGRESS_OR_DONE' });
-    expect(mocks.fetchWithTimeout).not.toHaveBeenCalled();
-    expect(directUpdates).toHaveLength(0);
-  });
-
-  it('정상: master + 상태 없음 -> PortOne 1회, PROCESSING 후 REFUNDED 기록, 200', async () => {
-    const res = await POST(makeReq({ paymentId: 'p-1', amount: 5000, modId: 'scm' }));
+  it('② 정상 -> PortOne DELETE 1회 + auto_renew false, activeModules 변경 없음', async () => {
+    const res = await POST(makeReq({ reason: '서비스 만족하나 비용 절감' }));
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.success).toBe(true);
+    expect(body.ok).toBe(true);
+
     expect(mocks.fetchWithTimeout).toHaveBeenCalledTimes(1);
-    expect(txUpdates).toContainEqual(
+    expect(mocks.fetchWithTimeout).toHaveBeenCalledWith(
+      'https://api.portone.io/payment-schedules',
       expect.objectContaining({
-        refund_status: 'PROCESSING',
-        refund_requested_by: 'master-1',
+        method: 'DELETE',
+        headers: expect.objectContaining({
+          Authorization: 'PortOne test-secret',
+        }),
+        body: JSON.stringify({ billingKey: 'bkey_123' }),
+      }),
+      10000
+    );
+
+    expect(companyUpdates).toHaveLength(1);
+    expect(companyUpdates[0]).toEqual(
+      expect.objectContaining({
+        auto_renew: false,
+        cancel_requested_at: 'SERVER_TIMESTAMP',
+        cancel_reason: '서비스 만족하나 비용 절감',
+        next_payment_id: 'FIELD_DELETE',
       })
     );
-    expect(directUpdates).toContainEqual(
+    expect(companyUpdates[0].activeModules).toBeUndefined();
+
+    expect(userUpdates).toHaveLength(1);
+    expect(userUpdates[0]).toEqual(
       expect.objectContaining({
-        refund_status: 'REFUNDED',
-        refunded_amount: 5000,
+        auto_renew: false,
+        cancel_requested_at: 'SERVER_TIMESTAMP',
+        cancel_reason: '서비스 만족하나 비용 절감',
+        next_payment_id: 'FIELD_DELETE',
       })
     );
+    expect(userUpdates[0].activeModules).toBeUndefined();
   });
 
-  it("변형: 'FAILED' 상태 재시도 -> 허용(PortOne 1회)", async () => {
-    paymentDoc!.refund_status = 'FAILED';
-    const res = await POST(makeReq({ paymentId: 'p-1', amount: 5000 }));
-    expect(res.status).toBe(200);
-    expect(mocks.fetchWithTimeout).toHaveBeenCalledTimes(1);
-    expect(txUpdates).toContainEqual(
-      expect.objectContaining({ refund_status: 'PROCESSING' })
-    );
-    expect(directUpdates).toContainEqual(
-      expect.objectContaining({ refund_status: 'REFUNDED' })
-    );
-  });
-
-  it('변형: PortOne 실패 응답 -> 502, PG 원문 필드 없음, 결제 문서 FAILED', async () => {
+  it('③ PortOne 실패 -> 502 반환 및 DB 변경 0회', async () => {
     mocks.fetchWithTimeout.mockResolvedValue({
       ok: false,
-      status: 400,
-      json: async () => ({ code: 'PG_ERR', message: 'Internal PG secret details' }),
+      status: 500,
+      json: async () => ({ error: 'PortOne internal error' }),
     });
-    const res = await POST(makeReq({ paymentId: 'p-1', amount: 5000 }));
+
+    const res = await POST(makeReq({ reason: '해지 요청' }));
     expect(res.status).toBe(502);
-    const body = await res.json();
-    expect(body).toEqual({ error: 'PAYMENT_CANCEL_FAILED' });
-    expect(body.details).toBeUndefined();
-    expect(body.code).toBeUndefined();
-    expect(body.message).toBeUndefined();
-    expect(directUpdates).toContainEqual(
-      expect.objectContaining({ refund_status: 'FAILED' })
+    expect(await res.json()).toEqual({ error: 'PAYMENT_CANCEL_FAILED' });
+    expect(companyUpdates).toHaveLength(0);
+    expect(userUpdates).toHaveLength(0);
+  });
+
+  it('④ 이미 해지(auto_renew !== true) -> 200 alreadyCancelled 및 외부 호출 0회', async () => {
+    companyDoc!.auto_renew = false;
+
+    const res = await POST(makeReq({ reason: '이미 해지됨' }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, alreadyCancelled: true });
+    expect(mocks.fetchWithTimeout).not.toHaveBeenCalled();
+    expect(companyUpdates).toHaveLength(0);
+    expect(userUpdates).toHaveLength(0);
+  });
+
+  it('⑤ 본문에 amount·modId를 넣어도 무시(쓰기에 반영 0)', async () => {
+    const res = await POST(
+      makeReq({
+        amount: 99999,
+        modId: 'core',
+        paymentId: 'pay_old',
+        reason: '단순 변심',
+      })
     );
-  });
+    expect(res.status).toBe(200);
+    expect(mocks.fetchWithTimeout).toHaveBeenCalledTimes(1);
 
-  it('변형: 정지 계정(verifyUser 403) -> 403, PortOne 0회', async () => {
-    mocks.verifyUser.mockResolvedValue({ status: 403, error: 'ACCOUNT_SUSPENDED' });
-    const res = await POST(makeReq({ paymentId: 'p-1', amount: 5000 }));
-    expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({ error: 'ACCOUNT_SUSPENDED' });
-    expect(mocks.fetchWithTimeout).not.toHaveBeenCalled();
-  });
+    expect(companyUpdates).toHaveLength(1);
+    expect(companyUpdates[0]).not.toHaveProperty('amount');
+    expect(companyUpdates[0]).not.toHaveProperty('refundAmount');
+    expect(companyUpdates[0]).not.toHaveProperty('refunded_amount');
+    expect(companyUpdates[0]).not.toHaveProperty('activeModules.core.status');
+    expect(companyUpdates[0]).not.toHaveProperty('activeModules');
+    expect(companyUpdates[0].cancel_reason).toBe('단순 변심');
 
-  it('기존 검사 회귀: 다른 회사 결제 -> 403 (PortOne 0회)', async () => {
-    paymentDoc!.company_code = 'COMP_OTHER';
-    const res = await POST(makeReq({ paymentId: 'p-1', amount: 5000 }));
-    expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({ error: '이 결제 건에 대한 권한이 없습니다.' });
-    expect(mocks.fetchWithTimeout).not.toHaveBeenCalled();
-  });
-
-  it('기존 검사 회귀: 금액 초과 -> 400 (PortOne 0회)', async () => {
-    const res = await POST(makeReq({ paymentId: 'p-1', amount: 20000 }));
-    expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({
-      error: '취소 요청 금액이 실제 결제 금액을 초과할 수 없습니다.',
-    });
-    expect(mocks.fetchWithTimeout).not.toHaveBeenCalled();
+    expect(userUpdates).toHaveLength(1);
+    expect(userUpdates[0]).not.toHaveProperty('amount');
+    expect(userUpdates[0]).not.toHaveProperty('refundAmount');
+    expect(userUpdates[0]).not.toHaveProperty('refunded_amount');
   });
 });

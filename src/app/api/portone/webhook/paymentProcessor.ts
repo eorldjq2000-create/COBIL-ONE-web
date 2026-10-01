@@ -3,6 +3,8 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { fetchWithTimeout } from '@/lib/fetchWithTimeout';
 import { readTokenState, writeGrant } from '@/services/tokens/tokenLedger';
 import { expiresAtFor } from '@/lib/tokens/tokenPolicy';
+import { buildActiveModules } from '@/lib/billing/activateModules';
+import { toPurchasedModules } from '@/lib/billing/purchasedModules';
 
 export async function processAiTokenPurchase(
   pendingData: any,
@@ -95,40 +97,36 @@ export async function processSubscriptionPayment({
       transaction.update(pRef, { status: 'SUCCESS', verifiedAt: now, verifiedBy: 'webhook' });
     }
 
-    transaction.set(processedPaymentRef, {
-      paymentId,
-      processedAt: now,
-      amount: amountPaid
-    });
+    transaction.set(processedPaymentRef, { paymentId, processedAt: now, amount: amountPaid });
 
-    const companyUpdateData: any = {
-      maxStaff: selectedPlan,
+    const companyUpdateData: Record<string, unknown> = {
       planType: newPlanType,
       subscriptionStatus: 'ACTIVE',
       subscription_end_date: endDate,
       billingCycle: 'MONTHLY',
       auto_renew: true,
-      updated_at: now
+      updated_at: now,
     };
-
-    if (nextPaymentId) {
-      companyUpdateData.next_payment_id = nextPaymentId;
+    if (typeof selectedPlan === 'number') companyUpdateData.maxStaff = selectedPlan;
+    if (!isRenewal && pendingData?.selectedModules) {
+      companyUpdateData.activeModules = buildActiveModules(pendingData.selectedModules, now.toISOString());
     }
-
+    if (nextPaymentId) companyUpdateData.next_payment_id = nextPaymentId;
     transaction.update(cRef, companyUpdateData);
 
-    transaction.update(uRef, {
-      maxStaff: selectedPlan,
+    const userUpdateData: Record<string, unknown> = {
       planType: newPlanType,
       subscriptionStatus: 'ACTIVE',
       subscription_status: 'active',
       subscription_end_date: endDate,
       billingCycle: 'MONTHLY',
       auto_renew: true,
-      updated_at: now
-    });
+      updated_at: now,
+    };
+    if (typeof selectedPlan === 'number') userUpdateData.maxStaff = selectedPlan;
+    transaction.update(uRef, userUpdateData);
 
-    transaction.set(paymentRef, {
+    const paymentRecordData: Record<string, unknown> = {
       payment_id: paymentId,
       order_id: paymentId,
       user_id: uid,
@@ -140,8 +138,12 @@ export async function processSubscriptionPayment({
       provider: 'portone_v2_webhook',
       is_renewal: isRenewal || false,
       portone_data: paymentData,
-      created_at: now
-    });
+      created_at: now,
+    };
+    if (!isRenewal && pendingData?.selectedModules) {
+      paymentRecordData.purchased_modules = toPurchasedModules(pendingData.selectedModules);
+    }
+    transaction.set(paymentRef, paymentRecordData);
   });
 }
 
@@ -165,20 +167,17 @@ export async function scheduleNextRecurringPayment({
   try {
     await fetchWithTimeout(`https://api.portone.io/payments/${nextPaymentId}/schedule`, {
       method: 'POST',
-      headers: {
-        'Authorization': `PortOne ${portoneSecret}`,
-        'Content-Type': 'application/json',
-      },
+      headers: { 'Authorization': `PortOne ${portoneSecret}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         payment: {
           billingKey,
           orderName: `코빌원 ${planType} 월간 정기구독 (자동연장)`,
           amount: { total: amountPaid },
           currency: 'KRW',
-          customer: { id: uid }
+          customer: { id: uid },
         },
-        timeToPay: endDate.toISOString()
-      })
+        timeToPay: endDate.toISOString(),
+      }),
     }, 10000);
   } catch (err) {
     console.error('Failed to schedule next payment in webhook:', err);

@@ -6,6 +6,7 @@ import { checkRateLimit } from '@/lib/rateLimit';
 import { verifyUser } from '@/lib/api-auth';
 import { kstEndOfDayAfter } from '@/lib/kst';
 import { toPurchasedModules } from '@/lib/billing/purchasedModules';
+import { buildActiveModules } from '@/lib/billing/activateModules';
 
 export async function POST(request: NextRequest) {
   try {
@@ -115,14 +116,7 @@ export async function POST(request: NextRequest) {
     const now = new Date();
     const endDate = kstEndOfDayAfter(now, { months: 1 });
 
-    const activeModulesData: Record<string, any> = {};
-    if (selectedModules) {
-      Object.keys(selectedModules).forEach(modId => {
-        if (selectedModules[modId]) {
-          activeModulesData[modId] = { status: 'ACTIVE', activated_at: now.toISOString() };
-        }
-      });
-    }
+    const activeModulesData = buildActiveModules(selectedModules, now.toISOString());
 
     // 4. Firestore 상태 업데이트 (트랜잭션)
     await getAdminDb().runTransaction(async (transaction: FirebaseFirestore.Transaction) => {
