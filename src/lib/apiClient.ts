@@ -9,9 +9,14 @@ export function _resetMfaRedirectingForTest() {
 /**
  * Pure API fetch client with automatic Bearer token injection and 401 interceptor
  */
-export async function apiFetch(url: string, options: RequestInit = {}): Promise<Response> {
-  let token: string | null = null;
-  if (auth?.currentUser) {
+export async function apiFetch(
+  url: string,
+  options: RequestInit = {},
+  isEmailRetry = false,
+  forcedToken?: string
+): Promise<Response> {
+  let token: string | null = forcedToken || null;
+  if (!token && auth?.currentUser) {
     try {
       token = await auth.currentUser.getIdToken();
     } catch (e) {
@@ -53,6 +58,22 @@ export async function apiFetch(url: string, options: RequestInit = {}): Promise<
     headers,
     credentials: 'include',
   });
+
+  if (response.status === 403 && !isEmailRetry && auth?.currentUser) {
+    try {
+      const cloned = response.clone();
+      const data = await cloned.json();
+      if (data?.error === 'EMAIL_NOT_VERIFIED') {
+        await auth.currentUser.reload();
+        const freshToken = await auth.currentUser.getIdToken(true);
+        if (auth.currentUser.emailVerified === true) {
+          return apiFetch(url, options, true, freshToken);
+        }
+      }
+    } catch {
+      // ignore json parse error or token reload error
+    }
+  }
 
   if (response.status === 401) {
     console.warn('[ApiClient] Received 401 Unauthorized for URL:', url);

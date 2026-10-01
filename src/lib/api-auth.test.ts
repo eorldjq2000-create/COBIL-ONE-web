@@ -45,7 +45,7 @@ describe('verifyUser', () => {
   });
 
   it('loads the authoritative user document after a valid bearer token', async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user-1' });
+    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user-1', email_verified: true });
     const userData = { company_code: 'company-a', role: 'staff', is_approved: true };
     installUserDocument(userData);
 
@@ -56,7 +56,7 @@ describe('verifyUser', () => {
 
   it('falls back to a verified session cookie when bearer-token verification fails', async () => {
     mocks.verifyFirebaseIdToken.mockRejectedValue(new Error('expired token'));
-    mocks.verifySessionCookie.mockResolvedValue({ uid: 'user-2' });
+    mocks.verifySessionCookie.mockResolvedValue({ uid: 'user-2', email_verified: true });
     const userData = { company_code: 'company-b', role: 'admin', is_approved: true };
     installUserDocument(userData);
 
@@ -68,7 +68,7 @@ describe('verifyUser', () => {
   });
 
   it('returns 404 instead of trusting a token whose user document no longer exists', async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'deleted-user' });
+    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'deleted-user', email_verified: true });
     installUserDocument(undefined);
     const result = await verifyUser(authReq('Bearer id-token'));
     expect(result).toMatchObject({ status: 404, error: 'User not found' });
@@ -106,21 +106,21 @@ describe('verifyUser', () => {
   });
 
   it('returns 403 ACCOUNT_BLOCKED for blocked users with a valid Bearer token', async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user-blocked' });
+    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user-blocked', email_verified: true });
     installUserDocument({ company_code: 'company-a', role: 'staff', is_approved: true, is_blocked: true });
     const result = await verifyUser(authReq('Bearer id-token'));
     expect(result).toEqual({ error: 'ACCOUNT_BLOCKED', status: 403 });
   });
 
   it('returns 403 APPROVAL_PENDING for staff with is_approved === false', async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user-pending' });
+    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user-pending', email_verified: true });
     installUserDocument({ company_code: 'company-a', role: 'staff', is_approved: false });
     const result = await verifyUser(authReq('Bearer id-token'));
     expect(result).toEqual({ error: 'APPROVAL_PENDING', status: 403 });
   });
 
   it('returns 200 for normal staff user with is_approved === true', async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user-normal' });
+    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'user-normal', email_verified: true });
     const userData = { company_code: 'company-a', role: 'staff', is_approved: true };
     installUserDocument(userData);
     const result = await verifyUser(authReq('Bearer id-token'));
@@ -136,21 +136,21 @@ describe('verifyIdentity', () => {
   });
 
   it('returns 200 when user document does not exist (pre-registration / join flow)', async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'new-user' });
+    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'new-user', email_verified: true });
     installUserDocument(undefined);
     const result = await verifyIdentity(authReq('Bearer id-token'));
     expect(result).toEqual({ uid: 'new-user', status: 200 });
   });
 
   it('returns 403 ACCOUNT_BLOCKED for blocked users', async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'blocked-id' });
+    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'blocked-id', email_verified: true });
     installUserDocument({ company_code: 'company-a', role: 'staff', is_blocked: true });
     const result = await verifyIdentity(authReq('Bearer id-token'));
     expect(result).toEqual({ error: 'ACCOUNT_BLOCKED', status: 403 });
   });
 
   it('returns 200 for user with pending approval (is_approved === false allowed)', async () => {
-    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'pending-id' });
+    mocks.verifyFirebaseIdToken.mockResolvedValue({ uid: 'pending-id', email_verified: true });
     const userData = { company_code: 'company-a', role: 'staff', is_approved: false };
     installUserDocument(userData);
     const result = await verifyIdentity(authReq('Bearer id-token'));

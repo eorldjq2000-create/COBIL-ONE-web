@@ -83,6 +83,7 @@ export default function VerifyEmailContent() {
       await auth.currentUser.reload();
       
       if (auth.currentUser.emailVerified) {
+        await auth.currentUser.getIdToken(true);
         toast.success("이메일 인증이 완료되었습니다! 환영합니다.");
         router.push("/");
       } else {

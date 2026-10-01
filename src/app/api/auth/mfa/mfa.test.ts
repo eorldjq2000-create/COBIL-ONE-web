@@ -589,7 +589,7 @@ describe('Custom TOTP MFA API Routes (100% Free)', () => {
       expect(mockDocRef.update).not.toHaveBeenCalled();
     });
 
-    it('지점장 계정은 해제가 200 성공해야 한다', async () => {
+    it('지점장 계정은 OTP 필수라 해제가 거부되어야 한다', async () => {
       mockUserDoc.data.mockReturnValue({
         rank: '지점장',
         role: 'staff',
@@ -605,17 +605,9 @@ describe('Custom TOTP MFA API Routes (100% Free)', () => {
       const res = await unenrollPost(req);
       const data = await res.json();
 
-      expect(res.status).toBe(200);
-      expect(data.success).toBe(true);
-      expect(mockDocRef.update).toHaveBeenCalledWith({
-        mfa_enabled: false,
-        mfa_secret: null,
-        mfa_enrolled_at: null,
-      });
-      expect(mockSecurityDocRef.set).toHaveBeenCalledWith(
-        { mfa_backup_code_hashes: [] },
-        { merge: true }
-      );
+      expect(res.status).toBe(403);
+      expect(data.success).toBe(false);
+      expect(mockDocRef.update).not.toHaveBeenCalled();
     });
 
     it('code 없이 해제 요청 시 400 에러여야 한다', async () => {
