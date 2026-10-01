@@ -68,7 +68,7 @@ describe('toPurchasedModules', () => {
     ]);
   });
 
-  it('has exactly the 7 expected module IDs', () => {
+  it('has exactly the 8 expected module IDs', () => {
     expect([...ALLOWED_MODULE_IDS]).toEqual([
       'core',
       'scm',
@@ -77,6 +77,7 @@ describe('toPurchasedModules', () => {
       'finance',
       'hr',
       'approval',
+      'qms',
     ]);
   });
 });
