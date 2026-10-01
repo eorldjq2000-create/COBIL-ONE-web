@@ -26,7 +26,10 @@ describe('POST /api/portone/prepare-subscription', () => {
     mockUpdate = vi.fn().mockResolvedValue(undefined);
     mocks.verifyUser.mockResolvedValue({ uid: 'user_master_123', userData: { company_code: 'AUTH_COMPANY', role: 'master' } });
     mockPricingGet = vi.fn().mockResolvedValue({ exists: true, data: () => ({ priceCore: 10000, discountCore: 0, priceScm: 20000, discountScm: 0 }) });
-    mockCompanyGet = vi.fn().mockResolvedValue({ exists: true, data: () => ({ serviceCredits: 0 }) });
+    mockCompanyGet = vi.fn().mockResolvedValue({
+      exists: true,
+      data: () => ({ serviceCredits: 0, activeModules: { scm: { status: 'ACTIVE' } } }),
+    });
 
     mocks.getAdminDb.mockReturnValue({
       collection: (col: string) => ({

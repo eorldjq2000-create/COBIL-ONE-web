@@ -4,15 +4,9 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { apiError } from '@/lib/apiErrorResponse';
 
-export const ALLOWED_MODULE_IDS = [
-  'core',
-  'scm',
-  'production',
-  'sales',
-  'finance',
-  'hr',
-  'approval',
-] as const;
+import { MODULE_IDS } from '@/lib/subscription/moduleCatalog';
+
+export const ALLOWED_MODULE_IDS = MODULE_IDS;
 
 export async function POST(req: NextRequest) {
   try {

@@ -5,19 +5,9 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { apiError } from '@/lib/apiErrorResponse';
 import crypto from 'crypto';
 import { computeSubscriptionTotal } from '@/lib/billing/subscriptionPricing';
+import { MODULE_CATALOG, MODULE_IDS, isPurchasable } from '@/lib/subscription/moduleCatalog';
 
-// billing/page.tsx 및 pay-with-credits의 MODULES 상수와 동일한 매핑
-const MODULE_DEFAULTS: Record<string, { price: number; priceKey: string; discountKey: string; required?: boolean }> = {
-  core:       { price: 10000, priceKey: 'priceCore',       discountKey: 'discountCore',       required: true },
-  scm:        { price: 20000, priceKey: 'priceScm',        discountKey: 'discountScm' },
-  production: { price: 25000, priceKey: 'priceProduction', discountKey: 'discountProduction' },
-  sales:      { price: 20000, priceKey: 'priceSales',      discountKey: 'discountSales' },
-  finance:    { price: 30000, priceKey: 'priceFinance',    discountKey: 'discountFinance' },
-  hr:         { price: 20000, priceKey: 'priceHr',         discountKey: 'discountHr' },
-  approval:   { price: 15000, priceKey: 'priceApproval',   discountKey: 'discountApproval' },
-};
-
-const ALLOWED = new Set(Object.keys(MODULE_DEFAULTS));
+const ALLOWED = new Set<string>(MODULE_IDS);
 
 export async function POST(request: NextRequest) {
   try {
@@ -71,14 +61,20 @@ export async function POST(request: NextRequest) {
     const pricingConfig = pricingDocSnap.exists ? (pricingDocSnap.data() as Record<string, any>) : {};
     const companyData = companySnap.exists ? (companySnap.data() || {}) : {};
 
+    for (const modId of selectedModuleIds) {
+      if (!isPurchasable(modId, companyData.activeModules)) {
+        return NextResponse.json({ error: 'MODULE_NOT_FOR_SALE', module: modId }, { status: 400 });
+      }
+    }
+
     const rawCredits = companyData.serviceCredits ?? 0;
 
-    const modules = Object.entries(MODULE_DEFAULTS).map(([id, def]) => {
+    const modules = MODULE_CATALOG.map((def) => {
       const unitPrice = (pricingConfig[def.priceKey] ?? def.price) * (1 - (pricingConfig[def.discountKey] ?? 0) / 100);
       return {
-        id,
+        id: def.id,
         price: unitPrice,
-        required: def.required,
+        required: false,
       };
     });
 

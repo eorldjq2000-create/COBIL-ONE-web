@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { doc, onSnapshot } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
+import { isPurchasable } from '@/lib/subscription/moduleCatalog'
 import {
   AiPricingConfig,
   BillingModule,
@@ -10,9 +11,9 @@ import {
 } from './billingData'
 
 export function useBillingPricing(appUser: any, isAutoScrapingReady: boolean) {
-  const [modules, setModules] = useState<BillingModule[]>(DEFAULT_MODULES)
+  const [configuredModules, setConfiguredModules] = useState<BillingModule[]>(DEFAULT_MODULES)
   const [aiPricingConfig, setAiPricingConfig] = useState<AiPricingConfig>(DEFAULT_AI_PRICING_CONFIG)
-  const [selectedModules, setSelectedModules] = useState<Record<string, boolean>>({ core: true })
+  const [selectedModules, setSelectedModules] = useState<Record<string, boolean>>({})
   const serviceCredits = appUser?.serviceCredits ?? 0
   const trialDaysLeft = useMemo(() => {
     if (!appUser?.subscription_end_date) return 14
@@ -26,7 +27,7 @@ export function useBillingPricing(appUser: any, isAutoScrapingReady: boolean) {
   useEffect(() => onSnapshot(doc(db, 'SystemConfig', 'Pricing'), snapshot => {
     if (!snapshot.exists()) return
     const pricing = snapshot.data()
-    setModules(getConfiguredModules(pricing, isAutoScrapingReady))
+    setConfiguredModules(getConfiguredModules(pricing, isAutoScrapingReady))
     setAiPricingConfig({
       pricePerToken: pricing.pricePerToken ?? 1.5,
       discountToken1k: pricing.discountToken1k ?? 10,
@@ -35,17 +36,20 @@ export function useBillingPricing(appUser: any, isAutoScrapingReady: boolean) {
     })
   }), [isAutoScrapingReady])
 
+  const modules = useMemo(() => {
+    return configuredModules.filter(m => isPurchasable(m.id, appUser?.activeModules))
+  }, [configuredModules, appUser?.activeModules])
+
   useEffect(() => {
     if (!appUser?.activeModules) return
-    const currentSelection: Record<string, boolean> = { core: true }
+    const currentSelection: Record<string, boolean> = {}
     Object.entries(appUser.activeModules).forEach(([moduleId, moduleState]: [string, any]) => {
-      if (moduleState.status === 'ACTIVE') currentSelection[moduleId] = true
+      if (moduleState?.status === 'ACTIVE') currentSelection[moduleId] = true
     })
     setSelectedModules(currentSelection)
   }, [appUser])
 
   const toggleModule = (moduleId: string) => {
-    if (moduleId === 'core') return
     setSelectedModules(previous => ({ ...previous, [moduleId]: !previous[moduleId] }))
   }
 

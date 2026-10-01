@@ -1,14 +1,8 @@
-export const ALLOWED_MODULE_IDS = [
-  'core',
-  'scm',
-  'production',
-  'sales',
-  'finance',
-  'hr',
-  'approval',
-] as const;
+import { MODULE_IDS, ModuleId } from '@/lib/subscription/moduleCatalog';
 
-export type AllowedModuleId = (typeof ALLOWED_MODULE_IDS)[number];
+export const ALLOWED_MODULE_IDS = MODULE_IDS;
+
+export type AllowedModuleId = ModuleId;
 
 const ALLOWED_SET = new Set<string>(ALLOWED_MODULE_IDS);
 

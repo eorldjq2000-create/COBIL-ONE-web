@@ -16,7 +16,9 @@ describe('POST /api/portone/pay-with-credits', () => {
   const setCreditsMock = (comp: number, user = 0, extra: Record<string, any> = {}) => {
     mockTx.get.mockImplementation(async (ref: any) => ({
       exists: ref.path?.includes('SystemConfig') ? Object.keys(extra).length > 0 : false,
-      data: () => ref.path?.includes('Companies') ? { serviceCredits: comp } : ref.path?.includes('Users') ? { serviceCredits: user } : extra,
+      data: () => ref.path?.includes('Companies')
+        ? { serviceCredits: comp, activeModules: { scm: { status: 'ACTIVE' } } }
+        : ref.path?.includes('Users') ? { serviceCredits: user } : extra,
     }));
   };
 
@@ -75,10 +77,8 @@ describe('POST /api/portone/pay-with-credits', () => {
     const res1 = await postReq(payload);
     expect(res1.status).toBe(200);
     expect(runTransactionMock).toHaveBeenCalledTimes(1);
-
     mockTx.set.mockClear();
     runTransactionMock.mockClear();
-
     const res2 = await postReq(payload);
     expect(res2.status).toBe(200);
     expect((await res2.json()).message).toBe('Already processed');
@@ -151,7 +151,6 @@ describe('POST /api/portone/pay-with-credits', () => {
     const res1 = await postReq(payload);
     expect(res1.status).toBe(400);
     expect(mockLockDelete).toHaveBeenCalledTimes(1);
-
     const res2 = await postReq(payload);
     expect(res2.status).toBe(400);
     expect((await res2.json()).error).toContain('부족합니다');

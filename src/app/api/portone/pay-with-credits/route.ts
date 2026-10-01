@@ -4,29 +4,18 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyUser } from '@/lib/api-auth';
 import { computeSubscriptionTotal, normalizeCredits } from '@/lib/billing/subscriptionPricing';
 import { toPurchasedModules } from '@/lib/billing/purchasedModules';
+import { MODULE_CATALOG, MODULE_IDS, isPurchasable } from '@/lib/subscription/moduleCatalog';
 
 const formatCurrency = (val: any) => Number(val || 0).toLocaleString();
 
-class InsufficientCreditsError extends Error {
-  name = 'InsufficientCreditsError';
+class InsufficientCreditsError extends Error { name = 'InsufficientCreditsError'; }
+class InvalidSubscriptionError extends Error { name = 'InvalidSubscriptionError'; }
+class ModuleNotForSaleError extends Error {
+  name = 'ModuleNotForSaleError';
+  constructor(public moduleId: string) { super(`MODULE_NOT_FOR_SALE: ${moduleId}`); }
 }
 
-class InvalidSubscriptionError extends Error {
-  name = 'InvalidSubscriptionError';
-}
-
-// billing/page.tsx의 MODULES 상수와 동일한 매핑
-const MODULE_DEFAULTS: Record<string, { price: number; priceKey: string; discountKey: string; required?: boolean }> = {
-  core:       { price: 10000, priceKey: 'priceCore',       discountKey: 'discountCore',       required: true },
-  scm:        { price: 20000, priceKey: 'priceScm',        discountKey: 'discountScm' },
-  production: { price: 25000, priceKey: 'priceProduction', discountKey: 'discountProduction' },
-  sales:      { price: 20000, priceKey: 'priceSales',      discountKey: 'discountSales' },
-  finance:    { price: 30000, priceKey: 'priceFinance',    discountKey: 'discountFinance' },
-  hr:         { price: 20000, priceKey: 'priceHr',         discountKey: 'discountHr' },
-  approval:   { price: 15000, priceKey: 'priceApproval',   discountKey: 'discountApproval' },
-};
-
-const ALLOWED = new Set(Object.keys(MODULE_DEFAULTS));
+const ALLOWED = new Set<string>(MODULE_IDS);
 
 export async function POST(request: NextRequest) {
   try {
@@ -58,9 +47,7 @@ export async function POST(request: NextRequest) {
         action: 'portone_pay_with_credits',
       });
     } catch (err: any) {
-      if (err.code === 6) { // ALREADY_EXISTS
-        return NextResponse.json({ message: 'Already processed' }, { status: 200 });
-      }
+      if (err.code === 6) return NextResponse.json({ message: 'Already processed' }, { status: 200 });
       throw err;
     }
 
@@ -76,14 +63,20 @@ export async function POST(request: NextRequest) {
         const pricingDocSnap = await tx.get(pricingRef);
 
         const companyData = companySnap.data() || {};
+
+        for (const modId of Object.keys(selectedModules || {})) {
+          if (ALLOWED.has(modId) && selectedModules[modId] && !isPurchasable(modId, companyData.activeModules)) {
+            throw new ModuleNotForSaleError(modId);
+          }
+        }
+
         const rawCredits = companyData.serviceCredits ?? 0;
         const credits = normalizeCredits(rawCredits);
-
         const pricingConfig = pricingDocSnap.exists ? (pricingDocSnap.data() as Record<string, any>) : {};
 
-        const modules = Object.entries(MODULE_DEFAULTS).map(([id, def]) => {
+        const modules = MODULE_CATALOG.map((def) => {
           const unitPrice = (pricingConfig[def.priceKey] ?? def.price) * (1 - (pricingConfig[def.discountKey] ?? 0) / 100);
-          return { id, price: unitPrice, required: def.required };
+          return { id: def.id, price: unitPrice, required: false };
         });
 
         let totalResult;
@@ -96,7 +89,6 @@ export async function POST(request: NextRequest) {
         if (totalResult.invalidModules.length > 0) {
           throw new InvalidSubscriptionError(`Unknown module: ${totalResult.invalidModules[0]}`);
         }
-
         if (totalResult.invalid) {
           throw new InvalidSubscriptionError(totalResult.invalidReason || 'Invalid subscription request');
         }
@@ -120,31 +112,24 @@ export async function POST(request: NextRequest) {
         const activeModulesData: Record<string, any> = {};
         if (selectedModules) {
           Object.keys(selectedModules).forEach(modId => {
-            if (selectedModules[modId]) {
-              activeModulesData[modId] = { status: 'ACTIVE', activated_at: now };
-            }
+            if (selectedModules[modId]) activeModulesData[modId] = { status: 'ACTIVE', activated_at: now };
           });
         }
 
-        tx.set(companyRef, {
+        const subPlanData = {
           serviceCredits: remainingCredits,
           activeModules: activeModulesData,
           planType: 'CUSTOM_MODULES',
           updated_at: now,
-        }, { merge: true });
-
-        tx.set(userRef, {
-          serviceCredits: remainingCredits,
-          activeModules: activeModulesData,
-          planType: 'CUSTOM_MODULES',
-          updated_at: now,
-        }, { merge: true });
+        };
+        tx.set(companyRef, subPlanData, { merge: true });
+        tx.set(userRef, subPlanData, { merge: true });
 
         const paymentHistoryRef = adminDb.collection('PaymentHistory').doc();
         tx.set(paymentHistoryRef, {
           uid,
           user_id: uid,
-          company_code: company_code,
+          company_code,
           amount: amountToDeduct,
           payMethod: 'SERVICE_CREDITS',
           description: 'SLA 보유 크레딧 100% 전액 차감 모듈 구독',
@@ -159,7 +144,7 @@ export async function POST(request: NextRequest) {
           paymentId: creditPaymentId,
           uid,
           user_id: uid,
-          company_code: company_code,
+          company_code,
           amount: amountToDeduct,
           purchased_modules: toPurchasedModules(selectedModules),
           provider: 'credits',
@@ -180,13 +165,13 @@ export async function POST(request: NextRequest) {
         remainingCredits: txResult.remainingCredits,
       });
     } catch (error: any) {
-      if (error instanceof InsufficientCreditsError) {
+      if (error instanceof InsufficientCreditsError || error instanceof InvalidSubscriptionError) {
         await lockRef.delete();
         return NextResponse.json({ error: error.message }, { status: 400 });
       }
-      if (error instanceof InvalidSubscriptionError) {
+      if (error instanceof ModuleNotForSaleError) {
         await lockRef.delete();
-        return NextResponse.json({ error: error.message }, { status: 400 });
+        return NextResponse.json({ error: 'MODULE_NOT_FOR_SALE', module: error.moduleId }, { status: 400 });
       }
       // 커밋 여부를 모르는 오류(예: 커밋 뒤 DEADLINE_EXCEEDED)에서는 락을 남긴다 — 지우면 같은 키 재요청이 이중 차감될 수 있다(fail-closed).
       return apiError(error);
