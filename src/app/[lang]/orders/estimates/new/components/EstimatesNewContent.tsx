@@ -153,7 +153,7 @@ export default function EstimatesNewContent() {
           <ArrowLeft className="w-5 h-5 text-slate-600 dark:text-slate-400" />
         </button>
         <h2 className="text-2xl font-bold text-slate-800 dark:text-white">
-          {t("신규 견적서 작성")}
+          {t("공급업체 견적 등록")}
         </h2>
       </div>
 

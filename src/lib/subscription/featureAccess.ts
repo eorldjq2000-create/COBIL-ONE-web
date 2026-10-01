@@ -16,7 +16,7 @@ export const MENU_ITEM_FEATURE: Record<string, FeatureKey> = {
   'scm.quotations': 'salesDocs',
   'scm.sales-orders': 'salesDocs',
   'scm.shipments': 'salesDocs',
-  'scm.estimates': 'salesDocs',
+  'scm.estimates': 'purchase',
   'scm.trade': 'trade',
   'scm.quality-claims': 'qualityClaims',
 };

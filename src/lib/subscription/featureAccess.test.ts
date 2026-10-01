@@ -28,7 +28,7 @@ describe('featureAccess', () => {
     expect(MENU_ITEM_FEATURE['scm.quotations']).toBe('salesDocs');
     expect(MENU_ITEM_FEATURE['scm.sales-orders']).toBe('salesDocs');
     expect(MENU_ITEM_FEATURE['scm.shipments']).toBe('salesDocs');
-    expect(MENU_ITEM_FEATURE['scm.estimates']).toBe('salesDocs');
+    expect(MENU_ITEM_FEATURE['scm.estimates']).toBe('purchase');
     expect(MENU_ITEM_FEATURE['scm.trade']).toBe('trade');
     expect(MENU_ITEM_FEATURE['scm.quality-claims']).toBe('qualityClaims');
   });

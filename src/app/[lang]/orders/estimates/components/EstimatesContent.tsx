@@ -77,7 +77,7 @@ export default function EstimatesContent() {
       });
 
       if (res.ok) {
-        toast.success("견적서 승인 및 수주 변환이 완료되었습니다.");
+        toast.success(t('견적 승인 및 발주서 생성이 완료되었습니다.'));
         setSelectedEstimate(null);
       } else {
         const data = await res.json();
@@ -91,9 +91,9 @@ export default function EstimatesContent() {
   return (
     <div className="p-8 max-w-6xl mx-auto space-y-6">
       <div>
-        <h2 className="text-2xl font-bold text-slate-800 dark:text-white">{t('수신 견적서 함')}</h2>
+        <h2 className="text-2xl font-bold text-slate-800 dark:text-white">{t('공급업체 견적')}</h2>
         <p className="text-sm text-slate-400 mt-1">
-          {t('거래 본부로부터 수신한 단가 견적을 검토하고 승인하여 수주로 전환합니다.')}
+          {t('공급업체에게 받은 단가 견적을 검토하고 승인하면 발주서가 만들어집니다.')}
         </p>
       </div>
 

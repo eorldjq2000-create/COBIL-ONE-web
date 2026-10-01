@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { db } from "@/lib/firebase";
-import { collection, query, where, getDocs, getDoc, doc, onSnapshot, orderBy, limit, startAfter } from "firebase/firestore";
+import { collection, query, getDocs, getDoc, doc, onSnapshot, orderBy, limit, startAfter } from "firebase/firestore";
 import { toast } from "sonner";
 import { useApiClient } from "@/lib/apiClient";
 import { Client, Estimate, SalesOrder, OrderItem, mapSalesOrderDoc } from "./sales-orders/salesOrderTypes";
@@ -13,7 +13,6 @@ export function useSalesOrders() {
   const apiFetch = useApiClient();
   const [salesOrders, setSalesOrders] = useState<SalesOrder[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
-  const [estimates, setEstimates] = useState<Estimate[]>([]);
   const [loading, setLoading] = useState(true);
   
   const [lastVisible, setLastVisible] = useState<any>(null);
@@ -39,28 +38,18 @@ export function useSalesOrders() {
       setLoading(false);
     });
 
-    fetchClientsAndEstimates();
+    fetchClients();
 
     return () => unsubOrders();
   }, [appUser?.company_code]);
 
-  const fetchClientsAndEstimates = async () => {
+  const fetchClients = async () => {
     if (!appUser?.company_code) return;
     const company_code = appUser.company_code;
     try {
       const clientsQ = query(collection(db, "Companies", company_code, "Clients"), limit(100));
       const clientsSnap = await getDocs(clientsQ);
       setClients(clientsSnap.docs.map(d => ({ id: d.id, client_name: d.data().client_name || "이름 없음" })));
-
-      const estQ = query(collection(db, "Companies", company_code, "Estimates"), where("status", "==", "ACCEPTED"), limit(100));
-      const estSnap = await getDocs(estQ);
-      setEstimates(estSnap.docs.map(d => ({
-        id: d.id,
-        estimate_number: d.data().estimate_number || "",
-        client_id: d.data().client_id || "",
-        client_name: d.data().client_name || "",
-        total_amount: d.data().total_amount || 0
-      })));
     } catch (err) {
       console.error(err);
     }
@@ -68,7 +57,6 @@ export function useSalesOrders() {
 
   const createOrder = async (
     clientId: string,
-    estimateId: string,
     deliveryDate: string,
     memo: string,
     items: Array<OrderItem & { item_id?: string | null }>
@@ -182,7 +170,6 @@ export function useSalesOrders() {
   return {
     salesOrders,
     clients,
-    estimates,
     loading,
     hasMore,
     isLoadingMore,

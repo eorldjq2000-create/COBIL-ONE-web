@@ -112,11 +112,11 @@ export function EstimateDetailModal({
               className="flex-1 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold flex items-center justify-center space-x-1.5 shadow-md shadow-indigo-600/15 transition-colors"
             >
               <Check className="w-5 h-5" />
-              <span>{t('수주 승인')}</span>
+              <span>{t('승인(발주서 생성)')}</span>
             </button>
           ) : (
             <div className="flex-1 text-center py-3 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold text-sm rounded-xl border border-emerald-100 dark:border-emerald-500/20">
-              {t('수주 승인 완료')}
+              {t('승인 완료')}
             </div>
           )}
         </div>

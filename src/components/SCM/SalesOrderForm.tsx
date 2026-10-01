@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useState, useEffect } from "react"
-import { Client, Estimate, OrderItem } from "@/hooks/useSalesOrders"
+import { Client, OrderItem } from "@/hooks/useSalesOrders"
 import { db } from "@/lib/firebase"
-import { collection, collectionGroup, getDocs, limit, query, where } from "firebase/firestore"
+import { collectionGroup, getDocs, limit, query, where } from "firebase/firestore"
 import { useAuth } from "@/contexts/AuthContext"
 import { toast } from "sonner"
 import { Trash2, X } from "lucide-react"
@@ -24,16 +24,14 @@ interface MasterItem {
 
 interface SalesOrderFormProps {
   clients: Client[];
-  estimates: Estimate[];
-  onCreate: (c: string, e: string, d: string, m: string, items: FormOrderItem[]) => Promise<boolean>;
+  onCreate: (c: string, d: string, m: string, items: FormOrderItem[]) => Promise<boolean>;
   onClose: () => void;
 }
 
-export default function SalesOrderForm({ clients, estimates, onCreate, onClose }: SalesOrderFormProps) {
+export default function SalesOrderForm({ clients, onCreate, onClose }: SalesOrderFormProps) {
   const { t, formatCurrency } = useLanguage();
   const { appUser } = useAuth();
   const [selectedClientId, setSelectedClientId] = useState("");
-  const [selectedEstimateId, setSelectedEstimateId] = useState("NONE");
   const [deliveryDate, setDeliveryDate] = useState("");
   const [memo, setMemo] = useState("");
   const [masterItems, setMasterItems] = useState<MasterItem[]>([]);
@@ -56,26 +54,6 @@ export default function SalesOrderForm({ clients, estimates, onCreate, onClose }
     };
     fetchMasterItems();
   }, [appUser?.company_code]);
-
-  const handleEstimateChange = async (estId: string) => {
-    setSelectedEstimateId(estId);
-    if (estId === "NONE") return;
-    const est = estimates.find(e => e.id === estId);
-    if (est && appUser?.company_code) {
-      setSelectedClientId(est.client_id);
-      try {
-        const itemsSnap = await getDocs(collection(db, "Companies", appUser.company_code, "Estimates", est.id, "Items"));
-        setItems(itemsSnap.docs.map(d => ({
-          item_id: d.data().item_id ?? null,
-          item_name: d.data().item_name || "",
-          qty: d.data().qty ?? 1,
-          unit_price: d.data().estimated_price ?? 0
-        })));
-      } catch (err) {
-        toast.error("견적서 세부 품목을 로드하지 못했습니다.");
-      }
-    }
-  };
 
   const handleSelectMasterItem = (idx: number, masterItemId: string) => {
     if (!masterItemId) return;
@@ -105,7 +83,7 @@ export default function SalesOrderForm({ clients, estimates, onCreate, onClose }
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
-    const success = await onCreate(selectedClientId, selectedEstimateId, deliveryDate, memo, items);
+    const success = await onCreate(selectedClientId, deliveryDate, memo, items);
     setSubmitting(false);
     if (success) onClose();
   };
@@ -119,14 +97,7 @@ export default function SalesOrderForm({ clients, estimates, onCreate, onClose }
         <button type="button" onClick={onClose} aria-label={t('닫기')} className="p-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-full transition-colors"><X className="w-5 h-5" /></button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div>
-          <label htmlFor="salesorderform-select-1" className="block text-xs font-semibold text-neutral-500 mb-1">{t('연계할 견적서 선택')}</label>
-          <select id="salesorderform-select-1" value={selectedEstimateId} disabled={submitting} onChange={e => handleEstimateChange(e.target.value)} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm">
-            <option value="NONE">{t('선택 안 함 (직접 입력)')}</option>
-            {estimates.map(e => <option key={e.id} value={e.id}>{e.estimate_number} ({e.client_name})</option>)}
-          </select>
-        </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <label htmlFor="salesorderform-select-2" className="block text-xs font-semibold text-neutral-500 mb-1">{t('고객 거래처')}</label>
           <select id="salesorderform-select-2" required value={selectedClientId} disabled={submitting} onChange={e => setSelectedClientId(e.target.value)} className="w-full p-3 rounded-xl border border-neutral-200 dark:border-neutral-800 bg-transparent text-sm">

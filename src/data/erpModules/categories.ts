@@ -50,8 +50,7 @@ export const RAW_CATEGORIES: RawCategory[] = [
   ['cat-sales-purchase', 'cat.sales_purchase', '영업·구매', ShoppingCart, [
     ['sales', 'catgroup.sales', '영업', [
       ['sales', 'dashboard'],
-      ['MERGE', 'estimates', '/orders/estimates', 'catitem.quotes', [['sales', 'quotes'], ['scm', 'estimates']]],
-      ['scm', 'quotations', 'catitem.quotations_legacy'],
+      ['MERGE', 'quotations', '/orders/quotations', 'catitem.quotes', [['sales', 'quotes'], ['scm', 'quotations']]],
       ['sales', 'orders'],
       ['scm', 'sales-orders', 'catitem.sales_orders_scm'],
       ['sales', 'approvals'],
@@ -62,6 +61,7 @@ export const RAW_CATEGORIES: RawCategory[] = [
       ['sales', 'portal']
     ]],
     ['purchase', 'catgroup.purchase', '구매', [
+      ['scm', 'estimates', 'catitem.supplier_quotes'],
       ['scm', 'purchase-orders'],
       ['scm', 'inbound'],
       ['scm', 'returns']

@@ -4,7 +4,7 @@ import EstimatesContent from "./components/EstimatesContent";
 
 export default function CustomerEstimatesPage() {
   return (
-    <SubscriptionGuard feature="salesDocs">
+    <SubscriptionGuard feature="purchase">
       <EstimatesContent />
     </SubscriptionGuard>
   );

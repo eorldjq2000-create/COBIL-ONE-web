@@ -9,7 +9,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 
 export default function SalesOrdersContent() {
   const { t } = useLanguage();
-  const { salesOrders, clients, estimates, loading, createOrder, getOrderItems } = useSalesOrders();
+  const { salesOrders, clients, loading, createOrder, getOrderItems } = useSalesOrders();
   const [searchTerm, setSearchTerm] = useState("");
   const [isAdding, setIsAdding] = useState(false);
 
@@ -40,7 +40,6 @@ export default function SalesOrdersContent() {
       {isAdding && (
         <SalesOrderForm
           clients={clients}
-          estimates={estimates}
           onCreate={createOrder}
           onClose={() => setIsAdding(false)}
         />
