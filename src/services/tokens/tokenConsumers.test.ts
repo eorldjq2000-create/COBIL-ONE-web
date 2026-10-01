@@ -23,6 +23,13 @@ vi.mock('@google/generative-ai', () => ({
   },
 }));
 
+// 품질 API 는 생산 쓰기 권한이 필요하다(qmsDenied) — 이 파일은 토큰 차감 동작 검증이라 권한 있는 사용자로 둔다(거부는 qms/attachments/extend/route.perm.test.ts)
+vi.mock('@/utils/permissions/serverPermissions', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  checkViewPermission: vi.fn(async () => true),
+  checkWritePermission: vi.fn(async () => true),
+}));
+
 import { POST as qmsExtendPOST } from '@/app/api/qms/attachments/extend/route';
 import { POST as hrRecruitingPOST } from '@/app/api/hr/recruiting/route';
 import { POST as summarizePOST } from '@/app/api/summarize/route';
