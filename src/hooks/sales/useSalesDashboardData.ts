@@ -11,6 +11,7 @@ interface UseSalesDashboardDataOptions {
 
 export function useSalesDashboardData({ appUser, currentViewBranchId }: UseSalesDashboardDataOptions) {
   const [salesOrders, setSalesOrders] = useState<any[]>([])
+  const [salesOrdersTruncated, setSalesOrdersTruncated] = useState(false)
   const [inventoryOrders, setInventoryOrders] = useState<any[]>([])
   const [inventoryAlarms, setInventoryAlarms] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -62,6 +63,7 @@ export function useSalesDashboardData({ appUser, currentViewBranchId }: UseSales
         (right.created_at?.toMillis?.() || 0) - (left.created_at?.toMillis?.() || 0)
       )
       setSalesOrders(orders)
+      setSalesOrdersTruncated(snapshot.size >= 100)
     } catch (error) {
       console.error(error)
     } finally {
@@ -127,5 +129,5 @@ export function useSalesDashboardData({ appUser, currentViewBranchId }: UseSales
     }
   }, [appUser?.company_code, loadInventoryAlarms, loadInventoryOrders, loadSalesOrders])
 
-  return { inventoryAlarms, inventoryOrders, loading, loadSalesOrders, salesOrders }
+  return { inventoryAlarms, inventoryOrders, loading, loadSalesOrders, salesOrders, salesOrdersTruncated }
 }

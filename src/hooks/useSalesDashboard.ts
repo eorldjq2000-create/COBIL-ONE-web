@@ -23,7 +23,7 @@ export function useSalesDashboard() {
   const hasCustomPermission = hasPermission(appUser, 'canViewSales')
   const canWrite = hasPermission(appUser, 'canWriteSales')
   const canApproveOrders = hasPermission(appUser, 'canApproveOrders')
-  const { inventoryAlarms, inventoryOrders, loading, loadSalesOrders, salesOrders } = useSalesDashboardData({
+  const { inventoryAlarms, inventoryOrders, loading, loadSalesOrders, salesOrders, salesOrdersTruncated } = useSalesDashboardData({
     appUser,
     currentViewBranchId,
   })
@@ -82,6 +82,7 @@ export function useSalesDashboard() {
     tab,
     switchTab,
     salesOrders: isDemoMode ? [...DEMO_SALES_ORDERS, ...salesOrders] : salesOrders,
+    salesOrdersTruncated,
     inventoryOrders,
     inventoryAlarms,
     allItems,

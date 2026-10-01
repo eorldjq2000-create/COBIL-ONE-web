@@ -825,33 +825,40 @@ service cloud.firestore {
 
       // QMS (품질 관리 시스템) API-First 백엔드 전용 컬렉션
       match /qms_ncrs/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) &&
+          (isMaster() || isAdmin() || canView(companyCode, 'canViewProduction', 99, 'canWriteProduction', true));
         allow write: if false; // 🔒 API-First 백엔드 전용
       }
       match /qms_capas/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) &&
+          (isMaster() || isAdmin() || canView(companyCode, 'canViewProduction', 99, 'canWriteProduction', true));
         allow write: if false; // 🔒 API-First 백엔드 전용
       }
       match /qms_inspection_results/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) &&
+          (isMaster() || isAdmin() || canView(companyCode, 'canViewProduction', 99, 'canWriteProduction', true));
         allow write: if false; // 🔒 API-First 백엔드 전용
         match /defects/{defectId} {
-          allow read: if isAuthenticated() && belongsToCompany(companyCode);
+          allow read: if isAuthenticated() && belongsToCompany(companyCode) &&
+            (isMaster() || isAdmin() || canView(companyCode, 'canViewProduction', 99, 'canWriteProduction', true));
           allow write: if false;
         }
         match /dispositions/{dispId} {
-          allow read: if isAuthenticated() && belongsToCompany(companyCode);
+          allow read: if isAuthenticated() && belongsToCompany(companyCode) &&
+            (isMaster() || isAdmin() || canView(companyCode, 'canViewProduction', 99, 'canWriteProduction', true));
           allow write: if false;
         }
       }
       match /qms_coas/{docId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) &&
+          (isMaster() || isAdmin() || canView(companyCode, 'canViewProduction', 99, 'canWriteProduction', true));
         allow write: if false; // 🔒 API-First 백엔드 전용
       }
 
       // CRM & 영업 및 백엔드 관리 전용 컬렉션
       match /InventoryLots/{lotId}/holds/{holdId} {
-        allow read: if isAuthenticated() && belongsToCompany(companyCode);
+        allow read: if isAuthenticated() && belongsToCompany(companyCode) &&
+          (isMaster() || isAdmin() || canView(companyCode, 'canViewProduction', 99, 'canWriteProduction', true));
         allow write: if false; // 🔒 API-First 백엔드 전용
       }
       match /SalesLeads/{docId} {

@@ -33,6 +33,7 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
 
   const {
     salesOrders,
+    salesOrdersTruncated,
     inventoryOrders,
     clients,
     collections,
@@ -111,7 +112,7 @@ export default function SalesClientWrapper({ initialSlug }: SalesClientWrapperPr
         <SalesTargetCard role={appUser?.role} />
         <FirstDataEmptyState isEmpty={!loading && !isDemoMode && salesOrders?.length === 0} message={t('아직 수주가 없습니다')}
           actionLabel={t('첫 수주 등록')} href={`/${lang}/sales?tab=orders`} canCreate={hasPermission(appUser, 'canWriteSales')} />
-        <SalesDashboardFrame salesOrders={salesOrders} collections={collections} clientReceivables={clientReceivables}
+        <SalesDashboardFrame salesOrders={salesOrders} salesOrdersTruncated={salesOrdersTruncated} collections={collections} clientReceivables={clientReceivables}
           onMoveToOrders={() => handleMoveToFrame('sales-orders')} branch={appUser?.branch || "본사"} />
       </section>
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { doc, getDoc, setDoc, collection, query, where, getDocs, limit } from "firebase/firestore";
+import { doc, getDoc, setDoc, collection, query, getDocs, limit } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
@@ -116,22 +116,30 @@ export function useCustomDashboardData() {
 
         // 5. QMS 품질 데이터 요약 조회
         try {
-          const inspRef = collection(db, "Companies", compCode, "qms_inspection_results");
-          const inspSnap = await getDocs(query(inspRef, limit(30)));
-          const ncrRef = collection(db, "Companies", compCode, "qms_ncrs");
-          const ncrSnap = await getDocs(query(ncrRef, where("stage", "==", "UNDER_REVIEW"), limit(10)));
-
-          const total = inspSnap.size;
-          const passed = inspSnap.docs.filter(d => (d.data() as any).judgment === "PASS").length;
-          const passRate = total > 0 ? Math.round((passed / total) * 100) : 98;
-
-          setQmsSummary({
-            totalInspections: total,
-            passRate,
-            activeNcrs: ncrSnap.size,
-          });
-        } catch (e) {
-          console.error("QMS summary fetch error:", e);
+          const [inspRes, ncrRes] = await Promise.all([
+            apiFetch('/api/qms/inspections'),
+            apiFetch('/api/qms/ncrs'),
+          ]);
+          if (inspRes.ok && ncrRes.ok) {
+            const inspData = await inspRes.json();
+            const ncrData = await ncrRes.json();
+            const inspItems: Array<{ judgment?: string }> = Array.isArray(inspData.items)
+              ? inspData.items.slice(0, 30)
+              : [];
+            const ncrItems: Array<{ stage?: string }> = Array.isArray(ncrData.items)
+              ? ncrData.items
+              : [];
+            const total = inspItems.length;
+            const passed = inspItems.filter(d => d.judgment === "PASS").length;
+            const passRate = total > 0 ? Math.round((passed / total) * 100) : 98;
+            setQmsSummary({
+              totalInspections: total,
+              passRate,
+              activeNcrs: ncrItems.filter(n => n.stage === "UNDER_REVIEW").length,
+            });
+          }
+        } catch {
+          // 권한 없음 등 오류 시 상태 갱신 없이 넘어감
         }
 
         // 6. HR 인사 데이터 요약 조회

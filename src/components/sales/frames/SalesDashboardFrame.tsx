@@ -18,6 +18,7 @@ interface SalesDashboardFrameProps {
   clientReceivables: any[];
   onMoveToOrders: () => void;
   branch?: string;
+  salesOrdersTruncated?: boolean;
 }
 
 export default function SalesDashboardFrame({ 
@@ -25,7 +26,8 @@ export default function SalesDashboardFrame({
   collections, 
   clientReceivables, 
   onMoveToOrders,
-  branch = "본사"
+  branch = "본사",
+  salesOrdersTruncated,
 }: SalesDashboardFrameProps) {
   const { t, formatCurrency } = useLanguage();
   const { startTour, openManual } = useGuideTour();
@@ -143,6 +145,7 @@ export default function SalesDashboardFrame({
             <h2 className="text-3xl md:text-4xl font-extrabold mt-1 tracking-tight">
               {formatCurrency(currentMonthRevenue)}
             </h2>
+            {salesOrdersTruncated && <p className="text-[11px] font-bold opacity-80 mt-1">{t('이번 달 수주가 100건을 넘어 일부만 집계했습니다.')}</p>}
           </div>
           <div className="flex gap-3">
             <div className="bg-white/20 rounded-lg px-3 py-1.5 flex flex-col">
