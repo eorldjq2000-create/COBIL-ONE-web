@@ -82,7 +82,7 @@ export default function WarehouseDashboardContent() {
   };
 
   return (
-    <SubscriptionGuard moduleId="scm">
+    <SubscriptionGuard moduleId="core">
       <div className="p-4 md:p-6 w-full max-w-none min-h-[calc(100vh-32px)] flex flex-col space-y-6 select-none">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-neutral-200 dark:border-neutral-800">
           <div className="flex items-center gap-3">

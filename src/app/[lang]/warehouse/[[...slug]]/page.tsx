@@ -20,7 +20,7 @@ export default async function DynamicWarehousePage({ params }: DynamicWarehouseP
   // 1. 거래처 관리 동적 라우팅 연동 (/warehouse/clients)
   if (activeSubRoute === 'clients') {
     return (
-      <SubscriptionGuard moduleId="scm">
+      <SubscriptionGuard moduleId="core">
         <ClientsContent />
       </SubscriptionGuard>
     );
@@ -29,7 +29,7 @@ export default async function DynamicWarehousePage({ params }: DynamicWarehouseP
   // 2. 지점 간 재고이동 동적 라우팅 연동 (/warehouse/branch-transfer)
   if (activeSubRoute === 'branch-transfer') {
     return (
-      <SubscriptionGuard moduleId="scm">
+      <SubscriptionGuard moduleId="core">
         <BranchTransferContent />
       </SubscriptionGuard>
     );
@@ -38,7 +38,7 @@ export default async function DynamicWarehousePage({ params }: DynamicWarehouseP
   // 3. 입출고 및 거래 내역 동적 라우팅 연동 (/warehouse/transactions)
   if (activeSubRoute === 'transactions') {
     return (
-      <SubscriptionGuard moduleId="scm">
+      <SubscriptionGuard moduleId="core">
         <TransactionsContent />
       </SubscriptionGuard>
     );
