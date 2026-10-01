@@ -79,7 +79,7 @@ export default function QmsDashboardView() {
     reason: "품질 검사 불합격 긴급 격리",
   });
 
-  const [holdsError, setHoldsError] = useState<boolean | 'forbidden'>(false);
+  const [holdsError, setHoldsError] = useState<boolean | 'forbidden' | 'unsubscribed'>(false);
 
   const fetchQmsData = async () => {
     setLoading(true);
@@ -104,7 +104,8 @@ export default function QmsDashboardView() {
         setHoldsError(false);
       } else {
         const d = holdsRes?.status === 403 ? await holdsRes.json().catch(() => null) : null;
-        setHoldsError(d?.error === '품질 권한이 없습니다.' ? 'forbidden' : true);
+        const e = d?.error;
+        setHoldsError(e === '품질 권한이 없습니다.' ? 'forbidden' : typeof e === 'string' && /is not subscribed/.test(e) ? 'unsubscribed' : true);
       }
     } catch (err) {
       console.error("QMS data fetch failed", err);

@@ -32,7 +32,7 @@ interface QmsHoldsTabProps {
   holds?: QmsHoldItem[];
   ncrs?: any[];
   onReleaseHold: (lotId: string, holdId: string) => void;
-  loadError?: boolean | 'forbidden';
+  loadError?: boolean | 'forbidden' | 'unsubscribed';
 }
 
 export function QmsHoldsTab({ holds, ncrs, onReleaseHold, loadError }: QmsHoldsTabProps) {
@@ -73,6 +73,8 @@ export function QmsHoldsTab({ holds, ncrs, onReleaseHold, loadError }: QmsHoldsT
               <td colSpan={6} className="p-8 text-center text-rose-500 dark:text-rose-400 font-medium">
                 {loadError === 'forbidden'
                   ? t("품질 권한이 있어야 보류 목록을 볼 수 있습니다")
+                  : loadError === 'unsubscribed'
+                  ? t("품질 모듈 구독이 필요합니다. 관리자에게 문의하세요.")
                   : t("보류 목록을 불러오지 못했습니다. 잠시 후 다시 시도하세요.")}
               </td>
             </tr>
