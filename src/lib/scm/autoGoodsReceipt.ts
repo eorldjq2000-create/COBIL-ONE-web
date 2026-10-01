@@ -74,7 +74,6 @@ export async function executeAutoGoodsReceipt(
     const adminDb = getAdminDb();
 
     const poRef = adminDb.doc(`Companies/${company_code}/PurchaseOrders/${input.purchaseOrderId}`);
-    const masterItemRef = adminDb.doc(`Companies/${company_code}/Master_Items/${input.itemId}`);
     const inboundRef = adminDb.collection(`Companies/${company_code}/InboundTransactions`).doc();
 
     const hasWarehouse = Boolean(input.warehouseId && input.warehouseId.trim());
@@ -102,15 +101,10 @@ export async function executeAutoGoodsReceipt(
       }
 
       // 2. 품목 문서 존재 여부 확인 (신규 유령 품목 생성 방지: 없으면 실패)
-      const masterItemSnap = await transaction.get(masterItemRef);
-      if (!masterItemSnap.exists) {
-        throw new Error('ITEM_NOT_FOUND');
-      }
-
       if (itemRef) {
         const warehouseItemSnap = await transaction.get(itemRef);
         if (!warehouseItemSnap.exists) {
-          throw new Error('WAREHOUSE_ITEM_NOT_FOUND');
+          throw new Error('ITEM_NOT_FOUND');
         }
       }
 
@@ -135,14 +129,7 @@ export async function executeAutoGoodsReceipt(
         });
       }
 
-      // 5. Master_Items 재고 증분 (update만 사용)
-      transaction.update(masterItemRef, {
-        quantity: FieldValue.increment(input.orderQuantity),
-        available_stock: FieldValue.increment(input.orderQuantity),
-        updated_at: FieldValue.serverTimestamp(),
-      });
-
-      // 6. 입고 트랜잭션 기록
+      // 5. 입고 트랜잭션 기록
       transaction.set(inboundRef, {
         item_id: input.itemId,
         item_name: input.itemName,

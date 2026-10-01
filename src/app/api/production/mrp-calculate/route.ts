@@ -145,16 +145,8 @@ export async function POST(req: NextRequest) {
             const matQty = (mat.quantity || 1) * qty
             const vendorId = mat.vendor_id || mat.preferred_supplier || "SUP-001"
 
-            // 실시간 재고 JOIN (Items 및 Master_Items 대조)
-            let currentStock: number
-            const mappedStock = stockMap.get(matCode)
-            if (mappedStock !== undefined) {
-              currentStock = mappedStock
-            } else {
-              const masterItemRef = adminDb.collection("Companies").doc(company_code).collection("Master_Items").doc(matCode)
-              const masterSnap = await t.get(masterItemRef)
-              currentStock = Number(masterSnap.exists ? (masterSnap.data()?.available_stock || 0) : 0)
-            }
+            // 실시간 재고 JOIN (원장 대조 — 맵에 없으면 재고 0)
+            const currentStock = stockMap.get(matCode) ?? 0;
 
             const shortage = Math.max(0, matQty - currentStock)
 

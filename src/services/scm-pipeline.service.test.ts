@@ -49,13 +49,35 @@ vi.mock('./notification-trigger.service', () => ({
   },
 }));
 
+let mockCompanyItemsList: any[] = [];
+vi.mock('@/lib/inventory/companyItems', () => ({
+  listCompanyItems: vi.fn(async () => mockCompanyItemsList),
+}));
+
 function mockOrderTransaction(mockOrderDoc: any, mockMasterDoc: any) {
+  if (mockMasterDoc) {
+    const data = typeof mockMasterDoc.data === 'function' ? mockMasterDoc.data() : mockMasterDoc.data;
+    mockCompanyItemsList = [{
+      id: mockMasterDoc.id,
+      listId: 'wh1',
+      ref: {} as any,
+      data: {
+        quantity: data?.available_stock ?? data?.quantity ?? 0,
+        price: data?.purchase_price ?? data?.price ?? 0,
+        preferred_vendor_id: data?.preferred_vendor_id,
+        vendor_id: data?.vendor_id,
+        sku_code: mockMasterDoc.id,
+      },
+    }];
+  } else {
+    mockCompanyItemsList = [];
+  }
+
   mockTransaction.get.mockImplementation(async (ref: any) => {
     if (ref._path?.includes('System_Idempotency_Logs')) return { exists: false };
-    if (ref._path?.includes('Master_Items')) return { forEach: (cb: any) => cb(mockMasterDoc) };
     if (ref._path?.includes('SalesOrders') && !ref._path?.endsWith('Items')) return mockOrderDoc;
     if (ref._path?.endsWith('Items')) return { docs: [] };
-    return { forEach: (cb: any) => cb(mockMasterDoc) };
+    return { exists: false, data: () => ({}) };
   });
 }
 

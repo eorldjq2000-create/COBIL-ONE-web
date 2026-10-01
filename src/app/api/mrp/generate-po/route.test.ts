@@ -29,6 +29,16 @@ const mocks = vi.hoisted(() => {
 vi.mock('@/lib/api-auth', () => ({ verifyUser: mocks.verifyUser }));
 vi.mock('@/lib/firebaseAdmin', () => ({ db: mocks.mockDb }));
 vi.mock('@/utils/permissions', () => ({ checkWritePermission: mocks.checkWritePermission }));
+vi.mock('@/lib/inventory/companyItems', () => ({
+  listCompanyItems: vi.fn(async () => [
+    {
+      id: 'ITEM-FRAME-01',
+      listId: 'wh1',
+      ref: {} as any,
+      data: { purchase_price: 3500 },
+    },
+  ]),
+}));
 
 import { POST } from './route';
 
@@ -111,16 +121,6 @@ describe('POST /api/mrp/generate-po', () => {
         collection: vi.fn((colName: string): any => {
           if (colName === 'IdempotentKeys') {
             return { doc: vi.fn(() => ({ get: vi.fn().mockResolvedValue({ exists: false }) })) };
-          }
-          if (colName === 'Master_Items') {
-            return {
-              where: vi.fn(() => ({
-                get: vi.fn().mockResolvedValue({
-                  forEach: (cb: any) => cb({ id: 'ITEM-FRAME-01', data: () => ({ purchase_price: 3500 }) }),
-                }),
-              })),
-              doc: vi.fn(() => ({ get: vi.fn().mockResolvedValue({ exists: true, data: () => ({ purchase_price: 3500 }) }) })),
-            };
           }
           return { doc: vi.fn(() => ({ id: 'PO-DOC-1', get: vi.fn().mockResolvedValue({ exists: false }) })) };
         }),

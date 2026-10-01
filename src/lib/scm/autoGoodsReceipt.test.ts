@@ -98,7 +98,8 @@ describe('executeAutoGoodsReceipt', () => {
     expect(res.addedQuantity).toBe(10);
 
     const updates = writes.filter((w) => w.type === 'update');
-    expect(updates.length).toBeGreaterThanOrEqual(2);
+    expect(updates.length).toBe(1);
+    expect(writes.filter((w) => w.ref.includes('Master_Items')).length).toBe(0);
     const poWrites = writes.filter((w) => w.ref.includes('PurchaseOrders'));
     expect(poWrites.length).toBe(1);
   });
@@ -120,7 +121,7 @@ describe('executeAutoGoodsReceipt', () => {
   });
 
   it('품목 없음 → 실패 + 쓰기 0 (신규 유령 품목 생성 방지)', async () => {
-    masterItemData = null; // 품목 미존재
+    warehouseItemData = null; // 품목 미존재
 
     const res = await executeAutoGoodsReceipt('COMP-A', sampleInput);
 

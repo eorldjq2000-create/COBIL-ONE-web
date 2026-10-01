@@ -1,5 +1,6 @@
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { NotificationTriggerService } from './notification-trigger.service';
+import { listCompanyItems } from '@/lib/inventory/companyItems';
 
 export interface ApproveSalesOrderOptions {
   role?: string;
@@ -17,6 +18,22 @@ export class ScmPipelineService {
     const db = getFirestore();
     const orderRef = db.collection('Companies').doc(company_code).collection('SalesOrders').doc(orderId);
     const idLogRef = db.collection('Companies').doc(company_code).collection('System_Idempotency_Logs').doc(`approve_${orderId}`);
+
+    // ponytail: 승인 시 재고는 확인만 한다(예약 없음) — 실차감은 출고(/api/logistics/shipments). 동시 수주 과다 승인을 막으려면 예약 원장
+    const companyItems = await listCompanyItems(db, company_code);
+    const itemMap = new Map<string, { quantity: number; price: number; preferred_vendor_id?: string; vendor_id?: string; name?: string }>();
+    for (const it of companyItems) {
+      const d = it.data, q = Number(d.quantity) || 0, p = Number(d.price) || 0;
+      const v = (d.preferred_vendor_id as string) || (d.vendor_id as string) || undefined;
+      const name = (d.item_name as string) || (d.name as string) || undefined;
+      const keys = [it.id];
+      if (typeof d.sku_code === 'string' && d.sku_code && d.sku_code !== it.id) keys.push(d.sku_code);
+      for (const k of keys) {
+        const cur = itemMap.get(k);
+        if (cur) cur.quantity += q;
+        else itemMap.set(k, { quantity: q, price: p, preferred_vendor_id: v, vendor_id: v, name });
+      }
+    }
 
     return await db.runTransaction(async (transaction) => {
       const idLogDoc = await transaction.get(idLogRef);
@@ -79,38 +96,37 @@ export class ScmPipelineService {
         throw err;
       }
 
-      const masterItemsSnap = await transaction.get(
-        db.collection('Companies').doc(company_code).collection('Master_Items').where('__name__', 'in', itemIds)
-      );
-      const masterItems = new Map<string, any>();
-      masterItemsSnap.forEach(doc => masterItems.set(doc.id, doc.data()));
-
       let isStockShortage = false;
       const purchaseOrderItems: Record<string, any[]> = {};
+      const unmatchedItemIds: string[] = [];
 
       for (const orderItem of orderItems) {
-        const masterItem = masterItems.get(orderItem.item_id);
-        const availableStock = masterItem?.available_stock || 0;
-        const requiredQty = orderItem.quantity || 0;
+        const masterItem = itemMap.get(orderItem.item_id) || (orderItem.sku_code ? itemMap.get(orderItem.sku_code) : undefined);
+        if (!masterItem) {
+          unmatchedItemIds.push(orderItem.item_id);
+          continue;
+        }
 
+        const availableStock = masterItem.quantity || 0, requiredQty = orderItem.quantity || 0;
         if (availableStock < requiredQty) {
           isStockShortage = true;
           const shortageQty = requiredQty - availableStock;
-          const vendorId = masterItem?.preferred_vendor_id || 'UNKNOWN_VENDOR';
+          const vendorId = masterItem.preferred_vendor_id ?? masterItem.vendor_id ?? 'UNKNOWN_VENDOR';
+          const price = masterItem.price || 0;
           if (!purchaseOrderItems[vendorId]) purchaseOrderItems[vendorId] = [];
           purchaseOrderItems[vendorId].push({
-            item_id: orderItem.item_id, item_name: orderItem.item_name || masterItem?.name,
-            quantity: shortageQty, price: masterItem?.purchase_price || 0,
-            total_price: (masterItem?.purchase_price || 0) * shortageQty
+            item_id: orderItem.item_id, item_name: orderItem.item_name || masterItem.name || '',
+            quantity: shortageQty, price, total_price: price * shortageQty
           });
-        } else {
-          const masterItemRef = db.collection('Companies').doc(company_code).collection('Master_Items').doc(orderItem.item_id);
-          transaction.update(masterItemRef, { available_stock: FieldValue.increment(-requiredQty) });
         }
       }
 
       const newStatus = isStockShortage ? 'WAITING_PURCHASE' : 'WAITING_SHIPMENT';
-      transaction.update(orderRef, { status: newStatus, updated_at: FieldValue.serverTimestamp(), updated_by: uid });
+      const orderUpdate: Record<string, any> = {
+        status: newStatus, updated_at: FieldValue.serverTimestamp(), updated_by: uid,
+        ...(unmatchedItemIds.length > 0 ? { unmatched_item_ids: unmatchedItemIds } : {})
+      };
+      transaction.update(orderRef, orderUpdate);
 
       if (isStockShortage) {
         for (const [vendorId, items] of Object.entries(purchaseOrderItems)) {
@@ -124,25 +140,14 @@ export class ScmPipelineService {
           });
           items.forEach(item => transaction.set(poRef.collection('Items').doc(), item));
         }
-        try {
-          await NotificationTriggerService.sendNotification(company_code, {
-            title: '자동 발주서 생성 알림',
-            message: `수주서(${orderId}) 재고 부족으로 인해 발주서가 자동 생성되었습니다.`,
-            type: 'WARNING'
-          }, transaction);
-        } catch (e) {
-          console.warn('[scm-pipeline] notify failed (ignored):', e);
-        }
-      } else {
-        try {
-          await NotificationTriggerService.sendNotification(company_code, {
-            title: '수주 승인 완료',
-            message: `수주서(${orderId})가 승인되어 출하 대기 중입니다.`,
-            type: 'SUCCESS'
-          }, transaction);
-        } catch (e) {
-          console.warn('[scm-pipeline] notify failed (ignored):', e);
-        }
+      }
+      try {
+        const notif = isStockShortage
+          ? { title: '자동 발주서 생성 알림', message: `수주서(${orderId}) 재고 부족으로 인해 발주서가 자동 생성되었습니다.`, type: 'WARNING' as const }
+          : { title: '수주 승인 완료', message: `수주서(${orderId})가 승인되어 출하 대기 중입니다.`, type: 'SUCCESS' as const };
+        await NotificationTriggerService.sendNotification(company_code, notif, transaction);
+      } catch (e) {
+        console.warn('[scm-pipeline] notify failed (ignored):', e);
       }
 
       transaction.set(idLogRef, { action: 'APPROVE_SALES', created_at: FieldValue.serverTimestamp(), created_by: uid });
@@ -175,15 +180,12 @@ export class ScmPipelineService {
       }
 
       transaction.update(orderRef, {
-        status: 'REJECTED', reject_reason: reason || '',
-        updated_at: FieldValue.serverTimestamp(), updated_by: uid
+        status: 'REJECTED', reject_reason: reason || '', updated_at: FieldValue.serverTimestamp(), updated_by: uid
       });
 
       try {
         await NotificationTriggerService.sendNotification(company_code, {
-          title: '수주 반려 처리 완료',
-          message: `수주서(${orderId})가 반려되었습니다.${reason ? ` 사유: ${reason}` : ''}`,
-          type: 'WARNING'
+          title: '수주 반려 처리 완료', message: `수주서(${orderId})가 반려되었습니다.${reason ? ` 사유: ${reason}` : ''}`, type: 'WARNING'
         }, transaction);
       } catch (e) {
         console.warn('[scm-pipeline] notify failed (ignored):', e);

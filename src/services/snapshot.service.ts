@@ -1,21 +1,19 @@
 import { getAdminDb } from "@/lib/firebase-admin";
 import { FieldValue } from "firebase-admin/firestore";
+import { listCompanyItems } from "@/lib/inventory/companyItems";
 
 export async function createMonthlyInventorySnapshot(company_code: string) {
   const db = getAdminDb();
   
-  // 1. 현재 시점 재고 마스터 원장 전체 조회
-  const itemsSnapshot = await db
-    .collection(`Companies/${company_code}/Master_Items`)
-    .get();
+  // 1. 현재 시점 품목 원장 전체 조회
+  const companyItems = await listCompanyItems(db, company_code);
 
   let totalValuation = 0;
   let totalCount = 0;
 
-  itemsSnapshot.forEach((doc) => {
-    const data = doc.data();
-    const stock = Number(data.current_stock || 0);
-    const unitPrice = Number(data.unit_price || 0);
+  companyItems.forEach((item) => {
+    const stock = Number(item.data.quantity || 0);
+    const unitPrice = Number(item.data.price || 0);
     
     // 원화(KRW) 정수 연산으로 부동소수점 오차 방지
     totalValuation += Math.floor(stock * unitPrice);

@@ -75,11 +75,15 @@ export default function OrderApprovalsTab({
     }
   };
 
-  const pendingOrders = inventoryOrders.filter((o) => o.status === "PENDING");
+  const pendingOrders = inventoryOrders.filter(
+    (o) => o.status === "PENDING" || o.status === "PENDING_PRICE_APPROVAL"
+  );
   const completedOrders = inventoryOrders.filter(
     (o) => o.status === "APPROVED" || o.status === "REJECTED"
   );
-  const pendingSalesOrders = salesOrders.filter((o) => o.status === "PENDING");
+  const pendingSalesOrders = salesOrders.filter(
+    (o) => o.status === "PENDING" || o.status === "PENDING_PRICE_APPROVAL"
+  );
 
   return (
     <div className="space-y-6">

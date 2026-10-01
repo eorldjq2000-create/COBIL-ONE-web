@@ -3,6 +3,7 @@ import { apiError } from '@/lib/apiErrorResponse';
 import { db } from '@/lib/firebaseAdmin';
 import { checkWritePermission } from '@/utils/permissions';
 import { NextRequest, NextResponse } from 'next/server';
+import { listCompanyItems } from '@/lib/inventory/companyItems';
 
 export async function POST(req: NextRequest) {
   try {
@@ -71,30 +72,16 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 서버가 품목 마스터 매입가 조회 (클라이언트 단가 무시)
-    const itemIds = Array.from(new Set(neededMaterials.map((m: any) => m.itemId || m.item_id).filter(Boolean)));
+    // 서버가 품목 원장 매입가 조회 (클라이언트 단가 무시)
+    const companyItems = await listCompanyItems(db, company_code);
     const masterItemPrices = new Map<string, number>();
-
-    if (itemIds.length > 0) {
-      const chunkSize = 10;
-      for (let i = 0; i < itemIds.length; i += chunkSize) {
-        const chunk = itemIds.slice(i, i + chunkSize);
-        try {
-          const mSnap = await companyRef.collection('Master_Items').where('__name__', 'in', chunk).get();
-          mSnap.forEach((d: any) => {
-            const data = d.data();
-            const p = Number(data.purchase_price ?? data.cost_price ?? data.price ?? 0);
-            masterItemPrices.set(d.id, p);
-          });
-        } catch {
-          for (const id of chunk) {
-            const d = await companyRef.collection('Master_Items').doc(id).get();
-            if (d.exists) {
-              const data = d.data()!;
-              masterItemPrices.set(id, Number(data.purchase_price ?? data.cost_price ?? data.price ?? 0));
-            }
-          }
-        }
+    for (const it of companyItems) {
+      const d = it.data;
+      const p = Number(d.purchase_price ?? d.cost_price ?? d.price ?? 0);
+      const keys = [it.id];
+      if (typeof d.sku_code === 'string' && d.sku_code) keys.push(d.sku_code);
+      for (const k of keys) {
+        if (!masterItemPrices.has(k)) masterItemPrices.set(k, p);
       }
     }
 
@@ -120,10 +107,12 @@ export async function POST(req: NextRequest) {
       const mappedItems = items.map((it: any) => {
         const orderQty = Number(it.moqRoundedQty ?? it.netRequiredQty);
         const itemId = it.itemId || it.item_id || '';
-        // 클라이언트가 보낸 단가는 무시하고 서버의 품목 마스터 매입가로 강제 적용
+        // 클라이언트가 보낸 단가는 무시하고 서버의 품목 원장 매입가로 강제 적용
         const unitPrice = masterItemPrices.has(itemId)
           ? (masterItemPrices.get(itemId) || 0)
-          : Number(it.master_price ?? it.cost_price ?? 0);
+          : (it.sku_code && masterItemPrices.has(it.sku_code)
+            ? (masterItemPrices.get(it.sku_code) || 0)
+            : Number(it.master_price ?? it.cost_price ?? 0));
         const itemTotal = orderQty * unitPrice;
         totalAmount += itemTotal;
 

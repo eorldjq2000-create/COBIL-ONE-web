@@ -1,6 +1,7 @@
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { SalesOrderPayload } from '@/validators/scm.schema';
 import { normalizeItemIdentifier } from '@/lib/scm/itemIdentifierAdapter';
+import { listCompanyItems } from '@/lib/inventory/companyItems';
 
 export class SalesService {
   /**
@@ -11,6 +12,15 @@ export class SalesService {
     const idempotencyRef = db.collection('Companies').doc(company_code).collection('System_Idempotency_Logs').doc(payload.idempotency_key);
     const orderRef = db.collection('Companies').doc(company_code).collection('SalesOrders').doc();
 
+    const companyItems = await listCompanyItems(db, company_code);
+    const masterPrices = new Map<string, number>();
+    for (const it of companyItems) {
+      const p = Number(it.data.price) || 0;
+      if (!masterPrices.has(it.id)) masterPrices.set(it.id, p);
+      const sku = typeof it.data.sku_code === 'string' ? it.data.sku_code : '';
+      if (sku && !masterPrices.has(sku)) masterPrices.set(sku, p);
+    }
+
     return await db.runTransaction(async (transaction) => {
       // 1. 멱등성 키 존재 여부 확인
       const idLogDoc = await transaction.get(idempotencyRef);
@@ -18,17 +28,7 @@ export class SalesService {
         throw new Error('Idempotency collision: Duplicate request detected');
       }
 
-      // 2. 단가 검증을 위한 품목 정보 일괄 로드
-      const itemIds = payload.items.map(i => i.item_id);
-      const itemsSnapshot = await transaction.get(
-        db.collection('Companies').doc(company_code).collection('Master_Items').where('__name__', 'in', itemIds)
-      );
-
-      const masterPrices = new Map<string, number>();
-      itemsSnapshot.forEach(doc => {
-        masterPrices.set(doc.id, doc.data().price || 0);
-      });
-
+      // 2. 단가 검증
       let needsPriceApproval = false;
       let totalOrderAmount = 0;
 
